@@ -130,6 +130,12 @@ it. **Add to my words…** in the cloud opens [Adding a word](adding-a-word.md)
 on that word. A tap elsewhere, or Esc, closes it. A tap is never an answer,
 a hint or a mistake.
 
+**A word of several pieces is one word wherever it stands**: a Persian
+compound verb (*سفارش دادم*), a German separable verb, an English phrasal
+verb. When the sentence marks it for its meaning, every piece is marked
+and the meaning is the one this sentence gives it, and after the answer a
+tap on any piece opens the whole word.
+
 Nothing opens that would give the answer away. Before you answer:
 
 | Exercise | What opens before the answer | After |

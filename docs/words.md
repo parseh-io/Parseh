@@ -2390,6 +2390,38 @@ dictionary's translation tables. What fetches them, and what the pack card says,
   "en" where the pair was aligned through English, else absent; `translation_tables` "bridged" where English's tables
   named the senses (C).
 
+**The pages' side** (`lib/wordbridge.py`; lane `pages`):
+
+- **Always.** Every pair in which neither side is English (`wordbridge.needs`): no tick box, no threshold on its
+  direct pairs, so a richly linked pair (es-pt) gets it too. The packs of xx-en and en-yy are not built.
+- **`wordbridge.plan(code, gloss)`**, for the pack card (wordspage `state`, beside `dict_plan` and `pack_plan`):
+  each piece of `bridge_pieces` with its name, `have`, its credits (Tatoeba, CC BY 2.0 FR, and each outside
+  collection that pair has ticked with its own licence; Wiktionary via kaikki.org, CC BY-SA 4.0) and its
+  `download`/`kept`/`peak` from the getters' own plans with `probe=False` (getcorpus.MEASURED and its collections,
+  getdict.MEASURED): **a page looked at sends no request**. `get` lists the ids a build fetches, in order; the totals
+  are theirs (the peak is the dictionary's on top of what the corpora before it keep). `get` empty: the card says
+  nothing extra. `wordbridge.said(plan)` is the card's words and the button's total (`· 3.90 GB` for fa-it on a
+  computer with nothing: 255 MB + 213 MB + 3.43 GB to download, 875 MB kept).
+- **A variety's half not offered** (`getcorpus.offered`: ar.gulf has 81 pairs with English) is `skipped` with why,
+  said once on the card, and goes to `missing` with that why; F2's line offers no action for it.
+- **`wordbridge.fetch(...)`**, first in `_build_work`, before the thin pair's dictionary and frequency list: each
+  missing piece in order, the sentences first (`getcorpus.build(xx, "en")` with `collections=None`, the person's
+  choice on that pair's page) and the dictionary last (`getdict.build("en")`), on the build's bar, with its Stop
+  (`download.Cancelled` goes up; what came is kept) and its Wi-Fi hold for a resumed build. A piece whose peak is
+  more than the disk has is not started ("too little disk: 3.87 GB needed"); a getter that fails is "no network"
+  where it could not download, and **after a "no network" the next pieces are not tried** (offline is silence: each
+  would wait out its own timeout) and are missing for the same reason. -> `{"fetched", "missing"}`; `missing` goes
+  to `wordpack.build(missing=...)` and the task's result, so the pair's page says it once.
+- **Behind:** `wordbridge.behind(code, gloss)` is `wordpack.bridge_behind` on the pack's meta: a piece built
+  without and here now. A piece fetched again does not make a pack behind.
+- **Get the sentences** of such a pair says under its button `wordbridge.corpus_note`: "Building the practice pack
+  will also get English's material: …, 3.90 GB to download."
+- **Settings → Reading help** (the computer's `lib/lookuppage.py` and the app's `lib/appsettings.js`): `/lookup/api/
+  status` carries `pack_uses` (`wordbridge.uses()`: `{"corpus:fa-en" | "dict:en": ["Persian glossed in Italian",
+  …]}`, every pack here without English, `{}` on a device), and Remove adds "The practice pack of Persian glossed in
+  Italian is built with it; its next build gets it again."
+- **A device builds nothing**, so it never fetches any of this, and its card says none of it.
+
 ### The pack checks itself (a0.8.4, rules 4; the brief's F)
 
 At the end of every build the pack measures itself, into meta `check` (JSON; absent before a0.8.4) and the build's
@@ -2411,8 +2443,14 @@ log:
      -- the measures over their limit (wordpack.CHECK_LIMITS: meanings 0.05, helps 0.05)
 ```
 
-The pack card's line (lane 2, F2) reads `over` and the numbers: "509 of 875 meanings are words like "non" or
-"il"", with an action where the pack's `bridge` names a missing piece.
+The pack card's line (lane 2, F2; `wordbridge.check_line(meta)` -> `{"line", "action"}` or None) reads `over` and
+the numbers, nothing when `over` is empty:
+- meanings: "509 of 875 meanings are words like "non" or "il"" (the first two `examples`; "function words" with
+  none); helps: "300 of 1,204 helps show a meaning their sentence does not give"; both joined by "; ".
+- the action, only where the pack's `bridge` names a missing piece that building again could bring: "; it was built
+  without English's sentences: Build it again once online" (every why "no network"), "… once there is room" (every
+  why the disk), "… Build it again" (the piece is here now, or another why), `action` "rebuild". A half never
+  offered (a variety) gives no action. With nothing to do, the numbers alone.
 
 ### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
 

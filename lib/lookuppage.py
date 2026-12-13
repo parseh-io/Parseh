@@ -437,6 +437,16 @@ def word_models():
     return out
 
 
+def pack_uses():
+    """{"corpus:fa-en" | "dict:en": [the practice packs here built with it]} (lib/wordbridge.py uses); {} where it
+    cannot be read: the page removes as before."""
+    try:
+        import wordbridge
+        return wordbridge.uses()
+    except Exception:                                          # noqa: BLE001
+        return {}
+
+
 def view(state=None, jobs=None, queues=None):
     """Everything the page draws, in one answer: the page is drawn from it
     when it opens and redrawn from it every time it asks how things stand
@@ -496,6 +506,10 @@ def view(state=None, jobs=None, queues=None):
             "credits": {k: {"who": v[0], "licence": v[1]} for k, v in who.items()},
             "sizes": sizes(), "jobs": jobs or {}, "queues": queues or {},
             "kept": kept, "free": free,
+            # A0.8.4 (the Words alignment brief's A5): which practice packs here are built with each corpus or
+            # dictionary (English's material of a pair without English); a Remove says so.  None on a device,
+            # which builds nothing
+            "pack_uses": {} if state.get("device") else pack_uses(),
             "where": state.get("where") or "", "device": state.get("device") or "",
             "may": state.get("may") or {}}
 
@@ -1358,6 +1372,13 @@ SCRIPT = r"""
       draw();
     }).catch(function () { asking[id] = {kind: 'bad', said: 'The server did not answer.'}; draw(); });
   }
+  function packsUsing(id) {
+    var used = ((S && S.pack_uses) || {})[id] || [];
+    if (!used.length) return '';
+    var names = used.length < 3 ? used.join(' and ') : used.slice(0, -1).join(', ') + ' and ' + used[used.length - 1];
+    return ' The practice pack' + (used.length > 1 ? 's' : '') + ' of ' + esc(names) + (used.length > 1 ? ' are' : ' is') +
+      ' built with it; ' + (used.length > 1 ? 'their' : 'its') + ' next build gets it again.';
+  }
   function removeRow(id) {
     var r = ROWS[id];
     if (!r) return;
@@ -1380,7 +1401,10 @@ SCRIPT = r"""
     }
     // A SHARED TRANSLATOR is one download for every pair: said before it is removed, since it goes for them all
     var all = r.kind === 'model' && r.shared ? ' It is one download for every pair it translates: removing it here removes it for every pair.' : '';
-    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '?' + all + next + ' It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.'};
+    // WHICH PRACTICE PACKS ARE BUILT WITH IT (a0.8.4, the Words alignment brief's A5): English's material of a pair
+    // without English; their next build gets it again
+    var packs = (r.kind === 'corpus' || r.kind === 'dict') ? packsUsing(r.kind + ':' + r.key) : '';
+    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '?' + all + next + ' It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.' + packs};
     draw();
   }
   /* ---- the choice of a translator for a direction (POST /mt/api/prefer), and every page told to ask again who
