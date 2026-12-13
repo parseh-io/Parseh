@@ -582,6 +582,8 @@ def owner_of(uid):
         return "deck:%s/%s" % (p[0], p[1])
     if kind in ("card", "ankimedia") and len(p) >= 2:
         return "ankideck:%s/%s" % (p[0], p[1])
+    if kind == "wordsetword" and len(p) >= 2:
+        return "wordset:%s/%s" % (p[0], p[1])          # a word of a set of your own -> the set (a0.8.4)
     return uid
 
 
@@ -1948,7 +1950,7 @@ def decide(mine, theirs):
 # tombstone's side lacks (a later or concurrent version, or one it never had).  Both computers judge it from the
 # same two lists of rows, so whichever pulls first, they agree: the side that kept it puts its versions ahead of the
 # tombstones (synclog.chosen), the side that deleted it takes the other's versions back.
-COME_BACK_ROOTS = ("book", "video", "doc", "deck", "ankideck")
+COME_BACK_ROOTS = ("book", "video", "doc", "deck", "ankideck", "wordset")   # wordset: a set of your own (a0.8.4)
 # callbacks(partner, entry) for what sync settled by itself, for the line on Settings -> Devices (lane C keeps them):
 # {"what": "back", "unit" (the group), "units", "deleted_here"} from here; {"what": "newer", ...} from the rules
 ON_SETTLED = []
@@ -3347,6 +3349,65 @@ def stop(timeout=10):
     close_sessions()
     with contextlib.suppress(ValueError):
         synclock._CLOSED.remove(_on_close)
+
+
+# ------------------------------------------------------------------ on this device only, for a word (a0.8.4)
+def quiet_ok(uids):
+    """May these units (a Words pair's schedules) be forgotten or reset ON THIS DEVICE ONLY, the partners keeping
+    theirs?  Only where every partner that holds a unit agreed with it as it is here: a change made here and not
+    sent yet would otherwise be lost to them, or travel.  -> {"ok": True} or {"ok": False, "why": words, "reason":
+    "pending" | "unsent", "partners": names}.  Nothing is written."""
+    uids = sorted(set(uids or ()))
+    for uid in uids:
+        if not synclock.writing(uid):
+            synclog.refresh(uid)
+    pend = {p["unit"] for p in pending()}
+    unsent = set()
+    for uid in uids:
+        r = synclog.get(uid)
+        if r is None or r.get("deleted"):
+            continue
+        if uid in pend:
+            return {"ok": False, "reason": "pending", "partners": [],
+                    "why": "sync has not finished with it yet: sync first, then try again"}
+        if agreed(uid, r["hash"]):
+            continue
+        for p, _at in agreed(uid):
+            unsent.add(p)
+    if unsent:
+        names = sorted({_name(p) for p in unsent})
+        return {"ok": False, "reason": "unsent", "partners": names,
+                "why": "a change made here has not reached %s yet: sync first" % " or ".join(names)}
+    return {"ok": True}
+
+
+def sync_reachable(uids, why="before a change on this device only"):
+    """Sync with every reachable partner that holds one of these units (remove_here's first step)."""
+    for p in sorted({p for uid in uids for p, _ in agreed(uid)}):
+        if _reachable(p) and not calls_only(p):
+            try:
+                sync_with(p, why=why)
+            except Exception as e:                  # noqa: BLE001 -- the last sync's word is enough
+                print("!! sync: %s: %s" % (why, e), flush=True)
+
+
+def change_quietly(uids, do):
+    """Run `do()`, which deletes or rewrites the files of `uids`, and record each unit as it is then with the vector it
+    had (synclog.settle_quietly): the partners keep their versions and are told nothing; a unit no partner ever had
+    is recorded as an ordinary change.  Under each unit's sync lock and the log's, so no flush or pull sees the
+    files half-way."""
+    uids = sorted(set(uids))
+    shared = {uid for uid in uids if agreed(uid)}
+    with contextlib.ExitStack() as stack:
+        for uid in uids:
+            stack.enter_context(synclock.sync_write(uid))
+        with synclog._LOCK:
+            do()
+            for uid in uids:
+                if uid in shared:
+                    synclog.settle_quietly(uid)
+                else:
+                    synclog.refresh(uid)
 
 
 # ------------------------------------------------------------------ remove from this device (a0.7.1, 4A)

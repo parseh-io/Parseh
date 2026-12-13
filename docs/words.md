@@ -320,9 +320,12 @@ sent(id INTEGER PRIMARY KEY, key TEXT, trans TEXT /* '' = unsorted */, source IN
                  wiktionary:<headword>:<sense>:<n> | chunk:<book or video>:<chunk> | text:<sha1 of src+tab+dst, 12 hex> |
                  solo:<number> (a sentence with no translation; lane E's collections their own kind) */,
      origin TEXT /* JSON: what the origin sheet says, see wordgen */,
-     others TEXT /* JSON: the folded word keys of the sentence's other words */,
+     others TEXT /* JSON: the folded word keys of the sentence's other words; a0.8.4 (rules 4): a compound
+                    standing in it is one key, "سفارش دادن", never its pieces */,
      help TEXT /* '' or JSON [{key, at, len, gloss}]: the sentence's words harder than the word's band,
-                  where they stand in src (characters) and the meaning the study page shows on a tap */)
+                  where they stand in src (characters) and the meaning the study page shows on a tap;
+                  a0.8.4 (rules 4): `gloss` is the meaning THIS sentence gives the word, and a help that is a
+                  compound also has `pieces` [[at, len], ...]: see "A compound in a sentence" below */)
 pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names */, flags INTEGER,
      spelled INTEGER /* 1: the keyword met is the word as written, no fold of accents or hamza */,
      fits INTEGER /* 1: the pictogram's ARASAAC type fits the word's part of speech */,
@@ -339,6 +342,14 @@ reading(src_h INTEGER /* a sentence of the pack: wordgen.sentence_hash(src), 64 
         sound TEXT /* the analyzer's reading of it at assembly, '' where none */)
                              -- index reading_ix; a0.8.3, rules 3 (no format raise): a Persian or Arabic pack
                              -- only; see "The transliteration line reads more words" below
+compound(sent INTEGER /* sent.id */, key TEXT /* the compound's word key: word.key, "سفارش دادن" */,
+         nth INTEGER /* which of its finds in this sentence, 0 for the first (a sentence may hold one twice) */,
+         at INTEGER, len INTEGER /* one piece of it in src, characters */)
+                             -- index compound_ix ON (sent); a0.8.4, rules 4 (no format raise): every compound
+                             -- of the pack standing in the sentence, a row per piece; see "A compound in a
+                             -- sentence" below
+   -- meta gains `bridge` and `check` (a0.8.4, rules 4; JSON; absent in a pack built before): see "A pair without
+   -- English: English's material" and "The pack checks itself" below
 ```
 
 `alt` holds **every known human translation** the full sentence (form 4) accepts (the specification's table:
@@ -2391,6 +2402,181 @@ its six failed on 39960c32), `tests/words_compound.mjs` (the study page driven: 
 taps, the two fields, the copy, the bank's one gap; Chromium on a computer and a phone, WebKit on a phone and a
 tablet; failed on 39960c32).
 
+### A compound in a sentence (a0.8.4, rules 4; `TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md` D)
+
+One rule for every language: **a compound is one word wherever it stands**, not only on its own card (above). Here
+is the contract the builder writes and the pages read; how the builder finds them is "Compounds found in every
+sentence" below.
+
+- **`compound`**, a table of its own, additive as `span` and `reading` were: for each sentence (`sent.id`), every
+  compound that is a word of the pack (`word.key`, a key with a space, or a separable verb's one-word key) standing in
+  that sentence, **a row per piece**: `(sent, key, nth, at, len)`, `at`/`len` in `src` as `span`'s, `nth` 0 for the
+  first find of that compound in the sentence and 1, 2 … for another. The card's own word is listed too where it is
+  a compound (its pieces are also its `span`). A pack without the table (built before a0.8.4) reads as before: the
+  pieces are words of their own.
+- **`sent.others` names the compound, never its pieces**: `["آن","چیزی","نیست","من","سفارش دادن"]`. A sentence is
+  readable for the curriculum only once its compound is known.
+- **No card asks a piece of a compound standing in its sentence.** A sentence holding سفارش دادم is no sentence of
+  دادن's or سفارش's card: the piece's card takes another sentence. (Where the translation and the alignment carry
+  none of the compound's meanings, the pieces are words of their own in that sentence, and the sentence has no
+  `compound` row for it.)
+- **The harder word is never a piece.** When the word a sentence glosses on a tap (`help`) stands inside a
+  compound, the help is the compound: `{"key": "سفارش دادن", "at", "len", "gloss": "ordinare", "pieces": [[at, len],
+  [at, len]]}`. `at`/`len` are the whole where the pieces stand together and the first piece where they stand apart,
+  as a card's `at`/`len` are; `pieces` lists every piece, the first included, in order. A help with no `pieces` is
+  one word, as before.
+- **A help's `gloss` is the meaning its sentence gives** (E3): the word's sense whose translation the sentence's
+  translation carries, as the alignment chooses it; where no sense names the aligned words, those words as the
+  translation writes them. A harder word whose sentence gives it no meaning takes no help there (and a pair kept only
+  for that help is not kept, as before).
+- **On the page** (lane 2, the pages): every piece of a help that is a compound is marked; after the answer a tap on
+  any piece of a compound in the sentence (a `compound` row) opens the compound's entry, its pieces marked, as on its
+  own card (`/words/api/look` with the compound's `key`); before the answer a piece of the card's own compound is
+  the word asked, as now.
+
+### A pair without English: English's material (a0.8.4, rules 4; the brief's A, the owner's rule of 2026-12-13)
+
+The builder's side of the contract. A pair in which neither side is English (fa-it, it-fa, ja-it, de-fa, ar.egy-it)
+is built with English's material when it is on the computer: the sentences of xx-en and en-yy and the English
+dictionary's translation tables. What fetches them, and what the pack card says, is the pages lane's (`_build_work`).
+
+- **`wordpack.bridge_pieces(code, gloss)`**: `[]` for a pair with English on a side; else, in the order a build gets
+  them, `[{"id": "sentences:fa-en", "piece": "sentences", "pair": ["fa", "en"], "path": corpus/fa-en.db},
+  {"id": "sentences:en-it", "piece": "sentences", "pair": ["en", "it"], "path": corpus/en-it.db},
+  {"id": "dictionary:en", "piece": "dictionary", "lang": "en", "path": dict/en.db}]`. A variety's half is its own
+  corpus (`ar.egy-en`).
+- **`wordpack.build(code, gloss, ..., missing={id: why})`**: the pieces the caller could not get, with why in the
+  learner's words ("no network", "too little disk: 3.9 GB needed"). A piece with no file and no reason given is
+  "not on this computer".
+- **meta `bridge`** (JSON; absent in a pack with English on a side and in a pack built before a0.8.4):
+  `{"sentences:fa-en": {"built": "2026-12-07", "pairs": 92663}, "sentences:en-it": {"built": "2026-12-07",
+  "pairs": 110000}, "dictionary:en": {"built": "2026-12-07"}}`; a piece built without is `{"missing": "<why>"}`.
+  `built` is the piece's own meta `built` (its date); `pairs` the sentence pairs the build trained on from it.
+- **`wordpack.bridge_behind(meta)`**: the ids of the pieces the pack was built without (`missing`) whose file is here
+  now: the pack is behind, and the page offers "Build it again". A piece fetched again (a newer `built` than the
+  pack's) does not make it behind.
+- **meta `has`**: `aligned` the training pairs (every translated pair together, `ALIGN_MIN_PAIRS`), `aligned_through`
+  "en" where the pair was aligned through English, else absent; `translation_tables` "bridged" where English's tables
+  named the senses (C).
+
+**The pages' side** (`lib/wordbridge.py`; lane `pages`):
+
+- **Always.** Every pair in which neither side is English (`wordbridge.needs`): no tick box, no threshold on its
+  direct pairs, so a richly linked pair (es-pt) gets it too. The packs of xx-en and en-yy are not built.
+- **`wordbridge.plan(code, gloss)`**, for the pack card (wordspage `state`, beside `dict_plan` and `pack_plan`):
+  each piece of `bridge_pieces` with its name, `have`, its credits (Tatoeba, CC BY 2.0 FR, and each outside
+  collection that pair has ticked with its own licence; Wiktionary via kaikki.org, CC BY-SA 4.0) and its
+  `download`/`kept`/`peak` from the getters' own plans with `probe=False` (getcorpus.MEASURED and its collections,
+  getdict.MEASURED): **a page looked at sends no request**. `get` lists the ids a build fetches, in order; the totals
+  are theirs (the peak is the dictionary's on top of what the corpora before it keep). `get` empty: the card says
+  nothing extra. `wordbridge.said(plan)` is the card's words and the button's total (`· 3.90 GB` for fa-it on a
+  computer with nothing: 255 MB + 213 MB + 3.43 GB to download, 875 MB kept).
+- **A variety's half not offered** (`getcorpus.offered`: ar.gulf has 81 pairs with English) is `skipped` with why,
+  said once on the card, and goes to `missing` with that why; F2's line offers no action for it.
+- **`wordbridge.fetch(...)`**, first in `_build_work`, before the thin pair's dictionary and frequency list: each
+  missing piece in order, the sentences first (`getcorpus.build(xx, "en")` with `collections=None`, the person's
+  choice on that pair's page) and the dictionary last (`getdict.build("en")`), on the build's bar, with its Stop
+  (`download.Cancelled` goes up; what came is kept) and its Wi-Fi hold for a resumed build. A piece whose peak is
+  more than the disk has is not started ("too little disk: 3.87 GB needed"); a getter that fails is "no network"
+  where it could not download, and **after a "no network" the next pieces are not tried** (offline is silence: each
+  would wait out its own timeout) and are missing for the same reason. -> `{"fetched", "missing"}`; `missing` goes
+  to `wordpack.build(missing=...)` and the task's result, so the pair's page says it once.
+- **Behind:** `wordbridge.behind(code, gloss)` is `wordpack.bridge_behind` on the pack's meta: a piece built
+  without and here now. A piece fetched again does not make a pack behind.
+- **Get the sentences** of such a pair says under its button `wordbridge.corpus_note`: "Building the practice pack
+  will also get English's material: …, 3.90 GB to download."
+- **Settings → Reading help** (the computer's `lib/lookuppage.py` and the app's `lib/appsettings.js`): `/lookup/api/
+  status` carries `pack_uses` (`wordbridge.uses()`: `{"corpus:fa-en" | "dict:en": ["Persian glossed in Italian",
+  …]}`, every pack here without English, `{}` on a device), and Remove adds "The practice pack of Persian glossed in
+  Italian is built with it; its next build gets it again."
+- **A device builds nothing**, so it never fetches any of this, and its card says none of it.
+
+### The pack checks itself (a0.8.4, rules 4; the brief's F)
+
+At the end of every build the pack measures itself, into meta `check` (JSON; absent before a0.8.4) and the build's
+log:
+
+```
+{"meanings": {"words": 875, "function": 509, "examples": ["non", "il"]},
+     -- words with a meaning; those whose first meaning is a function word of the gloss language that no dictionary or
+     -- table names for the word; the commonest such words, most words first (at most three)
+ "helps": {"helps": 1204, "unsaid": 3},
+     -- helps, and those whose meaning is not in their sentence's translation
+ "aligned": 8030, "through_english": true,
+     -- the training pairs (0: not aligned), and whether the pair was aligned through English
+ "compounds": {"found": 120, "kept": 44, "sentences": 310},
+     -- the compounds found in the sentences, those that are words of the pack, the sentences whose word list names one
+ "piece_cards": 0,
+     -- cards whose own word stands inside a compound in their sentence
+ "over": ["meanings"]}
+     -- the measures over their limit (wordpack.CHECK_LIMITS: meanings 0.05, helps 0.05)
+```
+
+The pack card's line (lane 2, F2; `wordbridge.check_line(meta)` -> `{"line", "action"}` or None) reads `over` and
+the numbers, nothing when `over` is empty:
+- meanings: "509 of 875 meanings are words like "non" or "il"" (the first two `examples`; "function words" with
+  none); helps: "300 of 1,204 helps show a meaning their sentence does not give"; both joined by "; ".
+- the action, only where the pack's `bridge` names a missing piece that building again could bring: "; it was built
+  without English's sentences: Build it again once online" (every why "no network"), "… once there is room" (every
+  why the disk), "… Build it again" (the piece is here now, or another why), `action` "rebuild". A half never
+  offered (a variety) gives no action. With nothing to do, the numbers alone.
+
+### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
+
+How the builder writes the three sections above (`lib/wordpack.py`; every rule on its own constant).
+
+- **Which compounds (D1, `cpd_build`).** The dictionary's expressions (`expression_list`: multi-word headwords and
+  the separable verbs) that are words of the pack, indexed by their first piece. A sentence's words (`sent_toks`)
+  are matched longest first, the pieces together preferred to the pieces apart (`MULTI_GAP` words between them at
+  most, a separable verb's particle after its verb), no word in two finds (`cpd_finds`). Every spaced language reads
+  the same way; an unspaced one has its compounds as one token already.
+- **Is it there? (`cpd_carried`)** A find is the compound only where the sentence carries it: a sentence nobody
+  translated where its pieces stand together; a translated one where the translation holds a word naming one of the
+  compound's meanings (its dictionary gloss, or English's tables for a pair without English: `cpd_named`), a form of
+  it counting (`kin`: the first `KIN_SHARE` 0.6 of the shorter word's letters, four at least: rinunciare and
+  rinuncerà); where nothing names its meanings, where the alignment links the compound to a content word. Elsewhere
+  the pieces are words of their own in that sentence (*he gave the order* is دادن and سفارش).
+- **The compound's own sentences (D2).** `multis` looks for each expression in the pivoted pairs too
+  (`pivot_finds`), and `pivoted` gives a compound pivot sentences as a single word gets them, so a compound of a thin
+  pair (fa-it: 271 direct pairs) has sentences. A compound word is created where its pool or its pivots hold it.
+- **No card of a piece (D3, `piece_here`).** A word's card does not take a sentence where every occurrence of the word
+  is inside a carried compound ("inside an expression" in `has.left_to_meaning`); its solo sentences likewise.
+- **The table and the word list (D6, `compounds_pass`).** At the end of the build every sentence is read again: a
+  `compound` row per piece of each carried compound that is a word of the pack, `others` with the compound's key in
+  place of its pieces, and a help that stood on a piece becomes the compound's (`at`/`len`/`pieces`).
+- **The help's meaning (E3, `help_meaning`, RULE_HELP_FROM_SENTENCE).** The word's senses, its dictionary gloss's
+  first, then its translations (the dictionary's first, most sentences first): the first whose word the alignment
+  links to the help in this sentence (a form of it counting, `kin`), else the linked words as the translation writes
+  them; without links, the first sense the translation holds; else none, and the help is not given.
+
+**Through English (B, RULE_ALIGN_THROUGH_ENGLISH).** A pair without English whose xx-en and en-yy are here
+(`bridge_pieces`) trains two English models in `bridge_pass` -- xx→en on the pivots' first legs, the direct pairs'
+English found by Tatoeba's numbers (`en_by_src`, `en_by_dst`) and `BRIDGE_PER_WORD` (24) pairs of each pack word;
+en→yy on the pivots' second legs and the pairs of the English words met -- `BRIDGE_PAIRS` (110 000) each at most,
+English's function words left out of the middle sentence (`mid_keys`), each seeded by English's tables
+(`bridge_table_seeds`: سفارش دادن to order, order to ordinare). A sentence pair with an English sentence between its
+sides (a pivot through English, a direct pair found by number) is aligned leg by leg, a link kept where the two
+chain (`wordalign.Bridge.chain`); any other by the pair's own model, trained on its direct pairs and its pivots
+(`TRAIN_PIVOTS` 50 000, RULE_ALIGN_PIVOTS: both count against `ALIGN_MIN_PAIRS`) and seeded through English
+(`Bridge.seed`, the composed table) and by English's tables (C4). A compound is one token in both models.
+
+**English's tables name the senses (C, RULE_TABLES_BRIDGED).** For a pair without English whose dictionary does not
+gloss in the gloss language, two words in one table of an English entry translate each other (`bridged_senses_of`):
+سفارش is ordine, ordinazione; دادن dare; سفارش دادن ordinare. They are the word's senses (`has.translation_tables`
+"bridged", `has.senses_by` "tables+corpus"), named as a dictionary's senses are; the sentences add what they
+plainly agree on.
+
+**The gloss language's function words (E1, RULE_FUNCTION_WORDS_WIDE).** They are counted on the largest corpus here
+that holds the gloss language (`FUNCTION_SAMPLE` 60 000 of its sentences), where it is larger than the pair's own:
+fa-it's Italian on en-it. Else on the pair's own sentences where they reach `STOP_MIN_CORPUS`; else `_GLUE` (the
+prepositions and articles; not the frequency list, whose commonest words are pronouns and verbs a small pair's
+sentences rightly give: English "he" is Persian او). `has.function_words` names the source ("en-it", "corpus",
+"glue").
+The pair's own index counts its pivots' sentences too. **No meaning is a function word (E2, RULE_FUNCTION_NAMED)**
+unless the dictionary or English's tables name it (`dict_sense` ≥ 0) or it is a phrase; a word that is a function
+word itself (its part of speech a pronoun, preposition, conjunction, determiner, particle, adverb or interjection:
+English "he" is Persian او) keeps what its sentences say.
+
 ### A level inside a topic; a book's or a video's sentences as the questions (a0.8.1, lane F: workstream 10)
 
 - **The filter.** `wordspage._filter_of` reads `levels` as a range ("2-3", as before), the levels ticked ("1,3") or a
@@ -2686,6 +2872,166 @@ empties the select. Opened: **Find a topic**, which narrows the rows as one type
 a video's title included), case and accents folded (`topicFold`: NFD less the marks, Arabic's vowel marks and the
 half-space, ı = i, Arabic and Persian kaf and yeh as one); "No topic matches “…”." when none does; Esc empties the box.
 The list scrolls inside itself (24 em, 26 em on a phone). The smaller topics stay a line under the list, as before.
+
+## Your words, forgetting a word, resetting a pair (a0.8.4)
+
+The owner asked for a reset of a pair, and for a list of the words learned, how far each is learned and when it
+comes back, with a search bar and a reset for one word, worked out for the computer and the app alike (brief
+`TODOs/PROMPT-a0.8.4-words-reset-and-word-list.md`). As built: `lib/wordstore.py` (the files), `lib/wordlist.py`
+(the doors and the page), `lib/wordlist.js` and `lib/wordlist.css` (the page's two layouts and the sheets),
+`lib/syncexchange.py` and `lib/synclog.py` ("on this device only").
+
+### The list
+
+- **Where.** `/words/<pair>/list`, reached from the pair's page by **Your words (N)** (a line of its own under the
+  title, drawn into `[data-wl-mine]` by `wordlist.js`: the pair's page is otherwise `words.js`'s).
+- **What it lists**, one row a word (`wordstore.word_list`): the words studied (a schedule file with an answer),
+  the words added by hand and waiting, and the words below the placement marker with no schedule (**known**). A
+  file that holds only a choice of form 1 (`_choice_only`) is not a word met. A word split into senses is one row
+  that names its senses. A row: `key`, `file` (the word page's address), `head`, `sound`, `meanings` (as the
+  exercises show them: no meaning `trans_ok` hides), `kind` (`studied` | `added` | `known`), `stage` (`new`,
+  `learning`, `young`, `mature` -- review under or over `wordgen.MATURE_DAYS` -- or `known`; the least advanced of
+  its active units), `step` (the type of its last answer, `FORM_SAID`: the step of the ladder it reached), `due`,
+  `due_in` (days from today, the door's own day), `last` (the last answer), `level`, `rank`, `answers`, `senses`,
+  `units`.
+- **The sound** is the word's reading or transliteration from the dictionary (`wordgen.reading_of`), for a
+  language whose line has one (`reading`, or a transliteration it requires), asked once per word and kept in
+  memory; a device without a dictionary has none, and the column is left out where the language has no line.
+- **The search** (`q`) matches a part of the word as written, its key, its sound, or any of its meanings, as the
+  person types. Both sides are folded by `wordstore.search_fold`: the door's spelling fold (`wordgen.spelling_fold`:
+  case, the language's marks, the hamza's seats, ة, ى, the nukta, ı, the accents of the accented languages, the
+  keyboards' letters), then for every language the marks on a Latin, Greek or Cyrillic letter, and the letters a
+  Persian or an Arabic keyboard writes differently (ي ى ی, ك ک, ة ه ۀ, the alef's seats, the tatweel, the
+  zero-width joiners). `città` is found by `CITTA`, `کتاب` by `كتاب`, `كِتَاب` by `کتاب`, `مدرسة` by `مدرسه`,
+  `ingenuo` by its meaning `naive`.
+- **Filters and order**: `stage` (one or several), `level` (the pack's levels), `topic` (the pair's page's topics,
+  and "Added by me"), and `order`: `due` (the words added and waiting first, then by the due, the known ones last),
+  `alpha`, `last` (the newest answer first). `counts` are the whole list's, before the search.
+- **Pages of rows.** The server answers `LIST_PAGE` (50) rows at a time, at most `LIST_PAGE_MAX` (200), with the
+  `total` the search matched: a search over 3,000 words, its schedules read for the first time, took 0.4 s here
+  (`tests/test_words_list.py`). The words' sounds are asked of the dictionary in the background once the list
+  opens (`_warm_sounds`): a real Persian pack of 410 words made the first search wait 1.3 s without it, 0.09 s with it.
+- **Offline on a device**: the device's own server answers from its own schedules and pack.
+
+### The two layouts (`#wl-root[data-wl-layout]`)
+
+- **Computer** (`table`): the search bar and the filters in one row above a table -- Word, Sound (where the language
+  has a line), Meaning, How far, Comes back, Last answer, and the row's button (**Forget…**, or **Study it** for a
+  known word). Word, Comes back and Last answer sort it (`aria-sort` said). A narrow window gets the rows.
+- **Phone and the app** (`rows`; `html[data-mode=mobile]`, `html[data-app]` or a window under 640 px): one row a word
+  in two lines -- the word, its sound and its meaning; how far and when it comes back. A right-to-left word is set
+  right, its meaning at its left. The row is a link to the word's own page, where its actions are. The filters are
+  a sheet behind **Filters (n)**; the next rows come by themselves at the foot (and by **Show more**).
+- **Both**: the search bar is sticky at the top, below the phone's own bar while that shows (`--wl-top`); `/` puts
+  the focus in it; Escape empties it; every row's link is reached by Tab and named to a screen reader ("cane, dog:
+  young · Type the missing word, comes back in 3 days, last answered yesterday"). Every sheet closes with Escape,
+  its backdrop, its ×, and the Android app's back (`ParsehPage.pushBack`).
+
+### Forgetting a word
+
+- **Forget this word** on the word's page (and **Forget this sense** beside a sense of its own), **Forget…** on the
+  computer's row. `wordstore.forget` deletes the word's schedule files (every sense, or the one unit), so the word
+  is new again. The sheet says what goes (its answers and its schedule) and that it can be brought back on this
+  device for `UNDO_DAYS` days; with a partner it offers **Forget on every device** and **Forget on this device
+  only** (below), the second greyed with the reason when it cannot be done.
+- **A word the placement test counted as known** has no schedule to forget: its row and its page offer **Study it**,
+  which adds it by hand with its first meaning (`add_confirm`, `own: false`): first in the next session, in "Added
+  by me".
+
+### Resetting the pair
+
+- **Reset this pair…** in the pair's settings (`ParsehWordList.resetSheet(code, gloss)`, which `words.js` calls).
+  `wordstore.reset`: every schedule goes, a word added by hand goes back to waiting (its `added`, head and choice
+  of form 1 kept, its answers gone), and the placement marker goes, so the pair starts from the beginning, the
+  placement test included. Kept: the practice pack, the pair's other settings, the sentences flagged as bad, a
+  word's choice of form 1, the words added and still waiting.
+- The sheet says it in numbers first (`reset_plan`: "Forget 313 words you have studied; 17 words added by hand go
+  back to waiting; the placement test is offered again, and the 10 words it counted as known are new again"; `known`
+  counts them), then asks a second press ("Yes, reset on every device"),
+  and with a partner offers the two choices.
+- On every device, `pair.json` keeps a mark `reset: {id, at, until, by}` (`by` this device's name), so another
+  device's pair's page says "Reset on <device> on 13 Dec; it can be undone there" until the copy expires.
+
+### Bringing back (the owner's answer of 2026-12-13: "Yes, undoable")
+
+- **A copy, kept for a while.** A reset or a forgetting first writes what it deletes (the schedule files as they
+  were, and for a reset the placement marker) into `words/<pair>/undo/<id>.json` -- written before anything is
+  deleted -- on the device where it was done. Sync never carries it (anything else in a pair's folder is no
+  unit). `UNDO_DAYS` = 30: a copy past its `until` is thrown away by itself the next time the pair's copies are
+  read. Removing the pair's folder takes its copies with it.
+- **Where.** A reset leaves **Reset on 13 Dec: Bring back 330 words** on the pair's page until its copy expires;
+  forgotten words are listed under **Forgotten recently** at the foot of Your words, each with **Bring it back**.
+- **A word studied since wins.** `bring_back` leaves a word that has a schedule with an answer now (studied again
+  here, or through sync) as it is, and says how many were left so; the placement marker comes back unless a
+  placement test was taken since. The copy is then thrown away.
+- **Across sync**, see docs/sync.md "The Words door": the files brought back are ordinary changes, ahead of the
+  deletions that went out, so every partner takes them back.
+
+### On this device only
+
+With a partner, "on this device only" forgets (or resets) here while the partners keep their versions
+(`syncexchange.change_quietly`, docs/sync.md "On this device only, for a word"). Offered only where every partner
+that holds those words agreed with them as they are here (`quiet_ok`); otherwise the box syncs first with a partner
+that answers and says what is true then ("a change made here has not reached Laptop yet: sync first"). A reset on
+this device only leaves `pair.json` untouched (it would travel) and hides the placement marker here instead:
+`words/<pair>/here.json` `reset_at` (never a unit) makes `wordstore.placement_rank` count no marker set before it;
+a placement test taken since counts. The word comes back here when it is studied on a partner; studied again here,
+this device's new start travels as any change does.
+
+### The API
+
+```
+word_list(code, gloss, q, stage, level, topic, order, offset, limit, now) -> {"rows", "total", "counts", "forgotten", "sound_line", ...}
+search_fold(text, code)
+forget_plan(code, gloss, key, unit) / forget(code, gloss, key, unit, now, quiet)
+reset_plan(code, gloss) / reset(code, gloss, now, quiet, by)
+bring_back(code, gloss, copy_id, now) -> {"kind", "back", "left", "placement"}
+forgotten(code, gloss, now), resets(code, gloss, now) -> {"here", "elsewhere"}
+placement_rank(code, gloss)
+GET  /words/api/list | mine | forget-plan | reset-plan       POST /words/api/forget | reset | bring-back | study-it
+```
+
+## Sets of your own (a0.8.4)
+
+The owner asked for sets of his own, filled with Add a word and studied as a topic (brief
+`TODOs/PROMPT-a0.8.4-words-own-sets.md`). His two answers: a word put in a set comes first **"Only when I study the
+set"**, and words are put in from **the Words door only** (Add a word's chooser, the word's page, Your words). As
+built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/wordlist.py` (the doors),
+`lib/wordlist.js` and `lib/wordlist.css` (the pair's page's card, the word page's line, the sheets), the sync's
+`lib/syncunits.py`, `lib/syncrules.py`, `lib/syncexchange.py`.
+
+- **A set.** A name (60 characters at most, one name a pair, case ignored) and words in the order they were put
+  in, per pair: `words/<pair>/sets/<id>.json` `{name, made}` and one file a word,
+  `words/<pair>/sets/<id>/<file>.json` `{key, head, at, meaning?, own?}` (the file is the key percent-encoded, as a
+  schedule's). The id is eight hex digits. Never in the practice pack: a set survives a rebuild, and a word the
+  rebuilt pack no longer has stays in the set.
+- **What a set holds.** Pack words, words already studied, and words of one's own typed with their meaning. A pack
+  word or a studied word gets only its line in the set: its schedule, if any, is not touched. A word the pack does
+  not have gets a schedule as Add a word writes one, marked `added.set = <id>`: it **waits in the set**, not in the
+  session. Such a word is not counted as waiting (the hub's count, "Added by me"), and is not first in an ordinary
+  session; its first answer outside the set is not counted against the day's new words either.
+- **A set is a topic.** `wordstore.topics` lists each set right after "Added by me", with `own_set: true` and its
+  name; no `TOPIC_MIN`. Its filter is `{"topic": "set:<id>"}` (the Topics card's Study, "Study these", the pair's
+  page's Study, `/words/<pair>/study?topic=set:<id>`). In a set's session the new words come **in the order put
+  in** (the curriculum is not asked), the typed words waiting in it among them, the placement marker aside (a word
+  counted as known is one to learn there). Day limits hold. Outside its sessions a set's word is an ordinary word.
+- **Your words.** A row carries `sets` (the names of the sets it is in); a set's word not studied yet is
+  `kind: "set"`, said "in Colours, not studied yet" and, for when it comes back, "with the set"; counted as such (`counts.set`).
+  `?topic=set:<id>` lists a set's words only (the pair's page's **See its words** opens the list so); the Topic
+  filter names a set "Colours (your set)". A row's **Add to a set…** on a computer; on a phone, on the word's page.
+- **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set with its counts and
+  **Study**, **See its words**, **Rename…**, **Delete…**, and **New set…**.
+- **A word's page.** "Your sets": the sets the word is in, each with **Remove from this set**, and **Add to a set…**
+  (a sheet with the sets and "New set…"). Taking out a typed word that waited only in that set and was never
+  answered deletes its schedule too: nothing of it was learned.
+- **Deleting a set** takes away the grouping only: every schedule stays; a typed word that waited in it loses the
+  mark and waits for the next session as any word added by hand. No undo (the brief's default). With a partner the
+  sheet offers **on every device** and **on this device only**, as forgetting a word does (docs/sync.md).
+- **The doors** (`lib/wordlist.py`): `GET /words/api/sets` (`?key` also the sets that word is in, `?id` the set's
+  words), `GET /words/api/set-plan?id`, `POST set-make {name}`, `set-rename {id, name}`, `set-delete {id, where}`,
+  `set-put {id, word, meaning?, sentence?, own?}`, `set-remove {id, key}`. `GET /words/api/mine` carries `sets`.
+- **Tests.** `tests/test_words_sets.py` (the store), `tests/test_sync_words_sets.py` (two installs),
+  `tests/words_sets.mjs` (the pages, a computer and a phone).
 
 ## Sync
 

@@ -58,8 +58,11 @@ class Root(unittest.TestCase):
 
 class OldRulesSaySo(Root):
     def test_the_rules_lacked_are_named_one_clause_each(self):
-        self.assertEqual(wordpack.PACK_RULES, 3)
-        self.assertEqual(wordpack.rules_lacked({"rules": "3"}), "")
+        self.assertEqual(wordpack.PACK_RULES, 4)
+        self.assertEqual(wordpack.rules_lacked({"rules": "4"}), "")
+        # a0.8.4 (rules 4): a pack of a0.8.3's rules is behind once, for the one reason
+        self.assertEqual(wordpack.rules_lacked({"rules": "3"}), "it was built before Parseh took each meaning from "
+                         "its sentence and read compound verbs as one word")
         self.assertIn("meanings that only the sentences show", wordpack.rules_lacked({"rules": "2"}))
         self.assertNotIn("a0.8.3 rules", wordpack.rules_lacked({"rules": "2"}))
         one = wordpack.rules_lacked({"rules": "1"})

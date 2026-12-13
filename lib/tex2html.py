@@ -1226,6 +1226,9 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 #chside .sput button:hover{color:var(--accent);border-color:var(--accent)}
 #chside .sput button.sgap{border-style:dashed}
 #chside .snone{color:var(--faint);font-style:italic;font-size:12.5px}
+/* a machine's reading that failed: the translator's own reason, then where to act on it (a0.8.4) */
+.mtfail .mtnext{display:block;margin-top:4px}
+.mtfail a[data-mt-settings]{color:var(--accent,inherit);text-decoration:underline;font-style:normal}
 #chside .shere{color:var(--accent);font-weight:600}
 #chside .sllmctl{display:grid;gap:6px}
 #chside .sllmctl textarea{box-sizing:border-box;width:100%;min-height:64px;resize:vertical;
@@ -4815,8 +4818,9 @@ function defsRead(box, sel, after, onRead) {
     if (after) after();
   }).catch(err => {
     if (!box.isConnected) return;
-    for (const t of box.querySelectorAll('.dtr.dwaiting'))
-      t.textContent = (err && err.message) || 'the model could not be run';
+    // the translator's own reason, where it gave one (a0.8.4: lib/mt.js failure)
+    const why = mtWhy(err);
+    for (const t of box.querySelectorAll('.dtr.dwaiting')) t.textContent = why;
     if (after) after();
   });
 }
@@ -5203,9 +5207,30 @@ function mtInto(box, n, text, words) {
     refitCloud(wrap);
   }).catch(err => {
     if (!wrap.isConnected) return;
-    w.textContent = (err && err.message) || 'the model could not be run';
+    // the translator's own reason and, where it refused for memory, the way to another translator (a0.8.4)
+    w.replaceWith(mtFailed(err, 'dwait', () => refitCloud(wrap)));
     refitCloud(wrap);
   });
+}
+/* A MACHINE'S READING THAT FAILED, SAID (a0.8.4): the translator's own sentence -- the memory rule's names what
+   it needs and what is free -- and, where it refused for memory, a smaller translator for the pair and the link
+   to the pair's translators in Settings -> Reading help (lib/mt.js failure, the one place every page says it).
+   The fixed sentence is the fallback only where no reason came back. */
+function mtWhy(err) {
+  const t = String((err && err.message) || '').replace(/^the translator failed:\s*/, '');
+  return t || 'the model could not be run';
+}
+function mtFailed(err, cls, after) {
+  if (typeof ParsehMT === 'undefined' || !ParsehMT.failNode) {
+    const d = document.createElement('div');
+    d.className = cls;
+    d.textContent = mtWhy(err);
+    return d;
+  }
+  const d = ParsehMT.failNode(err, LANG.code, GLOSS.code, cls + ' mtfail');
+  if (after && window.MutationObserver)
+    new MutationObserver(() => after()).observe(d, {childList: true});
+  return d;
 }
 
 function mtShow(wrap, out, probe, words, whole) {
@@ -9676,9 +9701,12 @@ function sideFill(n) {
       if (!live()) return;
       const whole = got[0] || '', probe = want.length > 1 ? (got[1] || '') : '';
       sideTranslation(mt, whole, probe, (j && j.words) || [], text, want[0]);
-    }).catch(() => {
+    }).catch(err => {
       if (!live()) return;
-      mt.innerHTML = '<div class="snone">the model could not be run</div>';
+      // the translator's own reason, not a fixed sentence (a0.8.4: NLLB refused for memory on the owner's laptop
+      // and this said only "the model could not be run")
+      mt.textContent = '';
+      mt.appendChild(mtFailed(err, 'snone'));
     });
   }
 }

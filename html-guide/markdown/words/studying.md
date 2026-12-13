@@ -24,6 +24,26 @@ learning, added by you, new.
 When nothing is left, the page says **Nothing more to study now**, and when
 the next word is due.
 
+## Sets of your own {#sets}
+
+A set is a topic you fill yourself: a name, such as Colours, and the words
+you put in it, in that order. **Your sets**, on the pair's page under Your
+words, lists them; **New set…** makes one.
+
+- **Putting a word in.** From **+ Add a word** (its chooser **Put it in a
+  set**), from a word's page (**Add to a set…**), or from a row of Your words.
+  A word you type with its meaning can go in a set too.
+- **When it comes.** A word put in a set comes when you study the set, not
+  first in your next session: the sheet says "It comes when you study
+  Colours". In your other sessions it is an ordinary word.
+- **Studying a set.** **Study** beside the set, or the set on the Topics
+  card and in **Study these**. Its new words come in the order you put them
+  in; the day's limits hold.
+- **Taking out, renaming, deleting.** **Remove from this set** on the word's
+  page; **Rename…** and **Delete…** beside the set. Deleting a set takes away
+  the grouping only: every word stays as you learned it. With another device,
+  you choose to delete it on every device or on this device only.
+
 ## The kinds of exercise
 
 The door draws its exercises with the studio's own: the same blanks,
@@ -129,6 +149,12 @@ under *dormire*); a word of a Japanese or Chinese sentence is found inside
 it. **Add to my words…** in the cloud opens [Adding a word](adding-a-word.md)
 on that word. A tap elsewhere, or Esc, closes it. A tap is never an answer,
 a hint or a mistake.
+
+**A word of several pieces is one word wherever it stands**: a Persian
+compound verb (*سفارش دادم*), a German separable verb, an English phrasal
+verb. When the sentence marks it for its meaning, every piece is marked
+and the meaning is the one this sentence gives it, and after the answer a
+tap on any piece opens the whole word.
 
 Nothing opens that would give the answer away. Before you answer:
 

@@ -206,3 +206,77 @@ class Model:
         tpos = [j for j, x in enumerate(ti) if x is not None]
         got = links([fi[i] for i in fpos], [ti[j] for j in tpos], self.fwd, self.bwd, self.nf, self.nt)
         return {(fpos[i], tpos[j]) for i, j in got}
+
+
+# THROUGH A MIDDLE LANGUAGE (a0.8.4, TODOs/PROMPT-a0.8.4-words-alignment-and-compounds.md B2).  A pair with few
+# sentences of its own (Persian-Italian: 271 translated pairs) is aligned through English, which both of its
+# languages have plenty of: a model from -> English and a model English -> to, each trained on its own corpus.  A
+# sentence pair with an English sentence between them is aligned leg by leg, and a link is kept where the two chain
+# (Kumar, Och & Macherey, EMNLP 2007); the pair's own model is seeded with the composed table
+# t(to | from) = sum over English e of t(e | from) t(to | e), pruned to each word's likeliest few.
+SEED_TOP = 3            # the composed seed: a word's likeliest words of the other language ...
+SEED_MIN = 0.02         # ... where the composed probability is at least this
+SEED_WIDE = 10          # the English words of a word, and the words of an English word, it is composed over
+
+
+class Bridge:
+    """Two models, `a` from -> middle and `b` middle -> to; their middle words are the same keys."""
+
+    def __init__(self, a, b):
+        self.a, self.b = a, b
+
+    def chain(self, fs, ms, ts):
+        """{(i, k)}: word i of `fs` linked to word k of `ts` through a middle sentence `ms` (keys): i links some
+        middle word j in a's alignment, and j links k in b's."""
+        first = self.a.align(fs, ms)
+        by_mid = {}
+        for j, k in self.b.align(ms, ts):
+            by_mid.setdefault(j, set()).add(k)
+        return {(i, k) for i, j in first for k in by_mid.get(j, ())}
+
+    def seed(self, words, top=SEED_TOP, floor=SEED_MIN, wide=SEED_WIDE):
+        """{from word: set(to words)}: each of `words` with its likeliest words of the other language through the
+        middle (the composed forward table), those at least `floor`, `top` at most."""
+        a, b = self.a, self.b
+        if a.fwd is None or b.fwd is None:
+            return {}
+        want = {}
+        for w in words:
+            i = a.vf.get(w)
+            if i is not None:
+                want[i] = w
+        rows = {}
+        for k, p in a.fwd.items():
+            s = k // a.nt
+            if s in want:
+                rows.setdefault(s, []).append((p, k % a.nt))
+        mid_a = {i: w for w, i in a.vt.ids.items()}
+        need = {}
+        for s, r in rows.items():
+            r.sort(reverse=True)
+            del r[wide:]
+            for _p, e in r:
+                j = b.vf.get(mid_a.get(e))
+                if j is not None:
+                    need[e] = j
+        on = set(need.values())
+        brows = {}
+        for k, p in b.fwd.items():
+            s = k // b.nt
+            if s in on:
+                brows.setdefault(s, []).append((p, k % b.nt))
+        for r in brows.values():
+            r.sort(reverse=True)
+            del r[wide:]
+        to = {i: w for w, i in b.vt.ids.items()}
+        out = {}
+        for s, r in rows.items():
+            acc = {}
+            for p, e in r:
+                j = need.get(e)
+                for q, t in brows.get(j, ()) if j is not None else ():
+                    acc[t] = acc.get(t, 0.0) + p * q
+            best = sorted(((q, to[t]) for t, q in acc.items() if q >= floor), reverse=True)[:top]
+            if best:
+                out[want[s]] = {w for _q, w in best}
+        return out

@@ -155,13 +155,13 @@ def title(uid):
                     return t.strip()
             except (OSError, ValueError, AttributeError):
                 continue
-    if u.kind in ("wordprog", "wordpair", "wordblock"):
-        return _words_title(u.kind, uid.split(":", 1)[1])
+    if u.kind in ("wordprog", "wordpair", "wordblock", "wordset", "wordsetword"):
+        return _words_title(u.kind, uid.split(":", 1)[1], u)
     words = syncunits.KINDS.get(u.kind, ("", u.kind, ""))[1]
     return "%s: %s" % (words[:1].upper() + words[1:], uid.split(":", 1)[1] or u.kind)
 
 
-def _words_title(kind, name):
+def _words_title(kind, name, u=None):
     """A unit of the Words door as the learner knows it: "Words, Italian–English:
     cane (dog)", never a file's percent-encoded name."""
     pair, _, stem = name.partition("/")
@@ -178,6 +178,19 @@ def _words_title(kind, name):
         return "Words, %s: the settings" % pair_words
     if kind == "wordblock":
         return "Words, %s: the sentences flagged as bad" % pair_words
+    if kind in ("wordset", "wordsetword"):
+        # a set of the learner's own (a0.8.4): by its name where this side has it
+        sid, _, stem = stem.partition("/")
+        set_name = ""
+        try:
+            with open(os.path.join(u.where, "sets", sid + ".json"), encoding="utf-8") as fh:
+                set_name = json.load(fh).get("name") or ""
+        except (OSError, ValueError, AttributeError):
+            pass
+        label = "the set %s" % set_name if set_name else "a set of your own"
+        if kind == "wordset":
+            return "Words, %s: %s" % (pair_words, label)
+        pair_words = "%s, %s" % (pair_words, label)
     import re
     raw = re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), stem)
     try:

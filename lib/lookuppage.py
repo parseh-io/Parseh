@@ -236,7 +236,7 @@ def models():
 # what a page is told of each translator for a pair (lib/translators.py rows) -- what changes from pair to pair;
 # what does not is said once per translator (translator_facts).  No reliability lines: the Reading help does not
 # draw them (it compares nothing)
-ROW_KEYS = ("provider", "can", "why_none", "installed", "size", "in_use", "chosen", "keeps_for")
+ROW_KEYS = ("provider", "can", "why_none", "installed", "size", "in_use", "chosen", "keeps_for", "free", "asks")
 FACT_KEYS = ("provider", "name", "source", "licence", "runs", "needs", "shared", "memory", "noncommercial")
 
 
@@ -437,6 +437,16 @@ def word_models():
     return out
 
 
+def pack_uses():
+    """{"corpus:fa-en" | "dict:en": [the practice packs here built with it]} (lib/wordbridge.py uses); {} where it
+    cannot be read: the page removes as before."""
+    try:
+        import wordbridge
+        return wordbridge.uses()
+    except Exception:                                          # noqa: BLE001
+        return {}
+
+
 def view(state=None, jobs=None, queues=None):
     """Everything the page draws, in one answer: the page is drawn from it
     when it opens and redrawn from it every time it asks how things stand
@@ -496,6 +506,10 @@ def view(state=None, jobs=None, queues=None):
             "credits": {k: {"who": v[0], "licence": v[1]} for k, v in who.items()},
             "sizes": sizes(), "jobs": jobs or {}, "queues": queues or {},
             "kept": kept, "free": free,
+            # A0.8.4 (the Words alignment brief's A5): which practice packs here are built with each corpus or
+            # dictionary (English's material of a pair without English); a Remove says so.  None on a device,
+            # which builds nothing
+            "pack_uses": {} if state.get("device") else pack_uses(),
             "where": state.get("where") or "", "device": state.get("device") or "",
             "may": state.get("may") or {}}
 
@@ -871,6 +885,9 @@ SCRIPT = r"""
       // unnamed), never a shared one (one download for every pair: it is a row of the pair picked already) and never
       // counted in the card's "N of M" (it is not what the pair picked can have)
       var ts = translatorRows(L, gl, arrow);
+      // THE PAIR'S TRANSLATORS AS A PLACE A LINK LANDS (a0.8.4): a reader whose translator refused for memory links
+      // here, /settings/reading-help/#translators-fa-en (lib/mt.js failure)
+      if (gl === g && ts.length) ts[0].anchorTr = 'translators-' + L.code + '-' + gl;
       if (gl !== g) {
         ts = ts.filter(function (r) { return r.have && !r.shared; });
         if (!ts.length) return;
@@ -931,7 +948,11 @@ SCRIPT = r"""
                choose: here.length > 1 && t.installed && !t.in_use};
       var bits = [];
       if (t.shared) bits.push('one download for every pair it translates');
-      if (t.memory) bits.push('needs about ' + MB(t.memory) + ' of memory while it works');
+      // the memory it needs, and beside it what this computer has free now (a0.8.4): the choice made before the press
+      // (and the figure its refusal names: what it asks to find free before it starts, its need and a margin)
+      if (t.memory) bits.push('needs about ' + MB(t.memory) + ' of memory while it works' +
+                              (t.asks ? ', and asks for ' + MB(t.asks) + ' free before it starts' : '') +
+                              (t.free != null ? ' (this computer has ' + MB(t.free) + ' of memory free now)' : ''));
       r.extra = bits.join(' · ');
       if (r.have) r.facts = esc(arrow) + ' · ' + MB(t.size) + (r.extra ? ' · ' + r.extra : '') +
         ' · a fixed version: nothing to rebuild';
@@ -1102,7 +1123,8 @@ SCRIPT = r"""
     var fig = (!r.have && !r.na && !j.running && !j.waiting) ? vignette(r) : '';
     var credit = r.credit ? '<div class="it-lic">' + r.credit.who + ' · ' + r.credit.licence + '</div>' : '';
     return '<div class="it' + (j.running ? ' busy' : '') + '" data-row="' + esc(id) + '"' +
-      (r.anchor && r.lang && r.key !== 'cjkvi' ? ' id="character-components-' + r.lang + '"' : '') + '>' +
+      (r.anchor && r.lang && r.key !== 'cjkvi' ? ' id="character-components-' + r.lang + '"'
+       : r.anchorTr ? ' id="' + esc(r.anchorTr) + '"' : '') + '>' +
       (anchorRow === id ? '<span id="character-components"></span>' : '') +
       '<div class="it-main"><div class="it-head"><span class="it-name">' + esc(r.name) + '</span>' +
       pill(st.cls, st.glyph, st.word) + (r.inUse ? pill('run', '●', 'In use') : '') + '</div>' +
@@ -1358,6 +1380,13 @@ SCRIPT = r"""
       draw();
     }).catch(function () { asking[id] = {kind: 'bad', said: 'The server did not answer.'}; draw(); });
   }
+  function packsUsing(id) {
+    var used = ((S && S.pack_uses) || {})[id] || [];
+    if (!used.length) return '';
+    var names = used.length < 3 ? used.join(' and ') : used.slice(0, -1).join(', ') + ' and ' + used[used.length - 1];
+    return ' The practice pack' + (used.length > 1 ? 's' : '') + ' of ' + esc(names) + (used.length > 1 ? ' are' : ' is') +
+      ' built with it; ' + (used.length > 1 ? 'their' : 'its') + ' next build gets it again.';
+  }
   function removeRow(id) {
     var r = ROWS[id];
     if (!r) return;
@@ -1380,7 +1409,10 @@ SCRIPT = r"""
     }
     // A SHARED TRANSLATOR is one download for every pair: said before it is removed, since it goes for them all
     var all = r.kind === 'model' && r.shared ? ' It is one download for every pair it translates: removing it here removes it for every pair.' : '';
-    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '?' + all + next + ' It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.'};
+    // WHICH PRACTICE PACKS ARE BUILT WITH IT (a0.8.4, the Words alignment brief's A5): English's material of a pair
+    // without English; their next build gets it again
+    var packs = (r.kind === 'corpus' || r.kind === 'dict') ? packsUsing(r.kind + ':' + r.key) : '';
+    asking[id] = {kind: 'remove', said: 'Remove ' + esc(what) + '?' + all + next + ' It frees ' + (MB(r.kept) || 'a little room') + '; ' + back + '.' + packs};
     draw();
   }
   /* ---- the choice of a translator for a direction (POST /mt/api/prefer), and every page told to ask again who
@@ -1480,6 +1512,15 @@ SCRIPT = r"""
     var ja = langOf('ja') || {}, zh = langOf('zh') || {};
     var L = asked[1] ? langOf(asked[1]) || ja : (ja.books + ja.videos) ? ja : (zh.books + zh.videos) ? zh : ja;
     if (L.code) { anchorRow = 'components:' + L.pack; if (!mine(L)) opened[L.code] = true; }
+  }
+  /* THE PAIR'S TRANSLATORS, FROM A READER (a0.8.4): #translators-<language>-<gloss> -- the link a machine's reading
+     that refused for memory draws (lib/mt.js failure).  That language's card opened if it is one line, glossed in
+     that language, and its translators scrolled to. */
+  var trAsked = /^#translators-([a-z]{2,3}(?:\.[a-z0-9_]{1,16})?)-([a-z]{2,3})$/.exec(location.hash);
+  if (trAsked && langOf(trAsked[1])) {
+    var TL = langOf(trAsked[1]);
+    gloss[TL.code] = trAsked[2];
+    if (!mine(TL)) opened[TL.code] = true;
   }
   draw();
   if (location.hash) {
