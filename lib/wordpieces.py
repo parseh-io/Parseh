@@ -76,9 +76,10 @@ def helps(s, pieces=()):
 
 
 def page_helps(hs):
-    """What the exercise sends the page: the key stays on the server (help_keys), as before."""
+    """What the exercise sends the page: a one-word help's key stays on the server (help_keys), as before; a compound's
+    goes as `compound`, since after the answer a tap on any of its pieces opens its entry by that key (D5)."""
     return [dict({k: h[k] for k in ("word", "gloss", "side", "nth")},
-                 **({"pieces": h["pieces"]} if h.get("pieces") else {})) for h in hs]
+                 **({"pieces": h["pieces"], "compound": h["key"]} if h.get("pieces") else {})) for h in hs]
 
 
 def has_table(pack):

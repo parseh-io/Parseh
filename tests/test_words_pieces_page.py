@@ -58,8 +58,9 @@ class PiecesOnThePage(Tree):
         self.assertEqual((h["word"], h["side"], h["nth"]),
                          (h["pieces"][0]["word"], h["pieces"][0]["side"], h["pieces"][0]["nth"]))
         sent = wordpieces.page_helps(hs)
-        self.assertEqual(set(sent[0]), {"word", "gloss", "side", "nth", "pieces"})
-        self.assertNotIn("key", sent[0])                      # the key stays on the server, as before
+        self.assertEqual(set(sent[0]), {"word", "gloss", "side", "nth", "pieces", "compound"})
+        self.assertEqual(sent[0]["compound"], ck)             # the tap on a piece opens the compound by its key
+        self.assertNotIn("key", sent[0])
         # D5: the compounds standing in the sentence, for the tap after the answer
         cs = wordpieces.compounds(c, s)
         self.assertEqual([x["key"] for x in cs], [ck], (code, cs))
