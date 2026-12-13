@@ -99,6 +99,8 @@ class Base(unittest.TestCase):
             old = getattr(mod, name)
             setattr(mod, name, value)
             self.addCleanup(setattr, mod, name, old)
+        # the sounds asked in the background (wordstore._warm_sounds) end before this test's stand-ins are put back
+        self.addCleanup(lambda: [t.join(10) for t in list(wordstore._WARMING.values())])
         wordstore._SCHED.clear()
         wordstore._PACKS.clear()
         wordstore._MEANINGS.clear()
@@ -255,6 +257,19 @@ class SearchPersian(Base):
         self.assertEqual(self.keys(q="بازي"), ["بازی"])            # Arabic yeh
         self.assertEqual(self.keys(q="بازى"), ["بازی"])            # alef maksura
         self.assertEqual(sorted(self.keys(q="يك")), ["میکنم", "یک"])   # a part of a word finds it too
+
+    def test_the_sounds_are_asked_in_the_background_once_the_list_opens(self):
+        asked = []
+        wordgen.reading_of = lambda code, head: asked.append(head) or {"translit": "s-" + head}
+        page = wordstore.word_list(*self.pair, limit=2, now=T0)
+        self.assertEqual(len(page["rows"]), 2)
+        wordstore._WARMING["fa"].join(10)
+        heads = [r["head"] for r in wordstore.word_list(*self.pair, limit=200, now=T0, sounds=False)["rows"]]
+        self.assertEqual(len(heads), 5)
+        self.assertEqual(sorted(asked), sorted(heads), "every word, each once")
+        del asked[:]
+        self.assertEqual(self.keys(q="s-خانه"), ["خانه"])
+        self.assertEqual(asked, [], "the search asks the dictionary nothing more")
 
     def test_the_zero_width_non_joiner_is_no_letter(self):
         self.assertEqual(self.keys(q="میکنم"), ["میکنم"])

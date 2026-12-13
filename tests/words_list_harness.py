@@ -15,6 +15,7 @@ the tree, never read where it lies): that pack instead, its commonest 400 words 
 
     python3 tests/words_list_harness.py build <tmp>
     python3 tests/words_list_harness.py serve <tmp> <port>
+    python3 tests/words_list_harness.py pack <pack file>      (the Italian fixture pack grown by the 420 words)
     python3 tests/words_list_harness.py studied <words dir> <pack file> <code> <gloss> <n>   (the device's tree)
 
 Never touches the checkout's words/, corpus/, dict/ or config/.
@@ -127,6 +128,15 @@ if __name__ == "__main__":
         build(Path(sys.argv[2]))
     elif len(sys.argv) >= 4 and sys.argv[1] == "serve":
         words_harness.serve_it(Path(sys.argv[2]), int(sys.argv[3]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "pack":
+        # the Italian fixture pack grown by the 420 words, at <path> (tests/app_words_list.mjs, on both installs)
+        import words_fixture
+        os.makedirs(os.path.dirname(sys.argv[2]), exist_ok=True)
+        if os.path.exists(sys.argv[2]):
+            os.unlink(sys.argv[2])
+        words_fixture.italian(sys.argv[2] + ".new", extra=extra_words()).close()
+        os.replace(sys.argv[2] + ".new", sys.argv[2])
+        print(json.dumps({"path": sys.argv[2]}))
     elif len(sys.argv) == 7 and sys.argv[1] == "studied":
         print(json.dumps(studied(Path(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5], int(sys.argv[6]))))
     else:

@@ -2653,7 +2653,9 @@ comes back, with a search bar and a reset for one word, worked out for the compu
   and "Added by me"), and `order`: `due` (the words added and waiting first, then by the due, the known ones last),
   `alpha`, `last` (the newest answer first). `counts` are the whole list's, before the search.
 - **Pages of rows.** The server answers `LIST_PAGE` (50) rows at a time, at most `LIST_PAGE_MAX` (200), with the
-  `total` the search matched: 3,000 words answer a page well under a second here.
+  `total` the search matched: a search over 3,000 words, its schedules read for the first time, took 0.4 s here
+  (`tests/test_words_list.py`). The words' sounds are asked of the dictionary in the background once the list
+  opens (`_warm_sounds`): a real Persian pack of 410 words made the first search wait 1.3 s without it, 0.09 s with it.
 - **Offline on a device**: the device's own server answers from its own schedules and pack.
 
 ### The two layouts (`#wl-root[data-wl-layout]`)

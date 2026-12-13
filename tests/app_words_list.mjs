@@ -52,8 +52,8 @@ const PT = dev.run + '/partner', DT = dev.tree;
 const PACK = '/corpus/it-en.words.db', SCHED = '/words/it-en/schedule/', PAIRJ = '/words/it-en/pair.json';
 let desk;
 try {
-  for (const root of [DT, PT]) await py(['tests/app_device.py', 'words-pack', root + PACK, '0']);
-  const made = await py(['tests/words_list_harness.py', 'studied', PT + '/words', PT + PACK, 'it', 'en', '40']);
+  for (const root of [DT, PT]) await py(['tests/words_list_harness.py', 'pack', root + PACK]);
+  const made = await py(['tests/words_list_harness.py', 'studied', PT + '/words', PT + PACK, 'it', 'en', '60']);
   const onPC = await names(PT + SCHED);
   check(onPC.length === made.learning + made.young + made.mature + made.added && onPC.length > 20,
     'the computer\'s words, studied by a script: ' + JSON.stringify(made));

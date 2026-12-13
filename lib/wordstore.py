@@ -1919,6 +1919,32 @@ def _sound(code, head):
     return _SOUNDS[k]
 
 
+_WARMING = {}                   # language key -> the thread asking the dictionary for the sounds of a list's words
+
+
+def _warm_sounds(code, heads):
+    """Ask the dictionary for every listed word's sound in the background, once a list is opened: the first search
+    would otherwise wait for all of them (measured on a real Persian pack of 410 words: 1.3 s, then 0.1 s).  One
+    thread a language; returns it, or None when nothing is left to ask."""
+    L = languages.get_or_default(code)
+    if not (L.reading or L.require_tr):
+        return None
+    todo = [h for h in dict.fromkeys(heads) if (L.key, h) not in _SOUNDS]
+    if not todo:
+        return None
+    with _LOCKS_GUARD:
+        t = _WARMING.get(L.key)
+        if t is not None and t.is_alive():
+            return t
+
+        def run():
+            for h in todo:
+                _sound(code, h)
+        t = _WARMING[L.key] = threading.Thread(target=run, name="words-sounds-" + L.key, daemon=True)
+        t.start()
+    return t
+
+
 def _rows(code, gloss, now):
     """Every word of the pair the person has met, one row a word (docs/words.md "Your words": the row's fields)."""
     d = pair_dir(code, gloss)
@@ -2090,6 +2116,8 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
     if sounds:
         for r in page:
             r["sound"] = _sound(code, r["head"])
+        if fq is None:
+            _warm_sounds(code, [r["head"] for r in rows])
     L = languages.get_or_default(code)
     return {"state": "ok", "rows": page, "total": len(out), "offset": offset, "limit": limit, "order": order,
             "counts": counts, "forgotten": forgotten(code, gloss, now), "pack": info is not None,
