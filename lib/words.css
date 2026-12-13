@@ -281,6 +281,11 @@ body[data-page=words-study] .wd-w:hover,body[data-page=words-study] [data-wd-ask
 body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true]{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
 body[data-page=words-study] .wd-w:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
 body[data-page=words-study] [data-wd-asked-open]{cursor:pointer}
+/* a picture card's words, once answered (a0.8.4): each opens, with the focus ring of a sentence's word; the options and
+   the match's items that hold them are no buttons any more */
+body[data-page=words-study] [data-wd-asked-open]:focus-visible,body[data-page=words-study] [data-wd-pic]:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
+body[data-page=words-study] .ex-option[role=group],body[data-page=words-study] .ex-item[role=group]{cursor:default}
+body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-study] .ex-item[role=group]:hover{border-color:var(--rulec)}
 .wd-cloud{position:absolute;z-index:60;box-sizing:border-box;padding:10px 12px;border:1px solid var(--rulec,#ccc);border-radius:10px;
   background:var(--sheet-bg,#fff);color:inherit;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:.95rem;line-height:1.4}
 .wd-cloud p{margin:0 0 6px}
