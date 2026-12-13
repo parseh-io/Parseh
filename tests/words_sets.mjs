@@ -257,9 +257,11 @@ async function computer() {
   // fresh read of the pictures found wl-set clashing with the sets card's own rows, every cell stacked in Word)
   const cells = await page.$$eval('[data-wl-table] tbody tr', trs => trs.map(tr => {
     const xs = [...tr.children].map(td => Math.round(td.getBoundingClientRect().left));
-    return {display: getComputedStyle(tr).display, rising: xs.every((x, i) => !i || x > xs[i - 1])};
+    return {display: getComputedStyle(tr).display, rising: xs.every((x, i) => !i || x > xs[i - 1]),
+            spill: [...tr.children].filter(td => td.scrollWidth > td.clientWidth + 1).map(td => td.textContent)};
   }));
   assert(cells.every(c => c.display === 'table-row' && c.rising), 'each set row\'s cells side by side in their columns: ' + JSON.stringify(cells[0]));
+  eq(cells.flatMap(c => c.spill), [], 'and no cell spills into the next');
   await shot(page, 'computer-list-by-set');
   // the fifth from the list filtered by the set: clear the filter, search, the row's button
   await page.selectOption('select[data-wl-topic]', '');

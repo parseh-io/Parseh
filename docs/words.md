@@ -2792,7 +2792,7 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
   in** (the curriculum is not asked), the typed words waiting in it among them, the placement marker aside (a word
   counted as known is one to learn there). Day limits hold. Outside its sessions a set's word is an ordinary word.
 - **Your words.** A row carries `sets` (the names of the sets it is in); a set's word not studied yet is
-  `kind: "set"`, said "in Colours, not studied yet" and "when you study the set", and counted as such (`counts.set`).
+  `kind: "set"`, said "in Colours, not studied yet" and, for when it comes back, "with the set"; counted as such (`counts.set`).
   `?topic=set:<id>` lists a set's words only (the pair's page's **See its words** opens the list so); the Topic
   filter names a set "Colours (your set)". A row's **Add to a set…** on a computer; on a phone, on the word's page.
 - **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set with its counts and
