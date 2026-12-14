@@ -49,6 +49,12 @@ const drawn = (page, sel) => page.evaluate(sel => {
   const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return !!at && el.contains(at);
 }, sel);
+/* The line under a fill-in's bank, where it is drawn: its words and whether it is under the bank; null where none is. */
+const bankHint = (page, X) => page.evaluate(X => {
+  const bank = document.querySelector(X + ' .ex-bank'), h = document.querySelector(X + ' .ex-bank-hint');
+  if (!bank || !h || !h.getClientRects().length || getComputedStyle(h).visibility !== 'visible') return null;
+  return {text: h.textContent.trim(), under: h.getBoundingClientRect().top >= bank.getBoundingClientRect().bottom - 1};
+}, X);
 /* Polled from the browser's side: the exported file's own rules refuse the
    eval page.waitForFunction polls with. */
 async function until(page, fn, arg = null, what = 'the page', timeout = 8000) {
@@ -227,6 +233,8 @@ try {
   await page.goto(url(`/doc/${doc.id}`));
   await page.waitForSelector('.sheet .exercise .ex-blank');
   eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'browser', 'the browser interface');
+  eq(await bankHint(page, '.sheet .exercise[data-subtype="fill-blanks"]'), null,
+     'browser: no line under the bank (a word is picked, then its blank)');
   // every message the page shows while the exercises are answered
   await page.evaluate(() => {
     window.__toasts = [];
@@ -310,6 +318,8 @@ try {
   await page.waitForSelector('.sheet .exercise .ex-blank');
   eq(await page.evaluate(() => document.documentElement.getAttribute('data-mode')), 'mobile', 'the mobile interface');
   const X = '.sheet .exercise[data-subtype="fill-blanks"]';
+  eq(await bankHint(page, X), {text: 'Tap a blank to choose its word.', under: true},
+     'mobile: one line under the bank says the blanks are what is tapped');
   await page.locator(`${X} .ex-bank .ex-item`).first().click();
   eq(await page.evaluate(X => document.querySelectorAll(X + ' .picked, ' + X + ' .ex-cloud').length, X), 0,
      'mobile: a word of the bank clicked picks nothing up and opens nothing');

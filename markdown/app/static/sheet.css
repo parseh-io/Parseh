@@ -720,6 +720,11 @@ html[data-mode=mobile] .exercise:is([data-subtype="fill-blanks"],[data-primitive
   cursor: default;
 }
 html[data-mode=mobile] .exercise[data-primitive="matching"] .ex-match-drop:empty::after { content: "tap to choose"; }
+/* the line under a fill-in's bank (app.js): the mobile interface's only */
+.ex-bank-hint { display: none; }
+html[data-mode=mobile] .exercise[data-subtype="fill-blanks"] .ex-bank-hint {
+  display: block; margin: .35em 0 0; color: var(--graytx); font: .8em/1.35 var(--sans);
+}
 .ex-sequence { display: flex; flex-direction: column; gap: .45em; min-height: 3em; }
 .ex-sequence .ex-item { width: 100%; }
 .ex-sequence-inline {

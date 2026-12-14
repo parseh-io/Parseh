@@ -144,6 +144,15 @@ async function nextOne(page) {
   await until(async () => (await seqOf(page)) > s && await cur(page), 8000, 'the next exercise');
   return await cur(page);
 }
+/* The line under a cloze's bank, where it is drawn: its words, under the bank, inside the screen; null where none is. */
+const bankHint = page => page.evaluate(() => {
+  const F = '#study-stage .exercise[data-subtype="fill-blanks"]';
+  const bank = document.querySelector(F + ' .ex-bank'), h = document.querySelector(F + ' .ex-bank-hint');
+  if (!bank) return 'no bank on the stage';
+  if (!h || !h.getClientRects().length || getComputedStyle(h).visibility !== 'visible') return null;
+  const b = bank.getBoundingClientRect(), r = h.getBoundingClientRect();
+  return {text: h.textContent.trim(), under: r.top >= b.bottom - 1, inside: r.left >= 0 && r.right <= innerWidth};
+});
 const toast = (page, re) => until(() => page.locator('.wd-toast').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the line ' + re);
 const verdict = (page, re) => until(() => page.locator('#study-result').textContent().then(t => re.test(t)).catch(() => false), 8000, 'the verdict ' + re);
 
@@ -301,6 +310,8 @@ console.log('d) studying');
     const prim = await ex.getAttribute('data-primitive'), sub = await ex.getAttribute('data-subtype');
     if (sub === 'fill-blanks' && await page.locator('#study-stage .ex-bank').count()) {
       const wrong = !wrongDone;
+      // a computer picks a word of the bank and then its blank: no line under the bank says otherwise
+      if (!met.has('bank')) eq(await bankHint(page), null, 'a computer: no line under a cloze\'s bank (a word is picked, then its blank)');
       await page.locator('#study-stage .ex-blank').first().click();
       await page.waitForSelector('#study-stage .ex-cloud .ex-cloud-pick');
       const picks = page.locator('#study-stage .ex-cloud .ex-cloud-pick');
@@ -454,6 +465,19 @@ console.log('g) a phone');
          'every tick beside its words on one row, the row at least 44 px: ' + JSON.stringify(tk));
   for (const [name, pg] of [['the home', home], ['the pair\'s page', page], ['the study page', st]])
     eq(await small(pg), [], name + ' at 390px: every control 48 px tall');
+  // A PHONE'S BANK IS READ, ITS BLANKS ARE TAPPED (the owner, a0.8.4): one line under a cloze's bank says so.  The
+  // pair asks from the meaning to the word for it (a cloze), and is put back as it was
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'production', typed: false}});
+  const cz = await open(ctx, '/words/it-en/study', 'phone cloze');
+  await until(() => cur(cz), 10000, 'an exercise');
+  for (let n = 0; n < 30 && !(await cz.locator('#study-stage .exercise[data-subtype="fill-blanks"] .ex-bank').count()); n++) {
+    const s = await seqOf(cz);
+    await cz.locator('#btn-skip').tap();
+    await until(async () => (await seqOf(cz)) > s && await cur(cz), 8000, 'the next exercise');
+  }
+  eq(await bankHint(cz), {text: 'Tap a blank to choose its word.', under: true, inside: true},
+     'a phone: one line under a cloze\'s bank, the blanks are what is tapped');
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {direction: 'comprehension', typed: null}});
   await ctx.close();
 }
 
