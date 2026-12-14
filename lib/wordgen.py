@@ -2637,6 +2637,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                     names[(a, n)] = "w%d" % more
                 text += (_part(src[end:a]).lstrip() if k == 0 else _part(src[end:a])) + "[[%s]]" % names[(a, n)]
                 end = a + n
+                # a combining mark written right after the word (the kasra of حرفِ, outside the pack's span) is the
+                # word's: the gap takes it, or it hangs beside the gap box (a0.8.4 look)
+                while end < len(src) and unicodedata.category(src[end]) == "Mn" and (k + 1 == len(gaps)
+                                                                                   or end < gaps[k + 1][0]):
+                    end += 1
             text = "[%s%s]{tl}" % (text, _part(src[end:]).rstrip())
             # the pieces' own rows, and the answer said and judged as the compound written whole: "rufe … an"
             # shown, "rufe an" typed (the page joins its fields in their order)

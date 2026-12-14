@@ -434,3 +434,24 @@ class Pack(TestedOn):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GapAndItsMark(Tmp):
+    """a0.8.4 look: a combining mark written right after the card's word (the kasra of حرفِ, outside the pack's span
+    of حرف) is the word's, not the sentence's next letters: the cloze's gap takes it, so it never hangs beside the
+    gap box.  The answer stays the word as the bank and the typed field give it."""
+
+    def test_the_kasra_after_the_word_goes_into_the_gap(self):
+        p = F.persian(os.path.join(self.tmp, "fa.db"))
+        self.addCleanup(p.close)
+        rows = p.execute("SELECT id, src, at, len FROM sent WHERE key = 'سگ'").fetchall()
+        self.assertTrue(rows)
+        for i, src, at, n in rows:
+            p.execute("UPDATE sent SET src = ? WHERE id = ?", (src[:at + n] + KASRA + src[at + n:], i))
+        p.commit()
+        ex = wordgen.make(p, "سگ", None, {"lang": "fa", "gloss": "en"}, set(), "s")
+        md = ex["markdown"]
+        self.assertIn("[[w]]", md)
+        self.assertNotIn("[[w]]" + KASRA, md)
+        self.assertNotIn(KASRA, md.split("[[w]]", 1)[1].split("\n", 1)[0])
+        self.assertIn("- [w] [سگ]{tl}", md)                  # the answer: the word, without the mark
