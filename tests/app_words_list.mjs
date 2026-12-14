@@ -89,6 +89,16 @@ try {
   await page.waitForSelector('ul.wl-rows [data-wl-row]');
   check(await page.getAttribute('#wl-root', 'data-wl-layout') === 'rows', 'the app gets the rows');
   check(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth) === 0, 'nothing sideways');
+  // a0.8.4 look: the app's bar on Your words (its ← back to the pair), and the search bar sticks UNDER it when the
+  // list scrolls, never behind it
+  await page.evaluate(() => scrollTo(0, 1200));
+  await sleep(600);
+  const bars = await page.evaluate(() => { const b = document.querySelector('.dk-bar'), s = document.querySelector('.wl-bar');
+    return {bar: b ? Math.round(b.getBoundingClientRect().bottom) : null, back: b && b.querySelector('.dk-bar-back') ? b.querySelector('.dk-bar-back').getAttribute('aria-label') : null,
+            search: Math.round(s.getBoundingClientRect().top)}; });
+  check(bars.bar && /^Back to the pair/.test(bars.back || '') && bars.search >= bars.bar - 1,
+        'Your words has the app\'s bar, and scrolled down its search bar sticks under it: ' + JSON.stringify(bars));
+  await page.evaluate(() => scrollTo(0, 0));
   await page.locator('[data-wl-filter-open]').tap();
   await page.waitForSelector('[data-wl-filter-sheet]');
   check(true, 'Filters opens its sheet');

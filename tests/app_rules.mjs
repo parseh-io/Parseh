@@ -448,6 +448,8 @@ async function barPages(p) {
     // the Words door's other pages (a0.8.0 UX review, finding 1): every language, a pair, a word, studying a pair
     ['the words, every language', '/words/?all'], ['a pair of words', '/words/it-en/'], ['a word', '/words/it-en/word/cane'],
     ['studying words', '/words/it-en/study'],
+    // a0.8.4: Your words, a page of the pair (the look's review found it with the computer's bar, no way back)
+    ['Your words', '/words/it-en/list'],
     ['Settings', '/m/settings/'],
     ...['devices', 'jobs', 'holds', 'backups', 'reading', 'languages', 'prompts', 'about'].map(x => ['Settings · ' + x, `/m/settings/${x}/`]),
     ...['fa', 'en', 'ja', 'ar'].map(l => ['a reader (' + l + ')', S.readers[l]]),
@@ -521,7 +523,7 @@ async function barWalk(p, form) {
             !m.own.length, JSON.stringify(m.own));
       check(`${where}: UX finding 1, no second way back beside the bar's ← (the study head's ‹)`, !m.backs.length, JSON.stringify(m.backs));
       const WT = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian',
-                  'a word': 'Words · Italian', 'studying words': 'Words · Italian'}[name];
+                  'a word': 'Words · Italian', 'studying words': 'Words · Italian', 'Your words': 'Words · Italian'}[name];
       if (WT) {
         check(`${where}: UX finding 1, the bar says the page's title, "${WT}", at once`, m.title === WT && m.titleShown,
               JSON.stringify({title: m.title, shown: m.titleShown}));
