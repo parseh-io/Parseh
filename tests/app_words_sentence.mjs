@@ -92,9 +92,11 @@ try {
   await until(async () => (await page.evaluate(() => navigator.clipboard.readText())) === gap, 5000, 'the sentence on the clipboard');
   check(true, 'Copy the sentence put the sentence with its gap on the clipboard: ' + gap);
   await page.locator('#btn-check').tap();
-  await until(() => page.locator('#study-stage [data-wd-translation]').isVisible(), 8000, 'the translation after the answer');
-  check((await page.locator('#study-stage [data-wd-translation]').textContent()) === r.translation.text,
-        'after the answer the translation is shown in its block, the computer still silent');
+  await until(() => page.locator('#study-result').isVisible(), 8000, 'the verdict');
+  // ONCE ONLY (the owner, a0.8.4): the cloze's cue showed the translation, the answer does not repeat it
+  check(await page.locator('#study-stage [data-wd-translation]').count() === 0 &&
+        (await page.locator('#study-stage [data-wd-gloss]').textContent()).trim() === r.translation.text,
+        'after the answer the translation stays in the cue\'s block, not shown a second time, the computer still silent');
   await page.screenshot({path: (Deno.env.get('WORDS_SHOTS') || dev.run) + '/app-w5-computer-away.png', fullPage: true});
 
   // WORKSTREAM 7: recall set on the COMPUTER for Italian-English reaches the device with the sync, for that pair only;

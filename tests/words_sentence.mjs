@@ -227,10 +227,16 @@ try {
           await verdict(page, /^Right/);
         } else await answerWrong(page, r);
         const a = await blocks(page);
-        assert(a.translation && a.translation.shown && a.translation.block && a.translation.inEx,
-               `${label} (${where}): after a ${how} answer the translation is shown, in the decks' explanation block, in the exercise`);
-        eq([a.translation.text, a.translation.lang, a.translation.dir], [tr.text, tr.lang, tr.dir],
-           `${label} (${where}): the whole translation, in its language and direction`);
+        if ([1, 2, 3, 4].includes(form)) {
+          // ONCE ONLY (the owner, a0.8.4): the cue already showed the translation, the answer does not repeat it
+          eq(a.translation, null, `${label} (${where}): after a ${how} answer the translation is not shown a second time`);
+          eq(a.gloss && a.gloss.text, tr.text, `${label} (${where}): the cue's block still shows it`);
+        } else {
+          assert(a.translation && a.translation.shown && a.translation.block && a.translation.inEx,
+                 `${label} (${where}): after a ${how} answer the translation is shown, in the decks' explanation block, in the exercise`);
+          eq([a.translation.text, a.translation.lang, a.translation.dir], [tr.text, tr.lang, tr.dir],
+             `${label} (${where}): the whole translation, in its language and direction`);
+        }
         if ([3, 4].includes(form)) {
           eq([a.sentence && a.sentence.text, a.sentence && a.sentence.lang, a.sentence && a.sentence.dir], [sv.text, sv.lang, sv.dir],
              `${label} (${where}): after the answer the sentence is a block of its own`);
