@@ -185,8 +185,12 @@ RULE_TRANSLIT_PACK_READINGS = True
 # a word's end, ۀ, ه with the hamza above -- the line writes it after the word's own sound, -e, or -ye after a vowel
 RULE_TRANSLIT_EZAFE_WRITTEN = True
 # ... (B): and where the parser found it when the pack was assembled (the pack's `ezafe`; lib/wordezafe.py), the ی
-# written after ا or و (صدای) taken for the ezafe's glide only there
+# written after ا or و (صدای) taken for the ezafe's glide only there.  PARSED: the builder fills the pack's table;
 RULE_TRANSLIT_EZAFE_PARSED = True
+# SAID: the line says what the table holds.  OFF in a0.8.4: two fresh readers found more than one in ten of what the
+# parse adds wrong (32 of 192; then, with the guards of lib/wordezafe.py, 28 of 186), so the table travels in the
+# pack and the line does not read it yet (TODOs/IMPLEMENTED-words-persian-ezafe.md)
+RULE_TRANSLIT_EZAFE_SAID = False
 MARK_COLOUR = "crimson"        # the word asked about in a meaning choice (a segmented colour run)
 
 
@@ -1934,7 +1938,7 @@ def pack_ezafe(pack, src):
     """{end offset} of the words of sentence `src` the parser found taking the ezafe when the pack was assembled (the
     pack's `ezafe` table, lib/wordezafe.py); empty for a pack assembled without the Persian analyzer, or before
     a0.8.4."""
-    if pack is None or not RULE_TRANSLIT_EZAFE_PARSED:
+    if pack is None or not (RULE_TRANSLIT_EZAFE_PARSED and RULE_TRANSLIT_EZAFE_SAID):
         return set()
     try:
         return {at for (at,) in pack.execute("SELECT at FROM ezafe WHERE src_h = ?", (sentence_hash(src),))}
@@ -1996,7 +2000,7 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False):
     kasra = w.endswith(_KASRA) or bool(apart)
     heh = w.endswith(_HEH_HAMZA) or w.endswith("ه" + _HAMZA_ABOVE)
     sign = RULE_TRANSLIT_EZAFE_WRITTEN and (kasra or heh)
-    parsed = RULE_TRANSLIT_EZAFE_PARSED and bool(parsed)
+    parsed = RULE_TRANSLIT_EZAFE_PARSED and RULE_TRANSLIT_EZAFE_SAID and bool(parsed)
     if not (sign or parsed):
         return sound
     import wordsound                                             # noqa: E402

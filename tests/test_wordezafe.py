@@ -6,6 +6,7 @@ parse's ezafe (lib/wordezafe.py), a pure rule over a parse -- here hand-made CoN
 persian-seraji model prints, read by analyzer_udpipe.from_conllu: no UDPipe is needed -- kept in the pack's table
 `ezafe` and read by the line (wordgen.pack_ezafe).  C: the answer's gap never carries one.  Dictionaries are made
 by lookup.create and INSERTs (as tests/test_wordgen_a083.py); no test reads a real pack or the network."""
+import json
 import os
 import shutil
 import sqlite3
@@ -59,8 +60,16 @@ class Tmp(unittest.TestCase):
         setattr(mod, name, value)
 
 
-class Line(Tmp):
-    """A and the line: the written signs, the glide ی with and without the parse, a gap word, the answer's gap."""
+class TestedOn(Tmp):
+    """The tests of B as the line would draw it: the line's switch on (a0.8.4 ships it off, `Off` below)."""
+
+    def setUp(self):
+        super().setUp()
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_SAID", True)
+
+
+class Dict(TestedOn):
+    """The fixture dictionary and the line drawn over it."""
 
     def setUp(self):
         super().setUp()
@@ -82,6 +91,10 @@ class Line(Tmp):
     def ends(self, text, *words):
         """{end offset} of each word (its first place in `text`), as the pack's table keeps them."""
         return {text.index(w) + len(w) for w in words}
+
+
+class Line(Dict):
+    """A and the line: the written signs, the glide ی with and without the parse, a gap word, the answer's gap."""
 
     def test_a_kasra_writes_the_ezafe(self):
         self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb-e xub rā")
@@ -165,6 +178,11 @@ class Line(Tmp):
         self.assertEqual(wordgen.ezafe_sound("fa", "کتاب", "ketāb", True), "ketāb-e")
 
 
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "ezafe_sample_parses.json"),
+          encoding="utf-8") as _f:
+    SAMPLE = json.load(_f)                       # {n: {"text", "conllu"}}: the real model's parses of the sample
+
+
 def conllu(rows, text=None):
     """Hand-made CoNLL-U as UDPipe prints it with tokenizer=ranges: rows = (form, upos, head, relation), or
     ("A+B", [(form, upos, head, relation), ...]) for a token the parser splits (پدرم = پدر + م).  The words are
@@ -185,6 +203,34 @@ def conllu(rows, text=None):
         at += len(form) + 1
     built = " ".join(parts)
     return "\n".join(out) + "\n\n", text or built
+
+
+class Off(Dict):
+    """a0.8.4 ships B off in the line: two fresh readers found more than one in ten of what it adds wrong (16.7 %,
+    then 15.1 % with the guards). The pack keeps the parse's table all the same; the written signs stay on."""
+
+    def setUp(self):
+        super().setUp()
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_SAID", False)
+
+    def test_b_is_off_in_the_line_and_the_pack_keeps_the_table(self):
+        self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_WRITTEN)
+        self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_PARSED)                 # the builder still fills `ezafe`
+        text = "صدای مرد را"
+        self.assertEqual(self.line(text, None, self.ends(text, "صدای")), "… mard rā")
+        text = "کتاب خوب من را"
+        self.assertEqual(self.line(text, None, self.ends(text, "کتاب")), "ketāb xub man rā")
+        self.assertEqual(self.line("کتابِ خوب را"), "ketāb-e xub rā")      # A: a kasra, as before
+        c = sqlite3.connect(os.path.join(self.tmp, "p.db"))
+        self.addCleanup(c.close)
+        c.execute("CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL)")
+        c.execute("INSERT INTO ezafe VALUES (?,?)", (wordgen.sentence_hash("s"), 4))
+        self.assertEqual(wordgen.pack_ezafe(c, "s"), set())
+
+    def test_shipped_off(self):
+        # the constant as written in lib/wordgen.py, whatever a test has set it to since
+        with open(wordgen.__file__, encoding="utf-8") as f:
+            self.assertIn("\nRULE_TRANSLIT_EZAFE_SAID = False\n", f.read())
 
 
 class Rule(unittest.TestCase):
@@ -244,6 +290,64 @@ class Rule(unittest.TestCase):
                          "کتاب خوب است")
         self.assertEqual(self.ez([("کتاب", "NOUN", 0, "root")]), "کتاب")                   # the last word: nothing
 
+    def sample(self, n):
+        """A line of the first reader's sample (TODOs/words-persian-ezafe/d-sample.md), as the real model parses
+        it (tests/fixtures/ezafe_sample_parses.json), marked as in ez()."""
+        import wordezafe
+        f = SAMPLE[n]
+        ends = wordezafe.ezafe_ends(analyzer_udpipe.from_conllu(f["conllu"], "fa", f["text"], True))
+        s = f["text"]
+        for e in sorted(ends, reverse=True):
+            s = s[:e] + "·e" + s[e:]
+        return s
+
+    def test_the_sample_s_wrong_ezafe_are_guarded(self):
+        # each a place the first reader counted wrong, on the model's own parse; the right ones beside it are kept
+        want = {
+            # an adverb, said twice (دوان دوان, running): no ezafe before it
+            "6": "یک پسر دوان دوان به سمت·e من آمد.",
+            # a number is not a head (صد دانشجو, a hundred students)
+            "7": "چند صد دانشجوی·e پرتغالی·e پیگیر·e دوره های·e چهره به چهره بعد از فارغ التحصیلی هستند.",
+            # a piece the parser hangs a verb on (طول می کشد): the noun before it is the light verb's
+            "11": "با وجود·e هماهنگی·e کامل·e دو طرف، این موضوع تا سال ها به شکل·e خانمان براندازی طول می کشد.",
+            # an adverbial phrase (در آخر, in the end) is not a head
+            "13": "جایی که کتابها را آتش می‌زنند در آخر آدمها را هم آتش می‌زنند.",
+            # a time said with بعد / قبل / پیش (سال بعد, the next year) is not a modifier
+            "22": "این مفهوم سال بعد به میکروب‌های بالاتر تعمیم داده شد.",
+            # به نظر before an adjective (it seemed): no ezafe
+            "36": "این خانه·e ییلاقی به نظر کم‌ارزش و حقیر می‌آمد و به کار نیاز داشت.",
+            # a counted noun (چندین جلد سفرنامه, several volumes of travels): no ezafe after the counter
+            "41": "او شاعر نیز بود و چندین جلد سفرنامه از او منتشر شده است.",
+            # a word the model lemmatises as a verb (بهبود#باش) is neither a head nor a modifier
+            "44": "Hugh به طور·e کامل بهبود نیافت و مدتی بعد از رسیدن مرد.",
+            # a suffix written apart (لعاب دار, glazed) is its word's: no ezafe before it
+            "45": "از آجرهای·e لعاب دار با هفت رنگ ساخته شده است.",
+            # a verb written apart (می تواند): neither its prefix nor its stem is a head
+            "49": "خاتمه·e جستجوی·e محلی، می تواند براساس·e زمان محدود باشد.",
+            # the indefinite on a plural in -ات (حرکاتی, some movements)
+            "66": "همچنین حرکاتی ایستایی نیز وجود دارند که بازیکنان باید از آن‌ها اجتناب کنند.",
+            "81": "در نتیجه، کراش·e اقدام به تشکیل·e گروه·e کشتی·e کج کاران با مضمون·e فرشتگان جهنمی کرد.",
+            # a comparative with از (چهار فوت بالاتر از, four feet higher than) is not a modifier
+            "89": "سپس این آرامگاه چهار فوت بالاتر از سطح·e زمین با چوب بنا کردند.",
+            # (کلارک·e یک: not guarded, the dictionary leaves کلارک unread, so the line draws no ezafe there)
+            "97": "کلارک·e یک مجموعه دار هنری و وارث·e ثروت شرکت سینگر بود.",
+            "98": "اولین گزارش·e این وبسایت در اکتبر ٢٠١٣ درباره شهر اهواز بود که در مرکز·e استان نفت خیز·e خوزستان واقع شده است.",
+        }
+        for n, line in want.items():
+            self.assertEqual(self.sample(n), line, "sample line " + n)
+
+    def test_the_sample_s_right_ezafe_stay(self):
+        # lines where the first reader counted every ezafe right: the guards take none of them away
+        want = {
+            "1": "در بعضی قضایا، یک ریشه چهار گوشه در حقیقت یک تکرار·e دوباره یک توالی دو بیصدا است.",
+            "3": "شهرستان سواین از اعضای·e شورای·e کمیسیون·e فرمانداری‌های·e جنوب غربی است.",
+            "23": "از آرایه·e ادبی·e تکرار·e حرف·e ربط در نسخه·e کینگ جیمز انجیل به وفور استفاده شده است.",
+            "34": "در حین·e استخراج·e مواد، ممکن است غارهای·e زیرزمینی به شکل‌های·e مختلفی ایجاد شود.",
+            "61": "تمام پولی که شب جمع شده بود صرف·e هزینه·e قبض‌های·e پزشکی·e او شد.",
+        }
+        for n, line in want.items():
+            self.assertEqual(self.sample(n), line, "sample line " + n)
+
     def test_no_dependencies_no_ezafe(self):
         import wordezafe
         c, text = conllu([("کتاب", "NOUN", 2, "nsubj"), ("خوب", "ADJ", 1, "amod")])
@@ -253,7 +357,7 @@ class Rule(unittest.TestCase):
         self.assertTrue(wordezafe.takes_parse("fa"))
 
 
-class Pack(Tmp):
+class Pack(TestedOn):
     """The pack's table `ezafe` read by the line, an older pack without it, and the exercise's two lines."""
 
     def test_pack_ezafe_and_an_older_pack(self):

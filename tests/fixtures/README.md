@@ -85,6 +85,14 @@ records how the worker built and called it and can be told to fail the ways a
 graphics card fails, so that no test needs a model, CUDA or PyAV. Its "film"
 is a 16-bit WAV under any name; the real decoder is PyAV's.
 
+## The Persian ezafe's parses: `ezafe_sample_parses.json`
+
+Twenty-one Persian sentences of the first reader's sample of the a0.8.4 ezafe check, each with its CoNLL-U as
+UDPipe 1's `persian-seraji-ud-2.5-191206` model parsed it (`tokenizer=ranges`), read by `tests/test_wordezafe.py`.
+The sentences are CoVoST 2's (CC0), but for two: sentence 13 is Tatoeba's (sentence 12154618 by cojiluc,
+CC BY 2.0 FR) and sentence 98 is Global Voices' (CC BY 3.0). The model that made the parses is CC BY-NC-SA 4.0
+(Parseh installs it only on a person's own computer, `docs/analyzers.md`); the parses are kept as its output.
+
 ## Cases: `verbs/`, `align/`, `wordline.json`, `vocline.json`
 
 - `verbs/<code>.json`: conjugation rows cut from Wiktionary, through the
