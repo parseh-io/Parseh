@@ -2474,6 +2474,21 @@ dictionary's translation tables. What fetches them, and what the pack card says,
   are theirs (the peak is the dictionary's on top of what the corpora before it keep). `get` empty: the card says
   nothing extra. `wordbridge.said(plan)` is the card's words and the button's total (`· 3.90 GB` for fa-it on a
   computer with nothing: 255 MB + 213 MB + 3.43 GB to download, 875 MB kept).
+- **The gloss language's own dictionary** (the owner, 2026-12-14: "Yes, add it to the pieces"): a fourth piece of
+  every pair without English, `dictionary:<gloss>` (`dictionary:it` for fa-it, `dictionary:fa` for de-fa), after the
+  English dictionary: its word forms ("devo", "mani", "libri") count as forms of the meanings English's tables name
+  (the builder reads its form table, `has.gloss_forms` "dictionary"). Its sizes are getdict.MEASURED's (Italian's
+  779 MB to download, 159 MB kept, 939 MB peak; Persian's 96 MB, 23 MB). The card says it with its source and
+  licence, "for its word forms", and the intro names it ("English's material and the Italian dictionary, which help
+  it find each word's meaning"); fa-it on a computer with nothing is then `· 4.7 GB` (4.68 GB to download, 1.03 GB
+  kept). It is fetched as the English dictionary is (`getdict.build("it")`: "Getting the Italian dictionary, 4 of 4
+  (779 MB)"), with the same Stop, disk check, `missing` and "no network" rule; nothing is said where it is here.
+  `wordpack.bridge_pieces` names English's three pieces; `wordbridge._pieces` adds this one where it does not, and
+  **`wordbridge.record(path, code, gloss, missing)`**, after `wordpack.build` in `_build_work`, writes its line into
+  meta `bridge` as the builder writes its own (`{"built"}` or `{"missing": why}`), leaving a line the builder wrote
+  alone; `wordbridge.behind` counts it as `bridge_behind` counts English's. Settings' Remove lists it as `dict:it`.
+  `wordbridge.what(ids)` names the pieces a pack went without ("English's sentences and dictionary", "… and the
+  Italian dictionary") for F2's line and the behind line.
 - **A variety's half not offered** (`getcorpus.offered`: ar.gulf has 81 pairs with English) is `skipped` with why,
   said once on the card, and goes to `missing` with that why; F2's line offers no action for it.
 - **`wordbridge.fetch(...)`**, first in `_build_work`, before the thin pair's dictionary and frequency list: each
@@ -2525,6 +2540,9 @@ the numbers, nothing when `over` is empty:
   without English's sentences: Build it again once online" (every why "no network"), "… once there is room" (every
   why the disk), "… Build it again" (the piece is here now, or another why), `action` "rebuild". A half never
   offered (a variety) gives no action. With nothing to do, the numbers alone.
+- the card says the build's story once (pack_state adds `numbers`, the line without its action): where the card
+  already draws the missed piece's own line ("The last build went without X (why). The next build tries again." /
+  "…, which is here now.") or the pack is behind, the check gives its numbers alone; a device always does.
 
 ### Compounds found in every sentence (a0.8.4, rules 4; the builder's side of D, B, C and E)
 
@@ -2591,8 +2609,11 @@ owner's screenshot sentence's help سفارش "non" → سفارش دادم "ord
 a compound's own card and C2's named senses (same day, ordinary slots): cards that ask a piece fa-it 2, fa-en 99,
 it-en 217 (from 122 and 362) -- what is left is two spellings or forms of one compound overlapping (یکبار دیگر and
 یک بار دیگر, a ogni costo and ad ogni costo) and one-word compounds inside one another (باستانشناس in
-باستانشناسی); fa-it leaves out 341 meanings only its alignment gave (a reader of the list: 168 wrong, 115 right,
-58 unsure -- دادن "posso" and پول "verde" go, but so do صبر "aspettare" and مردم "persone"). The first compound
+باستانشناسی); fa-it leaves out the meanings only its alignment gave that are no form of a named word
+(articles peeled, inflections through the gloss language's dictionary or a pack of it): 317 on the owner's
+material, which has no Italian dictionary (a fresh reader: 199 wrong, 52 right, 66 unsure -- دادن "posso" and
+پول "verde" go, but so do مردم "persone" and باید "devo"), 301 with Italian's dictionary on the disk (38 right
+among them: the forms come back, the other words do not). The first compound
 verb a learner meets on fa-en (the owner's progress, every answer right): new word 60 with COMPOUND_EVERY (110
 without it, 188 before a0.8.4), then one in every ten new words until level 1 has none left (new word 362).
 

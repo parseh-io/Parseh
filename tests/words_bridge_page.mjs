@@ -6,12 +6,13 @@
 // F2, the pages' side), DRIVEN on the real hub over tests/words_bridge_harness.py's tree:
 //
 //  a) Persian-Italian's card, on a computer (wide and narrow) and in the phone form: before the press, English's
-//     material piece by piece (Persian-English and English-Italian sentences, the English dictionary) with source,
-//     licence and sizes (the dictionary 3.43 GB to download, 437 MB kept), and the total on the button
+//     material piece by piece (Persian-English and English-Italian sentences, the English dictionary) and Italian's
+//     own dictionary for its word forms, with source, licence and sizes (English's 3.43 GB to download, 437 MB kept;
+//     Italian's 779 MB, 159 MB), and the total on the button
 //  b) a build that fetches, stopped while it gets the second piece: the first piece is kept, the card then lists
-//     only the two left
-//  c) a build where the dictionary fails (no network): the pack is built, the card says the dictionary is missing and
-//     why, once, and the pack's own check says its line with "Build it again once online"
+//     only the three left
+//  c) a build where the English dictionary fails (no network): the pack is built, Italian's is not tried; the card
+//     says each is missing and why, once, and the pack's own check gives its numbers alone
 //  d) everything here: the build again, and the card says nothing extra (its check's numbers alone)
 //  e) the help that is a compound, on دیروز's card: «سفارش دادم» both pieces marked, one line "سفارش دادم — to order";
 //     after the answer a tap on either piece opens the compound's entry (سفارش دادن), on a computer and on a phone
@@ -46,12 +47,15 @@ try {
     const card = await text(page, '[data-wd-build-bridge]');
     assert(/^Neither language is English, so the build first gets English's material/.test(card), `${kind}: the card says why: “${card.slice(0, 90)}…”`);
     const items = await page.locator('[data-wd-build-bridge] li').allTextContents();
-    eq(items.length, 3, `${kind}: three pieces`);
+    eq(items.length, 4, `${kind}: four pieces`);
     assert(/^Persian–English sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/.test(items[0]), `${kind}: ${items[0]}`);
     assert(/^English–Italian sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/.test(items[1]), `${kind}: ${items[1]}`);
     eq(items[2], 'The English dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0): 3.43 GB to download, 437 MB kept', `${kind}: the dictionary's line`);
+    // the gloss language's own dictionary, for its word forms (the owner, 2026-12-14)
+    eq(items[3], 'The Italian dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0), for its word forms: 779 MB to download, 159 MB kept',
+       `${kind}: Italian's dictionary's line`);
     const bl = await text(page, '[data-wd-build]');
-    assert(/^Build the practice pack · 3\.9 GB$/.test(bl), `${kind}: the button carries the total: “${bl}”`);
+    assert(/^Build the practice pack · 4\.7 GB$/.test(bl), `${kind}: the button carries the total: “${bl}”`);
     await shot(page, `bridge-a-card-${kind}`);
     await ctx.close();
   }
@@ -62,10 +66,10 @@ try {
   {
     const page = await pairPage(desk, 'fa-it', 'fa-it stop');
     await page.locator('[data-wd-build]').click();
-    await until(async () => /Getting English's material, 1 of 3: Persian–English sentences/.test(await lineOf(page)), 10000, 'the first piece\'s line');
+    await until(async () => /Getting English's material, 1 of 4: Persian–English sentences/.test(await lineOf(page)), 10000, 'the first piece\'s line');
     assert(true, 'pressed: the build\'s line says it gets the first piece: ' + await lineOf(page));
     await shot(page, 'bridge-b-fetching');
-    await until(async () => /2 of 3: English–Italian/.test(await lineOf(page)), 15000, 'the second piece\'s line');
+    await until(async () => /2 of 4: English–Italian/.test(await lineOf(page)), 15000, 'the second piece\'s line');
     const stop = page.locator('[data-wd-build-stop]');
     await until(() => stop.isVisible(), 5000, 'a Stop');
     await stop.click();
@@ -76,7 +80,10 @@ try {
     await page.reload();
     await page.waitForSelector('[data-wd-build]');
     const items = await page.locator('[data-wd-build-bridge] li').allTextContents();
-    eq(items.map(x => x.split(' (')[0]), ['English–Italian sentences', 'The English dictionary'], 'the card now lists the two left');
+    eq(items.map(x => x.split(' (')[0]), ['English–Italian sentences', 'The English dictionary', 'The Italian dictionary'],
+       'the card now lists the three left');
+    eq(await text(page, '[data-wd-build-stopped]'), 'The last build was stopped.', 'a Stop is said as stopped');
+    eq(await page.locator('.wd-warn', {hasText: 'failed'}).count(), 0, 'not as a failure');
     await shot(page, 'bridge-b-stopped');
     await page.close();
   }
@@ -90,17 +97,22 @@ try {
     for (const x of await page.locator('[data-wd-tasks] [data-cancel], [data-wd-tasks] [data-dismiss]').all()) await x.click().catch(() => {});
     await page.locator('[data-wd-build]').click();
     await page.waitForSelector('[data-levels] li', {timeout: 60000});
+    await until(async () => !(await page.locator('[data-wd-build-line]').count()), 15000, 'the build\'s line to go');
     eq(await exists(`${TMP}/corpus/en-it.db`), true, 'the English-Italian sentences came');
     eq(await exists(`${TMP}/dict/en.db`), false, 'the dictionary did not');
     const missed = await text(page, '[data-wd-build-bridge-missed="dictionary:en"]');
     eq(missed, 'The last build went without the English dictionary (no network). The next build tries again.', 'the card says which piece and why');
+    // offline is silence: after the English dictionary's "no network" Italian's is not tried, and says so too
+    eq(await text(page, '[data-wd-build-bridge-missed="dictionary:it"]'),
+       'The last build went without the Italian dictionary (no network). The next build tries again.', 'Italian\'s too, with its reason');
+    eq(await exists(`${TMP}/dict/it.db`), false, 'Italian\'s was not fetched');
     const status = (await page.locator('#wd-root').textContent()).replace(/\s+/g, ' ');
     eq((status.match(/without the English dictionary \(no network\)/g) || []).length, 1, 'once');
     const check = await text(page, '[data-wd-check]');
-    eq(check, '509 of 875 meanings are words like "non" or "il"; it was built without the English dictionary: Build it again once online.',
-       'the pack\'s check: the numbers in plain words, and the action');
+    eq(check, '509 of 875 meanings are words like "non" or "il".',
+       'the pack\'s check: the numbers in plain words, its action left to the missed piece\'s line');
     const bl = await text(page, '[data-wd-build]');
-    assert(/^Build it again · 3\.4 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
+    assert(/^Build it again · 4\.2 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
     await shot(page, 'bridge-c-without-dictionary');
     await page.close();
   }
@@ -116,9 +128,16 @@ try {
     const behind = await text(page, '[data-pack-state="behind"]');
     eq(behind, 'The pack is behind: it was built without the English dictionary, which is on this computer now. It still works; build it again to bring it up to date.',
        'behind, in words');
-    eq(await text(page, '[data-wd-check]'), '509 of 875 meanings are words like "non" or "il"; it was built without the English dictionary: Build it again.',
-       'the check\'s action has nothing to wait for now');
-    eq(await page.locator('[data-wd-build-bridge]').count(), 0, 'nothing more to get');
+    eq(await text(page, '[data-wd-check]'), '509 of 875 meanings are words like "non" or "il".', 'the check: its numbers alone');
+    eq(await text(page, '[data-wd-build-bridge-missed="dictionary:en"]'),
+       'The last build went without the English dictionary (no network), which is here now.', 'the missed piece: here now');
+    // the practice pack's card alone (the pair chooser above says other pairs' states)
+    const card = (await page.evaluate(() => [...document.querySelectorAll('h2')].find(x => x.textContent === 'The practice pack')
+      .parentElement.textContent)).replace(/\s+/g, ' ');
+    const said = [...card.matchAll(/build it again/gi)].map(m => card.slice(Math.max(0, m.index - 60), m.index + 40));
+    eq(said.length, 2, 'Build it again said once, besides its button: ' + JSON.stringify(said));
+    eq((await page.locator('[data-wd-build-bridge] li').allTextContents()).map(x => x.split(' (')[0]), ['The Italian dictionary'],
+       'only Italian\'s dictionary left to get');
     await shot(page, 'bridge-c2-behind');
     await page.close();
   }
@@ -132,7 +151,7 @@ try {
     await until(async () => !(await page.locator('[data-wd-build-line]').count()), 60000, 'the build to end');
     await page.waitForSelector('[data-levels] li', {timeout: 20000});
     await sleep(500);
-    eq(await exists(`${TMP}/dict/en.db`), true, 'the dictionary is here');
+    eq([await exists(`${TMP}/dict/en.db`), await exists(`${TMP}/dict/it.db`)], [true, true], 'both dictionaries are here');
     eq([await page.locator('[data-wd-build-bridge]').count(), await page.locator('[data-wd-build-bridge-missed]').count()], [0, 0],
        'no line of English\'s material: everything is here');
     eq(await text(page, '[data-wd-build]'), 'Build it again', 'and no size on the button');
@@ -185,14 +204,88 @@ try {
     await (touch ? page.locator('#study-stage .ex-option[data-correct="1"]').tap() : page.locator('#study-stage .ex-option[data-correct="1"]').click());
     await (touch ? page.locator('#btn-check').tap() : page.locator('#btn-check').click());
     await verdict(page, /^Right/);
+    if (touch) {
+      // where the verdict stands after Check on a longer page: just above the bar (lib/words.js verdictInView)
+      await sleep(800);
+      await page.evaluate(() => {
+        const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+        scrollBy(0, last.getBoundingClientRect().bottom - (document.querySelector('.dk-answerbar').getBoundingClientRect().top - 12));
+      });
+    }
     for (const n of [0, 1]) {
       await page.keyboard.press('Escape');
       await (touch ? helps.nth(n).tap() : helps.nth(n).click());
       const head = await until(() => page.locator('[data-wd-cloud] .wd-cloud-word').first().textContent().catch(() => ''), 8000, 'the cloud');
       eq(head, 'سفارش دادن', `${kind}: after the answer a tap on ${n ? 'دادم' : 'سفارش'} opens the compound's entry`);
       eq(await helps.evaluateAll(xs => xs.map(x => x.getAttribute('aria-expanded'))), ['true', 'true'], `${kind}: its pieces marked`);
+      if (touch) {
+        // the tap opens or closes the help's line above the verdict: the verdict and the line under it still end above
+        // the fixed answer bar (tests/words_door.mjs "the verdict in view"; the builder's app picture had the bar
+        // cutting "Not quite. The answer:" in half after a help was tapped)
+        await sleep(1200);
+        const m = await page.evaluate(() => {
+          const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
+          const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+          const top = Math.max(0, ...[...document.querySelectorAll('.m-topbar, .topbar')].map(b => b.getBoundingClientRect().bottom));
+          return {bar: Math.round(bar), end: Math.round(last.getBoundingClientRect().bottom),
+                  piece: Math.round(document.querySelectorAll('#study-stage .wd-help')[0].getBoundingClientRect().top), top: Math.round(top)};
+        });
+        assert(m.end <= m.bar && m.piece >= m.top, `${kind}: after the tap the verdict ends above the answer bar, the piece below the top bar: ` + JSON.stringify(m));
+      }
     }
     await shot(page, `bridge-e-tap-after-${kind}`);
+    await ctx.close();
+  }
+
+  /* ---------------- e2) a one-word help tapped after the answer, on a phone ---------------- */
+  console.log('e2) a help of one word, tapped after the answer: its line opens above the verdict, the verdict stays above the bar');
+  {
+    let r = null;
+    for (let k = 0; k < 60 && !r; k++) {
+      await Deno.writeTextFile(`${dir}/schedule/${fileOf('دیروز')}`, JSON.stringify(SCHED.mature('دیروز', k)));
+      const got = (await env.api('/words/api/next', {code: 'fa', gloss: 'en', filter: {}})).json;
+      if (got && got.unit === 'دیروز' && got.form === 5 && (got.help || []).length) r = got;
+    }
+    assert(r, 'the meaning choice of دیروز with its help drawn again');
+    const ctx = await ctxOf(browser, B, 'phone');
+    const page = await ctx.newPage();
+    env.watch(page, 'fa one-word help');
+    // the same sentence's help as a help of one word (its first piece): what a word that is no compound has
+    await page.route('**/words/api/next', async route => {
+      const resp = await route.fetch();
+      const j = await resp.json();
+      for (const h of j.help || []) { delete h.pieces; delete h.compound; }
+      await route.fulfill({response: resp, json: j});
+    });
+    await page.goto(`${B}/words/fa-en/study`);
+    await until(() => cur(page), 10000, 'the exercise');
+    const help = page.locator('#study-stage .wd-help');
+    eq(await help.allTextContents(), ['سفارش'], 'one word marked');
+    await page.locator('#study-stage .ex-option[data-correct="1"]').tap();
+    await page.locator('#btn-check').tap();
+    await verdict(page, /^Right/);
+    await sleep(800);
+    await page.evaluate(() => {
+      const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+      scrollBy(0, last.getBoundingClientRect().bottom - (document.querySelector('.dk-answerbar').getBoundingClientRect().top - 12));
+    });
+    await help.tap();
+    await until(() => page.locator('.wd-help-says').first().isVisible(), 5000, 'the help\'s line');
+    await sleep(1200);
+    const m = await page.evaluate(() => {
+      const bar = document.querySelector('.dk-answerbar').getBoundingClientRect().top;
+      const last = document.querySelector('[data-wd-self-rate]') || document.querySelector('#study-result');
+      const top = Math.max(0, ...[...document.querySelectorAll('.m-topbar, .topbar')].map(b => b.getBoundingClientRect().bottom));
+      return {bar: Math.round(bar), end: Math.round(last.getBoundingClientRect().bottom),
+              word: Math.round(document.querySelector('#study-stage .wd-help').getBoundingClientRect().top), top: Math.round(top),
+              res: Math.round(document.querySelector('#study-result').getBoundingClientRect().top), y: Math.round(scrollY),
+              said: document.querySelector('#study-result').textContent.trim().slice(0, 30), vh: innerHeight};
+    });
+    assert(m.end <= m.bar && m.res >= m.top && m.word >= m.top, 'phone: the line opened, the verdict still ends above the answer bar and the word stays in view: ' + JSON.stringify(m));
+    // the screen as the learner sees it (a full-page capture lays the fixed bar where the first screen had it)
+    if (Deno.env.get('WORDS_SHOTS')) await page.screenshot({path: `${Deno.env.get('WORDS_SHOTS')}/chromium-bridge-e2-one-word-after-screen.png`});
+    // (taken first: the full-page capture leaves the page at its top)
+    await shot(page, 'bridge-e2-one-word-after');
     await ctx.close();
   }
 

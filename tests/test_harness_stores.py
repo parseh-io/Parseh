@@ -68,6 +68,11 @@ HARNESSES = {
     "words_readings_harness.py": "words_harness.py",
     # a0.8.3: the readers' help after the answer (tests/words_after.mjs, tests/app_words_after.mjs)
     "words_after_harness.py": "words_harness.py",
+    # a0.8.4: a pair without English and a compound in a sentence on the pages (tests/words_bridge_page.mjs), Your
+    # words and sets (tests/words_list.mjs), a picture opened from the door (tests/words_picture_open.mjs)
+    "words_bridge_harness.py": "words_harness.py",
+    "words_list_harness.py": "words_harness.py",
+    "words_picture_harness.py": "words_harness.py",
     # a0.8.0 6.8: the outside collections' fake server and a Spanish-English tree (tests/words_outside.mjs)
     "outside_harness.py": "cardkit_harness.py",
     "decks_harness.py": "redirects",

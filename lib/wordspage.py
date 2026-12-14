@@ -404,17 +404,20 @@ def pack_state(code, gloss, corpus_built=""):
         if out["state"] == "current" and not out.get("fetched_from") and not device():
             got = wordbridge.behind(code, gloss, meta)
             if got:
-                what = ("English's sentences" if all(k.startswith("sentences:") for k in got)
-                        else "the English dictionary" if not any(k.startswith("sentences:") for k in got)
-                        else "English's sentences and dictionary")
+                what = wordbridge.what(got)
+                one = len(got) == 1 and got[0].startswith("dictionary:")
                 out.update(state="behind", action="build",
                            why="it was built without %s, which %s on this computer now" % (
-                               what, "is" if what == "the English dictionary" else "are"))
+                               what, "is" if one else "are"))
         # THE PACK'S OWN CHECK (a0.8.4, F2): its one line when a measure is over its limit; the action is a
         # computer's only (a device builds nothing)
         cl = wordbridge.check_line(meta)
+        if cl:
+            # its numbers apart: the card says the build's story once, in a missed piece's line or the behind line
+            # when it draws one, and the check then gives its numbers alone
+            cl["numbers"] = cl["line"].split("; it was built without")[0]
         if cl and device():
-            cl = {"line": cl["line"].split("; it was built without")[0], "action": None}
+            cl = {"line": cl["numbers"], "numbers": cl["numbers"], "action": None}
         out["check"] = cl
     out["few_sentences"] = few_sentences(out["bands"])
     return out
@@ -885,7 +888,12 @@ def _build_work(t, code, gloss, resumed=False):
     # THE READINGS OF THE PACK BEING REPLACED are kept beside it, under the translator that made them: the new
     # pack's are then read only for the sentences it adds (lib/wordmachine.py)
     wordmachine.keep_old(code, gloss)
-    path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel, missing=bridge["missing"])
+    # `missing` only when a piece is missing: wordpack.build reads none and {} alike, and a builder without the
+    # keyword (one stood in by a test) is called as before
+    path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel,
+                          **({"missing": bridge["missing"]} if bridge["missing"] else {}))
+    # the pieces wordpack does not name itself (the gloss language's dictionary) get their line in meta `bridge`
+    wordbridge.record(path, code, gloss, bridge["missing"])
     # MADE WHEN THE PACK IS ASSEMBLED (the owner, 2026-12-12): its machine readings next, as a task of their own --
     # the pack is usable at once, and whole without them where no translator on this computer can make them
     wordmachine.after_build(code, gloss)

@@ -4,7 +4,7 @@
 tests/words_harness.py's tree -- the real hub -- and
 
   * PERSIAN-ITALIAN with its own sentences (corpus/fa-it.db) and none of English's material: no corpus/fa-en.db, no
-    corpus/en-it.db, no dict/en.db.  Its card lists the three pieces with their sizes (the getters' measured tables);
+    corpus/en-it.db, no dict/en.db, no dict/it.db.  Its card lists the four pieces with their sizes (the getters' measured tables);
     a build fetches them through stand-ins of lib/getcorpus.py and lib/getdict.py (a few seconds each, on the bar,
     with Stop), and a file `fail-<piece id>` in the tree makes that piece fail as a network that is not there;
   * PERSIAN-ENGLISH's pack made by THE REAL BUILDER from the builder lane's fixture (tests/words_compound_fixture.py):
@@ -58,7 +58,8 @@ def build(tmp):
         f.write(got["pack"])
     with open(lookup.path_for("fa"), "wb") as f:
         f.write(got["dict"])
-    for p in (corpus.path_for("fa", "en"), corpus.path_for("en", "it"), lookup.path_for("en")):
+    # English's material, and Italian's own dictionary (the gloss language's piece; words_harness makes one)
+    for p in (corpus.path_for("fa", "en"), corpus.path_for("en", "it"), lookup.path_for("en"), lookup.path_for("it")):
         if os.path.isfile(p):
             os.remove(p)
     # Persian-Italian's own sentences: here, so the pack can be built
@@ -133,9 +134,47 @@ def serve(tmp, port):
     words_harness.serve_it(tmp, port)
 
 
+def device(tree):
+    """What a device holds for tests/app_words_bridge.mjs: Persian-English's pack of the compound fixture with the
+    Persian dictionary (as its computer's sync and Settings bring them), and a Persian-Italian pack built without the
+    English dictionary whose check is over its limit -- a device builds nothing, so its card says no material and
+    the check's numbers alone."""
+    import unittest
+    import test_words_compound_sentence as TC
+    import wordpack
+    import lookup
+    tree = Path(tree)
+    (tree / "corpus").mkdir(parents=True, exist_ok=True)
+    (tree / "dict").mkdir(parents=True, exist_ok=True)
+    t = TC.CompoundInASentence("test_persian_sefaresh_dadan")
+    t.setUp()
+    try:
+        _fx, c = t.built("fa")
+        c.close()
+        pack, fadict = open(wordpack.path_for("fa", "en"), "rb").read(), open(lookup.path_for("fa"), "rb").read()
+    finally:
+        t.doCleanups()
+        t.tearDown()
+    del unittest
+    (tree / "corpus" / "fa-en.words.db").write_bytes(pack)
+    (tree / "corpus" / "fa-it.words.db").write_bytes(pack)
+    (tree / "dict" / "fa.db").write_bytes(fadict)
+    c = sqlite3.connect(str(tree / "corpus" / "fa-it.words.db"))
+    c.execute("UPDATE meta SET value = 'it' WHERE key = 'gloss'")
+    c.execute("INSERT OR REPLACE INTO meta VALUES ('bridge', ?)", (json.dumps(
+        {"sentences:fa-en": {"built": "2026-12-13"}, "sentences:en-it": {"built": "2026-12-13"},
+         "dictionary:en": {"missing": "no network"}}),))
+    c.execute("INSERT OR REPLACE INTO meta VALUES ('check', ?)", (json.dumps(CHECK),))
+    c.commit()
+    c.close()
+    print("{}")
+
+
 if __name__ == "__main__":
     what, tmp = sys.argv[1], Path(sys.argv[2])
-    if what == "sents":
+    if what == "device":
+        device(tmp)
+    elif what == "sents":
         words_harness.point(tmp)
         sents(*sys.argv[3:6])
     elif what == "build":
