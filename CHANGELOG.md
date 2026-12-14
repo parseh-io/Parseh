@@ -1,5 +1,18 @@
 ## [a0.8.4] - unreleased
 ### Added
+- Words: Your words, every word met, how far and when it comes back, with a search bar and filters
+- Words: forget a word or reset a pair, on every device or this one only, and bring them back within 30 days
+- Words: sets of your own, filled with Add a word and studied as a topic
+- Words: after the answer, the words of a picture card open in the dictionary
+### Changed
+- Words: a pair without English is built with English's sentences and tables and the gloss language's dictionary
+- Words: a compound verb is one word in every sentence, and a meaning is the one its sentence gives, never "non" or "il"
+- Words: the Persian line writes the ezafe the sentence writes, and reads هستند and بودند
+- Words: a sentence's translation is shown once, and the machine's reading card says when a reading is made
+- A translator that cannot run says why, where you asked
+- On a phone, a fill-in's bank says "Tap a blank to choose its word."
+### Fixed
+- Words: a cloze's gap keeps the kasra written after the word
 
 ## [a0.8.3] - 2026-12-12
 ### Added

@@ -3897,6 +3897,18 @@ function bindExercises(container, opts = {}) {
           !["yes-no", "true-false", "incorrect-part"].includes(ex.dataset.subtype))
         $$(".ex-options", ex).forEach(shuffleInto);
       $$(".ex-bank", ex).forEach(shuffleInto);
+      // the mobile interface's bank is read, its blanks are tapped: one line
+      // under it says so (drawn there only: sheet.css; the mode can change
+      // under an open page)
+      if (ex.dataset.subtype === "fill-blanks")
+        $$(".ex-bank", ex).forEach(bank => {
+          const next = bank.nextElementSibling;
+          if (next && next.classList.contains("ex-bank-hint")) return;
+          const hint = document.createElement("p");
+          hint.className = "ex-bank-hint";
+          hint.textContent = "Tap a blank to choose its word.";
+          bank.after(hint);
+        });
     });
     applyDrag();
     syncOwnChecks();

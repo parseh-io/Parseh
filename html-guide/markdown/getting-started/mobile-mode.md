@@ -534,7 +534,8 @@ it. **A blank, and a matching exercise's box, are filled from a cloud**:
 tap the blank or the box, and a cloud offers the words the bank below holds
 — tap one and it is in; tap a filled one to change it or empty it. The
 browser interface has the same cloud, and dragging beside it; here the cloud
-is the only way, and the bank's words are there to be read
+is the only way, and the bank's words are there to be read: a line under
+the bank of a fill-in says so, *Tap a blank to choose its word.*
 ([Placement](../dialect-exercises/placement.md#moving-the-blocks),
 [Matching](../dialect-exercises/matching.md#on-the-page)).
 

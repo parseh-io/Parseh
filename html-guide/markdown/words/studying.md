@@ -182,11 +182,14 @@ about its grammar, say. Before you answer it copies what is shown: a
 blank's sentence with its gap (`Il ___ dorme sul divano rosso.`). Where the
 sentence is not shown before the answer, the button comes with the answer.
 
-**After the answer**, right or wrong, the sentence's own translation — the
-one a person wrote for it — appears under the exercise, in the same box a
-deck's explanation appears in, with **Copy the translation** beside **Copy
-the sentence**. It is never in the page before the answer of **the
-meaning**, where it would say what the word means. A sentence with no
+**The translation is shown once.** Where the exercise's cue is the
+sentence's own translation — the one a person wrote for it — as in a
+blank, building the sentence, the whole sentence and recall, it stays
+there and is not shown again after the answer. In **the meaning**, where
+it would say what the word means, it is never in the page before the
+answer: after it, right or wrong, it appears under the exercise, in the
+same box a deck's explanation appears in. Either way **Copy the
+translation** is beside **Copy the sentence** once you have answered. A sentence with no
 translation shows none: its meaning stays the dictionary's, and a
 machine's reading, if you ask for one, stays marked as a machine's, with a
 line that says it is often wrong.

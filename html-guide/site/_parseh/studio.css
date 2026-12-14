@@ -418,6 +418,8 @@ html:not([data-mode=mobile]) :is(.pz,.modal-overlay) :is(.ex-cloud-pick, .ex-clo
 html[data-mode=mobile] :is(.pz,.modal-overlay) .exercise[data-subtype="fill-blanks"] .ex-blank,html[data-mode=mobile] :is(.pz,.modal-overlay) .exercise[data-primitive="matching"] .ex-match-drop{min-height: 48px; cursor: pointer;}
 html[data-mode=mobile] :is(.pz,.modal-overlay) .exercise:is([data-subtype="fill-blanks"],[data-primitive="matching"]) .ex-bank .ex-item{cursor: default;}
 html[data-mode=mobile] :is(.pz,.modal-overlay) .exercise[data-primitive="matching"] .ex-match-drop:empty::after{content: "tap to choose";}
+:is(.pz,.modal-overlay) .ex-bank-hint{display: none;}
+html[data-mode=mobile] :is(.pz,.modal-overlay) .exercise[data-subtype="fill-blanks"] .ex-bank-hint{display: block; margin: .35em 0 0; color: var(--graytx); font: .8em/1.35 var(--sans);}
 :is(.pz,.modal-overlay) .ex-sequence{display: flex; flex-direction: column; gap: .45em; min-height: 3em;}
 :is(.pz,.modal-overlay) .ex-sequence .ex-item{width: 100%;}
 :is(.pz,.modal-overlay) .ex-sequence-inline{flex-direction: row; flex-wrap: wrap; align-items: center;
