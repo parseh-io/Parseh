@@ -50,7 +50,7 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 
 /* the rows (phone, app, narrow window) */
 #wl-root[data-wl-layout=rows] .wl-filters{display:none}
-#wl-root[data-wl-layout=rows] .wl-filter-btn{display:inline-flex;min-height:48px}
+#wl-root[data-wl-layout=rows] .wl-filter-btn{display:inline-flex;align-items:center;min-height:48px;white-space:nowrap;flex:none}
 #wl-root[data-wl-layout=rows] .wl-search input{min-height:48px}
 #wl-root[data-wl-layout=rows] .wl-bar{flex-wrap:nowrap;align-items:center}
 .wl-rows{list-style:none;margin:0;padding:0}
@@ -65,7 +65,10 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 /* A RIGHT-TO-LEFT WORD IS SET RIGHT: its line runs from the right, the meaning at its left */
 .wl-row.wl-rtl .wl-one{flex-direction:row-reverse}
 .wl-row.wl-rtl .wl-one .wl-m{text-align:left}
-.wl-two{display:flex;gap:10px;font-size:13.5px;color:var(--dim,#6b5f65)}
+/* the second line wraps inside the screen: "learning · last asked: choose the missing word" beside "today (overdue)"
+   is wider than a phone, and a line that did not wrap widened the whole page (and the filter sheet with it) */
+.wl-two{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:0;font-size:13.5px;color:var(--dim,#6b5f65)}
+.wl-two .wl-far{white-space:normal;min-width:0}
 .wl-two .wl-due{margin-inline-start:auto}
 .wl-known .wl-one .wl-w{font-weight:500}
 

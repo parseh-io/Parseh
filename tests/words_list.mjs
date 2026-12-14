@@ -279,10 +279,30 @@ async function phone() {
   await page.selectOption('[data-wl-filter-sheet] select[data-wl-stage]', 'young');
   await settled(page);
   eq(await page.textContent('[data-wl-filter-open]'), 'Filters (1)', 'the button says one filter is on');
+  // a0.8.4 look: on one line (it wrapped "Filters / (1)" on a phone)
+  eq(await page.$eval('[data-wl-filter-open]', b => { const r = document.createRange(); r.selectNodeContents(b);
+    return new Set([...r.getClientRects()].map(q => Math.round(q.top))).size; }), 1, '"Filters (1)" on one line');
   await page.keyboard.press('Escape');
   await page.waitForSelector('[data-wl-filter-sheet]', {state: 'detached'});
   const st = await page.$$eval('ul.wl-rows .wl-far', fs => fs.map(f => f.textContent));
   assert(st.length > 0 && st.every(t => t.startsWith('young')), 'the rows are the young words; Escape closed the sheet');
+  // a0.8.4 look: the learning words, overdue -- the longest second lines ("learning · last asked: choose the missing
+  // word" and "today (overdue)") -- stay inside the screen, and so does the sheet's every field (a row once widened
+  // the page to 437 px, and the sheet with it, its selects cut at the screen's edge)
+  await page.tap('[data-wl-filter-open]');
+  await page.waitForSelector('[data-wl-filter-sheet]');
+  await page.selectOption('[data-wl-filter-sheet] select[data-wl-stage]', 'learning');
+  await settled(page);
+  const wide = await page.evaluate(() => ({sw: document.scrollingElement.scrollWidth, iw: innerWidth, vw: visualViewport.width,
+    sel: [...document.querySelectorAll('[data-wl-filter-sheet] select')].map(s => Math.round(s.getBoundingClientRect().right)),
+    two: [...document.querySelectorAll('ul.wl-rows .wl-two')].map(t => [t.textContent, Math.round(t.lastChild.getBoundingClientRect().right)])
+      .filter(t => t[1] > visualViewport.width).slice(0, 3)}));
+  assert(wide.sw <= wide.vw && wide.iw <= wide.vw && wide.sel.every(r => r <= wide.vw) && !wide.two.length,
+         'the learning words\' lines and the sheet\'s fields stay inside the screen: ' + JSON.stringify(wide));
+  await page.selectOption('[data-wl-filter-sheet] select[data-wl-stage]', '');
+  await settled(page);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('[data-wl-filter-sheet]', {state: 'detached'});
   // a Persian word set right
   const fa = await open(ctx, '/words/fa-en/list', 'fa phone');
   await fa.waitForSelector('ul.wl-rows [data-wl-row]');
