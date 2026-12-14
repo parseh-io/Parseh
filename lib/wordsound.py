@@ -153,6 +153,8 @@ def affix_sound(code, word, entries=None):
                     continue
                 if r.get("after") and not stem.endswith(tuple(r["after"])):
                     continue                                     # the ezafe's glide ی after ا and و only
+                if r.get("not_after") and stem.endswith(tuple(r["not_after"])):
+                    continue                                     # no present ending on an infinitive (هستن + د)
                 took = path + [r]
                 pos = None                                       # the parts of speech every rule taken allows
                 for x in took:

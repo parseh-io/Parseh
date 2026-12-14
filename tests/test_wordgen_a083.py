@@ -914,6 +914,20 @@ class Readings(Tmp):
         self.assertEqual(wordsound.affix_sound("fa", "پست"), "pasat")                 # the table alone would say it
         self.assertEqual(wordsound.affix_sound("fa", "پست", {"another entry"}), "")
 
+    def test_a_present_ending_is_never_put_on_an_infinitive(self):
+        # a0.8.4 look: هستند and بودند were gaps -- read both as hast + and (right) and as the infinitive هستن + ad,
+        # which Persian never writes -- so the line printed "…" for "they are" (cell 1521's رایج هستند)
+        import wordsound
+        dictionary(lookup.path_for("fa"), [
+            ("هستن", "hastan", "verb", "to be", [("هستن", "", ""), ("هست", "present stem", "hast"), ("هستند", "", "")]),
+            ("بودن", "budan", "verb", "to be", [("بودن", "", ""), ("بود", "past stem", "bud"), ("بودند", "", "")]),
+            ("کردن", "kardan", "verb", "to do", [("کردن", "", ""), ("کن", "present stem", "kon")]),
+            ("زدن", "zadan", "verb", "to hit", [("زدن", "", ""), ("زن", "present stem", "zan")])])
+        self.assertEqual(wordsound.affix_sound("fa", "هستند"), "hastand")
+        self.assertEqual(wordsound.affix_sound("fa", "بودند"), "budand")
+        self.assertEqual(wordsound.affix_sound("fa", "کند"), "konad")                 # a present stem in ن keeps -ad
+        self.assertEqual(wordsound.affix_sound("fa", "زند"), "zanad")
+
     def test_the_ezafe_and_a_vowel_s_enclitic(self):
         import wordsound
         # a ی after a vowel: the ezafe's glide or the indefinite, written alike; its sound would need the ezafe
