@@ -82,6 +82,22 @@ try {
   const base = `http://127.0.0.1:${h.info.port}`;
   const ctx = await browser.newContext({acceptDownloads: true, viewport: {width: 1280, height: 900}});
   const page = await ctx.newPage();
+  // THE PAGE'S OWN WRITES, ENDED BEFORE THE TREE IS WIPED.  Every page sends this browser's settings that follow a
+  // person to /__prefs 900 ms after it has read the server's (lib/prefs.js): sent after a wipe, they write
+  // prefs.json into the "new computer" (part f's red, since the suite was written: a0.8.3 shows it the same with
+  // the POST held).  So before a wipe the page sends what it holds at once, and the suite waits for every such write.
+  let prefsWrites = 0;
+  const isPrefsWrite = r => r.method() === 'POST' && new URL(r.url()).pathname === '/__prefs';
+  page.on('request', r => { if (isPrefsWrite(r)) prefsWrites++; });
+  // the server writes before it answers (serve.py /__prefs), and the page never reads the body: the answer's
+  // arrival is the write's end
+  page.on('response', r => { if (isPrefsWrite(r.request())) prefsWrites--; });
+  page.on('requestfailed', r => { if (isPrefsWrite(r)) prefsWrites--; });
+  const wipe = async () => {
+    await page.evaluate(() => window.ParsehPrefs && window.ParsehPrefs.send());
+    await until(() => prefsWrites === 0, "the page's own writes to /__prefs to end");
+    await h.send({what: 'wipe'});
+  };
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await h.send({what: 'seed'});
@@ -174,7 +190,7 @@ try {
   eq(await h.send({what: 'look'}), after, 'nothing changed');
 
   console.log('e) a new computer: load everything');
-  await h.send({what: 'wipe'});
+  await wipe();
   const bare = await h.send({what: 'look'});
   eq([bare.books, bare.videos, bare.docs, bare.decks, bare.anki, bare.clips, bare.languages],
      [[], [], [], [], [], [], []], 'the new computer is empty');
@@ -206,7 +222,7 @@ try {
   assert(!moved.config.includes('network.json'), 'no network.json came with it');
 
   console.log('f) a damaged backup of everything is refused whole');
-  await h.send({what: 'wipe'});
+  await wipe();
   await h.send({what: 'damage', from: everythingZip.path, to: `${work}/everything-bad.zip`, member: 'clips/hello-abc123.png'});
   const [c4] = await Promise.all([page.waitForEvent('filechooser'), page.click('button[data-load="everything"]')]);
   await c4.setFiles(`${work}/everything-bad.zip`);
