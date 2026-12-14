@@ -6,12 +6,13 @@
 // F2, the pages' side), DRIVEN on the real hub over tests/words_bridge_harness.py's tree:
 //
 //  a) Persian-Italian's card, on a computer (wide and narrow) and in the phone form: before the press, English's
-//     material piece by piece (Persian-English and English-Italian sentences, the English dictionary) with source,
-//     licence and sizes (the dictionary 3.43 GB to download, 437 MB kept), and the total on the button
+//     material piece by piece (Persian-English and English-Italian sentences, the English dictionary) and Italian's
+//     own dictionary for its word forms, with source, licence and sizes (English's 3.43 GB to download, 437 MB kept;
+//     Italian's 779 MB, 159 MB), and the total on the button
 //  b) a build that fetches, stopped while it gets the second piece: the first piece is kept, the card then lists
-//     only the two left
-//  c) a build where the dictionary fails (no network): the pack is built, the card says the dictionary is missing and
-//     why, once, and the pack's own check gives its numbers alone (the missed piece's line says the rest)
+//     only the three left
+//  c) a build where the English dictionary fails (no network): the pack is built, Italian's is not tried; the card
+//     says each is missing and why, once, and the pack's own check gives its numbers alone
 //  d) everything here: the build again, and the card says nothing extra (its check's numbers alone)
 //  e) the help that is a compound, on دیروز's card: «سفارش دادم» both pieces marked, one line "سفارش دادم — to order";
 //     after the answer a tap on either piece opens the compound's entry (سفارش دادن), on a computer and on a phone
@@ -46,12 +47,15 @@ try {
     const card = await text(page, '[data-wd-build-bridge]');
     assert(/^Neither language is English, so the build first gets English's material/.test(card), `${kind}: the card says why: “${card.slice(0, 90)}…”`);
     const items = await page.locator('[data-wd-build-bridge] li').allTextContents();
-    eq(items.length, 3, `${kind}: three pieces`);
+    eq(items.length, 4, `${kind}: four pieces`);
     assert(/^Persian–English sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/.test(items[0]), `${kind}: ${items[0]}`);
     assert(/^English–Italian sentences \(Tatoeba, CC BY 2\.0 FR;.*\): \d+ MB to download, \d+ MB kept$/.test(items[1]), `${kind}: ${items[1]}`);
     eq(items[2], 'The English dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0): 3.43 GB to download, 437 MB kept', `${kind}: the dictionary's line`);
+    // the gloss language's own dictionary, for its word forms (the owner, 2026-12-14)
+    eq(items[3], 'The Italian dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0), for its word forms: 779 MB to download, 159 MB kept',
+       `${kind}: Italian's dictionary's line`);
     const bl = await text(page, '[data-wd-build]');
-    assert(/^Build the practice pack · 3\.9 GB$/.test(bl), `${kind}: the button carries the total: “${bl}”`);
+    assert(/^Build the practice pack · 4\.7 GB$/.test(bl), `${kind}: the button carries the total: “${bl}”`);
     await shot(page, `bridge-a-card-${kind}`);
     await ctx.close();
   }
@@ -62,10 +66,10 @@ try {
   {
     const page = await pairPage(desk, 'fa-it', 'fa-it stop');
     await page.locator('[data-wd-build]').click();
-    await until(async () => /Getting English's material, 1 of 3: Persian–English sentences/.test(await lineOf(page)), 10000, 'the first piece\'s line');
+    await until(async () => /Getting English's material, 1 of 4: Persian–English sentences/.test(await lineOf(page)), 10000, 'the first piece\'s line');
     assert(true, 'pressed: the build\'s line says it gets the first piece: ' + await lineOf(page));
     await shot(page, 'bridge-b-fetching');
-    await until(async () => /2 of 3: English–Italian/.test(await lineOf(page)), 15000, 'the second piece\'s line');
+    await until(async () => /2 of 4: English–Italian/.test(await lineOf(page)), 15000, 'the second piece\'s line');
     const stop = page.locator('[data-wd-build-stop]');
     await until(() => stop.isVisible(), 5000, 'a Stop');
     await stop.click();
@@ -76,7 +80,8 @@ try {
     await page.reload();
     await page.waitForSelector('[data-wd-build]');
     const items = await page.locator('[data-wd-build-bridge] li').allTextContents();
-    eq(items.map(x => x.split(' (')[0]), ['English–Italian sentences', 'The English dictionary'], 'the card now lists the two left');
+    eq(items.map(x => x.split(' (')[0]), ['English–Italian sentences', 'The English dictionary', 'The Italian dictionary'],
+       'the card now lists the three left');
     eq(await text(page, '[data-wd-build-stopped]'), 'The last build was stopped.', 'a Stop is said as stopped');
     eq(await page.locator('.wd-warn', {hasText: 'failed'}).count(), 0, 'not as a failure');
     await shot(page, 'bridge-b-stopped');
@@ -97,13 +102,17 @@ try {
     eq(await exists(`${TMP}/dict/en.db`), false, 'the dictionary did not');
     const missed = await text(page, '[data-wd-build-bridge-missed="dictionary:en"]');
     eq(missed, 'The last build went without the English dictionary (no network). The next build tries again.', 'the card says which piece and why');
+    // offline is silence: after the English dictionary's "no network" Italian's is not tried, and says so too
+    eq(await text(page, '[data-wd-build-bridge-missed="dictionary:it"]'),
+       'The last build went without the Italian dictionary (no network). The next build tries again.', 'Italian\'s too, with its reason');
+    eq(await exists(`${TMP}/dict/it.db`), false, 'Italian\'s was not fetched');
     const status = (await page.locator('#wd-root').textContent()).replace(/\s+/g, ' ');
     eq((status.match(/without the English dictionary \(no network\)/g) || []).length, 1, 'once');
     const check = await text(page, '[data-wd-check]');
     eq(check, '509 of 875 meanings are words like "non" or "il".',
        'the pack\'s check: the numbers in plain words, its action left to the missed piece\'s line');
     const bl = await text(page, '[data-wd-build]');
-    assert(/^Build it again · 3\.4 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
+    assert(/^Build it again · 4\.2 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
     await shot(page, 'bridge-c-without-dictionary');
     await page.close();
   }
@@ -127,7 +136,8 @@ try {
       .parentElement.textContent)).replace(/\s+/g, ' ');
     const said = [...card.matchAll(/build it again/gi)].map(m => card.slice(Math.max(0, m.index - 60), m.index + 40));
     eq(said.length, 2, 'Build it again said once, besides its button: ' + JSON.stringify(said));
-    eq(await page.locator('[data-wd-build-bridge]').count(), 0, 'nothing more to get');
+    eq((await page.locator('[data-wd-build-bridge] li').allTextContents()).map(x => x.split(' (')[0]), ['The Italian dictionary'],
+       'only Italian\'s dictionary left to get');
     await shot(page, 'bridge-c2-behind');
     await page.close();
   }
@@ -141,7 +151,7 @@ try {
     await until(async () => !(await page.locator('[data-wd-build-line]').count()), 60000, 'the build to end');
     await page.waitForSelector('[data-levels] li', {timeout: 20000});
     await sleep(500);
-    eq(await exists(`${TMP}/dict/en.db`), true, 'the dictionary is here');
+    eq([await exists(`${TMP}/dict/en.db`), await exists(`${TMP}/dict/it.db`)], [true, true], 'both dictionaries are here');
     eq([await page.locator('[data-wd-build-bridge]').count(), await page.locator('[data-wd-build-bridge-missed]').count()], [0, 0],
        'no line of English\'s material: everything is here');
     eq(await text(page, '[data-wd-build]'), 'Build it again', 'and no size on the button');

@@ -86,14 +86,18 @@ class Tree(unittest.TestCase):
     def en_dict(self):
         return lookup.path_for("en")
 
+    def it_dict(self):
+        return lookup.path_for("it")
+
 
 class Plan(Tree):
     def test_the_card_lists_each_piece_with_its_source_licence_and_sizes_before_the_press(self):
         pl = wordbridge.plan("fa", "it")
-        self.assertEqual([r["id"] for r in pl["pieces"]], ["sentences:fa-en", "sentences:en-it", "dictionary:en"])
-        self.assertEqual(pl["get"], ["sentences:fa-en", "sentences:en-it", "dictionary:en"])
+        ids = ["sentences:fa-en", "sentences:en-it", "dictionary:en", "dictionary:it"]
+        self.assertEqual([r["id"] for r in pl["pieces"]], ids)
+        self.assertEqual(pl["get"], ids)
         fe, ei = getcorpus.plan("fa", "en", probe=False), getcorpus.plan("en", "it", probe=False)
-        de = getdict.plan("en", probe=False)
+        de, di = getdict.plan("en", probe=False), getdict.plan("it", probe=False)
         rows = {r["id"]: r for r in pl["pieces"]}
         self.assertEqual((rows["dictionary:en"]["download"], rows["dictionary:en"]["kept"]),
                          (de["download"], de["kept"]))
@@ -101,10 +105,11 @@ class Plan(Tree):
         self.assertEqual(rows["dictionary:en"]["kept"], 436_654_080)             # 437 MB
         self.assertEqual(rows["sentences:fa-en"]["download"], fe["download"])
         self.assertEqual(rows["sentences:en-it"]["kept"], ei["kept"])
-        self.assertEqual(pl["download"], fe["download"] + ei["download"] + de["download"])
-        self.assertEqual(pl["kept"], fe["kept"] + ei["kept"] + de["kept"])
-        # the dictionary comes last: its peak sits on top of what the two corpora keep
-        self.assertEqual(pl["peak"], fe["kept"] + ei["kept"] + de["disk_peak"])
+        self.assertEqual(pl["download"], fe["download"] + ei["download"] + de["download"] + di["download"])
+        self.assertEqual(pl["kept"], fe["kept"] + ei["kept"] + de["kept"] + di["kept"])
+        # the dictionaries come last: each peak sits on top of what the pieces before it keep
+        self.assertEqual(pl["peak"], max(fe["kept"] + ei["kept"] + de["disk_peak"],
+                                         fe["kept"] + ei["kept"] + de["kept"] + di["disk_peak"]))
         said = wordbridge.said(pl)
         self.assertEqual(said["button"], "· " + wordbridge.size_text(pl["download"]))
         self.assertIn("The English dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0): 3.43 GB to download, "
@@ -125,7 +130,7 @@ class Plan(Tree):
         self.assertNotIn(name, line)
 
     def test_nothing_extra_is_said_when_everything_is_here(self):
-        for p in (self.fa_en(), self.en_it(), self.en_dict()):
+        for p in (self.fa_en(), self.en_it(), self.en_dict(), self.it_dict()):
             self.touch(p)
         pl = wordbridge.plan("fa", "it")
         self.assertEqual(pl["get"], [])
@@ -138,6 +143,7 @@ class Plan(Tree):
 
     def test_only_the_missing_pieces_are_counted(self):
         self.touch(self.en_dict())
+        self.touch(self.it_dict())
         pl = wordbridge.plan("fa", "it")
         self.assertEqual(pl["get"], ["sentences:fa-en", "sentences:en-it"])
         self.assertLess(pl["download"], GB)
@@ -153,15 +159,18 @@ class Plan(Tree):
     def test_every_pair_without_english(self):
         for code, gloss in (("it", "fa"), ("ja", "it"), ("de", "fa"), ("ar.egy", "it"), ("es", "pt")):
             pl = wordbridge.plan(code, gloss)
-            self.assertEqual([r["piece"] for r in pl["pieces"]], ["sentences", "sentences", "dictionary"],
+            self.assertEqual([r["piece"] for r in pl["pieces"]], ["sentences", "sentences", "dictionary", "dictionary"],
                              (code, gloss))
+            # the gloss language as the registry knows it (es-pt: Portuguese is none of its languages)
+            import languages
+            self.assertEqual(pl["pieces"][-1]["id"], "dictionary:" + languages.get_or_default(gloss).code, (code, gloss))
         egy = wordbridge.plan("ar.egy", "it")["pieces"][0]
         self.assertEqual(egy["pair"], ["ar.egy", "en"])
         self.assertTrue(egy["name"].startswith("Egyptian Arabic–English"))
 
     def test_a_variety_too_few_english_sentences_goes_without_that_half_said_once(self):
         pl = wordbridge.plan("ar.gulf", "it")
-        self.assertEqual(pl["get"], ["sentences:en-it", "dictionary:en"])
+        self.assertEqual(pl["get"], ["sentences:en-it", "dictionary:en", "dictionary:it"])
         self.assertIn("sentences:ar.gulf-en", pl["skipped"])
         lines = wordbridge.said(pl)["lines"]
         self.assertEqual(sum("Gulf" in x for x in lines), 1, lines)
@@ -173,8 +182,8 @@ class Plan(Tree):
     def test_get_the_sentences_says_the_build_gets_english_material(self):
         note = wordbridge.corpus_note("fa", "it")
         self.assertTrue(note.startswith("Building the practice pack will also get English's material: "
-                                        "Persian–English sentences, English–Italian sentences and "
-                                        "the English dictionary, "), note)
+                                        "Persian–English sentences, English–Italian sentences, "
+                                        "the English dictionary and the Italian dictionary, "), note)
         self.assertTrue(note.endswith(" to download."), note)
 
 class Fetch(Tree):
@@ -183,12 +192,14 @@ class Fetch(Tree):
         get = self.maker(calls)
         got = wordbridge.fetch("fa", "it", say=said.append, progress=lambda d, t, ph=None: bar.append((d, t)),
                                getters={"sentences": get, "dictionary": get})
-        self.assertEqual(calls, ["fa-en", "en-it", "en"])
-        self.assertEqual(got, {"fetched": ["sentences:fa-en", "sentences:en-it", "dictionary:en"], "missing": {}})
-        self.assertTrue(said[0].startswith("Getting English's material, 1 of 3: Persian–English sentences ("), said)
-        self.assertTrue(said[1].startswith("Getting English's material, 2 of 3: English–Italian sentences ("), said)
-        self.assertTrue(said[2].startswith("Getting English's material, 3 of 3: the English dictionary (3.43 GB)"))
-        self.assertEqual(len(bar), 6)
+        self.assertEqual(calls, ["fa-en", "en-it", "en", "it"])
+        self.assertEqual(got, {"fetched": ["sentences:fa-en", "sentences:en-it", "dictionary:en", "dictionary:it"],
+                               "missing": {}})
+        self.assertTrue(said[0].startswith("Getting English's material, 1 of 4: Persian–English sentences ("), said)
+        self.assertTrue(said[1].startswith("Getting English's material, 2 of 4: English–Italian sentences ("), said)
+        self.assertTrue(said[2].startswith("Getting English's material, 3 of 4: the English dictionary (3.43 GB)"))
+        self.assertEqual(said[3], "Getting the Italian dictionary, 4 of 4 (779 MB)")
+        self.assertEqual(len(bar), 8)
         self.assertEqual(wordbridge.plan("fa", "it")["get"], [])
 
     def test_stop_is_the_builds_stop_and_keeps_what_came(self):
@@ -199,14 +210,14 @@ class Fetch(Tree):
         self.assertEqual(calls, ["fa-en", "en-it"])                  # the dictionary was never started
         self.assertTrue(os.path.isfile(self.fa_en()))
         self.assertFalse(os.path.isfile(self.en_it()))
-        self.assertEqual(wordbridge.plan("fa", "it")["get"], ["sentences:en-it", "dictionary:en"])
+        self.assertEqual(wordbridge.plan("fa", "it")["get"], ["sentences:en-it", "dictionary:en", "dictionary:it"])
 
     def test_a_piece_that_fails_does_not_fail_the_build_and_says_why(self):
         calls, said = [], []
         get = self.maker(calls, fail={"en": SystemExit("getdict: could not download (timed out)")})
         got = wordbridge.fetch("fa", "it", say=said.append, getters={"sentences": get, "dictionary": get})
         self.assertEqual(got, {"fetched": ["sentences:fa-en", "sentences:en-it"],
-                               "missing": {"dictionary:en": "no network"}})
+                               "missing": {"dictionary:en": "no network", "dictionary:it": "no network"}})
         self.assertIn("Without the English dictionary: no network", said)
 
     def test_after_no_network_the_next_pieces_wait_for_nothing(self):
@@ -216,14 +227,14 @@ class Fetch(Tree):
         got = wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"sentences": get, "dictionary": get})
         self.assertEqual(calls, ["fa-en"])
         self.assertEqual(got["missing"], {"sentences:fa-en": "no network", "sentences:en-it": "no network",
-                                          "dictionary:en": "no network"})
+                                          "dictionary:en": "no network", "dictionary:it": "no network"})
 
     def test_a_piece_with_too_little_disk_for_its_peak_is_not_started(self):
         calls = []
         get = self.maker(calls)
         got = wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"sentences": get, "dictionary": get},
                                free=lambda path: 2 * GB)
-        self.assertEqual(calls, ["fa-en", "en-it"])
+        self.assertEqual(calls, ["fa-en", "en-it", "it"])          # Italian's peak (0.94 GB) fits in the 2 GB left
         self.assertEqual(got["missing"], {"dictionary:en": "too little disk: 3.87 GB needed"})
 
     def test_a_resumed_build_waits_for_wifi_with_each_pieces_size(self):
@@ -232,7 +243,7 @@ class Fetch(Tree):
         wordbridge.fetch("fa", "it", say=lambda *_: None, hold=held.append,
                          getters={"sentences": get, "dictionary": get})
         pl_sizes = [getcorpus.plan("fa", "en", probe=False)["download"],
-                    getcorpus.plan("en", "it", probe=False)["download"], 3_431_211_190]
+                    getcorpus.plan("en", "it", probe=False)["download"], 3_431_211_190, 779_439_733]
         self.assertEqual(held, pl_sizes)
 
     def test_the_real_getter_on_a_network_that_refuses(self):
@@ -250,7 +261,8 @@ class Fetch(Tree):
         got = wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"dictionary": self.no_fetch})
         self.assertEqual(got, {"fetched": [], "missing": {"sentences:fa-en": "no network",
                                                           "sentences:en-it": "no network",
-                                                          "dictionary:en": "no network"}})
+                                                          "dictionary:en": "no network",
+                                                          "dictionary:it": "no network"}})
 
 
 class Behind(Tree):
@@ -282,6 +294,7 @@ class Behind(Tree):
         self.assertEqual(u["corpus:fa-en"], ["Persian glossed in Italian"])
         self.assertEqual(u["corpus:en-it"], ["Persian glossed in Italian", "Japanese glossed in Italian"])
         self.assertEqual(u["dict:en"], ["Persian glossed in Italian", "Japanese glossed in Italian"])
+        self.assertEqual(u["dict:it"], ["Persian glossed in Italian", "Japanese glossed in Italian"])
         self.assertNotIn("corpus:fa-it", u)
         self.assertEqual(wordbridge.remove_note("corpus", "fa-en", u),
                          "The practice pack of Persian glossed in Italian is built with it; its next build gets it "
@@ -336,6 +349,105 @@ class CheckLine(Tree):
                                                                         "few to fetch"}})}
         self.assertEqual(wordbridge.check_line(m), {"line": '509 of 875 meanings are words like "non" or "il"',
                                                     "action": None})
+
+
+class GlossDictionary(Tree):
+    """The gloss language's own dictionary is a piece of every pair without English (the owner, 2026-12-14: "Yes,
+    add it to the pieces"): its word forms ("devo", "mani", "libri") tie the translations' words to the meanings
+    English's tables name.  Said before the press, fetched after English's, missing with a reason, in meta `bridge`,
+    behind when it comes later, in Settings' Remove."""
+
+    def test_the_card_names_it_with_its_source_licence_and_measured_sizes(self):
+        pl = wordbridge.plan("fa", "it")
+        row = {r["id"]: r for r in pl["pieces"]}["dictionary:it"]
+        self.assertEqual((row["download"], row["kept"], row["measured"]), (779_439_733, 159_416_320, True))
+        self.assertEqual(row["name"], "the Italian dictionary")
+        self.assertIn("The Italian dictionary (Wiktionary via kaikki.org, CC BY-SA 4.0), for its word forms: "
+                      "779 MB to download, 159 MB kept", wordbridge.said(pl)["lines"])
+        self.assertEqual(wordbridge.said(pl)["lines"][0], "Neither language is English, so the build first gets "
+                         "English's material and the Italian dictionary, which help it find each word's meaning:")
+        de_fa = {r["id"]: r for r in wordbridge.plan("de", "fa")["pieces"]}
+        self.assertEqual((de_fa["dictionary:fa"]["download"], de_fa["dictionary:fa"]["kept"]),
+                         (95_770_880, 22_503_424))
+
+    def test_already_here_it_is_neither_counted_nor_said(self):
+        self.touch(self.it_dict())
+        pl = wordbridge.plan("fa", "it")
+        self.assertNotIn("dictionary:it", pl["get"])
+        self.assertNotIn("Italian dictionary", " ".join(wordbridge.said(pl)["lines"]))
+        self.assertEqual(wordbridge.said(pl)["lines"][0], "Neither language is English, so the build first gets "
+                         "English's material, which helps it find each word's meaning:")
+        calls = []
+        get = self.maker(calls)
+        wordbridge.fetch("fa", "it", say=lambda *_: None, getters={"sentences": get, "dictionary": get})
+        self.assertEqual(calls, ["fa-en", "en-it", "en"])
+
+    def test_it_fails_alone_without_failing_the_build(self):
+        get = self.maker(fail={"it": SystemExit("getdict: it could not be read")})
+        said = []
+        got = wordbridge.fetch("fa", "it", say=said.append, getters={"sentences": get, "dictionary": get})
+        self.assertEqual(got["missing"], {"dictionary:it": "it could not be fetched"})
+        self.assertIn("Without the Italian dictionary: it could not be fetched", said)
+
+    def test_too_little_disk_for_it_alone(self):
+        # Italian's peak is 0.94 GB: with 0.5 GB left only it waits (the English dictionary is here)
+        self.touch(self.en_dict())
+        got = wordbridge.fetch("fa", "it", say=lambda *_: None, free=lambda path: GB // 2,
+                               getters={"sentences": self.maker(), "dictionary": self.maker()})
+        self.assertEqual(got["missing"]["dictionary:it"], "too little disk: 939 MB needed")
+
+    def pack(self, bridge):
+        path = wordpack.path_for("fa", "it")
+        c = sqlite3.connect(path)
+        c.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)")
+        for k, v in (("lang", "fa"), ("gloss", "it"), ("bridge", json.dumps(bridge))):
+            c.execute("INSERT INTO meta VALUES (?, ?)", (k, v))
+        c.commit()
+        c.close()
+        return path
+
+    def test_the_pack_records_it_and_is_behind_when_it_comes_later(self):
+        # the build's own record names English's three pieces (wordpack.bridge_pieces); the gloss dictionary is
+        # added beside them, with its reason
+        path = self.pack({"sentences:fa-en": {"built": "2026-12-13"}, "sentences:en-it": {"built": "2026-12-13"},
+                          "dictionary:en": {"built": "2026-12-13"}})
+        wordbridge.record(path, "fa", "it", {"dictionary:it": "no network"})
+        got = wordbridge.bridge_of(wordbridge.pack_meta("fa", "it"))
+        self.assertEqual(got["dictionary:it"], {"missing": "no network"})
+        self.assertEqual(got["dictionary:en"], {"built": "2026-12-13"})
+        self.assertEqual(wordbridge.behind("fa", "it"), [])
+        self.touch(self.it_dict())
+        self.assertEqual(wordbridge.behind("fa", "it"), ["dictionary:it"])
+        self.assertEqual(wordbridge.what(["dictionary:it"]), "the Italian dictionary")
+
+    def test_built_with_it_the_pack_says_its_date(self):
+        self.touch(self.it_dict())
+        path = self.pack({"dictionary:en": {"built": "2026-12-13"}})
+        wordbridge.record(path, "fa", "it", {})
+        self.assertEqual(wordbridge.bridge_of(wordbridge.pack_meta("fa", "it"))["dictionary:it"],
+                         {"built": "2026-12-13"})
+
+    def test_what_names_every_piece_missing(self):
+        self.assertEqual(wordbridge.what(["sentences:fa-en"]), "English's sentences")
+        self.assertEqual(wordbridge.what(["dictionary:en"]), "the English dictionary")
+        self.assertEqual(wordbridge.what(["sentences:fa-en", "dictionary:en"]), "English's sentences and dictionary")
+        self.assertEqual(wordbridge.what(["dictionary:en", "dictionary:it"]),
+                         "the English dictionary and the Italian dictionary")
+        self.assertEqual(wordbridge.what(["sentences:en-it", "dictionary:it"]),
+                         "English's sentences and the Italian dictionary")
+
+    def test_the_check_line_names_it_and_waits_for_the_network(self):
+        m = {"lang": "fa", "gloss": "it", "check": json.dumps(CheckLine.CHECK),
+             "bridge": json.dumps({"dictionary:en": {"built": "2026-12-01"}, "dictionary:it": {"missing": "no network"}})}
+        self.assertEqual(wordbridge.check_line(m)["line"],
+                         '509 of 875 meanings are words like "non" or "il"; it was built without the Italian '
+                         'dictionary: Build it again once online')
+
+    def test_settings_remove_names_the_packs_that_use_it(self):
+        self.pack({})
+        self.assertEqual(wordbridge.remove_note("dict", "it"),
+                         "The practice pack of Persian glossed in Italian is built with it; its next build gets it "
+                         "again.")
 
 
 if __name__ == "__main__":

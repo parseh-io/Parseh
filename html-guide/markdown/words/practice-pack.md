@@ -230,6 +230,8 @@ it builds, the build gets:
   is left out here too.
 - **The English dictionary.** Its translation tables list the words of many languages under one English meaning
   (*سفارش دادن* and *ordinare* under *to order*), so they name a word's meanings in the other language.
+- **The dictionary of the language of the meanings.** For Persian glossed in Italian, the Italian dictionary: its
+  word forms let a translation's *devo*, *mani* or *libri* count as forms of the meanings the English tables name.
 
 A sentence is then matched word by word through its English translation,
 and a word's meanings come from those tables.
@@ -237,9 +239,9 @@ and a word's meanings come from those tables.
 The card says what this weighs before you press the button: each piece
 with where it comes from, its licence, and its download and kept sizes,
 and the total on the button. For Persian glossed in Italian it is about
-3.9 GB to download, of which the English dictionary alone is 3.43 GB
-(437 MB kept), and about 875 MB kept. A computer that has them already
-says nothing more. They are the reading help's ordinary files, listed under
+4.7 GB to download, of which the English dictionary alone is 3.43 GB
+(437 MB kept) and the Italian dictionary 779 MB (159 MB kept), and about
+1 GB kept. A computer that has them already says nothing more. They are the reading help's ordinary files, listed under
 [Settings → Reading help](../lookup-and-languages/reading-help.md), and they
 serve those pairs' reading help too. Removing one there says which
 practice packs are built with it; their next build gets it again.

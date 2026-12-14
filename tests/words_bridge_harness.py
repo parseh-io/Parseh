@@ -4,7 +4,7 @@
 tests/words_harness.py's tree -- the real hub -- and
 
   * PERSIAN-ITALIAN with its own sentences (corpus/fa-it.db) and none of English's material: no corpus/fa-en.db, no
-    corpus/en-it.db, no dict/en.db.  Its card lists the three pieces with their sizes (the getters' measured tables);
+    corpus/en-it.db, no dict/en.db, no dict/it.db.  Its card lists the four pieces with their sizes (the getters' measured tables);
     a build fetches them through stand-ins of lib/getcorpus.py and lib/getdict.py (a few seconds each, on the bar,
     with Stop), and a file `fail-<piece id>` in the tree makes that piece fail as a network that is not there;
   * PERSIAN-ENGLISH's pack made by THE REAL BUILDER from the builder lane's fixture (tests/words_compound_fixture.py):
@@ -58,7 +58,8 @@ def build(tmp):
         f.write(got["pack"])
     with open(lookup.path_for("fa"), "wb") as f:
         f.write(got["dict"])
-    for p in (corpus.path_for("fa", "en"), corpus.path_for("en", "it"), lookup.path_for("en")):
+    # English's material, and Italian's own dictionary (the gloss language's piece; words_harness makes one)
+    for p in (corpus.path_for("fa", "en"), corpus.path_for("en", "it"), lookup.path_for("en"), lookup.path_for("it")):
         if os.path.isfile(p):
             os.remove(p)
     # Persian-Italian's own sentences: here, so the pack can be built

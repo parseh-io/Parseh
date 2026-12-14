@@ -9,7 +9,12 @@ with three more pieces, ALWAYS: no tick box, no threshold.
   (lib/getcorpus.py build: Tatoeba, its pivots, and the outside collections that pair has ticked; a choice the
   person made on that pair's page is kept);
 - the English dictionary (lib/getdict.py), for its translation tables.  The owner, 2026-12-13: "Keep it always": it
-  is part of the material, never a tick of its own, and the card says its size before the press.
+  is part of the material, never a tick of its own, and the card says its size before the press;
+- the gloss language's own dictionary (Italian's for fa-it: 779 MB to download, 159 MB kept), for its word forms:
+  "devo", "mani", "libri" in a translation count as forms of the meanings English's tables name (wordpack reads its
+  form table, `has.gloss_forms`).  The owner, 2026-12-14: "Yes, add it to the pieces".  It comes after English's
+  dictionary.  wordpack.bridge_pieces names English's three pieces; this module adds the fourth where wordpack does
+  not, and `record` writes its line into the pack's meta `bridge` after the build.
 
 The packs of xx-en and en-yy are not built.  These are ordinary files (corpus/fa-en.db, corpus/en-it.db, dict/en.db):
 Settings -> Reading help lists them like any other, and they serve those pairs' reading help too.
@@ -76,12 +81,30 @@ def needs(code, gloss):
 
 def _pieces(code, gloss):
     import wordpack
-    return wordpack.bridge_pieces(code, gloss)
+    got = list(wordpack.bridge_pieces(code, gloss))
+    if got:
+        extra = _gloss_piece(gloss)
+        if extra["id"] not in {p["id"] for p in got}:
+            got.append(extra)
+    return got
+
+
+def _gloss_piece(gloss):
+    import lookup
+    G = languages.get_or_default(gloss)
+    return {"id": "dictionary:%s" % G.code, "piece": "dictionary", "lang": G.code, "path": lookup.path_for(G.code)}
+
+
+def _extra_ids(code, gloss):
+    """The pieces wordpack.bridge_pieces does not name (the gloss dictionary, until the builder names it)."""
+    import wordpack
+    own = {p["id"] for p in wordpack.bridge_pieces(code, gloss)}
+    return [p for p in _pieces(code, gloss) if p["id"] not in own]
 
 
 def _name(p):
     if p["piece"] == "dictionary":
-        return "the English dictionary"
+        return "the %s dictionary" % languages.get_or_default(p.get("lang") or "en").name
     a, b = (languages.get_or_default(x) for x in p["pair"])
     return "%s–%s sentences" % (_lname(a), _lname(b))
 
@@ -110,7 +133,7 @@ def _plan_of(p):
     try:
         if p["piece"] == "dictionary":
             import getdict
-            return getdict.plan("en", probe=False)
+            return getdict.plan(p.get("lang") or "en", probe=False)
         import getcorpus
         return getcorpus.plan(p["pair"][0], p["pair"][1], probe=False)
     except BaseException:                                      # noqa: BLE001 -- a size is a courtesy, not a page
@@ -144,6 +167,8 @@ def plan(code, gloss):
                "credits": [], "download": None, "kept": None, "peak": None, "measured": False}
         if p["piece"] == "sentences":
             row["pair"] = list(p["pair"])
+        else:
+            row["lang"] = p.get("lang") or "en"
         if not have and not skip:
             pl = _plan_of(p)
             row.update(credits=_credits(p, pl), download=pl.get("download"), kept=pl.get("kept"),
@@ -169,8 +194,10 @@ def said(pl):
         return {"lines": [], "button": ""}
     lines = []
     if pl["get"]:
-        lines.append("Neither language is English, so the build first gets English's material, which helps it find "
-                     "each word's meaning:")
+        own = [r["name"] for r in pl["pieces"] if r["id"] in pl["get"] and r["piece"] == "dictionary"
+               and r.get("lang", "en") != "en"]
+        lines.append("Neither language is English, so the build first gets English's material%s, which help%s it find "
+                     "each word's meaning:" % ((" and " + own[0], "") if own else ("", "s")))
         for r in pl["pieces"]:
             if r["id"] not in pl["get"]:
                 continue
@@ -178,7 +205,9 @@ def said(pl):
                            for c in r["credits"])
             sz = ("%s to download, %s kept" % (size_text(r["download"]), size_text(r["kept"]))
                   if r["download"] is not None else "its size is not measured yet")
-            lines.append("%s (%s): %s" % (r["name"][0].upper() + r["name"][1:], cr, sz))
+            # the gloss language's dictionary says what it is for: its word forms
+            use = ", for its word forms" if r["piece"] == "dictionary" and r.get("lang", "en") != "en" else ""
+            lines.append("%s (%s)%s: %s" % (r["name"][0].upper() + r["name"][1:], cr, use, sz))
     for r in pl["pieces"]:
         if r["id"] in pl["skipped"]:
             lines.append("Without %s: %s." % (r["name"], pl["skipped"][r["id"]]))
@@ -243,14 +272,18 @@ def fetch(code, gloss, say=print, progress=None, cancel=None, hold=None, free=No
             continue
         if hold:
             hold(r["download"] or 0)
-        say("Getting English's material, %d of %d: %s (%s)" % (i, len(todo), r["name"], size_text(r["download"])))
+        if r["piece"] == "dictionary" and r.get("lang", "en") != "en":
+            say("Getting %s, %d of %d (%s)" % (r["name"], i, len(todo), size_text(r["download"])))
+        else:
+            say("Getting English's material, %d of %d: %s (%s)" % (i, len(todo), r["name"],
+                                                                   size_text(r["download"])))
         try:
             if r["piece"] == "dictionary":
                 get = getters.get("dictionary")
                 if get is None:
                     import getdict
                     get = getdict.build
-                get("en", say=lambda *_a: None, progress=progress, cancel=cancel)
+                get(r.get("lang") or "en", say=lambda *_a: None, progress=progress, cancel=cancel)
             else:
                 get = getters.get("sentences")
                 if get is None:
@@ -297,7 +330,59 @@ def behind(code, gloss, meta=None):
     them in.  A piece fetched again does not count (wordpack.bridge_behind)."""
     import wordpack
     meta = pack_meta(code, gloss) if meta is None else meta
-    return wordpack.bridge_behind(meta) if meta else []
+    if not meta:
+        return []
+    out = list(wordpack.bridge_behind(meta))
+    got = bridge_of(meta)
+    code, gloss = meta.get("lang") or code, meta.get("gloss") or gloss
+    for p in _extra_ids(code, gloss) if code and gloss else []:
+        v = got.get(p["id"])
+        if isinstance(v, dict) and v.get("missing") and p["id"] not in out and os.path.isfile(p["path"]):
+            out.append(p["id"])
+    return out
+
+
+def record(path, code, gloss, missing=None):
+    """After the build (lib/wordspage.py `_build_work`): the pieces wordpack.bridge_pieces does not name get their
+    line in the pack's meta `bridge` as the builder writes its own -- {"built": the file's date} or {"missing":
+    why}.  A line the builder wrote already is left as it is."""
+    extra = _extra_ids(code, gloss) if needs(code, gloss) else []
+    if not extra or not os.path.isfile(path):
+        return
+    missing = missing or {}
+    c = sqlite3.connect(path)
+    try:
+        got = bridge_of(dict(c.execute("SELECT key, value FROM meta").fetchall()))
+        for p in extra:
+            if p["id"] in got:
+                continue
+            if os.path.isfile(p["path"]):
+                got[p["id"]] = {"built": _meta(p["path"]).get("built", "")}
+            else:
+                got[p["id"]] = {"missing": missing.get(p["id"]) or "not on this computer"}
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('bridge', ?)", (json.dumps(got, ensure_ascii=False,
+                                                                                  sort_keys=True),))
+        c.commit()
+    finally:
+        c.close()
+
+
+def what(ids):
+    """The pieces a pack went without, in words: "English's sentences", "the English dictionary", "English's
+    sentences and dictionary", and the gloss language's dictionary by name ("… and the Italian dictionary")."""
+    sent = any(k.startswith("sentences:") for k in ids)
+    en = "dictionary:en" in ids
+    parts = []
+    if sent and en:
+        parts.append("English's sentences and dictionary")
+    elif sent:
+        parts.append("English's sentences")
+    elif en:
+        parts.append("the English dictionary")
+    for k in ids:
+        if k.startswith("dictionary:") and k != "dictionary:en":
+            parts.append("the %s dictionary" % languages.get_or_default(k.split(":", 1)[1]).name)
+    return " and ".join(parts)
 
 
 def bridge_of(meta):
@@ -332,7 +417,7 @@ def uses():
     out = {}
     for code, gloss in _packs_here():
         for p in _pieces(code, gloss):
-            row = ("dict:en" if p["piece"] == "dictionary" else "corpus:%s-%s" % tuple(p["pair"]))
+            row = ("dict:%s" % (p.get("lang") or "en") if p["piece"] == "dictionary" else "corpus:%s-%s" % tuple(p["pair"]))
             out.setdefault(row, []).append(pair_said(code, gloss))
     return out
 
@@ -388,13 +473,11 @@ def check_line(meta):
             if isinstance(v, dict) and v.get("missing") and not str(v.get("missing")).startswith("Tatoeba has")]
     if gone:
         here = set(behind(meta.get("lang") or "", meta.get("gloss") or "", meta)) if meta.get("lang") else set()
-        sent = [k for k, _w in gone if k.startswith("sentences:")]
-        what = ("English's sentences" if len(sent) == len(gone)
-                else "the English dictionary" if not sent else "English's sentences and dictionary")
+        named = what([k for k, _w in gone])
         whys = {w for _k, w in gone}
         when = ("" if all(k in here for k, _w in gone)
                 else " once online" if whys == {NO_NETWORK}
                 else " once there is room" if all(w.startswith("too little disk") for w in whys) else "")
-        line += "; it was built without %s: Build it again%s" % (what, when)
+        line += "; it was built without %s: Build it again%s" % (named, when)
         action = "rebuild"
     return {"line": line, "action": action}
