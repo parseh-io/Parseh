@@ -26,8 +26,18 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 
 /* the table */
 .wl-table{width:100%;border-collapse:collapse;font-size:14.5px;table-layout:fixed}
-.wl-table .wl-c-word{width:16%}.wl-table .wl-c-sound{width:11%}.wl-table .wl-c-how-far{width:22%}
-.wl-table .wl-c-comes-back{width:12%}.wl-table .wl-c-last-answer{width:12%}.wl-table .wl-c-acts{width:110px}
+.wl-table .wl-c-word{width:14%}.wl-table .wl-c-sound{width:10%}.wl-table .wl-c-how-far{width:20%}
+.wl-table .wl-c-comes-back{width:11%}.wl-table .wl-c-last-answer{width:11%}
+/* a row's two buttons (Forget…, Add to a set…) side by side where the window is wide, one above the other where it is
+   not: they never spill past the table (a0.8.4 look) */
+.wl-table .wl-c-acts{width:196px}
+@media (max-width: 1000px) {
+  .wl-table .wl-c-acts{width:124px}
+  .wl-table .wl-actcell{white-space:normal}
+  .wl-table .wl-actcell .wd-btn{margin:0 0 4px}
+  /* and the short columns' words wrap in their own column ("next session" ran into "not yet") */
+  .wl-table :is(th,.wl-far,.wl-due,.wl-last){white-space:normal}
+}
 .wl-table td{overflow-wrap:anywhere}
 .wl-table th{text-align:start;font-weight:600;font-size:13px;color:var(--dim,#6b5f65);padding:6px 8px;
   border-bottom:1px solid var(--rule,#e3d9dd);white-space:nowrap}

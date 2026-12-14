@@ -127,6 +127,20 @@ async function computer() {
   const first = await page.$$eval('[data-wl-table] tbody tr', trs => trs.slice(0, 3).map(t => t.children[2].textContent));
   eq(first, ['added, waiting', 'added, waiting', 'added, waiting'], 'by when it comes back: the words added and waiting first');
   await shot(page, 'computer-table');
+  // a0.8.4 look: a row's buttons (Forget… and Add to a set…) stay inside the table, and nothing goes sideways, wide
+  // and in a window just wide enough for the table (they spilled 70 px past it, and a 700 px window scrolled sideways)
+  for (const w of [1280, 700]) {
+    await page.setViewportSize({width: w, height: 800});
+    await sleep(300);
+    const m = await page.evaluate(() => { const t = document.querySelector('[data-wl-table]').getBoundingClientRect();
+      const ends = [...document.querySelectorAll('[data-wl-table] tbody tr')].slice(0, 10).map(tr => Math.round(tr.lastElementChild.lastElementChild.getBoundingClientRect().right));
+      // and no cell's words run into the next one's ("next sessionnot yet")
+      const over = [...document.querySelectorAll('[data-wl-table] th, [data-wl-table] tbody tr:nth-child(-n+10) td')]
+        .filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent.trim().slice(0, 20));
+      return {layout: document.querySelector('#wl-root').dataset.wlLayout, table: Math.round(t.right), ends: Math.max(...ends), side: document.scrollingElement.scrollWidth - innerWidth, over}; });
+    assert(m.layout === 'table' && m.ends <= m.table && m.side === 0 && !m.over.length, w + ' px: a row\'s buttons end inside the table, no cell spills into the next, nothing sideways: ' + JSON.stringify(m));
+  }
+  await page.setViewportSize({width: 1280, height: 800});
   // "/" puts the focus in the search
   await page.click('h1');
   await page.keyboard.press('/');
