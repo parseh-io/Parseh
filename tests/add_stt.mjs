@@ -505,7 +505,9 @@ await section('c2', 'while a film is transcribed: what is held, and Cancel', asy
   eq(page.dialogs.length, 1, 'a box with words in it: the page asks first');
   assert(/^Replace the transcript in the box with a new one made by speech to text\?/.test(page.dialogs[0]), 'in these words: ' + page.dialogs[0]);
   await inPhase(page, 'working', 'the computer is at work');
-  const job = page.said.find(x => x[0] === 'start')[2].job;
+  // the page is at work once IT has read the start's answer; the suite's own record of that answer (page.said) is
+  // pushed after its body is read, which can come later: waited for, never read at the instant the phase changed
+  const job = (await until(() => page.said.find(x => x[0] === 'start'), "the suite's record of the start's answer"))[2].job;
   eq([await shown(page, '#stt_go'), await shown(page, '#stt_cancel')], [false, true], 'Transcribe is gone while it runs, Cancel is there (no second start from here)');
   const second = await api('/youtube/api/transcribe/start', {source: 'film', path: f, lang: 'fa', model: 'large-v3-turbo', processing: 'cpu'});
   eq([second.status, second.j.code], [409, 'busy'], 'and the computer refuses a second one');
