@@ -42,6 +42,7 @@ choice is kept for the next time the sentences are fetched.
 | **African Storybook** | children's stories, page by page | every language with English |
 | **StoryWeaver** | Pratham Books' children's stories | Hindi with English |
 | **Global Voices** | news stories and their volunteers' translations | most languages, with English |
+| **Mizan** | English novels and their published Persian translations | Persian with English, both ways |
 | **Mozilla Common Voice** | sentences people wrote, with no translation | most languages |
 | **Universal Dependencies** | sentences with each word's lemma, checked by hand, with no translation | Persian (two), Catalan |
 
@@ -52,9 +53,16 @@ where it is the side CoVoST translated from English (Persian, Catalan and
 Arabic glossed in English), they come after every sentence written in the
 language. Global Voices' only fill a place the ones before them left
 open, and one that ends in a colon or a comma — half a sentence, cut from
-its quotation — comes last; the sentences with no translation come after
+its quotation — comes last. Mizan's rank with Global Voices' where you
+study English, the novels' own language; where you study Persian, the side
+that is the translation, they come after every sentence written in
+Persian. Mizan's sentences were aligned by a machine, so before Parseh
+shipped every pair was checked once for its two sides saying the same
+thing and for words run together or split; Parseh takes only the pairs
+that passed (some 266 000 of its million lines), and nothing is checked
+on your computer. The sentences with no translation come after
 Tatoeba's own ([Where an exercise came from](origin.md)). The English side of CoVoST is the large part (about 45 MB of
-reading, some ten minutes); the others take seconds. CoVoST needs a library
+reading, some ten minutes); Mizan is one file of 59 MB; the others take seconds. CoVoST needs a library
 that **Settings → Updating Parseh** adds; without it, the sheet says so and
 leaves it unticked. A collection that cannot be had does not stop the
 rest: the pair's page names it and why, with **Get the sentences again…**.

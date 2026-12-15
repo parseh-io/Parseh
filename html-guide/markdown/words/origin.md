@@ -78,7 +78,9 @@ translated from English, it says so: *The sentence is CoVoST 2's
 translation … of the one beside it*; for a story, its title, author and
 translator, with links to both sides; for Global Voices, both stories,
 their author, and the translator of the side that was translated, with
-both links; for a treebank, the paper it asks to be cited.
+both links; for Mizan, *Mizan (Kashefi 2018), CC BY 4.0, from OPUS*, with
+its paper and thanks to OPUS (it names no book for a sentence); for a
+treebank, the paper it asks to be cited.
 
 Within a source, some sentences **come last**, used for a word only when it
 has fewer than three others:
@@ -87,6 +89,9 @@ has fewer than three others:
   sentence was written in English, then translated): it comes after every
   sentence written in the language — Tatoeba's, Wiktionary's, the
   stories', your own;
+- **Mizan where you study Persian** (an English novel's sentence and its
+  published Persian translation): it comes after every sentence written in
+  Persian, as CoVoST's translated side does;
 - **a Global Voices sentence that ends in a colon or a comma**, half of a
   sentence cut from its quotation;
 - **a long sentence at Level 1** ([Levels](levels-and-topics.md)) and a

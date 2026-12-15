@@ -222,12 +222,32 @@ class Offered(unittest.TestCase):
         self.assertEqual(collect.offered("ar.egy", "en"), [])
         self.assertEqual(collect.offered("ar.lev", "en"), [])
 
-    def test_persian_has_all_six_kinds_in_drawing_order(self):
+    def test_persian_has_all_seven_kinds_in_drawing_order(self):
         got = [c["key"] for c in collect.offered("fa", "en")]
-        self.assertEqual(got, ["covost", "storybooks", "globalvoices", "commonvoice",
+        self.assertEqual(got, ["covost", "storybooks", "globalvoices", "mizan", "commonvoice",
                                "UD_Persian-PerDT", "UD_Persian-Seraji"])
-        self.assertEqual([c["key"] for c in collect.offered("en", "fa")][:3], got[:3],
+        self.assertEqual([c["key"] for c in collect.offered("en", "fa")][:4], got[:4],
                          "a pair and its reverse use the same pairs")
+
+    def test_mizan_ranks_by_the_side_studied_and_says_its_size(self):
+        # a0.8.4: the English is the original, the Persian the translation (the rule of CoVoST's translated half)
+        from outside import mizan
+        fa = {c["key"]: c for c in collect.offered("fa", "en")}["mizan"]
+        en = {c["key"]: c for c in collect.offered("en", "fa")}["mizan"]
+        self.assertEqual(en["group"], outside.GLOBAL_VOICES, "English learned: level with Global Voices")
+        self.assertEqual(fa["group"], corpus.COVOST_TRANSLATED_GROUP, "Persian learned: after all written in it")
+        self.assertEqual(outside.TRANSLATION_STUDIED, corpus.COVOST_TRANSLATED_GROUP)
+        self.assertIn("mizan", corpus.PAIR_GROUPS)
+        for c in (fa, en):
+            self.assertEqual((c["name"], c["licence"], c["kind"]), ("Mizan", "CC BY 4.0", "pairs"))
+            self.assertEqual(c["download"], mizan.FILE[0], "its one package, measured")
+            self.assertTrue(c["measured"] and c["sentences"] > 0 and c["kept"] > 0, c)
+            self.assertIn("OPUS", c["where"])
+        # what it keeps is the corpus's measured growth, not PAIR_BYTES a pair (its sentences are longer)
+        self.assertEqual((fa["kept"], en["kept"]), (collect.KEPT[("mizan", "fa")], collect.KEPT[("mizan", "en")]))
+        self.assertGreater(fa["kept"], fa["sentences"] * collect.PAIR_BYTES)
+        self.assertEqual(collect.where("mizan", "fa", "en"), (mizan.URL, mizan.FILE[2]))
+        self.assertTrue(mizan.URL.startswith("https://object.pouta.csc.fi/OPUS-MIZAN/"), "OPUS's store only")
 
     def test_a_global_voices_estimate_is_never_more_than_its_zips(self):
         # (Spanish's link file is 4 MB: 150 bytes of English a link byte would be 1.26 GB of a 366 MB zip)
@@ -298,6 +318,9 @@ class EveryLanguage(unittest.TestCase):
         for code, (_folder, size, sha) in commonvoice.FILES.items():
             self.assertTrue(size > 0 and re.fullmatch(r"[0-9a-f]{64}", sha), code)
 
+    def test_mizan_persian_with_english_both_ways(self):
+        self.assertEqual(self.offered_for("mizan"), self.with_english({"fa"}))
+
     def test_a_variety_gets_none(self):
         for L in languages.LANGS.values():
             for v in L.varieties:
@@ -313,8 +336,8 @@ class TickedOnTheRealList(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="parseh-outside-ticked-") as tmp, \
                 patch.object(corpus, "CORPUS_DIR", tmp), patch("outside.covost.available", return_value=(True, "")):
             got = {c["key"]: c["ticked"] for c in getcorpus.collections_for("fa", "en")}
-            self.assertEqual(got, {"covost": True, "storybooks": True, "globalvoices": True, "commonvoice": True,
-                                   "UD_Persian-PerDT": True, "UD_Persian-Seraji": True})
+            self.assertEqual(got, {"covost": True, "storybooks": True, "globalvoices": True, "mizan": True,
+                                   "commonvoice": True, "UD_Persian-PerDT": True, "UD_Persian-Seraji": True})
             p = getcorpus.plan("fa", "en", probe=False)
             self.assertTrue(all(c["ticked"] for c in p["collections"]))
             self.assertEqual(p["outside"], sum(c["download"] for c in p["collections"]))

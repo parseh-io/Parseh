@@ -381,6 +381,7 @@ def fetched():
     """What the reading help downloads when somebody asks it to, each with the
     licence its downloader records in the file it builds."""
     import decomposition
+    import getfreq
     import getstt
     who = credits()
     out = [work("Dictionaries", "One per language, in <code>dict/</code>: what the words of "
@@ -436,10 +437,12 @@ def fetched():
         "Words: frequency lists",
         "One file per language, in <code>corpus/</code> (<code>it.freq.txt</code>): the words of a language in the "
         "order film and television subtitles say them most, counted by Hermit Dave from the OpenSubtitles 2018 "
-        "corpus (OPUS) and fetched from <a href=\"https://github.com/hermitdave/FrequencyWords\" rel=\"noopener\" "
+        "corpus of OPUS (the subtitles of <a href=\"http://www.opensubtitles.org/\" rel=\"noopener\" "
+        "target=\"_blank\">www.opensubtitles.org</a>; %s) and fetched from <a href=\"https://github.com/hermitdave/FrequencyWords\" rel=\"noopener\" "
         "target=\"_blank\">github.com/hermitdave/FrequencyWords</a> when you ask for one under Reading help, in "
         "Settings, or on a pair&rsquo;s page of the Words door. Only the words are kept, in their order; the Words "
-        "door ranks a language&rsquo;s words by it rather than by Tatoeba&rsquo;s sentences. Never synced.",
+        "door ranks a language&rsquo;s words by it rather than by Tatoeba&rsquo;s sentences. Never synced."
+        % esc(getfreq.OPENSUBTITLES_CITE),
         *who["freq"]))
     out.append(work(
         "The optional linguistic analyzers",
@@ -464,9 +467,9 @@ def fetched():
 
 
 def outside_collections():
-    """THE SIX COLLECTIONS FROM OUTSIDE TATOEBA (lib/outside/, the a0.8.0 words improvements, 6.1 to
+    """THE SEVEN COLLECTIONS FROM OUTSIDE TATOEBA (lib/outside/, the a0.8.0 words improvements, 6.1 to
     6.7): each named with its licence and the credit it asks for, in the words of lib/outside's readers."""
-    from outside import covost, globalvoices, storybooks, storyweaver, commonvoice, treebank
+    from outside import covost, globalvoices, mizan, storybooks, storyweaver, commonvoice, treebank
     rows = [
         ("CoVoST 2", "pairs of Persian, Catalan and Arabic with English: the translation from CoVoST 2 (Wang, "
          "Wu, Pino, 2020), CC0; the sentence from Mozilla Common Voice, CC0. Read from the copy "
@@ -481,6 +484,9 @@ def outside_collections():
         ("Global Voices", "news stories and their volunteers&rsquo; translations, from OPUS (%s): each sentence "
          "names both stories, their author and translators, with both links. OPUS: %s."
          % (esc(globalvoices.RELEASE), esc(globalvoices.OPUS_CITE)), globalvoices.LICENCE),
+        ("Mizan", "English novels and their published Persian translations, from OPUS (%s), for Persian with "
+         "English: each sentence names Mizan, its paper and OPUS. Asks to be cited: %s. %s."
+         % (esc(mizan.RELEASE), esc(mizan.CITE), esc(mizan.OPUS_THANKS)), mizan.LICENCE),
         ("Mozilla Common Voice", "the sentences its contributors wrote (the sentence collector&rsquo;s file of "
          "each language, on GitHub), with no translation.", commonvoice.LICENCE),
     ]

@@ -42,6 +42,14 @@ import download                                                # noqa: E402
 import languages                                               # noqa: E402
 
 SOURCE = "Hermit Dave's FrequencyWords, from OpenSubtitles 2018 (opus.nlpl.eu)"
+# WHAT OPUS ASKS of anyone who uses its OpenSubtitles corpus (its OpenSubtitles v2018 page, read 2026-12-15):
+# "Please, add a link to http://www.opensubtitles.org/ to your website and to your reports and publications produced
+# with the data!", and "Please cite the following article if you use any part of the corpus in your own work":
+# the paper below.  The lists are word counts of that corpus; none of its sentences is used.
+OPENSUBTITLES_LINK = "http://www.opensubtitles.org/"
+OPENSUBTITLES_CITE = ("P. Lison and J. Tiedemann, 2016, OpenSubtitles2016: Extracting Large Parallel Corpora from "
+                      "Movie and TV Subtitles. In Proceedings of the 10th International Conference on Language "
+                      "Resources and Evaluation (LREC 2016)")
 LICENCE = "CC BY-SA 4.0"
 HOME = "https://github.com/hermitdave/FrequencyWords"
 COMMIT = "525f9b560de45753a5ea01069454e72e9aa541c6"

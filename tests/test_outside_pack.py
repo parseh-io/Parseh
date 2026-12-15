@@ -95,6 +95,32 @@ class Outside(Tree):
 
     @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
     @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)    # (fixes.md 9: its level-1 sentences are long)
+    def test_mizan_where_the_side_learned_is_the_translation_comes_after_global_voices(self):
+        # a0.8.4: a Mizan row kept in the translated group (as the fetch keeps Persian-learned rows) takes only a
+        # place Tatoeba's and Global Voices' left open, and its exercise names Mizan, its paper and OPUS
+        import outside
+        from outside import mizan
+        credit = outside.origin_fields(mizan.credit())
+        self.forno(tatoeba=TATOEBA_FORNO[:1], gv=GV_FORNO[:1],
+                   more=[(s, d, "mizan", outside.TRANSLATION_STUDIED, "mizan:%d" % (i + 7), None, 0)
+                         for i, (s, d) in enumerate(GV_FORNO[1:] + TATOEBA_FORNO[1:2])])
+        add_outside("it", "en", colls=[("mizan", 2, "Mizan", "CC BY 4.0", "pairs", credit)])
+        got = self.sents(self.build(), "forno")
+        cols = [json.loads(s["origin"]).get("collection") or "tatoeba" for s in got]
+        self.assertEqual(cols[:2], ["tatoeba", "globalvoices"], cols)
+        self.assertEqual(cols[2:], ["mizan"] * (len(cols) - 2), cols)
+        self.assertTrue(cols[2:], "Mizan fills the places left open")
+        m = json.loads(got[2]["origin"])
+        self.assertEqual(m["group"], outside.TRANSLATION_STUDIED)
+        self.assertEqual((m["credit"], m["licence"]), ("Mizan (Kashefi 2018), CC BY 4.0, from OPUS", "CC BY 4.0"))
+        sheet = wordgen.origin_of(got[2])
+        self.assertIn("Mizan", sheet["says"])
+        self.assertNotIn("Tatoeba", sheet["says"])
+        self.assertIn("arXiv:1801.02107", sheet.get("cite", "") or json.dumps(sheet))
+        self.assertIn("Thanks to OPUS", json.dumps(sheet, ensure_ascii=False))
+
+    @patch.object(wordpack, "RULE_NO_MEANING_FEW", False)   # (fixes.md 28: its words have no meaning and few sentences)
+    @patch.object(wordpack, "RULE_LEVEL1_LENGTH", False)    # (fixes.md 9: its level-1 sentences are long)
     def test_a_pair_from_outside_names_its_collection_and_its_credit(self):
         self.forno(more=[("Ieri la torta nel forno era buona per tutti.", "Yesterday the cake in the oven was good "
                           "for everyone.", "covost", 0, "covost:it_en:x1", None, 0),

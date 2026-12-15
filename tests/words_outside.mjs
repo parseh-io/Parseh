@@ -19,7 +19,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     both texts linked
 //  e) "Get the sentences again" (Common Voice failed) remembers the choice: Global Voices still unticked
 //  e2) CoVoST, ticked at first (decided), says it is slow; on a computer without its library it is unticked,
-//     greyed, and says why
+//     greyed, and says why; Mizan (a0.8.4) on the Persian pair's page, ticked, sized, and left out; and in Settings
 //  e3) SENTENCES FETCHED WITH A COLLECTION WORDS DROPPED (the brief after the second evaluation, workstream 3:
 //     Wikivoyage's phrasebooks leave Words): the pair's page says its collections changed and offers to get
 //     the sentences again, on the computer and in the app at 390px; neither the page nor the sheet names it
@@ -264,8 +264,35 @@ console.log('e2) CoVoST says beside its tick that it is slow to fetch');
   assert(/Slow to fetch/.test(slow) && /several minutes/.test(slow), 'and says it is slow, and why: ' + slow);
   eq(await sh.locator('[data-coll-slow]').count(), 1, 'it alone');
   await shot(fa, 'e2-covost-slow');
+  // MIZAN (a0.8.4): Persian with English only, after Global Voices, ticked, its licence, its measured size (one
+  // package of 59 MB) and the sentences it keeps, from OPUS; left out, the download said falls by its size
+  const keys = await sh.locator('[data-coll]').evaluateAll(bs => bs.map(b => b.dataset.coll));
+  eq(keys.indexOf('mizan'), keys.indexOf('globalvoices') + 1, 'Mizan is drawn from after Global Voices: ' + keys);
+  const miz = sh.locator('.wd-coll', {has: fa.locator('[data-coll="mizan"]')});
+  eq(await miz.locator('[data-coll="mizan"]').isChecked(), true, 'Mizan is ticked at first, as every collection is');
+  const mt = (await miz.innerText()).replace(/\s+/g, ' ');
+  assert(/Mizan \(CC BY 4\.0\) — 59(\.\d)? MB, about [\d ]+ translated sentences · OPUS's Mizan v1/.test(mt),
+         'with its licence, its size, what it keeps and where it comes from: ' + mt);
+  const dlBefore = await sh.locator('[data-dl]').innerText();
+  await miz.locator('[data-coll="mizan"]').uncheck();
+  const dlAfter = await sh.locator('[data-dl]').innerText();
+  assert(dlAfter !== dlBefore, `leaving Mizan out lowers the download said: ${dlBefore} -> ${dlAfter}`);
+  await shot(fa, 'e2-mizan-left-out');
   await sh.locator('button', {hasText: 'Cancel'}).click();
   await fa.close();
+  // and Settings, Reading help: the Persian-English sentences' size line names Mizan with its licence
+  const help = await open(desk, '/settings/reading-help/', 'reading help, Persian');
+  const frow = help.locator('[data-row="corpus:fa-en"]');
+  for (const t = Date.now(); !(await frow.count());) {
+    const opener = help.locator('[data-open="fa"]');
+    if (await opener.count()) await opener.click();
+    if (Date.now() - t > 15000) throw Error('FAIL: no row for the Persian-English sentences');
+    await sleep(200);
+  }
+  const ftext = (await frow.innerText()).replace(/\s+/g, ' ');
+  assert(/of the download from .*Global Voices \(CC BY 3\.0\), Mizan \(CC BY 4\.0\), .*for the Words door/.test(ftext),
+         'Settings names Mizan and its licence among the collections sized apart: ' + ftext);
+  await help.close();
   // a computer without the Parquet library: CoVoST is listed, unticked and greyed, with its reason; the rest as
   // they were (the improvements' 6.1: "CoVoST is left out, the pair's page says why, and nothing else changes").
   // Arabic's pair, whose plan the server has not yet remembered (serve.py reading_plan keeps one PLAN_FOR seconds)
