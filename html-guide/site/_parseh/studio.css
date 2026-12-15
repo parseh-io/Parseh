@@ -1488,7 +1488,7 @@ body[data-page="edit"] :is(.pz,.modal-overlay) .topbar .dropdown .menu{right: .9
 :is(.pz,.modal-overlay) .lx-preview-image{max-height: 70vh;}
 :is(.pz,.modal-overlay) .lx-layout-fields{grid-template-columns: minmax(0, 1fr);}
 :is(.pz,.modal-overlay) .lx-layout-fields .lx-natural-field{grid-column: 1;}
-:is(.pz,.modal-overlay) .latex-modal-actions{padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom));}
+:is(.pz,.modal-overlay) .latex-modal-actions{padding: .7rem 1rem calc(.7rem + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));}
 }
 :is(.pz,.modal-overlay) .names-modal{width: min(600px, 94vw);}
 :is(.pz,.modal-overlay) .names-list{display: flex; flex-direction: column; gap: .7rem; overflow-y: auto; min-height: 0;}
