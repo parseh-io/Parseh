@@ -159,8 +159,8 @@ body[data-theme=light] .pg-panel,body[data-theme=sepia] .pg-panel{color-scheme:l
   overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   visibility:hidden;transition:visibility 0s linear .16s}
 .pg-sheet .pg-pane.pg-pane-on{visibility:visible;transition-delay:0s}
-.pg-sheet .pg-pane-theme{padding:0 16px calc(14px + env(safe-area-inset-bottom))}
-.pg-sheet .pg-pane-index{padding:0 0 calc(10px + env(safe-area-inset-bottom))}
+.pg-sheet .pg-pane-theme{padding:0 16px calc(14px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
+.pg-sheet .pg-pane-index{padding:0 0 calc(10px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
 /* the sheet shows one theme at a time: the head says its name and where its settings are kept */
 .pg-sheet .pg-first,.pg-sheet .pg-group:not(.pg-here),.pg-sheet .pg-gtitle,.pg-sheet .pg-caption{display:none}
 .pg-panel.pg-sheet .pg-group{margin-top:0}

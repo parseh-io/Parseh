@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 .dk-notices[data-dkit] { position: fixed; inset-inline: max(.5rem, env(safe-area-inset-left)) auto;
-  bottom: max(.5rem, env(safe-area-inset-bottom), var(--dk-kb-over, 0px)); z-index: 2147483000;
+  bottom: max(.5rem, var(--dk-safe-b), var(--dk-kb-over, 0px)); z-index: 2147483000;
   max-width: min(26rem, calc(100% - 1rem)); max-height: 35dvh; overflow-y: auto; }
 /* the insert row shown (the keyboard up, or a hardware one): the notices stand on the row, one slim line each, and the
    kit keeps the line being typed above them (keepInView) */

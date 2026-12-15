@@ -896,7 +896,7 @@ body[data-live="1"] #btn-stop { display: none; }
   .lx-preview-image { max-height: 70vh; }
   .lx-layout-fields { grid-template-columns: minmax(0, 1fr); }
   .lx-layout-fields .lx-natural-field { grid-column: 1; }
-  .latex-modal-actions { padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); }
+  .latex-modal-actions { padding: .7rem 1rem calc(.7rem + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px))); }
 }
 
 /* ---------- the name-conflict dialog (askNames) -------------------- */

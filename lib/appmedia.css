@@ -28,7 +28,7 @@ html[data-app].am-on #tocwrap .tocedit[data-kind=chapter]{display:inline-flex!im
 
 /* ✱: the phrases with a note lit, and the walk */
 html[data-app].am-notes #segs .w.am-hasnote{box-shadow:inset 0 -3px 0 #d08a00;background:#fff3cf}
-.am-walk{position:fixed;z-index:985;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));
+.am-walk{position:fixed;z-index:985;left:50%;transform:translateX(-50%);bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));
   display:flex;gap:8px;align-items:center;background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--rule,#ccc);
   border-radius:28px;padding:4px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
 .am-walk[hidden]{display:none}
@@ -73,7 +73,7 @@ html.am-sheetfolded .dk-scrim{display:none!important}
 
 /* fix D: the ✎ within reach while the top bar is scrolled away (a phone, the video playing) */
 html[data-app] .am-editfloat{position:fixed;z-index:980;right:calc(14px + env(safe-area-inset-right,0px));
-  bottom:calc(88px + env(safe-area-inset-bottom,0px));min-width:56px;min-height:56px;border-radius:50%;font-size:22px;
+  bottom:calc(88px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));min-width:56px;min-height:56px;border-radius:50%;font-size:22px;
   box-shadow:0 4px 16px rgba(0,0,0,.25);background:var(--card,#fff);color:var(--ink,#222)}
 html[data-app] .am-editfloat[hidden],html[data-app].am-on .am-editfloat{display:none!important}
 /* above the reader's and the player's dock (lib/mobile.css .nc-dock: 10 px up, its right column 1× over ⏯ and 10 ↻,

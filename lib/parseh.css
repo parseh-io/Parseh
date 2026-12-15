@@ -736,7 +736,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
    over the text, that the toolbox knows of a later place elsewhere (§4.9).
    Nothing is moved until it is answered. */
 .pf-bar{position:fixed;z-index:415;left:50%;transform:translateX(-50%);
-  bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;
+  bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)));display:flex;align-items:center;
   flex-wrap:wrap;gap:10px;max-width:min(560px,94vw);padding:12px 14px;
   background:var(--card);border:1px solid var(--accent);border-radius:12px;
   box-shadow:0 8px 24px rgba(0,0,0,.2);font-size:14.5px;line-height:1.4;color:var(--ink)}
@@ -745,7 +745,7 @@ body.noaudio :is(.nc-skip,.nc-chip,.nc-dock){display:none!important}
 .pf-bar .pf-go{border-color:var(--accent);color:var(--accent);background:var(--hl)}
 .pf-bar button:hover{border-color:var(--accentlt);color:var(--accent)}
 /* on a phone the dock is in that corner: the line sits above it */
-html.m-reader[data-mode=mobile] .pf-bar{bottom:calc(84px + env(safe-area-inset-bottom))}
+html.m-reader[data-mode=mobile] .pf-bar{bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px)))}
 /* AND IT GIVES WAY TO A SHEET OPENED OVER THE PAGE.  The card panel, a
    note, the card kit's cut editor and the timings all stand at the foot of
    the window, where this line is: while one of them is open the line sat on
