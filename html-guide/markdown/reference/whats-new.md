@@ -15,7 +15,7 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
-## a0.8.4 — not yet released
+## a0.8.4 — 15 December 2026
 
 - **Words: Your words.** A pair's page has **Your words (N)**: every word you have met in the pair — studied, added by hand and waiting, or counted as known by the placement test — each with how far you are, when it comes back and when you last answered it. A search bar finds a word by its spelling, its sound or a meaning, with accents and the ways a letter is written folded together; filters choose a stage, a level or a topic, and the list orders by when a word comes back, by the alphabet or by the last answer. It fits a phone, a narrow window and the app, which gives it its own bar. [Your words](../words/your-words.md).
 - **Words: forget a word, reset a pair, and bring them back.** **Forget this word**, on a word's page, deletes its answers and its schedule, and it comes again as a new word; **Reset this pair…**, in the pair's settings, starts the whole pair again and offers the placement test once more, keeping the practice pack. Each says first what will go, and with another device you choose **on every device** or **on this device only**. For 30 days, on the computer or device where you did it, **Bring back** puts it back as it was. [Forgetting a word](../words/your-words.md#forgetting-a-word), [Resetting the pair](../words/your-words.md#resetting-the-pair), [Bringing them back](../words/your-words.md#bringing-them-back).
