@@ -1,3 +1,6 @@
+## [a0.8.5] - unreleased
+### Added
+
 ## [a0.8.4] - 2026-12-15
 ### Added
 - Words: Your words, every word met, how far and when it comes back, with a search bar and filters
