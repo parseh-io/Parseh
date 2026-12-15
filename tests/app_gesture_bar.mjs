@@ -15,7 +15,12 @@
      6. the LaTeX drawing dialog (markdown/app/static/app.css), from the editor's row: Cancel and Insert
 
    CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_gesture_bar.mjs */
-import {startDevice} from './applaunch.mjs';
+import {startDevice, FORMS} from './applaunch.mjs';
+
+// the Android lane's emulator for a0.8.4 rc1, a Pixel 7 upright and sideways: added in this process only,
+// so the suites that walk every form in FORMS (app_kit and others) keep the forms they have expectations for
+FORMS['pixel7'] = {...FORMS.phone, w: 412, h: 915, dsf: 2.625, kb: 0.42, label: 'Pixel 7, upright', extra: true};
+FORMS['pixel7-sideways'] = {...FORMS.phone, w: 915, h: 412, dsf: 2.625, kb: 0.60, label: 'Pixel 7, sideways', extra: true};
 
 const INSET = 24;
 const sleep = ms => new Promise(r => setTimeout(r, ms));

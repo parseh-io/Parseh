@@ -51,9 +51,6 @@ export const FORMS = {
   // `extra`: not among dev.shots' forms
   'tablet-768':      {w: 768,  h: 1024, dsf: 2,     kb: 0.33, ua: UA_TABLET, label: 'tablet, upright, 768', extra: true},
   'tablet-1133':     {w: 1133, h: 744,  dsf: 2,     kb: 0.45, ua: UA_TABLET, label: 'tablet, sideways, 1133', extra: true},
-  // the Android lane's emulator for a0.8.4 rc1 (tests/app_gesture_bar.mjs): a Pixel 7, upright and sideways
-  'pixel7':          {w: 412,  h: 915,  dsf: 2.625, kb: 0.42, ua: UA_PHONE,  label: 'Pixel 7, upright', extra: true},
-  'pixel7-sideways': {w: 915,  h: 412,  dsf: 2.625, kb: 0.60, ua: UA_PHONE,  label: 'Pixel 7, sideways', extra: true},
 };
 // a notch (or a camera hole) at the top edge as the device is held, and the gesture bar at the bottom edge
 const INSETS = {upright: {top: 32, bottom: 24, left: 0, right: 0}, sideways: {top: 0, bottom: 24, left: 32, right: 0}};
