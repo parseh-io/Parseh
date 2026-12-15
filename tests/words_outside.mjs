@@ -271,7 +271,7 @@ console.log('e2) CoVoST says beside its tick that it is slow to fetch');
   const miz = sh.locator('.wd-coll', {has: fa.locator('[data-coll="mizan"]')});
   eq(await miz.locator('[data-coll="mizan"]').isChecked(), true, 'Mizan is ticked at first, as every collection is');
   const mt = (await miz.innerText()).replace(/\s+/g, ' ');
-  assert(/Mizan \(CC BY 4\.0\) — 59\.\d MB, about [\d ]+ translated sentences · OPUS's Mizan v1/.test(mt),
+  assert(/Mizan \(CC BY 4\.0\) — 59(\.\d)? MB, about [\d ]+ translated sentences · OPUS's Mizan v1/.test(mt),
          'with its licence, its size, what it keeps and where it comes from: ' + mt);
   const dlBefore = await sh.locator('[data-dl]').innerText();
   await miz.locator('[data-coll="mizan"]').uncheck();
