@@ -434,22 +434,49 @@ class Reset(Base):
         self.assertNotIn("reset", self.pairjson())
         self.assertEqual(wordstore.resets(*self.pair, now=T0)["here"], None)
 
-    def test_bringing_back_many_words_flushes_the_disk_once_not_a_file_at_a_time(self):
-        # 313 words brought back took 15 to 30 s on this computer's disk, an fsync a file (~90 ms each), and the pair's
-        # page gave up waiting for its line to go (tests/words_list.mjs, seen red by the pages lane)
+    def test_bringing_back_many_words_puts_every_schedule_back_and_leaves_no_temp_file(self):
+        # 313 words brought back took 15 to 30 s on this computer's disk with an fsync a file one after another (~90 ms
+        # each), and the pair's page gave up waiting (tests/words_list.mjs); the timing is BusyDisk's
         for i in range(120):
             self.put("parola%03d" % i, sched(T0 - timedelta(days=1)))
         before = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
         got = wordstore.reset(*self.pair, now=T0)
-        calls = []
-        real = os.fsync
-        with mock.patch.object(os, "fsync", side_effect=lambda fd: (calls.append(fd), real(fd))[1]):
+        with mock.patch.object(os, "sync", side_effect=AssertionError("the whole system flushed")):
             back = wordstore.bring_back(*self.pair, got["copy"], now=T0 + timedelta(minutes=5))
         self.assertEqual(back["back"], 123)
-        self.assertLess(len(calls), 5, "an fsync a file brought back: %d" % len(calls))
         after = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
         self.assertEqual(after, before, "every schedule back as it was")
         self.assertEqual([n for n in os.listdir(os.path.join(self.d(), "schedule")) if n.endswith(".tmp")], [])
+
+    def test_where_the_writeout_is_refused_every_file_has_its_own_fsync(self):
+        # a Mac, Windows, or a Linux filesystem that refuses sync_file_range: an fsync a file (eight at a time), each
+        # before it is put in place, and still no flush of the whole system
+        for i in range(20):
+            self.put("parola%03d" % i, sched(T0 - timedelta(days=1)))
+        before = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
+        got = wordstore.reset(*self.pair, now=T0)
+        flushed, real = [], os.fsync
+        placed = []
+        real_replace = os.replace
+
+        def fsync(fd):
+            flushed.append(os.path.basename(os.readlink("/proc/self/fd/%d" % fd)) if os.path.exists("/proc/self/fd") else fd)
+            return real(fd)
+
+        def replace(a, b):
+            placed.append((os.path.basename(a), list(flushed)))
+            return real_replace(a, b)
+        with mock.patch.object(wordstore, "_write_out", lambda paths: False), \
+                mock.patch.object(os, "fsync", fsync), mock.patch.object(os, "replace", replace), \
+                mock.patch.object(os, "sync", side_effect=AssertionError("the whole system flushed")):
+            back = wordstore.bring_back(*self.pair, got["copy"], now=T0 + timedelta(minutes=5))
+        self.assertEqual(back["back"], 23)
+        self.assertEqual({n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}, before)
+        temps = [a for a, _ in placed if a.endswith(".tmp") and not a.startswith(".pair.json.")]   # the schedules'
+        self.assertEqual(len(temps), 23)
+        if os.path.exists("/proc/self/fd"):
+            self.assertTrue(all(t in seen for t, seen in placed if t.endswith(".tmp")),
+                            "every temp file flushed before it is put in place")
 
     def test_a_placement_test_taken_since_is_kept(self):
         got = wordstore.reset(*self.pair, now=T0)
@@ -498,6 +525,77 @@ class Reset(Base):
 
 
 # ------------------------------------------------------------------ the words the placement test counted as known
+# ------------------------------------------------------------------ bringing back with the disk busy
+def _memory_fs(path):
+    """True when `path` is on a filesystem in memory (tmpfs, ramfs): no disk to be busy."""
+    try:
+        with open("/proc/mounts", encoding="utf-8") as fh:
+            mounts = [ln.split()[1:3] for ln in fh if len(ln.split()) > 2]
+    except OSError:
+        return False
+    real = os.path.realpath(path)
+    best = max((m for m in mounts if real == m[0] or real.startswith(m[0].rstrip("/") + "/")),
+               key=lambda m: len(m[0]), default=None)
+    return bool(best) and best[1] in ("tmpfs", "ramfs")
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "the busy disk is reproduced on Linux (its page cache)")
+class BusyDisk(Base):
+    """BRINGING BACK WAITS FOR NO OTHER PROGRAM.  Another writer leaves its data in the page cache, not yet on the
+    disk (as the Android emulator, a browser or a download do): bringing back one word costs about one file's
+    flush, and 313 words stay well inside what the pair's page waits for.  It was a flush of the whole filesystem
+    (syncfs, c5f317ac): 4 to 8 s for one word on this computer while a suite ran, and words_list.mjs part b red.
+    The writer's file is in this test's own temp tree (TMPDIR, never /tmp), on the store's filesystem, and goes with
+    it."""
+    BUSY_MB = 600
+
+    def setUp(self):
+        super().setUp()
+        if _memory_fs(self.tmp):
+            self.skipTest("the test tree is on a memory filesystem: no disk to be busy (set TMPDIR to a disk)")
+
+    def busy(self):
+        # the writer: BUSY_MB of data left dirty in the page cache (no fsync), next to the store
+        p = os.path.join(self.tmp, "busy.bin")
+        self.addCleanup(lambda: os.path.exists(p) and os.unlink(p))
+        chunk = b"\0" * (8 << 20)
+        with open(p, "wb") as fh:
+            for _ in range(self.BUSY_MB // 8):
+                fh.write(chunk)
+
+    def timed_bring_back(self, copy):
+        import time
+        with mock.patch.object(os, "sync", side_effect=AssertionError("the whole system flushed")):
+            t = time.monotonic()
+            back = wordstore.bring_back(*self.pair, copy, now=T0 + timedelta(minutes=5))
+            took = time.monotonic() - t
+        print("\n    %s: %.2f s, %d MB left dirty by another writer" % (self._testMethodName, took, self.BUSY_MB),
+              file=sys.stderr)
+        return back, took
+
+    def test_one_word_brought_back_waits_for_no_other_writer(self):
+        self.put("cane", sched(T0 - timedelta(days=1)))
+        before = open(os.path.join(self.d(), "schedule", "cane.json"), "rb").read()
+        got = wordstore.forget(*self.pair, "cane", now=T0)
+        self.busy()
+        back, took = self.timed_bring_back(got["copy"])
+        self.assertEqual(back["back"], 1)
+        self.assertEqual(open(os.path.join(self.d(), "schedule", "cane.json"), "rb").read(), before)
+        self.assertLess(took, 1.5, "one word brought back waited %.2f s for the other writer's data" % took)
+
+    def test_a_reset_of_313_words_brought_back_with_the_disk_busy(self):
+        for i in range(313):
+            self.put("parola%03d" % i, sched(T0 - timedelta(days=1)))
+        before = {n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}
+        got = wordstore.reset(*self.pair, now=T0)
+        self.busy()
+        back, took = self.timed_bring_back(got["copy"])
+        self.assertEqual(back["back"], 313)
+        self.assertEqual({n: open(os.path.join(self.d(), "schedule", n), "rb").read() for n in self.files()}, before)
+        self.assertEqual([n for n in os.listdir(os.path.join(self.d(), "schedule")) if n.endswith(".tmp")], [])
+        self.assertLess(took, 3.0, "313 words brought back took %.2f s" % took)
+
+
 class Placement(Base):
     def test_known_rows_and_study_it(self):
         wordstore.placement_done(*self.pair, [{"rank": 10, "right": True}, {"rank": 40, "right": True},
