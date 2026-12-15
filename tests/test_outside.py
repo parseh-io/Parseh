@@ -8,6 +8,7 @@ reader of a file in parts against a server on this computer.
 No network: every file is made by the test.  The Parquet tests need pyarrow
 and are skipped without it (the same as CoVoST is left out without it).
 """
+import gzip
 import hashlib
 import http.server
 import io
@@ -822,12 +823,12 @@ def _mizan_zip(lines=MIZAN_LINES):
 
 
 class Mizan(unittest.TestCase):
-    def read(self, code, gloss, fits=None):
+    def read(self, code, gloss, fits=None, keep=None):
         counts = outside.Counts()
         with tempfile.TemporaryDirectory() as td:
             p = os.path.join(td, "m.zip")
             Path(p).write_bytes(_mizan_zip())
-            got = list(mizan.pairs(code, gloss, mizan.read_zip(p), counts, fits))
+            got = list(mizan.pairs(code, gloss, mizan.read_zip(p), counts, fits, keep=keep))
         return got, counts
 
     def test_every_check_counted(self):
@@ -881,6 +882,51 @@ class Mizan(unittest.TestCase):
         self.assertIn("Thanks to OPUS for providing this service", o["cite"])
         self.assertNotIn("title", got[0].credit)
 
+    def test_a_line_the_checked_list_does_not_keep_is_left_out(self):
+        # the meaning of the two sides and their words were checked once, on the computer Parseh is written on, and
+        # only the result ships: a code per line of the file (k kept, m the meaning differs, b words run together
+        # or split, - never checked)
+        codes = "k" * 10 + "mb" + "k" + "-"
+        got, counts = self.read("en", "fa", keep=codes)
+        # line 11 left out by the list, so line 13 (the same English) is no repeat any more
+        self.assertEqual([p.ref for p in got], ["mizan:1", "mizan:13"])
+        left = counts.left()
+        self.assertEqual(left["the two sides do not say the same thing"], 1)
+        self.assertEqual(left["a word run together with the next, or split in two"], 1)
+        self.assertEqual(left["not on Mizan's list of checked lines"], 1)
+        got, counts = self.read("en", "fa", keep="k" * 5)
+        self.assertEqual([p.ref for p in got], ["mizan:1"], "a line past the list's end is not on it")
+
+    def test_a_stray_quotation_mark_is_taken_out_not_the_sentence(self):
+        self.assertEqual(mizan.mend_quotes("'Ouch!"), "Ouch!")
+        self.assertEqual(mizan.mend_quotes("There, there, children to your seats!'"),
+                         "There, there, children to your seats!")
+        self.assertEqual(mizan.mend_quotes('"Go home.'), "Go home.")
+        self.assertEqual(mizan.mend_quotes('Go home."'), "Go home.")
+        for whole in ("'Do not bandy words with me!' he cried.", "Gian' Battista!", "It was the boys' book.",
+                      'He said "no" twice.', "I can't."):
+            self.assertEqual(mizan.mend_quotes(whole), whole)
+
+    def test_the_checked_list_is_pinned(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "keep.gz")
+            Path(p).write_bytes(gzip.compress(b"# made by a test\nkkmb-\n"))
+            data = Path(p).read_bytes()
+            self.assertEqual(mizan.keep_codes(p, (len(data), hashlib.sha256(data).hexdigest())), "kkmb-")
+            with self.assertRaises(outside.Refused) as e:
+                mizan.keep_codes(p, (len(data), "0" * 64))
+            self.assertIn("is not the list this Parseh was written for", str(e.exception))
+            with self.assertRaises(outside.Refused):
+                mizan.keep_codes(os.path.join(td, "gone.gz"), (len(data), "0" * 64))
+
+    def test_the_list_shipped_is_the_one_pinned_and_covers_every_line(self):
+        codes = mizan.keep_codes()
+        self.assertEqual(len(codes), 1_021_597)
+        self.assertLessEqual(set(codes), set("kmb-"))
+        self.assertGreater(codes.count("k"), 300_000)
+        head = gzip.decompress(Path(mizan.KEEP).read_bytes()).decode("utf-8").split("\n")
+        self.assertTrue(any("LaBSE" in h and h.startswith("#") for h in head), "it says how it was made")
+
     def test_the_file_is_pinned_at_opus(self):
         size, etag, sha = mizan.FILE
         self.assertTrue(mizan.URL.startswith("https://object.pouta.csc.fi/OPUS-MIZAN/v1/"))
@@ -893,9 +939,18 @@ def collections_counter(it):
 
 
 class MizanFetched(Served):
-    def fetch(self, sha):
+    def fetch(self, sha, codes="k" * len(MIZAN_LINES), list_sha=None):
         data = _mizan_zip()
         _Files.files["/m.zip"] = data
+        with tempfile.TemporaryDirectory() as kd:
+            kp = os.path.join(kd, "keep.gz")
+            Path(kp).write_bytes(gzip.compress(("# a test's list\n%s\n" % codes).encode()))
+            kb = Path(kp).read_bytes()
+            pin = (len(kb), list_sha or hashlib.sha256(kb).hexdigest())
+            with patch.object(mizan, "KEEP", kp), patch.object(mizan, "KEEP_FILE", pin):
+                return self._fetch(sha, data)
+
+    def _fetch(self, sha, data):
         with patch.object(mizan, "URL", self.base + "/m.zip"), \
                 patch.object(mizan, "FILE", (len(data), "e1", sha(data))), tempfile.TemporaryDirectory() as td:
             try:
@@ -915,6 +970,17 @@ class MizanFetched(Served):
         got, why = self.fetch(lambda d: "0" * 64)
         self.assertIsNone(got)
         self.assertIn("is not the file this Parseh was written for", why)
+
+    def test_the_checked_list_decides(self):
+        got, why = self.fetch(lambda d: hashlib.sha256(d).hexdigest(), codes="k" * 10 + "mk" + "b")
+        self.assertIsNone(why)
+        self.assertEqual([p.ref for p in got], ["mizan:1", "mizan:12"])
+
+    def test_a_list_that_is_not_the_one_pinned_is_refused_before_anything_is_fetched(self):
+        got, why = self.fetch(lambda d: hashlib.sha256(d).hexdigest(), list_sha="0" * 64)
+        self.assertIsNone(got)
+        self.assertIn("is not the list this Parseh was written for", why)
+        self.assertEqual(_Files.asked, [], "nothing was asked of the network")
 
 
 # ------------------------------------------------------------ 6.6 Common Voice

@@ -1386,6 +1386,33 @@ adds it." pyarrow is in `environment.yml`, `lib/runtime.py` PACKAGES and on the 
   `coll.credit`): "Mizan (Kashefi 2018), CC BY 4.0, from OPUS", the paper as `cite`, with OPUS's thanks.
   Rank: the rule of CoVoST's translated half (RULE_COVOST_RANK) applied at the fetch: the group is kept in
   the row (`mizan.group`), so the pack needs no rule of its own.
+  An English quotation mark that opens or closes nothing at the line's start or end is taken out
+  (`mizan.mend_quotes`), not the sentence.
+  **The checked list** (`lib/outside/mizan-keep.gz`, pinned by `mizan.KEEP_FILE`, read before anything is
+  fetched; a list that does not match is refused). A machine's alignment of a novel to its translation
+  pairs a sentence with the wrong one often: 17-18 % of the Mizan exercises a reader drew from the packs
+  before the list. Every line the checks above keep in either direction (462,210) was checked ONCE, on the
+  computer Parseh is written on, and only the result ships, one code per line of the file: `k` kept · `m`
+  the meaning differs ("the two sides do not say the same thing") · `b` a word run together or split ("a
+  word run together with the next, or split in two") · `-` never checked ("not on Mizan's list of checked
+  lines"). No model is fetched or run on a user's computer; the fetch and the build cost what they did.
+  * *Meaning:* the cosine similarity of the two sides' sentence embeddings by LaBSE
+    (`sentence-transformers/LaBSE`, Apache-2.0, revision `836121a0533e5664b21c7aacc5d22951f2b8b25b`, made
+    for finding translations), at least 0.60. Chosen on 300 checked pairs drawn at random and labelled
+    aligned or not by a reader (Claude Opus 5.5, three batches of 100): 29 misaligned (9.7 %). Kept at
+    0.50 / 0.55 / **0.60** / 0.65 / 0.70: 90 / 85 / **81** / 69 / 58 % of the pairs, misaligned among them
+    5.2 / 3.9 / **3.3** / 1.4 / 1.2 %, aligned pairs lost 6 / 9 / **13** / 24 / 37 %. Over all 462,210:
+    79 % kept at 0.60. Scoring them took 1 h 49 min on 16 threads of an i9-12900K, 9.5 GB at most.
+  * *Words* (against Parseh's Persian and English dictionaries and frequency lists): a Persian word glued
+    to a function word (از را به با در که و تا بر) whose rest is a word, "رادنبال"; two Persian tokens,
+    neither among the 1,000 most frequent, that join into a dictionary word, "بلر زه"; an English word that
+    is two words run together, "treatedher"; a mark between two English words without a space,
+    "Hello,Harry"; an English contraction without its apostrophe, "youre". On the same 300 labels
+    (77 broken: split names, stray quotation marks, run-together words) it flagged 21 of the 243 the meaning
+    kept, 17 of them broken, and left misalignment at 3.2 %. A name split in two ("کار من" for Carmen) is
+    not caught.
+  The lines' numbers are the file's, which its SHA-256 fixes: a new release of Mizan needs a new list
+  (the scripts that made it are kept with the planning files, TODOs/mizan-keep-tools/, not in the repository; the list's own head says how it was made).
 * **Common Voice and treebanks.** Not in the language's script · the same sentence again. Right-to-left
   sentences that begin with their full stop are turned round.
 

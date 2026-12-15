@@ -56,7 +56,11 @@ open, and one that ends in a colon or a comma — half a sentence, cut from
 its quotation — comes last. Mizan's rank with Global Voices' where you
 study English, the novels' own language; where you study Persian, the side
 that is the translation, they come after every sentence written in
-Persian; the sentences with no translation come after
+Persian. Mizan's sentences were aligned by a machine, so before Parseh
+shipped every pair was checked once for its two sides saying the same
+thing and for words run together or split; Parseh takes only the pairs
+that passed (some 266 000 of its million lines), and nothing is checked
+on your computer. The sentences with no translation come after
 Tatoeba's own ([Where an exercise came from](origin.md)). The English side of CoVoST is the large part (about 45 MB of
 reading, some ten minutes); Mizan is one file of 59 MB; the others take seconds. CoVoST needs a library
 that **Settings → Updating Parseh** adds; without it, the sheet says so and

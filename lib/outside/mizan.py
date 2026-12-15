@@ -42,7 +42,23 @@ a machine's and the lines are a novel's, so each check below is counted:
     English line).
 A Persian line's tatweel (ـ, a stretch of a letter for the page, 59,479 of
 them) and its direction marks (U+202A-202E, U+2066-2069, U+200E/F, U+FEFF)
-are taken out before anything is checked (`mend`).
+are taken out before anything is checked (`mend`); so is an English line's
+quotation mark that opens or closes nothing (`mend_quotes`).
+
+THE CHECKED LIST (a0.8.4, the owner's: "the filter that compares the two
+sides' meaning").  A machine's alignment of a novel to its translation pairs
+a sentence with the wrong one often (17-18 % of the drawn exercises before
+this list).  Each line the checks above keep was given, ONCE, on the computer
+Parseh is written on, a score of how far its two sides say the same thing
+(LaBSE, a model made for finding translations; the score and the threshold
+are in docs/words.md), and its words were checked against the dictionary and
+the frequency list (a word run together with the next, "andbelieve",
+"رادنبال", or one split in two, "بلر زه").  Only the result ships: KEEP, one
+code per line of the file (k kept, m the meaning differs, b a word run
+together or split, - never checked), pinned by its size and SHA-256 like the
+file itself.  No model is fetched or run on anybody's computer.  A line is
+taken only if the list keeps it; the list is read before anything is fetched,
+and a list that is not the one pinned is refused.
 
 RANK (owner's rule of a0.8.3 for CoVoST's translated half, applied the same
 way): where English is learned the English sentence is the original, level
@@ -56,6 +72,8 @@ before this rule to mend.
 CREDIT, the same for every row (Mizan names no book per line, and none is
 invented): Mizan (Kashefi 2018), CC BY 4.0, from OPUS, and the paper.
 """
+import gzip
+import hashlib
 import io
 import os
 import re
@@ -81,6 +99,13 @@ CITE = ("Kashefi, O. (2018). MIZAN: a large persian-english parallel corpus. Com
         "arXiv:1801.02107")
 OPUS_THANKS = "Thanks to OPUS for providing this service"
 CREDIT = "Mizan (Kashefi 2018), CC BY 4.0, from OPUS"
+
+# the checked list: a code per line of the file, made once (see the docstring and docs/words.md)
+KEEP = os.path.join(HERE, "mizan-keep.gz")
+KEEP_FILE = (205651, "24322fb488b2a13fcf91602bbe1768a44b90a8072abfdf704902ee4b8e149b77")   # (size, SHA-256), written when the list was made
+KEEP_LEFT = {"m": "the two sides do not say the same thing",
+             "b": "a word run together with the next, or split in two"}
+NOT_ON_LIST = "not on Mizan's list of checked lines"
 
 # the Persian side's words over the English side's, outside which a pair is left out
 RATIO = (0.5, 2.5)
@@ -116,6 +141,44 @@ def mend(text):
     return outside.clean(_MARKS.sub("", text or ""))
 
 
+_QUOTE_OPENS = re.compile(r"(?:^|(?<=\s))'(?=\S)")
+_QUOTE_CLOSES = re.compile(r"(?<=[^\s])'(?=\s|$|[,.;:!?)])")
+
+
+def mend_quotes(text):
+    """An English line without a quotation mark that opens or closes nothing at its start or end."""
+    t = text
+    if t.count('"') % 2:
+        if t.startswith('"'):
+            t = t[1:].lstrip()
+        elif t.endswith('"'):
+            t = t[:-1].rstrip()
+    inner = re.sub(r"(?<=\w)'(?=\w)", "", t)                 # can't, Gian'Battista
+    inner = re.sub(r"(?<=s)'(?=\s|$|[,.;:!?])", "", inner)      # the boys' book
+    opens, closes = len(_QUOTE_OPENS.findall(inner)), len(_QUOTE_CLOSES.findall(inner))
+    if opens > closes and t.startswith("'"):
+        t = t[1:].lstrip()
+    elif closes > opens and t.endswith("'") and len(t) > 1 and t[-2] in ".!?…":
+        t = t[:-1].rstrip()
+    return t
+
+
+def keep_codes(path=None, pin=None):
+    """The checked list: a code per line of the file (str, line n at [n-1]); outside.Refused if it is not the one
+    pinned."""
+    path, (size, sha) = path or KEEP, pin or KEEP_FILE
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        raise outside.Refused("Mizan's list of checked lines is missing from this Parseh, so Mizan was not used")
+    if len(data) != size or hashlib.sha256(data).hexdigest() != sha:
+        raise outside.Refused("Mizan's list of checked lines is not the list this Parseh was written for, so "
+                              "Mizan was not used")
+    lines = gzip.decompress(data).decode("ascii").split("\n")
+    return "".join(l for l in lines if l and not l.startswith("#"))
+
+
 _OPEN = "\"'“‘«(["
 _CLOSE = "\"'”’»)]"
 _STRAY = re.compile(r"(^|\s);|;(?=\S)")
@@ -141,16 +204,17 @@ def _words(text):
 
 
 # ------------------------------------------------------------ the reader
-def pairs(code, gloss, lines, counts=None, fits=None):
+def pairs(code, gloss, lines, counts=None, fits=None, keep=None):
     """Yield outside.Pair from `lines` [(english line, persian line)] in the file's order, every check done.
-    `fits(text)`: the corpus's length range for the side learned."""
+    `fits(text)`: the corpus's length range for the side learned; `keep`: the checked list's codes (keep_codes;
+    None in a test of the other checks only)."""
     counts = counts if counts is not None else outside.Counts()
     if not offered(code, gloss):
         return
     grp, cred, seen = group(code, gloss), credit(), set()
     for n, (en, fa) in enumerate(lines, 1):
         counts.note("lines read")
-        en, fa = mend(en), mend(fa)
+        en, fa = mend_quotes(mend(en)), mend(fa)
         if not en or not fa:
             counts.leave("empty")
             continue
@@ -170,6 +234,11 @@ def pairs(code, gloss, lines, counts=None, fits=None):
         if not RATIO[0] <= nf / float(ne) <= RATIO[1]:
             counts.leave("the two sides' lengths too far apart")
             continue
+        if keep is not None:
+            c = keep[n - 1] if n <= len(keep) else "-"
+            if c != "k":
+                counts.leave(KEEP_LEFT.get(c, NOT_ON_LIST))
+                continue
         src, dst = (fa, en) if code == "fa" else (en, fa)
         if fits is not None and not fits(src):
             counts.leave("outside the length range")
@@ -197,6 +266,7 @@ def fetch_pairs(code, gloss, workdir, counts=None, say=None, cancel=None, fits=N
     """The network side: the package from OPUS's store, checked, read, deleted."""
     if not offered(code, gloss):
         return
+    keep = keep_codes()                       # before anything is fetched: a wrong list fetches nothing
     size, _etag, sha = FILE
     with outside.fetched(URL, workdir, "mizan-en-fa.txt.zip", sha256=sha, say=say, cancel=cancel,
                          size=size) as p:
@@ -206,6 +276,6 @@ def fetch_pairs(code, gloss, workdir, counts=None, say=None, cancel=None, fits=N
         if meter is not None:
             meter["en-fa.txt.zip"] = {"bytes": size, "calls": 1}
         try:
-            yield from pairs(code, gloss, read_zip(p), counts, fits)
+            yield from pairs(code, gloss, read_zip(p), counts, fits, keep=keep)
         except (zipfile.BadZipFile, KeyError) as e:
             raise outside.Refused("mizan-en-fa.txt.zip could not be read (%s)" % e)

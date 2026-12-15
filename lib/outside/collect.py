@@ -66,9 +66,9 @@ SENTENCES = {
     ("storyweaver", "hi"): 1_632,
     ("globalvoices", "fa"): 1_635, ("globalvoices", "ca"): 5_845, ("globalvoices", "hi"): 346,
     ("globalvoices", "ar"): 10_551,
-    # Mizan, measured 2026-12-15 on the Persian corpora (each way: the side learned decides the length range and
-    # the repeats)
-    ("mizan", "fa"): 371_443, ("mizan", "en"): 370_571,
+    # Mizan, measured 2026-12-15 on the Persian corpora with its checked list (each way: the side learned decides
+    # the length range and the repeats)
+    ("mizan", "fa"): 266_102, ("mizan", "en"): 265_673,
     ("commonvoice", "fa"): 36_779, ("commonvoice", "hi"): 28_938, ("commonvoice", "ar"): 53_222,
     ("commonvoice", "ca"): 24_750, ("commonvoice", "en"): 61_314, ("commonvoice", "it"): 3_215,
     ("commonvoice", "de"): 38_759, ("commonvoice", "es"): 11_831, ("commonvoice", "fr"): 94_693,
@@ -78,8 +78,8 @@ SENTENCES = {
 }
 PAIR_BYTES, SOLO_BYTES = 350, 220
 # WHAT A COLLECTION KEEPS, MEASURED where PAIR_BYTES would say too little: the corpus file's growth once it was
-# taken (Mizan's novel sentences are longer than the others': 555 and 472 bytes a pair, 2026-12-15)
-KEPT = {("mizan", "fa"): 206_336_000, ("mizan", "en"): 175_075_328}
+# taken (Mizan's novel sentences are longer than the others': 549 and 463 bytes a pair, 2026-12-15)
+KEPT = {("mizan", "fa"): 146_001_920, ("mizan", "en"): 123_002_880}
 
 TRANSLATED = ("covost", "storybooks", "storyweaver", "globalvoices", "mizan")
 
