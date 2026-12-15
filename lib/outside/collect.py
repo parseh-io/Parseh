@@ -10,7 +10,7 @@ at first; `fetch(key, ...)` yields its pairs (outside.Pair) or its sentences
 (outside.Solo), every check of its reader done.
 
 THE ORDER IS THE DRAWING ORDER: the translated ones (source 1: CoVoST and the
-stories level with Tatoeba, then Global Voices), then
+stories level with Tatoeba, then Global Voices and Mizan), then
 the ones nobody translated (source 5: Common Voice, then the treebanks).
 
 A VARIETY GETS ONLY WHAT IS WRITTEN IN IT (decided for Egyptian Arabic): no
@@ -27,7 +27,7 @@ if os.path.dirname(HERE) not in sys.path:
     sys.path.insert(0, os.path.dirname(HERE))
 import outside                                     # noqa: E402
 from outside import (commonvoice, covost, globalvoices,  # noqa: E402
-                     storybooks, storyweaver, treebank)
+                     mizan, storybooks, storyweaver, treebank)
 
 # WHAT EACH COSTS, MEASURED (2026-12-04, docs/words.md "Sentences from outside
 # Tatoeba"): the bytes a computer transfers for the pair.  CoVoST: the copy's
@@ -44,6 +44,8 @@ DOWNLOAD = {
     ("globalvoices", "ca"): 110_241 + 4_503_827 + CENTRAL_DIRECTORY + 8_706_486,
     ("globalvoices", "hi"): 14_706 + 620_523 + CENTRAL_DIRECTORY + 1_095_449,
     ("globalvoices", "ar"): 341_774 + 13_581_877 + CENTRAL_DIRECTORY + 77_157_556,
+    # Mizan: its one package, whole (the same both ways)
+    ("mizan", "fa"): mizan.FILE[0],
 }
 # the stories' three archives, fetched for any language (sizes of 2026-12-04)
 STORY_ARCHIVES = 1_166_455 + 746_355 + 1_467_624
@@ -64,6 +66,9 @@ SENTENCES = {
     ("storyweaver", "hi"): 1_632,
     ("globalvoices", "fa"): 1_635, ("globalvoices", "ca"): 5_845, ("globalvoices", "hi"): 346,
     ("globalvoices", "ar"): 10_551,
+    # Mizan, measured 2026-12-15 on the Persian corpora (each way: the side learned decides the length range and
+    # the repeats)
+    ("mizan", "fa"): 371_443, ("mizan", "en"): 370_571,
     ("commonvoice", "fa"): 36_779, ("commonvoice", "hi"): 28_938, ("commonvoice", "ar"): 53_222,
     ("commonvoice", "ca"): 24_750, ("commonvoice", "en"): 61_314, ("commonvoice", "it"): 3_215,
     ("commonvoice", "de"): 38_759, ("commonvoice", "es"): 11_831, ("commonvoice", "fr"): 94_693,
@@ -72,8 +77,11 @@ SENTENCES = {
     ("UD_Catalan-AnCora", "ca"): 6_984,
 }
 PAIR_BYTES, SOLO_BYTES = 350, 220
+# WHAT A COLLECTION KEEPS, MEASURED where PAIR_BYTES would say too little: the corpus file's growth once it was
+# taken (Mizan's novel sentences are longer than the others': 555 and 472 bytes a pair, 2026-12-15)
+KEPT = {("mizan", "fa"): 206_336_000, ("mizan", "en"): 175_075_328}
 
-TRANSLATED = ("covost", "storybooks", "storyweaver", "globalvoices")
+TRANSLATED = ("covost", "storybooks", "storyweaver", "globalvoices", "mizan")
 
 
 def _other(code, gloss):
@@ -93,8 +101,9 @@ COVOST_SLOW = ("Slow to fetch: its sentences lie between the recordings in large
                "fetched (its English sentences are then kept here for the next one).")
 
 
-def _entry(key, name, licence, where, kind, group, download, sentences, why="", slow=""):
-    kept = (sentences * (PAIR_BYTES if kind == "pairs" else SOLO_BYTES)) if sentences is not None else None
+def _entry(key, name, licence, where, kind, group, download, sentences, why="", slow="", kept=None):
+    if kept is None and sentences is not None:
+        kept = sentences * (PAIR_BYTES if kind == "pairs" else SOLO_BYTES)
     return {"key": key, "name": name, "licence": licence, "where": where, "kind": kind,
             "group": group, "download": download, "sentences": sentences, "kept": kept,
             "measured": sentences is not None, "why": why, "slow": slow}
@@ -138,6 +147,11 @@ def offered(code, gloss):
         out.append(_entry("globalvoices", "Global Voices", globalvoices.LICENCE,
                           "OPUS's Global Voices %s (only the stories a link names)" % globalvoices.RELEASE,
                           "pairs", outside.GLOBAL_VOICES, dl, SENTENCES.get(("globalvoices", other))))
+    if not variety and mizan.offered(code, gloss):
+        out.append(_entry("mizan", "Mizan", mizan.LICENCE,
+                          "OPUS's Mizan %s (English novels and their published Persian translations)" % mizan.RELEASE,
+                          "pairs", mizan.group(code, gloss), DOWNLOAD[("mizan", "fa")],
+                          SENTENCES.get(("mizan", code)), kept=KEPT.get(("mizan", code))))
     if not variety and commonvoice.offered(code):
         out.append(_entry("commonvoice", "Mozilla Common Voice", commonvoice.LICENCE,
                           "Common Voice's sentence collector on GitHub", "solo", 2,
@@ -170,6 +184,8 @@ def fetch(key, code, gloss, workdir, counts, say=None, cancel=None, fits=None, e
     elif key == "globalvoices":
         yield from globalvoices.fetch_pairs(code, gloss, workdir, counts, say=say, cancel=cancel, extra=extra,
                                             fits=(lambda c, s, g, d: fits(s)) if fits else None, meter=meter)
+    elif key == "mizan":
+        yield from mizan.fetch_pairs(code, gloss, workdir, counts, say=say, cancel=cancel, fits=fits, meter=meter)
     elif key == "commonvoice":
         yield from commonvoice.fetch_solos(code, workdir, counts, say=say, cancel=cancel)
     elif key in treebank.TREEBANKS:
@@ -193,6 +209,8 @@ def where(key, code, gloss):
     if key == "globalvoices":
         lf = globalvoices.link_file(code, gloss)
         return globalvoices.BASE + lf, globalvoices.FILES[lf][2] or ""
+    if key == "mizan":
+        return mizan.URL, mizan.FILE[2]
     if key == "commonvoice":
         return commonvoice.file_url(code), commonvoice.FILES[code][2]
     if key in treebank.TREEBANKS:

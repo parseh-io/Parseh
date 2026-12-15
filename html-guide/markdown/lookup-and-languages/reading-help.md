@@ -253,7 +253,7 @@ said in the row, in words.
 | CJKVI-IDS | [CJKVI Database](https://github.com/cjkvi/cjkvi-ids), based on the CHISE IDS Database | GPL-2.0 |
 | Translated sentences | [Tatoeba](https://tatoeba.org)'s contributors | CC BY 2.0 FR |
 | Translation models and their engine | the translator's: see [the translation model](translation-model.md) and [Licences](../reference/licences.md) | each its own, said on its row; one of them allows **non-commercial use only** (CC-BY-NC-4.0), and its row says so |
-| Frequency lists | Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords), counted from OpenSubtitles 2018 ([OPUS](https://opus.nlpl.eu/)) | CC BY-SA 4.0 |
+| Frequency lists | Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords), counted from OpenSubtitles 2018 ([OPUS](https://opus.nlpl.eu/)), the subtitles of [www.opensubtitles.org](http://www.opensubtitles.org/); as OPUS asks, P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*, LREC 2016 | CC BY-SA 4.0 |
 | Synonyms | [WordNet 3.1](https://wordnet.princeton.edu/) (Princeton University) | the WordNet 3.0 licence: free redistribution and modification, its notice kept |
 
 A component pack keeps its own licence, attribution, upstream revision,

@@ -1329,7 +1329,7 @@ named `collections` would hide Python's own.
 
 Every reader fetches from a fixed address and checks a SHA-256 written in the code (a GitHub commit,
 a Hugging Face commit, a file of Facebook's), or, where the store gives no digest
-(the OPUS object store), the size and the ETag. A file that does not match is refused and deleted.
+(the OPUS object store), the size and the ETag (Mizan's zip, fetched whole, its SHA-256 too). A file that does not match is refused and deleted.
 The User-Agent is `lib/project.py`'s (`Parseh/<version> (+<repository>)`), never a person.
 
 | Reader | Collection | Fetched | Licence | Gives |
@@ -1338,6 +1338,7 @@ The User-Agent is `lib/project.py`'s (`Parseh/<version> (+<repository>)`), never
 | `storybooks.py` | African Storybook (Global Storybooks) | three commits of `global-asp`, `sbc-source`, `asp-source` as codeload archives | CC BY 3.0 | pairs page by page, group 0 |
 | `storyweaver.py` | StoryWeaver (Pratham Books) through `global-asp/pb-source` | one codeload archive | CC BY 4.0 | hi-en pairs page by page, group 0 |
 | `globalvoices.py` | Global Voices from OPUS (v2018q4) | link files whole; the English zip read in parts | CC BY 3.0 | pairs, group 2 (4 where both sides name a translator: pivoted) |
+| `mizan.py` | Mizan from OPUS (v1), Persian with English | one Moses zip of 59 MB, whole, read a line at a time | CC BY 4.0 | pairs, group 2 where English is learned, 3 (`outside.TRANSLATION_STUDIED`) where Persian is |
 | `commonvoice.py` | Common Voice's sentence collector (`server/data/<lang>/sentence-collector.txt` at a commit) | one file per language | CC0 | sentences, solo group 2 |
 | `treebank.py` | UD 2.19 PerDT, Seraji, AnCora | three CoNLL-U files each at the tag's commit | CC BY-SA 4.0 / CC BY 4.0 | sentences with each word's lemma and part, solo group 3 |
 
@@ -1376,6 +1377,15 @@ adds it." pyarrow is in `environment.yml`, `lib/runtime.py` PACKAGES and on the 
   language's script · outside the length range · the two sides do not say the same thing · the same
   pair again. Same meaning = the share of words linked both ways by IBM Model 1 (`lib/wordalign.py`)
   trained on the candidates plus the pair's Tatoeba sentences, at least `MEANING_FLOOR = 0.20`.
+* **Mizan** (a0.8.4). Tatweel and direction marks taken out first (`mizan.mend`). Left out: empty · a
+  fragment, not a whole sentence (English not beginning with a capital or not ending in . ! ? …; Persian
+  ending in a comma, semicolon or colon) · a semicolon where a quotation mark was · not in the language's
+  script · far longer than the Words door draws (`MAX_WORDS = 40`) · the two sides' lengths too far apart
+  (Persian words over English words outside `RATIO = (0.5, 2.5)`) · outside the length range · the same
+  sentence again (the studied side). Reference `mizan:<line>`. Credit the same for every row (in
+  `coll.credit`): "Mizan (Kashefi 2018), CC BY 4.0, from OPUS", the paper as `cite`, with OPUS's thanks.
+  Rank: the rule of CoVoST's translated half (RULE_COVOST_RANK) applied at the fetch: the group is kept in
+  the row (`mizan.group`), so the pack needs no rule of its own.
 * **Common Voice and treebanks.** Not in the language's script · the same sentence again. Right-to-left
   sentences that begin with their full stop are turned round.
 
@@ -1443,7 +1453,7 @@ Treebanks (taken / in range): PerDT 29,033/22,048 (53 MB), Seraji 5,996/2,979 (1
 ### Into the corpus, the pack and the pages (lane E, phase 2; brief 6.8)
 
 **Which collections a pair has** is `outside/collect.py` `offered(code, gloss)`, in drawing order:
-CoVoST 2, African Storybook, StoryWeaver, Global Voices (the translated ones), then Mozilla
+CoVoST 2, African Storybook, StoryWeaver, Global Voices, Mizan (the translated ones), then Mozilla
 Common Voice and the treebanks (the ones nobody translated). Each entry names its licence, where it comes
 from, its download and what it keeps (measured where measured: `DOWNLOAD`, `SENTENCES`, the archives' and
 pages' sizes; `PAIR_BYTES = 350` and `SOLO_BYTES = 220` a kept sentence), and `why` where it cannot be had
@@ -1482,7 +1492,7 @@ is the same for every row and is kept once in `coll.credit`. `outside.origin_fie
 **The practice pack** (`wordpack.Build.merge_outside`) reads `xpair` through TEMP tables named `pair`,
 `tok`, `df` (and `pivot`, `ptok` for Global Voices' pivoted rows) that shadow the read-only corpus's for the
 build, with the outside ids moved past Tatoeba's. `lengths()` reads `main.tok`: the length range stays
-Tatoeba's own. The groups (`corpus.PAIR_GROUPS`: Tatoeba, CoVoST and the stories 0, Global Voices 2; `corpus.SOLO_GROUPS`: Tatoeba 1, Common Voice 2, the treebanks 3) are kept by `choose()`,
+Tatoeba's own. The groups (`corpus.PAIR_GROUPS`: Tatoeba, CoVoST and the stories 0, Global Voices and Mizan 2, Mizan's fa-en rows 3; `corpus.SOLO_GROUPS`: Tatoeba 1, Common Voice 2, the treebanks 3) are kept by `choose()`,
 which takes the groups one after another (the long sentences, then the short, of each): **a later group
 only fills a place an earlier one left open**. Outside pairs are source 1 (a pivoted Global Voices pair 4);
 outside solos are source 5. The origin carries `collection`, `group`, `licence`, `credit`, `link`,

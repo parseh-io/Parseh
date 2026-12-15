@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 import outside                                     # noqa: E402
 from outside import (commonvoice, covost, globalvoices, httpparts,   # noqa: E402
-                     storybooks, storyweaver, treebank)
+                     mizan, storybooks, storyweaver, treebank)
 
 try:
     import pyarrow  # noqa: F401
@@ -787,6 +787,134 @@ class GlobalVoicesInParts(Served):
         self.assertEqual(sorted(got), ["en/s007.xml.gz", "en/s150.xml.gz"])
         self.assertEqual(got["en/s007.xml.gz"]["author"], "Writer")
         self.assertLess(r.bytes, len(data) / 10)
+
+
+# ------------------------------------------------------------ Mizan (a0.8.4)
+# (English line, Persian line, why it is left out or None), in the file's order: line n is `mizan:<n>`
+MIZAN_LINES = [
+    ("He was flushed with his success at Taif, and happy.", "او از موفقیت خود در طائف به هیجان آمده و خوشنود بود.", None),
+    ("", "اینجا.", "empty"),
+    ("and helped her to lie down in a bed", "و به او کمک کرد تا دراز بکشد.", "a fragment, not a whole sentence"),
+    ("Scarlett felt her heart begin its mad racing again", "اسکارلت احساس کرد قلبش تپیدن آغاز کرده است.",
+     "a fragment, not a whole sentence"),
+    ("He stood not on ceremony.", "در معاشرت با مردم بسیار ساده رفتار می‌کرد،", "a fragment, not a whole sentence"),
+    (";My dear Jane! ; exclaimed Elizabeth.", "الیزابت گفت: جین عزیز!", "a semicolon where a quotation mark was"),
+    ("Where is this prisoner?", "Where is this prisoner?", "not in the language's script"),
+    ("Yes.", "بله، من این را می‌دانستم و به او گفتم که فردا صبح زود به خانه‌ی ما بیاید.",
+     "the two sides' lengths too far apart"),
+    ("He then chose his words with care, and argued shrewdly and long.", "آنگاه.", "the two sides' lengths too far apart"),
+    ("It " + "went on and on " * 12 + "forever.", "این " + "ادامه یافت و ادامه یافت " * 12 + "تا ابد.",
+     "far longer than the Words door draws"),
+    ("Where is this prisoner?", "این اسیر کجاست؟", None),
+    ("'Do not bandy words with me!' he cried.", "بانگ زد: با من بحث مکن!", None),
+    ("Where is this prisoner?", "آن زندانی کجاست؟", "the same sentence again"),
+    ("Life seemed very merry for Abdulla.", "برای عبد اللّه، زندگی خیلی شادمانه بـود.\u202c", None),
+]
+
+
+def _mizan_zip(lines=MIZAN_LINES):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README", "MIZAN.en-fa in Moses format\n")
+        z.writestr(mizan.MEMBERS["en"], "".join(e + "\n" for e, _f, _w in lines))
+        z.writestr(mizan.MEMBERS["fa"], "".join(f + "\n" for _e, f, _w in lines))
+    return buf.getvalue()
+
+
+class Mizan(unittest.TestCase):
+    def read(self, code, gloss, fits=None):
+        counts = outside.Counts()
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "m.zip")
+            Path(p).write_bytes(_mizan_zip())
+            got = list(mizan.pairs(code, gloss, mizan.read_zip(p), counts, fits))
+        return got, counts
+
+    def test_every_check_counted(self):
+        got, counts = self.read("en", "fa")
+        want = collections_counter(w for _e, _f, w in MIZAN_LINES if w)
+        self.assertEqual(counts.left(), dict(want))
+        self.assertEqual(counts["taken"], 4)
+        self.assertEqual(counts["lines read"], len(MIZAN_LINES))
+        self.assertEqual([p.ref for p in got], ["mizan:1", "mizan:11", "mizan:12", "mizan:14"],
+                         "the reference is the line of the file")
+
+    def test_the_side_learned_comes_first_both_ways(self):
+        en, _c = self.read("en", "fa")
+        fa, _c = self.read("fa", "en")
+        self.assertEqual(en[0].src, MIZAN_LINES[0][0])
+        self.assertEqual(en[0].dst, MIZAN_LINES[0][1])
+        self.assertEqual((fa[0].src, fa[0].dst), (en[0].dst, en[0].src))
+        self.assertEqual(self.read("it", "en")[0], [], "Persian with English only")
+        self.assertFalse(mizan.offered("fa", "it") or mizan.offered("de", "en") or mizan.offered("fa.x", "en"))
+
+    def test_tatweel_and_direction_marks_are_taken_out(self):
+        got, _c = self.read("fa", "en")
+        self.assertEqual(got[-1].src, "برای عبد اللّه، زندگی خیلی شادمانه بود.")
+        self.assertEqual(mizan.mend("زیـاد اسـت\u202c\u200f"), "زیاد است")
+
+    def test_the_length_range_of_the_side_learned(self):
+        got, counts = self.read("fa", "en", fits=lambda t: len(t.split()) >= 4)
+        self.assertEqual(counts.left()["outside the length range"], 2)
+        self.assertEqual([p.ref for p in got], ["mizan:1", "mizan:12", "mizan:14"])
+
+    def test_rank_by_which_side_is_the_translation(self):
+        # the English is the original: where it is learned, level with Global Voices; where Persian is learned the
+        # side learned is the translation, after everything written in the language (CoVoST's translated half)
+        en, _c = self.read("en", "fa")
+        fa, _c = self.read("fa", "en")
+        self.assertEqual({p.group for p in en}, {outside.GLOBAL_VOICES})
+        self.assertEqual({p.group for p in fa}, {outside.TRANSLATION_STUDIED})
+        self.assertGreater(outside.TRANSLATION_STUDIED, outside.GLOBAL_VOICES)
+        self.assertTrue(mizan.studied_is_translation("fa", "en"))
+        self.assertFalse(mizan.studied_is_translation("en", "fa"))
+
+    def test_the_credit_names_mizan_its_paper_and_opus_and_no_book(self):
+        got, _c = self.read("fa", "en")
+        o = outside.origin_fields(got[0].credit)
+        self.assertEqual(o["name"], "Mizan")
+        self.assertEqual(o["credit"], "Mizan (Kashefi 2018), CC BY 4.0, from OPUS")
+        self.assertEqual(o["licence"], "CC BY 4.0")
+        self.assertEqual(o["link"], "https://github.com/omidkashefi/Mizan")
+        self.assertIn("Kashefi, O. (2018). MIZAN: a large persian-english parallel corpus. Computing Research "
+                      "Repository, arXiv:1801.02107", o["cite"])
+        self.assertIn("Thanks to OPUS for providing this service", o["cite"])
+        self.assertNotIn("title", got[0].credit)
+
+    def test_the_file_is_pinned_at_opus(self):
+        size, etag, sha = mizan.FILE
+        self.assertTrue(mizan.URL.startswith("https://object.pouta.csc.fi/OPUS-MIZAN/v1/"))
+        self.assertTrue(size > 50_000_000 and re.fullmatch(r"[0-9a-f]{32}", etag) and re.fullmatch(r"[0-9a-f]{64}", sha))
+
+
+def collections_counter(it):
+    import collections as _c
+    return _c.Counter(it)
+
+
+class MizanFetched(Served):
+    def fetch(self, sha):
+        data = _mizan_zip()
+        _Files.files["/m.zip"] = data
+        with patch.object(mizan, "URL", self.base + "/m.zip"), \
+                patch.object(mizan, "FILE", (len(data), "e1", sha(data))), tempfile.TemporaryDirectory() as td:
+            try:
+                return list(mizan.fetch_pairs("fa", "en", td)), None
+            except outside.Refused as e:
+                return None, str(e)
+            finally:
+                self.assertEqual(os.listdir(td), [], "nothing fetched is kept once read")
+
+    def test_the_file_written_for_is_read(self):
+        got, why = self.fetch(lambda d: hashlib.sha256(d).hexdigest())
+        self.assertIsNone(why)
+        # Persian learned: line 13's Persian is not line 11's, so it is no repeat here
+        self.assertEqual([p.ref for p in got], ["mizan:1", "mizan:11", "mizan:12", "mizan:13", "mizan:14"])
+
+    def test_a_file_that_is_not_the_one_written_for_is_refused(self):
+        got, why = self.fetch(lambda d: "0" * 64)
+        self.assertIsNone(got)
+        self.assertIn("is not the file this Parseh was written for", why)
 
 
 # ------------------------------------------------------------ 6.6 Common Voice

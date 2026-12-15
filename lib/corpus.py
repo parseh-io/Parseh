@@ -119,7 +119,10 @@ def solo_group(coll):
 # reading help never shows one.  A row of a collection not named here (one
 # Words no longer uses, in a corpus fetched before) is never drawn.
 PAIR_GROUPS = {"tatoeba": 0, "covost": 0, "storybooks": 0, "storyweaver": 0,
-               "globalvoices": 2}
+               "globalvoices": 2, "mizan": 2}
+# MIZAN (a0.8.4): English novels and their Persian translations.  Where English is learned its rows are group 2,
+# level with Global Voices; where Persian is learned the studied side is the translation, and its rows are kept in
+# COVOST_TRANSLATED_GROUP from the fetch (lib/outside/mizan.py `group`): no corpus from before the rule to mend.
 # THE HALF OF CoVoST WHOSE STUDIED SIDE IS ITS TRANSLATION (a0.8.3, fixes.md 2 covost-rank): its own group, after
 # every other of source 1 -- a translation from English is used only where nothing written in the language
 # exists.  The corpus keeps CoVoST's rows in group 0; the pack moves them (wordpack RULE_COVOST_RANK), by the

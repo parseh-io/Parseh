@@ -345,27 +345,47 @@ class Page(unittest.TestCase):
         for said in ("The Parquet library (pyarrow)", "CoVoST 2", "Apache License 2.0",
                      "the recordings stored beside them are never downloaded"):
             self.assertIn(said, re.sub(r"<[^>]+>", "", text))
-        # THE SIX COLLECTIONS FROM OUTSIDE TATOEBA (words improvements 6.8): each named with its licence, linked
+        # THE SEVEN COLLECTIONS FROM OUTSIDE TATOEBA (words improvements 6.8; Mizan in a0.8.4): each named with its
+        # licence, linked
         plain = re.sub(r"<[^>]+>", "", text)
         for name, licence in (("CoVoST 2", "CC0"), ("African Storybook", "CC BY 3.0"), ("StoryWeaver", "CC BY 4.0"),
-                              ("Global Voices", "CC BY 3.0"),
+                              ("Global Voices", "CC BY 3.0"), ("Mizan", "CC BY 4.0"),
                               ("Mozilla Common Voice", "CC0"), ("UD_Persian-PerDT", "CC BY-SA 4.0"),
                               ("UD_Persian-Seraji", "CC BY-SA 4.0"), ("UD_Catalan-AnCora", "CC BY 4.0")):
             self.assertRegex(plain, re.escape(name) + r"[^\n]*? — " + re.escape(licence), name)
             named.append(licence)
         self.assertIn("Parallel Data, Tools and Interfaces in OPUS", plain)
         self.assertIn("its recordings are never downloaded", plain)
+        # AS OPUS ASKS (a0.8.4, the owner's "check that we are quoting OPUS ... the way they ask"): Mizan's paper
+        # and the acknowledgement of OPUS; for the frequency lists counted from its OpenSubtitles, the link to
+        # opensubtitles.org and Lison and Tiedemann 2016 -- here and in the guide
+        self.assertIn("Kashefi, O. (2018). MIZAN: a large persian-english parallel corpus. Computing Research "
+                      "Repository, arXiv:1801.02107", plain)
+        self.assertIn("Thanks to OPUS for providing this service", plain)
+        self.assertIn('href="http://www.opensubtitles.org/"', text)
+        self.assertIn("P. Lison and J. Tiedemann, 2016, OpenSubtitles2016: Extracting Large Parallel Corpora from "
+                      "Movie and TV Subtitles", plain)
+        help_md = (ROOT / "html-guide" / "markdown" / "lookup-and-languages" / "reading-help.md").read_text(
+            encoding="utf-8")
+        lic_md = (ROOT / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
+        self.assertIn("(http://www.opensubtitles.org/)", help_md)
+        self.assertIn("P. Lison and J. Tiedemann, 2016", help_md)
+        self.assertIn("J. Tiedemann, 2012, *Parallel Data, Tools and Interfaces in OPUS*", lic_md)
+        self.assertIn("Kashefi, O. (2018). *MIZAN: a large persian-english parallel corpus.* Computing Research "
+                      "Repository, arXiv:1801.02107", lic_md)
+        self.assertIn("thanks to OPUS for providing this service", lic_md)
+        self.assertIn("seven other collections", lic_md)
         guide = (ROOT / "html-guide" / "markdown" / "reference" / "licences.md").read_text(encoding="utf-8")
         for said in ("**Words**", "(**CC BY 2.0 FR**)", "(**CC BY-SA 4.0**)", "(**CC BY-NC-SA 4.0**"):
             self.assertIn(said, guide)
-        for said in ("CoVoST 2", "African Storybook", "StoryWeaver", "Global Voices",
+        for said in ("CoVoST 2", "African Storybook", "StoryWeaver", "Global Voices", "Mizan",
                      "Mozilla Common Voice", "Universal Dependencies", "**CC0**"):
             self.assertIn(said, guide)
         # and the guide's Words pages (the improvements brief 6.8: "The licences page and the guide's Words pages
         # name the seven collections", six since the phrasebooks left): the practice pack's page, with what each
         # gives and for which languages
         words = (ROOT / "html-guide" / "markdown" / "words" / "practice-pack.md").read_text(encoding="utf-8")
-        for said in ("**CoVoST 2**", "**African Storybook**", "**StoryWeaver**", "**Global Voices**",
+        for said in ("**CoVoST 2**", "**African Storybook**", "**StoryWeaver**", "**Global Voices**", "**Mizan**",
                      "**Mozilla Common Voice**", "**Universal Dependencies**"):
             self.assertRegex(words, r"\| " + re.escape(said) + r" \|[^\n]+\|", said)
         named += [p["licence"] for p in decomposition.PACKS.values()]

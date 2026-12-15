@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Sentences from outside Tatoeba: six collections, one reader each.
+"""Sentences from outside Tatoeba: seven collections, one reader each.
 
     lib/outside/covost.py        CoVoST 2's pairs (fa, ca, ar with English), the
                                  sentence from the third-party copy fixie-ai/covost2
     lib/outside/storybooks.py    Global Storybooks' CC BY stories, every language
     lib/outside/storyweaver.py   StoryWeaver's Hindi stories, the global-asp snapshot
-    lib/outside/globalvoices.py  Global Voices, OPUS release v2018q4
+    lib/outside/globalvoices.py  Global Voices, OPUS release v2018q4 (cite Tiedemann 2012)
+    lib/outside/mizan.py         Mizan, Persian with English, OPUS release v1 (cite Kashefi 2018;
+                                 acknowledge OPUS)
     lib/outside/commonvoice.py   Common Voice's sentence-collector.txt (no translation)
     lib/outside/treebank.py      the Persian and Catalan UD treebanks (no translation)
 
@@ -91,6 +93,9 @@ by hand, which stands in for an analyzer when the pack decides whose a form is."
 TATOEBA_LEVEL = 0     # source 1: CoVoST's pairs and the stories', level with Tatoeba's
 GLOBAL_VOICES = 2     # source 1: then Global Voices (2 as the corpora already fetched file it)
 PIVOTED = 4           # source 4: a Global Voices pair translated on both sides
+# a pair whose STUDIED side is a translation of the other (a0.8.3's rule for CoVoST's translated half, applied to
+# Mizan in a0.8.4): after everything written in the language; the same number as corpus.COVOST_TRANSLATED_GROUP
+TRANSLATION_STUDIED = 3
 SOLO_COMMON_VOICE = 1  # source 5: after Tatoeba's own sentences (0)
 SOLO_TREEBANK = 2      # source 5: then the treebanks
 
@@ -350,6 +355,12 @@ def origin_fields(credit):
         out["credit"] = "%s%s; Global Voices, %s" % (", ".join(bits), (" — " + ", ".join(other)) if other else "", lic)
         out["link"] = c.get("link", "")
         out["link_other"] = c.get("link_other", "")
+    elif coll == "Mizan":
+        # Mizan names no book per line: the collection, its paper and OPUS, as OPUS's page asks
+        out["name"] = "Mizan"
+        out["credit"] = "Mizan (Kashefi 2018), %s, from OPUS" % lic
+        out["link"] = c.get("link", "")
+        out["cite"] = "%s. %s" % (c.get("paper", ""), c.get("thanks", "")) if c.get("thanks") else c.get("paper", "")
     elif coll == "Mozilla Common Voice":
         out["name"] = "Mozilla Common Voice"
         out["credit"] = "Mozilla Common Voice, CC0"
