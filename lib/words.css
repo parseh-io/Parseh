@@ -178,7 +178,11 @@ html[data-mode=mobile] select.wd-in{min-width:48px}
 html[data-mode=mobile] .wd-settings summary{padding:12px 0;min-height:48px;box-sizing:border-box}
 html[data-mode=mobile] .wd-main h1.idx a.wd-up{display:inline-flex;align-items:center;min-height:48px;min-width:48px}
 html[data-mode=mobile] .wd-sheet-back{align-items:flex-end;padding:0}
-html[data-mode=mobile] .wd-sheet{max-width:none;border-radius:14px 14px 0 0;max-height:92%}
+/* docked at the foot, the sheet keeps its buttons above the phone's home bar or the app's gesture bar (the larger of
+   the browser's inset and the app's, as lib/mobile.css and devkit's --dk-safe-b take it); the padding counts inside the
+   92% (rc1: Cancel under Android's gesture bar) */
+html[data-mode=mobile] .wd-sheet{max-width:none;border-radius:14px 14px 0 0;max-height:92%;box-sizing:border-box;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px))}
 html[data-mode=mobile] .wd-r{flex-wrap:wrap}
 html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
 @media (max-width:480px){.wd-opts{grid-template-columns:1fr}.wd-r{flex-wrap:wrap}.wd-rcount{flex-basis:100%;order:3}}
