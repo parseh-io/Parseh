@@ -22,11 +22,12 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //  f) THE PAIR'S PAGE: "Your words (N)" opens the list; "Reset this pair…" in the pair's settings (lib/words.js,
 //     opening window.ParsehWordList.resetSheet) says it in numbers, asks a second press, resets; the pair's page
 //     then offers "Bring back N words", which brings them back
-//  g) ABOVE THE APP'S GESTURE BAR: on a phone in the app (--app-inset-bottom, as lib/appbridge.js sets it, and the
-//     browser's own safe-area inset where this Chromium can be told one), every sheet the door draws from the foot --
-//     the filters, a word's Forget and Add to a set…, New set…, Reset this pair…, the study page's Add a
-//     word and its ⓘ -- has every button and field at or above the screen's foot less the inset (the Android lane saw
-//     Cancel under the gesture bar, rc1), and a sheet taller than the screen still fits and scrolls
+//  g) ABOVE THE APP'S GESTURE BAR: a phone and a tablet, upright and sideways, in the app (--app-inset-bottom, as
+//     lib/appbridge.js sets it; and the browser's own safe-area inset where this Chromium can be told one): every sheet
+//     the door draws from the foot -- the filters, a word's Forget and Add to a set…, New set…, Reset this pair…, the
+//     pair's and the study page's Add a word, the study page's ⓘ -- has every button and field shown at or above the
+//     screen's foot less the inset (rc1: Cancel and Done under Android's gesture bar in all four forms), and a sheet
+//     taller than the screen still fits, its body scrolling with room to do it
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -411,26 +412,31 @@ async function pairPage() {
 async function aboveTheBar() {
   console.log('g) above the app\'s gesture bar');
   const INSET = 24;
-  const ctx = await ctxOf('phone');
-  // what lib/appbridge.js's setInsets does on <html>, from the page's first moment
-  await ctx.addInitScript(px => {
-    const set = () => { const h = document.documentElement; if (h) h.style.setProperty('--app-inset-bottom', px + 'px'); return !!h; };
-    if (!set()) document.addEventListener('readystatechange', set, {once: true});
-  }, INSET);
+  // the four forms the Android lane measured on rc1 (Cancel/Done under the bar in each): a phone upright and sideways,
+  // a tablet upright and sideways
+  const FORMS = [['phone upright', 390, 844, 2], ['phone sideways', 915, 412, 2.625], ['tablet upright', 800, 1280, 2], ['tablet sideways', 1280, 800, 2]];
   const bad = [];
   const SHEET = '.wd-sheet-back:last-of-type .wd-sheet';
-  async function clear(page, what, inset = INSET) {
+  // a button or field counts where it is shown: one in the sheet's body is looked at with the body scrolled to its
+  // end (one still cut off by the body's own edge is reached by scrolling it); the body's foot and the buttons' row
+  // must be above the bar, and the body must keep room to scroll in
+  async function clear(page, what, inset) {
     await page.waitForSelector(SHEET);
     await sleep(150);
     const m = await page.evaluate(([sel, inset]) => {
-      const sh = document.querySelector(sel), r = sh.getBoundingClientRect(), foot = innerHeight - inset;
-      const under = [...sh.querySelectorAll('button, input, select, textarea')].filter(b => b.getClientRects().length)
-        .map(b => [b.textContent.trim().slice(0, 24) || b.tagName, Math.round(b.getBoundingClientRect().bottom * 10) / 10])
-        .filter(b => b[1] > foot + 0.5);
-      return {top: Math.round(r.top), bottom: Math.round(r.bottom), foot, under};
+      const sh = document.querySelector(sel), body = sh.querySelector('.wd-sheet-body'), acts = sh.querySelector('.wd-sheet-acts');
+      body.scrollTop = body.scrollHeight;
+      const r = sh.getBoundingClientRect(), br = body.getBoundingClientRect(), foot = innerHeight - inset;
+      const round = x => Math.round(x * 10) / 10;
+      const shown = [...sh.querySelectorAll('button, input, select, textarea')].filter(b => b.getClientRects().length)
+        .filter(b => { if (!body.contains(b)) return true; const q = b.getBoundingClientRect(); return q.bottom > br.top && q.top < br.bottom; });
+      const under = shown.map(b => [b.textContent.trim().slice(0, 24) || b.tagName, round(b.getBoundingClientRect().bottom)]).filter(b => b[1] > foot + 0.5);
+      if (br.bottom > foot + 0.5) under.push(['the body\'s foot', round(br.bottom)]);
+      if (getComputedStyle(acts).display !== 'none' && acts.getBoundingClientRect().bottom > foot + 0.5) under.push(['the buttons\' row', round(acts.getBoundingClientRect().bottom)]);
+      return {top: Math.round(r.top), bottom: Math.round(r.bottom), foot, under, room: Math.round(br.height)};
     }, [SHEET, inset]);
     // every sheet is looked at before the part fails, so that a red names them all
-    const line = `${what}: every button and field at or above ${m.foot} px (sheet ${m.top}–${m.bottom})`;
+    const line = `${what}: every button and field at or above ${m.foot} px (sheet ${m.top}–${m.bottom}, body ${m.room} px)`;
     if (m.top >= 0 && !m.under.length) assert(true, line);
     else { bad.push(line + ': ' + JSON.stringify(m.under)); console.log('  NOT', line + ': ' + JSON.stringify(m.under)); }
   }
@@ -438,66 +444,88 @@ async function aboveTheBar() {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.wd-sheet-back', {state: 'detached'});
   }
-  const list = await open(ctx, '/words/it-en/list', 'bar list');
-  await list.waitForSelector('ul.wl-rows [data-wl-row]');
-  await settled(list);
-  await list.tap('[data-wl-filter-open]');
-  await clear(list, 'the filters');
-  // a sheet taller than the screen: it still fits inside it, its body scrolls, its buttons stay above the bar
-  const tall = await list.evaluate(sel => {
-    const sh = document.querySelector(sel), body = sh.querySelector('.wd-sheet-body');
-    const p = document.createElement('p'); p.style.height = '2000px'; p.textContent = 'tall'; body.appendChild(p);
-    body.scrollTop = 400;
-    return {top: Math.round(sh.getBoundingClientRect().top), scrolled: body.scrollTop, h: Math.round(sh.getBoundingClientRect().height), vh: innerHeight};
-  }, SHEET);
-  assert(tall.top >= 0 && tall.h <= tall.vh && tall.scrolled > 0, 'a sheet taller than the screen still fits and its body scrolls: ' + JSON.stringify(tall));
-  await clear(list, 'the filters, grown taller than the screen');
-  await shut(list);
-  await list.close();
-  // a phone's row opens the word's page: Forget and Add to a set… are there
-  const word = await open(ctx, '/words/it-en/word/parola300', 'bar word');
-  await word.waitForSelector('[data-wl-forget]');
-  await word.tap('[data-wl-forget]');
-  await clear(word, 'a word\'s Forget this word');
-  await shot(word, 'phone-app-forget-sheet');
-  await shut(word);
-  await word.waitForSelector('[data-wl-set-open]');
-  await word.tap('[data-wl-set-open]');
-  await word.waitForSelector('[data-wl-set-sheet]');
-  await clear(word, 'a word\'s Add to a set…');
-  await shut(word);
-  await word.close();
-  const pair = await open(ctx, '/words/it-en/', 'bar pair');
-  await pair.waitForSelector('[data-wl-open]');
-  await pair.waitForSelector('details.wd-settings [data-wd-reset]', {state: 'attached'});
-  await pair.evaluate(() => { document.querySelector('details.wd-settings').open = true; });
-  await pair.tap('[data-wd-reset]');
-  await pair.waitForSelector('[data-wl-reset-sheet]');
-  await clear(pair, 'Reset this pair…');
-  await shut(pair);
-  const nb = await pair.$('[data-wl-sets-card] button:text-is("New set…")');
-  if (nb) { await nb.tap(); await clear(pair, 'New set…'); await shut(pair); }
-  await pair.close();
-  const study = await open(ctx, '/words/it-en/study', 'bar study');
-  await study.waitForSelector('#btn-origin:visible', {timeout: 20000});
-  await study.tap('#btn-origin');
-  await clear(study, 'the study page\'s ⓘ');
-  await shut(study);
-  await study.evaluate(() => document.querySelector('[data-wd-add][data-layout=mobile]').click());
-  await clear(study, 'the study page\'s Add a word');
-  await shut(study);
-  // the browser's own inset (a phone with a home bar, in a browser, not the app): told through the DevTools protocol
-  // where this Chromium offers it
-  const cdp = await ctx.newCDPSession(study);
-  const SAFE = 34;
-  const told = await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom: SAFE}}).then(() => true, e => String(e.message || e));
-  if (told === true) {
-    await study.evaluate(() => document.documentElement.style.setProperty('--app-inset-bottom', '0px'));
-    await study.evaluate(() => document.querySelector('[data-wd-add][data-layout=mobile]').click());
-    await clear(study, `the study page's Add a word, with the browser's safe-area inset (${SAFE} px)`, SAFE);
+  for (const [form, w, h, dpr] of FORMS) {
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, deviceScaleFactor: dpr, isMobile: true, hasTouch: true, userAgent: ANDROID});
+    await ctx.addCookies([{name: 'parseh_mode', value: 'mobile', url: B}]);
+    await ctx.addInitScript(() => { try { localStorage.setItem('parseh_mode', 'mobile'); } catch (e) {} });
+    // what lib/appbridge.js's setInsets does on <html>, from the page's first moment
+    await ctx.addInitScript(px => {
+      const set = () => { const h = document.documentElement; if (h) h.style.setProperty('--app-inset-bottom', px + 'px'); return !!h; };
+      if (!set()) document.addEventListener('readystatechange', set, {once: true});
+    }, INSET);
+    const at = what => `${form} ${w}×${h}, ${what}`;
+    const list = await open(ctx, '/words/it-en/list', 'bar list ' + form);
+    await list.waitForSelector('[data-wl-row]');
+    await settled(list);
+    if (await list.isVisible('[data-wl-filter-open]')) {
+      await list.tap('[data-wl-filter-open]');
+      await clear(list, at('the filters'), INSET);
+      // a sheet taller than the screen: it still fits inside it, its body scrolls with room to do it, its buttons stay
+      // above the bar
+      const tall = await list.evaluate(sel => {
+        const sh = document.querySelector(sel), body = sh.querySelector('.wd-sheet-body');
+        const p = document.createElement('p'); p.style.height = '2000px'; p.textContent = 'tall'; body.appendChild(p);
+        body.scrollTop = 400;
+        return {top: Math.round(sh.getBoundingClientRect().top), scrolled: body.scrollTop, h: Math.round(sh.getBoundingClientRect().height), vh: innerHeight, room: body.clientHeight};
+      }, SHEET);
+      assert(tall.top >= 0 && tall.h <= tall.vh && tall.scrolled > 0 && tall.room >= 100,
+        at('a sheet taller than the screen still fits, and its body scrolls in at least 100 px: ' + JSON.stringify(tall)));
+      await clear(list, at('the filters, grown taller than the screen'), INSET);
+      await shut(list);
+    } else console.log(`  (${form}: the list is the table, its filters in the bar: no sheet)`);
+    await list.close();
+    // a phone's row opens the word's page: Forget and Add to a set… are there
+    const word = await open(ctx, '/words/it-en/word/parola300', 'bar word ' + form);
+    await word.waitForSelector('[data-wl-forget]');
+    await word.tap('[data-wl-forget]');
+    await clear(word, at('a word\'s Forget this word'), INSET);
+    if (form === 'phone upright') await shot(word, 'phone-app-forget-sheet');
+    await shut(word);
+    await word.waitForSelector('[data-wl-set-open]');
+    await word.tap('[data-wl-set-open]');
+    await word.waitForSelector('[data-wl-set-sheet]');
+    await clear(word, at('a word\'s Add to a set…'), INSET);
+    await shut(word);
+    await word.close();
+    const pair = await open(ctx, '/words/it-en/', 'bar pair ' + form);
+    await pair.waitForSelector('[data-wl-open]');
+    await pair.waitForSelector('details.wd-settings [data-wd-reset]', {state: 'attached'});
+    await pair.evaluate(() => { document.querySelector('details.wd-settings').open = true; });
+    await pair.tap('[data-wd-reset]');
+    await pair.waitForSelector('[data-wl-reset-sheet]');
+    await clear(pair, at('Reset this pair…'), INSET);
+    await shut(pair);
+    const nb = await pair.$('[data-wl-sets-card] button:text-is("New set…")');
+    if (nb) { await nb.tap(); await clear(pair, at('New set…'), INSET); await shut(pair); }
+    // the pair's own Add a word (lib/words.js), the sheet the tablet drew on the gesture handle
+    await pair.waitForSelector('[data-wd-add-here]');
+    await pair.tap('[data-wd-add-here]');
+    await clear(pair, at('the pair\'s Add a word'), INSET);
+    await shut(pair);
+    await pair.close();
+    const study = await open(ctx, '/words/it-en/study', 'bar study ' + form);
+    await study.waitForSelector('#btn-origin:visible', {timeout: 20000});
+    await study.tap('#btn-origin');
+    await clear(study, at('the study page\'s ⓘ'), INSET);
     await shut(study);
-  } else console.log('  (this Chromium is not told a safe-area inset: ' + told.slice(0, 120) + ')');
-  await ctx.close();
+    await study.evaluate(() => document.querySelector('[data-wd-add][data-layout=mobile]').click());
+    await clear(study, at('the study page\'s Add a word'), INSET);
+    await shut(study);
+    if (form === 'phone upright') {
+      // the browser's own inset (a phone with a home bar, in a browser, not the app): told through the DevTools
+      // protocol where this Chromium offers it
+      const cdp = await ctx.newCDPSession(study);
+      const SAFE = 34;
+      const told = await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {bottom: SAFE}}).then(() => true, e => String(e.message || e));
+      if (told === true) {
+        await study.evaluate(() => document.documentElement.style.setProperty('--app-inset-bottom', '0px'));
+        await study.evaluate(() => document.querySelector('[data-wd-add][data-layout=mobile]').click());
+        await clear(study, at(`the study page's Add a word, with the browser's safe-area inset (${SAFE} px)`), SAFE);
+        await shut(study);
+      } else console.log('  (this Chromium is not told a safe-area inset: ' + told.slice(0, 120) + ')');
+    }
+    await ctx.close();
+  }
   eq(bad, [], 'no sheet has a button or a field under the gesture bar');
 }
 
