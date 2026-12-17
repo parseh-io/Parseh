@@ -82,7 +82,11 @@ try {
   for (let i = 0; i < forms.length; i++) {
     const form = forms[i], dark = i % 2 === 1;
     await dev.turn(form);
-    await page.emulateMedia({colorScheme: dark ? 'dark' : 'light'});
+    // the app draws its own theme (sepia unless chosen), whatever the system says: choose it where a person does
+    const theme = dark ? 'dark' : 'sepia';
+    await dev.open('/m/settings/languages/');
+    await page.locator(`[data-theme-set=${theme}]`).tap();
+    await page.waitForFunction(async t => (await (await fetch('/__prefs')).json()).settings.parseh_theme?.v === t, theme);
     await on(OWNER);
     await dev.open('/words/fa-en/study');
     const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'the exercise');
@@ -96,6 +100,12 @@ try {
       check(c.alone.join() === (piece === 'تماس' ? 'تماس' : 'گرفتن'), `${form}: the word alone under it (${c.alone})`);
       check(/From the practice pack on this device\./.test(c.text) && !/اندازه/.test(c.text), `${form}: from the device's pack, never اندازه گرفتن`);
       check(c.inside, `${form}: the cloud inside the screen`);
+      check(await page.evaluate(() => document.documentElement.dataset.theme) === theme, `${form}: drawn ${theme}`);
+      // a cloud taller than what is left of a sideways screen is reached by scrolling the page: its last button too
+      const add = page.locator('[data-wd-cloud] button').filter({hasText: 'Add to my words'}).first();
+      await add.scrollIntoViewIfNeeded();
+      check(await add.evaluate(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.5; }),
+            `${form}: "Add to my words…" reached by scrolling`);
       if (piece === 'گرفتم' && SHOTS) {
         await Deno.mkdir(SHOTS, {recursive: true});
         await page.screenshot({path: `${SHOTS}/app-${form}${dark ? '-dark' : ''}.png`});
