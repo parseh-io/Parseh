@@ -49,6 +49,11 @@ SHORT_WORDS = 4
 # 3,577 words whose dictionary meaning stands in the translation (2026-12-17, LaBSE@836121a0533e): layer 4 agrees
 # 89.8 %, 5 89.3, 6 88.6, 7 89.0, 8 88.1, 9 87.6, 10 86.8, 11 84.0, 12 78.1 (the statistical aligner 89.9)
 MODEL_LAYER = 4
+# D ASKS THE MODEL FOR A WORD'S FIRST SENTENCES ONLY: the first this many of its pool (ordered by band, group, score:
+# those its card most likely keeps), and every kept sentence after (compounds_pass, in batches); the rest of the pool
+# and a rare word's wider sample are aligned by the statistical aligner.  Asking for every pooled sentence took fa-en
+# 4,680 s of an 85-minute build (217,150 sentences, 46 a second, a call of about 22 per word), 2026-12-17.
+MODEL_LINKS_PER_WORD = 12
 # how many pairs one call to the scorer takes (the worker batches inside a call): the builder says progress, checks
 # its Stop and commits what it has between calls
 SCORE_CHUNK = 256

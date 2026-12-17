@@ -132,6 +132,16 @@ class FaIt(Tree):
         # the pair's page: the meaning the model gives the compound in its own sentence
         self.assertTrue(fake.closed is False)          # a scorer the caller gave is the caller's to close
 
+    def test_d_per_word_the_model_aligns_its_first_sentences_only(self):
+        every = Fake()
+        self.builder(model=every)
+        one = Fake()
+        with mock.patch.object(wordmodel, "MODEL_LINKS_PER_WORD", 1):
+            b, _c = self.builder(model=one)
+        asked = [sum(len(items) for items, _l in f.calls["links"]) for f in (every, one)]
+        self.assertLess(asked[1], asked[0], asked)
+        self.assertIsNone(b.model_ids)
+
     # -- kept, reused, asked again ----------------------------------------------------------------------------
     def test_scores_are_reused_on_a_rebuild_and_asked_again_under_a_new_pin(self):
         one = Fake(pin="fake-1")

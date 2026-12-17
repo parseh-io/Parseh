@@ -1001,6 +1001,7 @@ _GENERIC_LEXNAMES = frozenset(("noun.Tops", "adj.all", "adj.pert", "adv.all", "a
 
 class _Builder:
     blocked = frozenset()                  # fixes.md 29: set in run(); empty for a builder a test drives directly
+    model_ids = None                                    # a0.8.5 D: the sentences the model aligns (None: any)
     scoring, model_meta, pivots_out = None, None, 0     # a0.8.5: no sentence model for a builder made without __init__
 
     def __init__(self, code, gloss, say, progress, cancel):
@@ -4582,6 +4583,8 @@ class _Builder:
         if self.model is None and bridge is None and getattr(self, "scoring", None) is None:
             return None
         held = (getattr(self, "al", None) or {}).get(s.get("pid"))
+        # D: the model's links for the sentences per_word asked it for (model_ids), the statistics' for the rest
+        msrc = s.get("src") if self.model_ids is None or id(s) in self.model_ids else None
         if held is not None and self.model is not None:
             # a pair whose keys and translation are held already (as before rules 4)
             got = (held[0], held[1], self.model.align(held[0], [k for _s, k in held[1]])) if held[1] else None
@@ -4590,13 +4593,13 @@ class _Builder:
         elif not self.L.spaced and s.get("pid") is not None and s.get("first") is not None and s["first"] >= 0:
             toks = self.joined(s["pid"], [f for (f,) in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))])
-            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[], src=s.get("src"))
+            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[], src=msrc)
         else:
             toks, finds = self.toks_finds(s["src"])
-            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds, src=s["src"])
+            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds, src=msrc)
             if got is not None and w.key not in got[0] and finds:
                 # a piece of a compound the sentence holds: the words one by one
-                got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[], src=s["src"])
+                got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[], src=msrc)
         if got is None:
             return None
         src, dt, links = got
@@ -5908,8 +5911,11 @@ class _Builder:
                     base_keys |= self.sense_keys(self.fold(b) or b)
                     base_keys |= gx.keys(self.base_gloss(b))
             aligned = {}
-            # D (a0.8.5): the word's sentences aligned by the model in one call
-            self.model_prefetch(cands)
+            # D (a0.8.5): the word's first sentences aligned by the model in one call, the rest by the statistics
+            if self.scoring is not None:
+                first = cands[:self.wm.MODEL_LINKS_PER_WORD]
+                self.model_ids = {id(s) for s in first}
+                self.model_prefetch(first)
             for s in cands:
                 a = self.aligned_for(s, w)
                 if a is not None:
@@ -5918,11 +5924,15 @@ class _Builder:
                 # a rare word: its wider sample is aligned too, or too few sentences are left
                 # to name a translation (oltraggioso has two of its own)
                 more = self.sample_pairs(w, sample)
-                self.model_prefetch(more)
+                if self.model is None and self.scoring is not None:
+                    # no statistical aligner in this pack: the model aligns the sample too
+                    self.model_ids |= {id(s) for s in more}
+                    self.model_prefetch(more)
                 for s in more:
                     a = self.aligned_for(s, w)
                     if a is not None:
                         aligned[s["dst"]] = a
+            self.model_ids = None
             confirmed = self.confirmed_keys(w) if self.tables is not None else frozenset()
             trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
                               explained=self.explained(cands, w) if named else None, base_keys=base_keys,
