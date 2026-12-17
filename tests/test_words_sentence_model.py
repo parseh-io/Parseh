@@ -153,6 +153,36 @@ class FaIt(Tree):
         s.close()
 
 
+    def test_a_stopped_build_keeps_what_it_scored_and_the_next_asks_only_the_rest(self):
+        # B's step can be stopped and resumed: what was scored before Stop is kept, and the next build asks the rest
+        import download
+
+        class Stopping(Fake):
+            def score(self, pairs):
+                if len(self.calls["score"]) >= 2:
+                    raise download.Cancelled()
+                return super().score(pairs)
+        with mock.patch.object(wordmodel, "SCORE_CHUNK", 5):
+            first = Stopping()
+            with self.assertRaises(download.Cancelled):
+                self.builder(model=first)
+            self.assertFalse(os.path.isfile(wordpack.path_for("fa", "it")))
+            kept = 0
+            for pair in (("fa", "en"), ("en", "it"), ("fa", "it")):
+                s = sqlite3.connect(corpus.path_for(*pair))
+                try:
+                    kept += s.execute("SELECT COUNT(*) FROM mscore").fetchone()[0]
+                except sqlite3.OperationalError:
+                    pass
+                s.close()
+            self.assertEqual(kept, 10)
+            again = Fake()
+            _b, c = self.builder(model=again, again=True)
+            m = json.loads(meta_of(c)["model"])
+            self.assertEqual(m["asked"]["scores_kept"], 10, m)
+            self.assertNotIn([], again.calls["score"])
+
+
 class ItEn(Tree):
     """it-en with Global Voices (group 2) beside Tatoeba (group 0)."""
 

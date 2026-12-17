@@ -4294,7 +4294,7 @@ class _Builder:
             self.model_meta = {"used": False, "why": why}
             self.scoring = None
             return
-        self.scoring = wordmodel.Scoring(sm, self.check, release=self.c.commit)
+        self.scoring = wordmodel.Scoring(sm, self.check, release=self._release)
         self.model_meta = {"used": True, "pin": self.scoring.pin, "percentile": wordmodel.PIVOT_PERCENTILE,
                            "short_words": wordmodel.SHORT_WORDS, "layer": wordmodel.MODEL_LAYER,
                            "threshold": None, "threshold_from": None, "direct_scored": 0, "pivots_scored": 0,
@@ -4310,6 +4310,13 @@ class _Builder:
         mm["asked"] = {"scores": sc.asked, "scores_kept": sc.reused, "links": sc.links_asked,
                        "links_kept": sc.links_reused}
         return mm
+
+    def _release(self):
+        """The build's own connection ends its transaction, so the store may write the corpus (a closed one has none)."""
+        try:
+            self.c.commit()
+        except (sqlite3.Error, AttributeError):
+            pass
 
     def model_close(self):
         """The worker ends with the build (one this build opened; a scorer the caller gave is the caller's)."""

@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import time
 import urllib.parse
 
 # B: A PIVOTED PAIR IS KEPT WHEN IT SCORES NO LOWER THAN THIS PERCENTILE OF THE PAIR'S DIRECT PAIRS (the brief's start:
@@ -46,6 +47,9 @@ MODEL_LAYER = 8
 # its Stop and commits what it has between calls
 SCORE_CHUNK = 256
 LINK_CHUNK = 64
+# what is scored or linked is written to the corpus every FLUSH_SECONDS at most (and at the end of each step, and when
+# the build ends or is stopped): a commit for every call cost the fa-it build minutes of the disk's syncs
+FLUSH_SECONDS = 5.0
 
 
 def pair_hash(a, b):
@@ -91,8 +95,10 @@ class Store:
               "CREATE TABLE IF NOT EXISTS mlink (h TEXT PRIMARY KEY, pin TEXT NOT NULL, layer INTEGER NOT NULL, "
               "links TEXT NOT NULL);")
 
-    def __init__(self, path):
+    def __init__(self, path, release=None):
         self.path, self.kept = path, True
+        self.release = release or (lambda: None)
+        self.pending_s, self.pending_l, self.last = {}, {}, time.monotonic()
         try:
             if not os.path.isfile(path) or not os.access(path, os.W_OK):
                 raise sqlite3.OperationalError("not writable")
@@ -105,8 +111,14 @@ class Store:
             self.c.executescript(self.SCHEMA)
 
     def scores(self, pin, hashes):
-        """{h: score} of those of `hashes` kept under this pin."""
-        out, hs = {}, list(dict.fromkeys(hashes))
+        """{h: score} of those of `hashes` kept under this pin (those not written yet too)."""
+        out, hs = {}, []
+        for h in dict.fromkeys(hashes):
+            p = self.pending_s.get(h)
+            if p is not None and p[0] == pin:
+                out[h] = p[1]
+            else:
+                hs.append(h)
         for i in range(0, len(hs), 500):
             part = hs[i:i + 500]
             out.update(self.c.execute("SELECT h, score FROM mscore WHERE pin = ? AND h IN (%s)" % (
@@ -114,12 +126,33 @@ class Store:
         return out
 
     def put_scores(self, pin, items):
-        self.c.executemany("INSERT OR REPLACE INTO mscore (h, pin, score) VALUES (?,?,?)",
-                           [(h, pin, s) for h, s in items])
+        self.pending_s.update((h, (pin, s)) for h, s in items)
+        self.flush(due=True)
+
+    def flush(self, due=False):
+        """Write what is pending (`due`: only once FLUSH_SECONDS have passed since the last write)."""
+        if not self.pending_s and not self.pending_l:
+            return
+        if due and time.monotonic() - self.last < FLUSH_SECONDS:
+            return
+        self.release()
+        if self.pending_s:
+            self.c.executemany("INSERT OR REPLACE INTO mscore (h, pin, score) VALUES (?,?,?)",
+                               [(h, p, v) for h, (p, v) in self.pending_s.items()])
+        if self.pending_l:
+            self.c.executemany("INSERT OR REPLACE INTO mlink (h, pin, layer, links) VALUES (?,?,?,?)",
+                               [(h, p, ly, t) for h, (p, ly, t) in self.pending_l.items()])
         self.c.commit()
+        self.pending_s, self.pending_l, self.last = {}, {}, time.monotonic()
 
     def links(self, pin, layer, hashes):
-        out, hs = {}, list(dict.fromkeys(hashes))
+        out, hs = {}, []
+        for h in dict.fromkeys(hashes):
+            p = self.pending_l.get(h)
+            if p is not None and p[0] == pin and p[1] == layer:
+                out[h] = links_from_text(p[2])
+            else:
+                hs.append(h)
         for i in range(0, len(hs), 500):
             part = hs[i:i + 500]
             for h, text in self.c.execute("SELECT h, links FROM mlink WHERE pin = ? AND layer = ? AND h IN (%s)" % (
@@ -128,15 +161,19 @@ class Store:
         return out
 
     def put_links(self, pin, layer, items):
-        self.c.executemany("INSERT OR REPLACE INTO mlink (h, pin, layer, links) VALUES (?,?,?,?)",
-                           [(h, pin, layer, links_to_text(ls)) for h, ls in items])
-        self.c.commit()
+        self.pending_l.update((h, (pin, layer, links_to_text(ls))) for h, ls in items)
+        self.flush(due=True)
 
     def count(self, pin=None):
+        self.flush()
         q = "SELECT COUNT(*) FROM mscore" + (" WHERE pin = ?" if pin is not None else "")
         return self.c.execute(q, (pin,) if pin is not None else ()).fetchone()[0]
 
     def close(self):
+        try:
+            self.flush()
+        except sqlite3.Error:
+            pass
         try:
             self.c.close()
         except sqlite3.Error:
@@ -173,8 +210,12 @@ class Scoring:
         s = self.stores.get(path)
         if s is None:
             self.release()
-            s = self.stores[path] = Store(path)
+            s = self.stores[path] = Store(path, self.release)
         return s
+
+    def flush(self):
+        for s in self.stores.values():
+            s.flush()
 
     def score(self, path, pairs, at=None):
         """{pair_hash(a, b): score} of [(a, b)] (a the corpus's language, b the gloss side), from `path`'s store or
@@ -191,12 +232,12 @@ class Scoring:
             part = todo[i:i + SCORE_CHUNK]
             got = self.scorer.score([ab for _h, ab in part])
             items = [(h, round(float(s), 4)) for (h, _ab), s in zip(part, got)]
-            self.release()
             st.put_scores(self.pin, items)
             have.update(items)
             self.asked += len(part)
             if at is not None:
                 at(min(1.0, (i + len(part)) / float(len(todo))))
+        st.flush()
         return have
 
     def links(self, path, items, layer=MODEL_LAYER):
@@ -213,7 +254,6 @@ class Scoring:
             part = todo[i:i + LINK_CHUNK]
             got = self.scorer.links([x for _h, x in part], layer)
             got = [[(int(a), int(b), round(float(s), 4)) for a, b, s in ls] for ls in got]
-            self.release()
             st.put_links(self.pin, layer, [(h, ls) for (h, _x), ls in zip(part, got)])
             have.update((h, ls) for (h, _x), ls in zip(part, got))
             self.links_asked += len(part)
