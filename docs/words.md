@@ -1599,6 +1599,51 @@ carries what it gave.
   `sentmodel.status`, `knows` and `open` are that file's functions of the same names; no worker is started and
   nothing is downloaded. The builder's own tests also pass a scorer object straight to the builder (below).
 
+### The model's runtime and its door (as built, the door lane)
+
+*Workstream A of the brief. The files: `lib/sentmodel.py` (the seam above), `lib/getsentmodel.py` (getting,
+removing, the program's client), `lib/sentmodelpins.py` (every file pinned), `lib/sentmodelworker.py` (the program),
+`lib/sentmodelpage.py` (Settings → Sentence model); tests `tests/test_sentmodel.py`, `tests/sentmodel_door.mjs`
+(harness `tests/sentmodel_harness.py`, made-up download `tests/sentmodelfake.py`).*
+
+- **Where.** `sentmodel/` beside `analysis/`: `runtime/` (a `venv` of Parseh's own Python), `wheels/` (only while
+  they are fetched), `models/labse-836121a0533e/`, `tmp/`. Git ignores it; backups take only their own parts, so
+  never it; an update leaves a folder it never shipped alone.
+- **The analyzers' way, with one change.** The analyzers let pip fetch; here every wheel and every model file is
+  fetched by `lib/download.py`, so that Stop, a dropped connection and a restart all resume (`.part` and sidecar),
+  and the page's bar is in bytes. pip then installs the checked wheels with the network shut
+  (`--no-index --no-deps --require-hashes`), and `import torch, transformers` must answer the pinned versions before
+  the runtime's mark (`parseh-sentmodel.json`, with `GENERATION`) is written. The model's mark (`parseh-model.json`)
+  is written after its last file. `installed()` is both marks and every file at its size; it reads files only.
+- **The pins.** PyTorch 2.16.0's CPU build (`download.pytorch.org/whl/cpu`; a Mac's from PyPI) and transformers
+  5.27.1 with their 40 dependencies, for Python 3.12 on four kinds of computer (Linux x86-64 and aarch64, macOS arm64,
+  Windows amd64; Windows adds colorama), each file by URL, size and SHA-256. No NVIDIA library. An Intel Mac is told in
+  words that PyTorch is no longer made for it. LaBSE `sentence-transformers/LaBSE` at `836121a0533e…`, twelve files
+  (the BERT network in `model.safetensors`, the tokenizer, the sentence-transformers Dense layer `2_Dense/`), by size
+  and SHA-256. `python3 lib/getsentmodel.py measure <torch> <transformers>` writes the WHEELS and MODEL_FILES blocks
+  again; `KEPT` is measured by hand after an install from the page.
+- **Measured** (2026-12-17, Linux x86-64, 24 threads, the worker on 8): the download 2.18 GB (program 282 MB,
+  model 1.90 GB; aarch64 233 MB, macOS 177 MB, Windows 186 MB for the program); on disk 3,235,646,665 bytes
+  (runtime 1.4 GB, model 1.8 GB); the install 69 s at ~100 MB/s; the model loads in 2.6 s; 2,000 pairs scored in
+  13.7 s (~146 a second); links for 500 pairs at layer 8 in 3.6 s; the program's peak memory 1.18 GB.
+- **The pin** (`getsentmodel.pin()`): `LaBSE@836121a0533e torch 2.16.0 transformers 5.27.1 worker <8 hex>`, the
+  last part the SHA-256 of `lib/sentmodelworker.py`, so that any edit of the worker scores again.
+- **The program.** `sentmodel/runtime/bin/python -I -u lib/sentmodelworker.py <model folder> <threads>`, one JSON
+  line each way (`load`, `score`, `links`), with `HF_HUB_OFFLINE`/`TRANSFORMERS_OFFLINE` and the threads fixed at
+  `min(8, cores)`. A sentence vector is the CLS of the last layer through the Dense layer and tanh, normalised:
+  sentence-transformers' own `encode` agrees to 7e-8. Sentences are never padded: they run in batches of the same
+  length in tokens, so a pair's score is the same alone, in a batch and in reverse order (0 of 400 differed). A
+  link's group is the mean of the hidden layer's vectors of the word pieces inside its spans ([CLS], [SEP] and a
+  piece across two groups are in none), and the links are the pairs of groups that choose each other, ties to the
+  lower index. The program is started by `sentmodel.open()` and ended by `close()` (the last scorer of the process);
+  a build's Stop kills it and raises `download.Cancelled`; Remove and Install are refused while a scorer is open.
+- **The door.** Settings → Sentence model (`/settings/sentence-model/`, routes `/settings/api/sentence-model/
+  state|get|stop|remove`, keys `sentmodel.get` and `sentmodel.remove`, open to any device let in as the analyzers'
+  are). Its card on the hub comes after Linguistic analysis. The phone form hides the card and its place in the row
+  of doors, as it hides LM likelihood's; the app mode serves no computer Settings page, and the routes refuse every
+  change there. The install is a task of `lib/tasks.py` (`sentmodel-install`, manual): a restart leaves it stopped
+  with **Go on**, which resumes the downloads.
+
 ### What the builder does with it (`lib/wordpack.py`)
 
 - **`wordpack.build(code, gloss, ..., sentence_model=None)`**: `None` uses the model where `sentmodel.status()`

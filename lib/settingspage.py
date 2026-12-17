@@ -199,6 +199,12 @@ SETTINGS = {
                            "Whoever presses the button gets the same files."),
     "analysis.remove": (None, "It frees the space the analyzers took."),
     "analysis.use": (None, "It says where Parseh listens to the analyzers: suggestions, never your edited text."),
+    # THE OPTIONAL SENTENCE MODEL (lib/getsentmodel.py, its own door: lib/sentmodelpage.py, a0.8.5).  What can arrive
+    # is fixed: PyTorch's wheels and LaBSE's files, each pinned by size and hash, and nothing a device sends becomes a
+    # path or an address.  Whoever presses the button gets the same files; a Words pack built afterwards uses it.
+    "sentmodel.get": (None, "It puts PyTorch and the LaBSE model, pinned by hash, on this computer's disk, and the "
+                            "Words packs built here use it. Whoever presses the button gets the same files."),
+    "sentmodel.remove": (None, "It frees the space the sentence model took; packs already built keep what it gave."),
     # A LANGUAGE OF THIS COMPUTER'S (lib/languagespage.py, lib/newlang.py, lib/langprompts.py): adding one writes a
     # row Parseh reads as it runs and a LaTeX file every book in it compiles, and taking a chatbot's answer in writes
     # that LaTeX file, the conventions every prompt carries and the language's lookup rules.  What a device sends
@@ -386,6 +392,12 @@ ROUTES = {
     "/settings/api/analysis/stop": ("analysis.get",),
     "/settings/api/analysis/remove": ("analysis.remove",),
     "/settings/api/analysis/use": ("analysis.use",),
+    # the sentence model (lib/sentmodelpage.py, a0.8.5): how it stands, open; installing, stopping and removing it, open
+    # to any device let in (SETTINGS says why)
+    "/settings/api/sentence-model/state": READ,
+    "/settings/api/sentence-model/get": ("sentmodel.get",),
+    "/settings/api/sentence-model/stop": ("sentmodel.get",),
+    "/settings/api/sentence-model/remove": ("sentmodel.remove",),
     # the languages (lib/languagespage.py): the list and a prompt, open; adding one and taking prose in, the computer's
     "/settings/api/languages/state": READ,
     "/settings/api/languages/prompt": READ,
@@ -618,6 +630,9 @@ DOORS = (
     ("/settings/analysis/", "Linguistic analysis",
      "Each word's part of speech in its sentence, for the dictionary, new phrases and gloss prompts",
      ("analysis.get", "analysis.remove", "analysis.use")),
+    ("/settings/sentence-model/", "Sentence model",
+     "LaBSE for the Words packs: pairs that mean the same, faithful translations first, words aligned",
+     ("sentmodel.get", "sentmodel.remove")),
     ("/settings/languages/", "Languages",
      "Every language and what it has; add one of your own, and write its prose with a chatbot",
      ("languages.add", "languages.prose")),
@@ -668,7 +683,7 @@ def settings_doors(here):
         out.append('<a class="sdoor%s" href="%s"%s><b>%s</b><small>%s</small>%s</a>'
                    % (" on" if on else "", esc(href), ' aria-current="page"' if on else "",
                       esc(name), esc(what), gate(settings)))
-        if href == "/settings/lm-likelihood/":
+        if href in ("/settings/lm-likelihood/", "/settings/sentence-model/"):
             out[-1] = out[-1].replace('<a ', '<a data-layout="browser" ', 1)
     return '<nav class="sdoors" aria-label="settings">%s</nav>' % "".join(out)
 
@@ -1037,8 +1052,23 @@ def signed(main):
     return main[:end] + '<p class="foot">%s</p>\n' % author.foot_links(project.GITHUB_URL, project.NAME, project.WEBSITE_URL) + main[end:]
 
 
+def _sentmodel_door(tags):
+    """The sentence model's card (a0.8.5): a computer's alone, hidden on the phone form of the computer's pages as LM
+    likelihood's is, since a device never runs the model (the app mode serves no Settings hub at all)."""
+    if tags is None:
+        import sentmodelpage
+        tags = sentmodelpage.door_tags()
+    return """  <a class="door" data-layout="browser" href="/settings/sentence-model/">
+    <div class="dname">Sentence model</div>
+    <div class="dwhat">LaBSE, optional, on this computer: a Words pack built with it leaves out the sentences joined through a
+    third language that do not mean the same, draws faithful translations first, and finds which word translates which.</div>
+    <div class="tags">%s%s</div>
+  </a>
+""" % (gate(door_keys("/settings/sentence-model/")), tags)
+
+
 def hub(reading_tags="", update_tags="", speech_tags="", arasaac_tags="", analysis_tags="",
-        languages_tags=""):
+        languages_tags="", sentmodel_tags=None):
     """/settings/ -- the section itself.  Each door says what is behind it
     rather than only naming it, and who may change it, in the words of the
     table above; `reading_tags` is what the reading help has (serve.py knows
@@ -1109,7 +1139,7 @@ def hub(reading_tags="", update_tags="", speech_tags="", arasaac_tags="", analys
     dictionary can show the entry that fits, and help with new phrases and gloss prompts. Off until you say otherwise.</div>
     <div class="tags">%(analysis_gate)s%(analysis_tags)s</div>
   </a>
-  <a class="door" href="/settings/languages/">
+%(sentmodel_door)s  <a class="door" href="/settings/languages/">
     <div class="dname">Languages</div>
     <div class="dwhat">Every language %(name)s has and what each one has, feature by feature: the conventions a chatbot is
     given, printed books, the dictionary&rsquo;s rules, speech, pictograms. Add a language of your own, and write the prose
@@ -1152,6 +1182,7 @@ def hub(reading_tags="", update_tags="", speech_tags="", arasaac_tags="", analys
               "prompts_gate": gate(door_keys("/settings/prompts/")),
               "arasaac_gate": gate(door_keys("/settings/arasaac/")), "arasaac_tags": arasaac_tags,
               "analysis_gate": gate(door_keys("/settings/analysis/")), "analysis_tags": analysis_tags,
+              "sentmodel_door": _sentmodel_door(sentmodel_tags),
               "likelihood_gate": gate(door_keys("/settings/lm-likelihood/")),
               "net_gate": gate(net),
               "where": esc(doors_said(network.settings())), "port": network.port()}

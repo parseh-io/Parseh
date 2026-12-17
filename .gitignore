@@ -258,6 +258,10 @@ arasaac/
 # somebody else's work, on another licence, fetched on request.
 analysis/
 
+# The optional sentence model (lib/getsentmodel.py, a0.8.5): PyTorch, transformers and LaBSE, some three GB,
+# somebody else's work, fetched on request for the Words packs.
+sentmodel/
+
 # Optional, locally installed character component packs (licences stored in each pack).
 components/*.db
 components/.build-*/

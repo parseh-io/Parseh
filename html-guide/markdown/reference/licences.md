@@ -167,6 +167,15 @@ names it, as it asks:
 (MPL-2.0), Farahidi (GPL-3.0-or-later) and Starlang's Turkish morphology (GPL-3.0). UDPipe's **models** are
 **CC BY-NC-SA 4.0**: free for non-commercial use, and shared on the same licence.
 
+**The sentence model**, fetched only if you ask on [Settings → Sentence model](../words/sentence-model.md), keeps
+its own licences and is no part of Parseh: **LaBSE** (Fangxiaoyu Feng, Yinfei Yang, Daniel Cer, Naveen Arivazhagan and
+Wei Wang, *Language-agnostic BERT Sentence Embedding*, Google, 2020), as
+[sentence-transformers](https://huggingface.co/sentence-transformers/LaBSE) converted it for PyTorch (**Apache 2.0**);
+[PyTorch](https://github.com/pytorch/pytorch/blob/main/LICENSE) (**BSD-3-Clause**), and Hugging Face's
+[transformers](https://github.com/huggingface/transformers/blob/main/LICENSE) (**Apache 2.0**), with the libraries
+they need, each under its own licence. A Words pack built with it carries the scores and the word links it gave,
+no part of the model.
+
 The installer fetches micromamba, Python and the packages
 `environment.yml` lists. Each of them is under the licence it comes with;
 the Parquet library, **pyarrow**, which reads CoVoST 2's sentences for the

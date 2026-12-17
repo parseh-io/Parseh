@@ -214,8 +214,10 @@ class Table(unittest.TestCase):
                          "every setting is on some door")
         self.assertEqual(sorted(set(settingspage.ELSEWHERE) & set(listed)), [])
         row = settingspage.settings_doors("/settings/speech/")
-        # every door but LM likelihood's, which opens only in the browser layout (data-layout comes before its class)
-        self.assertEqual(row.count('<a class="sdoor'), len(settingspage.DOORS) - 1)
+        # every door but LM likelihood's and the sentence model's (a0.8.5), which open only in the browser layout
+        # (data-layout comes before their class)
+        self.assertEqual(row.count('<a class="sdoor'), len(settingspage.DOORS) - 2)
+        self.assertEqual(row.count('<a data-layout="browser" class="sdoor'), 2)
         self.assertIn('class="sdoor on" href="/settings/speech/" aria-current="page"', row)
 
     def test_the_route_finder_sees_every_speech_route(self):

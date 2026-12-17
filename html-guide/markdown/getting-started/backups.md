@@ -188,6 +188,8 @@ back as the same deck, with every file it had and every answer.
 - The optional analyzers, `analysis/`: get them again on **Settings →
   Linguistic analysis**; your choice of where they are used is in your
   settings' backup.
+- The optional sentence model, `sentmodel/`: some 3 GB of other people's
+  work; install it again on **Settings → Sentence model**.
 - What each browser remembers: the language, the sizes and the levels shown, the page
   zoom.
 - What can be built again: the readers, the library page, the PDFs of the
