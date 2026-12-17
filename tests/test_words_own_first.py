@@ -204,14 +204,16 @@ class DrawReview(unittest.TestCase):
         self.assertGreater(len({wordstore.draw_review(ids, random.Random("d%d" % i)) for i in range(5)}), 1)
         self.assertEqual(wordstore.draw_review(ids, random.Random("d1")), wordstore.draw_review(ids, random.Random("d1")))
 
-    def test_the_queue_names_the_due_reviews(self):
+    def test_the_store_names_the_due_reviews_and_srs_answers_as_before(self):
         now = TW.T0
-        cfg = {}
         past = (now - timedelta(days=2)).isoformat()
         st = {"state": "review", "due": past, "interval": 3, "ease": 2.5, "reps": 3, "lapses": 0}
-        q = srs.queue([("a", "", dict(st)), ("b", "", dict(st))], now, cfg)
-        self.assertEqual(sorted(q["reviews"]), ["a", "b"])
-        self.assertIn(q["next"], ("a", "b"))
+        scheds = {k: {"state": dict(st), "introduced": "", "history": []} for k in ("a", "b", "c")}
+        q = wordstore._queue(scheds, now, wordstore._srs_cfg(wordstore.settings("it", "en")))
+        self.assertEqual(q["reviews"], ["a", "b", "c"])
+        self.assertEqual(len(q["reviews"]), q["counts"]["review"])
+        self.assertNotIn("reviews", srs.queue([("a", "", dict(st))], now, {}), "the decks' scheduler as before")
+        self.assertEqual(wordstore._queue(scheds, now, {"reviews_per_day": 2})["reviews"], ["a", "b"])
 
 
 class NextDrawn(TW.Base):

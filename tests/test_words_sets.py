@@ -187,10 +187,10 @@ class Studying(Base):
         self.assertEqual(self.study({"topic": "set:" + sid}, n=1), [("cane", "new")])
 
     def test_out_of_its_set_a_word_is_an_ordinary_word(self):
-        sid = self.colours("topo")
-        got = [u for u, _k in self.study({}, n=8)]
-        # the curriculum may reach it by itself; nothing brings it first
-        self.assertNotEqual(got[:1], ["topo"])
+        # the draw may reach it by itself; nothing brings it first: with or without the set, the same words come
+        before = [wordstore.next(*P, {}, now=T0 + timedelta(days=i))["unit"] for i in range(8)]
+        self.colours("topo")
+        self.assertEqual([wordstore.next(*P, {}, now=T0 + timedelta(days=i))["unit"] for i in range(8)], before)
 
 
 class TheList(Base):

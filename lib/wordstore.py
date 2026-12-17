@@ -1165,7 +1165,29 @@ def _queue(scheds, now, scfg, skip=(), every=None):
     entries = [(k, s.get("introduced") or "", s["state"]) for k, s in scheds.items()
                if s["state"].get("state") in ("learning", "relearning", "review") and k not in skip]
     held = _held(every if every is not None else scheds, now, scfg)
-    return srs.queue(entries, now, scfg, _today(every if every is not None else scheds, now, scfg), buried=held)
+    done = _today(every if every is not None else scheds, now, scfg)
+    q = srs.queue(entries, now, scfg, done, buried=held)
+    q["reviews"] = _due_reviews(entries, now, scfg, done, held)
+    return q
+
+
+def _due_reviews(entries, now, scfg, done, held):
+    """THE REVIEWS DUE TODAY within the day's limit, as srs.queue counts them, soonest due first (a0.8.5, own books
+    first C3: the next review is drawn among them).  Read here, over srs's own rules, so that the decks' scheduler
+    answers as it did."""
+    cfg = srs._conf(scfg)
+    today = srs.day_number(now, cfg)
+    rows = []
+    for k, created, st in entries:
+        card = srs._normal(st)
+        if card["state"] != "review" or k in held:
+            continue
+        due = srs.due_at(card) or now
+        if srs._due_day(due, now, cfg) <= today:
+            rows.append((srs._utc(due), srs._created_key(created), str(k), k))
+    rows.sort()
+    room = max(0, cfg["reviews_per_day"] - srs._count((done or {}).get("review")))
+    return [r[-1] for r in rows[:room]]
 
 
 def _due_now(sched, now):

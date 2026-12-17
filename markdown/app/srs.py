@@ -561,9 +561,6 @@ def queue(entries, now, cfg, done_today=None, buried=None):
         nxt = None
     soonest = min(later, key=_utc) if later else None
     return {"next": nxt,
-            # the reviews due today within the day's limit, soonest due first (a0.8.5: the Words door draws among
-            # them; the decks take "next" as before)
-            "reviews": [r[-1] for r in reviews],
             "counts": {"new": len(new), "learning": len(learning), "review": len(reviews)},
             "next_due": _local(soonest, now).isoformat() if soonest else None,
             "buried": buried_n}

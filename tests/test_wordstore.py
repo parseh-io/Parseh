@@ -286,8 +286,9 @@ class Queue(Base):
         r = wordstore.next(*self.pair, {}, T0 + timedelta(minutes=1))
         self.assertEqual(r["state"], "done")
         self.assertEqual(r["counts"]["new"], 0)
-        # four days on, the two are reviews, and come before new words
-        later = T0 + timedelta(days=4)
+        # six days on, the two are reviews, and come before new words (a word with no sentence, asked alone, waits
+        # five days after a first right answer; the draw may bring one in: a0.8.5)
+        later = T0 + timedelta(days=6)
         r = wordstore.next(*self.pair, {}, later)
         self.assertEqual((r["kind"], r["counts"]["review"]), ("review", 2))
         wordstore.set_settings(*self.pair, {"reviews_per_day": 1})
@@ -381,7 +382,8 @@ class Queue(Base):
 
     def test_a_word_kept_on_form_1(self):
         # a0.8.0 review, point 5: the word's own choice, in its schedule files (synced as progress)
-        self.study(T0, n=1, flt={"topic": "noun.animal"})
+        # a word with sentences (the new word is drawn, a0.8.5: one with none is asked alone, never on form 1)
+        wordstore.answer(*self.pair, "cane", {"form": 1, "result": "right"}, T0)
         first = [k for k in os.listdir(self.sdir())][0]
         word = wordstore.key_of(first)
         r = wordstore.keep_on_form1(*self.pair, word, True, now=T0)
@@ -399,8 +401,11 @@ class Queue(Base):
         # a word never studied: the choice is kept in a file of its own, and the word is still offered as new
         wordstore.keep_on_form1(*self.pair, "pane", True, now=T0)
         self.assertTrue(self.sched("pane")["form1"]["on"])
-        r = wordstore.next(*self.pair, {"topic": "noun.food"}, T0 + timedelta(minutes=1))
-        self.assertEqual((r["kind"], r["unit"], r["form1"]), ("new", "pane", True))
+        # (the new word is drawn, a0.8.5: on some day of twenty it is pane)
+        got = [wordstore.next(*self.pair, {"topic": "noun.food"}, T0 + timedelta(days=i, minutes=1)) for i in range(20)]
+        got = [(r["kind"], r["unit"], r["form1"]) for r in got if r["unit"] == "pane"]
+        self.assertTrue(got)
+        self.assertEqual(set(got), {("new", "pane", True)})
         with self.assertRaises(wordstore.WordsError):
             wordstore.keep_on_form1(*self.pair, "nonesiste", True, now=T0)
         page = wordstore.word_page(*self.pair, word)
@@ -493,8 +498,13 @@ class Queue(Base):
     def test_filters_and_the_placement_marker(self):
         r = wordstore.next(*self.pair, {"level": 2}, T0)
         self.assertEqual(r["exercise"]["word"]["level"], 2)
-        r = wordstore.next(*self.pair, {"topic": "verb.motion"}, T0)
-        self.assertEqual(r["exercise"]["word"]["key"], "correre")    # the only one with a sentence
+        # the topic's words only, drawn (a0.8.5): over days, each of them, and no other
+        got = {wordstore.next(*self.pair, {"topic": "verb.motion"}, T0 + timedelta(days=i))["exercise"]["word"]["key"]
+               for i in range(20)}
+        c = wordstore._open_pack(*self.pair)
+        motion = wordstore._pack_info(c, *self.pair).topic_map(c)["verb.motion"]
+        c.close()
+        self.assertEqual(got, set(motion))
         items = wordstore.placement_items(*self.pair, "s", n=6)["items"]
         self.assertEqual([i["rank"] for i in items], sorted(i["rank"] for i in items))
         self.assertTrue(all(":::exercise single-choice" in i["markdown"] for i in items))
