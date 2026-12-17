@@ -3322,6 +3322,71 @@ def _whisper_here(model):
         return False
 
 
+# THE BOOKS PAGE NEVER STALE (a0.8.5).  books/index.html is a file (it also opens off the disk), written by
+# lib/make_index.py: by every door that changes the shelf here, and -- the guarantee -- whenever /books/ is asked
+# and the shelf no longer matches the stamp the page was written with (make_index.shelf_stamp: the folders, their
+# book.json and reader times; a few stats, never the page itself).  Sync changes the shelf from outside any door: a
+# book taken, deleted, moved, removed from this device only, fetched back.  After it the page is written once
+# (books_page_soon), so that the file is right for a person who opens it from the disk too.
+_BOOKS_PAGE = {"lock": threading.Lock(), "timer": None, "tlock": threading.Lock()}
+
+
+def books_page_write(why=""):
+    """Write the Books page now -> {"ok", "error"}.  One at a time; never raises."""
+    with _BOOKS_PAGE["lock"]:
+        try:
+            # the shelf this server serves, said to the tool (lib/make_index.py shelf_dir): a harness that points
+            # books.BOOKS_DIR at a tree of its own gets that tree's page, never the checkout's
+            r = inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, text=True, timeout=600,
+                                  env=dict(os.environ, PARSEH_BOOKS_DIR=booklib.BOOKS_DIR))
+        except (OSError, subprocess.SubprocessError) as e:
+            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+    return {"ok": r.returncode == 0,
+            "error": ((r.stderr or r.stdout or "").strip().splitlines() or ["it failed"])[-1]
+                     if r.returncode else ""}
+
+
+def books_page_fresh(why=""):
+    """Write the Books page when it no longer lists what is on the shelf -> {"ok", "error", "written"}."""
+    shelf = booklib.BOOKS_DIR
+    try:
+        if make_index.page_stamp(os.path.join(shelf, "index.html")) == make_index.shelf_stamp(shelf):
+            return {"ok": True, "error": "", "written": False}
+    except OSError as e:
+        return {"ok": False, "error": str(e), "written": False}
+    out = books_page_write(why)
+    if not out["ok"]:
+        print("!! the Books page could not be written (%s): %s" % (why or "stale", out["error"]), flush=True)
+    return dict(out, written=out["ok"])
+
+
+def books_page_soon(delay=3.0, why="sync"):
+    """books_page_fresh in `delay` seconds, once: a later call moves it (a sync taking ten books writes it once)."""
+    def run():
+        with _BOOKS_PAGE["tlock"]:
+            if _BOOKS_PAGE["timer"] is not t:
+                return
+            _BOOKS_PAGE["timer"] = None
+        try:
+            books_page_fresh(why)
+        except Exception as e:                      # noqa: BLE001 -- never sync's failure
+            print("!! the Books page after %s: %s" % (why, e), flush=True)
+    with _BOOKS_PAGE["tlock"]:
+        if _BOOKS_PAGE["timer"] is not None:
+            _BOOKS_PAGE["timer"].cancel()
+        t = threading.Timer(delay, run)
+        t.daemon = True
+        _BOOKS_PAGE["timer"] = t
+        t.start()
+
+
+def books_after_sync(uid, *_):
+    """A partner's version or deletion of a unit written here, a move carried out, a thing removed from this
+    device (lib/syncexchange.py ON_TAKEN, ON_MOVED, ON_REMOVED): a book's changes the Books page."""
+    if str(uid or "").startswith("book:"):
+        books_page_soon(3.0, "sync")
+
+
 def builds_arrived(uids):
     """A partner's reader or PDF written here (lib/syncbuilds.py): a book's
     card must open it, so the library page is written again."""
@@ -3332,7 +3397,7 @@ def builds_arrived(uids):
 def lent_applied(job):
     """A lent book build's PDF and reader written here: the library page too."""
     if job.get("kind") in ("book-build", "narration-align"):
-        inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, timeout=600)
+        books_page_write(job.get("kind"))
 
 
 def activity_now():
@@ -4861,7 +4926,9 @@ class Handler(SimpleHTTPRequestHandler):
                     readers[b.rel_from_books()] = {"unbuilt": mobile.book_card(b, built=False)}
                 if isinstance(st.get("glossable"), int):
                     got[b.rel_from_books()] = [st.get("glossed", 0), st["glossable"]]
-            return self.send_json({"ok": True, "books": got, "readers": readers})
+            # a0.8.5: what the shelf is now, which an open page compares with the stamp it was written with
+            return self.send_json({"ok": True, "books": got, "readers": readers,
+                                   "shelf": make_index.shelf_stamp(booklib.BOOKS_DIR)})
         # one segment or two: a book from before languages lies directly
         # under books/, is still read and still served (lib/books.py), and its
         # seams must not offer a + with no route behind it
@@ -4871,6 +4938,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._method_not_allowed()
             book = book_dir(m.group(1))
             if not book:
+                rel = urllib.parse.unquote(m.group(1))[len("/books/"):]
+                if all(re.match(r"^[^./][^/]*$", seg) for seg in rel.split("/")):
+                    return self._book_gone(rel)
                 return self.send_json({"ok": False, "error": "no book here"}, 404)
             return self._book_delete(book)
         # more text onto the end of a book that is already here.  Addressed
@@ -5016,6 +5086,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.extensions_map[ext] = bundle.SOUND_TYPES.get(ext) or "video/" + {
                 ".m4v": "mp4", ".mkv": "x-matroska", ".ogv": "ogg",
                 ".avi": "x-msvideo"}.get(ext, ext.lstrip("."))
+        if path in ("/books/", "/books/index.html"):
+            # the Books page lists what is on the shelf now, however it came or went (a0.8.5)
+            books_page_fresh("asked")
         fs = self.translate_path(path)
         if os.path.isdir(fs):
             if not path.endswith("/"):
@@ -5117,21 +5190,38 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error":
                                    "the book could not be moved to the trash "
                                    "(%s); nothing was changed" % e}, 500)
-        r = inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, text=True)
+        r = books_page_write("a book deleted")
         out = {"ok": True, "dir": os.path.relpath(book, ROOT),
                "trash": os.path.relpath(gone, ROOT),
-               "index": r.returncode == 0,
+               "index": r["ok"],
                "note": "it is in %s -- move it back and rebuild if this "
                        "was a mistake" % os.path.relpath(gone, ROOT)}
-        if r.returncode != 0:
+        if not r["ok"]:
             # the book is off the shelf either way -- it was moved before
             # this ran -- but the page about to reload is the stale one,
             # still listing it, and a link on it now leads nowhere.  Say so
             # rather than let the reader think the button did nothing.
             out["warn"] = ("the book was moved, but the library page could "
                            "not be rewritten (%s); the next build of any book "
-                           "rewrites it" % ((r.stderr or r.stdout or "").strip()
-                                            .splitlines() or ["make_index.py failed"])[-1])
+                           "rewrites it" % (r["error"] or "make_index.py failed"))
+        self.send_json(out)
+
+    def _book_gone(self, rel):
+        """__delete FOR A BOOK THAT IS NO LONGER HERE (a0.8.5): sync took it away, or another tab deleted it,
+        while a card still showed it.  Never a bare "no book here": the page is written again, and the answer
+        says the book was already gone, in words the shelf puts in its toast as it takes the card away."""
+        out = {"ok": True, "gone": True, "dir": "books/" + rel, "said": "It was already gone from this computer."}
+        try:
+            # kept on a paired device only: "Delete on every device" deletes it there, through sync
+            got = devicespage.delete_gone("book:" + rel)
+            out.update(said=got.get("said") or out["said"], state=got.get("state"),
+                       everywhere=bool(got.get("deleted_everywhere")))
+        except Exception as e:                          # noqa: BLE001 -- the words are a nicety; the answer is not
+            print("!! a book that is gone (%s): %s" % (rel, e), flush=True)
+        r = books_page_fresh("a card for a book that is gone")
+        out["index"] = r["ok"]
+        if not r["ok"]:
+            out["warn"] = "The list of books could not be written again: %s" % (r["error"] or "it failed")
         self.send_json(out)
 
     def _book_build(self, book):
@@ -5380,6 +5470,20 @@ class Handler(SimpleHTTPRequestHandler):
         body = self._json_body()
         d = self._video_dir(body.get("video") or "")
         if not d:
+            vid = body.get("video")
+            if isinstance(vid, str) and re.match(r"^[A-Za-z0-9_-]{1,64}$", vid):
+                # A VIDEO THAT IS NO LONGER HERE (a0.8.5): sync took it away while a page still showed it, or it is
+                # kept on a paired device only -- "Delete on every device" deletes it there.  Said, never a 404
+                out = {"ok": True, "gone": True, "said": "It was already gone from this computer."}
+                try:
+                    uid = devicespage.video_unit_known(vid)
+                    if uid:
+                        got = devicespage.delete_gone(uid)
+                        out.update(said=got.get("said") or out["said"], state=got.get("state"),
+                                   everywhere=bool(got.get("deleted_everywhere")))
+                except Exception as e:                  # noqa: BLE001
+                    print("!! a video that is gone (%s): %s" % (vid, e), flush=True)
+                return self.send_json(out)
             return self.send_json({"ok": False, "error": "no such video"}, 404)
         try:
             gone = ytpages.trash_video(d)
@@ -7093,14 +7197,7 @@ class Handler(SimpleHTTPRequestHandler):
         subprocess, as the reader's rebuild is, so a book that makes it raise
         fails this one step and not the request.
         """
-        try:
-            r = inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, text=True,
-                                  timeout=300)
-        except (OSError, subprocess.SubprocessError) as e:
-            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
-        return {"ok": r.returncode == 0,
-                "error": ((r.stderr or r.stdout or "").strip().splitlines() or ["it failed"])[-1]
-                         if r.returncode else ""}
+        return books_page_write("a door")
 
     def _offline_manifest(self, path):
         """WHAT A THING IS MADE OF, as addresses (lib/offline.py, §19.3).
@@ -10713,6 +10810,11 @@ def main():
         # --- lane G: builds travel with their source (lib/syncbuilds.py)
         import syncbuilds
         syncbuilds.ON_ARRIVED.append(lambda uids: builds_arrived(uids))
+        # a0.8.5: the Books page after a sync changed the shelf here (written once, not once a book)
+        syncexchange.ON_TAKEN.append(books_after_sync)
+        syncexchange.ON_MOVED.append(books_after_sync)
+        syncexchange.ON_REMOVED.append(books_after_sync)
+        syncexchange.AFTER_PULL.append(lambda *_: books_page_soon(0.5, "sync"))
         # a0.7.1 4B: the recorder page a headless Chromium opens is this server's own, on localhost
         syncjobs.LOCAL_BASE = "http://127.0.0.1:%d" % (RUN["port"] or network.port())
         syncjobs.register()                     # its ops now; its loop after the bind (sync_after_bind)
