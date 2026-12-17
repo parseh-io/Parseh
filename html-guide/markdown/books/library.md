@@ -97,6 +97,15 @@ listed again. The same button lists a book folder copied into `books/` from
 somewhere else. Emptying the trash is up to you, in the file
 manager: nothing in Parseh ever does it.
 
+The library page lists what is on the shelf now: when it is opened, Parseh
+looks at the book folders first and writes the page again if a book came or
+went since — by sync from another computer, by hand, from a backup — so
+**write the list again** is seldom needed. A page already open in a tab is
+drawn again when you come back to it. A card still showing a book that has
+gone says so when you press its **✕** — *It was already gone from this
+computer.*, or with a paired device who deleted it and when — and the card
+goes ([Deleting with a paired device](../getting-started/several-computers.md#deletions)).
+
 ## Adding a book
 
 The **＋ Add a book** card opens `/books/add/`, which offers three ways to
