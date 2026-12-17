@@ -1555,6 +1555,94 @@ leaves it out of `collections` and says `changed`, and the pair's page says so w
 (`[data-coll-changed]`) and offers *Get the sentences again…*. `merge_outside` reads only the rows of the
 collections `corpus.PAIR_GROUPS` names, so a pack never draws one, whatever corpus it is built from.
 
+## The sentence model: the seam between the builder and the model (a0.8.5, contract)
+
+*`TODOs/PROMPT-a0.8.5-words-sentence-model.md` section 3. Two lanes build to this: the model's runtime and its
+door (A: the module below, its worker, its install), and the builder (B, C, D: `lib/wordpack.py`). The builder
+reaches the model only through what this section names; a test reaches it through a made-up scorer of the same
+shape. A change to it is a commit of its own titled `[a085-model] contract: ...`.*
+
+The model is LaBSE (`sentence-transformers/LaBSE`), optional, installed and removed from the pages; it runs in a
+worker process of its own environment (PyTorch, `transformers`), never in Parseh's. A device never runs it: a pack
+carries what it gave.
+
+### What the builder calls: `lib/sentmodel.py` (the door lane's)
+
+- **`sentmodel.status()`** -> `{"installed": bool, "pin": str | None}`. Cheap: reads files, starts nothing. `pin`
+  is an opaque string that changes whenever anything that can change a score or a link changes (the model's
+  revision and files, the worker's code that scores, pools or rounds). The builder only compares two pins for
+  equality.
+- **`sentmodel.knows(code)`** -> bool: whether the model was trained on this language. `code` is the language's
+  code as `lib/languages.json` writes it, a variety's included (`ar.egy`); a variety is answered as its language
+  (Arabic). A language a person added that the model does not know is `False`.
+- **`sentmodel.open(say=None, cancel=None)`** -> a scorer, or raises `sentmodel.Unavailable(why)` (not installed,
+  the worker would not start: `why` a sentence a person can act on). It starts the worker and loads the model once;
+  `cancel` is the build's (a `download.Cancelled` goes up out of any call while the worker works). The scorer:
+  - **`.pin`**: as `status()` gives it, for the model actually loaded.
+  - **`.score(pairs)`**: `pairs` a list of `(a, b)` sentence texts, as the corpus holds them, each side in its own
+    language. -> a list of the same length: the cosine of the two sentences' LaBSE vectors (the pooled output,
+    normalised), **rounded to 4 decimals**, as a float. Symmetric. The same input gives the same output on the same
+    machine (the worker fixes its thread settings and its batch order does not change a result). The builder calls
+    it with at most `SCORE_CHUNK` pairs at a time (its own constant) so that it can say progress, check its Stop and
+    keep what it has between calls; the worker batches inside a call as it likes.
+  - **`.links(items, layer)`**: word links for sentence pairs, by the vectors of the model's hidden layer `layer`
+    (0 is the embeddings, 12 the last; the builder chooses it, `MODEL_LAYER`). Each item is
+    `{"a": text, "b": text, "a_spans": groups, "b_spans": groups}`, where `groups` is a list, one per token the
+    builder counts, of that token's character spans in its text, `[[start, end], ...]` (one span for a word, more
+    for a compound whose pieces stand apart: سفارش ... دادم). The worker runs the model on each whole text, gives
+    each of its word pieces to the group whose spans hold it (a piece in no group is not used), pools a group's
+    pieces by their mean, and returns, for each item, `[[i, j, sim], ...]`: the pairs of groups that choose each
+    other (`i`'s most similar group on the other side is `j` and `j`'s is `i`: SimAlign's "argmax"), `sim` their
+    cosine rounded to 4 decimals, sorted by `i`. A group with no piece links to nothing. Deterministic as `.score`.
+  - **`.close()`**: the worker ends. The scorer is also a context manager. A build that opened it closes it.
+- **A made-up scorer for the suites.** When the environment names `PARSEH_SENTMODEL_FAKE` (a path to a Python file),
+  `sentmodel.status`, `knows` and `open` are that file's functions of the same names; no worker is started and
+  nothing is downloaded. The builder's own tests also pass a scorer object straight to the builder (below).
+
+### What the builder does with it (`lib/wordpack.py`)
+
+- **`wordpack.build(code, gloss, ..., sentence_model=None)`**: `None` uses the model where `sentmodel.status()`
+  says it is installed and both languages are known (the owner's default: on once installed); `False` builds
+  without it, exactly as without the model installed (the pair page's tick taken off); a scorer object is used as
+  given (tests). Without the model the pack is built as a0.8.4 built it.
+- **Which pairs are scored (B):** the pair's pivoted pairs a rule would let into the pack (never the whole pivot
+  table blindly), and the directly translated pairs that set the threshold; with C, every pair a word's sentences
+  are drawn from. **Which are aligned (D):** the sentences that reach the pack and those a meaning is learnt from.
+- **Where the results are kept: the corpus's own database**, written by the builder (the corpus is otherwise read
+  only by it), additive tables that a fetch never writes and a fetch again simply drops with the file:
+
+  ```
+  mscore(h TEXT PRIMARY KEY,   -- the pair: the first 16 hex digits of SHA-1 of a + "\x1f" + b (UTF-8), a the
+                               -- side of the corpus's language, b the gloss side, both as the corpus holds them
+         pin TEXT,             -- the model's pin it was scored by
+         score REAL)           -- as .score gave it
+  mlink(h TEXT PRIMARY KEY,    -- the request: SHA-1 (16 hex) of a, b and the two span lists, as JSON
+        pin TEXT, layer INTEGER,
+        links TEXT)            -- "i-j-sim i-j-sim ..." as .links gave it
+  ```
+
+  A score of the same `h` and the same `pin` is read, never asked again; another pin is asked again and replaces
+  it; a link likewise, and with another `layer`. A pair's score lives in the corpus of that pair: fa-it's pivoted
+  pairs in `corpus/fa-it.db`, fa-en's direct pairs (the thresholds of a thin pair without English) in
+  `corpus/fa-en.db`. Written in chunks and committed as they come, so a stopped build resumes with what it scored.
+  Not synced: another computer scores for itself. A corpus whose file cannot be written (a read-only disk) is
+  scored in memory for this build only.
+- **The pack's `meta` `model`** (JSON; absent in a pack built before a0.8.5):
+
+  ```
+  {"used": true, "pin": "...", "percentile": 10, "threshold": 0.6123,
+   "threshold_from": "direct" | "english",     -- the pair's own direct pairs, or its two English legs' (a thin pair)
+   "direct_scored": 8506,                      -- the pairs the threshold was taken from
+   "pivots_scored": 6973, "pivots_out": 1210,  -- pivoted pairs a rule let in, scored; left out under the threshold
+   "bands": [0.55, 0.75], "short_words": 4,    -- C: the bands' edges; under this many words a pair is in the middle
+   "layer": 8, "aligned": 31000,               -- D: the layer, the sentence pairs the model aligned
+   "seconds": {"score": 412, "align": 233}}
+  {"used": false, "why": "not installed" | "off" | "language not known: <code>" | "<Unavailable's why>"}
+  ```
+
+  `meta check` gains `"pivots_out"` (the same count, 0 without the model). What the pair page says about it is
+  the door lane's (E).
+
 ## Units and keys
 
 The unit of a word is its folded headword: `cane`. After a split by translation it is the headword, a bar
