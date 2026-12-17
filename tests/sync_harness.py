@@ -27,7 +27,10 @@ by the sound impossible here, as a Python without NumPy does.  "stt"
 text tests/addstt_fakes.py's: the real job and worker, with the faster-whisper
 stand-in of tests/fixtures/stt_runtime -- or no speech to text at all.
 
-The books' shelf is the tree's own (root/books), as the server's pages see it.
+The books' shelf is the tree's own (root/books), as the server's pages see it, and so is its Books page
+(a0.8.5): lib/make_index.py, run as a tool by anything this install starts, writes root/books/index.html
+(PARSEH_BOOKS_DIR), never the checkout's -- the page a second install serves is the one a test reads.  Each
+time the server writes it, a line in <tmp>/library-rewritten says when and why.
 
 PARSEH_PARENT_PID=<pid> (the suites that start this from Deno, which has no preexec: sync_jobs_page,
 sync_jobs_latex_page, sync_jobs_stt_page) makes it die with that process: the kernel kills it (PR_SET_PDEATHSIG,
@@ -73,6 +76,16 @@ def serve_tree(tmp, port):
     import books
     books.BOOKS_DIR = str(tmp / "root" / "books")
     os.makedirs(books.BOOKS_DIR, exist_ok=True)
+    os.environ["PARSEH_BOOKS_DIR"] = books.BOOKS_DIR          # every make_index.py this install runs: the tree's
+    real_write = getattr(serve, "books_page_write", None)
+
+    def books_page_write(why=""):
+        out = real_write(why)
+        with open(tmp / "library-rewritten", "a") as fh:
+            fh.write("%.3f %s ok=%s\n" % (time.time(), why or "-", out.get("ok")))
+        return out
+    if real_write is not None:
+        serve.books_page_write = books_page_write
     fake = json.loads(os.environ.get("SYNC_JOBS_FAKE") or "null")
     if fake is not None:
         fake_jobs(serve, fake)
@@ -80,10 +93,6 @@ def serve_tree(tmp, port):
     builds = json.loads(os.environ.get("SYNC_BUILDS_FAKE") or "null")
     if builds is not None:
         fake_builds(builds)
-        # the library page is the checkout's own file (make_index.py): never written from a
-        # test -- each time it would be, a line in the tree says so instead
-        serve.lent_applied = lambda job: open(tmp / "library-rewritten", "a").write(
-            "%s\n" % (job or {}).get("kind"))
 
     import syncid
     if os.environ.get("SYNC_MACHINE"):
@@ -155,7 +164,10 @@ def fake_builds(fake):
                     src = fh.read()
                 os.makedirs(os.path.join(book_dir, "reader"), exist_ok=True)
                 with open(os.path.join(book_dir, "reader", "index.html"), "w", encoding="utf-8") as fh:
-                    fh.write("<!doctype html><title>reader</title><p>built from: %s</p>" % src.strip())
+                    # the META a real reader carries in its head (tex2html): the Books page's card reads it to know
+                    # the book is built
+                    fh.write("<!doctype html><title>reader</title><script>const META={\"glossed\":0,\"glossable\":0};"
+                             "</script><p>built from: %s</p>" % src.strip())
                 with open(os.path.join(book_dir, "main.pdf"), "wb") as fh:
                     fh.write(b"%PDF-1.5 a stand-in for lualatex\n")
                 say("built (a stand-in for ./build.sh)")
@@ -177,7 +189,6 @@ def fake_jobs(serve, fake):
     syncjobs.DEADLINE = float(fake.get("deadline", syncjobs.DEADLINE))
     syncjobs.CAPS_TTL = float(fake.get("caps_ttl", syncjobs.CAPS_TTL))
     syncjobs.TIMEOUT = float(fake.get("timeout", syncjobs.TIMEOUT))
-    serve.lent_applied = lambda job: None          # never the checkout's library page
     if fake.get("no_numpy"):
         # this install's Python "lacks" NumPy: estimating by the sound cannot run here
         serve.load_wavealign = lambda: (None, "estimating by the sound needs numpy, which the Python "

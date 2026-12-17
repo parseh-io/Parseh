@@ -6670,11 +6670,13 @@ def test_server():
                           "with its video.json still in it: nothing was deleted")
                     if gone:
                         parked.append(gone)
-                    # and a video nobody has is not a 500
-                    _post_json(port, "/youtube/api/delete",
-                               {"video": "nOtAvIdEoAtAll"},
-                               "asking to delete a video that is not there",
-                               want=404)
+                    # and a video nobody has is not a 500: it answers that it is already gone (a0.8.5), so a card
+                    # still drawn for it goes, in words
+                    j = _post_json(port, "/youtube/api/delete",
+                                   {"video": "nOtAvIdEoAtAll"},
+                                   "asking to delete a video that is not there")
+                    check(j.get("gone") and "already gone" in (j.get("said") or ""),
+                          "it says the video was already gone", json.dumps(j)[:200])
 
             # --- A VERB, OFFERED AS A VERB, down the route the reader asks.
             # The book reader posts a chunk and its sentence to its own
@@ -7001,6 +7003,11 @@ def main():
     os.chdir(ROOT)
     import configguard
     config_before = configguard.snapshot()
+    # the checkout's Books page (books/index.html) is written here -- by make_index.py, and by the server this sweep
+    # starts on the checkout, whose /books/ writes the page again when it does not list the shelf (a0.8.5): put back
+    # as the run found it, after everything
+    shelf_page = os.path.join(ROOT, "books", "index.html")
+    shelf_page_was = open(shelf_page, "rb").read() if os.path.isfile(shelf_page) else None
     if want("compile"):
         test_compile()
     if want("registry"):
@@ -7046,6 +7053,9 @@ def main():
         test_anki()
     if want("server"):
         test_server()
+    if shelf_page_was is not None:
+        with open(shelf_page, "wb") as fh:
+            fh.write(shelf_page_was)
     # NOTHING HERE MAY CHANGE config/ (tests/configguard.py): the owner's
     # settings sit there, beside the checkout this runs in, and a sweep that
     # changed them must not end green.  Looked at once, after everything, so
