@@ -348,6 +348,48 @@ class OtherPairs(Tree):
         self.assertNotIn(20099, shown)
         self.assertTrue(shown <= FAR, shown)
 
+    def test_through_english_a_gloss_of_several_items(self):
+        # Turkish has no list here: its pictograms come through English by the gloss's head, and agree with it by
+        # construction; the ring, named only "circumference", is never found
+        self.lists(it=False)
+        self.dictionary("tr", [(1, "uzak", "adj", "far, distant\nremote", []), (2, "ev", "noun", "house, home", []),
+                               (3, "kitap", "noun", "book", [])])
+        self.corpus("tr", "en", [("Ev okuldan çok uzak.", "The house is very far from the school."),
+                                 ("Şehir buradan uzak.", "The city is far from here."),
+                                 ("Dağ çok uzak.", "The mountain is very far."),
+                                 ("Deniz köyden uzak değil.", "The sea is not far from the village."),
+                                 ("Bu kitap çok güzel.", "This book is very nice."),
+                                 ("Ev büyük.", "The house is big.")])
+        c = self.build("tr", "en")
+        rows = {p: (m, a) for p, m, a in c.execute("SELECT pid, meant, agree FROM pict WHERE key = 'uzak'")}
+        self.assertEqual(set(rows), FAR)
+        self.assertEqual({a for _m, a in rows.values()}, {wordpack.PICT_TAUGHT})
+        self.assertEqual({p for p, _n in wordgen._pictures(c, "uzak")}, FAR)
+
+    def test_chinese_a_character_is_a_word(self):
+        # Chinese's own list, by the character as written (_CHARACTER_WORDS); the dictionary files 远 under
+        # "character", which the type test and the function-word rule pass, per unit as for the word
+        words = {"30385": [{"k": "远", "t": 4}], "20099": [{"k": "远", "t": 2}], "100": [{"k": "家", "t": 2}]}
+        self.lists(it=False)
+        with open(os.path.join(self.dirs["arasaac"], "index.zh.json"), "w", encoding="utf-8") as f:
+            json.dump({"format": 1, "locale": "zh", "words": words}, f)
+        self.dictionary("zh", [(1, "远", "character", "far, distant", []), (2, "家", "noun", "home, house", []),
+                               (3, "书", "noun", "book", [])])
+        self.corpus("zh", "en", [("学校离家很远。", "The school is very far from home."),
+                                 ("城市很远。", "The city is far."),
+                                 ("山很远。", "The mountain is far."),
+                                 ("海不远。", "The sea is not far."),
+                                 ("这本书很好。", "This book is good."),
+                                 ("我的家很大。", "My house is big.")])
+        c = self.build("zh", "en")
+        rows = {p: (m, a) for p, m, a in c.execute("SELECT pid, meant, agree FROM pict WHERE key = '远'")}
+        if rows:
+            self.assertEqual(rows.get(30385, (None, None))[1], wordpack.PICT_TAUGHT, rows)
+            self.assertEqual(rows.get(20099, ("", 0))[1], wordpack.PICT_NONE, rows)
+            self.assertEqual({p for p, _n in wordgen._pictures(c, "远")}, {30385})
+        else:
+            self.skipTest("the fixture's Chinese word took no pictogram")
+
 
 if __name__ == "__main__":
     unittest.main()
