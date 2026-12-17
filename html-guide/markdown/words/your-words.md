@@ -62,7 +62,10 @@ A word the placement test counted as known has nothing to forget: it has
 
 ## Resetting the pair
 
-**Reset this pair…** is in the pair's settings. It starts the pair again:
+**Reset this pair…** is in the pair's settings, and **Forget all words…**
+on Your words is the same: at the end of the search bar's row on a
+computer, at the foot of the list on a phone and in the app. Either one
+resets the whole pair, whatever the search and the filters show. It starts the pair again:
 every word's schedule goes, the words you added by hand go back to
 waiting, and the placement test is offered again: the words it counted as
 known are new again until you take it. The practice pack, the
@@ -71,14 +74,15 @@ pair's other settings and the sentences you marked as bad stay.
 The box says first what will go, in numbers — *Forget 313 words you have
 studied; 17 words added by hand go back to waiting; the placement test is
 offered again, and the 10 words it counted as known are new again* — and asks for a second press before it does it.
+Afterwards Your words holds only the words added by hand, waiting.
 
 ## Bringing them back
 
 For 30 days, what you forgot or reset can be brought back on the
 computer or device where you did it:
 
-- **After a reset.** The pair's page says *Reset on 13 Dec* with **Bring
-  back 330 words**.
+- **After a reset.** The pair's page and Your words say *Reset on 13 Dec*
+  with **Bring back 330 words**.
 - **After forgetting a word.** It is under **Forgotten recently**, at the
   foot of Your words, with **Bring it back**.
 

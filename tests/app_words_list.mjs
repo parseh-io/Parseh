@@ -12,13 +12,17 @@
      2  a word forgotten ON THIS DEVICE ONLY from its page: gone here, the computer keeps it after a sync, and it
         stays forgotten here after another; studied on the computer later, it comes back here;
      3  a word forgotten ON EVERY DEVICE: gone on the computer after a sync;
-     4  the pair RESET ON EVERY DEVICE from the sheet the pair's settings open (two presses): after a sync the
-        computer has no schedule and no placement marker, and its pair's page says where it can be undone;
-     5  BRING BACK on the device: after a sync the computer has every word again, as it was.
+     4  the pair RESET ON EVERY DEVICE from "Forget all words…" at the foot of Your words (a0.8.5), a search on: the
+        sheet is the pair's settings' one, with the whole pair's numbers and the partner's choice (two presses); the
+        list then holds only the words added by hand; after a sync the computer has no schedule and no placement
+        marker, and its pair's page says where it can be undone;
+     5  BRING BACK on the device, from Your words: the list has every word again; after a sync the computer has every
+        word again, as it was.
 
      deno run --allow-all tests/app_words_list.mjs */
 import { startDevice } from './applaunch.mjs';
 
+const SHOTS = Deno.env.get('SHOTS') || '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let n = 0;
 function check(value, words) { if (!value) throw Error('FAIL: ' + words); n++; console.log('ok - ' + words); }
@@ -151,23 +155,37 @@ try {
   const before = {};
   for (const x of await names(PT + SCHED)) before[x] = await read(PT + SCHED + x);
   check(((await json(PT + PAIRJ)) || {}).placement, PC + ' holds a placement marker before the reset');
-  await dev.open('/words/it-en/');
-  await page.waitForSelector('[data-wl-open]');
-  // "Reset this pair…" lives in the pair's settings (lib/words.js); the sheet it opens is this one
-  await page.locator('details.wd-settings > summary').tap();
-  await page.locator('[data-wd-reset]').tap();
+  await dev.open('/words/it-en/list');
+  await page.waitForSelector('[data-wl-row]');
+  // a search on: the button and the sheet still speak of the whole pair
+  await page.locator('[data-wl-q]').fill('parola1');
+  await until(async () => /found, of/.test(await page.textContent('[data-wl-said]')), 8000, 'the search');
+  const plan = await page.evaluate(() => fetch('/words/api/reset-plan?code=it&gloss=en').then(r => r.json()));
+  // "Forget all words…" at the foot of Your words (a0.8.5): the same sheet as the pair's settings' "Reset this pair…"
+  const forgetAll = page.locator('[data-wl-forget-all]');
+  await forgetAll.scrollIntoViewIfNeeded();
+  const box = await forgetAll.boundingBox();
+  check(box && box.height >= 48, 'Your words: "Forget all words…" at the foot, a finger\'s height (' + (box && Math.round(box.height)) + ' px)');
+  if (SHOTS) await page.screenshot({path: SHOTS + '/app-forget-all-foot.png'});
+  await forgetAll.tap();
   await page.waitForSelector('[data-wl-reset-sheet] [data-wl-where=everywhere]');
   const nums = await page.textContent('[data-wl-reset-sheet] .wl-numbers');
-  check(/^Forget \d+ words you have studied; .*the placement test is offered again, and the \d+ words it counted as known are new again\.$/.test(nums), 'the sheet in numbers: ' + nums);
+  check(nums === `Forget ${plan.words} words you have studied; the placement test is offered again, and the ${plan.known} words it counted as known are new again.`,
+        'a search on, the sheet in the whole pair\'s numbers: ' + nums);
+  check(await page.locator('[data-wl-reset-sheet] [data-wl-where=here]').count() === 1, 'with a partner, the choice: every device or this device only');
+  if (SHOTS) await page.screenshot({path: SHOTS + '/app-forget-all-sheet.png'});
   await page.locator('[data-wl-reset-sheet] [data-wl-where=everywhere]').tap();
   const yes = page.locator('[data-wl-reset-confirm]');
   await yes.waitFor();
   check(await yes.textContent() === 'Yes, reset on every device', 'a second press is asked: ' + await yes.textContent());
   check((await names(DT + SCHED)).length > 0, 'nothing has gone before it');
   await yes.tap();
-  await page.waitForSelector('[data-wl-reset-line] [data-wl-bring-back]', {timeout: 15000});
-  const line = await page.textContent('[data-wl-reset-line]');
-  check(/Reset on \d+ \w+/.test(line), 'the pair\'s page: ' + line.replace(/\s+/g, ' '));
+  await page.waitForSelector('#wl-root [data-wl-reset-line] [data-wl-bring-back]', {timeout: 15000});
+  const line = await page.textContent('#wl-root [data-wl-reset-line]');
+  check(/Reset on \d+ \w+/.test(line), 'Your words: ' + line.replace(/\s+/g, ' '));
+  const kinds = await page.$$eval('[data-wl-row]', rs => [...new Set(rs.map(r => r.className))]);
+  check(kinds.length === 1 && kinds[0] === 'wl-added' && await page.inputValue('[data-wl-q]') === '',
+        'the list, its search emptied, holds only the words added by hand: ' + JSON.stringify(kinds));
   await syncNow();
   const left = [];
   for (const x of await names(PT + SCHED)) if (JSON.parse(await read(PT + SCHED + x)).history.length) left.push(x);
@@ -183,8 +201,11 @@ try {
 
   /* ---------------- 5: bring back on the device ---------------- */
   console.log('5 bring back');
-  await page.locator('[data-wl-bring-back]').tap();
-  await page.waitForSelector('[data-wl-reset-line]', {state: 'detached', timeout: 15000});
+  await page.locator('#wl-root [data-wl-reset-line] [data-wl-bring-back]').tap();
+  await page.waitForSelector('#wl-root [data-wl-reset-line]', {state: 'detached', timeout: 15000});
+  await until(async () => !/^0 /.test(await page.textContent('[data-wl-said]')) && (await page.$$eval('[data-wl-row]', rs => rs.filter(r => r.className !== 'wl-added').length)) > 0,
+              10000, 'the list with its words again');
+  check(true, 'brought back from Your words: the list has its studied words again');
   await syncNow();
   const after = await names(PT + SCHED);
   const lost = Object.keys(before).filter(x => !after.includes(x));

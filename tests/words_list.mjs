@@ -28,6 +28,11 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     pair's and the study page's Add a word, the study page's ⓘ -- has every button and field shown at or above the
 //     screen's foot less the inset (rc1: Cancel and Done under Android's gesture bar in all four forms), and a sheet
 //     taller than the screen still fits, its body scrolling with room to do it
+//  h) "FORGET ALL WORDS…" ON YOUR WORDS (a0.8.5): the pair's reset with a second door.  On a computer at the end of
+//     the search-and-filters row, on a phone at the foot of the list; with a filter on, the sheet's numbers are the
+//     whole pair's and it says it is the reset of the pair's settings; after the second press the list holds only
+//     the words added by hand, waiting; Your words offers "Bring back N words", which restores them; a pair with no
+//     word draws no button
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -59,6 +64,8 @@ const configBefore = (await run(PY, ['-c', OWN])).out;
 const built = await run(PY, ['tests/words_list_harness.py', 'build', TMP]);
 if (built.code) throw Error('the tree could not be built:\n' + built.err + built.out);
 const made = JSON.parse(built.out.trim().split('\n').pop())['it-en'];
+// a pair with a pack and no word at all (h): the Italian pack copied as Italian-French
+await Deno.copyFile(`${TMP}/corpus/it-en.words.db`, `${TMP}/corpus/it-fr.words.db`);
 const ALL = made.learning + made.young + made.mature + made.added + made.known;
 const log = [];
 const PORT = freePort();
@@ -191,16 +198,17 @@ async function computer() {
   assert(food.length === Math.min(50, allFood) && allFood > 0, `Topic: food (${allFood})`);
   await page.selectOption('select[data-wl-topic]', '');
   await settled(page);
-  // the keyboard: from the search, the filters, then the first row's link
+  // the keyboard: from the search, the filters, "Forget all words…" at the bar's end (a0.8.5), then the first row's link
   await page.focus('[data-wl-q]');
   const stops = [];
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab');
-    stops.push(await page.evaluate(() => { const a = document.activeElement; return a.tagName + (a.hasAttribute('data-wl-sort') ? ':sort' : '') + (a.closest('[data-wl-row]') ? ':row' : ''); }));
+    stops.push(await page.evaluate(() => { const a = document.activeElement; return a.tagName + (a.hasAttribute('data-wl-sort') ? ':sort' : '') + (a.hasAttribute('data-wl-forget-all') ? ':forget-all' : '') + (a.closest('[data-wl-row]') ? ':row' : ''); }));
     if (stops[stops.length - 1] === 'A:row') break;
   }
   assert(stops.slice(0, 4).every(s => s === 'SELECT'), 'Tab from the search: the four filters (' + stops.join(' ') + ')');
-  assert(stops.includes('A:row') && stops.slice(4, stops.indexOf('A:row')).every(s => s.endsWith(':sort')), 'then the sortable headers, then the first row\'s link (' + stops.slice(4).join(' ') + ')');
+  assert(stops[4] === 'BUTTON:forget-all', 'then "Forget all words…", at the end of the bar (' + stops.slice(4).join(' ') + ')');
+  assert(stops.includes('A:row') && stops.slice(5, stops.indexOf('A:row')).every(s => s.endsWith(':sort')), 'then the sortable headers, then the first row\'s link (' + stops.slice(5).join(' ') + ')');
   const label = await page.getAttribute('[data-wl-table] tbody tr:nth-child(1) a', 'aria-label');
   assert(/, comes back next session/.test(label), 'a screen reader names the row, how far and when it comes back: ' + label);
   await ctx.close();
@@ -409,6 +417,92 @@ async function pairPage() {
   }
 }
 
+async function forgetAll() {
+  console.log('h) "Forget all words…" on Your words');
+  {
+    const ctx = await ctxOf('computer');
+    const page = await open(ctx, '/words/it-fr/list', 'empty pair');
+    await settled(page);
+    assert(/No word of this pair met yet/.test(await said(page)), 'it-fr: a pair with a pack and no word');
+    eq(await page.locator('[data-wl-forget-all]').filter({visible: true}).count(), 0, 'a pair with no word at all: no "Forget all words…" drawn');
+    await ctx.close();
+  }
+  {
+    const ctx = await ctxOf('phone');
+    const page = await open(ctx, '/words/it-en/list', 'phone forget-all');
+    await settled(page);
+    const b = page.locator('[data-wl-forget-all]');
+    eq(await b.count(), 1, 'phone: "Forget all words…" is there');
+    const where = await b.evaluate(e => {
+      const rows = [...document.querySelectorAll('[data-wl-row]')], last = rows[rows.length - 1].getBoundingClientRect();
+      const more = document.querySelector('[data-wl-more]').closest('p').getBoundingClientRect(), r = e.getBoundingClientRect();
+      return {afterRows: r.top >= last.bottom - 0.5, afterMore: r.top >= more.bottom - 0.5, inBar: !!e.closest('.wl-bar'),
+              h: Math.round(r.height), danger: e.classList.contains('wl-danger') && e.classList.contains('wd-btn'), text: e.textContent};
+    });
+    eq(where, {afterRows: true, afterMore: true, inBar: false, h: where.h, danger: true, text: 'Forget all words…'},
+       'phone: at the foot of the list, after the rows and Show more, styled as the reset');
+    assert(where.h >= 48, 'phone: a finger\'s height (' + where.h + ' px)');
+    // the picture: a short list (a search), so the foot stays where it is when scrolled to
+    await search(page, 'parola00');
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await sleep(300);
+    await shot(page, 'phone-forget-all-foot');
+    await page.emulateMedia({colorScheme: 'dark'}); await sleep(200);
+    await shot(page, 'phone-forget-all-foot-dark');
+    await ctx.close();
+  }
+  const ctx = await ctxOf('computer');
+  const page = await open(ctx, '/words/it-en/list', 'computer forget-all');
+  await settled(page);
+  const n = (await api('/words/api/list?code=it&gloss=en&limit=1')).counts.all;
+  const b = page.locator('[data-wl-forget-all]');
+  eq(await b.count(), 1, 'computer: "Forget all words…" is there');
+  eq(await b.evaluate(e => [!!e.closest('.wl-bar') && e === e.closest('.wl-bar').lastElementChild,
+                            e.classList.contains('wl-danger') && e.classList.contains('wd-btn'), e.textContent]),
+     [true, true, 'Forget all words…'], 'computer: at the end of the search-and-filters row, styled as the reset');
+  const bar = await page.$eval('.wl-bar', e => { const a = e.getBoundingClientRect(); return [...e.querySelectorAll('*')].filter(c => c.getClientRects().length).every(c => { const r = c.getBoundingClientRect(); return r.right <= a.right + 0.5 && r.left >= a.left - 0.5; }); });
+  assert(bar, 'computer: everything in the bar inside it');
+  // a filter on: the sheet still speaks of the whole pair
+  await page.selectOption('[data-wl-filters] select[data-wl-stage]', 'learning');
+  await settled(page);
+  assert(/found, of/.test(await said(page)), 'a filter on: ' + await said(page));
+  await shot(page, 'computer-forget-all-bar');
+  await page.emulateMedia({colorScheme: 'dark'}); await sleep(200);
+  await shot(page, 'computer-forget-all-bar-dark');
+  await page.emulateMedia({colorScheme: 'light'});
+  const plan = await api('/words/api/reset-plan?code=it&gloss=en');
+  await b.click();
+  await page.waitForSelector('[data-wl-reset-sheet] [data-wl-where=plain]');
+  eq(await page.textContent('[data-wl-reset-sheet] .wl-numbers'),
+     `Forget ${plan.words} words you have studied; the placement test is offered again, and the ${plan.known} words it counted as known are new again.`,
+     'with a filter on, the sheet says the whole pair\'s numbers');
+  const sheetText = await page.textContent('[data-wl-reset-sheet]');
+  assert(/the pair’s reset, the same as “Reset this pair…” in the pair’s settings/.test(sheetText), 'the sheet says it is the pair\'s reset, also in the pair\'s settings');
+  await shot(page, 'computer-forget-all-sheet');
+  await page.click('[data-wl-where=plain]');
+  await page.waitForSelector('[data-wl-reset-confirm]');
+  eq(await page.textContent('[data-wl-reset-confirm]'), 'Yes, reset this pair', 'a second press is asked');
+  await page.click('[data-wl-reset-confirm]');
+  await page.waitForSelector('[data-wl-reset-sheet]', {state: 'detached'});
+  await page.waitForSelector('#wl-root [data-wl-reset-line] [data-wl-bring-back]');
+  await settled(page);
+  const after = (await api('/words/api/list?code=it&gloss=en&limit=1')).counts;
+  eq([after.studied, after.known], [0, 0], 'reset: no word studied, none known from the placement test');
+  const kinds = await page.$$eval('[data-wl-row]', rs => [...new Set(rs.map(r => r.className))]);
+  eq([kinds, (await rowsShown(page)).length, await page.$eval('select[data-wl-stage]', s => s.value)], [['wl-added'], after.all, ''],
+     'the list, its filter cleared, holds only the words added by hand, waiting');
+  const line = await page.textContent('#wl-root [data-wl-reset-line]');
+  assert(new RegExp(`Bring back ${plan.words + plan.added} words`).test(line), 'Your words offers to bring them back: ' + line.replace(/\s+/g, ' '));
+  await shot(page, 'computer-forget-all-after');
+  await page.click('#wl-root [data-wl-reset-line] [data-wl-bring-back]');
+  await page.waitForSelector('#wl-root [data-wl-reset-line]', {state: 'detached', timeout: 10000});
+  await settled(page);
+  eq((await api('/words/api/list?code=it&gloss=en&limit=1')).counts.all, n, 'brought back from Your words: every word again');
+  assert(new RegExp('^' + n.toLocaleString('en') + ' words').test(await said(page)) || new RegExp('^' + n + ' words').test(await said(page)),
+         'and the list says so: ' + await said(page));
+  await ctx.close();
+}
+
 async function aboveTheBar() {
   console.log('g) above the app\'s gesture bar');
   const INSET = 24;
@@ -538,6 +632,7 @@ try {
   await wordPage();
   await aboveTheBar();
   await pairPage();
+  await forgetAll();
 } catch (e) { failure = e; }
 
 console.log('i) nothing went wrong');

@@ -17,7 +17,8 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.5 — not yet released
 
-- **Words: a tapped word opens the compound it stands in.** A tap on a piece of a compound in a sentence — *تماس* or *گرفتم* in *تماس گرفتم*, *rufe* or *an* in *rufe … an* — opens the whole word first, both pieces lit, and the word alone under it, before the answer as after it; a piece written in two words is marked on both, the dictionary finds a compound the practice pack does not mark, and a whole expression is never offered for one word when its other words are not in the sentence. [The sentence, its words and its translation](../words/studying.md#the-sentence).
+- **Words: a tapped word opens the compound it stands in.** A tap on a piece of a compound in a sentence — *تماس* or *گرفتم* in *تماس گرفتم*, *rufe* or *an* in *rufe … an* — opens the whole word first, both pieces lit, and the word alone under it, before the answer as after it; a piece written in two words is marked on both, the dictionary finds a compound the practice pack does not mark, and a whole expression is never offered for one word when its other words are not in the sentence. A book's and a video's look-up do the same: the compound first, then each word alone. [The sentence, its words and its translation](../words/studying.md#the-sentence).
+- **Words: Your words.** **Forget all words…** on Your words resets the whole pair, the same as **Reset this pair…** in the pair's settings, and Your words then offers **Bring back**; How far, Comes back and Last answer each wrap in their own column at every width. [Resetting the pair](../words/your-words.md#resetting-the-pair).
 
 ## a0.8.4 — 15 December 2026
 

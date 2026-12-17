@@ -130,3 +130,10 @@ html[data-mode=mobile] .wl-mine-btn,html[data-app] .wl-mine-btn{min-height:48px}
 :root[data-mode="mobile"] .wl-set-acts, :root[data-app] .wl-set-acts { margin-inline-start: 0; width: 100%; }
 .wl-sel input{font:inherit;font-size:14px;min-height:40px;padding:4px 8px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21)}
 .wl-sheet-back .wl-sel input{min-height:48px}
+
+/* "Forget all words…" (a0.8.5): the pair's reset from Your words -- at the end of the search-and-filters row on a
+   computer, at the foot of the list on a phone and in the app; the reset's line above the list */
+.wl-bar .wl-forget-all{flex:none;min-height:40px;margin-inline-start:auto}
+.wl-forget-all-line{text-align:center;margin:18px 0 8px}
+html[data-mode=mobile] .wl-forget-all,html[data-app] .wl-forget-all{min-height:48px}
+.wl-resets:empty{display:none}
