@@ -197,9 +197,10 @@ try {
       assert(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the document\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
       await shot(p, 'document-already-deleted');
       if (n) await p.locator('[data-sync-gone] button, [data-sync-delete] button:last-child').first().click();
-      await sleep(2500);
-      const t = await toastText(p);
-      assert(!/error|refused|not found|404/i.test(t), 'no error said: ' + t);
+      // the studio's toast (a0.8.5): the document was already gone -- not "Deleted …", which this page did not do
+      const t = await until(async () => { const x = await toastText(p); return x ? x : ''; }, 3000, 100);
+      assert(t && /already gone/.test(t) && !/^Deleted/.test(t) && !/error|refused|not found|404/i.test(t),
+             'the toast says it was already gone: ' + t);
       assert(await until(async () => await card() === 0, 15000), 'the document\'s card goes');
       await p.context().close();
     }
