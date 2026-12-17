@@ -144,11 +144,13 @@ try {
     const card = (await page.evaluate(() => [...document.querySelectorAll('h2')].find(x => x.textContent === 'The practice pack')
       .parentElement.textContent)).replace(/\s+/g, ' ');
     const said = [...card.matchAll(/build it again/gi)].map(m => card.slice(Math.max(0, m.index - 60), m.index + 40));
-    // X2 (a0.8.5): with "Get the sentences again…" offered the card has no Build it again button, and its line says
-    // that getting them builds the pack again
+    // X2, MENDED (a0.8.5, the coordinator): behind for a reason other than its sentences (here a dictionary installed),
+    // Build it again is on the card even beside "Get the sentences again…" -- fetching the sentences again just to
+    // build is too much to ask -- under the line that says the first does both
     const offered = await page.locator('[data-get-again-failed], [data-get-again]').count() > 0;
-    eq(said.length, offered ? 1 : 2, 'Build it again said once' + (offered ? '' : ', besides its button') + ': ' + JSON.stringify(said));
-    if (offered) eq(await page.locator('[data-wd-again-builds]').count(), 1, 'and the line says getting the sentences builds it again');
+    eq(said.length, 2, 'Build it again said by the behind line and by its button: ' + JSON.stringify(said));
+    eq(await page.locator('[data-wd-build]').count(), 1, 'behind for a dictionary: Build it again is there' + (offered ? ', beside "Get the sentences again…"' : ''));
+    if (offered) eq(await page.locator('[data-wd-again-builds]').count(), 1, 'and the line says getting the sentences builds it again too');
     eq((await page.locator('[data-wd-build-bridge] li').allTextContents()).map(x => x.split(' (')[0]), ['The Italian dictionary'],
        'only Italian\'s dictionary left to get');
     await shot(page, 'bridge-c2-behind');

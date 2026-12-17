@@ -10,6 +10,7 @@
     POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
     GET  /words/api/cram-plan|cram   POST /words/api/cram-next|cram-answer   Cram… (a0.8.5): reads only, no write path
+    GET  /words/api/entries?key&card&asked   "In the dictionary" for a word (a0.8.5): asked by the page after the answer only
 
 `<pair>` is wordstore.pair_name: `it-en`, `ar.egy-en`.  `<file>` is a schedule
 file's name without `.json` (wordstore.file_of), so a key with a bar or a
@@ -1264,6 +1265,154 @@ LOOK_ENTRIES = 4           # entries a cloud shows at most
 LOOK_MEANINGS = 6          # meanings of one entry
 
 
+DICT_SHOWN = 3            # entries drawn whole; the fourth and after behind "N more entries" (the meanings brief H)
+
+
+def dictionary_view(code, gloss, key, card=None, c=None):
+    """"IN THE DICTIONARY" (a0.8.5, TODOs/PROMPT-a0.8.5-words-meanings.md H; docs/words.md "The dictionary's
+    entries on the pages"): every dictionary entry of a word as the pack keeps it (`wordgen.entries`, the builder's
+    `dentry` and `meaning`), each line marked by what the pack teaches with it.
+
+    `card`: the folded translation of the card's meaning, when the word is the one an exercise asked -- its line is
+    "this card's meaning" and its entry comes first; the other lines the pack teaches are "also taught", and "a unit
+    of its own" where the meaning is reviewed apart.  '' is a card of the word's own unit (a gloss card asks the word
+    whole): every meaning in it is the card's.  None: no card, and a taught line is "taught".  A meaning no line
+    names: "Not in the dictionary: this meaning comes from N translated sentences."
+
+    -> None where the pack keeps no entries and no meanings (a pack built before a0.8.5: the block is absent), else
+    {"key", "entries": [{"head", "sound", "pos", "parts", "words", "lines": [{"t", "tags", "stale", "mark", "own",
+    "n"}]}], "first": the entry the card's meaning comes from (its index after the reorder: 0), "notin": [{"shown",
+    "n", "this"}], "source", "licence"}.  Read from the pack only: a device shows it with its computer away."""
+    own_c = c is None
+    if own_c:
+        c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return None
+    try:
+        got = wordgen.entries(c, key)
+    finally:
+        if own_c:
+            c.close()
+    entries, meanings = got.get("entries") or [], got.get("meanings") or []
+    if not entries and not meanings:
+        return None
+    card = None if card is None else card.strip()
+
+    # a unit is named by its leading translation; '' is the word's own unit (the pack writes the leader's trans,
+    # or '' for a meaning that leads or stands alone: a leader is one other meanings point to)
+    led = {m["unit"] for m in meanings if m.get("unit")}
+
+    def unit_of(m):
+        return m.get("unit") or (m["trans"] if m["trans"] in led else "")
+    units = {unit_of(m) for m in meanings}
+    mine = next((m for m in meanings if m["trans"] == card), None) if card else None
+    if card and mine is None:
+        # the card names its unit by the leading translation: the unit's leader is the card's meaning
+        mine = next((m for m in meanings if unit_of(m) == card), None)
+    if card == "" and meanings:
+        # the word's own unit, else (every meaning split off) the first
+        mine = next((m for m in meanings if unit_of(m) == ""), meanings[0])
+    # the card's meanings: the one it names, or every meaning of its unit when it asks the unit whole
+    these = [m for m in meanings if unit_of(m) == unit_of(mine)] if card == "" and mine is not None else \
+        [mine] if mine is not None else []
+    at = {}
+    for m in meanings:
+        if m.get("entry") is not None and m["entry"] >= 0 and m.get("line") is not None and m["line"] >= 0:
+            at.setdefault((m["entry"], m["line"]), m)
+    out = []
+    for e in entries:
+        lines = []
+        for i, ln in enumerate(e.get("lines") or []):
+            m = at.get((e["entry"], i))
+            mark, own = "", False
+            if m is not None:
+                if any(m is t for t in these):
+                    mark = "this"
+                else:
+                    mark = "also" if mine is not None else "taught"
+                    own = len(units) > 1 and (mine is None or unit_of(m) != unit_of(mine))
+            lines.append({"t": ln.get("t") or "", "tags": ln.get("tags") or "", "stale": bool(ln.get("stale")),
+                          "aux": bool(ln.get("aux")), "mark": mark, "own": own, "n": m["n"] if m else 0})
+        out.append({"entry": e["entry"], "head": e.get("head") or key, "sound": e.get("sound") or "",
+                    "pos": e.get("pos") or "", "parts": e.get("parts") or "", "said": e.get("said") or "",
+                    "words": [w for w in (e.get("words") or []) if isinstance(w, str)], "lines": lines})
+    # the entry the card's meaning comes from stands first; else the first entry that teaches; else the dictionary's
+    first = next((i for i, e in enumerate(out) if any(x["mark"] == "this" for x in e["lines"])), None)
+    if first is None:
+        first = next((i for i, e in enumerate(out) if any(x["mark"] for x in e["lines"])), 0)
+    if out and first:
+        out.insert(0, out.pop(first))
+    notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these)} for m in meanings
+             if m.get("entry") is None or m["entry"] < 0 or m.get("line") is None or m["line"] < 0]
+    if mine is not None:
+        notin.sort(key=lambda x: not x["this"])
+    import getdict
+    return {"key": key, "entries": out, "notin": notin, "source": getdict.SOURCE, "licence": getdict.LICENCE}
+
+
+def dictionary_html(v, code, gloss, page=False):
+    """The block of `dictionary_view`, drawn the same wherever it stands (after the answer, a tapped word's cloud,
+    the word's page): the short meaning stays where it is; this adds to it.  `page`: the word's page, whose taught
+    lines say their sentences too.  '' for None."""
+    if not v:
+        return ""
+    L, G = languages.get(code), languages.get_or_default(gloss)
+    tl = 'lang="%s" dir="%s"' % (esc(L.code), esc(L.dir))
+    parts = ['<section class="wd-dicts%s" data-wd-dicts data-key="%s">' % (" wd-dicts-page" if page else "", esc(v["key"])),
+             '<h2 class="wd-h2 wd-dicts-head">In the dictionary</h2>' if page else
+             '<h3 class="wd-dicts-head">In the dictionary</h3>']
+    for x in v["notin"]:
+        parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>Not in the dictionary: %s comes from %s.</p>'
+                     % (" wd-dl-this" if x["this"] else "",
+                        "this card's meaning, &ldquo;%s&rdquo;," % esc(x["shown"]) if x["this"] else
+                        "&ldquo;%s&rdquo;" % esc(x["shown"]),
+                        "%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
+                        "the translated sentences"))
+
+    def entry(e, k):
+        h = ['<div class="wd-dent%s" data-wd-dent="%d">' % (" wd-dent-first" if k == 0 else "", e["entry"]),
+             '<p class="wd-dent-head"><b class="wd-dent-word" %s>%s</b>' % (tl, esc(e["head"]))]
+        if e["sound"]:
+            h.append(' <span class="wd-dent-sound">%s</span>' % esc(e["sound"]))
+        if e["pos"]:
+            h.append(' <span class="wd-dent-pos">%s</span>' % esc(e["pos"]))
+        h.append("</p>")
+        if e["parts"]:
+            h.append('<p class="wd-dent-parts" %s>%s</p>' % (tl, esc(e["parts"])))
+        said = e["said"] and e["said"] != G.code
+        h.append('<ol class="wd-dent-lines"%s>' % (' lang="%s"' % esc(e["said"]) if said else ""))
+        for x in e["lines"]:
+            cls = "wd-dl" + (" wd-dl-%s" % x["mark"] if x["mark"] else "") + (" wd-dl-stale" if x["stale"] else "")
+            tags = '<span class="wd-dl-tags">(%s)</span> ' % esc(", ".join(t.strip() for t in x["tags"].split(",") if t.strip())) if x["tags"] else ""
+            mark = ""
+            if x["mark"]:
+                said_m = {"this": "this card&rsquo;s meaning", "also": "also taught", "taught": "taught"}[x["mark"]]
+                if x["own"]:
+                    said_m += " &middot; a unit of its own"
+                if page and x["n"]:
+                    said_m += " &middot; %d sentence%s" % (x["n"], "" if x["n"] == 1 else "s")
+                mark = ' <span class="wd-dl-mark" data-wd-dl-mark="%s">%s</span>' % (x["mark"], said_m)
+            h.append('<li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s</li>'
+                     % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "", tags, esc(x["t"]), mark))
+        h.append("</ol>")
+        if e["words"]:
+            h.append('<p class="wd-dent-words">In %s: <span lang="%s">%s</span></p>'
+                     % (esc(G.name), esc(G.code), esc(", ".join(e["words"]))))
+        h.append("</div>")
+        return "".join(h)
+    es = v["entries"]
+    for k, e in enumerate(es[:DICT_SHOWN]):
+        parts.append(entry(e, k))
+    if len(es) > DICT_SHOWN:
+        more = len(es) - DICT_SHOWN
+        parts.append('<details class="wd-dicts-more" data-wd-dicts-more><summary>%d more entr%s</summary>%s</details>'
+                     % (more, "y" if more == 1 else "ies",
+                        "".join(entry(e, k) for k, e in enumerate(es[DICT_SHOWN:], DICT_SHOWN))))
+    parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; %s</p></section>'
+                 % (esc(v["source"]), esc(v["licence"])))
+    return "".join(parts)
+
+
 def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at=None, read=False):
     """A WORD OF THE EXERCISE'S SENTENCE, TAPPED (a0.8.1, workstream 5): what the reading help shows of it -- the
     headword, its part of speech, its meanings in the gloss language -- from what THIS install holds: the pair's
@@ -1742,6 +1891,12 @@ def word_page(code, gloss, key):
         parts.append('<p class="wd-warn">This pair has no practice pack now: what the door knows of the word '
                      'comes back when it is built again.</p>')
     senses = w.get("senses") or []
+    # "IN THE DICTIONARY" IN PLACE OF THE BARE SENSES (a0.8.5, the meanings brief H): every entry, each taught line
+    # with its sentences and "a unit of its own"; a pack built before keeps the list it had
+    dv = dictionary_view(code, gloss, w["key"]) if w.get("state") != "no pack" else None
+    if dv:
+        parts.append(dictionary_html(dv, code, gloss, page=True))
+        senses = []
     if senses:
         parts.append('<h2 class="wd-h2">Senses</h2><ul class="wd-list">')
         for s in senses:
@@ -2141,7 +2296,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram")
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries")
 POSTS = ("cram-next", "cram-answer", "next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
@@ -2187,6 +2342,12 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             return h.send_json(dict(reach(code, gloss), ok=True))
         if what == "shelf":
             return h.send_json(shelf_view(code, gloss))
+        if what == "entries":
+            # "IN THE DICTIONARY" AFTER THE ANSWER (a0.8.5, the meanings brief H): the page asks it only once the
+            # exercise is answered (words.js afterAnswer), as the readers' doors; `card` the card's meaning
+            v = dictionary_view(code, gloss, wordstore._base(str(q.get("key") or "")),
+                                str(q.get("card") or "") if q.get("card") or q.get("asked") else None)
+            return h.send_json({"ok": True, "html": dictionary_html(v, code, gloss), "has": bool(v)})
         if what == "cram-plan":
             # CRAM… (a0.8.5): what each choice would draw, and the choice made last (the pair's setting cram_met)
             plan = wordstore.cram_plan(code, gloss, str(q.get("topic") or ""))
@@ -2266,12 +2427,38 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             raise PageError("off must be a list of the types of exercise")
         return h.send_json(dict(types_left_out(code, gloss, off), ok=True))
     if what == "look":
-        return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or ""),
-                                          str(body.get("key") or ""), compound=str(body.get("compound") or ""),
-                                          sentence=str(body.get("sentence") or ""), at=body.get("at"),
-                                          read=bool(body.get("read"))), ok=True))
+        closed = str(body.get("closed") or "")
+        got = look_word(code, gloss, str(body.get("text") or ""), closed,
+                        str(body.get("key") or ""), compound=str(body.get("compound") or ""),
+                        sentence=str(body.get("sentence") or ""), at=body.get("at"), read=bool(body.get("read")))
+        # THE TAPPED WORD'S DICTIONARY ENTRIES, AFTER THE ANSWER (a0.8.5, the meanings brief H): under the short entry,
+        # for the pack's word the cloud opens first; before the answer (`closed` names the asked word) it opens as
+        # before.  `card` {key, trans}: the card's word and meaning, so its line is "this card's meaning"
+        if not closed and got.get("state") == "ok":
+            first = next((e for e in (got.get("entries") or []) if e.get("from") == "pack" and e.get("key")), None)
+            if first is not None:
+                card = body.get("card") if isinstance(body.get("card"), dict) else {}
+                mine = wordstore._base(str(card.get("key") or "")) == first["key"]
+                dh = dictionary_html(dictionary_view(code, gloss, first["key"], str(card.get("trans") or "") if mine else None),
+                                     code, gloss)
+                if dh:
+                    got["entries_html"] = dh
+        return h.send_json(dict(got, ok=True))
     if what == "add":
-        return h.send_json(dict(wordstore.add_word(code, gloss, str(body.get("text") or "")), ok=True))
+        got = wordstore.add_word(code, gloss, str(body.get("text") or ""))
+        # "IN THE DICTIONARY" ONE PRESS AWAY (a0.8.5, the meanings brief H): which found words the pack keeps entries
+        # for -- the page folds the block under those only (a pack built before a0.8.5 keeps none)
+        keys = [f.get("key") for f in got.get("found") or [] if f.get("key") and not f.get("unknown")]
+        if keys:
+            c = wordstore._open_pack(code, gloss)
+            if c is not None:
+                try:
+                    has = {k for k in keys if wordgen.entries(c, k)["entries"]}
+                finally:
+                    c.close()
+                for f in got["found"]:
+                    f["entries"] = f.get("key") in has
+        return h.send_json(dict(got, ok=True))
     if what == "add-confirm":
         return h.send_json(dict(wordstore.add_confirm(code, gloss, str(body.get("word") or ""),
                                                       str(body.get("meaning") or ""),
