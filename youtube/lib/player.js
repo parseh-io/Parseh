@@ -1303,6 +1303,23 @@
     if (defsTranslated()) defsRead(box, '.ddef', settleCloud);
   }
 
+  // the entries of several words standing around a phrase's words (`compounds`, lookup.around), each once, written
+  // as the sentence writes them: "rufe … an" where the pieces stand apart
+  function cpdKey(x) { return x.entry != null ? 'e' + x.entry : 'h' + x.headword; }
+  function cloudCompounds(words) {
+    var out = [], seen = {};
+    (words || []).forEach(function (w) {
+      (w.compounds || []).forEach(function (c) {
+        if (!c.hit || seen[cpdKey(c.hit)]) return;
+        seen[cpdKey(c.hit)] = true;
+        var ws = c.words || [], ps = c.pieces || [], written = ws[0] || c.head;
+        for (var k = 1; k < ws.length; k++)
+          written += (ps[k] && ps[k - 1] && ps[k][0] > ps[k - 1][0] + ps[k - 1][1] + 1 ? ' … ' : ' ') + ws[k];
+        out.push({ key: cpdKey(c.hit), hit: c.hit, written: written });
+      });
+    });
+    return out;
+  }
   function dictFill(box, j, ch, sg) {
     // Each of the three draws only if it has something to draw: a reader with
     // a corpus and no dictionary gets the sentences and no empty heading.
@@ -1320,7 +1337,21 @@
       // the line (`i`): it goes under that word, and nothing is filtered here
       var line = lineOf(ch), pairs = null;
       if (line) { try { pairs = ParsehWordline.parse(line); } catch (_) {} }
-      words.forEach(function (w) {
+      // THE COMPOUND A WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe … an): each entry of
+      // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not say
+      // the compound again (as the book's cloud and the gloss sidebar)
+      var cps = cloudCompounds(words), shown = {};
+      cps.forEach(function (c) {
+        shown[c.key] = true;
+        h += dictLine({ word: c.written, hits: [c.hit], tried: [] }, null).replace('<div class="dw">', '<div class="dw dcpd">');
+      });
+      if (cps.length) h += '<div class="dalone">each word alone</div>';
+      words.forEach(function (w0) {
+        var w = w0;
+        if (cps.length) {
+          w = Object.assign({}, w0, { hits: (w0.hits || []).filter(function (x) { return !shown[cpdKey(x)]; }) });
+          if (w0.hits && w0.hits.length && !w.hits.length) return;   // a word that was only the compound
+        }
         h += dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null);
       });
       // the definitions off, their switch never touched: the one moment to

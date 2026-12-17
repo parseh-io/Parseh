@@ -350,6 +350,10 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .dict>*+.dmt,#cloud .dict>*+.dpairs{margin-top:6px;padding-top:10px;
   border-top:2px solid var(--faint)}
 #cloud .dict .dw{margin:0 0 5px}
+/* a0.8.5: the compound a word stands in comes first, its words lit by a rule; the words alone after a label */
+#cloud .dict .dw.dcpd,.m-dsheet .dw.dcpd{border-inline-start:3px solid var(--accent,var(--dim));padding-inline-start:7px}
+#cloud .dict .dalone,.m-dsheet .dalone{font-size:11px;letter-spacing:.07em;font-weight:600;text-transform:uppercase;
+  color:var(--dim);margin:8px 0 4px}
 #cloud .dict .dwd{font-family:var(--tl-font,serif);direction:var(--tl-dir,ltr);
   font-size:calc(var(--yt-gl,12.5px) + 2px);color:var(--ink);unicode-bidi:isolate}
 /* the reading a word of the chunk's word line carries, beside the word */
