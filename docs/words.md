@@ -1736,7 +1736,7 @@ spans), `lib/wordpack.py` where it does it. Every number is one named constant i
   `GlossIndex.tokens` likewise; a side whose words cannot be found for at least half its tokens is left to the
   statistical aligner. The model's links replace the statistical ones (the owner's default 6), so a pair without
   English is aligned directly; the statistical aligner is still trained and answers for every pair the model did not
-  align. In `per_word` the model aligns a word's first `MODEL_LINKS_PER_WORD` (12) sentences of its pool, asked in
+  align. In `per_word` the model aligns a word's first `MODEL_LINKS_PER_WORD` (8) sentences of its pool, asked in
   one call (`model_prefetch`; `model_ids` names them for `aligned_for`); the rest of the pool and a rare word's wider
   sample are aligned by the statistical aligner (by the model only in a pack that has none). Every kept sentence is
   asked again in `compounds_pass`, in batches of 256. Asking for the whole pool took fa-en 4,680 s of an 85-minute

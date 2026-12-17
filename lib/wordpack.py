@@ -4539,9 +4539,10 @@ class _Builder:
             self.model_aligned += 1
         return keys, dt, {(i, j) for i, j, _s in got or () if i < len(keys) and j < len(dt)}
 
-    def model_prefetch(self, sents):
+    def model_prefetch(self, sents, w=None):
         """D, in one call: the links of a word's sentences, asked of the model together (each as aligned_for will
-        ask it), kept in link_cache."""
+        ask it, and for a word that is a piece of a compound the sentence holds, its words one by one too), kept in
+        link_cache."""
         if self.scoring is None:
             return
         items, hs = [], []
@@ -4559,12 +4560,19 @@ class _Builder:
             req = self.model_request(toks, dst, finds, True, src)
             if req is None:
                 continue
-            item = req[0]
-            h = self.wm.link_hash(item["a"], item["b"], item["a_spans"], item["b_spans"])
-            if h in self.link_cache or h in hs:
-                continue
-            items.append(item)
-            hs.append(h)
+            reqs = [req]
+            if w is not None and finds and w.key not in req[1]:
+                # aligned_for asks again with the words one by one (a piece of a compound)
+                reqs.append(self.model_request(toks, dst, [], True, src))
+            for got in reqs:
+                if got is None:
+                    continue
+                item = got[0]
+                h = self.wm.link_hash(item["a"], item["b"], item["a_spans"], item["b_spans"])
+                if h in self.link_cache or h in hs:
+                    continue
+                items.append(item)
+                hs.append(h)
         if items:
             got = self.scoring.links(self.corpus.path_for(self.L.key, self.G.code), items)
             for h, ls in zip(hs, got):
@@ -5915,7 +5923,7 @@ class _Builder:
             if self.scoring is not None:
                 first = cands[:self.wm.MODEL_LINKS_PER_WORD]
                 self.model_ids = {id(s) for s in first}
-                self.model_prefetch(first)
+                self.model_prefetch(first, w)
             for s in cands:
                 a = self.aligned_for(s, w)
                 if a is not None:
@@ -5927,7 +5935,7 @@ class _Builder:
                 if self.model is None and self.scoring is not None:
                     # no statistical aligner in this pack: the model aligns the sample too
                     self.model_ids |= {id(s) for s in more}
-                    self.model_prefetch(more)
+                    self.model_prefetch(more, w)
                 for s in more:
                     a = self.aligned_for(s, w)
                     if a is not None:
