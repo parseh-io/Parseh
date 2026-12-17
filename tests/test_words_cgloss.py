@@ -283,5 +283,24 @@ class German(Tree):
         self.assertEqual(lookup.around("de", s, s.index("dich")), [])
 
 
+class Japanese(Tree):
+    """H: an unspaced language has no compound table; where the page's cutter splits what the dictionary holds as one
+    entry (電話 / を / かけ / た, 電話をかける), the dictionary's own segment around the tapped word is the entry."""
+
+    def test_denwa_wo_kakeru(self):
+        make_dict(lookup.path_for("ja"), [
+            (1, "電話", "noun", "telephone", []), (2, "電話をかける", "verb", "to telephone", ["電話をかけた"]),
+            (3, "かける", "verb", "to hang\nto call", ["かけた"]), (4, "彼", "pron", "he", []),
+            (5, "を", "particle", "(marks the object)", []), (6, "は", "particle", "(marks the topic)", [])])
+        s = "彼は電話をかけた。"
+        for w in ("電話", "かけ", "を"):
+            self.assertEqual([(x["head"], x["pieces"]) for x in lookup.around("ja", s, s.index(w), len(w))],
+                             [("電話をかける", [[2, 6]])], w)
+        self.assertEqual(lookup.around("ja", s, 0, 1), [])
+        d = wordspage.look_word("ja", "en", "電話", sentence=s, at=2)
+        self.assertEqual([e["head"] for e in d["entries"]], ["電話をかける"], d)
+        self.assertEqual([e["head"] for e in d["alone"]], ["電話"], d)
+
+
 if __name__ == "__main__":
     unittest.main()

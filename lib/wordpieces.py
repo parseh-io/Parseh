@@ -32,10 +32,25 @@ def _side(s, at, ln, own):
             return None
     word = src[at:at + ln]
     end = s["at"] + s["len"]
+    # EVERY PIECE OF THE WORD ASKED IS LEFT OUT OF THE COUNT (a0.8.5), as the page leaves it out: a blank has no text,
+    # and a word in colour is not a word of the sentence there.  Counted with it, «etti» of «içine … etti» (the
+    # card's own second piece, a blank) made dans etmek's «etti» the second one after the gap, and the page, which
+    # sees one, found none
+    gone = sorted([tuple(p) for p in own or ()])
+
+    def seen(lo, hi):
+        out, k = [], lo
+        for a, n in gone:
+            if a + n <= k or a >= hi:
+                continue
+            out.append(src[k:max(k, a)])
+            k = max(k, a + n)
+        out.append(src[k:hi])
+        return "".join(out)
     if at + ln <= s["at"]:
-        return "before", src[:at].count(word)
+        return "before", seen(0, at).count(word)
     if at >= end:
-        return "after", src[end:at].count(word)
+        return "after", seen(end, at).count(word)
     return None
 
 

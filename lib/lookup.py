@@ -2095,15 +2095,19 @@ def around(code, sentence, at, length=0):
 
     -> [{"head", "pos", "hit": the dictionary's hit (_hit), "pieces": [[at, len], ...] the run's words in the
          sentence, "words": [their text]}], the longest run first, one per entry; [] for a language with no
-    dictionary, an unspaced one (its cutter gives a word whole: look_up's own segmenting joins it), no sentence, or
-    no written word at that place."""
+    dictionary, no sentence, or no written word at that place.
+
+    AN UNSPACED LANGUAGE (Japanese, Chinese) has no written words to run: the page's cutter (Intl.Segmenter) gives
+    電話 / を / かけ / た where the dictionary holds 電話をかける as one entry.  There the dictionary's own segmenting
+    of the sentence (look_up) is read, and the segment that covers the tapped word, where it is longer than it, is the
+    entry standing there."""
     c = _conn(code)
     if c is None or not sentence:
         return []
     L = languages.get_or_default(code)
-    if not L.spaced:
-        return []
     sentence = unicodedata.normalize("NFC", sentence)
+    if not L.spaced:
+        return _around_unspaced(code, sentence, at, length)
     spans = _spans(sentence, L)
     me = next((i for i, (_w, a, n) in enumerate(spans) if a <= at < a + max(n, 1)), None)
     if me is None:
@@ -2180,6 +2184,23 @@ def entry_of(code, headword):
             h.pop("_tier", None)
             return h
     return None
+
+
+def _around_unspaced(code, sentence, at, length):
+    res = look_up(code, sentence) or {}
+    out, start = [], 0
+    for w in res.get("words") or ():
+        word = w.get("word") or ""
+        k = sentence.find(word, start) if word else -1
+        if k < 0:
+            continue
+        start = k + len(word)
+        if not (k <= at < k + len(word)) or len(word) <= max(length, 1) or not w.get("hits"):
+            continue
+        for h in w["hits"][:MAX_HITS]:
+            out.append({"head": h["headword"], "pos": h.get("pos") or "", "hit": h, "pieces": [[k, len(word)]],
+                        "words": [word]})
+    return out
 
 
 def in_sentence(code, hits, sentence, word=""):
