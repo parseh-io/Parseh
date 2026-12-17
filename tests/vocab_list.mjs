@@ -560,7 +560,7 @@ await scene('f) a video with no vocabulary line, and a sound', async () => {
       const n = document.querySelector('.vocab-wrap .vocab-none');
       const r = n.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 10));
       return {text: n.textContent, drawn: !!x && n.contains(x), rows: document.querySelectorAll('.vocab-wrap .vr').length,
-              tools: ['.vocab-order', '.vocab-find', '.lp-tools .lp-row'].filter(s => vis(document.querySelector('.vocab-wrap ' + s))),
+              tools: ['.vocab-scope', '.vocab-order', '.vocab-find', '.lp-tools .lp-row'].filter(s => vis(document.querySelector('.vocab-wrap ' + s))),
               status: document.querySelector('.vocab-wrap .lp-status').textContent};
     });
     assert(NONE.test(said.text) && /gloss with an LLM/.test(said.text) && /✎ edit/.test(said.text) && said.drawn,
