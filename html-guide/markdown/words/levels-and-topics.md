@@ -83,9 +83,14 @@ sentences otherwise, and after all of them. A Wiktionary example is held
 to its word's level the same way: one with more harder words than a
 sentence of that level may hold comes last.
 
-**New words come in a useful order.** Inside a level, the door first
-teaches the word that makes the most sentences readable, given what you
-know.
+**New words come at random, the commoner ones more often.** Inside the
+first level you have not finished, the door draws the next new word: the
+commonest word waiting is about twice as likely as the twentieth, and every
+word of the level can come. Once in every ten new words it is a compound
+of the level, drawn the same way. Reviews due come in a random order;
+a learning step due comes first. Asked again before you answer, the door
+names the same word on every device. A set of your own is studied in the
+order you put it in, and a word you added yourself comes first.
 
 **A word keeps the level it was first shown at.** Another device counts on
 its own sentences and could rank the word a little differently; the level

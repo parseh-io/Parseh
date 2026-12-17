@@ -15,12 +15,19 @@ in the sheet, over them.
 
 ## The six sources, and how far to trust each {#the-five-sources-and-how-far-to-trust-each}
 
-The door takes each sentence from the most trusted source that has one for
-the word, even when a sentence lower down would be new to you: a word with
-a single sentence on Tatoeba is asked from that sentence each time. Among
-the sentences of that source, it takes another one each review where it
-can. **The sentences the door may use**, in the
-[settings](settings.md), can stop it higher up the list.
+Sentences from your own books and videos come first; the others follow,
+each a little less often. The door puts a word's sentences in one list —
+the ones not shown in your last few answers first, then, among them, your
+own books and videos, then Tatoeba and the other collections a person
+translated, Wiktionary, translations through a third language, sentences
+with no translation — and draws one, the first most often, the second
+somewhat less, and so on: every sentence the word has can come, and the
+same one does not come twice running where the word has another. Asked
+again before you answer, the same word gives the same sentence, on every
+device. **The sentences the door may use**, in the
+[settings](settings.md), can stop the list short of the outside sources;
+your own books and videos are always used (you leave one out in **Your
+books and videos**).
 
 1. **A sentence and its translation on Tatoeba** — *both written by people
    on Tatoeba*. The sheet gives both sentence numbers, each a link to
