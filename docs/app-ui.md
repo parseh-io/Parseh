@@ -4224,3 +4224,17 @@ with the settings on the computer regarding the visualisation of level 4 on the 
   unregisters one), so `lib/offline.py`'s lists, which do name it for a browser on another device, are not asked
   for. The computer is unchanged: its readers keep their fourth level and their Nastaliq.
 
+## The vocabulary list's door (a0.8.5)
+
+The list (`lib/vocab.js`) was on every reader's and player's page in the app and nothing opened it: its row was in
+the ⚙ sheet's *Interface* group, which the app mode does not draw, and the header's door is not on the app's bar.
+The row *Vocabulary* is now FIRST IN THE SHEET'S FIRST THEME — *Levels & reading* in a reader, *Watching & reading*
+in a player — in the app and on a phone in a browser alike (a computer's gear has it there too). It opens the list
+as a sheet from the foot; a tap on a word takes the sheet down and lights the place; no cards (as on a phone). The
+list is read from what the page holds, so it opens in a book or a video the device holds with no computer to ask.
+
+**No door on the app's bar, on a tablet either.** The bar is the review's decision 1 (2026-11-27): ← · title · at
+most two page actions · ⚙, and the reader's two are ☰ and ✎. A third would undo that decision, so the door is the
+sheet's row in every form. Held by `tests/app_vocab_door.mjs`: phone, phone sideways, tablet, tablet sideways, split
+screen, light and dark, by a finger.
+

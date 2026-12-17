@@ -350,6 +350,10 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
 #cloud .dict>*+.dmt,#cloud .dict>*+.dpairs{margin-top:6px;padding-top:10px;
   border-top:2px solid var(--faint)}
 #cloud .dict .dw{margin:0 0 5px}
+/* a0.8.5: the compound a word stands in comes first, its words lit by a rule; the words alone after a label */
+#cloud .dict .dw.dcpd,.m-dsheet .dw.dcpd{border-inline-start:3px solid var(--accent,var(--dim));padding-inline-start:7px}
+#cloud .dict .dalone,.m-dsheet .dalone{font-size:11px;letter-spacing:.07em;font-weight:600;text-transform:uppercase;
+  color:var(--dim);margin:8px 0 4px}
 #cloud .dict .dwd{font-family:var(--tl-font,serif);direction:var(--tl-dir,ltr);
   font-size:calc(var(--yt-gl,12.5px) + 2px);color:var(--ink);unicode-bidi:isolate}
 /* the reading a word of the chunk's word line carries, beside the word */
@@ -505,11 +509,22 @@ header #lookupset:hover{color:var(--accent);border-color:var(--accent)}
 @media (max-width:1479px){
   header .later-btn .lb-word{display:none}
 }
-/* THE VOCABULARY LIST's door (lib/vocab.js) has no room in that header below 1480px either, where it would
-   send the header on to a second row: there it is the gear's row «Vocabulary» and the V key */
-@media (max-width:1479px){
-  header .vocab-btn{display:none}
+/* THE VOCABULARY LIST'S DOOR (lib/vocab.js) IS ON THE TITLE'S LINE wherever the title has a line of its own
+   (under 1760px, above): at the end of it, after the title and before the offline chip.  The row of buttons was
+   as full as a window of 1280px holds it, and the door, hidden there until a0.8.5, was found by nobody in a laptop's
+   window (the owner, 2026-12-16); the title's line has the whole width and the title gives way, cut short, as it
+   was made to.  It never adds a row: the title keeps half the line at the least, the rest is the door's.  Where
+   even that is too little (a zoom of 200 % in a window of 1024px) the door is its glyph alone, its label and its
+   tooltip saying the rest, as «⚑ later» is.  The gear's first theme has its row and the V key opens it as well */
+@media (max-width:1759px){
+  html:not([data-mode=mobile]) header .vocab-btn{order:90;padding-block:2px;min-height:30px}
+  html:not([data-mode=mobile]) header:has(.vocab-btn) .ttl{flex:1 1 50%;min-width:50%}
 }
+/* the door's glyph, ≣ (player.js, vocabFit), is drawn only where the line has no room for the word */
+header .vocab-btn .vb-glyph{display:none;color:var(--accent);font-size:15px;line-height:1}
+header.vd-short .vocab-btn .vb-glyph{display:inline}
+header.vd-short .vocab-btn .vb-word{display:none}
+html:not([data-mode=mobile]) header.vd-norf #reflow{display:none}
 
 /* ---------------- the reader's own mark: the four colours ----------------
    The same four names as the books (\Cred and friends in the .tex, hl-red
@@ -1303,12 +1318,13 @@ body.synced .seg.on-air .rows,body.synced .seg.near .rows,body.synced .seg:hover
   color:var(--ink);margin-inline-end:.35em}
 .seg .rows.flow .fvoc bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--yt-gl,12.5px) + 1px);font-style:normal}
 
-/* THE BAR'S «move text» is the review-later door's case again, and a harder one: the header is as full as a
-   window of 1280px holds it, and the button, even as a glyph, sent it on to a second row (every line of the
-   transcript a row lower).  So it is drawn only where there is room; below that the mode is the ⚙ panel's row
-   «Move text between lines» and the M key, which are the same act. */
-@media (max-width:1479px){
-  header #reflow{display:none}
+/* THE BAR'S «move text» was the review-later door's case again, and a harder one: the row of buttons is as full as
+   a window of 1280px holds it, and the button, even as a glyph, sent it on to a second row.  It was hidden under
+   1480px until a0.8.5, which gives it the Vocabulary door's place: the end of the title's line, where the title
+   has a line of its own (under 1760px), after the door.  The ⚙ panel's row «Move text between lines» and the M
+   key are the same act. */
+@media (max-width:1759px){
+  html:not([data-mode=mobile]) header #reflow{order:90;padding-block:2px;min-height:30px}
 }
 /* ---------------- moving text between lines (the bar's "move text") ----------------
    The words of a line become things to click, a line that stops in the middle of a sentence is marked, and

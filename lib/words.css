@@ -191,6 +191,9 @@ html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
 .wd-colls legend{padding:0 4px;font-size:.92em}
 .wd-coll{display:block;padding:5px 0;line-height:1.35;overflow-wrap:anywhere}
 .wd-coll input{margin-inline-end:6px}
+/* a0.8.5: a reason that carries a file's digest ("its SHA-256 is …") breaks, never widening the page on a phone */
+[data-corpus-collections]{overflow-wrap:anywhere}
+.wd-coll .wd-tag{font-size:12px;color:var(--accent,#be3455)}   /* a0.8.5: a collection new since the sentences, or fetched by an older Parseh */
 
 /* ---------------------------------------------------------------- the study page (the a0.8.0 review, lane U1) */
 /* NOTHING LIES ON A BUTTON (words.js say, liftAbove): the toast stands above the answer bar, or is the open
@@ -252,9 +255,19 @@ html[data-mode=mobile] body[data-page=words-study] .dk-study-page{padding-bottom
     max-width:none;margin:0;padding-inline:16px calc(var(--rail,196px) + 16px)}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar{grid-template-rows:none;align-content:end}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-origin{grid-row:1;grid-column:1}
-  /* its cell is half a 196 px column: the words wrap onto two lines rather than run out of it */
+  /* its cell is half a 196 px column: "+ Add" on one line there (a0.8.5, the UI review H4; its name stays "Add a
+     word"), where "+ Add a word" broke onto two */
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar [data-wd-add]{grid-row:1;grid-column:2;
-    white-space:normal;line-height:1.15;padding-inline:6px;text-align:center}
+    white-space:nowrap;line-height:1.15;padding-inline:6px;text-align:center;justify-content:center}
+  html[data-mode=mobile] body[data-page=words-study] .dk-answerbar [data-wd-add] .wd-bar-more{display:none}
+  /* THE VERDICT BESIDE THE EXERCISE (a0.8.5, the UI review H4): held sideways the screen is 390 px tall and the
+     exercise taller, so "Not quite. The answer: banca" under the card pushed the sentence out of sight.  It stands at
+     the top of the column instead, always in view, while the page keeps the sentence in view (words.js verdictInView) */
+  html[data-mode=mobile] body[data-page=words-study] .dk-study-page:has(#study-actions:not([hidden])) #study-result:not([hidden]){
+    position:fixed;z-index:60;right:12px;width:calc(var(--rail,196px) - 24px);box-sizing:border-box;margin:0;
+    top:calc(12px + max(env(safe-area-inset-top,0px),var(--app-inset-top,0px)));max-height:28vh;overflow:auto;
+    font-size:1rem;line-height:1.3}
+  html[data-mode=mobile] body[data-page=words-study] .dk-study-page:has(#study-actions:not([hidden])) #study-result .wd-answer{display:block;margin:.2em 0 0}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is(#btn-hint,#btn-override){grid-row:2;grid-column:1 / -1}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar #btn-skip{grid-row:3;grid-column:1 / -1}
   html[data-mode=mobile] body[data-page=words-study] .dk-answerbar :is([data-rating=again],[data-rating=hard]){grid-row:4}
@@ -285,7 +298,8 @@ body[data-page=words-study] .wd-answer{display:block;margin-top:.2em;font-weight
 body[data-page=words-study] #study-stage .fa:hover{background:none}
 body[data-page=words-study] .wd-w{cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
 body[data-page=words-study] .wd-w:hover,body[data-page=words-study] [data-wd-asked-open]:hover{background:color-mix(in srgb,var(--accentlt,#d77) 18%,transparent)}
-body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true]{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
+body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true],
+body[data-page=words-study] .wd-w.wd-cpd-on{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
 body[data-page=words-study] .wd-w:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
 body[data-page=words-study] [data-wd-asked-open]{cursor:pointer}
 /* a picture card's words, once answered (a0.8.4): each opens, with the focus ring of a sentence's word; the options and
@@ -301,6 +315,11 @@ body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-st
 .wd-cloud-sound,.wd-cloud-pos{color:var(--graytx,#666)}
 .wd-cloud-means{margin:2px 0 6px;padding-inline-start:1.4em}
 .wd-cloud-from{font-size:.85em}
+/* a0.8.5: the compound first, then the word alone (or a compound the pack refused here), smaller, under a label */
+.wd-cloud-alone{border-top:1px solid var(--rulec,#ddd);margin-top:4px;padding-top:6px;font-size:.88em}
+.wd-cloud-alone .wd-cloud-word{font-size:1.05em}
+.wd-cloud-label{color:var(--graytx,#666);font-size:.9em;margin:0 0 2px}
+.wd-cloud-alone .wd-cloud-entry+.wd-cloud-entry{margin-top:2px}
 .wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
 html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:44px}
 html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}
@@ -398,3 +417,73 @@ body[data-page=words-study] .ex-option.selected.answer-correct::before{color:var
 body[data-page=words-study] .ex-typed[data-wd-pic]:hover,body[data-page=words-study] .ex-typed[data-wd-pic][aria-expanded=true]{background:none}
 body[data-page=words-study] .ex-typed[data-wd-pic]:hover input{box-shadow:0 0 0 3px color-mix(in srgb,var(--accentlt,#d77) 18%,transparent)}
 body[data-page=words-study] .ex-typed[data-wd-pic][aria-expanded=true] input{box-shadow:0 0 0 3px color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
+
+/* ================================================================ a0.8.5, the UI review of the Words pages */
+/* F1: a word in a heading keeps its own case (Turkish i and İ, German ß; the word page's heading is the word itself),
+   and a phone's heading is small enough for one line, or two short ones */
+.wd-main h1.idx .wd-head-word{text-transform:none;letter-spacing:.02em}
+@media (max-width:640px){.wd-main h1.idx{font-size:13px;letter-spacing:.06em;line-height:1.35}}
+/* F2: the way back, drawn as the study page's "← Italian" */
+.wd-back-line{margin:0 0 4px}
+.wd-main a.wd-back{display:inline-flex;align-items:center;min-height:36px;color:var(--dim,#6b5f65);text-decoration:none;font-size:14px}
+.wd-main a.wd-back:hover,.wd-main a.wd-back:focus{color:var(--accent,#be3455);text-decoration:underline}
+html[data-mode=mobile] .wd-main a.wd-back,html[data-app] .wd-main a.wd-back{min-height:48px}
+/* E1, E2: Forget this word alone at the foot; the typing choice's button on its own line under its sentence */
+.wd-foot-danger{margin-top:28px;padding-top:12px;border-top:1px solid var(--rule,#e3d9dd)}
+.wd-form1 .wd-form1-say{margin:0 0 6px}
+.wd-form1 .wd-row{margin:0}
+/* D5: the danger style on the pair's page too (lib/wordlist.css has it for Your words) */
+.wd-btn.wl-danger{color:var(--danger,#a32a3c);border-color:var(--danger,#a32a3c);background:transparent}
+.wd-fold-offer{font-weight:400;font-size:.9em;color:var(--dim,#6b5f65);text-transform:none;letter-spacing:0}
+/* A2: a long topic's name (a set of your own: "Colours and shapes for the weekend trip…") never widens the page */
+.wd-range .wd-lv-topic{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.wd-range .wd-lv-topic select{min-width:0;max-width:100%;flex:1 1 auto;text-overflow:ellipsis}
+.wd-main select{max-width:100%}
+/* WebKit counts a select's own contents (its longest option) into the page's width, though the box fits: clipped
+   inside its box, the 320 px door is 320 px wide again */
+.wd-main select{overflow:hidden}
+/* H3: above about 600 px the docked sheet is at most 560 px and centred, as the computer's dialog is */
+@media (min-width:601px){
+  html[data-mode=mobile] .wd-sheet{max-width:560px;border-radius:14px 14px 0 0}
+  html[data-mode=mobile] .wd-sheet-back{justify-content:center}
+}
+/* H6: a tablet held upright keeps the reading width (the computer's 760 px), not the phone's whole width */
+html[data-app] body[data-page=words-list] .wd-main,html[data-mode=mobile] body[data-page=words-list] .wd-main{max-width:760px}
+/* G1: after a wrong choice the right word is in the blank, marked right; the chosen one back in the bank, marked
+   wrong; "Not quite. The answer: banca" on one line under the card */
+body[data-page=words-study] .ex-blank.wd-blank-right{color:var(--ok,#2e7d4f);border-color:var(--ok,#2e7d4f);font-weight:600}
+body[data-page=words-study] .ex-item.wd-item-wrong{text-decoration:line-through;color:var(--danger,#a32a3c);border-color:var(--danger,#a32a3c)}
+body[data-page=words-study] .ex-item.wd-item-right{color:var(--ok,#2e7d4f);border-color:var(--ok,#2e7d4f);font-weight:600}
+body[data-page=words-study] .dk-result .wd-answer{display:inline-block;margin:0 0 0 .3em;vertical-align:baseline}
+/* G2: one type for every control of the study page (the copy buttons were the sheet's serif) */
+body[data-page=words-study] :is(.btn,[data-wd-copy]){font-family:var(--sans,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif)}
+/* G3: a control's line, or a note under one, is never justified (the sheet justifies its paragraphs) */
+body[data-page=words-study] .sheet.justify :is([data-wd-live-none],.wd-dim,.wd-row,.wd-note,.wd-warn){text-align:start;hyphens:manual;-webkit-hyphens:manual}
+/* the label's second half ("+ Add| a word"): one run of text with the first, never a flex item of its own (it wrapped
+   alone in the bar's cell on a tablet upright); hidden where the label is short */
+.wd-bar-more{display:contents}
+/* A3: the study page's bar on one line from 320 px up, as tall as the other pages' bar: the hub's link keeps its
+   glyph, "+ Add a word" says "+ Add" (its name stays "Add a word"), the way back is cut short with an ellipsis */
+@media (max-width:520px){
+  /* ◐ is a finger's 48 px here (app.css): the bar's own padding is what is trimmed, to the other pages' height */
+  body[data-page=words-study] .topbar{gap:.35rem;padding:.1rem .5rem;flex-wrap:nowrap}
+  body[data-page=words-study] .topbar .hublink{font-size:0;padding:.2rem;gap:0}
+  body[data-page=words-study] .topbar-actions{flex-wrap:nowrap;gap:.25rem;min-width:0}
+  body[data-page=words-study] .wd-bar-more{display:none}
+  body[data-page=words-study] .topbar .dk-back{min-width:0;max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+}
+
+/* CRAM… AND STUDY AGAIN (a0.8.5, docs/words.md "Study again and Cram"): a topic's row holds Study and Cram… together;
+   the cram's line under the bar; the word page's Study again line */
+.wd-racts{display:inline-flex;gap:6px;flex-wrap:wrap}
+.wd-cram-line{font-style:italic}
+.wd-again{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+html.wd-cramming [data-wd-add]{display:none}
+
+/* THE APP'S BAR NAMES THE PAGE (a0.8.5, the UI review H1; lib/appbar.js): Your words' and a word's heading said it
+   again in big letter-spaced capitals, and their "← Italian" was a second way back under the bar's ←: both go.  The
+   pair's heading stays as one small line, for what the bar does not say: the language in its own name. */
+html:is(.ab-wordlist,.ab-wordpage) .wd-main :is(h1.idx,.wd-back-line){display:none}
+html.ab-wordpair .wd-main h1.idx{font-size:14px;letter-spacing:normal;text-transform:none;font-weight:600;
+  color:var(--dim,#6b5f65);margin:4px 0 10px;line-height:1.4}
+html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}

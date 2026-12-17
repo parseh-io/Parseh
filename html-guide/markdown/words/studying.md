@@ -12,8 +12,11 @@ word comes back.
 
 1. **The words you added by hand**, first in the next session after you
    added them, before anything else ([Adding a word](adding-a-word.md)).
-2. **The reviews due today**, and the words you are still learning.
-3. **New words**, from the level or the topic you chose, or from the
+2. **The words you asked to study again**, ahead of every other word due,
+   even when the day's reviews are used up
+   ([Study again](your-words.md#study-again)).
+3. **The reviews due today**, and the words you are still learning.
+4. **New words**, from the level or the topic you chose, or from the
    commonest words you have not met.
 
 Each day has a limit: 20 new words and 200 reviews, unless you change them
@@ -38,11 +41,15 @@ words, lists them; **New set…** makes one.
   Colours". In your other sessions it is an ordinary word.
 - **Studying a set.** **Study** beside the set, or the set on the Topics
   card and in **Study these**. Its new words come in the order you put them
-  in; the day's limits hold.
-- **Taking out, renaming, deleting.** **Remove from this set** on the word's
-  page; **Rename…** and **Delete…** beside the set. Deleting a set takes away
-  the grouping only: every word stays as you learned it. With another device,
-  you choose to delete it on every device or on this device only.
+  in; the day's limits hold. The set's name opens its words in Your words.
+  **Cram…** beside it goes over its words without changing when any comes
+  back ([Cram](levels-and-topics.md#cram)).
+- **Taking out, renaming, deleting.** **Remove** beside the set on the word's
+  page; **More…** beside the set holds **Rename…** and **Delete…**. Deleting a
+  set takes away the grouping only: every word stays as you learned it. With
+  another device, you choose to delete it on every device or on this device
+  only; a set already deleted on another device leaves the page with a line
+  that says so.
 
 ## The kinds of exercise
 
@@ -153,8 +160,26 @@ a hint or a mistake.
 **A word of several pieces is one word wherever it stands**: a Persian
 compound verb (*سفارش دادم*), a German separable verb, an English phrasal
 verb. When the sentence marks it for its meaning, every piece is marked
-and the meaning is the one this sentence gives it, and after the answer a
-tap on any piece opens the whole word.
+and the meaning is the one this sentence gives it.
+
+**A tap on a piece opens the whole word first, then the word alone.** In
+*من سه ساعت پیش با شما تماس گرفتم* ("I called you three hours ago") a tap
+on *تماس* or on *گرفتم* opens *تماس گرفتن*, "to call", with both words
+lit, and under it, smaller, **The word alone**: *تماس*, a call, or
+*گرفتن*, to take — what the compound means, and how it is built. It is the
+same before and after you answer, except for the word the exercise asks
+and, on a card whose options could name the compound, the compound itself:
+those open after the answer. A piece written in two (*فکر می کنم*) is
+marked on both. Where the practice pack has no note of the compound in that
+sentence — a sentence of your own, a compound the pack does not teach —
+the dictionary finds it from the words around the one you tapped. Where the
+pack's translation of that sentence does not carry the compound, the word
+alone comes first and the compound under it, **Also, with …**. A whole
+expression is never offered for one word when its other words are not in
+the sentence: *گرفتم* in this sentence is never *اندازه گرفتن*, to measure.
+**Add to my words…** adds the whole word.
+
+![A tap on گرفتم opens تماس گرفتن, “to call”, both words lit, and The word alone, گرفتن, under it](shots/words-compound-tap.png){width=60 align=center}
 
 Nothing opens that would give the answer away. Before you answer:
 

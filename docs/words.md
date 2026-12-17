@@ -175,7 +175,9 @@ already downloads:
 `meta` gains `solo` (sentences kept), `solo_native` (of them by a native speaker) and `solo_lengths`
 ("lo-hi"). `corpus.has_solo(code, gloss)` says whether the table exists; `corpus.format_of(code, gloss)` reads
 1, 2 or 3 from the file's tables. **A corpus of format 2 keeps working everywhere** and simply has none; the
-Words pair's page then offers *Get the sentences again* (below, *The pages*).
+Words pair's page then offers *Get the sentences again* (below, *The pages*). So does a corpus fetched before a
+collection was offered, and one with a collection fetched by older fetch rules (a0.8.5: *Sentences fetched before
+a collection, or by an older Parseh*, below).
 
 `plan()` says the extra size before the download: the user_languages file joins the download, and the
 kept size gains `solo` (`SOLO_MEASURED` for a measured pair, else `SOLO_PER_BYTE = 4.0` bytes for each byte
@@ -201,6 +203,15 @@ English learnt is where the size goes (Tatoeba's English is huge and little of i
 language); `SOLO_NEED` 12 would keep 276k for en-fa, 64 would keep 594k.
 
 ## The dictionary (`lib/getdict.py`, additive: no format raise)
+
+**`DICT_RULES`** (a0.8.5, 1): written to the dictionary's meta as `rules` at the build; one without it counts as 1.
+It is raised by hand when a change to what `getdict` WRITES cannot be applied when the dictionary is read
+(`lib/lookup.py`) or when a pack is built (`lib/wordpack.py`). `lookuppage.older(code)` then gives a reason, not a
+yes or no: `"index"` (no `form_entry_ix`: reads correctly, only more slowly), `"rules"` (built by lower rules: *Built
+by an older Parseh, which read Wiktionary differently: Rebuild to have this version's dictionary*), or `""`. The
+row's `older` stays true in both cases; `older_why` says which, and Reading help (computer and app) makes its
+**Rebuild** primary. A dictionary rebuilt makes the pack behind through the pack's `dict_built` stamp
+(`wordjobs._behind`, checked in `tests/test_older_downloads.py`).
 
 ```
 example(entry_id INTEGER, sense INTEGER /* 0-based line of entry.sense */, text TEXT, trans TEXT, ref TEXT)
@@ -1749,6 +1760,67 @@ spans), `lib/wordpack.py` where it does it. Every number is one named constant i
   `self.model_edges`; `self.scoring.score(corpus path, [(a, b)])` -> {`wordmodel.pair_hash(a, b)`: score} for any
   other pairs (kept in that corpus).
 
+### Sentences fetched before a collection, or by an older Parseh (a0.8.5, the new-collections brief)
+
+The owner's Persian–English sentences were fetched on 2026-12-07 with six collections; Mizan came in a0.8.4,
+and nothing said that his sentences held none of it.
+
+**A collection offered after the sentences were fetched** is *new*: `getcorpus.newly_offered(code, gloss, keys)`
+gives the collections offered now (`collections_for`) and ticked -- neither left out by the person nor unavailable
+here (`why` empty) -- whose key is in none of `keys`, the keys the recorded `outside` state names in any state and
+those the corpus holds (`coll`). One the state names "taken", "could not be had" or "left out by you" is never new.
+
+**Fetch numbers.** Each collection has one in `outside/collect.py` `FETCH_RULES`, Tatoeba's own part
+`getcorpus.TATOEBA_RULES`; all start at 1. **The rule:** a number is raised by hand when a change made ONLY AT
+THE FETCH alters what the corpus holds -- a new release or file pinned (a `RELEASE`, a `COMMIT`, a `FILE`'s size
+and digest, Mizan's checked list `KEEP_FILE`), or a fetcher that keeps different rows. A fix that can be applied
+when the pack is built is made there (`wordpack.mend_outside`, `RULE_GV_CUT`, `RULE_COVOST_RANK`: the a0.8.3
+fixes) and raises nothing. `tests/test_older_downloads.py` `PINNED` ties each collection's pins to its number: a
+pin changed without a raise fails, and says to raise it.
+
+**New meta keys** (written by `getcorpus.build`; the corpus's other keys are described above):
+
+- `tatoeba_rules`: Tatoeba's fetch number (a string); none counts as 1.
+- `outside` -> each collection's entry gains `rules` (an integer) where it was taken or could not be had; none
+  counts as 1 (`collect.rules_of`). So no corpus of before a0.8.5 is flagged the day this lands.
+
+`getcorpus.fetched_older(code, gloss, state, meta)` gives `[{key, name}]`: Tatoeba first where `tatoeba_rules` is
+lower, then each collection *taken* by a lower number; one left out (then or now in `<pair>.leave.json`), one that
+cannot be had here, one that failed and one no longer offered is never older. `getcorpus.outside_news(code,
+gloss)` reads both from the corpus on disk -> `{"new", "older"}`; Settings -> Reading help's row carries them
+(`lookuppage.held_sentences`), and the pair's page reads them through `wordspage.corpus_state`.
+
+**What the pages say.** The pair's collections note adds `[data-coll-new]` (*New since these sentences were
+fetched: Mizan (CC BY 4.0, about 266 102 translated sentences, 59 MB). Get the sentences again to add it…*) and
+`[data-coll-older]`, each with *Get the sentences again…*, whose sheet has the collection ticked. Reading help's
+row says the same in one line each (*Mizan is new since these were built: Rebuild adds it.*), its **Rebuild**
+primary. A refetch takes every collection ticked, as always, and the old file stays until the new one is whole;
+`wordspage.rebuild_after_corpus` then builds a pack that is here again (one fetched from another computer too).
+
+**Settings -> Reading help credits every source and offers the choice.** `notices.collection_credits()` is each
+collection's name, licence, the licences page's sentence and the citation it asks for (Mizan's, the treebanks');
+`notices.outside_collections()` (the licences page, `#outside`) and `notices.sentence_credits(code, gloss)` (the
+rows: Tatoeba first, then what the recorded state took, or for a pair not yet got what its kept choice ticks) both
+read it. The view's `corpus_credits` carries one per sentences row, on the computer and in the app. The row's facts
+count the parts: `meta.pairs` is Tatoeba's direct pairs alone, so `held_sentences` adds each collection taken
+(`total`, `parts`). **Get** and **Rebuild** always ask the plan and show the choice (the computer in the row, the
+app in a sheet): Tatoeba always taken, each collection with its tick, licence, size, sentences, where it comes
+from and "read by the Words door only", a new or older one marked, the download following the ticks. The get
+posts `leave`, which the server keeps (`serve.py` `_reading` "get", `getcorpus.leave_out`): one choice per pair,
+the pair page's.
+
+**A device is offered no collection** (E4, driven 2026-12-17: before, a device's plan for English–Italian ticked
+the stories, Global Voices and Common Voice, 212 MB against Tatoeba's 54 MB). Nothing on a device reads them --
+only `wordpack.build` reads `xpair` and the outside `solo` rows, and a device builds no pack. `getcorpus.on_device()`
+(`syncpacks.is_device`, the app mode) makes `collections_for` and the build take none, and `plan()` says why in
+`collections_note`, which the app's sheet shows. Sentences already on a device keep working; nothing removes
+their collections, and a **Rebuild** there fetches Tatoeba's alone.
+
+**Not built:** fetching only the new or older collection into the existing file. It would be cheap for a
+translated collection (`_outside_pairs` reads `done`, `texts` and `wkeys`, which a second pass would have to
+rebuild from the file: one read of `pair`, `pivot` and `xpair`), less so for one with no translation, whose
+`SOLO_NEED` counts depend on every sentence before it.
+
 ## Units and keys
 
 The unit of a word is its folded headword: `cane`. After a split by translation it is the headword, a bar
@@ -2674,10 +2746,44 @@ sentence" below.
   translation carries, as the alignment chooses it; where no sense names the aligned words, those words as the
   translation writes them. A harder word whose sentence gives it no meaning takes no help there (and a pair kept only
   for that help is not kept, as before).
-- **On the page** (lane 2, the pages): every piece of a help that is a compound is marked; after the answer a tap on
-  any piece of a compound in the sentence (a `compound` row) opens the compound's entry, its pieces marked, as on its
-  own card (`/words/api/look` with the compound's `key`); before the answer a piece of the card's own compound is
-  the word asked, as now.
+- **On the page** (a0.8.5, `TODOs/PROMPT-a0.8.5-words-compound-gloss.md`): **a word tapped in a sentence opens the
+  compound it stands in, first, and then the word alone**, before the answer as after it, on a computer, a phone and
+  in the app.
+  - The study page is sent the sentence's compounds (`compounds`, `lib/wordpieces.py`: each piece as written, its side
+    of the word asked, which occurrence there, every piece of the word asked left out of the count) and `compounds_read`
+    (the pack looked at this sentence: one of its own, in a pack with the table). `wordspage.exercise_view` passes a
+    fixed list of an exercise's fields (`PAGE_FIELDS`), and every other is named with the reason it is kept back
+    (`KEPT_BACK`); a test fails on a field in neither (a0.8.4's `compounds` never reached a page).
+  - Every piece is marked, however it is written: a piece the page draws as several word controls (می کنم: «می»
+    and «کنم») is marked on each, a piece with the non-joiner (می‌کنم) or punctuation beside it (گرفتم.) on its one
+    control, the pieces apart (rufe … an), the same compound twice (each place its own group: a pack of a0.8.4 wrote
+    the second place at the first's offsets, which the page's server mends), two compounds in one sentence.
+  - The word asked stays closed until the answer ("This is the word the exercise asks: it opens after the answer."),
+    and so does every piece of its own compound. A compound the card's options could name (one of its meanings an
+    option of "Choose the meaning", the compound itself an option of the bank) opens after the answer only
+    (`before: false`).
+  - The cloud: the compound first, as its own entry (its headword, its sound where the dictionary has one, its part
+    of speech, its meanings as the pack teaches them), every piece lit; then **"The word alone"**, smaller (تماس:
+    call, contact; گرفتم: گرفتن, to take). "From the …" is said once; "Add to my words…" adds the compound.
+  - **A compound the pack has no row for** (a sentence of one's own, a book's, a compound that is no word of the
+    pack): `/words/api/look` is told the sentence and the tapped word's place, and asks the pack's rows first, then
+    the dictionary, through `lookup.around`: the tapped word with its neighbours, a run of two to four written
+    words looked up as one form (تماس گرفتم is a form of تماس گرفتن; فکر می کنم, the prefix joined, of فکر کردن),
+    and a verb whose pieces stand apart (rufe … an, a form of anrufen). Where the pack looked at the sentence and
+    refused the compound (a word of the pack, no row: the translation did not carry it), the word alone comes first
+    and the compound under it, "Also, with <the other words>: …". A device with no dictionary answers from its pack
+    alone, as before.
+  - **Never a compound that is not in the sentence**: an entry of several words reached through one word is offered
+    only where its other words stand in the sentence (`lookup.in_sentence`, `RULE_COMPOUND_IN_SENTENCE`, at reading
+    time: a conjugation cell that lost its first word made گرفتم a form of اندازه گرفتن, "to measure", in 39 of
+    the 927 two-word verbs of a Persian extract). With no sentence (the dictionary's own search box) nothing changes.
+  - **The readers** (a book's and a video's look-up, the gloss editor's sources sidebar, the door after the answer)
+    send their sentence to `serve.py _lookup_answer`, which reads the chunk in it (`lookup.in_context`): the same
+    rule, and each word carries `compounds`, the entries of several words standing around it. The sidebar shows them
+    first; the book's and the video's clouds do not draw them yet.
+  - **Unspaced languages** (Japanese, Chinese) have no compound table: the page's cutter gives 勉強する whole, and
+    `lookup.around` asks the dictionary's own segmenting of the sentence for the entry that covers the tapped word and
+    is longer than it (電話 in 電話をかけた opens 電話をかける). The readers' `compounds` are for spaced languages only.
 
 ### A pair without English: English's material (a0.8.4, rules 4; the brief's A, the owner's rule of 2026-12-13)
 
@@ -3301,8 +3407,9 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
   `kind: "set"`, said "in Colours, not studied yet" and, for when it comes back, "with the set"; counted as such (`counts.set`).
   `?topic=set:<id>` lists a set's words only (the pair's page's **See its words** opens the list so); the Topic
   filter names a set "Colours (your set)". A row's **Add to a set…** on a computer; on a phone, on the word's page.
-- **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set with its counts and
-  **Study**, **See its words**, **Rename…**, **Delete…**, and **New set…**.
+- **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set by its name, which is
+  the link to its words, with its counts, **Study**, **Cram…** and **More…** (a sheet with **Rename…** and
+  **Delete…**; a0.8.5, the UI review D4), and **New set…**.
 - **A word's page.** "Your sets": the sets the word is in, each with **Remove from this set**, and **Add to a set…**
   (a sheet with the sets and "New set…"). Taking out a typed word that waited only in that set and was never
   answered deletes its schedule too: nothing of it was learned.
@@ -3312,8 +3419,82 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
 - **The doors** (`lib/wordlist.py`): `GET /words/api/sets` (`?key` also the sets that word is in, `?id` the set's
   words), `GET /words/api/set-plan?id`, `POST set-make {name}`, `set-rename {id, name}`, `set-delete {id, where}`,
   `set-put {id, word, meaning?, sentence?, own?}`, `set-remove {id, key}`. `GET /words/api/mine` carries `sets`.
+- **A set already deleted** (a0.8.5): `set-plan` and `set-delete` for a set this install no longer has -- a sync took
+  it away while a page still showed it -- answer `{ok: true, gone: true, said}`, the shape of the books' and videos'
+  doors, not a 400; the page lets the set go and says `said` as news, not as an error.
 - **Tests.** `tests/test_words_sets.py` (the store), `tests/test_sync_words_sets.py` (two installs),
   `tests/words_sets.mjs` (the pages, a computer and a phone).
+
+## Study again and Cram (a0.8.5)
+
+The owner asked to "bump up" a word in the priority of the words asked, "somewhat resetting its learning
+progression without removing it", and for a "cram" on topics, his own sets included, that "ignores the learning
+level", asks on each click whether to draw only from the words met or from any of the topic, and "does not
+contribute to the learning progression" (brief `TODOs/PROMPT-a0.8.5-words-bump-and-cram.md`). As built:
+`lib/wordstore.py` (the store), `lib/wordspage.py` (the doors, the study page), `lib/words.js` (the Topics card, the
+word page, the study page's cram), `lib/wordlist.js` (Your words' rows, the sets' rows, the sheet).
+
+### Study again
+
+- **What it does** (`wordstore.study_again(code, gloss, unit, now)`). A word studied already goes back to the
+  scheduler's first relearning step: a review becomes `relearning`, step 0, with the interval a lapse would give it
+  to return to; a word still learning goes back to its first learning step. It is **due now**, and marked
+  `again: {"at"}` and `brought` in its schedule. Its answers, its history, its ease, its counts (`reps`, `lapses`),
+  its sets and its choices (form 1, the sentences flagged as bad) are kept. `unit` is a unit's key, or a word's key:
+  then every sense of it studied. A word never studied, or added and waiting (first already), is refused.
+- **First in the next session.** `next()` brings the words studied again right after the words added by hand and
+  waiting, ahead of every other due word, **even when the day's review limit is reached** (`kind: "again"`), in
+  the order they were asked for. Its first answer since is counted among the day's reviews (`before: "review"`,
+  `again: true` on the history row); then it is an ordinary relearning word.
+- **The form.** The exercise is the one its new stage gives: a word that was typed may come on the bank again.
+- **Undo** (`study_again_undo(code, gloss, copy_id, now)`). The files as they were go first into
+  `words/<pair>/undo/<id>.json` (`kind: "again"`, the files' text itself), on this device only, never synced; Undo
+  writes them back byte for byte and throws the copy away -- unless the word was answered since, which then stands.
+  The page offers Undo in its notice until the page is left or another notice replaces it.
+- **Sync.** It is a change of the word's schedule: it travels at the next sync, and the newest change wins. With the
+  same answers on both copies the newer `brought` wins; an answer given on another device after it is newer and wins
+  (docs/sync.md's rule for a word, unchanged). There is no "this device only".
+- **Where.** On Your words, a studied word's row on a computer, beside **Forget…** (one press, no sheet: the row says
+  "learning · comes back: now · first in your next session" at once); on a phone and in the app, on the word's page,
+  under the schedule line. Not shown on a new word, a word added and waiting, or one the placement test counted as
+  known (that one has **Study it**).
+- **The door.** `POST /words/api/study-again {code, gloss, unit}` -> `{ok, key, units, due, stage, undo}`,
+  `POST /words/api/study-again-undo {code, gloss, id}` (`lib/wordlist.py`).
+
+### Cram
+
+- **Where.** **Cram…** beside **Study** on every row of the Topics card and every set of yours, on the computer, the
+  phone and in the app. A set with no word has it greyed, with the reason.
+- **The question, on every click** (a sheet): **Your words in this topic** -- the words met at least once, that is,
+  answered at least once (or a sense split off a word answered) -- or **Every word of the topic**: those met, the
+  words added by hand and waiting in it, and every word of the topic the pack can make an exercise for, as a session
+  would bring it in, whatever the levels, the placement marker and the day's limits (a placement-known word is
+  among them). Each says how many words it draws; one with none is greyed, with the reason. The pre-selected choice
+  is the last one made for the pair: the setting `cram_met` (true: Your words), in `pair.json`, so it travels.
+- **The session.** `/words/<pair>/study?topic=<topic>&cram=met|all`. Every word of the choice once, in a random
+  order of its own; the form each word's own stage gives (a word never met: a new word's); a pair practised by
+  recall crams with recall's cards. A wrong answer goes to the end of the queue and comes back until it is answered
+  right, as the decks' cram does. The bar says "Cram · In the kitchen · 12 of 40", and one line says that nothing
+  answered here changes when a word comes back. At the end: how many words, how many right at the first try, then
+  **Cram again** (the same choice, a new order) and **Back** to where it started.
+- **It changes nothing.** No schedule file is written, no answer recorded, no count moves, nothing is touched for the
+  sync, and no word is added to Your words: "I was right" and Skip (the word to the end of the queue) work inside the
+  cram only, the choice "let me choose this word" and **+ Add a word** are not offered there. Hints, the dictionary
+  after the answer and a machine's reading work as in a session. **Bad sentence** is the one action that still
+  writes: it is about the sentence, not the word's progress.
+- **The store** has its own functions, and `next()` and `answer()` no flag (a forgotten flag would write):
+  `cram_plan(code, gloss, topic)` -> `{met, all, name}`; `cram(code, gloss, topic, met_only, seed)` -> `{units,
+  name}`; `cram_exercise(code, gloss, unit, topic, now, turn)` -> `next()`'s shape with `kind: "cram"`, made by the
+  same `_exercise_of` a session uses (`turn`: another exercise each time a word comes back); `cram_answer(code,
+  gloss, unit, outcome)` -> `{rating, again}`, written nowhere.
+- **The doors** (`lib/wordspage.py`), with no write path: `GET /words/api/cram-plan?code&gloss&topic`,
+  `GET /words/api/cram?code&gloss&topic&cram=met|all`, `POST /words/api/cram-next {unit, topic, turn}`,
+  `POST /words/api/cram-answer {unit, outcome}`.
+- **In the app and offline** it works wherever study works: a device reads its own schedules and pack.
+- **Tests.** `tests/test_words_cram.py` (the store: a snapshot of the pair's folder and of the sync's touched paths,
+  byte for byte, after a cram of a topic and a set in both choices with wrong answers, "I was right" and Skip; then a
+  sentence blocked is the one change), `tests/test_sync_words.py` (Study again between two installs),
+  `tests/words_cram.mjs` (the pages) and `tests/app_words_cram.mjs` (the app, offline).
 
 ## Sync
 
@@ -3705,3 +3886,13 @@ Words" (the packs' pictograms again, new ones included) beside "Get every pictog
 gains `categories` (whether the records carry ARASAAC's categories); an install without them says "Update
 to get the categories Words offers as topics". The reading help's English synonyms row says whether
 WordNet's classes of words came with them.
+
+**A pack built again names pictures that are not here** (a0.8.5, the new-collections brief D1): sentences got
+again with a new collection bring new words, and their pictograms were never fetched by an install of the
+packs' pictures only. `wordspage.pictures_for_pack` no longer stops where some pictures are here: it counts the
+ids the packs name (`words_pictogram_ids`) against those on the disk (`arasaacsearch.pictured`) and gives
+`{"ids", "missing", "plan"}`, the download being the missing ones alone, or None where none is missing. The
+pair's page says it in one line (`[data-some-pictures]`: *2 words of the practice packs here have no picture on
+this computer yet…*) with **Get the missing pictures · size…**, the same Settings job (`get_pictures` fetches only
+what is not here); the page is drawn again once none is missing. `tests/test_older_downloads.py` `D1_Pictures`,
+`tests/words_outside.mjs` d1.

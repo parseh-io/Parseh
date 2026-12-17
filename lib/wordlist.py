@@ -13,6 +13,8 @@ either back (a0.8.4; docs/words.md "Your words, forgetting a word, resetting a p
     POST /words/api/reset           {where: everywhere | here, confirm: true}
     POST /words/api/bring-back      {id}: a copy made by a reset or a forgetting, on this device
     POST /words/api/study-it        {key}: a word the placement test counted as known becomes one to learn
+    POST /words/api/study-again     {unit}: a word studied back to learning, due now, first in the next session (a0.8.5)
+    POST /words/api/study-again-undo {id}: its file put back byte for byte
 
     SETS OF YOUR OWN (a0.8.4, the second brief; docs/words.md "Sets of your own"):
     GET  /words/api/sets            the pair's sets with their counts; ?key: also the sets that word is in
@@ -35,7 +37,8 @@ sys.path.insert(0, HERE)
 import wordstore                                             # noqa: E402
 
 GETS = ("list", "mine", "forget-plan", "reset-plan", "sets", "set-plan")
-POSTS = ("forget", "reset", "bring-back", "study-it", "set-make", "set-rename", "set-delete", "set-put", "set-remove")
+POSTS = ("forget", "reset", "bring-back", "study-it", "set-make", "set-rename", "set-delete", "set-put", "set-remove",
+         "study-again", "study-again-undo")
 DOORS = GETS + POSTS
 STATIC = {"/words/lib/wordlist.js": ("wordlist.js", "text/javascript; charset=utf-8"),
           "/words/lib/wordlist.css": ("wordlist.css", "text/css; charset=utf-8")}
@@ -145,6 +148,8 @@ def api(h, method, what, q, body, pair_of):
                 out["set"] = wordstore.set_words(code, gloss, str(q["id"]))
             return h.send_json(out)
         if what == "set-plan":
+            if _gone_set(code, gloss, q.get("id")):
+                return h.send_json(GONE)
             plan = wordstore.delete_set_plan(code, gloss, str(q.get("id") or ""))
             out = {k: plan[k] for k in ("id", "name", "words", "typed")}
             out["choice"] = choice(plan["uids"])
@@ -180,12 +185,20 @@ def api(h, method, what, q, body, pair_of):
         return h.send_json(dict(got, ok=True, here_only=quiet is not None))
     if what == "bring-back":
         return h.send_json(dict(wordstore.bring_back(code, gloss, str(body.get("id") or "")), ok=True))
+    if what == "study-again":
+        # STUDY AGAIN (a0.8.5): back to learning, due now, first in the next session; Undo by the copy's id
+        return h.send_json(dict(wordstore.study_again(code, gloss, str(body.get("unit") or body.get("key") or "")),
+                                ok=True))
+    if what == "study-again-undo":
+        return h.send_json(dict(wordstore.study_again_undo(code, gloss, str(body.get("id") or "")), ok=True))
     if what == "set-make":
         return h.send_json(dict(wordstore.make_set(code, gloss, body.get("name")), ok=True))
     if what == "set-rename":
         return h.send_json(dict(wordstore.rename_set(code, gloss, str(body.get("id") or ""), body.get("name")),
                                 ok=True))
     if what == "set-delete":
+        if _gone_set(code, gloss, body.get("id")):
+            return h.send_json(GONE)
         plan = wordstore.delete_set_plan(code, gloss, str(body.get("id") or ""))
         quiet = _quiet(str(body.get("where") or "everywhere"), plan["uids"])
         got = wordstore.delete_set(code, gloss, plan["id"], quiet=quiet)
@@ -208,6 +221,17 @@ def api(h, method, what, q, body, pair_of):
     meaning = ((w.get("senses") or [{}])[0].get("shown") or w.get("gloss") or "")
     got = wordstore.add_confirm(code, gloss, w.get("head") or key, meaning, own=False)
     return h.send_json(dict(got, ok=True))
+
+
+# A SET ALREADY GONE (a0.8.5): deleted on another device, and a sync took it away while a page still showed it.  The
+# books' and the videos' doors answer such a delete {ok, gone, said} (the shelf lane's devicespage.delete_gone); this
+# door answers the same shape, so the page lets the set go and says so as news, not as an error.
+GONE = {"ok": True, "gone": True, "said": "This set was already deleted, here or on another device."}
+
+
+def _gone_set(code, gloss, sid):
+    sid = str(sid or "")
+    return bool(sid) and not any(x.get("id") == sid for x in wordstore.sets(code, gloss))
 
 
 def facets(code, gloss):
@@ -239,7 +263,8 @@ def page(code, gloss, W):
     rows (a table on a computer, two-line rows on a phone and in the app).  `W` is lib/wordspage.py."""
     import languages
     L, G = languages.get(code), languages.get(gloss)
-    body = """<h1 class="idx"><a href="%(pair)s" class="wd-up">%(name)s</a> &middot; Your words</h1>
+    body = """<p class="wd-back-line"><a class="wd-back" href="%(pair)s">&larr; %(name)s</a></p>
+<h1 class="idx">%(name)s &middot; Your words</h1>
 <div id="wl-root" data-wl-page="list" data-code="%(key)s" data-gloss="%(gloss)s" data-lang="%(lcode)s"
  data-dir="%(dir)s" data-gloss-lang="%(gcode)s" data-gloss-dir="%(gdir)s" data-lang-name="%(name)s"
  data-gloss-name="%(gname)s" data-pair-url="%(pair)s" data-undo-days="%(days)d">
@@ -251,6 +276,7 @@ def page(code, gloss, W):
   <button type="button" class="wd-btn wl-filter-btn" data-wl-filter-open aria-haspopup="dialog">Filters</button>
 </div>
 <p class="wl-said" data-wl-said role="status" aria-live="polite">Loading&hellip;</p>
+<p class="wl-forgotten-line" data-wl-forgotten-line hidden></p>
 <div data-wl-list></div>
 <p class="wl-more-line"><button type="button" class="wd-btn" data-wl-more hidden>Show more</button></p>
 <section class="wl-forgotten" data-wl-forgotten hidden aria-labelledby="wl-fh">

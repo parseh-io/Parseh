@@ -5522,6 +5522,15 @@ class Handler(SimpleHTTPRequestHandler):
                                                if isinstance(body.get("sentence"), str) else "", how, register)
                     except Exception:           # the analysis may cost its own line, never the lookup
                         traceback.print_exc()
+                # A WORD READ IN ITS SENTENCE (a0.8.5, the compound-gloss brief E-G): an entry of several words is
+                # offered for one word only where its other words are there (گرفتم is not اندازه گرفتن in a sentence
+                # about a call), and each word carries the entries of several words standing around it
+                # (`compounds`: تماس گرفتم, rufe … an).  Only where the page sent its sentence: the search box did not
+                if pieces is None and r and isinstance(body.get("sentence"), str) and body.get("sentence").strip():
+                    try:
+                        lookup.in_context(code, r, text, body["sentence"][:1000])
+                    except Exception:           # the sentence's reading may cost its own lines, never the lookup
+                        traceback.print_exc()
                 # THE VERB ENTRIES MAY COST THE \vb AND NEVER THE LOOKUP.
                 # verbs.attach already swallows a recipe's own failure; this
                 # is the second guard, for a bug in the core itself -- and the

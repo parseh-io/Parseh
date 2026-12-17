@@ -129,6 +129,10 @@ let page = await desk.newPage();
 watch(page, 'desk pair');
 await page.goto(B + '/words/de-en/');
 await page.waitForSelector('[data-wd-sources]');
+// FOLDED ON A COMPUTER TOO (a0.8.5, the UI review D3): a click opens it, and it stays open while the page is
+eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), false, 'on a computer the card is folded');
+await page.locator('details[data-wd-sources] > summary').click();
+eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), true, 'a click opens it');
 eq(await names(page), ['Level 1', 'Level 2', 'Level 3'], 'the levels are Level 1 to Level 3');
 assert(/They are not CEFR levels\./.test(await levelsSaid(page)), 'and say they are not CEFR levels');
 eq(await page.locator('[data-wd-freq]').getAttribute('data-freq'), 'none', 'no frequency list here');

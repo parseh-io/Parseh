@@ -9,6 +9,7 @@
     GET  /words/api/state|overview|pairs|word|decks|build      reads
     POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
+    GET  /words/api/cram-plan|cram   POST /words/api/cram-next|cram-answer   Cram… (a0.8.5): reads only, no write path
 
 `<pair>` is wordstore.pair_name: `it-en`, `ar.egy-en`.  `<file>` is a schedule
 file's name without `.json` (wordstore.file_of), so a key with a bar or a
@@ -345,10 +346,17 @@ def corpus_state(code, gloss):
         colls.append({"key": key, "name": st.get("name") or d.get("name") or key, "state": st.get("state", ""),
                       "why": st.get("why", ""), "sentences": d.get("sentences", st.get("sentences", 0)),
                       "licence": d.get("licence", ""), "kind": d.get("kind", "")})
+    # A COLLECTION NEW SINCE THEY WERE FETCHED, OR ONE FETCHED BY AN OLDER PARSEH (a0.8.5, the new-collections
+    # brief A and B): named in the collections note, which offers to get the sentences again with it ticked
+    try:
+        news = getcorpus.outside_news(code, gloss)
+    except Exception:                                          # noqa: BLE001 -- a courtesy, never a fault
+        news = {"new": [], "older": []}
     return {"installed": True, "pairs": meta.get("pairs", ""), "built": meta.get("built", ""), "size": size,
             "licence": meta.get("licence", ""), "source": meta.get("source", ""),
             "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", ""),
-            "collections": colls, "changed": bool(gone)}
+            "collections": colls, "changed": bool(gone),
+            "new": news.get("new") or [], "older": news.get("older") or []}
 
 
 def pack_state(code, gloss, corpus_built=""):
@@ -534,16 +542,28 @@ def reach(code, gloss, wait=REACH_WAIT):
 
 
 def pictures_for_pack(ps):
-    """What "Get the pictures for Words" fetches, for a pack that names pictograms on a Parseh with none
-    (lib/wordjobs.py pictures_plan: {"ids", "plan"}), else None (the UI review's finding 5)."""
-    if not ps.get("pictograms") or pictograms_here():
+    """What "Get the pictures for Words" fetches, for a pack that names pictograms whose pictures are not all here
+    -> {"ids": every one the packs name, "missing": those not here, "plan": the download of the missing ones}, else
+    None (the UI review's finding 5).  a0.8.5 (the new-collections brief D1): a pack built again with more sentences
+    names pictures that a "Pictures for Words only" install lacks; they are offered, counted, as all of them are
+    where none is here (the job fetches only what is missing: getarasaac.get_pictures)."""
+    if not ps.get("pictograms"):
         return None
     try:
+        import arasaacsearch
+        import download
+        import getarasaac
         import wordjobs
-        got = wordjobs.pictures_plan()
+        ids = wordjobs.words_pictogram_ids()
+        missing = [i for i in ids if i not in arasaacsearch.pictured()]
+        if not missing:
+            return None
+        res = getarasaac.manifest().get("resolution") or getarasaac.DEFAULT_RESOLUTION
+        mean = getarasaac.MEASURED["png"][res]
+        plan = download.plan(download=len(missing) * mean, measured=True, kept=len(missing) * mean)
     except Exception:                                          # noqa: BLE001 -- a size is a courtesy
         return None
-    return {"ids": got.get("ids") or 0, "plan": got.get("plan")}
+    return {"ids": len(ids), "missing": len(missing), "plan": plan}
 
 
 def can_build():
@@ -1021,18 +1041,31 @@ def notes_html(code, footnotes, studio_base="/studio"):
     return m.group(0) if m else ""
 
 
-def exercise_view(code, r, studio_base="/studio"):
+# WHAT THE STUDY PAGE IS SENT OF AN EXERCISE (wordgen's `ex`), field by field.  a0.8.4's `compounds` was written by
+# wordgen and never passed here, so the page never marked a compound (a0.8.5, the compound-gloss brief, A): every key
+# an exercise carries is now either passed (PAGE_FIELDS) or named below with the reason it is kept back, and
+# tests/test_words_cgloss.py fails on a key that is in neither list.
+PAGE_FIELDS = ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
+               "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view",
+               "recall", "match", "footnotes_before", "self_rate", "compounds")
+KEPT_BACK = {
+    "unit": "the answer's own `unit` (wordstore.next's) is passed: the same key",
+    "after": "passed as `after`, with the line under the exercise drawn (notes_html) and `picture` always named",
+    "translation": "passed as `translation`, with its explanation block drawn (translation_html)",
+}
+
+
+def exercise_view(code, r, studio_base="/studio", gloss=None):
     """wordstore.next's answer, with the exercise drawn: what the study page needs and nothing it does not."""
     if r.get("state") != "ok":
         return dict(r, ok=True)
-    ex = r["exercise"]
+    ex = _dates_said(r["exercise"])
     out = {"ok": True, "state": "ok", "kind": r["kind"], "unit": r["unit"], "counts": r["counts"],
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base, before=True), "filter": r.get("filter")}
-    for k in ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
-              "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view", "recall",
-              "match", "footnotes_before", "self_rate"):
+    for k in PAGE_FIELDS:
         out[k] = ex.get(k)
+    out["compounds"], out["compounds_read"] = compounds_view(code, gloss, ex)
     # a0.8.3: WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN -- a pictogram held back from "Choose the meaning"
     # (`after.picture`, fixes.md 4) and the full line under the exercise (fixes.md 18), drawn as the deck draws it
     after = dict(ex.get("after") or {})
@@ -1051,6 +1084,52 @@ def exercise_view(code, r, studio_base="/studio"):
     if ex.get("graded") == "self":
         out["solution"] = render(code, ex, studio_base, solved=True)
     return out
+
+
+_OPTION_RE = re.compile(r"^- \[[^\]]*\] (.*)$", re.M)
+_MARKUP_RE = re.compile(r"\[([^\]]*)\]\{[^}]*\}")
+
+
+def compounds_view(code, gloss, ex):
+    """THE COMPOUNDS STANDING IN THE SENTENCE, for the page (a0.8.5, the compound-gloss brief, A and C):
+    (compounds, read).  `read` says the pack looked at this sentence for compounds -- a sentence of the pack (not one
+    of the learner's own, `own:`), in a pack that has the `compound` table -- so a compound the dictionary finds
+    there and the pack has as a word, with no row, was refused by its translation (part E2).
+
+    Each compound carries `before`: whether a tap opens it before the answer.  It does, unless the card's options
+    could name it (C3): on the meaning choice (form 5) when one of the compound's meanings is an option, on the bank
+    (form 1) when an option is the compound as written; then it opens after the answer only."""
+    cs = ex.get("compounds")
+    if not isinstance(cs, list):
+        return None, False
+    if gloss is None:
+        return [dict(x, before=True) for x in cs], False
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return [dict(x, before=True) for x in cs], False
+    try:
+        import wordpieces
+        read = wordpieces.has_table(c) and not str(ex.get("sentence") or "").startswith("own:") \
+            and bool(ex.get("sentence"))
+        opts = set()
+        if ex.get("form") in (1, 5):
+            opts = {wordgen.fold(_MARKUP_RE.sub(r"\1", o).strip(), code if ex["form"] == 1 else gloss)
+                    for o in _OPTION_RE.findall(ex.get("markdown") or "")}
+        out = []
+        for x in cs:
+            named = set()
+            if opts:
+                w = wordgen._word(c, x["key"]) or {}
+                if ex["form"] == 5:
+                    named = {wordgen.fold(t["shown"], gloss) for t in wordgen._trans(c, x["key"])} | (
+                        {wordgen.fold(w["gloss"], gloss)} if w.get("gloss") else set())
+                else:
+                    named = {wordgen.fold(w.get("head") or "", code),
+                             wordgen.fold(" ".join(p["word"] for p in x["pieces"]), code)}
+            out.append(dict(x, before=not (named & opts)))
+        return out, read
+    finally:
+        c.close()
 
 
 # ---------------------------------------------------------------- a0.8.1 lane D: the sentence's translation
@@ -1185,7 +1264,7 @@ LOOK_ENTRIES = 4           # entries a cloud shows at most
 LOOK_MEANINGS = 6          # meanings of one entry
 
 
-def look_word(code, gloss, text, closed="", key=""):
+def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at=None, read=False):
     """A WORD OF THE EXERCISE'S SENTENCE, TAPPED (a0.8.1, workstream 5): what the reading help shows of it -- the
     headword, its part of speech, its meanings in the gloss language -- from what THIS install holds: the pair's
     practice pack first (its meanings are the gloss language's, as the door teaches them), then the dictionary
@@ -1196,68 +1275,164 @@ def look_word(code, gloss, text, closed="", key=""):
     `closed`: the key of the word the exercise asks, while it is open -- a tap that lands on it (by any of its forms)
     answers {"state": "closed"} and shows nothing, so the cloud never gives the answer away.
 
-    `key`: the card's own word, tapped after the answer on any of its pieces -- the pack's entry of that word and
-    nothing else, so a piece of a compound opens the compound (دوست داشتن, "to love"), not the piece's own word.
+    `key`: the card's own word, tapped after the answer on any of its pieces (or a picture card's word) -- the pack's
+    entry of that word and nothing else, so a piece of the card's compound opens the compound (دوست داشتن, "to
+    love"), not the piece's own word.
+
+    A WORD TAPPED IN A SENTENCE OPENS THE COMPOUND IT STANDS IN, FIRST, AND THEN THE WORD ALONE (a0.8.5,
+    TODOs/PROMPT-a0.8.5-words-compound-gloss.md; docs/words.md "A compound in a sentence"), before the answer as
+    after it:
+    - `compound`: the key of the compound the pack's `compound` rows put the tapped piece in (the page sends it for a
+      piece it marked): its entry first, the word alone under it (`alone`);
+    - else `sentence` and `at` (the tapped word's place in it, in characters): the dictionary's entries of several
+      words standing there (lib/lookup.py around: تماس گرفتم is a form of تماس گرفتن; `rufe … an` of anrufen) --
+      first, the word alone under it; but where the pack looked at this sentence and refused the compound (`read`:
+      the sentence is the pack's, and the compound is a word of the pack with no row here, its translation did not
+      carry it), the word alone first and the compound under it (`also`, with the other pieces' words);
+    - with a sentence, the word alone never lists an entry of several words whose other words are not in it
+      (lookup.in_sentence: گرفتم is never اندازه گرفتن in a sentence about a call).
+    A compound one of whose pieces is the word asked is never offered before the answer.
 
     -> {"state": "ok"|"closed"|"none", "word": text, "entries": [{"head", "translit", "pos", "meanings", "from":
-       "pack"|"dictionary", "key"?, "in": the meanings' language}], "dictionary": bool}"""
+       "pack"|"dictionary", "key"?, "in": the meanings' language, "pieces"?: [[at, len]] where it stands}],
+       "alone": [entries: the word alone, under the compound], "also": [{"with": "<the other words>", "entry"}],
+       "dictionary": bool}"""
     text = (text or "").strip()[:80]
     if not text:
         raise PageError("Which word?")
+    sentence = (sentence or "")[:1000]
+    try:
+        at = int(at) if at is not None and at != "" else None
+    except (TypeError, ValueError):
+        at = None
     G = languages.get_or_default(gloss)
-    entries, keys = [], set()
+    keys = set()
 
-    def pack_entry(c, k):
+    def pack_entry(c, k, into, seen=None):
         w = wordgen._word(c, k)
-        if not w or k in keys:
-            return
-        keys.add(k)
+        seen = keys if seen is None else seen
+        if not w or k in seen:
+            return None
+        seen.add(k)
         # (fixes.md 29: never a meaning the exercises would not show, trans_ok's and gloss_ok's)
         meanings = [t["shown"] for t in wordgen._trans(c, k) if wordgen.trans_ok(t)] or (
             [w["gloss"]] if w.get("gloss") and wordgen.gloss_ok(w) else [])
-        entries.append({"head": w["head"], "translit": "", "pos": w.get("pos") or "", "key": k,
-                        "meanings": meanings[:LOOK_MEANINGS], "from": "pack", "in": G.code})
+        e = {"head": w["head"], "translit": "", "pos": w.get("pos") or "", "key": k,
+             "meanings": meanings[:LOOK_MEANINGS], "from": "pack", "in": G.code}
+        into.append(e)
+        return e
+
+    def hit_entry(c, h, into, seen=None):
+        """A dictionary hit as an entry: the pack's own where the pack has the word (its meanings, the dictionary's
+        sound and part of speech), else the dictionary's."""
+        head = h.get("headword") or ""
+        k = wordstore._pack_key(c, head, code) if c is not None else ""
+        if c is not None and c.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone():
+            e = pack_entry(c, k, into, seen)
+            if e is not None:
+                e["translit"] = e["translit"] or h.get("translit") or ""
+                e["pos"] = e["pos"] or h.get("pos") or ""
+            return e
+        if any(x["head"] == head and x["pos"] == (h.get("pos") or "") for x in into):
+            return None
+        meanings, said_in = _dictionary_meanings(code, gloss, h)
+        e = {"head": head, "translit": h.get("translit") or "", "pos": h.get("pos") or "",
+             "meanings": meanings[:LOOK_MEANINGS], "from": "dictionary", "in": said_in}
+        into.append(e)
+        return e
 
     c = wordstore._open_pack(code, gloss)
     dictionary = False
+    entries, alone, also = [], [], []
     try:
         if c is not None and key:
-            pack_entry(c, key)
+            pack_entry(c, key, entries)
             if entries:
-                return {"state": "ok", "word": text, "entries": entries, "dictionary": bool(lookup_available(code))}
-        if c is not None:
-            k = wordstore._pack_key(c, text, code)
-            pack_entry(c, k)
+                return {"state": "ok", "word": text, "entries": entries, "alone": [], "also": [],
+                        "dictionary": bool(lookup_available(code))}
         try:
             import lookup
             dictionary = bool(lookup.available(code))
-            res = (lookup.look_up(code, text) or {}) if dictionary else {}
         except Exception:                                     # noqa: BLE001 -- the dictionary is a help, never a fault
+            lookup, dictionary = None, False
+        # THE WORD ALONE: the pack's entry of it, then the dictionary's (a compound not in the sentence left out)
+        if c is not None:
+            pack_entry(c, wordstore._pack_key(c, text, code), alone)
+        try:
+            res = (lookup.look_up(code, text) or {}) if dictionary else {}
+        except Exception:                                     # noqa: BLE001
             res = {}
         for w in res.get("words") or ():
-            for h in (w.get("hits") or ())[:LOOK_ENTRIES]:
-                head = h.get("headword") or ""
-                k = wordstore._pack_key(c, head, code) if c is not None else ""
-                if c is not None and c.execute("SELECT 1 FROM word WHERE key = ?", (k,)).fetchone():
-                    before = len(entries)
-                    pack_entry(c, k)
-                    if len(entries) > before and h.get("translit"):
-                        entries[-1]["translit"] = h["translit"]
-                    if len(entries) > before and not entries[-1]["pos"]:
-                        entries[-1]["pos"] = h.get("pos") or ""
+            hits = w.get("hits") or ()
+            if sentence:
+                hits = lookup.in_sentence(code, list(hits), sentence, text)
+            for h in hits[:LOOK_ENTRIES]:
+                hit_entry(c, h, alone)
+        if closed and (closed in keys or wordstore._base(closed) in keys):
+            return {"state": "closed", "word": text, "entries": [], "alone": [], "also": [],
+                    "dictionary": dictionary}
+
+        def asks_closed(k, words):
+            if not closed or c is None:
+                return False
+            if k and (k == closed or wordstore._base(k) == wordstore._base(closed)):
+                return True
+            return any(wordstore._pack_key(c, x, code) in (closed, wordstore._base(closed)) for x in words)
+
+        # THE COMPOUND THE PACK MARKED (its `compound` row): its entry first, the word alone under it
+        if compound and c is not None and not asks_closed(compound, ()):
+            mine = set()
+            e = pack_entry(c, compound, entries, mine)
+            if e is not None:
+                if dictionary:
+                    try:
+                        h = lookup.entry_of(code, e["head"])
+                    except Exception:                             # noqa: BLE001
+                        h = None
+                    if h:
+                        e["translit"] = e["translit"] or h.get("translit") or ""
+                        e["pos"] = e["pos"] or h.get("pos") or ""
+        # ELSE THE DICTIONARY, BY THE NEIGHBOURS (part E): the entries of several words standing here
+        if not entries and dictionary and sentence and at is not None:
+            try:
+                found = lookup.around(code, sentence, at, len(text))
+            except Exception:                                     # noqa: BLE001
+                found = []
+            cents = []
+            for f in found:
+                if asks_closed("", f["words"]):
+                    continue          # a piece of it is the word asked: never before the answer
+                e = hit_entry(c, f["hit"], cents, set())
+                if e is None:
                     continue
-                meanings, said_in = _dictionary_meanings(code, gloss, h)
-                if any(e["head"] == head and e["pos"] == (h.get("pos") or "") for e in entries):
+                if any(x["head"] == e["head"] for x in cents[:-1]):
+                    cents.pop()
                     continue
-                entries.append({"head": head, "translit": h.get("translit") or "", "pos": h.get("pos") or "",
-                                "meanings": meanings[:LOOK_MEANINGS], "from": "dictionary", "in": said_in})
+                e["pieces"] = f["pieces"]
+                e["_with"] = " ".join(x for x in f["words"] if x != text) or " ".join(f["words"])
+            cents = cents[:LOOK_ENTRIES]
+            if cents and read and any(x["from"] == "pack" for x in cents):
+                # the pack looked at this sentence and refused it: the word alone first, the compound under it
+                for x in cents:
+                    also.append({"with": x.pop("_with"), "entry": x})
+            else:
+                for x in cents:
+                    x.pop("_with", None)
+                entries = cents
+        if entries:
+            heads = {x["head"] for x in entries}
+            alone = [x for x in alone if x["head"] not in heads]
+        if also:
+            heads = {x["entry"]["head"] for x in also}
+            alone = [x for x in alone if x["head"] not in heads]
     finally:
         if c is not None:
             c.close()
-    if closed and (closed in keys or wordstore._base(closed) in keys):
-        return {"state": "closed", "word": text, "entries": [], "dictionary": dictionary}
-    return {"state": "ok" if entries else "none", "word": text, "entries": entries[:LOOK_ENTRIES],
-            "dictionary": dictionary}
+    if not entries:
+        entries, alone = alone, []
+    state = "ok" if entries else "none"
+    return {"state": state, "word": text, "entries": entries[:LOOK_ENTRIES], "alone": alone[:LOOK_ENTRIES],
+            "also": also[:LOOK_ENTRIES], "dictionary": dictionary}
 
 
 def lookup_available(code):
@@ -1515,7 +1690,7 @@ def pair_page(code, gloss):
     L, G = languages.get(code), languages.get(gloss)
     title = "Words: %s" % L.name
     # up to the list of every language (?all): /words/ alone sends the hub's chosen language straight back here
-    return _shell(title, "words", """<h1 class="idx"><a href="%(base)s/?all" class="wd-up">words</a> &middot;
+    return _shell(title, "words", """<h1 class="idx"><a href="%(base)s/?all" class="wd-up">Words</a> &middot;
 <span lang="%(code)s" dir="%(dir)s">%(native)s</span>%(also)s</h1>
 <div class="wl-mine" data-wl-mine data-code="%(key)s" data-gloss="%(gloss)s" hidden></div>
 <div id="wd-root" data-words-page="pair" data-code="%(key)s" data-gloss="%(gloss)s" data-lang-name="%(name)s"
@@ -1524,9 +1699,9 @@ def pair_page(code, gloss):
 <script id="langs-json" type="application/json">%(langs)s</script>
 %(lastknown)s""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
-        # the English name after the language's own only when they differ ("English", not "English English"), as
-        # Settings says it
-        "also": "" if (L.native or "").strip().casefold() == (L.name or "").strip().casefold() else " " + esc(L.name),
+        # the English name after the language's own, in brackets, only when they differ: "Italiano (Italian)",
+        # "English" (a0.8.5, the UI review D6: "ITALIANO ITALIAN" ran the two together)
+        "also": "" if (L.native or "").strip().casefold() == (L.name or "").strip().casefold() else " (%s)" % esc(L.name),
         "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name),
         # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
         "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
@@ -1546,8 +1721,12 @@ def word_page(code, gloss, key):
     if w.get("state") == "unknown":
         raise PageError("the door does not know that word", 404)
     tl = 'lang="%s" dir="%s"' % (esc(L.code), esc(L.dir))
-    parts = ['<h1 class="idx"><a href="%s" class="wd-up">%s</a> &middot; <span %s>%s</span></h1>'
-             % (esc(pair_url(code, gloss)), esc(L.name), tl, esc(w.get("head") or w["key"]))]
+    # A WAY BACK (a0.8.5, the UI review F2): "← Italian", or "← Your words" when the word was opened from there
+    # (lib/wordlist.js turns it, from the page it came from)
+    parts = ['<p class="wd-back-line"><a class="wd-back" href="%s" data-wd-back-pair>&larr; %s</a></p>'
+             % (esc(pair_url(code, gloss)), esc(L.name)),
+             '<h1 class="idx">%s &middot; <span class="wd-head-word" %s>%s</span></h1>'
+             % (esc(L.name), tl, esc(w.get("head") or w["key"]))]
     facts = []
     if w.get("pos"):
         facts.append(esc(w["pos"]))
@@ -1588,20 +1767,19 @@ def word_page(code, gloss, key):
             if u.get("retired"):
                 bits = ["retired (%s)" % esc(u["retired"])]
             if u.get("due") and not u.get("retired"):
-                bits.append("due %s" % esc(u["due"][:16].replace("T", " ")))
+                bits.append("due %s" % esc(when_said(u["due"], ahead=True)))
             if u.get("level"):
                 bits.append("level %d" % u["level"])
             bits.append("%d answer%s" % (u["answers"], "" if u["answers"] == 1 else "s"))
             if isinstance(u.get("added"), dict):
-                bits.append("added by you on %s" % esc((u["added"].get("at") or "")[:10]))
+                bits.append("added by you %s" % esc(on_day(when_said(u["added"].get("at") or ""))))
             name = u["key"].partition("|")[2]
             # a sense of its own is forgotten alone from here (a0.8.4); the whole word by the button below
             one = (' <button type="button" class="wd-btn wd-small" data-wl-forget="%s" data-unit="%s">Forget this '
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
             parts.append("<li>%s%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits), one))
         parts.append("</ul>")
-        parts.append('<p class="wd-line"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'
-                     'Forget this word</button></p>' % esc(w["key"]))
+    parts.append(again_line(w.get("key") or "", units))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
     # SETS OF YOUR OWN (a0.8.4): the sets the word is in, "Remove from this set", "Add to a set…" (lib/wordlist.js)
     parts.append('<h2 class="wd-h2">Your sets</h2><div class="wl-word-sets" data-wl-sets data-key="%s" data-head="%s">'
@@ -1630,12 +1808,88 @@ def word_page(code, gloss, key):
     topics = w.get("topics") or []
     if topics:
         parts.append('<h2 class="wd-h2">Topics</h2><p>%s</p>' % ", ".join(esc(topic_name(t)) for t in topics))
+    if units:
+        # FORGET THIS WORD AT THE FOOT, ALONE (a0.8.5, the UI review E1): not between the schedule and the choices
+        parts.append('<p class="wd-line wd-foot-danger"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'
+                     'Forget this word</button></p>' % esc(w["key"]))
     body = "\n".join(parts)
     return _shell("%s · %s" % (w.get("head") or w["key"], L.name), "words",
                   '<div id="wd-root" data-words-page="word" data-code="%s" data-gloss="%s" data-lang-name="%s" '
                   'data-gloss-name="%s" data-pair-url="%s">%s</div>' % (esc(L.key), esc(G.code), esc(L.name),
                                                                         esc(G.name), esc(pair_url(code, gloss)), body),
                   extra=_wordlist_tags())
+
+
+_ADDED_ON = re.compile(r"\bAdded by you on (\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+Z?)?")
+
+
+def _dates_said(ex):
+    """An exercise's "Added by you on 2026-12-15" (lib/wordgen.py writes it so, in the origin and in the notes) said
+    as every date in Words is (when_said, a0.8.5, the UI review E4): "Added by you 3 days ago", "… on 17 Nov"."""
+    def said(m):
+        return "Added by you " + on_day(when_said(m.group(1)))
+
+    def walk(v):
+        if isinstance(v, str):
+            return _ADDED_ON.sub(said, v) if "Added by you on" in v else v
+        if isinstance(v, dict):
+            return {k: walk(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+    return walk(ex)
+
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def when_said(iso, ahead=False, now=None):
+    """A date as the learner reads it everywhere in Words (a0.8.5, the UI review E4; lib/wordlist.js dayOf, daysAgo,
+    backSaid): "today", "yesterday" or "3 days ago" (`ahead`: "now", "tomorrow", "in 3 days"), else "17 Nov", with the
+    year only when it is not this one.  Never 2026-12-14."""
+    import datetime as dt
+    try:
+        d = dt.datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    now = now or dt.datetime.now(d.tzinfo) if d.tzinfo else (now or dt.datetime.now())
+    if d.tzinfo:
+        d = d.astimezone()
+        now = now.astimezone()
+    k = (d.date() - now.date()).days
+    if ahead:
+        if k <= 0:
+            return "now" if d <= now else "today"
+        if k == 1:
+            return "tomorrow"
+        if k < 14:
+            return "in %d days" % k
+    else:
+        if k == 0:
+            return "today"
+        if k == -1:
+            return "yesterday"
+        if -14 < k < 0:
+            return "%d days ago" % -k
+    return "%d %s%s" % (d.day, MONTHS[d.month - 1], "" if d.year == now.year else " %d" % d.year)
+
+
+def on_day(said):
+    """when_said's day, "17 Nov", read after a verb: "on 17 Nov"; "3 days ago" and "today" as they are."""
+    return "on " + said if re.match(r"\d+ [A-Z][a-z]{2}\b", said or "") else said
+
+
+def again_line(word, units):
+    """STUDY AGAIN under the schedule (a0.8.5, docs/words.md "Study again"): on a word studied -- not new, not added and
+    waiting -- the button; on one studied again and not answered since, what it is now.  lib/wordlist.js binds it."""
+    live = [u for u in units if not u.get("retired")]
+    if not any(u.get("answers") and u.get("state") != "new" for u in live):
+        return ""
+    first = any(u.get("again") for u in live)
+    return ('<p class="wd-line wd-again" data-wd-again-line data-key="%s"><span class="wd-dim" data-wd-again-said>%s</span>'
+            '<button type="button" class="wd-btn" data-wd-again%s>Study again</button></p>'
+            % (esc(word), "learning · comes back: now · first in your next session" if first else
+               "Back to learning, and first in your next session:", " hidden" if first else ""))
 
 
 def form1_line(word, on):
@@ -1645,8 +1899,9 @@ def form1_line(word, on):
     say = ("You choose this word from four, and never type it."
            if on else "You type this word once you know it a little.")
     label = "Ask me to type this word again" if on else "Let me choose this word, not type it"
-    return ('<p class="wd-line" data-wd-form1-line><span data-wd-form1-say>%s</span> '
-            '<button type="button" class="wd-btn" data-wd-form1="%d" data-word="%s">%s</button></p>'
+    # the button on its own line under the sentence (a0.8.5, the UI review E2)
+    return ('<div class="wd-line wd-form1" data-wd-form1-line><p class="wd-form1-say" data-wd-form1-say>%s</p>'
+            '<p class="wd-row"><button type="button" class="wd-btn" data-wd-form1="%d" data-word="%s">%s</button></p></div>'
             % (esc(say), 0 if on else 1, esc(word), esc(label)))
 
 
@@ -1730,7 +1985,7 @@ STUDY = """<!DOCTYPE html>
   <a class="brand" href="/words/">Words</a>
   <div class="topbar-actions">
     <a class="btn ghost dk-back" href="%(pair)s">&larr; %(name)s</a>
-    <button type="button" class="btn" data-wd-add>+ Add a word</button>
+    <button type="button" class="btn" data-wd-add aria-label="Add a word">+ Add<span class="wd-bar-more"> a word</span></button>
     <span class="bar-tail">
       <button type="button" class="btn ghost bar-theme" data-parseh-theme title="theme">&#9680;</button>
     </span>
@@ -1751,6 +2006,7 @@ STUDY = """<!DOCTYPE html>
     <div id="study-counts" class="dk-study-counts" aria-live="polite"></div>
   </div>
   <p id="study-filter" class="wd-study-filter" data-wd-filter hidden></p>
+  <p id="study-cram-line" class="wd-study-filter wd-cram-line" data-wd-cram-line hidden>A cram: nothing you answer here changes when a word comes back.</p>
   <article id="study-stage" class="sheet dk-sheet" data-lang="%(code)s">
     <p class="pv-status">Loading the next word&hellip;</p>
   </article>
@@ -1770,7 +2026,7 @@ STUDY = """<!DOCTYPE html>
     <span class="dk-grow"></span>
     <button type="button" class="btn" id="btn-origin" title="Where this exercise came from" aria-label="Where this exercise came from">&#9432;</button>
     <button type="button" class="btn" id="btn-skip" title="Leave it for now; it comes back next session">Skip</button>
-    <button type="button" class="btn" data-wd-add data-layout="mobile">+ Add a word</button>
+    <button type="button" class="btn" data-wd-add data-layout="mobile" aria-label="Add a word">+ Add<span class="wd-bar-more"> a word</span></button>
   </div>
   <div id="rating-bar" class="dk-rating" role="group" aria-label="How well did you know it?" hidden>
     <button type="button" class="btn dk-rate" data-rating="again"><span class="dk-key">1</span><span class="dk-word">Again</span><span class="dk-ivl"></span></button>
@@ -1785,6 +2041,14 @@ STUDY = """<!DOCTYPE html>
     <div class="dk-done-actions">
       <button type="button" class="btn" data-wd-add>+ Add a word</button>
       <a class="btn primary" href="%(pair)s">Back to %(name)s</a>
+    </div>
+  </div>
+  <div id="study-cram-done" class="dk-done" data-wd-cram-done hidden>
+    <h2>The cram is over</h2>
+    <p class="dk-when" data-wd-cram-said></p>
+    <div class="dk-done-actions">
+      <a class="btn primary" href="" data-wd-cram-again>Cram again</a>
+      <a class="btn" href="%(pair)s" data-wd-cram-back>Back</a>
     </div>
   </div>
   <div id="study-nopack" class="dk-done" hidden>
@@ -1877,8 +2141,8 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf")
-POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram")
+POSTS = ("cram-next", "cram-answer", "next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
@@ -1923,6 +2187,13 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             return h.send_json(dict(reach(code, gloss), ok=True))
         if what == "shelf":
             return h.send_json(shelf_view(code, gloss))
+        if what == "cram-plan":
+            # CRAM… (a0.8.5): what each choice would draw, and the choice made last (the pair's setting cram_met)
+            plan = wordstore.cram_plan(code, gloss, str(q.get("topic") or ""))
+            return h.send_json(dict(plan, ok=True, met_last=wordstore.settings(code, gloss)["cram_met"]))
+        if what == "cram":
+            return h.send_json(dict(wordstore.cram(code, gloss, str(q.get("topic") or ""), q.get("cram") != "all",
+                                                   seed=str(q.get("seed") or "")), ok=True))
         return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss)})
     if method != "POST" or what not in POSTS:
         if what in GETS or what in POSTS:
@@ -1955,13 +2226,23 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json({"ok": True, "verdict": d["verdict"], "spelling": bool(d.get("spelling")),
                             "spoken": bool(d.get("spoken"))})
     code, gloss = pair_of(body)
+    if what == "cram-next":
+        # A CRAM'S EXERCISE (a0.8.5): made as a session makes it, and nothing written -- its own door, not a flag on next
+        started()
+        turn = body.get("turn")
+        r = wordstore.cram_exercise(code, gloss, str(body.get("unit") or ""), str(body.get("topic") or ""),
+                                    turn=turn if isinstance(turn, int) and not isinstance(turn, bool) else 0)
+        return h.send_json(exercise_view(code, r, studio_base, gloss) if r.get("state") == "ok" else dict(r, ok=True))
+    if what == "cram-answer":
+        return h.send_json(dict(wordstore.cram_answer(code, gloss, str(body.get("unit") or ""), body.get("outcome")),
+                                ok=True))
     if what == "next":
         started()
         skip = body.get("skip") or []
         if not isinstance(skip, list):
             raise PageError("skip must be a list")
         r = wordstore.next(code, gloss, _filter_of(body.get("filter") or {}), skip=[str(s) for s in skip][:500])
-        return h.send_json(exercise_view(code, r, studio_base))
+        return h.send_json(exercise_view(code, r, studio_base, gloss))
     if what == "answer":
         reps = body.get("reps")
         r = wordstore.answer(code, gloss, str(body.get("unit") or ""), body.get("outcome"),
@@ -1986,7 +2267,9 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json(dict(types_left_out(code, gloss, off), ok=True))
     if what == "look":
         return h.send_json(dict(look_word(code, gloss, str(body.get("text") or ""), str(body.get("closed") or ""),
-                                          str(body.get("key") or "")), ok=True))
+                                          str(body.get("key") or ""), compound=str(body.get("compound") or ""),
+                                          sentence=str(body.get("sentence") or ""), at=body.get("at"),
+                                          read=bool(body.get("read"))), ok=True))
     if what == "add":
         return h.send_json(dict(wordstore.add_word(code, gloss, str(body.get("text") or "")), ok=True))
     if what == "add-confirm":

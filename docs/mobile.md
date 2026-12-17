@@ -422,8 +422,11 @@ mobile mode:
   wins and a removal is remembered for 90 days, so a device that still holds a
   flag cannot bring it back.
 * **The vocabulary list** (`lib/vocab.js`, a0.6.3) is a sheet from the foot on a
-  phone, opened from the ⚙ sheet's *Interface* (the header's first line has no
-  room for its door). It is read from what the page holds — SRC in a reader,
+  phone, opened from the ⚙ sheet's FIRST THEME (a0.8.5: *Levels & reading* in a
+  reader, *Watching & reading* in a player, the row *Vocabulary* first in it; it
+  was in *Interface*, which the app mode does not draw, so the app had no door at
+  all). The header's first line has no room for its door. On a short screen (a
+  phone sideways) the tools and the words scroll as one. It is read from what the page holds — SRC in a reader,
   the phrases in a player — so it works offline and in a kept copy; a tap on a
   word takes the sheet down and shows the place; no cards on a phone.
 * **A finger reaches what a key reached** (`lib/wordtouch.js`). Copying is a

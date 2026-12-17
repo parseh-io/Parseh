@@ -549,13 +549,13 @@ async function partB() {
      'the groups, in the plan\'s order: watching, looking a word up, playback, text, (zoom,) colours, this video (a0.7.3: its language), interface');
   eq((Object.fromEntries(got.map(g => [g[0], g[2]]))).thisvideo, ['language'], 'This video: its language, changed afterwards (a0.7.3)');
   const rows = Object.fromEntries(got.map(g => [g[0], g[2]]));
-  eq(rows.watching, ['follow', 'hoverpause', 'below', 'flow', 'reflow', 'sbs', 'pin', 'size'],
-     'Watching & reading on a computer: keep in view, pause, glosses below the line, how its phrases are laid out, move text between lines, beside the text, keep the video, its size -- no reading, no marks, no lines');
+  eq(rows.watching, ['vocab', 'follow', 'hoverpause', 'below', 'flow', 'reflow', 'sbs', 'pin', 'size'],
+     'Watching & reading on a computer: the vocabulary list first (a0.8.5), keep in view, pause, glosses below the line, how its phrases are laid out, move text between lines, beside the text, keep the video, its size -- no reading, no marks, no lines');
   eq(rows.looking, ['dict', 'defs', 'defsmt', 'help'], 'Looking a word up: the dictionary, its definitions, their translation, the link');
   eq(rows.playback, ['skip'], 'Playback on a computer: the skip distance alone (the page has no speed control of its own)');
   eq(rows.text, ['fa', 'gl', 'width', 'lead', 'reset'], 'Text: the language, the glosses, the width, the spacing, the way back (no subtitles: that is the phone\'s)');
   eq(rows.colours, ['theme'], 'Colours');
-  eq(rows.interface, ['mode', 'vocab'], 'Interface: the Browser | Mobile choice and the vocabulary list (whose door the header has no room for under 1480px), and no Keep (that is the phone\'s)');
+  eq(rows.interface, ['mode'], 'Interface: the Browser | Mobile choice (the vocabulary list moved to Watching & reading in a0.8.5), and no Keep (that is the phone\'s)');
   // the first line, the foot, and where each group says its settings are kept
   const frame = await page.evaluate(sel => ({
     title: document.querySelector(sel + ' .pg-title').textContent, first: document.querySelector(sel + ' .pg-first').textContent,
@@ -611,7 +611,7 @@ async function partB() {
   await open(ja, JA);
   await openGear(ja);
   const jaRows = await drawnGroups(ja);
-  eq(jaRows.find(g => g[0] === 'watching')[2], ['follow', 'hoverpause', 'below', 'flow', 'reflow', 'aloud', 'sbs', 'pin', 'size'], 'a Japanese video: the reading-only row is there');
+  eq(jaRows.find(g => g[0] === 'watching')[2], ['vocab', 'follow', 'hoverpause', 'below', 'flow', 'reflow', 'aloud', 'sbs', 'pin', 'size'], 'a Japanese video: the reading-only row is there');
   eq(jaRows.find(g => g[0] === 'text')[2], ['fa', 'gl', 'width', 'lead', 'cjkSpace', 'kanaContrast', 'kanaSize', 'reset'],
      'a Japanese video: space between characters, furigana contrast and furigana size');
   eq(await ja.evaluate(() => document.querySelector('#aloud').textContent), 'kana only', 'and its button is «kana only»');
@@ -1238,7 +1238,7 @@ async function partI() {
   // a0.8.1: where lib/keep.js keeps the video, the gear ends with its group On this device, as the app's does
   eq(groups.map(g => g[1]), ['Watching & reading', 'Looking a word up', 'Playback', 'Text'].concat(zoom ? ['Zoom'] : [], ['Colours', 'This video', kp ? 'On this device' : 'Interface']), 'the same groups, in the same order');
   const rows = Object.fromEntries(groups.map(g => [g[0], g[2]]));
-  eq(rows.watching, ['follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
+  eq(rows.watching, ['vocab', 'follow', 'hoverpause', 'below', 'flow', 'sbs', 'pin', 'size', 'lines'], 'Watching & reading on a phone: the vocabulary list first (a0.8.5), gains «show the lines around», and has the glosses below the line and how its phrases are laid out');
   eq(rows.playback, ['skip', 'speed'], 'Playback gains the speed: the page has a control of its own for it, the dock');
   eq(rows.text, ['fa', 'sub', 'gl', 'width', 'lead', 'reset'], 'Text gains the subtitles\' size');
   if (kp) eq(rows.interface.slice(0, 3), ['ondevice', 'keep', 'mode'], 'On this device holds what is kept here, the Keep buttons and the Browser | Mobile choice: ' + JSON.stringify(rows.interface));

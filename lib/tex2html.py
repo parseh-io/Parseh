@@ -1146,6 +1146,10 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
 #cloud .dict .dhead{font-size:11px;letter-spacing:.07em;font-weight:600;
   text-transform:uppercase;color:var(--dim);margin-bottom:6px}
 #cloud .dict .dw{margin:0 0 5px}
+/* a0.8.5: the compound a word stands in comes first, its words lit by a rule; the words alone after a label */
+#cloud .dict .dw.dcpd,.m-dsheet .dw.dcpd{border-inline-start:3px solid var(--accent,var(--dim));padding-inline-start:7px}
+#cloud .dict .dalone,.m-dsheet .dalone{font-size:11px;letter-spacing:.07em;font-weight:600;text-transform:uppercase;
+  color:var(--dim);margin:8px 0 4px}
 #cloud .dict .dwd{font-family:var(--tl-font,serif);direction:var(--tl-dir,ltr);
   font-size:calc(var(--rd-gl,12.5px) + 2px);color:var(--ink);unicode-bidi:isolate}
 /* the reading a word of the chunk's word line carries, beside the word */
@@ -5024,6 +5028,22 @@ function dictMachine(wrap, w) {
   wrap.appendChild(m);
 }
 
+// the entries of several words standing around a chunk's words (`compounds`, lookup.around), each once, written
+// as the sentence writes them: "rufe … an" where the pieces stand apart
+function cpdKey(h) { return (h.entry != null ? 'e' + h.entry : 'h' + h.headword); }
+function cloudCompounds(words) {
+  const out = [], seen = new Set();
+  for (const w of words || []) for (const c of (w.compounds || [])) {
+    if (!c.hit || seen.has(cpdKey(c.hit))) continue;
+    seen.add(cpdKey(c.hit));
+    const ws = c.words || [], ps = c.pieces || [];
+    let written = ws[0] || c.head;
+    for (let k = 1; k < ws.length; k++)
+      written += (ps[k] && ps[k - 1] && ps[k][0] > ps[k - 1][0] + ps[k - 1][1] + 1 ? ' … ' : ' ') + ws[k];
+    out.push({key: cpdKey(c.hit), hit: c.hit, written});
+  }
+  return out;
+}
 function dictFill(box, j) {
   box.textContent = '';
   // Each of the three draws only if it has something to draw.  A reader with
@@ -5042,8 +5062,26 @@ function dictFill(box, j) {
     // asked with the chunk's word line, each row names its word's place in
     // the line (`i`): it goes under that word, and nothing is filtered here
     const pairs = linePairs(j.line);
-    for (const w of words)
+    // THE COMPOUND A WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe … an): each entry of
+    // several words once, headed as the sentence writes it, then each word alone -- whose own hits do not
+    // say the compound again
+    const cps = cloudCompounds(words);
+    for (const c of cps) {
+      const line = dictLine({word: c.written, hits: [c.hit], tried: []}, null);
+      line.classList.add('dcpd');
+      dd.appendChild(line);
+    }
+    if (cps.length) {
+      const a = document.createElement('div');
+      a.className = 'dalone'; a.textContent = 'each word alone';
+      dd.appendChild(a);
+    }
+    const shown = new Set(cps.map(c => c.key));
+    for (const w0 of words) {
+      const w = shown.size ? Object.assign({}, w0, {hits: (w0.hits || []).filter(h => !shown.has(cpdKey(h)))}) : w0;
+      if (w0.hits && w0.hits.length && !w.hits.length) continue;   // a word that was only the compound
       dd.appendChild(dictLine(w, pairs && typeof w.i === 'number' ? pairs[w.i] || null : null));
+    }
     // the definitions off, their switch never touched: the one moment to say
     // there are any, since without them the entry looks as if there were not
     if (DICT.defines && !DICT.defs && localStorage.getItem(MINE('defs')) === null) {
@@ -9660,12 +9698,20 @@ function sideFill(n) {
       if (!wordsFound.length) {
         dict.innerHTML = '<div class="snone">the dictionary has nothing for these words</div>';
       }
+      const cpdShown = new Set();
       for (const w of wordsFound) {
         // asked with the word line, a row goes under its word (`i`, the
         // word's place in the line), written as the line writes it
         const at = lineWords && typeof w.i === 'number' && (w.hits || []).length ? lineWords[w.i] : null;
         if (at) sideWord(dict, at);
         sideReading(dict, w, at);
+        // THE COMPOUND THE WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe ... an), once for
+        // all its words, then the word alone
+        for (const c of (w.compounds || [])) {
+          if (!c.hit || cpdShown.has(c.hit.entry)) continue;
+          cpdShown.add(c.hit.entry);
+          sideHit(dict, c.hit);
+        }
         for (const h of (w.hits || [])) {
           const n = dict.children.length;
           sideHit(dict, h);
