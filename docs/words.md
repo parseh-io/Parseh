@@ -2998,7 +2998,11 @@ One block, **"In the dictionary"**, drawn by one renderer wherever it stands (`w
   entries" (`shown=1`: the cloud stays a cloud); before the answer nothing changes.
 - **The word's page** draws it in place of Senses (with each taught line's sentences); a pack built before keeps
   Senses. **Add a word**: `add` marks each found word `entries`, and those get the folded block.
-- **Your words** stays one row per word until `wordstore.word_list` gives rows per unit (asked of the meanings lane).
+- **Your words, one row per unit.** `wordstore.word_list` gives each row of the page `per_unit` (`_per_unit`: one
+  item per unit not retired, `{unit, meaning, stage, step, due, due_in, last, answers, again}`, its meaning through
+  `wordgen.unit_map`/`members_of`, "bank, bench" for a unit holding both; a pack before rules 5: one per schedule;
+  additive, the row's own fields unchanged). `lib/wordlist.js` `rowsOf` draws a word of two units or more as one
+  row each (`data-wl-row` = the unit's key), its Study again and Forget… on that unit; the count stays in words.
 
 ### The pack checks itself (a0.8.4, rules 4; the brief's F)
 

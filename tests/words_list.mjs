@@ -33,6 +33,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     whole pair's and it says it is the reset of the pair's settings; after the second press the list holds only
 //     the words added by hand, waiting; Your words offers "Bring back N words", which restores them; a pair with no
 //     word draws no button
+//  j) ONE ROW PER UNIT (a0.8.5, the meanings brief H): banca studied in two units of meaning (bank, bench) is two
+//     rows, each its own meaning, stage and day, each opening the word's page; Study again on one moves that unit
+//     alone; on the computer and the phone
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -623,6 +626,47 @@ async function aboveTheBar() {
   eq(bad, [], 'no sheet has a button or a field under the gesture bar');
 }
 
+async function perUnit() {
+  console.log('j) one row per unit');
+  const dir = `${TMP}/words/it-en/schedule`;
+  await Deno.mkdir(dir, {recursive: true});
+  await Deno.remove(`${dir}/banca.json`).catch(() => {});
+  const at = new Date(Date.now() - 3 * 86400000).toISOString(), soon = new Date(Date.now() + 5 * 86400000).toISOString();
+  const doc = (state, due, interval) => ({head: 'banca', trans: '', level: 1, rank: 50, introduced: at,
+    state: {state, reps: 2, last_review: at, due, interval, step: 0, ease: 2.5, lapses: 0},
+    history: [{at, rating: 'good', result: 'right', before: 'new', form: 2, trans: ''}]});
+  await Deno.writeTextFile(`${dir}/banca%7Cbank.json`, JSON.stringify(doc('review', soon, 8)));
+  await Deno.writeTextFile(`${dir}/banca%7Cbench.json`, JSON.stringify(doc('learning', at, 0)));
+  const r = (await api('/words/api/list?code=it&gloss=en&q=banca')).rows.find(x => x.key === 'banca');
+  eq(r.per_unit.map(u => [u.unit, u.meaning, u.stage]), [['banca|bank', 'bank', 'young'], ['banca|bench', 'bench', 'learning']],
+     'the list door: banca\'s two units, each its meaning and stage');
+  for (const kind of ['computer', 'phone']) {
+    const ctx = await ctxOf(kind);
+    const page = await open(ctx, '/words/it-en/list', 'per unit ' + kind);
+    await settled(page);
+    await search(page, 'banca');
+    eq(await rowsShown(page), ['banca|bank', 'banca|bench'], `${kind}: banca is two rows, one per unit`);
+    eq(await page.$$eval('[data-wl-row] .wl-m', ms => ms.map(m => m.textContent)), ['bank', 'bench'], `${kind}: each its own meaning`);
+    // (on the phone "bank" is learning too: the computer studied it again just before)
+    eq(await page.$$eval('[data-wl-row] .wl-far', ms => ms.map(m => /^learning/i.test(m.textContent))), kind === 'computer' ? [false, true] : [true, true],
+       `${kind}: each its own stage`);
+    assert((await page.$$eval('[data-wl-row] a', as => as.map(a => a.getAttribute('href')))).every(h => /word\/banca$/.test(h)),
+           `${kind}: each opens the word's page`);
+    await shot(page, `per-unit-${kind}`);
+    if (kind === 'computer') {
+      const bank = await Deno.readTextFile(`${dir}/banca%7Cbank.json`);
+      await page.locator('[data-wl-row="banca|bank"] [data-wl-again]').click();
+      await until(async () => JSON.parse(await Deno.readTextFile(`${dir}/banca%7Cbank.json`)).again, 8000, 'bank studied again');
+      eq(JSON.parse(await Deno.readTextFile(`${dir}/banca%7Cbench.json`)).again === undefined, true,
+         'computer: Study again on the "bank" row moves that unit alone');
+      assert(bank !== await Deno.readTextFile(`${dir}/banca%7Cbank.json`), 'computer: and "bank"\'s schedule changed');
+      eq(await page.locator('[data-wl-row="banca|bench"] [data-wl-row-forget-unit]').getAttribute('data-wl-row-forget-unit'), 'banca|bench',
+         'computer: Forget… on a unit\'s row forgets that unit');
+    }
+    await ctx.close();
+  }
+}
+
 try {
   browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
   await computer();
@@ -633,6 +677,7 @@ try {
   await aboveTheBar();
   await pairPage();
   await forgetAll();
+  await perUnit();
 } catch (e) { failure = e; }
 
 console.log('i) nothing went wrong');

@@ -18,8 +18,10 @@ back to the pair's page.
 - **Word.** As it is written, and, for a language with a reading or a
   transliteration (Persian, Arabic, Russian, Greek and the rest), how it
   sounds.
-- **Meaning.** The meanings the exercises ask for; a word studied in
-  several senses names each.
+- **Meaning.** The meanings the exercises ask for. A word studied in
+  several senses — *banca* as *bank* and as *bench* — has a row for each,
+  with its own meaning, how far and when it comes back; **Study again** and
+  **Forget…** on such a row act on that sense alone.
 - **How far.** *new*, *learning*, *young* (in review, coming back within
   three weeks), *mature* (coming back three weeks or more apart), *added,
   waiting*, or *known from the placement test*; then *last asked:* and the
