@@ -205,7 +205,9 @@ says so instead of offering what cannot be done:
 
 The Books page itself never keeps a card for a book that has gone: it is
 written again after a sync that changed a book, and checked whenever it is
-opened; a page already open is drawn again when you come back to its tab.
+opened; a page already open is drawn again when you come back to its tab. So
+are the pages of videos and of exercise decks, on a computer and on another
+device.
 
 A deck is one thing: deleted, it goes whole, its exercises and their
 scheduling with it.

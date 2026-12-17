@@ -1034,11 +1034,12 @@ words. A Words set's door (`wordlist` `set-delete`) still refuses one ("there is
 no such set"): the Words lanes'.
 
 **What a deletion by sync leaves behind** (a0.8.5). The deletion takes the
-unit's own files; a book's build (`reader/`, its PDF, LaTeX's files) is no
-unit's and stays in the folder for the day the kept copy lasts, so a book put
-back finds its build. When `synckeep.clean` lets that kept copy go, the folder
-goes with it (`synckeep._leftover`) -- unless the book is back (`book.json`, or a
-row that is not a tombstone) or a note kept in it is still alive.
+unit's own files; a book's build (`reader/`, its PDF, LaTeX's files) and a
+video's derived files (`waveform.json`, `parts/`, `build/`) are no unit's and
+stay in the folder for the day the kept copy lasts, so a thing put back finds
+them. When `synckeep.clean` lets that kept copy go, the folder goes with it
+(`synckeep._leftover`) -- unless the thing is back (`book.json` or `video.json`,
+or a row that is not a tombstone) or a note kept in it is still alive.
 
 The sentence under **Delete on every device** says what happens: *It goes to
 the trash here. On <partner> it is deleted at the next sync, and kept there for
@@ -1514,9 +1515,15 @@ the shelf from outside every door that writes it. Two mends for one cause:
 
 An open page learns it too: `/books/__glossing` answers the shelf's stamp, and
 the page, which asks it when it opens and when its tab is shown again, is drawn
-again when the stamp is not its own (once a stamp, never in a loop). The
-phone's `/m/books/` (lib/parseh.js `shelfWatch`) does the same when it is shown
-again. `make_index.py` writes the shelf it is told (`PARSEH_BOOKS_DIR`, which
+again when the stamp is not its own (once a stamp, never in a loop). Every
+other shelf a person can have open does the same when it is shown again (the
+tab, or the app brought back), from one door, `/api/shelf-stamp?kind=books |
+videos | decks` (`make_index.shelf_stamp`, and `make_index.dir_stamp` over the
+videos' and the decks' folders): the phone's `/m/books/`, `/m/videos/` and a
+channel's page, and the computer's `/youtube/` and a channel's page
+(lib/parseh.js `shelfWatch`, which reloads them), and the decks' page, on the
+computer and in the app (`decks.js`, which draws its list again); never while
+cards are being picked. `make_index.py` writes the shelf it is told (`PARSEH_BOOKS_DIR`, which
 the server passes), in one rename. A build made here asks for a
 sync with every partner (`syncexchange.request`), so a rebuild travels without
 waiting for an edit.
