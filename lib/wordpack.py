@@ -7115,7 +7115,9 @@ class _Builder:
         G, L = self.G.code, self.L.code
         written = [t for t in trs if t.n or t is lead]
         kw_g = self._pict_words(G)
-        kw_en = self._pict_words("en") if G != "en" and L != "en" else {}
+        # (an English word glossed in a language whose list is not here: English's keywords with its own dictionary's
+        # lines, the only meanings in English it has; wordjobs fetches the learned language's list and English's)
+        kw_en = self._pict_words("en") if G != "en" and (L != "en" or not kw_g) else {}
 
         def entry_of(t):
             pl = places.get(t.dict_sense) if t.dict_sense is not None and t.dict_sense >= 0 else None
