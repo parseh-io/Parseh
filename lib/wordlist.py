@@ -145,6 +145,8 @@ def api(h, method, what, q, body, pair_of):
                 out["set"] = wordstore.set_words(code, gloss, str(q["id"]))
             return h.send_json(out)
         if what == "set-plan":
+            if _gone_set(code, gloss, q.get("id")):
+                return h.send_json(GONE)
             plan = wordstore.delete_set_plan(code, gloss, str(q.get("id") or ""))
             out = {k: plan[k] for k in ("id", "name", "words", "typed")}
             out["choice"] = choice(plan["uids"])
@@ -186,6 +188,8 @@ def api(h, method, what, q, body, pair_of):
         return h.send_json(dict(wordstore.rename_set(code, gloss, str(body.get("id") or ""), body.get("name")),
                                 ok=True))
     if what == "set-delete":
+        if _gone_set(code, gloss, body.get("id")):
+            return h.send_json(GONE)
         plan = wordstore.delete_set_plan(code, gloss, str(body.get("id") or ""))
         quiet = _quiet(str(body.get("where") or "everywhere"), plan["uids"])
         got = wordstore.delete_set(code, gloss, plan["id"], quiet=quiet)
@@ -208,6 +212,17 @@ def api(h, method, what, q, body, pair_of):
     meaning = ((w.get("senses") or [{}])[0].get("shown") or w.get("gloss") or "")
     got = wordstore.add_confirm(code, gloss, w.get("head") or key, meaning, own=False)
     return h.send_json(dict(got, ok=True))
+
+
+# A SET ALREADY GONE (a0.8.5): deleted on another device, and a sync took it away while a page still showed it.  The
+# books' and the videos' doors answer such a delete {ok, gone, said} (the shelf lane's devicespage.delete_gone); this
+# door answers the same shape, so the page lets the set go and says so as news, not as an error.
+GONE = {"ok": True, "gone": True, "said": "This set was already deleted, here or on another device."}
+
+
+def _gone_set(code, gloss, sid):
+    sid = str(sid or "")
+    return bool(sid) and not any(x.get("id") == sid for x in wordstore.sets(code, gloss))
 
 
 def facets(code, gloss):
@@ -239,7 +254,8 @@ def page(code, gloss, W):
     rows (a table on a computer, two-line rows on a phone and in the app).  `W` is lib/wordspage.py."""
     import languages
     L, G = languages.get(code), languages.get(gloss)
-    body = """<h1 class="idx"><a href="%(pair)s" class="wd-up">%(name)s</a> &middot; Your words</h1>
+    body = """<p class="wd-back-line"><a class="wd-back" href="%(pair)s">&larr; %(name)s</a></p>
+<h1 class="idx">%(name)s &middot; Your words</h1>
 <div id="wl-root" data-wl-page="list" data-code="%(key)s" data-gloss="%(gloss)s" data-lang="%(lcode)s"
  data-dir="%(dir)s" data-gloss-lang="%(gcode)s" data-gloss-dir="%(gdir)s" data-lang-name="%(name)s"
  data-gloss-name="%(gname)s" data-pair-url="%(pair)s" data-undo-days="%(days)d">
@@ -251,6 +267,7 @@ def page(code, gloss, W):
   <button type="button" class="wd-btn wl-filter-btn" data-wl-filter-open aria-haspopup="dialog">Filters</button>
 </div>
 <p class="wl-said" data-wl-said role="status" aria-live="polite">Loading&hellip;</p>
+<p class="wl-forgotten-line" data-wl-forgotten-line hidden></p>
 <div data-wl-list></div>
 <p class="wl-more-line"><button type="button" class="wd-btn" data-wl-more hidden>Show more</button></p>
 <section class="wl-forgotten" data-wl-forgotten hidden aria-labelledby="wl-fh">

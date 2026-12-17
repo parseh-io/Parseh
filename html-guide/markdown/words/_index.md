@@ -66,18 +66,19 @@ door shows the choice with a line saying why, and nothing of it is kept.
 
 ## What a pair's page holds
 
-![A pair's page, Italian glossed in English: the pair, the practice pack ready, Study and + Add a word with the day's counts, and the levels](shots/words-pair.png){width=80 align=center}
+![A pair's page, Italian glossed in English: Study and + Add a word with the day's counts first, then Your words and Your sets, the practice pack saying what it offers, and the levels](shots/words-pair.png){width=80 align=center}
 
 From the top:
 
-- **Your words (340)**: every word you have met in this pair, with a
-  search bar ([Your words](your-words.md)).
-- **Sentences**, or **The practice pack**: what the door studies from, and
-  the button that gets or builds it
-  ([The sentences and the practice pack](practice-pack.md)).
 - **Study** and **+ Add a word**, with the counts of the day: how many
   words are due, how many you added, and how many new words are left for
   today.
+- **Your words (340)**: every word you have met in this pair, with a
+  search bar ([Your words](your-words.md)), and **Your sets**.
+- **The practice pack**, here only when it asks for something: a pack
+  behind, sentences to get again, a build running. Otherwise it comes
+  further down, after the pair's name with **Change the pair**
+  ([The sentences and the practice pack](practice-pack.md)).
 - **Levels** and **Topics**: what there is to learn, and how much of it
   you know ([Levels and topics](levels-and-topics.md)).
 - **Your books and videos**: which of your glossed books and videos the
@@ -86,8 +87,8 @@ From the top:
 - **The placement test**: a short test, so you do not begin with words
   you already know ([The placement test](placement.md)).
 - **Where the levels come from** and **A machine's reading** say what
-  ranks the words and what reads a sentence nobody translated; on a
-  phone they are folded, and a tap on the heading opens them.
+  ranks the words and what reads a sentence nobody translated. They are
+  folded, their heading naming what they offer, and a tap opens them.
 - **Settings of this pair** ([Settings](settings.md)).
 
 ## What it needs

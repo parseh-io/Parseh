@@ -194,8 +194,10 @@ try {
   console.log('4 the set deleted on this device only');
   const schedBefore = await names(DT + SCHED);
   await dev.open('/words/it-en/');
-  await page.waitForSelector('[data-wl-set-delete]');
-  await page.locator('[data-wl-set-delete]').tap();
+  // Delete… is in the set's More… sheet (a0.8.5, the UI review D4)
+  await page.waitForSelector('[data-wl-set-more]');
+  await page.locator('[data-wl-set-more]').tap();
+  await page.locator('[data-wl-set-more-sheet] [data-wl-set-delete]').tap();
   await page.waitForSelector('[data-wl-set-delete-sheet] [data-wl-where=here]');
   const here = page.locator('[data-wl-set-delete-sheet] [data-wl-where=here]');
   check(!(await here.isDisabled()), '"Delete on this device only" is offered: ' +

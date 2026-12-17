@@ -1058,7 +1058,7 @@ def exercise_view(code, r, studio_base="/studio", gloss=None):
     """wordstore.next's answer, with the exercise drawn: what the study page needs and nothing it does not."""
     if r.get("state") != "ok":
         return dict(r, ok=True)
-    ex = r["exercise"]
+    ex = _dates_said(r["exercise"])
     out = {"ok": True, "state": "ok", "kind": r["kind"], "unit": r["unit"], "counts": r["counts"],
            "next_due": r.get("next_due"), "preview": r.get("preview") or {}, "post": r["post"],
            "html": render(code, ex, studio_base, before=True), "filter": r.get("filter")}
@@ -1689,7 +1689,7 @@ def pair_page(code, gloss):
     L, G = languages.get(code), languages.get(gloss)
     title = "Words: %s" % L.name
     # up to the list of every language (?all): /words/ alone sends the hub's chosen language straight back here
-    return _shell(title, "words", """<h1 class="idx"><a href="%(base)s/?all" class="wd-up">words</a> &middot;
+    return _shell(title, "words", """<h1 class="idx"><a href="%(base)s/?all" class="wd-up">Words</a> &middot;
 <span lang="%(code)s" dir="%(dir)s">%(native)s</span>%(also)s</h1>
 <div class="wl-mine" data-wl-mine data-code="%(key)s" data-gloss="%(gloss)s" hidden></div>
 <div id="wd-root" data-words-page="pair" data-code="%(key)s" data-gloss="%(gloss)s" data-lang-name="%(name)s"
@@ -1698,9 +1698,9 @@ def pair_page(code, gloss):
 <script id="langs-json" type="application/json">%(langs)s</script>
 %(lastknown)s""" % {
         "base": BASE, "code": esc(L.code), "dir": esc(L.dir), "native": esc(L.native), "name": esc(L.name),
-        # the English name after the language's own only when they differ ("English", not "English English"), as
-        # Settings says it
-        "also": "" if (L.native or "").strip().casefold() == (L.name or "").strip().casefold() else " " + esc(L.name),
+        # the English name after the language's own, in brackets, only when they differ: "Italiano (Italian)",
+        # "English" (a0.8.5, the UI review D6: "ITALIANO ITALIAN" ran the two together)
+        "also": "" if (L.native or "").strip().casefold() == (L.name or "").strip().casefold() else " (%s)" % esc(L.name),
         "key": esc(L.key), "gloss": esc(G.code), "gname": esc(G.name),
         # the pair as the last launch knew it, drawn before the fresh state comes (lib/lastknown.py; app mode only)
         "lastknown": _last_known("words-state:" + wordstore.pair_name(code, gloss)),
@@ -1720,8 +1720,12 @@ def word_page(code, gloss, key):
     if w.get("state") == "unknown":
         raise PageError("the door does not know that word", 404)
     tl = 'lang="%s" dir="%s"' % (esc(L.code), esc(L.dir))
-    parts = ['<h1 class="idx"><a href="%s" class="wd-up">%s</a> &middot; <span %s>%s</span></h1>'
-             % (esc(pair_url(code, gloss)), esc(L.name), tl, esc(w.get("head") or w["key"]))]
+    # A WAY BACK (a0.8.5, the UI review F2): "← Italian", or "← Your words" when the word was opened from there
+    # (lib/wordlist.js turns it, from the page it came from)
+    parts = ['<p class="wd-back-line"><a class="wd-back" href="%s" data-wd-back-pair>&larr; %s</a></p>'
+             % (esc(pair_url(code, gloss)), esc(L.name)),
+             '<h1 class="idx">%s &middot; <span class="wd-head-word" %s>%s</span></h1>'
+             % (esc(L.name), tl, esc(w.get("head") or w["key"]))]
     facts = []
     if w.get("pos"):
         facts.append(esc(w["pos"]))
@@ -1762,20 +1766,18 @@ def word_page(code, gloss, key):
             if u.get("retired"):
                 bits = ["retired (%s)" % esc(u["retired"])]
             if u.get("due") and not u.get("retired"):
-                bits.append("due %s" % esc(u["due"][:16].replace("T", " ")))
+                bits.append("due %s" % esc(when_said(u["due"], ahead=True)))
             if u.get("level"):
                 bits.append("level %d" % u["level"])
             bits.append("%d answer%s" % (u["answers"], "" if u["answers"] == 1 else "s"))
             if isinstance(u.get("added"), dict):
-                bits.append("added by you on %s" % esc((u["added"].get("at") or "")[:10]))
+                bits.append("added by you %s" % esc(on_day(when_said(u["added"].get("at") or ""))))
             name = u["key"].partition("|")[2]
             # a sense of its own is forgotten alone from here (a0.8.4); the whole word by the button below
             one = (' <button type="button" class="wd-btn wd-small" data-wl-forget="%s" data-unit="%s">Forget this '
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
             parts.append("<li>%s%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits), one))
         parts.append("</ul>")
-        parts.append('<p class="wd-line"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'
-                     'Forget this word</button></p>' % esc(w["key"]))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
     # SETS OF YOUR OWN (a0.8.4): the sets the word is in, "Remove from this set", "Add to a set…" (lib/wordlist.js)
     parts.append('<h2 class="wd-h2">Your sets</h2><div class="wl-word-sets" data-wl-sets data-key="%s" data-head="%s">'
@@ -1804,12 +1806,75 @@ def word_page(code, gloss, key):
     topics = w.get("topics") or []
     if topics:
         parts.append('<h2 class="wd-h2">Topics</h2><p>%s</p>' % ", ".join(esc(topic_name(t)) for t in topics))
+    if units:
+        # FORGET THIS WORD AT THE FOOT, ALONE (a0.8.5, the UI review E1): not between the schedule and the choices
+        parts.append('<p class="wd-line wd-foot-danger"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'
+                     'Forget this word</button></p>' % esc(w["key"]))
     body = "\n".join(parts)
     return _shell("%s · %s" % (w.get("head") or w["key"], L.name), "words",
                   '<div id="wd-root" data-words-page="word" data-code="%s" data-gloss="%s" data-lang-name="%s" '
                   'data-gloss-name="%s" data-pair-url="%s">%s</div>' % (esc(L.key), esc(G.code), esc(L.name),
                                                                         esc(G.name), esc(pair_url(code, gloss)), body),
                   extra=_wordlist_tags())
+
+
+_ADDED_ON = re.compile(r"\bAdded by you on (\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+Z?)?")
+
+
+def _dates_said(ex):
+    """An exercise's "Added by you on 2026-12-15" (lib/wordgen.py writes it so, in the origin and in the notes) said
+    as every date in Words is (when_said, a0.8.5, the UI review E4): "Added by you 3 days ago", "… on 17 Nov"."""
+    def said(m):
+        return "Added by you " + on_day(when_said(m.group(1)))
+
+    def walk(v):
+        if isinstance(v, str):
+            return _ADDED_ON.sub(said, v) if "Added by you on" in v else v
+        if isinstance(v, dict):
+            return {k: walk(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+    return walk(ex)
+
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def when_said(iso, ahead=False, now=None):
+    """A date as the learner reads it everywhere in Words (a0.8.5, the UI review E4; lib/wordlist.js dayOf, daysAgo,
+    backSaid): "today", "yesterday" or "3 days ago" (`ahead`: "now", "tomorrow", "in 3 days"), else "17 Nov", with the
+    year only when it is not this one.  Never 2026-12-14."""
+    import datetime as dt
+    try:
+        d = dt.datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    now = now or dt.datetime.now(d.tzinfo) if d.tzinfo else (now or dt.datetime.now())
+    if d.tzinfo:
+        d = d.astimezone()
+        now = now.astimezone()
+    k = (d.date() - now.date()).days
+    if ahead:
+        if k <= 0:
+            return "now" if d <= now else "today"
+        if k == 1:
+            return "tomorrow"
+        if k < 14:
+            return "in %d days" % k
+    else:
+        if k == 0:
+            return "today"
+        if k == -1:
+            return "yesterday"
+        if -14 < k < 0:
+            return "%d days ago" % -k
+    return "%d %s%s" % (d.day, MONTHS[d.month - 1], "" if d.year == now.year else " %d" % d.year)
+
+
+def on_day(said):
+    """when_said's day, "17 Nov", read after a verb: "on 17 Nov"; "3 days ago" and "today" as they are."""
+    return "on " + said if re.match(r"\d+ [A-Z][a-z]{2}\b", said or "") else said
 
 
 def form1_line(word, on):
@@ -1819,8 +1884,9 @@ def form1_line(word, on):
     say = ("You choose this word from four, and never type it."
            if on else "You type this word once you know it a little.")
     label = "Ask me to type this word again" if on else "Let me choose this word, not type it"
-    return ('<p class="wd-line" data-wd-form1-line><span data-wd-form1-say>%s</span> '
-            '<button type="button" class="wd-btn" data-wd-form1="%d" data-word="%s">%s</button></p>'
+    # the button on its own line under the sentence (a0.8.5, the UI review E2)
+    return ('<div class="wd-line wd-form1" data-wd-form1-line><p class="wd-form1-say" data-wd-form1-say>%s</p>'
+            '<p class="wd-row"><button type="button" class="wd-btn" data-wd-form1="%d" data-word="%s">%s</button></p></div>'
             % (esc(say), 0 if on else 1, esc(word), esc(label)))
 
 
@@ -1904,7 +1970,7 @@ STUDY = """<!DOCTYPE html>
   <a class="brand" href="/words/">Words</a>
   <div class="topbar-actions">
     <a class="btn ghost dk-back" href="%(pair)s">&larr; %(name)s</a>
-    <button type="button" class="btn" data-wd-add>+ Add a word</button>
+    <button type="button" class="btn" data-wd-add aria-label="Add a word">+ Add<span class="wd-bar-more"> a word</span></button>
     <span class="bar-tail">
       <button type="button" class="btn ghost bar-theme" data-parseh-theme title="theme">&#9680;</button>
     </span>
@@ -1944,7 +2010,7 @@ STUDY = """<!DOCTYPE html>
     <span class="dk-grow"></span>
     <button type="button" class="btn" id="btn-origin" title="Where this exercise came from" aria-label="Where this exercise came from">&#9432;</button>
     <button type="button" class="btn" id="btn-skip" title="Leave it for now; it comes back next session">Skip</button>
-    <button type="button" class="btn" data-wd-add data-layout="mobile">+ Add a word</button>
+    <button type="button" class="btn" data-wd-add data-layout="mobile" aria-label="Add a word">+ Add<span class="wd-bar-more"> a word</span></button>
   </div>
   <div id="rating-bar" class="dk-rating" role="group" aria-label="How well did you know it?" hidden>
     <button type="button" class="btn dk-rate" data-rating="again"><span class="dk-key">1</span><span class="dk-word">Again</span><span class="dk-ivl"></span></button>

@@ -8,9 +8,9 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //
 //  a) THE PAIR'S PAGE: "Your sets" says there is none; "New set…" makes "Colours"; a second "colours" is refused in the
 //     sheet; the card lists the set with its counts and Study, See its words, Rename…, Delete…
-//  b) A WORD'S PAGE: "Add to a set…" puts the word in Colours; the page names the set with "Remove from this set"
+//  b) A WORD'S PAGE: "Add to a set…" puts the word in Colours; the page names the set, one a line, with "Remove"
 //  c) YOUR WORDS: a row's "Add to a set…" puts a word in; "See its words" opens the list filtered by the set, its words
-//     "in Colours, not studied yet"; the Topic filter names the set "(your set)"
+//     "not studied yet · sets: Colours"; the Topic filter names the set "(your set)"
 //  d) A WORD OF ONE'S OWN typed with its meaning (the door's own set-put, the one Add a word's chooser calls) waits in
 //     the set, not in the ordinary session
 //  e) STUDYING THE SET: its new words come in the order put in, to the end of the set; outside it, the first exercise
@@ -151,7 +151,7 @@ async function computer() {
   await page.waitForSelector('[data-wl-new-set-sheet]');
   await page.fill('[data-wl-set-new-name]', 'Colours');
   await page.click('[data-wl-set-new-go]');
-  await toast(page, /The set Colours is made/);
+  await toast(page, /The set “Colours” is made/);
   await page.waitForSelector('[data-wl-set]');
   SID = await page.getAttribute('[data-wl-set]', 'data-wl-set');
   assert(/^[0-9a-f]{8}$/.test(SID), 'the set is listed: ' + SID);
@@ -166,8 +166,10 @@ async function computer() {
   assert(true, 'a second "colours" is refused in the sheet: ' + await page.locator('.wl-sheet-said').textContent());
   await page.keyboard.press('Escape');
   eq(await page.locator('[data-wl-set]').count(), 1, 'still one set');
-  eq(await page.$$eval('[data-wl-set] .wl-set-acts > *', a => a.map(x => x.textContent)), ['Study', 'See its words', 'Rename…', 'Delete…'],
-    'the set offers Study, See its words, Rename…, Delete…');
+  // A SET'S ROW (a0.8.5 UI review, D4): its name is the link to its words, then Study and More… (Rename…, Delete…)
+  eq(await page.$$eval('[data-wl-set] .wl-set-acts > *', a => a.map(x => x.textContent)), ['Study', 'More…'],
+    'the set offers Study and More…');
+  assert(/[?&]topic=set%3A|[?&]topic=set:/.test(await page.locator('[data-wl-set] a.wl-set-name').getAttribute('href')), 'its name is the link to its words');
   await shot(page, 'computer-pair-sets');
 
   console.log('b) a word\'s page: Add to a set…');
@@ -182,14 +184,14 @@ async function computer() {
       k + ': the sheet offers the sets and "New set…"');
     if (k === W1) await shot(page, 'computer-word-add-to-set');
     await page.click('[data-wl-set-add]');
-    await toast(page, new RegExp('is in Colours: it comes when you study Colours'));
+    await toast(page, new RegExp('is in “Colours”: it comes when you study “Colours”'));
     await page.waitForSelector('[data-wl-in-set]');
     assert(/Colours/.test(await page.textContent('[data-wl-in-set]')), k + ': the page names the set');
-    eq(await page.locator('[data-wl-set-remove]').textContent(), 'Remove from this set', k + ': with "Remove from this set"');
+    eq(await page.locator('[data-wl-set-remove]').textContent(), 'Remove', k + ': with "Remove" (a0.8.5, the UI review E3)');
     if (k === W2) {
       // taken out and put back: the order put in is the order of the last putting in
       await page.click('[data-wl-set-remove]');
-      await toast(page, /Taken out of Colours/);
+      await toast(page, /Taken out of “Colours”/);
       await page.waitForSelector('[data-wl-set-open]');
       eq(await page.locator('[data-wl-in-set]').count(), 0, k + ': out of the set');
       await page.click('[data-wl-set-open]');
@@ -209,7 +211,7 @@ async function computer() {
   await page.click(`[data-wl-row="${W3}"] [data-wl-row-set]`);
   await page.waitForSelector('[data-wl-set-sheet]');
   await page.click('[data-wl-set-add]');
-  await toast(page, /is in Colours/);
+  await toast(page, /is in “Colours”/);
   await page.close();
   // a word of one's own, typed with its meaning, from + Add a word and its chooser
   console.log('d) + Add a word: a word of your own, typed with its meaning, put in the set');
@@ -228,7 +230,7 @@ async function computer() {
   await page.fill('.wd-cand [data-own]', 'orange');
   await shot(page, 'computer-add-a-word-set');
   await page.click('.wd-cand [data-add-go]');
-  await toast(page, /Put in Colours: arancione comes when you study Colours/);
+  await toast(page, /Put in “Colours”: arancione comes when you study “Colours”/);
   await page.click('.wd-sheet-acts .wd-btn');                    // Done
   const waiting = (await api(`/words/api/sets?${P}&id=${SID}`)).set.words.map(w => w.key);
   assert(waiting.includes('arancione'), 'arancione (orange) is in Colours');
@@ -252,7 +254,7 @@ async function computer() {
   eq((await rowsShown(page)).sort(), [W1, W2, W3, 'arancione'].sort(), 'See its words: the list holds the set\'s words only');
   eq(await page.$eval('select[data-wl-topic]', s => s.options[s.selectedIndex].textContent), 'Colours (your set)', 'the Topic filter names the set as yours');
   const far = await page.$$eval('[data-wl-row] .wl-far', a => [...new Set(a.map(x => x.textContent))]);
-  eq(far, ['in Colours, not studied yet'], 'each says "in Colours, not studied yet"');
+  eq(far, ['not studied yet · sets: Colours'], 'each says "not studied yet · sets: Colours"');
   // A SET'S ROW IS A TABLE ROW: its cells side by side under their headings (a row's class is wl-<kind>, and the
   // fresh read of the pictures found wl-set clashing with the sets card's own rows, every cell stacked in Word)
   const cells = await page.$$eval('[data-wl-table] tbody tr', trs => trs.map(tr => {
@@ -271,7 +273,7 @@ async function computer() {
   await settled(page);
   await page.click(`[data-wl-row="${W4}"] [data-wl-row-set]`);
   await page.click('[data-wl-set-add]');
-  await toast(page, /is in Colours/);
+  await toast(page, /is in “Colours”/);
   await page.close();
   const order = (await api(`/words/api/sets?${P}&id=${SID}`)).set.words.map(w => w.key);
   eq(order, [W1, W2, W3, 'arancione', W4], 'the set holds the five in the order put in');
@@ -306,23 +308,26 @@ async function computer() {
 
   console.log('f) rename and delete');
   page = await open(ctx, '/words/it-en/', 'pair computer 4');
-  await page.waitForSelector('[data-wl-set-rename]');
-  await page.click('[data-wl-set-rename]');
+  // Rename… and Delete… are in the set's More… sheet (a0.8.5, the UI review D4)
+  await page.waitForSelector('[data-wl-set-more]');
+  await page.click('[data-wl-set-more]');
+  await page.click('[data-wl-set-more-sheet] [data-wl-set-rename]');
   await page.fill('[data-wl-set-rename-name]', 'Colori');
   await page.click('[data-wl-set-rename-go]');
-  await toast(page, /Renamed: Colori/);
+  await toast(page, /Renamed: “Colori”/);
   await until(() => page.locator('[data-wl-set] .wl-set-name').textContent().then(t => t === 'Colori'), 5000, 'the new name');
   assert(true, 'renamed: Colori');
   const before = await schedules();
-  await page.click('[data-wl-set-delete]');
+  await page.click('[data-wl-set-more]');
+  await page.click('[data-wl-set-more-sheet] [data-wl-set-delete]');
   await page.waitForSelector('[data-wl-set-delete-sheet]');
   const text = await page.textContent('[data-wl-set-delete-sheet] .wd-sheet-body');
-  assert(/The set Colori is deleted. Its 5 words stay as they are/.test(text), 'the sheet says the words stay: ' + text.trim());
+  assert(/The set “Colori” is deleted. Its 5 words stay as they are/.test(text), 'the sheet says the words stay: ' + text.trim());
   eq(await page.$$eval('[data-wl-set-delete-sheet] .wd-sheet-acts button', b => b.map(x => x.textContent)), ['Delete the set', 'Cancel'],
     'no partner: one button');
   await shot(page, 'computer-delete-set');
   await page.click('[data-wl-where]');
-  await toast(page, /The set Colori is deleted/);
+  await toast(page, /The set “Colori” is deleted/);
   await page.waitForSelector('.wl-sets-none');
   eq(await schedules(), before, 'every schedule as it was');
   await page.close();
@@ -349,7 +354,7 @@ async function phone() {
   assert(Math.abs(g.bottom - g.h) <= 2, 'the sheet comes from the foot: ' + JSON.stringify(g));
   await shot(page, 'phone-word-add-to-set');
   await page.locator('[data-wl-set-add]').tap();
-  await toast(page, /is in Animals/);
+  await toast(page, /is in “Animals”/);
   page = await open(ctx, '/words/it-en/list', 'list phone');
   await page.waitForSelector('ul.wl-rows [data-wl-row]');
   await page.locator('[data-wl-filter-open]').tap();
@@ -361,7 +366,7 @@ async function phone() {
   await page.keyboard.press('Escape');
   await settled(page);
   eq(await rowsShown(page), [W1], 'the list by the set on the phone');
-  assert(/in Animals/.test(await page.textContent(`[data-wl-row="${W1}"]`)), 'and its row says it is in Animals: ' +
+  assert(/sets: Animals/.test(await page.textContent(`[data-wl-row="${W1}"]`)), 'and its row says it is in Animals: ' +
     (await page.textContent(`[data-wl-row="${W1}"]`)).replace(/\s+/g, ' '));
   await shot(page, 'phone-list-by-set');
   await ctx.close();

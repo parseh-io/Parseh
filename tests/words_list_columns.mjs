@@ -11,7 +11,7 @@ import { launch as firefoxLaunch } from './firefox_webdriver.mjs';
 // Comes back (the cells did not wrap above 1000 px, and the table's layout is fixed).  Here the real hub
 // (tests/words_list_harness.py) with the LONGEST texts there are: every studied word last asked "A card: the word or
 // its meaning" and in two sets with long names, so How far reads "young · last asked: a card: the word or its meaning
-// · in <set>, <set>"; words added and waiting ("next session", "not yet"); overdue words; and the Persian pair, which
+// · sets: <set>, <set>"; words added and waiting ("next session", "not yet"); overdue words; and the Persian pair, which
 // has the Sound column.  At 1001, 1280, 1440 and 1920 px, in each engine, WHAT IS DRAWN is measured: each cell's
 // text rectangles (Range.getClientRects) against its own cell's rectangle.  A CSS property is not evidence.
 const root = await Deno.realPath(new URL('..', import.meta.url));
@@ -87,7 +87,7 @@ const MEASURE = `
   }
   const text = rows.map(tr => tr.textContent).join('\\n');
   return {rows: rows.length, out, width: innerWidth, sound: !!document.querySelector('th.wl-c-sound'),
-          long: text.split('\\n').some(t => /last asked: a card: the word or its meaning · in /.test(t) &&
+          long: text.split('\\n').some(t => /last asked: a card: the word or its meaning · sets: /.test(t) &&
                 t.includes('Things to say at the market on a Saturday') && t.includes('Words from the first chapter of the book')),
           far: [...document.querySelectorAll('[data-wl-table] .wl-far')].slice(0, 3).map(x => x.textContent),
           overdue: /today \\(overdue\\)/.test(text), next: /next session/.test(text), notyet: /not yet/.test(text)};`;

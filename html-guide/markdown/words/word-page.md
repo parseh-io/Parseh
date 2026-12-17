@@ -5,7 +5,8 @@ description: Everything the door knows of one word — its level and rank, its s
 ---
 
 Each word has a page of its own. Open it from the ⓘ sheet of one of its
-exercises (**The word’s page**).
+exercises (**The word’s page**), or from Your words. **← Italian** at the top
+goes back to the pair's page, or **← Your words** when you came from there.
 
 From the top:
 
@@ -27,7 +28,10 @@ From the top:
   translation and where it came from, as the [ⓘ sheet](origin.md) says it.
   Each has **Copy into a deck…**; a sentence you marked bad says so instead.
   *The door has no sentence for this word: it is studied as a card.*
+- **Your sets**: the sets of yours the word is in, one a line, each with
+  **Remove**, then **Add to a set…**.
 - **Topics** the word belongs to.
+- **Forget this word**, alone at the foot ([Forgetting a word](your-words.md#forgetting-a-word)).
 
 ## A word in several senses
 

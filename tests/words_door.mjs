@@ -234,7 +234,8 @@ console.log('c) settings and + Add a word');
 {
   const page = await open(desk, '/words/it-en/', 'pair');
   await page.waitForSelector('.wd-settings');
-  eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), true, 'on a computer "Where the levels come from" is open');
+  // FOLDED EVERYWHERE (a0.8.5 UI review, D3): its summary says what it offers instead
+  eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), false, 'on a computer too "Where the levels come from" is folded');
   await page.locator('.wd-settings summary').click();
   const tk = await ticks(page);
   // two ticks: "Build the sentence" and "the whole sentence" are rows of "Types of exercise" since a0.8.1 (lane D, WS6)
@@ -1162,6 +1163,8 @@ console.log('j) a computer asks no other computer for a pack; a corpus fetched a
   eq(await page.locator('[data-status] [data-core]').count(), 0, 'the pack\'s card says nothing of the basic-concept check');
   eq(await page.locator('[data-wd-sources] [data-core]').count(), 1, 'it is in "Where the levels come from"');
   eq(await page.locator('[data-core]').evaluate(d => d.open), false, 'closed at first');
+  // the card it is in is folded too (a0.8.5, the UI review D3): opened first, as a person would
+  if (!(await page.locator('details[data-wd-sources]').evaluate(d => d.open))) await page.locator('details[data-wd-sources] > summary').click();
   await page.locator('[data-core] summary').click();
   const coreText = (await page.locator('[data-core]').textContent()).replace(/\s+/g, ' ');
   assert(core && core.concepts === 207 && coreText.includes(core.covered + ' of the 207 everyday meanings of a basic list') &&
@@ -1186,6 +1189,11 @@ else:
   const page = await open(desk, '/words/it-en/', 'it dictionary again');
   eq(await dictHas('it'), {examples: null, built: '2026-11-20'}, 'the Italian dictionary here has no examples (made before a0.8.0)');
   const get = page.locator('[data-wd-dict-get]');
+  // in "Where the levels come from", folded (a0.8.5, the UI review D3): its heading names the offer; opened by a click
+  await page.waitForSelector('details[data-wd-sources]');
+  assert(/ · (Fetch the dictionary again|.+ and \d+ more)/.test(await page.locator('details[data-wd-sources] > summary').textContent()),
+         'the folded card\'s heading says what it offers: ' + await page.locator('details[data-wd-sources] > summary').textContent());
+  await page.locator('details[data-wd-sources] > summary').click();
   await get.waitFor();
   const label = await get.textContent();
   assert(/^Fetch the dictionary again · \d[\d.]* (MB|GB)…$/.test(label), 'the card offers it with its size first: ' + label);

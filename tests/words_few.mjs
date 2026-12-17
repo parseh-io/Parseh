@@ -143,12 +143,18 @@ for (const phone of [false, true]) {
   assert(/18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(text), where + ': with its figures: ' + text);
   assert(/Few sentences in Hindi with a translation are free to use/.test(text), where + ': and the reason, in plain words');
   assert(await line.isVisible(), where + ': the line is shown');
-  // before study starts: the line comes before the Study button on the pair's page
+  // before study starts: the line is on the pair's page in the pack's card, which a note brings up beside the Study
+  // card -- the Study card first, then Your words, then the pack's card when it says something, then the levels (a0.8.5
+  // UI review, D1: it was above the Study button)
   const study = hi.locator('[data-study]');
-  // a pair under the line can still be studied: the Study button is there, and the line is above it
+  // a pair under the line can still be studied: the Study button is there, and the line comes before the levels
   eq(await study.count() > 0, true, where + ': the pair page has its Study button');
-  eq(await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
-    await study.first().elementHandle()), true, where + ': above the Study button');
+  const levels = hi.locator('[data-wd-levels-card]');
+  if (await levels.count())
+    eq(await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
+      await levels.first().elementHandle()), true, where + ': above the levels');
+  eq(await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_PRECEDING),
+    await study.first().elementHandle()), true, where + ': after the Study card (D1)');
   // ONE WORD FOR ONE THING (W4): Hindi's sentences are also getfreq.thin -- most of their words tie -- and the page
   // says that (the build gets the frequency list and the dictionary first) in other words than the line's
   const tie = hi.locator('[data-status] [data-wd-build-freq], [data-status] [data-wd-build-dict]');
@@ -221,8 +227,9 @@ os.unlink(sent)
   assert(/18 of the 20 words of levels 1 to 3 \(90 %\) have three sentences or more/.test(text), where + ': with its figures');
   assert(/Few sentences in Hindi with a translation are free to use/.test(text), where + ': and the reason');
   const study = hi.locator('[data-study]');
-  eq(await study.count() > 0 && await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING),
-    await study.first().elementHandle()), true, where + ': above the Study button');
+  // the pack's card after the Study card (a0.8.5, the UI review D1), before the levels
+  eq(await study.count() > 0 && await line.evaluate((l, s) => !!(l.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_PRECEDING),
+    await study.first().elementHandle()), true, where + ': after the Study card (D1)');
   eq(await sideways(hi), 0, where + ': nothing sideways');
   await shot(hi, 'c-few-device');
   await hi.close();

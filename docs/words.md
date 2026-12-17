@@ -3213,8 +3213,9 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
   `kind: "set"`, said "in Colours, not studied yet" and, for when it comes back, "with the set"; counted as such (`counts.set`).
   `?topic=set:<id>` lists a set's words only (the pair's page's **See its words** opens the list so); the Topic
   filter names a set "Colours (your set)". A row's **Add to a set…** on a computer; on a phone, on the word's page.
-- **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set with its counts and
-  **Study**, **See its words**, **Rename…**, **Delete…**, and **New set…**.
+- **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set by its name, which is
+  the link to its words, with its counts, **Study** and **More…** (a sheet with **Rename…** and
+  **Delete…**; a0.8.5, the UI review D4), and **New set…**.
 - **A word's page.** "Your sets": the sets the word is in, each with **Remove from this set**, and **Add to a set…**
   (a sheet with the sets and "New set…"). Taking out a typed word that waited only in that set and was never
   answered deletes its schedule too: nothing of it was learned.
@@ -3224,6 +3225,9 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
 - **The doors** (`lib/wordlist.py`): `GET /words/api/sets` (`?key` also the sets that word is in, `?id` the set's
   words), `GET /words/api/set-plan?id`, `POST set-make {name}`, `set-rename {id, name}`, `set-delete {id, where}`,
   `set-put {id, word, meaning?, sentence?, own?}`, `set-remove {id, key}`. `GET /words/api/mine` carries `sets`.
+- **A set already deleted** (a0.8.5): `set-plan` and `set-delete` for a set this install no longer has -- a sync took
+  it away while a page still showed it -- answer `{ok: true, gone: true, said}`, the shape of the books' and videos'
+  doors, not a 400; the page lets the set go and says `said` as news, not as an error.
 - **Tests.** `tests/test_words_sets.py` (the store), `tests/test_sync_words_sets.py` (two installs),
   `tests/words_sets.mjs` (the pages, a computer and a phone).
 

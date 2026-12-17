@@ -111,8 +111,17 @@ try {
     const check = await text(page, '[data-wd-check]');
     eq(check, '509 of 875 meanings are words like "non" or "il".',
        'the pack\'s check: the numbers in plain words, its action left to the missed piece\'s line');
-    const bl = await text(page, '[data-wd-build]');
-    assert(/^Build it again · 4\.2 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
+    // ONE WAY TO BUILD AGAIN (a0.8.5, the UI review X2): the harness's sentences predate the collections added since,
+    // so the card offers "Get the sentences again…", which builds the pack again too -- and says so instead of a second
+    // button; with no such offer the build's own button says what the next build gets
+    if (await page.locator('[data-get-again-failed], [data-get-again]').count()) {
+      eq(await page.locator('[data-wd-build]').count(), 0, 'with "Get the sentences again…" offered, no Build it again beside it');
+      eq(await text(page, '[data-wd-again-builds]'), 'Getting the sentences again builds the practice pack again too.',
+         'and a line says getting them builds the pack again');
+    } else {
+      const bl = await text(page, '[data-wd-build]');
+      assert(/^Build it again · 4\.2 GB$/.test(bl), 'the button says what the next build gets: ' + bl);
+    }
     await shot(page, 'bridge-c-without-dictionary');
     await page.close();
   }
@@ -135,7 +144,11 @@ try {
     const card = (await page.evaluate(() => [...document.querySelectorAll('h2')].find(x => x.textContent === 'The practice pack')
       .parentElement.textContent)).replace(/\s+/g, ' ');
     const said = [...card.matchAll(/build it again/gi)].map(m => card.slice(Math.max(0, m.index - 60), m.index + 40));
-    eq(said.length, 2, 'Build it again said once, besides its button: ' + JSON.stringify(said));
+    // X2 (a0.8.5): with "Get the sentences again…" offered the card has no Build it again button, and its line says
+    // that getting them builds the pack again
+    const offered = await page.locator('[data-get-again-failed], [data-get-again]').count() > 0;
+    eq(said.length, offered ? 1 : 2, 'Build it again said once' + (offered ? '' : ', besides its button') + ': ' + JSON.stringify(said));
+    if (offered) eq(await page.locator('[data-wd-again-builds]').count(), 1, 'and the line says getting the sentences builds it again');
     eq((await page.locator('[data-wd-build-bridge] li').allTextContents()).map(x => x.split(' (')[0]), ['The Italian dictionary'],
        'only Italian\'s dictionary left to get');
     await shot(page, 'bridge-c2-behind');
@@ -145,8 +158,15 @@ try {
   /* ---------------- d) everything here: nothing extra said ---------------- */
   console.log('d)  everything here: the card says nothing extra');
   {
-    const page = await pairPage(desk, 'fa-it', 'fa-it all');
-    await page.locator('[data-wd-build]').click();
+    let page = await pairPage(desk, 'fa-it', 'fa-it all');
+    if (await page.locator('[data-wd-build]').count()) await page.locator('[data-wd-build]').click();
+    else {
+      // X2 (a0.8.5): the card offers only "Get the sentences again…" here (the harness's sentences predate the newer
+      // collections); the pack is built again through the page's own door, as its Build it again did
+      await env.api('/words/api/build', {code: 'fa', gloss: 'it'});
+      await page.close();
+      page = await pairPage(desk, 'fa-it', 'fa-it all, building');
+    }
     await until(async () => (await page.locator('[data-wd-build-line]').count()) > 0, 10000, 'the build\'s line');
     await until(async () => !(await page.locator('[data-wd-build-line]').count()), 60000, 'the build to end');
     await page.waitForSelector('[data-levels] li', {timeout: 20000});
@@ -154,7 +174,8 @@ try {
     eq([await exists(`${TMP}/dict/en.db`), await exists(`${TMP}/dict/it.db`)], [true, true], 'both dictionaries are here');
     eq([await page.locator('[data-wd-build-bridge]').count(), await page.locator('[data-wd-build-bridge-missed]').count()], [0, 0],
        'no line of English\'s material: everything is here');
-    eq(await text(page, '[data-wd-build]'), 'Build it again', 'and no size on the button');
+    if (await page.locator('[data-wd-build]').count()) eq(await text(page, '[data-wd-build]'), 'Build it again', 'and no size on the button');
+    else eq(await page.locator('[data-wd-again-builds]').count(), 1, 'and no size: the line says getting the sentences builds it again (X2)');
     eq(await text(page, '[data-wd-check]'), '509 of 875 meanings are words like "non" or "il".', 'the check\'s numbers alone: nothing to do');
     await shot(page, 'bridge-d-all-here');
     await page.close();

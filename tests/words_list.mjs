@@ -225,7 +225,7 @@ async function forgetting() {
   await page.click('[data-wl-row-forget=parola100]');
   await page.waitForSelector('[data-wl-forget-sheet]');
   const text = await page.textContent('[data-wl-forget-sheet] .wd-sheet-body');
-  assert(/becomes new again: its \d+ answers? and its schedule go\./.test(text), 'the sheet says what goes: ' + text.slice(0, 80));
+  assert(/becomes new again: its (answer|\d+ answers) and its schedule go\./.test(text), 'the sheet says what goes: ' + text.slice(0, 80));
   assert(/bring it back on this device for 30 days/.test(text), 'and that it can be brought back, for how long');
   eq(await page.$$eval('[data-wl-forget-sheet] .wd-sheet-acts button', bs => bs.map(b => b.textContent)), ['Forget this word', 'Cancel'],
     'with no partner: one button, the deletion');

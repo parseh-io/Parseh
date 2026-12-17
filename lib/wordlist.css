@@ -41,7 +41,12 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 .wl-table td{overflow-wrap:anywhere}
 .wl-table th{text-align:start;font-weight:600;font-size:13px;color:var(--dim,#6b5f65);padding:6px 8px;
   border-bottom:1px solid var(--rule,#e3d9dd);white-space:nowrap}
-.wl-table td{padding:7px 8px;border-bottom:1px solid var(--rule,#e3d9dd);vertical-align:top}
+/* THE HEADERS STAY IN SIGHT (a0.8.5, the UI review C1): under the sticky search bar, so the sorting is always at
+   hand; --wl-bar-h is the bar's height (lib/wordlist.js placeBar) */
+.wl-table thead th{position:sticky;top:calc(var(--wl-top,0px) + var(--wl-bar-h,64px));z-index:30;
+  background:var(--bg,#f3eff1);box-shadow:inset 0 -1px 0 var(--rule,#e3d9dd)}
+/* a row's texts and its buttons on one line (C2): by their first line's baseline, not by their tops */
+.wl-table td{padding:7px 8px;border-bottom:1px solid var(--rule,#e3d9dd);vertical-align:baseline}
 .wl-table tbody tr:hover{background:var(--boxbg,#f7f1f3)}
 .wl-sort{font:inherit;background:none;border:0;padding:4px 2px;color:inherit;cursor:pointer;text-decoration:underline dotted}
 .wl-sort.wl-on{color:var(--ink,#241e21);text-decoration:none}
@@ -55,9 +60,9 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 .wl-two :is(.wl-due,.wl-last){white-space:nowrap}
 .wl-actcell{text-align:end;white-space:nowrap}
 .wd-btn.wd-small{font-size:13px;padding:3px 10px;min-height:30px}
-.wl-st-mature{color:var(--ok,#2e7d4f)}
-.wl-st-known{color:var(--dim,#6b5f65)}
-.wl-st-learning{color:var(--accent,#be3455)}
+/* ONE COLOURED THING IN A ROW (a0.8.5, the UI review H5): how far a word is is said in words, in the row's own
+   colour; only a word due now has its time in the accent */
+.wl-is-due .wl-due{color:var(--accent,#be3455);font-weight:600}
 .wl-danger{color:var(--danger,#a32a3c);border-color:var(--danger,#a32a3c)}
 .wl-danger:disabled{color:var(--dim,#6b5f65);border-color:var(--rule,#e3d9dd)}
 
@@ -85,16 +90,26 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 .wl-two .wl-due{margin-inline-start:auto}
 .wl-known .wl-one .wl-w{font-weight:500}
 
-/* forgotten recently */
+/* forgotten recently: a line under the counts (B2) and How far → Forgotten recently, which shows it alone */
 .wl-forgotten{margin-top:22px}
+.wl-forgotten-line{margin:-4px 0 8px;color:var(--dim,#6b5f65)}
+.wl-link{font:inherit;color:var(--accent,#be3455);background:none;border:0;padding:6px 2px;cursor:pointer;text-decoration:underline}
+.wl-only-forgotten .wl-forgotten{margin-top:8px}
+.wl-only-forgotten .wl-forget-all-line{display:none}
 .wl-forgot{padding:6px 0;border-top:1px solid var(--rule,#e3d9dd)}
 .wl-forgot .wl-w{font-size:16px}
 html[data-mode=mobile] .wl-forgot .wd-btn,html[data-app] .wl-forgot .wd-btn{min-height:48px;margin-top:4px}
 
-/* the sheets: a choice and the note under it */
-.wl-act{display:flex;flex-direction:column;gap:2px;align-items:stretch}
-.wl-act-note{margin:0 2px 4px;font-size:12.5px;color:var(--dim,#6b5f65);max-width:22rem}
-.wl-act-note.wl-off{color:var(--danger,#a32a3c)}
+/* THE SHEETS' CHOICES (a0.8.5, the UI review B1): one column of buttons of one width, each with its note on a second
+   line inside it; Cancel apart at the foot, at the end, at its own height */
+.wd-sheet-acts.wl-choices{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.wl-choices .wl-choice{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:start;
+  padding:8px 12px;white-space:normal;height:auto;min-height:48px;box-sizing:border-box}
+.wl-choice-label{font-weight:600}
+.wl-choice-note{font-size:12.5px;font-weight:400;color:var(--dim,#6b5f65);line-height:1.35}
+.wl-choice.wl-danger .wl-choice-note{color:var(--dim,#6b5f65)}
+.wl-choice-note.wl-off{color:var(--danger,#a32a3c)}
+.wl-choices .wl-choice-foot{align-self:flex-end;width:auto;margin-top:4px}
 .wl-sheet-said{margin:0 16px 4px;padding:6px 10px;background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);border-radius:4px}
 .wl-sheet-said:empty{display:none}
 .wl-sheet-said.wd-bad{color:var(--danger,#a32a3c);border-left-color:var(--danger,#a32a3c)}
@@ -117,17 +132,18 @@ html[data-mode=mobile] .wl-mine-btn,html[data-app] .wl-mine-btn{min-height:48px}
 .wl-sets-list { list-style: none; margin: 0; padding: 0; }
 .wl-setrow { display: flex; flex-wrap: wrap; align-items: center; gap: .2em .4em; padding: .3em 0; border-top: 1px solid var(--rule,#e3d9dd); }
 .wl-set-acts { margin-inline-start: auto; display: inline-flex; flex-wrap: wrap; gap: .4em; }
-.wl-set-acts .wl-danger { margin-inline-start: .8em; }
 .wl-sets-none { margin: .2em 0 0; }
-.wl-in-set { display: inline-flex; align-items: center; gap: .3em; margin-inline-end: .6em; }
+.wl-in-sets { list-style: none; margin: .2em 0; padding: 0; }
+.wl-in-set { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .6em; padding: .2em 0; }
+.wl-set-add-line { margin: .4em 0 0; }
+.wl-set-what { flex: 1 1 12rem; min-width: 0; }
+a.wl-set-name { font-weight: 600; color: var(--ink,#241e21); }
 .wl-set-chooser { display: flex; flex-direction: column; gap: .4em; margin: .4em 0; }
 .wl-set-chooser .wl-sel, .wl-sheet-back .wl-sel { display: flex; flex-direction: column; gap: .2em; }
 .wl-set-chooser [hidden] { display: none; }
-@media (max-width: 640px) {
-  .wl-set-acts { margin-inline-start: 0; width: 100%; }
-  .wl-set-acts .wd-btn { min-height: 40px; }
-}
-:root[data-mode="mobile"] .wl-set-acts, :root[data-app] .wl-set-acts { margin-inline-start: 0; width: 100%; }
+/* a set's row: one shape at every width (D4) -- its name and count, then Study and More… of one height */
+.wl-set-acts .wd-btn { min-height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; }
+:root[data-mode="mobile"] .wl-set-acts .wd-btn, :root[data-app] .wl-set-acts .wd-btn { min-height: 44px; }
 .wl-sel input{font:inherit;font-size:14px;min-height:40px;padding:4px 8px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21)}
 .wl-sheet-back .wl-sel input{min-height:48px}
 

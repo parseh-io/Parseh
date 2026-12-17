@@ -38,11 +38,13 @@ words, lists them; **New set…** makes one.
   Colours". In your other sessions it is an ordinary word.
 - **Studying a set.** **Study** beside the set, or the set on the Topics
   card and in **Study these**. Its new words come in the order you put them
-  in; the day's limits hold.
-- **Taking out, renaming, deleting.** **Remove from this set** on the word's
-  page; **Rename…** and **Delete…** beside the set. Deleting a set takes away
-  the grouping only: every word stays as you learned it. With another device,
-  you choose to delete it on every device or on this device only.
+  in; the day's limits hold. The set's name opens its words in Your words.
+- **Taking out, renaming, deleting.** **Remove** beside the set on the word's
+  page; **More…** beside the set holds **Rename…** and **Delete…**. Deleting a
+  set takes away the grouping only: every word stays as you learned it. With
+  another device, you choose to delete it on every device or on this device
+  only; a set already deleted on another device leaves the page with a line
+  that says so.
 
 ## The kinds of exercise
 

@@ -125,6 +125,22 @@ try {
   check(!(await here.isDisabled()), '"Forget on this device only" is offered, the computer having every change: ' +
     (await page.textContent('[data-wl-forget-sheet]')).replace(/\s+/g, ' ').slice(0, 200));
   check((await page.textContent('[data-wl-forget-sheet]')).includes(PC + ' keeps it'), 'and says ' + PC + ' keeps it');
+  // B1 (a0.8.5, the UI review): the two choices one under the other, of one width, each note inside its own button;
+  // Cancel apart, after them, at the end, at a button's own height -- in the app, with the partner
+  const b1 = await page.evaluate(() => {
+    const s = document.querySelector('[data-wl-forget-sheet]'), R = e => e.getBoundingClientRect();
+    const ch = [...s.querySelectorAll('[data-wl-where]')];
+    const cancel = [...s.querySelectorAll('.wd-sheet-acts button')].find(b => /^Cancel$/.test(b.textContent.trim()));
+    const acts = s.querySelector('.wd-sheet-acts');
+    const edge = R(acts).right - parseFloat(getComputedStyle(acts).paddingRight);
+    return {widths: ch.map(b => Math.round(R(b).width)), lefts: ch.map(b => Math.round(R(b).left)),
+            notes: ch.map(b => { const n = document.getElementById(b.getAttribute('aria-describedby') || '-'); return !!n && b.contains(n); }),
+            cancel: cancel ? [R(cancel).top >= Math.max(...ch.map(b => R(b).bottom)) - 0.5, Math.abs(R(cancel).right - edge) < 2,
+                              R(cancel).height <= Math.min(...ch.map(b => R(b).height))] : null};
+  });
+  check(new Set(b1.widths).size === 1 && new Set(b1.lefts).size === 1 && b1.notes.every(Boolean) &&
+        JSON.stringify(b1.cancel) === '[true,true,true]', 'B1: the two choices of one width, one under the other, each ' +
+        'note inside its button; Cancel after them, at the end, no taller: ' + JSON.stringify(b1));
   await here.tap();
   await page.waitForFunction(() => document.body && /Not studied yet\./.test(document.body.textContent), null, {timeout: 10000});
   check(true, 'the word\'s page then says "Not studied yet."');

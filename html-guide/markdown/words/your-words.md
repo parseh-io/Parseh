@@ -8,7 +8,8 @@ description: Your words — every word you have met in a pair, how far you know 
 **Your words** lists every word you have met in a pair: the words you
 have studied, the words you added by hand and are waiting, and the words
 the placement test counted as known. Open it from the pair's page:
-**Your words (340)** is under the pair's title.
+**Your words (340)** is under the Study card. **← Italian** at the top goes
+back to the pair's page.
 
 ![Your words on a computer: the search bar and the filters in one row, then a table of the words](shots/words-list.png){width=80 align=center}
 
@@ -23,8 +24,9 @@ the placement test counted as known. Open it from the pair's page:
   three weeks), *mature* (coming back three weeks or more apart), *added,
   waiting*, or *known from the placement test*; then *last asked:* and the
   kind of exercise you last answered it in, which says how far up the
-  ladder it is.
-- **Comes back.** *next session*, *tomorrow*, *in 12 days*.
+  ladder it is; and *sets:* with the sets of yours it is in.
+- **Comes back.** *next session*, *tomorrow*, *in 12 days*; a word due now
+  has its time in colour.
 - **Last answer.** When you last answered it, or *not yet*.
 
 A word is a link to [its own page](word-page.md).
@@ -41,7 +43,7 @@ The filters choose **How far**, a **Level** or a **Topic** (*Added by me*
 is one); the last one orders the list: **by when it comes back** (the
 words added and waiting first), **alphabetically**, or **by the last
 answer**. On a computer, the headings Word, Comes back and Last answer
-order it too.
+order it too, and stay in sight under the search bar as you scroll.
 
 ![Your words on a phone: the search bar at the top, then two lines a word](shots/words-list-phone.png){width=35 align=center}
 
@@ -83,8 +85,9 @@ computer or device where you did it:
 
 - **After a reset.** The pair's page and Your words say *Reset on 13 Dec*
   with **Bring back 330 words**.
-- **After forgetting a word.** It is under **Forgotten recently**, at the
-  foot of Your words, with **Bring it back**.
+- **After forgetting a word.** A line under the counts says *1 word
+  forgotten recently* with **Show it**; it chooses **Forgotten recently**
+  in **How far**, which shows those words alone, each with **Bring it back**.
 
 A word you studied again since keeps what you did since; the box says how
 many were left so. After 30 days, the copy is thrown away by itself.
@@ -92,7 +95,8 @@ many were left so. After 30 days, the copy is thrown away by itself.
 ## With another device
 
 When this Parseh syncs with another computer or device, forgetting and
-resetting ask where:
+resetting ask where, with two buttons one under the other, each saying
+what it does:
 
 - **On every device.** The other devices forget the word, or reset the
   pair, at their next sync. Their pair's page says where it was done and

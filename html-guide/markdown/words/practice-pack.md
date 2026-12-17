@@ -73,7 +73,9 @@ sentences fetched before Mizan came, say) name it as new, with **Get the
 sentences again…**: the sheet has it ticked, and the practice pack, if
 one is here, is built again after. A collection fetched by an older
 Parseh, which got it differently, says so too, with the same button.
-Once fetched, the page says how many sentences each collection gave, and
+While the card offers **Get the sentences again…** it does not offer
+**Build it again** beside it: getting the sentences builds the pack again
+too, and a line under the button says so. Once fetched, the page says how many sentences each collection gave, and
 the pack's card how many of them it uses.
 
 ## Building the practice pack
