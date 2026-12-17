@@ -127,7 +127,9 @@ not named.
   fewer show the wrong one. Without them the card says, in one sentence, *No pictograms are on this
   computer, so the exercises have no pictures*, with the way to get them
   there: **Get the pictures for Words · *size*…** for just the pictures this
-  pack's words name, or **Settings → Pictograms** for every one;
+  pack's words name, or **Settings → Pictograms** for every one. When a
+  pack built again names words whose pictures are not here yet, the card
+  says how many and offers **Get the missing pictures · *size*…**;
 - **your books and videos** of the pair give sentences of your own and a
   topic each (which of them, you choose: below).
 

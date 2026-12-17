@@ -3617,3 +3617,13 @@ Words" (the packs' pictograms again, new ones included) beside "Get every pictog
 gains `categories` (whether the records carry ARASAAC's categories); an install without them says "Update
 to get the categories Words offers as topics". The reading help's English synonyms row says whether
 WordNet's classes of words came with them.
+
+**A pack built again names pictures that are not here** (a0.8.5, the new-collections brief D1): sentences got
+again with a new collection bring new words, and their pictograms were never fetched by an install of the
+packs' pictures only. `wordspage.pictures_for_pack` no longer stops where some pictures are here: it counts the
+ids the packs name (`words_pictogram_ids`) against those on the disk (`arasaacsearch.pictured`) and gives
+`{"ids", "missing", "plan"}`, the download being the missing ones alone, or None where none is missing. The
+pair's page says it in one line (`[data-some-pictures]`: *2 words of the practice packs here have no picture on
+this computer yet…*) with **Get the missing pictures · size…**, the same Settings job (`get_pictures` fetches only
+what is not here); the page is drawn again once none is missing. `tests/test_older_downloads.py` `D1_Pictures`,
+`tests/words_outside.mjs` d1.

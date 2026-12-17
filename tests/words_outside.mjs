@@ -138,6 +138,29 @@ async function pairPage(ctx) {
   await pair.waitForSelector('[data-status]');
   return pair;
 }
+// THE PAIR PAGE (a0.8.5, the new-collections brief A, B): the collections note names a collection new or older, with
+// Get the sentences again…, whose sheet has it ticked and marked; on the computer and in the app's look at 390 px
+const oneLine = t => t.replace(/\s+/g, ' ').trim();
+async function pairNote(ctx, phone, what, key, line, mark, shotName) {
+  const where = phone ? 'pair page at 390px (app)' : 'pair page on the computer';
+  const pg = await pairPage(ctx);
+  const note = pg.locator(`[data-corpus-collections] [data-coll-${what}]`);
+  assert(await note.count() === 1, `${where}: the note has its ${what} line`);
+  const said = oneLine(await note.innerText());
+  assert(line.test(said), `${where}: ${said}`);
+  eq(await pg.locator('[data-corpus-collections] [data-get-again-failed]').count(), 1, where + ': with Get the sentences again…');
+  if (phone) eq(await sideways(pg), 0, where + ': nothing sideways');
+  // a word too long to break widens the layout itself on a phone, which `sideways` cannot see: the page stays 390 px
+  if (phone) eq(await pg.evaluate(() => innerWidth), 390, where + ': the page stays as wide as the screen');
+  await shot(pg, shotName); await darkShot(pg, shotName);
+  await pg.locator('[data-get-again-failed]').click();
+  const sh = sheetOf(pg);
+  await sh.locator('[data-collections]').waitFor();
+  eq(await sh.locator(`[data-coll="${key}"]`).isChecked(), true, where + `: ${key} ticked in the sheet`);
+  assert(mark.test(await sh.locator(`[data-coll-mark="${what}"]`).innerText()), where + `: and marked ${what}`);
+  await sh.locator('button', {hasText: 'Cancel'}).click();
+  await pg.close();
+}
 
 try {
 browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
@@ -492,6 +515,9 @@ c.commit()`;
   for (const phone of [true, false]) {
     const ctx = phone ? await ctxOf(true) : desk;
     const where = phone ? 'at 390px' : 'on the computer';
+    await pairNote(ctx, phone, 'older', 'storybooks',
+      /^African Storybook was fetched by an older Parseh, which got it differently\. Get the sentences again to have it as this one does\.$/,
+      /fetched by an older Parseh/, phone ? 'e6-pair-phone' : 'e6-pair-desk');
     const [help, row] = await helpRow(ctx, 'es', 'corpus:es-en', 'reading help, older ' + where);
     eq(flat(await row.locator('[data-coll-older]').innerText()),
        'African Storybook was fetched by an older Parseh, which got it differently: Rebuild to have it as this one does.',
@@ -533,6 +559,9 @@ c.commit()`;
   for (const phone of [true, false]) {
     const ctx = phone ? await ctxOf(true) : desk;
     const where = phone ? 'at 390px' : 'on the computer';
+    await pairNote(ctx, phone, 'new', 'commonvoice',
+      /^New since these sentences were fetched: Mozilla Common Voice \(.+\)\. Get the sentences again to add it\.$/,
+      /new since these sentences were fetched/, phone ? 'e5-pair-phone' : 'e5-pair-desk');
     const [help, row] = await helpRow(ctx, 'es', 'corpus:es-en', 'reading help, new ' + where);
     eq(flat(await row.locator('[data-coll-new]').innerText()), 'Mozilla Common Voice is new since these were built: Rebuild adds it.',
        where + ': the row names Common Voice as new');
@@ -601,6 +630,54 @@ c = sqlite3.connect(sys.argv[1])
 c.execute("DELETE FROM meta WHERE key = 'rules'")
 c.commit()`;
   await run(PY, ['-c', BACK, `${TMP}/dict/es.db`]);
+}
+
+console.log('d1) a pack built again names pictures that are not here: the pair page offers the missing ones');
+{
+  // the pack names five pictograms, three of whose pictures were got ("Pictures for Words only"): the two others
+  // came with the pack built again (the new-collections brief D1)
+  const PICT = `import json, os, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+has = json.loads((c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone() or ["{}"])[0] or "{}")
+has["pictograms"] = "en"
+c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('has', ?)", (json.dumps(has),))
+c.executemany("INSERT INTO pict (key, pid, names) VALUES (?, ?, 1)", [("w%d" % i, i) for i in (101, 102, 103, 104, 105)])
+c.commit()
+d = os.path.join(sys.argv[2], "pictograms")
+os.makedirs(d, exist_ok=True)
+for i in (101, 102, 103):
+    open(os.path.join(d, "%d.png" % i), "wb").write(b"png")
+# what the packs here name in all (the harness's other packs name pictograms too) and what is not here
+ids = set()
+top = os.path.dirname(sys.argv[1])
+for n in os.listdir(top):
+    if n.endswith(".words.db") and not n.startswith("."):
+        ids |= {p for (p,) in sqlite3.connect(os.path.join(top, n)).execute("SELECT DISTINCT pid FROM pict") if isinstance(p, int) and p > 0}
+have = {int(n[:-4]) for n in os.listdir(d) if n.endswith(".png") and n[:-4].isdigit()}
+print(json.dumps({"ids": len(ids), "missing": len(ids - have)}))`;
+  const made = await run(PY, ['-c', PICT, `${TMP}/corpus/es-en.words.db`, `${TMP}/arasaac`]);
+  eq(made.code, 0, 'the pack names five more pictograms, three of their pictures here');
+  const want = JSON.parse(made.out.trim().split('\n').pop());
+  assert(want.missing >= 2 && want.missing < want.ids, 'some pictures here, some missing: ' + JSON.stringify(want));
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'pair page at 390px (app)' : 'pair page on the computer';
+    const pg = await pairPage(ctx);
+    const line = pg.locator('[data-some-pictures]');
+    eq(await line.count(), 1, where + ': the missing pictures are said');
+    eq(oneLine(await line.innerText()), `${want.missing} words of the practice packs here have no picture on ${phone ? 'this device' : 'this computer'} yet: ` +
+       'the packs were built again since the pictures were fetched.', where + ': in words');
+    assert(/^Get the missing pictures · .+…$/.test(oneLine(await pg.locator('[data-wd-pictures]').innerText())), where + ': with its button and size');
+    if (phone) eq(await sideways(pg), 0, where + ': nothing sideways');
+    if (phone) eq(await pg.evaluate(() => innerWidth), 390, where + ': the page stays as wide as the screen');
+    await shot(pg, phone ? 'd1-pictures-phone' : 'd1-pictures-desk'); await darkShot(pg, phone ? 'd1-pictures-phone' : 'd1-pictures-desk');
+    await pg.locator('[data-wd-pictures]').click();
+    const sh = sheetOf(pg);
+    assert(new RegExp(`${want.missing} of the ${want.ids} ARASAAC pictograms the practice packs here name, not here yet`).test(oneLine(await sh.innerText())), where + ': the sheet counts the missing ones');
+    await sh.locator('button', {hasText: 'Cancel'}).click();
+    await pg.close();
+    if (phone) await ctx.close();
+  }
 }
 
 console.log('f) nothing went wrong');

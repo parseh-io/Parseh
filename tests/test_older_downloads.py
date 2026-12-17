@@ -268,6 +268,61 @@ class C_Dictionary(Built):
         self.assertIn("dictionary", st["why"])
 
 
+class D1_Pictures(unittest.TestCase):
+    """D1: a pack built again names pictograms a "Pictures for Words only" install lacks: the pair page offers the
+    missing ones, counted, as it offers all of them where none is here (wordspage.pictures_for_pack)."""
+
+    def setUp(self):
+        import tempfile
+        import getarasaac
+        import wordpack
+        self.tmp = tempfile.mkdtemp(prefix="d1-")
+        self.addCleanup(__import__("shutil").rmtree, self.tmp, True)
+        for p in (patch.object(getarasaac, "ARASAAC_DIR", os.path.join(self.tmp, "arasaac")),
+                  patch.object(wordpack, "CORPUS_DIR", os.path.join(self.tmp, "corpus"))):
+            p.start()
+            self.addCleanup(p.stop)
+        os.makedirs(getarasaac.pictures_dir())
+        os.makedirs(wordpack.CORPUS_DIR)
+        self.ga, self.wp = getarasaac, wordpack
+
+    def pack(self, pids):
+        path = os.path.join(self.wp.CORPUS_DIR, "fa-en.words.db")
+        if os.path.exists(path):
+            os.remove(path)
+        c = sqlite3.connect(path)
+        c.execute("CREATE TABLE meta(key, value)")
+        c.execute("CREATE TABLE pict(pid)")
+        c.execute("INSERT INTO meta VALUES ('format', ?)", (str(self.wp.PACK_FORMAT),))
+        c.executemany("INSERT INTO pict VALUES (?)", [(i,) for i in pids])
+        c.commit()
+        c.close()
+
+    def here(self, pids):
+        for i in pids:
+            with open(self.ga.picture_path(i), "wb") as f:
+                f.write(b"png")
+
+    def test_all_here_offers_nothing(self):
+        self.pack([101, 102, 103])
+        self.here([101, 102, 103])
+        self.assertIsNone(wordspage.pictures_for_pack({"pictograms": True}))
+
+    def test_a_rebuilt_pack_offers_the_missing_ones(self):
+        self.pack([101, 102, 103])
+        self.here([101, 102, 103])
+        self.pack([101, 102, 103, 104, 105])               # built again with more sentences: two new pictured words
+        got = wordspage.pictures_for_pack({"pictograms": True})
+        self.assertIsNotNone(got, "the pair page offers nothing for the two new words' pictures")
+        self.assertEqual((got["ids"], got["missing"]), (5, 2))
+        self.assertEqual(got["plan"]["download"], 2 * self.ga.MEASURED["png"][self.ga.DEFAULT_RESOLUTION])
+
+    def test_none_here_offers_them_all_as_before(self):
+        self.pack([101, 102])
+        got = wordspage.pictures_for_pack({"pictograms": True})
+        self.assertEqual((got["ids"], got["missing"]), (2, 2))
+
+
 class E_Credit(Tree):
     def test_his_six_are_credited_each_with_its_licence_tatoeba_first(self):
         self.fa_corpus(his_state())
