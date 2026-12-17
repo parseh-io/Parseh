@@ -106,6 +106,14 @@ RULE_HINT_ONE_MEANING = True
 RULE_HINT_GLOSS_MEANING = False
 # fixes.md 6 picture-match R: another order among a word's pictures, no removal (_pictures)
 RULE_PICTURE_ORDER = True
+# A CARD SHOWS ONLY A PICTURE OF THE MEANING IT TEACHES (a0.8.5, the pictures-by-meaning brief; wordpack
+# RULE_PICT_BY_MEANING writes what each pictogram pictures): the four picture types, the hint and the picture after the
+# answer take a pictogram of a meaning of the unit asked, and a word with none is not asked by picture; a picture of
+# another translation is kept for the word's page, under that meaning (meaning_pictures).  PICTURE_AGREE: the ways of
+# agreeing a card takes (wordpack PICT_*: 2 as written, 3 a word of a longer meaning, 4 an English synonym), chosen by
+# the reading of TODOs/a0.8.5-pictures.  A pack built before (no `agree` column) keeps a0.8.4's pictures
+RULE_PICTURE_BY_MEANING = True
+PICTURE_AGREE = (2,)
 # fixes.md 19 option-form: a meaning choice's wrong options in the right one's form (English glosses, by their ending)
 # where three exist, else today's
 RULE_OPTION_FORM = True
@@ -975,13 +983,14 @@ def entries(pack, key):
         out["entries"].append({"entry": eid, "head": head, "sound": sound, "pos": pos, "parts": parts,
                                "lines": lines, "said": said, "words": words})
     shown = {t["trans"]: t for t in _trans(pack, key)}
+    pics = picture_meanings(pack, key)
     for trans, eid, line, via, unit, kind in pack.execute(
             "SELECT trans, entry, line, via, unit, kind FROM meaning WHERE key = ? ORDER BY rowid", (key,)):
         t = shown.get(trans)
         if t is None or not trans_ok(t):
             continue                    # (a pairing the dictionary tags vulgar, offensive or a slur: fixes.md 29)
         out["meanings"].append({"trans": trans, "shown": t["shown"], "entry": eid, "line": line, "via": via,
-                                "unit": unit, "kind": kind, "n": t["n"]})
+                                "unit": unit, "kind": kind, "n": t["n"], "pictures": pics.get(trans, [])})
     return out
 
 
@@ -1054,10 +1063,10 @@ def _pict_cols(pack):
         have = {r[1] for r in pack.execute("PRAGMA table_info(pict)")}
     except Exception:                                          # noqa: BLE001
         return ()
-    return tuple(c for c in ("spelled", "fits", "first") if c in have)
+    return tuple(c for c in ("spelled", "fits", "first", "meant", "agree") if c in have)
 
 
-def _pictures(pack, key, here=None, head=None, code=""):
+def _pictures(pack, key, here=None, head=None, code="", unit=None):
     """The pictograms a word may be shown with, the best first: never a flagged
     one; a word naming exactly one pictogram before a word naming several.
 
@@ -1069,12 +1078,29 @@ def _pictures(pack, key, here=None, head=None, code=""):
     THE ORDER R (fixes.md 6, RULE_PICTURE_ORDER, no removal): the word's spelling as written, a type that fits, the
     word as the picture's first keyword, then a0.8.2's order (names, the number) -- from the pack's own columns where it has them
     (_pict_cols), else, for `head`, the spelling and the first keyword from ARASAAC's words where they are installed
-    here (picture_entries); a pack and a computer with neither keep a0.8.2's order (names, then the number)."""
-    cols = _pict_cols(pack) if RULE_PICTURE_ORDER else ()
+    here (picture_entries); a pack and a computer with neither keep a0.8.2's order (names, then the number).
+
+    BY THE MEANING (RULE_PICTURE_BY_MEANING, a pack with `agree`): only the pictograms of a meaning the unit teaches --
+    `unit` its leading translation (a unit of its own: `cane|dog` asks "dog"), '' the word's own unit, None the unit of
+    the word's leading meaning."""
+    cols = _pict_cols(pack) if (RULE_PICTURE_ORDER or RULE_PICTURE_BY_MEANING) else ()
     rows = pack.execute("SELECT pid, names, flags%s FROM pict WHERE key = ? ORDER BY names, pid"
                         % "".join(", " + c for c in cols), (key,)).fetchall()
     rows = [r for r in rows if not (r[2] or 0) & SENSITIVE and (here is None or r[0] in here)
             and not sensitive_category(r[0], r[2])]
+    if RULE_PICTURE_BY_MEANING and "agree" in cols:
+        ia, im = 3 + cols.index("agree"), 3 + cols.index("meant")
+        um = unit_map(pack, key)
+        if unit is None:
+            # no unit named (the word's page, another word's picture in a choice or a match): the word's leading
+            # meaning's unit
+            first = pack.execute("SELECT trans FROM trans WHERE key = ? ORDER BY rowid LIMIT 1", (key,)).fetchone()
+            want = (um.get(first[0]) or "") if first else ""
+        else:
+            want = unit or ""
+        # (a row the builder did not compare, agree -1, reads as before: a pack written without the rule)
+        rows = [r for r in rows if r[ia] == -1 or r[ia] is None
+                or (r[ia] in PICTURE_AGREE and (um.get(r[im]) or "" if r[im] else "") == want)]
     if RULE_PICTURE_ORDER and len(rows) > 1:
         if cols:
             ix = {c: 3 + i for i, c in enumerate(cols)}
@@ -1093,6 +1119,30 @@ def _pictures(pack, key, here=None, head=None, code=""):
                     return (0 if spelled else 1, 0, 0 if first else 1, r[0])
                 rows.sort(key=order)
     return [(r[0], r[1]) for r in rows]
+
+
+def picture_meanings(pack, key, here=None):
+    """{translation: [pictogram, ...]} of a word: the pictures of each of its meanings, a meaning a unit teaches and
+    another translation alike (RULE_PICTURE_BY_MEANING), for the word's page, where a picture is shown under the meaning
+    it pictures and nowhere else.  Never a flagged one.  {} for a pack built before (no `agree` column)."""
+    cols = _pict_cols(pack)
+    if "agree" not in cols:
+        return {}
+    out = {}
+    for pid, flags, meant in pack.execute("SELECT pid, flags, meant FROM pict WHERE key = ? AND agree > 0 "
+                                          "AND meant != '' ORDER BY agree = 1, agree, names, pid", (key,)):
+        if (flags or 0) & SENSITIVE or (here is not None and pid not in here) or sensitive_category(pid, flags):
+            continue
+        out.setdefault(meant, []).append(pid)
+    return out
+
+
+def picture_meant(pack, key, pid):
+    """The translation of the word a pictogram pictures ('' none known: a pack built before, or none)."""
+    if "meant" not in _pict_cols(pack):
+        return ""
+    row = pack.execute("SELECT meant FROM pict WHERE key = ? AND pid = ?", (key, pid)).fetchone()
+    return (row[0] or "") if row else ""
 
 
 def sensitive_category(pid, flags=0):
@@ -1381,7 +1431,7 @@ def form_tag(text):
 
 
 def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=(), right=(), avoid_trans=(),
-                 here=None, code="", like=None):
+                 here=None, code="", like=None, right_meant=""):
     """`n` other words for a bank or a choice: of similar rarity, of the same topic
     where possible and the same part of speech where known; never a word sharing
     a translation with the answer (a synonym would also fit), never one of the
@@ -1390,8 +1440,15 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
     want: "head" (target words), "gloss" (their meanings), "pict" (their pictograms).
     avoid_trans: the answer word's own translations (folded): a meaning that is one
     of them is never a wrong answer, whatever word it comes from.
-    here: the pictures on this disk (see _pictures)."""
+    here: the pictures on this disk (see _pictures).
+    right_meant: for "pict", the translation the right picture pictures (picture_meant): NO TWO PICTURES OF ONE MEANING
+    and NO WRONG PICTURE OF ANOTHER MEANING OF THE WORD ASKED (RULE_PICTURE_BY_MEANING): a wrong option is never one of
+    the asked word's own pictograms, nor a picture of one of its translations, nor of a meaning another option shows."""
     key, rank = word["key"], word["rank"] or 0
+    asked_pids, asked_trans = set(), set()
+    if want == "pict" and RULE_PICTURE_BY_MEANING:
+        asked_pids = {r[0] for r in pack.execute("SELECT pid FROM pict WHERE key = ?", (key,))}
+        asked_trans = {t["trans"] for t in _trans(pack, key)}
     syn = _syn(pack, key) | set(avoid_keys) | {key}
     forms = _forms(pack, key) | {key}
     topics = _topics(pack, key)
@@ -1443,6 +1500,8 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
                 val = p[0][0]
                 if val in right:
                     continue
+                if val in asked_pids or (asked_trans and picture_meant(pack, k, val) in asked_trans):
+                    continue
             else:
                 val = head
                 if not val or val.casefold() in right:
@@ -1467,11 +1526,17 @@ def _distractors(pack, word, n, rng, *, mature=False, want="head", avoid_keys=()
         if len({g[4].casefold() for g in alike}) >= n:
             got = alike
     out, vals = [], set()
+    meants = {right_meant} if right_meant else set()
     for g in got:
         v = g[4]
         fv = v.casefold() if isinstance(v, str) else v
         if fv in vals:
             continue
+        if want == "pict" and RULE_PICTURE_BY_MEANING:
+            m = picture_meant(pack, g[5], v)
+            if m and m in meants:
+                continue
+            meants.add(m) if m else None
         vals.add(fv)
         out.append((v, g[5]))
         if len(out) == n:
@@ -2278,7 +2343,7 @@ def topic_said(pack, topic):
     return (m.group(2).replace("_", " ") + ("" if m.group(1) == "noun" else " (%ss)" % m.group(1))) if m else topic
 
 
-def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None):
+def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None, unit=None):
     """A MATCH OF ABOUT FOUR WORDS OF ONE TOPIC (a0.8.1, workstream 11; the owner: "it should mainly try to use
     topic-related words"), the card's word among them, or None.
 
@@ -2314,7 +2379,9 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
             else ""
 
     def pic_of(k):
-        p = _pictures(pack, k, here, (_word(pack, k) or {}).get("head"), code)
+        # (the card word's unit's picture: `unit`, its leading translation; the others' own units)
+        p = _pictures(pack, k, here, (_word(pack, k) or {}).get("head"), code,
+                      unit=unit if k == word["key"] else None)
         return p[0][0] if p else None
 
     mine = _topics(pack, word["key"]) - set(cfg.get("shelf_off") or ())
@@ -2361,6 +2428,15 @@ def _match(pack, word, cfg, direction, off, here, code, gloss, mrng, added=None)
     if len(rows) < 3:
         return None
     pics = can_pics and all(r["pic"] for r in rows) and len({r["pic"] for r in rows}) == len(rows)
+    if pics and RULE_PICTURE_BY_MEANING:
+        # NO TWO PICTURES OF ONE MEANING, NONE OF ANOTHER MEANING OF THE CARD'S WORD (the pictures-by-meaning brief B5):
+        # else the match is of meanings, as where a word has no picture
+        card_pids = {r[0] for r in pack.execute("SELECT pid FROM pict WHERE key = ?", (word["key"],))}
+        card_trans = {t["trans"] for t in _trans(pack, word["key"])}
+        meants = [picture_meant(pack, r["key"], r["pic"]) for r in rows]
+        named = [m for m in meants if m]
+        pics = len(set(named)) == len(named) and not any(
+            not r["card"] and (r["pic"] in card_pids or (m and m in card_trans)) for r, m in zip(rows, meants))
     if not pics and not can_means:
         return None
     mrng.shuffle(rows)
@@ -2546,7 +2622,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     # (wordstore leaves it out of the new words too).  A meaning the learner typed for a word
     # they added is theirs, not the door's dictionary: such a word keeps its gloss card.
     alone = lowest >= ALONE
-    pics = _pictures(pack, word["key"], here, word.get("head"), code) if pack is not None and alone else []
+    pics = _pictures(pack, word["key"], here, word.get("head"), code, unit=u["trans"] or "") \
+        if pack is not None and alone else []
     pic = pics[0][0] if pics else None
     one_pic = bool(pics) and pics[0][1] == 1
     typed_meaning = [added["meaning"]] if added and added.get("meaning") else []
@@ -2639,7 +2716,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     if not recall and cfg.get("met") is not None and pack is not None and st != "new" and not form1 and not \
             (shelf and shelf.get("only")):
         m = _match(pack, word, cfg, direction, off, here, code, gloss,
-                   random.Random("%s|%s|match" % (seed, u["key"])), added)
+                   random.Random("%s|%s|match" % (seed, u["key"])), added, unit=u["trans"] or "")
         if m is not None:
             return judge_bound(m)
     hinted = form == 1 or (form == 2 and st != "mature") or (form == 5 and st != "mature")
@@ -2966,7 +3043,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
         ex["origin"] = dict(origin_of(None, added), source="pictogram",
                             says="The word alone, with ARASAAC pictograms.", licence="CC BY-NC-SA 4.0")
         if variant8:
-            others = _distractors(pack, word, OPTIONS - 1, rng, want="pict", right=[pic], here=here)
+            others = _distractors(pack, word, OPTIONS - 1, rng, want="pict", right=[pic], here=here,
+                                  right_meant=picture_meant(pack, word["key"], pic))
             opts = [(pic, True)] + [(v, False) for v, _k in others]
             rng.shuffle(opts)
             ex["markdown"] = _block("single-choice", [
