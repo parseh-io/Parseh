@@ -326,6 +326,10 @@ def credits():
     import analysispins
     out["analysis"] = (esc(analysispins.MODEL_CREDIT),
                        licence_link(analysispins.MODEL_LICENCE) + " &mdash; the UDPipe models: free for non-commercial use")
+    import sentmodelpins
+    out["sentmodel"] = (esc(sentmodelpins.MODEL_CREDIT), licence_link(sentmodelpins.MODEL_LICENCE))
+    for name, lic, _url in sentmodelpins.PROGRAM_LICENCES:
+        out["sentmodel:" + name.lower()] = ("", licence_link(lic))
     return out
 
 
@@ -453,6 +457,29 @@ def fetched():
         "Turkish morphological analysis (GPL-3.0) by Olcay Taner Y&#305;ld&#305;z. A note of whose the "
         "models are is written beside them, in <code>analysis/models/LICENSE-MODELS.txt</code>.",
         *who["analysis"]))
+    out.append(work(
+        "The optional sentence model: LaBSE",
+        "In <code>sentmodel/models/</code>, when you ask for it under <a href=\"/settings/sentence-model/\">Sentence "
+        "model</a>, in Settings, on a computer: the model&rsquo;s files at one pinned revision, fetched from "
+        "<a href=\"https://huggingface.co/sentence-transformers/LaBSE\" rel=\"noopener\" target=\"_blank\">"
+        "huggingface.co/sentence-transformers/LaBSE</a>. The Words builder uses it to check that the two sides of a "
+        "pair of sentences say the same thing. Never synced.",
+        *who["sentmodel"]))
+    out.append(work(
+        "The optional sentence model: PyTorch",
+        "In <code>sentmodel/runtime/</code>, installed with the sentence model from wheels fetched from "
+        "<a href=\"https://download.pytorch.org/whl/cpu\" rel=\"noopener\" target=\"_blank\">download.pytorch.org</a> "
+        "(on a Mac, from PyPI), each checked against its pinned digest: the program that runs the model, its build for the processor only.",
+        "&copy; Meta Platforms, Inc. and the PyTorch contributors",
+        who["sentmodel:pytorch"][1]))
+    out.append(work(
+        "The optional sentence model: transformers",
+        "In <code>sentmodel/runtime/</code>, installed with the sentence model from wheels fetched from "
+        "<a href=\"https://pypi.org/project/transformers/\" rel=\"noopener\" target=\"_blank\">PyPI</a>, each "
+        "checked against its pinned digest: Hugging Face&rsquo;s library that reads the model&rsquo;s files and its "
+        "tokenizer.",
+        "&copy; The Hugging Face team",
+        who["sentmodel:transformers"][1]))
     out.append(outside_collections())
     out.append(work(
         "The Parquet library (pyarrow)",

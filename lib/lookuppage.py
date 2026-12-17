@@ -570,6 +570,9 @@ def view(state=None, jobs=None, queues=None):
     plans = sizes()
     return {"languages": langs, "packs": packs, "syn": syn, "engines": engs, "translators": translator_facts(),
             "speech": getstt.status(),
+            # THE SENTENCE MODEL (a0.8.5): installed or not, for one line under "Shared by every language" that points
+            # to its own door in Settings; it is a computer's (the app has no such door)
+            "sentmodel": {"have": __import__("getsentmodel").installed(), "page": "/settings/sentence-model/"},
             "glosses": glosses(), "examples": examples(),
             "parts": PARTS, "synonym": SYNONYM,
             "variety_floor": __import__("getcorpus").VARIETY_FLOOR,
@@ -1436,7 +1439,16 @@ SCRIPT = r"""
                kept: cj.size, credit: lic['components:cjkvi'], get: 'getdecomposition', drop: 'dropdecomposition',
                body: {source: 'cjkvi'}, ex: 'parts'};
     ids.job = job('components', 'cjkvi');
-    return '<h2 class="part">Shared by every language</h2><section class="shared">' + engRow + row(syn) + row(ids) + '</section>';
+    // THE SENTENCE MODEL (a0.8.5): its own door in Settings gets and removes it; here, one line that points there
+    var sm = S.sentmodel || {}, smc = lic.sentmodel || {who: '', licence: ''};
+    var smRow = sm.page ? '<div class="it" data-sentmodel><div class="it-main"><div class="it-head"><span class="it-name">' +
+      'The sentence model · LaBSE</span>' +
+      (sm.have ? pill('ok', '✓', 'Installed') : pill('not', '○', 'Not installed')) +
+      '</div><div class="it-for">Checks that the two sides of a pair of Words sentences say the same thing. ' +
+      'On a computer only: gotten and removed under Settings › Sentence model.</div>' +
+      '<div class="it-lic">' + smc.who + ' · ' + smc.licence + '</div></div><span></span>' +
+      '<div class="it-act"><a class="plain" href="' + esc(sm.page) + '">Open</a></div></div>' : '';
+    return '<h2 class="part">Shared by every language</h2><section class="shared">' + engRow + row(syn) + row(ids) + smRow + '</section>';
   }
 
   /* ---- the whole page */
