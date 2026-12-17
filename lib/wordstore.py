@@ -2487,12 +2487,65 @@ def _uniq(items):
     return out
 
 
+def _per_unit(code, gloss, page, now):
+    """ONE ROW PER UNIT on Your words (a0.8.5, the meanings brief H): each row of the page gets `per_unit`, one item
+    per unit the word is reviewed in -- {"unit": its key, "meaning": what it reviews (the pack's units through
+    `wordgen.unit_map`: "bank, bench" for a unit that holds both), "stage", "step", "due", "due_in", "last",
+    "answers", "again"} -- a retired part left out, as the row leaves it.  A pack built before a0.8.5 (no `meaning`):
+    one item per schedule.  A word with no schedule (known, or only in a set): [].  Additive: the row's own fields
+    are as they were."""
+    d = pair_dir(code, gloss)
+    scfg = _srs_cfg(settings(code, gloss))
+    today = srs.day_number(now, scfg)
+    with _lock(d):
+        every = _schedules(d)
+    c = _open_pack(code, gloss)
+    try:
+        for r in page:
+            units = [(k, every[k]) for k in r.get("units") or [] if k in every]
+            active = [(k, x) for k, x in units if not x.get("retired")] or units
+            um = wordgen.unit_map(c, r["key"]) if c is not None else {}
+            trans = [t for t in (wordgen._trans(c, r["key"]) if c is not None else [])
+                     if wordgen.trans_ok(t) and t.get("shown")]
+            shown = {t["trans"]: t["shown"] for t in trans}
+            split = set()
+            for k, _x in active:
+                if "|" in k:
+                    split |= wordgen.members_of(um, k.partition("|")[2])
+            items = []
+            for k, x in active:
+                added = x.get("added") if isinstance(x.get("added"), dict) else None
+                if added and added.get("meaning"):
+                    meaning = added["meaning"]
+                elif "|" in k:
+                    lead = k.partition("|")[2]
+                    mem = wordgen.members_of(um, lead)
+                    names = [shown.get(lead, lead)] + [t["shown"] for t in trans if t["trans"] in mem and
+                                                       t["trans"] != lead]
+                    meaning = ", ".join(_uniq(names))
+                else:
+                    own = [t["shown"] for t in trans if t["trans"] not in split]
+                    meaning = ", ".join(_uniq(own or r.get("meanings") or []))
+                st = _unit_stage(x)
+                due = srs.due_at(x["state"]) if st != "new" and isinstance(x.get("state"), dict) else None
+                last = _answered(x)
+                items.append({"unit": k, "meaning": meaning, "stage": "new" if added and not x.get("history") else st,
+                              "step": _step_of([(k, x)]), "due": due.isoformat() if due else None,
+                              "due_in": (srs.day_number(due.astimezone(now.tzinfo), scfg) - today) if due else None,
+                              "last": last.isoformat() if last else None,
+                              "answers": len(x.get("history") or []), "again": _again_open(x) is not None})
+            r["per_unit"] = items
+    finally:
+        if c is not None:
+            c.close()
+
+
 def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due", offset=0, limit=LIST_PAGE,
               now=None, sounds=True):
     """YOUR WORDS: a page of the pair's list -> {"state": "ok", "rows": [row], "total" (the rows the search and the
     filters match), "offset", "limit", "order", "counts": {"all", "studied", "added", "known", "new", "learning",
     "young", "mature"} (of the whole list, before the search), "forgotten": [the words forgotten recently that
-    can be brought back here], "pack": bool}.
+    can be brought back here], "pack": bool}.  Each row of the page carries `per_unit` (_per_unit, a0.8.5).
 
     q       matched, as typed, with the language's folding (search_fold), against the word as written, its key, its
             sound and its meanings in the gloss language: a part of any of them
@@ -2578,6 +2631,7 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
         out.sort(key=lambda r: (group[r["kind"]], _parse(r["due"]).timestamp() if r["due"] else 0,
                                 r["rank"] or 10 ** 9, r["key"]))
     page = out[offset:offset + limit]
+    _per_unit(code, gloss, page, now)
     if sounds:
         for r in page:
             r["sound"] = _sound(code, r["head"])
