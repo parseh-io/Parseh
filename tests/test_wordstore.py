@@ -512,22 +512,8 @@ class Queue(Base):
         rows = {x["level"]: x for x in wordstore.levels(*self.pair, T0)["levels"]}
         self.assertGreater(rows[1]["placed"], 0)
 
-    def test_curriculum_prefers_the_word_that_makes_sentences_readable(self):
-        # every word of one of cane's sentences known but cane: cane makes it readable;
-        # banca's sentences hold a word nobody knows, so teaching banca makes none readable
-        known = ["ho", "visto", "un", "nero", "ieri", "sera"]
-
-        def edit(c):
-            c.execute("UPDATE word SET rank = rank + 10")
-            for k in known:
-                c.execute("INSERT INTO word VALUES (?, ?, '', 1, 1, 0, '', 0)", (k, k))
-            c.execute("UPDATE sent SET others = '[\"sconosciuto\"]' WHERE key IN ('banca', 'pane')")
-        self.rebuild(edit)
-        before = wordstore.next(*self.pair, {}, T0)["unit"]
-        wordstore.placement_done(*self.pair, [{"rank": 1, "right": True}], T0)
-        r = wordstore.next(*self.pair, {}, T0)
-        self.assertEqual(r["unit"], "cane")
-        self.assertNotEqual(before, "cane")     # the commonest word was not simply first
+    # (the curriculum's rule -- the word that makes the most sentences readable -- was replaced in a0.8.5 by a draw,
+    # the commoner likelier: tests/test_words_own_first.py DrawNew)
 
     def test_blocked_sentences_are_never_offered(self):
         refs = [s["ref"] for s in wordstore.word_page(*self.pair, "cane")["sentences"]]

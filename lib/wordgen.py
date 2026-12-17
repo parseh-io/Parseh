@@ -1292,29 +1292,69 @@ def _known_share(s, known):
     return sum(1 for o in others if o in known) / len(others)
 
 
-def _pick_sentence(cands, history, known, rng):
-    """The sentence to show: from the most trusted source the unit has (the
-    specification, "Sources and trust": "An exercise is built from the most
-    trusted source that has something for the word"); among that source's
-    sentences, one not shown lately where it can (so the learner learns the word
-    and not the sentence), then one never shown, then the one whose other words
-    the learner knows best.
+# THE SENTENCE ASKED IS DRAWN ALONG ONE LIST (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md B; the owner: "the
+# own books ... should have higher priority in the proposed sentences, still the given sentence is random with lower
+# likelihood the lower one goes in the priority").  The list: the sentences not shown in the last RECENT answers, then
+# those shown; inside each, his books and videos (source 3), the collections a person translated (1, by their group),
+# Wiktionary's examples (2), pivoted pairs (4), sentences with no translation (5); inside those, never shown before
+# shown, the larger share of known words, six words or more before shorter.  The sentence at place i is drawn with
+# weight PICK_FALL ** i: every sentence the word has can come, the first most often.  Off, the a0.8.4 rule: the
+# minimum of that order by source first, the draw only breaking a tie
+RULE_PICK_DRAWN = True
+PICK_FALL = 0.6
+# the place of a source in the list: his own books and videos first
+SOURCE_PLACE = {3: 0, 1: 1, 2: 2, 4: 3, 5: 4}
 
-    Trust comes before the rotation: a word with one Tatoeba pair and three
-    Wiktionary examples is asked from its Tatoeba pair each time, because a
-    person translated that sentence and nobody vouched the same way for the
-    others.  The rotation works among sentences of the same rank."""
+
+def source_allowed(source, lowest):
+    """Whether "the sentences the door may use" (`lowest_source`, 1 to 6) lets a sentence of this source be asked.
+    His own books and videos (source 3) are the first source: allowed at every setting (B6); the setting limits the
+    outside sources only."""
+    return source <= lowest or (RULE_PICK_DRAWN and source == 3)
+
+
+def sentence_order(cands, history, known):
+    """The word's candidates in the order of the list (B1), first the likeliest."""
     recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
     shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
 
-    def score(s):
+    def key(s):
         ref = s["ref"]
         age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
-        # the source first, so a translated sentence always before one with none; then the collection's
-        # order inside it (Tatoeba's sentences with no translation before another collection's)
-        return (s["source"], _group(s), age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
-                0 if s["words"] >= 6 else 1, rng.random())
-    return min(cands, key=score) if cands else None
+        return (1 if age else 0, age, SOURCE_PLACE.get(s["source"], s["source"]), _group(s), 1 if ref in shown else 0,
+                -round(_known_share(s, known), 2), 0 if s["words"] >= 6 else 1, ref or "")
+    return sorted(cands, key=key)
+
+
+def _pick_sentence(cands, history, known, rng):
+    """The sentence to show, drawn from the word's candidates along one list (RULE_PICK_DRAWN, sentence_order): the
+    sentence at place i with weight PICK_FALL ** i, from the exercise's own seeded `rng`, so the same state gives the
+    same sentence on every device.  A word with one sentence has it.
+
+    Off (a0.8.4): from the most trusted source the unit has (the specification, "Sources and trust"), one not shown
+    lately where it can, then one never shown, then the one whose other words the learner knows best."""
+    if not cands:
+        return None
+    if not RULE_PICK_DRAWN:
+        recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
+        shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+
+        def score(s):
+            ref = s["ref"]
+            age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+            return (s["source"], _group(s), age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
+                    0 if s["words"] >= 6 else 1, rng.random())
+        return min(cands, key=score)
+    order = sentence_order(cands, history, known)
+    if len(order) == 1:
+        return order[0]
+    weights = [PICK_FALL ** i for i in range(len(order))]
+    x = rng.random() * sum(weights)
+    for s, wt in zip(order, weights):
+        x -= wt
+        if x < 0:
+            return s
+    return order[-1]
 
 
 def form_tag(text):
@@ -2444,7 +2484,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     cands = []
     if pack is not None:
         for s in _sentences(pack, word["key"]):
-            if s["source"] > lowest or s["ref"] in avoid:
+            if not source_allowed(s["source"], lowest) or s["ref"] in avoid:
                 continue
             if off and (s["ref"] or "").startswith(off):
                 continue           # a book or a video switched off (a0.8.3, item 8): never asked

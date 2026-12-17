@@ -153,6 +153,19 @@ def _behind(code, gloss, meta, pack_time):
         return "the frequency list was fetched again after the pack was built"
     if t is None and had:
         return "the frequency list was removed after the pack was built"
+    # YOUR BOOKS AND VIDEOS MOVED (a0.8.5, own books first A4): a book or video glossed, changed or removed after the
+    # build gives the pack no new sentence until it is built again -- the pack records what it read (meta
+    # shelf_read), and the shelf is read again to compare; one the pair leaves out of the build does not count
+    if meta.get("shelf_read"):
+        try:
+            import wordstore
+            choice = wordstore.settings(code, gloss).get("shelf_build")
+        except Exception:                                   # noqa: BLE001 -- no store: everything is used
+            choice = None
+        moved = wordpack.shelf_moved(meta, wordpack.shelf_fingerprint(code, gloss, choice))
+        if moved:
+            return "your books and videos changed after the pack was built (%s)" % ", ".join(moved[:5]) + (
+                " and %d more" % (len(moved) - 5) if len(moved) > 5 else "")
     return ""
 
 
