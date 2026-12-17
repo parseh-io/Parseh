@@ -87,6 +87,11 @@ OUTSIDE = True
 SOURCE = "Tatoeba (tatoeba.org)"
 LICENCE = "CC BY 2.0 FR"
 BASE = "https://downloads.tatoeba.org/exports/per_language"
+# THE FETCH RULES OF TATOEBA'S OWN PART (a0.8.5, the new-collections brief B), written to the corpus's meta
+# (`tatoeba_rules`) at the build; a corpus without it counts as 1.  Raised by hand, as each collection's number is
+# (lib/outside/collect.py FETCH_RULES says when), when a change made only here at the fetch alters what the corpus
+# holds of Tatoeba and cannot be applied when the pack is built; corpus.DB_FORMAT is the format, not this.
+TATOEBA_RULES = 1
 UA = project.agent(version.VERSION)
 
 # EACH MEMBER'S OWN DECLARED LEVEL IN EACH LANGUAGE, one export for all of
@@ -526,11 +531,32 @@ def leave_out(code, gloss, keys):
     return keys
 
 
+def on_device():
+    """True on a device (the app mode): it builds no practice pack, and nothing on it reads the collections from
+    outside Tatoeba (only lib/wordpack.py's build does), so a device is not offered them (the new-collections
+    brief E4).  Sentences already on one keep working as they are."""
+    try:
+        import syncpacks
+        return bool(syncpacks.is_device())
+    except Exception:                                           # noqa: BLE001 -- no app mode here: a computer
+        return False
+
+
+# said where a device's sheet would list the collections (Settings -> Reading help in the app)
+DEVICE_NOTE = ("Tatoeba's sentences only: the other collections serve the practice packs a computer builds, "
+               "and this device's packs come from a computer.")
+
+
+def outside_here():
+    """Are the collections from outside Tatoeba offered here at all: on, and not a device."""
+    return bool(OUTSIDE) and not on_device()
+
+
 def collections_for(code, gloss):
     """The collections offered for the pair, each with `ticked`: every one is
     ticked at first, but one the person left out and one that cannot be had
-    here (CoVoST without its library)."""
-    if not OUTSIDE:
+    here (CoVoST without its library).  None on a device (on_device)."""
+    if not outside_here():
         return []
     L = _known(code, "language")
     G = _known(gloss, "gloss language")
@@ -552,6 +578,56 @@ def no_longer_offered(code, gloss, keys):
     G = _known(gloss, "gloss language")
     have = {c["key"] for c in collect.offered(L.key, G.code)}
     return sorted(k for k in set(keys) if k != "tatoeba" and k not in have)
+
+
+def newly_offered(code, gloss, keys):
+    """A COLLECTION OFFERED AFTER THE SENTENCES WERE FETCHED (a0.8.5, the new-collections brief A: Mizan, a0.8.4,
+    over Persian sentences fetched before it): of the collections offered now (collections_for), those ticked --
+    neither left out by the person nor unavailable here -- whose key is in none of `keys` (what the corpus's
+    recorded state names, in any state, and what it holds).  -> [{key, name, licence, kind, download, sentences}],
+    in drawing order.  The pair's page and Settings -> Reading help name each; getting the sentences again adds it."""
+    keys = set(keys or ())
+    return [{k: c.get(k) for k in ("key", "name", "licence", "kind", "download", "sentences")}
+            for c in collections_for(code, gloss) if c["ticked"] and c["key"] not in keys]
+
+
+def fetched_older(code, gloss, state, meta=None):
+    """SENTENCES FETCHED BY AN OLDER PARSEH (the new-collections brief B): the collections of the recorded `state`
+    (meta `outside`) taken by fetch rules lower than today's (collect.FETCH_RULES; none written counts as 1), and
+    Tatoeba's own part where `meta`'s `tatoeba_rules` is lower than TATOEBA_RULES.  One the person left out (now or
+    then), one that cannot be had here, one that failed and one Words no longer offers is never called older.
+    -> [{key, name}], Tatoeba first."""
+    out = []
+    if meta is not None and collect.rules_of({"rules": (meta or {}).get("tatoeba_rules", 1)}) < TATOEBA_RULES:
+        out.append({"key": "tatoeba", "name": "Tatoeba"})
+    if not outside_here() or not isinstance(state, dict):
+        return out
+    here = {c["key"]: c for c in collections_for(code, gloss)}
+    for key, rec in state.items():
+        c = here.get(key)
+        if not isinstance(rec, dict) or c is None or not c["ticked"] or rec.get("state") != "taken":
+            continue
+        if collect.rules_of(rec) < collect.FETCH_RULES.get(key, 1):
+            out.append({"key": key, "name": c["name"] or rec.get("name") or key})
+    return out
+
+
+def outside_news(code, gloss):
+    """What an installed corpus's page says beside its collections (the new-collections brief A and B), from the
+    corpus itself: {"new": newly_offered, "older": fetched_older}; both empty where no corpus is here."""
+    if not corpus.available(code, gloss):
+        return {"new": [], "older": []}
+    meta = corpus.about(code, gloss) or {}
+    try:
+        state = json.loads(meta.get("outside") or "{}")
+    except ValueError:
+        state = {}
+    state = state if isinstance(state, dict) else {}
+    try:
+        held = {d["key"] for d in corpus.collections(code, gloss)}
+    except Exception:                                           # noqa: BLE001 -- an older corpus with no `coll`
+        held = set()
+    return {"new": newly_offered(code, gloss, set(state) | held), "older": fetched_older(code, gloss, state, meta)}
 
 
 def plan(code, gloss="en", keep=False, *, probe=True):
@@ -634,6 +710,10 @@ def plan(code, gloss="en", keep=False, *, probe=True):
     out["solo"] = solo
     out["solo_measured"] = solo_measured and solo is not None
     out["collections"] = colls
+    # A DEVICE IS NOT OFFERED THEM (the new-collections brief E4): its sheet says so in one line, where the pair has
+    # collections a computer would fetch
+    out["collections_note"] = (DEVICE_NOTE if OUTSIDE and on_device() and not L.variety
+                               and collect.offered(L.key, G.code) else "")
     out["outside"] = xdl
     out["outside_kept"] = xkept
     return out
@@ -833,7 +913,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
     dst_want = {b for _a, b in links} | {d for _a, _m, _x, d in paths}
 
     # THE OUTSIDE COLLECTIONS chosen for this build, and those that cannot be had
-    offered_x = collect.offered(L.key, G.code) if OUTSIDE else []
+    offered_x = collect.offered(L.key, G.code) if outside_here() else []
     if collections is None:
         gone = left_out(L.key, G.code)
         chosen = [c for c in offered_x if not c["why"] and c["key"] not in gone]
@@ -963,6 +1043,7 @@ def build(code, gloss="en", keep=False, say=print, progress=None,
                      ("solo", str(solo["kept"])), ("solo_native", str(solo["native"])),
                      ("solo_lengths", "%d-%d" % (solo["lo"], solo["hi"])),
                      ("outside", json.dumps(xstate, sort_keys=True)),
+                     ("tatoeba_rules", str(TATOEBA_RULES)),
                      ("outside_pairs", str(xtaken)),
                      ("built", time.strftime("%Y-%m-%d")),
                      ("url", _url(files[0][0], files[0][1]))):
@@ -1212,13 +1293,14 @@ def _outside_pairs(c, L, G, colls, done, texts, wkeys, have, lens, tmp, xstate, 
                 have[w] -= n
             for wk in mine:
                 wkeys.pop(wk, None)
-            xstate[key] = {"name": col["name"], "state": "could not be had", "why": why}
+            xstate[key] = {"name": col["name"], "state": "could not be had", "why": why,
+                           "rules": collect.FETCH_RULES.get(key, 1)}
             continue
         _coll_row(c, col, L, G, "pairs", kept, counts,
                   {"name": credit.get("name", col["name"]), "licence": col["licence"]}
                   if key in PER_ROW_CREDIT else credit)
         xstate[key] = {"name": col["name"], "state": "taken", "sentences": kept,
-                       "seconds": round(time.time() - t0, 1)}
+                       "seconds": round(time.time() - t0, 1), "rules": collect.FETCH_RULES.get(key, 1)}
         if meter:
             xstate[key]["read"] = sum(int(v.get("bytes") or 0) for v in meter.values() if isinstance(v, dict))
         say("    %s pairs kept from %s (%.0fs)" % (_say_n(kept), col["name"], time.time() - t0))
@@ -1290,11 +1372,12 @@ def _outside_solos(c, L, G, colls, solo, texts, wkeys, have, lens, tmp, xstate, 
             _drop_collection(c, key, "solo")
             for wk in mine:
                 wkeys.pop(wk, None)
-            xstate[key] = {"name": col["name"], "state": "could not be had", "why": why}
+            xstate[key] = {"name": col["name"], "state": "could not be had", "why": why,
+                           "rules": collect.FETCH_RULES.get(key, 1)}
             continue
         _coll_row(c, col, L, G, "solo", kept, counts, credit)
         xstate[key] = {"name": col["name"], "state": "taken", "sentences": kept,
-                       "seconds": round(time.time() - t0, 1)}
+                       "seconds": round(time.time() - t0, 1), "rules": collect.FETCH_RULES.get(key, 1)}
         say("    %s sentences kept from %s (%.0fs)" % (_say_n(kept), col["name"], time.time() - t0))
         total += kept
     solo["nid"] = nid

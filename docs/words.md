@@ -175,7 +175,9 @@ already downloads:
 `meta` gains `solo` (sentences kept), `solo_native` (of them by a native speaker) and `solo_lengths`
 ("lo-hi"). `corpus.has_solo(code, gloss)` says whether the table exists; `corpus.format_of(code, gloss)` reads
 1, 2 or 3 from the file's tables. **A corpus of format 2 keeps working everywhere** and simply has none; the
-Words pair's page then offers *Get the sentences again* (below, *The pages*).
+Words pair's page then offers *Get the sentences again* (below, *The pages*). So does a corpus fetched before a
+collection was offered, and one with a collection fetched by older fetch rules (a0.8.5: *Sentences fetched before
+a collection, or by an older Parseh*, below).
 
 `plan()` says the extra size before the download: the user_languages file joins the download, and the
 kept size gains `solo` (`SOLO_MEASURED` for a measured pair, else `SOLO_PER_BYTE = 4.0` bytes for each byte
@@ -201,6 +203,15 @@ English learnt is where the size goes (Tatoeba's English is huge and little of i
 language); `SOLO_NEED` 12 would keep 276k for en-fa, 64 would keep 594k.
 
 ## The dictionary (`lib/getdict.py`, additive: no format raise)
+
+**`DICT_RULES`** (a0.8.5, 1): written to the dictionary's meta as `rules` at the build; one without it counts as 1.
+It is raised by hand when a change to what `getdict` WRITES cannot be applied when the dictionary is read
+(`lib/lookup.py`) or when a pack is built (`lib/wordpack.py`). `lookuppage.older(code)` then gives a reason, not a
+yes or no: `"index"` (no `form_entry_ix`: reads correctly, only more slowly), `"rules"` (built by lower rules: *Built
+by an older Parseh, which read Wiktionary differently: Rebuild to have this version's dictionary*), or `""`. The
+row's `older` stays true in both cases; `older_why` says which, and Reading help (computer and app) makes its
+**Rebuild** primary. A dictionary rebuilt makes the pack behind through the pack's `dict_built` stamp
+(`wordjobs._behind`, checked in `tests/test_older_downloads.py`).
 
 ```
 example(entry_id INTEGER, sense INTEGER /* 0-based line of entry.sense */, text TEXT, trans TEXT, ref TEXT)
@@ -1554,6 +1565,67 @@ reader and every row of it are gone. A corpus fetched with it is a corpus whose 
 leaves it out of `collections` and says `changed`, and the pair's page says so without naming it
 (`[data-coll-changed]`) and offers *Get the sentences again…*. `merge_outside` reads only the rows of the
 collections `corpus.PAIR_GROUPS` names, so a pack never draws one, whatever corpus it is built from.
+
+### Sentences fetched before a collection, or by an older Parseh (a0.8.5, the new-collections brief)
+
+The owner's Persian–English sentences were fetched on 2026-12-07 with six collections; Mizan came in a0.8.4,
+and nothing said that his sentences held none of it.
+
+**A collection offered after the sentences were fetched** is *new*: `getcorpus.newly_offered(code, gloss, keys)`
+gives the collections offered now (`collections_for`) and ticked -- neither left out by the person nor unavailable
+here (`why` empty) -- whose key is in none of `keys`, the keys the recorded `outside` state names in any state and
+those the corpus holds (`coll`). One the state names "taken", "could not be had" or "left out by you" is never new.
+
+**Fetch numbers.** Each collection has one in `outside/collect.py` `FETCH_RULES`, Tatoeba's own part
+`getcorpus.TATOEBA_RULES`; all start at 1. **The rule:** a number is raised by hand when a change made ONLY AT
+THE FETCH alters what the corpus holds -- a new release or file pinned (a `RELEASE`, a `COMMIT`, a `FILE`'s size
+and digest, Mizan's checked list `KEEP_FILE`), or a fetcher that keeps different rows. A fix that can be applied
+when the pack is built is made there (`wordpack.mend_outside`, `RULE_GV_CUT`, `RULE_COVOST_RANK`: the a0.8.3
+fixes) and raises nothing. `tests/test_older_downloads.py` `PINNED` ties each collection's pins to its number: a
+pin changed without a raise fails, and says to raise it.
+
+**New meta keys** (written by `getcorpus.build`; the corpus's other keys are described above):
+
+- `tatoeba_rules`: Tatoeba's fetch number (a string); none counts as 1.
+- `outside` -> each collection's entry gains `rules` (an integer) where it was taken or could not be had; none
+  counts as 1 (`collect.rules_of`). So no corpus of before a0.8.5 is flagged the day this lands.
+
+`getcorpus.fetched_older(code, gloss, state, meta)` gives `[{key, name}]`: Tatoeba first where `tatoeba_rules` is
+lower, then each collection *taken* by a lower number; one left out (then or now in `<pair>.leave.json`), one that
+cannot be had here, one that failed and one no longer offered is never older. `getcorpus.outside_news(code,
+gloss)` reads both from the corpus on disk -> `{"new", "older"}`; Settings -> Reading help's row carries them
+(`lookuppage.held_sentences`), and the pair's page reads them through `wordspage.corpus_state`.
+
+**What the pages say.** The pair's collections note adds `[data-coll-new]` (*New since these sentences were
+fetched: Mizan (CC BY 4.0, about 266 102 translated sentences, 59 MB). Get the sentences again to add it…*) and
+`[data-coll-older]`, each with *Get the sentences again…*, whose sheet has the collection ticked. Reading help's
+row says the same in one line each (*Mizan is new since these were built: Rebuild adds it.*), its **Rebuild**
+primary. A refetch takes every collection ticked, as always, and the old file stays until the new one is whole;
+`wordspage.rebuild_after_corpus` then builds a pack that is here again (one fetched from another computer too).
+
+**Settings -> Reading help credits every source and offers the choice.** `notices.collection_credits()` is each
+collection's name, licence, the licences page's sentence and the citation it asks for (Mizan's, the treebanks');
+`notices.outside_collections()` (the licences page, `#outside`) and `notices.sentence_credits(code, gloss)` (the
+rows: Tatoeba first, then what the recorded state took, or for a pair not yet got what its kept choice ticks) both
+read it. The view's `corpus_credits` carries one per sentences row, on the computer and in the app. The row's facts
+count the parts: `meta.pairs` is Tatoeba's direct pairs alone, so `held_sentences` adds each collection taken
+(`total`, `parts`). **Get** and **Rebuild** always ask the plan and show the choice (the computer in the row, the
+app in a sheet): Tatoeba always taken, each collection with its tick, licence, size, sentences, where it comes
+from and "read by the Words door only", a new or older one marked, the download following the ticks. The get
+posts `leave`, which the server keeps (`serve.py` `_reading` "get", `getcorpus.leave_out`): one choice per pair,
+the pair page's.
+
+**A device is offered no collection** (E4, driven 2026-12-17: before, a device's plan for English–Italian ticked
+the stories, Global Voices and Common Voice, 212 MB against Tatoeba's 54 MB). Nothing on a device reads them --
+only `wordpack.build` reads `xpair` and the outside `solo` rows, and a device builds no pack. `getcorpus.on_device()`
+(`syncpacks.is_device`, the app mode) makes `collections_for` and the build take none, and `plan()` says why in
+`collections_note`, which the app's sheet shows. Sentences already on a device keep working; nothing removes
+their collections, and a **Rebuild** there fetches Tatoeba's alone.
+
+**Not built:** fetching only the new or older collection into the existing file. It would be cheap for a
+translated collection (`_outside_pairs` reads `done`, `texts` and `wkeys`, which a second pass would have to
+rebuild from the file: one read of `pair`, `pivot` and `xpair`), less so for one with no translation, whose
+`SOLO_NEED` counts depend on every sentence before it.
 
 ## The sentence model: the seam between the builder and the model (a0.8.5, contract)
 

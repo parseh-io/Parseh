@@ -59,7 +59,7 @@ PLAN_KEYS = {"download", "measured", "disk_peak", "kept", "have"}
 # what getcorpus's plan says beyond the common shape: the share of the corpus that is sentences with no
 # translation (corpus format 3), said apart on the pages before anything is fetched, and the collections from
 # outside Tatoeba, one by one (lib/outside/collect.py), with what the ticked ones add
-EXTRA_KEYS = {"solo", "solo_measured", "collections", "outside", "outside_kept"}
+EXTRA_KEYS = {"solo", "solo_measured", "collections", "collections_note", "outside", "outside_kept"}
 # what a translator's plan says beyond it (a0.8.3 phase 2, docs/languages.md "What the rows say"): the share of the
 # download that is the program running the models -- getmt's first provider's engine -- said apart on the row
 PROGRAM_KEYS = {"program", "program_kept"}

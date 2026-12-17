@@ -74,24 +74,37 @@ import lookup                                                  # noqa: E402
 
 # ---------------------------------------------------------------- the data
 def older(code):
-    """Was this language's dictionary built by an older Parseh (TO-DO §11.6)?
+    """Was this language's dictionary built by an older Parseh (TO-DO §11.6; a0.8.5, the new-collections brief C)?
+    -> the reason, "" where it was not (so `older` stays true or false for every page that reads it):
 
-    The mark is the index on form(entry_id) that a verb entry's whole table
-    is read through (lib/lookup.py, form_entry_ix): a dictionary built before
-    it reads correctly, only slower, and cannot be given one because it is
-    opened read-only.  A rebuild adds it."""
+    "index": the index on form(entry_id) that a verb entry's whole table is read through (lib/lookup.py,
+    form_entry_ix) is missing: a dictionary built before it reads correctly, only slower, and cannot be given
+    one because it is opened read-only.  A rebuild adds it.
+    "rules": built by rules lower than getdict.DICT_RULES (meta `rules`, none written counting as 1): a change
+    that could not be applied when it is read.  A rebuild has this version's dictionary."""
     path = lookup.path_for(code)
     if not os.path.isfile(path):
-        return False
+        return ""
     try:
         con = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
         try:
             names = {r[1] for r in con.execute("PRAGMA index_list(form)")}
+            try:
+                got = con.execute("SELECT value FROM meta WHERE key = 'rules'").fetchone()
+            except sqlite3.Error:
+                got = None
         finally:
             con.close()
     except sqlite3.Error:
-        return False
-    return "form_entry_ix" not in names
+        return ""
+    if "form_entry_ix" not in names:
+        return "index"
+    import getdict
+    try:
+        rules = int(got[0]) if got and got[0] not in (None, "") else 1
+    except (TypeError, ValueError):
+        rules = 1
+    return "rules" if rules < getdict.DICT_RULES else ""
 
 
 def dictionaries():
@@ -102,13 +115,14 @@ def dictionaries():
         row = {"code": L.code, "name": L.name, "native": L.native,
                "have": bool(m), "entries": m.get("entries", ""),
                "source": m.get("source", ""), "licence": m.get("licence", ""),
-               "built": m.get("built", ""), "size": 0, "older": False}
+               "built": m.get("built", ""), "size": 0, "older": False, "older_why": ""}
         if m:
             try:
                 row["size"] = os.path.getsize(lookup.path_for(L.code))
             except OSError:
                 row["size"] = 0
-            row["older"] = older(L.code)
+            row["older_why"] = older(L.code)
+            row["older"] = bool(row["older_why"])
         # THE DICTIONARIES OF ITS VARIETIES (Arabic's dialects: lib/languages.py), each a download of its own,
         # read before the language's for a book or a video written in that variety
         row["varieties"] = []
@@ -116,13 +130,14 @@ def dictionaries():
             key = "%s.%s" % (L.code, v["key"])
             vm = lookup.about(key) or {}
             vr = {"key": key, "name": v.get("name") or v["key"], "have": bool(vm), "entries": vm.get("entries", ""),
-                  "built": vm.get("built", ""), "size": 0, "older": False}
+                  "built": vm.get("built", ""), "size": 0, "older": False, "older_why": ""}
             if vm:
                 try:
                     vr["size"] = os.path.getsize(lookup.path_for(key))
                 except OSError:
                     pass
-                vr["older"] = older(key)
+                vr["older_why"] = older(key)
+                vr["older"] = bool(vr["older_why"])
             row["varieties"].append(vr)
         out.append(row)
     return out
@@ -149,10 +164,10 @@ def corpora():
             except OSError:
                 pass
             G = languages.get_or_default(g)
-            rows.append({"gloss": g, "gloss_name": G.name,
-                         "pairs": m.get("pairs", ""), "source": m.get("source", ""),
-                         "licence": m.get("licence", ""), "built": m.get("built", ""),
-                         "size": size})
+            rows.append(dict({"gloss": g, "gloss_name": G.name,
+                              "pairs": m.get("pairs", ""), "source": m.get("source", ""),
+                              "licence": m.get("licence", ""), "built": m.get("built", ""),
+                              "size": size}, **held_sentences(L.code, g, m)))
         # A LANGUAGE WITH NO WORD SEPARATOR CANNOT BE INDEXED UNTIL ITS
         # DICTIONARY IS HERE.  The corpus index is per word, and finding the
         # words of 我喜欢喝茶 means cutting it, which only the dictionary's
@@ -163,6 +178,59 @@ def corpora():
                     "needs_dict": bool(not L.spaced
                                        and not lookup.available(L.code)),
                     "varieties": variety_corpora(L, have)})
+    return out
+
+
+def held_sentences(code, gloss, meta):
+    """WHAT AN INSTALLED PAIR'S SENTENCES HOLD, AND WHAT IS NEW OR OLDER (a0.8.5, the new-collections brief A3, B3
+    and E1), for its row in Settings -> Reading help: {"parts": [{key, name, n, kind}] -- Tatoeba's pairs (meta
+    `pairs` counts Tatoeba's direct pairs alone), then each collection taken, its pairs or its sentences with no
+    translation --, "total": the translated pairs of them all, "new": getcorpus.newly_offered, "older":
+    getcorpus.fetched_older}."""
+    import getcorpus
+    try:
+        state = json.loads(meta.get("outside") or "{}")
+    except ValueError:
+        state = {}
+    state = state if isinstance(state, dict) else {}
+
+    def number(x):
+        try:
+            return int(x or 0)
+        except (TypeError, ValueError):
+            return 0
+    try:
+        held = {d["key"]: d for d in corpus.collections(code, gloss)}
+    except Exception:                                           # noqa: BLE001 -- an older corpus: no `coll`
+        held = {}
+    parts = [{"key": "tatoeba", "name": "Tatoeba", "n": number(meta.get("pairs")), "kind": "pairs"}]
+    import notices
+    order = {c["key"]: i for i, c in enumerate(notices.collection_credits())}      # the drawing order
+    for key, rec in sorted(state.items(), key=lambda kv: (order.get(kv[0], len(order)), kv[0])):
+        if not isinstance(rec, dict) or rec.get("state") != "taken":
+            continue
+        d = held.get(key, {})
+        parts.append({"key": key, "name": rec.get("name") or d.get("name") or key,
+                      "n": number(d.get("sentences", rec.get("sentences"))), "kind": d.get("kind") or "pairs"})
+    try:
+        news = getcorpus.outside_news(code, gloss)
+    except SystemExit:
+        news = {"new": [], "older": []}
+    return {"parts": parts, "total": sum(x["n"] for x in parts if x["kind"] == "pairs"),
+            "new": news["new"], "older": news["older"]}
+
+
+def corpus_credits(keys):
+    """{"<code>-<gloss>": notices.sentence_credits} for each sentences row the page can draw (`keys`, sizes()'s
+    "corpus:" ones): whose sentences each holds or will hold, read from the one function the licences page reads."""
+    import notices
+    out = {}
+    for key in keys:
+        code, _, gloss = key.partition("-")
+        try:
+            out[key] = notices.sentence_credits(code, gloss)
+        except (SystemExit, KeyError, ValueError):
+            pass
     return out
 
 
@@ -183,7 +251,8 @@ def variety_corpora(L, have):
                 size = os.path.getsize(corpus.path_for(key, g))
             except OSError:
                 size = 0
-            rows.append({"gloss": g, "pairs": m.get("pairs", ""), "built": m.get("built", ""), "size": size})
+            rows.append(dict({"gloss": g, "pairs": m.get("pairs", ""), "built": m.get("built", ""), "size": size},
+                             **held_sentences(key, g, m)))
         counted = {g: {"pairs": n, "offered": n >= getcorpus.VARIETY_FLOOR}
                    for (k, g), n in getcorpus.VARIETY_PAIRS.items() if k == key}
         out.append({"key": key, "name": v.get("name") or v["key"], "have": rows, "counted": counted})
@@ -498,13 +567,16 @@ def view(state=None, jobs=None, queues=None):
     except OSError:
         free = None
     who = notices.credits()
+    plans = sizes()
     return {"languages": langs, "packs": packs, "syn": syn, "engines": engs, "translators": translator_facts(),
             "speech": getstt.status(),
             "glosses": glosses(), "examples": examples(),
             "parts": PARTS, "synonym": SYNONYM,
             "variety_floor": __import__("getcorpus").VARIETY_FLOOR,
             "credits": {k: {"who": v[0], "licence": v[1]} for k, v in who.items()},
-            "sizes": sizes(), "jobs": jobs or {}, "queues": queues or {},
+            "sizes": plans, "jobs": jobs or {},
+            # WHOSE SENTENCES EACH PAIR'S ROW HOLDS OR WILL HOLD (a0.8.5, the new-collections brief E1), Tatoeba first
+            "corpus_credits": corpus_credits(k.partition(":")[2] for k in plans if k.startswith("corpus:")), "queues": queues or {},
             "kept": kept, "free": free,
             # A0.8.4 (the Words alignment brief's A5): which practice packs here are built with each corpus or
             # dictionary (English's material of a pair without English); a Remove says so.  None on a device,
@@ -601,6 +673,16 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .it .note{font-size:12.5px;color:var(--dim);margin-top:4px}
 .rh .it .note.bad{color:var(--danger)}
 .rh .it .ask{margin-top:8px}
+/* the choice of collections, in the row that gets the sentences (a0.8.5, the new-collections brief E2) */
+.rh .rh-colls{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rh .rh-colls p{margin:0}
+.rh .rh-colls fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rh .rh-colls legend{padding:0;margin-bottom:2px;font-weight:600}
+.rh .rh-coll{display:block;overflow-wrap:anywhere}
+.rh .rh-coll .q{color:var(--dim)}
+.rh .rh-coll .tag{font-size:12px;font-weight:600;color:var(--accent)}
+.rh .rh-coll .warn{color:var(--dim);font-size:13px}
+.rh .it-lic .cite{font-style:italic}
 .rh button.big{padding:8px 16px;font-weight:600}
 /* status: a glyph and a word, and a colour on top -- never the colour alone */
 .rh .st{display:inline-flex;align-items:center;gap:5px;font-size:12px;line-height:1.2;
@@ -763,13 +845,27 @@ SCRIPT = r"""
     return {cls: 'not', glyph: '○', word: 'Not yet'};
   }
 
+  /* ---- WHAT A PAIR'S SENTENCES HOLD (a0.8.5, the new-collections brief E1): the translated pairs and their parts --
+     Tatoeba's, then each collection's -- and the sentences with no translation a collection gave, apart */
+  function heldSaid(c) {
+    var parts = c.parts || [], pairs = parts.filter(function (x) { return x.kind !== 'solo'; });
+    var solo = parts.filter(function (x) { return x.kind === 'solo'; });
+    var said = pairs.length > 1 ? num(c.total) + ' sentence pairs: ' + pairs.map(function (x) {
+      return esc(x.name) + ' ' + num(x.n); }).join(', ') : num(c.pairs) + ' sentence pairs';
+    if (solo.length) said += '; with no translation, ' + solo.map(function (x) { return esc(x.name) + ' ' + num(x.n); }).join(', ');
+    return '<span data-held>' + said + '</span>';
+  }
+  function names(xs) {
+    var n = xs.map(function (x) { return esc(x.name); });
+    return n.length < 3 ? n.join(' and ') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1];
+  }
   /* ---- the rows of a language, for the pair its picker names */
   function rowsOf(L) {
     var g = gloss[L.code] || L.gloss, rows = [], lic = S.credits;
     var d = L.dict;
     rows.push({kind: 'dict', key: L.code, name: 'Dictionary', lang: L.code,
                'for': 'What the words of a chunk nobody has glossed mean.',
-               have: d.have, older: d.older, credit: lic.dict,
+               have: d.have, older: d.older, olderWhy: d.older_why, credit: lic.dict,
                facts: d.have ? num(d.entries) + ' entries · ' + MB(d.size) + ' · ' + built(d.built) : '',
                kept: d.size, get: 'getdict', drop: 'dropdict', body: {code: L.code}, ex: 'dict'});
     // the dictionaries of its varieties (Arabic's dialects), each read first for a book or a video written in it
@@ -777,7 +873,7 @@ SCRIPT = r"""
       rows.push({kind: 'dict', key: v.key, name: 'Dictionary · ' + v.name, lang: L.code,
                  'for': 'The words of ' + v.name + ' that ' + L.name + '’s dictionary has not, looked for first in a ' +
                         'book or a video written in it (its dictionary panel says which).',
-                 have: v.have, older: v.older, credit: lic.dict,
+                 have: v.have, older: v.older, olderWhy: v.older_why, credit: lic.dict,
                  facts: v.have ? num(v.entries) + ' entries · ' + MB(v.size) + ' · ' + built(v.built) : '',
                  kept: v.size, get: 'getdict', drop: 'dropdict', body: {code: v.key}});
     });
@@ -832,8 +928,9 @@ SCRIPT = r"""
       var pair = nameOf(L.code) + '–' + nameOf(gl);
       var r = {kind: 'corpus', key: L.code + '-' + gl, name: 'Sentences people translated', lang: L.code,
                'for': 'A real sentence and a person’s translation, sharing the chunk’s rare words.',
-               have: !!c, credit: lic.corpus, pair: pair,
-               facts: c ? pair + ' · ' + num(c.pairs) + ' sentence pairs · ' + MB(c.size) + ' · ' + built(c.built) : '',
+               have: !!c, credits: (S.corpus_credits || {})[L.code + '-' + gl], credit: lic.corpus, pair: pair,
+               facts: c ? pair + ' · ' + heldSaid(c) + ' · ' + MB(c.size) + ' · ' + built(c.built) : '',
+               newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [],
                kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: L.code, gloss: gl},
                gloss: gl, ex: 'corpus'};
       if (!c && gl === L.code) { r.na = true; r.naWord = 'Not available';
@@ -850,8 +947,9 @@ SCRIPT = r"""
       var r = {kind: 'corpus', key: cv.key + '-' + g, name: 'Sentences people translated · ' + cv.name, lang: L.code,
                'for': 'Sentences written in ' + cv.name + ' and a person’s translation, shown before ' + L.name +
                       '’s own in a book or a video written in it (each says which it is).',
-               have: !!c, credit: lic.corpus, pair: pair,
-               facts: c ? pair + ' · ' + num(c.pairs) + ' sentence pairs · ' + MB(c.size) + ' · ' + built(c.built) : '',
+               have: !!c, credits: (S.corpus_credits || {})[cv.key + '-' + g], credit: lic.corpus, pair: pair,
+               facts: c ? pair + ' · ' + heldSaid(c) + ' · ' + MB(c.size) + ' · ' + built(c.built) : '',
+               newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [],
                kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: cv.key, gloss: g}};
       if (!c && !(n && n.offered)) {
         r.na = true; r.naWord = n ? 'Too few yet' : 'None yet';
@@ -1085,11 +1183,24 @@ SCRIPT = r"""
       act = may('reading.stop') ? '<button class="plain" type="button" data-stop="' + esc(id) + '">Leave it out</button>' : '';
     } else if (r.have) {
       facts = r.facts;
-      if (r.older) note = '<div class="note">It reads correctly, only more slowly: a rebuild adds the index a newer ' +
+      if (r.older && r.olderWhy === 'rules') note = '<div class="note" data-dict-rules>Built by an older Parseh, which ' +
+        'read Wiktionary differently: Rebuild to have this version’s dictionary. The download is taken again; the old ' +
+        'one stays until the new one is whole.</div>';
+      else if (r.older) note = '<div class="note" data-dict-index>It reads correctly, only more slowly: a rebuild adds the index a newer ' +
         'Parseh writes. The download is taken again; the old one stays until the new one is whole.</div>';
+      // A COLLECTION NEW SINCE THESE SENTENCES WERE BUILT, OR ONE FETCHED BY AN OLDER PARSEH (a0.8.5, the
+      // new-collections brief A3 and B3): one line each, and Rebuild -- which opens the choice, the collection ticked --
+      // is the one step
+      var nc = r.newColls || [], oc = r.olderColls || [];
+      if (nc.length) note += '<div class="note" data-coll-new>' + names(nc) + (nc.length > 1 ? ' are' : ' is') +
+        ' new since these were built: Rebuild adds ' + (nc.length > 1 ? 'them' : 'it') + '.</div>';
+      if (oc.length) note += '<div class="note" data-coll-older>' + names(oc) + (oc.length > 1 ? ' were' : ' was') +
+        ' fetched by an older Parseh, which got ' + (oc.length > 1 ? 'them' : 'it') + ' differently: Rebuild to have ' +
+        (oc.length > 1 ? 'them' : 'it') + ' as this one does.</div>';
       if (j.error) note += '<div class="note bad">The last rebuild stopped: ' + esc(j.error) + ' The one here still works.</div>';
       else if (j.stopped) note += '<div class="note">You stopped the rebuild; the one here still works.</div>';
-      if (!r.norebuild) act += '<button class="' + (r.older ? 'go' : 'plain') + '" type="button" data-get="' + esc(id) + '">Rebuild</button>';
+      if (!r.norebuild) act += '<button class="' + (r.older || (r.newColls || []).length || (r.olderColls || []).length ? 'go' : 'plain') +
+        '" type="button" data-get="' + esc(id) + '">Rebuild</button>';
       if (!r.noremove) act += '<button class="plain" type="button" data-remove="' + esc(id) + '">Remove…</button>';
     } else if (r.na) {
       facts = r.pair ? esc(r.pair) : '';
@@ -1119,9 +1230,16 @@ SCRIPT = r"""
       if (may('reading.get')) act = '<button class="go" type="button" data-prefer="' + esc(id) + '">Use this one</button>' + act;
     }
     if (r.nc) note += '<div class="note" data-nc>Its licence allows non-commercial use only.</div>';
-    if (q) note += ask(q, id);
+    if (q) note += ask(q, id, r);
     var fig = (!r.have && !r.na && !j.running && !j.waiting) ? vignette(r) : '';
-    var credit = r.credit ? '<div class="it-lic">' + r.credit.who + ' · ' + r.credit.licence + '</div>' : '';
+    // EVERY SOURCE OF A PAIR'S SENTENCES (a0.8.5, the new-collections brief E1): what it holds, or what its kept
+    // choice will fetch, each with its licence and the citation one asks for, read from the function the licences
+    // page reads (notices.sentence_credits)
+    var credit = r.credits ? '<div class="it-lic" data-credits>' + r.credits.map(function (c) {
+        return '<span data-credit="' + esc(c.key) + '">' + esc(c.name) + ' · ' + c.licence_html +
+          (c.cite ? ' · <span class="cite">cite: ' + esc(c.cite) + '</span>' : '') + '</span>';
+      }).join('; ') + ' · <a href="/licences/#outside">every notice</a></div>'
+      : r.credit ? '<div class="it-lic">' + r.credit.who + ' · ' + r.credit.licence + '</div>' : '';
     return '<div class="it' + (j.running ? ' busy' : '') + '" data-row="' + esc(id) + '"' +
       (r.anchor && r.lang && r.key !== 'cjkvi' ? ' id="character-components-' + r.lang + '"'
        : r.anchorTr ? ' id="' + esc(r.anchorTr) + '"' : '') + '>' +
@@ -1134,7 +1252,8 @@ SCRIPT = r"""
   }
 
   /* ---- a question asked in the row or the card, never in a dialog box */
-  function ask(q, id) {
+  function ask(q, id, r) {
+    if (q.kind === 'corpus') return corpusAsk(q, id, r);
     if (q.kind === 'wait') return '<div class="ask"><span class="said">' + esc(q.said) + '</span></div>';
     if (q.kind === 'bad') return '<div class="ask bad"><span class="said">' + esc(q.said) + '</span>' +
       '<button class="plain" type="button" data-cancel="' + esc(id) + '">All right</button></div>';
@@ -1143,6 +1262,59 @@ SCRIPT = r"""
     return '<div class="ask' + (q.room ? ' bad' : '') + '"><span class="said">' + q.said + '</span>' +
       (q.room ? '' : '<button class="go" type="button" data-yes="' + esc(id) + '">' + yes + '</button>') +
       '<button class="plain" type="button" data-cancel="' + esc(id) + '">' + no + '</button></div>';
+  }
+
+  /* ---- GET AND REBUILD OF A PAIR'S SENTENCES ALWAYS SHOW THE CHOICE (a0.8.5, the new-collections brief E2): the same
+     choice as the Words pair page's sheet (getcorpus's plan `collections`, kept in <pair>.leave.json by the server
+     when the get posts `leave`), drawn in the row: Tatoeba always taken, each collection with its tick, licence, size,
+     sentences and where it comes from, read by the Words door only; one new or fetched by an older Parseh marked;
+     the download said follows the ticks.  A device is offered none (the plan's `collections_note` says why). */
+  function leaveOf(q) {
+    return (q.plan.collections || []).filter(function (x) { return q.leave[x.key] || x.why; }).map(function (x) { return x.key; });
+  }
+  function corpusDl(q) {
+    var p = q.plan, minus = 0;
+    if (p.download == null) return null;
+    (p.collections || []).forEach(function (x) {
+      var on = !q.leave[x.key] && !x.why;
+      if (x.ticked && !on) minus += x.download || 0;
+      if (!x.ticked && on) minus -= x.download || 0;
+    });
+    return Math.max(0, p.download - minus - (p.have || 0));
+  }
+  function corpusAsk(q, id, r) {
+    var p = q.plan, r = r || ROWS[id] || {}, colls = p.collections || [], mark = {};
+    (r.newColls || []).forEach(function (x) { mark[x.key] = 'new since these sentences were fetched'; });
+    (r.olderColls || []).forEach(function (x) { mark[x.key] = 'fetched by an older Parseh: got again as this one does'; });
+    var dl = corpusDl(q);
+    var h = '<div class="said rh-colls" data-rh-collections><p>' + (dl != null
+      ? 'It is a <b data-rh-dl>' + MB(dl) + '</b> download' + (p.have ? ' still to come (' + MB(p.have) + ' is here already)' : '')
+      : 'The source does not say how big it is') + '; ' + MB(p.free) + ' free on this computer.' +
+      (r.have ? ' The sentences here stay until the new ones are whole, and a practice pack of the pair, if one is here, ' +
+                'is built again from them.' : '') + '</p>' +
+      '<p data-rh-tatoeba>Tatoeba’s own sentences are always taken.</p>';
+    if (p.collections_note) h += '<p data-rh-device>' + esc(p.collections_note) + '</p>';
+    if (colls.length) {
+      h += '<fieldset><legend>Sentences from other collections, fetched with Tatoeba’s. Each can be left out.</legend>';
+      colls.forEach(function (x) {
+        h += '<label class="rh-coll"><input type="checkbox" data-rh-coll="' + esc(x.key) + '"' +
+          (!q.leave[x.key] && !x.why ? ' checked' : '') + (x.why ? ' disabled' : '') + '> <b>' + esc(x.name) + '</b> (' +
+          esc(x.licence) + ') — ' + (x.download ? MB(x.download) : 'size not known') +
+          (x.sentences ? ', about ' + num(x.sentences).replace(/,/g, ' ') + ' ' +
+            (x.kind === 'solo' ? 'sentences with no translation' : 'translated sentences') : '') +
+          (mark[x.key] ? ' <span class="tag" data-rh-mark="' + esc(x.key) + '">· ' + esc(mark[x.key]) + '</span>' : '') +
+          '<span class="q"> · ' + esc(x.where) + ' · read by the Words door only</span>' +
+          (x.why ? '<span class="warn" data-rh-why> ' + esc(x.why) + '</span>' : '') +
+          (x.slow && !x.why ? '<span class="warn" data-coll-slow> ' + esc(x.slow) + '</span>' : '') + '</label>';
+      });
+      h += '</fieldset>';
+    }
+    if (p.room) h += '<p class="warn" data-refused>' + esc(p.room) + '</p>';
+    h += '</div>';
+    return '<div class="ask' + (p.room ? ' bad' : '') + '">' + h +
+      (p.room ? '' : '<button class="go" type="button" data-yes="' + esc(id) + '">' + (r.have ? 'Rebuild' : 'Get it') +
+        (dl ? ' · <span data-rh-go>' + MB(dl) + '</span>' : '') + '</button>') +
+      '<button class="plain" type="button" data-cancel="' + esc(id) + '">Not now</button></div>';
   }
 
   /* ---- a language's card */
@@ -1359,6 +1531,17 @@ SCRIPT = r"""
     var r = ROWS[id];
     if (!r) return;
     var p = size(r.kind, r.key);
+    if (r.kind === 'corpus') {
+      asking[id] = {kind: 'wait', said: 'Asking how big it is…'};
+      draw();
+      return post('plan', {kind: r.kind, key: r.key}).then(function (j) {
+        if (!j.ok) { asking[id] = {kind: 'bad', said: j.error || 'Parseh could not find out.'}; draw(); return; }
+        var leave = {};
+        (j.collections || []).forEach(function (x) { if (!x.ticked) leave[x.key] = true; });
+        asking[id] = {kind: 'corpus', plan: j, leave: leave};
+        draw();
+      }).catch(function () { asking[id] = {kind: 'bad', said: 'The server did not answer.'}; draw(); });
+    }
     if (p.measured && p.download != null) {
       // the size was on the row already: pressing is the answer.  The
       // server still checks the room and refuses in words
@@ -1449,6 +1632,15 @@ SCRIPT = r"""
     }).catch(function () { asking[id] = {kind: 'bad', said: 'The server did not answer.'}; draw(); });
   }
   root.addEventListener('change', function (e) {
+    var tick = e.target.closest('[data-rh-coll]');
+    if (tick) {
+      var row = tick.closest('[data-row]'), rid = row && row.getAttribute('data-row'), q = rid && asking[rid];
+      if (!q || q.kind !== 'corpus') return;
+      q.leave[tick.getAttribute('data-rh-coll')] = !tick.checked;
+      var dl = corpusDl(q);
+      row.querySelectorAll('[data-rh-dl], [data-rh-go]').forEach(function (x) { x.textContent = MB(dl); });
+      return;
+    }
     var sel = e.target.closest('[data-gloss]');
     if (!sel) return;
     gloss[sel.getAttribute('data-gloss')] = sel.value;
@@ -1486,6 +1678,14 @@ SCRIPT = r"""
         return;
       }
       var r2 = ROWS[id];
+      if (q && q.kind === 'corpus') {
+        delete asking[id];
+        post(r2.get, Object.assign({}, r2.body, {leave: leaveOf(q)})).then(function (j) {
+          if (!j.ok) { asking[id] = {kind: 'bad', said: j.error || 'That was refused.'}; draw(); return; }
+          kick();
+        });
+        return;
+      }
       if (q && q.kind === 'remove') {
         delete asking[id];
         post(r2.drop, r2.body).then(function (j) {
