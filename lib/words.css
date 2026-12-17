@@ -534,7 +534,6 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
 .wd-dicts-fold .wd-dicts-head{display:none}
 .wd-dicts-fold > summary{-webkit-tap-highlight-color:transparent}
 /* the fresh eyes' reading (a0.8.5): the licence never split; room under the word's page's section; a cloud's block
-   scrolls inside it, so the cloud stays the size of a cloud */
+   is its first entry, the rest one press away (wordspage: shown=1) */
 .wd-dicts .wd-nowrap{white-space:nowrap}
 .wd-dicts-page{margin-bottom:22px}
-.wd-cloud .wd-dicts{max-height:min(40vh,320px);overflow:auto;overscroll-behavior:contain}

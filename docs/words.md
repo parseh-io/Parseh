@@ -2994,7 +2994,8 @@ One block, **"In the dictionary"**, drawn by one renderer wherever it stands (`w
   puts it after `.dk-answerbar` (the bar is fixed at the foot on a phone and in the app; on a computer the block is
   under Next). A match adds one `<details data-wd-dicts-fold>` per other row, asked when opened.
 - **The cloud.** `look` with `closed` empty and `card: {key, trans}` adds `entries_html` for the pack's first entry
-  (the card's line marked only when the tapped word is the card's); before the answer nothing changes.
+  (the card's line marked only when the tapped word is the card's), its first entry open and the rest behind "N more
+  entries" (`shown=1`: the cloud stays a cloud); before the answer nothing changes.
 - **The word's page** draws it in place of Senses (with each taught line's sentences); a pack built before keeps
   Senses. **Add a word**: `add` marks each found word `entries`, and those get the folded block.
 - **Your words** stays one row per word until `wordstore.word_list` gives rows per unit (asked of the meanings lane).

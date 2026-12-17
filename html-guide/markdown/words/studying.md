@@ -279,7 +279,8 @@ sound, its part of speech and its lines in the dictionary's order.
 The short meaning above stays as it was. On a computer the block sits under
 **Next**; on a phone and in the app, **Next** stays at the foot of the
 screen. Before the answer nothing of it is on the page. Tap a word of the
-sentence after the answer and its cloud ends with the same block; after a
+sentence after the answer and its cloud ends with the same block, its
+first entry open and the others one press away; after a
 match, the card's word is open and each other word is **In the dictionary:**
 *word*, one press away. **Add a word** offers it for every word it finds.
 

@@ -282,6 +282,11 @@ try {
     await press(page, page.locator('#study-stage [data-wd-sentence] [data-wd-asked], #study-stage [data-wd-sentence] .wd-asked').first(), isPhone);
     await until(() => page.locator('[data-wd-cloud] [data-wd-dicts]').count(), 5000, 'the cloud\'s entries');
     eq(await page.locator('[data-wd-cloud] [data-wd-dl="this"] .wd-dl-t').textContent(), 'dog', `${where}: after it, the cloud holds the entries, "dog" marked`);
+    eq(await page.locator('[data-wd-cloud] [data-wd-dicts-more] summary').textContent(), '4 more entries',
+       `${where}: in the cloud the card's entry alone open, the other four one press away`);
+    const cl = await page.locator('[data-wd-cloud]').boundingBox();
+    const vh = isPhone ? 844 : 800;
+    assert(cl.height <= vh * 0.75, `${where}: the cloud the size of a cloud (${Math.round(cl.height)} of ${vh} px)`);
     await shot(page, `dicts-c-cloud-${where}`);
     await page.close();
   }

@@ -1364,10 +1364,11 @@ def dictionary_view(code, gloss, key, card=None, c=None):
     return {"key": key, "entries": out, "notin": notin, "source": getdict.SOURCE, "licence": getdict.LICENCE}
 
 
-def dictionary_html(v, code, gloss, page=False):
+def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN):
     """The block of `dictionary_view`, drawn the same wherever it stands (after the answer, a tapped word's cloud,
     the word's page): the short meaning stays where it is; this adds to it.  `page`: the word's page, whose taught
-    lines say their sentences too.  '' for None."""
+    lines say their sentences too.  `shown`: the entries drawn whole before "N more entries" (a cloud: one, so it
+    stays the size of a cloud).  '' for None."""
     if not v:
         return ""
     L, G = languages.get(code), languages.get_or_default(gloss)
@@ -1416,13 +1417,13 @@ def dictionary_html(v, code, gloss, page=False):
         h.append("</div>")
         return "".join(h)
     es = v["entries"]
-    for k, e in enumerate(es[:DICT_SHOWN]):
+    for k, e in enumerate(es[:shown]):
         parts.append(entry(e, k))
-    if len(es) > DICT_SHOWN:
-        more = len(es) - DICT_SHOWN
+    if len(es) > shown:
+        more = len(es) - shown
         parts.append('<details class="wd-dicts-more" data-wd-dicts-more><summary>%d more entr%s</summary>%s</details>'
                      % (more, "y" if more == 1 else "ies",
-                        "".join(entry(e, k) for k, e in enumerate(es[DICT_SHOWN:], DICT_SHOWN))))
+                        "".join(entry(e, k) for k, e in enumerate(es[shown:], shown))))
     parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p></section>'
                  % (esc(v["source"]), esc(v["licence"])))
     return "".join(parts)
@@ -2455,7 +2456,7 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
                 card = body.get("card") if isinstance(body.get("card"), dict) else {}
                 mine = wordstore._base(str(card.get("key") or "")) == first["key"]
                 dh = dictionary_html(dictionary_view(code, gloss, first["key"], str(card.get("trans") or "") if mine else None),
-                                     code, gloss)
+                                     code, gloss, shown=1)
                 if dh:
                     got["entries_html"] = dh
         return h.send_json(dict(got, ok=True))
