@@ -81,14 +81,16 @@ try {
   await hold(`[data-ah-del="book:${books[1]}"]`);
   await tap('#ah-sel-delete');
   const ask = await until(() => page.evaluate(() => (document.querySelector('.dk-dialog.dk-in') || {}).textContent || ''), 10000);
-  note('Delete… asks (lib/appholds.js, not this lane\'s): ' + ask.slice(0, 160));
+  // a0.8.5: the bin is not where a book already deleted on the computer goes -- the sheet says what is true
+  assert(/already deleted on/.test(ask) && !/bin/.test(ask), 'Delete… says it was already deleted there, no bin: ' + ask.slice(0, 200));
+  if (GALLERY) await page.screenshot({path: `${GALLERY}/app-already-deleted--phone.png`});
   await tap('.dk-dialog.dk-in .dk-primary');
   await sleep(1500);
   const refused = await page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in')].map(s => s.textContent).join(' | '));
   assert(!/Not deleted|no book here/.test(refused), 'never "Not deleted" / "no book here": ' + refused.slice(0, 200));
   assert(await until(async () => await card(books[1]) === 0, 15000), 'the card goes');
   const said = await until(() => page.evaluate(() => (document.querySelector('.ah-toast') || {}).textContent || ''), 5000, 100);
-  note('what the shelf said after (lib/appholds.js): ' + said);
+  assert(/already deleted/.test(said) && !/bin for 30 days/.test(said), 'the shelf says it was already deleted: ' + said);
   if (GALLERY) {
     await dev.shots(GALLERY, 'app-books-after-light');
     await dev.shots(GALLERY, 'app-books-after-dark', async p => {
