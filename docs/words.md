@@ -3214,7 +3214,7 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
   `?topic=set:<id>` lists a set's words only (the pair's page's **See its words** opens the list so); the Topic
   filter names a set "Colours (your set)". A row's **Add to a set…** on a computer; on a phone, on the word's page.
 - **The pair's page.** A card **Your sets** under Your words (`[data-wl-sets-card]`): each set by its name, which is
-  the link to its words, with its counts, **Study** and **More…** (a sheet with **Rename…** and
+  the link to its words, with its counts, **Study**, **Cram…** and **More…** (a sheet with **Rename…** and
   **Delete…**; a0.8.5, the UI review D4), and **New set…**.
 - **A word's page.** "Your sets": the sets the word is in, each with **Remove from this set**, and **Add to a set…**
   (a sheet with the sets and "New set…"). Taking out a typed word that waited only in that set and was never
@@ -3230,6 +3230,77 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
   doors, not a 400; the page lets the set go and says `said` as news, not as an error.
 - **Tests.** `tests/test_words_sets.py` (the store), `tests/test_sync_words_sets.py` (two installs),
   `tests/words_sets.mjs` (the pages, a computer and a phone).
+
+## Study again and Cram (a0.8.5)
+
+The owner asked to "bump up" a word in the priority of the words asked, "somewhat resetting its learning
+progression without removing it", and for a "cram" on topics, his own sets included, that "ignores the learning
+level", asks on each click whether to draw only from the words met or from any of the topic, and "does not
+contribute to the learning progression" (brief `TODOs/PROMPT-a0.8.5-words-bump-and-cram.md`). As built:
+`lib/wordstore.py` (the store), `lib/wordspage.py` (the doors, the study page), `lib/words.js` (the Topics card, the
+word page, the study page's cram), `lib/wordlist.js` (Your words' rows, the sets' rows, the sheet).
+
+### Study again
+
+- **What it does** (`wordstore.study_again(code, gloss, unit, now)`). A word studied already goes back to the
+  scheduler's first relearning step: a review becomes `relearning`, step 0, with the interval a lapse would give it
+  to return to; a word still learning goes back to its first learning step. It is **due now**, and marked
+  `again: {"at"}` and `brought` in its schedule. Its answers, its history, its ease, its counts (`reps`, `lapses`),
+  its sets and its choices (form 1, the sentences flagged as bad) are kept. `unit` is a unit's key, or a word's key:
+  then every sense of it studied. A word never studied, or added and waiting (first already), is refused.
+- **First in the next session.** `next()` brings the words studied again right after the words added by hand and
+  waiting, ahead of every other due word, **even when the day's review limit is reached** (`kind: "again"`), in
+  the order they were asked for. Its first answer since is counted among the day's reviews (`before: "review"`,
+  `again: true` on the history row); then it is an ordinary relearning word.
+- **The form.** The exercise is the one its new stage gives: a word that was typed may come on the bank again.
+- **Undo** (`study_again_undo(code, gloss, copy_id, now)`). The files as they were go first into
+  `words/<pair>/undo/<id>.json` (`kind: "again"`, the files' text itself), on this device only, never synced; Undo
+  writes them back byte for byte and throws the copy away -- unless the word was answered since, which then stands.
+  The page offers Undo in its notice until the page is left or another notice replaces it.
+- **Sync.** It is a change of the word's schedule: it travels at the next sync, and the newest change wins. With the
+  same answers on both copies the newer `brought` wins; an answer given on another device after it is newer and wins
+  (docs/sync.md's rule for a word, unchanged). There is no "this device only".
+- **Where.** On Your words, a studied word's row on a computer, beside **Forget…** (one press, no sheet: the row says
+  "learning · comes back: now · first in your next session" at once); on a phone and in the app, on the word's page,
+  under the schedule line. Not shown on a new word, a word added and waiting, or one the placement test counted as
+  known (that one has **Study it**).
+- **The door.** `POST /words/api/study-again {code, gloss, unit}` -> `{ok, key, units, due, stage, undo}`,
+  `POST /words/api/study-again-undo {code, gloss, id}` (`lib/wordlist.py`).
+
+### Cram
+
+- **Where.** **Cram…** beside **Study** on every row of the Topics card and every set of yours, on the computer, the
+  phone and in the app. A set with no word has it greyed, with the reason.
+- **The question, on every click** (a sheet): **Your words in this topic** -- the words met at least once, that is,
+  answered at least once (or a sense split off a word answered) -- or **Every word of the topic**: those met, the
+  words added by hand and waiting in it, and every word of the topic the pack can make an exercise for, as a session
+  would bring it in, whatever the levels, the placement marker and the day's limits (a placement-known word is
+  among them). Each says how many words it draws; one with none is greyed, with the reason. The pre-selected choice
+  is the last one made for the pair: the setting `cram_met` (true: Your words), in `pair.json`, so it travels.
+- **The session.** `/words/<pair>/study?topic=<topic>&cram=met|all`. Every word of the choice once, in a random
+  order of its own; the form each word's own stage gives (a word never met: a new word's); a pair practised by
+  recall crams with recall's cards. A wrong answer goes to the end of the queue and comes back until it is answered
+  right, as the decks' cram does. The bar says "Cram · In the kitchen · 12 of 40", and one line says that nothing
+  answered here changes when a word comes back. At the end: how many words, how many right at the first try, then
+  **Cram again** (the same choice, a new order) and **Back** to where it started.
+- **It changes nothing.** No schedule file is written, no answer recorded, no count moves, nothing is touched for the
+  sync, and no word is added to Your words: "I was right" and Skip (the word to the end of the queue) work inside the
+  cram only, the choice "let me choose this word" and **+ Add a word** are not offered there. Hints, the dictionary
+  after the answer and a machine's reading work as in a session. **Bad sentence** is the one action that still
+  writes: it is about the sentence, not the word's progress.
+- **The store** has its own functions, and `next()` and `answer()` no flag (a forgotten flag would write):
+  `cram_plan(code, gloss, topic)` -> `{met, all, name}`; `cram(code, gloss, topic, met_only, seed)` -> `{units,
+  name}`; `cram_exercise(code, gloss, unit, topic, now, turn)` -> `next()`'s shape with `kind: "cram"`, made by the
+  same `_exercise_of` a session uses (`turn`: another exercise each time a word comes back); `cram_answer(code,
+  gloss, unit, outcome)` -> `{rating, again}`, written nowhere.
+- **The doors** (`lib/wordspage.py`), with no write path: `GET /words/api/cram-plan?code&gloss&topic`,
+  `GET /words/api/cram?code&gloss&topic&cram=met|all`, `POST /words/api/cram-next {unit, topic, turn}`,
+  `POST /words/api/cram-answer {unit, outcome}`.
+- **In the app and offline** it works wherever study works: a device reads its own schedules and pack.
+- **Tests.** `tests/test_words_cram.py` (the store: a snapshot of the pair's folder and of the sync's touched paths,
+  byte for byte, after a cram of a topic and a set in both choices with wrong answers, "I was right" and Skip; then a
+  sentence blocked is the one change), `tests/test_sync_words.py` (Study again between two installs),
+  `tests/words_cram.mjs` (the pages) and `tests/app_words_cram.mjs` (the app, offline).
 
 ## Sync
 

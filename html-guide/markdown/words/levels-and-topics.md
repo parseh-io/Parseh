@@ -136,7 +136,8 @@ door gathers topics from what is installed:
 
 A topic is offered when it has at least twenty words with sentences in the
 pair; a line under the list says how many smaller ones were left out. Each
-row has the same counts as a level, and its own **Study**.
+row has the same counts as a level, its own **Study**, and **Cram…**
+([below](#cram)).
 
 **The order.** The topics a beginner needs come first, in one order for
 every language: basic concepts, food, family, the body, the house, time,
@@ -164,3 +165,32 @@ the card.
 Topics also choose the wrong answers. In a meaning to choose or a word to
 pick, the other options come from the same topic as the
 right one, and of about the same rarity, so they are not given away by being odd.
+
+### Cram {#cram}
+
+**Cram…**, beside **Study** on every topic and on every set of yours, goes
+over the words of the topic for review, and changes nothing: no answer is
+kept, no word comes back sooner or later because of it, nothing goes to
+your other devices, and no word is added to Your words.
+
+Each time, a box asks what to draw, each choice with how many words it has:
+
+- **Your words in this topic.** The words you have answered at least once.
+- **Every word of the topic.** Also those you have not met yet, the words
+  the placement test counted as known and the words you added and that wait.
+
+The choice you made last is chosen already. A choice with no word is
+greyed, and says why; so is **Cram…** on a set with no word in it.
+
+The words come in an order of their own, whatever their level and the
+day's limits, each in the exercise its own stage gives it (a word you have
+not met as a new word's). A wrong answer comes back later in the cram,
+until you get it right. The bar says *Cram · In the kitchen · 12 of 40*.
+**I was right** and **Skip** (the word to the end) count in the cram only;
+the hint, the dictionary after the answer and a machine's reading work as
+in a session. **Bad sentence** is the one thing that is kept: the sentence
+is not used again, on any device.
+
+At the end the page says how many words, how many you got right at the
+first try, then **Cram again** (the same words in a new order) and
+**Back**.

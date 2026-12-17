@@ -480,8 +480,8 @@ async function pair() {
     eq(d.filled, ['Study'], `D2 ${kind}: one filled button on the page`);
     assert(d.sources && !d.sources.open && d.machine && !d.machine.open, `D3 ${kind}: the explanation cards folded (${JSON.stringify([d.sources, d.machine])})`);
     assert(/ · Get the frequency list/.test(d.sources.summary), `D3 ${kind}: the folded card says what it offers: ${d.sources.summary}`);
-    assert(d.sets.length === 2 && d.sets.every(s => s.link && JSON.stringify(s.buttons) === JSON.stringify(['Study', 'More…'])) && d.sets[0].shape === d.sets[1].shape && /^1,1,/.test(d.sets[0].shape),
-           `D4 ${kind}: each set's row: its name the link to its words, Study and More…, one shape (${JSON.stringify(d.sets)})`);
+    assert(d.sets.length === 2 && d.sets.every(s => s.link && JSON.stringify(s.buttons) === JSON.stringify(['Study', 'Cram…', 'More…'])) && d.sets[0].shape === d.sets[1].shape && /^1,1,/.test(d.sets[0].shape),
+           `D4 ${kind}: each set's row: its name the link to its words, Study, Cram… and More…, one shape (${JSON.stringify(d.sets)})`);
     assert(d.del && d.del.danger && d.del.last && d.del.oneLine, `D5 ${kind}: Delete the practice pack… in the danger style, last in its group, on its line (${JSON.stringify(d.del)})`);
     eq([d.h1.toLowerCase(), d.h1case], ['words · italiano (italian)', 'uppercase'], `D6 ${kind}: the title, "WORDS · ITALIANO (ITALIAN)"`);
     assert(d.getAgain && !d.build && d.buildToo, `X2 ${kind}: Get the sentences again…, not Build it again beside it, and a line that it builds the pack again (${JSON.stringify([d.getAgain, d.build, d.buildToo])})`);

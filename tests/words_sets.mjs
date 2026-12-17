@@ -166,9 +166,10 @@ async function computer() {
   assert(true, 'a second "colours" is refused in the sheet: ' + await page.locator('.wl-sheet-said').textContent());
   await page.keyboard.press('Escape');
   eq(await page.locator('[data-wl-set]').count(), 1, 'still one set');
-  // A SET'S ROW (a0.8.5 UI review, D4): its name is the link to its words, then Study and More… (Rename…, Delete…)
-  eq(await page.$$eval('[data-wl-set] .wl-set-acts > *', a => a.map(x => x.textContent)), ['Study', 'More…'],
-    'the set offers Study and More…');
+  // A SET'S ROW (a0.8.5 UI review, D4): its name is the link to its words, then Study, Cram… (a0.8.5, bump-and-cram)
+  // and More… (Rename…, Delete…)
+  eq(await page.$$eval('[data-wl-set] .wl-set-acts > *', a => a.map(x => x.textContent)), ['Study', 'Cram…', 'More…'],
+    'the set offers Study, Cram… and More…');
   assert(/[?&]topic=set%3A|[?&]topic=set:/.test(await page.locator('[data-wl-set] a.wl-set-name').getAttribute('href')), 'its name is the link to its words');
   await shot(page, 'computer-pair-sets');
 

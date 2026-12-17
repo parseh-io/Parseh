@@ -123,7 +123,7 @@ try {
         });
         assert(d.order[0] < d.order[1] && d.order[1] < d.order[2], `${at} pair: D1 Study, then Your words and sets, then Levels (${d.order.join(', ')})`);
         eq(d.filled, ['Study'], `${at} pair: D2 one filled button`);
-        eq(d.sets, ['Study+More…', 'Study+More…'], `${at} pair: D4 a set's row: Study and More…`);
+        eq(d.sets, ['Study+Cram…+More…', 'Study+Cram…+More…'], `${at} pair: D4 a set's row: Study, Cram… (a0.8.5) and More…`);
         if (W() >= 700) assert(d.reading <= 760, `${at} pair: H6 a reading width (${d.reading} px)`);
         await shot(`app-${form}-${theme}-pair`);
         await sheetOk(`${at} the reset sheet`, async () => {

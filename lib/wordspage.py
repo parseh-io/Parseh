@@ -9,6 +9,7 @@
     GET  /words/api/state|overview|pairs|word|decks|build      reads
     POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
+    GET  /words/api/cram-plan|cram   POST /words/api/cram-next|cram-answer   Cram… (a0.8.5): reads only, no write path
 
 `<pair>` is wordstore.pair_name: `it-en`, `ar.egy-en`.  `<file>` is a schedule
 file's name without `.json` (wordstore.file_of), so a key with a bar or a
@@ -1778,6 +1779,7 @@ def word_page(code, gloss, key):
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
             parts.append("<li>%s%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits), one))
         parts.append("</ul>")
+    parts.append(again_line(w.get("key") or "", units))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
     # SETS OF YOUR OWN (a0.8.4): the sets the word is in, "Remove from this set", "Add to a set…" (lib/wordlist.js)
     parts.append('<h2 class="wd-h2">Your sets</h2><div class="wl-word-sets" data-wl-sets data-key="%s" data-head="%s">'
@@ -1875,6 +1877,19 @@ def when_said(iso, ahead=False, now=None):
 def on_day(said):
     """when_said's day, "17 Nov", read after a verb: "on 17 Nov"; "3 days ago" and "today" as they are."""
     return "on " + said if re.match(r"\d+ [A-Z][a-z]{2}\b", said or "") else said
+
+
+def again_line(word, units):
+    """STUDY AGAIN under the schedule (a0.8.5, docs/words.md "Study again"): on a word studied -- not new, not added and
+    waiting -- the button; on one studied again and not answered since, what it is now.  lib/wordlist.js binds it."""
+    live = [u for u in units if not u.get("retired")]
+    if not any(u.get("answers") and u.get("state") != "new" for u in live):
+        return ""
+    first = any(u.get("again") for u in live)
+    return ('<p class="wd-line wd-again" data-wd-again-line data-key="%s"><span class="wd-dim" data-wd-again-said>%s</span>'
+            '<button type="button" class="wd-btn" data-wd-again%s>Study again</button></p>'
+            % (esc(word), "learning · comes back: now · first in your next session" if first else
+               "Back to learning, and first in your next session:", " hidden" if first else ""))
 
 
 def form1_line(word, on):
@@ -1991,6 +2006,7 @@ STUDY = """<!DOCTYPE html>
     <div id="study-counts" class="dk-study-counts" aria-live="polite"></div>
   </div>
   <p id="study-filter" class="wd-study-filter" data-wd-filter hidden></p>
+  <p id="study-cram-line" class="wd-study-filter wd-cram-line" data-wd-cram-line hidden>A cram: nothing you answer here changes when a word comes back.</p>
   <article id="study-stage" class="sheet dk-sheet" data-lang="%(code)s">
     <p class="pv-status">Loading the next word&hellip;</p>
   </article>
@@ -2025,6 +2041,14 @@ STUDY = """<!DOCTYPE html>
     <div class="dk-done-actions">
       <button type="button" class="btn" data-wd-add>+ Add a word</button>
       <a class="btn primary" href="%(pair)s">Back to %(name)s</a>
+    </div>
+  </div>
+  <div id="study-cram-done" class="dk-done" data-wd-cram-done hidden>
+    <h2>The cram is over</h2>
+    <p class="dk-when" data-wd-cram-said></p>
+    <div class="dk-done-actions">
+      <a class="btn primary" href="" data-wd-cram-again>Cram again</a>
+      <a class="btn" href="%(pair)s" data-wd-cram-back>Back</a>
     </div>
   </div>
   <div id="study-nopack" class="dk-done" hidden>
@@ -2117,8 +2141,8 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf")
-POSTS = ("next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram")
+POSTS = ("cram-next", "cram-answer", "next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
@@ -2163,6 +2187,13 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             return h.send_json(dict(reach(code, gloss), ok=True))
         if what == "shelf":
             return h.send_json(shelf_view(code, gloss))
+        if what == "cram-plan":
+            # CRAM… (a0.8.5): what each choice would draw, and the choice made last (the pair's setting cram_met)
+            plan = wordstore.cram_plan(code, gloss, str(q.get("topic") or ""))
+            return h.send_json(dict(plan, ok=True, met_last=wordstore.settings(code, gloss)["cram_met"]))
+        if what == "cram":
+            return h.send_json(dict(wordstore.cram(code, gloss, str(q.get("topic") or ""), q.get("cram") != "all",
+                                                   seed=str(q.get("seed") or "")), ok=True))
         return h.send_json({"ok": True, "build": build_task(code, gloss), "pack": pack_state(code, gloss)})
     if method != "POST" or what not in POSTS:
         if what in GETS or what in POSTS:
@@ -2195,6 +2226,16 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         return h.send_json({"ok": True, "verdict": d["verdict"], "spelling": bool(d.get("spelling")),
                             "spoken": bool(d.get("spoken"))})
     code, gloss = pair_of(body)
+    if what == "cram-next":
+        # A CRAM'S EXERCISE (a0.8.5): made as a session makes it, and nothing written -- its own door, not a flag on next
+        started()
+        turn = body.get("turn")
+        r = wordstore.cram_exercise(code, gloss, str(body.get("unit") or ""), str(body.get("topic") or ""),
+                                    turn=turn if isinstance(turn, int) and not isinstance(turn, bool) else 0)
+        return h.send_json(exercise_view(code, r, studio_base, gloss) if r.get("state") == "ok" else dict(r, ok=True))
+    if what == "cram-answer":
+        return h.send_json(dict(wordstore.cram_answer(code, gloss, str(body.get("unit") or ""), body.get("outcome")),
+                                ok=True))
     if what == "next":
         started()
         skip = body.get("skip") or []

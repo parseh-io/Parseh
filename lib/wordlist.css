@@ -31,6 +31,9 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 /* a row's two buttons (Forget…, Add to a set…) side by side where the window is wide, one above the other where it is
    not: they never spill past the table (a0.8.4 look) */
 .wl-table .wl-c-acts{width:196px}
+/* with Study again (a0.8.5) a studied word's row has three: they wrap in their own cell at every width */
+.wl-table .wl-actcell{white-space:normal}
+.wl-table .wl-actcell .wd-btn{margin:0 0 4px}
 @media (max-width: 1000px) {
   .wl-table .wl-c-acts{width:124px}
   .wl-table .wl-actcell{white-space:normal}
@@ -108,6 +111,8 @@ html[data-mode=mobile] .wl-forgot .wd-btn,html[data-app] .wl-forgot .wd-btn{min-
 .wl-choice-label{font-weight:600}
 .wl-choice-note{font-size:12.5px;font-weight:400;color:var(--dim,#6b5f65);line-height:1.35}
 .wl-choice.wl-danger .wl-choice-note{color:var(--dim,#6b5f65)}
+/* the filled choice (Cram…'s choice made last): its note in the button's own ink */
+.wl-choice.wd-primary .wl-choice-note{color:inherit;opacity:.88}
 .wl-choice-note.wl-off{color:var(--danger,#a32a3c)}
 .wl-choices .wl-choice-foot{align-self:flex-end;width:auto;margin-top:4px}
 .wl-sheet-said{margin:0 16px 4px;padding:6px 10px;background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);border-radius:4px}
@@ -153,3 +158,7 @@ a.wl-set-name { font-weight: 600; color: var(--ink,#241e21); }
 .wl-forget-all-line{text-align:center;margin:18px 0 8px}
 html[data-mode=mobile] .wl-forget-all,html[data-app] .wl-forget-all{min-height:48px}
 .wl-resets:empty{display:none}
+
+/* A NOTICE WITH ITS WAY BACK (a0.8.5, Study again's Undo): the button sits in the notice and stays until it is used */
+.wd-toast.wl-toast-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wl-toast-btn{flex:none}

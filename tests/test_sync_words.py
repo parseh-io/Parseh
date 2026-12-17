@@ -228,6 +228,34 @@ class Rules(unittest.TestCase):
             self.quiet()
         self.quiet()
 
+    def test_a_word_studied_again_travels_and_an_answer_given_meanwhile_wins(self):
+        # a0.8.5 (the bump-and-cram brief A 4): Study again is a change of the word's schedule -- it travels, and the
+        # newest change wins; there is no "this device only"
+        A, B = self.A, self.B
+        A.w(self.S + "cane.json", sched("2026-12-01T10:00:00+00:00"))
+        self.both()
+
+        def again(at, when):
+            doc = json.loads(sched(at))
+            doc["state"] = dict(doc["state"], state="relearning", step=0, due=when)
+            doc.update(brought=when, again={"at": when})
+            return json.dumps(doc, ensure_ascii=False)
+        # studied again on A, nothing on B: B has it after the sync, due now and first
+        A.w(self.S + "cane.json", again("2026-12-01T10:00:00+00:00", "2026-12-03T08:00:00+00:00"))
+        self.assertEqual(self.both()["held"], [])
+        doc = json.loads(B.read(self.S + "cane.json"))
+        self.assertEqual((doc["state"]["state"], doc["again"]["at"]), ("relearning", "2026-12-03T08:00:00+00:00"))
+        self.quiet()
+        # studied again on A, and the word answered on B after it: B's answer is the newest change, and wins
+        A.w(self.S + "cane.json", again("2026-12-01T10:00:00+00:00", "2026-12-04T08:00:00+00:00"))
+        B.w(self.S + "cane.json", sched("2026-12-04T09:00:00+00:00", "easy", reps=2))
+        self.assertEqual(self.both()["held"], [])
+        for inst in (A, B):
+            doc = json.loads(inst.read(self.S + "cane.json"))
+            self.assertEqual((doc["history"][-1]["rating"], doc["state"]["state"]), ("easy", "review"), inst.name)
+            self.assertNotIn("again", doc, inst.name)
+        self.quiet()
+
     def test_the_blocked_lists_are_combined_and_never_asked(self):
         A, B = self.A, self.B
         P = "words/it-en/blocked.json"

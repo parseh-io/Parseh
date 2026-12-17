@@ -24,6 +24,8 @@ From the top:
   the word once you know it a little or choose it from four, and the button
   beside it changes that: **Let me choose this word, not type it**, or **Ask
   me to type this word again** ([the ⓘ sheet](origin.md#choose-not-type)).
+  A word you have studied has **Study again** under its schedule
+  ([Studying a word again](your-words.md#study-again)).
 - **Sentences**: every sentence the door has for the word, with its
   translation and where it came from, as the [ⓘ sheet](origin.md) says it.
   Each has **Copy into a deck…**; a sentence you marked bad says so instead.

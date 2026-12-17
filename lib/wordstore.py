@@ -25,6 +25,8 @@ clock except _clock() when a caller passes None, as decks.py does):
     hub_counts(code, gloss, now), hub_stats(now)   the due count of a pair, of the door
     levels(code, gloss, now), topics(code, gloss, now)   the rows of the door's page
     add_word(code, gloss, text), add_confirm(...), bring_forward(...)   adding by hand
+    study_again(code, gloss, unit, now), study_again_undo(code, gloss, copy_id, now)   a word back to learning (a0.8.5)
+    cram_plan(code, gloss, topic), cram(...), cram_exercise(...), cram_answer(...)   review that writes nothing (a0.8.5)
     block(code, gloss, ref, src, now), blocked(code, gloss)              Bad sentence
     placement_items(code, gloss, seed), placement_done(code, gloss, answers, now)
     word_page(code, gloss, key)                    a word's page
@@ -44,7 +46,8 @@ A missing pack is never an exception: the answer is {"state": "no pack", ...}.
 
 THE ORDER OF A SESSION (specification, "Scheduling, sessions and settings"):
 the words added by hand and waiting first, whatever the filter (outside the
-day's new-word limit), then today's reviews and due learning steps (srs.queue
+day's new-word limit), then the words studied again (study_again, a0.8.5: even
+past the day's review limit), then today's reviews and due learning steps (srs.queue
 over the pair's files, with the door's own limits), then new words, up to
 new_per_day, ordered by the curriculum rule -- the word that makes the most pack
 sentences fully readable given the words the learner knows -- then, with nothing
@@ -88,14 +91,16 @@ DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200
             "practice": "door",
             # a0.8.3, item 8: which glossed books and videos the build uses, and which of those the pack holds the
             # study uses (wordpack.shelf_choice; docs/words.md "Which books and videos a pack uses")
-            "shelf_build": wordpack.SHELF_ALL, "shelf_study": wordpack.SHELF_ALL}
+            "shelf_build": wordpack.SHELF_ALL, "shelf_study": wordpack.SHELF_ALL,
+            # a0.8.5: Cram…'s last choice, the sheet's pre-selected one: the words met (True) or every word (False)
+            "cram_met": True}
 # THE SCALE A STORED "lowest source" IS ON: 6 since sentences with no translation came in as source 5
 # (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
 # on the older scale of five, where a stored 5 meant "everything": it is read as 6.
 SOURCE_SCALE = 6
 _CHOICES = {"direction": ("production", "comprehension"), "reading": ("cards", "always", "off"),
             "cards": ("typed", "flip"), "practice": ("door", "recall")}
-_BOOLS = ("build_sentence", "full_sentence", "typed", "pictures")
+_BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met")
 
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
 TOPIC_MIN = 20                 # words with sentences for a topic to be offered
@@ -1416,6 +1421,7 @@ def _next_once(c, code, gloss, flt, now, skip):
             counts = {"review": q["counts"]["review"], "learning": q["counts"]["learning"],
                       "new": min(room, len(cands)), "added": len(added)}
             known = _known(info, scheds, placement)
+            again = _again_waiting(scheds, skip, inside)
             pick, kind = None, None
             # A WORD ADDED BY HAND COMES FIRST (the specification, "Adding a word by hand", step
             # 3: "goes to the front of the next session"): the learner met it today and wants
@@ -1423,6 +1429,10 @@ def _next_once(c, code, gloss, flt, now, skip):
             # they were added; each leaves this list at its first answer.
             if added:
                 pick, kind = added[0], "added"
+            elif again:
+                # STUDIED AGAIN (a0.8.5): first in the session, ahead of the words due earlier and past the day's
+                # review limit -- the learner asked for it
+                pick, kind = again[0], "again"
             elif q["next"] is not None and _due_now(scheds[q["next"]], now):
                 pick = q["next"]
                 kind = "review" if scheds[pick]["state"].get("state") == "review" else "learning"
@@ -1439,6 +1449,24 @@ def _next_once(c, code, gloss, flt, now, skip):
             if kind != "new" and _reconcile(d, c, _base(pick), now):
                 continue
             break
+        made = _exercise_of(c, d, cfg, flt, every, scheds, known, off, pick, now)
+        if made is None:
+            # nothing can be made of it (no sentence, no meaning, no picture): skip it this time
+            return {"state": "skip", "unit": pick}
+        ex, sched, state = made
+        post = {"unit": pick, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
+                "reps": int(state.get("reps") or 0),
+                # a part split off its word inherits its state with no answers of its own: seen, not new
+                "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
+        return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post, "form1": on_form1(sched),
+                "counts": counts, "next_due": q["next_due"], "filter": filter_said(info, c, flt),
+                "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
+
+
+def _exercise_of(c, d, cfg, flt, every, scheds, known, off, pick, now, turn=None):
+    """One unit's exercise, as a session makes it -> (exercise, schedule, state), or None when nothing can be made of
+    it.  `turn` (the cram's) gives another exercise each time a word comes back."""
+    with _lock(d):
         sched = scheds.get(pick)
         direction = cfg["direction"]
         gcfg = gen_cfg(cfg)
@@ -1456,21 +1484,14 @@ def _next_once(c, code, gloss, flt, now, skip):
             gcfg["shelf"] = {"name": sh["name"], "only": bool(flt.get("only"))}
         if "direction" not in cfg["explicit"] and _fresh(every):
             direction = "comprehension"     # a pair never studied starts with recognising (see _start_direction)
-        ex = wordgen.make(c, _unit_for(scheds, pick), sched, gcfg, known,
-                          seed="%s|%s|%d" % (pick, now.date().isoformat(),
-                                             len((sched or {}).get("history") or [])),
+        seed = "%s|%s|%d" % (pick, now.date().isoformat(), len((sched or {}).get("history") or []))
+        if turn is not None:
+            seed += "|cram%d" % turn
+        ex = wordgen.make(c, _unit_for(scheds, pick), sched, gcfg, known, seed=seed,
                           direction=direction, avoid=set(_blocked_refs(d)))
         if ex is None:
-            # nothing can be made of it (no sentence, no meaning, no picture): skip it this time
-            return {"state": "skip", "unit": pick}
-        state = (sched or {}).get("state") or srs.new_state()
-        post = {"unit": pick, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
-                "reps": int(state.get("reps") or 0),
-                # a part split off its word inherits its state with no answers of its own: seen, not new
-                "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
-        return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post, "form1": on_form1(sched),
-                "counts": counts, "next_due": q["next_due"], "filter": filter_said(info, c, flt),
-                "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
+            return None
+        return ex, sched, (sched or {}).get("state") or srs.new_state()
 
 
 def filter_said(info, c, flt):
@@ -1616,6 +1637,9 @@ def answer(code, gloss, unit, outcome, now=None, reps=None):
             if before == "new" and isinstance(sched.get("added"), dict) and not sched["history"] \
                     and not sched["added"].get("set"):
                 row["added"] = True         # outside the day's new-word limit
+            if _again_open(sched):
+                # STUDIED AGAIN (a0.8.5): its first answer since is one of the day's reviews, as the brief says
+                row["before"], row["again"] = "review", True
             sched = dict(sched, state=new, history=list(sched["history"]) + [row])
             _write_sched(d, sched)
             split = None
@@ -1840,6 +1864,233 @@ def on_form1(sched):
     """Is this schedule's word kept on the bank cloze (keep_on_form1)?"""
     f = (sched or {}).get("form1")
     return bool(f.get("on")) if isinstance(f, dict) else False
+
+
+# ---------------------------------------------------------------- studying a word again (a0.8.5)
+
+def _again_open(s):
+    """A word studied again (study_again) and not answered since -> the time it was asked, else None."""
+    a = (s or {}).get("again")
+    at = _parse(a.get("at")) if isinstance(a, dict) and a.get("at") else None
+    if at is None:
+        return None
+    last = _answered(s)
+    return at if last is None or last < at else None
+
+
+def _again_waiting(scheds, skip=(), inside=None):
+    """The units studied again and waiting for their answer, in the order asked for (oldest first)."""
+    rows = []
+    for k, s in scheds.items():
+        at = _again_open(s)
+        if at is None or k in skip or _base(k) in skip or (inside is not None and not inside(k, s)):
+            continue
+        rows.append((at, k))
+    return [k for _at, k in sorted(rows)]
+
+
+def _studied_unit(s):
+    return bool(s) and not s.get("retired") and bool(s.get("history")) and \
+        (s.get("state") or {}).get("state", "new") != "new"
+
+
+def _write_text(path, text):
+    """A file put back exactly as it was (Undo of Study again): atomic, as _write_json."""
+    tmp = os.path.join(os.path.dirname(path), ".%s.%s.tmp" % (os.path.basename(path), secrets.token_hex(4)))
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+    if synctouch is not None:
+        synctouch.touch(path)
+
+
+def study_again(code, gloss, unit, now=None):
+    """STUDY AGAIN (a0.8.5, docs/words.md "Study again"): a word studied already goes back to the scheduler's first
+    relearning step (a review: relearning, its interval the one a lapse would give; a word still learning: its first
+    learning step), due now, and comes first in the next session, even past the day's review limit.  Its answers,
+    its history, its ease, its counts, its sets and its choices are kept: nothing is lost, so the page asks nothing.
+    The change is the schedule's, so it syncs as any change of it does (`brought`: newest wins between two copies
+    with the same answers; an answer given on another device meanwhile is newer and wins).  `unit` is a unit's key,
+    or a word's: then every sense of it studied.  The files as they were are kept in undo/ (study_again_undo, this
+    device only).  -> {"state": "ok", "key", "units", "due", "stage", "undo": the copy's id}"""
+    now = _clock(now)
+    if not isinstance(unit, str) or not unit or len(unit) > 400:
+        raise WordsError("unit must be a word's key")
+    d = pair_dir(code, gloss)
+    scfg = _srs_cfg(settings(code, gloss))
+    with _lock(d):
+        every = _schedules(d)
+        units = [unit] if _studied_unit(every.get(unit)) else \
+            sorted(k for k, s in every.items() if _base(k) == unit and "|" in k and _studied_unit(s))
+        if not units:
+            raise WordsError("only a word studied already can be studied again: a new word, or one added and "
+                             "waiting, comes first in the next session already")
+        texts = {}
+        for k in units:
+            with open(os.path.join(d, "schedule", file_of(k)), encoding="utf-8", newline="") as fh:
+                texts[file_of(k)] = fh.read()
+        doc = _new_copy(d, "again", now, {}, key=unit, texts=texts,
+                        answers={file_of(k): len(every[k].get("history") or []) for k in units})
+        writes = []
+        for k in units:
+            sched = _read_sched(d, k)
+            st = sched["state"]
+            lapse = srs.answer(st, "again", now, scfg, seed=k)
+            new = dict(st, state=lapse["state"], step=0, interval=lapse.get("interval", st.get("interval")),
+                       due=now.isoformat())
+            writes.append((os.path.join(d, "schedule", file_of(k)),
+                           dict(sched, state=new, brought=_stamp(now), again={"at": _stamp(now)})))
+        _write_many(writes)
+    stage = wordgen.stage(writes[0][1])
+    return {"state": "ok", "key": unit, "units": units, "due": now.isoformat(), "stage": stage, "undo": doc["id"]}
+
+
+def study_again_undo(code, gloss, copy_id, now=None):
+    """UNDO OF STUDY AGAIN: the word's files put back byte for byte, unless it was answered since (then it is left
+    as it is: the answer is newer).  The copy is then thrown away.  -> {"state": "ok", "back": units}"""
+    now = _clock(now)
+    if not isinstance(copy_id, str) or not _UNDO_ID.match(copy_id):
+        raise WordsError("which copy?")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        doc = next_of(x for x in _copies(d, now) if x.get("id") == copy_id and x.get("kind") == "again")
+        if doc is None:
+            raise WordsError("there is nothing to undo")
+        every = _schedules(d)
+        back = []
+        for name, text in sorted((doc.get("texts") or {}).items()):
+            key = key_of(name)
+            if key is None or not isinstance(text, str):
+                continue
+            if len((every.get(key) or {}).get("history") or []) != int((doc.get("answers") or {}).get(name) or 0):
+                continue                         # answered since: that answer stands
+            _write_text(os.path.join(d, "schedule", name), text)
+            back.append(key)
+        try:
+            os.unlink(os.path.join(_undo_dir(d), doc["id"] + ".json"))
+        except OSError:
+            pass
+    return {"state": "ok", "back": back}
+
+
+# ---------------------------------------------------------------- cram (a0.8.5)
+
+def _cram_draw(c, d, code, gloss, topic, cfg):
+    """A cram's words -> (met units, every unit, the filter, its name).  `met`: answered at least once.  `every`: the
+    met ones, the words added by hand and waiting, and every word of the topic the pack can make an exercise for --
+    as a session would bring it in, whatever the levels, the placement marker and the day's limits."""
+    if not isinstance(topic, str) or not topic or len(topic) > 200:
+        raise WordsError("which topic?")
+    sid = set_of_topic(topic)
+    if sid is not None and _set_doc(d, sid) is None:
+        raise WordsError("there is no such set")
+    info = _pack_info(c, code, gloss)
+    flt = _set_filter(d, {"topic": topic})
+    every = _schedules(d)
+    scheds = _active(every)
+    if flt.get("set_keys") is not None:
+        keys = set(flt["set_keys"])
+    elif topic == "added":
+        keys = {_base(k) for k, s in scheds.items() if isinstance(s.get("added"), dict)}
+    else:
+        keys = set(info.topic_map(c).get(topic) or ())
+    met = sorted(k for k, s in scheds.items() if _base(k) in keys and
+                 (s.get("history") or s["state"].get("state", "new") != "new"))
+    waiting = sorted(k for k, s in scheds.items() if _base(k) in keys and isinstance(s.get("added"), dict)
+                     and not s.get("history") and s["state"].get("state", "new") == "new")
+    off = shelf_off(c, cfg)
+    cands = [] if topic == "added" else _new_candidates(
+        info, c, dict(flt, below=True), scheds, None, set(), int(cfg.get("lowest_source") or wordgen.ALONE),
+        recall=cfg.get("practice") == "recall", gone=shelf_gone(c, cfg, off))
+    allw = sorted(set(met) | set(waiting) | {k for _l, _r, k in cands})
+    said = filter_said(info, c, flt) or {}
+    return met, allw, flt, said.get("name") or topic
+
+
+def cram_plan(code, gloss, topic, now=None):
+    """What Cram… would draw -> {"met": words met at least once, "all": every word, "name"}."""
+    c = _open_pack(code, gloss)
+    d = pair_dir(code, gloss)
+    if c is None:
+        doc = _set_doc(d, set_of_topic(topic)) if set_of_topic(topic) is not None else None
+        return {"met": 0, "all": 0, "name": (doc or {}).get("name") or topic}
+    try:
+        with _lock(d):
+            met, allw, _flt, name = _cram_draw(c, d, code, gloss, topic, settings(code, gloss))
+        return {"met": len(met), "all": len(allw), "name": name}
+    finally:
+        c.close()
+
+
+def cram(code, gloss, topic, met_only, seed="", now=None):
+    """A CRAM'S ORDER (a0.8.5): every word of the choice once, in a random order of its own -> {"units", "name"}.
+    It writes nothing (the last choice is the page's to keep, a pair setting: cram_met)."""
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    d = pair_dir(code, gloss)
+    try:
+        with _lock(d):
+            met, allw, _flt, name = _cram_draw(c, d, code, gloss, topic, settings(code, gloss))
+    finally:
+        c.close()
+    units = list(met if met_only else allw)
+    __import__("random").Random(str(seed) or secrets.token_hex(8)).shuffle(units)
+    return {"state": "ok", "units": units, "name": name}
+
+
+def cram_exercise(code, gloss, unit, topic, now=None, turn=0):
+    """One cram exercise: the form the word's own stage gives (a word never met: a new word's), made as a session
+    makes it -- and nothing written.  -> next()'s {"state": "ok", "unit", "kind": "cram", "exercise", "post", ...},
+    {"state": "skip", "unit"} when nothing can be made of it."""
+    now = _clock(now)
+    if not isinstance(unit, str) or not unit or len(unit) > 400:
+        raise WordsError("unit must be a word's key")
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    try:
+        d = pair_dir(code, gloss)
+        cfg = settings(code, gloss)
+        info = _pack_info(c, code, gloss)
+        placement = placement_rank(code, gloss)
+        with _lock(d):
+            flt = _set_filter(d, {"topic": topic} if topic else {})
+            every = _schedules(d)
+        scheds = _active(every)
+        off = shelf_off(c, cfg)
+        made = _exercise_of(c, d, cfg, flt, every, scheds, _known(info, scheds, placement), off, unit, now,
+                            turn=int(turn or 0))
+        if made is None:
+            return {"state": "skip", "unit": unit}
+        ex, sched, state = made
+        post = {"unit": unit, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
+                "reps": int(state.get("reps") or 0),
+                "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
+        return {"state": "ok", "unit": unit, "kind": "cram", "exercise": ex, "post": post, "form1": on_form1(sched),
+                "counts": None, "next_due": None, "filter": filter_said(info, c, flt), "preview": {}}
+    finally:
+        c.close()
+
+
+def cram_answer(code, gloss, unit, outcome):
+    """A cram's judgement, written nowhere -> {"state": "ok", "rating", "again": the word comes back before the end},
+    or {"state": "again"} for a synonym (try again), as answer() says it."""
+    if not isinstance(outcome, dict):
+        raise WordsError("the outcome must be an object")
+    d = pair_dir(code, gloss)
+    with _lock(d):
+        sched = _schedules(d).get(unit) if isinstance(unit, str) else None
+    rating = rating_of(outcome, sched)
+    if rating is None:
+        return {"state": "again", "result": "near"}
+    return {"state": "ok", "rating": rating, "again": rating == "again"}
 
 
 # ---------------------------------------------------------------- bad sentences
@@ -2174,7 +2425,9 @@ def _rows(code, gloss, now):
                      "last": max(last).isoformat() if last else None, "level": lvl or 0,
                      "rank": (info.words.get(word, (0, 0, 0))[0] if info is not None else 0) or 0,
                      "answers": sum(len(s.get("history") or []) for _k, s in units),
-                     "senses": senses, "units": sorted(k for k, _s in units)})
+                     "senses": senses, "units": sorted(k for k, _s in units),
+                     # STUDIED AGAIN (a0.8.5) and not answered since: first in the next session
+                     "again": any(_again_open(s) is not None for _k, s in units)})
     for word in placed:
         pw = packw.get(word)
         rank, lvl, _n = info.words[word]
@@ -2619,7 +2872,7 @@ def word_page(code, gloss, key):
                       "due": s["state"].get("due"), "level": s.get("level"),
                       "introduced": s.get("introduced"), "added": s.get("added"), "split": s.get("split"),
                       "retired": s.get("retired"), "answers": len(s.get("history") or []),
-                      "form1": on_form1(s)})
+                      "form1": on_form1(s), "again": _again_open(s) is not None})
     c = _open_pack(code, gloss)
     if c is None:
         out = _no_pack(code, gloss)

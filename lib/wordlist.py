@@ -13,6 +13,8 @@ either back (a0.8.4; docs/words.md "Your words, forgetting a word, resetting a p
     POST /words/api/reset           {where: everywhere | here, confirm: true}
     POST /words/api/bring-back      {id}: a copy made by a reset or a forgetting, on this device
     POST /words/api/study-it        {key}: a word the placement test counted as known becomes one to learn
+    POST /words/api/study-again     {unit}: a word studied back to learning, due now, first in the next session (a0.8.5)
+    POST /words/api/study-again-undo {id}: its file put back byte for byte
 
     SETS OF YOUR OWN (a0.8.4, the second brief; docs/words.md "Sets of your own"):
     GET  /words/api/sets            the pair's sets with their counts; ?key: also the sets that word is in
@@ -35,7 +37,8 @@ sys.path.insert(0, HERE)
 import wordstore                                             # noqa: E402
 
 GETS = ("list", "mine", "forget-plan", "reset-plan", "sets", "set-plan")
-POSTS = ("forget", "reset", "bring-back", "study-it", "set-make", "set-rename", "set-delete", "set-put", "set-remove")
+POSTS = ("forget", "reset", "bring-back", "study-it", "set-make", "set-rename", "set-delete", "set-put", "set-remove",
+         "study-again", "study-again-undo")
 DOORS = GETS + POSTS
 STATIC = {"/words/lib/wordlist.js": ("wordlist.js", "text/javascript; charset=utf-8"),
           "/words/lib/wordlist.css": ("wordlist.css", "text/css; charset=utf-8")}
@@ -182,6 +185,12 @@ def api(h, method, what, q, body, pair_of):
         return h.send_json(dict(got, ok=True, here_only=quiet is not None))
     if what == "bring-back":
         return h.send_json(dict(wordstore.bring_back(code, gloss, str(body.get("id") or "")), ok=True))
+    if what == "study-again":
+        # STUDY AGAIN (a0.8.5): back to learning, due now, first in the next session; Undo by the copy's id
+        return h.send_json(dict(wordstore.study_again(code, gloss, str(body.get("unit") or body.get("key") or "")),
+                                ok=True))
+    if what == "study-again-undo":
+        return h.send_json(dict(wordstore.study_again_undo(code, gloss, str(body.get("id") or "")), ok=True))
     if what == "set-make":
         return h.send_json(dict(wordstore.make_set(code, gloss, body.get("name")), ok=True))
     if what == "set-rename":

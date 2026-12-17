@@ -52,6 +52,23 @@ and its meaning, then how far it is and when it comes back. A right-to-left
 word is set on the right. The filters are behind **Filters**, and more
 words come as you scroll. The actions for a word are on its page.
 
+## Studying a word again {#study-again}
+
+**Study again** puts a word you have studied back to learning: it is due
+now, and comes first in your next session, ahead of every other word due,
+even when the day's reviews are used up. Its answers, its sets and your
+choices for it stay; it comes in the exercise of a word you are learning,
+so a word you typed may be chosen from four again. On a computer it is at
+the end of the word's row, beside **Forget…**; on a phone and in the app,
+on the word's page, under its schedule.
+
+One press does it, and the row says so at once: *learning · comes back:
+now · first in your next session*. **Undo** in the notice that follows
+puts it back as it was. It goes to your other devices at the next sync;
+an answer given there afterwards is newer, and wins. A new word, a word
+you added that waits, or one the placement test counted as known has no
+**Study again**: it is first already, or has **Study it**.
+
 ## Forgetting a word
 
 **Forget this word** is on the word's page (on a computer, **Forget…** is

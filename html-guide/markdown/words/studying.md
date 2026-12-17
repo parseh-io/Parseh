@@ -12,8 +12,11 @@ word comes back.
 
 1. **The words you added by hand**, first in the next session after you
    added them, before anything else ([Adding a word](adding-a-word.md)).
-2. **The reviews due today**, and the words you are still learning.
-3. **New words**, from the level or the topic you chose, or from the
+2. **The words you asked to study again**, ahead of every other word due,
+   even when the day's reviews are used up
+   ([Study again](your-words.md#study-again)).
+3. **The reviews due today**, and the words you are still learning.
+4. **New words**, from the level or the topic you chose, or from the
    commonest words you have not met.
 
 Each day has a limit: 20 new words and 200 reviews, unless you change them
@@ -39,6 +42,8 @@ words, lists them; **New set…** makes one.
 - **Studying a set.** **Study** beside the set, or the set on the Topics
   card and in **Study these**. Its new words come in the order you put them
   in; the day's limits hold. The set's name opens its words in Your words.
+  **Cram…** beside it goes over its words without changing when any comes
+  back ([Cram](levels-and-topics.md#cram)).
 - **Taking out, renaming, deleting.** **Remove** beside the set on the word's
   page; **More…** beside the set holds **Rename…** and **Delete…**. Deleting a
   set takes away the grouping only: every word stays as you learned it. With

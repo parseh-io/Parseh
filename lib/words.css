@@ -472,3 +472,10 @@ body[data-page=words-study] .sheet.justify :is([data-wd-live-none],.wd-dim,.wd-r
   body[data-page=words-study] .wd-bar-more{display:none}
   body[data-page=words-study] .topbar .dk-back{min-width:0;max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 }
+
+/* CRAM… AND STUDY AGAIN (a0.8.5, docs/words.md "Study again and Cram"): a topic's row holds Study and Cram… together;
+   the cram's line under the bar; the word page's Study again line */
+.wd-racts{display:inline-flex;gap:6px;flex-wrap:wrap}
+.wd-cram-line{font-style:italic}
+.wd-again{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+html.wd-cramming [data-wd-add]{display:none}
