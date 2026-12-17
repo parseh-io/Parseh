@@ -2066,6 +2066,15 @@ ANALYSIS_ROUTES = {
     "/settings/api/analysis/remove": "remove",
     "/settings/api/analysis/use": "use",
 }
+# SETTINGS -> SENTENCE MODEL (a0.8.5, lib/sentmodelpage.py): LaBSE for the Words packs, installed and removed from the
+# page; every route in lib/settingspage.py ROUTES
+SENTMODEL_PAGE = "/settings/sentence-model/"
+SENTMODEL_ROUTES = {
+    "/settings/api/sentence-model/state": "state",
+    "/settings/api/sentence-model/get": "get",
+    "/settings/api/sentence-model/stop": "stop",
+    "/settings/api/sentence-model/remove": "remove",
+}
 # SETTINGS -> LANGUAGES (lib/languagespage.py): every language and what it has, a language of this computer's added
 # from a form, and its prose taken in from a chatbot; every route in lib/settingspage.py ROUTES
 LANGUAGES_PAGE = "/settings/languages/"
@@ -2688,6 +2697,8 @@ tasks.resumer("take-all", lambda t: __import__("appholds").take_all_work(t))    
 tasks.resumer("arasaac", lambda t: __import__("getarasaac").resume(t))
 # **Start again** on the word analyzers a kill stopped (lib/getanalysis.py, imported only when it is pressed)
 tasks.resumer("analysis-install", lambda t: __import__("getanalysis")._again(t))
+# **Go on** with the sentence model's install a kill stopped: its downloads go on from what arrived (a0.8.5)
+tasks.resumer("sentmodel-install", lambda t: __import__("getsentmodel")._again(t))
 # a film a device sent for its words is let go when its job ends (lib/jobsdoors.py, a0.7.5 P4.2)
 syncjobs.ON_ENDED.append(lambda rec: __import__("jobsdoors").film_job_ended(rec)
                          if ((rec.get("args") or {}).get("source") or {}).get("kind") == "film" else None)
@@ -8802,6 +8813,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._method_not_allowed()
             import analysispage
             return self.send_html(analysispage.page(self._where(), self._whose_device()))
+        if path == SENTMODEL_PAGE.rstrip("/"):
+            return self._redirect(SENTMODEL_PAGE)
+        if path == SENTMODEL_PAGE:
+            if method != "GET":
+                return self._method_not_allowed()
+            import sentmodelpage
+            return self.send_html(sentmodelpage.page(self._where(), self._whose_device()))
         if path == ARASAAC_PAGE.rstrip("/"):
             return self._redirect(ARASAAC_PAGE)
         if path == ARASAAC_PAGE:
@@ -8884,6 +8902,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._prompts_api(method, path)
         if path in ANALYSIS_ROUTES:
             return self._analysis_api(method, path)
+        if path in SENTMODEL_ROUTES:
+            return self._sentmodel_api(method, path)
         if path in LANGUAGES_ROUTES:
             return self._languages_api(method, path)
         if path in ARASAAC_ROUTES:
@@ -9488,6 +9508,15 @@ class Handler(SimpleHTTPRequestHandler):
         import analysispage
         body = self._json_body()
         code, out = analysispage.api(ANALYSIS_ROUTES[path], body, self._where())
+        return self.send_json(out, code)
+
+    def _sentmodel_api(self, method, path):
+        """Settings -> Sentence model (lib/sentmodelpage.py).  Every route is a POST, gated above
+        (lib/settingspage.py ROUTES) and held to this site by _dispatch (lib/crosssite.py)."""
+        if method != "POST":
+            return self._method_not_allowed()
+        import sentmodelpage
+        code, out = sentmodelpage.api(SENTMODEL_ROUTES[path], self._json_body(), self._where())
         return self.send_json(out, code)
 
     def _languages_api(self, method, path):
@@ -10775,6 +10804,12 @@ def main():
         try:
             if running("getanalysis"):
                 sys.modules["getanalysis"].stop_all()
+        except Exception:                                     # noqa: BLE001
+            pass
+        # the sentence model's install and its program go with the server (only if they were ever asked for)
+        try:
+            if running("getsentmodel"):
+                sys.modules["getsentmodel"].stop_all()
         except Exception:                                     # noqa: BLE001
             pass
         # a download of the pictograms is stopped between two pictures, and carries on next time
