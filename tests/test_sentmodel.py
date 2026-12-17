@@ -287,9 +287,8 @@ class Door(unittest.TestCase):
             hub = settingspage.hub()
             self.assertIn('href="/settings/sentence-model/"', hub)
             self.assertIn("not installed", hub)
-            with mock.patch("appmode.on", lambda: True):
-                self.assertNotIn('class="door" data-layout="browser" href="/settings/sentence-model/"',
-                                 settingspage.hub())
+            self.assertIn('<a class="door" data-layout="browser" href="/settings/sentence-model/"', hub,
+                          "hidden on the phone form")
         for route in ("state", "get", "stop", "remove"):
             self.assertIn("/settings/api/sentence-model/" + route, settingspage.ROUTES)
         self.assertIn('<a data-layout="browser" class="sdoor" href="/settings/sentence-model/"',

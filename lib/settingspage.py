@@ -1053,14 +1053,8 @@ def signed(main):
 
 
 def _sentmodel_door(tags):
-    """The sentence model's card (a0.8.5): a computer's alone -- none in the app mode, and hidden on the phone form of
-    the computer's pages, as LM likelihood's is -- since a device never runs the model."""
-    try:
-        import appmode
-        if appmode.on():
-            return ""
-    except ImportError:
-        pass
+    """The sentence model's card (a0.8.5): a computer's alone, hidden on the phone form of the computer's pages as LM
+    likelihood's is, since a device never runs the model (the app mode serves no Settings hub at all)."""
     if tags is None:
         import sentmodelpage
         tags = sentmodelpage.door_tags()

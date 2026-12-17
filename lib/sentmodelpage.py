@@ -5,9 +5,9 @@ builder uses when it is here (lib/getsentmodel.py, lib/sentmodel.py).
 Who may press what is lib/settingspage.py's table, as for every page of settings.  The page draws from one answer,
 `view`, on opening and each time it asks how things stand; nothing about it loads the model.
 
-A COMPUTER'S DOOR.  A device never runs the model: a pack carries what it gave.  In the app mode the hub has no
-door and this page says so, with no button; the phone form of the computer's pages hides the door as it hides the
-other heavy installs (lib/settingspage.py settings_doors).
+A COMPUTER'S DOOR.  A device never runs the model: a pack carries what it gave.  The app mode serves none of the
+computer's Settings pages, and its routes here refuse every change; the phone form of the computer's pages hides the
+door as it hides LM likelihood's (lib/settingspage.py settings_doors).
 """
 import html
 
@@ -56,7 +56,7 @@ def _languages():
 def view(where="", device=""):
     st = getsentmodel.status()
     langs = _languages()
-    return {"ok": True, "model": st, "app": _app(),
+    return {"ok": True, "model": st,
             "languages": langs, "unknown": [x["name"] for x in langs if not x["known"]],
             "credit": pins.MODEL_CREDIT, "licence": pins.MODEL_LICENCE, "licence_url": pins.MODEL_LICENCE_URL,
             "model_page": pins.MODEL_PAGE,
@@ -243,11 +243,6 @@ SCRIPT = r"""
       (m.worker_running ? ' Its program is running now, for a pack being built.' : '') + '</p></details>';
   }
   function draw() {
-    if (st.app) {
-      box.innerHTML = '<section class="box"><p class="lead" data-sm-app>The sentence model is installed on a computer, never on a device: ' +
-        'a Words pack built on a computer carries what it gave, and comes here through the usual sync.</p></section>';
-      return;
-    }
     var m = st.model, job = m.job || {}, busy = job.state === 'running';
     box.innerHTML = body(m, job, busy) + details(m);
     clearTimeout(timer);
