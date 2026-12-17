@@ -19,3 +19,7 @@ html:is([data-mode=mobile],[data-app]) .wd-live .btn{min-height:48px}
 .wd-live .btn[aria-busy=true]{opacity:1}
 .wd-live-status{margin:6px 0 0;font-size:.9em}
 .wd-live-line{margin-top:8px}
+
+/* a control's line is never justified (a0.8.5, the UI review G3): on a phone the sheet's justified text opened wide
+   gaps between the words of "No translator reads …" */
+.wd-live p,.wd-live-acts{text-align:start}

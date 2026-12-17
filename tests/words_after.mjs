@@ -238,6 +238,22 @@ try {
        'no button, and the page says where to get one');
     eq(await none.locator('a').getAttribute('href'), '/settings/reading-help/', 'with the link');
     eq(await page.locator('[data-wd-live-go]').count(), 0, 'no button');
+    // ONCE A SESSION (a0.8.5, the UI review G3): the next answer on this page says nothing more
+    let next = null;
+    const seqOf = () => page.evaluate(() => ParsehWords.study.seq());
+    let seq = await seqOf();
+    await page.locator('#btn-next').click();
+    for (let k = 0; k < 6 && !next; k++) {
+      await until(async () => (await seqOf()) !== seq && await cur(page), 10000, 'the next exercise');
+      seq = await seqOf();
+      const x = await cur(page);
+      if ([1, 2, 5].includes(x.form)) next = x;
+      else await page.locator('#btn-skip').click();
+    }
+    assert(next, 'a second exercise this suite can answer');
+    await answer(page, next, 'wrong', false);
+    await sleep(1500);
+    eq(await none.count(), 0, 'the next answer: the line is not said again in the same session');
     await page.close();
   }
 
