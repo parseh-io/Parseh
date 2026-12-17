@@ -17,6 +17,8 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.5 — not yet released
 
+- **Words: sentences got again for a new collection, every source credited and chosen in Settings.** Sentences fetched before a collection was offered — Persian–English sentences fetched before Mizan (a0.8.4) — now say so on the pair's page and in **Settings → Reading help**, and one press of **Get the sentences again…** or **Rebuild** adds it. Settings' **Sentences people translated** credits every source the sentences hold, each with its licence, and its **Get it** and **Rebuild** open the same choice of collections as the pair's page. Sentences and dictionaries made by an older Parseh in a way this one would not say so, with the button that brings them up to date. [Settings → Reading help](../lookup-and-languages/reading-help.md#the-sentences-and-their-sources), [The sentences and the practice pack](../words/practice-pack.md).
+
 ## a0.8.4 — 15 December 2026
 
 - **Words: Your words.** A pair's page has **Your words (N)**: every word you have met in the pair — studied, added by hand and waiting, or counted as known by the placement test — each with how far you are, when it comes back and when you last answered it. A search bar finds a word by its spelling, its sound or a meaning, with accents and the ways a letter is written folded together; filters choose a stage, a level or a topic, and the list orders by when a word comes back, by the alphabet or by the last answer. It fits a phone, a narrow window and the app, which gives it its own bar. [Your words](../words/your-words.md).

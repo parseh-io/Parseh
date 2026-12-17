@@ -2396,6 +2396,16 @@ the same thing.
   figures as floors; `lib/getdict.py`'s MEASURED table is what the reading
   help says.
 
+  **Since a0.8.5 the reading help says so.** `getdict.DICT_RULES` (1) is
+  written as the meta `rules` at the build, and is raised by hand when a
+  change to what the build WRITES cannot be applied when the file is read
+  or a pack is built. `lookuppage.older(code)` gives the reason: `"rules"`
+  (a file built by lower rules, or none: *Built by an older Parseh, which
+  read Wiktionary differently*) or `"index"` (no `form_entry_ix`: it reads
+  correctly, only more slowly); the row's **Rebuild** is then primary, on
+  the computer and in the app. A rebuilt dictionary makes the language's
+  Words packs behind (docs/words.md, *The dictionary*).
+
 - **A verb hit carries its `\vb`, and what goes into it is each language's
   recipe.** A dictionary hit for a verb used to reach the gloss editor as a
   `\dw` — `\dw{ساختن}{mi-sāzam} to make` — which is what the conventions
