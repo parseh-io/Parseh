@@ -2137,6 +2137,37 @@ def around(code, sentence, at, length=0):
     return out
 
 
+def in_context(code, result, text, sentence):
+    """A CHUNK'S LOOK-UP READ IN ITS SENTENCE (part G: a book's and a video's reading help, the gloss editor's
+    sidebar, the Words door after the answer -- all through serve.py _lookup_answer): look_up's `result` for `text`
+    (a chunk, or one word), changed in place --
+    - each word's hits lose an entry of several words whose other words are not in `sentence` (in_sentence);
+    - each word gains `compounds`: the entries of several words standing around it in the sentence (around), each
+      {"head", "pos", "hit", "pieces": [[at, len]] in the sentence, "words"}, for a reader to show first.
+    Nothing where no sentence was sent (the dictionary's own search box), or the chunk is not found in it."""
+    if not result or not sentence:
+        return result
+    L = languages.get_or_default(code)
+    sentence = unicodedata.normalize("NFC", sentence)
+    text = unicodedata.normalize("NFC", text or "")
+    base = sentence.find(text) if text else -1
+    start = 0
+    for w in result.get("words") or ():
+        word = w.get("word") or ""
+        if w.get("hits"):
+            w["hits"] = in_sentence(code, w["hits"], sentence, word)
+        if base < 0 or not L.spaced or not word:
+            continue
+        k = text.find(word, start)
+        if k < 0:
+            continue
+        start = k + len(word)
+        found = around(code, sentence, base + k, len(word))
+        if found:
+            w["compounds"] = found
+    return result
+
+
 def entry_of(code, headword):
     """The dictionary's hit for an entry named by its headword (the compound the pack marked, for its sound and part
     of speech), or None."""

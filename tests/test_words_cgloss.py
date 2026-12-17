@@ -237,6 +237,40 @@ class TheCloud(Built):
             self.assertEqual([f["key"] for f in got["found"] if f["by"] == "word"], [CALL], (text, got))
 
 
+class TheReaders(Built):
+    """G: a book's and a video's reading help, the gloss editor's sidebar and the door after the answer read a chunk
+    through serve.py _lookup_answer, which hands its sentence to lookup.in_context."""
+
+    def test_a_chunk_in_its_sentence(self):
+        for chunk in (F.OWNER, "تماس گرفتم.", "گرفتم"):
+            r = lookup.look_up("fa", chunk)
+            lookup.in_context("fa", r, chunk, F.OWNER)
+            by = {w["word"].strip("."): w for w in r["words"]}
+            g = by["گرفتم"]
+            self.assertNotIn(MEASURE, [h["headword"] for h in g["hits"]], chunk)
+            self.assertEqual([x["head"] for x in g.get("compounds") or []], [CALL], chunk)
+            if "تماس" in by:
+                self.assertEqual([x["head"] for x in by["تماس"].get("compounds") or []], [CALL], chunk)
+
+    def test_no_sentence_no_change(self):
+        r = lookup.look_up("fa", "گرفتم")
+        lookup.in_context("fa", r, "گرفتم", "")
+        self.assertIn(MEASURE, [h["headword"] for h in r["words"][0]["hits"]])
+        self.assertNotIn("compounds", r["words"][0])
+
+    def test_the_door(self):
+        """serve.py's own door, as a reader asks it: with the sentence, and without (the search box)."""
+        import serve
+        h = serve.Handler.__new__(serve.Handler)
+        with mock.patch.object(serve.corpus, "available", return_value=False):
+            got = h._lookup_answer("fa", {"text": "تماس گرفتم.", "sentence": F.OWNER}, "en")
+            w = {x["word"].strip("."): x for x in got["words"]}["گرفتم"]
+            self.assertEqual([x["head"] for x in w["compounds"]], [CALL])
+            self.assertNotIn(MEASURE, [x["headword"] for x in w["hits"]])
+            got = h._lookup_answer("fa", {"text": "گرفتم"}, "en")
+            self.assertIn(MEASURE, [x["headword"] for x in got["words"][0]["hits"]])
+
+
 class German(Tree):
     """E1: a compound whose pieces stand apart, through the dictionary (anrufen: rufe … an)."""
 
