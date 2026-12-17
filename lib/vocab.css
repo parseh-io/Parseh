@@ -70,3 +70,10 @@ html[data-mode=mobile] .vr-show,.lp-sheet .vr-show{min-height:40px}
 .vocab-panel .vocab-order[hidden],.vocab-panel .vocab-find[hidden],.vocab-panel .lp-row[hidden]{display:none}
 .vocab-none{margin:0;padding:14px 16px;font-size:14.5px;line-height:1.55;color:var(--ink,#241e21)}
 .vocab-none[hidden]{display:none}
+/* A SHORT SCREEN (a phone held sideways, 390px high; a0.8.5): the tools alone were the sheet's whole height and the
+   list under them scrolled in a box of no height, so not one word was shown.  There the tools and the words scroll
+   as one, the words coming up under the tools as a finger moves them */
+@media (max-height:560px){
+  .vocab-panel .lp-view{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .vocab-panel .lp-body{flex:0 0 auto;min-height:auto;overflow:visible}
+}
