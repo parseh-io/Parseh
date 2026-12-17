@@ -196,6 +196,18 @@ class Units(unittest.TestCase):
         got = ws.units([meaning("baron", 8, 0, "baron", gx), meaning("rain", 9, 0, "rain", gx)])
         self.assertEqual(got, {"baron": "baron", "rain": "rain"})
 
+    def test_forms_of_one_word_are_one_unit_across_entries(self):
+        # English Wiktionary has an entry per part of speech: shop's noun gives negozio, its verb "andare per negozi";
+        # read on en-it, the two were two cards.  And Italian inflects in the last letter: seme, semi
+        gx = index()
+        got = ws.units([meaning("negozio", 10527, 0, "magazzino, negozio, bottega", gx),
+                        meaning("negozi", 10528, 0, "andare per negozi", gx)])
+        self.assertEqual(set(got.values()), {"negozio"})
+        got = ws.units([meaning("seme", 15560, 2, "seme", gx), ws.Meaning("semi", word="semi")])
+        self.assertEqual(set(got.values()), {"seme"})
+        # baron and rain stay two (test_dande_and_baron_are_two); so do forms that only begin alike
+        self.assertFalse(ws._family("male", "mare"))
+
     def test_a_meaning_only_the_sentences_name_goes_with_its_nearest(self):
         gx = index()
         lines = {"summit": {"highest", "point", "mountain", "peak"}}

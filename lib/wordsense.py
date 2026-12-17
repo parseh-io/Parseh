@@ -1165,6 +1165,8 @@ def _family(a, b):
         return True
     if len(a) > len(b):
         a, b = b, a
+    if len(a) == len(b) >= 4 and a[:-1] == b[:-1]:
+        return True                     # an ending of one letter: seme, semi; negozio, negozia
     if len(a) >= 4 and b.startswith(a[:max(4, len(a) - 1)]) and len(b) - len(a) <= 3:
         return True
     n = 0
@@ -1196,6 +1198,11 @@ def near(a, b, synonyms=None, gloss_lines=None, score=None):
     """Are meanings `a` and `b` (Meaning) one meaning to a learner?  -> (bool, why).  `gloss_lines(word)` the keys
     of a gloss word's first lines in the gloss language's own dictionary; `score(text_a, text_b)` the sentence
     model's cosine, or None."""
+    ta, tb = set(a.trans.split(" ")), set(b.trans.split(" "))
+    if any(_family(x, y) for x in ta for y in tb):
+        # before the entries: English Wiktionary has an entry per part of speech (shop's noun negozio, its verb
+        # "andare per negozi"), and two forms of one gloss word are one meaning to a learner
+        return True, "family"
     if a.entry is not None and b.entry is not None and a.entry != b.entry:
         return False, "entries"
     if a.entry is not None and a.entry == b.entry and a.line == b.line:
@@ -1204,11 +1211,8 @@ def near(a, b, synonyms=None, gloss_lines=None, score=None):
     kb = set(b.keys) | set(b.trans.split(" "))
     if a.entry is not None and b.entry is not None and ka & kb:
         return True, "shared"
-    ta, tb = set(a.trans.split(" ")), set(b.trans.split(" "))
     if (a.entry is None or b.entry is None) and (ta & kb or tb & ka):
         return True, "shared"
-    if any(_family(x, y) for x in ta for y in tb):
-        return True, "family"
     if synonyms:
         for x in ta | (ka if a.entry is not None else set()):
             got = synonyms.get(x) or ()
