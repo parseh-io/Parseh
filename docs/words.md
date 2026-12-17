@@ -2971,9 +2971,31 @@ added, read with a fallback.
   line counted over all the word's entries.)
 - **Read by** `wordgen.entries(pack, key)` -> `{"entries": [...], "meanings": [...]}` (a meaning `trans_ok` hides is
   left out), empty lists for a pack built before; `wordstore.word_page` returns it as `dictionary`. The pages' block
-  "In the dictionary" (the brief's H) is drawn from it by the Your words lane.
+  "In the dictionary" (the brief's H) is drawn from it: "The dictionary's entries on the pages" below.
 - **The credits.** The entries are the dictionary's own text, under the source and licence the pack's credits name
   already (meta `has`, the pair page's sources): no new source.
+
+### The dictionary's entries on the pages (a0.8.5; the meanings brief H)
+
+One block, **"In the dictionary"**, drawn by one renderer wherever it stands (`wordspage.dictionary_view` reads
+`wordgen.entries`, `wordspage.dictionary_html` draws it; `lib/words.css` `.wd-dicts`).
+
+- **The marks.** Given the card's meaning (`card`, the folded trans; `''` a card of the word's own unit, as a gloss
+  card asks the word whole: every meaning of that unit), its line is `this` ("this card's meaning") and its entry
+  first; the pack's other meanings `also` ("also taught"), with "a unit of its own" where the meaning's unit is not
+  the card's. No card (the word's page, Add a word, a match's other row): `taught`. `entry`/`line` -1: "Not in the
+  dictionary: … comes from N translated sentences." Tags in brackets, stale lines dimmed, the fourth entry and after
+  in `<details>` "N more entries", `getdict.SOURCE` and `getdict.LICENCE` under it. A pack with no rows for the word
+  (built before rules 5): `None`, nothing drawn.
+- **After the answer.** `GET /words/api/entries?code&gloss&key&card&asked=1` -> `{"html", "has"}`; the study page asks
+  it from `afterAnswer` and the self-rated card's Show only (the gate of "After the answer: the readers' help"), and
+  puts it after `.dk-answerbar` (the bar is fixed at the foot on a phone and in the app; on a computer the block is
+  under Next). A match adds one `<details data-wd-dicts-fold>` per other row, asked when opened.
+- **The cloud.** `look` with `closed` empty and `card: {key, trans}` adds `entries_html` for the pack's first entry
+  (the card's line marked only when the tapped word is the card's); before the answer nothing changes.
+- **The word's page** draws it in place of Senses (with each taught line's sentences); a pack built before keeps
+  Senses. **Add a word**: `add` marks each found word `entries`, and those get the folded block.
+- **Your words** stays one row per word until `wordstore.word_list` gives rows per unit (asked of the meanings lane).
 
 ### The pack checks itself (a0.8.4, rules 4; the brief's F)
 
