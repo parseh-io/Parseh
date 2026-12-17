@@ -98,6 +98,65 @@ try {
       await sleep(300);
     });
   }
+
+  console.log('\n== the videos\' and the decks\' shelves, left open while the computer deletes, shown again');
+  const ls = p => { try { return [...Deno.readDirSync(p)].filter(e => e.isDirectory && !e.name.startsWith('.')).map(e => e.name).sort(); } catch (_) { return []; } };
+  const count = sel => page.evaluate(s => document.querySelectorAll(s).length, sel);
+  async function partnerDelete(route) {      // the decks' door is a DELETE; tests/app_device.py posts only
+    const code = 'import http.client,ssl,sys\nc=http.client.HTTPSConnection("127.0.0.1",int(sys.argv[1]),' +
+                 'context=ssl._create_unverified_context(),timeout=60)\nc.request("DELETE",sys.argv[2])\nprint(c.getresponse().status)';
+    const o = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {args: ['-c', code, String(dev.partnerPort), route],
+                                                                                stdout: 'piped'}).output();
+    return Number(new TextDecoder().decode(o.stdout).trim());
+  }
+  await dev.turn('phone');
+  const VD = D + '/youtube/videos', VP = P + '/youtube/videos';
+  const vids = ls(VD).flatMap(l => ls(VD + '/' + l).map(v => l + '/' + v)).filter(v => exists(VP + '/' + v + '/video.json'));
+  if (assert(vids.length, 'a video on both: ' + vids.join(', '))) {
+    const [vl, vid] = vids[0].split('/'), vsel = `[data-ah-del="video:${vid}"]`;
+    await dev.open('/m/videos/');
+    assert(await until(async () => await count(vsel) > 0, 15000), 'the videos\' shelf shows ' + vid);
+    r = await dev.partnerPost('/youtube/api/delete', {video: vid});
+    assert(r.status === 200 && r.body.ok, 'the computer deletes it');
+    await syncNow();
+    assert(await until(() => !exists(VD + '/' + vids[0] + '/video.json'), 60000), 'the deletion reached the device');
+    assert(await count(vsel) > 0, 'the open shelf still draws its card');
+    await dev.background(); await sleep(300); await dev.resume();
+    assert(await until(async () => await count(vsel) === 0, 15000), 'shown again (phone): the video\'s card is gone');
+  }
+  await dev.turn('tablet');
+  const XD = dev.run + '/device/exercises', XP = dev.run + '/partner/exercises';
+  const decks = ls(XD).flatMap(l => ls(XD + '/' + l).map(s => l + '/' + s)).filter(d => exists(XP + '/' + d + '/deck.json'));
+  if (assert(decks.length >= 2, 'two decks on both: ' + decks.join(', '))) {
+    const dsel = d => `article.dk-card[data-path="${d}"]`;
+    await dev.open('/exercises/');
+    assert(await until(async () => await count(dsel(decks[0])) > 0 && await count(dsel(decks[1])) > 0, 15000),
+           'the decks\' shelf shows ' + decks[0] + ' and ' + decks[1]);
+    assert(await partnerDelete('/exercises/api/decks/' + decks[0]) === 200, 'the computer deletes ' + decks[0]);
+    await syncNow();
+    assert(await until(() => !exists(XD + '/' + decks[0] + '/deck.json'), 60000), 'the deletion reached the device');
+    assert(await count(dsel(decks[0])) > 0, 'the open shelf still draws its card');
+    await dev.background(); await sleep(300); await dev.resume();
+    assert(await until(async () => await count(dsel(decks[0])) === 0, 15000), 'shown again (tablet): the deck\'s card is gone');
+    assert(await count(dsel(decks[1])) > 0, 'the other deck is still there');
+    // a card still drawn, in the tablet form: the "already deleted" notice, light and dark
+    assert(await partnerDelete('/exercises/api/decks/' + decks[1]) === 200, 'the computer deletes ' + decks[1]);
+    await syncNow();
+    assert(await until(() => !exists(XD + '/' + decks[1] + '/deck.json'), 60000), 'that deletion reached the device');
+    await hold(dsel(decks[1]));
+    await tap('#ah-sel-delete');
+    const asked = await until(() => page.evaluate(() => (document.querySelector('.dk-dialog.dk-in') || {}).textContent || ''), 10000);
+    assert(/already deleted on/.test(asked) && !/bin/.test(asked), 'Delete… (tablet) says it was already deleted: ' + asked.slice(0, 160));
+    if (GALLERY) {
+      await page.screenshot({path: `${GALLERY}/app-already-deleted--tablet-light.png`});
+      await page.evaluate(() => { localStorage.setItem('parseh_theme', 'dark'); document.documentElement.setAttribute('data-theme', 'dark'); });
+      await sleep(300);
+      await page.screenshot({path: `${GALLERY}/app-already-deleted--tablet-dark.png`});
+      await page.evaluate(() => { localStorage.setItem('parseh_theme', 'light'); document.documentElement.setAttribute('data-theme', 'light'); });
+    }
+    await tap('.dk-dialog.dk-in .dk-primary');
+    assert(await until(async () => await count(dsel(decks[1])) === 0, 15000), 'the deck\'s card goes');
+  }
   assert(!errors.length, 'no page error: ' + errors.join(' | ').slice(0, 300));
 } catch (e) {
   fails.push('the suite stopped: ' + (e.stack || e));

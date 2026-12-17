@@ -165,10 +165,16 @@ try {
     const p = await pageOn(B + '/youtube/');
     const card = () => p.locator(`[data-del][data-body*="${vid}"]`).count();
     assert(await until(async () => await card() === 1, 15000), 'B\'s videos shelf shows it');
+    // a second tab of the same page, left open: shown again after the deletion arrived, it draws itself again
+    const p2 = await pageOn(B + '/youtube/');
+    const card2 = () => p2.locator(`[data-del][data-body*="${vid}"]`).count();
     const r = await post(A, '/youtube/api/delete', {video: vid});
     assert(r.status === 200 && r.body.ok, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
     assert(await until(() => !exists(BT + '/youtube/videos/' + vids[0]), 90000), 'the deletion reached B');
     await sleep(1500);
+    await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    assert(await until(async () => await card2() === 0, 15000), 'shown again, B\'s videos page has no card for it');
+    await p2.context().close();
     await p.locator(`[data-del][data-body*="${vid}"]`).evaluate(e => e.click());
     const n = await until(() => notice(p), 10000, 150);
     assert(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the video\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
@@ -215,10 +221,16 @@ try {
       const p = await pageOn(B + '/exercises/');
       const card = () => p.locator(`article.dk-card[data-path="${path}"]`).count();
       assert(await until(async () => await card() === 1, 15000), 'B\'s decks page shows ' + path);
+      const p2 = await pageOn(B + '/exercises/');
+      const card2 = () => p2.locator(`article.dk-card[data-path="${path}"]`).count();
+      assert(await until(async () => await card2() === 1, 15000), 'and a second tab of it');
       const r = await post(A, '/exercises/api/decks/' + path.split('/').map(encodeURIComponent).join('/'), undefined, 'DELETE');
       assert(r.status === 200 && r.body.ok !== false, 'A deletes it ' + JSON.stringify(r.body).slice(0, 200));
       assert(await until(async () => { const j = await decksB(); const x = (j && (j.decks || j)) || []; return !x.some(e => (e.path || (e.folder + '/' + e.slug)) === path); }, 90000), 'the deletion reached B');
       await sleep(1500);
+      await p2.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      assert(await until(async () => await card2() === 0, 15000), 'shown again, B\'s decks page has no card for it');
+      await p2.context().close();
       const del = p.locator(`article.dk-card[data-path="${path}"] [data-act="delete"], article.dk-card[data-path="${path}"] button:has-text("Delete")`).first();
       if (await del.count()) await del.evaluate(e => e.click());
       else console.log('  (no delete button found on the deck card)');

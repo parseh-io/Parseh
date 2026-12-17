@@ -832,6 +832,30 @@ def shelf_stamp(root=None):
     return h.hexdigest()[:20]
 
 
+def dir_stamp(root, marker):
+    """THE STAMP OF ANOTHER SHELF (a0.8.5): the videos' (marker video.json) or the decks' (deck.json), two folders
+    deep as theirs are -> a short hash of each <language>/<thing> holding the marker, with its time and size.  An
+    open page of that shelf asks it (serve.py /__shelf-stamp) when shown again, and draws itself again when it
+    moved.  Folders whose name starts with a dot (.trash) are not things."""
+    h = hashlib.sha1()
+    try:
+        langs = sorted(n for n in os.listdir(root) if not n.startswith("."))
+    except OSError:
+        langs = []
+    for L in langs:
+        try:
+            names = sorted(n for n in os.listdir(os.path.join(root, L)) if not n.startswith("."))
+        except OSError:
+            continue
+        for n in names:
+            try:
+                st = os.stat(os.path.join(root, L, n, marker))
+            except OSError:
+                continue
+            h.update(("%s/%s\0%d\0%d\n" % (L, n, st.st_mtime_ns, st.st_size)).encode("utf-8"))
+    return h.hexdigest()[:20]
+
+
 def page_stamp(path=None):
     """The stamp the page on disk was written with -> str, or None (no page, or one written before a0.8.5)."""
     path = path or os.path.join(shelf_dir(), "index.html")

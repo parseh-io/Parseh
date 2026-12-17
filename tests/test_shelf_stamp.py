@@ -106,6 +106,31 @@ class ShelfStamp(unittest.TestCase):
             fh.write("<!doctype html><title>Books</title>")
         self.assertIsNone(make_index.page_stamp(os.path.join(self.shelf, "index.html")))
 
+    def test_a_videos_or_decks_shelf_has_a_stamp_of_its_own(self):
+        """The mobile shelves of videos and decks, and the computer's pages of them, ask it when shown again."""
+        root = os.path.join(self.tmp, "videos")
+
+        def thing(rel, marker="video.json"):
+            d = os.path.join(root, *rel.split("/"))
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, marker), "w") as fh:
+                fh.write("{}")
+            return d
+        thing("english/aaa")
+        thing("persian/bbb")
+        os.makedirs(os.path.join(root, ".trash", "ccc"))
+        os.makedirs(os.path.join(root, "english", "half"))           # no video.json: not a video
+        s1 = make_index.dir_stamp(root, "video.json")
+        self.assertRegex(s1, r"^[0-9a-f]{20}$")
+        self.assertEqual(make_index.dir_stamp(root, "video.json"), s1, "stable")
+        thing("english/ccc")
+        s2 = make_index.dir_stamp(root, "video.json")
+        self.assertNotEqual(s2, s1, "a video come")
+        shutil.rmtree(os.path.join(root, "persian", "bbb"))
+        self.assertNotEqual(make_index.dir_stamp(root, "video.json"), s2, "a video gone")
+        self.assertEqual(make_index.dir_stamp(os.path.join(self.tmp, "none"), "deck.json"),
+                         make_index.dir_stamp(os.path.join(self.tmp, "none2"), "deck.json"), "no shelf at all")
+
 
 if __name__ == "__main__":
     unittest.main()

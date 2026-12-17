@@ -1130,6 +1130,20 @@ function initDecks() {
   applyLangFilter();
   drawLastKnown();
   load();
+
+  // THE DECKS PAGE LEFT OPEN, SHOWN AGAIN (a0.8.5): a deck sync took away or brought while the tab was hidden --
+  // the decks' stamp (serve.py /api/shelf-stamp) asked at load and when shown again; moved, the list is drawn
+  // again (never while cards are being picked).  The books' and the videos' shelves do the same (lib/parseh.js).
+  let shelfSeen = null;
+  const shelfLook = redraw => fetch("/api/shelf-stamp?kind=decks", {cache: "no-store", credentials: "same-origin"})
+    .then(r => r.json()).then(j => {
+      if (!j || !j.stamp) return;
+      if (shelfSeen === null || !redraw) { shelfSeen = j.stamp; return; }
+      if (j.stamp !== shelfSeen && !document.querySelector(".dk-selecting")) { shelfSeen = j.stamp; load(); }
+    }).catch(() => {});
+  shelfLook(false);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) shelfLook(true); });
+  addEventListener("pageshow", e => { if (e.persisted) shelfLook(true); });
 }
 
 /* ================================================================ deck */
