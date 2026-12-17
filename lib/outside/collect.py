@@ -83,6 +83,26 @@ KEPT = {("mizan", "fa"): 146_001_920, ("mizan", "en"): 123_002_880}
 
 TRANSLATED = ("covost", "storybooks", "storyweaver", "globalvoices", "mizan")
 
+# THE FETCH RULES OF EACH COLLECTION (a0.8.5, the new-collections brief B): a number recorded with the collection
+# when it is fetched (meta `outside`, each collection's `rules`), so that sentences fetched by an older Parseh say
+# so on the pair's page and in Settings -> Reading help, and are got again with one press.  A record without one
+# counts as 1.  RAISE A NUMBER BY HAND when a change made ONLY AT THE FETCH alters what the corpus holds: a new
+# release or file pinned (a RELEASE, a COMMIT, a FILE's size and digest, Mizan's checked list), or a fetcher that
+# keeps different rows.  A fix that can be applied when the pack is built is made there instead (lib/wordpack.py's
+# `mend_outside`, RULE_GV_CUT, RULE_COVOST_RANK: the a0.8.3 fixes) and raises nothing.  tests/test_older_downloads.py
+# ties each collection's pins to its number: a pin changed without a raise fails it.  Tatoeba's own part has its
+# number in lib/getcorpus.py (TATOEBA_RULES).  docs/words.md "Sentences fetched by an older Parseh".
+FETCH_RULES = dict({"covost": 1, "storybooks": 1, "storyweaver": 1, "globalvoices": 1, "mizan": 1,
+                    "commonvoice": 1}, **{name: 1 for name in treebank.TREEBANKS})
+
+
+def rules_of(record):
+    """The fetch rules a recorded collection (meta `outside`'s entry) was fetched by: 1 where none is written."""
+    try:
+        return int((record or {}).get("rules", 1))
+    except (TypeError, ValueError, AttributeError):
+        return 1
+
 
 def _other(code, gloss):
     """The language that is not English in a pair with English, else None."""
