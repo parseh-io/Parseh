@@ -18,6 +18,7 @@ guide and rebuilds the readers by itself.
 ## a0.8.5 — not yet released
 
 - **Words: sentences got again for a new collection, every source credited and chosen in Settings.** Sentences fetched before a collection was offered — Persian–English sentences fetched before Mizan (a0.8.4) — now say so on the pair's page and in **Settings → Reading help**, and one press of **Get the sentences again…** or **Rebuild** adds it. Settings' **Sentences people translated** credits every source the sentences hold, each with its licence, and its **Get it** and **Rebuild** open the same choice of collections as the pair's page. Sentences and dictionaries made by an older Parseh in a way this one would not say so, with the button that brings them up to date. [Settings → Reading help](../lookup-and-languages/reading-help.md#the-sentences-and-their-sources), [The sentences and the practice pack](../words/practice-pack.md).
+- **Words: a tapped word opens the compound it stands in.** A tap on a piece of a compound in a sentence — *تماس* or *گرفتم* in *تماس گرفتم*, *rufe* or *an* in *rufe … an* — opens the whole word first, both pieces lit, and the word alone under it, before the answer as after it; a piece written in two words is marked on both, the dictionary finds a compound the practice pack does not mark, and a whole expression is never offered for one word when its other words are not in the sentence. [The sentence, its words and its translation](../words/studying.md#the-sentence).
 
 ## a0.8.4 — 15 December 2026
 

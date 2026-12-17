@@ -2032,6 +2032,212 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
     return sub
 
 
+# ------------------------------------------------------ a word in its sentence
+# (a0.8.5, TODOs/PROMPT-a0.8.5-words-compound-gloss.md parts E and F; docs/words.md "A compound in a sentence")
+
+# A COMPOUND IS OFFERED ONLY WHERE IT STANDS.  A conjugation table's cell that lost its first word (اندازه گرفتن's
+# first-person past written bare, گرفتم: 39 of the 927 two-word verbs of a Persian Wiktionary extract have one)
+# makes the one word a form of the whole expression, so گرفتم alone listed "to measure" in a sentence about a call.
+# Read with its sentence, an entry of several words reached through ONE of them is kept only where its other words
+# stand in that sentence too: a rule at reading time, beside the auxiliary's (_hits_for), so that no dictionary has
+# to be fetched again.  With no sentence (the dictionary's own search box) nothing changes.
+RULE_COMPOUND_IN_SENTENCE = True
+AROUND_RUN = 4              # a run of two to four written words, the tapped one among them
+AROUND_APART = 4            # a verb's pieces apart: at most this many words between them (rufe … an)
+
+
+def _spans(sentence, L):
+    """The written words of a sentence with their places: [(word as written, at, len)], the punctuation around each
+    taken off (`گرفتم.` is گرفتم at its own place)."""
+    out, start = [], 0
+    for raw in L.split_words(sentence):
+        at = sentence.find(raw, start)
+        if at < 0:
+            continue
+        start = at + len(raw)
+        w = _bare(raw, L)
+        if not w:
+            continue
+        out.append((w, at + raw.find(w), len(w)))
+    return out
+
+
+def _run_forms(words, L, rule):
+    """How a run of written words may stand in the dictionary's form table: as written with spaces, with the first
+    word's capital gone, and with a prefix the language writes apart joined to its word by the joiner (`می کنم` is
+    `می‌کنم`: `join_next`)."""
+    forms = [" ".join(words)]
+    if rule:
+        joined, i = [], 0
+        while i < len(words):
+            if i + 1 < len(words) and _fold(words[i], L) in rule[0]:
+                joined.append(words[i] + "‌" + words[i + 1])
+                i += 2
+            else:
+                joined.append(words[i])
+                i += 1
+        if len(joined) > 1:
+            forms.append(" ".join(joined))
+    lower = [f[:1].lower() + f[1:] for f in forms]
+    out = []
+    for f in forms + lower:
+        if f not in out:
+            out.append(f)
+    return out
+
+
+def around(code, sentence, at, length=0):
+    """WHICH ENTRIES OF SEVERAL WORDS STAND HERE, AROUND THIS WORD (parts E3 and G): the tapped word is the written
+    word of `sentence` at `at` (a character offset; `length` its length, 0 for the word that holds `at`).  Each run
+    of two to four written words that holds it, looked up as ONE form -- تماس گرفتم is a form row of تماس گرفتن --
+    and, for a verb whose pieces stand apart, the word with another word at most AROUND_APART words away (`rufe …
+    an`, a form row of anrufen).  The Words door and the readers' help share it; it imports no analyzer.
+
+    -> [{"head", "pos", "hit": the dictionary's hit (_hit), "pieces": [[at, len], ...] the run's words in the
+         sentence, "words": [their text]}], the longest run first, one per entry; [] for a language with no
+    dictionary, no sentence, or no written word at that place.
+
+    AN UNSPACED LANGUAGE (Japanese, Chinese) has no written words to run: the page's cutter (Intl.Segmenter) gives
+    電話 / を / かけ / た where the dictionary holds 電話をかける as one entry.  There the dictionary's own segmenting
+    of the sentence (look_up) is read, and the segment that covers the tapped word, where it is longer than it, is the
+    entry standing there."""
+    c = _conn(code)
+    if c is None or not sentence:
+        return []
+    L = languages.get_or_default(code)
+    sentence = unicodedata.normalize("NFC", sentence)
+    if not L.spaced:
+        return _around_unspaced(code, sentence, at, length)
+    spans = _spans(sentence, L)
+    me = next((i for i, (_w, a, n) in enumerate(spans) if a <= at < a + max(n, 1)), None)
+    if me is None:
+        return []
+    rule = _join_rule(L)
+    cands = []
+    for size in range(AROUND_RUN, 1, -1):
+        for first in range(me - size + 1, me + 1):
+            if first < 0 or first + size > len(spans):
+                continue
+            cands.append((list(range(first, first + size)), False))
+    for other in range(max(0, me - AROUND_APART - 1), min(len(spans), me + AROUND_APART + 2)):
+        if abs(other - me) > 1:
+            cands.append((sorted((me, other)), True))
+    out, seen = [], set()
+    for idx, apart in cands:
+        words = [spans[i][0] for i in idx]
+        for form in _run_forms(words, L, rule):
+            for h in _hits_for(c, form):
+                if h["entry"] in seen:
+                    continue
+                verb = (h.get("pos") or "") == "verb"
+                if apart and not verb:
+                    continue          # only a verb stands apart from its piece (the separable verbs)
+                if " " not in (h.get("headword") or "") and not verb:
+                    continue          # a page that only spells the run as one word (a contraction) is no compound
+                seen.add(h["entry"])
+                h.pop("_tier", None)
+                out.append({"head": h["headword"], "pos": h.get("pos") or "", "hit": h,
+                            "pieces": [[spans[i][1], spans[i][2]] for i in idx], "words": words})
+    return out
+
+
+def in_context(code, result, text, sentence):
+    """A CHUNK'S LOOK-UP READ IN ITS SENTENCE (part G: a book's and a video's reading help, the gloss editor's
+    sidebar, the Words door after the answer -- all through serve.py _lookup_answer): look_up's `result` for `text`
+    (a chunk, or one word), changed in place --
+    - each word's hits lose an entry of several words whose other words are not in `sentence` (in_sentence);
+    - each word gains `compounds`: the entries of several words standing around it in the sentence (around), each
+      {"head", "pos", "hit", "pieces": [[at, len]] in the sentence, "words"}, for a reader to show first.
+    Nothing where no sentence was sent (the dictionary's own search box), or the chunk is not found in it."""
+    if not result or not sentence:
+        return result
+    L = languages.get_or_default(code)
+    sentence = unicodedata.normalize("NFC", sentence)
+    text = unicodedata.normalize("NFC", text or "")
+    base = sentence.find(text) if text else -1
+    start = 0
+    for w in result.get("words") or ():
+        word = w.get("word") or ""
+        if w.get("hits"):
+            w["hits"] = in_sentence(code, w["hits"], sentence, word)
+        if base < 0 or not L.spaced or not word:
+            continue
+        k = text.find(word, start)
+        if k < 0:
+            continue
+        start = k + len(word)
+        found = around(code, sentence, base + k, len(word))
+        if found:
+            w["compounds"] = found
+    return result
+
+
+def entry_of(code, headword):
+    """The dictionary's hit for an entry named by its headword (the compound the pack marked, for its sound and part
+    of speech), or None."""
+    c = _conn(code)
+    if c is None or not headword:
+        return None
+    headword = unicodedata.normalize("NFC", headword)
+    for h in _hits_for(c, headword):
+        if h.get("headword") == headword:
+            h.pop("_tier", None)
+            return h
+    return None
+
+
+def _around_unspaced(code, sentence, at, length):
+    res = look_up(code, sentence) or {}
+    out, start = [], 0
+    for w in res.get("words") or ():
+        word = w.get("word") or ""
+        k = sentence.find(word, start) if word else -1
+        if k < 0:
+            continue
+        start = k + len(word)
+        if not (k <= at < k + len(word)) or len(word) <= max(length, 1) or not w.get("hits"):
+            continue
+        for h in w["hits"][:MAX_HITS]:
+            out.append({"head": h["headword"], "pos": h.get("pos") or "", "hit": h, "pieces": [[k, len(word)]],
+                        "words": [word]})
+    return out
+
+
+def in_sentence(code, hits, sentence, word=""):
+    """RULE_COMPOUND_IN_SENTENCE on one word's hits (look_up's, or a caller's): an entry of several words reached
+    through the tapped `word` is dropped where its OTHER words do not stand in `sentence` -- every word of the
+    headword but one (the one `word` stands for) found among the sentence's other words, as written or as a form of
+    itself (avere bisogno in «ho bisogno»).  A hit of one word, and every hit when no sentence is given, stays."""
+    if not RULE_COMPOUND_IN_SENTENCE or not sentence or not hits:
+        return hits
+    L = languages.get_or_default(code)
+    if not L.spaced:
+        return hits
+    c = _conn(code)
+    toks = [_fold(w, L) for w, _a, _n in _spans(unicodedata.normalize("NFC", sentence), L)]
+    me = _fold(_bare(unicodedata.normalize("NFC", word or ""), L), L)
+    if me in toks:
+        toks.remove(me)               # the tapped word stands for one piece, never for two
+    toks = set(toks)
+    keep = []
+    for h in hits:
+        parts = [_fold(p, L) for p in (h.get("headword") or "").split()]
+        if len(parts) < 2 or " " in (word or "").strip():
+            keep.append(h)
+            continue
+        missing = 0
+        for p in parts:
+            if p in toks:
+                continue
+            if c is not None and any(_fold(r[0], L) in toks for r in c.execute(
+                    "SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ?", (p,))):
+                continue
+            missing += 1
+        if missing <= 1:
+            keep.append(h)
+    return keep
+
+
 # ------------------------------------------------------------------- writing
 def _table_rows(code, sql, args):
     """Rows of a table a dictionary may not have (one built before a0.8.0

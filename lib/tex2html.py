@@ -9660,12 +9660,20 @@ function sideFill(n) {
       if (!wordsFound.length) {
         dict.innerHTML = '<div class="snone">the dictionary has nothing for these words</div>';
       }
+      const cpdShown = new Set();
       for (const w of wordsFound) {
         // asked with the word line, a row goes under its word (`i`, the
         // word's place in the line), written as the line writes it
         const at = lineWords && typeof w.i === 'number' && (w.hits || []).length ? lineWords[w.i] : null;
         if (at) sideWord(dict, at);
         sideReading(dict, w, at);
+        // THE COMPOUND THE WORD STANDS IN, FIRST (a0.8.5, lookup.in_context: تماس گرفتم, rufe ... an), once for
+        // all its words, then the word alone
+        for (const c of (w.compounds || [])) {
+          if (!c.hit || cpdShown.has(c.hit.entry)) continue;
+          cpdShown.add(c.hit.entry);
+          sideHit(dict, c.hit);
+        }
         for (const h of (w.hits || [])) {
           const n = dict.children.length;
           sideHit(dict, h);

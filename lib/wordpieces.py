@@ -32,10 +32,25 @@ def _side(s, at, ln, own):
             return None
     word = src[at:at + ln]
     end = s["at"] + s["len"]
+    # EVERY PIECE OF THE WORD ASKED IS LEFT OUT OF THE COUNT (a0.8.5), as the page leaves it out: a blank has no text,
+    # and a word in colour is not a word of the sentence there.  Counted with it, «etti» of «içine … etti» (the
+    # card's own second piece, a blank) made dans etmek's «etti» the second one after the gap, and the page, which
+    # sees one, found none
+    gone = sorted([tuple(p) for p in own or ()])
+
+    def seen(lo, hi):
+        out, k = [], lo
+        for a, n in gone:
+            if a + n <= k or a >= hi:
+                continue
+            out.append(src[k:max(k, a)])
+            k = max(k, a + n)
+        out.append(src[k:hi])
+        return "".join(out)
     if at + ln <= s["at"]:
-        return "before", src[:at].count(word)
+        return "before", seen(0, at).count(word)
     if at >= end:
-        return "after", src[end:at].count(word)
+        return "after", seen(end, at).count(word)
     return None
 
 
@@ -100,10 +115,27 @@ def compounds(pack, s, pieces=()):
         if key == s.get("key"):
             continue
         found.setdefault((key, nth), []).append((at, ln))
-    out = []
-    for (key, _nth), spans in sorted(found.items(), key=lambda kv: min(a for a, _n in kv[1])):
-        ps = [_piece(s, a, n, pieces) for a, n in sorted(spans)]
+    out, placed = [], {}
+    for (key, _nth), spans in sorted(found.items(), key=lambda kv: (kv[0][1], min(a for a, _n in kv[1]))):
+        spans = sorted(spans)
+        # THE SAME COMPOUND TWICE (a0.8.5): a pack of a0.8.4 writes the second place's rows at the first place's
+        # offsets (nth 1 at nth 0's at/len), and the page found one group twice.  A group that repeats one already
+        # placed is moved to the next place its pieces' words are written, each after its own piece's last place.
+        prev = placed.get(key)
+        if prev and spans in prev:
+            last, moved = prev[-1], []
+            for i, (a, n) in enumerate(spans):
+                at = s["src"].find(s["src"][a:a + n], (last[i][0] + last[i][1]) if i < len(last) else a + n)
+                if at < 0 or (moved and at < moved[-1][0] + moved[-1][1]):
+                    moved = None
+                    break
+                moved.append((at, n))
+            if not moved:
+                continue
+            spans = moved
+        placed.setdefault(key, []).append(spans)
+        ps = [_piece(s, a, n, pieces) for a, n in spans]
         if any(p is None for p in ps):
             continue                      # it overlaps the word asked: never offered (the builder keeps none such)
-        out.append({"key": key, "pieces": ps})
-    return out
+        out.append((spans[0][0], {"key": key, "pieces": ps}))
+    return [x for _a, x in sorted(out, key=lambda t: t[0])]
