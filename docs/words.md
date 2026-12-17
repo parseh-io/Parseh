@@ -1890,6 +1890,9 @@ word.
 far the meanings are, not by how many sentences (before: three each, `SENSE_MIN`, still the rule with
 `RULE_UNITS_BY_DISTANCE` off):
 
+- two **forms of one gloss word** (oppression and oppressing; acqua and l'acqua; seme and semi, an ending of one
+  letter): together, even from two entries — English's dictionary has an entry per part of speech, and *shop*'s
+  noun (negozio) and verb ("andare per negozi") were two cards on en-it;
 - meanings from **two entries** of the dictionary (words written alike: بارون *baron* and *rain*): apart;
 - from **one line**: together;
 - from **two lines of one entry**: together where the lists say they are near — a word one line names, brackets
