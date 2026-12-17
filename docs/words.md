@@ -1134,6 +1134,50 @@ sentence frames ("Tom has studied French"), and it took 500 good translations wi
 Left for later: an idiom the dictionary does not list (cognizione `track` from "perdere la
 cognizione del tempo") is still taken.
 
+### A meaning is earned (a0.8.5, rules 5; `TODOs/PROMPT-a0.8.5-words-meanings.md` A to D)
+
+The owner met Persian عده *edde* shown "Number, woman": "woman" came from one sentence that holds "woman" anywhere
+in its translation, the word of a dictionary line that EXPLAINS the meaning ("waiting period upon a woman after
+her marriage has ended…"); "Number" from a sentence whose "Number One" is شماره's. Four rules of
+`lib/wordsense.py`, each on its own constant:
+
+- **A. A line names its glosses, not the words of its explanation** (`RULE_EXPLANATION_HEAD`, `read_part`,
+  `line_names`). A line is read part by part (commas, semicolons, a spaced slash; brackets out). A part of at most
+  `GLOSS_WORDS` (2) content words, or of at most `PHRASE_MAX` with no word that opens an explanation, is a gloss:
+  its words name the meaning, as before. A longer part is an explanation and names only its HEAD, the words before
+  the first that opens the rest (a closed word, an adverb in -ly, a participle, an -ing after the first word,
+  `_EN_OPENERS`): "mat woven of rushes" names *mat*, "waiting period upon a woman…" *waiting period* (a phrase).
+  A part that opens with such a word ("Having small…", "one of the seven…", "not having eaten…") names nothing,
+  nor does a head that is a verb's -ing ("taking off from fright") or a definition's GENUS (`_EN_GENUS`: person,
+  thing, act, place, name, kind…: "a person who is guilty of…"). The synonym table widens a gloss, never a head.
+  English only: every dictionary Parseh fetches writes its senses in English, and another gloss language's
+  lines come from translation tables. Chosen by reading the 177 translations of the owner's fa-en pack that came
+  out of an explanation and a sample of the gloss-led ones (the hand-over has the reading).
+- **B. A dictionary meaning is found at the word's place** (`RULE_MEANING_AT_WORD`). In a sentence the alignment
+  speaks of, a meaning the dictionary names counts (in `find`) and sorts the sentence (in `assign`) only where it
+  is among the words the alignment gives this word, or is a phrase of the line written whole ("fountain pen").
+  Found elsewhere in the translation it is another word's, the word's own dictionary words included. A sentence
+  the alignment says nothing of (a rare word, a dictionary's example, a pack built without alignment) is read
+  whole, as before. The alignment is the pack's own (IBM Model 1, through English for a pair without it), or the
+  sentence model's where it is installed and used (D of the sentence-model brief).
+- **C. One sentence is weak** (`RULE_ONE_SENTENCE`, `one_sentence`). A meaning that is not the word's first and
+  rests on one sorted sentence is kept only when it is a gloss of the dictionary itself (kind `gloss`: not a
+  head, not a synonym, not the sentences' own) and the alignment does not put it at another word (a sentence
+  the alignment says nothing about counts as found at the word, as in B: en-it aligns 83,288 of its 726,946
+  pairs, and reading that as "elsewhere" dropped *stivale* for *boot*, *pascolare* for *graze*). Otherwise the
+  sentence is unsorted (it reviews the word, never introduces it) and the meaning is not written. Counted in the
+  build's rule counts as "one sentence: meaning left out".
+- **D. Shown as the dictionary writes it** (`RULE_SHOWN_DICTIONARY`, `dictionary_spelling`). A meaning the
+  dictionary names is shown in the line's spelling (`Translation.spelled`): the part whole where it is the word
+  alone, its bracket kept where the word has several lines ("number (of people)"), a leading article or "to" off
+  as the gloss that leads has always had it. A meaning only the sentences name keeps their spelling, in lower
+  case in English unless it is "I" (its one sentence wrote "Number One"; a name is never such a meaning).
+
+What is left as it is: a closed-class word is no translation, so عده's "some" and "several" (عده‌ای) are not
+found and those sentences stay review-only; the owner decides from the count in the hand-over.
+
+Each meaning's kind is kept in the pack (`meaning.kind`, below): `gloss`, `head`, `synonym`, `corpus` or `table`.
+
 ### Which word went where: word alignment (2026-12-03, the owner: "by helping with the translator")
 
 `lib/wordalign.py`, used by `_Builder.align_pass` / `aligned_for` and `wordsense.find` / `assign`.
@@ -1711,6 +1755,11 @@ spans), `lib/wordpack.py` where it does it. Every number is one named constant i
   check's `pivots_out` are new. A pack of rules 4 says "it was built before Parseh's a0.8.5 rules for sentences and
   meanings" and is called behind. The lanes built after this one (meanings, pictures, transliteration) add what 5
   covers of theirs in their own sections.
+- **What 5 also covers: the meanings brief** (lane `meanings`, built on 5, no raise): a line names its glosses, a
+  meaning is found at the word, one sentence is weak, the dictionary's spelling ("A meaning is earned"); units by
+  distance ("Units and keys"); the tables `meaning` and `dentry` ("The dictionary's entries in the pack"). So
+  "SameAsBefore" now holds with those rules off (`tests/test_words_sentence_model.py` patches them): with them on,
+  a pack of rules 5 built without the model is no longer rules 4's.
 - **When.** `_Builder.model_open` at the start of `run` (after the outside collections are merged): `wordmodel.resolve`
   answers the seam's three questions; no model, the build is rules 4's and meta `model` says why. The worker ends
   with the build (`build`'s `finally`, `model_close`); a scorer the caller gave is the caller's to close.
@@ -1828,9 +1877,44 @@ and the folded translation: `cane|dog`. A key never holds a pair id, a cluster n
 A schedule file is named by `wordstore.file_of(key)`: the key, UTF-8, percent-encoded with nothing safe but
 letters and digits of ASCII, `.json` added.
 
-Splitting (`wordstore`): a word is one unit until the pack marks two of its translations `split` (three
-sentences or more each) — then each such translation is a unit and inherits the whole word's schedule at the
-moment of the split; the rest stay with the word. A whole word left with only unsorted sentences rests
+Splitting (`wordstore`): a word is one unit until the pack marks two of its translations `split` — then each such
+translation is a unit and inherits the whole word's schedule at the moment of the split; the rest stay with the
+word.
+
+**Which meanings are apart (a0.8.5, rules 5; the meanings brief E; `wordsense.units`, `wordpack.units_of`).** By how
+far the meanings are, not by how many sentences (before: three each, `SENSE_MIN`, still the rule with
+`RULE_UNITS_BY_DISTANCE` off):
+
+- meanings from **two entries** of the dictionary (words written alike: بارون *baron* and *rain*): apart;
+- from **one line**: together;
+- from **two lines of one entry**: together where the lists say they are near — a word one line names, brackets
+  included, is on the other (the commonest words and the definitions' genus aside: عدد's "number (entity
+  representing quantity)" and "quantity, figure"), one is a synonym of the other (WordNet's table, where it is
+  installed: the owner's machine has none), the gloss language's own dictionary names one in the other's first
+  `GLOSS_LINES` lines (summit: "The highest point of a mountain; peak"), or one is the other plus an ending or an
+  elided article (oppression and oppressing; acqua and l'acqua); where the lists are silent, the sentence model,
+  where it is used, compares the two lines (cosine at least `NEAR_SCORE`); else apart (دنده *rib* and *gear*). For a
+  pair without English the lines are English's tables, read as English, and two tables of one English headword are
+  near (rain the noun and rain the verb);
+- a meaning **only the sentences name** goes with the nearest of the dictionary's by the same lists; else it is its
+  own, and apart only on `CORPUS_SPLIT_SENTENCES` (3) good sentences, as every split was before (the sentences are
+  all its evidence: fa-it's "fan" and "morire" for جانی were units of one sentence each).
+
+A unit is apart as soon as it has `SPLIT_SENTENCES` (1) good sentence (after C), and a word splits when two units
+are. The pack marks `split` on each such unit's LEADING translation (its first in the pack's order) and writes, in
+`meaning.unit`, the leading translation of every translation of a split unit; `wordgen.unit_map` reads it and
+`wordgen.members_of` gives a unit's translations. A unit `عدد|number` takes the sentences and meanings of every
+translation of its unit; the whole word leaves them all. A pack built before has no `meaning` table: each `split`
+row is a unit of its own, as before, and an older Parseh reading a new pack sees the leaders only (the members
+stay with the whole word). The three-failures rule (`"split": "evidence"`) stays. Keys keep the contract: the
+headword, a bar and a folded translation, a unit of several named by its leading one.
+
+**What happens to a word already studied** when a rebuild changes its units (driven on a copy of the owner's
+store, the hand-over): a split the new pack no longer supports is merged back into the whole word, which takes
+the state with the newest answer, as before; a split part whose translation is now a member of another unit
+(`عدد|figur`, now in `عدد|number`'s) is merged into that unit's schedule, which takes the newer state of the two,
+the part resting `retired: "merged"` with its history kept; a word the new pack splits is split at its next
+showing and each part inherits the whole word's state. No answer is lost: every history stays in its file. A whole word left with only unsorted sentences rests
 (`retired: "split"`); a part reviews in the production direction with unsorted sentences too. While a
 split word has parts, its parts and the whole are one word for the day: after one of them is answered the
 others are held (`_held`, passed to `srs.queue(buried=…)`) and the day's counts are made over every file,
@@ -2856,6 +2940,32 @@ dictionary's translation tables. What fetches them, and what the pack card says,
   …]}`, every pack here without English, `{}` on a device), and Remove adds "The practice pack of Persian glossed in
   Italian is built with it; its next build gets it again."
 - **A device builds nothing**, so it never fetches any of this, and its card says none of it.
+
+### The dictionary's entries in the pack (a0.8.5, rules 5; the meanings brief G)
+
+The pack keeps, for every word, the dictionary's entries of its spelling, whole, and where each meaning comes from,
+so a device with no dictionary and a prebuilt pack (a0.8.6's) can show them. Made at assembly on a computer
+(`wordpack.entry_rows`, `RULE_PACK_ENTRIES`); it travels with the pack by sync. `PACK_FORMAT` stays 3: two tables
+added, read with a fallback.
+
+- **`dentry`** (key, entry, nth, head, sound, pos, parts, lines, said, words): one row per entry of the word, in the
+  dictionary's id order (`nth`); `sound` as the readers say it (`translit.from_ipa`, else the source's
+  romanisation tidied); `parts` a verb's parts as the readers' panel writes them (`verbs.build`'s short line);
+  `lines` JSON `[{"t": the line as written, brackets and all, "tags": its tags, "stale": 1 obsolete or archaic as
+  lookup ranks it, "aux": 1 an auxiliary's line}]`, every line, the stale ones included; `said` the language the
+  lines are in; `words` the gloss language's words an entry's translation tables give it where the lines are not
+  in the gloss language (a pair without English), as `wordspage._dictionary_meanings` reads them. A compound's
+  entries are its own.
+- **`meaning`** (key, trans, entry, line, via, unit, kind): one row per `trans` row. `entry` and `line` say which
+  entry and which of its lines (0 the first) the meaning comes from, -1 and -1 for a meaning only the sentences
+  name ("Not in the dictionary"); `via` the English sense a translation table stood under, for a pair without
+  English; `unit` as "Units and keys" says; `kind` as "A meaning is earned" says. (`trans.dict_sense` is still the
+  line counted over all the word's entries.)
+- **Read by** `wordgen.entries(pack, key)` -> `{"entries": [...], "meanings": [...]}` (a meaning `trans_ok` hides is
+  left out), empty lists for a pack built before; `wordstore.word_page` returns it as `dictionary`. The pages' block
+  "In the dictionary" (the brief's H) is drawn from it by the Your words lane.
+- **The credits.** The entries are the dictionary's own text, under the source and licence the pack's credits name
+  already (meta `has`, the pair page's sources): no new source.
 
 ### The pack checks itself (a0.8.4, rules 4; the brief's F)
 

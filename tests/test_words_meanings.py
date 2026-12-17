@@ -125,9 +125,18 @@ class OneSentence(unittest.TestCase):
         cands = self.cands()
         self.assertEqual(ws.one_sentence(cands, [first, head], lambda s: al.get(s["dst"])), [first])
         self.assertEqual(cands[2]["trans"], "")
-        # a gloss the alignment does not put at the word: dropped
+        # a gloss the alignment puts elsewhere (at another word): dropped
         cands = self.cands()
-        self.assertEqual(ws.one_sentence(cands, [first, second], lambda s: None), [first])
+        elsewhere = {"c": ({"other"}, set(), {})}
+        self.assertEqual(ws.one_sentence(cands, [first, second], lambda s: elsewhere.get(s["dst"])), [first])
+        # a sentence the alignment says nothing about (most of a big pair's are never aligned): kept as today (B)
+        cands = self.cands()
+        self.assertEqual(ws.one_sentence(cands, [first, second], lambda s: None), [first, second])
+        self.assertEqual(cands[2]["trans"], "second")
+        # ... but a meaning that is not a gloss of the dictionary still needs the alignment's word
+        cands = self.cands()
+        self.assertEqual(ws.one_sentence(cands, [first, ws.Translation("second", 1, kind="head")], lambda s: None),
+                         [first])
         # a meaning only the sentences give: dropped; the first is never touched
         cands = self.cands()
         corp = ws.Translation("second")

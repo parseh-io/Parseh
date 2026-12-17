@@ -1101,7 +1101,10 @@ def one_sentence(cands, translations, aligned_of, first=None, lost=None):
         if t is first or len(mine) != 1:
             keep.append(t)
             continue
-        if t.dict_sense >= 0 and t.kind == "gloss" and at_word(t, aligned_of(mine[0])):
+        al = aligned_of(mine[0])
+        # B's "kept as today": a sentence the alignment says nothing about counts as found at the word (most of a big
+        # pair's sentences are never aligned: en-it aligns 83,288 of 726,946)
+        if t.dict_sense >= 0 and t.kind == "gloss" and (not al or at_word(t, al)):
             keep.append(t)
             continue
         mine[0]["trans"], mine[0]["hit"], mine[0]["was"] = "", "", t.trans

@@ -288,7 +288,9 @@ class ItEn(Tree):
                      os.path.isfile(os.path.join(ROOT, ".git")), "needs the repository's history")
 class SameAsBefore(unittest.TestCase):
     """Without the model, the pack is what a0.8.4's builder (the tag's lib/) built on the same fixtures: every table
-    row for row, and meta but for `rules` (5 now), `model` (new), `built` and check's new `pivots_out`."""
+    row for row, and meta but for `rules` (5 now), `model` (new), `built` and check's new `pivots_out`. The meanings
+    brief's rules (a0.8.5, tests/test_words_meanings.py) are switched off here, and its two new tables, `meaning`
+    and `dentry`, are left out of the comparison."""
 
     SCRIPT = r"""
 import json, os, sys
@@ -297,6 +299,11 @@ sys.path.insert(0, os.path.join(root, "lib"))
 import wordpack, wordsense
 wordpack.ALIGN_MIN_PAIRS, wordpack.ALIGN_MIN_FREE_MB, wordpack.RULE_NO_MEANING_FEW = 8, 0, False
 wordsense.FUNCTION_WORDS = 5
+for mod, rule in ((wordsense, "RULE_EXPLANATION_HEAD"), (wordsense, "RULE_MEANING_AT_WORD"),
+                  (wordsense, "RULE_SHOWN_DICTIONARY"), (wordsense, "RULE_ONE_SENTENCE"),
+                  (wordsense, "RULE_UNITS_BY_DISTANCE"), (wordpack, "RULE_PACK_ENTRIES")):
+    if hasattr(mod, rule):
+        setattr(mod, rule, False)   # a0.8.5's meanings brief changes the pack on purpose (its own tests)
 kw = {"sentence_model": False} if "sentence_model" in wordpack.build.__code__.co_varnames else {}
 wordpack.build(sys.argv[2], sys.argv[3], say=lambda *a: None, **kw)
 """
@@ -338,6 +345,8 @@ wordpack.build(sys.argv[2], sys.argv[3], say=lambda *a: None, **kw)
     def dump(c):
         out = {}
         for (name,) in c.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"):
+            if name in ("meaning", "dentry"):
+                continue
             rows = c.execute("SELECT * FROM %s" % name).fetchall()
             if name == "meta":
                 m = dict(rows)
