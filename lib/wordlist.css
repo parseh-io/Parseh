@@ -49,7 +49,10 @@ body[data-page=words-list] .wd-main{max-width:1120px}
 .wl-word a{color:var(--ink,#241e21);font-weight:600;font-size:16px;text-decoration:none}
 .wl-word a:hover,.wl-word a:focus{text-decoration:underline}
 .wl-sound{color:var(--dim,#6b5f65);font-style:italic}
-.wl-far,.wl-due,.wl-last{white-space:nowrap}
+/* THE TABLE'S CELLS WRAP IN THEIR OWN COLUMN AT EVERY WIDTH (a0.8.5): the layout is fixed, so a cell that did not
+   wrap was drawn across the next one ("learning · last asked: type the missing word" over "today (overdue)" on a
+   computer wider than 1000 px).  No ellipsis: it would hide what the cell says.  The phone's rows keep theirs. */
+.wl-two :is(.wl-due,.wl-last){white-space:nowrap}
 .wl-actcell{text-align:end;white-space:nowrap}
 .wd-btn.wd-small{font-size:13px;padding:3px 10px;min-height:30px}
 .wl-st-mature{color:var(--ok,#2e7d4f)}
