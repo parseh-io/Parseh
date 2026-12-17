@@ -285,7 +285,8 @@ body[data-page=words-study] .wd-answer{display:block;margin-top:.2em;font-weight
 body[data-page=words-study] #study-stage .fa:hover{background:none}
 body[data-page=words-study] .wd-w{cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent}
 body[data-page=words-study] .wd-w:hover,body[data-page=words-study] [data-wd-asked-open]:hover{background:color-mix(in srgb,var(--accentlt,#d77) 18%,transparent)}
-body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true]{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
+body[data-page=words-study] .wd-w[aria-expanded=true],body[data-page=words-study] [data-wd-asked-open][aria-expanded=true],
+body[data-page=words-study] .wd-w.wd-cpd-on{background:color-mix(in srgb,var(--accentlt,#d77) 30%,transparent)}
 body[data-page=words-study] .wd-w:focus-visible{outline:2px solid var(--accent,#a0185a);outline-offset:1px}
 body[data-page=words-study] [data-wd-asked-open]{cursor:pointer}
 /* a picture card's words, once answered (a0.8.4): each opens, with the focus ring of a sentence's word; the options and
@@ -301,6 +302,11 @@ body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-st
 .wd-cloud-sound,.wd-cloud-pos{color:var(--graytx,#666)}
 .wd-cloud-means{margin:2px 0 6px;padding-inline-start:1.4em}
 .wd-cloud-from{font-size:.85em}
+/* a0.8.5: the compound first, then the word alone (or a compound the pack refused here), smaller, under a label */
+.wd-cloud-alone{border-top:1px solid var(--rulec,#ddd);margin-top:4px;padding-top:6px;font-size:.88em}
+.wd-cloud-alone .wd-cloud-word{font-size:1.05em}
+.wd-cloud-label{color:var(--graytx,#666);font-size:.9em;margin:0 0 2px}
+.wd-cloud-alone .wd-cloud-entry+.wd-cloud-entry{margin-top:2px}
 .wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
 html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:44px}
 html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}
