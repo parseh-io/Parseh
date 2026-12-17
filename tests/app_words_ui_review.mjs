@@ -97,6 +97,31 @@ try {
     await sleep(300);
   }
 
+  /* H1/H2 (a0.8.5): the app's bar names the page and carries the same buttons on every Words page under a pair
+     (← and ⌂); at most two page actions; the page's own heading does not say the bar's title again */
+  const barOf = () => page.evaluate(() => {
+    const b = document.querySelector('.dk-bar'), vis = e => !!e && e.getClientRects().length > 0 && !e.hidden;
+    const h = document.querySelector('main h1.idx');
+    return b && {title: (b.querySelector('.dk-bar-title') || {}).textContent, back: vis(b.querySelector('[data-dk-bar-item=back]')),
+      backTo: (b.querySelector('[data-dk-bar-item=back]') || {}).getAttribute?.('href') || null,
+      home: vis(b.querySelector('[data-dk-bar-item=home]')),
+      acts: [...b.querySelectorAll('.dk-bar-acts > *')].filter(vis).length,
+      heading: vis(h) ? Math.round(parseFloat(getComputedStyle(h).fontSize)) : 0,
+      backLine: vis(document.querySelector('.wd-back-line')),
+      word: (document.querySelector('main h1.idx .wd-head-word') || {}).textContent || null};
+  });
+  async function barIs(at, want) {
+    const b = await barOf();
+    if (!b) return failed(`${at}: the app's bar is there`);
+    eq(b.title, want.title, `${at}: H1 the bar names the page`);
+    assert(b.back && b.home === want.home, `${at}: H2 the bar's buttons: ←${want.home ? ' and ⌂' : ' (the hub: ⌂ would be the same)'} (${JSON.stringify([b.back, b.home])})`);
+    if (want.backTo) eq(b.backTo, want.backTo, `${at}: H2 ← goes up to ${want.backTo}`);
+    assert(b.acts <= 2, `${at}: at most two page actions on the bar (${b.acts})`);
+    if (want.heading === 'small') assert(b.heading > 0 && b.heading <= 15, `${at}: H1 the page's heading one small line (${b.heading} px)`);
+    else if (want.heading === 'none') assert(!b.heading && !b.backLine, `${at}: H1 no heading or "← …" line saying it again (${b.heading} px, ${b.backLine})`);
+    return b;
+  }
+
   for (const form of forms) {
     if (!ALL[form]) throw Error('no such form: ' + form);
     await dev.turn(form);
@@ -105,6 +130,13 @@ try {
       console.log(`\n== ${ALL[form].label}, ${theme}`);
       await dev.open('/words/it-en/');
       await page.evaluate(t => { try { localStorage.setItem('parseh_theme', t); } catch (e) {} }, theme);
+
+      await step(`${at} the door`, async () => {
+        await dev.open('/words/?all');
+        await settle(() => document.querySelector('.dk-bar .dk-bar-title'));
+        await barIs(`${at} the door`, {title: 'Words', home: false, backTo: '/'});
+        await dev.open('/words/it-en/');
+      });
 
       await step(`${at} pair`, async () => {
         await page.reload();
@@ -125,6 +157,7 @@ try {
         eq(d.filled, ['Study'], `${at} pair: D2 one filled button`);
         eq(d.sets, ['Study+Cram…+More…', 'Study+Cram…+More…'], `${at} pair: D4 a set's row: Study, Cram… (a0.8.5) and More…`);
         if (W() >= 700) assert(d.reading <= 760, `${at} pair: H6 a reading width (${d.reading} px)`);
+        await barIs(`${at} pair`, {title: 'Words · Italian', home: true, backTo: '/words/?all', heading: 'small'});
         await shot(`app-${form}-${theme}-pair`);
         await sheetOk(`${at} the reset sheet`, async () => {
           await page.evaluate(() => { const x = document.querySelector('details.wd-settings'); if (x) x.open = true; });
@@ -151,6 +184,7 @@ try {
         });
         assert(h.rows.length && h.rows.every(x => x.length === 1 && /wl-due/.test(x[0])), `${at} Your words: H5 a due row has one coloured thing, its time (${JSON.stringify(h.rows.slice(0, 2))})`);
         if (W() >= 700) assert(h.reading <= 760, `${at} Your words: H6 a reading width (${h.reading} px)`);
+        await barIs(`${at} Your words`, {title: 'Your words', home: true, heading: 'none'});
         assert(h.forgottenLine, `${at} Your words: B2 the line "1 word forgotten recently · Show it"`);
         await shot(`app-${form}-${theme}-list`);
         await sheetOk(`${at} the filters`, async () => {
@@ -179,6 +213,8 @@ try {
         assert(sw <= cw, `${at} a word's page: A2 no wider than the screen (${sw} <= ${cw})`);
         const c = await page.evaluate(() => { const h = document.querySelector('main h1'); const w = h && (h.querySelector('[lang]:not(a)') || h.lastElementChild); return w ? getComputedStyle(w).textTransform : 'no heading'; });
         assert(c === 'none' || c === 'no heading', `${at} a word's page: F1 the word keeps its case (${c})`);
+        const wb = await barIs(`${at} a word's page`, {title: await page.evaluate(() => document.querySelector('main h1.idx .wd-head-word').textContent), home: true, heading: 'none'});
+        assert(wb && wb.word, `${at} a word's page: the bar's title is the word`);
         await shot(`app-${form}-${theme}-word`);
         await sheetOk(`${at} Forget this word`, async () => { const f = page.locator('[data-wl-forget]:not([data-unit])'); await f.scrollIntoViewIfNeeded(); await f.tap(); });
         await sheetOk(`${at} Add to a set`, async () => { const f = page.locator('[data-wl-set-open]'); await f.scrollIntoViewIfNeeded(); await f.tap(); });
@@ -186,6 +222,8 @@ try {
 
       await step(`${at} study`, async () => {
         await dev.open('/words/it-en/study');
+        await settle(() => document.querySelector('.dk-bar .dk-bar-title'));
+        await barIs(`${at} studying`, {title: 'Study', home: true});
         let met = false;
         for (let k = 0; k < 14 && !met; k++) {
           await settle(() => document.querySelector('#study-stage .exercise') || !document.querySelector('#study-done').hidden);

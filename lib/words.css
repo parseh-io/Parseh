@@ -479,3 +479,11 @@ body[data-page=words-study] .sheet.justify :is([data-wd-live-none],.wd-dim,.wd-r
 .wd-cram-line{font-style:italic}
 .wd-again{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 html.wd-cramming [data-wd-add]{display:none}
+
+/* THE APP'S BAR NAMES THE PAGE (a0.8.5, the UI review H1; lib/appbar.js): Your words' and a word's heading said it
+   again in big letter-spaced capitals, and their "← Italian" was a second way back under the bar's ←: both go.  The
+   pair's heading stays as one small line, for what the bar does not say: the language in its own name. */
+html:is(.ab-wordlist,.ab-wordpage) .wd-main :is(h1.idx,.wd-back-line){display:none}
+html.ab-wordpair .wd-main h1.idx{font-size:14px;letter-spacing:normal;text-transform:none;font-weight:600;
+  color:var(--dim,#6b5f65);margin:4px 0 10px;line-height:1.4}
+html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}
