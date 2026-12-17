@@ -1159,7 +1159,12 @@ her marriage has ended…"); "Number" from a sentence whose "Number One" is شم
   Found elsewhere in the translation it is another word's, the word's own dictionary words included. A sentence
   the alignment says nothing of (a rare word, a dictionary's example, a pack built without alignment) is read
   whole, as before. The alignment is the pack's own (IBM Model 1, through English for a pair without it), or the
-  sentence model's where it is installed and used (D of the sentence-model brief).
+  sentence model's where it is installed and used (D of the sentence-model brief). **Only where the lines are the
+  gloss language's own** (`find(at_word=...)`: fa-en, tr-en, a pack whose dictionary is written in the language it
+  glosses in). A translation table's words (en-it) and a bridge's (fa-it) are found anywhere in the sentence, as
+  before, and marked `whole` (C then keeps them on one sentence too): read on en-it, B there left out three right
+  meanings for each wrong one (*focaccia*, *notevole*, *polvere da sparo*), where on tr-en it halved the wrong ones
+  and kept the right.
 - **C. One sentence is weak** (`RULE_ONE_SENTENCE`, `one_sentence`). A meaning that is not the word's first and
   rests on one sorted sentence is kept only when it is a gloss of the dictionary itself (kind `gloss`: not a
   head, not a synonym, not the sentences' own) and the alignment does not put it at another word (a sentence
