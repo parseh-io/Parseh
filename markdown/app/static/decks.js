@@ -880,7 +880,10 @@ function initDecks() {
       if (how === "here") { toast(`“${d.name}” removed from this device`); load(); return; }
       let gone = false;
       if (how === "everywhere") {
-        try { await call(deckApi(d), {method: "DELETE"}); gone = true; } catch (e) { toast(e.message, true); return; }
+        let done;
+        try { done = await call(deckApi(d), {method: "DELETE"}); gone = true; } catch (e) { toast(e.message, true); return; }
+        // a deck that was no longer here (a0.8.5): its door says where it went, and the card goes
+        if (done && done.gone) { toast(`“${d.name}”: ${done.said}`); load(); return; }
       } else {
         gone = await dialog({
           title: `Delete “${d.name}”?`,

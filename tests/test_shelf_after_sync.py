@@ -174,6 +174,25 @@ class ShelfAfterSync(unittest.TestCase):
         until("B's answer says the shelf changed", lambda: ask(self.B, "GET", "/books/__glossing")[1].get("shelf")
               not in (None, stamp_of(html)))
 
+    def test_7_a_deck_deleted_on_A_answers_already_deleted_on_B(self):
+        st, j = ask(self.A, "POST", "/exercises/api/decks", {"name": "Seven words", "lang": "en"})
+        self.assertEqual(st, 201, j)
+        path = "%s/%s" % (j["deck"]["folder"], j["deck"]["slug"])
+        self.A.dev("sync-now", {})
+        deck_b = os.path.join(self.B.tree, "exercises", *path.split("/"), "deck.json")
+        until("the deck on B", lambda: os.path.isfile(deck_b))
+        st, j = ask(self.A, "DELETE", "/exercises/api/decks/" + path)
+        self.assertEqual(st, 200, j)
+        until("the deletion on B", lambda: not os.path.isfile(deck_b))
+        # B's page still draws the card: its delete door is pressed for a deck that is gone
+        st, j = ask(self.B, "DELETE", "/exercises/api/decks/" + path)
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j.get("ok") and j.get("gone"), j)
+        self.assertIn("already deleted on %s" % self.a_name, j.get("said", ""), j)
+        # a deck nobody ever had is still not found
+        st, j = ask(self.B, "DELETE", "/exercises/api/decks/%s/never-was" % path.split("/")[0])
+        self.assertEqual(st, 404, j)
+
 
 if __name__ == "__main__":
     unittest.main()

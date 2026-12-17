@@ -225,12 +225,12 @@ try {
       assert(n && n.gone && !n.red && n.buttons.join() === 'OK', 'the deck\'s delete opens the "already deleted" notice: ' + JSON.stringify(n));
       await shot(p, 'deck-already-deleted');
       if (n) await p.locator('[data-sync-gone] button, [data-sync-delete] button:last-child').first().click();
-      await sleep(2500);
-      // NOT THIS LANE'S FILE: the decks' DELETE door (markdown/app/deckroutes.py) answers 404 for a deck that is
-      // gone, and decks.js says it as an error; said here, asserted once that door is mended (the hand-over)
-      const goneCard = await until(async () => await card() === 0, 8000);
-      const t = await toastText(p) || await p.evaluate(() => (document.querySelector('.toast, #dk-toast, [role=status]') || {}).textContent || '');
-      note(goneCard ? 'the deck\'s card goes' : 'the deck\'s card stays; the page said: ' + t);
+      // the decks' own door answers that the deck was already deleted (a0.8.5), and the page says it
+      const pageSaid = () => p.evaluate(() => [...document.querySelectorAll('.toast, #toast, #dk-toast, [role=status]')]
+        .map(e => e.textContent).join(' '));
+      const t = await until(async () => { const x = await pageSaid(); return /already deleted/.test(x) ? x : ''; }, 8000, 100);
+      assert(t && !/not found/i.test(t), 'the deck page says it was already deleted: ' + (t || await pageSaid()));
+      assert(await until(async () => await card() === 0, 8000), 'the deck\'s card goes');
       await p.context().close();
     }
   }
