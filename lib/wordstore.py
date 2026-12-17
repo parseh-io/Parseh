@@ -956,6 +956,8 @@ def _reconcile(d, c, word, now):
     marked = {t for t, s in rows if s}
     if len(marked) < 2:
         marked = set()
+    # a0.8.5 (the meanings brief E): a translation reviewed in another's unit ({member: leader}, the pack's `meaning`)
+    um = {t: u for t, u in wordgen.unit_map(c, word).items() if u != t and u in marked}
     wrote = False
     stamp = _stamp(now)
     # merge back what the pack no longer supports
@@ -964,6 +966,8 @@ def _reconcile(d, c, word, now):
     for t, k in kids.items():
         if k.get("retired"):
             continue
+        if k.get("split") == "pack" and t in um:
+            continue                    # now a meaning of another unit: merged into that one below
         gone = (k.get("split") == "pack" and t not in marked) or (k.get("split") == "evidence" and t not in have)
         if gone:
             merged.append(k)
@@ -1008,9 +1012,24 @@ def _reconcile(d, c, word, now):
             wrote = True
         scheds = _schedules(d)
         kids = _children(scheds, word)
+    # A UNIT OF NEAR MEANINGS (E): a part split off on a translation the pack now reviews in another's unit (عدد|figur,
+    # now a meaning of عدد|number) is merged into that unit's schedule, which takes the newest answer of the two; the
+    # part rests (`retired: "merged"`), its history kept
+    for t, lead in sorted(um.items()):
+        k, into = kids.get(t), kids.get(lead)
+        if k is None or k.get("retired") or into is None or into.get("retired"):
+            continue
+        if _last_at(k) > _last_at(into):
+            _write_sched(d, dict(into, state=dict(k["state"])))
+        _write_sched(d, dict(k, retired="merged", retired_at=stamp))
+        wrote = True
+    if um:
+        scheds = _schedules(d)
+        kids = _children(scheds, word)
     # the whole word rests when its parts took every translation it had
     if parent is not None:
         active = {t for t, k in kids.items() if not k.get("retired")}
+        active |= {t for t, lead in um.items() if lead in active}
         # unsorted sentences review a word, never keep one alive: a whole word left
         # with nothing but them would be a third schedule of the same word
         left = _sent_trans(c, word) - active - {""}
@@ -1786,8 +1805,9 @@ def add_confirm(code, gloss, word, meaning, sentence=None, now=None, own=None):
                 if w:
                     head = w["head"]
                 t = wordgen.fold_text(meaning, gloss)
+                lead = wordgen.unit_map(c, key).get(t) or t          # (a meaning of another's unit: E)
                 r = c.execute("SELECT trans FROM trans WHERE key = ? AND trans = ? AND split = 1",
-                              (key, t)).fetchone()
+                              (key, lead)).fetchone()
                 if r:
                     unit = "%s|%s" % (key, r[0])
             sched = {"key": unit, "head": head, "trans": unit.partition("|")[2], "level": None, "rank": None,
@@ -2859,7 +2879,7 @@ def word_page(code, gloss, key):
     "units": [{"key", "stage", "state", "due", "level", "introduced", "added", "split",
                "retired", "answers"}],
     "sentences": [{"ref", "src", "dst", "trans", "source", "origin", "blocked"}],
-    "topics": [...], "pictograms": [ids]}"""
+    "topics": [...], "pictograms": [ids], "dictionary": wordgen.entries}"""
     word = _base(key or "")
     d = pair_dir(code, gloss)
     with _lock(d):
@@ -2889,8 +2909,10 @@ def word_page(code, gloss, key):
         # (fixes.md 29: the page shows what the exercises may show: no hidden meaning, no withheld gloss)
         rows = wordgen._trans(c, word)
         hidden = {t["trans"] for t in rows if not wordgen.trans_ok(t)}
-        senses = [dict(t, unit=("%s|%s" % (word, t["trans"])) if "%s|%s" % (word, t["trans"]) in active
-                       else word) for t in rows if t["trans"] not in hidden]
+        um = wordgen.unit_map(c, word)
+        senses = [dict(t, unit=("%s|%s" % (word, um.get(t["trans"]) or t["trans"]))
+                       if "%s|%s" % (word, um.get(t["trans"]) or t["trans"]) in active else word)
+                  for t in rows if t["trans"] not in hidden]
         sents = [{"ref": s["ref"], "src": s["src"], "dst": s["dst"], "trans": s["trans"],
                   "source": s["source"], "origin": wordgen.origin_of(s), "blocked": s["ref"] in bl,
                   # from a book or a video switched off (a0.8.3, item 8): its title, and never asked
@@ -2899,7 +2921,10 @@ def word_page(code, gloss, key):
         out = {"state": "ok", "key": word, "units": units, "senses": senses, "sentences": sents,
                "topics": sorted(t for t in wordgen._topics(c, word)
                                 if not (t.startswith(("book:", "video:")) and t.partition(":")[2] in off)),
-               "pictograms": [p for p, _n in wordgen._pictures(c, word)]}
+               "pictograms": [p for p, _n in wordgen._pictures(c, word)],
+               # a0.8.5 (the meanings brief G): the dictionary's entries the pack keeps, and where each meaning
+               # comes from ({"entries": [], "meanings": []} for a pack built before)
+               "dictionary": wordgen.entries(c, word)}
         out.update({k: (w or {}).get(k) for k in ("head", "pos", "rank", "level", "gloss")})
         if w is not None and not wordgen.gloss_ok(w):
             out["gloss"] = ""

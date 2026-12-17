@@ -284,7 +284,10 @@ FREQ_COVER_OF = 500         # ... the corpus's commonest forms (level 1's size):
 # 0.00 and a robust deviation of 0.37-0.50; three deviations below is 0.03-0.08, mean 0.057 (4 December 2026)
 FREQ_TRUST = 0.05
 FREQ_NEAR = 50
-SENSE_MIN = 3                # sentences each for a split by translation (owner, 2026-12-02)
+SENSE_MIN = 3                # sentences each for a split by translation (owner, 2026-12-02); before a0.8.5's units
+# a0.8.5 (the meanings brief G): the pack keeps every word's dictionary entries (`dentry`) and each meaning's source and
+# unit (`meaning`)
+RULE_PACK_ENTRIES = True
 SENT_MIN_WORDS, SENT_MAX_WORDS = 6, 15
 SENT_SHORT_WORDS = 4         # 4-5 words: kept, scored lower, only for a word short of three
 SENT_MID = (7, 10)           # the middling lengths the score prefers
@@ -570,6 +573,24 @@ CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL);
 -- sentence"); a pack built before has none, and its pieces are words of their own
 CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL DEFAULT 0,
                        at INTEGER NOT NULL, len INTEGER NOT NULL);
+-- a0.8.5 (the meanings brief G; rules 5): where each meaning comes from, and its unit.  A row per `trans` row: `entry`
+-- the dictionary entry's id and `line` its line there (0 the first; -1 and -1 for a meaning only the sentences name),
+-- `via` the English line a translation table stood under for a pair without English (else ''), `unit` the leading
+-- translation of the unit it is reviewed in ('' the word's own unit: not split), `kind` gloss | head | synonym |
+-- corpus | table (wordsense.Translation).  A pack built before has none: each `split` row is a unit of its own
+CREATE TABLE meaning (key TEXT NOT NULL, trans TEXT NOT NULL, entry INTEGER NOT NULL DEFAULT -1,
+                      line INTEGER NOT NULL DEFAULT -1, via TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '',
+                      kind TEXT NOT NULL DEFAULT '');
+CREATE INDEX meaning_ix ON meaning(key);
+-- the dictionary's entries of each word's spelling, whole, as the dictionary has them (the meanings brief G): `nth` the
+-- entry's place among the word's (id order), `head` its headword, `sound` as the readers say it, `pos`, `parts` a verb's
+-- parts as the readers' panel writes them, `lines` JSON [{"t": the line as written, "tags": its tags, "stale": 1 where
+-- the dictionary marks it obsolete or archaic, "aux": 1 an auxiliary's}], `said` the language the lines are written
+-- in, `words` JSON [the gloss language's words a translation table gives the entry] where the lines are not in it
+CREATE TABLE dentry (key TEXT NOT NULL, entry INTEGER NOT NULL, nth INTEGER NOT NULL, head TEXT NOT NULL,
+                     sound TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '', parts TEXT NOT NULL DEFAULT '',
+                     lines TEXT NOT NULL DEFAULT '[]', said TEXT NOT NULL DEFAULT '', words TEXT NOT NULL DEFAULT '[]');
+CREATE INDEX dentry_ix ON dentry(key);
 CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
@@ -3566,15 +3587,16 @@ class _Builder:
         lines are numbered in the tables' order, the English entries' in id order; the English sense each stands
         under is kept as its origin (`line_origin`).  Cached per word."""
         keys = [k for k in dict.fromkeys(keys) if k]
+        self.senses_from = "bridged"
         memo = self.__dict__.setdefault("_bridged_memo", {})
         mk = tuple(keys)
         if mk in memo:
-            got, pos, origin = memo[mk]
+            got, pos, origin, heads = memo[mk]
             self.line_pos, self.line_tier, self.line_src = dict(pos), {}, {}
-            self.line_origin = dict(origin)
+            self.line_origin, self.line_head = dict(origin), dict(heads)
             return list(got)
-        self.line_pos, self.line_tier, self.line_src, self.line_origin = {}, {}, {}, {}
-        out, pos, origin = [], {}, {}
+        self.line_pos, self.line_tier, self.line_src, self.line_origin, self.line_head = {}, {}, {}, {}, {}
+        out, pos, origin, heads = [], {}, {}, {}
         if self.tables is not None and keys:
             lk = self.lookup
             forms = set(keys)
@@ -3592,8 +3614,10 @@ class _Builder:
                     order.append(k)
             if order:
                 eids = sorted({k[0] for k in order})
-                epos = dict(self.tables.execute("SELECT id, pos FROM entry WHERE id IN (%s)" % ",".join(
-                    "?" * len(eids)), eids))
+                epos, ehead = {}, {}
+                for eid_, pos_, head_ in self.tables.execute("SELECT id, pos, headword FROM entry WHERE id IN (%s)" % (
+                        ",".join("?" * len(eids))), eids):
+                    epos[eid_], ehead[eid_] = pos_, head_
                 for eid, line, heading, word in self.tables.execute(
                         "SELECT entry_id, line, heading, word FROM translation WHERE +lang = ? AND entry_id IN (%s) "
                         "ORDER BY entry_id, rowid" % ",".join("?" * len(eids)), [self.G.code] + eids):
@@ -3609,9 +3633,10 @@ class _Builder:
                     out.append((n, ", ".join(words[:6])))
                     pos[n] = epos.get(k[0]) or ""
                     origin[n] = sense
+                    heads[n] = ehead.get(k[0]) or ""
                     n += 1
-        memo[mk] = (out, pos, origin)
-        self.line_pos, self.line_origin = dict(pos), dict(origin)
+        memo[mk] = (out, pos, origin, heads)
+        self.line_pos, self.line_origin, self.line_head = dict(pos), dict(origin), dict(heads)
         return list(out)
 
     def _tables_of(self, entries):
@@ -3893,6 +3918,193 @@ class _Builder:
                     out.append((line + i, text.strip()))
             line += len(lines)
         return out
+
+    # -- a0.8.5, the meanings brief: where a meaning comes from (G), its unit (E) and the entries the pack keeps (G)
+    def line_places(self, w, senses=()):
+        """{line: (entry id, its line there, text)} of the word's own entries, counted as senses_of counts them (every
+        line of every entry, in id order); a line of a translation table read through English (a pair without
+        English) is none of them."""
+        out = {}
+        if getattr(self, "word_from", "") == "bridged" or not w.entries:
+            return out
+        db = self.dict if self.dict is not None else getattr(self, "tables", None)
+        if db is None:
+            return out
+        line = 0
+        for eid, sense in db.execute("SELECT id, sense FROM entry WHERE id IN (%s) ORDER BY id" % (
+                ",".join("?" * len(w.entries))), list(w.entries)):
+            lines = (sense or "").split("\n")
+            for i, text in enumerate(lines):
+                out[line + i] = (eid, i, text)
+            line += len(lines)
+        return out
+
+    def meaning_via(self, t, place):
+        """The English sense a translation table stood under, for a meaning of a pair without English (else '')."""
+        if place is None and t.dict_sense >= 0 and getattr(self, "word_from", "") == "bridged":
+            return (getattr(self, "word_origin", None) or {}).get(t.dict_sense, "") or ""
+        return ""
+
+    def gloss_lines(self, word):
+        """The keys of a gloss word's first lines in the gloss language's own dictionary (near by the gloss
+        dictionary, E); cached; empty where that dictionary is not here."""
+        cache = self.__dict__.setdefault("_gloss_lines", {})
+        word = " ".join(_PAREN_RE.sub(" ", word or "").split()).strip()
+        word = re.sub(r"^to\s+", "", word)
+        if word in cache:
+            return cache[word]
+        got = frozenset()
+        db = self.gloss_db()
+        if db is not None and word:
+            lines = []
+            for (sense,) in db.execute("SELECT sense FROM entry WHERE headword IN (?, ?) AND pos != 'name' ORDER BY id",
+                                       (word, word.lower())):
+                lines += [x for x in (sense or "").split("\n") if x.strip()]
+                if len(lines) >= self.ws.GLOSS_LINES:
+                    break
+            ks = set()
+            for x in lines[:self.ws.GLOSS_LINES]:
+                ks |= self.ws.line_keys(x, self.gx)
+            got = frozenset(ks)
+        cache[word] = got
+        return got
+
+    def near_score(self):
+        """The sentence model's cosine of two lines, where the model is used (E), else None."""
+        if getattr(self, "scoring", None) is None:
+            return None
+        cpath = self.corpus.path_for(self.L.key, self.G.code)
+        wm = self.wm
+
+        def score(a, b):
+            try:
+                got = self.scoring.score(cpath, [(a, b)])
+            except Exception:                                 # noqa: BLE001 -- the lists decide alone
+                return None
+            v = got.get(wm.pair_hash(a, b))
+            self.rule_counts["units: lines compared by the model"] += 1
+            return v
+        return score
+
+    def english_index(self):
+        """A GlossIndex of English, for the English lines of a pair without English (E); its function words are
+        English's noise, its definitions' words English's genus."""
+        got = self.__dict__.get("_en_index")
+        if got is None:
+            got = self._en_index = self.gx if self.gx.english else self.ws.GlossIndex("en")
+        return got
+
+    def units_of(self, w, trs, lead, kept_by, places, senses=()):
+        """The units of the word's meanings (E): ({trans: its unit's leading trans, for a meaning in a unit of its
+        own}, {leading trans: 1}).  Without RULE_UNITS_BY_DISTANCE, by sentences as before (SENSE_MIN each)."""
+        written = [t for t in trs if t.n or t is lead]
+        ws_mod = self.ws
+        if not ws_mod.RULE_UNITS_BY_DISTANCE:
+            ok = [t for t in written if kept_by.get(t.trans, 0) >= SENSE_MIN]
+            if len(ok) < 2:
+                return {}, {}
+            return {t.trans: t.trans for t in ok}, {t.trans: 1 for t in ok}
+        if len(written) < 2:
+            return {}, {}
+        text_of = dict(senses or ())
+        ms = []
+        for t in written:
+            if t.dict_sense >= 0:
+                pl = places.get(t.dict_sense)
+                # (a pair without English: the English sense its table stood under says what the line means)
+                entry, line, text = pl if pl else (-1, t.dict_sense, self.meaning_via(t, None)
+                                                   or text_of.get(t.dict_sense, ""))
+                bridged = not pl and getattr(self, "word_from", "") == "bridged"
+                # (a pair without English: its lines are English's, read as English is read)
+                kx = self.english_index() if bridged else self.gx
+                keys = set(ws_mod.line_keys(text, kx))
+                if bridged:
+                    # the English headword its table stands on: rain the noun and rain the verb are one meaning
+                    hw = (getattr(self, "word_heads", None) or {}).get(t.dict_sense) or ""
+                    keys |= ws_mod.line_keys(hw, kx)
+                ms.append(ws_mod.Meaning(t.trans, entry, line, keys, text, word=t.shown or t.trans))
+            else:
+                ms.append(ws_mod.Meaning(t.trans, None, None, (), t.shown or t.trans, word=t.shown or t.trans))
+        unit = ws_mod.units(ms, self.synonyms, self.gloss_lines if self.gloss_db() is not None else None,
+                            self.near_score())
+        good, named = {}, set()
+        for t, m in zip(written, ms):
+            good[unit[t.trans]] = good.get(unit[t.trans], 0) + kept_by.get(t.trans, 0)
+            if m.entry is not None:
+                named.add(unit[t.trans])
+        apart = [u for u in dict.fromkeys(unit[t.trans] for t in written)
+                 if good.get(u, 0) >= (ws_mod.SPLIT_SENTENCES if u in named else ws_mod.CORPUS_SPLIT_SENTENCES)]
+        if len(apart) < 2:
+            if len(set(unit.values())) > 1:
+                self.rule_counts["units: far meanings left together (a unit with no sentence)"] += 1
+            return {}, {}
+        self.rule_counts["units: words split by distance"] += 1
+        return ({t.trans: unit[t.trans] for t in written if unit[t.trans] in apart}, {u: 1 for u in apart})
+
+    def entry_rows(self, w):
+        """The dictionary's entries of the word's spelling, whole (G): rows of `dentry`."""
+        db = self.dict if self.dict is not None else getattr(self, "tables", None)
+        if db is None or not w.entries or not RULE_PACK_ENTRIES:
+            return []
+        cols = self._entry_cols() if db is self.dict else _cols(db, "entry")
+        tagcol = "sense_tags" if "sense_tags" in cols else "''"
+        ipacol = "ipa" if "ipa" in cols else "''"
+        trcol = "translit" if "translit" in cols else "''"
+        out = []
+        import translit                                       # noqa: E402
+        said = (self.lookup.senses_language(self.L.code) or "en") if hasattr(self.lookup, "senses_language") else "en"
+        other = said.split("-")[0] != self.G.code.split("-")[0]
+        for nth, (eid, head, tr, ipa, pos, sense, tags) in enumerate(db.execute(
+                "SELECT id, headword, %s, %s, pos, sense, %s FROM entry WHERE id IN (%s) ORDER BY id" % (
+                    trcol, ipacol, tagcol, ",".join("?" * len(w.entries))), list(w.entries))):
+            try:
+                sound = translit.from_ipa(self.L.code, ipa or "", words=" " in (head or ""))
+            except Exception:                                 # noqa: BLE001
+                sound = ""
+            if not sound:
+                src = (tr or "").strip()
+                try:
+                    sound = translit.tidy_roman(self.L.code, src, head=head) if src else ""
+                except Exception:                             # noqa: BLE001
+                    sound = src
+            lines = []
+            tl = (tags or "").split("\n")
+            for i, text in enumerate((sense or "").split("\n")):
+                if not text.strip():
+                    continue
+                t = tl[i] if i < len(tl) else ""
+                row = {"t": text, "tags": t}
+                if self.lookup._sense_rank(t) >= 2:
+                    row["stale"] = 1
+                if "auxiliary" in (x.strip() for x in t.split(",")):
+                    row["aux"] = 1
+                lines.append(row)
+            parts = self.verb_parts(eid, head, pos, ipa, tr, sense, tags) if (pos or "") == "verb" else ""
+            words = []
+            if other:
+                try:
+                    for x in self.lookup.translations(self.L.code, eid, self.G.code):
+                        if x["word"] not in words:
+                            words.append(x["word"])
+                except Exception:                             # noqa: BLE001
+                    words = []
+            out.append((w.key, eid, nth, head or "", sound or "", pos or "", parts,
+                        json.dumps(lines, ensure_ascii=False, separators=(",", ":")), said,
+                        json.dumps(words[:12], ensure_ascii=False, separators=(",", ":"))))
+        return out
+
+    def verb_parts(self, eid, head, pos, ipa, tr, sense, tags):
+        """A verb's parts as the readers' panel writes them (lib/verbs' short line), '' where the language has no
+        recipe or it fails."""
+        try:
+            import verbs                                      # noqa: E402
+            hit = {"entry": eid, "headword": head, "spelled": "", "translit": "", "of_form": "", "said": "",
+                   "ipa": ipa or "", "head_sound": "", "reading": "", "pos": pos, "note": "",
+                   "senses": [x for x in (sense or "").split("\n") if x.strip()], "marks": [], "buried": 0}
+            vb = verbs.build(self.L.code, hit, head, head, self.G.code, "", None)
+        except Exception:                                     # noqa: BLE001 -- an extra, never a fault
+            return ""
+        return (vb or {}).get("line") or "" if isinstance(vb, dict) else ""
 
     def sense_keys(self, key):
         """The gloss keys a pack word's own dictionary senses name (function words
@@ -5866,6 +6078,7 @@ class _Builder:
         rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict = [], [], [], [], [], []
         rows_span = []
         rows_register = []
+        rows_meaning, rows_entry = [], []
         self.trans_of = {}
         # WHAT THE PACK ENDED UP WITH, not what was installed: a dictionary's example table is there
         # whatever the gloss, a pivot table may be empty, and a topic source may name no word of
@@ -5898,8 +6111,12 @@ class _Builder:
                 continue
             self.line_pos, self.line_tier, self.aux_here = {}, {}, set()
             self.line_src, self.backward_blocked = {}, {}
+            self.senses_from = ""           # "bridged" where bridged_senses_of gave them (a0.8.5, line_places)
             senses = (self.senses_of(w) if self.dict_gloss
                       else self.table_senses(w) if self.en_senses else [])
+            # (held for the word: a later word's senses, read for its neighbours, replace the builder's own)
+            self.word_from, self.word_heads = self.senses_from, dict(getattr(self, "line_head", None) or {})
+            self.word_origin = dict(getattr(self, "line_origin", None) or {}) if self.senses_from == "bridged" else {}
             # fixes.md 29 (RULE_GLOSS_ITEM_TAGS): the own lines tagged vulgar, offensive or a slur, read now
             own_tagged, back_blocked = self.own_tagged_lines(senses), dict(self.backward_blocked)
             own_read = self.own_lines_read(senses)
@@ -6003,6 +6220,13 @@ class _Builder:
                 lead = None
             for t in trs:
                 t.n = sum(1 for s in cands if s["trans"] == t.trans)
+            if ws_mod.RULE_ONE_SENTENCE and trs:
+                # ONE SENTENCE IS WEAK (a0.8.5, the meanings brief C)
+                trs = ws_mod.one_sentence(cands, trs, lambda s: aligned.get(s.get("dst") or ""),
+                                          first=lead if lead is not None else trs[0],
+                                          lost=lambda: self.rule_counts.update(("one sentence: meaning left out",)))
+                for t in trs:
+                    t.n = sum(1 for s in cands if s["trans"] == t.trans)
             if not picts and not gloss and self.pict_by_en:
                 # no dictionary gloss: the English list through the translation the sentences name
                 picts = self.pictograms_of(w, gloss, trs)
@@ -6030,14 +6254,20 @@ class _Builder:
             kept_by = {}
             for s in kept:
                 kept_by[s["trans"]] = kept_by.get(s["trans"], 0) + 1
-            split_ok = [t for t in trs if kept_by.get(t.trans, 0) >= SENSE_MIN]
+            # D: a meaning the dictionary names, shown as the dictionary writes it
+            ws_mod.dictionary_spelling(trs, several=len(senses) > 1)
+            places = self.line_places(w, senses)
+            unit_of, split_of = self.units_of(w, trs, lead, kept_by, places, senses)
             for t in trs:
                 if t.n == 0 and t is not lead:
                     # (the gloss that leads is written though no kept sentence says it: it is
                     # still the word's main translation, 4.1)
                     continue
-                split = 1 if (len(split_ok) >= 2 and t in split_ok) else 0
+                split = split_of.get(t.trans, 0)
                 rows_trans.append((w.key, t.trans, t.shown, t.n, t.dict_sense, split))
+                place = places.get(t.dict_sense) if t.dict_sense >= 0 else None
+                rows_meaning.append((w.key, t.trans, place[0] if place else -1, place[1] if place else -1,
+                                     self.meaning_via(t, place), unit_of.get(t.trans, ""), t.kind or ""))
                 if confirmed and t.trans in confirmed:
                     self.table_confirmed.add((w.key, t.trans))
                 if t.n >= 2:            # one stray sentence makes no synonym
@@ -6066,6 +6296,7 @@ class _Builder:
             if written != gloss:
                 self.__dict__.setdefault("gloss_cut", {})[w.key] = written     # (help_glosses)
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, written, len(kept)))
+            rows_entry.extend(self.entry_rows(w))
             if RULE_REGISTER_TAGS:
                 tags, every = self.register_of(self.dict, w.head)
                 if tags:
@@ -6074,7 +6305,8 @@ class _Builder:
                 for t in trs:
                     if t.n == 0 and t is not lead:
                         continue
-                    written = t.shown or t.trans
+                    # (a dictionary's spelling keeps its bracket: "number (of people)" is the word "number")
+                    written = " ".join(_PAREN_RE.sub(" ", t.shown or "").split()) or t.trans
                     tags, every = self.register_of(gdb, written) if gdb is not None else ("", 0)
                     share = self.blocked_share(gdb, written) if tags else 0.0
                     ds = t.dict_sense if t.dict_sense is not None else -1
@@ -6118,6 +6350,10 @@ class _Builder:
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
         if rows_register:
             self.out.executemany("INSERT INTO register VALUES (?,?,?,?,?,?)", rows_register)
+        if rows_meaning:
+            self.out.executemany("INSERT INTO meaning VALUES (?,?,?,?,?,?,?)", rows_meaning)
+        if rows_entry:
+            self.out.executemany("INSERT INTO dentry VALUES (?,?,?,?,?,?,?,?,?,?)", rows_entry)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)

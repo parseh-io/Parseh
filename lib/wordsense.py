@@ -46,6 +46,9 @@ import languages                                              # noqa: E402
 # fixes.md 7 gloss-first (lane 2's one change to this file, in shown_forms): a dictionary line's translation is shown
 # as its own word -- the shortest spelling of it the sentences write (snore, not snored) -- not its commonest
 RULE_SHOWN_OWN_WORD = True
+# a0.8.5 (the meanings brief D): a dictionary meaning is shown as the dictionary writes it (dictionary_spelling), and one
+# only the sentences name in lower case (shown_forms)
+RULE_SHOWN_DICTIONARY = True
 
 # A gloss word is a translation when at least this share of the word's
 # sentences hold it (and never fewer than two of them) ...
@@ -417,15 +420,21 @@ class GlossIndex:
 
 
 class Translation:
-    __slots__ = ("trans", "shown", "n", "dict_sense", "variants", "k")
+    # `kind` (a0.8.5, the meanings brief): where the meaning comes from -- "gloss" (a short part of a dictionary line,
+    # or a phrase of it), "head" (the head of a line's explanation, A), "synonym" (a word the synonym table adds to a
+    # gloss), "corpus" (the sentences alone) or "table" (a translation table's word, a gloss made by the builder);
+    # `spelled` the dictionary's own spelling of it, its bracket kept where the word has several lines (D)
+    __slots__ = ("trans", "shown", "n", "dict_sense", "variants", "k", "kind", "spelled")
 
-    def __init__(self, trans, dict_sense=-1, variants=()):
+    def __init__(self, trans, dict_sense=-1, variants=(), kind=None, spelled=""):
         self.trans = trans
         self.shown = trans
         self.n = 0
         self.k = 0
         self.dict_sense = dict_sense
         self.variants = set(variants) | {trans}
+        self.kind = kind or ("gloss" if dict_sense >= 0 else "corpus")
+        self.spelled = spelled or ""
 
     def __repr__(self):
         return "Translation(%r, n=%d, sense=%d)" % (self.trans, self.n, self.dict_sense)
@@ -451,6 +460,163 @@ def sense_words(text, gx, synonyms=None):
             for o in synonyms.get(k, ()):
                 wide.add(o)
     return out, wide
+
+
+# A DICTIONARY LINE NAMES ITS GLOSSES, NOT THE WORDS OF ITS EXPLANATION (a0.8.5, the meanings brief A).  Every word of
+# a line was a key it "named", and one sentence that held one was enough: عده's "waiting period upon a woman after her
+# marriage has ended" taught "woman", صاف's "Having small or invisible breasts" taught "small", شور's "one of the seven
+# dastgahs" taught "seven" (177 translations of the owner's fa-en pack, 82 of them on one sentence).  A line is read
+# part by part (commas, semicolons and slashes; brackets out).  A part of at most GLOSS_WORDS content words, or one of
+# at most PHRASE_MAX with no word that opens an explanation, is a GLOSS: its words name the meaning, as before.  A
+# longer part is an EXPLANATION: it names only its HEAD, the words before the first one that opens the rest (a closed
+# word -- of, upon, who, which, for, or --, a participle, an -ing after the first word): "mat woven of rushes" names
+# mat, "waiting period upon a woman ..." waiting period.  A part that opens with such a word ("Having small ...", "one
+# of the seven ...", "not having eaten ...", "of or pertaining to ...") names nothing, and so does a head that is a
+# verb's -ing ("taking off from fright") or a GENUS, the word a definition starts from ("a person who is guilty of a
+# major crime", "the act of tuning", "name of a fruit", "place reserved for ...").  The synonym table widens a gloss,
+# never an explanation's head.  Chosen by reading the 177 and a sample of the gloss-led ones (hand-over).  Every
+# dictionary Parseh fetches writes its senses in English: the rule is English's; another gloss language's lines are
+# read as before (the translation tables name its words).
+RULE_EXPLANATION_HEAD = True
+# B (see find): a meaning the dictionary names counts, and sorts a sentence, only where the alignment puts it at the word
+RULE_MEANING_AT_WORD = True
+GLOSS_WORDS = 2
+HEAD_WORDS = 3
+_EN_GENUS = frozenset((
+    "person people someone somebody something thing things one act action activity state quality condition kind "
+    "type sort variety form part piece portion place area region way manner method means name term word instance "
+    "case example process result object item member group set amount degree level use fact matter time man woman "
+    "child animal plant substance material device tool structure unit system feeling sensation situation event "
+    "practice art science study field branch period").split())
+_EN_OPENERS = frozenset(("where", "when", "whereby", "wherein", "until", "since", "within", "without", "like", "such",
+                         "not", "having", "being", "relating", "pertaining", "resembling", "used", "made", "e", "g",
+                         "eg", "ie", "etc", "i.e.", "e.g.", "esp", "especially", "usually", "often", "also", "said",
+                         "denoting", "expressing", "indicating", "marking", "describing", "referring"))
+_LEAD_SKIP = frozenset(("a", "an", "the"))
+
+
+def _parts(text):
+    """The parts of a sense line as written, split at commas, semicolons and slashes outside brackets, each with
+    its brackets: "number (of people), figure" -> ["number (of people)", "figure"]."""
+    out, depth, cur = [], 0, []
+    for ch in text or "":
+        if ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        if depth == 0 and (ch in ",;" or (ch == "/" and cur and cur[-1].isspace())):
+            out.append("".join(cur).strip())
+            cur = []
+            continue
+        cur.append(ch)
+    out.append("".join(cur).strip())
+    return [p for p in out if p]
+
+
+def _opener(word, i):
+    """Does an English word at place `i` of a part open an explanation (end its head)?"""
+    w = word.lower().replace("’", "'")
+    if w in _EN_CLOSED or w in _EN_NOISE or w in _PLACEHOLDER or w in _EN_OPENERS:
+        return True
+    if len(w) > 4 and w.endswith("ly") and w not in ("family", "belly", "jelly", "bully", "lily", "rally", "ally"):
+        return True                         # an adverb: "notably breaking the law", "especially of a horse"
+    if i > 0 and (w in _EN_PARTICIPLES or (len(w) > 4 and w.endswith("ed")) or (len(w) > 5 and w.endswith("ing"))):
+        return True
+    return False
+
+
+def read_part(part, gx):
+    """One part of a sense line, read (A): ("gloss", [(key, as written)]) for a gloss, every content word; ("head",
+    [(key, as written)]) for an explanation's head, one entry, a phrase's keys joined by spaces; ("none", []) for
+    an explanation that names nothing.  Outside English every part is a gloss (as before)."""
+    bare = _PAREN.sub(" ", part or "")
+    toks = gx.tokens(bare)
+    noise = gx.noise()
+    content = [(k, s) for s, k in toks if k not in noise and k not in _PLACEHOLDER and len(k) >= 2
+               and not k.isdigit()]
+    if not RULE_EXPLANATION_HEAD or not gx.english or len(content) <= GLOSS_WORDS:
+        return "gloss", content
+    i = 0
+    while i < len(toks) and toks[i][0].lower() in _LEAD_SKIP:
+        i += 1
+    if i < len(toks) and toks[i][0].lower() == "to":
+        i += 1                              # a verb's infinitive: "to go", "to be pleasing to"
+        if i + 1 < len(toks) and toks[i][0].lower() == "be":
+            i += 1
+    rest = toks[i:]
+    if not rest:
+        return "gloss", content
+    last = max((j for j, (_s, k) in enumerate(rest) if k not in noise), default=0)
+    # (a function word at the end opens nothing: "in front of", "pleasing to")
+    opens = [j for j, (s, _k) in enumerate(rest) if 0 < j < last and _opener(s, j)]
+    first = rest[0][0]
+    if _opener(first, 0):
+        return "none", []                   # "Having small ...", "one of the seven ...", "of or pertaining to ..."
+    if not opens and len(content) <= PHRASE_MAX:
+        return "gloss", content
+    head = rest[:opens[0]] if opens else rest
+    if not head or len(head) > HEAD_WORDS:
+        return "none", []
+    if len(head) == 1 and len(head[0][0]) > 5 and head[0][0].lower().endswith("ing"):
+        return "none", []                   # a verb's -ing leads: "taking off from fright"
+    keys = [k for _s, k in head]
+    genus = genus_keys(gx)
+    if all(k in genus or k in gx.stop() for k in keys):
+        return "none", []                   # "a person who ...", "the act of ...", "place reserved for ..."
+    written = " ".join(s for s, _k in head)
+    return "head", [(" ".join(keys), written)]
+
+
+def _phrase_written(text, seq, gx):
+    """A phrase of a sense line as the line writes it ("pocket money"), or its keys joined."""
+    bare = _PAREN.sub(" ", text or "")
+    toks = gx.tokens(bare)
+    at = _phrase_at(toks, seq, gx.noise())
+    return _span(bare, toks, at[0], at[1]) if at else " ".join(seq)
+
+
+def genus_keys(gx):
+    """The keys of the words a definition starts from (_EN_GENUS), folded as the index folds."""
+    got = getattr(gx, "_genus", None)
+    if got is None:
+        got = frozenset(gx.fold(w) for w in _EN_GENUS) | _EN_GENUS if gx.english else frozenset()
+        try:
+            gx._genus = got
+        except AttributeError:
+            pass
+    return got
+
+
+def line_names(text, gx, synonyms=None, several=False):
+    """What a sense line names (A): (names, wide, kinds, spelled).  `names` the keys in order (a head of two or three
+    words one key, its words joined by spaces); `wide` those widened with the synonym table, only a gloss's; `kinds`
+    {key: "gloss" | "head"}; `spelled` {key: the dictionary's spelling} -- a part that is the word alone written whole,
+    its bracket kept where the word has `several` lines ("number (of people)"), else the word as the line writes it."""
+    names, kinds, spelled = [], {}, {}
+    wide = set()
+    for part in _parts(text):
+        kind, got = read_part(part, gx)
+        if kind == "none":
+            continue
+        whole = re.sub(r"^(?:(?:a|an|the)\s+)?(?:to\s+)?", "", part.strip(), flags=re.I).strip(" .:")
+        if not several:
+            whole = _PAREN.sub(" ", whole)
+            whole = " ".join(whole.split())
+        only = len(got) == 1
+        for k, s in got:
+            if k in names:
+                continue
+            names.append(k)
+            kinds[k] = kind
+            spelled[k] = whole if (only and whole and kind == "gloss") else s
+            if kind == "gloss":
+                wide.add(k)
+                if synonyms:
+                    for o in synonyms.get(k, ()):
+                        wide.add(o)
+            else:
+                wide.add(k)
+    return names, wide, kinds, spelled
 
 
 def _families(keys):
@@ -518,11 +684,17 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     n = len(docs)
     # the senses' phrases, written as one key ("pocket money") in the sentences that hold them
     phr = {}
+    # each line read once (A): its names, widened names, kinds and spellings
+    several = len(senses or ()) > 1
+    read = [(line, text) + line_names(text, gx, synonyms, several) for line, text in (senses or ())]
     if senses:
         noise = gx.noise()
-        for _line, text in senses:
+        for _line, text, names, _w, _k, _s in read:
             for seq in phrases(text, gx):
                 phr[" ".join(seq)] = seq
+            for k in names:
+                if " " in k:
+                    phr.setdefault(k, k.split(" "))      # an explanation's head of two or three words
         if phr:
             for i, d in enumerate(texts):
                 toks = None
@@ -550,6 +722,19 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     for d in full_docs:
         for k in d:
             count_full[k] = count_full.get(k, 0) + 1
+    # A DICTIONARY MEANING IS FOUND AT THE WORD'S PLACE (a0.8.5, the meanings brief B): in a sentence the alignment
+    # speaks of, only the words it gives this word count for a meaning the dictionary names, and a phrase of the line
+    # written whole ("fountain pen", which the alignment may cut); elsewhere in the translation they are another
+    # word's (عده's "number" was شماره's, in "Number One").  A sentence it says nothing of counts whole, as before.
+    if RULE_MEANING_AT_WORD and al:
+        dict_docs = [docs[i] | {pk for pk in phr if pk in full_docs[i]} if texts[i] in al else full_docs[i]
+                     for i in range(len(texts))]
+        count_dict = {}
+        for d in dict_docs:
+            for k in d:
+                count_dict[k] = count_dict.get(k, 0) + 1
+    else:
+        dict_docs, count_dict = full_docs, count_full
     stop = gx.stop()
     closed = gx.closed() if al else frozenset()
     demonstrative = {gx.fold(x) for x in _DEMONSTRATIVE} | _DEMONSTRATIVE if al else frozenset()
@@ -559,8 +744,7 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     # of it the sentences use most; senses that come out the same are one.
     by_trans = {}
     if senses:
-        for line, text in senses:
-            names, wide = sense_words(text, gx, synonyms)
+        for line, text, names, wide, kinds, spelled in read:
             # A FUNCTION WORD NAMES A SENSE ONLY WHEN IT IS A GLOSS OF ITS OWN.  "to be pleasing to" is
             # piacere's sense of pleasing, not of "be", which every sentence holds; "pleased to meet you"
             # is not "you"; and a stem can fall on one ("the third note, mi" stems to "not", and mi was
@@ -576,27 +760,31 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 wide = set(wide) - drop
             best, hits = None, 0
             for k in names:
-                if count_full.get(k, 0) > hits:
-                    best, hits = k, count_full[k]
+                if count_dict.get(k, 0) > hits:
+                    best, hits = k, count_dict[k]
+            kind = kinds.get(best, "gloss") if best is not None else None
+            said = spelled.get(best, "") if best is not None else ""
             # a phrase of the line that holds the best word, written in at least half of
             # the sentences that hold it, is the translation: "bad luck", not `luck`
-            if best is not None:
-                ph = [(count_full.get(" ".join(seq), 0), " ".join(seq)) for seq in phrases(text, gx)
+            if best is not None and " " not in best:
+                ph = [(count_dict.get(" ".join(seq), 0), " ".join(seq)) for seq in phrases(text, gx)
                       if best in seq and (" ".join(seq)) not in drop]
                 ph = [x for x in ph if x[0] >= max(1, PHRASE_SHARE * hits)]
                 if ph:
                     hits, best = max(ph)
                     wide = {best}
+                    kind, said = "gloss", _phrase_written(text, best.split(" "), gx)
             if best is None:
-                # a synonym the sentences use still confirms the sense
+                # a synonym the sentences use still confirms the sense (a gloss's only: A)
                 for k in sorted(wide - set(names)):
-                    if count_full.get(k, 0) > hits:
-                        best, hits = k, count_full[k]
+                    if count_dict.get(k, 0) > hits:
+                        best, hits = k, count_dict[k]
+                        kind, said = "synonym", ""
             if best is None:
                 continue
             t = by_trans.get(best)
             if t is None:
-                t = by_trans[best] = Translation(best, line, wide)
+                t = by_trans[best] = Translation(best, line, wide, kind=kind, spelled=said)
                 out.append(t)
             else:
                 t.variants |= wide
@@ -605,8 +793,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     own_keys = set()
     if explained:
         docs_of = dict(zip(texts, docs))
-        for _line, text in senses or ():
-            own_keys |= sense_words(text, gx, synonyms)[1]
+        for _line, _text, _n, wide, _k, _s in read:
+            own_keys |= wide
         own_keys |= set(base_keys or ())
 
     # THE CORPUS NAMES THE REST, for every pair: over-represented words.
@@ -675,7 +863,7 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             continue
         out.append(t)
     for t in out:
-        t.k = sum(1 for d in (full_docs if t.dict_sense >= 0 else docs) if t.variants & d)
+        t.k = sum(1 for d in (dict_docs if t.dict_sense >= 0 else docs) if t.variants & d)
     out = [t for t in out if t.k > 0]
     out.sort(key=lambda t: (-t.k, t.dict_sense if t.dict_sense >= 0 else 1 << 30, t.trans))
     return out[:MAX_TRANSLATIONS]
@@ -803,8 +991,11 @@ def assign(dst, translations, gx, aligned=None):
                 if v in keys or v in phrases:
                     return t.trans, written.get(v, v)
         # what the dictionary named is still found anywhere in the sentence, as
-        # before alignment: the aligner may have missed it, the dictionary did not
-        translations = [t for t in translations if t.dict_sense >= 0]
+        # before alignment: the aligner may have missed it, the dictionary did not.
+        # B (a0.8.5): only a phrase of the line written whole ("fountain pen"); a single
+        # word found elsewhere in the translation is another word's (شماره's "Number")
+        translations = [t for t in translations if t.dict_sense >= 0
+                        and (" " in t.trans or not RULE_MEANING_AT_WORD)]
         if not translations:
             return "", ""
     toks = gx.tokens(dst)
@@ -872,6 +1063,192 @@ def shown_forms(dsts_hits, translations, gx=None):
         if best not in got:
             # never written in lower case: a capital that is not the start of
             # a sentence (English `I`, German nouns) is kept as written
-            best = sorted((h for h in got if h.lower() == best),
-                          key=lambda h: (-got[h], h))[0]
+            written = sorted((h for h in got if h.lower() == best), key=lambda h: (-got[h], h))[0]
+            # D (a0.8.5): a meaning only the sentences name is lower case in English unless it is "I": its one
+            # sentence wrote "Number One" (a name is never such a meaning: wordsense.find leaves names out)
+            if not (RULE_SHOWN_DICTIONARY and gx is not None and gx.english and t.dict_sense < 0
+                    and best != "i"):
+                best = written
         t.shown = best
+
+
+# ONE SENTENCE IS WEAK (a0.8.5, the meanings brief C).  A meaning that is not the word's first and rests on one sentence
+# is kept only when it is a gloss of the dictionary itself (A: not an explanation's head, not a synonym, not the
+# sentences' alone) and the alignment puts it at the word in that sentence (B).  Otherwise the sentence is unsorted:
+# it reviews the word and never introduces it, and the meaning is not listed.
+RULE_ONE_SENTENCE = True
+
+
+def at_word(t, aligned):
+    """Is translation `t` among the words the alignment gives the word in a sentence (`aligned`: (keys, phrases,
+    written) or None)?"""
+    if not aligned:
+        return False
+    keys, phrases_, _w = aligned
+    return t.trans in keys or t.trans in phrases_ or any(v in keys or v in phrases_ for v in t.variants)
+
+
+def one_sentence(cands, translations, aligned_of, first=None, lost=None):
+    """The one-sentence rule (C) on a word's sorted sentences -> the translations kept.  `aligned_of(s)` the
+    alignment of sentence `s` (or None); `first` the word's first translation (never touched); each sentence
+    of a dropped meaning is unsorted in place, `lost()` told once a meaning."""
+    if not RULE_ONE_SENTENCE:
+        return translations
+    first = first if first is not None else (translations[0] if translations else None)
+    keep = []
+    for t in translations:
+        mine = [x for x in cands if x.get("trans") == t.trans]
+        if t is first or len(mine) != 1:
+            keep.append(t)
+            continue
+        if t.dict_sense >= 0 and t.kind == "gloss" and at_word(t, aligned_of(mine[0])):
+            keep.append(t)
+            continue
+        mine[0]["trans"], mine[0]["hit"], mine[0]["was"] = "", "", t.trans
+        t.n = 0
+        if lost:
+            lost()
+    return keep
+
+
+def dictionary_spelling(translations, several=True):
+    """D: a meaning the dictionary names is shown as the dictionary writes it ("number (of people)", never "Number",
+    the bracket only where the word has `several` lines)."""
+    if not RULE_SHOWN_DICTIONARY:
+        return
+    for t in translations:
+        if t.dict_sense >= 0 and t.spelled and t.kind in ("gloss", "head"):
+            t.shown = t.spelled if several else " ".join(_PAREN.sub(" ", t.spelled).split()) or t.shown
+
+
+# REVIEWED APART BY HOW FAR THE MEANINGS ARE (a0.8.5, the meanings brief E).  Two meanings are one unit when they are
+# near, two when they are far, whatever their counts of sentences:
+#   - from two entries of the dictionary (words written alike, بارون "baron" and "rain"): apart;
+#   - from one line: together;
+#   - from two lines of one entry: together where the lists say they are near -- a word one line names (its brackets
+#     included, the commonest and definitions' words aside) is on the other, one is a synonym of the other (WordNet's
+#     table, where installed), the gloss language's own dictionary names one in the other's first lines (summit:
+#     "The highest point of a mountain; peak"), or one is the other plus an ending (oppression, oppressing); where the
+#     lists are silent, the sentence model, where it is installed, compares the two lines (NEAR_SCORE); else apart
+#     (دنده "rib" and "gear");
+#   - a meaning only the sentences name goes with the nearest of the dictionary's by the same lists and the model,
+#     else it is its own.
+RULE_UNITS_BY_DISTANCE = True
+NEAR_SCORE = 0.72           # the model's cosine of two lines above which they are one meaning (chosen by reading)
+SPLIT_SENTENCES = 1         # good sentences each unit needs for a split by distance (the brief: one)
+# a unit of meanings only the sentences name (none near a dictionary meaning) is apart only on this many good
+# sentences, as every split was before: the sentences are all the evidence it has (fa-it: dell'acqua and acqua,
+# "fan" and "morire" for جانی were units of one sentence each)
+CORPUS_SPLIT_SENTENCES = 3
+GLOSS_LINES = 4             # the gloss dictionary's first lines read for a word (near by the gloss dictionary)
+FAMILY = 5                  # letters two words share at the start to be one word with another ending
+
+
+_ELIDED = re.compile(r"^[^\W\d_]{1,5}['’]", re.U)
+
+
+def _family(a, b):
+    """Are two gloss words one word, an ending or an elided article apart (oppression and oppressing, acqua and
+    l'acqua, dell'incidente and incidente)?"""
+    a, b = _ELIDED.sub("", a), _ELIDED.sub("", b)
+    if a == b:
+        return True
+    if len(a) > len(b):
+        a, b = b, a
+    if len(a) >= 4 and b.startswith(a[:max(4, len(a) - 1)]) and len(b) - len(a) <= 3:
+        return True
+    n = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        n += 1
+    return n >= FAMILY and n >= 0.6 * len(a)
+
+
+class Meaning:
+    """A meaning as the grouping sees it: its translation, its entry and line (None for the sentences'), the keys its
+    line names (brackets included), the line's text and the meaning as a word of the gloss language."""
+    __slots__ = ("trans", "entry", "line", "keys", "text", "word")
+
+    def __init__(self, trans, entry=None, line=None, keys=(), text="", word=""):
+        self.trans, self.entry, self.line, self.keys, self.text = trans, entry, line, frozenset(keys), text
+        self.word = word or trans
+
+
+def line_keys(text, gx):
+    """Every content key of a line, its brackets' words too, the commonest and definitions' words aside."""
+    stop = gx.stop() | gx.noise() | genus_keys(gx)
+    raw = (text or "").replace("(", " ").replace(")", " ").replace("[", " ").replace("]", " ")
+    return {k for _s, k in gx.tokens(raw) if k not in stop and len(k) >= 3 and not k.isdigit()}
+
+
+def near(a, b, synonyms=None, gloss_lines=None, score=None):
+    """Are meanings `a` and `b` (Meaning) one meaning to a learner?  -> (bool, why).  `gloss_lines(word)` the keys
+    of a gloss word's first lines in the gloss language's own dictionary; `score(text_a, text_b)` the sentence
+    model's cosine, or None."""
+    if a.entry is not None and b.entry is not None and a.entry != b.entry:
+        return False, "entries"
+    if a.entry is not None and a.entry == b.entry and a.line == b.line:
+        return True, "line"
+    ka = set(a.keys) | set(a.trans.split(" "))
+    kb = set(b.keys) | set(b.trans.split(" "))
+    if a.entry is not None and b.entry is not None and ka & kb:
+        return True, "shared"
+    ta, tb = set(a.trans.split(" ")), set(b.trans.split(" "))
+    if (a.entry is None or b.entry is None) and (ta & kb or tb & ka):
+        return True, "shared"
+    if any(_family(x, y) for x in ta for y in tb):
+        return True, "family"
+    if synonyms:
+        for x in ta | (ka if a.entry is not None else set()):
+            got = synonyms.get(x) or ()
+            if any(y in got for y in tb | (kb if b.entry is not None else set())):
+                return True, "synonym"
+    if gloss_lines:
+        for x, other in ((a.word, tb), (b.word, ta)):
+            ks = gloss_lines(x)
+            if ks and any(y in ks or any(_family(y, k) for k in ks) for y in other):
+                return True, "gloss dictionary"
+    if score is not None and a.text and b.text:
+        got = score(a.text, b.text)
+        if got is not None:
+            return got >= NEAR_SCORE, "model %.3f" % got
+    return False, "far"
+
+
+def units(meanings, synonyms=None, gloss_lines=None, score=None, why=None):
+    """The units of a word's meanings (E): {trans: the leading trans of its unit}, in `meanings`' order (its first
+    leads).  `why` {(a, b): reason} is filled for the pairs compared."""
+    lead = {m.trans: m.trans for m in meanings}
+
+    def root(t):
+        while lead[t] != t:
+            t = lead[t]
+        return t
+
+    def join(x, y):
+        rx, ry = root(x), root(y)
+        if rx == ry:
+            return
+        order = [m.trans for m in meanings]
+        a, b = sorted((rx, ry), key=order.index)
+        lead[b] = a
+    named = [m for m in meanings if m.entry is not None]
+    corpus = [m for m in meanings if m.entry is None]
+    for i, a in enumerate(named):
+        for b in named[i + 1:]:
+            ok, how = near(a, b, synonyms, gloss_lines, score)
+            if why is not None:
+                why[(a.trans, b.trans)] = how
+            if ok:
+                join(a.trans, b.trans)
+    # the sentences' own meanings: the nearest of the dictionary's, else one of their own kind, else alone
+    for c in corpus:
+        for b in named + [x for x in corpus if x is not c]:
+            ok, how = near(c, b, synonyms, gloss_lines, score)
+            if why is not None:
+                why[(c.trans, b.trans)] = how
+            if ok:
+                join(c.trans, b.trans)
+                break
+    return {m.trans: root(m.trans) for m in meanings}

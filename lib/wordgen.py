@@ -930,6 +930,69 @@ def _trans(pack, key):
                 "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
 
 
+_UNIT_TABLE = {}
+
+
+def unit_map(pack, key):
+    """{trans: the leading trans of its unit} of a word (a0.8.5, the pack's `meaning`): a translation reviewed with
+    others of its unit points to the one the unit is named by; one in the word's own unit is not listed.  A pack
+    built before has no such table: {} (each `split` row is a unit of its own, as before)."""
+    if pack is None:
+        return {}
+    has = _UNIT_TABLE.get(id(pack))
+    if has is None:
+        try:
+            has = bool(pack.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meaning'").fetchone())
+        except Exception:                                      # noqa: BLE001
+            has = False
+        if len(_UNIT_TABLE) > 64:
+            _UNIT_TABLE.clear()
+        _UNIT_TABLE[id(pack)] = has
+    if not has:
+        return {}
+    return {t: u for t, u in pack.execute("SELECT trans, unit FROM meaning WHERE key = ? AND unit != ''", (key,))}
+
+
+def members_of(units, trans):
+    """The translations a unit named by `trans` reviews: itself and those whose unit it leads."""
+    return {trans} | {t for t, u in (units or {}).items() if u == trans}
+
+
+def entries(pack, key):
+    """The dictionary's entries of a word, as the pack keeps them (a0.8.5, the meanings brief G): [{"entry", "head",
+    "sound", "pos", "parts", "lines": [{"t", "tags", "stale"?, "aux"?}], "said", "words"}] in the dictionary's order;
+    and, per meaning of the word, where it comes from: {"meanings": [{"trans", "shown", "entry", "line", "via",
+    "unit", "kind", "n"}]}.  -> {"entries": [...], "meanings": [...]}, both empty for a pack built before (no table)."""
+    out = {"entries": [], "meanings": []}
+    if pack is None:
+        return out
+    try:
+        rows = pack.execute("SELECT entry, nth, head, sound, pos, parts, lines, said, words FROM dentry WHERE key = ? "
+                            "ORDER BY nth", (key,)).fetchall()
+    except Exception:                                          # noqa: BLE001 -- a pack built before a0.8.5
+        return out
+    for eid, _nth, head, sound, pos, parts, lines, said, words in rows:
+        try:
+            lines = json.loads(lines or "[]")
+        except ValueError:
+            lines = []
+        try:
+            words = json.loads(words or "[]")
+        except ValueError:
+            words = []
+        out["entries"].append({"entry": eid, "head": head, "sound": sound, "pos": pos, "parts": parts,
+                               "lines": lines, "said": said, "words": words})
+    shown = {t["trans"]: t for t in _trans(pack, key)}
+    for trans, eid, line, via, unit, kind in pack.execute(
+            "SELECT trans, entry, line, via, unit, kind FROM meaning WHERE key = ? ORDER BY rowid", (key,)):
+        t = shown.get(trans)
+        if t is None or not trans_ok(t):
+            continue                    # (a pairing the dictionary tags vulgar, offensive or a slur: fixes.md 29)
+        out["meanings"].append({"trans": trans, "shown": t["shown"], "entry": eid, "line": line, "via": via,
+                                "unit": unit, "kind": kind, "n": t["n"]})
+    return out
+
+
 def _syn(pack, key):
     out = {r[0] for r in pack.execute("SELECT other FROM syn WHERE key = ?", (key,))}
     out |= {r[0] for r in pack.execute("SELECT key FROM syn WHERE other = ?", (key,))}
@@ -2360,12 +2423,21 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
     L = languages.get_or_default(code)
     every_row = _trans(pack, word["key"]) if pack is not None else []
     trans = [t for t in every_row if trans_ok(t)]
+    # A UNIT OF SEVERAL NEAR MEANINGS (a0.8.5, the meanings brief E): `word|number` takes the sentences and meanings of
+    # every translation of its unit (number, figure); the whole word leaves them all
+    if pack is not None and (u["trans"] or u["exclude"]):
+        um = unit_map(pack, word["key"])
+        if u["trans"]:
+            u = dict(u, members=members_of(um, u["trans"]))
+        if u["exclude"]:
+            u = dict(u, exclude=set().union(*(members_of(um, t) for t in u["exclude"])))
     # THE SENTENCES OF A HIDDEN PAIRING GO WITH IT (the owner, 2026-12-12: "hide only that sentence"): a sentence filed
     # under a row trans_ok hides is never asked; the word's other sentences still are
     hidden_rows = {t["trans"] for t in every_row if not trans_ok(t)}
     own = own_meaning(added, trans, door_gloss, gloss)
     want_trans = u["trans"] or (fold(added["meaning"], gloss) if added and added.get("meaning") else "")
-    meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] == u["trans"]]
+    mine = u.get("members") or ({u["trans"]} if u["trans"] else set())
+    meanings = [t["shown"] for t in trans if not u["trans"] or t["trans"] in mine]
     if added and added.get("meaning"):
         meanings = [added["meaning"]] + [m for m in meanings if m.casefold() != added["meaning"].casefold()]
     if not meanings and word.get("gloss") and not _NOTE.match(word["gloss"]):
@@ -2384,7 +2456,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 continue
             if off and (s["ref"] or "").startswith(off):
                 continue           # a book or a video switched off (a0.8.3, item 8): never asked
-            if u["trans"] and s["trans"] != u["trans"] and not (
+            if u["trans"] and s["trans"] not in mine and not (
                     s["trans"] == "" and st != "new" and direction == "production"):
                 # a part's own sentences; and in review, from the meaning to the word, the
                 # unsorted ones too: the answer is the word, whichever sense the sentence has
