@@ -48,8 +48,9 @@ MODEL_LAYER = 8
 SCORE_CHUNK = 256
 LINK_CHUNK = 64
 # what is scored or linked is written to the corpus every FLUSH_SECONDS at most (and at the end of each step, and when
-# the build ends or is stopped): a commit for every call cost the fa-it build minutes of the disk's syncs
-FLUSH_SECONDS = 5.0
+# the build ends or is stopped): a commit for every call cost the fa-it build minutes of the disk's syncs, and one every
+# five seconds made the build's own connection drop its cache of the corpus each time (fa-en read 67 GB in an hour)
+FLUSH_SECONDS = 120.0
 
 
 def pair_hash(a, b):
