@@ -16,13 +16,24 @@ differ, it says so.
 
 ## Opening the list
 
-- **On a computer.** Press **vocabulary** in the header, beside **⚑ later**,
-  or press the **V** key. The list opens on the right, and the page stays as it
-  was beside it: nothing is darkened, and you can go on reading. A video's
-  header is full in a window narrower than about 1500 pixels, so there the
-  button is in the ⚙ panel instead, under **Interface**; **V** works everywhere.
-- **On a phone.** Open the ⚙ panel, then **Interface**, and press
-  **Vocabulary**. The list comes up from the foot of the screen.
+- **On a computer.** Press **vocabulary** in the header, or press the **V**
+  key. In a book it is beside **⚑ later**. In a video it is beside **⚑ later**
+  in a wide window, and at the end of the title's line in a window narrower
+  than 1760 pixels; where even that line is short (a large zoom in a small
+  window) it is just **≣**, which says *Vocabulary* when you rest the pointer
+  on it. The ⚙ panel has it too, first in its first part (*Levels & reading*
+  in a book, *Watching & reading* in a video). The list opens on the right,
+  and the page stays as it was beside it: nothing is darkened, and you can go
+  on reading.
+- **On a phone and in the app.** Open ⚙, then its first part — *Levels &
+  reading* in a book, *Watching & reading* in a video — and press
+  **Vocabulary**, the first row there. The list comes up from the foot of the
+  screen. It is made from what the page holds, so it opens in a book or a
+  video kept on the device with the computer away.
+
+A video with no vocabulary lines has no list: the panel says so, and says
+what gives it some — **gloss with an LLM** in the header, or **✎ edit** in a
+phrase's cloud, where the vocabulary is one of the fields.
 
 **Esc**, the **✕** at the top of the list, or **V** again closes it; on a phone, so
 does the back gesture. Review later and the contents use the same place on

@@ -305,9 +305,12 @@ class TheLayer(unittest.TestCase):
         self.assertIn("function press(b) { if (b && !b.disabled) b.click(); }", self.CODE)
 
     def test_the_groups_come_in_the_order_of_the_plan(self):
-        spec = self.CODE[self.CODE.index("groups: [levelsGroup()"):]
-        self.assertTrue(spec.startswith("groups: [levelsGroup(), listeningGroup(), lookingGroup(), textGroup(), "
+        # a0.8.5: the levels group is made first, so that the vocabulary list's row goes in first
+        self.assertIn("var levels = levelsGroup();", self.CODE)
+        spec = self.CODE[self.CODE.index("groups: [levels,"):]
+        self.assertTrue(spec.startswith("groups: [levels, listeningGroup(), lookingGroup(), textGroup(), "
                                         "G.std.zoom(), colours, iface]"))
+        self.assertIn("levels.rows.unshift({\n      id: 'vocab', kind: 'action', label: 'Vocabulary',", self.CODE)
 
     def test_the_plans_names_and_sentences_are_said(self):
         text = flat(self.SRC)

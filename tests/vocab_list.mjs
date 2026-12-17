@@ -29,6 +29,10 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     sheet from the foot, a tap on a word takes the sheet down and shows the place,
 //     the back gesture closes it; and nothing sideways at 320.
 //  e) NOTHING WENT WRONG: no page error, no server traceback, config/ as it was.
+//  (a0.8.5) c) also: the video's door drawn in the header at 1024, 1280, 1440 and 1920px, the header no
+//     taller and no longer for it, «move text» drawn as well; d) the gear's row in the first theme (Levels &
+//     reading, Watching & reading), not Interface, and a video on a phone; f) a video with no vocabulary
+//     line says so and what gives it some, on a computer and a phone, and a sound has the door and the list.
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
@@ -344,19 +348,37 @@ await scene('b) every mini book, in every language', async () => {
 /* ====== c) videos ====== */
 await scene('c) a video', async () => {
   const ctx = await ctxOf('desk'), page = await openVideo(ctx, MADE.fa_macro, 'fa-video');
-  // at 1280px the player's header is full: the door is the gear's row (and V), and the header stays one row
-  // (what the header is without the door at all is the measure: the door must add nothing to it)
-  const head = await page.evaluate(() => {
-    const b = document.querySelector('.vocab-btn'), hd = document.querySelector('header');
-    const h = Math.round(hd.getBoundingClientRect().height), next = b.nextSibling, parent = b.parentNode;
-    parent.removeChild(b);
-    const without = Math.round(hd.getBoundingClientRect().height);
-    parent.insertBefore(b, next);
-    return {door: b.getClientRects().length, h, without};
-  });
-  assert(head.door === 0 && head.h === head.without, `at 1280px the header has no room for the door, and is no taller for it (${head.h}px, ${head.without}px without it)`);
+  // THE DOOR AT EVERY WIDTH A COMPUTER LAYOUT IS DRAWN AT (a0.8.5): drawn (what is at its middle is the door),
+  // and the header no taller for it -- what the header is with neither the door nor «move text» is the measure,
+  // since under 1760px both are on the title's line; «move text» is drawn there too, a click away
+  for (const w of [1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({width: w, height: 800});
+    await page.evaluate(() => ParsehPlayer.vocab.fit && ParsehPlayer.vocab.fit());
+    await sleep(150);
+    const head = await page.evaluate(() => {
+      const b = document.querySelector('header .vocab-btn'), rf = document.getElementById('reflow'), hd = document.querySelector('header');
+      const at = e => { const r = e.getBoundingClientRect(); if (!r.width) return false; const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && e.contains(x); };
+      const lines = () => { const ys = []; for (const e of hd.children) { if (!e.getClientRects().length || e.classList.contains('sp')) continue; const r = e.getBoundingClientRect(), c = r.top + r.height / 2; if (!ys.some(y => Math.abs(y - c) < 12)) ys.push(c); } return ys.length; };
+      const h = Math.round(hd.getBoundingClientRect().height), n = lines(), door = at(b), move = at(rf);
+      b.style.display = 'none'; rf.style.display = 'none';
+      const without = Math.round(hd.getBoundingClientRect().height), n0 = lines();
+      b.style.display = ''; rf.style.display = '';
+      return {door, move, h, without, n, n0, word: b.querySelector('.vb-word').getClientRects().length > 0};
+    });
+    assert(head.door && head.word && head.h === head.without && head.n === head.n0,
+           `at ${w}px the door «vocabulary» is drawn in the header, and the header is no taller and no longer for it (${head.h}px and ${head.n} lines, ${head.without}px and ${head.n0} without it)`);
+    assert(head.move, `at ${w}px «move text» is drawn in the header too`);
+  }
+  await page.setViewportSize({width: 1280, height: 800});
+  await sleep(150);
+  // the door opens the list, and so does the gear's row, first in its first theme (Watching & reading)
+  await page.click('header .vocab-btn');
+  await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel');
+  assert(true, 'the header\'s door opens the list at 1280px');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.vocab-wrap').hidden);
   await page.locator('[data-parseh-gear]').first().click();
-  await page.evaluate(() => ParsehGear.mounted().open('interface'));
+  await page.evaluate(() => ParsehGear.mounted().open('watching'));
   const gearRow = page.locator('button.pg-action', {hasText: 'Vocabulary'}).first();
   await gearRow.waitFor({state: 'visible', timeout: 6000});
   await gearRow.click();
@@ -397,8 +419,8 @@ await scene('c) a video', async () => {
   await tool(page, 'Up to here').click();
   await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 3);
   eq(await words(page), ['کتاب ×1', 'دیدن ×2', 'دوست ×1'], 'Up to here, at 2.5 s: the words of the first two captions');
-  // a window wide enough has the door beside «⚑ later», and the header is still one row
-  await page.setViewportSize({width: 1600, height: 800});
+  // a window wide enough for one line has the door beside «⚑ later», and the header is still one line
+  await page.setViewportSize({width: 1920, height: 800});
   await sleep(200);
   const wide = await page.evaluate(() => {
     const b = document.querySelector('.vocab-btn'), r = b.getBoundingClientRect(), hd = document.querySelector('header');
@@ -409,7 +431,7 @@ await scene('c) a video', async () => {
     return {beside: document.querySelector('.later-btn').nextElementSibling === b, shown: r.width > 0 && r.top >= 0, h, without};
   });
   assert(wide.beside && wide.shown && wide.h === wide.without,
-         `at 1600px the door is drawn beside «⚑ later», and the header is no taller for it (${wide.h}px, ${wide.without}px)`);
+         `at 1920px the door is drawn beside «⚑ later», and the header is no taller for it (${wide.h}px, ${wide.without}px)`);
   await page.close();
 
   const ar = await openVideo(ctx, MADE.ar_macro, 'ar-video');
@@ -472,10 +494,15 @@ await scene('c) a video', async () => {
 await scene('d) a phone', async () => {
   const ctx = await ctxOf('phone'), page = await openReader(ctx, FA, 'phone');
   eq(await page.evaluate(() => document.querySelector('.vocab-btn').getClientRects().length), 0, 'the header has no door on a phone');
+  // the gear's row is in its first theme, Levels & reading (a0.8.5), and no longer in Interface
   await page.locator('[data-parseh-gear]').first().tap();
-  await page.evaluate(() => ParsehGear.mounted().open('interface'));
+  eq(await page.evaluate(() => { const g = ParsehGear.mounted(); g.open('interface');
+       return [...document.querySelectorAll('button.pg-action')].filter(b => /^Vocabulary/.test(b.textContent.trim()) && b.getClientRects().length).length; }),
+     0, 'Interface has no «Vocabulary» row');
+  await page.evaluate(() => ParsehGear.mounted().open('levels'));
   const row = page.locator('button.pg-action', {hasText: 'Vocabulary'}).first();
   await row.waitFor({state: 'visible', timeout: 6000});
+  assert(true, 'the row «Vocabulary» is in Levels & reading');
   await row.tap();
   await page.waitForSelector('.vocab-wrap.lp-sheet:not([hidden]) .vocab-panel');
   await page.waitForFunction(() => !/reading/.test(document.querySelector('.vocab-wrap .lp-status').textContent));
@@ -503,6 +530,54 @@ await scene('d) a phone', async () => {
   await page.waitForSelector('.vocab-wrap:not([hidden])');
   const n = await drawn(page);
   assert(n.sideways <= 1 && n.right <= 320 && n.rowHit, `at 320px nothing in the sheet runs sideways (${n.sideways})`);
+  await page.close();
+  // A VIDEO ON A PHONE: the row in Watching & reading, the sheet, a tap on a word takes it down at the place
+  const v = await openVideo(ctx, MADE.fa_macro, 'phone-video');
+  await v.locator('[data-parseh-gear]').first().tap();
+  await v.evaluate(() => ParsehGear.mounted().open('watching'));
+  const vrow = v.locator('button.pg-action', {hasText: 'Vocabulary'}).first();
+  await vrow.waitFor({state: 'visible', timeout: 6000});
+  await vrow.tap();
+  await v.waitForSelector('.vocab-wrap.lp-sheet:not([hidden]) .vocab-panel');
+  await v.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 5);
+  assert(true, 'a video on a phone: the row «Vocabulary» in Watching & reading opens the sheet, five words');
+  await v.locator('.vocab-wrap .vr-go').nth(2).tap();
+  const at = await until(async () => { const a = await v.evaluate(() => [...document.querySelectorAll('.later-flash')].map(e => +e.closest('.seg').dataset.i)); return a.length && a; }, 6000, 'the caption lit');
+  eq([at[0], await isOpen(v)], [1, false], 'a tap on دوست takes the sheet down and lights caption 1');
+  await ctx.close();
+});
+
+/* ====== f) a video with no vocabulary line, and a sound in place of a video ====== */
+await scene('f) a video with no vocabulary line, and a sound', async () => {
+  const NONE = /This video has no vocabulary lines yet/;
+  for (const kind of ['desk', 'phone']) {
+    const ctx = await ctxOf(kind), page = await openVideo(ctx, MADE.fa_bare, 'bare-' + kind);
+    await page.evaluate(() => ParsehPlayer.vocab.panel().open());
+    await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel');
+    await until(() => page.evaluate(() => { const n = document.querySelector('.vocab-wrap .vocab-none'); return n && !n.hidden && n.textContent; }), 6000, 'the words');
+    const said = await page.evaluate(() => {
+      const vis = e => !!e && e.getClientRects().length > 0;
+      const n = document.querySelector('.vocab-wrap .vocab-none');
+      const r = n.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 10));
+      return {text: n.textContent, drawn: !!x && n.contains(x), rows: document.querySelectorAll('.vocab-wrap .vr').length,
+              tools: ['.vocab-scope', '.vocab-order', '.vocab-find', '.lp-tools .lp-row'].filter(s => vis(document.querySelector('.vocab-wrap ' + s))),
+              status: document.querySelector('.vocab-wrap .lp-status').textContent};
+    });
+    assert(NONE.test(said.text) && /gloss with an LLM/.test(said.text) && /✎ edit/.test(said.text) && said.drawn,
+           `${kind}: a video with no vocabulary line says so, and what gives it some: «${said.text}»`);
+    eq([said.rows, said.tools, said.status], [0, [], ''], `${kind}: and no empty list, no tools with nothing to work on`);
+    if (kind === 'phone') assert(/made on the computer/.test(said.text), 'on a phone it says the glosses are made on the computer');
+    await shot(page, 'f-none-' + kind);
+    await ctx.close();
+  }
+  // a video with lines, «Up to here» before the first: says that, not that the video has none
+  const ctx = await ctxOf('desk'), page = await openVideo(ctx, MADE.fa_sound, 'sound');
+  eq(await page.evaluate(() => ParsehPlayer.kind()), 'film', 'the sound is played as a film of one\'s own is');
+  const b = await page.evaluate(() => { const e = document.querySelector('header .vocab-btn'), r = e.getBoundingClientRect(); const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && e.contains(x); });
+  assert(b, 'a sound in place of a video has the door in its header at 1280px');
+  await page.click('header .vocab-btn');
+  await page.waitForFunction(() => document.querySelectorAll('.vocab-wrap .vr').length === 5);
+  assert(true, 'and its list: five words');
   await ctx.close();
 });
 } catch (e) { failure = e; }

@@ -19,9 +19,10 @@ neighbouring lines**, on a video that is already on the shelf.
 ## Turning it on
 
 Three ways, all the same act: the **M** key; **Move text between lines**, in the ⚙
-panel's *Watching & reading*; and, in a window 1480 pixels wide or more, a **move
-text** button in the bar beside **the timings** (a narrower window has no room to spare
-in its bar). A **dock** opens at the foot of the page. None of them is on a phone,
+panel's *Watching & reading*; and a **move text** button in the bar — beside **the
+timings** in a wide window, at the end of the title's line in a window narrower than
+1760 pixels (put away only where that line has no room left, at a large zoom in a
+small window). A **dock** opens at the foot of the page. None of them is on a phone,
 which writes nothing.
 
 While it is on:

@@ -176,10 +176,11 @@ watching; the rest is in the **⚙ page** panel, at the right end
 | **ش** | back to the hub |
 | **▤** | the channel's page: all its videos |
 | **⤓** | download the video as one zip another Parseh can install — its tooltip gives the size when the zip carries a film ([Taking videos away](downloads-and-backups.md)) |
-| the title | the title in the video's language, then in Latin letters, and the channel — in the accent when it opens the channel on YouTube. In a window narrower than 1760 pixels the title and the channel are a line of their own under the buttons |
+| the title | the title in the video's language, then in Latin letters, and the channel — in the accent when it opens the channel on YouTube. In a window narrower than 1760 pixels the title and the channel are a line of their own under the buttons, with **vocabulary** and **move text** at its end |
+| **vocabulary** | every word of the video's vocabulary lines, once, with its meaning ([The vocabulary as a list](../books/vocabulary.md)); beside **⚑** in a wide window, at the end of the title's line in a narrower one, just **≣** where that line is short; also the **V** key and the ⚙ panel's first row. On a phone and in the app: ⚙ → *Watching & reading* → **Vocabulary** |
 | **video info** | the title, the channel, the level and the blurb, edited ([Video info](video-info-and-drafts.md)) |
 | **the timings** | moves where each caption starts, opening at the caption you are on ([The timings](the-timings.md)) |
-| **move text** | moves words from one line to the line before or after it, so that lines end where sentences do ([Moving text between lines](moving-text.md)); drawn in a window 1480 pixels wide or more — below that it is the ⚙ panel's row and the **M** key; not on a phone |
+| **move text** | moves words from one line to the line before or after it, so that lines end where sentences do ([Moving text between lines](moving-text.md)); at the end of the title's line in a window narrower than 1760 pixels, put away only where that line has no room for it (a large zoom in a small window); also the ⚙ panel's row and the **M** key; not on a phone |
 | **gloss with an LLM** | a panel that copies a prompt for a run of captions you pick, and fills in the answer where nobody has glossed ([Glossing captions with an LLM](glossing-with-an-llm.md)) |
 | `0:14 / 0:40` | where the video is, and how long it is |
 | **keep in view** | keeps the spoken line in view (on until you turn it off) |

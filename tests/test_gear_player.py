@@ -125,7 +125,11 @@ class ThePageItselfTests(unittest.TestCase):
         self.assertIn("html.pg-player header #flow{display:none}", self.css)
         self.assertLess(self.html.index('id="below"'), self.html.index('id="flow"'), "next to «gloss below»")
         self.assertIn('id="reflow"', self.html)
-        self.assertIn("@media (max-width:1479px){\n  header #reflow{display:none}", self.css)
+        # a0.8.5: under 1760px it is at the end of the title's line, after the Vocabulary door, and put away only
+        # where player.js (vocabFit) measures that line too short for it
+        self.assertIn("html:not([data-mode=mobile]) header #reflow{order:90", self.css)
+        self.assertIn("html:not([data-mode=mobile]) header.vd-norf #reflow{display:none}", self.css)
+        self.assertNotIn("header #reflow{display:none}", self.css)
 
     def test_the_bar_under_the_video_has_a_handle_and_says_what_it_does(self):
         self.assertIn('id="grip" title="drag to make the video bigger or smaller — double-click for its usual size"', self.html)
