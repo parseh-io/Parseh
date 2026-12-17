@@ -210,7 +210,7 @@ try {
   eq(await p.locator('[data-sync-delete] [data-box="here"]').isDisabled(), true, 'which cannot be done here');
   has(await p.locator('[data-sync-delete] [data-box-note="here"]').textContent(), 'Not possible here: ', 'and the box says why, in words');
   // UX review 16: each explanation is under its own button, and the keyboard starts on Cancel, never on a deletion
-  has(await p.locator('[data-sync-delete] [data-box-note="everywhere"]').textContent(), 'It goes to the trash here and on the other devices at the next sync.', 'what “every device” does is said with it');
+  has(await p.locator('[data-sync-delete] [data-box-note="everywhere"]').textContent(), 'It goes to the trash here. On the other devices it is deleted at the next sync, and kept there for a day.', 'what “every device” does is said with it');
   for (const v of ['everywhere', 'here']) {
     const b = await p.locator(`[data-sync-delete] [data-box="${v}"]`).boundingBox();
     const n = await p.locator(`[data-sync-delete] [data-box-note="${v}"]`).boundingBox();
