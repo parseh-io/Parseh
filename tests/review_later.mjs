@@ -693,10 +693,11 @@ await scene('d) a phone: the held finger, the door, the list as a sheet, the fir
 
 /* ====== e) the video, with a mouse and with a finger ====== */
 // the bar's buttons are one row; below 1760px the title and the channel are a line of their own under them (a0.8.3
-// phase 2, bec2500f, accepted by the owner as V2), measured as tests/player_lines.mjs measures it
+// phase 2, bec2500f, accepted by the owner as V2), measured as tests/player_lines.mjs measures it; from a0.8.5 the
+// Vocabulary door and «move text» are on the title's line there too (youtube/lib/style.css)
 const barOneRow = () => {
   const h = document.querySelector('header');
-  const tops = [...h.children].filter(e => e.getClientRects().length && !e.matches('.ttl, .kp-off, .kp-again, .kp-wait'))
+  const tops = [...h.children].filter(e => e.getClientRects().length && !e.matches('.ttl, .kp-off, .kp-again, .kp-wait') && !(innerWidth < 1760 && e.matches('.vocab-btn, #reflow')))
     .map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
   return Math.max(...tops) - Math.min(...tops) < 12 && h.getBoundingClientRect().height < 100;
 };

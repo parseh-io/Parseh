@@ -599,7 +599,7 @@ const wordOf = (i, k) => {
   // the bar's buttons are one row; the title has a line of its own under them below 1760px (a0.8.3 review: the bar
   // left it under 300px here)
   assert(await page.evaluate(() => {
-    const tops = [...document.querySelector('header').children].filter(e => e.getClientRects().length && !e.matches('.ttl, .kp-off, .kp-again, .kp-wait'))
+    const tops = [...document.querySelector('header').children].filter(e => e.getClientRects().length && !e.matches('.ttl, .kp-off, .kp-again, .kp-wait') && !(innerWidth < 1760 && e.matches('.vocab-btn, #reflow')))
       .map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2));
     return Math.max(...tops) - Math.min(...tops) < 12 && document.querySelector('header').getBoundingClientRect().height < 100;
   }), 'and the bar\'s buttons are one row, the title a line of its own under them');
