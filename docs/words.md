@@ -1643,6 +1643,61 @@ carries what it gave.
   `meta check` gains `"pivots_out"` (the same count, 0 without the model). What the pair page says about it is
   the door lane's (E).
 
+### The builder's side as built (B, C, D; rules 5)
+
+`lib/wordmodel.py` holds what the builder does with the model's answers (the store, the threshold, the bands, the
+spans), `lib/wordpack.py` where it does it. Every number is one named constant in `lib/wordmodel.py`.
+
+- **Rules 5.** `PACK_RULES` is 5 for all of a0.8.5's builder (raised once, here). What 5 covers of this brief: with the
+  model, pivoted pairs checked (B), faithful pairs drawn first (C), words aligned by the model (D). A pack built
+  without the model is, table for table, what rules 4 built (`tests/test_words_sentence_model.py` `SameAsBefore`
+  builds both on the same fixtures, the a0.8.4 tag's `lib/` in a process of its own); only meta `rules`, `model` and
+  check's `pivots_out` are new. A pack of rules 4 says "it was built before Parseh's a0.8.5 rules for sentences and
+  meanings" and is called behind. The lanes built after this one (meanings, pictures, transliteration) add what 5
+  covers of theirs in their own sections.
+- **When.** `_Builder.model_open` at the start of `run` (after the outside collections are merged): `wordmodel.resolve`
+  answers the seam's three questions; no model, the build is rules 4's and meta `model` says why. The worker ends
+  with the build (`build`'s `finally`, `model_close`); a scorer the caller gave is the caller's to close.
+- **The progress bar.** With the model the build's bar has two more stretches: the pair's translations and its
+  pivoted pairs scored (the first 12 %), the pairs the words can draw scored (43–62 %); each says itself in the
+  build's line ("the sentence model: checking 6,973 pivoted pairs"). Stop works inside them; what was scored is kept.
+- **B, `pivot_check`.** The threshold (`model_edges_from`): a sample of `THRESHOLD_SAMPLE` (4,000) of the pair's
+  direct pairs, every k-th by id, of the lengths the pack takes; for a pair without English with fewer than
+  `THRESHOLD_MIN_DIRECT` (1,000) direct pairs, half that sample from each of its English legs (xx-en, en-yy), scored
+  and kept in the legs' own corpora; fewer than `THRESHOLD_MIN_SCORED` (50) scores: no threshold, nothing left out,
+  every pair in the middle band. The threshold is the `PIVOT_PERCENTILE` (10th) by nearest rank. Then every pivoted
+  pair of the lengths the pack takes is scored (the outside collections' pivoted pairs too), and those under the
+  threshold are deleted from the build's own copy of `pivot` and `ptok` (temporary tables, as `merge_outside` makes
+  them; the corpus file is not changed): they give no card, no meaning, no alignment (`align_pass`'s training,
+  `bridge_pass`'s middle sentences) and no compound's find. A direct pair is never left out.
+- **C, `rank_pass` and `choose`.** With the model `scan` weighs a word's pool without the group (`GROUP_STEP`), so that
+  a later group's pair is not pushed out before its score is known; after `scan` and `multis`, every pair in a pool
+  is scored and given its band (`band_for`: `BAND_PERCENTILES` 10th and 50th of the same direct sample as edges,
+  0 the most faithful; a pair with fewer than `SHORT_WORDS` (4) words on either side, or with no score, in the middle
+  band), and every pool is ordered again by band (`BAND_STEP`, 400), then group, then its score. `tatoeba()` and
+  `pivoted()` carry `band` on each sentence; `choose` sorts by source, band, group, score and takes its groups by
+  (band, group). A sentence with no score (a dictionary's example, a chunk, a sentence nobody translated) is in the
+  middle band. Without the model every band is 0 and the order is rules 4's. The places a sentence is ranked or
+  picked, all treated alike: the pool (`scan`, `push`), the training sample of the statistical aligner
+  (`align_pass`'s `TRAIN_PER_WORD` best of the pool), `tatoeba()` and `pivoted()`/`pivoted_compound()` (the scores
+  `choose` reads), `choose` (its groups); the card's sentence is the first `choose` keeps. Nothing is ranked at a
+  fetch: a corpus row keeps its group, and no score is written into `pair`, `xpair` or `pivot`.
+- **D, `align_sentence`.** With the model and the sentence as written (`src`, passed by every caller), the request is
+  made from the builder's own tokens: `src_groups` finds each word of `sent_toks` in the text (its joins one group;
+  a compound of `cpd_finds` the spans of all its pieces, as `align_keys` makes it one key), the translation's
+  `GlossIndex.tokens` likewise; a side whose words cannot be found for at least half its tokens is left to the
+  statistical aligner. The model's links replace the statistical ones (the owner's default 6), so a pair without
+  English is aligned directly; the statistical aligner is still trained and answers for every pair the model did not
+  align. A word's sentences are asked in one call (`model_prefetch` in `per_word`, the kept sentences again in
+  `compounds_pass`), the rest one by one; links are kept in `mlink` and in the build's `link_cache`. The guards of
+  a0.8.4 (E1–E3, no meaning a function word unless named) read the model's links as they read the others.
+- **What a lane building on this can call.** `self.scoring` (None without the model); `self.align_sentence(toks, dst,
+  en, finds, joined, src=...)` / `self.links_of(..., src=...)` for links whichever aligner gives them;
+  `self.model_links(toks, dst, finds, joined, src)` for the model's alone (None where it cannot); `self.model_band`
+  {pair id: band} and `self.pair_band(pid)`, `self.pivot_score` {pivot id: score}, `self.threshold`,
+  `self.model_edges`; `self.scoring.score(corpus path, [(a, b)])` -> {`wordmodel.pair_hash(a, b)`: score} for any
+  other pairs (kept in that corpus).
+
 ## Units and keys
 
 The unit of a word is its folded headword: `cane`. After a split by translation it is the headword, a bar

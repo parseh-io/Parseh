@@ -69,7 +69,13 @@ PACK_FORMAT = 3
 # asked as pieces; the pack measures itself (meta `check`, and `bridge` for a pair without English).  Nothing is
 # taken away: a pack of rules 3 is read as it is (no `compound` table: its pieces are words of their own), and called
 # behind.
-PACK_RULES = 4
+# 5 (a0.8.5, the one raise of a0.8.5; docs/words.md "The sentence model" and the sections of the lanes built after it):
+# where the optional sentence model is installed, a pivoted pair less faithful than the pair's own translations is left
+# out, a more faithful translation is drawn first across every collection, and words are aligned by the model (meta
+# `model`, check `pivots_out`); a pack built without the model is built as rules 4 built it.  The lanes built on it in
+# a0.8.5 (meanings, pictures, transliteration) build under 5 too and say there what it covers of theirs.  Nothing is
+# taken away: a pack of rules 4 is read as it is, and called behind.
+PACK_RULES = 5
 # WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
 # (wordjobs.pack_state's "why").  Joined when it lacks more than one.
 RULES_LACKED = {
@@ -78,6 +84,7 @@ RULES_LACKED = {
     3: "before Parseh gave back the meanings that only the sentences show and read more of the words in the "
        "transliteration line",
     4: "before Parseh took each meaning from its sentence and read compound verbs as one word",
+    5: "before Parseh's a0.8.5 rules for sentences and meanings",
 }
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
@@ -109,6 +116,12 @@ GROUP_STEP = 100.0
 # before a removal"): `choose` takes it only while the word has fewer than three sentences, so a word the rule
 # would leave with fewer than three, or with none, keeps it.  In a word's pool it scores this much more.
 LOW_STEP = 10 * GROUP_STEP
+# C (a0.8.5, the sentence model): WITH THE MODEL, FAITHFULNESS COMES FIRST, ACROSS EVERY COLLECTION.  A pair's band
+# (lib/wordmodel.py band_of: 0 the most faithful, 1 the middle, 2 the least) counts this much in a word's pool, more
+# than any group (groups 0 to 3), less than LOW_STEP: a higher band of Global Voices or Mizan is drawn before a lower
+# band of Tatoeba, the group decides inside a band, and a sentence a rule ranked last stays last.  Without the model
+# every pair is band 0 and the groups rank as before.
+BAND_STEP = 4 * GROUP_STEP
 # fixes.md 20 gv-cut: a Global Voices pair one of whose sides ends in a colon or a comma (a lead-in to a quotation
 # the import dropped, or Chinese cut at a comma) is ranked last (merge_outside, mend_outside)
 RULE_GV_CUT = True
@@ -988,6 +1001,7 @@ _GENERIC_LEXNAMES = frozenset(("noun.Tops", "adj.all", "adj.pert", "adv.all", "a
 
 class _Builder:
     blocked = frozenset()                  # fixes.md 29: set in run(); empty for a builder a test drives directly
+    scoring, model_meta, pivots_out = None, None, 0     # a0.8.5: no sentence model for a builder made without __init__
 
     def __init__(self, code, gloss, say, progress, cancel):
         import corpus                                         # noqa: E402
@@ -1037,6 +1051,13 @@ class _Builder:
         self.cpd_seen = set()
         self.bridge, self.gx_en, self.en_by_src, self.en_by_dst = None, None, {}, {}
         self.bridge_meta, self.missing, self.bridged, self.bridged_sentences = {}, None, False, 0
+        # a0.8.5, THE SENTENCE MODEL (lib/wordmodel.py, docs/words.md "The sentence model"): `sm_choice` is build's
+        # `sentence_model` (False here: a builder a test drives directly is built without it); `scoring` the model's
+        # scores and links with their stores, None without the model; a pair's band by its id (C), a pivoted pair's
+        # score by its id (B), the bands' edges and the threshold; links asked ahead for a word's sentences (D)
+        self.sm_choice, self.scoring, self.model_meta = False, None, None
+        self.model_band, self.pivot_score, self.model_edges, self.threshold = {}, {}, None, None
+        self.pivots_out, self.model_aligned, self.link_cache = 0, 0, {}
 
     def lost(self, key, step, n=1):
         """A sentence of `key`'s turned away by `step` (one of STEPS): counted for a measurement only."""
@@ -1182,8 +1203,15 @@ class _Builder:
                 except ValueError:
                     pass
         self.has.update(numbers=self.numbers, pivots=self.pivots, solo=self.solo)
-        step = [self.meter.share(a, b) for a, b in
-                ((0.0, 0.12), (0.12, 0.22), (0.22, 0.5), (0.5, 0.56), (0.56, 0.97))]
+        self.model_open()
+        if self.scoring is None:
+            step = [self.meter.share(a, b) for a, b in
+                    ((0.0, 0.12), (0.12, 0.22), (0.22, 0.5), (0.5, 0.56), (0.56, 0.97))]
+        else:
+            # the model's two steps, scoring the pivoted pairs (B) and the pairs the words draw (C), are the long part
+            step = [self.meter.share(a, b) for a, b in
+                    ((0.12, 0.18), (0.18, 0.24), (0.24, 0.4), (0.4, 0.43), (0.62, 0.97), (0.0, 0.12), (0.43, 0.62))]
+            self.pivot_check(step[5])
 
         self.say("  the gloss side of %s pairs" % cmeta.get("pairs", "?"))
         self.gloss_pass(step[0])
@@ -1196,6 +1224,8 @@ class _Builder:
         if self.dict and L.spaced:
             self.say("  words of several words (%.0fs)" % (time.time() - t0))
             self.multis(step[3])
+        if self.scoring is not None:
+            self.rank_pass(step[6])
         self.load_helps()
         self.cpd_build()
         free = _available_mb()
@@ -1227,6 +1257,7 @@ class _Builder:
                 os.unlink(part)
             raise
         finally:
+            self.model_close()
             self.c.close()
             if self.tables is not None and self.tables is not self.dict:
                 self.tables.close()
@@ -2682,6 +2713,9 @@ class _Builder:
 
         short_n, max_n = self.lens["short"], self.lens["max"]
         xgrp, xlow = self.xgrp, self.xlow
+        # C (a0.8.5): with the sentence model a pool is weighed without the group, so that a later group's more
+        # faithful pair is not pushed out before its score is known; rank_pass puts the band and the group in
+        ranked_later = self.scoring is not None
 
         def done(pid, first, bag):
             n = len(bag)
@@ -2726,7 +2760,7 @@ class _Builder:
                 for k, f in mine.items():
                     others = [frank.get(x, 1 << 20) for x in bag if fkey.get(x) != k]
                     s = self.score(others, n) + cost + (0.0 if frank.get(f) == rarest else RAREST_FIRST)
-                    if xgrp:
+                    if xgrp and not ranked_later:
                         s += GROUP_STEP * xgrp.get(pid, 0)
                     if pid in xlow or (RULE_LEVEL1_LENGTH and band == 1 and n > LEVEL1_MAX_WORDS):
                         s += LOW_STEP
@@ -3120,7 +3154,7 @@ class _Builder:
             linked = None
             if dst and not self.cpd_named(ek):
                 if links is None:
-                    links = self.links_of(toks, dst, self.english_of(s), finds) or ()
+                    links = self.links_of(toks, dst, self.english_of(s), finds, src=s.get("src")) or ()
                 linked = links[1].get(ek) if links else None
             if not self.cpd_carried(ek, dst, together, linked):
                 return None
@@ -3154,7 +3188,7 @@ class _Builder:
             linked = None
             if dst and not self.cpd_named(ek):
                 if links is None:
-                    links = self.links_of(toks, dst, self.english_of(s), finds) or ()
+                    links = self.links_of(toks, dst, self.english_of(s), finds, src=s.get("src")) or ()
                 linked = links[1].get(ek) if links else None
             if not self.cpd_carried(ek, dst, ix[-1] - ix[0] == len(ix) - 1, linked):
                 return None
@@ -3174,7 +3208,7 @@ class _Builder:
             linked = None
             if dst and not self.cpd_named(ek):
                 if links is None:
-                    links = self.links_of(toks, dst, en, finds) or ()
+                    links = self.links_of(toks, dst, en, finds, src=src) or ()
                 linked = links[1].get(ek) if links else None
             if not self.cpd_carried(ek, dst, together, linked):
                 continue
@@ -3931,11 +3965,16 @@ class _Builder:
             return self.en_by_src.get(int(m.group(1))) or self.en_by_dst.get(int(m.group(2)))
         return None
 
-    def align_sentence(self, toks, dst, en=None, finds=None, joined=True):
+    def align_sentence(self, toks, dst, en=None, finds=None, joined=True, src=None):
         """One sentence pair aligned (B): (keys, dt, links), keys the sentence's keys (align_keys; with `joined`
-        False each word its own), dt the translation's [(surface, key)], links {(i, j)}.  Through English where
-        there is an English sentence between them and the pair is bridged, else by the pair's own model; None where
-        neither can."""
+        False each word its own), dt the translation's [(surface, key)], links {(i, j)}.  By the sentence model
+        where it is used and `src` (the sentence as written) is given (D, a0.8.5: its links replace the statistical
+        ones, a pair without English aligned directly); else through English where there is an English sentence
+        between them and the pair is bridged, else by the pair's own model; None where none can."""
+        if self.scoring is not None and src:
+            got = self.model_links(toks, dst, finds, joined, src)
+            if got is not None:
+                return got
         if self.model is None and self.bridge is None:
             return None
         keys = self.align_keys(toks, finds) if joined else [self.form_key.get(t, t) for t in toks]
@@ -3951,9 +3990,9 @@ class _Builder:
             return None
         return keys, dt, self.model.align(keys, ts)
 
-    def links_of(self, toks, dst, en=None, finds=None):
+    def links_of(self, toks, dst, en=None, finds=None, src=None):
         """(the alignment, {key: the translation's keys linked to it}) of a sentence, or None."""
-        got = self.align_sentence(toks, dst, en, finds)
+        got = self.align_sentence(toks, dst, en, finds, src=src)
         if got is None:
             return None
         keys, dt, links = got
@@ -4242,6 +4281,288 @@ class _Builder:
                     second.setdefault(e, set()).update(to)
         return first, second
 
+    # ---- a0.8.5: THE SENTENCE MODEL (lib/wordmodel.py; docs/words.md "The sentence model") ----
+
+    def model_open(self):
+        """The model for this build, through the seam (wordmodel.resolve): `scoring` set where it is used, and meta
+        `model` begun either way."""
+        import wordmodel                                      # noqa: E402
+        self.wm = wordmodel
+        sm, why = wordmodel.resolve(self.sm_choice, self.L.key, self.G.code)
+        self.sm_owned = sm is not None and (self.sm_choice is None or self.sm_choice is True)
+        if sm is None:
+            self.model_meta = {"used": False, "why": why}
+            self.scoring = None
+            return
+        self.scoring = wordmodel.Scoring(sm, self.check, release=self.c.commit)
+        self.model_meta = {"used": True, "pin": self.scoring.pin, "percentile": wordmodel.PIVOT_PERCENTILE,
+                           "short_words": wordmodel.SHORT_WORDS, "layer": wordmodel.MODEL_LAYER,
+                           "threshold": None, "threshold_from": None, "direct_scored": 0, "pivots_scored": 0,
+                           "pivots_out": 0, "bands": None, "aligned": 0, "seconds": {}}
+
+    def model_meta_final(self):
+        """meta `model` as docs/words.md writes it, at the end of a build that used the model."""
+        mm = dict(self.model_meta or {})
+        sc = self.scoring
+        if sc is None:
+            return mm
+        mm["aligned"] = self.model_aligned
+        mm["asked"] = {"scores": sc.asked, "scores_kept": sc.reused, "links": sc.links_asked,
+                       "links_kept": sc.links_reused}
+        return mm
+
+    def model_close(self):
+        """The worker ends with the build (one this build opened; a scorer the caller gave is the caller's)."""
+        sc = getattr(self, "scoring", None)
+        if sc is None:
+            return
+        sc.close()
+        if getattr(self, "sm_owned", False):
+            try:
+                sc.scorer.close()
+            except Exception:
+                pass
+        self.sm_owned = False
+
+    def _sample_pairs(self, c, n, table="pair"):
+        """At most n (src, dst) of a corpus's `table`, spread evenly over it by id, of the lengths the pack takes."""
+        total = c.execute("SELECT COUNT(*) FROM %s" % table).fetchone()[0] or 0
+        if not total:
+            return []
+        k = max(1, total // max(1, n * 2))
+        out = []
+        short, mx = self.lens["short"], self.lens["max"]
+        for src, dst in c.execute("SELECT src, dst FROM %s WHERE id %% ? = 0 ORDER BY id" % table, (k,)):
+            if short <= len(self.words_of(src)) <= mx and dst:
+                out.append((src, dst))
+                if len(out) >= n:
+                    break
+        return out
+
+    def model_edges_from(self, at):
+        """B's threshold and C's bands, from the pair's directly translated pairs (a sample of THRESHOLD_SAMPLE), or,
+        for a thin pair without English, from its two English legs' (a sample of each, scored in their own corpora)."""
+        wm, mm = self.wm, self.model_meta
+        cpath = self.corpus.path_for(self.L.key, self.G.code)
+        n_direct = self.c.execute("SELECT COUNT(*) FROM pair").fetchone()[0] or 0
+        scores, source = [], "direct"
+        if n_direct < wm.THRESHOLD_MIN_DIRECT and self.through_english():
+            legs = [p for p in bridge_pieces(self.L.key, self.G.code)
+                    if p["piece"] == "sentences" and os.path.isfile(p["path"])]
+            if len(legs) == 2:
+                source = "english"
+                for k, p in enumerate(legs):
+                    c = _ro(p["path"])
+                    try:
+                        pairs = self._sample_pairs(c, wm.THRESHOLD_SAMPLE // 2)
+                    finally:
+                        c.close()
+                    got = self.scoring.score(p["path"], pairs,
+                                             at=lambda f, k=k: at(0.5 * (k + f) * 0.3))
+                    scores += [got[wm.pair_hash(a, b)] for a, b in pairs]
+        if source == "direct":
+            pairs = self._sample_pairs(self.c, wm.THRESHOLD_SAMPLE)
+            got = self.scoring.score(cpath, pairs, at=lambda f: at(f * 0.3))
+            scores = [got[wm.pair_hash(a, b)] for a, b in pairs]
+        mm["direct_scored"], mm["threshold_from"] = len(scores), source
+        if len(scores) < wm.THRESHOLD_MIN_SCORED:
+            # too few to say what this pair's translations score: nothing is left out, and every pair is in the middle
+            self.threshold, self.model_edges = None, None
+            mm["threshold_from"] = None
+            return
+        self.threshold = wm.percentile(scores, wm.PIVOT_PERCENTILE)
+        self.model_edges = tuple(wm.percentile(scores, p) for p in wm.BAND_PERCENTILES)
+        mm["threshold"], mm["bands"] = self.threshold, list(self.model_edges)
+
+    def pivot_check(self, at):
+        """B: every pivoted pair a rule would let into the pack (its length the pack's) scored, and those under the
+        threshold left out of this build: out of the build's own copy of `pivot` and `ptok`, so that they give no card,
+        no meaning, no alignment and no compound's find (the corpus file is not changed)."""
+        wm, mm = self.wm, self.model_meta
+        t0 = time.time()
+        self.lengths()
+        self.say("  the sentence model: what the pair's translations score")
+        self.model_edges_from(at)
+        if not self.pivots:
+            mm["seconds"]["score"] = round(time.time() - t0)
+            return
+        short, mx = self.lens["short"], self.lens["max"]
+        rows = [(pid, src, dst) for pid, src, dst in self.c.execute("SELECT id, src, dst FROM pivot ORDER BY id")
+                if short <= len(self.words_of(src)) <= mx]
+        self.say("  the sentence model: checking %d pivoted pairs" % len(rows))
+        cpath = self.corpus.path_for(self.L.key, self.G.code)
+        got = self.scoring.score(cpath, [(s, d) for _p, s, d in rows], at=lambda f: at(0.3 + 0.7 * f))
+        self.pivot_score = {pid: got[wm.pair_hash(s, d)] for pid, s, d in rows}
+        mm["pivots_scored"] = len(rows)
+        out = sorted(pid for pid, sc in self.pivot_score.items()
+                     if self.threshold is not None and sc < self.threshold)
+        self.pivots_out = mm["pivots_out"] = len(out)
+        if out:
+            c = self.c
+            if not self.x_piv:
+                # the build's own copy, which SQLite reads before the file's (as merge_outside makes one)
+                c.execute("CREATE TEMP TABLE pivot AS SELECT * FROM main.pivot")
+                c.execute("CREATE UNIQUE INDEX temp.pivot_id ON pivot(id)")
+                c.execute("CREATE TEMP TABLE ptok AS SELECT word, pivot_id FROM main.ptok ORDER BY rowid")
+                c.execute("CREATE INDEX temp.ptok_ix ON ptok(word)")
+                self.x_piv_copy = True
+            for i in range(0, len(out), 500):
+                part = out[i:i + 500]
+                q = ",".join("?" * len(part))
+                c.execute("DELETE FROM temp.pivot WHERE id IN (%s)" % q, part)
+                c.execute("DELETE FROM temp.ptok WHERE pivot_id IN (%s)" % q, part)
+        mm["seconds"]["score"] = round(time.time() - t0)
+        self.say("  the sentence model: %d of %d pivoted pairs left out (under %s)" % (
+            len(out), len(rows), self.threshold))
+
+    def band_for(self, src, dst, score):
+        """C: the band of a pair (wordmodel.band_of): a short pair (SHORT_WORDS on either side) in the middle."""
+        wm = self.wm
+        short = (len(self.words_of(src)) < wm.SHORT_WORDS or len(self.gx.tokens(dst)) < wm.SHORT_WORDS)
+        return wm.band_of(score, self.model_edges, short)
+
+    def rank_pass(self, at):
+        """C: the pairs in the words' pools scored (the pairs this build can draw: nothing beyond a pool is scored),
+        each given its band, and every pool ordered again with the band first, the group inside it
+        (BAND_STEP, GROUP_STEP): one ranking over every collection, made here at the build."""
+        wm, mm = self.wm, self.model_meta
+        t0 = time.time()
+        pids = sorted({item[1] for w in self.words.values() for item in w.pool})
+        texts = {}
+        for i in range(0, len(pids), 900):
+            part = pids[i:i + 900]
+            texts.update((pid, (src, dst)) for pid, src, dst in self.c.execute(
+                "SELECT id, src, dst FROM pair WHERE id IN (%s)" % ",".join("?" * len(part)), part))
+        self.say("  the sentence model: scoring the %d pairs the words can draw" % len(texts))
+        cpath = self.corpus.path_for(self.L.key, self.G.code)
+        got = self.scoring.score(cpath, list(texts.values()), at=at)
+        self.model_band = {pid: self.band_for(src, dst, got.get(wm.pair_hash(src, dst)))
+                           for pid, (src, dst) in texts.items()}
+        mm["pairs_scored"] = len(texts)
+        mm["bands_count"] = [sum(1 for b in self.model_band.values() if b == k) for k in (0, 1, 2)]
+        xgrp, band = self.xgrp, self.model_band
+        for w in self.words.values():
+            if not w.pool:
+                continue
+            # the pool was weighed without the group (scan): the band, then the group, go in now
+            w.pool = [(negs - BAND_STEP * band.get(pid, wm.BAND_MIDDLE) - GROUP_STEP * xgrp.get(pid, 0),
+                       pid, first, n, dup, form, hard) for negs, pid, first, n, dup, form, hard in w.pool]
+            heapq.heapify(w.pool)
+        mm["seconds"]["rank"] = round(time.time() - t0)
+
+    def pair_band(self, pid):
+        """A direct pair's band (C): 0 without the model, as every pair was."""
+        if self.scoring is None:
+            return 0
+        return self.model_band.get(pid, self.wm.BAND_MIDDLE)
+
+    def pivot_band(self, pid, src, dst):
+        if self.scoring is None:
+            return 0
+        sc = self.pivot_score.get(pid)
+        return self.band_for(src, dst, sc)
+
+    def src_groups(self, src, toks, finds, joined=True):
+        """D: the character spans of each key align_keys gives the sentence (each word's own; a compound found in it
+        the spans of all its pieces), or None where the words cannot be found in the text as the builder read them."""
+        wm = self.wm
+        if self.L.spaced:
+            lk, L = self.lookup, self.L
+            bares = [b for b in (lk._bare(t, L) for t in L.split_words(src)) if b and self.fold(b)]
+            sp = wm.spans_of(src, bares)
+            rev = self._apart_rev
+            fs = [self.fold(b) for b in bares]
+            groups, i = [], 0
+            while i < len(fs):
+                j = rev.get(fs[i] + " " + fs[i + 1]) if rev and i + 1 < len(fs) else None
+                if j:
+                    groups.append([x for x in (sp[i], sp[i + 1]) if x])
+                    i += 2
+                else:
+                    groups.append([sp[i]] if sp[i] else [])
+                    i += 1
+        else:
+            sp = wm.spans_of(src, list(toks))
+            groups = [[x] if x else [] for x in sp]
+        if len(groups) != len(toks):
+            return None
+        if not joined or not finds:
+            return groups
+        head = {idx[0]: idx for _ek, idx in finds}
+        inner = {i for _ek, idx in finds for i in idx[1:]}
+        out = []
+        for i, g in enumerate(groups):
+            if i in inner:
+                continue
+            out.append([x for k in head[i] for x in groups[k]] if i in head else g)
+        return out
+
+    def model_request(self, toks, dst, finds, joined, src):
+        """(item, keys, dt) of the seam's links request for a sentence pair, or None where it cannot be made."""
+        if self.scoring is None or not src or not dst:
+            return None
+        if finds is None:
+            finds = self.cpd_finds(toks)
+        keys = self.align_keys(toks, finds) if joined else [self.form_key.get(t, t) for t in toks]
+        dt = self.gx.tokens(dst)
+        if not keys or not dt:
+            return None
+        a_spans = self.src_groups(src, toks, finds, joined)
+        if a_spans is None or len(a_spans) != len(keys) or sum(1 for g in a_spans if g) * 2 < len(keys):
+            return None
+        b_spans = [[x] if x else [] for x in self.wm.spans_of(dst, [s for s, _k in dt])]
+        if sum(1 for g in b_spans if g) * 2 < len(dt):
+            return None
+        return {"a": src, "b": dst, "a_spans": a_spans, "b_spans": b_spans}, keys, dt
+
+    def model_links(self, toks, dst, finds, joined, src):
+        """D: (keys, dt, links) from the model's links, or None (the statistical aligner answers then)."""
+        req = self.model_request(toks, dst, finds, joined, src)
+        if req is None:
+            return None
+        item, keys, dt = req
+        h = self.wm.link_hash(item["a"], item["b"], item["a_spans"], item["b_spans"])
+        got = self.link_cache.get(h)
+        if got is None:
+            got = self.scoring.links(self.corpus.path_for(self.L.key, self.G.code), [item])[0]
+            self.link_cache[h] = got
+            self.model_aligned += 1
+        return keys, dt, {(i, j) for i, j, _s in got or () if i < len(keys) and j < len(dt)}
+
+    def model_prefetch(self, sents):
+        """D, in one call: the links of a word's sentences, asked of the model together (each as aligned_for will
+        ask it), kept in link_cache."""
+        if self.scoring is None:
+            return
+        items, hs = [], []
+        for s in sents:
+            src, dst = s.get("src"), s.get("dst")
+            if not src or not dst or s.get("source") not in (SOURCE_DIRECT, SOURCE_PIVOT):
+                continue
+            if self.L.spaced:
+                toks, finds = self.toks_finds(src)
+            elif s.get("pid") is not None and s.get("first") is not None and s["first"] >= 0:
+                toks, finds = self.joined(s["pid"], [f for (f,) in self.c.execute(
+                    "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))]), []
+            else:
+                continue
+            req = self.model_request(toks, dst, finds, True, src)
+            if req is None:
+                continue
+            item = req[0]
+            h = self.wm.link_hash(item["a"], item["b"], item["a_spans"], item["b_spans"])
+            if h in self.link_cache or h in hs:
+                continue
+            items.append(item)
+            hs.append(h)
+        if items:
+            got = self.scoring.links(self.corpus.path_for(self.L.key, self.G.code), items)
+            for h, ls in zip(hs, got):
+                self.link_cache[h] = ls
+            self.model_aligned += len(items)
+        if len(self.link_cache) > 200000:
+            self.link_cache.clear()
+
     def aligned_for(self, s, w):
         """(gloss keys, phrases, {key or phrase: as written}) the alignment gives the word
         in this sentence (trained on or not); None for a sentence from elsewhere (a
@@ -4249,7 +4570,7 @@ class _Builder:
         A compound found in the sentence is one key there (B3); a word that is one of its pieces is aligned on the
         sentence's words one by one.  Through English where the sentence has an English one between its sides."""
         bridge = getattr(self, "bridge", None)
-        if self.model is None and bridge is None:
+        if self.model is None and bridge is None and getattr(self, "scoring", None) is None:
             return None
         held = (getattr(self, "al", None) or {}).get(s.get("pid"))
         if held is not None and self.model is not None:
@@ -4260,13 +4581,13 @@ class _Builder:
         elif not self.L.spaced and s.get("pid") is not None and s.get("first") is not None and s["first"] >= 0:
             toks = self.joined(s["pid"], [f for (f,) in self.c.execute(
                 "SELECT word FROM tok WHERE rowid >= ? AND rowid < ?", (s["first"], s["first"] + s["n"]))])
-            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[])
+            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[], src=s.get("src"))
         else:
             toks, finds = self.toks_finds(s["src"])
-            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds)
+            got = self.align_sentence(toks, s["dst"], self.english_of(s), finds, src=s["src"])
             if got is not None and w.key not in got[0] and finds:
                 # a piece of a compound the sentence holds: the words one by one
-                got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[])
+                got = self.align_sentence(toks, s["dst"], self.english_of(s), finds=[], src=s["src"])
         if got is None:
             return None
         src, dt, links = got
@@ -4901,9 +5222,10 @@ class _Builder:
             if self.outside and r[7]:
                 # A PAIR FROM OUTSIDE TATOEBA: its collection named, its group kept for `choose`
                 grp = r[8] or 0
+                band = self.pair_band(pid)
                 out.append({"src": src, "dst": dst, "form_f": form, "score": -negs - GROUP_STEP * grp
-                            - (LOW_STEP if pid in self.xlow else 0.0), "n": n,
-                            "dup": dup, "source": 1, "grp": grp, "whole": 1, "pid": pid, "first": first,
+                            - BAND_STEP * band - (LOW_STEP if pid in self.xlow else 0.0), "n": n,
+                            "dup": dup, "source": 1, "grp": grp, "band": band, "whole": 1, "pid": pid, "first": first,
                             "hard": hard, "ref": r[9], "origin": self.outside_origin(r[7], grp, r[10], "tatoeba", r[9]),
                             "low": self.xlow.get(pid, "")})
                 continue
@@ -4914,8 +5236,9 @@ class _Builder:
                 if r[3] is not None:
                     origin["tatoeba"] = [{"no": r[3], "by": r[5] or "", "lang": self.L.code},
                                          {"no": r[4], "by": r[6] or "", "lang": self.G.code}]
-            out.append({"src": src, "dst": dst, "form_f": form, "score": -negs, "n": n,
-                        "dup": dup, "source": 1, "whole": 1, "pid": pid, "first": first, "hard": hard,
+            band = self.pair_band(pid)
+            out.append({"src": src, "dst": dst, "form_f": form, "score": -negs - BAND_STEP * band, "n": n,
+                        "dup": dup, "source": 1, "band": band, "whole": 1, "pid": pid, "first": first, "hard": hard,
                         "ref": self.ref_of("tatoeba", nos, src, dst), "origin": origin})
         return out
 
@@ -5042,7 +5365,8 @@ class _Builder:
             if xcoll:
                 # a Global Voices pair whose two stories were each translated from a third language
                 out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
-                            "dup": hash(frozenset(ws)), "source": 4, "grp": xgrp or 0, "whole": 0, "words": ws,
+                            "dup": hash(frozenset(ws)), "source": 4, "grp": xgrp or 0,
+                            "band": self.pivot_band(pid, src, dst), "whole": 0, "words": ws,
                             "hard": hard, "ref": xref,
                             "origin": dict(self.outside_origin(xcoll, xgrp, xcred, "pivot", xref), pivoted=True),
                             "low": self.xlow.get(("pivot", pid), "")})
@@ -5055,7 +5379,8 @@ class _Builder:
                                       "lang": via or ""},
                                      {"no": dno, "by": dby or "", "lang": self.G.code}]
             out.append({"src": src, "dst": dst, "form_f": hit[0], "score": s, "n": len(ws),
-                        "dup": hash(frozenset(ws)), "source": 4, "whole": 0, "words": ws, "hard": hard,
+                        "dup": hash(frozenset(ws)), "source": 4, "band": self.pivot_band(pid, src, dst), "whole": 0,
+                        "words": ws, "hard": hard,
                         "ref": self.ref_of("pivot", (sno, mno, dno), src, dst),
                         "origin": origin})
         if seqs:
@@ -5097,7 +5422,7 @@ class _Builder:
                 en = mid if (via or "") in ("eng", "en") else None
                 linked = None
                 if not self.cpd_named(w.key):
-                    got = self.links_of(toks, dst, en if self.bridge is not None else None, finds)
+                    got = self.links_of(toks, dst, en if self.bridge is not None else None, finds, src=src)
                     linked = got[1].get(w.key) if got else None
                 if not self.cpd_carried(w.key, dst, together, linked):
                     self.lost(w.key, "expression not in the translation")
@@ -5121,7 +5446,8 @@ class _Builder:
                                          {"no": mno, "by": (mby or "") if self.mid_by else None, "lang": via or ""},
                                          {"no": dno, "by": dby or "", "lang": self.G.code}]
                 out.append({"src": src, "dst": dst, "form_f": " ".join(parts) if together else tuple(parts),
-                            "score": sc, "n": n, "dup": hash(frozenset(toks)), "source": 4, "whole": 0,
+                            "score": sc, "n": n, "dup": hash(frozenset(toks)), "source": 4,
+                            "band": self.pivot_band(pid, src, dst), "whole": 0,
                             "words": toks, "hard": hard, "ref": self.ref_of("pivot", (sno, mno, dno), src, dst),
                             "origin": origin})
         return out
@@ -5573,14 +5899,18 @@ class _Builder:
                     base_keys |= self.sense_keys(self.fold(b) or b)
                     base_keys |= gx.keys(self.base_gloss(b))
             aligned = {}
+            # D (a0.8.5): the word's sentences aligned by the model in one call
+            self.model_prefetch(cands)
             for s in cands:
                 a = self.aligned_for(s, w)
                 if a is not None:
                     aligned[s["dst"]] = a
-            if self.model is not None and len(aligned) < ALIGN_SAMPLE_BELOW:
+            if (self.model is not None or self.scoring is not None) and len(aligned) < ALIGN_SAMPLE_BELOW:
                 # a rare word: its wider sample is aligned too, or too few sentences are left
                 # to name a translation (oltraggioso has two of its own)
-                for s in self.sample_pairs(w, sample):
+                more = self.sample_pairs(w, sample)
+                self.model_prefetch(more)
+                for s in more:
                     a = self.aligned_for(s, w)
                     if a is not None:
                         aligned[s["dst"]] = a
@@ -5991,7 +6321,11 @@ class _Builder:
         for s in cands:
             if not s.get("low"):
                 s["low"] = self.too_hard(s, w)
-        cands = sorted(cands, key=lambda s: (s["source"], s.get("grp", 0), s["score"], s["ref"]))
+        # C (a0.8.5): the band first (0 for every sentence without the sentence model), then the group
+        if self.scoring is not None:
+            for s in cands:
+                s.setdefault("band", self.wm.BAND_MIDDLE)
+        cands = sorted(cands, key=lambda s: (s["source"], s.get("band", 0), s.get("grp", 0), s["score"], s["ref"]))
         kept, dups, srcs, per, bags = [], set(), set(), {}, []
         mn = self.lens["min"]
         # A SENTENCE A RULE RANKED LAST (`low`: the a0.8.3 fixes' rank before removal) only after all the rest, and
@@ -6002,10 +6336,13 @@ class _Builder:
         rest = [s for s in cands if not self.fallback(s)]
         # each group of a source after the one before it (6.8): a later group's sentence, long or short, only
         # takes a place the earlier ones left open
-        groups = [[s for s in rest if s["source"] not in (4, 5) and s.get("grp", 0) == g]
-                  for g in sorted({s.get("grp", 0) for s in rest if s["source"] not in (4, 5)})]
-        groups += [[s for s in rest if s["source"] == 4 and s.get("grp", 0) == g]
-                   for g in sorted({s.get("grp", 0) for s in rest if s["source"] == 4})]
+        # (C, a0.8.5: a band of every collection before the next band; the group inside a band)
+        def bg(s):
+            return (s.get("band", 0), s.get("grp", 0))
+        groups = [[s for s in rest if s["source"] not in (4, 5) and bg(s) == g]
+                  for g in sorted({bg(s) for s in rest if s["source"] not in (4, 5)})]
+        groups += [[s for s in rest if s["source"] == 4 and bg(s) == g]
+                   for g in sorted({bg(s) for s in rest if s["source"] == 4})]
         # sentences with no translation (source 5) after everything translated, the second harder word's too
         solos = [s for s in rest if s["source"] == SOURCE_SOLO]
 
@@ -6589,6 +6926,12 @@ class _Builder:
             return
         rows_c, fix, n_sent = [], [], 0
         lk_key = self.form_key
+        if self.scoring is not None:
+            # D (a0.8.5): the kept sentences' links asked together (most are kept from per_word already)
+            rows = o.execute("SELECT src, dst, source FROM sent WHERE dst != '' AND source IN (?, ?)",
+                             (SOURCE_DIRECT, SOURCE_PIVOT)).fetchall()
+            for i in range(0, len(rows), 256):
+                self.model_prefetch([{"src": a, "dst": b, "source": c} for a, b, c in rows[i:i + 256]])
         for sid, key, src, dst, ref, origin, others, help_ in o.execute(
                 "SELECT id, key, src, dst, ref, origin, others, help FROM sent").fetchall():
             self.cpd_seen.update(ek for ek, _ix in self.toks_finds(src)[1])
@@ -6661,12 +7004,13 @@ class _Builder:
             senses.append((shown or trans, {trans} if " " not in trans else set(trans.split()) - stop))
         toks, finds = self.toks_finds(src)
         linked, written = set(), {}
-        got = self.align_sentence(toks, dst, self.english_of({"ref": ref, "origin": origin}), finds)
+        got = self.align_sentence(toks, dst, self.english_of({"ref": ref, "origin": origin}), finds, src=src)
         if got is not None:
             keys, dt, links = got
             mine = {i for i, k in enumerate(keys) if k == key}
             if not mine and " " not in key:
-                got = self.align_sentence(toks, dst, self.english_of({"ref": ref, "origin": origin}), finds=[])
+                got = self.align_sentence(toks, dst, self.english_of({"ref": ref, "origin": origin}), finds=[],
+                                          src=src)
                 if got is not None:
                     keys, dt, links = got
                     mine = {i for i, k in enumerate(keys) if k == key}
@@ -6729,6 +7073,8 @@ class _Builder:
                              "sentences": self.has.get("compounds_in_sentences") or 0},
                "piece_cards": piece_cards,
                "unnamed": len(getattr(self, "unnamed_dropped", ()))}
+        # B (a0.8.5): the pivoted pairs the sentence model left out (0 without it)
+        out["pivots_out"] = getattr(self, "pivots_out", 0)
         over = []
         if words and fn / float(words) > CHECK_LIMITS["meanings"]:
             over.append("meanings")
@@ -7012,23 +7358,32 @@ class _Builder:
                      ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True)),
                      ("shelf_off", json.dumps(getattr(self, "shelf_off", {}), ensure_ascii=False, sort_keys=True)),
                      ("check", json.dumps(check, ensure_ascii=False, sort_keys=True))) + (
+                (("model", json.dumps(self.model_meta_final(), ensure_ascii=False, sort_keys=True)),)
+                if getattr(self, "model_meta", None) is not None else ()) + (
                 (("bridge", json.dumps(self.bridge_meta, ensure_ascii=False, sort_keys=True)),)
                 if self.through_english() else ()):
             o.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
 
 
-def build(code, gloss="en", say=print, progress=None, cancel=None, missing=None):
+def build(code, gloss="en", say=print, progress=None, cancel=None, missing=None, sentence_model=None):
     """Build corpus/<key>-<gloss>.words.db from the corpus and whatever else
     is installed (the dictionary, ARASAAC, WordNet's tables, the shelf).
     Returns its path.  `progress(done, total, phase)` and `cancel` as every
     getter's build takes them (lib/download.Meter); a stopped build leaves
     the pack that was there before.  `missing` {piece id: why}: the pieces of
     English's material (bridge_pieces) the caller could not get, and why, in
-    the learner's words (meta `bridge`)."""
+    the learner's words (meta `bridge`).  `sentence_model` (a0.8.5, docs/words.md
+    "The sentence model"): None uses the model where it is installed and knows
+    both languages, False builds without it (the pair page's tick taken off), a
+    scorer object is used as given (the suites' made-up one)."""
     path = path_for(code, gloss)
     b = _Builder(code, gloss, say, progress, cancel)
     b.missing = dict(missing or {})
-    return b.run(path)
+    b.sm_choice = sentence_model
+    try:
+        return b.run(path)
+    finally:
+        b.model_close()
 
 
 def bridge_pieces(code, gloss):
