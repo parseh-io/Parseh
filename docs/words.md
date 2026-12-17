@@ -1660,7 +1660,9 @@ spans), `lib/wordpack.py` where it does it. Every number is one named constant i
   with the build (`build`'s `finally`, `model_close`); a scorer the caller gave is the caller's to close.
 - **The progress bar.** With the model the build's bar has two more stretches: the pair's translations and its
   pivoted pairs scored (the first 12 %), the pairs the words can draw scored (43–62 %); each says itself in the
-  build's line ("the sentence model: checking 6,973 pivoted pairs"). Stop works inside them; what was scored is kept.
+  build's line ("the sentence model: checking 6,973 pivoted pairs"). Stop works inside them; what was scored is kept
+  (written to the corpus every `FLUSH_SECONDS`, 5, at the end of each step and when the build ends or is stopped: a
+  commit for every call cost the owner's fa-it build minutes of the disk's syncs).
 - **B, `pivot_check`.** The threshold (`model_edges_from`): a sample of `THRESHOLD_SAMPLE` (4,000) of the pair's
   direct pairs, every k-th by id, of the lengths the pack takes; for a pair without English with fewer than
   `THRESHOLD_MIN_DIRECT` (1,000) direct pairs, half that sample from each of its English legs (xx-en, en-yy), scored
