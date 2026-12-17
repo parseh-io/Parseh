@@ -191,6 +191,9 @@ html[data-mode=mobile] .wd-rcount{flex-basis:100%;order:3}
 .wd-colls legend{padding:0 4px;font-size:.92em}
 .wd-coll{display:block;padding:5px 0;line-height:1.35;overflow-wrap:anywhere}
 .wd-coll input{margin-inline-end:6px}
+/* a0.8.5: a reason that carries a file's digest ("its SHA-256 is …") breaks, never widening the page on a phone */
+[data-corpus-collections]{overflow-wrap:anywhere}
+.wd-coll .wd-tag{font-size:12px;color:var(--accent,#be3455)}   /* a0.8.5: a collection new since the sentences, or fetched by an older Parseh */
 
 /* ---------------------------------------------------------------- the study page (the a0.8.0 review, lane U1) */
 /* NOTHING LIES ON A BUTTON (words.js say, liftAbove): the toast stands above the answer bar, or is the open

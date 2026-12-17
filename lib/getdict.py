@@ -69,6 +69,13 @@ import download       # noqa: E402  resumable, stoppable, and says how far
 # rumour, and a licence that travels only in a README travels nowhere.
 SOURCE = "Wiktionary, extracted by kaikki.org (wiktextract)"
 LICENCE = "CC BY-SA 4.0"
+# THE RULES A DICTIONARY IS BUILT BY (a0.8.5, the new-collections brief C), written to its meta as `rules`; one
+# without it counts as 1.  RAISE IT BY HAND when a change to what is WRITTEN here cannot be applied when the
+# dictionary is read (lib/lookup.py) or when a pack is built (lib/wordpack.py) -- a new table, a column filled
+# differently, entries kept or dropped by another rule.  A dictionary built by lower rules then says so in Settings
+# -> Reading help, with Rebuild (lib/lookuppage.py older), and a rebuilt one makes its pair's pack behind through
+# the pack's `dict_built` stamp.  docs/words.md "Downloads made by an older Parseh".
+DICT_RULES = 1
 URL = "https://kaikki.org/dictionary/%s/kaikki.org-dictionary-%s.jsonl"
 
 # WHAT A DICTIONARY COSTS, MEASURED: (the extract's download, the built
@@ -1485,7 +1492,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
         ("lang", L.code), ("language", L.name),
         ("variety", L.variety_name if L.variety else ""),
         ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)),
-        ("built", time.strftime("%Y-%m-%d")),
+        ("built", time.strftime("%Y-%m-%d")), ("rules", str(DICT_RULES)),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
         ("translations", str(translations)),
     ])

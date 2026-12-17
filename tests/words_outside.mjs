@@ -78,6 +78,17 @@ async function shot(page, name) {
   await Deno.mkdir(SHOTS, {recursive: true});
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
 }
+// the same page in the dark theme, then back (a UI picture is read light AND dark)
+async function darkShot(page, name) {
+  if (!SHOTS) return;
+  const was = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  await page.emulateMedia({colorScheme: 'dark'});
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await shot(page, name + '-dark');
+  await page.evaluate(w => w == null ? document.documentElement.removeAttribute('data-theme')
+                                     : document.documentElement.setAttribute('data-theme', w), was);
+  await page.emulateMedia({colorScheme: 'light'});
+}
 async function until(f, ms = 10000, what = '') {
   const t = Date.now();
   for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
@@ -126,6 +137,29 @@ async function pairPage(ctx) {
   const pair = await open(ctx, '/words/es-en/', 'pair es-en');
   await pair.waitForSelector('[data-status]');
   return pair;
+}
+// THE PAIR PAGE (a0.8.5, the new-collections brief A, B): the collections note names a collection new or older, with
+// Get the sentences again…, whose sheet has it ticked and marked; on the computer and in the app's look at 390 px
+const oneLine = t => t.replace(/\s+/g, ' ').trim();
+async function pairNote(ctx, phone, what, key, line, mark, shotName) {
+  const where = phone ? 'pair page at 390px (app)' : 'pair page on the computer';
+  const pg = await pairPage(ctx);
+  const note = pg.locator(`[data-corpus-collections] [data-coll-${what}]`);
+  assert(await note.count() === 1, `${where}: the note has its ${what} line`);
+  const said = oneLine(await note.innerText());
+  assert(line.test(said), `${where}: ${said}`);
+  eq(await pg.locator('[data-corpus-collections] [data-get-again-failed]').count(), 1, where + ': with Get the sentences again…');
+  if (phone) eq(await sideways(pg), 0, where + ': nothing sideways');
+  // a word too long to break widens the layout itself on a phone, which `sideways` cannot see: the page stays 390 px
+  if (phone) eq(await pg.evaluate(() => innerWidth), 390, where + ': the page stays as wide as the screen');
+  await shot(pg, shotName); await darkShot(pg, shotName);
+  await pg.locator('[data-get-again-failed]').click();
+  const sh = sheetOf(pg);
+  await sh.locator('[data-collections]').waitFor();
+  eq(await sh.locator(`[data-coll="${key}"]`).isChecked(), true, where + `: ${key} ticked in the sheet`);
+  assert(mark.test(await sh.locator(`[data-coll-mark="${what}"]`).innerText()), where + `: and marked ${what}`);
+  await sh.locator('button', {hasText: 'Cancel'}).click();
+  await pg.close();
 }
 
 try {
@@ -383,6 +417,267 @@ console.log('e4) a file that is not the one written for: not used, and said');
   assert(await pair.locator('[data-get-again-failed]').isVisible(), 'and the sentences can be got again');
   await shot(pair, 'e4-not-the-file');
   await pair.close();
+}
+
+// ---- a0.8.5, the new-collections brief: Settings -> Reading help, on the computer (1280px) and at 390px ----
+async function helpRow(ctx, code, key, label) {
+  const help = await open(ctx, '/settings/reading-help/', label);
+  const row = help.locator(`[data-row="${key}"]`);
+  for (const t = Date.now(); !(await row.count());) {
+    const opener = help.locator(`[data-open="${code}"]`);
+    if (await opener.count()) await opener.click();
+    if (Date.now() - t > 15000) throw Error('FAIL: no row ' + key);
+    await sleep(200);
+  }
+  return [help, row];
+}
+const flat = t => t.replace(/\s+/g, ' ');
+const corpusJob = async key => (await (await fetch(B + '/lookup/api/status', {method: 'POST', body: '{}',
+  headers: {'Content-Type': 'application/json'}})).json()).jobs?.corpus?.[key];
+// a job started at or after `t0` (seconds) and ended
+async function gotAgain(key, t0) {
+  await until(async () => { const j = await corpusJob(key); return j && (j.started || 0) >= t0 - 1 && !j.running && !j.waiting; },
+              120000, 'the sentences ' + key + ' to be got again');
+}
+
+console.log('s1) his exact case on the pages: Persian-English sentences with his six collections, no Mizan');
+{
+  const HIS = `import json, sqlite3, sys
+sys.path.insert(0, "lib")
+import corpus
+path = sys.argv[1]
+c = corpus.create(path)
+six = {"UD_Persian-PerDT": ("UD_Persian-PerDT", 20766, "solo"), "UD_Persian-Seraji": ("UD_Persian-Seraji", 2599, "solo"),
+       "commonvoice": ("Mozilla Common Voice", 19161, "solo"), "covost": ("CoVoST 2", 246151, "pairs"),
+       "globalvoices": ("Global Voices", 1644, "pairs"), "storybooks": ("African Storybook", 692, "pairs")}
+st = {k: {"name": n, "state": "taken", "sentences": s, "seconds": 1.0} for k, (n, s, _k) in six.items()}
+for k, (n, s, kind) in six.items():
+    c.execute("INSERT INTO coll (key, grp, name, licence, kind, sentences) VALUES (?,?,?,?,?,?)", (k, 1, n, "", kind, s))
+c.executemany("INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)", [("outside", json.dumps(st)), ("pairs", "23000"),
+              ("built", "2026-12-07"), ("lang", "fa"), ("gloss", "en"), ("source", "Tatoeba (tatoeba.org)"), ("licence", "CC BY 2.0 FR")])
+c.commit()`;
+  const made = await run(PY, ['-c', HIS, `${TMP}/corpus/fa-en.db`]);
+  eq(made.code, 0, 'his sentences are here' + made.err);
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'at 390px' : 'on the computer';
+    const [help, row] = await helpRow(ctx, 'fa', 'corpus:fa-en', 'reading help, his case ' + where);
+    const text = flat(await row.innerText());
+    eq(flat(await row.locator('[data-coll-new]').innerText()), 'Mizan is new since these were built: Rebuild adds it.',
+       where + ': the row says Mizan is new');
+    eq(await row.locator('button[data-get]').getAttribute('class'), 'go', where + ': and its Rebuild is the primary button');
+    const credits = await row.locator('[data-credits] [data-credit]').evaluateAll(xs => xs.map(x => x.dataset.credit));
+    eq(credits, ['tatoeba', 'covost', 'storybooks', 'globalvoices', 'commonvoice', 'UD_Persian-PerDT', 'UD_Persian-Seraji'],
+       where + ': Tatoeba and his six are credited, Tatoeba first');
+    for (const bit of ['Tatoeba (tatoeba.org) · CC BY 2.0 FR', 'CoVoST 2 · CC0', 'African Storybook · CC BY 3.0', 'Global Voices · CC BY 3.0',
+                       'Mozilla Common Voice · CC0', 'UD_Persian-PerDT · CC BY-SA 4.0'])
+      assert(text.includes(bit), `${where}: the credit names ${bit}`);
+    assert(!/Mizan ·/.test(flat(await row.locator('[data-credits]').innerText())), where + ': Mizan is not credited: it is not held');
+    assert(/271 487 sentence pairs: Tatoeba 23 000, CoVoST 2 246 151, African Storybook 692, Global Voices 1 644/.test(text.replace(/,(?=\d)/g, ' ')) ||
+           /271,487 sentence pairs: Tatoeba 23,000, CoVoST 2 246,151, African Storybook 692, Global Voices 1,644/.test(text),
+           where + ': the facts say the total and its parts: ' + text);
+    if (phone) eq(await sideways(help), 0, where + ': nothing sideways');
+    await shot(help, phone ? 's1-his-case-phone' : 's1-his-case-desk'); await darkShot(help, phone ? 's1-his-case-phone' : 's1-his-case-desk');
+    // Rebuild opens the choice, Mizan ticked and marked new
+    await row.locator('button[data-get]').click();
+    await row.locator('[data-rh-collections]').waitFor();
+    const miz = row.locator('label.rh-coll', {has: help.locator('[data-rh-coll="mizan"]')});
+    eq(await miz.locator('input').isChecked(), true, where + ': Mizan is ticked in the choice');
+    assert(/new since these sentences were fetched/.test(await miz.innerText()), where + ': and marked new: ' + await miz.innerText());
+    assert(/Tatoeba’s own sentences are always taken/.test(await row.innerText()), where + ': Tatoeba is always taken, said');
+    if (phone) eq(await sideways(help), 0, where + ': the choice, nothing sideways');
+    await shot(help, phone ? 's1-choice-phone' : 's1-choice-desk'); await darkShot(help, phone ? 's1-choice-phone' : 's1-choice-desk');
+    await row.locator('button[data-cancel]').click();
+    await help.close();
+    if (phone) await ctx.close();
+  }
+  await Deno.remove(`${TMP}/corpus/fa-en.db`);
+}
+
+console.log('s2) the licences page holds every source the rows credit');
+{
+  const lic = await open(desk, '/licences/', 'licences');
+  const t = flat(await lic.locator('#outside').innerText());
+  for (const bit of ['CoVoST 2', 'African Storybook', 'Global Voices', 'Mizan', 'Mozilla Common Voice', 'UD_Persian-PerDT', 'Kashefi'])
+    assert(t.includes(bit), 'the licences page names ' + bit);
+  await lic.close();
+}
+
+console.log('e6s) a collection fetched by an older Parseh: Settings says so, Rebuild gets it again');
+{
+  const OLD = `import json, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+st = json.loads(c.execute("SELECT value FROM meta WHERE key = 'outside'").fetchone()[0])
+st["storybooks"]["rules"] = 0
+c.execute("UPDATE meta SET value = ? WHERE key = 'outside'", (json.dumps(st),))
+c.commit()`;
+  eq((await run(PY, ['-c', OLD, `${TMP}/corpus/es-en.db`])).code, 0, 'the stories recorded with fetch rules 0');
+  for (const phone of [true, false]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'at 390px' : 'on the computer';
+    await pairNote(ctx, phone, 'older', 'storybooks',
+      /^African Storybook was fetched by an older Parseh, which got it differently\. Get the sentences again to have it as this one does\.$/,
+      /fetched by an older Parseh/, phone ? 'e6-pair-phone' : 'e6-pair-desk');
+    const [help, row] = await helpRow(ctx, 'es', 'corpus:es-en', 'reading help, older ' + where);
+    eq(flat(await row.locator('[data-coll-older]').innerText()),
+       'African Storybook was fetched by an older Parseh, which got it differently: Rebuild to have it as this one does.',
+       where + ': the row says the stories were fetched by an older Parseh');
+    eq(await row.locator('button[data-get]').getAttribute('class'), 'go', where + ': Rebuild is the primary button');
+    if (phone) eq(await sideways(help), 0, where + ': nothing sideways');
+    await shot(help, phone ? 'e6-older-phone' : 'e6-older-desk');
+    if (phone) { await help.close(); await ctx.close(); continue; }
+    const storiesBefore = log.join('').split('\n').filter(l => /^fake: .*stories\/global-asp\.tar\.gz/.test(l)).length;
+    await row.locator('button[data-get]').click();
+    await row.locator('[data-rh-collections]').waitFor();
+    eq(await row.locator('[data-rh-coll]').evaluateAll(bs => bs.map(b => [b.dataset.rhColl, b.checked])),
+       [['storybooks', true], ['globalvoices', false], ['commonvoice', true]], where + ': the kept choice: Global Voices left out on the pair page');
+    assert(/fetched by an older Parseh/.test(await row.locator('[data-rh-mark="storybooks"]').innerText()), where + ': the stories marked older');
+    const t0 = Date.now() / 1000;
+    const posted = help.waitForRequest(r => r.url().endsWith('/lookup/api/getcorpus'));
+    await row.locator('button[data-yes]').click();
+    eq((await posted).postDataJSON().leave, ['globalvoices'], where + ': the leave posted is the one kept');
+    await gotAgain('es-en', t0);
+    await help.close();
+    const [h2, r2] = await helpRow(desk, 'es', 'corpus:es-en', 'reading help, older, got again');
+    eq(await r2.locator('[data-coll-older]').count(), 0, where + ': got again, the line is gone');
+    const storiesAfter = log.join('').split('\n').filter(l => /^fake: .*stories\/global-asp\.tar\.gz/.test(l)).length;
+    eq(storiesAfter, storiesBefore + 1, 'the stories were fetched again');
+    await h2.close();
+  }
+}
+
+console.log('e5s) a collection offered after the sentences were fetched: Settings names it; the choice follows the pair page');
+{
+  const NEW = `import json, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+st = json.loads(c.execute("SELECT value FROM meta WHERE key = 'outside'").fetchone()[0])
+st.pop("commonvoice", None)
+c.execute("UPDATE meta SET value = ? WHERE key = 'outside'", (json.dumps(st),))
+c.execute("DELETE FROM coll WHERE key = 'commonvoice'")
+c.commit()`;
+  eq((await run(PY, ['-c', NEW, `${TMP}/corpus/es-en.db`])).code, 0, 'Common Voice taken out of the recorded state and of coll');
+  for (const phone of [true, false]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'at 390px' : 'on the computer';
+    await pairNote(ctx, phone, 'new', 'commonvoice',
+      /^New since these sentences were fetched: Mozilla Common Voice \(.+\)\. Get the sentences again to add it\.$/,
+      /new since these sentences were fetched/, phone ? 'e5-pair-phone' : 'e5-pair-desk');
+    const [help, row] = await helpRow(ctx, 'es', 'corpus:es-en', 'reading help, new ' + where);
+    eq(flat(await row.locator('[data-coll-new]').innerText()), 'Mozilla Common Voice is new since these were built: Rebuild adds it.',
+       where + ': the row names Common Voice as new');
+    if (phone) eq(await sideways(help), 0, where + ': nothing sideways');
+    await shot(help, phone ? 'e5-new-phone' : 'e5-new-desk'); await darkShot(help, phone ? 'e5-new-phone' : 'e5-new-desk');
+    if (phone) { await help.close(); await ctx.close(); continue; }
+    // the size is measured (the harness's MEASURED): Rebuild opens the choice all the same
+    await row.locator('button[data-get]').click();
+    await row.locator('[data-rh-collections]').waitFor();
+    assert(/new since these sentences were fetched/.test(await row.locator('[data-rh-mark="commonvoice"]').innerText()),
+           where + ': Common Voice ticked and marked new');
+    eq(await row.locator('[data-rh-coll="commonvoice"]').isChecked(), true, where + ': ticked');
+    const dlBefore = await row.locator('[data-rh-dl]').innerText();
+    await row.locator('[data-rh-coll="storybooks"]').uncheck();
+    const dlAfter = await row.locator('[data-rh-dl]').innerText();
+    assert(dlAfter !== dlBefore, `${where}: leaving the stories out lowers the download said: ${dlBefore} -> ${dlAfter}`);
+    assert((await row.locator('button[data-yes]').innerText()).includes(dlAfter), where + ': and the button says it');
+    const storiesBefore = log.join('').split('\n').filter(l => /^fake: .*stories\//.test(l)).length;
+    const t0 = Date.now() / 1000;
+    const posted = help.waitForRequest(r => r.url().endsWith('/lookup/api/getcorpus'));
+    await row.locator('button[data-yes]').click();
+    eq([...(await posted).postDataJSON().leave].sort(), ['globalvoices', 'storybooks'], where + ': the leave posted follows the ticks');
+    await gotAgain('es-en', t0);
+    const kept = JSON.parse(await Deno.readTextFile(`${TMP}/corpus/es-en.leave.json`)).leave;
+    eq(kept, ['globalvoices', 'storybooks'], 'and is the one kept beside the sentences');
+    eq(log.join('').split('\n').filter(l => /^fake: .*stories\//.test(l)).length, storiesBefore, 'the fetch asked for nothing unticked');
+    await help.close();
+    const [h2, r2] = await helpRow(desk, 'es', 'corpus:es-en', 'reading help, new, got again');
+    eq(await r2.locator('[data-coll-new]').count(), 0, where + ': got again, the line is gone (whatever came of Common Voice)');
+    await h2.close();
+    // the choice made in Settings is the pair page's: its sheet shows the stories left out
+    pair = await pairPage(desk);
+    await pair.locator('[data-get-again-failed]').click();
+    const sh = sheetOf(pair);
+    await sh.locator('[data-collections]').waitFor();
+    eq(await sh.locator('[data-coll]').evaluateAll(bs => bs.map(b => [b.dataset.coll, b.checked])),
+       [['storybooks', false], ['globalvoices', false], ['commonvoice', true]], 'the pair page\'s sheet shows the choice made in Settings');
+    await sh.locator('button', {hasText: 'Cancel'}).click();
+    await pair.close();
+  }
+}
+
+console.log('c-s) a dictionary built by older rules: its note and a primary Rebuild');
+{
+  const RULES = `import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('rules', '0')")
+c.commit()`;
+  eq((await run(PY, ['-c', RULES, `${TMP}/dict/es.db`])).code, 0, 'the Spanish dictionary recorded with rules 0');
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'at 390px' : 'on the computer';
+    const [help, row] = await helpRow(ctx, 'es', 'dict:es', 'reading help, dictionary rules ' + where);
+    eq(flat(await row.locator('[data-dict-rules]').innerText()),
+       'Built by an older Parseh, which read Wiktionary differently: Rebuild to have this version’s dictionary. The download is taken again; the old one stays until the new one is whole.',
+       where + ': the dictionary says it was built by older rules');
+    eq(await row.locator('[data-dict-index]').count(), 0, where + ': not the index note');
+    eq(await row.locator('button[data-get]').getAttribute('class'), 'go', where + ': Rebuild is the primary button');
+    assert(/Built by an older Parseh/.test(await row.locator('.st').innerText()), where + ': its state says so');
+    await shot(help, phone ? 'c-dict-rules-phone' : 'c-dict-rules-desk'); await darkShot(help, phone ? 'c-dict-rules-phone' : 'c-dict-rules-desk');
+    await help.close();
+    if (phone) await ctx.close();
+  }
+  const BACK = `import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("DELETE FROM meta WHERE key = 'rules'")
+c.commit()`;
+  await run(PY, ['-c', BACK, `${TMP}/dict/es.db`]);
+}
+
+console.log('d1) a pack built again names pictures that are not here: the pair page offers the missing ones');
+{
+  // the pack names five pictograms, three of whose pictures were got ("Pictures for Words only"): the two others
+  // came with the pack built again (the new-collections brief D1)
+  const PICT = `import json, os, sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+has = json.loads((c.execute("SELECT value FROM meta WHERE key = 'has'").fetchone() or ["{}"])[0] or "{}")
+has["pictograms"] = "en"
+c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('has', ?)", (json.dumps(has),))
+c.executemany("INSERT INTO pict (key, pid, names) VALUES (?, ?, 1)", [("w%d" % i, i) for i in (101, 102, 103, 104, 105)])
+c.commit()
+d = os.path.join(sys.argv[2], "pictograms")
+os.makedirs(d, exist_ok=True)
+for i in (101, 102, 103):
+    open(os.path.join(d, "%d.png" % i), "wb").write(b"png")
+# what the packs here name in all (the harness's other packs name pictograms too) and what is not here
+ids = set()
+top = os.path.dirname(sys.argv[1])
+for n in os.listdir(top):
+    if n.endswith(".words.db") and not n.startswith("."):
+        ids |= {p for (p,) in sqlite3.connect(os.path.join(top, n)).execute("SELECT DISTINCT pid FROM pict") if isinstance(p, int) and p > 0}
+have = {int(n[:-4]) for n in os.listdir(d) if n.endswith(".png") and n[:-4].isdigit()}
+print(json.dumps({"ids": len(ids), "missing": len(ids - have)}))`;
+  const made = await run(PY, ['-c', PICT, `${TMP}/corpus/es-en.words.db`, `${TMP}/arasaac`]);
+  eq(made.code, 0, 'the pack names five more pictograms, three of their pictures here');
+  const want = JSON.parse(made.out.trim().split('\n').pop());
+  assert(want.missing >= 2 && want.missing < want.ids, 'some pictures here, some missing: ' + JSON.stringify(want));
+  for (const phone of [false, true]) {
+    const ctx = phone ? await ctxOf(true) : desk;
+    const where = phone ? 'pair page at 390px (app)' : 'pair page on the computer';
+    const pg = await pairPage(ctx);
+    const line = pg.locator('[data-some-pictures]');
+    eq(await line.count(), 1, where + ': the missing pictures are said');
+    eq(oneLine(await line.innerText()), `${want.missing} words of the practice packs here have no picture on ${phone ? 'this device' : 'this computer'} yet: ` +
+       'the packs were built again since the pictures were fetched.', where + ': in words');
+    assert(/^Get the missing pictures · .+…$/.test(oneLine(await pg.locator('[data-wd-pictures]').innerText())), where + ': with its button and size');
+    if (phone) eq(await sideways(pg), 0, where + ': nothing sideways');
+    if (phone) eq(await pg.evaluate(() => innerWidth), 390, where + ': the page stays as wide as the screen');
+    await shot(pg, phone ? 'd1-pictures-phone' : 'd1-pictures-desk'); await darkShot(pg, phone ? 'd1-pictures-phone' : 'd1-pictures-desk');
+    await pg.locator('[data-wd-pictures]').click();
+    const sh = sheetOf(pg);
+    assert(new RegExp(`${want.missing} of the ${want.ids} ARASAAC pictograms the practice packs here name, not here yet`).test(oneLine(await sh.innerText())), where + ': the sheet counts the missing ones');
+    await sh.locator('button', {hasText: 'Cancel'}).click();
+    await pg.close();
+    if (phone) await ctx.close();
+  }
 }
 
 console.log('f) nothing went wrong');

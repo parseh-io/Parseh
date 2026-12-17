@@ -68,6 +68,11 @@ leaves it unticked. A collection that cannot be had does not stop the
 rest: the pair's page names it and why, with **Get the sentences again…**.
 Sentences fetched with a collection the door no longer uses are got again
 the same way: the page says so, and the pack leaves that collection out.
+Sentences fetched before a collection was offered (Persian–English
+sentences fetched before Mizan came, say) name it as new, with **Get the
+sentences again…**: the sheet has it ticked, and the practice pack, if
+one is here, is built again after. A collection fetched by an older
+Parseh, which got it differently, says so too, with the same button.
 Once fetched, the page says how many sentences each collection gave, and
 the pack's card how many of them it uses.
 
@@ -122,7 +127,9 @@ not named.
   fewer show the wrong one. Without them the card says, in one sentence, *No pictograms are on this
   computer, so the exercises have no pictures*, with the way to get them
   there: **Get the pictures for Words · *size*…** for just the pictures this
-  pack's words name, or **Settings → Pictograms** for every one;
+  pack's words name, or **Settings → Pictograms** for every one. When a
+  pack built again names words whose pictures are not here yet, the card
+  says how many and offers **Get the missing pictures · *size*…**;
 - **your books and videos** of the pair give sentences of your own and a
   topic each (which of them, you choose: below).
 

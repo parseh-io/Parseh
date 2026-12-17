@@ -119,12 +119,38 @@ Its state is a pill with a sign and a word, never a colour alone:
 | Pill | What it means |
 |---|---|
 | **✓ Installed** | here, and read by every reader and player of the language. The row says what it holds — *16,942 entries · 21 MB · built 2 September 2026*. |
-| **↻ Built by an older Parseh** | a dictionary built before its index was added: it reads correctly, only more slowly. Its **Rebuild** button is the one to press. |
+| **↻ Built by an older Parseh** | a dictionary built before its index was added — it reads correctly, only more slowly — or built by an older Parseh that read Wiktionary differently; the row says which. Its **Rebuild** button is the one to press. |
 | **↓ Downloading · 62%** (then **↻ Building**) | on its way: a bar, how much has come of how much, and the time left — *34 of 55 MB · about 40 seconds left*. |
 | **… Waiting its turn** | part of a **Get everything**, waiting for the downloads before it. |
 | **○ Not yet** | not here. Beside it, a small example of what it would add, drawn the way the reader draws it, in the card's own language. |
 | **! Stopped** | a download that did not finish, with why, in words — the line dropped, the source had nothing, you pressed **Stop**. |
 | **– Not available** or **– No model** | this cannot exist, and why, in the translator's own words: a translator whose models go only to and from English has none for Persian glossed in Italian ([the translation model](translation-model.md)); a language glossed in itself has no sentences to translate. |
+
+## The sentences and their sources
+
+**Sentences people translated** holds Tatoeba's sentences and, for the
+Words door only, sentences from other collections: CoVoST 2, African
+Storybook, Global Voices, Mizan, Mozilla Common Voice and others, as the
+pair has them ([The sentences and the practice pack](../words/practice-pack.md)).
+The row credits every source it holds, Tatoeba first, each with its
+licence and the citation it asks for, and links to the
+[Licences](../reference/licences.md) page; a row not yet got credits what
+it would fetch. Its facts say how many sentence pairs there are and how
+many came from each source; in the app the parts open under the total.
+
+**Get it** and **Rebuild** first show the choice, even when the size is
+known: Tatoeba's sentences are always taken, and each other collection has
+its tick, licence, size, number of sentences and where it comes from. The
+download said follows the ticks. It is the same choice as on the Words
+pair's page: what you leave out on one is left out on the other. A
+collection offered since the sentences were fetched, or one fetched by an
+older Parseh, is ticked there and marked, and the row says so in a line
+(*Mizan is new since these were built: Rebuild adds it*), so **Rebuild**
+is the one step.
+
+On a phone or tablet in the app, the sentences are Tatoeba's only: the
+other collections serve the practice packs a computer builds, and a
+device's packs come from a computer. The sheet says so.
 
 ## The translators
 
@@ -251,7 +277,7 @@ said in the row, in words.
 | KanjiVG | [KanjiVG](https://kanjivg.tagaini.net/), Ulrich Apel and contributors | CC BY-SA 3.0 |
 | Make Me a Hanzi | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) contributors; derived from Unihan and CJKlib | LGPL-3.0-or-later |
 | CJKVI-IDS | [CJKVI Database](https://github.com/cjkvi/cjkvi-ids), based on the CHISE IDS Database | GPL-2.0 |
-| Translated sentences | [Tatoeba](https://tatoeba.org)'s contributors | CC BY 2.0 FR |
+| Translated sentences | [Tatoeba](https://tatoeba.org)'s contributors, and for the Words door the other collections a pair has, each credited on its row and on the [Licences](../reference/licences.md) page | CC BY 2.0 FR; each collection its own |
 | Translation models and their engine | the translator's: see [the translation model](translation-model.md) and [Licences](../reference/licences.md) | each its own, said on its row; one of them allows **non-commercial use only** (CC-BY-NC-4.0), and its row says so |
 | Frequency lists | Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords), counted from OpenSubtitles 2018 ([OPUS](https://opus.nlpl.eu/)), the subtitles of [www.opensubtitles.org](http://www.opensubtitles.org/); as OPUS asks, P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*, LREC 2016 | CC BY-SA 4.0 |
 | Synonyms | [WordNet 3.1](https://wordnet.princeton.edu/) (Princeton University) | the WordNet 3.0 licence: free redistribution and modification, its notice kept |

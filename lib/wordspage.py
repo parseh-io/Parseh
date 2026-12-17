@@ -345,10 +345,17 @@ def corpus_state(code, gloss):
         colls.append({"key": key, "name": st.get("name") or d.get("name") or key, "state": st.get("state", ""),
                       "why": st.get("why", ""), "sentences": d.get("sentences", st.get("sentences", 0)),
                       "licence": d.get("licence", ""), "kind": d.get("kind", "")})
+    # A COLLECTION NEW SINCE THEY WERE FETCHED, OR ONE FETCHED BY AN OLDER PARSEH (a0.8.5, the new-collections
+    # brief A and B): named in the collections note, which offers to get the sentences again with it ticked
+    try:
+        news = getcorpus.outside_news(code, gloss)
+    except Exception:                                          # noqa: BLE001 -- a courtesy, never a fault
+        news = {"new": [], "older": []}
     return {"installed": True, "pairs": meta.get("pairs", ""), "built": meta.get("built", ""), "size": size,
             "licence": meta.get("licence", ""), "source": meta.get("source", ""),
             "format": fmt, "old": bool(fmt and fmt < c.DB_FORMAT), "solo": meta.get("solo", ""),
-            "collections": colls, "changed": bool(gone)}
+            "collections": colls, "changed": bool(gone),
+            "new": news.get("new") or [], "older": news.get("older") or []}
 
 
 def pack_state(code, gloss, corpus_built=""):
@@ -534,16 +541,28 @@ def reach(code, gloss, wait=REACH_WAIT):
 
 
 def pictures_for_pack(ps):
-    """What "Get the pictures for Words" fetches, for a pack that names pictograms on a Parseh with none
-    (lib/wordjobs.py pictures_plan: {"ids", "plan"}), else None (the UI review's finding 5)."""
-    if not ps.get("pictograms") or pictograms_here():
+    """What "Get the pictures for Words" fetches, for a pack that names pictograms whose pictures are not all here
+    -> {"ids": every one the packs name, "missing": those not here, "plan": the download of the missing ones}, else
+    None (the UI review's finding 5).  a0.8.5 (the new-collections brief D1): a pack built again with more sentences
+    names pictures that a "Pictures for Words only" install lacks; they are offered, counted, as all of them are
+    where none is here (the job fetches only what is missing: getarasaac.get_pictures)."""
+    if not ps.get("pictograms"):
         return None
     try:
+        import arasaacsearch
+        import download
+        import getarasaac
         import wordjobs
-        got = wordjobs.pictures_plan()
+        ids = wordjobs.words_pictogram_ids()
+        missing = [i for i in ids if i not in arasaacsearch.pictured()]
+        if not missing:
+            return None
+        res = getarasaac.manifest().get("resolution") or getarasaac.DEFAULT_RESOLUTION
+        mean = getarasaac.MEASURED["png"][res]
+        plan = download.plan(download=len(missing) * mean, measured=True, kept=len(missing) * mean)
     except Exception:                                          # noqa: BLE001 -- a size is a courtesy
         return None
-    return {"ids": got.get("ids") or 0, "plan": got.get("plan")}
+    return {"ids": len(ids), "missing": len(missing), "plan": plan}
 
 
 def can_build():
