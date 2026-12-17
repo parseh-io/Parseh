@@ -204,7 +204,9 @@ def held_sentences(code, gloss, meta):
     except Exception:                                           # noqa: BLE001 -- an older corpus: no `coll`
         held = {}
     parts = [{"key": "tatoeba", "name": "Tatoeba", "n": number(meta.get("pairs")), "kind": "pairs"}]
-    for key, rec in sorted(state.items(), key=lambda kv: (held.get(kv[0], {}).get("grp", 9), kv[0])):
+    import notices
+    order = {c["key"]: i for i, c in enumerate(notices.collection_credits())}      # the drawing order
+    for key, rec in sorted(state.items(), key=lambda kv: (order.get(kv[0], len(order)), kv[0])):
         if not isinstance(rec, dict) or rec.get("state") != "taken":
             continue
         d = held.get(key, {})
@@ -1228,7 +1230,7 @@ SCRIPT = r"""
       if (may('reading.get')) act = '<button class="go" type="button" data-prefer="' + esc(id) + '">Use this one</button>' + act;
     }
     if (r.nc) note += '<div class="note" data-nc>Its licence allows non-commercial use only.</div>';
-    if (q) note += ask(q, id);
+    if (q) note += ask(q, id, r);
     var fig = (!r.have && !r.na && !j.running && !j.waiting) ? vignette(r) : '';
     // EVERY SOURCE OF A PAIR'S SENTENCES (a0.8.5, the new-collections brief E1): what it holds, or what its kept
     // choice will fetch, each with its licence and the citation one asks for, read from the function the licences
@@ -1250,8 +1252,8 @@ SCRIPT = r"""
   }
 
   /* ---- a question asked in the row or the card, never in a dialog box */
-  function ask(q, id) {
-    if (q.kind === 'corpus') return corpusAsk(q, id);
+  function ask(q, id, r) {
+    if (q.kind === 'corpus') return corpusAsk(q, id, r);
     if (q.kind === 'wait') return '<div class="ask"><span class="said">' + esc(q.said) + '</span></div>';
     if (q.kind === 'bad') return '<div class="ask bad"><span class="said">' + esc(q.said) + '</span>' +
       '<button class="plain" type="button" data-cancel="' + esc(id) + '">All right</button></div>';
@@ -1280,8 +1282,8 @@ SCRIPT = r"""
     });
     return Math.max(0, p.download - minus - (p.have || 0));
   }
-  function corpusAsk(q, id) {
-    var p = q.plan, r = ROWS[id] || {}, colls = p.collections || [], mark = {};
+  function corpusAsk(q, id, r) {
+    var p = q.plan, r = r || ROWS[id] || {}, colls = p.collections || [], mark = {};
     (r.newColls || []).forEach(function (x) { mark[x.key] = 'new since these sentences were fetched'; });
     (r.olderColls || []).forEach(function (x) { mark[x.key] = 'fetched by an older Parseh: got again as this one does'; });
     var dl = corpusDl(q);

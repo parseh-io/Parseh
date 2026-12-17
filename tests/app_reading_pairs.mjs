@@ -54,6 +54,31 @@ for (const [name, files] of [['spacy_ontonotes', ['features.msgpack', 'weights.n
   await Deno.writeTextFile(pku + '/' + name + '.zip', 'a stand-in');
   for (const f of files) await Deno.writeTextFile(pku + '/' + name + '/' + f, 'a stand-in');
 }
+// A DICTIONARY OF OLDER RULES IN THE DEVICE'S OWN dict/ (a0.8.5, the new-collections brief C): the device's server
+// reads a dict/ of its tree only where one is there when it starts (tests/cardkit_harness.py), so the tree is made
+// here first, as startDevice would make it, and the Persian dictionary written into it, built with `rules` 0
+{
+  const dtree = run + '/device';
+  let made = true;
+  try { await Deno.stat(dtree + '/seeded.json'); } catch (_) { made = false; }
+  if (!made) {
+    const b = await new Deno.Command(PY, {args: ['tests/app_device.py', 'build', dtree, 'seeded'], cwd: ROOT, stdout: 'null'}).output();
+    if (!b.success) throw Error('the device tree could not be made: ' + new TextDecoder().decode(b.stderr).slice(-600));
+  }
+  const DICT = `import os, sqlite3, sys
+sys.path.insert(0, "lib")
+import lookup
+d = sys.argv[1] + "/dict/fa.db"
+os.makedirs(os.path.dirname(d), exist_ok=True)
+if not os.path.exists(d):
+    x = lookup.create(d)
+    x.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (1, 'کتاب', 'noun', 'book')")
+    x.execute("INSERT INTO form (form, entry_id) VALUES ('کتاب', 1)")
+    x.executemany("INSERT INTO meta VALUES (?,?)", [("licence", "CC BY-SA 4.0"), ("built", "2026-12-01"), ("entries", "1"), ("rules", "0")])
+    x.commit(); x.close()`;
+  const w = await new Deno.Command(PY, {args: ['-c', DICT, dtree], cwd: ROOT}).output();
+  if (!w.success) throw Error('the dictionary could not be written: ' + new TextDecoder().decode(w.stderr).slice(-600));
+}
 const dev = await startDevice({form: 'phone', partner: false, headless: true, run, keep: !!Deno.env.get('KEEP'),
                                env: {PKUSEG_HOME: pku}});
 let computer = null;
@@ -108,6 +133,25 @@ try {
   await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
   const sheet = await dev.page.evaluate(() => document.querySelector('.dk-sheet.dk-in').textContent.replace(/\s+/g, ' '));
   await shot(dev.page, 'app-reading-en-it-sheet');
+  // A DEVICE IS OFFERED NO COLLECTION FROM OUTSIDE TATOEBA (a0.8.5, the new-collections brief E4): nothing on it reads
+  // them; its sheet takes Tatoeba's sentences only and says why, where the computer offers the pair's collections
+  const planOf = async base => (await (await fetch(base + '/lookup/api/plan', {method: 'POST', headers: {'Content-Type':
+    'application/json', ...(base === dev.base ? {Cookie: dev.cookie || ''} : {})}, body: JSON.stringify({kind: 'corpus', key: 'en-it'})})).json());
+  const cplan = await planOf(cbase);
+  const dsheet = await dev.page.evaluate(() => ({note: (document.querySelector('.dk-sheet.dk-in [data-device-note]') || {}).textContent || '',
+    boxes: document.querySelectorAll('.dk-sheet.dk-in [data-coll]').length,
+    tatoeba: !!document.querySelector('.dk-sheet.dk-in [data-tatoeba]')}));
+  check('E4: the computer offers en-it collections from outside Tatoeba (' + (cplan.collections || []).map(x => x.key).join(', ') + ')',
+    (cplan.collections || []).length > 0, JSON.stringify(cplan).slice(0, 300));
+  // the device's own plan, raw, from its server: what a Get there would fetch
+  const dplan = (await dev.devicePost('/lookup/api/plan', {kind: 'corpus', key: 'en-it'})).body || {};
+  console.log('  E4 raw: the device\'s plan for en-it: collections ' + JSON.stringify((dplan.collections || []).map(x => [x.key, x.ticked])) +
+              ', note ' + JSON.stringify(dplan.collections_note || ''));
+  check('E4: the device\'s plan holds no collection: a Get there fetches Tatoeba\'s sentences only',
+    Array.isArray(dplan.collections) && dplan.collections.length === 0, JSON.stringify(dplan).slice(0, 400));
+  check('E4: the device\'s sheet offers none, takes Tatoeba\'s sentences and says why in one line',
+    dsheet.boxes === 0 && dsheet.tatoeba && /the other collections serve the practice packs a computer builds/.test(dsheet.note),
+    JSON.stringify(dsheet));
   await sleep(450);
   await dev.page.evaluate(() => [...document.querySelectorAll('.dk-sheet.dk-in button')].find(b => /^Get/.test(b.textContent.trim())).setAttribute('data-t', '1'));
   await tap(dev.page, '.dk-sheet.dk-in [data-t]');
@@ -134,6 +178,62 @@ try {
   const arGet = asked.find(b => b && Array.isArray(b.locales));
   check('pictograms: Italian ticked, Get asks for the English and the Italian words',
     arGet && arGet.locales.includes('it') && arGet.locales.includes('en'), JSON.stringify(asked));
+
+  /* ---------------- a0.8.5, the new-collections brief: his Persian sentences and an older dictionary, on a device ---------------- */
+  {
+    const MAKE = `import json, os, sqlite3, sys
+sys.path.insert(0, "lib")
+import corpus, lookup
+tree = sys.argv[1]
+os.makedirs(tree + "/corpus", exist_ok=True)
+p = tree + "/corpus/fa-en.db"
+if os.path.exists(p):
+    os.unlink(p)
+c = corpus.create(p)
+six = {"UD_Persian-PerDT": ("UD_Persian-PerDT", 20766, "solo"), "UD_Persian-Seraji": ("UD_Persian-Seraji", 2599, "solo"),
+       "commonvoice": ("Mozilla Common Voice", 19161, "solo"), "covost": ("CoVoST 2", 246151, "pairs"),
+       "globalvoices": ("Global Voices", 1644, "pairs"), "storybooks": ("African Storybook", 692, "pairs")}
+for k, (n, s, kind) in six.items():
+    c.execute("INSERT INTO coll (key, grp, name, licence, kind, sentences) VALUES (?,?,?,?,?,?)", (k, 1, n, "", kind, s))
+st = {k: {"name": n, "state": "taken", "sentences": s} for k, (n, s, _k) in six.items()}
+c.executemany("INSERT OR REPLACE INTO meta (key, value) VALUES (?,?)", [("outside", json.dumps(st)), ("pairs", "23000"),
+              ("built", "2026-12-07"), ("lang", "fa"), ("gloss", "en")])
+c.commit(); c.close()
+`;
+    // the same on the computer's copy, which the comparison below reads the browser's rows from
+    const made = await new Deno.Command(PY, {args: ['-c', MAKE, dev.tree], cwd: ROOT}).output();
+    const madeC = await new Deno.Command(PY, {args: ['-c', MAKE, ctree], cwd: ROOT}).output();
+    check('his Persian sentences are on the device (and the computer beside it)',
+      made.success && madeC.success, new TextDecoder().decode(made.stderr).slice(-400));
+    await openReading();
+    await dev.page.evaluate(() => { const o = document.querySelector('[data-other]'); if (o) o.open = true;
+      const c = document.querySelector('[data-lang-card="fa"]'); if (c) c.open = true; });
+    await sleep(400);
+    const fa = await dev.page.evaluate(() => {
+      const li = document.querySelector('[data-lang-card="fa"] [data-item="corpus:fa-en"]');
+      const dl = document.querySelector('[data-lang-card="fa"] [data-item="dict:fa"]');
+      return {credits: li ? [...li.querySelectorAll('[data-credit]')].map(x => x.dataset.credit) : null,
+              text: li ? li.textContent.replace(/\s+/g, ' ') : '', isNew: !!(li && li.querySelector('[data-coll-new]')),
+              held: li ? (li.querySelector('[data-held]') || {}).textContent || '' : '',
+              rules: dl ? (dl.querySelector('[data-dict-rules]') || {}).textContent || '' : '',
+              rebuild: dl ? ((dl.querySelector('[data-rebuild]') || {}).className || '') : '',
+              dict: dl ? dl.textContent.replace(/\s+/g, ' ') : 'no row',
+              wide: document.documentElement.scrollWidth > window.innerWidth + 1};
+    });
+    check('E1 in the app: the Persian–English row credits Tatoeba and his six, Tatoeba first',
+      JSON.stringify(fa.credits) === JSON.stringify(['tatoeba', 'covost', 'storybooks', 'globalvoices', 'commonvoice', 'UD_Persian-PerDT', 'UD_Persian-Seraji']) &&
+      /CC BY 2\.0 FR/.test(fa.text) && /CoVoST 2 · CC0/.test(fa.text), JSON.stringify(fa));
+    check('E1 in the app: the facts say the total, the parts behind a fold', /271\u2009487 sentence pairs/.test(fa.held) && /Tatoeba 23\u2009000/.test(fa.held), fa.held);
+    check('A on a device: Mizan is not offered here, so it is never called new', !fa.isNew, fa.text.slice(0, 300));
+    check('C in the app: the dictionary of older rules says so, with a primary Rebuild',
+      /Built by an older Parseh, which read Wiktionary differently: Rebuild/.test(fa.rules) && /dk-primary/.test(fa.rebuild),
+      JSON.stringify({rules: fa.rules, rebuild: fa.rebuild, dict: fa.dict}));
+    check('nothing wider than the screen', !fa.wide);
+    await dev.page.evaluate(() => document.querySelector('[data-lang-card="fa"] [data-item="corpus:fa-en"]').scrollIntoView({block: 'start'}));
+    await shot(dev.page, 'app-reading-fa-en-device');
+    await dev.page.evaluate(() => { const d = document.querySelector('[data-lang-card="fa"] [data-held-parts]'); if (d) d.open = true; });
+    await shot(dev.page, 'app-reading-fa-en-device-parts');
+  }
 
   /* ---------------- a0.8.3 phase 2 (TODOs/phase2/review-settings.md 7, 8) ---------------- */
   await openReading();
