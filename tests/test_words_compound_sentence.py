@@ -172,6 +172,40 @@ class CarriedWhole(unittest.TestCase):
         self.assertEqual(got, "فکر کردن")
 
 
+class PlacesInOrder(unittest.TestCase):
+    """a0.8.5, found by the compound-gloss lane: cpd_in looked for every find's pieces from the sentence's start, so
+    the same compound twice was written with its second at the first's offsets, and en-it «… had … to eat» put
+    "had ... to" at the first «had», over "have time".  Each piece is where its own word stands."""
+
+    def bare(self, src, toks, finds):
+        b = object.__new__(wordpack._Builder)
+        b._cpd_first = {"x": []}
+        b._tf_memo = {src: (toks, finds)}
+        b.cpd_named = lambda ek: True
+        b.cpd_carried = lambda ek, dst, together, linked=None: True
+
+        def locate(src_, form, seq=None, forms=None, start=0):
+            i = src_.lower().find(form, start)
+            return None if i < 0 else (i, len(form))
+        b.locate = locate
+        return b
+
+    def test_the_same_compound_twice_is_written_where_each_stands(self):
+        src = "I had to go and I had to eat."
+        toks = ["i", "had", "to", "go", "and", "i", "had", "to", "eat"]
+        b = self.bare(src, toks, [("have to", [1, 2]), ("have to", [6, 7])])
+        got = b.cpd_in(src, "Dovevo andare e dovevo mangiare.")
+        self.assertEqual([p for _k, p, _t in got], [[(2, 3), (6, 2)], [(18, 3), (22, 2)]], got)
+
+    def test_a_compound_after_another_on_the_same_word_is_at_its_own_word(self):
+        src = "I had time but I had to eat."
+        toks = ["i", "had", "time", "but", "i", "had", "to", "eat"]
+        b = self.bare(src, toks, [("have time", [1, 2]), ("have to", [5, 6])])
+        got = dict((k, p) for k, p, _t in b.cpd_in(src, "Avevo tempo ma dovevo mangiare."))
+        self.assertEqual(got["have time"], [(2, 3), (6, 4)])
+        self.assertEqual(got["have to"], [(17, 3), (21, 2)])
+
+
 INSIDE_COMMON = [("من", "pron", "I", []), ("او", "pron", "he, she", []), ("ما", "pron", "we", []),
                  ("دیروز", "adv", "yesterday", []), ("امروز", "adv", "today", []), ("آن", "pron", "that, it", []),
                  ("را", "postp", "(marks the direct object)", []), ("برای", "prep", "for", []),

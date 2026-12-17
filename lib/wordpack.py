@@ -3203,6 +3203,15 @@ class _Builder:
             return []
         out = []
         links = None
+        # EACH WORD WHERE IT STANDS (a0.8.5): the sentence's words located once, in order, and each piece of a find at
+        # its own word's place.  Looked for from the sentence's start for each find, the same compound twice was
+        # written twice at the first one's place, and "had ... to" after an earlier «had» at that «had»
+        at_tok, start = [], 0
+        for t in toks:
+            got = self.locate(src, t, None, start=start)
+            at_tok.append(got)
+            if got is not None:
+                start = got[0] + got[1]
         for ek, idx in finds:
             together = idx[-1] - idx[0] == len(idx) - 1
             linked = None
@@ -3212,15 +3221,8 @@ class _Builder:
                 linked = links[1].get(ek) if links else None
             if not self.cpd_carried(ek, dst, together, linked):
                 continue
-            places, start = [], 0
-            for i in idx:
-                got = self.locate(src, toks[i], None, start=start)
-                if got is None:
-                    places = None
-                    break
-                places.append(got)
-                start = got[0] + got[1]
-            if places:
+            places = [at_tok[i] for i in idx]
+            if places and None not in places:
                 out.append((ek, places, together))
         return out
 
