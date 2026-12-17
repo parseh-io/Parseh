@@ -8,7 +8,8 @@ them, in the builder's own schema, for three words of the Italian fixture:
   * banca: two entries; its meanings "bank" and "bench" on two lines of the first, each a unit of its own; the second
     entry dated (a stale line);
   * cane: five entries (the fourth and fifth fold behind "2 more entries"); "dog" on the first line of the first;
-  * gatto: one entry whose lines do not name its meaning "cat" (a meaning only the sentences name).
+  * gatto: one entry whose lines do not name its meaning "cat" (a meaning only the sentences name);
+  * uva: an entry and no meaning row, as a word the pack teaches by its gloss alone ("grapes").
 
 Every other word has no row: the block is absent for it, as for a pack built before a0.8.5.  With --all, any other
 pack: one entry for every word, its first line each meaning the pack teaches (the meaning's own words), then
@@ -46,6 +47,10 @@ ENTRIES = {
     ],
     "gatto": [
         (301, "noun", [{"t": "tomcat", "tags": ""}]),
+    ],
+    # no meaning row (a word taught by its gloss alone): its line that reads as its gloss is the card's
+    "uva": [
+        (401, "noun", [{"t": "raisin", "tags": ""}, {"t": "Grapes", "tags": ""}]),
     ],
 }
 # (key, trans, entry, line, unit)

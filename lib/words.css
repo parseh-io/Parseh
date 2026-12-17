@@ -493,7 +493,7 @@ html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}
    its label), the other taught lines lightly, the rest plain; a stale line is dimmed as the dictionary dates it.
    Never justified: a control's and a note's lines start where they start (the UI review G3). */
 .wd-dicts{margin:12px 0 0;text-align:start}
-.wd-dicts-after{max-width:760px;margin:14px auto 0;padding:12px 16px;border:1px solid var(--rule,#e3d9dd);
+.wd-dicts-after{margin:14px 0 0;padding:12px 16px;border:1px solid var(--rule,#e3d9dd);
   border-radius:10px;background:var(--boxbg,#fff)}
 .wd-dicts-after .wd-dicts{margin:0}
 .wd-dicts-head{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--dim,#6b5f65);margin:0 0 8px}
@@ -514,7 +514,7 @@ html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}
 .wd-dl-this{border-inline-start-color:var(--accent,#be3455)!important;background:color-mix(in srgb,var(--accent,#be3455) 9%,transparent)}
 .wd-dl-this .wd-dl-t{font-weight:600}
 .wd-dl-this .wd-dl-mark{color:var(--accent,#be3455);font-weight:600}
-.wd-dl-also,.wd-dl-taught{border-inline-start-color:var(--rule,#d6c9cf)!important}
+.wd-dl-also,.wd-dl-taught{border-inline-start-color:color-mix(in srgb,var(--accent,#be3455) 40%,transparent)!important}
 .wd-dicts-notin{margin:0 0 8px;padding:4px 8px;border-inline-start:3px solid var(--rule,#d6c9cf)}
 .wd-dicts-notin.wd-dl-this{border-inline-start-color:var(--accent,#be3455)}
 .wd-dent-words{margin:0 0 4px;font-size:.95em}
@@ -533,3 +533,8 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
 .wd-dicts-after .wd-dicts-fold{border-top:1px solid var(--rule,#e3d9dd);padding-top:4px}
 .wd-dicts-fold .wd-dicts-head{display:none}
 .wd-dicts-fold > summary{-webkit-tap-highlight-color:transparent}
+/* the fresh eyes' reading (a0.8.5): the licence never split; room under the word's page's section; a cloud's block
+   scrolls inside it, so the cloud stays the size of a cloud */
+.wd-dicts .wd-nowrap{white-space:nowrap}
+.wd-dicts-page{margin-bottom:22px}
+.wd-cloud .wd-dicts{max-height:min(40vh,320px);overflow:auto;overscroll-behavior:contain}

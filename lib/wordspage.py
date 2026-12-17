@@ -1290,6 +1290,11 @@ def dictionary_view(code, gloss, key, card=None, c=None):
         return None
     try:
         got = wordgen.entries(c, key)
+        try:
+            row = c.execute("SELECT gloss FROM word WHERE key = ?", (key,)).fetchone()
+        except sqlite3.Error:
+            row = None
+        gloss_line = (row[0] or "").strip() if row else ""
     finally:
         if own_c:
             c.close()
@@ -1319,12 +1324,21 @@ def dictionary_view(code, gloss, key, card=None, c=None):
     for m in meanings:
         if m.get("entry") is not None and m["entry"] >= 0 and m.get("line") is not None and m["line"] >= 0:
             at.setdefault((m["entry"], m["line"]), m)
+    # A WORD TAUGHT BY ITS GLOSS ALONE (no `trans` row, so no `meaning` row: a gloss card asks the word whole): the
+    # card's meaning is the word's gloss, which the dictionary gave; its line is the one that reads the same
+    same = None
+    if card == "" and not meanings and gloss_line:
+        def norm(t):
+            return re.sub(r"\s+", " ", t).strip().casefold()
+        same = norm(gloss_line)
     out = []
     for e in entries:
         lines = []
         for i, ln in enumerate(e.get("lines") or []):
             m = at.get((e["entry"], i))
             mark, own = "", False
+            if m is None and same is not None and re.sub(r"\s+", " ", ln.get("t") or "").strip().casefold() == same:
+                mark = "this"
             if m is not None:
                 if any(m is t for t in these):
                     mark = "this"
@@ -1364,8 +1378,8 @@ def dictionary_html(v, code, gloss, page=False):
     for x in v["notin"]:
         parts.append('<p class="wd-dicts-notin%s" data-wd-dicts-notin>Not in the dictionary: %s comes from %s.</p>'
                      % (" wd-dl-this" if x["this"] else "",
-                        "this card's meaning, &ldquo;%s&rdquo;," % esc(x["shown"]) if x["this"] else
-                        "&ldquo;%s&rdquo;" % esc(x["shown"]),
+                        "this card&rsquo;s meaning, &ldquo;%s&rdquo;," % esc(x["shown"]) if x["this"] else
+                        "&ldquo;%s&rdquo;, also taught," % esc(x["shown"]),
                         "%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
                         "the translated sentences"))
 
@@ -1378,7 +1392,8 @@ def dictionary_html(v, code, gloss, page=False):
             h.append(' <span class="wd-dent-pos">%s</span>' % esc(e["pos"]))
         h.append("</p>")
         if e["parts"]:
-            h.append('<p class="wd-dent-parts" %s>%s</p>' % (tl, esc(e["parts"])))
+            # a verb's parts are labels and forms mixed ("pres. کن kon · past کرد kard"): by their own first letters
+            h.append('<p class="wd-dent-parts" dir="auto">%s</p>' % esc(e["parts"]))
         said = e["said"] and e["said"] != G.code
         h.append('<ol class="wd-dent-lines"%s>' % (' lang="%s"' % esc(e["said"]) if said else ""))
         for x in e["lines"]:
@@ -1408,7 +1423,7 @@ def dictionary_html(v, code, gloss, page=False):
         parts.append('<details class="wd-dicts-more" data-wd-dicts-more><summary>%d more entr%s</summary>%s</details>'
                      % (more, "y" if more == 1 else "ies",
                         "".join(entry(e, k) for k, e in enumerate(es[DICT_SHOWN:], DICT_SHOWN))))
-    parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; %s</p></section>'
+    parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p></section>'
                  % (esc(v["source"]), esc(v["licence"])))
     return "".join(parts)
 

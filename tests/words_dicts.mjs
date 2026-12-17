@@ -179,13 +179,16 @@ try {
     assert(/bench, seat this card’s meaning/.test(textOf(d.html)) && /bank \(financial institution\) also taught · a unit of its own/.test(textOf(d.html)),
            'asked for "bench": the marks the other way');
     d = await html('/words/api/entries?code=it&gloss=en&key=gatto&card=cat');
-    assert(/Not in the dictionary: this card's meaning, "cat", comes from \d+ translated sentences?\./.test(textOf(d.html)),
+    assert(/Not in the dictionary: this card’s meaning, "cat", comes from \d+ translated sentences?\./.test(textOf(d.html)),
            'gatto: "cat" not in the dictionary: ' + textOf(d.html).slice(0, 140));
     assert(/tomcat/.test(d.html) && !/data-wd-dl=/.test(d.html), 'and its entry whole, no line marked');
     d = await html('/words/api/entries?code=it&gloss=en&key=cane');
     assert(/dog taught/.test(textOf(d.html)) && !/this card/.test(d.html), 'no card: "taught"');
     d = await html('/words/api/entries?code=it&gloss=en&key=cane&asked=1');
     assert(/dog this card’s meaning/.test(textOf(d.html)), 'a card of the word whole (a gloss card): its unit\'s line marked');
+    d = await html('/words/api/entries?code=it&gloss=en&key=uva&asked=1');
+    assert(/Grapes this card’s meaning/.test(textOf(d.html)) && !/raisin this/.test(textOf(d.html)),
+           'a word taught by its gloss alone: the line that reads as its gloss marked: ' + textOf(d.html).slice(0, 120));
     d = await html('/words/api/entries?code=it&gloss=en&key=pane&card=bread');
     eq([d.ok, d.has, d.html], [true, false, ''], 'a word with no entries: nothing');
     d = await html('/words/api/entries?code=en&gloss=fa&key=dog&card=dog');

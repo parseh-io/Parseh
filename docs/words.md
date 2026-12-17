@@ -2981,10 +2981,12 @@ One block, **"In the dictionary"**, drawn by one renderer wherever it stands (`w
 `wordgen.entries`, `wordspage.dictionary_html` draws it; `lib/words.css` `.wd-dicts`).
 
 - **The marks.** Given the card's meaning (`card`, the folded trans; `''` a card of the word's own unit, as a gloss
-  card asks the word whole: every meaning of that unit), its line is `this` ("this card's meaning") and its entry
+  card asks the word whole: every meaning of that unit; a word with no `meaning` row, taught by its gloss alone: the
+  line that reads as its gloss, case and spaces aside), its line is `this` ("this card's meaning") and its entry
   first; the pack's other meanings `also` ("also taught"), with "a unit of its own" where the meaning's unit is not
   the card's. No card (the word's page, Add a word, a match's other row): `taught`. `entry`/`line` -1: "Not in the
-  dictionary: … comes from N translated sentences." Tags in brackets, stale lines dimmed, the fourth entry and after
+  dictionary: this card's meaning, "…", comes from N translated sentences." (another taught meaning: ""…", also
+  taught, comes from …"). A verb's parts are drawn `dir="auto"` (labels and forms mixed). Tags in brackets, stale lines dimmed, the fourth entry and after
   in `<details>` "N more entries", `getdict.SOURCE` and `getdict.LICENCE` under it. A pack with no rows for the word
   (built before rules 5): `None`, nothing drawn.
 - **After the answer.** `GET /words/api/entries?code&gloss&key&card&asked=1` -> `{"html", "has"}`; the study page asks
