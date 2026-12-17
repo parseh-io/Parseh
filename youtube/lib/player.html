@@ -97,9 +97,10 @@
   <button id="captimes" title="move where each caption starts, by ear: it opens at the caption you are on">the timings</button>
   <!-- the other half of where a line goes: the words at its end and its start.  A click on a word asks where a
        line should end or begin and moves what is after it to the next line, or what is before it to the line
-       above (youtube/lib/reflow.py).  The header is as full as a window of 1280px holds it, so the button is
-       drawn only where there is room (1480px, style.css); everywhere it is the gear's row (Watching & reading)
-       and the M key.  Not on a phone, which writes nothing -->
+       above (youtube/lib/reflow.py).  The row of buttons is as full as a window of 1280px holds it, so under 1760px
+       the button is at the end of the title's line, after the Vocabulary door (a0.8.5, style.css; put away only
+       where even that line is too short, player.js vocabFit); everywhere it is the gear's row (Watching &
+       reading) and the M key.  Not on a phone, which writes nothing -->
   <button id="reflow" aria-pressed="false"
     title="move text: move words from one line to the line before or after it, so that lines end where sentences do — click a word, then choose where a line ends or begins (the M key; also the ⚙ page's Move text between lines)">move text</button>
   <!-- a run of captions glossed by an LLM: the panel below (#rgpanel) makes
