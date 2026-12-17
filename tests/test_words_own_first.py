@@ -168,6 +168,13 @@ class Pick(unittest.TestCase):
         self.assertEqual(wordgen._pick_sentence(self.CANDS[:1], [{"ref": "chunk:b:1"}], set(),
                                                 random.Random(1))["ref"], "chunk:b:1")
 
+    def test_never_the_same_sentence_twice_running_where_the_word_has_another(self):
+        for k in range(1, len(self.CANDS)):
+            cands = self.CANDS[:k + 1]
+            for last in cands:
+                got = self.draws(cands, history=[{"ref": last["ref"]}], n=300)
+                self.assertEqual(got[last["ref"]], 0, (k, last["ref"], got))
+
     def test_the_sources_in_order(self):
         cands = [sent("solo:1", 5), sent("pivot:1", 4), sent("wikt:1", 2), sent("tatoeba:1", 1, group=2),
                  sent("tatoeba:2", 1), sent("chunk:b:2", 3)]

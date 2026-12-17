@@ -1328,8 +1328,9 @@ def sentence_order(cands, history, known):
 
 def _pick_sentence(cands, history, known, rng):
     """The sentence to show, drawn from the word's candidates along one list (RULE_PICK_DRAWN, sentence_order): the
-    sentence at place i with weight PICK_FALL ** i, from the exercise's own seeded `rng`, so the same state gives the
-    same sentence on every device.  A word with one sentence has it.
+    sentence at place i with weight PICK_FALL ** i, never the last answer's where the word has another, from the
+    exercise's own seeded `rng`, so the same state gives the same sentence on every device.  A word with one
+    sentence has it.
 
     Off (a0.8.4): from the most trusted source the unit has (the specification, "Sources and trust"), one not shown
     lately where it can, then one never shown, then the one whose other words the learner knows best."""
@@ -1348,6 +1349,11 @@ def _pick_sentence(cands, history, known, rng):
     order = sentence_order(cands, history, known)
     if len(order) == 1:
         return order[0]
+    # NEVER TWICE RUNNING (the brief's "Done means"): the sentence of the last answer is left out of the draw where
+    # the word has another; the others shown lately stay at the end of the list, drawn seldom
+    last = next((h.get("ref") for h in reversed(history or []) if isinstance(h, dict)), None)
+    if last and any(s["ref"] != last for s in order):
+        order = [s for s in order if s["ref"] != last]
     weights = [PICK_FALL ** i for i in range(len(order))]
     x = rng.random() * sum(weights)
     for s, wt in zip(order, weights):
