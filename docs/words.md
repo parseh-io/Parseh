@@ -3147,8 +3147,9 @@ asks its chunks first too: it has fewer).
   (`SOURCE_PLACE`); inside each, never shown before shown, the larger share of known words, six words or more before
   shorter. The sentence at place *i* is drawn with weight **`PICK_FALL ** i`, `PICK_FALL` = 0.6**, from the
   exercise's seeded `rng` (the word, the day, its answers): the same state gives the same sentence on every device;
-  every sentence the word has can come; a word with one has it. Every call in `make` draws from its own candidates by
-  this rule; no device chooses a sentence by code of its own.
+  every sentence the word has can come; a word with one has it; the last answer's sentence is left out of the draw
+  where the form's candidates hold another, so none comes twice running. Every call in `make` draws from its own
+  candidates by this rule; no device chooses a sentence by code of its own.
 - **"The sentences the door may use"** (`lowest_source`, `wordgen.source_allowed`): his books and videos at every
   setting; the setting limits the outside sources only (`make`, `wordstore._Pack.with_source`, `shelf_gone`).
 - **The new word: drawn, the commoner likelier** (`wordstore.draw_new`, `_new_word`): the lowest level's waiting
