@@ -51,6 +51,8 @@ HARNESSES = {
     "appmode_harness.py": "cardkit_harness.py",
     "analysis_harness.py": "redirects",
     "arasaac_harness.py": "redirects",
+    # a0.8.5: Settings -> Sentence model (tests/sentmodel_door.mjs); its install goes into its own temp folder
+    "sentmodel_harness.py": "redirects",
     "backups_harness.py": "redirects",
     "cardkit_harness.py": "redirects",
     # a0.8.0: the Words door's pages (tests/words_door.mjs); it also points the corpus, words, dict and arasaac stores at its tree
