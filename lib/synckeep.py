@@ -151,11 +151,13 @@ def clean(now=None):
 
 
 def _leftover(uid):
-    """A BOOK THAT SYNC DELETED, once its kept copy goes (a0.8.5): the deletion took the unit's own files, and what
-    its folder still holds is no unit's -- its build (reader/, main.pdf, the LaTeX's files) -- which nothing else
-    would ever remove.  It goes now, the whole folder.  Not when the book is back (put back, made again, taken
-    again: book.json, or a row that is not a tombstone), nor while a note kept in it is alive -> removed or not."""
-    if not isinstance(uid, str) or not uid.startswith("book:"):
+    """A BOOK (OR A VIDEO) THAT SYNC DELETED, once its kept copy goes (a0.8.5): the deletion took the unit's own
+    files, and what its folder still holds is no unit's -- a book's build (reader/, main.pdf, the LaTeX's files), a
+    video's derived files (waveform.json, parts/, build/) -- which nothing else would ever remove.  It goes now, the
+    whole folder.  Not when the thing is back (put back, made again, taken again: its book.json or video.json, or a
+    row that is not a tombstone), nor while a note kept in it is alive -> removed or not."""
+    marker = {"book": "book.json", "video": "video.json"}.get(uid.partition(":")[0] if isinstance(uid, str) else "")
+    if not marker:
         return False
     try:
         u = syncunits.locate(uid)
@@ -163,7 +165,7 @@ def _leftover(uid):
         return False
     d = u.where
     row = synclog.get(uid)
-    if (not os.path.isdir(d) or os.path.exists(os.path.join(d, "book.json"))
+    if (not os.path.isdir(d) or os.path.exists(os.path.join(d, marker))
             or row is None or not row.get("deleted")):
         return False
     if synclog.rows("note:%s/" % uid.replace(":", "/", 1), deleted=False):

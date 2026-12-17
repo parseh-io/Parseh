@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A book that sync deleted leaves nothing on the disk once its kept copy goes (a0.8.5).
+"""A book (or a video) that sync deleted leaves nothing on the disk once its kept copy goes (a0.8.5).
 
     python3 -m unittest tests/test_sync_build_left.py
 
@@ -71,6 +71,25 @@ class BuildLeftBehind(SyncTree):
         self.assertFalse(synclog.get("note:book/english/three/notes/n1")["deleted"])
         synckeep.clean(now=e["at"] + synckeep.KEEP_FOR + 1)
         self.assertTrue(os.path.isfile(self.p(BOOK + "/markdown/notes/n1/source.md")), "a live note is never removed")
+
+
+    def test_a_video_deleted_by_sync_leaves_nothing_after_the_day(self):
+        uid, v = "video:english/vvv", "youtube/videos/english/vvv"
+        self.w(v + "/video.json", '{"id": "vvv"}')
+        self.w(v + "/subs.json", "[]")
+        self.w(v + "/waveform.json", "[1, 2]")                          # derived: no unit's
+        self.w(v + "/parts/0.json", "{}")
+        self.w(v + "/build/x.pdf", "%PDF")
+        synclog.scan()
+        e = synckeep.keep(uid, "deletion", partner="laptop")
+        row = synclog.get(uid)
+        syncexchange._apply(syncunits.locate(uid), {"deleted": True, "hash": None,
+                                                    "vv": dict(row["vv"], laptop=row["vv"].get("laptop", 0) + 5)},
+                            {}, "laptop")
+        self.assertTrue(os.path.isfile(self.p(v + "/waveform.json")), "within the day what is derived waits")
+        synckeep.clean(now=e["at"] + synckeep.KEEP_FOR + 1)
+        self.assertFalse(os.path.exists(self.p(v)), "nothing of the deleted video is left on the disk: %s"
+                         % (sorted(os.listdir(self.p(v))) if os.path.isdir(self.p(v)) else ""))
 
 
 if __name__ == "__main__":
