@@ -6161,7 +6161,8 @@ class _Builder:
             confirmed = self.confirmed_keys(w) if self.tables is not None else frozenset()
             trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
                               explained=self.explained(cands, w) if named else None, base_keys=base_keys,
-                              aligned=aligned or None, confirmed=confirmed or None)
+                              aligned=aligned or None, confirmed=confirmed or None,
+                              at_word=bool(self.dict_gloss) and self.word_from != "bridged")
             if RULE_FUNCTION_NAMED and w.pos not in _PICT_FUNCTION:
                 # E2: a function word of the gloss language is a meaning only where a dictionary line or a table
                 # names it for the word (dict_sense): سفارش is never "non".  A word that is one itself (a pronoun,

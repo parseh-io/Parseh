@@ -94,6 +94,20 @@ class Find(unittest.TestCase):
         num = ws.Translation("number", 0)
         self.assertEqual(ws.assign(EDDE_NUMBER, [num], gx, aligned[EDDE_NUMBER]), ("", ""))
 
+    def test_meanings_from_a_translation_table_are_found_anywhere_as_before(self):
+        # B holds where the lines are the gloss language's own (fa-en, tr-en); a table's or a bridge's words (en-it,
+        # fa-it) are found in the whole sentence: read on en-it, B left out three right meanings for each wrong one
+        gx = index(BACKGROUND + [EDDE_NUMBER] * 3)
+        aligned = {EDDE_NUMBER: ({gx.fold("done")}, set(), {gx.fold("done"): "done"})}
+        trs = ws.find([EDDE_NUMBER], gx, EDDE_SENSES, aligned=aligned, at_word=False)
+        self.assertIn("number", [t.trans for t in trs])
+        num = [t for t in trs if t.trans == "number"][0]
+        self.assertTrue(num.whole)
+        self.assertEqual(ws.assign(EDDE_NUMBER, [num], gx, aligned[EDDE_NUMBER]), ("number", "Number"))
+        cands = [{"dst": "a", "trans": "first"}, {"dst": EDDE_NUMBER, "trans": "number"}]
+        first = ws.Translation("first", 0)
+        self.assertEqual(ws.one_sentence(cands, [first, num], lambda s: aligned.get(s["dst"])), [first, num])
+
     def test_a_sentence_the_alignment_says_nothing_of_is_sorted_as_before(self):
         gx = index(BACKGROUND + [EDDE_NUMBER])
         trs = ws.find([EDDE_NUMBER], gx, EDDE_SENSES)

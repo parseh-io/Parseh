@@ -424,7 +424,9 @@ class Translation:
     # or a phrase of it), "head" (the head of a line's explanation, A), "synonym" (a word the synonym table adds to a
     # gloss), "corpus" (the sentences alone) or "table" (a translation table's word, a gloss made by the builder);
     # `spelled` the dictionary's own spelling of it, its bracket kept where the word has several lines (D)
-    __slots__ = ("trans", "shown", "n", "dict_sense", "variants", "k", "kind", "spelled")
+    # `whole`: a dictionary meaning found anywhere in its sentences, not only at the word (a table's or a bridge's
+    # words, where B does not hold: find's at_word)
+    __slots__ = ("trans", "shown", "n", "dict_sense", "variants", "k", "kind", "spelled", "whole")
 
     def __init__(self, trans, dict_sense=-1, variants=(), kind=None, spelled=""):
         self.trans = trans
@@ -435,6 +437,7 @@ class Translation:
         self.variants = set(variants) | {trans}
         self.kind = kind or ("gloss" if dict_sense >= 0 else "corpus")
         self.spelled = spelled or ""
+        self.whole = False
 
     def __repr__(self):
         return "Translation(%r, n=%d, sense=%d)" % (self.trans, self.n, self.dict_sense)
@@ -637,7 +640,7 @@ def _families(keys):
 
 
 def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None, aligned=None,
-         confirmed=None):
+         confirmed=None, at_word=True):
     """The translations of one word: [Translation], strongest first.
 
     `dsts` are the gloss sides of its sentences; `sample` more of them, only
@@ -726,7 +729,10 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     # speaks of, only the words it gives this word count for a meaning the dictionary names, and a phrase of the line
     # written whole ("fountain pen", which the alignment may cut); elsewhere in the translation they are another
     # word's (عده's "number" was شماره's, in "Number One").  A sentence it says nothing of counts whole, as before.
-    if RULE_MEANING_AT_WORD and al:
+    # B holds where the senses are lines of the gloss language's own dictionary (`at_word`: fa-en, tr-en); a
+    # translation table's or a bridge's words (en-it, fa-it) are found anywhere, as before: read on en-it, B there left
+    # out three right meanings for each wrong one (focaccia, notevole, polvere da sparo)
+    if RULE_MEANING_AT_WORD and al and at_word:
         dict_docs = [docs[i] | {pk for pk in phr if pk in full_docs[i]} if texts[i] in al else full_docs[i]
                      for i in range(len(texts))]
         count_dict = {}
@@ -785,6 +791,7 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             t = by_trans.get(best)
             if t is None:
                 t = by_trans[best] = Translation(best, line, wide, kind=kind, spelled=said)
+                t.whole = dict_docs is full_docs and bool(al)
                 out.append(t)
             else:
                 t.variants |= wide
@@ -995,7 +1002,7 @@ def assign(dst, translations, gx, aligned=None):
         # B (a0.8.5): only a phrase of the line written whole ("fountain pen"); a single
         # word found elsewhere in the translation is another word's (شماره's "Number")
         translations = [t for t in translations if t.dict_sense >= 0
-                        and (" " in t.trans or not RULE_MEANING_AT_WORD)]
+                        and (" " in t.trans or t.whole or not RULE_MEANING_AT_WORD)]
         if not translations:
             return "", ""
     toks = gx.tokens(dst)
@@ -1104,7 +1111,7 @@ def one_sentence(cands, translations, aligned_of, first=None, lost=None):
         al = aligned_of(mine[0])
         # B's "kept as today": a sentence the alignment says nothing about counts as found at the word (most of a big
         # pair's sentences are never aligned: en-it aligns 83,288 of 726,946)
-        if t.dict_sense >= 0 and t.kind == "gloss" and (not al or at_word(t, al)):
+        if t.dict_sense >= 0 and t.kind == "gloss" and (not al or t.whole or at_word(t, al)):
             keep.append(t)
             continue
         mine[0]["trans"], mine[0]["hit"], mine[0]["was"] = "", "", t.trans
