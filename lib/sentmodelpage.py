@@ -185,14 +185,14 @@ SCRIPT = r"""
     var s = m.sizes, kept = s.kept || s.kept_fallback;
     var h = '<dl class="facts">';
     if (!m.installed) {
-      h += '<dt>Download</dt><dd data-sm-download>' + size(s.download) + ': PyTorch and transformers ' + size(s.runtime_download) +
-           ', the model ' + size(s.model_download) + (s.have ? ' · ' + size(s.have) + ' of it already here' : '') + '</dd>';
+      h += '<dt>Download</dt><dd data-sm-download>' + size(s.download) + ': ' + (s.runtime_download ? 'PyTorch and transformers ' +
+           size(s.runtime_download) + ', the model ' + size(s.model_download) : 'the model (PyTorch is installed)') + (s.have ? ' · ' + size(s.have) + ' of it already here' : '') + '</dd>';
       h += '<dt>Kept on disk</dt><dd data-sm-kept>' + (kept ? (s.kept ? '' : 'about ') + size(kept) +
            (s.kept ? '' : ' (measured on Linux)') : '?') + '</dd>';
     } else {
       h += '<dt>On disk</dt><dd data-sm-kept>' + size(m.on_disk) + '</dd>';
     }
-    h += '<dt>Memory</dt><dd>About 2 GB more while a pack is being built with it; nothing at any other time.</dd>';
+    h += '<dt>Memory</dt><dd>About 1.2 GB more while a pack is being built with it; nothing at any other time.</dd>';
     h += '<dt>Languages</dt><dd>' + (st.unknown.length ? 'Every language of yours but ' + esc(listed(st.unknown)) +
          ': for a pair with ' + (st.unknown.length > 1 ? 'one of them' : 'it') + ' the pack is built without the model, and the pair’s page says so.'
          : 'Every language of yours. An Arabic variety is read as Arabic.') + '</dd>';

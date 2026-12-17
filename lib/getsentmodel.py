@@ -239,9 +239,10 @@ def _whole(path, size):
 
 
 def sizes():
-    """{download, have, kept, measured_on}: the download this computer needs in bytes, from the pins; how much of it
-    is here; what the install keeps on disk, measured (lib/sentmodelpins.py KEPT)."""
-    runtime = sum(w[2] for w in wheels())
+    """{download, have, kept, measured_on}: what this computer's install fetches in bytes, from the pins -- the program
+    only while it is not installed -- and how much of that is here; what the install keeps on disk, measured
+    (lib/sentmodelpins.py KEPT)."""
+    runtime = 0 if runtime_here() else sum(w[2] for w in wheels())
     model = sum(size for _sha, size in pins.MODEL_FILES.values())
     key = platform_key() or ""
     kept = pins.KEPT.get(key)

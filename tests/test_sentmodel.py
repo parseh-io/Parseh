@@ -166,7 +166,11 @@ class Install(unittest.TestCase):
         part = download.leftover(os.path.join(getsentmodel.model_dir(), "model.safetensors"))
         self.assertGreater(part, 0, "the .part is kept")
         self.assertFalse(getsentmodel.installed())
-        self.assertGreater(getsentmodel.sizes()["have"], part)
+        s = getsentmodel.sizes()
+        left = sum(b for _h, b in pins.MODEL_FILES.values()) - s["have"]
+        self.assertEqual(s["download"] - s["have"], left,
+                         "with the program installed, what is left to fetch is the model's rest alone")
+        self.assertLess(left, sum(b for _h, b in pins.MODEL_FILES.values()))
         self.assertFalse(os.path.exists(getsentmodel.wheels_dir()), "the wheels go once installed")
 
     def test_3_a_failure_is_said_in_words(self):

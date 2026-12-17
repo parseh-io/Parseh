@@ -48,7 +48,7 @@ gd sr st sn si sk sl so es su sw sv tl tg ta tt te th bo tr tk ug uk ur uz vi cy
 # What the install keeps on disk, measured after a real install from the page (bytes), by kind of computer.
 # Only Linux x86-64 was measured; another computer is shown this figure as "about".
 KEPT_ON = "linux x86_64"
-KEPT = {}
+KEPT = {"linux x86_64": 3235646665}     # 2026-12-17, installed from the page: the program 1.4 GB, the model 1.9 GB
 
 MODEL_FILES = {
     'config.json': ('b6bd83d561db8d2ccb7f44dafcd945e39bea16dc2819072ffb10adb45608b029', 804),
