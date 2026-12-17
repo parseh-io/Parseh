@@ -56,6 +56,7 @@ import json
 import os
 import random
 import re
+import sqlite3
 import sys
 import unicodedata
 
@@ -930,7 +931,6 @@ def _trans(pack, key):
                 "SELECT trans, shown, n, dict_sense, split FROM trans WHERE key = ? ORDER BY rowid", (key,))]
 
 
-_UNIT_TABLE = {}
 
 
 def unit_map(pack, key):
@@ -939,18 +939,10 @@ def unit_map(pack, key):
     built before has no such table: {} (each `split` row is a unit of its own, as before)."""
     if pack is None:
         return {}
-    has = _UNIT_TABLE.get(id(pack))
-    if has is None:
-        try:
-            has = bool(pack.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meaning'").fetchone())
-        except Exception:                                      # noqa: BLE001
-            has = False
-        if len(_UNIT_TABLE) > 64:
-            _UNIT_TABLE.clear()
-        _UNIT_TABLE[id(pack)] = has
-    if not has:
+    try:                       # asked every time: a cache by the connection's id() outlived a closed connection
+        return {t: u for t, u in pack.execute("SELECT trans, unit FROM meaning WHERE key = ? AND unit != ''", (key,))}
+    except sqlite3.OperationalError:
         return {}
-    return {t: u for t, u in pack.execute("SELECT trans, unit FROM meaning WHERE key = ? AND unit != ''", (key,))}
 
 
 def members_of(units, trans):

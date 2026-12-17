@@ -861,7 +861,8 @@ class Trust(Tree):
         c = self.build()
         got = [r[0] for r in c.execute("SELECT shown FROM trans WHERE key='orologeria'")]
         self.assertNotIn("time", got)
-        self.assertIn("watchmaker's", got)
+        # shown as the dictionary writes it, bracket kept (two lines): the meanings brief's D (a0.8.5)
+        self.assertIn("watchmaker's (shop or workshop)", got)
 
     def test_a_compound_has_its_base_words_meaning(self):
         rows = [("Voglio chiamarla domani mattina.", "I want to call her tomorrow morning."),
