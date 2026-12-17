@@ -1680,7 +1680,7 @@ removing, the program's client), `lib/sentmodelpins.py` (every file pinned), `li
    "direct_scored": 8506,                      -- the pairs the threshold was taken from
    "pivots_scored": 6973, "pivots_out": 1210,  -- pivoted pairs a rule let in, scored; left out under the threshold
    "bands": [0.55, 0.75], "short_words": 4,    -- C: the bands' edges; under this many words a pair is in the middle
-   "layer": 8, "aligned": 31000,               -- D: the layer, the sentence pairs the model aligned
+   "layer": 4, "aligned": 31000,               -- D: the layer, the sentence pairs the model aligned
    "seconds": {"score": 412, "align": 233}}
   {"used": false, "why": "not installed" | "off" | "language not known: <code>" | "<Unavailable's why>"}
   ```

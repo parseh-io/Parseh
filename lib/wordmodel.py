@@ -41,8 +41,10 @@ BAND_FIRST, BAND_MIDDLE, BAND_LAST = 0, 1, 2
 # has fewer words than this is in the middle band, whatever it scored
 SHORT_WORDS = 4
 # D: THE MODEL'S LAYER WHOSE VECTORS ALIGN WORDS (0 the embeddings, 12 the last); Wang et al. 2022 find a middle layer
-# better than the last.  Chosen on fa-en by agreement with what the dictionary names (the hand-over has the figures)
-MODEL_LAYER = 8
+# better than the last.  Chosen on fa-en by agreement with what the dictionary names, on 1,500 of its direct pairs, the
+# 3,577 words whose dictionary meaning stands in the translation (2026-12-17, LaBSE@836121a0533e): layer 4 agrees
+# 89.8 %, 5 89.3, 6 88.6, 7 89.0, 8 88.1, 9 87.6, 10 86.8, 11 84.0, 12 78.1 (the statistical aligner 89.9)
+MODEL_LAYER = 4
 # how many pairs one call to the scorer takes (the worker batches inside a call): the builder says progress, checks
 # its Stop and commits what it has between calls
 SCORE_CHUNK = 256
