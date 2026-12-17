@@ -15,7 +15,12 @@ the videos), with what the vocabulary list is driven on added:
     video glossed before the macros writes them (a0.6.3 G6): words with their
     romanisation, a verb with its stems, a word written in a macro line too,
     a line that cannot be read with confidence and a note.  Made up for the
-    test, in the shapes real videos write.
+    test, in the shapes real videos write;
+  * a PERSIAN VIDEO WITH NO VOCABULARY LINE (a0.8.5): one caption glossed with
+    a meaning and nothing else, one not glossed at all -- the list says so and
+    what gives it some;
+  * a PERSIAN SOUND in place of a video (media.mp3, the studio fixture's
+    greeting), with the macro captions: it has the list as a film has.
 
     python3 tests/vocab_harness.py build <tmp>     prints one line of JSON
     python3 tests/vocab_harness.py serve <tmp> <port>
@@ -39,6 +44,8 @@ FA_MACRO = "persian-words-b2c3d4"
 AR_MACRO = "arabic-words-e5f6a7"
 FA_PLAIN = "persian-plain-c4d5e6"
 IT_PLAIN = "italian-plain-f7a8b9"
+FA_BARE = "persian-bare-a1b2c3"
+FA_SOUND = "persian-sound-d4e5f6"
 # [text, meaning, vocabulary line]
 FA_CAPS = [
     (0, "کتاب را دیدم", [("کتاب را", "the book", r"\dw{کتاب}{ketāb} book"),
@@ -95,10 +102,11 @@ def build(tmp):
     videos = root / "youtube" / "videos"
     film = videos / "english" / made["video"] / "media.mp4"
 
-    def video(folder, vid, title, lang, caps):
+    def video(folder, vid, title, lang, caps, media=None):
         d = videos / folder / vid
         d.mkdir(parents=True, exist_ok=True)
-        os.symlink(str(film), str(d / "media.mp4"))
+        src = media or film
+        os.symlink(str(src), str(d / ("media" + src.suffix)))
         (d / "video.json").write_text(json.dumps(
             {"id": vid, "url": "", "title": title, "title_native": title, "channel": "",
              "language": lang, "gloss": "en", "duration": "0:08"}), encoding="utf-8")
@@ -114,7 +122,13 @@ def build(tmp):
     video("arabic", AR_MACRO, "Arabic words", "ar", AR_CAPS)
     video("persian", FA_PLAIN, "Persian plain words", "fa", FA_PLAIN_CAPS)
     video("italian", IT_PLAIN, "Italian plain words", "it", IT_PLAIN_CAPS)
-    made.update({"fa_macro": FA_MACRO, "ar_macro": AR_MACRO, "fa_plain": FA_PLAIN, "it_plain": IT_PLAIN})
+    video("persian", FA_BARE, "Persian unglossed", "fa",
+          [(0, "کتاب را دیدم", [("کتاب را", "the book", ""), ("دیدم", "I saw", "")]),
+           (2, "دوستم را دیدم", [])])
+    video("persian", FA_SOUND, "Persian sound", "fa", FA_CAPS,
+          media=REPO / "tests/fixtures/studio/audio/audio/greeting.mp3")
+    made.update({"fa_macro": FA_MACRO, "ar_macro": AR_MACRO, "fa_plain": FA_PLAIN, "it_plain": IT_PLAIN,
+                 "fa_bare": FA_BARE, "fa_sound": FA_SOUND})
     print(json.dumps(made, ensure_ascii=False))
 
 

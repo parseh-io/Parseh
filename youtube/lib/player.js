@@ -8229,9 +8229,10 @@
     /* the Keep buttons (lib/keep.js) are in the gear's own group *On this device*, which lib/keep.js adds to every
        gear of a thing it keeps -- a book, a video, a document, a deck -- in the place the app has it (a0.8.1) */
     var iface = Gear.std['interface']();
-    // the vocabulary list (vocabStart, below): its door is in the header on a computer and here on a phone
-    // (and in a window under 1480px wide, whose header has no room for the door: youtube/lib/style.css)
-    iface.rows.push({id: 'vocab', kind: 'action', label: 'Vocabulary',
+    // THE VOCABULARY LIST (vocabStart, below), first in the first theme (a0.8.5): the app shows no Interface group,
+    // and Interface ("Saved on this device") is no place to look for a list of words.  On a computer the header has
+    // the door as well, at every width (youtube/lib/style.css), and the V key opens it
+    watching.rows.unshift({id: 'vocab', kind: 'action', label: 'Vocabulary',
       help: 'Every word of the vocabulary lines of this video, once, with its meaning (V).',
       when: function () { return !!vocabPanel; },
       onClick: function () { if (vocabPanel) ParsehVocab.openAfter(vocabPanel, function () { if (gear) gear.close(); }); }});
@@ -8695,6 +8696,22 @@
       return out;
     });
   }
+  // A VIDEO WITH NO VOCABULARY LINE (a0.8.5): the list says so and what gives it some, on the computer that writes
+  // them and on a device that only reads them; «up to here» before the first line says that instead
+  function vocabNone(scope) {
+    var any = segs.some(function (sg) {
+      return (sg.chunks || []).some(function (ch) { return typeof ch.voc === 'string' && ch.voc.trim(); });
+    });
+    if (any) return scope === 'upto' ? 'No vocabulary line up to here yet: the words come as the video goes on. ' +
+                                       '“Whole video” lists them all.' : '';
+    return mobileNow()
+      ? 'This video has no vocabulary lines yet, so there is no list of its words. They come with its glosses, ' +
+        'which are made on the computer: “gloss with an LLM” in the video’s header there, or “✎ edit” in a ' +
+        'phrase’s cloud, where its vocabulary is one of the fields.'
+      : 'This video has no vocabulary lines yet, so there is no list of its words. They come with its glosses: ' +
+        '“gloss with an LLM” in the header glosses a stretch of the video, vocabulary and all; or point at a ' +
+        'phrase and choose “✎ edit” in its cloud, where its vocabulary is one of the fields.';
+  }
   function vocabGo(at) {
     var sg = segs[at.i];
     if (!sg || !(sg.chunks || [])[at.j]) return Promise.reject(new Error('not here'));
@@ -8714,6 +8731,7 @@
     laterSession = laterNewSession(sheetSeq);
     return Promise.resolve(laterSession);
   }
+  var vocabFitNow = null;
   (function vocabStart() {
     if (!window.ParsehVocab) return;
     vocabPanel = ParsehVocab.panel({
@@ -8721,7 +8739,8 @@
       scopes: [{ id: 'all', label: 'Whole video' }, { id: 'upto', label: 'Up to here' }],
       scope: function () { return 'all'; },
       chunks: vocabChunks, goTo: vocabGo,
-      card: { can: function () { return !mobileNow(); }, open: vocabSheet }
+      card: { can: function () { return !mobileNow(); }, open: vocabSheet },
+      none: vocabNone
     });
     var after = laterBtn || document.querySelector('header .ttl'), hd = document.querySelector('header');
     if (after && after.parentNode) after.parentNode.insertBefore(vocabPanel.button, after.nextSibling);
@@ -8732,10 +8751,65 @@
     ParsehVocab.key(vocabPanel, function () {
       return !!(ankiOpen || editing || dvOn || vmOpen || ntOn || dsheet);
     });
+    vocabFit(hd, vocabPanel.button);
   })();
 
+  /* THE DOOR NEVER ADDS A LINE TO THE HEADER (a0.8.5).  On a computer the Vocabulary door is on the title's line
+     (youtube/lib/style.css), and so is «move text» under 1760px; the title gives way to them.  Where the line still
+     cannot hold them -- a zoom of 150 % or 200 % in a narrow window -- the door becomes its glyph alone (its label
+     and tooltip say the rest), and then «move text» steps aside, its other doors being the ⚙ row and the M key.
+     Measured, not guessed from the width: the zoom, the title, the offline chip and a ⚑ count all change it. */
+  function vocabFit(hd, door) {
+    if (!hd || !door) return;
+    var glyph = document.createElement('span');
+    glyph.className = 'vb-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    glyph.textContent = '\u2263';
+    door.insertBefore(glyph, door.firstChild);
+    door.setAttribute('aria-label', 'Vocabulary');
+    var busy = false;
+    function shown(e) { return !!e && e.getClientRects().length > 0; }
+    // on the title's line: the two boxes share some of their height
+    function besideTitle(e) {
+      var t = hd.querySelector('.ttl');
+      if (!t || !shown(t) || !shown(e)) return true;
+      var a = t.getBoundingClientRect(), b = e.getBoundingClientRect();
+      return b.top < a.bottom - 2 && b.bottom > a.top + 2;
+    }
+    function fit() {
+      if (busy) return;
+      busy = true;
+      try {
+        hd.classList.remove('vd-short', 'vd-norf');
+        if (mobileNow() || !shown(door)) return;
+        var rf = document.getElementById('reflow');
+        if (besideTitle(door) && (!shown(rf) || besideTitle(rf))) return;
+        hd.classList.add('vd-short');
+        if (besideTitle(door) && (!shown(rf) || besideTitle(rf))) return;
+        hd.classList.add('vd-norf');
+      } finally {
+        busy = false;
+      }
+    }
+    var later = 0;
+    function soon() { clearTimeout(later); later = setTimeout(fit, 30); }
+    window.addEventListener('resize', soon);
+    window.addEventListener('parseh:zoom', soon);
+    document.addEventListener('parseh:zoom', soon);
+    try { if (window.Parseh && Parseh.mode && Parseh.mode.onChange) Parseh.mode.onChange(soon); } catch (e) {}
+    try { document.fonts.ready.then(soon); } catch (e) {}
+    try {
+      new MutationObserver(soon).observe(hd, {childList: true, subtree: true, characterData: true,
+                                              attributes: true, attributeFilter: ['hidden']});
+    } catch (e) {}
+    fit();
+    soon();
+    vocabFitNow = fit;
+  }
+
   window.ParsehPlayer = {
-    vocab: { panel: function () { return vocabPanel; }, chunks: vocabChunks, go: vocabGo },
+    vocab: { panel: function () { return vocabPanel; }, chunks: vocabChunks, go: vocabGo,
+             fit: function () { if (vocabFitNow) vocabFitNow(); } },
     later: { panel: function () { return laterPanel; }, find: laterFind, toggle: laterToggle, paint: laterPaint,
              go: laterGo, record: function (node) { var p = laterPhrase(node); return p ? laterParts(p.sg, p.ch) : null; } },
     kind: function () { return CFG.media ? 'film' : 'youtube'; },

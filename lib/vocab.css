@@ -64,3 +64,9 @@ html[data-mode=mobile] .vr-show,.lp-sheet .vr-show{min-height:40px}
   .vocab-print .vr-w{font-size:14pt}
   .vocab-print tr{break-inside:avoid}
 }
+
+/* WHERE THERE IS NO VOCABULARY LINE AT ALL (a0.8.5): the tools that would work on a list are put away and the
+   panel says why there is none and what gives the thing some (lib/vocab.js, the page's `none`) */
+.vocab-panel .vocab-order[hidden],.vocab-panel .vocab-find[hidden],.vocab-panel .lp-row[hidden]{display:none}
+.vocab-none{margin:0;padding:14px 16px;font-size:14.5px;line-height:1.55;color:var(--ink,#241e21)}
+.vocab-none[hidden]{display:none}
