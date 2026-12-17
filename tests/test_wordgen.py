@@ -4,6 +4,7 @@
 Every form is produced from a pack made by hand (tests/words_fixture.py) and
 parsed by the studio's own parser, as a deck item is (decks._examine) and as a
 page is (mdparser.parse with the footnotes)."""
+import collections
 import json
 import os
 import re
@@ -504,27 +505,32 @@ class Review(Base):
             self.assertEqual(self.find(7, "mela", cfg=cfg)["form"], 7)
             self.assertEqual(self.find(8, "mela", cfg=cfg, direction="comprehension")["form"], 8)
 
-    def test_the_most_trusted_source_comes_first(self):
-        # "An exercise is built from the most trusted source that has something for the word": a
-        # Wiktionary example or a chunk never beats a Tatoeba pair, even one shown lately or one whose
-        # other words the learner knows less well; sentences of the same rank still rotate
+    def test_the_sources_along_one_list(self):
+        # a0.8.5 (own books first B; the owner reversed "the most trusted source that has something for the word"):
+        # the sentence is drawn along one list -- his books and videos (a chunk), the collections a person
+        # translated, Wiktionary -- the first most often, each of the others sometimes; one shown lately falls to the
+        # end of the list; the same seed, the same sentence
         refs = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane' AND source=1 ORDER BY id")]
         self.pack.execute("UPDATE sent SET source = 2 WHERE ref = ?", (refs[1],))
         self.pack.execute("UPDATE sent SET source = 3 WHERE ref = ?", (refs[2],))
         known = {"ho", "visto", "un", "nero", "ieri", "sera", "i", "abbaiare", "tutta", "la", "notte"}
-        hist = dict(LEARNING, history=[{"ref": refs[0], "at": "2026-12-02T10:00:00+01:00"}])
-        for i in range(20):
-            for sched in (None, LEARNING, hist, MATURE):
-                for direction in ("production", "comprehension"):
-                    ex = self.make("cane", sched, "t%d" % i, known=known, direction=direction)
-                    self.assertEqual(ex["sentence"], refs[0], (sched, direction))
-        # without the Tatoeba pair, the Wiktionary example before the chunk
-        ex = self.make("cane", LEARNING, "t", known=known, avoid={refs[0]})
+        for sched in (None, LEARNING, MATURE):
+            for direction in ("production", "comprehension"):
+                got = collections.Counter(self.make("cane", sched, "t%d" % i, known=known, direction=direction)
+                                          ["sentence"] for i in range(300))
+                self.assertGreater(got[refs[2]], got[refs[0]], (sched, direction, got))
+                self.assertGreater(got[refs[0]], got[refs[1]], (sched, direction, got))
+                self.assertGreater(got[refs[1]], 0, (sched, direction, got))
+                one = self.make("cane", sched, "same", known=known, direction=direction)["sentence"]
+                self.assertEqual(self.make("cane", sched, "same", known=known, direction=direction)["sentence"], one)
+        # the chunk shown in the last answer: last in the list, the Tatoeba pair first
+        hist = dict(LEARNING, history=[{"ref": refs[2], "at": "2026-12-02T10:00:00+01:00"}])
+        got = collections.Counter(self.make("cane", hist, "h%d" % i, known=known)["sentence"] for i in range(300))
+        self.assertEqual(got.most_common(1)[0][0], refs[0], got)
+        self.assertLess(got[refs[2]], got[refs[1]], got)
+        # without the Tatoeba pair and the chunk, the Wiktionary example
+        ex = self.make("cane", LEARNING, "t", known=known, avoid={refs[0], refs[2]})
         self.assertEqual(ex["sentence"], refs[1])
-        # several of the first rank: a review still draws another of them
-        self.pack.execute("UPDATE sent SET source = 1 WHERE ref = ?", (refs[1],))
-        again = self.make("cane", hist, "t", known=known)
-        self.assertEqual(again["sentence"], refs[1])
 
     def test_pictograms_as_hints_off_keeps_the_picture_forms(self):
         # the setting is "Pictograms as hints": it takes the picture off forms 1, 2 and 5, and leaves
@@ -663,24 +669,28 @@ class Solo(Base):
                 ex = self.make(key, MATURE, "f%d" % i, cfg={"build_sentence": True})
                 self.assertIn(ex["form"], (1, 2), (key, ex["form"]))
 
-    def test_a_translated_sentence_is_always_drawn_first(self):
-        hist = dict(LEARNING, history=[{"ref": r, "at": "2026-12-01T10:00:00+01:00"} for r in
-                                       [x[0] for x in self.pack.execute("SELECT ref FROM sent WHERE key='gatto'")]])
-        for i in range(30):
-            for sched in (None, LEARNING, MATURE, hist):
-                ex = self.make("gatto", sched, "g%d" % i)
-                self.assertFalse((ex["sentence"] or "").startswith("solo:"), (sched, ex["sentence"]))
+    def test_a_translated_sentence_is_drawn_most_often(self):
+        # a0.8.5 (own books first B): a sentence with no translation is the last source of the list: drawn sometimes,
+        # the translated pair most often -- and first again once the solo one was shown lately
+        solo = [x[0] for x in self.pack.execute("SELECT ref FROM sent WHERE key='gatto' AND source=5")]
+        for sched in (None, LEARNING, MATURE):
+            got = collections.Counter((self.make("gatto", sched, "g%d" % i)["sentence"] or "") for i in range(200))
+            top = got.most_common(1)[0][0]
+            self.assertFalse(top.startswith("solo:"), (sched, got))
+            if sched is not None:
+                self.assertTrue(any(k.startswith("solo:") for k in got), (sched, got))
 
-    def test_an_earlier_collection_is_drawn_first(self):
+    def test_an_earlier_collection_is_drawn_more_often(self):
         o = json.dumps({"source": "solo", "collection": "commonvoice", "group": 2, "licence": "CC0",
                         "sense": "one", "credit": "Mozilla Common Voice"})
         self.pack.execute("UPDATE sent SET origin = ?, ref = 'cv:abc' WHERE ref = 'solo:7001'", (o,))
         self.pack.commit()
-        for i in range(20):
-            self.assertEqual(self.make("forno", LEARNING, "o%d" % i)["sentence"], "solo:7002")
+        got = collections.Counter(self.make("forno", LEARNING, "o%d" % i)["sentence"] for i in range(300))
+        self.assertGreater(got["solo:7002"], got["cv:abc"], got)
+        self.assertGreater(got["cv:abc"], 0, got)
         hist = dict(LEARNING, history=[{"ref": "solo:7002", "at": "2026-12-01T10:00:00+01:00"}])
-        self.assertEqual(self.make("forno", hist, "o")["sentence"], "solo:7002",
-                         "the order of collections is trust, before the rotation")
+        got = collections.Counter(self.make("forno", hist, "p%d" % i)["sentence"] for i in range(300))
+        self.assertGreater(got["cv:abc"], got["solo:7002"], ("shown lately: to the end of the list", got))
         ex = self.make("forno", LEARNING, "o", avoid={"solo:7002"})
         self.assertEqual(ex["sentence"], "cv:abc", "the later collection where the earlier has nothing")
         self.assertIn("Mozilla Common Voice", ex["origin"]["says"])

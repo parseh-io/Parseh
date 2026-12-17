@@ -106,15 +106,20 @@ const schedPath = (pair, key) => `${TMP}/words/${pair}/schedule/${encodeURICompo
 // a pair's words folder emptied: each case starts from a pair with no schedule
 async function fresh(pair) { try { await Deno.remove(`${TMP}/words/${pair}/schedule`, {recursive: true}); } catch (_) {} }
 // THE FORM WANTED, DRAWN: the draw is seeded by the word, the (fixed) day and the answers behind it, so the
-// schedule is written with more answers behind it until the server's own `next` gives what is wanted
-async function drawn(pair, key, want, make) {
+// schedule is written with more answers behind it until the server's own `next` gives what is wanted.  A NEW word
+// (a0.8.5: the next new word is drawn too, seeded by the day and the pair's answers) has no schedule to write: `other`
+// names another word, written as a review due far ahead with k answers behind it, which moves the pair's seed
+const LATER = (head, k) => Object.assign(SCHED.mature(head, k + 1), {state: Object.assign(SCHED.mature(head, 0).state,
+  {due: '2099-01-01T09:00:00+00:00'})});
+async function drawn(pair, key, want, make, other) {
   const [code, gloss] = pair.split('-');
   await Deno.mkdir(`${TMP}/words/${pair}/schedule`, {recursive: true});
   for (let k = 0; k < 60; k++) {
     if (make) await Deno.writeTextFile(schedPath(pair, key), JSON.stringify(make(key, k)));
+    if (other) await Deno.writeTextFile(schedPath(pair, other), JSON.stringify(LATER(other, k)));
     const r = (await api('/words/api/next', {code, gloss, filter: {}})).json;
     if (r && r.unit === key && want(r)) return r;
-    if (!make) break;
+    if (!make && !other) break;
   }
   throw Error(`FAIL: ${pair} ${key}: the wanted exercise was never drawn`);
 }
@@ -167,6 +172,7 @@ async function answerWrong(page, r) {
   if (r.form === 4) await until(() => page.locator('#rating-bar').isVisible(), 8000, 'the ratings of the full sentence');
   else await verdict(page, /^(Not quite|One letter off|Right)/);
 }
+const OTHER = {'fa-en': 'نان', 'en-fa': 'bread', 'ja-en': 'パン'};     // a word of the pair that is not the one asked, to move the seed
 const TARGET = {fa: /[؀-ۿ]/, it: /\b(il|la|cane|dorme|banca|cani)\b/i, en: /\b(dog|sleeps|sofa)\b/};
 
 try {
@@ -196,7 +202,8 @@ try {
     for (const [where, ctx] of [['computer', desk], ['phone', phone]]) {
       // drawn afresh for each: an answer on the computer moved the word on
       await fresh(pair);
-      const r = await drawn(pair, key, x => x.form === form, sch && SCHED[sch]);
+      // a new word (no schedule): another word of the pair moves the seed until the draw names it (a0.8.5)
+      const r = await drawn(pair, key, x => x.form === form, sch && SCHED[sch], sch ? null : OTHER[pair]);
       const page = await study(ctx, pair, label + ' ' + where);
       eq([(await cur(page)).unit, (await cur(page)).form], [key, form], `${label} (${where}): the page draws the form the server drew`);
       const b = await blocks(page);
@@ -277,7 +284,7 @@ try {
   await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'comprehension'}});
   {
     // THE OWNER'S CASE: Persian, the meaning choice, on a phone: a tap on a black word opens its entry
-    const r = await drawn('fa-en', 'سگ', x => x.form === 5 && /خانه/.test(x.sentence_view.text));
+    const r = await drawn('fa-en', 'سگ', x => x.form === 5 && /خانه/.test(x.sentence_view.text), null, 'نان');
     const page = await study(phone, 'fa-en', 'owner\'s case');
     const w = page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: 'خانه'});
     await w.tap();
@@ -390,7 +397,7 @@ try {
     // JAPANESE: a word inside its unspaced sentence
     await fresh('ja-en');
     await api('/words/api/settings', {code: 'ja', gloss: 'en', changes: {direction: 'comprehension'}});
-    await drawn('ja-en', '犬', x => x.form === 5);
+    await drawn('ja-en', '犬', x => x.form === 5, null, OTHER['ja-en']);
     const page = await study(phone, 'ja-en', 'ja');
     // (庭 is the sentence's harder word, with its own button: the particle は is a word the pack never teaches)
     const w = page.locator('#study-stage [data-wd-sentence] .wd-w', {hasText: /^は$/});

@@ -288,7 +288,8 @@ class ItEn(Tree):
                      os.path.isfile(os.path.join(ROOT, ".git")), "needs the repository's history")
 class SameAsBefore(unittest.TestCase):
     """Without the model, the pack is what a0.8.4's builder (the tag's lib/) built on the same fixtures: every table
-    row for row, and meta but for `rules` (5 now), `model` (new), `built` and check's new `pivots_out`. The meanings
+    row for row, and meta but for `rules` (5 now), `model` (new), `built`, check's new `pivots_out` and the shelf's
+    `shelf_read` and `shelf_kept` (own books first, a0.8.5: these fixtures have no shelf). The meanings
     brief's rules (a0.8.5, tests/test_words_meanings.py) are switched off here, and its two new tables, `meaning`
     and `dentry`, are left out of the comparison."""
 
@@ -350,8 +351,8 @@ wordpack.build(sys.argv[2], sys.argv[3], say=lambda *a: None, **kw)
             rows = c.execute("SELECT * FROM %s" % name).fetchall()
             if name == "meta":
                 m = dict(rows)
-                for k in ("rules", "model", "built"):
-                    m.pop(k, None)
+                for k in ("rules", "model", "built", "shelf_read", "shelf_kept"):
+                    m.pop(k, None)         # (shelf_read, shelf_kept: what the build read of the shelf, a0.8.5)
                 ch = json.loads(m.get("check") or "{}")
                 ch.pop("pivots_out", None)
                 m["check"] = ch

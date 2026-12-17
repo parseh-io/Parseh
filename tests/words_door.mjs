@@ -440,6 +440,9 @@ console.log('g) a phone');
       if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') continue;
       // a card's head buttons are the renderer's: 48 px in the app mode (lib/appbar.css), as on a deck
       if (e.matches('.ex-translit-switch,.ex-card-zoom,.ex-edit,.ex-to-deck,.ex-drag-switch')) continue;
+      // a sentence's own words (tap a word), the word asked in colour and a footnote's mark are inline text, as a link
+      // in running text below: every card with a sentence has them (a0.8.5: the drawn word may have one first)
+      if (e.matches('.wd-w,.seg-colour,.fnref') && e.closest('#study-stage')) continue;
       if (e.tagName === 'A' && e.parentElement.closest('p,li,dd,td,.sheet') &&
           e.parentElement.textContent.trim().length > e.textContent.trim().length + 20) continue;
       const lab = e.closest('label');

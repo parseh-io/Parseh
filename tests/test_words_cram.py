@@ -137,8 +137,10 @@ class Cram(Base):
     def setUp(self):
         super().setUp()
         wordstore.set_settings(*self.pair, {"direction": "production", "new_per_day": 2})
-        self.done = self.study(T0, n=2, flt={"topic": "noun.animal"})
-        self.met = sorted(r["unit"] for r, _a in self.done)
+        # two words met (named: the new word is drawn since a0.8.5, and lupo must stay unmet)
+        for i, k in enumerate(("cane", "gatto")):
+            wordstore.answer(*self.pair, k, {"form": 2, "result": "right"}, T0 + timedelta(seconds=i))
+        self.met = ["cane", "gatto"]
         self.sid = wordstore.make_set(*self.pair, "Mixed", now=T0)["id"]
         for k in (self.met[0], "mela", "lupo"):
             wordstore.put_in_set(*self.pair, self.sid, k, now=T0)

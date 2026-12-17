@@ -327,6 +327,11 @@ NEAR_DUP = 0.7
 RAREST_FIRST = 2.0
 KEEP_PER_SENSE = 5
 KEEP_UNSORTED = 5
+# YOUR OWN BOOKS FIRST (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md A): a word's chunks of the shelf have
+# places of their own, up to OWN_KEEP, chosen apart from its collections' sentences and counted in neither cap above;
+# one of each book or video before a second of any.  Off, a0.8.1's rule: one chunk of each book first, inside the caps
+RULE_OWN_APART = True
+OWN_KEEP = 5
 # HOW MANY SENTENCES OF ONE WORD ARE WEIGHED before the best are kept: the
 # candidates the scan holds per word, which is also what its translations are
 # counted over.  Bounded so that the commonest words of a 700 000-pair corpus
@@ -744,6 +749,105 @@ def shelf_list(code, gloss):
         out.append({"topic": "%s:%s" % (kind, name), "kind": kind, "title": title or name, "chunks": n})
     out.sort(key=lambda r: (r["kind"] != "book", r["title"].casefold()))
     return out
+
+
+def _glossed(src, dst):
+    """A shelf item with words and a meaning, as the pair's page and the builder count them."""
+    return bool((src or "").strip() and _TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip())
+
+
+def shelf_print(items):
+    """WHAT THE BUILDER READ OF ONE BOOK OR VIDEO (a0.8.5, own books first A3): [glossed chunks, a hash of them]."""
+    h = hashlib.sha1()
+    n = 0
+    for place, src, dst, _first in items:
+        if _glossed(src, dst):
+            n += 1
+            h.update(("%s\t%s\t%s\n" % (place, (src or "").strip(), (dst or "").strip())).encode("utf-8"))
+    return [n, h.hexdigest()[:16]]
+
+
+_SHELF_PRINTS = {}                 # (code, gloss) -> (the shelf's stamp, fingerprint)
+
+
+def _shelf_stamp():
+    """The times and sizes of the shelf's text files (a book's .tex and .json, a video's .json): reading them all
+    again costs half a second on a shelf of twenty, a walk a few milliseconds."""
+    import books
+    roots = [books.BOOKS_DIR]
+    try:
+        ylib = os.path.join(ROOT, "youtube", "lib")
+        if ylib not in sys.path:
+            sys.path.insert(0, ylib)
+        import ytpages                                    # noqa: E402
+        roots.append(ytpages.VIDEOS)
+    except Exception:                                     # noqa: BLE001
+        pass
+    h = hashlib.sha1()
+    for root in roots:
+        for d, dirs, files in os.walk(root):
+            dirs.sort()
+            for f in sorted(files):
+                if f.endswith((".tex", ".json")):
+                    try:
+                        st = os.stat(os.path.join(d, f))
+                    except OSError:
+                        continue
+                    h.update(("%s/%s %d %d\n" % (d, f, st.st_mtime_ns, st.st_size)).encode("utf-8", "replace"))
+    return h.hexdigest()
+
+
+def shelf_fingerprint(code, gloss):
+    """{topic: [glossed chunks, hash, title]} of every book and video of this pair on the shelf now that has a glossed
+    chunk -- what a build would read, before the pair's choice.  Kept while the shelf's text files are as they were."""
+    stamp = _shelf_stamp()
+    got = _SHELF_PRINTS.get((code, gloss))
+    if got and got[0] == stamp:
+        return got[1]
+    out = _shelf_fingerprint(code, gloss)
+    _SHELF_PRINTS[(code, gloss)] = (stamp, out)
+    return out
+
+
+def _shelf_fingerprint(code, gloss):
+    L, G = languages.get_or_default(code), languages.get_or_default(gloss)
+    out = {}
+    for kind, name, title, items in shelf_items(L.code, G.code, lambda *_a: None):
+        topic = "%s:%s" % (kind, name)
+        fp = shelf_print(items)
+        if fp[0]:
+            out[topic] = fp + [title or name]
+    return out
+
+
+def shelf_moved(meta, now, choice=None):
+    """The books and videos whose glossed chunks changed since the pack was built (meta `shelf_read`), by title: one
+    the build read that changed or is gone, one glossed since that the pair's choice (`shelf_build`) does not leave out.
+    A book or video the choice took in or out is not counted: the pair's page says that the pack does not follow the
+    choice yet (a0.8.3).  [] where nothing moved or the pack was built before it recorded what it read."""
+    try:
+        read = json.loads(meta.get("shelf_read") or "null")
+    except ValueError:
+        read = None
+    if not isinstance(read, dict):
+        return []
+    try:
+        titles = json.loads(meta.get("shelf") or "{}") or {}
+    except ValueError:
+        titles = {}
+    try:
+        was_off = json.loads(meta.get("shelf_off") or "{}") or {}
+    except ValueError:
+        was_off = {}
+    moved = []
+    for topic in sorted(set(read) | set(now)):
+        a, b = read.get(topic), now.get(topic)
+        if a is None and (topic in was_off or shelf_left_out(choice, topic)):
+            continue                       # left out at the build, or by the choice now: the choice's own line
+        if a is not None and b is not None and a[:2] == b[:2]:
+            continue
+        moved.append((b or [None, None, None])[2] or titles.get(topic) or topic.partition(":")[2])
+    return moved
 
 
 def create(path):
@@ -3843,6 +3947,7 @@ class _Builder:
         self.shelf_titles = {}
         # THE PAIR'S CHOICE AT THE BUILD (a0.8.3, item 8): a book or a video it leaves out gives no chunk and no topic
         self.shelf_off = {}
+        self.shelf_read = {}             # topic -> [glossed chunks, hash]: what this build read (meta shelf_read)
         try:
             import wordstore                                  # noqa: E402  (it imports this module)
             choice = wordstore.settings(self.L.key, self.G.code).get("shelf_build")
@@ -3854,6 +3959,9 @@ class _Builder:
                 self.shelf_off[topic] = title or name
                 continue
             self.shelf_titles[topic] = title or name
+            fp = shelf_print(items)
+            if fp[0]:
+                self.shelf_read[topic] = fp
             seen = self.shelf.setdefault(topic, set())
             prev_end = True
             for place, src, dst, first in items:
@@ -3877,6 +3985,21 @@ class _Builder:
 
     def _shelf(self):
         return shelf_items(self.L.code, self.G.code, self.say)
+
+    def shelf_kept(self, o):
+        """{topic: chunks the pack keeps} (meta shelf_kept, own books first A3)."""
+        by_name = {t.partition(":")[2]: t for t in getattr(self, "shelf_titles", {})}
+        out = {}
+        try:
+            rows = o.execute("SELECT ref FROM sent WHERE ref LIKE 'chunk:%'").fetchall()
+        except Exception:                                     # noqa: BLE001
+            rows = []
+        for (ref,) in rows:
+            name = ref.split(":")[1] if ref.count(":") >= 2 else ""
+            t = by_name.get(name)
+            if t:
+                out[t] = out.get(t, 0) + 1
+        return out
 
     # -- one word at a time -----------------------------------------------
     def senses_of(self, w):
@@ -6582,6 +6705,14 @@ class _Builder:
                 self.rule_counts["blocked (lib/words-blocked.json)"] += len(cands) - len(keep)
                 self.lost(w.key, "blocked", len(cands) - len(keep))
                 cands = keep
+        if RULE_OWN_APART and any(s["source"] == SOURCE_CHUNK for s in cands):
+            # YOUR OWN BOOKS FIRST (a0.8.5): the collections' sentences chosen as if the word had no chunk, then its
+            # chunks, up to OWN_KEEP, in places of their own
+            others = [s for s in cands if s["source"] != SOURCE_CHUNK]
+            kept = self.choose(others, w, enough)
+            if enough:
+                return kept                   # (short_of_three's dry run: a chunk is not one of the word's three)
+            return self.choose_own([s for s in cands if s["source"] == SOURCE_CHUNK], w, kept) + kept
         for s in cands:
             if not s.get("low"):
                 s["low"] = self.too_hard(s, w)
@@ -6692,6 +6823,52 @@ class _Builder:
             elif take(s):
                 self.rule_counts["kept though ranked last: " + s["low"]] += 1
         return kept
+
+    def choose_own(self, chunks, w, kept):
+        """A word's chunks of the shelf, beside the sentences `kept` (own books first, A2): up to OWN_KEEP; the best
+        of each book or video before a second of any (a whole sentence first, then a long one, then the score);
+        never one a kept sentence or another chunk already says (the same sentence, NEAR_DUP), nor one that cannot be
+        placed or holds a name."""
+        mn = self.lens["min"]
+        dups = {k["dup"] for k in kept}
+        srcs = {k["src"] for k in kept}
+        bags = [frozenset(k.get("words") or ()) for k in kept]
+        bags = [b for b in bags if b]
+        by = {}
+        for s in sorted(chunks, key=lambda s: (not s.get("whole"), s["n"] < mn, s["score"], s["ref"])):
+            by.setdefault(s["ref"].rsplit(":", 1)[0], []).append(s)
+        # round after round: each book's or video's next best, the books in the order of their best
+        items = sorted(by.values(), key=lambda xs: (not xs[0].get("whole"), xs[0]["n"] < mn, xs[0]["score"],
+                                                    xs[0]["ref"]))
+        out = []
+        rnd = 0
+        while len(out) < OWN_KEEP and any(len(xs) > rnd for xs in items):
+            for xs in items:
+                if len(out) >= OWN_KEEP:
+                    break
+                if len(xs) <= rnd:
+                    continue
+                s = xs[rnd]
+                if s["dup"] in dups or s["src"] in srcs:
+                    self.lost(w.key, "same sentence again")
+                    continue
+                if not self.place(s, w):
+                    self.lost(w.key, "not placed")
+                    continue
+                if RULE_NAME_PER_SENTENCE and self.name_here(s, w):
+                    self.lost(w.key, "a name in this sentence")
+                    continue
+                bag = frozenset(s.get("words") or ())
+                if bag and any(len(bag & b) >= NEAR_DUP * len(bag | b) for b in bags):
+                    self.lost(w.key, "near-duplicate")
+                    continue
+                if bag:
+                    bags.append(bag)
+                dups.add(s["dup"])
+                srcs.add(s["src"])
+                out.append(s)
+            rnd += 1
+        return out
 
     def too_hard(self, s, w):
         """Why a sentence is ranked last for its word's level (fixes.md 9 level1-length), or "": at level 1 one of more
@@ -7621,6 +7798,8 @@ class _Builder:
                      ("core", json.dumps(core, ensure_ascii=False, sort_keys=True) if core else ""),
                      ("shelf", json.dumps(self.shelf_titles, ensure_ascii=False, sort_keys=True)),
                      ("shelf_off", json.dumps(getattr(self, "shelf_off", {}), ensure_ascii=False, sort_keys=True)),
+                     ("shelf_read", json.dumps(getattr(self, "shelf_read", {}), sort_keys=True)),
+                     ("shelf_kept", json.dumps(self.shelf_kept(o), sort_keys=True)),
                      ("check", json.dumps(check, ensure_ascii=False, sort_keys=True))) + (
                 (("model", json.dumps(self.model_meta_final(), ensure_ascii=False, sort_keys=True)),)
                 if getattr(self, "model_meta", None) is not None else ()) + (

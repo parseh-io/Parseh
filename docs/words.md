@@ -1977,12 +1977,13 @@ As built (lane D):
 
 - `cfg` is `wordstore.settings(code, gloss)`: the settings plus `lang` and `gloss`. `unit` is a key or
   `{"key", "exclude": [translations split off into units of their own]}` (the whole word then leaves their
-  sentences). `avoid` is the blocked list: never used. **The sentence comes from the most trusted source
-  the unit has** (`_pick_sentence`: the rank first); among that rank's sentences, recent ones are avoided
-  softly, from `sched["history"][*]["ref"]`, then ones ever shown, and `known` (word keys) prefers sentences
-  whose other words are known. A word with one Tatoeba pair is asked from it each time.
-- **The trust order**: `_pick_sentence` scores by (rank, the collection's group, then age…), so a translated
-  sentence is always drawn before one with no translation, and Tatoeba's before a later collection's.
+  sentences). `avoid` is the blocked list: never used. **The sentence is drawn along one list** (a0.8.5,
+  "Your own books first", below: `_pick_sentence`, `sentence_order`): not shown lately first; his own books and
+  videos, then the collections a person translated, Wiktionary, pivots, sentences with no translation; the sentence
+  at place *i* with weight `PICK_FALL ** i`. Until a0.8.4 it came from the most trusted source the unit had, his
+  books after every Tatoeba pair (`RULE_PICK_DRAWN` off).
+- **The trust order** is the list's order: a translated sentence is drawn more often than one with no translation,
+  Tatoeba's more often than a later collection's -- never always.
 - **A sentence with no translation** (source 5): forms 1, 2 and 5 only (`s["source"] < PIVOT` for forms 3 and
   4: build the sentence and the full sentence never use one). The meaning choice's answer is `_meaning_here`:
   the sorted meaning, else the dictionary's gloss for a word of one sense; an unsorted sentence of a word of
@@ -2433,6 +2434,7 @@ As built (lane D). The module docstring lists the API; what a later lane needs t
 - Measured (`tests/words_bench.py`, 20,000 words, 80,000 sentences, 2,000 schedule files, this computer):
   hub due count 41 ms cold, 17 ms warm; `next()` of a review 44 / 25 ms; of a new word 307 ms the first time
   (the curriculum's sentence index is built once per pack), 14 ms after; `answer()` 49 ms with its fsync.
+  (Since a0.8.5 the new word is drawn and no sentence index is built: "Your own books first", below.)
 
 ## The pages (`lib/wordspage.py`, `lib/words.js`, `lib/words.css`, lane E)
 
@@ -2824,7 +2826,7 @@ sentence" below.
   a compound (its pieces are also its `span`). A pack without the table (built before a0.8.4) reads as before: the
   pieces are words of their own.
 - **`sent.others` names the compound, never its pieces**: `["آن","چیزی","نیست","من","سفارش دادن"]`. A sentence is
-  readable for the curriculum only once its compound is known.
+  readable (a sentence's known share, `wordgen._known_share`) only once its compound is known.
 - **No card asks a piece of a compound standing in its sentence.** A sentence holding سفارش دادم is no sentence of
   دادن's or سفارش's card: the piece's card takes another sentence. (Where the translation and the alignment carry
   none of the compound's meanings, the pieces are words of their own in that sentence, and the sentence has no
@@ -3129,17 +3131,74 @@ without it, 188 before a0.8.4), then one in every ten new words until level 1 ha
   `book:`/`video:` topic): the word's chunks of that book (`ref chunk:<slug|id>:…`) are its only candidates where it
   has some (only off), or always (only on: none -> None, and never the word alone; `wordstore.shelf_keys` keeps the
   words with none out of the new words and the reviews, and counts them).
-- **The builder keeps one chunk of each book or video that holds the word** (`_Builder.choose`, before the Tatoeba
-  group, within the caps): before, a chunk (source 3) came after every Tatoeba pair and lost its place in a word
+- **The builder keeps one chunk of each book or video that holds the word** (a0.8.1; since a0.8.5 up to `OWN_KEEP`
+  apart from the caps: "Your own books first", below) (`_Builder.choose`, before the Tatoeba group, within the caps): before, a chunk (source 3) came after every Tatoeba pair and lost its place in a word
   Tatoeba fills. Fixture (`tests/test_wordfilter.py Builder`): of a video's two words, 1 had its chunk kept before
   (gatto), 2 after (cane too). The owner's fa-en pack (built 2026-12-06, read only): 12,612 chunks read, 131 kept;
   of بوف کور's 2,201 topic words 53 have a chunk; of the other 18 shelf topics 0–16 each. It takes a rebuild.
 - **Chunks added later** reach the pack only when it is built again: there is no "own chunks" side file; the builder
-  reads the shelf (`load_chunks`) at build time, and `wordjobs._behind` does not look at the shelf, so nothing says
-  the pack is behind when a book gains chunks. A device gets them with the rebuilt pack by the sync.
+  reads the shelf (`load_chunks`) at build time. Since a0.8.5 the pack records what it read (`meta.shelf_read`) and
+  `wordjobs._behind` says it is behind when a book gains, changes or loses glossed chunks ("Your own books first",
+  below). A device gets them with the rebuilt pack by the sync.
 
 Tests: `tests/test_wordfilter.py` (all six failed on 39960c32+F1), `tests/words_filter.mjs` (Chromium computer, phone,
 tablet, light and dark; WebKit phone and tablet).
+
+### Your own books first; the sentence and the word drawn (a0.8.5)
+
+The owner (2026-12-17, `TODOs/PROMPT-a0.8.5-words-own-books-first.md`): "the own books ... should have higher priority
+in the proposed sentences, still the given sentence is random with lower likelihood the lower one goes in the
+priority"; "the words extracted from the deck should be extracted at random", his choice "Random, commoner likelier".
+Until a0.8.4 a word's chunks were kept inside the caps and then asked only where no Tatoeba pair was, and the next
+word was the one that made the most sentences readable. No format raise; `PACK_RULES` stays 5 (a pack built before
+asks its chunks first too: it has fewer).
+
+- **The builder: his chunks have places of their own** (`wordpack.RULE_OWN_APART`, `_Builder.choose_own`). The
+  word's collection sentences are chosen as if it had no chunk (the same with or without a shelf: the a0.8.1 "one
+  chunk of each book first" goes); then up to **`OWN_KEEP` = 5** of its chunks are kept beside them, counted in
+  neither `KEEP_PER_SENSE` nor the word's three: the best of each book or video before a second of any (whole before
+  not whole, then of the pack's length, then the score), none the same sentence or a near-duplicate
+  (`NEAR_DUP`) of one kept, none that cannot be placed or holds a name. A book or video the pair's `shelf_build` leaves
+  out gives none, as before. The chunks come first in the word's sentences.
+- **What the pack read** (`meta.shelf_read`, JSON `{topic: [glossed chunks, hash]}`, made with the count
+  `shelf_list` makes; `meta.shelf_kept`, `{topic: chunks kept}`). **Behind its shelf** (`wordjobs._behind`,
+  `wordpack.shelf_moved`, `wordpack.shelf_fingerprint`): a book or video the build read that changed or lost its
+  chunks, or one glossed since that the pair's choice does not leave out, makes the pack behind: "your books and
+  videos changed after the pack was built (بوف کور, …)". A book or video the choice took in or out is not counted
+  (the page's "The pack does not follow this choice yet"). A pack built before has no `shelf_read` and is not called
+  behind for it. The shelf is read again only when one of its `.tex`/`.json` files changed (about 0.5 s for the
+  owner's twenty, a few ms to look).
+- **The sentence: one list, a falling draw** (`wordgen.RULE_PICK_DRAWN`, `sentence_order`, `_pick_sentence`, the
+  same signature): the unit's candidates (after the meaning, the book's topic, `shelf_off`, recall and its usual
+  equivalents first, the blocked list, as before) in one order -- the sentences not shown in the last `RECENT`
+  answers, then those shown (the longest ago first); inside each, by source **3 (his books and videos), 1 (the
+  collections a person translated, by their group), 2 (Wiktionary), 4 (pivots), 5 (no translation)**
+  (`SOURCE_PLACE`); inside each, never shown before shown, the larger share of known words, six words or more before
+  shorter. The sentence at place *i* is drawn with weight **`PICK_FALL ** i`, `PICK_FALL` = 0.6**, from the
+  exercise's seeded `rng` (the word, the day, its answers): the same state gives the same sentence on every device;
+  every sentence the word has can come; a word with one has it; the last answer's sentence is left out of the draw
+  where the form's candidates hold another, so none comes twice running. Every call in `make` draws from its own
+  candidates by this rule; no device chooses a sentence by code of its own.
+- **"The sentences the door may use"** (`lowest_source`, `wordgen.source_allowed`): his books and videos at every
+  setting; the setting limits the outside sources only (`make`, `wordstore._Pack.with_source`, `shelf_gone`).
+- **The new word: drawn, the commoner likelier** (`wordstore.draw_new`, `_new_word`): the lowest level's waiting
+  candidates (`_new_candidates`: the filter, the placement marker, the day's room, as before) in the order of their
+  rank; the one at place *i* with weight **`1 / (i + NEW_SPREAD)`, `NEW_SPREAD` = 20**: the commonest about twice as
+  likely as the twentieth, every word of the level possible, never a word of a higher level while a lower one waits.
+  A compound still comes once in every `COMPOUND_EVERY`, drawn the same way among the level's compounds. The
+  curriculum's rule (`_curriculum`, `CURRICULUM_WINDOW`, `CURRICULUM_SCAN`, `_Index`, `_Pack.index`) is removed.
+- **The review: drawn among those due** (`wordstore.draw_review`): each review due now as likely as another;
+  `wordstore._queue` adds `reviews` (the due ones within the day's limit, soonest first, read with srs's own rules in
+  `_due_reviews`); `markdown/app/srs.py` and the decks' order are unchanged. A learning step due now still comes
+  first, as `srs.queue` says; words ahead of time as before.
+- **Steady between two answers** (`wordstore.draw_seed`): the draw is seeded from the day (`srs.day_number`), the
+  answers given in the pair so far and the words skipped: asked twice with nothing answered, the same word; after an
+  answer, another draw; two devices in step, the same. A word added by hand still comes first, a set in its order.
+- **Cram** (`wordstore.cram`): the same draw as an order (`draw_order`): every word once, the commoner likelier early.
+
+Tests: `tests/test_words_own_first.py` (all written first and seen red), and the tests that pinned the old order
+rewritten to pin the new list or a named word (`test_wordgen.py`, `test_wordstore.py`, `test_words_sets.py`,
+`test_words_cram.py`, `test_words_compound_curriculum.py`).
 
 ### Which books and videos a pack uses (a0.8.3, item 8)
 
@@ -3158,7 +3217,8 @@ newer change wins); no new unit, no format raise (`PACK_FORMAT` stays 3).
   it gives no topic. Every build reads it, the automatic rebuild after the sentences are fetched again
   (`wordspage.rebuild_after_corpus`) included. The pack says what it left out: `meta.shelf_off` (JSON `{topic: title}`,
   additive; a pack built before has none, read as nothing left out). Changing the choice does not make the pack
-  behind (`wordjobs._behind` does not look at it): the page offers **Build it again** ("The pack does not follow this
+  behind (`wordjobs._behind` leaves a book or video the choice took in or out to this line; a0.8.5 counts only the
+  shelf moving): the page offers **Build it again** ("The pack does not follow this
   choice yet.") while a book or video ticked is not in the pack or one unticked is (a video glossed later under Books
   only is out either way).
 - **Afterwards: `shelf_study`** (default the same). A filter at study time over the pack as it is, as the bad-sentence
@@ -3548,7 +3608,7 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
 - **A set is a topic.** `wordstore.topics` lists each set right after "Added by me", with `own_set: true` and its
   name; no `TOPIC_MIN`. Its filter is `{"topic": "set:<id>"}` (the Topics card's Study, "Study these", the pair's
   page's Study, `/words/<pair>/study?topic=set:<id>`). In a set's session the new words come **in the order put
-  in** (the curriculum is not asked), the typed words waiting in it among them, the placement marker aside (a word
+  in** (the draw is not asked), the typed words waiting in it among them, the placement marker aside (a word
   counted as known is one to learn there). Day limits hold. Outside its sessions a set's word is an ordinary word.
 - **Your words.** A row carries `sets` (the names of the sets it is in); a set's word not studied yet is
   `kind: "set"`, said "in Colours, not studied yet" and, for when it comes back, "with the set"; counted as such (`counts.set`).

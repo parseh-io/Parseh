@@ -58,6 +58,7 @@ import bisect
 import json
 import os
 import re
+import random
 import secrets
 import sqlite3
 import sys
@@ -104,9 +105,12 @@ _BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met")
 
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
 TOPIC_MIN = 20                 # words with sentences for a topic to be offered
-CURRICULUM_WINDOW = 40         # new words weighed against each other by the curriculum rule
+# THE NEXT WORD IS DRAWN (a0.8.5, TODOs/PROMPT-a0.8.5-words-own-books-first.md C; the owner: "Random, commoner
+# likelier"): the lowest level's waiting words in the order of their rank, the one at place i with weight
+# 1 / (i + NEW_SPREAD) -- the commonest about twice as likely as the twentieth, every word of the level possible; a
+# review drawn among those due, each as likely; the draw seeded from the pair's state (draw_seed)
+NEW_SPREAD = 20
 COMPOUND_EVERY = 10            # D7 (a0.8.4): a compound of the learner's level once in every this many new words
-CURRICULUM_SCAN = 2000         # sentences of one word looked at when weighing it
 PLACEMENT_ITEMS = 12
 EVIDENCE = 3                   # failed answers on one translation that split it off
 
@@ -537,7 +541,6 @@ class _Pack:
         self.topics = None
         self.topic_sources = {}       # topic -> the sources that tagged it (wiktionary, arasaac, wordnet, book:…)
         self.sources = {}             # lowest source -> the keys with a sentence that high (with_source)
-        self.index = None             # the curriculum's sentence index, built on first need
         self.compounds = None         # the pack's compounds (D7): words of several words and separable verbs
         self.lock = threading.Lock()
 
@@ -560,7 +563,8 @@ class _Pack:
         if got is None:
             got = set()
             for key, source, trans, origin in c.execute(
-                    "SELECT key, source, trans, origin FROM sent WHERE source <= ?", (lowest,)):
+                    "SELECT key, source, trans, origin FROM sent WHERE source <= ? OR source = ?",
+                    (lowest, _own())):
                 if key in got:
                     continue
                 if source == wordgen.SOLO and not trans and not wordgen._one_sense(
@@ -597,56 +601,6 @@ def _pack_info(c, code, gloss):
         got = (mark, _Pack(c))
         _PACKS[path] = got
     return got[1]
-
-
-# ---------------------------------------------------------------- the curriculum
-
-class _Index:
-    """Every pack sentence as the set of its words, and for every word the
-    sentences it is in; with, for the words the learner knows, how many
-    unknown words each sentence still has.  Updated by the difference when the
-    known words only grew (the usual case: one more word learned)."""
-
-    def __init__(self, c):
-        ids, sents, inv = {}, [], {}
-        for key, others in c.execute("SELECT key, others FROM sent"):
-            try:
-                ws = json.loads(others or "[]")
-            except ValueError:
-                ws = []
-            words = {key, *[w for w in ws if isinstance(w, str)]}
-            row = []
-            for w in words:
-                i = ids.get(w)
-                if i is None:
-                    i = ids[w] = len(ids)
-                row.append(i)
-                inv.setdefault(i, []).append(len(sents))
-            sents.append(row)
-        self.ids, self.inv = ids, inv
-        self.unknown = [len(r) for r in sents]
-        self.known = set()
-
-    def update(self, known):
-        if not self.known <= known:
-            self.unknown = [0] * len(self.unknown)
-            for i, sids in self.inv.items():
-                for s in sids:
-                    self.unknown[s] += 1
-            self.known = set()
-        for w in known - self.known:
-            i = self.ids.get(w)
-            if i is not None:
-                for s in self.inv.get(i, ()):
-                    self.unknown[s] -= 1
-        self.known = set(known)
-
-    def readable(self, word):
-        """How many sentences learning `word` would make fully readable."""
-        i = self.ids.get(word)
-        if i is None:
-            return 0
-        return sum(1 for s in self.inv[i][:CURRICULUM_SCAN] if self.unknown[s] == 1)
 
 
 def _filter_keys(info, c, flt, scheds):
@@ -788,6 +742,12 @@ def _chunk_name(ref):
     return ref[6:].rpartition(":")[0]
 
 
+# HIS OWN BOOKS AND VIDEOS AT EVERY "lowest source" (a0.8.5, own books first B6): the setting limits the outside
+# sources only (wordgen.source_allowed); 0 matches no source, where the rule is off
+def _own():
+    return 3 if wordgen.RULE_PICK_DRAWN else 0
+
+
 def shelf_gone(c, cfg, off):
     """The words left with no sentence the pair may use (within its lowest source) once the books and videos `off`
     (topics) are left out: every one of their sentences came from those."""
@@ -796,7 +756,7 @@ def shelf_gone(c, cfg, off):
         return set()
     lowest = int((cfg or {}).get("lowest_source") or wordgen.ALONE)
     hit, kept = set(), set()
-    for key, ref in c.execute("SELECT key, ref FROM sent WHERE source <= ?", (lowest,)):
+    for key, ref in c.execute("SELECT key, ref FROM sent WHERE source <= ? OR source = ?", (lowest, _own())):
         if _chunk_name(ref) in names:
             hit.add(key)
         else:
@@ -863,28 +823,67 @@ def _since_compound(scheds, compounds):
     return n
 
 
-def _curriculum(info, c, cands, known, scheds=None):
-    """The new word to teach next among the first candidates: the one whose
-    learning makes the most pack sentences fully readable, the commonest on a tie.
-    D7 (a0.8.4): where COMPOUND_EVERY - 1 new words came since the last compound, the commonest compound of the
-    first candidates' level comes now -- a compound makes no sentence readable before its pieces would (its
-    sentences list it, not them), so by readability alone the owner's first compound verb came at new word 188."""
+def _spread(n):
+    return [1.0 / (i + NEW_SPREAD) for i in range(n)]
+
+
+def _weighted(items, weights, rng):
+    x = rng.random() * sum(weights)
+    for it, wt in zip(items, weights):
+        x -= wt
+        if x < 0:
+            return it
+    return items[-1]
+
+
+def draw_new(cands, rng):
+    """THE NEXT NEW WORD, DRAWN (C1): among the candidates (level, rank, key) of the lowest level, in the order of their
+    rank, the one at place i with weight 1 / (i + NEW_SPREAD).  None with no candidate."""
     if not cands:
         return None
-    first = cands[0][0]
+    first = min(x[0] for x in cands)
+    level = sorted((x for x in cands if x[0] == first), key=lambda x: (x[1], x[2]))
+    return _weighted(level, _spread(len(level)), rng)[2]
+
+
+def draw_review(due, rng):
+    """THE NEXT REVIEW, DRAWN (C3): each review due now as likely as another."""
+    return due[int(rng.random() * len(due))] if due else None
+
+
+def draw_order(units, rank, rng):
+    """THE SAME DRAW, AS AN ORDER (C6, Cram): `units` drawn one after another without putting back, by
+    1 / (place + NEW_SPREAD) in the order of their rank -- every unit once, the commoner likelier early."""
+    left = sorted(units, key=lambda u: (rank(u), u))
+    out = []
+    while left:
+        u = _weighted(left, _spread(len(left)), rng)
+        left.remove(u)
+        out.append(u)
+    return out
+
+
+def draw_seed(every, now, scfg, skip=()):
+    """The seed of a session's draw (C5): the day, the answers given in the pair so far, the words skipped -- asked
+    twice with nothing answered, the same word; after an answer, another draw; two devices in step, the same."""
+    answers = sum(len(s.get("history") or ()) for s in every.values() if isinstance(s, dict))
+    return "%d|%d|%s" % (srs.day_number(now, scfg), answers, ",".join(sorted(skip or ())))
+
+
+def _new_word(info, c, cands, scheds, rng):
+    """The new word to teach next among the candidates (C1, C2): drawn (draw_new).  D7 (a0.8.4): where
+    COMPOUND_EVERY - 1 new words came since the last compound, a compound of the lowest level comes now, drawn the
+    same way among them."""
+    if not cands:
+        return None
+    first = min(x[0] for x in cands)
     if scheds is not None and COMPOUND_EVERY:
         compounds = _compound_keys(info, c)
         if compounds and _since_compound(scheds, compounds) >= COMPOUND_EVERY - 1:
             mine = [x for x in cands if x[0] == first and x[2] in compounds]
             if mine:
-                return min(mine, key=lambda x: x[1])[2]
-    window = [x for x in cands if x[0] == first][:CURRICULUM_WINDOW]
-    with info.lock:
-        if info.index is None:
-            info.index = _Index(c)
-        info.index.update(known)
-        best = max(window, key=lambda x: (info.index.readable(x[2]), -x[1]))
-    return best[2]
+                return draw_new(mine, rng)
+    return draw_new(cands, rng)
 
 
 # ---------------------------------------------------------------- splitting
@@ -1166,7 +1165,29 @@ def _queue(scheds, now, scfg, skip=(), every=None):
     entries = [(k, s.get("introduced") or "", s["state"]) for k, s in scheds.items()
                if s["state"].get("state") in ("learning", "relearning", "review") and k not in skip]
     held = _held(every if every is not None else scheds, now, scfg)
-    return srs.queue(entries, now, scfg, _today(every if every is not None else scheds, now, scfg), buried=held)
+    done = _today(every if every is not None else scheds, now, scfg)
+    q = srs.queue(entries, now, scfg, done, buried=held)
+    q["reviews"] = _due_reviews(entries, now, scfg, done, held)
+    return q
+
+
+def _due_reviews(entries, now, scfg, done, held):
+    """THE REVIEWS DUE TODAY within the day's limit, as srs.queue counts them, soonest due first (a0.8.5, own books
+    first C3: the next review is drawn among them).  Read here, over srs's own rules, so that the decks' scheduler
+    answers as it did."""
+    cfg = srs._conf(scfg)
+    today = srs.day_number(now, cfg)
+    rows = []
+    for k, created, st in entries:
+        card = srs._normal(st)
+        if card["state"] != "review" or k in held:
+            continue
+        due = srs.due_at(card) or now
+        if srs._due_day(due, now, cfg) <= today:
+            rows.append((srs._utc(due), srs._created_key(created), str(k), k))
+    rows.sort()
+    room = max(0, cfg["reviews_per_day"] - srs._count((done or {}).get("review")))
+    return [r[-1] for r in rows[:room]]
 
 
 def _due_now(sched, now):
@@ -1441,6 +1462,7 @@ def _next_once(c, code, gloss, flt, now, skip):
                       "new": min(room, len(cands)), "added": len(added)}
             known = _known(info, scheds, placement)
             again = _again_waiting(scheds, skip, inside)
+            seed = draw_seed(every, now, scfg, skip)
             pick, kind = None, None
             # A WORD ADDED BY HAND COMES FIRST (the specification, "Adding a word by hand", step
             # 3: "goes to the front of the next session"): the learner met it today and wants
@@ -1455,10 +1477,13 @@ def _next_once(c, code, gloss, flt, now, skip):
             elif q["next"] is not None and _due_now(scheds[q["next"]], now):
                 pick = q["next"]
                 kind = "review" if scheds[pick]["state"].get("state") == "review" else "learning"
+                if kind == "review" and q.get("reviews"):
+                    # a review drawn among those due (C3); a learning step due now came first, as srs.queue says
+                    pick = draw_review(q["reviews"], random.Random("%s|review" % seed))
             elif room and cands and flt.get("set_keys") is not None:
                 pick, kind = cands[0][2], "new"
             elif room and cands:
-                pick, kind = _curriculum(info, c, cands, known, scheds), "new"
+                pick, kind = _new_word(info, c, cands, scheds, random.Random("%s|new" % seed)), "new"
             elif q["next"] is not None:
                 pick, kind = q["next"], "ahead"
             if pick is None:
@@ -2061,7 +2086,11 @@ def cram(code, gloss, topic, met_only, seed="", now=None):
     finally:
         c.close()
     units = list(met if met_only else allw)
-    __import__("random").Random(str(seed) or secrets.token_hex(8)).shuffle(units)
+    # THE SAME DRAW AS A SESSION'S (a0.8.5, own books first C6): every word once, the commoner likelier early
+    info = _PACKS.get(wordpack.path_for(code, gloss))
+    words = getattr(info and info[-1], "words", None) or {}
+    units = draw_order(units, lambda u: (words.get(_base(u)) or (10 ** 9,))[0],
+                       random.Random(str(seed) or secrets.token_hex(8)))
     return {"state": "ok", "units": units, "name": name}
 
 
