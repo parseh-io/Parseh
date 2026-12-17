@@ -108,6 +108,19 @@ class Behind(Shelf):
         self.assertEqual(st["state"], "behind", st)
         self.assertIn("Un libro nuovo", st["why"])
 
+    def test_the_choice_changed_alone_is_not_the_shelf_moving(self):
+        # a0.8.3: the pair's page says "The pack does not follow this choice yet"; the shelf itself did not move
+        self.shelf()
+        self.build().close()
+        wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:" + DOG_BOOK[0]]}})
+        self.assertEqual(wordjobs.pack_state("it", "en")["state"], "current")
+        with open(os.path.join(self.dirs["books"], "italian", DOG_BOOK[0], "ch1.tex"), "a", encoding="utf-8") as f:
+            f.write("")
+        os.remove(os.path.join(self.dirs["books"], "italian", SF.BOOK[0], "ch1.tex"))
+        st = wordjobs.pack_state("it", "en")
+        self.assertEqual(st["state"], "behind", "a book the pack read lost its chunks")
+        self.assertIn(SF.BOOK[1], st["why"])
+
     def test_a_book_left_out_for_the_build_does_not_count(self):
         self.shelf()
         wordstore.set_settings("it", "en", {"shelf_build": {"off": ["book:nuovo"]}})

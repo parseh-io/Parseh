@@ -767,24 +767,64 @@ def shelf_print(items):
     return [n, h.hexdigest()[:16]]
 
 
-def shelf_fingerprint(code, gloss, choice=None):
-    """{topic: [glossed chunks, hash]} of the shelf in this pair now, the books and videos `choice` (a pair's
-    `shelf_build`) leaves out left out, and those with no glossed chunk too -- what a build would read."""
+_SHELF_PRINTS = {}                 # (code, gloss) -> (the shelf's stamp, fingerprint)
+
+
+def _shelf_stamp():
+    """The times and sizes of the shelf's text files (a book's .tex and .json, a video's .json): reading them all
+    again costs half a second on a shelf of twenty, a walk a few milliseconds."""
+    import books
+    roots = [books.BOOKS_DIR]
+    try:
+        ylib = os.path.join(ROOT, "youtube", "lib")
+        if ylib not in sys.path:
+            sys.path.insert(0, ylib)
+        import ytpages                                    # noqa: E402
+        roots.append(ytpages.VIDEOS)
+    except Exception:                                     # noqa: BLE001
+        pass
+    h = hashlib.sha1()
+    for root in roots:
+        for d, dirs, files in os.walk(root):
+            dirs.sort()
+            for f in sorted(files):
+                if f.endswith((".tex", ".json")):
+                    try:
+                        st = os.stat(os.path.join(d, f))
+                    except OSError:
+                        continue
+                    h.update(("%s/%s %d %d\n" % (d, f, st.st_mtime_ns, st.st_size)).encode("utf-8", "replace"))
+    return h.hexdigest()
+
+
+def shelf_fingerprint(code, gloss):
+    """{topic: [glossed chunks, hash, title]} of every book and video of this pair on the shelf now that has a glossed
+    chunk -- what a build would read, before the pair's choice.  Kept while the shelf's text files are as they were."""
+    stamp = _shelf_stamp()
+    got = _SHELF_PRINTS.get((code, gloss))
+    if got and got[0] == stamp:
+        return got[1]
+    out = _shelf_fingerprint(code, gloss)
+    _SHELF_PRINTS[(code, gloss)] = (stamp, out)
+    return out
+
+
+def _shelf_fingerprint(code, gloss):
     L, G = languages.get_or_default(code), languages.get_or_default(gloss)
     out = {}
-    for kind, name, title, items in shelf_items(L.code, G.code):
+    for kind, name, title, items in shelf_items(L.code, G.code, lambda *_a: None):
         topic = "%s:%s" % (kind, name)
-        if shelf_left_out(choice, topic):
-            continue
         fp = shelf_print(items)
         if fp[0]:
             out[topic] = fp + [title or name]
     return out
 
 
-def shelf_moved(meta, now):
-    """The books and videos whose glossed chunks changed since the pack was built (meta `shelf_read`), by title;
-    [] where nothing moved or the pack was built before it recorded what it read."""
+def shelf_moved(meta, now, choice=None):
+    """The books and videos whose glossed chunks changed since the pack was built (meta `shelf_read`), by title: one
+    the build read that changed or is gone, one glossed since that the pair's choice (`shelf_build`) does not leave out.
+    A book or video the choice took in or out is not counted: the pair's page says that the pack does not follow the
+    choice yet (a0.8.3).  [] where nothing moved or the pack was built before it recorded what it read."""
     try:
         read = json.loads(meta.get("shelf_read") or "null")
     except ValueError:
@@ -795,11 +835,18 @@ def shelf_moved(meta, now):
         titles = json.loads(meta.get("shelf") or "{}") or {}
     except ValueError:
         titles = {}
+    try:
+        was_off = json.loads(meta.get("shelf_off") or "{}") or {}
+    except ValueError:
+        was_off = {}
     moved = []
     for topic in sorted(set(read) | set(now)):
         a, b = read.get(topic), now.get(topic)
-        if (a or [None, None])[:2] != (b or [None, None])[:2]:
-            moved.append((b or [None, None, None])[2] or titles.get(topic) or topic.partition(":")[2])
+        if a is None and (topic in was_off or shelf_left_out(choice, topic)):
+            continue                       # left out at the build, or by the choice now: the choice's own line
+        if a is not None and b is not None and a[:2] == b[:2]:
+            continue
+        moved.append((b or [None, None, None])[2] or titles.get(topic) or topic.partition(":")[2])
     return moved
 
 

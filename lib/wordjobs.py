@@ -162,7 +162,7 @@ def _behind(code, gloss, meta, pack_time):
             choice = wordstore.settings(code, gloss).get("shelf_build")
         except Exception:                                   # noqa: BLE001 -- no store: everything is used
             choice = None
-        moved = wordpack.shelf_moved(meta, wordpack.shelf_fingerprint(code, gloss, choice))
+        moved = wordpack.shelf_moved(meta, wordpack.shelf_fingerprint(code, gloss), choice)
         if moved:
             return "your books and videos changed after the pack was built (%s)" % ", ".join(moved[:5]) + (
                 " and %d more" % (len(moved) - 5) if len(moved) > 5 else "")
