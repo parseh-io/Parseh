@@ -3200,6 +3200,28 @@ Tests: `tests/test_words_own_first.py` (all written first and seen red), and the
 rewritten to pin the new list or a named word (`test_wordgen.py`, `test_wordstore.py`, `test_words_sets.py`,
 `test_words_cram.py`, `test_words_compound_curriculum.py`).
 
+**On the pages** (part D, the Your words lane's files):
+
+- **"The sentences the door may use"** (`lib/words.js` `SETTINGS`): 3, "Down to your own glossed chunks", allows what
+  2 allows and is no longer offered; a stored 3 shows as 2 (the stored values stay 1-6). A line under the choice
+  (`data-setting-hint`, the select's `aria-describedby`): "Your own books and videos are used at every setting: this
+  limits the other sources." and the order of the sentences.
+- **The order, said** (`ORDER_SENT`, `ORDER_NEW`): "Sentences from your own books and videos come first; the others
+  follow, each a little less often." on the card Your books and videos and under the setting; "New words come at
+  random, the commoner ones more often; reviews come in a random order." under New words a day and in the levels'
+  line.
+- **Behind its shelf**: the pack's line says `why`, naming the books; Build it again is offered as for any reason
+  other than the sentences (X2's `otherBehind`).
+- **The word's page** (`wordspage.sentences_in_order`): its sentences in `wordgen.sentence_order`'s order, with the
+  word's history and the words met; `wordstore.word_page` returns them as before.
+- **`wordspage.types_left_out`** counts source 3 at every `lowest_source`, as the draw asks it.
+- **The book named**: a sentence of his books or videos says its book or video and where in it on the card's Note
+  and in the ⓘ sheet, on every exercise type that shows it, on the computer, the phone form and the app.
+- **Copy the sentence** is 48 px tall on a phone and in the app, as every other control there.
+
+Tests: `tests/words_door.mjs` o), `tests/test_wordspage.py`, `tests/test_wordtypes.py`; the suites that pinned the
+first new word (`words_door.mjs` j), `words_sources.mjs`, `words_solo.mjs` b)) reach it by moving the pair's seed.
+
 ### Which books and videos a pack uses (a0.8.3, item 8)
 
 The owner (2026-12-08): a badly glossed video teaches wrong meanings, and videos are often glossed worse than books. A

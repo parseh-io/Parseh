@@ -1165,6 +1165,11 @@ def types_view(code, gloss, cfg=None):
                      for i, n, s in wordgen.TYPES]}
 
 
+# his own books' and videos' glossed chunks (wordgen.SOURCES 3): asked at every "lowest source" since a0.8.5 (the
+# books-first brief B6), so counted at every one here too
+OWN_SOURCE = next(k for k, v in wordgen.SOURCES.items() if v == "chunk")
+
+
 def types_left_out(code, gloss, off):
     """HOW MANY WORDS A CHOICE LEAVES OUT, said before it is made: the words of the pack (within the pair's lowest
     source) that none of the types left ticked can ask -- a word with no sentence when only the sentence's types are
@@ -1182,7 +1187,7 @@ def types_left_out(code, gloss, off):
         sent = {}
         for key, src, has_dst, whole in c.execute(
                 "SELECT key, min(source), max(dst != '' AND source < ?), max(whole = 1 AND dst != '' AND source < ?) "
-                "FROM sent WHERE source <= ? GROUP BY key", (wordgen.PIVOT, wordgen.PIVOT, lowest)):
+                "FROM sent WHERE source <= ? OR source = ? GROUP BY key", (wordgen.PIVOT, wordgen.PIVOT, lowest, OWN_SOURCE)):
             sent[key] = (has_dst, whole)
         meant = {k for (k,) in c.execute("SELECT DISTINCT key FROM trans")} | \
             {k for (k,) in c.execute("SELECT key FROM word WHERE gloss != ''")}
@@ -1879,6 +1884,29 @@ def _wordlist_tags():
     return wordlist.TAGS
 
 
+def sentences_in_order(code, gloss, key, sents):
+    """THE WORD'S SENTENCES IN THE LIST'S ORDER (a0.8.5, the books-first brief B1 and D): his own books and videos
+    first, then the others as the draw falls along them (wordgen.sentence_order, with the word's history and the
+    words the learner has met).  wordstore.word_page is left as it returns; the order is put here.  A sentence the
+    pack does not hold any more keeps its place after the others."""
+    if len(sents) < 2:
+        return sents
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return sents
+    try:
+        rows = wordgen._sentences(c, key)
+    finally:
+        c.close()
+    d = wordstore.pair_dir(code, gloss)
+    with wordstore._lock(d):
+        every = wordstore._schedules(d)
+    history = sorted((h for k, x in every.items() if wordstore._base(k) == key
+                      for h in x.get("history") or [] if isinstance(h, dict)), key=lambda h: h.get("at") or "")
+    place = {r["ref"]: i for i, r in enumerate(wordgen.sentence_order(rows, history, wordstore._studied(every)))}
+    return sorted(sents, key=lambda x: place.get(x.get("ref"), len(place)))
+
+
 def word_page(code, gloss, key):
     """A word's page, written here: its senses, its schedule, its sentences and where each came from."""
     L, G = languages.get(code), languages.get(gloss)
@@ -1955,7 +1983,7 @@ def word_page(code, gloss, key):
     # SETS OF YOUR OWN (a0.8.4): the sets the word is in, "Remove from this set", "Add to a set…" (lib/wordlist.js)
     parts.append('<h2 class="wd-h2">Your sets</h2><div class="wl-word-sets" data-wl-sets data-key="%s" data-head="%s">'
                  '<p class="wd-dim">Loading&hellip;</p></div>' % (esc(w.get("key") or ""), esc(w.get("head") or "")))
-    sents = w.get("sentences") or []
+    sents = sentences_in_order(code, gloss, w.get("key") or key, w.get("sentences") or [])
     parts.append('<h2 class="wd-h2">Sentences</h2>')
     if not sents:
         parts.append('<p class="wd-dim">The door has no sentence for this word: it is studied as a card.</p>')

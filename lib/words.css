@@ -67,6 +67,7 @@ html[data-mode=mobile] .wd-chooser .wd-btn,html[data-app] .wd-chooser .wd-btn{mi
 .wd-set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;
   border-top:1px solid var(--rule,#e3d9dd)}
 .wd-set input[type=number]{width:6em}
+.wd-set .wd-set-hint{flex:1 1 100%;margin-top:-2px;line-height:1.35}
 /* a setting that is a tick: the box beside its words on one line, the words wrapping beside it, and the whole row
    the tap target, a finger's height (the UI review's finding 4) */
 .wd-check{justify-content:flex-start;flex-wrap:nowrap;align-items:center;gap:10px;min-height:44px;cursor:pointer}
@@ -321,7 +322,7 @@ body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-st
 .wd-cloud-label{color:var(--graytx,#666);font-size:.9em;margin:0 0 2px}
 .wd-cloud-alone .wd-cloud-entry+.wd-cloud-entry{margin-top:2px}
 .wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
-html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:44px}
+html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:48px}
 html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}
 /* the types of exercise (a0.8.1, lane D, workstream 6): a box per type, its name and what it is under it */
 .wd-type span b{font-weight:600}

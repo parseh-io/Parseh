@@ -121,6 +121,22 @@ class Store(TW.Base):
         wordstore._PAIRS.clear() if hasattr(wordstore, "_PAIRS") else None
         self.assertEqual(wordstore.settings("it", "en")["types_off"], ["bank"])
 
+    def test_a_word_with_only_a_sentence_of_your_books_is_not_left_out(self):
+        # (a0.8.5, the books-first brief B6 and D 6): his books' chunks (source 3) are asked at every "lowest
+        # source", so a word whose only sentence is one of them is asked by the sentence's types at 1 too
+        import sqlite3
+        import wordpack
+        import wordspage
+        wordstore.set_settings("it", "en", {"lowest_source": 1})
+        off = ["word", "word_meaning"] + PICTURES
+        before = wordspage.types_left_out("it", "en", off)["left_out"]
+        c = sqlite3.connect(wordpack.path_for("it", "en"))
+        c.execute("DELETE FROM sent WHERE key = 'topo' AND source != 3")
+        c.commit()
+        c.close()
+        self.assertEqual(wordspage.types_left_out("it", "en", off)["left_out"], before,
+                         "topo, with only a chunk of the learner's video, is still asked")
+
     def test_how_many_words_a_choice_leaves_out(self):
         import wordspage
         total = wordspage.types_left_out("it", "en", [])

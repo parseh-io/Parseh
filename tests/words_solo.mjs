@@ -9,7 +9,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // and the pair's corpus is made one of the older format, format 2), with a mouse at 1280x800 and a finger at
 // 390x844 in the app mode:
 //
-//  a) THE PAIR'S PAGE names the source and how many words it helps; "The sentences the door may use" lists six
+//  a) THE PAIR'S PAGE names the source and how many words it helps; "The sentences the door may use" lists five (a0.8.5: 3, your own chunks, allows what 2 allows)
 //  b) A WORD THAT HAD NO SENTENCE gets a bank cloze from a sentence with no translation, cued by its meaning;
 //     every other word of the sentence answers a tap with its meaning; the ⓘ sheet says the meaning is the
 //     dictionary's, with Tatoeba's number, author and licence; Bad sentence takes it away and the next one is
@@ -219,15 +219,16 @@ try {
 browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN'), headless: true});
 const desk = await ctxOf(false);
 
-console.log('a) the pair\'s page names the source; the setting lists six');
+console.log('a) the pair\'s page names the source; the setting lists five (a0.8.5: 3 allows what 2 allows)');
 {
   const pair = await pairPage(desk);
   const said = await pair.locator('[data-pack-state="current"]').innerText();
   assert(/sentences with no translation, shown with the dictionary’s meaning \(2 words had too few translated ones\)|sentences with no translation, shown with the dictionary's meaning \(2 words had too few translated ones\)/.test(said),
          'the pack names the sentences with no translation and the words they help: ' + said);
   const opts = await pair.locator('.wd-settings [data-setting="lowest_source"] option').evaluateAll(os => os.map(o => [o.value, o.textContent]));
-  eq(opts.map(o => o[0]), ['1', '2', '3', '4', '5', '6'], 'six choices');
-  assert(/no translation/.test(opts[4][1]) && /everything/i.test(opts[5][1]), 'five is the sentences with no translation, six everything');
+  // (a0.8.5, the books-first brief B6: your own books are used at every setting, so 3 is no longer offered)
+  eq(opts.map(o => o[0]), ['1', '2', '4', '5', '6'], 'five choices: 3 allows what 2 allows');
+  assert(/no translation/.test(opts[3][1]) && /everything/i.test(opts[4][1]), 'five is the sentences with no translation, six everything');
   eq(await pair.locator('.wd-settings [data-setting="lowest_source"] select').inputValue(), '6', 'everything by default');
   await setting(pair, 'direction', 'production');
   await shot(pair, 'a-pair-page');
@@ -236,6 +237,20 @@ console.log('a) the pair\'s page names the source; the setting lists six');
 
 console.log('b) a word that had no sentence: a bank cloze cued by its meaning');
 {
+  // THE NEXT NEW WORD IS DRAWN (a0.8.5, own books first C): forno, new, is reached by moving the pair's seed --
+  // "cane" written as a review due far ahead, more answers behind it each try -- as tests/words_sentence.mjs does
+  await Deno.mkdir(`${TMP}/words/it-en/schedule`, {recursive: true});
+  const at = '2026-01-10T09:00:00+00:00';
+  for (let k = 1, ok = false; !ok; k++) {
+    if (k > 60) throw Error('FAIL: it-en: no seed drew forno as a bank cloze');
+    await Deno.writeTextFile(`${TMP}/words/it-en/schedule/cane.json`, JSON.stringify({head: 'cane', trans: '', level: 1,
+      rank: 40, introduced: at, state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5,
+      reps: 6, lapses: 0, last_review: at}, history: Array.from({length: k}, () => ({at, rating: 'good', result: 'right',
+      before: 'review', form: 2, ref: '', trans: ''}))}));
+    const x = await (await fetch(B + '/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}})})).json();
+    ok = !!(x && x.unit === 'forno' && x.form === 1);
+  }
   const st = await open(desk, '/words/it-en/study?topic=noun.artifact', 'study forno');
   const r = await studied(st);
   eq([r && r.unit, r && r.form], ['forno', 1], 'forno, new, as a bank cloze');
