@@ -239,6 +239,20 @@ c.commit(); c.close()
       /Built by an older Parseh, which read Wiktionary differently: Rebuild/.test(fa.rules) && /dk-primary/.test(fa.rebuild),
       JSON.stringify({rules: fa.rules, rebuild: fa.rebuild, dict: fa.dict}));
     check('nothing wider than the screen', !fa.wide);
+    // the credits' licence links take the row's ink, light and dark: never the browser's own blue (the review of the pictures)
+    for (const scheme of ['light', 'dark']) {
+      await dev.page.emulateMedia({colorScheme: scheme});
+      const ink = await dev.page.evaluate(s => {
+        if (s === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        const box = document.querySelector('[data-lang-card="fa"] [data-item="corpus:fa-en"] [data-credits]');
+        const as = box ? [...box.querySelectorAll('a')] : [];
+        const out = {n: as.length, box: box ? getComputedStyle(box).color : '', links: [...new Set(as.map(a => getComputedStyle(a).color))]};
+        if (s === 'dark') document.documentElement.removeAttribute('data-theme');
+        return out;
+      }, scheme);
+      check('E1 in the app (' + scheme + '): the credits\' links are in the row\'s ink', ink.n > 0 && ink.links.length === 1 && ink.links[0] === ink.box, JSON.stringify(ink));
+    }
+    await dev.page.emulateMedia({colorScheme: 'light'});
     await dev.page.evaluate(() => document.querySelector('[data-lang-card="fa"] [data-item="corpus:fa-en"]').scrollIntoView({block: 'start'}));
     await shot(dev.page, 'app-reading-fa-en-device');
     await dev.page.evaluate(() => { const d = document.querySelector('[data-lang-card="fa"] [data-held-parts]'); if (d) d.open = true; });

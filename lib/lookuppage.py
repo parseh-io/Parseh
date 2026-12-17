@@ -681,7 +681,7 @@ body.index main.settings.rh{max-width:60rem;padding:22px 16px 60px}
 .rh .rh-coll{display:block;overflow-wrap:anywhere}
 .rh .rh-coll .q{color:var(--dim)}
 .rh .rh-coll .tag{font-size:12px;font-weight:600;color:var(--accent)}
-.rh .rh-coll .warn{color:var(--danger)}
+.rh .rh-coll .warn{color:var(--dim);font-size:13px}
 .rh .it-lic .cite{font-style:italic}
 .rh button.big{padding:8px 16px;font-weight:600}
 /* status: a glyph and a word, and a colour on top -- never the colour alone */
