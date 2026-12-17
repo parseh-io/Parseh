@@ -1713,14 +1713,14 @@ spans), `lib/wordpack.py` where it does it. Every number is one named constant i
   direct pairs, every k-th by id, of the lengths the pack takes; for a pair without English with fewer than
   `THRESHOLD_MIN_DIRECT` (1,000) direct pairs, half that sample from each of its English legs (xx-en, en-yy), scored
   and kept in the legs' own corpora; fewer than `THRESHOLD_MIN_SCORED` (50) scores: no threshold, nothing left out,
-  every pair in the middle band. The threshold is the `PIVOT_PERCENTILE` (10th) by nearest rank. Then every pivoted
+  every pair in the middle band. The threshold is the `PIVOT_PERCENTILE` (5th; the brief's 10th left out five faithful pairs for each unfaithful one on fa-en, by a reader's counts) by nearest rank. Then every pivoted
   pair of the lengths the pack takes is scored (the outside collections' pivoted pairs too), and those under the
   threshold are deleted from the build's own copy of `pivot` and `ptok` (temporary tables, as `merge_outside` makes
   them; the corpus file is not changed): they give no card, no meaning, no alignment (`align_pass`'s training,
   `bridge_pass`'s middle sentences) and no compound's find. A direct pair is never left out.
 - **C, `rank_pass` and `choose`.** With the model `scan` weighs a word's pool without the group (`GROUP_STEP`), so that
   a later group's pair is not pushed out before its score is known; after `scan` and `multis`, every pair in a pool
-  is scored and given its band (`band_for`: `BAND_PERCENTILES` 10th and 50th of the same direct sample as edges,
+  is scored and given its band (`band_for`: `BAND_PERCENTILES` 5th and 50th of the same direct sample as edges,
   0 the most faithful; a pair with fewer than `SHORT_WORDS` (4) words on either side, or with no score, in the middle
   band), and every pool is ordered again by band (`BAND_STEP`, 400), then group, then its score. `tatoeba()` and
   `pivoted()` carry `band` on each sentence; `choose` sorts by source, band, group, score and takes its groups by

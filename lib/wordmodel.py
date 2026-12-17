@@ -22,10 +22,14 @@ import sqlite3
 import time
 import urllib.parse
 
-# B: A PIVOTED PAIR IS KEPT WHEN IT SCORES NO LOWER THAN THIS PERCENTILE OF THE PAIR'S DIRECT PAIRS (the brief's start:
-# the 10th).  The direct pairs are people's translations of each other; a pivoted pair less faithful than nine in ten
-# of them was most often a middle sentence translated twice into two different things.
-PIVOT_PERCENTILE = 10
+# B: A PIVOTED PAIR IS KEPT WHEN IT SCORES NO LOWER THAN THIS PERCENTILE OF THE PAIR'S DIRECT PAIRS.  The direct
+# pairs are people's translations of each other; a pivoted pair less faithful than nineteen in twenty of them was most
+# often a middle sentence translated twice into two different things.  The brief started at the 10th; read on fa-en
+# (2026-12-17, LaBSE@836121a0533e, a low-effort reader's counts): of 50 pivoted pairs just under that threshold (0.7416)
+# 47 faithful, of 50 just over it 47; of 60 drawn at random from the 722 it left out 50 faithful, 8 not, 2 unsure (of
+# the 21 under 0.6, 15 faithful).  The 10th left out five faithful pairs for each unfaithful one: moved once, to the
+# 5th (fa-en 0.69, about 400 left out of 5,980).
+PIVOT_PERCENTILE = 5
 # the direct pairs scored to find it: at most this many, spread evenly over the table (rows in id order, every k-th)
 THRESHOLD_SAMPLE = 4000
 # a pair with fewer direct pairs than this takes its threshold from its two English legs' direct pairs (fa-it: 271)

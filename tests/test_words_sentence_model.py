@@ -219,7 +219,7 @@ class ItEn(Tree):
         self.assertEqual(got, [(s, "globalvoices") for s, _d in GV_FORNO[::-1]] +
                          [(s, "tatoeba") for s, _d in TATOEBA_FORNO[:2]], got)
         m = json.loads(meta_of(c)["model"])
-        self.assertEqual(m["bands"], [0.85, 0.85], m)
+        self.assertEqual(m["bands"], [0.5, 0.85], m)  # the 5th percentile of these few direct pairs is a loose one
 
     def test_c_the_group_decides_inside_a_band(self):
         scores = {TATOEBA_FORNO[0]: 0.95, TATOEBA_FORNO[1]: 0.5, TATOEBA_FORNO[2]: 0.5,
