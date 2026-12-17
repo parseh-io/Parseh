@@ -132,9 +132,11 @@ def clean(now=None):
         d = os.path.join(kept_dir(), n)
         if not _ID.match(n) or not os.path.isdir(d):
             continue
+        entry = {}
         try:
             with open(os.path.join(d, "entry.json"), encoding="utf-8") as fh:
-                until = float(json.load(fh)["until"])
+                entry = json.load(fh)
+            until = float(entry["until"])
         except (OSError, ValueError, KeyError, TypeError):
             try:
                 until = os.stat(d).st_mtime + KEEP_FOR
@@ -143,7 +145,36 @@ def clean(now=None):
         if until <= now:
             shutil.rmtree(d, ignore_errors=True)
             gone += 1
+            if isinstance(entry, dict) and entry.get("why") == "deletion":
+                _leftover(entry.get("unit"))
     return gone
+
+
+def _leftover(uid):
+    """A BOOK THAT SYNC DELETED, once its kept copy goes (a0.8.5): the deletion took the unit's own files, and what
+    its folder still holds is no unit's -- its build (reader/, main.pdf, the LaTeX's files) -- which nothing else
+    would ever remove.  It goes now, the whole folder.  Not when the book is back (put back, made again, taken
+    again: book.json, or a row that is not a tombstone), nor while a note kept in it is alive -> removed or not."""
+    if not isinstance(uid, str) or not uid.startswith("book:"):
+        return False
+    try:
+        u = syncunits.locate(uid)
+    except (KeyError, ValueError):
+        return False
+    d = u.where
+    row = synclog.get(uid)
+    if (not os.path.isdir(d) or os.path.exists(os.path.join(d, "book.json"))
+            or row is None or not row.get("deleted")):
+        return False
+    if synclog.rows("note:%s/" % uid.replace(":", "/", 1), deleted=False):
+        return False
+    try:
+        with synclock.sync_write(uid):
+            shutil.rmtree(d)
+    except (OSError, synclock.Busy) as e:
+        print("!! sync: the build of %s left behind could not be removed: %s" % (uid, e), flush=True)
+        return False
+    return True
 
 
 # ------------------------------------------------------------------ putting back
