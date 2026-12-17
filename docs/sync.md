@@ -1022,11 +1022,23 @@ a page still shows after sync took it away, or one kept on a partner only.
 The doors that answer for a thing that is gone, in words and never a bare 404:
 a book's `__delete` (`{"ok": true, "gone": true, "said", "state", "everywhere"}`,
 the Books page written again), a video's `/youtube/api/delete` (the same, the
-video found by its id in the log, `devicespage.video_unit_known`). The studio's
-document door answers 404 for a gone document, which its page takes as deleted
-(the card goes; its toast says *Deleted*). The decks' door
-(`deckroutes.api_deck_delete`) and a Words set's (`wordlist` `set-delete`) still
-refuse one ("deck not found", "there is no such set") -- a0.8.5's hand-over.
+video found by its id in the log, `devicespage.video_unit_known`), a deck's
+`DELETE /exercises/api/decks/<folder>/<slug>` (the same, `deckroutes._deck_gone`;
+one sync knows nothing of is still "deck not found"). The studio's document door
+answers 404 for a gone document, which its page takes as gone: the card goes and
+the toast says *“…” was already gone from this computer*. The app's select bar
+(`lib/appholds.js`, every shelf) asks `delete-choice` first: one thing not on
+this device gets the notice (**OK**, or **Delete on every device** for one kept
+on the computer only), never "to the bin", and the shelf then says the door's
+words. A Words set's door (`wordlist` `set-delete`) still refuses one ("there is
+no such set"): the Words lanes'.
+
+**What a deletion by sync leaves behind** (a0.8.5). The deletion takes the
+unit's own files; a book's build (`reader/`, its PDF, LaTeX's files) is no
+unit's and stays in the folder for the day the kept copy lasts, so a book put
+back finds its build. When `synckeep.clean` lets that kept copy go, the folder
+goes with it (`synckeep._leftover`) -- unless the book is back (`book.json`, or a
+row that is not a tombstone) or a note kept in it is still alive.
 
 The sentence under **Delete on every device** says what happens: *It goes to
 the trash here. On <partner> it is deleted at the next sync, and kept there for
