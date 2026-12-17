@@ -17,6 +17,8 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.5 — not yet released
 
+- **Words: a tapped word opens the compound it stands in.** A tap on a piece of a compound in a sentence — *تماس* or *گرفتم* in *تماس گرفتم*, *rufe* or *an* in *rufe … an* — opens the whole word first, both pieces lit, and the word alone under it, before the answer as after it; a piece written in two words is marked on both, the dictionary finds a compound the practice pack does not mark, and a whole expression is never offered for one word when its other words are not in the sentence. [The sentence, its words and its translation](../words/studying.md#the-sentence).
+
 ## a0.8.4 — 15 December 2026
 
 - **Words: Your words.** A pair's page has **Your words (N)**: every word you have met in the pair — studied, added by hand and waiting, or counted as known by the placement test — each with how far you are, when it comes back and when you last answered it. A search bar finds a word by its spelling, its sound or a meaning, with accents and the ways a letter is written folded together; filters choose a stage, a level or a topic, and the list orders by when a word comes back, by the alphabet or by the last answer. It fits a phone, a narrow window and the app, which gives it its own bar. [Your words](../words/your-words.md).

@@ -2480,10 +2480,44 @@ sentence" below.
   translation carries, as the alignment chooses it; where no sense names the aligned words, those words as the
   translation writes them. A harder word whose sentence gives it no meaning takes no help there (and a pair kept only
   for that help is not kept, as before).
-- **On the page** (lane 2, the pages): every piece of a help that is a compound is marked; after the answer a tap on
-  any piece of a compound in the sentence (a `compound` row) opens the compound's entry, its pieces marked, as on its
-  own card (`/words/api/look` with the compound's `key`); before the answer a piece of the card's own compound is
-  the word asked, as now.
+- **On the page** (a0.8.5, `TODOs/PROMPT-a0.8.5-words-compound-gloss.md`): **a word tapped in a sentence opens the
+  compound it stands in, first, and then the word alone**, before the answer as after it, on a computer, a phone and
+  in the app.
+  - The study page is sent the sentence's compounds (`compounds`, `lib/wordpieces.py`: each piece as written, its side
+    of the word asked, which occurrence there, every piece of the word asked left out of the count) and `compounds_read`
+    (the pack looked at this sentence: one of its own, in a pack with the table). `wordspage.exercise_view` passes a
+    fixed list of an exercise's fields (`PAGE_FIELDS`), and every other is named with the reason it is kept back
+    (`KEPT_BACK`); a test fails on a field in neither (a0.8.4's `compounds` never reached a page).
+  - Every piece is marked, however it is written: a piece the page draws as several word controls (می کنم: «می»
+    and «کنم») is marked on each, a piece with the non-joiner (می‌کنم) or punctuation beside it (گرفتم.) on its one
+    control, the pieces apart (rufe … an), the same compound twice (each place its own group: a pack of a0.8.4 wrote
+    the second place at the first's offsets, which the page's server mends), two compounds in one sentence.
+  - The word asked stays closed until the answer ("This is the word the exercise asks: it opens after the answer."),
+    and so does every piece of its own compound. A compound the card's options could name (one of its meanings an
+    option of "Choose the meaning", the compound itself an option of the bank) opens after the answer only
+    (`before: false`).
+  - The cloud: the compound first, as its own entry (its headword, its sound where the dictionary has one, its part
+    of speech, its meanings as the pack teaches them), every piece lit; then **"The word alone"**, smaller (تماس:
+    call, contact; گرفتم: گرفتن, to take). "From the …" is said once; "Add to my words…" adds the compound.
+  - **A compound the pack has no row for** (a sentence of one's own, a book's, a compound that is no word of the
+    pack): `/words/api/look` is told the sentence and the tapped word's place, and asks the pack's rows first, then
+    the dictionary, through `lookup.around`: the tapped word with its neighbours, a run of two to four written
+    words looked up as one form (تماس گرفتم is a form of تماس گرفتن; فکر می کنم, the prefix joined, of فکر کردن),
+    and a verb whose pieces stand apart (rufe … an, a form of anrufen). Where the pack looked at the sentence and
+    refused the compound (a word of the pack, no row: the translation did not carry it), the word alone comes first
+    and the compound under it, "Also, with <the other words>: …". A device with no dictionary answers from its pack
+    alone, as before.
+  - **Never a compound that is not in the sentence**: an entry of several words reached through one word is offered
+    only where its other words stand in the sentence (`lookup.in_sentence`, `RULE_COMPOUND_IN_SENTENCE`, at reading
+    time: a conjugation cell that lost its first word made گرفتم a form of اندازه گرفتن, "to measure", in 39 of
+    the 927 two-word verbs of a Persian extract). With no sentence (the dictionary's own search box) nothing changes.
+  - **The readers** (a book's and a video's look-up, the gloss editor's sources sidebar, the door after the answer)
+    send their sentence to `serve.py _lookup_answer`, which reads the chunk in it (`lookup.in_context`): the same
+    rule, and each word carries `compounds`, the entries of several words standing around it. The sidebar shows them
+    first; the book's and the video's clouds do not draw them yet.
+  - **Unspaced languages** (Japanese, Chinese) have no compound table: the page's cutter gives 勉強する whole, and
+    `lookup.around` asks the dictionary's own segmenting of the sentence for the entry that covers the tapped word and
+    is longer than it (電話 in 電話をかけた opens 電話をかける). The readers' `compounds` are for spaced languages only.
 
 ### A pair without English: English's material (a0.8.4, rules 4; the brief's A, the owner's rule of 2026-12-13)
 
