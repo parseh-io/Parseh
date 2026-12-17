@@ -78,6 +78,17 @@ async function shot(page, name) {
   await Deno.mkdir(SHOTS, {recursive: true});
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
 }
+// the same page in the dark theme, then back (a UI picture is read light AND dark)
+async function darkShot(page, name) {
+  if (!SHOTS) return;
+  const was = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  await page.emulateMedia({colorScheme: 'dark'});
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await shot(page, name + '-dark');
+  await page.evaluate(w => w == null ? document.documentElement.removeAttribute('data-theme')
+                                     : document.documentElement.setAttribute('data-theme', w), was);
+  await page.emulateMedia({colorScheme: 'light'});
+}
 async function until(f, ms = 10000, what = '') {
   const t = Date.now();
   for (;;) { const v = await f(); if (v) return v; if (Date.now() - t > ms) throw Error('FAIL: timed out waiting for ' + what); await sleep(100); }
@@ -443,7 +454,7 @@ c.commit()`;
            /271,487 sentence pairs: Tatoeba 23,000, CoVoST 2 246,151, African Storybook 692, Global Voices 1,644/.test(text),
            where + ': the facts say the total and its parts: ' + text);
     if (phone) eq(await sideways(help), 0, where + ': nothing sideways');
-    await shot(help, phone ? 's1-his-case-phone' : 's1-his-case-desk');
+    await shot(help, phone ? 's1-his-case-phone' : 's1-his-case-desk'); await darkShot(help, phone ? 's1-his-case-phone' : 's1-his-case-desk');
     // Rebuild opens the choice, Mizan ticked and marked new
     await row.locator('button[data-get]').click();
     await row.locator('[data-rh-collections]').waitFor();
@@ -452,7 +463,7 @@ c.commit()`;
     assert(/new since these sentences were fetched/.test(await miz.innerText()), where + ': and marked new: ' + await miz.innerText());
     assert(/Tatoeba’s own sentences are always taken/.test(await row.innerText()), where + ': Tatoeba is always taken, said');
     if (phone) eq(await sideways(help), 0, where + ': the choice, nothing sideways');
-    await shot(help, phone ? 's1-choice-phone' : 's1-choice-desk');
+    await shot(help, phone ? 's1-choice-phone' : 's1-choice-desk'); await darkShot(help, phone ? 's1-choice-phone' : 's1-choice-desk');
     await row.locator('button[data-cancel]').click();
     await help.close();
     if (phone) await ctx.close();
@@ -526,7 +537,7 @@ c.commit()`;
     eq(flat(await row.locator('[data-coll-new]').innerText()), 'Mozilla Common Voice is new since these were built: Rebuild adds it.',
        where + ': the row names Common Voice as new');
     if (phone) eq(await sideways(help), 0, where + ': nothing sideways');
-    await shot(help, phone ? 'e5-new-phone' : 'e5-new-desk');
+    await shot(help, phone ? 'e5-new-phone' : 'e5-new-desk'); await darkShot(help, phone ? 'e5-new-phone' : 'e5-new-desk');
     if (phone) { await help.close(); await ctx.close(); continue; }
     // the size is measured (the harness's MEASURED): Rebuild opens the choice all the same
     await row.locator('button[data-get]').click();
@@ -581,7 +592,7 @@ c.commit()`;
     eq(await row.locator('[data-dict-index]').count(), 0, where + ': not the index note');
     eq(await row.locator('button[data-get]').getAttribute('class'), 'go', where + ': Rebuild is the primary button');
     assert(/Built by an older Parseh/.test(await row.locator('.st').innerText()), where + ': its state says so');
-    await shot(help, phone ? 'c-dict-rules-phone' : 'c-dict-rules-desk');
+    await shot(help, phone ? 'c-dict-rules-phone' : 'c-dict-rules-desk'); await darkShot(help, phone ? 'c-dict-rules-phone' : 'c-dict-rules-desk');
     await help.close();
     if (phone) await ctx.close();
   }

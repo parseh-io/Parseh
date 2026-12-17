@@ -43,6 +43,16 @@ async function shot(p, name) {
   await Deno.mkdir(SHOTS, {recursive: true});
   await p.screenshot({path: `${SHOTS}/${name}.png`, fullPage: true});
 }
+async function darkShot(p, name) {   // the same page in the dark theme, then back
+  if (!SHOTS) return;
+  const was = await p.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  await p.emulateMedia({colorScheme: 'dark'});
+  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  await shot(p, name + '-dark');
+  await p.evaluate(w => w == null ? document.documentElement.removeAttribute('data-theme')
+                                  : document.documentElement.setAttribute('data-theme', w), was);
+  await p.emulateMedia({colorScheme: 'light'});
+}
 
 const run = HOME + '/.cache/parseh-tests-tmp/a083-B/reading-pairs-run';
 // CHINESE'S WORD MODELS IN THE RUN'S OWN TREE (a0.8.3 phase 2, review-settings 8): pkuseg's folder is PKUSEG_HOME, never
@@ -132,7 +142,7 @@ try {
   await tap(dev.page, '[data-item="corpus:en-it"] [data-get]');
   await waitFor(dev.page, () => document.querySelector('.dk-sheet.dk-in [data-room]'), null, 5000);
   const sheet = await dev.page.evaluate(() => document.querySelector('.dk-sheet.dk-in').textContent.replace(/\s+/g, ' '));
-  await shot(dev.page, 'app-reading-en-it-sheet');
+  await shot(dev.page, 'app-reading-en-it-sheet'); await darkShot(dev.page, 'app-reading-en-it-sheet');
   // A DEVICE IS OFFERED NO COLLECTION FROM OUTSIDE TATOEBA (a0.8.5, the new-collections brief E4): nothing on it reads
   // them; its sheet takes Tatoeba's sentences only and says why, where the computer offers the pair's collections
   const planOf = async base => (await (await fetch(base + '/lookup/api/plan', {method: 'POST', headers: {'Content-Type':
@@ -232,7 +242,7 @@ c.commit(); c.close()
     await dev.page.evaluate(() => document.querySelector('[data-lang-card="fa"] [data-item="corpus:fa-en"]').scrollIntoView({block: 'start'}));
     await shot(dev.page, 'app-reading-fa-en-device');
     await dev.page.evaluate(() => { const d = document.querySelector('[data-lang-card="fa"] [data-held-parts]'); if (d) d.open = true; });
-    await shot(dev.page, 'app-reading-fa-en-device-parts');
+    await shot(dev.page, 'app-reading-fa-en-device-parts'); await darkShot(dev.page, 'app-reading-fa-en-device-parts');
   }
 
   /* ---------------- a0.8.3 phase 2 (TODOs/phase2/review-settings.md 7, 8) ---------------- */
