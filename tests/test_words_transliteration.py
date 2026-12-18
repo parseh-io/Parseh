@@ -226,6 +226,49 @@ class Arabic(Tmp):
         self.assertEqual(got[(3, 6)]["full"], "kutubin")
 
 
+class ArabicTable(Tmp):
+    """The table of affix sounds since a0.8.5: -ka and -ki both (the line shows one, the other on the word); the marks
+    the page writes off before the table; the dictionary's order where nothing decides (أنا ana, never unnā)."""
+
+    def setUp(self):
+        super().setUp()
+        dictionary(lookup.path_for("ar"), [("اسم", "ism", "noun", "name", []),
+                                           ("كل", "kull", "det", "all", []),
+                                           ("أنا", "ana", "pron", "I", []),
+                                           ("أنا", "unnā", "verb", "to be patient; to wait; to delay; to linger", [])])
+
+    def test_ka_shown_ki_listed(self):
+        w = word(wordgen.sentence_reading("ar", "اسمك"), "ism-ka")
+        self.assertEqual([a["sound"] for a in w["alts"]], ["ism-ki"])
+
+    def test_the_page_s_marks_come_off_before_the_table(self):
+        self.assertEqual(wordgen.sentence_reading("ar", "بكلّ")["translit"], "bi-kull")
+
+    def test_the_dictionary_s_order_decides(self):
+        w = word(wordgen.sentence_reading("ar", "أنا"), "ana")
+        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]]), (wordsound.HOW_FIRST, ["unnā"]))
+
+
+class Hindi(Tmp):
+    def setUp(self):
+        super().setUp()
+        dictionary(lookup.path_for("hi"), [("तुम्हारा", "tumhārā", "pron", "your", []),
+                                           ("वहाँ", "vahā̃", "adv", "there", []),
+                                           ("हमें", "hameṁ", "pron", "us", []),
+                                           ("हम", "ham", "pron", "we", [])])
+
+    def test_an_ending_the_dictionary_does_not_hold(self):
+        self.assertEqual(wordgen.sentence_reading("hi", "तुम्हारे तुम्हारी")["translit"], "tumhāre tumhārī")
+        # the anusvara where the dictionary writes the candrabindu: वहाँ's own sound, as the line writes it
+        self.assertEqual(wordgen.sentence_reading("hi", "वहां")["translit"],
+                         wordgen.sentence_reading("hi", "वहाँ")["translit"])
+        self.assertTrue(wordgen.sentence_reading("hi", "वहां")["translit"].startswith("vahā"))
+
+    def test_one_sound_written_two_ways_is_no_alternative(self):
+        w = wordgen.sentence_reading("hi", "हमें")["translit_words"][0]
+        self.assertEqual((w["t"], w.get("alts")), ("hameṁ", None))
+
+
 class Japanese(Tmp):
     def setUp(self):
         super().setUp()

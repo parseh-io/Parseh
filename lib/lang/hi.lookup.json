@@ -1,0 +1,93 @@
+{
+  "_comment": "Hindi's optional lookup rules (lib/lookup.py rules).  Only the table of affix sounds (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md D): Hindi's dictionary is in Devanagari already and needs no fold; nothing here changes what the lookup finds.",
+  "_affix_sounds": "The sound of a word the dictionary does not hold, from one it does: the endings of the adjectives and possessives in -ā (तुम्हारे, हमारी from तुम्हारा, हमारा), of the perfective गया (गए, गई), the plural endings -ẽ, -õ, -iyõ, -iyā̃, and the anusvara written where the dictionary writes the candrabindu (वहां for वहाँ: the stem's own sound, unchanged).  Measured on 2,000 Tatoeba sentences: 363 of the line's 1,035 gaps were these; the rest are names (टॉम Tom alone 227).  A rule's `drop` is taken off the stem's sound and its `sound` put on; `after_vowel` null: the rule does not say a stem that ends in a vowel.",
+  "affix_sounds": [
+    {
+      "suffix": "े",
+      "add": "ा",
+      "drop": "ā",
+      "sound": "e",
+      "after_vowel": "e"
+    },
+    {
+      "suffix": "ी",
+      "add": "ा",
+      "drop": "ā",
+      "sound": "ī",
+      "after_vowel": "ī"
+    },
+    {
+      "suffix": "ीं",
+      "add": "ा",
+      "drop": "ā",
+      "sound": "ī̃",
+      "after_vowel": "ī̃"
+    },
+    {
+      "suffix": "ए",
+      "add": "या",
+      "drop": "yā",
+      "sound": "e",
+      "after_vowel": "e"
+    },
+    {
+      "suffix": "ई",
+      "add": "या",
+      "drop": "yā",
+      "sound": "ī",
+      "after_vowel": "ī"
+    },
+    {
+      "suffix": "ईं",
+      "add": "या",
+      "drop": "yā",
+      "sound": "ī̃",
+      "after_vowel": "ī̃"
+    },
+    {
+      "suffix": "ें",
+      "add": "",
+      "sound": "ẽ",
+      "after_vowel": null
+    },
+    {
+      "suffix": "ों",
+      "add": "",
+      "sound": "õ",
+      "after_vowel": null
+    },
+    {
+      "suffix": "ियों",
+      "add": "ी",
+      "drop": "ī",
+      "sound": "iyõ",
+      "after_vowel": "iyõ"
+    },
+    {
+      "suffix": "ियाँ",
+      "add": "ी",
+      "drop": "ī",
+      "sound": "iyā̃",
+      "after_vowel": "iyā̃"
+    },
+    {
+      "suffix": "ियां",
+      "add": "ी",
+      "drop": "ī",
+      "sound": "iyā̃",
+      "after_vowel": "iyā̃"
+    },
+    {
+      "suffix": "ां",
+      "add": "ाँ",
+      "sound": "",
+      "after_vowel": ""
+    },
+    {
+      "suffix": "ूं",
+      "add": "ूँ",
+      "sound": "",
+      "after_vowel": ""
+    }
+  ]
+}

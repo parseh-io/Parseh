@@ -43,7 +43,7 @@
     {"prefix": "ك", "note": "the preposition ka- taken off"},
     {"prefix": "س", "note": "the future sa- taken off"}
   ],
-  "_affix_sounds": "THE CLOSED TABLE OF AFFIX SOUNDS (lib/wordsound.py affix_sound), for the Words door's transliteration line: the clitics Arabic writes on a word with the sound each adds (wa-, bi-, li-, -hā, -hum), so that بيتها prints bayt-hā and never bayt. `sound` after a consonant, `after_vowel` after a vowel, `before_vowel` a prefix before one; `drop` the end of the stem's sound that `add` put back (madrasa > madrasat-hā). No case endings, as the line's other readings (lib/wordsound.py): the hyphen stands where a case vowel is not said. wa- + al-bayt is wa-l-bayt (the dictionary's own `famu l-ḥūti`). `not_pos`: what the stem may not be (bi- and ka- never stand on a verb: كيلو is not ka- + yalwī). Left out on purpose: -ī (ي), which ends too many words that carry no pronoun (al-jāmiʿī), and -ka/-ki (ك), which the unvowelled script does not tell apart: those words stay a gap.",
+  "_affix_sounds": "THE CLOSED TABLE OF AFFIX SOUNDS (lib/wordsound.py affix_sound), for the Words door's transliteration line: the clitics Arabic writes on a word with the sound each adds (wa-, bi-, li-, -hā, -hum), so that بيتها prints bayt-hā and never bayt. `sound` after a consonant, `after_vowel` after a vowel, `before_vowel` a prefix before one; `drop` the end of the stem's sound that `add` put back (madrasa > madrasat-hā). No case endings, as the line's other readings (lib/wordsound.py): the hyphen stands where a case vowel is not said. wa- + al-bayt is wa-l-bayt (the dictionary's own `famu l-ḥūti`). `not_pos`: what the stem may not be (bi- and ka- never stand on a verb: كيلو is not ka- + yalwī). -ka and -ki (ك), which the unvowelled script does not tell apart, are both here since a0.8.5: the line shows the most plausible sound and lists the other on the word (TODOs/PROMPT-a0.8.5-words-transliteration.md); -ka first, the one wordsound.choose takes where nothing else decides. -ī (ي) ends many words that carry no pronoun (al-jāmiʿī): those the dictionary holds keep their own sound, and one it does not is said the same either way (taftīš-ī, taftīšī). The marks the page writes (shadda, tanwin) are taken off before the table is walked.",
   "affix_sounds": [
     {"suffix": "تهن", "add": "ة", "drop": "a", "sound": "at-hunna"},
     {"suffix": "تهم", "add": "ة", "drop": "a", "sound": "at-hum"},
@@ -58,6 +58,9 @@
     {"suffix": "ني", "sound": "-nī", "after_vowel": "nī"},
     {"suffix": "نا", "sound": "-nā", "after_vowel": "nā"},
     {"suffix": "ه", "sound": "-hu", "after_vowel": "hu"},
+    {"suffix": "ك", "sound": "-ka", "after_vowel": "ka"},
+    {"suffix": "ك", "sound": "-ki", "after_vowel": "ki"},
+    {"suffix": "ي", "sound": "-ī", "after_vowel": "ya"},
     {"prefix": "و", "sound": "wa-", "before_vowel": "wa-"},
     {"prefix": "ف", "sound": "fa-", "before_vowel": "fa-"},
     {"prefix": "ب", "sound": "bi-", "before_vowel": "bi-", "not_pos": ["verb"]},

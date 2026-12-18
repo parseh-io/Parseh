@@ -150,6 +150,8 @@ def affix_ways(code, word, entries=None):
         return {}
     # a prefix or an ending written apart (نمی بینی, بخش هایی) is the same word
     w = lookup._trim(lookup._bare(word or "", L)).replace(" ", "\u200c")
+    if L.code == "ar":
+        w = "".join(ch for ch in w if ch not in _AR_MARKS)          # بكلّ, لطبيبٍ: the stems the dictionary holds
     if not w:
         return {}
     seen = {w}
@@ -566,7 +568,29 @@ def _meaning(c):
     return m[0] if isinstance(m, (list, tuple)) and m else (m if isinstance(m, str) else "")
 
 
-def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None):
+# in NFD: ṁ, ṃ are m and a dot, a nasal vowel the vowel and a tilde, ā the a and a macron
+# where nothing above decides, the dictionary's order and not the weights (step 3): Arabic's dictionary lists the
+# word of running text first (أنا ana, عن ʿan, لن lan) and gives its many lines to the rare verbs the unvowelled
+# script also spells (أنّى, عنّ, لنّ) -- measured on 2,000 Tatoeba sentences, the weights changed 1,094 words and
+# took the rarer reading in most; Farahidi, the analyzer, is Arabic's chooser
+BY_ORDER = {"ar"}
+_ONE_OF = re.compile(r"\s*(?:/|,|;|\bor\b)\s*")
+
+_HI_NASAL = re.compile("(?<=[aiueo\u0304])(?:m\u0307|m\u0323|\u0303)")
+_HI_GLIDE = re.compile("([aiueo]\u0304?)y(?=[ie])")
+
+
+def same_sound(code, sound):
+    """`sound` written one way for comparing: two spellings of one sound are one reading, never each other's
+    alternative.  Hindi's dictionary writes the nasal vowel two ways (hameṁ, hamẽ) and the glide between two vowels
+    now and then (liye, lie; āyī, āī): 291 of 2,000 sentences' words had such a pair as their "alternatives"."""
+    s = unicodedata.normalize("NFD", sound or "")
+    if code == "hi":
+        s = _HI_GLIDE.sub(lambda m: m.group(1), _HI_NASAL.sub("~", s))
+    return unicodedata.normalize("NFC", s)
+
+
+def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=""):
     """THE MOST PLAUSIBLE SOUND among a word's candidates, or None where it has none.
 
     `cands`: [{"sound", "entry", "pos", "meaning", "headword", "own"}] in the lookup's order, `own` True for a sound
@@ -587,12 +611,21 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None):
     cands = [c for c in cands if c.get("sound")]
     if not cands:
         return None
+    # a sound the dictionary writes as two ("lī / liya", "ager, eger", "nah or neh") is its first
+    cands = [dict(c, sound=_ONE_OF.split(c["sound"])[0].strip()) if _ONE_OF.search(c["sound"]) else c for c in cands]
+    cands = [c for c in cands if c["sound"]]
     words = [c for c in cands if (c.get("pos") or "").lower() not in NOT_A_WORD_POS]
     cands = words or cands
     # nor an entry every line of which the dictionary marks archaic or obsolete (که keh "small"), nor a sound that is
     # not one sound ("ager, eger", "nah or neh") or says none of the line's vowels (pšt): never where nothing else is left
     live = [c for c in cands if not c.get("stale") and well_formed(c["sound"])]
     cands = live or cands
+    if code:
+        # one sound written two ways is one reading: each candidate takes the first spelling of its sound
+        first = {}
+        for c in cands:
+            first.setdefault(same_sound(code, c["sound"]), c["sound"])
+        cands = [dict(c, sound=first[same_sound(code, c["sound"])]) for c in cands]
     standard = [c for c in cands if not c.get("variant")]
     sounds = list(dict.fromkeys(c["sound"] for c in cands))
 
@@ -626,6 +659,8 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None):
         if len(got) == 1:
             return said(got[0], HOW_SENTENCE, keep[0].get("pos") or "")
     group = [c for c in standard if c.get("own")] or standard or cands
+    if code in BY_ORDER:
+        return said(group[0]["sound"], HOW_FIRST)
     count = {}
     for c in group:
         rank = int(c.get("rank") or 0) or RANK_UNLISTED

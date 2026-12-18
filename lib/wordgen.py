@@ -2180,7 +2180,7 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     upos, lemma = ("", "")
     if not stored and parse:
         upos, lemma = parse.get(at) or ("", "")
-    got = wordsound.choose(cands, st, upos, lemma, fold=lambda x: lookup._fold(x, L),
+    got = wordsound.choose(cands, st, upos, lemma, fold=lambda x: lookup._fold(x, L), code=L.code,
                            prefer=(stored.get("sound"), stored.get("how") or wordsound.HOW_SENTENCE,
                                    stored.get("pos") or ""))
     if analyzer_said and not (got and got["how"] == wordsound.HOW_STUDIED):
