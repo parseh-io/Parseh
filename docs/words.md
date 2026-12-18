@@ -1310,7 +1310,30 @@ written apart and where it is wine. So the alignment and the forms file, and the
 agreed with that filing: for a word with entries of more than one part of speech, at each place, once
 `ROLE_TRUST` (0.8) of `ROLE_MIN` (3) or more of its filed sentences agreed (`_UPOS_CLASS` maps the reading to the
 dictionary's labels); for a word the pack does not teach whose dictionary has one class (را, a particle), once
-(`at` −1), where the reading confirmed it. A device reads `role` from the pack and needs no analyzer.
+(`at` −1), where the reading confirmed it. At a place the pack filed under another entry no row is written (UDPipe
+reads the door's در ADP in 20 of 20 sentences that say *door*: «او در را بست»), so the cloud never calls the door a
+preposition. A device reads `role` from the pack and needs no analyzer.
+
+**What the tapped word's cloud says of it here (a0.8.5, the function-words brief D; `wordspage.look_word`,
+`_filed_here`, `_say_here`, `_no_translation`).** With the sentence and the tapped word's place, the pack's `sent` row
+whose form covers the place (a scan of `sent` by its text, about 10 ms on a full fa-en pack) gives:
+- `here`: the meaning the pack filed the sentence under, first among the entry's meanings; the page marks it *Here*
+  and lists the others under **Elsewhere it also means**. Without such a row (a sentence the pack does not keep, no
+  sentence), the pack's order — the commonest first — and no claim.
+- `role`: the `role` row at the place, in the dictionary's words (`wordsound.pos_said`: "a preposition"); the page
+  says **Here: a preposition.** Nothing is guessed without a row.
+- `no_own` (a word the pack does not teach with a `role` row for its spelling): **را has no translation of its own:
+  it is a particle, which the translation says by the order of its words, or not at all.**
+- A piece written apart (C): where the covering row's form is of several words and its key one word (`_apart`:
+  «می دانم» under دانستن, never a compound such as تماس گرفتن, whose tap keeps its own rules), a tap on either piece
+  opens that word first, `pieces` lit, and `one_form` says **Here می دانم is one word, written in two pieces: a form
+  of دانستن.** Before the answer, a piece of the word asked stays closed.
+An entry that says something of *here* is drawn even where the dictionary's block says every meaning of it (the
+review's "said once" keeps the block alone otherwise). The pair's page says in one line whether the pack was built
+with the word analyzer (`pack.analyzer.used`, from `has.roles`; `analysis`: whether the language has one and this
+computer has it). Held by `tests/test_words_function_words.py` (`Tap`), `tests/words_funcwords.mjs` (computer and
+phone, light and dark) and `tests/app_words_funcwords.mjs` (every form of the app, a device with no analyzer and no
+dictionary).
 
 Held by `tests/test_wordpack.py`, `NoAnalyzer`: the fixtures' packs built with a stand-in analyzer made available
 and without have the same rows in every table but `reading`, `choice`, `role` and `has.roles` (Italian, German,

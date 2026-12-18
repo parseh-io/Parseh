@@ -163,6 +163,23 @@ it. **Add to my words…** in the cloud opens [Adding a word](adding-a-word.md)
 on that word. A tap elsewhere, or Esc, closes it. A tap is never an answer,
 a hint or a mistake.
 
+**The meaning the word has here comes first.** Where the practice pack
+knows which of a word's meanings a sentence uses, the cloud opens on it,
+marked **Here**, and lists the others under **Elsewhere it also means**:
+*در* in *من در خانه هستم* is *in* here, and elsewhere *door*. Where the pack
+does not know, the meanings come commonest first, with nothing said to be
+the one here. A pack built with the word analyzer (Settings → Linguistic
+analysis) also says what the word is in this sentence — **Here: a
+preposition.** — where the analyzer's reading agreed with the pack; a word
+such as *را* says it has **no translation of its own**. It all comes from
+the pack, so a device with no analyzer shows the same. The pair's page says
+whether its pack was built with the analyzer.
+
+**A piece written apart opens its word.** Persian writes the verb's prefix
+apart (*می دانم*, "I know"): a tap on *می* or on *دانم* opens *دانستن*, both
+pieces lit, and says the two are one word written in two pieces — never *می*
+"wine".
+
 **A word of several pieces is one word wherever it stands**: a Persian
 compound verb (*سفارش دادم*), a German separable verb, an English phrasal
 verb. When the sentence marks it for its meaning, every piece is marked
