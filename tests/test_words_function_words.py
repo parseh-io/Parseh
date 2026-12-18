@@ -121,6 +121,35 @@ class Floor(unittest.TestCase):
         self.assertEqual((cs[1]["trans"], cs[1].get("was")), ("", "by"))
 
 
+class Table(unittest.TestCase):
+    """A translation table's small word counts only where the alignment puts it (en-it, fa-it)."""
+
+    def test_a_table_s_small_word_elsewhere_in_the_sentence_is_another_word_s(self):
+        # en-it "on": its table says "su" and "a"; Italian "a" is in nearly every sentence, so counted anywhere it
+        # taught on "a 6, con 3, di 2"; the alignment puts "su" at on's place (here English plays Italian)
+        dsts = ["He went to the shop on foot.", "I want to sit on the bench.", "Tell me what to put on it.",
+                "We have to wait on the bus.", "She came to rest on the hill."]
+        gx = index(dsts + ["The cat and the dog.", "A man came home."])
+        aligned = {d: ({gx.fold("on")}, set(), {gx.fold("on"): "on"}) for d in dsts}
+        lines = [(0, "on, upon"), (1, "to")]
+        got = ws.find(dsts, gx, senses=lines, aligned=aligned, at_word=False, closed_lines=frozenset({0, 1}))
+        self.assertEqual([t.trans for t in got], ["on"])
+        # a content word of the table is still found anywhere, as before (three right for each wrong on en-it)
+        got = ws.find(dsts[:2], gx, senses=[(0, "shop"), (1, "bench")], aligned=aligned, at_word=False)
+        self.assertEqual(sorted(t.trans for t in got), ["bench", "shop"])
+
+    def test_a_small_meaning_no_sentence_says_is_not_taught(self):
+        # en-it "at": "in 0, alle 9": no sentence is left under "in"
+        def tr(trans, n, small=True, ds=0):
+            t = ws.Translation(trans, ds)
+            t.n, t.small = n, small
+            return t
+        got = ws.rare_small([], [tr("alle", 9, small=False), tr("in", 0, ds=1)])
+        self.assertEqual([t.trans for t in got], ["alle"])
+        got = ws.rare_small([], [tr("in", 0), tr("alle", 9, small=False, ds=1)])
+        self.assertEqual([t.trans for t in got], ["alle"])
+
+
 class Names(unittest.TestCase):
     """B: a name is a name, written with its capital, its own unit."""
 

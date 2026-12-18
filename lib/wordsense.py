@@ -842,6 +842,23 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
         dict_docs, count_dict = full_docs, count_full
     stop = gx.stop()
     common = common_keys(gx)
+    # A TABLE'S SMALL WORD IS FOUND AT THE WORD'S PLACE (a0.8.5, the function-words brief, round three): where the
+    # lines are a translation table's (en-it, fa-it) a content word is found anywhere, as above, but the gloss
+    # language's small and common words are in nearly every sentence (Italian a, in, di, con, fare): counted anywhere
+    # they taught on "a, con, di" and have "fare".  They count only where the alignment puts them.
+    small_docs = None
+    if RULE_TABLE_SMALL_AT_WORD and al and dict_docs is full_docs and any(t in al for t in texts):
+        small_docs = [docs[i] if texts[i] in al else set() for i in range(len(texts))]
+        small_count = {}
+        for d in small_docs:
+            for k in d:
+                small_count[k] = small_count.get(k, 0) + 1
+        small_keys = stop | common | gx.noise()
+
+    def dict_hits(k):
+        if small_docs is not None and k in small_keys:
+            return small_count.get(k, 0)
+        return count_dict.get(k, 0)
     closed = gx.closed() if al else frozenset()
     demonstrative = {gx.fold(x) for x in _DEMONSTRATIVE} | _DEMONSTRATIVE if al else frozenset()
     out = []
@@ -866,8 +883,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 wide = set(wide) - drop
             best, hits = None, 0
             for k in names:
-                if count_dict.get(k, 0) > hits:
-                    best, hits = k, count_dict[k]
+                if dict_hits(k) > hits:
+                    best, hits = k, dict_hits(k)
             kind = kinds.get(best, "gloss") if best is not None else None
             said = spelled.get(best, "") if best is not None else ""
             # a phrase of the line that holds the best word, written in at least half of
@@ -989,7 +1006,10 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             continue
         out.append(t)
     for t in out:
-        t.k = sum(1 for d in (dict_docs if t.dict_sense >= 0 else docs) if t.variants & d)
+        on = dict_docs if t.dict_sense >= 0 else docs
+        if small_docs is not None and t.dict_sense >= 0 and t.trans in small_keys:
+            on = small_docs
+        t.k = sum(1 for d in on if t.variants & d)
     out = [t for t in out if t.k > 0]
     out.sort(key=lambda t: (-t.k, t.dict_sense if t.dict_sense >= 0 else 1 << 30, t.trans))
     return out[:MAX_TRANSLATIONS]
@@ -1245,6 +1265,7 @@ def one_sentence(cands, translations, aligned_of, first=None, lost=None):
 # times as many among the word's drawn sentences (about thirty): و "by" (2, the oath's line) beside "and" (27; 3,042
 # in the pack), ما "me" (1) beside "we" (23).  Its sentences are unsorted (they review the word).  A content meaning
 # is the one-sentence rule's, not this one's
+RULE_TABLE_SMALL_AT_WORD = True     # a table's small word counts only at the word's place (find)
 RULE_RARE_SMALL = True
 RARE_SMALL_N = 3
 RARE_SMALL_RATIO = 10
@@ -1254,6 +1275,10 @@ def rare_small(cands, translations):
     """The rare-small-word rule on a word's sorted sentences -> the translations kept (see RULE_RARE_SMALL)."""
     if not RULE_RARE_SMALL or not translations:
         return translations
+    # a small meaning no sentence is left under is not taught (en-it at "in 0")
+    said = [t for t in translations if not (t.small and t.n <= 0)]
+    if said and len(said) < len(translations):
+        translations = said
     first = translations[0]
     keep = []
     for t in translations:
