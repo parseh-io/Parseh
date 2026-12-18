@@ -218,6 +218,11 @@ def pack_state(code, gloss):
         return out
     out.update(built=meta.get("built", ""), fetched_from=meta.get("fetched_from", ""),
                fetched_from_id=meta.get("fetched_from_id", ""), fetched_at=meta.get("fetched_at", ""))
+    # WHETHER THE SENTENCE MODEL BUILT IT (a0.8.5, meta `model`; absent before a0.8.5): {"used": bool}
+    try:
+        out["model"] = {"used": bool((json.loads(meta.get("model") or "{}") or {}).get("used"))}
+    except (ValueError, AttributeError):
+        out["model"] = {"used": False}
     with contextlib.suppress(sqlite3.Error):
         c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
         try:

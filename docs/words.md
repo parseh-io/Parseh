@@ -1781,7 +1781,29 @@ removing, the program's client), `lib/sentmodelpins.py` (every file pinned), `li
   ```
 
   `meta check` gains `"pivots_out"` (the same count, 0 without the model). What the pair page says about it is
-  the door lane's (E).
+  below ("On the pair's page").
+
+### On the pair's page (E, as built)
+
+The owner kept the builder as built (2026-12-18: "keep as built"). The page says what it does as measured, in a
+learner's words, with no figure of one pair and no promise of better meanings.
+
+- **The setting.** `wordstore.DEFAULTS["sentence_model"]` (True), a pair's bool in `pair.json` (it travels with
+  sync, as every pair setting; only a computer reads it). `wordspage._build_work` passes `sentence_model=False` to
+  `wordpack.build` when it is off, and nothing otherwise (None: the model where installed and both languages known).
+- **The state.** `wordspage.state` gives `sentmodel`: None on a device (the app mode), else `sentmodel_view` ->
+  `{"installed", "knows", "unknown": [language names it does not know], "page"}`; `wordjobs.pack_state` gives
+  `model: {"used"}` from the pack's meta.
+- **The card** (`lib/words.js`, a computer's build branch): installed and knowing both languages, the tick
+  `[data-wd-sentmodel-tick]` *Build with the sentence model* and a line `[data-wd-sentmodel-note]`: what it does
+  (some sentences joined through English left out, with the few words only they gave; faithful translations first;
+  each word matched by the model), that the build takes about twice as long and twice the memory, and whether the
+  pack here was built with it (not said for a pack fetched from another computer). Installed but a language unknown:
+  one line `[data-wd-sentmodel-unknown]`. Not installed: one line `[data-wd-sentmodel-none]` with a link to Settings
+  → Sentence model. The tick posts `/words/api/settings {sentence_model}` and says what the next build does.
+- **Driven** 2026-12-18 with the real install, on `tests/words_shelf_harness.py`'s tree (its real builder): the tick
+  on, a build's meta `model` is `used: true` with the real pin; off, `{"used": false, "why": "off"}`; the card in the
+  browser and phone forms, light and dark; nothing in the app.
 
 ### The builder's side as built (B, C, D; rules 5)
 

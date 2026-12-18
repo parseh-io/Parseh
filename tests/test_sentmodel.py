@@ -93,6 +93,30 @@ class Seam(unittest.TestCase):
             self.assertNotEqual(getsentmodel.pin(), a)
 
 
+class PairPage(unittest.TestCase):
+    """E: the pair's tick, kept per pair, and what the pair's page is told of the model."""
+
+    def test_the_tick_is_a_pair_setting_on_by_default(self):
+        import wordstore
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(wordstore, "WORDS_DIR", tmp):
+            self.assertIs(wordstore.settings("it", "en")["sentence_model"], True)
+            wordstore.set_settings("it", "en", {"sentence_model": False})
+            self.assertIs(wordstore.settings("it", "en")["sentence_model"], False)
+            with self.assertRaises(wordstore.WordsError):
+                wordstore.set_settings("it", "en", {"sentence_model": "no"})
+
+    def test_the_page_is_told_installed_known_and_where(self):
+        import wordspage
+        with mock.patch.dict(os.environ, {sentmodel.ENV_FAKE: os.path.join(ROOT, "tests", "sentmodelfake.py")}):
+            self.assertEqual(wordspage.sentmodel_view("it", "en"), {"installed": True, "knows": True, "unknown": [],
+                                                                    "page": "/settings/sentence-model/"})
+            with mock.patch.object(sentmodel, "knows", lambda c: c != "it"):
+                v = wordspage.sentmodel_view("it", "en")
+                self.assertEqual((v["knows"], v["unknown"]), (False, [languages.get("it").name]))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(getsentmodel, "FOLDER", tmp):
+            self.assertFalse(wordspage.sentmodel_view("it", "en")["installed"])
+
+
 class Arithmetic(unittest.TestCase):
     def test_pieces_go_to_the_group_whose_spans_hold_them(self):
         # سفارش ... دادم: one group of two spans; [CLS] and [SEP] in none; a piece across two words in none
