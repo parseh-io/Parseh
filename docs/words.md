@@ -594,7 +594,17 @@ As built (lane C, 3 December 2026), in more detail:
   agrees with no unit is still compared with the word's other translations (`agree` 1: the feather, for the word's
   page). `meta.has.pictures_by_meaning` counts the rows by `agree` and the words with a picture of a meaning taught.
   `PACK_RULES` is not raised by this lane (the coordinator's: the a0.8.5 lanes share one number); a pack built before
-  has neither column and shows its pictures as a0.8.4 did.
+  has neither column and shows its pictures as a0.8.4 did. A pair without English (fa-it) has no line of its own
+  dictionary: each meaning's English is the English headword and sense its table stands under (`word_heads`,
+  `word_origin`), its entry and part of speech that headword's.
+  **Measured** (2026-12-18, fa-en, fa-it, en-it built from the same material before and after; a low-effort Opus
+  reader saw 50 pictures per group and pack, blind). Pictured words, before → after: fa-en 4,824 → 4,189, fa-it
+  1,559 → 1,160, en-it 4,868 → 3,605. The reader's share right: agrees as written (A, the picture a card now shows)
+  86 / 92 / 82 %; agrees only by the wider comparison (B) 86 / 54 / 60 %; agrees with nothing (C, the pictures
+  dropped) 40 / 32 / 54 %. A card's picture was right about 79 / 74 / 75 % of the time before, 86 / 92 / 82 %
+  after. B is not near A in two packs of three, so `PICTURE_AGREE` stays `(2,)`; C is not mostly right, so a word
+  without an agreeing picture asks no picture. The owner's words in his fa-en: پیش and بخش no picture, دور 30385 and
+  36759 (far), پر 4688, 26176, 31190 and 5455 (full), the feather (5545, 7208) kept as another translation.
 - **Translation tables** (C10, `load_tables`), where the English dictionary has them. An English word
   glossed in another language (en-it): its dictionary's meanings are English definitions, so it had no
   gloss; each table's words in the gloss language ("cane, cagna") stand for a sense (`table_senses`,
