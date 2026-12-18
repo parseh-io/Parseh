@@ -220,7 +220,9 @@ async function suite(mode) {
     await mend();
     await page.click('#modal-root .btn.danger');
     await shut('a document already gone is what was asked for: the window closes');
-    assert((await toast()).text === 'Deleted Del C' && !(await toast()).err, 'and the toast says it is deleted');
+    // a0.8.5: the page did not delete it this time -- the door found it gone -- and the toast says so
+    assert((await toast()).text === '“Del C” was already gone from this computer: taken off this page.' && !(await toast()).err,
+           `and the toast says it was already gone (${(await toast()).text})`);
     assert(await page.evaluate(() => window.__stay === true), 'still no reload');
 
     /* ---------------- c) the stale click ---------------- */

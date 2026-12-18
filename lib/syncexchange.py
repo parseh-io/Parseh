@@ -156,6 +156,8 @@ RULES = {s: hold for s in SITUATIONS}
 ON_TAKEN = []
 # callbacks(old id, new id, partner) after a partner's move was carried out here by renaming (a0.7.3)
 ON_MOVED = []
+# callbacks(owner) after remove_here took a thing off this device (a0.8.5: the Books page is written again)
+ON_REMOVED = []
 # --- lane C: callbacks(partner) before a pull asks for the partner's rows (the
 # rules' outbox), and (partner, {uid: their row}, summary) after a complete one
 BEFORE_PULL = []
@@ -200,6 +202,7 @@ CREATE TABLE IF NOT EXISTS elsewhere_info (unit TEXT, partner TEXT, doc TEXT, PR
 CREATE TABLE IF NOT EXISTS first_seen (unit TEXT PRIMARY KEY, at REAL);
 CREATE TABLE IF NOT EXISTS wishes (partner TEXT, owner TEXT, at REAL, PRIMARY KEY (partner, owner));
 CREATE TABLE IF NOT EXISTS device_holds (partner TEXT PRIMARY KEY, doc TEXT);
+CREATE TABLE IF NOT EXISTS elsewhere_vv (unit TEXT, partner TEXT, vv TEXT, PRIMARY KEY (unit, partner));
 """)
         _CONN.update(path=path, conn=conn)
     return _CONN["conn"]
@@ -674,7 +677,7 @@ def forget_partner(partner):
     A conflict waiting with it stays (pending): its two versions are here and the
     person can still choose one."""
     with _LOCK:
-        for t in ("agreed", "elsewhere", "elsewhere_info", "runs"):
+        for t in ("agreed", "elsewhere", "elsewhere_info", "elsewhere_vv", "runs"):
             _db().execute("DELETE FROM %s WHERE partner=?" % t, (partner,))
         _STATUS.pop((_home(), partner), None)
     if isinstance(partner, str) and partner.isalnum():
@@ -1743,7 +1746,9 @@ class Pull:
                 continue
             m = mine.get(uid)
             if not holds(uid):
-                if not t.get("deleted"):
+                # a0.8.5: one this device deleted from afar (delete_elsewhere) is not "on <partner>" any more, even
+                # before the partner has taken the deletion
+                if not t.get("deleted") and not (_tomb(m) and synclog.compare(m.get("vv"), t.get("vv")) == "ahead"):
                     there[uid] = t.get("hash")
                 continue
             if uid in kept_back:
@@ -1778,9 +1783,13 @@ class Pull:
             if only is None:
                 conn.execute("DELETE FROM elsewhere WHERE partner=?", (self.partner,))
                 conn.execute("DELETE FROM elsewhere_info WHERE partner=?", (self.partner,))
+                conn.execute("DELETE FROM elsewhere_vv WHERE partner=?", (self.partner,))
             for uid, h in there.items():
                 conn.execute("INSERT OR REPLACE INTO elsewhere VALUES (?,?,?,?)",
                              (uid, self.partner, h, time.time()))
+                # a0.8.5: its version, so that "Delete on every device" here can delete it there (delete_elsewhere)
+                conn.execute("INSERT OR REPLACE INTO elsewhere_vv VALUES (?,?,?)",
+                             (uid, self.partner, json.dumps(theirs[uid].get("vv") or {}, sort_keys=True)))
                 # a0.8.1: when this device first heard of it, for "N new on <computer>"
                 conn.execute("INSERT OR IGNORE INTO first_seen VALUES (?,?)", (uid, heard))
                 if isinstance(theirs[uid].get("about"), dict):
@@ -2197,7 +2206,7 @@ def rename_owner(old, new):
     with _one_write() as conn:
         if conn.execute("DELETE FROM fetched WHERE unit=?", (old,)).rowcount:
             conn.execute("INSERT OR REPLACE INTO fetched VALUES (?,?)", (new, time.time()))
-        for t in ("elsewhere", "elsewhere_info", "agreed"):
+        for t in ("elsewhere", "elsewhere_info", "elsewhere_vv", "agreed"):
             conn.execute("DELETE FROM %s WHERE unit=? OR unit LIKE ?" % t, (old, note_prefix(old) + "%"))
 
 
@@ -3526,8 +3535,88 @@ def remove_here(owner, sync_first=True):
                 synclog.drop(r["unit"])
                 for p in ok["partners"]:
                     conn.execute("INSERT OR REPLACE INTO elsewhere VALUES (?,?,?,?)", (r["unit"], p["id"], r["hash"], now))
+                    conn.execute("INSERT OR REPLACE INTO elsewhere_vv VALUES (?,?,?)",
+                                 (r["unit"], p["id"], json.dumps(r.get("vv") or {}, sort_keys=True)))
                     if infos.get(r["unit"]):
                         conn.execute("INSERT OR REPLACE INTO elsewhere_info VALUES (?,?,?)",
                                      (r["unit"], p["id"], json.dumps(infos[r["unit"]], ensure_ascii=False)))
         _INDEX.update(key=None, map=None)
+    for cb in list(ON_REMOVED):
+        try:
+            cb(owner)
+        except Exception as e:                      # noqa: BLE001 -- a listener never stops the removal
+            print("!! sync: a listener failed on the removal of %s: %s" % (owner, e), flush=True)
     return {"ok": True, "partners": ok["partners"], "bytes": ok.get("bytes", 0)}
+
+
+# ------------------------------------------------------------------ a thing that is not on this device (a0.8.5)
+def gone(owner):
+    """Why `owner` (a book, a video, a document, a deck) is not on this device -> {"state": "elsewhere", "partners":
+    [names]} (kept on a partner only: removed from here, or never fetched), {"state": "deleted", "by": name or "",
+    "here": bool, "at": time} (a tombstone: deleted here, or a partner's deletion taken), or {"state": "unknown"}."""
+    there = sorted((e for e in elsewhere() if e["owner"] == owner), key=lambda e: (e["unit"] != owner, e["unit"]))
+    if there:
+        ps = there[0]["partners"]
+        return {"state": "elsewhere", "partners": [_name(p) for p in ps], "ids": ps}
+    row = synclog.get(owner)
+    if row is not None and row.get("deleted"):
+        with synclog._LOCK:
+            last = synclog._db().execute("SELECT install, at FROM changes WHERE unit=? AND hash IS NULL "
+                                         "ORDER BY seq DESC LIMIT 1", (owner,)).fetchone()
+        by, at = (last or (None, row.get("at")))
+        here = not by or by == _me()
+        return {"state": "deleted", "here": here, "by": "" if here else _name(by), "at": at or row.get("at")}
+    return {"state": "unknown"}
+
+
+def delete_elsewhere(owner):
+    """"Delete on every device" for a thing this device does not hold but a partner does (a0.8.5): a tombstone is
+    written here for each of its units, ahead of the version the partner was last seen with (elsewhere_vv), so the
+    partner takes the deletion at the next sync as any other -- kept there for a day -- and nothing comes back here.
+    A version changed there since this device last heard of it is ahead of nothing here: that edit wins, as always.
+    -> {"ok": True, "units": [...], "partners": [names]} or {"ok": False, "why"}."""
+    with _LOCK:
+        got = _db().execute("SELECT v.unit, v.partner, v.vv FROM elsewhere_vv v JOIN elsewhere e "
+                            "ON e.unit=v.unit AND e.partner=v.partner").fetchall()
+    vvs = collections.defaultdict(dict)
+    partners = set()
+    for uid, p, vv in got:
+        if owner_of(uid) != owner:
+            continue
+        try:
+            vvs[uid] = synclog.merge(vvs[uid], json.loads(vv) if vv else {})
+        except ValueError:
+            continue
+        partners.add(p)
+    if not vvs:
+        return {"ok": False, "why": "no paired device is known to hold it"}
+    live = {r["unit"] for r in synclog.rows(deleted=False)}
+    if live & set(vvs):
+        return {"ok": False, "why": "it is on this device: delete it here"}
+    me = _me()
+    with contextlib.ExitStack() as stack:
+        try:
+            for uid in sorted(vvs):
+                stack.enter_context(synclock.sync_write(uid))
+        except synclock.Busy:
+            return {"ok": False, "why": "sync is writing it just now: try again in a moment"}
+        for uid in sorted(vvs):
+            row = synclog.get(uid)
+            vv = synclog.bump(synclog.merge((row or {}).get("vv") or {}, vvs[uid]), me)
+            try:
+                u = syncunits.locate(uid)
+                place, key = u.where, u.key
+            except KeyError:
+                place, key = (row or {}).get("place"), None
+            with synclog._LOCK:
+                synclog._write(synclog._db(), uid, syncunits.kind_of(uid), place, "delete", None, None, vv, True, me,
+                               key=key)
+        with _one_write() as conn:
+            for uid in vvs:
+                for t in ("elsewhere", "elsewhere_info", "elsewhere_vv"):
+                    conn.execute("DELETE FROM %s WHERE unit=?" % t, (uid,))
+    try:
+        request(why="a thing deleted on every device")
+    except Exception as e:                          # noqa: BLE001 -- the next sync carries it anyway
+        print("!! sync: after deleting %s on every device: %s" % (owner, e), flush=True)
+    return {"ok": True, "units": sorted(vvs), "partners": sorted(_name(p) for p in partners)}

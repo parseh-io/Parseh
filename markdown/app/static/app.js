@@ -4505,6 +4505,7 @@ function initIndex() {
         const how = await syncDocDelete(d.id, d.title);
         if (how === null) return;
         if (how === "here") { toast("Removed from this device: " + d.title); loadDocs(); loadTags(); return; }
+        let wasGone = false;
         const gone = await confirmDialog({
           title: `Delete “${d.title}”?`,
           hint: "Its builds are deleted too. This cannot be undone.",
@@ -4517,14 +4518,18 @@ function initIndex() {
               await api("/api/docs/" + d.id, {method: "DELETE"});
               drop();
             } catch (err) {
-              if (err.status === 404) drop();          // already gone: what was asked for
+              // already gone: what was asked for, and said so (a0.8.5: sync deleted it while the card was drawn)
+              if (err.status === 404) { drop(); wasGone = true; }
               else { err.message = "Delete failed: " + err.message; throw err; }
             } finally {
               loadDocs(); loadTags();     // the server may have done part of it either way
             }
           },
         });
-        if (gone) toast("Deleted " + d.title);
+        if (gone) toast(wasGone ? `“${d.title}” was already gone from this ` +
+                                  (document.documentElement.hasAttribute("data-app") ? "device" : "computer") +
+                                  ": taken off this page."
+                                : "Deleted " + d.title);
       });
       cards.appendChild(el);
     }

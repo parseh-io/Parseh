@@ -132,9 +132,11 @@ def clean(now=None):
         d = os.path.join(kept_dir(), n)
         if not _ID.match(n) or not os.path.isdir(d):
             continue
+        entry = {}
         try:
             with open(os.path.join(d, "entry.json"), encoding="utf-8") as fh:
-                until = float(json.load(fh)["until"])
+                entry = json.load(fh)
+            until = float(entry["until"])
         except (OSError, ValueError, KeyError, TypeError):
             try:
                 until = os.stat(d).st_mtime + KEEP_FOR
@@ -143,7 +145,38 @@ def clean(now=None):
         if until <= now:
             shutil.rmtree(d, ignore_errors=True)
             gone += 1
+            if isinstance(entry, dict) and entry.get("why") == "deletion":
+                _leftover(entry.get("unit"))
     return gone
+
+
+def _leftover(uid):
+    """A BOOK (OR A VIDEO) THAT SYNC DELETED, once its kept copy goes (a0.8.5): the deletion took the unit's own
+    files, and what its folder still holds is no unit's -- a book's build (reader/, main.pdf, the LaTeX's files), a
+    video's derived files (waveform.json, parts/, build/) -- which nothing else would ever remove.  It goes now, the
+    whole folder.  Not when the thing is back (put back, made again, taken again: its book.json or video.json, or a
+    row that is not a tombstone), nor while a note kept in it is alive -> removed or not."""
+    marker = {"book": "book.json", "video": "video.json"}.get(uid.partition(":")[0] if isinstance(uid, str) else "")
+    if not marker:
+        return False
+    try:
+        u = syncunits.locate(uid)
+    except (KeyError, ValueError):
+        return False
+    d = u.where
+    row = synclog.get(uid)
+    if (not os.path.isdir(d) or os.path.exists(os.path.join(d, marker))
+            or row is None or not row.get("deleted")):
+        return False
+    if synclog.rows("note:%s/" % uid.replace(":", "/", 1), deleted=False):
+        return False
+    try:
+        with synclock.sync_write(uid):
+            shutil.rmtree(d)
+    except (OSError, synclock.Busy) as e:
+        print("!! sync: the build of %s left behind could not be removed: %s" % (uid, e), flush=True)
+        return False
+    return True
 
 
 # ------------------------------------------------------------------ putting back
