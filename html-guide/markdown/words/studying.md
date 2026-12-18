@@ -195,10 +195,27 @@ Nothing opens that would give the answer away. Before you answer:
 | A blank, from a bank or typed | every word of the sentence; the blank does not | every word, and the blank opens the word it asked |
 | Build the sentence, the whole sentence | nothing: the sentence is the answer | the sentence, shown under the exercise, every word |
 
-**The transliteration line** under a Persian or Arabic sentence (see
-[Settings](settings.md)) says each word's own sound, from the dictionary,
+**The transliteration line** under a sentence not written in Latin letters
+(see [Settings](settings.md)) says each word's sound, from the dictionary,
 with a prefix or an ending put back where the dictionary holds the word
-without it (*nakard*, *mi-dahad*, *wa-bayt-hā*). Arabic is said as at a
+without it (*nakard*, *mi-dahad*, *wa-bayt-hā*). A word written alike for
+several words — *کنارت*, *kenārat* "next to you" or *konārat* "your jujube
+tree" — shows the most plausible: the meaning the card teaches, else the one
+the sentence calls for where the analyzer of
+[Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) is
+installed, else the one most of the dictionary says. Such a word has a dotted
+line under it: hover it, tap it or reach it with the keyboard, and a small
+sheet says why this reading and lists the others, each with its meaning.
+**Written | Spoken**, beside **Hide transliterations**, shows the line as it
+is said: Persian as in everyday speech in Tehran (*kenāret*, *xub-e*,
+*mi-re*), Japanese with its particles said *wa*, *e*, *o*, Chinese with its
+tone changes (*bú qù*, *níhǎo*; the written line keeps the dictionary's
+tones). A word nothing says otherwise is said as written. The choice is kept
+for the pair, on every device it syncs with.
+
+![The line under «با این کار احساس می‌کنم کنارت هستم.»: kenārat's sheet says it is said kenāret in Tehran, chosen by what most of the dictionary says, and also read konārat, the jujube tree](shots/words-translit-sheet.png){width=70 align=center}
+
+ Arabic is said as at a
 pause, without case endings. Persian says the ezafe (*ketāb-e xub*,
 *xāne-ye man*) where the sentence writes it, with a kasra or ۀ. Where the
 sentence does not write it, the line does not say it yet: the Persian
