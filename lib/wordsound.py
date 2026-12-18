@@ -690,8 +690,10 @@ def _fa_say():
                     formal, spoken = (r.get("formal") or "").strip(), (r.get("spoken") or "").strip()
                     # a formal word of its own, said one way: a standalone row is no twin, a phrase is no word,
                     # and a formal word two rows say differently says neither
+                    # nor a contraction that carries an enclitic the formal word lacks (بشون "to them", همشون
+                    # "all of them": the reader heard به said bešun): the spoken spelling longer by two letters or more
                     if not say or r.get("kind") != "word" or "certain" not in flags or " " in formal \
-                            or not formal or formal == spoken:
+                            or not formal or formal == spoken or len(spoken) > len(formal) + 1:
                         continue
                     if formal in words and words[formal] != say:
                         bad.add(formal)
@@ -796,6 +798,25 @@ def _tone3(syl):
     return int(syl[-1]) if syl[-1:].isdigit() else 5
 
 
+_ZH_USE = {}
+
+
+def zh_in_use(char, sound):
+    """Is `sound` a reading of `char` that pypinyin's own list of words uses at least twice?  Its heteronyms hold
+    readings no word of today has (他 tuó, 是 tí, 她 jiě): kept off the popover; 的 dì (目的), 了 liǎo, 行 háng stay."""
+    if not _ZH_USE:
+        try:
+            from pypinyin.constants import PHRASES_DICT          # noqa: E402
+        except ImportError:
+            return True
+        for ph, pys in PHRASES_DICT.items():
+            for ch, p in zip(ph, pys):
+                if p:
+                    _ZH_USE[(ch, p[0])] = _ZH_USE.get((ch, p[0]), 0) + 1
+        _ZH_USE[("", "")] = 1
+    return _ZH_USE.get((char, sound), 0) >= 2
+
+
 def zh_tones(words):
     """[(written, spoken, alternatives)] for each word of `words` (the cut of the sentence): the pinyin in citation
     tones, the pinyin with the tone changes of 不 and 一 before a fourth tone and of a third tone before a third (said
@@ -845,7 +866,7 @@ def zh_tones(words):
         if n == 1 and han[i]:
             many = pinyin(w, style=Style.TONE, heteronym=True)
             # the tone change said is not another reading (不 bú before a fourth tone)
-            alts = [x for x in (many[0] if many else []) if x not in (written, spoken)]
+            alts = [x for x in (many[0] if many else []) if x not in (written, spoken) and zh_in_use(w, x)]
         out.append((written, spoken if spoken != written else "", alts))
         i += n
     return out

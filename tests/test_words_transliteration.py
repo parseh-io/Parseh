@@ -164,6 +164,12 @@ class Persian(Tmp):
         # a word nothing gives a spoken form: said as written, no mark
         self.assertNotIn("s", word(wordgen.sentence_reading("fa", "احساس کار."), "ehsās"))
 
+    def test_a_contraction_is_no_spoken_form(self):
+        # the reader, 2026-12-18: 32 of 100 spoken forms said به "bešun" (بشون, "to them", read backwards)
+        dictionary(lookup.path_for("fa"), FA + [("به", "be", "prep", "to", [])])
+        lookup._CONNS.__dict__.clear()
+        self.assertNotIn("s", word(wordgen.sentence_reading("fa", "به کار."), "be"))
+
     def test_the_pack_keeps_the_analyzer_s_choices(self):
         import wordpack
         got = wordpack._Builder._choices_by_parse("fa", SENTENCE, {AT: ("ADP", "کنار")})
@@ -244,6 +250,20 @@ class Japanese(Tmp):
         self.assertIn("こんにち", [a["sound"] for a in ws["きょう"]["alts"]])
         self.assertNotIn("s", ws["がっこう"])
 
+    def test_a_reading_the_lexicon_does_not_hold_is_not_offered(self):
+        # the reader, 2026-12-18: 17 of 100 popovers listed a dialect's or a rare reading (手紙 てがん)
+        c = sqlite3.connect(lookup.path_for("ja"))
+        for i, (head, reading) in enumerate([("手紙", "てがみ"), ("手紙", "てがん")], 10):
+            c.execute("INSERT INTO entry (id, headword, reading, pos, sense) VALUES (?,?,?,?,?)",
+                      (i, head, reading, "noun", "a letter"))
+            c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (head, i, "", ""))
+        c.commit()
+        c.close()
+        lookup._CONNS.__dict__.clear()
+        said = wordgen.sentence_reading("ja", "手紙を書きます。")
+        w = next(x for x in said["reading_words"] if x["t"].startswith("てがみ"))
+        self.assertNotIn("てがん", [a["sound"] for a in w.get("alts") or ()])
+
 
 class Chinese(Tmp):
     def setUp(self):
@@ -258,6 +278,9 @@ class Chinese(Tmp):
         self.assertEqual(said["translit_spoken"], "wǒ bú qù.")
         said = wordgen.sentence_reading("zh", "你好。")
         self.assertEqual((said["translit"], said["translit_spoken"]), ("nǐhǎo.", "níhǎo."))
+
+    def test_a_reading_no_word_uses_is_not_offered(self):
+        self.assertEqual(wordgen.sentence_reading("zh", "他")["translit_words"][0].get("alts"), None)   # not tuó
 
     def test_a_character_alone_lists_its_readings(self):
         w = wordgen.sentence_reading("zh", "行")["translit_words"][0]

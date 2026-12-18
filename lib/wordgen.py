@@ -2205,6 +2205,35 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     return sound, info
 
 
+_JA_READS = {}
+
+
+def ja_word_reading(surface, reading):
+    """Is `reading` (hiragana) one SudachiPy's lexicon gives `surface` as a word -- not a suffix's or a prefix's -- or
+    does the lexicon not hold the surface (a conjugated form: 行った)?  The dictionary's other readings of a form
+    include a dialect's and a rare one (手紙 てがん, 来年 でねん, 一番 ひとつがい): the reader found 17 of 100
+    popovers listing one; the lexicon of the reader's own cutter keeps the ones in use."""
+    if surface not in _JA_READS:
+        try:
+            from sudachipy import Dictionary                     # noqa: E402
+            if "_dict" not in _JA_READS:
+                _JA_READS["_dict"] = Dictionary()
+            ms = _JA_READS["_dict"].lookup(surface)
+            got = {"".join(chr(ord(c) - 0x60) if 0x30A1 <= ord(c) <= 0x30F6 else c for c in m.reading_form())
+                   for m in ms if m.part_of_speech()[0] not in ("接尾辞", "接頭辞")}
+            any_at_all = bool(len(ms))
+        except Exception:                                        # no lexicon: keep the dictionary's word
+            got, any_at_all = set(), False
+        if len(_JA_READS) > 20000:
+            d = _JA_READS.get("_dict")
+            _JA_READS.clear()
+            if d is not None:
+                _JA_READS["_dict"] = d
+        _JA_READS[surface] = (got, any_at_all)
+    got, any_at_all = _JA_READS[surface]
+    return reading in got if any_at_all else True
+
+
 def _cut_infos(L, text, pairs):
     """What the popover says of each word a Japanese or Chinese cutter gave (`pairs`, [(surface, reading)]): the
     spoken form (Japanese's particles, Chinese's tone changes), the other readings of the same form (Japanese: the
@@ -2237,7 +2266,8 @@ def _cut_infos(L, text, pairs):
                             continue
                         for h in w.get("hits") or ():
                             r = h.get("reading") or ""
-                            if r and r != reading and h.get("headword") == surface and r not in [a["sound"] for a in alts]:
+                            if r and r != reading and h.get("headword") == surface and r not in [a["sound"] for a in alts] \
+                                    and ja_word_reading(surface, r):
                                 alts.append({"sound": r, "pos": h.get("pos") or "",
                                              "meaning": (h.get("senses") or [""])[0]})
                     if alts:
