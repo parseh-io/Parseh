@@ -823,8 +823,11 @@ class Trust(Tree):
         # stays only on a content word's sense (GRAMMAR_RANK): the rank rule is off here, the rest on
         with patch.object(wordpack, "GRAMMAR_RANK", 0):
             c = self.build()
-        for k in ("il", "di", "a"):
-            self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key=?", (k,)).fetchone(), k)
+        # an article always goes; a preposition stays where its own line names the small word its sentences say
+        # (the function-words brief, second round: the owner's aim reverses 2026-12-03 for these): a "to"
+        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='il'").fetchone())
+        got = [r[0] for r in c.execute("SELECT shown FROM trans WHERE key='a'")]
+        self.assertEqual(got[:1], ["to"], got)
         for k, t in (("senza", "without"), ("sotto", "under")):
             self.assertEqual(c.execute("SELECT shown FROM trans WHERE key=?", (k,)).fetchone()[0], t)
 
@@ -1766,8 +1769,9 @@ class OtherScripts(Tree):
 
     def test_the_gloss_is_the_sense_the_sentences_use(self):
         # به was "quince" first in the dictionary and "to" in nearly every sentence: the owner's Persian
-        # pack taught its fourth commonest word as a fruit (lane G).  به is grammar now and left out
-        # (2026-12-03); شیر, "lion" first and "milk" in the sentences, keeps the rule.
+        # pack taught its fourth commonest word as a fruit (lane G).  به was grammar and left out (2026-12-03);
+        # since the function-words brief's second round it is taught "to", its own line's; شیر, "lion" first and
+        # "milk" in the sentences, keeps the rule.
         milk = [("من هر روز شیر می‌نوشم.", "I drink milk every day."),
                 ("شیر در یخچال است.", "The milk is in the fridge."),
                 ("این شیر تازه است.", "This milk is fresh."),
@@ -1780,7 +1784,8 @@ class OtherScripts(Tree):
                                (3, "به", "noun", "quince", []), (4, "به", "prep", "to; toward", [])])
         c = self.build("fa", "en")
         self.assertEqual(c.execute("SELECT gloss FROM word WHERE key='شیر'").fetchone()[0], "milk")
-        self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key='به'").fetchone())
+        got = [r[0] for r in c.execute("SELECT shown FROM trans WHERE key='به'")]
+        self.assertTrue(got and got[0].split(" (")[0] == "to" and "quince" not in got, got)
 
     def test_japanese_is_located_by_its_own_pieces(self):
         entries = [(1, "はし", "noun", "chopsticks", []), (2, "で", "particle", "with", []),
@@ -1801,9 +1806,11 @@ class OtherScripts(Tree):
         s = got["はしで私はすしを食べます。"]
         self.assertEqual((s["at"], s["len"], s["form"]), (5, 2, "すし"))
         self.assertEqual(json.loads(s["others"])[:3], ["はし", "で", "私"])
-        # the particles are grammar, no words of the door (the owner, 2026-12-03)
-        for p in ("は", "で", "を", "が"):
+        # the particles no sentence translates are grammar, no words of the door (the owner, 2026-12-03); で, whose
+        # line says "with" as its sentence does, is taught it (the function-words brief, second round)
+        for p in ("は", "を", "が"):
             self.assertIsNone(c.execute("SELECT 1 FROM word WHERE key=?", (p,)).fetchone(), p)
+        self.assertEqual([r[0] for r in c.execute("SELECT shown FROM trans WHERE key='で'")][:1], ["with"])
 
 
 # THE READER'S AFFIX RULES AND JOINS IN THE GROUPING (wave 5, the owner's A1 and A2): forms the dictionary lists

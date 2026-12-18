@@ -650,8 +650,9 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
     wide = set()
     text = colon_gloss(text)
     alone = alone_word(text, gx)
-    if alone:
-        # A LINE THAT IS ONE WORD ALONE names it, though the index counts it noise (یک "one")
+    if alone and alone[0] in gx.noise():
+        # A LINE THAT IS ONE WORD ALONE names it, though the index counts it noise (یک "one"); any other one-word
+        # line is read as every line is (its bracket, its synonyms)
         k, s = alone
         return [k], {k}, {k: "gloss"}, {k: s}
     for part in _parts(text):
