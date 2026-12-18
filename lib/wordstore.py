@@ -2500,7 +2500,9 @@ def _rows(code, gloss, now):
                      # STUDIED AGAIN (a0.8.5) and not answered since: first in the next session
                      "again": any(_again_open(s) is not None for _k, s in units),
                      # Study again would change nothing for any of its units: the button is not drawn
-                     "again_moot": all(_again_moot(s, now) for _k, s in active)})
+                     "again_moot": all(_again_moot(s, now) for _k, s in active),
+                     # the rows Your words draws for it: one a unit reviewed (_per_unit), at least one
+                     "n_meanings": max(1, len(active))})
     for word in placed:
         pw = packw.get(word)
         rank, lvl, _n = info.words[word]
@@ -2631,8 +2633,9 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
         except (TypeError, ValueError):
             raise WordsError("level must be a number")
     rows, info = _rows(code, gloss, now)
-    counts = {"all": len(rows), "studied": 0, "added": 0, "set": 0, "known": 0, "new": 0, "learning": 0,
-              "young": 0, "mature": 0}
+    # the meanings beside the words (a0.8.5's look-and-use review): a word reviewed in two units is two rows
+    counts = {"all": len(rows), "meanings": sum(r.get("n_meanings", 1) for r in rows), "studied": 0, "added": 0,
+              "set": 0, "known": 0, "new": 0, "learning": 0, "young": 0, "mature": 0}
     for r in rows:
         counts[r["kind"]] += 1
         if r["stage"] in counts and r["kind"] not in ("known", "set"):
@@ -2692,7 +2695,8 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
         if fq is None:
             _warm_sounds(code, [r["head"] for r in rows])
     L = languages.get_or_default(code)
-    return {"state": "ok", "rows": page, "total": len(out), "offset": offset, "limit": limit, "order": order,
+    return {"state": "ok", "rows": page, "total": len(out), "total_meanings": sum(r.get("n_meanings", 1) for r in out),
+            "offset": offset, "limit": limit, "order": order,
             "counts": counts, "forgotten": forgotten(code, gloss, now), "pack": info is not None,
             "sound_line": bool(L.reading or L.require_tr)}
 

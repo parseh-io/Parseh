@@ -167,7 +167,17 @@ async function computer() {
   const found = await rowsShown(page);
   eq(found.length, (await api('/words/api/list?code=it&gloss=en&q=parola01&limit=200')).total, 'without the accent or the case: the same words as "parola01"');
   assert(found.length > 0 && found.every(k => k.startsWith('parola01')), `the words found are parola01… (${found.length})`);
-  assert(/words? found, of \d+/.test(await said(page)), 'the line says how many were found, of how many');
+  assert(/words?(, \d+ meanings?)? found, of \d+/.test(await said(page)), 'the line says how many were found, of how many');
+  // THE MEANINGS BESIDE THE WORDS (a0.8.5's look-and-use review): the line says both counts where they differ
+  {
+    const all = (await api('/words/api/list?code=it&gloss=en&limit=1')).counts;
+    await search(page, '');
+    const line = await said(page);
+    const want = all.meanings !== all.all ? `${all.all.toLocaleString('en')} words, ${all.meanings.toLocaleString('en')} meanings: `
+                                          : `${all.all.toLocaleString('en')} words: `;
+    assert(typeof all.meanings === 'number' && line.startsWith(want), `the whole list's line: "${want}…" (${line})`);
+    await search(page, 'PARÒLA01');
+  }
   await search(page, 'meaning 123');
   eq(await rowsShown(page), ['parola123'], 'a meaning in the gloss language finds its word');
   await page.focus('[data-wl-q]');
