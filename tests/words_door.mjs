@@ -358,8 +358,17 @@ console.log('d) studying');
   /* ====== e) the ⓘ sheet ====== */
   console.log('e) the origin sheet, Copy into a deck…, Bad sentence');
   r = await nextOne(page);
-  for (let n = 0; n < 5 && !r.sentence; n++) { await page.locator('#btn-skip').click(); await sleep(300); r = await until(() => cur(page), 8000, 'an exercise'); }
-  assert(!!r.sentence, 'an exercise made from a sentence');
+  // a card made from a Tatoeba sentence: its ⓘ sheet is the sentence's.  A picture card may carry a sentence for after
+  // the answer (r.sentence) and still be made from its pictogram, and say so (a0.8.5: the card is drawn, so which
+  // comes first is chance): skipped until one is the sentence's
+  const fromTatoeba = x => !!(x && x.sentence && x.origin && Array.isArray(x.origin.tatoeba) && x.origin.tatoeba.length);
+  for (let n = 0; n < 20 && !fromTatoeba(r); n++) {
+    const seq = await page.evaluate(() => ParsehWords.study.seq());
+    await page.locator('#btn-skip').click();
+    await until(async () => (await page.evaluate(() => ParsehWords.study.seq())) > seq, 8000, 'the next exercise');
+    r = await until(() => cur(page), 8000, 'an exercise');
+  }
+  assert(fromTatoeba(r), 'an exercise made from a Tatoeba sentence (' + r.unit + ', form ' + r.form + ')');
   await page.locator('#btn-origin').click();
   await page.waitForSelector('.wd-sheet');
   const links = await page.locator('.wd-sheet a[href^="https://tatoeba.org/sentences/show/"]').evaluateAll(as => as.map(a => a.getAttribute('href')));
@@ -682,19 +691,28 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
 
   // AN ADDED WORD COMES FIRST, before the reviews due; a meaning typed is named as the learner's own
   assert((await api('/words/api/state?code=it&gloss=en')).json.counts.due >= 1, 'a review is due (cane)');
+  // a word this run has not met: the new words are drawn (a0.8.5), so the session above may have met uva, the
+  // rarest of the first level, and its neighbours; a word met already is not offered to add (the page says you have
+  // it).  The fixture's (tests/words_fixture.py italian), rarest last
+  let ADDED = null;
+  for (const k of ['uva', 'mela', 'lupo', 'nuotare', 'saltare', 'camminare', 'correre']) {
+    const u = (await api('/words/api/word?code=it&gloss=en&key=' + encodeURIComponent(k))).json;
+    if (!(u.units || []).some(x => x.introduced || x.answers)) { ADDED = k; break; }
+  }
+  assert(!!ADDED, 'a word of the pack not met yet, to add by hand: ' + ADDED);
   page = await open(desk, '/words/it-en/', 'pair add');
   await page.locator('[data-wd-add-here]').click();
-  await page.locator('[data-add-q]').fill('uva');
+  await page.locator('[data-add-q]').fill(ADDED);
   await page.locator('[data-add-look]').click();
   await page.waitForSelector('.wd-cand [data-own]');
   await page.locator('.wd-cand [data-own]').fill('a bunch of grapes');
   await page.locator('[data-add-go]').click();
-  await toast(page, /^Added: uva — it comes first in the next session\.$/);
+  await toast(page, new RegExp('^Added: ' + ADDED + ' — it comes first in the next session\\.$'));
   assert(true, 'added: "it comes first in the next session"');
   await page.close();
   page = await studyFirst(desk, '/words/it-en/study', 'added first');
   r = await cur(page);
-  eq([r.kind, r.unit], ['added', 'uva'], 'the added word is first, before the review due');
+  eq([r.kind, r.unit], ['added', ADDED], 'the added word is first, before the review due');
   await page.locator('#btn-origin').click();
   await page.waitForSelector('.wd-sheet');
   assert(/both typed by you/.test(await page.locator('.wd-sheet-body').textContent()),
