@@ -1216,7 +1216,42 @@ her marriage has ended…"); "Number" from a sentence whose "Number One" is شم
 What is left as it is: a closed-class word is no translation, so عده's "some" and "several" (عده‌ای) are not
 found and those sentences stay review-only; the owner decides from the count in the hand-over.
 
-Each meaning's kind is kept in the pack (`meaning.kind`, below): `gloss`, `head`, `synonym`, `corpus` or `table`.
+Each meaning's kind is kept in the pack (`meaning.kind`, below): `gloss`, `head`, `synonym`, `corpus`, `table` or
+`name`.
+
+### A function word's own meaning (a0.8.5, rules 5; `TODOs/PROMPT-a0.8.5-words-function-words.md` A to C)
+
+The owner's fa-en taught در *door, lid* and never *in*, می *wine*, و *two* and *numbers*, جان *life, John*. a0.8.4
+made the rule that no meaning is one of the gloss language's small words (E2 below); its one exception is here.
+
+- **A. A closed-class line names its small word** (`RULE_CLOSED_SMALL_WORDS`, `read_part(closed=)`,
+  `find(closed_lines=)`, `wordpack.closed_lines`). A line of a closed-class entry (a preposition, postposition,
+  conjunction, determiner or article, pronoun, particle or auxiliary: `_CLOSED_LINE_POS`) whose part is only small
+  words of the gloss language, at most `CLOSED_SMALL_WORDS` (3) of them, names them: در's "at, in, inside, within"
+  names *in*, و's "connecting words to each other: and" *and*. Such a meaning (`Translation.small`) is kept by the
+  sorter's rule against the commonest words, and still needs the sentences: the alignment must put it at the word
+  (B above), so را, which no sentence translates, earns nothing. A content entry's line never names one: a content
+  word is never taught "the" or "of". It is its own unit when it is another entry's (در *in* apart from *door*), and
+  the meaning with more sentences comes first.
+- **B. The gloss after the colon** (`RULE_COLON_GLOSS`, `colon_gloss`). Wiktionary writes a function word's lines
+  as an explanation, a colon and the gloss ("connecting two clauses: and"); the explanation named و *two*, *clauses*
+  and *numbers*. The part after the colon is the line; a line that ends at its colon names nothing. Only where the
+  explanation has two words and the gloss at most `PHRASE_MAX`.
+- **B. A name is a name** (`RULE_NAME_APART`, `NAME_CAPS`). A translation the tables confirm that the sentences
+  write with a capital (0.8 of its places inside a sentence) is a name (kind `name`): shown with its capital (جان
+  *John*) and never one unit with a meaning (`units`), so a card of جان *life* never reviews *John*.
+- **C. A piece written apart is its word's** (`RULE_PREFIX_APART`, `joined_words`, `prefix_free`). Persian writes
+  the verb's prefix می, نمی apart from its verb («می توانم»), and the endings ها, ای, ام… apart from their word
+  («گربه ای»). The corpus's pairs were already read as the reader reads them (`joins`); a book's chunk, a dictionary's
+  example, a pivoted pair and a sentence nobody translated were not, and so «مَن می دانَم» was می *wine*'s. Now every
+  sentence is read so: a chunk's words are joined as the pairs' are (its length still the words as written), and a
+  word that is such a piece keeps only the sentences where it stands free («تا مِی خوریم», «ای برادر»). The forms
+  decide (the two joined are a form the lookup knows, `lookup._joined`, or reach an entry, `peel`); the analyzer does
+  not (below). Where the reader does not join (هوشمندانه ای: the dictionary does not know the word before), the
+  builder does not either. Turkish *mi* is left alone. Every other language of the registry was looked at; the table
+  is in the hand-over.
+
+Measured on the owner's data: see the hand-over `TODOs/IMPLEMENTED-a0.8.5-words-function-words.md`.
 
 ### Which word went where: word alignment (2026-12-03, the owner: "by helping with the translator")
 
@@ -1257,17 +1292,32 @@ Italian 48 s at 460 MB, Japanese 92 s at 666 MB, both finished. A phone's core i
 slower, so a phone builds Italian in about two to three minutes and Japanese in three to six; a
 real phone is the owner's to try.
 
-### The builder uses no analyzer (decided 2026-12-04), but for the line's readings (2026-12-11); Persian's spoken pass is a candidate (decided 2026-12-10)
+### The analyzer only says which of a word's entries a sentence uses (decided 2026-12-04, 2026-12-11, 2026-12-18); Persian's spoken pass is a candidate (decided 2026-12-10)
 
 A pack is built the same whether Settings → Linguistic analysis has installed an analyzer or not, for
-every language, Persian included, **but for one table**: the owner's decision of 2026-12-11 lets the builder ask the
-analyzer for the sound of the words a sentence's transliteration line leaves unread, and for nothing else
-(`_Builder.readings`, the table `reading`; "The transliteration line reads more words", under Generating). Held by
-`tests/test_wordpack.py`, `NoAnalyzer`: the fixtures' packs built with a stand-in analyzer made available and
-without have the same rows in every table but `reading` (Italian, German, Catalan: that one too; Persian: that one
-too, as no Persian sound is read by its analyzer; Arabic: the same words unread, the stand-in's readings in it),
-a build of Italian, Persian and German in a Python of its own never loads the analyzer, and no module of the build
-names it outside `readings` and lib/wordsound.py's reading of an answer. The second evaluation measured it before it was taken out: −8 to +6 usable words of
+every language, Persian included, **but for three tables**, each the analyzer's reading of a sentence and nothing
+else: the sound of the words a sentence's transliteration line leaves unread (the owner, 2026-12-11:
+`_Builder.readings`, the table `reading`; "The transliteration line reads more words", under Generating), the line's
+choice among a word's sounds (a0.8.5: `choices`, the table `choice`), and the role a word is read in (a0.8.5, the
+function-words brief: `roles`, the table `role`; `has.roles` its count, and the pair's page says the pack was built
+with the analyzer). The analyzer files no sentence and makes no meaning.
+
+**Why it files nothing (2026-12-18).** The function-words brief asked the builder to file by the analyzer's reading
+(در read as a preposition never *door*, می read as a prefix never *wine*, a proper noun the name). Measured on the
+owner's fa-en with UDPipe's Persian model (Seraji): در is ADP in 30 of 30 sampled sentences whose translation says
+*door* (3 of the 4 the pack filed there), جان NOUN where it is *John*, می NOUN both where it is the verb's prefix
+written apart and where it is wine. So the alignment and the forms file, and the reading is kept only where it
+agreed with that filing: for a word with entries of more than one part of speech, at each place, once
+`ROLE_TRUST` (0.8) of `ROLE_MIN` (3) or more of its filed sentences agreed (`_UPOS_CLASS` maps the reading to the
+dictionary's labels); for a word the pack does not teach whose dictionary has one class (را, a particle), once
+(`at` −1), where the reading confirmed it. A device reads `role` from the pack and needs no analyzer.
+
+Held by `tests/test_wordpack.py`, `NoAnalyzer`: the fixtures' packs built with a stand-in analyzer made available
+and without have the same rows in every table but `reading`, `choice`, `role` and `has.roles` (Italian, German,
+Catalan: `reading` too; Persian: that one too, as no Persian sound is read by its analyzer; Arabic: the same words
+unread, the stand-in's readings in it), a build of Italian, Persian and German in a Python of its own never loads
+the analyzer, and no module of the build names it outside `readings`, `ezafes`, `choices`, `roles` and
+lib/wordsound.py's reading of an answer. The second evaluation measured it before it was taken out: −8 to +6 usable words of
 levels 1–3 a pair, the same named checks passing, builds one to eight times longer. What stays is a
 collection's own analysis: a treebank sentence's lemma (`solo.ana`) still says whose a shared form is
 (`whose`). The reading help's analyzer is untouched.
@@ -3081,7 +3131,7 @@ dictionary's translation tables. What fetches them, and what the pack card says,
 
 The pack keeps, for every word, the dictionary's entries of its spelling, whole, and where each meaning comes from,
 so a device with no dictionary and a prebuilt pack (a0.8.6's) can show them. Made at assembly on a computer
-(`wordpack.entry_rows`, `RULE_PACK_ENTRIES`); it travels with the pack by sync. `PACK_FORMAT` stays 3: two tables
+(`wordpack.entry_rows`, `RULE_PACK_ENTRIES`); it travels with the pack by sync. `PACK_FORMAT` stays 3: tables
 added, read with a fallback.
 
 - **`dentry`** (key, entry, nth, head, sound, pos, parts, lines, said, words): one row per entry of the word, in the
@@ -3097,6 +3147,10 @@ added, read with a fallback.
   name ("Not in the dictionary"); `via` the English sense a translation table stood under, for a pair without
   English; `unit` as "Units and keys" says; `kind` as "A meaning is earned" says. (`trans.dict_sense` is still the
   line counted over all the word's entries.)
+- **`role`** (src_h, at, len, key, pos; a0.8.5, the function-words brief): the role the analyzer read a word in, as
+  the dictionary labels it, where the reading agreed with the pack's filing ("The analyzer only says which of a
+  word's entries a sentence uses"); a row with `at` −1 for a word the pack does not teach (را). Empty in a pack built
+  without the analyzer, absent from one built before.
 - **Read by** `wordgen.entries(pack, key)` -> `{"entries": [...], "meanings": [...]}` (a meaning `trans_ok` hides is
   left out), empty lists for a pack built before; `wordstore.word_page` returns it as `dictionary`. The pages' block
   "In the dictionary" (the brief's H) is drawn from it: "The dictionary's entries on the pages" below.
@@ -3227,7 +3281,8 @@ sentences rightly give: English "he" is Persian او). `has.function_words` name
 The pair's own index counts its pivots' sentences too. **No meaning is a function word (E2, RULE_FUNCTION_NAMED)**
 unless the dictionary or English's tables name it (`dict_sense` ≥ 0) or it is a phrase; a word that is a function
 word itself (its part of speech a pronoun, preposition, conjunction, determiner, particle, adverb or interjection:
-English "he" is Persian او) keeps what its sentences say.
+English "he" is Persian او) keeps what its sentences say. **Its one exception (a0.8.5):** a closed-class entry's
+line that names a small word names it for a closed-class word ("A function word's own meaning", A): در *in*, و *and*.
 
 **Measured (2026-12-13, the owner's data, copies; `--alone` on this computer).** Before (2cb0b6c2) and after:
 fa-it 164 s / 117 MB → 96 s / 537 MB (English's two models: 44,151 fa-en and 110,000 en-it pairs), fa-en
