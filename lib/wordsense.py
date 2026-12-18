@@ -564,9 +564,9 @@ def read_part(part, gx, closed=False):
         # a function word's gloss of small words: "in", "and", "in front of" (one phrase, its keys joined)
         small = [(k, s) for s, k in toks if k and k not in _PLACEHOLDER and not k.isdigit()]
         if len(small) == 1:
-            return "gloss", small
+            return "small", small
         if small:
-            return "gloss", [(" ".join(k for k, _s in small), " ".join(s for _k, s in small))]
+            return "small", [(" ".join(k for k, _s in small), " ".join(s for _k, s in small))]
     if not RULE_EXPLANATION_HEAD or not gx.english or len(content) <= GLOSS_WORDS:
         return "gloss", content
     i = 0
@@ -647,6 +647,8 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
         kind, got = read_part(part, gx, closed)
         if kind == "none":
             continue
+        if kind == "small":
+            kind = "gloss"              # (find marks it: small_names)
         whole = re.sub(r"^(?:(?:a|an|the)\s+)?(?:to\s+)?", "", part.strip(), flags=re.I).strip(" .:")
         if not several:
             whole = _PAREN.sub(" ", whole)
@@ -666,6 +668,17 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
             else:
                 wide.add(k)
     return names, wide, kinds, spelled
+
+
+def small_names(text, gx):
+    """The keys a closed-class line names that are the gloss language's small words (RULE_CLOSED_SMALL_WORDS): "in"
+    of "at, in, inside, within", "o" of "o, od, oppure"."""
+    out = set()
+    for part in _parts(colon_gloss(text)):
+        kind, got = read_part(part, gx, True)
+        if kind == "small":
+            out.update(k for k, _s in got)
+    return out
 
 
 def _families(keys):
@@ -843,7 +856,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 out.append(t)
             else:
                 t.variants |= wide
-            if line in closed_lines and (best in stop or best in gx.noise() or best in closed
+            if line in closed_lines and (best in small_names(text, gx) or best in stop or best in gx.noise()
+                                         or best in closed
                                          or all(k in stop or k in gx.noise() for k in best.split(" "))):
                 t.small = True
 

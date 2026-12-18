@@ -36,6 +36,16 @@ class Lines(unittest.TestCase):
         self.assertIn(gx.fold("in"), ws.line_names("at, in, inside, within", gx, closed=True)[0])
         self.assertIn(gx.fold("and"), ws.line_names("connecting words to each other: and", gx, closed=True)[0])
 
+    def test_a_small_word_the_index_does_not_count_common_is_still_small(self):
+        # en-it's "or": the Italian index of a small fixture does not count "o" among its commonest words; the line
+        # names it as a small word all the same, and the sorter keeps it
+        gx = ws.GlossIndex("it")
+        dsts = ["Vieni o resti?", "Tè o caffè?", "Oggi o domani.", "Il cane e il gatto."]
+        for d in dsts:
+            gx.add(d)
+        got = ws.find(dsts[:3], gx, senses=[(0, "o, od, oppure")], closed_lines=frozenset({0}))
+        self.assertEqual([(t.trans, t.small) for t in got][:1], [("o", True)])
+
     def test_a_content_line_never_names_one(self):
         gx = index()
         self.assertNotIn(gx.fold("in"), ws.line_names("at, in, inside, within", gx)[0])
