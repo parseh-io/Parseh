@@ -6551,7 +6551,9 @@ class _Builder:
                               explained=self.explained(cands, w) if named else None, base_keys=base_keys,
                               aligned=aligned or None, confirmed=confirmed or None,
                               at_word=bool(self.dict_gloss) and self.word_from != "bridged",
-                              closed_lines=self.closed_lines(named), capital=self.gloss_capital)
+                              closed_lines=self.closed_lines(named), capital=self.gloss_capital,
+                              unmarked=frozenset(n for n, _t in named
+                                                 if not (getattr(self, "line_marked", None) or {}).get(n)))
             if RULE_FUNCTION_NAMED and w.pos not in _PICT_FUNCTION:
                 # E2: a function word of the gloss language is a meaning only where a dictionary line or a table
                 # names it for the word (dict_sense): سفارش is never "non".  A word that is one itself (a pronoun,

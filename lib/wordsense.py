@@ -735,7 +735,7 @@ def _families(keys):
 
 
 def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None, aligned=None,
-         confirmed=None, at_word=True, closed_lines=frozenset(), capital=None):
+         confirmed=None, at_word=True, closed_lines=frozenset(), capital=None, unmarked=None):
     """The translations of one word: [Translation], strongest first.
 
     `dsts` are the gloss sides of its sentences; `sample` more of them, only
@@ -753,7 +753,9 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     keys an English entry's translation table ties the word to (C10: dog for
     cane), kept on CONFIRMED_HITS sentences, with no lift asked and never
     explained away; `closed_lines` the lines that are a closed-class entry's, which may name the gloss
-    language's small words (RULE_CLOSED_SMALL_WORDS).
+    language's small words (RULE_CLOSED_SMALL_WORDS); `capital(shown)` whether the gloss language writes a word
+    with its capital (a name, B); `unmarked` the lines no dialect, region or age marks (None: all), the only ones
+    whose one word alone is kept though common (RULE_ALONE_WORD).
 
     WITH AN ALIGNMENT, A SENTENCE COUNTS ONLY THE WORDS THAT ARE THIS WORD'S.
     The rest of its translation is the other words' (novello's sentences are
@@ -894,7 +896,7 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             else:
                 t.variants |= wide
             if (alone_word(colon_gloss(text or ""), gx) or ("",))[0] == best and (
-                    best in gx.noise() or best in common):
+                    best in gx.noise() or best in common) and (unmarked is None or line in unmarked):
                 # (only where the word would be dropped as noise or common: "one", "how"; a content word's
                 # one-word line, "hour", is an ordinary meaning)
                 t.small = True

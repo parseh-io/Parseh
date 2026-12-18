@@ -68,6 +68,9 @@ class Lines(unittest.TestCase):
         gx2 = index(hd + ["The cat and the dog."])
         got = ws.find(hd, gx2, senses=[(0, "watch"), (1, "hour")])
         self.assertFalse(any(t.small for t in got), [(t.trans, t.small) for t in got])
+        # a dialect's one-word line is not the word's own (می "but", a dialect's conjunction: `unmarked`)
+        got = ws.find(dsts[4:] + ["But he came."], gx, senses=[(0, "wine"), (1, "how")], unmarked=frozenset({0}))
+        self.assertFalse(any(t.small for t in got), [(t.trans, t.small) for t in got])
         # a longer line names its common words as before: not alone, not small
         got = ws.find(dsts[4:], gx, senses=[(0, "in what way, how")])
         self.assertFalse(any(t.small for t in got), got)
