@@ -2758,6 +2758,8 @@ class _Builder:
                 jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
                 e = self._best([(h["entry"], h["headword"], h.get("pos") or "", jf)
                                 for h in (r or {}).get("hits") or ()]) if jf else None
+                if e is None and jf:
+                    e = self._reader_joins(a, b, jf)
                 said[k] = (jf, e) if e is not None else None
             got = said[k]
             if got:
@@ -2770,10 +2772,27 @@ class _Builder:
             k = (fs[i], fs[i + 1])
             if k not in said:
                 jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
-                ok = bool(jf) and not self.form_is_name(fs[i]) and self.peel(jf) is not None
+                ok = bool(jf) and not self.form_is_name(fs[i]) and (
+                    self.peel(jf) is not None or self._reader_joins(a, b, jf) is not None)
                 said[k] = jf if ok else None
             return said[k]
         return None
+
+    def _reader_joins(self, a, b, jf):
+        """The entry the reader's own lookup reads `a b` as, ONE word over both (lookup.look_up with its spoken pass:
+        «مي کنم» in the Arabic yeh, the colloquial «می ترسونه», «می یاد»), or None: where `_joined` and the affix rules
+        found nothing, a piece is still joined where the reader joins it (C of the function-words brief)."""
+        if not RULE_PREFIX_APART:
+            return None
+        lk, L = self.lookup, self.L
+        try:
+            rows = (lk.look_up(L.code, "%s %s" % (lk._bare(a, L), lk._bare(b, L))) or {}).get("words") or []
+        except Exception:                                    # noqa: BLE001 -- a lookup's fault is no join
+            return None
+        if len(rows) != 1:
+            return None
+        return self._best([(h["entry"], h["headword"], h.get("pos") or "", jf)
+                           for h in rows[0].get("hits") or () if h.get("entry") in self.entries])
 
     def joined_words(self, src, ws):
         """A sentence's words (`ws`, words_of) read as the reader reads them (joins): the joined forms added, a
@@ -2848,9 +2867,34 @@ class _Builder:
         L, lk = self.L, self.lookup
         if not L.spaced:
             return None, frozenset()
+        cached = self.__dict__.get("_join_rules_got")
+        if cached is not None:
+            return cached
         R = lk.rules(L)
-        suf = ((R.get("spoken") or {}).get("join") or {}).get("suffix_words") or ()
-        return lk._join_rule(L), frozenset(x for x in (lk._fold(w, L) for w in suf) if x)
+        sp = R.get("spoken") or {}
+        suf = (sp.get("join") or {}).get("suffix_words") or ()
+        nxt = lk._join_rule(L)
+        if RULE_PREFIX_APART:
+            # THE SAME WORDS IN THE LETTERS THE SPOKEN PASS CLEANS (C): «مي کنم» in the Arabic yeh is «می کنم» to the
+            # reader, and was می "wine" in the pack (`_reader_joins` reads the two then)
+            back = {}
+            for bad, good in ((sp.get("clean") or {}).get("map") or {}).items():
+                if len(bad) == 1 and len(good) == 1:
+                    back.setdefault(good, []).append(bad)
+
+            def spellings(w):
+                out = {w}
+                for good, bads in back.items():
+                    for x in list(out):
+                        if good in x:
+                            out |= {x.replace(good, b) for b in bads}
+                return out
+            if nxt and nxt[0]:
+                nxt = (frozenset(v for w in nxt[0] for v in spellings(w)),) + tuple(nxt[1:])
+            suf = [v for w in suf for v in spellings(w)]
+        got = nxt, frozenset(x for x in (lk._fold(w, L) for w in suf) if x)
+        self._join_rules_got = got
+        return got
 
     def joins(self, df):
         """A2: words the text writes apart from the word they belong to, read
@@ -4174,6 +4218,7 @@ class _Builder:
         out, line = [], 0
         # each line's part of speech and tier, for grammatical() and first_gloss()
         self.line_pos, self.line_tier = {}, {}
+        self.line_marked = {}               # line -> tagged dialectal, regional, archaic... (closed_lines)
         self.aux_here = set()
         self.line_src = {}                  # line -> (entry id, its line there), for own_tagged_lines
         q = "SELECT id, sense, %s, pos FROM entry WHERE id IN (%s) ORDER BY id" % (
@@ -4197,6 +4242,7 @@ class _Builder:
                 if tier == 0 and _MARKED_HERE.search(t):
                     tier = 1
                 self.line_pos[line + i] = pos or ""
+                self.line_marked[line + i] = tier > 0
                 self.line_src[line + i] = (_eid, i)
                 text = _social_tail(text)
                 if tier < 2 and text.strip():
@@ -5616,7 +5662,11 @@ class _Builder:
         """The word's lines that are a closed-class entry's (a preposition's, a conjunction's...): they may name
         the gloss language's small words (wordsense.RULE_CLOSED_SMALL_WORDS; the function-words brief A)."""
         pos = getattr(self, "line_pos", None) or {}
-        return frozenset(line for line, _t in senses or () if (pos.get(line) or "") in _CLOSED_LINE_POS)
+        marked = getattr(self, "line_marked", None) or {}
+        # (a line the dictionary tags dialectal, regional, archaic...: از's "I" is a dialect's pronoun, می's "but" a
+        # dialect's conjunction, and every sentence's translation holds "I" or "but")
+        return frozenset(line for line, _t in senses or () if (pos.get(line) or "") in _CLOSED_LINE_POS
+                         and not marked.get(line))
 
     def gloss_leads(self, w):
         """Is this word shown by its dictionary gloss first (4.1)?  A closed-class word, and every

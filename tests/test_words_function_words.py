@@ -7,6 +7,7 @@ lib/wordsense.py, lib/wordpack.py; docs/words.md "A meaning is earned", "A funct
 The owner's cases, made here: در taught *door, lid* and never *in*; و taught *two*; جان *life, john*; «می دانم» (the
 verb's prefix written apart) filed under می *wine*.  The lines are Wiktionary's, the sentences fixtures."""
 import os
+import sqlite3
 import sys
 import unittest
 from unittest import mock
@@ -116,6 +117,32 @@ class Builder(Tree):
         self.assertNotIn("numbers", got)
         self.assertEqual(got[:1], ["and"], got)
 
+    def test_a_dialect_s_line_names_no_small_word(self):
+        # از "I": Wiktionary's dialectal pronoun; every sentence with I in its translation was filed there
+        az = [("من از خانه آمدم.", "I came from home."), ("از شهر آمدم.", "I came from the city."),
+              ("او از مدرسه آمد.", "He came from school."), ("ما از کار آمدیم.", "We came from work."),
+              ("از تو ممنونم.", "I thank you."), ("از او پرسیدم.", "I asked him."),
+              ("از تو خواهش کردم.", "I begged you.")]
+        self.corpus("fa", "en", az + DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT + [(94, "از", "prep", "of, from\nsince\nthan", []),
+                                      (95, "از", "pron", "I, first person singular subjective pronoun.", [])])
+        import lookup
+        c = sqlite3.connect(lookup.path_for("fa"))
+        c.execute("UPDATE entry SET sense_tags = 'dialectal,regional' WHERE id = 95")
+        c.commit()
+        c.close()
+        got = self.trans(self.build("fa", "en"), "از")
+        self.assertIn("from", got)
+        self.assertNotIn("I", got)
+        # the rule itself (the fixture's English is too small for "I" to be one of its commonest words): the lines
+        # senses_of read, and which of them may name a small word
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.line_pos = {0: "prep", 1: "prep", 2: "prep", 3: "pron", 4: "noun"}
+        b.line_marked = {3: True}
+        senses = [(0, "of, from"), (1, "since"), (2, "than"), (3, "I, first person singular subjective pronoun."),
+                  (4, "door")]
+        self.assertEqual(b.closed_lines(senses), frozenset({0, 1, 2}))
+
     def test_a_content_word_never_earns_a_small_word(self):
         self.corpus("fa", "en", DAR + VA_SENTS + FA)
         self.dictionary("fa", DICT)
@@ -138,6 +165,42 @@ class Builder(Tree):
         know = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'دانستن'")]
         self.assertIn("مَن نمی دانَم", know)
 
+
+    def test_the_prefix_in_another_spelling_is_the_verb_s_too(self):
+        # «مي دانم» in the Arabic yeh: the reader reads it as دانستن (its spoken pass), and so does the builder now
+        yeh = [("من خوب مي دانم که او اینجاست.", "I know well that he is here."),
+               ("او مي داند که من اینجا هستم.", "He knows that I am here.")]
+        self.corpus("fa", "en", DAR + VA_SENTS + FA + yeh + [
+            ("بیا تا مِی خوریم و شاد باشیم.", "Come, let us drink wine and be merry."),
+            ("من نمی دانم کجاست.", "I don't know where it is.")])
+        self.dictionary("fa", DICT + [(96, "دانستن", "verb", "to know", ["داند"])])
+        c = self.build("fa", "en")
+        mi = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'می'")]
+        self.assertFalse([x for x in mi if "مي" in x], mi)
+        know = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'دانستن'")]
+        self.assertTrue(set(s for s, _d in yeh) & set(know), know)
+
+    def test_the_spoken_verb_after_its_prefix_is_the_verb_s(self):
+        # «می ترسونه»: the reader reads ترساندن through its spoken pass, where the affix rules alone find nothing
+        spoken = [("او همیشه بچه ها را می ترسونه.", "He always scares the children."),
+                  ("این صدا همه را می ترسونه.", "This noise scares everyone.")]
+        self.corpus("fa", "en", DAR + VA_SENTS + FA + spoken + [
+            ("بیا تا مِی خوریم و شاد باشیم.", "Come, let us drink wine and be merry.")])
+        self.dictionary("fa", DICT + [(97, "ترساندن", "verb", "to frighten, to scare", ["ترساند", "می‌ترساند"])])
+        # the reader's spoken pass reads «می ترسونه» as ترساندن on the owner's dictionary (a rule over its verb
+        # tables, which this fixture does not have): a stand-in gives the reader's answer for it, and only for it
+        import lookup
+        real = lookup.look_up
+
+        def reader(code, text, *a, **k):
+            if text == "می ترسونه":
+                return {"words": [{"word": text, "hits": [{"entry": 97, "headword": "ترساندن", "pos": "verb",
+                                                           "spoken": {"kind": "rule"}}]}]}
+            return real(code, text, *a, **k)
+        with mock.patch.object(lookup, "look_up", reader):
+            c = self.build("fa", "en")
+        mi = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'می'")]
+        self.assertFalse([x for x in mi if "ترسونه" in x], mi)
 
     def test_the_ending_written_apart_is_its_word_s(self):
         # ای "oh" stands free in «ای برادر»; «گربه ای» is گربه with its ending, written apart (a book's chunk)
