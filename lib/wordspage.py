@@ -2676,8 +2676,17 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
                 if dh:
                     got["entries_html"] = dh
                     # SAID ONCE (a0.8.5's look-and-use review): the pack's short entry is not drawn above a dictionary
-                    # entry that already says every meaning of it
-                    if dict_says_all(v, first.get("meanings")):
+                    # entry that already says every meaning of it -- only where the cloud holds that one word: a
+                    # compound opened from a piece, the word alone under it, an "Also" or a second entry keep the
+                    # short entries as the compound brief draws them (the compound first, a0.8.5's third pass)
+                    # and the word tapped is that entry's headword, one word as the dictionary writes it: a piece of a
+                    # compound (دارم of دوست داشتن, rufe of anrufen) opens the compound's short entry first
+                    fold = lambda t: re.sub(r"\s+", " ", str(t or "")).strip().casefold()
+                    head = fold(first.get("head"))
+                    single = len(got.get("entries") or []) == 1 and not got.get("alone") and not got.get("also") \
+                        and not first.get("pieces") and " " not in head and "\u200c" not in head \
+                        and fold(body.get("text")) == head
+                    if single and dict_says_all(v, first.get("meanings")):
                         got["entries_said"] = True
         return h.send_json(dict(got, ok=True))
     if what == "add":
