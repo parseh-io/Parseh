@@ -6288,6 +6288,7 @@ class _Builder:
             # (held for the word: a later word's senses, read for its neighbours, replace the builder's own)
             self.word_from, self.word_heads = self.senses_from, dict(getattr(self, "line_head", None) or {})
             self.word_origin = dict(getattr(self, "line_origin", None) or {}) if self.senses_from == "bridged" else {}
+            self.word_pos = dict(getattr(self, "line_pos", None) or {}) if self.senses_from == "bridged" else {}
             # fixes.md 29 (RULE_GLOSS_ITEM_TAGS): the own lines tagged vulgar, offensive or a slur, read now
             own_tagged, back_blocked = self.own_tagged_lines(senses), dict(self.backward_blocked)
             own_read = self.own_lines_read(senses)
@@ -6470,7 +6471,7 @@ class _Builder:
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, written, len(kept)))
             pmeant = {}
             if RULE_PICT_BY_MEANING and picts:
-                pmeant = self.pict_meanings(w, picts, trs, lead, unit_of, places, written)
+                pmeant = self.pict_meanings(w, picts, trs, lead, unit_of, places, written, senses)
                 # the pictures of a meaning taught first, then of another translation, then the rest (the pack keeps
                 # PICT_KEEP of them)
                 picts = sorted(picts, key=lambda p: (-(pmeant.get(p, ("", 0))[1] >= PICT_TAUGHT),
@@ -7099,7 +7100,7 @@ class _Builder:
                     return PICT_SYNONYM
         return PICT_NONE
 
-    def pict_meanings(self, w, picts, trs, lead, unit_of, places, gloss):
+    def pict_meanings(self, w, picts, trs, lead, unit_of, places, gloss, senses=()):
         """{pictogram: (meant, agree)}: which of the word's meanings each pictogram pictures (RULE_PICT_BY_MEANING).
 
         THE MEANINGS A UNIT TEACHES.  The word's own unit: the gloss's items and the translations of its unit that come
@@ -7119,12 +7120,28 @@ class _Builder:
         # lines, the only meanings in English it has; wordjobs fetches the learned language's list and English's)
         kw_en = self._pict_words("en") if G != "en" and (L != "en" or not kw_g) else {}
 
+        # A PAIR WITHOUT ENGLISH (fa-it, built through English's tables: the meanings brief's "bridged" lines) has no
+        # line of its own dictionary: each meaning's English is the table's English headword and the sense it stands
+        # under (word_heads, word_origin), its entry that headword's, its part of speech that entry's
+        bridged = getattr(self, "word_from", "") == "bridged"
+        b_heads, b_origin = getattr(self, "word_heads", None) or {}, getattr(self, "word_origin", None) or {}
+        b_pos = getattr(self, "word_pos", None) or {}
+
+        def b_line(ds):
+            return " | ".join(x for x in (b_heads.get(ds), b_origin.get(ds)) if x)
+
         def entry_of(t):
-            pl = places.get(t.dict_sense) if t.dict_sense is not None and t.dict_sense >= 0 else None
+            ds = t.dict_sense if t.dict_sense is not None else -1
+            if bridged:
+                return ("bridged", b_heads.get(ds), b_pos.get(ds)) if ds >= 0 and b_heads.get(ds) else None
+            pl = places.get(ds) if ds >= 0 else None
             return pl[0] if pl else None
 
         def line_of(t):
-            pl = places.get(t.dict_sense) if t.dict_sense is not None and t.dict_sense >= 0 else None
+            ds = t.dict_sense if t.dict_sense is not None else -1
+            if bridged:
+                return b_line(ds) if ds >= 0 else ""
+            pl = places.get(ds) if ds >= 0 else None
             return pl[2] if pl else ""
 
         gitems = _pict_items(gloss, G) if gloss else set()
@@ -7136,7 +7153,14 @@ class _Builder:
                 break
         if g_entry is None and gitems:
             first = re.split(r"[;,]", _PAREN_RE.sub(" ", gloss))[0]
+            if bridged:
+                for ln, text in senses or ():
+                    if _pict_items(first, G) & _pict_items(text, G) and b_heads.get(ln):
+                        g_entry, g_line = ("bridged", b_heads.get(ln), b_pos.get(ln)), b_line(ln)
+                        break
             for _ln, (eid, _i, text) in sorted(places.items()):
+                if g_entry is not None:
+                    break
                 if _pict_items(first, G) & _pict_items(text, G):
                     g_entry, g_line = eid, text
                     break
@@ -7168,7 +7192,8 @@ class _Builder:
         for pid in picts:
             best = None
             for order, (u, eid, ts, extra, lines) in enumerate(units):
-                pos = (ents[eid][1] if eid is not None and eid in ents else w.pos or "").lower()
+                pos = ((eid[2] or w.pos or "") if isinstance(eid, tuple)
+                       else ents[eid][1] if eid is not None and eid in ents else w.pos or "").lower()
                 if RULE_PICT_FUNCTION_WORDS and pos in _PICT_FUNCTION:
                     continue
                 if RULE_PICT_OWN_POS and not _pict_types_fit(pos, ptypes.get(pid, set()), _PICT_TYPES.get(pos)):
