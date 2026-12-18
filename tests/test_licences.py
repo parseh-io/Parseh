@@ -473,7 +473,8 @@ class Served(unittest.TestCase):
         local = sorted(set(re.findall(r'href="(/[^"]*)"', main)))
         self.assertEqual(local, ["/lib/fonts/GUST-FONT-LICENSE.txt", "/lib/fonts/OFL.txt",
                                  "/lib/mathjax/LICENSE", "/licences/LICENSE",
-                                 "/settings/analysis/", "/settings/arasaac/", "/settings/reading-help/", "/settings/speech/",
+                                 "/settings/analysis/", "/settings/arasaac/", "/settings/reading-help/",
+                                 "/settings/sentence-model/", "/settings/speech/",
                                  "/settings/update/"])
         for href in local:
             self.assertEqual(self.get(href)[0], 200, href)
