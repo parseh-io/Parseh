@@ -56,9 +56,18 @@ class Lines(unittest.TestCase):
         got = ws.find(dsts[:4], gx, senses=[(0, "one")])
         t = next((t for t in got if t.trans == gx.fold("one")), None)
         self.assertTrue(t is not None and t.small, got)
+        # (the full English index counts "how" among its commonest words, as this fixture's is too small to)
+        stop = gx.stop()
+        gx.stop = lambda: frozenset(stop | {gx.fold("how")})
         got = ws.find(dsts[4:], gx, senses=[(0, "how"), (1, "how about, what about")])
         t = next((t for t in got if t.trans == gx.fold("how")), None)
         self.assertTrue(t is not None and t.small, got)
+        # a content word's one-word line ("hour", "shiny") is no small word: ساعت kept "hour" on two drawn sentences
+        # beside "watch" (the full fa-en lost "hour", "true", "shiny" to the stray-small rule when it was marked)
+        hd = ["What time is it by your watch?", "My watch is slow.", "I waited an hour.", "He came an hour later."]
+        gx2 = index(hd + ["The cat and the dog."])
+        got = ws.find(hd, gx2, senses=[(0, "watch"), (1, "hour")])
+        self.assertFalse(any(t.small for t in got), [(t.trans, t.small) for t in got])
         # a longer line names its common words as before: not alone, not small
         got = ws.find(dsts[4:], gx, senses=[(0, "in what way, how")])
         self.assertFalse(any(t.small for t in got), got)

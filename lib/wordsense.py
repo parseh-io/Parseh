@@ -839,6 +839,7 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     else:
         dict_docs, count_dict = full_docs, count_full
     stop = gx.stop()
+    common = common_keys(gx)
     closed = gx.closed() if al else frozenset()
     demonstrative = {gx.fold(x) for x in _DEMONSTRATIVE} | _DEMONSTRATIVE if al else frozenset()
     out = []
@@ -892,7 +893,10 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 out.append(t)
             else:
                 t.variants |= wide
-            if (alone_word(colon_gloss(text or ""), gx) or ("",))[0] == best:
+            if (alone_word(colon_gloss(text or ""), gx) or ("",))[0] == best and (
+                    best in gx.noise() or best in common):
+                # (only where the word would be dropped as noise or common: "one", "how"; a content word's
+                # one-word line, "hour", is an ordinary meaning)
                 t.small = True
             if line in closed_lines and (best in small_names(text, gx) or best in stop or best in gx.noise()
                                          or best in closed
