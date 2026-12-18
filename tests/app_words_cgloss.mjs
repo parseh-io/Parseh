@@ -62,7 +62,10 @@ try {
     for (let k = 0; k < 80; k++) {
       await Deno.writeTextFile(dir + '/schedule/' + fileOf('پیش'), JSON.stringify(mature('پیش', k)));
       const r = await api('/words/api/next', {code: 'fa', gloss: 'en', filter: {}});
-      if (r && r.unit === 'پیش' && r.form === 5 && (r.sentence_view || {}).text === src) return r;
+      // a card whose options do not name the compound ("call" as a distractor keeps it closed until the answer, C3,
+      // by design): the draw may give either
+      if (r && r.unit === 'پیش' && r.form === 5 && (r.sentence_view || {}).text === src &&
+          (r.compounds || []).every(c => c.before !== false)) return r;
     }
     throw Error('FAIL: the meaning choice of پیش on ' + src + ' was never drawn');
   }
