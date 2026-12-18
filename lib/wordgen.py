@@ -2129,7 +2129,7 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
             "len": len(bare or word)}
     if RULE_TRANSLIT_SPOKEN:
         if L.code == "fa":
-            info["spoken"] = wordsound.fa_spoken(word, sound, paths.get(sound))[0]
+            info["spoken"] = wordsound.fa_spoken(bare or word, sound, paths.get(sound))[0]
         elif L.code == "ar" and stored.get("full") and stored["full"] != sound:
             # the line says the word at a pause; the full form, with its case ending, is the written one
             info["spoken"], info["full"] = sound, stored["full"]
