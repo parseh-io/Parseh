@@ -3760,8 +3760,12 @@ built: `lib/wordstore.py` (the files, the topic, the session's order), `lib/word
   words), `GET /words/api/set-plan?id`, `POST set-make {name}`, `set-rename {id, name}`, `set-delete {id, where}`,
   `set-put {id, word, meaning?, sentence?, own?}`, `set-remove {id, key}`. `GET /words/api/mine` carries `sets`.
 - **A set already deleted** (a0.8.5): `set-plan` and `set-delete` for a set this install no longer has -- a sync took
-  it away while a page still showed it -- answer `{ok: true, gone: true, said}`, the shape of the books' and videos'
-  doors, not a 400; the page lets the set go and says `said` as news, not as an error.
+  it away while a page still showed it -- answer `{ok: true, gone: true, said, state, everywhere}`
+  (`wordlist.gone_answer`), not a 400. The words are the books', videos' and decks' (`devicespage.gone_words` for the
+  plan, `devicespage.delete_gone` for the delete, on the unit `wordset:<pair>/<id>`): *It was already deleted on
+  bruno-kubuntu, on 17 December.*; sync knowing nothing of it is *It was already deleted here.* A set removed here
+  "on this device only" is deleted here to sync, so the shelf's "elsewhere" never arises for a set; were it to, the
+  page offers **Delete on every device**. The page lets the set go and says `said` as news, not as an error.
 - **Tests.** `tests/test_words_sets.py` (the store), `tests/test_sync_words_sets.py` (two installs),
   `tests/words_sets.mjs` (the pages, a computer and a phone).
 

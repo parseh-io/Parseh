@@ -150,6 +150,18 @@ class SetsBetweenDevices(unittest.TestCase):
             self.assertEqual(self.names(inst), ["Colours"], inst.name)
             self.assertEqual(self.words(inst), ["topo", "gatto", "cane", "arancione", "pane"], inst.name)
 
+    def test_a_set_already_gone_is_said_as_the_other_doors_say_it(self):
+        """X3 of the integration: the door answers through devicespage, as the books', videos' and decks' do."""
+        with self.w.on(self.A):
+            wordstore.delete_set(*P, self.sid)
+        self.both()
+        self.assertEqual(self.names(self.B), [])
+        with self.w.on(self.B):
+            for delete in (False, True):
+                got = wordlist.gone_answer(*P, self.sid, delete=delete)
+                self.assertEqual((got["gone"], got["state"], got["everywhere"]), (True, "deleted", False), got)
+                self.assertTrue(got["said"].startswith("It was already deleted on A"), got)
+            self.assertEqual(wordlist.gone_answer(*P, "nosuchset", delete=False)["said"], "It was already deleted here.")
 
 if __name__ == "__main__":
     unittest.main()
