@@ -708,8 +708,8 @@ def alone_word(text, gx):
 
 def alone_list(text, gx):
     """The keys of a line whose first part (to its first ";") lists one word alone at each comma -- هم's "also, too;
-    either, neither" -- else (): with RULE_ALONE_WORD, where all of them are the gloss language's commonest, they are
-    the dictionary's whole gloss as one word alone is."""
+    either, neither" -- else (): with RULE_ALONE_WORD, the one of them the sentences say, where it is one of the gloss
+    language's commonest, is the dictionary's whole gloss as one word alone is."""
     first = _PAREN.sub(" ", colon_gloss(text or "")).split(";")[0]
     parts = [p for p in first.split(",") if p.strip()]
     if len(parts) < 2:
@@ -930,8 +930,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 # one-word line, "hour", is an ordinary meaning)
                 t.small = True
             lst = alone_list(text, gx) if (unmarked is None or line in unmarked) else ()
-            if best in lst and all(k in gx.noise() or k in common for k in lst):
-                t.small = True          # هم "also, too": a list of common words alone, as one word alone
+            if best in lst and (best in gx.noise() or best in common):
+                t.small = True          # هم "also, too": a list of words alone, the one taken common, as one word alone
             if line in closed_lines and (best in small_names(text, gx) or best in stop or best in gx.noise()
                                          or best in closed
                                          or all(k in stop or k in gx.noise() for k in best.split(" "))):

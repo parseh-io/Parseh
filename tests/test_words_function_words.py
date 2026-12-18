@@ -81,11 +81,19 @@ class Lines(unittest.TestCase):
         # "also" not at all)
         dsts = ["He also came.", "I also know it.", "Me too.", "She came too.", "Even he knows."]
         gx = index(dsts + ["The cat and the dog."])
+        # (the full English index counts "too" among its commonest words and not "also": the full fa-en dropped "too",
+        # 194 sentences, though the line lists it alone)
         stop = gx.stop()
-        gx.stop = lambda: frozenset(stop | {gx.fold("also"), gx.fold("too")})
+        gx.stop = lambda: frozenset(stop | {gx.fold("too")})
+        self.assertNotIn(gx.fold("also"), ws.common_keys(gx))
         got = ws.find(dsts, gx, senses=[(0, "also, too; (in negative constructions) either, neither"),
                                         (1, "even; often with hatta")])
         t = next((t for t in got if t.trans in (gx.fold("also"), gx.fold("too"))), None)
+        self.assertTrue(t is not None and (t.small or t.trans not in ws.common_keys(gx)), got)
+        dsts2 = [d for d in dsts if "also" not in d]
+        got = ws.find(dsts2, gx, senses=[(0, "also, too; (in negative constructions) either, neither"),
+                                         (1, "even; often with hatta")])
+        t = next((t for t in got if t.trans == gx.fold("too")), None)
         self.assertTrue(t is not None and t.small, got)
         # a part of several words, or a content word among them, is a longer line: as before
         got = ws.find(dsts, gx, senses=[(0, "also, in addition")])
