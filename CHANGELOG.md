@@ -1,17 +1,15 @@
 ## [a0.8.5] - unreleased
 ### Added
 - Words: an optional sentence model (LaBSE), from Settings → Sentence model, ticked per pair: it reads each sentence beside its translation at the build
-- Words: your own books' and videos' sentences asked first; sentences and new words drawn at random, the commoner more often
+- Words: your own books' and videos' sentences first; sentences and new words drawn at random, the commoner more often
 - Words: the dictionary's entries after every answer, in a word's cloud and on its page
 - Words: Study again brings a word back first; Cram… reviews a topic or a set and keeps nothing
 - Words: the transliteration line shows the likeliest reading, the others on the word, and Written | Spoken
-- Sentences and dictionaries fetched before a collection or by an older Parseh say so, and are got again in one press
 - The Vocabulary list has a door in a video's header at every width, and in the app's ⚙ panel
 ### Changed
-- Words: a meaning is earned where its sentence translates the word, written as the dictionary writes it
-- Words: a picture is one of the meaning the card teaches; a tapped word opens the compound it stands in
-- Words: the pages reviewed, Study first and sets by name; Forget all words… on Your words
-- Settings → Reading help credits every source of the sentences; a device fetches Tatoeba's only
+- Words: a meaning is earned where its sentence translates the word; little words taught as what they are; a picture shows the meaning taught
+- Words: a tapped word opens its compound and says what it is here; the pages reviewed, Study first, sets by name, meanings counted
+- Sentences and dictionaries fetched before a collection or by an older Parseh say so and come again in one press; every source credited
 - The Books, videos and decks pages follow what sync took or brought; Delete says when a thing is already gone
 ### Fixed
 - A book or a video that sync deleted leaves nothing on the disk once its one-day copy goes
