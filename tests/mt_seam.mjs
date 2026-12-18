@@ -485,6 +485,9 @@ let desk = await ctxOf(false, false);
   const pair = await pairPage(desk);
   const card = pair.locator('[data-wd-machine-card]');
   eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: the model is here');
+  // the card is folded under its name since a0.8.5 (the UI review, D3): the learner opens "A machine's reading"
+  if (!(await card.evaluate(d => d.open))) await card.locator('summary').click();
+  eq(await card.evaluate(d => d.open), true, 'its summary opens it');
   assert((await card.innerText()).includes(NAME) && (await card.innerText()).includes('CC0 (a test fixture)'), 'named, with its licence');
   // a0.8.4 (the owner's question of 2026-12-12): the rule first -- made when the pack is assembled, kept in it -- then
   // the exception, a reading made here on a press where the pack has none, kept nowhere; then the help after the answer
@@ -500,7 +503,8 @@ let desk = await ctxOf(false, false);
   await pair.locator('.wd-settings summary').click();
   const ranks = await pair.locator('.wd-settings [data-setting="lowest_source"] select option').evaluateAll(
     os => os.map(o => [o.value, o.textContent]));
-  eq(ranks.map(([v]) => v), ['1', '2', '3', '4', '5', '6'], 'the sentences the door may use: the six sources, no seventh');
+  // (a0.8.5, own books first B6: 3, your own chunks, allows what 2 allows and is not offered; your books are used at every setting)
+  eq(ranks.map(([v]) => v), ['1', '2', '4', '5', '6'], 'the sentences the door may use: the sources, no seventh');
   // fixes.md 11 (c) credits (a0.8.3): the lowest value covers every collection a person translated, not Tatoeba's alone
   eq(ranks[0][1], 'Only sentences a person translated directly', 'its first value says what it holds, not "Tatoeba’s direct translations only"');
   eq(ranks.filter(([, t]) => /machine|translator/i.test(t)), [], 'and none of them is a machine\'s reading');

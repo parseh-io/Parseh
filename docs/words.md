@@ -3045,7 +3045,13 @@ One block, **"In the dictionary"**, drawn by one renderer wherever it stands (`w
   (the card's line marked only when the tapped word is the card's), its first entry open and the rest behind "N more
   entries" (`shown=1`: the cloud stays a cloud); before the answer nothing changes.
 - **The word's page** draws it in place of Senses (with each taught line's sentences); a pack built before keeps
-  Senses. **Add a word**: `add` marks each found word `entries`, and those get the folded block.
+  Senses. **Each meaning's pictures** (a0.8.5, pictures by meaning): `dictionary_view` gives each line and each
+  "not in the dictionary" meaning `pics`, from `wordgen.picture_meanings` (a taught meaning's and another
+  translation's alike, under the meaning they picture), only those on this computer, at most `PICS_SHOWN` = 4;
+  `pics_else`, those of a translation no meaning row names. Drawn on the word's page only (48 px, on white, as
+  ARASAAC draws them), `wordgen.CREDIT_SHORT` once at the foot; none for a meaning with none, nor in a pack built
+  before (no `agree`). `types_left_out` counts a word askable by picture only by a pictogram `PICTURE_AGREE` or not
+  compared (`agree` NULL or -1). **Add a word**: `add` marks each found word `entries`, and those get the folded block.
 - **Your words, one row per unit.** `wordstore.word_list` gives each row of the page `per_unit` (`_per_unit`: one
   item per unit not retired, `{unit, meaning, stage, step, due, due_in, last, answers, again}`, its meaning through
   `wordgen.unit_map`/`members_of`, "bank, bench" for a unit holding both; a pack before rules 5: one per schedule;

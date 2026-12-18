@@ -137,6 +137,31 @@ class Store(TW.Base):
         self.assertEqual(wordspage.types_left_out("it", "en", off)["left_out"], before,
                          "topo, with only a chunk of the learner's video, is still asked")
 
+    def test_a_picture_of_another_meaning_asks_nothing(self):
+        # (a0.8.5, pictures by meaning, "For other lanes" 2): a pictogram the build compared and found of no meaning
+        # the cards teach (`agree` 0) is not a way to ask the word; one agreeing as written (2) or not compared (-1,
+        # NULL) is
+        import sqlite3
+        import wordpack
+        import wordspage
+        off = [t for t in wordgen.TYPE_IDS if t not in PICTURES]
+        before = wordspage.types_left_out("it", "en", off)["left_out"]
+        c = sqlite3.connect(wordpack.path_for("it", "en"))
+        cols = {r[1] for r in c.execute("PRAGMA table_info(pict)")}
+        if "agree" not in cols:
+            c.execute("ALTER TABLE pict ADD COLUMN agree INTEGER")
+        if "meant" not in cols:
+            c.execute("ALTER TABLE pict ADD COLUMN meant TEXT NOT NULL DEFAULT ''")
+        c.execute("UPDATE pict SET agree = -1")
+        c.commit()
+        self.assertEqual(wordspage.types_left_out("it", "en", off)["left_out"], before, "not compared: asked as before")
+        c.execute("UPDATE pict SET agree = 0 WHERE key = 'cane'")
+        c.execute("UPDATE pict SET agree = 2 WHERE key = 'gatto'")
+        c.commit()
+        c.close()
+        self.assertEqual(wordspage.types_left_out("it", "en", off)["left_out"], before + 1,
+                         "cane, whose only picture is of no meaning it teaches, is left out; gatto's agrees")
+
     def test_how_many_words_a_choice_leaves_out(self):
         import wordspage
         total = wordspage.types_left_out("it", "en", [])

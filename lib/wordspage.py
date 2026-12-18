@@ -1192,7 +1192,13 @@ def types_left_out(code, gloss, off):
         meant = {k for (k,) in c.execute("SELECT DISTINCT key FROM trans")} | \
             {k for (k,) in c.execute("SELECT key FROM word WHERE gloss != ''")}
         pics = {}
-        for key, names in c.execute("SELECT key, min(names) FROM pict WHERE (flags & ?) = 0 GROUP BY key",
+        # only a picture a card may show (a0.8.5, pictures by meaning: wordgen.PICTURE_AGREE, or one not compared --
+        # a pack built before, or a pictogram the build could not compare), so the count agrees with what is asked
+        agreed = ""
+        if "agree" in wordgen._pict_cols(c):
+            agreed = " AND (agree IN (%s) OR agree IS NULL OR agree = -1)" % ", ".join(
+                str(int(a)) for a in wordgen.PICTURE_AGREE)
+        for key, names in c.execute("SELECT key, min(names) FROM pict WHERE (flags & ?) = 0%s GROUP BY key" % agreed,
                                     (wordgen.SENSITIVE,)):
             pics[key] = names
         total = left = 0
@@ -1270,6 +1276,7 @@ LOOK_ENTRIES = 4           # entries a cloud shows at most
 LOOK_MEANINGS = 6          # meanings of one entry
 
 
+PICS_SHOWN = 4            # a meaning's pictures drawn under it on the word's page, at most
 DICT_SHOWN = 3            # entries drawn whole; the fourth and after behind "N more entries" (the meanings brief H)
 
 
@@ -1286,8 +1293,14 @@ def dictionary_view(code, gloss, key, card=None, c=None):
 
     -> None where the pack keeps no entries and no meanings (a pack built before a0.8.5: the block is absent), else
     {"key", "entries": [{"head", "sound", "pos", "parts", "words", "lines": [{"t", "tags", "stale", "mark", "own",
-    "n"}]}], "first": the entry the card's meaning comes from (its index after the reorder: 0), "notin": [{"shown",
-    "n", "this"}], "source", "licence"}.  Read from the pack only: a device shows it with its computer away."""
+    "n", "shown", "pics"}]}], "first": the entry the card's meaning comes from (its index after the reorder: 0), "notin":
+    [{"shown", "n", "this", "pics"}], "pics_else": [{"shown", "pics"}], "source", "licence"}.  Read from the pack only:
+    a device shows it with its computer away.
+
+    EACH MEANING'S PICTURES (a0.8.5, the pictures-by-meaning brief, "For other lanes" 1): `pics`, the pictograms of
+    that meaning on this computer (`wordgen.picture_meanings`: the taught ones and another translation's alike, each
+    under the meaning it pictures, never a flagged one); `pics_else`, those of a translation no line or meaning names.
+    [] for a pack built before (no `agree`)."""
     own_c = c is None
     if own_c:
         c = wordstore._open_pack(code, gloss)
@@ -1300,9 +1313,14 @@ def dictionary_view(code, gloss, key, card=None, c=None):
         except sqlite3.Error:
             row = None
         gloss_line = (row[0] or "").strip() if row else ""
+        pm = wordgen.picture_meanings(c, key)
     finally:
         if own_c:
             c.close()
+    import getarasaac
+    pdir = getarasaac.pictures_dir()
+    pm = {t: [p for p in pids if os.path.isfile(os.path.join(pdir, "%d.png" % p))][:PICS_SHOWN]
+          for t, pids in pm.items()}
     entries, meanings = got.get("entries") or [], got.get("meanings") or []
     if not entries and not meanings:
         return None
@@ -1351,7 +1369,8 @@ def dictionary_view(code, gloss, key, card=None, c=None):
                     mark = "also" if mine is not None else "taught"
                     own = len(units) > 1 and (mine is None or unit_of(m) != unit_of(mine))
             lines.append({"t": ln.get("t") or "", "tags": ln.get("tags") or "", "stale": bool(ln.get("stale")),
-                          "aux": bool(ln.get("aux")), "mark": mark, "own": own, "n": m["n"] if m else 0})
+                          "aux": bool(ln.get("aux")), "mark": mark, "own": own, "n": m["n"] if m else 0,
+                          "shown": m["shown"] if m else "", "pics": pm.get(m["trans"], []) if m else []})
         out.append({"entry": e["entry"], "head": e.get("head") or key, "sound": e.get("sound") or "",
                     "pos": e.get("pos") or "", "parts": e.get("parts") or "", "said": e.get("said") or "",
                     "words": [w for w in (e.get("words") or []) if isinstance(w, str)], "lines": lines})
@@ -1361,21 +1380,34 @@ def dictionary_view(code, gloss, key, card=None, c=None):
         first = next((i for i, e in enumerate(out) if any(x["mark"] for x in e["lines"])), 0)
     if out and first:
         out.insert(0, out.pop(first))
-    notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these)} for m in meanings
-             if m.get("entry") is None or m["entry"] < 0 or m.get("line") is None or m["line"] < 0]
+    notin = [{"shown": m["shown"], "n": m["n"], "this": any(m is t for t in these), "pics": pm.get(m["trans"], [])}
+             for m in meanings if m.get("entry") is None or m["entry"] < 0 or m.get("line") is None or m["line"] < 0]
+    named = {m["trans"] for m in meanings}
+    pics_else = [{"shown": t, "pics": pids} for t, pids in pm.items() if t not in named and pids]
     if mine is not None:
         notin.sort(key=lambda x: not x["this"])
     import getdict
-    return {"key": key, "entries": out, "notin": notin, "source": getdict.SOURCE, "licence": getdict.LICENCE}
+    return {"key": key, "entries": out, "notin": notin, "pics_else": pics_else, "source": getdict.SOURCE,
+            "licence": getdict.LICENCE}
 
 
-def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN):
+def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/studio"):
     """The block of `dictionary_view`, drawn the same wherever it stands (after the answer, a tapped word's cloud,
     the word's page): the short meaning stays where it is; this adds to it.  `page`: the word's page, whose taught
-    lines say their sentences too.  `shown`: the entries drawn whole before "N more entries" (a cloud: one, so it
-    stays the size of a cloud).  '' for None."""
+    lines say their sentences too, and each meaning its pictures, small, under it (the ARASAAC credit once, at the
+    foot).  `shown`: the entries drawn whole before "N more entries" (a cloud: one, so it stays the size of a cloud).
+    '' for None."""
     if not v:
         return ""
+    drew = []
+
+    def pics(ids, meaning):
+        if not page or not ids:
+            return ""
+        drew.append(1)
+        return '<span class="wd-dl-pics" data-wd-dl-pics="%s">%s</span>' % (esc(meaning), "".join(
+            '<img class="wd-dl-pic" src="%s/arasaac/%d.png" alt="a pictogram of &ldquo;%s&rdquo;" width="48" height="48" '
+            'loading="lazy" data-pid="%d">' % (esc(studio_base), p, esc(meaning), p) for p in ids))
     L, G = languages.get(code), languages.get_or_default(gloss)
     tl = 'lang="%s" dir="%s"' % (esc(L.code), esc(L.dir))
     parts = ['<section class="wd-dicts%s" data-wd-dicts data-key="%s">' % (" wd-dicts-page" if page else "", esc(v["key"])),
@@ -1388,6 +1420,7 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN):
                         "&ldquo;%s&rdquo;, also taught," % esc(x["shown"]),
                         "%d translated sentence%s" % (x["n"], "" if x["n"] == 1 else "s") if x["n"] else
                         "the translated sentences"))
+        parts.append(pics(x.get("pics"), x["shown"]))
 
     def entry(e, k):
         h = ['<div class="wd-dent%s" data-wd-dent="%d">' % (" wd-dent-first" if k == 0 else "", e["entry"]),
@@ -1413,8 +1446,9 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN):
                 if page and x["n"]:
                     said_m += " &middot; %d sentence%s" % (x["n"], "" if x["n"] == 1 else "s")
                 mark = ' <span class="wd-dl-mark" data-wd-dl-mark="%s">%s</span>' % (x["mark"], said_m)
-            h.append('<li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s</li>'
-                     % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "", tags, esc(x["t"]), mark))
+            h.append('<li class="%s"%s>%s<span class="wd-dl-t">%s</span>%s%s</li>'
+                     % (cls, ' data-wd-dl="%s"' % x["mark"] if x["mark"] else "", tags, esc(x["t"]), mark,
+                        pics(x.get("pics"), x.get("shown") or x["t"])))
         h.append("</ol>")
         if e["words"]:
             h.append('<p class="wd-dent-words">In %s: <span lang="%s">%s</span></p>'
@@ -1429,8 +1463,14 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN):
         parts.append('<details class="wd-dicts-more" data-wd-dicts-more><summary>%d more entr%s</summary>%s</details>'
                      % (more, "y" if more == 1 else "ies",
                         "".join(entry(e, k) for k, e in enumerate(es[shown:], shown))))
-    parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p></section>'
+    for x in (v.get("pics_else") or []) if page else []:
+        parts.append('<p class="wd-dicts-pics-else">Pictures of &ldquo;%s&rdquo;: %s</p>' % (esc(x["shown"]),
+                                                                                         pics(x["pics"], x["shown"])))
+    parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-src>%s &middot; <span class="wd-nowrap">%s</span></p>'
                  % (esc(v["source"]), esc(v["licence"])))
+    if drew:
+        parts.append('<p class="wd-dim wd-dict-src" data-wd-dicts-pics-credit>%s</p>' % esc(wordgen.CREDIT_SHORT))
+    parts.append("</section>")
     return "".join(parts)
 
 
@@ -1907,7 +1947,7 @@ def sentences_in_order(code, gloss, key, sents):
     return sorted(sents, key=lambda x: place.get(x.get("ref"), len(place)))
 
 
-def word_page(code, gloss, key):
+def word_page(code, gloss, key, studio_base="/studio"):
     """A word's page, written here: its senses, its schedule, its sentences and where each came from."""
     L, G = languages.get(code), languages.get(gloss)
     w = wordstore.word_page(code, gloss, key)
@@ -1939,7 +1979,7 @@ def word_page(code, gloss, key):
     # with its sentences and "a unit of its own"; a pack built before keeps the list it had
     dv = dictionary_view(code, gloss, w["key"]) if w.get("state") != "no pack" else None
     if dv:
-        parts.append(dictionary_html(dv, code, gloss, page=True))
+        parts.append(dictionary_html(dv, code, gloss, page=True, studio_base=studio_base))
         senses = []
     if senses:
         parts.append('<h2 class="wd-h2">Senses</h2><ul class="wd-list">')
@@ -2336,7 +2376,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
         key = wordstore.key_of(wm.group(1) + ".json")
         if key is None:
             raise PageError("no such word", 404)
-        return h.send_html(word_page(code, gloss, key))
+        return h.send_html(word_page(code, gloss, key, studio_base))
     raise PageError("no such page", 404)
 
 

@@ -16,7 +16,9 @@ From the top:
   [after an answer](studying.md#in-the-dictionary); each line the pack
   teaches is marked **taught**, with how many sentences use it, and **a
   unit of its own** when it is scheduled apart from the rest of the word
-  (below). A pack built before a0.8.5 shows **Senses** instead: the
+  (below). Under each meaning, small, are the pictograms of that meaning:
+  *پر*'s feathers under *feather*, never beside *full*. A meaning with
+  none has none. A pack built before a0.8.5 shows **Senses** instead: the
   translations the door found in the sentences, each with how many
   sentences use it.
 - **Schedule**: for the word, or for each of its senses, where it stands —

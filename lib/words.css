@@ -518,6 +518,12 @@ html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}
 .wd-dl-also,.wd-dl-taught{border-inline-start-color:color-mix(in srgb,var(--accent,#be3455) 40%,transparent)!important}
 .wd-dicts-notin{margin:0 0 8px;padding:4px 8px;border-inline-start:3px solid var(--rule,#d6c9cf)}
 .wd-dicts-notin.wd-dl-this{border-inline-start-color:var(--accent,#be3455)}
+/* each meaning's pictures under it, on the word's page (a0.8.5, pictures by meaning): small, on a light ground in a dark theme as
+   ARASAAC draws them on white */
+.wd-dl-pics{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.wd-dl-pic{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--rule,#e3d9dd)}
+.wd-dicts-notin + .wd-dl-pics{margin:-4px 0 10px 11px}
+.wd-dicts-pics-else{margin:6px 0}
 .wd-dent-words{margin:0 0 4px;font-size:.95em}
 .wd-dicts-more > summary{cursor:pointer;color:var(--accent,#be3455);margin:2px 0 8px;min-height:32px;display:flex;align-items:center}
 html:is([data-mode=mobile],[data-app]) .wd-dicts-more > summary{min-height:44px}

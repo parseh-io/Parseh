@@ -15,6 +15,9 @@
 //  c) پیش ("ago", an adverb's meaning) and بخش ("part": no keyword of its pictures says it) are never asked by picture
 //  d) match_pictures: each word's picture is one of its own meaning's, no two of one meaning, none of the owner's
 //     wrong four
+//  f) THE WORD'S PAGE DRAWS EACH MEANING'S PICTURES (a0.8.5, the Your words lane): under "In the dictionary", پر's
+//     "full" pictures under the line of full, its feathers under feather and nowhere else; small; the ARASAAC credit
+//     once; a word with none (بخش) draws none and no credit; light and dark
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
 import { counter, hubUp, browserUp, ctxOf, shot, cur, until, SCHED, fileOf, root, PY } from './words_f_common.mjs';
 
@@ -136,6 +139,40 @@ async function run(env, kind, app) {
     const rows = [...ex.markdown.matchAll(/^- (.*?) => !\[picture \d+\]\(images\/arasaac-(\d+)\.png\)/gm)].map(m => [m[1].replace(/\[|\]|\{[^}]*\}/g, '').trim(), +m[2]]);
     check(rows.every(([h, p]) => (WANT[h] || []).includes(p)), 'each word with a picture of its own meaning: ' + rows.map(r => r.join(' ')).join(' · '));
     check(rows.filter(([h]) => h === 'دور' || h === 'پر').length >= 1, 'the card word among them');
+  });
+  await part(`f) ${where}: the word's page draws each meaning's pictures`, async () => {
+    for (const dark of [false, true]) {
+      const c2 = await ctxOf(browser, B, kind, dark);
+      if (app) {
+        // the app keeps its own palette, the server's setting (lib/prefs.py; lib/devkit.js reads it from the cookie the
+        // server sends), not the browser's colour scheme: chosen as the gear would
+        await c2.addCookies([{name: 'parseh_app_key', value: KEY, url: B}]);
+        await env.api('/__prefs', {settings: {parseh_theme: {v: dark ? 'dark' : 'light', at: Date.now() / 1000}}});
+      }
+      const page = await c2.newPage();
+      env.watch(page, 'word page ' + kind);
+      await page.goto(`${B}/words/fa-en/word/${fileOf('پر').slice(0, -5)}`);
+      await page.waitForSelector('[data-wd-dicts]');
+      const by = await page.locator('[data-wd-dl-pics]').evaluateAll(xs => xs.map(x =>
+        [x.getAttribute('data-wd-dl-pics'), [...x.querySelectorAll('img')].map(i => +i.dataset.pid),
+         (x.closest('li') ? x.closest('li').querySelector('.wd-dl-t').textContent : '')]));
+      const of = m => (by.find(b => b[0] === m) || [null, []])[1];
+      check(of('full').length > 0 && of('full').every(p => FULL.includes(p)), `پر (${dark ? 'dark' : 'light'}): "full" its own pictures: ${of('full')}`);
+      check(of('feather').length > 0 && of('feather').every(p => FEATHER.includes(p)), `پر: the feathers under "feather": ${of('feather')}`);
+      check(by.every(b => b[0] === 'full' ? !b[1].some(p => FEATHER.includes(p)) : true), 'no feather beside "full"');
+      const size = await page.locator('.wd-dl-pic').first().evaluate(i => [i.getBoundingClientRect().width, i.complete && i.naturalWidth > 0]);
+      check(size[0] <= 50 && size[1], `small (${size[0]} px) and drawn`);
+      check(await page.evaluate(() => { const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+        return (m[0] + m[1] + m[2]) / 3 < 100; }) === dark, dark ? 'drawn in the dark theme' : 'drawn in a light one');
+      check(await page.locator('[data-wd-dicts-pics-credit]').count() === 1 &&
+            /Sergio Palao.*ARASAAC/.test(await page.locator('[data-wd-dicts-pics-credit]').textContent()), 'the ARASAAC credit, once');
+      check(await page.evaluate(() => document.scrollingElement.scrollWidth <= document.documentElement.clientWidth), 'nothing sideways');
+      await shot(page, `${kind}${app ? '-app' : ''}-${dark ? 'dark' : 'light'}-word-page`);
+      await page.goto(`${B}/words/fa-en/word/${fileOf('بخش').slice(0, -5)}`);
+      await page.waitForSelector('[data-wd-dicts]');
+      check(await page.locator('[data-wd-dl-pics], [data-wd-dicts-pics-credit]').count() === 0, 'بخش, with no picture of its meaning: none, and no credit');
+      await c2.close();
+    }
   });
   await ctx.close();
 }
