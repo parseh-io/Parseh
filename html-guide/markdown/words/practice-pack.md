@@ -133,7 +133,13 @@ not named.
   pack built again names words whose pictures are not here yet, the card
   says how many and offers **Get the missing pictures · *size*…**;
 - **your books and videos** of the pair give sentences of your own and a
-  topic each (which of them, you choose: below).
+  topic each (which of them, you choose: below);
+- **the sentence model**, optional, on a computer: it leaves out the few
+  sentences joined through English whose two sides say different things,
+  draws faithful translations first and matches each word with its
+  translation, in a build about twice as long. The card has a tick for it,
+  **Build with the sentence model**
+  ([The sentence model](sentence-model.md#on-a-pairs-page)).
 
 Install one afterwards and press **Build it again** to use it. Your
 progress is untouched by a new build: it is kept by the word, not by the

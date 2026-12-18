@@ -1,6 +1,6 @@
 ## [a0.8.5] - unreleased
 ### Added
-- Words: an optional sentence model (LaBSE) on Settings → Sentence model: unfaithful pivoted pairs left out, faithful ones first, words aligned by it
+- Words: an optional sentence model (LaBSE), from Settings → Sentence model, ticked per pair: it reads each sentence beside its translation at the build
 - Words: your own books' and videos' sentences asked first; sentences and new words drawn at random, the commoner more often
 - Words: the dictionary's entries after every answer, in a word's cloud and on its page
 - Words: Study again brings a word back first; Cram… reviews a topic or a set and keeps nothing
