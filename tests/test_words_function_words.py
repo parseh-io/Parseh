@@ -75,6 +75,22 @@ class Lines(unittest.TestCase):
         got = ws.find(dsts[4:], gx, senses=[(0, "in what way, how")])
         self.assertFalse(any(t.small for t in got), got)
 
+    def test_a_line_of_common_words_alone_names_them(self):
+        # هم "also, too; (in negative constructions) either, neither": every word of its first part is one of the
+        # gloss language's commonest, alone: the dictionary's whole gloss (the full fa-en taught هم "even" first and
+        # "also" not at all)
+        dsts = ["He also came.", "I also know it.", "Me too.", "She came too.", "Even he knows."]
+        gx = index(dsts + ["The cat and the dog."])
+        stop = gx.stop()
+        gx.stop = lambda: frozenset(stop | {gx.fold("also"), gx.fold("too")})
+        got = ws.find(dsts, gx, senses=[(0, "also, too; (in negative constructions) either, neither"),
+                                        (1, "even; often with hatta")])
+        t = next((t for t in got if t.trans in (gx.fold("also"), gx.fold("too"))), None)
+        self.assertTrue(t is not None and t.small, got)
+        # a part of several words, or a content word among them, is a longer line: as before
+        got = ws.find(dsts, gx, senses=[(0, "also, in addition")])
+        self.assertFalse(any(t.small for t in got), got)
+
     def test_a_content_line_never_names_one(self):
         gx = index()
         self.assertNotIn(gx.fold("in"), ws.line_names("at, in, inside, within", gx)[0])
