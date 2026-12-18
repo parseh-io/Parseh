@@ -67,6 +67,7 @@ html[data-mode=mobile] .wd-chooser .wd-btn,html[data-app] .wd-chooser .wd-btn{mi
 .wd-set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;
   border-top:1px solid var(--rule,#e3d9dd)}
 .wd-set input[type=number]{width:6em}
+.wd-set .wd-set-hint{flex:1 1 100%;margin-top:-2px;line-height:1.35}
 /* a setting that is a tick: the box beside its words on one line, the words wrapping beside it, and the whole row
    the tap target, a finger's height (the UI review's finding 4) */
 .wd-check{justify-content:flex-start;flex-wrap:nowrap;align-items:center;gap:10px;min-height:44px;cursor:pointer}
@@ -321,7 +322,7 @@ body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-st
 .wd-cloud-label{color:var(--graytx,#666);font-size:.9em;margin:0 0 2px}
 .wd-cloud-alone .wd-cloud-entry+.wd-cloud-entry{margin-top:2px}
 .wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
-html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:44px}
+html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:48px}
 html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}
 /* the types of exercise (a0.8.1, lane D, workstream 6): a box per type, its name and what it is under it */
 .wd-type span b{font-weight:600}
@@ -487,3 +488,59 @@ html:is(.ab-wordlist,.ab-wordpage) .wd-main :is(h1.idx,.wd-back-line){display:no
 html.ab-wordpair .wd-main h1.idx{font-size:14px;letter-spacing:normal;text-transform:none;font-weight:600;
   color:var(--dim,#6b5f65);margin:4px 0 10px;line-height:1.4}
 html.ab-wordpair .wd-main h1.idx a.wd-up{min-height:0;min-width:0}
+
+/* "IN THE DICTIONARY" (a0.8.5, the meanings brief H; lib/wordspage.py dictionary_html): one block, drawn the same
+   after the answer, in a tapped word's cloud and on the word's page.  The card's line is marked plainly (a bar and
+   its label), the other taught lines lightly, the rest plain; a stale line is dimmed as the dictionary dates it.
+   Never justified: a control's and a note's lines start where they start (the UI review G3). */
+.wd-dicts{margin:12px 0 0;text-align:start}
+.wd-dicts-after{margin:14px 0 0;padding:12px 16px;border:1px solid var(--rule,#e3d9dd);
+  border-radius:10px;background:var(--boxbg,#fff)}
+.wd-dicts-after .wd-dicts{margin:0}
+.wd-dicts-head{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--dim,#6b5f65);margin:0 0 8px}
+.wd-dicts-page .wd-dicts-head{font-size:inherit;letter-spacing:normal;text-transform:none;color:inherit}
+.wd-dent{margin:0 0 10px}
+.wd-dent-head{margin:0 0 2px}
+.wd-dent-word{font-size:1.15em}
+.wd-dent-sound{color:var(--dim,#6b5f65);font-style:italic;margin-inline-start:6px}
+.wd-dent-pos{color:var(--dim,#6b5f65);margin-inline-start:6px}
+.wd-dent-pos::before{content:"· "}
+.wd-dent-parts{margin:0 0 4px;color:var(--dim,#6b5f65);font-size:.92em}
+.wd-dent-lines{margin:2px 0 4px;padding-inline-start:1.6em}
+.wd-dent-lines li{margin:2px 0;padding:1px 6px;border-inline-start:3px solid transparent;line-height:1.4}
+.wd-dl-tags{color:var(--dim,#6b5f65);font-style:italic}
+.wd-dl-stale .wd-dl-t{color:var(--dim,#6b5f65)}
+.wd-dl-mark{font-size:12.5px;color:var(--dim,#6b5f65);white-space:nowrap}
+.wd-dl-mark::before{content:"— "}
+.wd-dl-this{border-inline-start-color:var(--accent,#be3455)!important;background:color-mix(in srgb,var(--accent,#be3455) 9%,transparent)}
+.wd-dl-this .wd-dl-t{font-weight:600}
+.wd-dl-this .wd-dl-mark{color:var(--accent,#be3455);font-weight:600}
+.wd-dl-also,.wd-dl-taught{border-inline-start-color:color-mix(in srgb,var(--accent,#be3455) 40%,transparent)!important}
+.wd-dicts-notin{margin:0 0 8px;padding:4px 8px;border-inline-start:3px solid var(--rule,#d6c9cf)}
+.wd-dicts-notin.wd-dl-this{border-inline-start-color:var(--accent,#be3455)}
+/* each meaning's pictures under it, on the word's page (a0.8.5, pictures by meaning): small, on a light ground in a dark theme as
+   ARASAAC draws them on white */
+.wd-dl-pics{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.wd-dl-pic{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:6px;border:1px solid var(--rule,#e3d9dd)}
+.wd-dicts-notin + .wd-dl-pics{margin:-4px 0 10px 11px}
+.wd-dicts-pics-else{margin:6px 0}
+.wd-dent-words{margin:0 0 4px;font-size:.95em}
+.wd-dicts-more > summary{cursor:pointer;color:var(--accent,#be3455);margin:2px 0 8px;min-height:32px;display:flex;align-items:center}
+html:is([data-mode=mobile],[data-app]) .wd-dicts-more > summary{min-height:44px}
+.wd-dicts .wd-dict-src{font-size:12.5px;margin:6px 0 0}
+/* inside a tapped word's cloud: under the short entry, a rule apart */
+.wd-cloud .wd-dicts{border-top:1px solid var(--rule,#e3d9dd);padding-top:8px}
+.wd-cloud .wd-dicts-head{font-size:12px}
+/* one press away (Add a word's found words, the match's other rows): the block folded behind its own summary */
+.wd-dicts-fold{margin:6px 0;text-align:start}
+.wd-dicts-fold > summary{cursor:pointer;color:var(--accent,#be3455);min-height:32px;display:flex;align-items:center;gap:4px}
+html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
+.wd-dicts-fold > summary .wd-dim{color:var(--dim,#6b5f65)}
+.wd-dicts-fold .wd-dicts{margin-top:4px}
+.wd-dicts-after .wd-dicts-fold{border-top:1px solid var(--rule,#e3d9dd);padding-top:4px}
+.wd-dicts-fold .wd-dicts-head{display:none}
+.wd-dicts-fold > summary{-webkit-tap-highlight-color:transparent}
+/* the fresh eyes' reading (a0.8.5): the licence never split; room under the word's page's section; a cloud's block
+   is its first entry, the rest one press away (wordspage: shown=1) */
+.wd-dicts .wd-nowrap{white-space:nowrap}
+.wd-dicts-page{margin-bottom:22px}

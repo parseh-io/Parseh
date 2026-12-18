@@ -170,7 +170,8 @@ const snapshot = async () => {
     }
   }
   await walk(`${TMP}/words/it-en`);
-  return out;
+  // in the order of the names, not of the directory's listing (a file written again moves in it)
+  return Object.fromEntries(Object.keys(out).sort().map(k => [k, out[k]]));
 };
 const counts = async () => (await api(`/words/api/list?${P}&limit=1`)).counts;
 const said = page => page.locator('#study-counts').textContent();
@@ -280,7 +281,10 @@ async function computer() {
   await shot(page, 'computer-list-study-again');
   assert(JSON.stringify(await snapshot()) !== JSON.stringify(raw), 'the word\'s schedule changed');
   await page.locator('[data-wl-again-undo]').click();
-  await until(async () => JSON.stringify(await snapshot()) === JSON.stringify(raw), 8000, 'Undo to put the file back');
+  await until(async () => JSON.stringify(await snapshot()) === JSON.stringify(raw), 8000, 'Undo to put the file back')
+    .catch(async e => { const now = await snapshot();
+      throw Error(e.message + ': ' + [...new Set([...Object.keys(raw), ...Object.keys(now)])].filter(k => raw[k] !== now[k])
+        .map(k => `${k}\n  was ${(raw[k] || '(none)').slice(0, 400)}\n  now ${(now[k] || '(none)').slice(0, 400)}`).join('\n')); });
   assert(true, 'Undo put the word\'s file back byte for byte');
   const newRow = (await api(`/words/api/list?${P}&stage=new&order=alpha&limit=1`)).rows[0];
   if (newRow) {

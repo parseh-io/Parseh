@@ -169,6 +169,37 @@ class Rows(Base):
         self.assertEqual(by["cane"]["file"], "cane")
         self.assertEqual(by["città"]["file"], wordstore.file_of("città")[:-5])
 
+    def test_one_item_per_unit(self):
+        # ONE ROW PER UNIT on the page (a0.8.5, the meanings brief H): each row carries its units, additive -- the
+        # row's own fields as they were.  A pack built before a0.8.5 (no `meaning`): one item per schedule
+        by = {r["key"]: r for r in self.rows(limit=200)["rows"]}
+        pick = lambda r: [(u["unit"], u["meaning"], u["stage"], u["due_in"], u["answers"]) for u in r["per_unit"]]
+        self.assertEqual(pick(by["banca"]), [("banca|bank", "bank", "young", 3, 1),
+                                             ("banca|bench", "bench", "learning", -3, 1)])
+        self.assertEqual(pick(by["cane"]), [("cane", "dog", "young", 1, 1)])
+        self.assertEqual(pick(by["città"]), [("città", "city, town", "learning", 0, 1)])
+        self.assertEqual(pick(by["pane"]), [("pane", "bread", "new", None, 0)])
+        self.assertEqual(by["ingenuo"]["per_unit"], [])
+        u = by["cane"]["per_unit"][0]
+        self.assertEqual(sorted(u), ["again", "answers", "due", "due_in", "last", "meaning", "stage", "step", "unit"])
+        self.assertEqual([u["step"], u["last"], u["again"]], [{"form": 2, "said": "Type the missing word"},
+                                                             (T0 - timedelta(days=1)).isoformat(), False])
+        self.assertEqual(by["banca"]["due_in"], -3, "the row's own fields as they were: its due the soonest")
+
+    def test_one_item_per_unit_through_the_packs_units(self):
+        # a pack of a0.8.5: "bench" reviewed in the unit of "bank" (the meaning table's `unit`, empty in the fixture);
+        # a retired part is not a unit any more
+        import sqlite3
+        c = sqlite3.connect(wordpack.path_for(*self.pair))
+        c.executemany("INSERT INTO meaning (key, trans, unit) VALUES (?, ?, ?)",
+                      [("banca", "bank", "bank"), ("banca", "bench", "bank"), ("cane", "dog", "")])
+        c.commit()
+        c.close()
+        self.put("banca|bench", sched(T0 - timedelta(days=3), state="learning", interval=0, retired="merged"))
+        by = {r["key"]: r for r in self.rows(limit=200)["rows"]}
+        self.assertEqual([(u["unit"], u["meaning"]) for u in by["banca"]["per_unit"]], [("banca|bank", "bank, bench")])
+        self.assertEqual([(u["unit"], u["meaning"]) for u in by["cane"]["per_unit"]], [("cane", "dog")])
+
     def test_the_orders(self):
         # the word added and waiting first, then by the due (banca's sense "bench" has been due three days), the known last
         self.assertEqual(self.keys(), ["pane", "banca", "città", "cane", "gatto", "ingenuo"])

@@ -12,11 +12,15 @@ From the top:
 
 - **The word**, with its part of speech, its **level**, its **rank** among
   the pair's words (1 is the commonest) and its meaning in the dictionary.
-- **Senses**: the translations the door found for it in the sentences, each
-  with how many sentences use it. *Bank* is *banca* in one sentence and
-  *riva* in another; the translator has already told the two apart.
-  A sense marked **a unit of its own** is scheduled apart from the rest of
-  the word (below).
+- **In the dictionary**: every entry the dictionary has for the word, as
+  [after an answer](studying.md#in-the-dictionary); each line the pack
+  teaches is marked **taught**, with how many sentences use it, and **a
+  unit of its own** when it is scheduled apart from the rest of the word
+  (below). Under each meaning, small, are the pictograms of that meaning:
+  *پر*'s feathers under *feather*, never beside *full*. A meaning with
+  none has none. A pack built before a0.8.5 shows **Senses** instead: the
+  translations the door found in the sentences, each with how many
+  sentences use it.
 - **Schedule**: for the word, or for each of its senses, where it stands —
   new, learning, review — when it is due, its level, how many answers you
   have given, and *added by you* for a word you added by hand. *Not studied

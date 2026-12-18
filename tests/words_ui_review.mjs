@@ -444,6 +444,12 @@ async function c12h5() {
 
 async function pair() {
   console.log('\nD1-D6, X2: the pair\'s page');
+  // the pack's state: a pack behind for a reason other than its sentences (since a0.8.5's rules 5 the fixture's, built
+  // by older rules) has Build it again back beside "Get the sentences again…" (X2 mended, the coordinator), filled as a
+  // behind pack's build is (D2: "building is filled ... for a pack that is behind")
+  const ps = (await (await fetch(B + '/words/api/state?code=it&gloss=en')).json()).pack;
+  const behindOther = ps.state === 'behind' && ps.action === 'build' && !/^the sentences\b/i.test(ps.why || '');
+  console.log(`   (the pack: ${ps.state}${ps.why ? ', ' + ps.why : ''})`);
   for (const kind of ['computer', 'phone']) {
     const page = await pageOf(kind, '/words/it-en/');
     await pairReady(page);
@@ -477,14 +483,15 @@ async function pair() {
                                                     Math.round(r.right - bs[bs.length - 1].right), Math.round(bs[0].height)].join(',') : ''; })()}))};
     });
     assert(d.order.study < d.order.mine && d.order.mine < d.order.levels, `D1 ${kind}: Study, then Your words and sets, then Levels (${JSON.stringify(d.order)})`);
-    eq(d.filled, ['Study'], `D2 ${kind}: one filled button on the page`);
+    eq(d.filled, behindOther ? ['Study', 'Build it again'] : ['Study'],
+       `D2 ${kind}: one filled button on the page${behindOther ? ', and the build of a pack that is behind' : ''}`);
     assert(d.sources && !d.sources.open && d.machine && !d.machine.open, `D3 ${kind}: the explanation cards folded (${JSON.stringify([d.sources, d.machine])})`);
     assert(/ · Get the frequency list/.test(d.sources.summary), `D3 ${kind}: the folded card says what it offers: ${d.sources.summary}`);
     assert(d.sets.length === 2 && d.sets.every(s => s.link && JSON.stringify(s.buttons) === JSON.stringify(['Study', 'Cram…', 'More…'])) && d.sets[0].shape === d.sets[1].shape && /^1,1,/.test(d.sets[0].shape),
            `D4 ${kind}: each set's row: its name the link to its words, Study, Cram… and More…, one shape (${JSON.stringify(d.sets)})`);
     assert(d.del && d.del.danger && d.del.last && d.del.oneLine, `D5 ${kind}: Delete the practice pack… in the danger style, last in its group, on its line (${JSON.stringify(d.del)})`);
     eq([d.h1.toLowerCase(), d.h1case], ['words · italiano (italian)', 'uppercase'], `D6 ${kind}: the title, "WORDS · ITALIANO (ITALIAN)"`);
-    assert(d.getAgain && !d.build && d.buildToo, `X2 ${kind}: Get the sentences again…, not Build it again beside it, and a line that it builds the pack again (${JSON.stringify([d.getAgain, d.build, d.buildToo])})`);
+    assert(d.getAgain && d.build === behindOther && d.buildToo, `X2 ${kind}: Get the sentences again…, ${behindOther ? 'with Build it again beside it (behind for another reason)' : 'not Build it again beside it'}, and a line that it builds the pack again (${JSON.stringify([d.getAgain, d.build, d.buildToo])})`);
     await shot(page, `pair-${kind}`, true);
     // D4: More… opens Rename… and Delete…
     await page.click(`[data-wl-set="${MADE.sets[1]}"] [data-wl-set-more]`);

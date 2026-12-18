@@ -11,12 +11,19 @@
 //  b) a wrong row of another word: the card's word Right, "Of the others, not right: …", nothing of theirs changed
 //  c) "Match with pictures" unticked in Types of exercise: the match is of meanings; both unticked: never drawn
 //  d) Arabic: right to left beside the English meanings, light and dark, a phone and a tablet
+//  b2) "IN THE DICTIONARY" after the match (a0.8.5, the meanings brief H): the card's word's entries open, its line
+//      marked; each other row's word one press away (tests/words_dicts_fixture.py writes the entries into the pack)
 //  e) nothing went wrong: no page error, the checkout's config/ as it was
 import { assert, eq, counter, ENGINE, hubUp, browserUp, ctxOf, shot, cur, until, verdict, SCHED, fileOf }
   from './words_f_common.mjs';
 
 const env = await hubUp('parseh-wmatch-');
 const {B, TMP} = env;
+{
+  const o = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3',
+    {args: ['tests/words_dicts_fixture.py', `${TMP}/corpus/es-en.words.db`, '--all'], stdout: 'piped', stderr: 'piped'}).output();
+  if (o.code) throw Error('the entries could not be added: ' + new TextDecoder().decode(o.stderr));
+}
 let browser, failure;
 
 const SYL = ['ma', 'pe', 'lo', 'si', 'ru', 'ta', 'no', 've'];
@@ -119,6 +126,18 @@ try {
       await verdict(p2, /^Right/);
       const others = await p2.locator('[data-wd-match-others]').textContent();
       assert(/^Of the others, not right: .+\. They were not due, and wait as they were\.$/.test(others), `${kind}: said: “${others}”`);
+      const card = r2.match.rows.find(x => x.card);
+      await until(() => p2.locator('[data-wd-dicts-after] [data-wd-dicts]').count(), 8000, 'the block');
+      eq(await p2.locator('[data-wd-dicts-after] > [data-wd-dicts] [data-wd-dl="this"] .wd-dl-t').allTextContents(), [card.meaning],
+         `${kind}: b2) after the match, the card's word's entries, its line marked`);
+      const folds = p2.locator('[data-wd-dicts-after] [data-wd-dicts-fold]');
+      eq(await folds.evaluateAll(ds => ds.map(d => [d.getAttribute('data-key'), d.open])),
+         r2.match.rows.filter(x => !x.card).map(x => [x.key, false]), `${kind}: b2) each other row's word one press away`);
+      await (touch ? folds.first().locator('summary').tap() : folds.first().locator('summary').click());
+      await until(() => folds.first().locator('[data-wd-dicts]').count(), 5000, 'the other row\'s entries');
+      eq(await folds.first().locator('[data-wd-dl="taught"] .wd-dl-t').allTextContents(), [r2.match.rows.filter(x => !x.card)[0].meaning],
+         `${kind}: b2) one press: that word's entries, its taught line marked`);
+      await shot(p2, `match-dicts-${kind}`);
       await shot(p2, `match-others-wrong-${kind}`);
       await ctx2.close();
     }

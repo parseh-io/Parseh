@@ -162,6 +162,9 @@ class Served(unittest.TestCase):
         st, page, _l = self.ask("GET", "/words/it-en/word/topo")
         self.assertIn("your own video", page)
         self.assertIn("from the video Un video, line 2, chunk 1", page)
+        # THE LIST'S ORDER (a0.8.5, the books-first brief D): his own chunk first, before the collection's sentence
+        # (the pack's order puts it second)
+        self.assertEqual(re.findall(r'class="wd-sent[^"]*" data-ref="([^"]*)"', page), ["chunk:abc123:1.0", "tatoeba:1006-5006"])
 
     # ------------------------------------------------------------------ the API
     def test_state_says_the_pack_the_levels_and_the_settings(self):

@@ -184,6 +184,20 @@ for (const phone of [false, true]) {
     await pair.locator('.wd-settings summary').click();
     await setting(pair, 'direction', 'production');
     await pair.close();
+    // THE NEXT NEW WORD IS DRAWN (a0.8.5, own books first C): dog, new, is reached by moving the pair's seed --
+    // "bread" written as a review due far ahead, more answers behind it each try -- as tests/words_sentence.mjs does
+    await Deno.mkdir(`${TMP}/words/en-fa/schedule`, {recursive: true});
+    const at = '2026-01-10T09:00:00+00:00';
+    for (let k = 1, ok = false; !ok; k++) {
+      if (k > 60) throw Error('FAIL: en-fa: no seed drew dog as a bank cloze');
+      await Deno.writeTextFile(`${TMP}/words/en-fa/schedule/bread.json`, JSON.stringify({head: 'bread', trans: '', level: 1,
+        rank: 40, introduced: at, state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5,
+        reps: 6, lapses: 0, last_review: at}, history: Array.from({length: k}, () => ({at, rating: 'good', result: 'right',
+        before: 'review', form: 2, ref: '', trans: ''}))}));
+      const r = await (await fetch(B + '/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({code: 'en', gloss: 'fa', filter: {}})})).json();
+      ok = !!(r && r.unit === 'dog' && r.form === 1);
+    }
   }
   const st = await open(ctx, '/words/en-fa/study', 'study en-fa ' + where);
   const r = await studied(st);

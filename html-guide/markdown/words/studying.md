@@ -265,6 +265,35 @@ accept jobs, or has no such translator, says so in place of its button.
 Only computers already paired are offered:
 [Several computers](../getting-started/several-computers.md) pairs them.
 
+### In the dictionary {#in-the-dictionary}
+
+Once an exercise is answered — every kind, the cards you grade yourself
+too — the word it asked shows **In the dictionary** under the answer,
+without a tap: every entry the dictionary has for the word, each with its
+sound, its part of speech and its lines in the dictionary's order.
+
+- **This card's meaning.** The line the card's meaning comes from is marked,
+  and its entry comes first.
+- **Also taught.** The other meanings the practice pack teaches for the word
+  are marked more lightly; *a unit of its own* when one is reviewed apart
+  ([a word in several senses](word-page.md#a-word-in-several-senses)).
+- **The rest.** Lines the pack does not teach are plain; a dated line is
+  greyed. More than three entries: the others are behind **N more entries**.
+- **Not in the dictionary.** A meaning that only the translated sentences
+  give says so, with how many sentences give it.
+
+The short meaning above stays as it was. On a computer the block sits under
+**Next**; on a phone and in the app, **Next** stays at the foot of the
+screen. Before the answer nothing of it is on the page. Tap a word of the
+sentence after the answer and its cloud ends with the same block, its
+first entry open and the others one press away; after a
+match, the card's word is open and each other word is **In the dictionary:**
+*word*, one press away. **Add a word** offers it for every word it finds.
+
+It all comes from the practice pack, so it works on another device with
+the computer away. A pack built before a0.8.5 has no entries: nothing is
+shown, and the pair's page offers **Build it again**.
+
 ## Typed answers
 
 A field you type in has the keyboard's **autocorrect, capitals, spell check

@@ -39,6 +39,10 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 //     language it expects (a Persian word's meaning typed left to right), the Persian blank in its sentence with no
 //     slot letter, the phone's bar (ⓘ and + Add a word, "I was right" a row, Next where Check was, the top row folded
 //     with the keyboard up), no toast or Working pill on a button, the ⓘ sheet's three buttons and plain credits
+//  o) YOUR OWN BOOKS FIRST, SAID (a0.8.5, the books-first brief D): "The sentences the door may use" offers no 3 (it
+//     allows what 2 allows; a stored 3 shows as 2) and says under it that your books are used at every setting; the
+//     levels say how new words come, the books' card how sentences come; a pack whose shelf moved is behind, names
+//     the video, and offers Build it again; a word's page lists its own chunk first
 //  i) NOTHING WENT WRONG: no page error, no traceback, the checkout's config/ as it was
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
@@ -415,6 +419,53 @@ console.log('f) a word\'s page');
   await page.close();
 }
 
+console.log('o) your own books first, said');
+{
+  const meta = (py) => run(PY, ['-c', `import sqlite3;c=sqlite3.connect(${JSON.stringify(TMP + '/corpus/it-en.words.db')});${py};c.commit()`]);
+  const was = (await api('/words/api/state?code=it&gloss=en')).json.settings.lowest_source;
+  let page = await open(desk, '/words/it-en/', 'own first');
+  await page.waitForSelector('.wd-settings');
+  await page.locator('.wd-settings summary').click();
+  const sel = page.locator('[data-setting="lowest_source"] select');
+  eq(await sel.locator('option').evaluateAll(os => os.map(o => o.value)), ['1', '2', '4', '5', '6'],
+     '"The sentences the door may use" offers no 3: it allows what 2 allows');
+  eq(await page.locator('[data-setting-hint="lowest_source"]').textContent(),
+     'Your own books and videos are used at every setting: this limits the other sources. Sentences from your own ' +
+     'books and videos come first; the others follow, each a little less often.', 'and says so under the choice');
+  eq(await sel.getAttribute('aria-describedby'), 'wd-set-hint-lowest_source', 'tied to the choice for a screen reader');
+  eq(await page.locator('[data-setting-hint="new_per_day"]').textContent(),
+     'New words come at random, the commoner ones more often; reviews come in a random order.', 'New words a day says how they come');
+  eq(await page.locator('[data-wd-order-new]').textContent(),
+     'New words come at random, the commoner ones more often; reviews come in a random order.', 'so do the levels');
+  if (await page.locator('[data-wd-shelf]').count())
+    eq(await page.locator('[data-wd-order-sent]').textContent(), 'Sentences from your own books and videos come first; ' +
+       'the others follow, each a little less often.', 'Your books and videos says how sentences come');
+  await shot(page, 'o1-settings');
+  eq((await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {lowest_source: 3}})).status, 200, 'a 3 is still kept');
+  await page.reload();
+  await page.waitForSelector('.wd-settings');
+  eq(await page.locator('[data-setting="lowest_source"] select').inputValue(), '2', 'a stored 3 shows as 2');
+  await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {lowest_source: was}});
+  // A PACK BEHIND ITS SHELF: the build read the video, the shelf no longer has it
+  const m = await meta(`c.execute("INSERT OR REPLACE INTO meta VALUES ('shelf_read', ?)", ('{"video:abc123": [1, "x", "Un video"]}',));c.execute("INSERT OR REPLACE INTO meta VALUES ('shelf', ?)", ('{"video:abc123": "Un video"}',))`);
+  eq(m.code, 0, 'the pack says it read the video ' + m.err);
+  await page.reload();
+  await page.waitForSelector('[data-pack-state="behind"]');
+  const line = await page.locator('[data-pack-state="behind"]').textContent();
+  assert(/^The pack is behind: your books and videos changed after the pack was built \(Un video\)\. It still works; build it again to bring it up to date\.$/.test(line),
+         'a pack whose shelf moved is behind and names the video: ' + line);
+  assert(await page.locator('[data-wd-build]').isVisible(), 'Build it again is offered');
+  eq(await page.locator('[data-wd-build]').textContent().then(t => /^Build it again/.test(t)), true, 'and says so');
+  await shot(page, 'o2-behind-shelf');
+  eq((await meta(`c.execute("DELETE FROM meta WHERE key IN ('shelf_read', 'shelf')")`)).code, 0, 'the pack as it was');
+  await page.close();
+  page = await open(desk, '/words/it-en/word/topo', 'own first word');
+  await page.waitForSelector('.wd-sent');
+  eq(await page.locator('.wd-sent').evaluateAll(ss => ss.map(x => x.getAttribute('data-ref'))), ['chunk:abc123:1.0', 'tatoeba:1006-5006'],
+     'a word\'s page lists its sentences in the list\'s order: the video\'s chunk first');
+  await page.close();
+}
+
 /* ====== g) a phone ====== */
 console.log('g) a phone');
 {
@@ -516,6 +567,15 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
 
   // PERSIAN: the transliteration of the target sentence, a gap where the blank is, hidden by Hide transliterations
   await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'production'}});
+  // THE NEXT NEW WORD IS DRAWN (a0.8.5, own books first C): a word with a sentence is reached by moving the pair's
+  // seed -- نان written as a review due far ahead, more answers behind it each try -- as tests/words_sentence.mjs does
+  await Deno.mkdir(`${TMP}/words/fa-en/schedule`, {recursive: true});
+  for (let k = 1, ok = false; !ok; k++) {
+    if (k > 60) throw Error('FAIL: fa-en: no seed gave a new word with a sentence');
+    await Deno.writeTextFile(sched('fa-en', 'نان'), mature('نان', k).replace('"due":"2026-01-11T09:00:00+00:00"', '"due":"2099-01-01T09:00:00+00:00"'));
+    const x = (await api('/words/api/next', {code: 'fa', gloss: 'en', filter: {}})).json;
+    ok = !!(x && x.form === 1 && x.sentence);
+  }
   let page = await studyFirst(desk, '/words/fa-en/study', 'fa study');
   let r = await cur(page);
   eq([r.form, r.direction], [1, 'production'], 'Persian: a new word is a bank cloze');

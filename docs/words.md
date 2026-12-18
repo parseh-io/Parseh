@@ -3077,9 +3077,44 @@ added, read with a fallback.
   line counted over all the word's entries.)
 - **Read by** `wordgen.entries(pack, key)` -> `{"entries": [...], "meanings": [...]}` (a meaning `trans_ok` hides is
   left out), empty lists for a pack built before; `wordstore.word_page` returns it as `dictionary`. The pages' block
-  "In the dictionary" (the brief's H) is drawn from it by the Your words lane.
+  "In the dictionary" (the brief's H) is drawn from it: "The dictionary's entries on the pages" below.
 - **The credits.** The entries are the dictionary's own text, under the source and licence the pack's credits name
   already (meta `has`, the pair page's sources): no new source.
+
+### The dictionary's entries on the pages (a0.8.5; the meanings brief H)
+
+One block, **"In the dictionary"**, drawn by one renderer wherever it stands (`wordspage.dictionary_view` reads
+`wordgen.entries`, `wordspage.dictionary_html` draws it; `lib/words.css` `.wd-dicts`).
+
+- **The marks.** Given the card's meaning (`card`, the folded trans; `''` a card of the word's own unit, as a gloss
+  card asks the word whole: every meaning of that unit; a word with no `meaning` row, taught by its gloss alone: the
+  line that reads as its gloss, case and spaces aside), its line is `this` ("this card's meaning") and its entry
+  first; the pack's other meanings `also` ("also taught"), with "a unit of its own" where the meaning's unit is not
+  the card's. No card (the word's page, Add a word, a match's other row): `taught`. `entry`/`line` -1: "Not in the
+  dictionary: this card's meaning, "…", comes from N translated sentences." (another taught meaning: ""…", also
+  taught, comes from …"). A verb's parts are drawn `dir="auto"` (labels and forms mixed). Tags in brackets, stale lines dimmed, the fourth entry and after
+  in `<details>` "N more entries", `getdict.SOURCE` and `getdict.LICENCE` under it. A pack with no rows for the word
+  (built before rules 5): `None`, nothing drawn.
+- **After the answer.** `GET /words/api/entries?code&gloss&key&card&asked=1` -> `{"html", "has"}`; the study page asks
+  it from `afterAnswer` and the self-rated card's Show only (the gate of "After the answer: the readers' help"), and
+  puts it after `.dk-answerbar` (the bar is fixed at the foot on a phone and in the app; on a computer the block is
+  under Next). A match adds one `<details data-wd-dicts-fold>` per other row, asked when opened.
+- **The cloud.** `look` with `closed` empty and `card: {key, trans}` adds `entries_html` for the pack's first entry
+  (the card's line marked only when the tapped word is the card's), its first entry open and the rest behind "N more
+  entries" (`shown=1`: the cloud stays a cloud); before the answer nothing changes.
+- **The word's page** draws it in place of Senses (with each taught line's sentences); a pack built before keeps
+  Senses. **Each meaning's pictures** (a0.8.5, pictures by meaning): `dictionary_view` gives each line and each
+  "not in the dictionary" meaning `pics`, from `wordgen.picture_meanings` (a taught meaning's and another
+  translation's alike, under the meaning they picture), only those on this computer, at most `PICS_SHOWN` = 4;
+  `pics_else`, those of a translation no meaning row names. Drawn on the word's page only (48 px, on white, as
+  ARASAAC draws them), `wordgen.CREDIT_SHORT` once at the foot; none for a meaning with none, nor in a pack built
+  before (no `agree`). `types_left_out` counts a word askable by picture only by a pictogram `PICTURE_AGREE` or not
+  compared (`agree` NULL or -1). **Add a word**: `add` marks each found word `entries`, and those get the folded block.
+- **Your words, one row per unit.** `wordstore.word_list` gives each row of the page `per_unit` (`_per_unit`: one
+  item per unit not retired, `{unit, meaning, stage, step, due, due_in, last, answers, again}`, its meaning through
+  `wordgen.unit_map`/`members_of`, "bank, bench" for a unit holding both; a pack before rules 5: one per schedule;
+  additive, the row's own fields unchanged). `lib/wordlist.js` `rowsOf` draws a word of two units or more as one
+  row each (`data-wl-row` = the unit's key), its Study again and Forget… on that unit; the count stays in words.
 
 ### The pack checks itself (a0.8.4, rules 4; the brief's F)
 
@@ -3274,6 +3309,28 @@ asks its chunks first too: it has fewer).
 Tests: `tests/test_words_own_first.py` (all written first and seen red), and the tests that pinned the old order
 rewritten to pin the new list or a named word (`test_wordgen.py`, `test_wordstore.py`, `test_words_sets.py`,
 `test_words_cram.py`, `test_words_compound_curriculum.py`).
+
+**On the pages** (part D, the Your words lane's files):
+
+- **"The sentences the door may use"** (`lib/words.js` `SETTINGS`): 3, "Down to your own glossed chunks", allows what
+  2 allows and is no longer offered; a stored 3 shows as 2 (the stored values stay 1-6). A line under the choice
+  (`data-setting-hint`, the select's `aria-describedby`): "Your own books and videos are used at every setting: this
+  limits the other sources." and the order of the sentences.
+- **The order, said** (`ORDER_SENT`, `ORDER_NEW`): "Sentences from your own books and videos come first; the others
+  follow, each a little less often." on the card Your books and videos and under the setting; "New words come at
+  random, the commoner ones more often; reviews come in a random order." under New words a day and in the levels'
+  line.
+- **Behind its shelf**: the pack's line says `why`, naming the books; Build it again is offered as for any reason
+  other than the sentences (X2's `otherBehind`).
+- **The word's page** (`wordspage.sentences_in_order`): its sentences in `wordgen.sentence_order`'s order, with the
+  word's history and the words met; `wordstore.word_page` returns them as before.
+- **`wordspage.types_left_out`** counts source 3 at every `lowest_source`, as the draw asks it.
+- **The book named**: a sentence of his books or videos says its book or video and where in it on the card's Note
+  and in the ⓘ sheet, on every exercise type that shows it, on the computer, the phone form and the app.
+- **Copy the sentence** is 48 px tall on a phone and in the app, as every other control there.
+
+Tests: `tests/words_door.mjs` o), `tests/test_wordspage.py`, `tests/test_wordtypes.py`; the suites that pinned the
+first new word (`words_door.mjs` j), `words_sources.mjs`, `words_solo.mjs` b)) reach it by moving the pair's seed.
 
 ### Which books and videos a pack uses (a0.8.3, item 8)
 
