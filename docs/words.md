@@ -2269,7 +2269,7 @@ As built (lane D):
     of whose lines are archaic, a form noted as another spelling, a dialect's or an old one (او `ow`, a spelling of
     آب; `wordsound.variant`), and a Persian sound with the classical ē, ō (`dihēd`). The popover says which rule
     chose (`how`, `said`: "the word you are studying", "chosen by the sentence: a preposition", "what most of the
-    dictionary says", "the standard language's: …", "the dictionary's first entry") and lists each other sound
+    dictionary says", "the standard language's (the others are …)", "the dictionary's first entry") and lists each other sound
     with its part of speech and first meaning (`alts`).
   - **The pack** (`choice` table: sentence hash, `at`, `len`, `sound`, `how`, `pos`, `alts`, `full`; a row at -1
     marks a sentence parsed): filled at assembly by `_Builder.choices` where the language's analyzer is installed

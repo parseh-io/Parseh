@@ -335,6 +335,17 @@ class Chinese(Tmp):
         self.assertIn("xíng", [a["sound"] for a in w["alts"]] + [w["t"]])
 
 
+class HowSaid(unittest.TestCase):
+    """The sheet's "This reading: …" (the look-and-use review): each reason one plain sentence, one colon at most,
+    the one the sheet puts before it"""
+
+    def test_one_sentence_each(self):
+        for how, said in wordsound.HOW_SAID.items():
+            self.assertNotIn(":", said, "%s: %r" % (how, said))
+        self.assertEqual(wordsound.HOW_SAID[wordsound.HOW_STANDARD],
+                         "the standard language's (the others are a dialect's, an old one's or another spelling's)")
+
+
 class LatinScript(unittest.TestCase):
     def test_no_line_for_a_latin_script_language(self):
         import languages

@@ -532,8 +532,8 @@ HOW_ONE, HOW_STUDIED, HOW_SENTENCE, HOW_MOST, HOW_FIRST, HOW_ANALYZER = "", "stu
     "analyzer"
 HOW_SAID = {HOW_STUDIED: "the word you are studying", HOW_SENTENCE: "chosen by the sentence",
             HOW_MOST: "what most of the dictionary says", HOW_FIRST: "the dictionary's first entry",
-            HOW_ANALYZER: "chosen by the sentence", "standard": "the standard language's: the others are a dialect's, "
-                                                                     "an old one or another spelling's"}
+            HOW_ANALYZER: "chosen by the sentence",
+            "standard": "the standard language's (the others are a dialect's, an old one's or another spelling's)"}
 HOW_STANDARD = "standard"
 _POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun", "name": "a name", "adj": "an adjective",
              "adv": "an adverb", "verb": "a verb", "pron": "a pronoun", "det": "a determiner", "num": "a number",
