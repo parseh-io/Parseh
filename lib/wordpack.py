@@ -7862,7 +7862,9 @@ class _Builder:
                 if not g:
                     continue
                 helps += 1
-                ks = gx.keys(g) - stop
+                # (a function word's own small word, A of the function-words brief: مرا "me", طی "in", looked for as
+                # it is, the commonest words not left out)
+                ks = (gx.keys(g) - stop) or gx.keys(g)
                 dk = gx.keys(dst) if dk is None else dk
                 if not any(self.kin(a, b) for a in ks for b in dk):
                     unsaid += 1
