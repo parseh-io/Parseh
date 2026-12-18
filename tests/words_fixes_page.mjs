@@ -38,8 +38,13 @@ const ALL = ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning
 const PAIR = {code: 'es', gloss: 'en'};
 let browser;
 
-// only the types asked, the rest unticked; the schedules emptied (every word new again) and, where asked, one word due
-async function only(types, extra = {}, due = null) {
+// only the types asked, the rest unticked; the schedules emptied (every word new again) and, where asked, one word due.
+// `want`: the new word the first exercise must ask.  A0.8.5 DRAWS THE NEXT NEW WORD (seeded by the day and the pair's
+// answers), so another word, written as a review due far ahead with k answers behind it, moves the pair's seed until
+// the server's own `next` names it (as tests/words_sentence.mjs)
+const LATER = (head, k) => Object.assign(SCHED.learning(head, k), {state: {state: 'review', due: '2099-01-01T09:00:00+00:00',
+  step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: '2026-01-10T09:00:00+00:00'}});
+async function only(types, extra = {}, due = null, want = null) {
   const r = await env.api('/words/api/settings', {...PAIR, changes: {types_off: ALL.filter(t => !types.includes(t)),
                                                                      direction: 'production', ...extra}});
   if (r.status !== 200) throw Error('the settings were refused: ' + JSON.stringify(r.json));
@@ -47,6 +52,13 @@ async function only(types, extra = {}, due = null) {
   try { await Deno.remove(dir, {recursive: true}); } catch (_) {}
   await Deno.mkdir(dir, {recursive: true});
   if (due) await Deno.writeTextFile(`${dir}/${fileOf(due)}`, JSON.stringify(SCHED.learning(due, 1)));
+  if (!want) return;
+  for (let k = 0; k < 60; k++) {
+    await Deno.writeTextFile(`${dir}/${fileOf('sivesi')}`, JSON.stringify(LATER('sivesi', k)));
+    const got = (await env.api('/words/api/next', {...PAIR, filter: {}})).json;
+    if (got && got.unit === want) return;
+  }
+  throw Error(`the new word ${want} was never drawn`);
 }
 async function study(ctx, label) {
   const page = await ctx.newPage();
@@ -83,7 +95,7 @@ try {
   });
 
   await part('b) 4 picture-meaning: no pictogram beside "Choose the meaning" before the answer; it comes after', async () => {
-    await only(['meaning']);
+    await only(['meaning'], {}, null, 'mama');
     const page = await study(ctx, 'meaning');
     const r = await cur(page);
     check(r.form === 5 && r.unit === 'mama', `mama, a meaning choice (form ${r.form}, ${r.unit})`);
@@ -148,7 +160,7 @@ try {
   });
 
   await part('e) 13 fold: right but for an accent -- "Right — mind the spelling", the answer as written', async () => {
-    await only(['typed']);
+    await only(['typed'], {}, null, 'mama');
     const page = await study(ctx, 'spelling');
     const r = await cur(page);
     check(r.form === 2 && r.answer === 'mama', `a typed gap, mama (form ${r.form}, ${r.answer})`);
@@ -234,7 +246,7 @@ try {
   await part('j) after a typed gap, the other words that fit (the owner\'s answers of 2026-12-11, B)', async () => {
     for (const kind of ['desk', 'phone']) {
       const c = kind === 'desk' ? ctx : await ctxOf(browser, B, 'phone');
-      await only(['typed']);
+      await only(['typed'], {}, null, 'mama');
       const page = await study(c, 'others ' + kind);
       const posted = [];
       page.on('request', q => { if (q.url().endsWith('/words/api/answer')) posted.push(q.postData()); });
@@ -286,7 +298,7 @@ try {
       if (kind === 'phone') await c.close();
     }
     // ANOTHER WORD OF THEM, TYPED AND MEANT: "another word is wanted" (the marking as it was), then "I meant this one"
-    await only(['typed']);
+    await only(['typed'], {}, null, 'mama');
     const page = await study(ctx, 'others typed');
     check((await cur(page)).unit === 'mama', 'mama again');
     await page.locator('#study-stage input').first().fill('rizo');

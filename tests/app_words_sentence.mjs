@@ -50,6 +50,24 @@ try {
 
   console.log('the computer away (SIGSTOP)');
   check(dev.partnerAway(), 'the computer is stopped: it answers nothing');
+  // THE NEW WORD IS DRAWN (a0.8.5: seeded by the day and the pair's answers), and a word of the fixture may have no
+  // sentence: another word, written as a review due far ahead with k answers behind it, moves the pair's seed until the
+  // device's own `next` brings a cloze on its sentence (as tests/words_sentence.mjs and tests/app_words_bridge.mjs)
+  const old = '2026-01-10T09:00:00+00:00';
+  const later = k => ({head: 'mela', trans: '', level: 1, rank: 40, introduced: old,
+    state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
+    history: Array.from({length: k + 1}, () => ({at: old, rating: 'good', result: 'right', before: 'review', form: 2, ref: '', trans: ''}))});
+  const wdir = `${RUN}/device/words/it-en`;
+  await Deno.mkdir(`${wdir}/schedule`, {recursive: true});
+  let cloze = false;
+  for (let k = 0; k < 60 && !cloze; k++) {
+    await Deno.writeTextFile(`${wdir}/schedule/mela.json`, JSON.stringify(later(k)));
+    const got = await page.evaluate(() => fetch('/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: 'it', gloss: 'en', filter: {}})}).then(r => r.json()));
+    const ex = got && (got.sentence_view ? got : got.exercise);         // the door's answer is the exercise, flattened
+    cloze = !!(ex && ex.form === 1 && ex.sentence_view);
+  }
+  check(cloze, 'the device draws a cloze on its sentence');
   const t0 = Date.now();
   await dev.open('/words/it-en/study');
   const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'an exercise');

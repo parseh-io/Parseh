@@ -306,6 +306,19 @@ async function wordsLine(ctx) {
   // forno not studied yet: its first exercise is the bank cloze, read with the sentence
   for await (const e of Deno.readDir(`${TMP}/words`)) if (e.isDirectory)
     await Deno.remove(`${TMP}/words/${e.name}/schedule`, {recursive: true}).catch(() => {});
+  // THE NEW WORD IS DRAWN (a0.8.5: seeded by the day and the pair's answers): another word of the topic, written as a
+  // review due far ahead with k answers behind it, moves the pair's seed until the server's own `next` names forno
+  const old = '2026-01-10T09:00:00+00:00';
+  const later = k => ({head: 'riva', trans: '', level: 1, rank: 40, introduced: old,
+    state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
+    history: Array.from({length: k + 1}, () => ({at: old, rating: 'good', result: 'right', before: 'review', form: 2, ref: '', trans: ''}))});
+  await Deno.mkdir(`${TMP}/words/it-en/schedule`, {recursive: true});
+  for (let k = 0; k < 60; k++) {
+    await Deno.writeTextFile(`${TMP}/words/it-en/schedule/riva.json`, JSON.stringify(later(k)));
+    const r = await (await fetch(B + '/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}})})).json();
+    if (r && r.unit === 'forno') break;
+  }
   const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno');
   eq((await studied(st)).unit, 'forno', 'Words: forno, from a sentence nobody translated');
   const go = st.locator('[data-wd-machine-go]');

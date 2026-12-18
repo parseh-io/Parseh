@@ -26,7 +26,9 @@ async function sentsOf(code, gloss, key) {
   return JSON.parse(r.out);
 }
 // THE SENTENCE WANTED: every other sentence of the word blocked (the pair's blocked.json, the door's own Bad sentence),
-// and the schedule written with more answers behind it until the server's own `next` draws the form wanted
+// and the schedule written with more answers behind it until the server's own `next` draws the form wanted.  `key` is
+// the UNIT asked (a0.8.5, the meanings brief: a meaning the sentences earn is a unit of its own, دوست داشتن|love
+// beside دوست داشتن|like), its sentences the word's
 async function drawn(pair, key, src, want, make) {
   const [code, gloss] = pair.split('-');
   const dir = `${TMP}/words/${pair}`;
@@ -34,10 +36,11 @@ async function drawn(pair, key, src, want, make) {
   try { await Deno.remove(`${dir}/schedule`, {recursive: true}); } catch (_) {}
   await Deno.mkdir(`${dir}/schedule`, {recursive: true});
   const refs = {};
-  for (const s of await sentsOf(code, gloss, key)) if (s.src !== src) refs[s.ref] = {at: '2026-12-01T00:00:00+00:00', src: s.src};
+  for (const s of await sentsOf(code, gloss, key.split('|')[0])) if (s.src !== src) refs[s.ref] = {at: '2026-12-01T00:00:00+00:00', src: s.src};
   await Deno.writeTextFile(`${dir}/blocked.json`, JSON.stringify({refs}));
   for (let k = 0; k < 60; k++) {
-    if (make) await Deno.writeTextFile(`${dir}/schedule/${fileOf(key)}`, JSON.stringify(make(key, k)));
+    const [head, trans = ''] = key.split('|');
+    if (make) await Deno.writeTextFile(`${dir}/schedule/${fileOf(key)}`, JSON.stringify(Object.assign(make(head, k), {trans})));
     const r = (await env.api('/words/api/next', {code, gloss, filter: {}})).json;
     if (r && r.unit === key && want(r)) return r;
     if (!make) break;
@@ -62,13 +65,14 @@ try {
   /* ---------------- a) the meaning choice, Persian ---------------- */
   console.log('a)  دوستت دارم: both words marked, closed before the answer, the compound after it');
   const DUSTET = 'دوستت دارم و همیشه با تو هستم.';
+  const LOVE = 'دوست داشتن|love';     // the unit «دوستت دارم» teaches: "like" is a unit of its own (a0.8.5)
   await env.api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'comprehension'}});
   for (const kind of kinds) {
     const touch = kind !== 'desk';
-    const r = await drawn('fa-en', 'دوست داشتن', DUSTET, x => x.form === 5, SCHED.mature);
+    const r = await drawn('fa-en', LOVE, DUSTET, x => x.form === 5, SCHED.mature);
     const ctx = await ctxOf(browser, B, kind);
     const page = await study(ctx, 'fa-en', 'fa meaning ' + kind);
-    eq([(await cur(page)).unit, (await cur(page)).form], ['دوست داشتن', 5], `${kind}: the meaning choice of دوست داشتن`);
+    eq([(await cur(page)).unit, (await cur(page)).form], [LOVE, 5], `${kind}: the meaning choice of دوست داشتن "love"`);
     const marks = page.locator('#study-stage [data-wd-sentence] .seg-colour');
     eq(await marks.allTextContents(), ['دوستت', 'دارم'], `${kind}: both words of the compound are in colour`);
     eq(await marks.evaluateAll(xs => xs.map(x => x.hasAttribute('data-wd-asked'))), [true, true],
@@ -143,7 +147,7 @@ try {
   await env.api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'production'}});
   {
     // a word kept on the bank cloze (wordstore.keep_on_form1) is asked there at every stage
-    const r = await drawn('fa-en', 'دوست داشتن', DUSTET, x => x.form === 1,
+    const r = await drawn('fa-en', LOVE, DUSTET, x => x.form === 1,
                           (h, k) => Object.assign(SCHED.mature(h, k), {form1: {on: true, at: '2026-01-10T09:00:00+00:00'}}));
     eq(r.form, 1, 'the bank cloze');
     const ctx = await ctxOf(browser, B, kinds[1]);
