@@ -114,7 +114,7 @@ class Persian(Tmp):
         said = wordgen.sentence_reading("fa", SENTENCE)
         self.assertEqual(said["translit"], "bā in kār ehsās mi-konam kenārat hastam.")
         w = word(said, "kenārat")
-        self.assertEqual((w["how"], w["said"]), (wordsound.HOW_MOST, "what most of the dictionary's entries say"))
+        self.assertEqual((w["how"], w["said"]), (wordsound.HOW_MOST, "what most of the dictionary says"))
 
     def test_the_pack_s_choice_is_drawn_on_a_device_with_no_analyzer(self):
         # what wordpack.choices kept: the analyzer chose the jujube's noun here (a stand-in)

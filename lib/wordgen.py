@@ -2055,6 +2055,69 @@ def _entry_facts(code, eid):
     return {"pos": row[0] or "", "senses": [row[1] or ""], "headword": row[2] or ""} if row else {}
 
 
+_STALE_TAGS = ("archaic", "obsolete", "dated")
+_STALE = {}
+
+
+def entry_stale(code, eid):
+    """Does the dictionary mark every line of entry `eid` archaic or obsolete (its `sense_tags`, a line each)?"""
+    return entry_lines(code, eid)[0]
+
+
+def entry_lines(code, eid):
+    """(every line archaic or obsolete, how many lines are not) of dictionary entry `eid`: the choice's weight of an
+    entry (wordsound.choose, 3: کردن "to do" has many, کرد "Kurd" one)."""
+    if eid is None:
+        return False, 0
+    k = (code, eid)
+    if k not in _STALE:
+        try:
+            import lookup                                        # noqa: E402
+            c = lookup._conn(languages.get_or_default(code).code)
+            row = c.execute("SELECT sense, sense_tags FROM entry WHERE id = ?", (eid,)).fetchone() if c else None
+        except Exception:
+            row = None
+        stale, live = False, 0
+        if row and row[0]:
+            lines = [x for x in (row[0] or "").split("\n")]
+            tags = (row[1] or "").split("\n")
+            tags += [""] * (len(lines) - len(tags))
+            old = [any(t in (tags[i] or "").split(",") for t in _STALE_TAGS)
+                   for i, line in enumerate(lines) if line.strip()]
+            stale = bool(old) and all(old)
+            live = sum(1 for x in old if not x)
+        if len(_STALE) > 50000:
+            _STALE.clear()
+        _STALE[k] = (stale, live)
+    return _STALE[k]
+
+
+_RANKS = {}
+
+
+def headword_rank(code, headword):
+    """The headword's place in the language's frequency list (corpus/<key>.freq.txt, 1 the commonest), 0 where the
+    list or the word is not there: the choice's weight of an entry beside its live lines (wordsound.choose, 3)."""
+    path = None
+    try:
+        import getfreq                                           # noqa: E402
+        path = getfreq.path_for(code)
+        st = os.stat(path)
+    except (OSError, ImportError, KeyError):
+        return 0
+    k = (path, st.st_mtime_ns)
+    if k not in _RANKS:
+        _RANKS.clear()
+        ranks = {}
+        with open(path, encoding="utf-8") as f:
+            for i, line in enumerate(f, 1):
+                w = line.strip()
+                if w and w not in ranks:
+                    ranks[w] = i
+        _RANKS[k] = ranks
+    return _RANKS[k].get(headword or "", 0)
+
+
 def _said_how(got):
     """What the popover says of how a sound was chosen: "chosen by the sentence: a preposition"."""
     import wordsound                                             # noqa: E402
@@ -2087,7 +2150,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
         snd = own_sound(w, h, code)
         if snd and not any(L.has_script(ch) for ch in snd):
             cands.append({"sound": snd, "entry": h.get("entry"), "pos": h.get("pos") or "",
-                          "meaning": h.get("senses") or "", "headword": h.get("headword") or "", "own": True})
+                          "meaning": h.get("senses") or "", "headword": h.get("headword") or "", "own": True,
+                          "stale": entry_stale(code, h.get("entry")), "lines": entry_lines(code, h.get("entry"))[1],
+                          "rank": headword_rank(code, h.get("headword")),
+                          "variant": wordsound.variant(L.code, h.get("note") or "", snd)})
     paths = {}
     if RULE_TRANSLIT_AFFIX_SOUNDS:
         try:
@@ -2100,7 +2166,8 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
             for e in way["entries"]:
                 h = facts.get(e) or _entry_facts(code, e)
                 cands.append({"sound": snd, "entry": e, "pos": h.get("pos") or "", "meaning": h.get("senses") or "",
-                              "headword": h.get("headword") or "", "own": False})
+                              "headword": h.get("headword") or "", "own": False, "stale": entry_stale(code, e),
+                              "lines": entry_lines(code, e)[1], "rank": headword_rank(code, h.get("headword"))})
     stored = (choice or {}).get(at) or {}
     analyzer_said = ""
     if RULE_TRANSLIT_PACK_READINGS and readings and readings.get(at):

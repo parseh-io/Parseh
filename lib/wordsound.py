@@ -515,8 +515,10 @@ UPOS_POS = {"ADP": {"prep", "postp", "preposition", "postposition"}, "NOUN": {"n
 HOW_ONE, HOW_STUDIED, HOW_SENTENCE, HOW_MOST, HOW_FIRST, HOW_ANALYZER = "", "studied", "sentence", "most", "first", \
     "analyzer"
 HOW_SAID = {HOW_STUDIED: "the word you are studying", HOW_SENTENCE: "chosen by the sentence",
-            HOW_MOST: "what most of the dictionary's entries say", HOW_FIRST: "the dictionary's first entry",
-            HOW_ANALYZER: "chosen by the sentence"}
+            HOW_MOST: "what most of the dictionary says", HOW_FIRST: "the dictionary's first entry",
+            HOW_ANALYZER: "chosen by the sentence", "standard": "the standard language's: the others are a dialect's, "
+                                                                     "an old one or another spelling's"}
+HOW_STANDARD = "standard"
 _POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun", "name": "a name", "adj": "an adjective",
              "adv": "an adverb", "verb": "a verb", "pron": "a pronoun", "det": "a determiner", "num": "a number",
              "conj": "a conjunction", "intj": "an interjection", "particle": "a particle"}
@@ -526,6 +528,33 @@ _POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun
 # و in a sentence is the conjunction wa, never the letter wāw); dropped wherever a word's entry is left
 NOT_A_WORD_POS = {"character", "symbol", "letter", "syllable", "affix", "prefix", "suffix", "infix", "interfix",
                   "circumfix", "punctuation mark", "diacritical mark"}
+
+
+# a form the dictionary notes as another spelling, a dialect's or an old one (او "ow", a spelling of آب "water", in
+# Dari and the south; سه "sah", Dashtestan's سیاه; بی "beyy", a spelling of به "quince"), and a Persian sound
+# written with the classical vowels ē, ō (دهید díhēd, Dari's and the classical reading): kept among the others,
+# never the one shown while a sound of the standard language is there
+VARIANT_NOTES = ("alternative", "dialectal", "dari", "kabuli", "tajik", "archaic", "obsolete", "classical",
+                 "regional", "nonstandard", "dated", "rare")
+
+
+def variant(code, note, sound=""):
+    """Is a sound reached through a form noted so (or, Persian, written with ē, ō) a variant's?"""
+    words = set(re.split(r"[\s,;]+", (note or "").lower()))
+    if any(n in words for n in VARIANT_NOTES):
+        return True
+    return code == "fa" and any(ch in (sound or "") for ch in "ēōĒŌ")
+
+
+RANK_UNLISTED = 50000                                        # the lists hold 50,000 words (lib/getfreq.py)
+
+
+def well_formed(sound):
+    """Is `sound` one sound, as the line writes one: no list, no "or", a vowel in it?"""
+    s = sound or ""
+    if not s or "," in s or "/" in s or " or " in s or len(s.split()) > 1:
+        return False
+    return any(ch in _VOWELS or ch in "áéíóúàèìòùǎěǐǒǔ" for ch in s.lower())
 
 
 def pos_said(pos):
@@ -545,8 +574,12 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None):
       1. `studied`, the entries the exercise studies (the card's coloured word): their sound;
       2. the analyzer, by the sentence: `upos` (its part of speech of the token) keeps the candidates whose entry agrees,
          `lemma` those whose headword it is; one sound left decides;
-      3. the sound most entries share -- among the form's own sounds where it has any, else among the compositions --,
-         then the lookup's first.
+      3. the sound whose entries weigh most -- among the form's own sounds where it has any, else among the
+         compositions --, then the lookup's first.  An entry weighs its live lines (those the dictionary does not mark
+         archaic or obsolete: `lines`, 1 where not given) over the square root of its headword's place in the
+         language's frequency list (`rank`; where the list or the word is not there, as the list's last): کرد is one
+         entry "Kurd" and one "to do", whose many lines say which is the word of running text (کنار: kenār 5 lines,
+         konār 1); سه is "three" and a spelling of سیاه "black", whose headword is far rarer.
     `prefer`, (sound, how, pos): the analyzer's choice the pack keeps (wordgen pack_choice), taken after 1 where it is
     one of the candidates.
     -> {"sound", "how", "pos" (the part of speech of the choice where the sentence chose it), "alts": [{"sound", "pos",
@@ -556,6 +589,11 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None):
         return None
     words = [c for c in cands if (c.get("pos") or "").lower() not in NOT_A_WORD_POS]
     cands = words or cands
+    # nor an entry every line of which the dictionary marks archaic or obsolete (که keh "small"), nor a sound that is
+    # not one sound ("ager, eger", "nah or neh") or says none of the line's vowels (pšt): never where nothing else is left
+    live = [c for c in cands if not c.get("stale") and well_formed(c["sound"])]
+    cands = live or cands
+    standard = [c for c in cands if not c.get("variant")]
     sounds = list(dict.fromkeys(c["sound"] for c in cands))
 
     def alts(chosen):
@@ -587,14 +625,18 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None):
         got = list(dict.fromkeys(c["sound"] for c in keep))
         if len(got) == 1:
             return said(got[0], HOW_SENTENCE, keep[0].get("pos") or "")
-    group = [c for c in cands if c.get("own")] or cands
+    group = [c for c in standard if c.get("own")] or standard or cands
     count = {}
     for c in group:
-        count.setdefault(c["sound"], set()).add(c.get("entry"))
-    best = max(len(v) for v in count.values())
-    top = [snd for snd in dict.fromkeys(c["sound"] for c in group) if len(count[snd]) == best]
+        rank = int(c.get("rank") or 0) or RANK_UNLISTED
+        count.setdefault(c["sound"], {})[c.get("entry")] = max(1, int(c.get("lines") or 1)) / rank ** 0.5
+    weight = {snd: sum(v.values()) for snd, v in count.items()}
+    best = max(weight.values())
+    top = [snd for snd in dict.fromkeys(c["sound"] for c in group) if weight[snd] == best]
     if len(top) == 1 and len(count) > 1:
         return said(top[0], HOW_MOST)
+    if len(count) == 1 and len(standard) < len(cands):
+        return said(top[0], HOW_STANDARD)
     return said(group[0]["sound"], HOW_FIRST)
 
 
