@@ -106,12 +106,14 @@ async function drawn(pair, key, want, make) {
   const [code, gloss] = pair.split('-');
   await fresh(pair);
   await Deno.mkdir(`${TMP}/words/${pair}/schedule`, {recursive: true});
+  const got = new Set();
   for (let k = 0; k < 80; k++) {
     await Deno.writeTextFile(schedPath(pair, key), JSON.stringify(make(key, k)));
     const r = (await api('/words/api/next', {code, gloss, filter: {}})).json;
+    if (r) got.add(`${r.unit} form ${r.form}`);
     if (r && String(r.unit || '').split('|')[0] === key && want(r)) return r;
   }
-  throw Error(`FAIL: ${pair} ${key}: the wanted exercise was never drawn`);
+  throw Error(`FAIL: ${pair} ${key}: the wanted exercise was never drawn (drawn: ${[...got].join('; ')})`);
 }
 
 const bin = Deno.env.get('CHROME_BIN');
@@ -231,7 +233,10 @@ try {
   for (const [pair, key, form, settings, sch, how, line, where] of CASES) {
     const [code, gloss] = pair.split('-');
     if (Object.keys(settings).length) await api('/words/api/settings', {code, gloss, changes: settings});
-    const r = await drawn(pair, key, x => x.form === form, SCHED[sch]);
+    // the unit the case is about: banca is two units, banca|bank and banca|bench, and a0.8.5's draw may give either
+    // first; the case is "bank"'s card
+    const UNIT = {banca: 'banca|bank'};
+    const r = await drawn(pair, key, x => x.form === form && (!UNIT[key] || String(x.unit) === UNIT[key]), SCHED[sch]);
     const isPhone = where === 'phone', label = `${pair} ${key} form ${form} (${where})`;
     const page = await study(isPhone ? phone : desk, pair, label);
     const c = await cur(page);
