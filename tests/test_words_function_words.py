@@ -46,6 +46,23 @@ class Lines(unittest.TestCase):
         got = ws.find(dsts[:3], gx, senses=[(0, "o, od, oppure")], closed_lines=frozenset({0}))
         self.assertEqual([(t.trans, t.small) for t in got][:1], [("o", True)])
 
+    def test_a_line_that_is_one_word_alone_names_it(self):
+        # یک "one", چطور "how": a line that is the word alone is the dictionary's whole gloss, though the word is one
+        # of the gloss language's commonest (the full fa-en taught یک "single" and چطور nothing)
+        dsts = ["I have one brother.", "One day he came.", "Give me one apple.", "We have one car.",
+                "How are you?", "How did he come?", "I know how he did it."]
+        gx = index(dsts + ["The cat and the dog."])
+        self.assertEqual(ws.line_names("one", gx)[0], [gx.fold("one")])
+        got = ws.find(dsts[:4], gx, senses=[(0, "one")])
+        t = next((t for t in got if t.trans == gx.fold("one")), None)
+        self.assertTrue(t is not None and t.small, got)
+        got = ws.find(dsts[4:], gx, senses=[(0, "how"), (1, "how about, what about")])
+        t = next((t for t in got if t.trans == gx.fold("how")), None)
+        self.assertTrue(t is not None and t.small, got)
+        # a longer line names its common words as before: not alone, not small
+        got = ws.find(dsts[4:], gx, senses=[(0, "in what way, how")])
+        self.assertFalse(any(t.small for t in got), got)
+
     def test_a_content_line_never_names_one(self):
         gx = index()
         self.assertNotIn(gx.fold("in"), ws.line_names("at, in, inside, within", gx)[0])
@@ -59,6 +76,37 @@ class Lines(unittest.TestCase):
             self.assertFalse({gx.fold("two"), gx.fold("number"), gx.fold("clause")} & set(got), (line, got))
         self.assertEqual(ws.line_names("expressing two elements to be taken together or in addition to each "
                                        "other:", gx, closed=True)[0], [])
+        # a short gloss that heads the lines under it is still the word's: رفیق "a companion:", بلند شدن "to rise, in
+        # particular:" (the full fa-en lost both meanings when every line ending at its colon named nothing)
+        self.assertIn(gx.fold("companion"), ws.line_names("a companion:", gx)[0])
+        self.assertIn(gx.fold("rise"), ws.line_names("to rise, in particular:", gx)[0])
+
+
+class Floor(unittest.TestCase):
+    """A small word held by one or two sentences beside ten times more under the first meaning is no meaning."""
+
+    def test_a_stray_small_word_is_left_out(self):
+        def tr(trans, n, small=True, ds=0):
+            t = ws.Translation(trans, ds)
+            t.n, t.small = n, small
+            return t
+        # و: "and" 3042, "by" (the oath's line) 2, "plus" 1; ما: "we" 52, "me" 1 (a ratio of ten)
+        va = [tr("and", 3042), tr("by", 2, ds=5), tr("plu", 1, ds=4)]
+        cands = [{"trans": "and"}] * 3 + [{"trans": "by"}, {"trans": "by"}, {"trans": "plu"}]
+        got = ws.rare_small([dict(c) for c in cands], va)
+        self.assertEqual([t.trans for t in got], ["and"])
+        ma = [tr("we", 52), tr("me", 1, ds=1)]
+        self.assertEqual([t.trans for t in ws.rare_small([{"trans": "me"}], ma)], ["we"])
+        # what stays: در "lid" 8 beside "in" 663 (three sentences or more), نه "nine" 15 beside "no" 49, a content
+        # meaning of one sentence (the one-sentence rule's), and the word's first meaning
+        dar = [tr("in", 663), tr("door", 116, small=False), tr("lid", 8, small=False)]
+        self.assertEqual(len(ws.rare_small([], dar)), 3)
+        self.assertEqual(len(ws.rare_small([], [tr("no", 49), tr("nine", 15, small=False)])), 2)
+        self.assertEqual(len(ws.rare_small([], [tr("and", 15), tr("by", 2)])), 2)
+        # its sentences are unsorted, as the one-sentence rule's are
+        cs = [{"trans": "and"}, {"trans": "by"}]
+        ws.rare_small(cs, [tr("and", 500), tr("by", 1)])
+        self.assertEqual((cs[1]["trans"], cs[1].get("was")), ("", "by"))
 
 
 class Names(unittest.TestCase):
@@ -74,6 +122,34 @@ class Names(unittest.TestCase):
         t = next((t for t in got if t.trans == gx.fold("john")), None)
         self.assertIsNotNone(t, got)
         self.assertEqual((t.kind, t.shown), ("name", "John"))
+
+    def test_a_common_noun_written_as_a_title_is_no_name(self):
+        # لوح "the Tablet of ...", آدمکش "the Killer": the sentences write them with a capital, but the gloss
+        # language's dictionary has them only written small; John is one of its capitalised headwords
+        gx = index()
+        dsts = ["He read the Tablet of Wisdom.", "This Tablet was revealed in Baghdad.",
+                "The Tablet speaks of justice.", "In that Tablet he wrote of love."]
+        for d in dsts:
+            gx.add(d)
+        heads = {"John"}
+        got = ws.find(dsts, gx, senses=[(0, "plate")], confirmed=frozenset({gx.fold("tablet")}),
+                      capital=lambda shown: shown in heads)
+        t = next((t for t in got if t.trans == gx.fold("tablet")), None)
+        self.assertIsNotNone(t, got)
+        self.assertNotEqual(t.kind, "name")
+        # and the builder's question, asked of the gloss language's own dictionary
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        conn = sqlite3.connect(":memory:")
+        conn.executescript("CREATE TABLE entry (id INTEGER, headword TEXT, pos TEXT);"
+                           "CREATE TABLE form (form TEXT, entry_id INTEGER, note TEXT);"
+                           "INSERT INTO entry VALUES (1, 'John', 'name'), (2, 'tablet', 'noun'), (3, 'Pole', 'noun');"
+                           "INSERT INTO form VALUES ('Poles', 3, '')")
+        b.gloss_db = lambda: conn
+        self.assertTrue(b.gloss_capital("John"))
+        self.assertTrue(b.gloss_capital("Poles"))
+        self.assertFalse(b.gloss_capital("Tablet"))
+        b.gloss_db = lambda: None
+        self.assertIsNone(b.gloss_capital("Tablet"))
 
     def test_a_name_is_never_joined_to_a_meaning(self):
         gx = index()
@@ -126,6 +202,20 @@ class Builder(Tree):
         self.assertNotIn("two", got)
         self.assertNotIn("numbers", got)
         self.assertEqual(got[:1], ["and"], got)
+
+    def test_a_stray_small_word_is_no_meaning_in_a_build(self):
+        # و "by": the oath's line, one sentence, beside "and" in all the others (the full fa-en taught "by" 2)
+        nouns = [("نان", "bread"), ("کتاب", "book"), ("خانه", "house"), ("مدرسه", "school"), ("شهر", "city"),
+                 ("اتاق", "room")]
+        many = [("%s و %s اینجاست." % (a, b), "The %s and the %s are here." % (x, y))
+                for a, x in nouns for b, y in nouns if a != b]
+        oath = [("و خدا که راست می‌گویم.", "By God, I am telling the truth.")]
+        self.corpus("fa", "en", many + oath + DAR + FA)
+        self.dictionary("fa", [d for d in DICT if d[0] != 72] + [
+            (72, "و", "conj", VA + "\nparticle denoting an oath: by", [])])
+        got = self.trans(self.build("fa", "en"), "و")
+        self.assertEqual(got[:1], ["and"], got)
+        self.assertNotIn("by", got)
 
     def test_a_dialect_s_line_names_no_small_word(self):
         # از "I": Wiktionary's dialectal pronoun; every sentence with I in its translation was filed there
@@ -198,6 +288,45 @@ class Builder(Tree):
         t.n, t.small, t.shown = 15, True, "o"
         self.assertFalse(b.grammatical(w, [t], [(0, "o, oppure"), (1, "prima")], ["Vieni o resti?"]))
 
+    def test_a_preposition_its_own_line_names_is_taught(self):
+        # با "with", برای "for": the owner's aim (2026-12-18) reverses the rule of 2026-12-03 that a preposition is
+        # grammar, where the preposition's own line names the small word its sentences say; an article still goes
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.line_pos = {0: "prep", 1: "prep"}
+        b.G = type("G", (), {"code": "en"})()
+        b.social = lambda w: False
+        b.lines_named = lambda senses: {"with": {0, 1}}
+        b.gx = index(["I came with him.", "The cat and the dog."])
+        for pos, want in (("prep", False), ("article", True)):
+            b.dict = type("D", (), {"execute": lambda self, q, a, p=pos: iter([(p,)])})()
+            w = type("W", (), {"entries": [1], "rank": 7, "key": "با"})()
+            t = ws.Translation("with", 0)
+            t.n, t.small, t.shown = 14, True, "with"
+            self.assertEqual(b.grammatical(w, [t], [(0, "with (someone)"), (1, "with, by, using")],
+                                           ["I came with him."]), want, pos)
+        # in a build: the preposition is a word of the pack, taught its small word
+        ba = [("من با او آمدم.", "I came with him."), ("با برادرش رفت.", "He went with his brother."),
+              ("ما با تو کار می‌کنیم.", "We work with you."), ("با من بیا.", "Come with me."),
+              ("او با دختر آمد.", "He came with the girl.")]
+        self.corpus("fa", "en", ba + DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT + [(99, "با", "prep", "with (someone)\nwith, by, using\ndespite", [])])
+        got = self.trans(self.build("fa", "en"), "با")
+        # (shown as the dictionary writes it: "with (someone)")
+        self.assertTrue(got and got[0].split(" (")[0] == "with", got)
+
+    def test_a_usage_note_s_gloss_after_its_colon_is_a_meaning(self):
+        # به: Wiktionary writes each line as a usage note, a colon and the gloss ("Expresses the indirect object: to;
+        # for"); the note names nothing, the gloss after it does (the full fa-en taught به nothing)
+        be = [("من به مدرسه رفتم.", "I went to school."), ("کتاب را به او دادم.", "I gave the book to him."),
+              ("ما به شهر رفتیم.", "We went to the city."), ("به من بده.", "Give it to me."),
+              ("او به خانه آمد.", "He came to the house.")]
+        self.corpus("fa", "en", be + DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT + [(100, "به", "prep", "Expresses the indirect object: to; for\n"
+                                       "Expresses the direction of movement: to; towards; into\n"
+                                       "Used to form vows: by, in", []), (101, "به", "noun", "quince", [])])
+        got = self.trans(self.build("fa", "en"), "به")
+        self.assertTrue(got and got[0].split(" (")[0] == "to", got)
+
     def test_a_content_word_never_earns_a_small_word(self):
         self.corpus("fa", "en", DAR + VA_SENTS + FA)
         self.dictionary("fa", DICT)
@@ -220,6 +349,24 @@ class Builder(Tree):
         know = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'دانستن'")]
         self.assertIn("مَن نمی دانَم", know)
 
+
+    def test_a_compound_keeps_its_sentences_with_a_prefix_apart(self):
+        # «نمی توانم ... تحمل کنم»: the prefix written apart is the next verb's, never a hard word of the sentence;
+        # the full fa-en lost تحمل کردن's "tolerate" when every free نمی went into a join and so read as rare
+        tah = [("من نمی توانم دروغ را تحمل کنم.", "I can't tolerate lies."),
+               ("او نمی تواند سرما را تحمل کند.", "He can't tolerate the cold."),
+               ("ما نمی توانیم این را تحمل کنیم.", "We can't tolerate this."),
+               ("من درد را تحمل کردم.", "I endured the pain.")]
+        self.corpus("fa", "en", tah + DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT + [
+            (110, "تحمل کردن", "verb", "to tolerate\nto endure", ["تحمل کنم", "تحمل کند", "تحمل کنیم", "تحمل کردم"]),
+            (111, "تحمل", "noun", "tolerance", []),
+            (112, "توانستن", "verb", "can, to be able", ["می‌توانم", "نمی‌توانم", "نمی‌تواند", "نمی‌توانیم", "توانم",
+                                                          "تواند", "توانیم"]),
+            (113, "دروغ", "noun", "lie", []), (114, "سرما", "noun", "cold", []), (115, "درد", "noun", "pain", [])])
+        c = self.build("fa", "en")
+        got = [r[0] for r in c.execute("SELECT dst FROM sent WHERE key = 'تحمل کردن'")]
+        self.assertTrue(any("can't" in d for d in got), got)
 
     def test_the_prefix_in_another_spelling_is_the_verb_s_too(self):
         # «مي دانم» in the Arabic yeh: the reader reads it as دانستن (its spoken pass), and so does the builder now

@@ -3687,7 +3687,10 @@ class _Builder:
                 n = len(toks) - len(vparts) + 1
                 if n < self.lens["short"] or n > self.lens["max"]:
                     continue
-                rest = [t for t in toks if t not in vparts]
+                # (read as the reader reads it, joins and all (`rejoin`): once most of their places are joins, نمی
+                # and توانم alone count as rare, and «نمی توانم ... تحمل کنم» was lost to تحمل کردن)
+                add, drop = self.rejoin.get(pid, ((), ()))
+                rest = [t for t in toks if t not in vparts and t not in drop] + [t for t in add if t not in vparts]
                 if any(flevel.get(t, LEVELS) > w.level for t in rest):
                     continue
                 s = self.score([frank.get(t, 1 << 20) for t in rest], n)
@@ -5539,9 +5542,12 @@ class _Builder:
             if not lines:
                 continue
             content = any(_content_line(self.line_pos.get(n, "")) for n in lines)
-            if getattr(t, "small", False) and not any(self.line_pos.get(n, "") in _GRAMMAR_POS for n in lines):
-                # A FUNCTION WORD'S OWN SMALL WORD (the function-words brief A) from a conjunction's, pronoun's or
-                # determiner's line is a word to learn: English "or" (o) has a page as a preposition too ("ere")
+            if getattr(t, "small", False):
+                # A FUNCTION WORD'S OWN SMALL WORD (the function-words brief A) is a word to learn: English "or" (o)
+                # has a page as a preposition too ("ere"); a preposition its own line names (با "with", برای "for",
+                # English with "con") too -- the owner's aim of 2026-12-18 reverses, for these, the rule of
+                # 2026-12-03 that a preposition is grammar.  An article still goes (above), and a particle with no
+                # translation (را) has none to be small
                 return False
             if (t.shown or t.trans).lower() in glue and not content:
                 grammar_named = True
@@ -5675,6 +5681,33 @@ class _Builder:
         # dialect's conjunction, and every sentence's translation holds "I" or "but")
         return frozenset(line for line, _t in senses or () if (pos.get(line) or "") in _CLOSED_LINE_POS
                          and not marked.get(line))
+
+    def gloss_capital(self, shown):
+        """Does the gloss language's own dictionary write `shown` with its capital -- a headword (John, India,
+        Miss) or a form of one (Poles)?  None where that dictionary is not here (a name is then what the
+        sentences write, as before).  B's name rule asks it: "Tablet" and "Killer" are only written small there."""
+        db = self.gloss_db()
+        if db is None or not shown or shown[:1] == shown[:1].lower():
+            return None
+        try:
+            if db.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (shown,)).fetchone():
+                return True
+            return bool(db.execute("SELECT 1 FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
+                                   "AND substr(e.headword, 1, 1) != lower(substr(e.headword, 1, 1)) LIMIT 1",
+                                   (shown,)).fetchone())
+        except sqlite3.Error:
+            return None
+
+    def usage_glossed(self, line):
+        """A closed-class entry's usage note with a gloss after its colon names that gloss (the function-words
+        brief A): Wiktionary's به is "Expresses the indirect object: to; for", and the note alone kept به from
+        every meaning.  A note with no such gloss ("Used to mark the direct object") still names nothing."""
+        n, text = line
+        ws_mod = self.ws
+        if not ws_mod.RULE_COLON_GLOSS or (getattr(self, "line_pos", None) or {}).get(n) not in _CLOSED_LINE_POS:
+            return False
+        got = ws_mod.colon_gloss(text or "")
+        return bool(got) and got != text and not _USAGE.match(got)
 
     def gloss_leads(self, w):
         """Is this word shown by its dictionary gloss first (4.1)?  A closed-class word, and every
@@ -6015,8 +6048,10 @@ class _Builder:
                 n = len(rest) + 1
                 if not (self.lens["short"] <= n <= self.lens["max"]):
                     continue
-                lv, ranks, _keys = self.level_of_words(rest, w)
-                hard = self.harder(rest, w) if lv != w.level else ()
+                # (its words as the reader reads them: نمی and توانم apart are نمیتوانم, no rare words; multis)
+                read = [x for x in self.joined_words(src, rest) if x not in parts]
+                lv, ranks, _keys = self.level_of_words(read, w)
+                hard = self.harder(read, w) if lv != w.level else ()
                 if lv != w.level and not hard:
                     self.lost(w.key, "pivot of another band")
                     continue
@@ -6481,7 +6516,7 @@ class _Builder:
                 continue
             # a usage note ("Used to mark the direct object") names no
             # translation; its words would be taken for one
-            named = [x for x in senses if not _USAGE.match(x[1])]
+            named = [x for x in senses if not _USAGE.match(x[1]) or self.usage_glossed(x)]
             base_keys = set()
             for _line, text in senses:
                 b = self.base_of(_PAREN_RE.sub("", text).strip())
@@ -6516,7 +6551,7 @@ class _Builder:
                               explained=self.explained(cands, w) if named else None, base_keys=base_keys,
                               aligned=aligned or None, confirmed=confirmed or None,
                               at_word=bool(self.dict_gloss) and self.word_from != "bridged",
-                              closed_lines=self.closed_lines(named))
+                              closed_lines=self.closed_lines(named), capital=self.gloss_capital)
             if RULE_FUNCTION_NAMED and w.pos not in _PICT_FUNCTION:
                 # E2: a function word of the gloss language is a meaning only where a dictionary line or a table
                 # names it for the word (dict_sense): سفارش is never "non".  A word that is one itself (a pronoun,
@@ -6582,6 +6617,12 @@ class _Builder:
                                           lost=lambda: self.rule_counts.update(("one sentence: meaning left out",)))
                 for t in trs:
                     t.n = sum(1 for s in cands if s["trans"] == t.trans)
+            if ws_mod.RULE_RARE_SMALL and len(trs) > 1:
+                # A STRAY SMALL WORD IS NO MEANING (the function-words brief, second round): و "by", ما "me"
+                n_before = len(trs)
+                trs = ws_mod.rare_small(cands, trs)
+                if len(trs) < n_before:
+                    self.rule_counts["rare small word: meaning left out"] += n_before - len(trs)
             if not picts and not gloss and self.pict_by_en:
                 # no dictionary gloss: the English list through the translation the sentences name
                 picts = self.pictograms_of(w, gloss, trs)

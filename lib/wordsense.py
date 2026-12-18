@@ -506,6 +506,8 @@ NAME_CAPS = 0.8
 # after the colon is the line.  A line that ends at its colon introduces the lines after it and names nothing.  Only
 # where the explanation has two words at least and the gloss is short (PHRASE_MAX): "ratio: proportion" is no such line
 RULE_COLON_GLOSS = True
+# (a line ending at its colon whose first part has at most this many words is a gloss heading the lines under it)
+COLON_HEAD_WORDS = 3
 _COLON_LINE = re.compile(r"^\s*(?P<ex>[^:()]*?\S\s+\S[^:()]*?)\s*:\s*(?P<gl>[^:]*?)\s*\.?\s*$")
 _EN_GENUS = frozenset((
     "person people someone somebody something thing things one act action activity state quality condition kind "
@@ -631,6 +633,10 @@ def colon_gloss(text):
     gl = m.group("gl").strip()
     if len(gl.split()) > PHRASE_MAX:
         return text
+    if not gl and len(m.group("ex").split(",")[0].split()) <= COLON_HEAD_WORDS:
+        # a short gloss that heads the lines under it is the word's own: رفیق "a companion:", بلند شدن "to rise, in
+        # particular:"; only an explanation ("expressing two elements to be taken together ...:") names nothing
+        return m.group("ex")
     return gl
 
 
@@ -643,6 +649,11 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
     names, kinds, spelled = [], {}, {}
     wide = set()
     text = colon_gloss(text)
+    alone = alone_word(text, gx)
+    if alone:
+        # A LINE THAT IS ONE WORD ALONE names it, though the index counts it noise (یک "one")
+        k, s = alone
+        return [k], {k}, {k: "gloss"}, {k: s}
     for part in _parts(text):
         kind, got = read_part(part, gx, closed)
         if kind == "none":
@@ -668,6 +679,30 @@ def line_names(text, gx, synonyms=None, several=False, closed=False):
             else:
                 wide.add(k)
     return names, wide, kinds, spelled
+
+
+# A LINE THAT IS ONE WORD ALONE (the function-words brief, second round) is the dictionary's whole gloss: یک "one",
+# چطور "how", Turkish değil "not (negates ...)".  It names that word though the gloss index counts it noise, and the
+# meaning is kept as a function word's small word is (`small`), though the word is one of the gloss language's
+# commonest: nothing in such a line can be a slip.  A line of more words names its common words as before
+RULE_ALONE_WORD = True
+# (never named alone: the English articles, prepositions and placeholders of the noise list; "one" is a numeral's gloss)
+_ALONE_NEVER = _EN_NOISE - {"one"}
+
+
+def alone_word(text, gx):
+    """(key, spelling) where line `text` is one word alone (its brackets and a leading "to" aside), else None."""
+    if not RULE_ALONE_WORD:
+        return None
+    bare = " ".join(_PAREN.sub(" ", text or "").split()).strip(" .;:,")
+    if not bare or any(ch in bare for ch in ",;:"):
+        return None
+    toks = [(w, k) for w, k in gx.tokens(bare) if k]
+    if len(toks) != 1 or toks[0][1] in _PLACEHOLDER or toks[0][1].isdigit() or len(bare.split()) != 1:
+        return None
+    if bare.lower() in _ALONE_NEVER:
+        return None                 # an article or a preposition alone is no content word's gloss (a0.8.4)
+    return toks[0][1], bare
 
 
 def small_names(text, gx):
@@ -699,7 +734,7 @@ def _families(keys):
 
 
 def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None, aligned=None,
-         confirmed=None, at_word=True, closed_lines=frozenset()):
+         confirmed=None, at_word=True, closed_lines=frozenset(), capital=None):
     """The translations of one word: [Translation], strongest first.
 
     `dsts` are the gloss sides of its sentences; `sample` more of them, only
@@ -856,6 +891,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 out.append(t)
             else:
                 t.variants |= wide
+            if (alone_word(colon_gloss(text or ""), gx) or ("",))[0] == best:
+                t.small = True
             if line in closed_lines and (best in small_names(text, gx) or best in stop or best in gx.noise()
                                          or best in closed
                                          or all(k in stop or k in gx.noise() for k in best.split(" "))):
@@ -882,10 +919,14 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             cands[-1].k = c
             cs = caps.get(k)
             if RULE_NAME_APART and cs and cs[0] >= 1 and cs[1] >= NAME_CAPS * cs[0]:
-                # a name (B): written as the sentences write it, never joined to a meaning (units)
-                cands[-1].kind = "name"
-                cands[-1].shown = next((w for d in texts for w, x in gx.tokens(d)[1:] if x == k
-                                        and w[:1] != w[:1].lower()), k)
+                # a name (B): written as the sentences write it, never joined to a meaning (units) -- where the gloss
+                # language's dictionary, asked (`capital`), has it with its capital: "the Tablet of ...", "the
+                # Killer" are common nouns written as titles (لوح, آدمکش), John and India are names
+                shown = next((w for d in texts for w, x in gx.tokens(d)[1:] if x == k
+                              and w[:1] != w[:1].lower()), k)
+                if capital is None or capital(shown) is not False:
+                    cands[-1].kind = "name"
+                    cands[-1].shown = shown
             continue
         if c < need or k in stop or len(k) < 2 or k.isdigit():
             continue
@@ -1189,6 +1230,33 @@ def one_sentence(cands, translations, aligned_of, first=None, lost=None):
         t.n = 0
         if lost:
             lost()
+    return keep
+
+
+# A STRAY SMALL WORD IS NO MEANING (the function-words brief, second round): a function word's small word (`small`)
+# that is not its first meaning, held by fewer than RARE_SMALL_N sentences where the first holds RARE_SMALL_RATIO
+# times as many among the word's drawn sentences (about thirty): و "by" (2, the oath's line) beside "and" (27; 3,042
+# in the pack), ما "me" (1) beside "we" (23).  Its sentences are unsorted (they review the word).  A content meaning
+# is the one-sentence rule's, not this one's
+RULE_RARE_SMALL = True
+RARE_SMALL_N = 3
+RARE_SMALL_RATIO = 10
+
+
+def rare_small(cands, translations):
+    """The rare-small-word rule on a word's sorted sentences -> the translations kept (see RULE_RARE_SMALL)."""
+    if not RULE_RARE_SMALL or not translations:
+        return translations
+    first = translations[0]
+    keep = []
+    for t in translations:
+        if t is first or not t.small or t.n >= RARE_SMALL_N or t.n * RARE_SMALL_RATIO > first.n:
+            keep.append(t)
+            continue
+        for s in cands:
+            if s.get("trans") == t.trans:
+                s["trans"], s["hit"], s["was"] = "", "", t.trans
+        t.n = 0
     return keep
 
 
