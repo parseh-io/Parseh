@@ -341,7 +341,12 @@ pict(key TEXT, pid INTEGER, names INTEGER /* how many pictograms the word names 
      spelled INTEGER /* 1: the keyword met is the word as written, no fold of accents or hamza */,
      fits INTEGER /* 1: the pictogram's ARASAAC type fits the word's part of speech */,
      first INTEGER /* 1: the word is the pictogram's first keyword; all three a0.8.3, fixes.md 6, read by
-                      wordgen's order R where the pack has them; an a0.8.2 pack has none */)
+                      wordgen's order R where the pack has them; an a0.8.2 pack has none */,
+     meant TEXT /* the word's meaning the pictogram pictures: a `trans` of the word, '' the gloss alone */,
+     agree INTEGER /* how: 2 a meaning a unit of the word teaches, its keyword as written; 3 the same by a word of
+                      the longer one; 4 by an English synonym; 1 another translation of the word, which no card
+                      teaches; 0 none; -1 not compared.  Both a0.8.5, additive (no format raise): see "What a
+                      picture pictures" below; a pack built before has neither */)
 alt(dst TEXT /* a gloss sentence of a kept whole sentence */, src TEXT /* a target sentence the corpus links to it */)
                              -- index alt_ix; PACK_FORMAT 2 (a0.8.0 review)
 span(sent INTEGER /* sent.id */, at INTEGER, len INTEGER /* a piece of the card's word(s) in src, characters */)
@@ -570,6 +575,36 @@ As built (lane C, 3 December 2026), in more detail:
   usable words with a pictogram, a080-integration → with C9: fa-en L1 72.7 → 81.4 %, L2 54.3 → 67.2 %,
   L3 52.5 → 61.0 % (547 words through English); it-en (no own list, the filter alone) L1 74.3 → 71.2 %,
   L2 59.0 → 55.5 %.
+- **What a picture pictures** (a0.8.5, the pictures-by-meaning brief; `RULE_PICT_BY_MEANING`, `pict_meanings`). The
+  owner's card matched پیش, دور, پر and بخش with a ring, two discs and a shop's departments: a word's pictograms are
+  found by its spelling, and a word of several meanings is a keyword of the pictograms of all of them. So at the
+  assembly each pictogram the word found is compared with **the meanings each of the word's units teaches**: the word's
+  own unit, its gloss's items and the translations of that unit that come from **the same dictionary entry as the
+  gloss** (دور "far" and "distant"; پر's "feather" is another entry's, 316); a unit of its own (the meanings brief E,
+  `پر|feather` where the sentences earned it), its translations. The keywords compared are the gloss language's
+  (`index.<gloss>.json`) with the meanings as the pack shows them, and, for a gloss language that is not English,
+  English's with the dictionary's English lines the meanings come from (an English word glossed in a language whose
+  list is not here: English's with its own lines). As written: folded as `_exact_form`, a leading article and "to"
+  off, an English plural's ending (`_pict_items`); wider, measured and not taken (see C below): a word of a longer
+  meaning that is the whole other ("piece of" and "piece", `of` and the like aside; agree 3) and English's synonyms
+  (`mt/synonyms.en.json`, already on the computer, or the same stem; agree 4). **The part of speech is the unit's
+  entry's**, not the word's first entry's: the function-word rule (I) and the type test (F) are asked again per unit
+  (پیش "ago" is entry 4623, an adverb: no picture, though its first entry, "front", is a noun). The row says what it
+  pictures (`meant`, `agree`); the pictures of a meaning taught are kept first among the six. A picture that
+  agrees with no unit is still compared with the word's other translations (`agree` 1: the feather, for the word's
+  page). `meta.has.pictures_by_meaning` counts the rows by `agree` and the words with a picture of a meaning taught.
+  `PACK_RULES` is not raised by this lane (the coordinator's: the a0.8.5 lanes share one number); a pack built before
+  has neither column and shows its pictures as a0.8.4 did. A pair without English (fa-it) has no line of its own
+  dictionary: each meaning's English is the English headword and sense its table stands under (`word_heads`,
+  `word_origin`), its entry and part of speech that headword's.
+  **Measured** (2026-12-18, fa-en, fa-it, en-it built from the same material before and after; a low-effort Opus
+  reader saw 50 pictures per group and pack, blind). Pictured words, before → after: fa-en 4,824 → 4,189, fa-it
+  1,559 → 1,160, en-it 4,868 → 3,605. The reader's share right: agrees as written (A, the picture a card now shows)
+  86 / 92 / 82 %; agrees only by the wider comparison (B) 86 / 54 / 60 %; agrees with nothing (C, the pictures
+  dropped) 40 / 32 / 54 %. A card's picture was right about 79 / 74 / 75 % of the time before, 86 / 92 / 82 %
+  after. B is not near A in two packs of three, so `PICTURE_AGREE` stays `(2,)`; C is not mostly right, so a word
+  without an agreeing picture asks no picture. The owner's words in his fa-en: پیش and بخش no picture, دور 30385 and
+  36759 (far), پر 4688, 26176, 31190 and 5455 (full), the feather (5545, 7208) kept as another translation.
 - **Translation tables** (C10, `load_tables`), where the English dictionary has them. An English word
   glossed in another language (en-it): its dictionary's meanings are English definitions, so it had no
   gloss; each table's words in the gloss language ("cane, cagna") stand for a sense (`table_senses`,
@@ -1999,8 +2034,19 @@ As built (lane D):
   new words (`_Pack.with_source`). A word added by hand with a meaning the learner typed keeps its gloss card
   (form 6): that meaning is the learner's, not the dictionary's.
 - `pictures` false takes the pictogram off forms 1, 2 and 5 (the hint) only: forms 7 and 8 stay.
+- **A card shows only a picture of the meaning it teaches** (a0.8.5, `RULE_PICTURE_BY_MEANING`, `PICTURE_AGREE` =
+  (2,): as written only). `_pictures(pack, key, …, unit)` keeps, of a pack with `agree`, the rows whose `agree` is in
+  `PICTURE_AGREE` and whose `meant` is a meaning of the unit asked (`unit` its leading translation, `''` the word's own
+  unit, None the unit of the word's leading meaning: the word's page, another word's picture in a choice or a match);
+  a row not compared (`agree` -1) passes, as a pack built before does. So the four picture types, the hint and the
+  picture after the answer show only such a picture, and **a word with none is not asked by picture** (`_can`): it
+  keeps its other exercises. A picture of another translation is shown only on the word's page, under that meaning:
+  `picture_meanings(pack, key)` gives `{trans: [pictogram]}` and `entries(pack, key)["meanings"][i]["pictures"]` carries
+  it (the page drawing it is the Your words lane's). In a choice among four pictures (`_distractors`, `right_meant`)
+  and in a match, **no two pictures picture one meaning** (`picture_meant`) and **no wrong one is a picture of the word
+  asked**, of any of its meanings (one of its own pictograms, or a picture of one of its translations).
 - **A hint picture only for a word of one meaning** (a0.8.3, fixes.md 5 `picture-per-meaning`): a word's
-  pictograms are stored per word, not per meaning, so a word with two or more translations in the pack has no
+  pictograms were stored per word, not per meaning, so a word with two or more translations in the pack has no
   hint picture on forms 1, 2 and 5 (`RULE_HINT_ONE_MEANING`, on); its picture exercises (7, 8, a match) keep
   it. Rule (b), `RULE_HINT_GLOSS_MEANING`, off: in a pair glossed in English, no hint beside a sentence filed
   under another meaning than the dictionary's first line's (`trans.dict_sense` 0). The guide no longer says
@@ -3327,8 +3373,9 @@ a word kept on form 1 (its own choice stays the bank), not with "only sentences 
 filter's topic first where the word is in it, else the word's topics in `topicorder.order`; the first topic with three
 met words wins; with none, the topic with most is filled up with other met words and no topic is named. Fewer than
 three rows, or two alike in head or meaning: no match. **Pictures** where every row has a pictogram on this computer
-(`_pictures(…, here)`, ARASAAC's flagged ones left out as for form 8), all distinct, and `match_pictures` ticked;
-else the meanings, if `match` is ticked; else none.
+(`_pictures(…, here)`, ARASAAC's flagged ones left out as for form 8; the card word's of the unit asked, the others'
+of their leading meaning), all distinct, none two of one meaning and none of the card word's other meanings (a0.8.5),
+and `match_pictures` ticked; else the meanings, if `match` is ticked; else none.
 
 **Made with the studio's matching engine**: the markdown is `:::exercise match-translations`, a row `- [head]{tl} =>
 meaning` (or `![picture N](images/arasaac-<id>.png)`); comprehension sets `direction: translation-to-target` so the

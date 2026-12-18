@@ -217,6 +217,50 @@ RULE_PICT_AS_WRITTEN = True
 RULE_PICT_FUNCTION_WORDS = True
 RULE_PICT_TYPE56 = True
 _PICT_FUNCTION = frozenset(("adv", "prep", "postp", "conj", "det", "pron", "particle", "intj", "contraction"))
+# A PICTURE IS A PICTURE OF THE MEANING THE CARD TEACHES (a0.8.5, the pictures-by-meaning brief; the owner's card: دور
+# "far" showed a ring, پیش "ago" two discs "next to", بخش "part" a shop's departments).  A word's pictograms are still
+# found by its spelling (pictograms_of), and at the assembly each one's keywords -- in the gloss language where its list
+# is installed, and English's for the dictionary's English lines -- are compared with the meanings of each of the word's
+# units (pict_meanings): the pack's `pict` row says which meaning it pictures (`meant`, a translation of the word, ''
+# for the gloss alone) and how (`agree`, PICT_*).  The part of speech the picture rules use (I, F) is that of the
+# dictionary entry that gives the unit's meaning, not the word's first entry's (پیش "ago" is an adverb: no picture).
+# wordgen shows a card only a picture of the meaning of the unit it asks -- RULE_PICT_BY_MEANING
+RULE_PICT_BY_MEANING = True
+PICT_NONE, PICT_OTHER, PICT_TAUGHT, PICT_LONGER, PICT_SYNONYM = 0, 1, 2, 3, 4
+# (a word of the meaning that is the whole keyword, or the reverse, "of" and the like aside: "piece" and "piece of")
+_PICT_LIGHT = frozenset(("a", "an", "the", "to", "of", "in", "on", "at", "for", "with", "from", "by", "or", "and",
+                         "something", "someone", "somebody", "one", "one's", "oneself", "be", "being", "is"))
+_PICT_ARTICLES = {"en": ("to", "a", "an", "the"), "it": ("il", "lo", "la", "i", "gli", "le", "l'", "un", "uno",
+                                                         "una", "un'"),
+                  "fr": ("le", "la", "les", "l'", "un", "une", "des"), "es": ("el", "la", "los", "las", "un", "una"),
+                  "de": ("der", "die", "das", "ein", "eine"), "ca": ("el", "la", "els", "les", "l'", "un", "una"),
+                  "pt": ("o", "a", "os", "as", "um", "uma")}
+
+
+def _pict_items(text, code):
+    """A meaning or a keyword as written, for the comparison (pict_meanings): brackets off, each item of a list (, ; / or
+    a dictionary line's |) folded as _exact_form folds, a leading article and "to" off, and an English plural's ending."""
+    out = set()
+    arts = _PICT_ARTICLES.get(code, ())
+    for part in re.split(r"[;,/|\n]", _PAREN_RE.sub(" ", text or "")):
+        p = " ".join(_exact_form(part).split())
+        for _i in range(2):
+            for a in arts:
+                if a.endswith("'") and p.startswith(a):
+                    p = p[len(a):].strip()
+                elif p.startswith(a + " "):
+                    p = p[len(a) + 1:].strip()
+        if code == "en" and len(p) > 3 and not p.endswith("ss") and " " not in p:
+            p = p[:-3] + "y" if p.endswith("ies") else p[:-1] if p.endswith("s") else p
+        if p:
+            out.add(p)
+    return out
+
+
+def _pict_light(item):
+    return frozenset(x for x in re.split(r"[\s\-]+", item) if x and x not in _PICT_LIGHT)
+
+
 _TASHKIL = re.compile("[\u064b-\u0652\u0670\u0640]")
 
 
@@ -553,9 +597,13 @@ CREATE TABLE sent (
 );
 -- spelled, fits, first (fixes.md 6, read by wordgen's order R, a0.8.3): 1 where the keyword the word met is the word
 -- as written (no fold of accents or hamza), where the pictogram's ARASAAC type fits the word's part of speech, where
--- the word is the pictogram's first keyword; a pack of a0.8.2 has none of the three
+-- the word is the pictogram's first keyword; a pack of a0.8.2 has none of the three.  meant, agree (a0.8.5, RULE_PICT_BY_MEANING):
+-- the word's meaning the pictogram pictures (a `trans` of the word, '' the gloss alone) and how: 2 a meaning a unit of
+-- the word teaches, its keyword as written; 3 the same by a word of the longer one; 4 by an English synonym; 1 another
+-- translation of the word (not one a card teaches); 0 none; a pack built before has neither column
 CREATE TABLE pict (key TEXT NOT NULL, pid INTEGER NOT NULL, names INTEGER NOT NULL, flags INTEGER NOT NULL DEFAULT 0,
-                   spelled INTEGER NOT NULL DEFAULT 0, fits INTEGER NOT NULL DEFAULT 0, first INTEGER NOT NULL DEFAULT 0);
+                   spelled INTEGER NOT NULL DEFAULT 0, fits INTEGER NOT NULL DEFAULT 0, first INTEGER NOT NULL DEFAULT 0,
+                   meant TEXT NOT NULL DEFAULT '', agree INTEGER NOT NULL DEFAULT -1);
 CREATE TABLE alt (dst TEXT NOT NULL, src TEXT NOT NULL);
 CREATE TABLE span (sent INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL);
 -- fixes.md 29: what the dictionary says of a word's register (vulgar, offensive, slur, derogatory), for the word
@@ -6240,6 +6288,7 @@ class _Builder:
             # (held for the word: a later word's senses, read for its neighbours, replace the builder's own)
             self.word_from, self.word_heads = self.senses_from, dict(getattr(self, "line_head", None) or {})
             self.word_origin = dict(getattr(self, "line_origin", None) or {}) if self.senses_from == "bridged" else {}
+            self.word_pos = dict(getattr(self, "line_pos", None) or {}) if self.senses_from == "bridged" else {}
             # fixes.md 29 (RULE_GLOSS_ITEM_TAGS): the own lines tagged vulgar, offensive or a slur, read now
             own_tagged, back_blocked = self.own_tagged_lines(senses), dict(self.backward_blocked)
             own_read = self.own_lines_read(senses)
@@ -6420,6 +6469,13 @@ class _Builder:
             if written != gloss:
                 self.__dict__.setdefault("gloss_cut", {})[w.key] = written     # (help_glosses)
             rows_word.append((w.key, w.head, w.pos, w.rank, w.level, w.multi, written, len(kept)))
+            pmeant = {}
+            if RULE_PICT_BY_MEANING and picts:
+                pmeant = self.pict_meanings(w, picts, trs, lead, unit_of, places, written, senses)
+                # the pictures of a meaning taught first, then of another translation, then the rest (the pack keeps
+                # PICT_KEEP of them)
+                picts = sorted(picts, key=lambda p: (-(pmeant.get(p, ("", 0))[1] >= PICT_TAUGHT),
+                                                     -(pmeant.get(p, ("", 0))[1] == PICT_OTHER), p))
             rows_entry.extend(self.entry_rows(w))
             if RULE_REGISTER_TAGS:
                 tags, every = self.register_of(self.dict, w.head)
@@ -6470,7 +6526,8 @@ class _Builder:
             names = len(picts)
             for pid in picts[:PICT_KEEP]:
                 sp, fi, fr = (getattr(self, "pict_facts", None) or {}).get(pid, (0, 0, 0))
-                rows_pict.append((w.key, pid, names, self.flags_of(pid), sp, fi, fr))
+                meant, agree = pmeant.get(pid, ("", -1))
+                rows_pict.append((w.key, pid, names, self.flags_of(pid), sp, fi, fr, meant, agree))
         self.flush(rows_word, rows_form, rows_trans, rows_sent, rows_topic, rows_pict, rows_span)
         if rows_register:
             self.out.executemany("INSERT INTO register VALUES (?,?,?,?,?,?)", rows_register)
@@ -6567,7 +6624,7 @@ class _Builder:
                  "INSERT INTO trans VALUES (?,?,?,?,?,?)",
                  "INSERT INTO sent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                  "INSERT INTO topic VALUES (?,?,?)",
-                 "INSERT INTO pict VALUES (?,?,?,?,?,?,?)",
+                 "INSERT INTO pict VALUES (?,?,?,?,?,?,?,?,?)",
                  "INSERT INTO span VALUES (?,?,?)"), lists):
             if rows:
                 o.executemany(sql, rows)
@@ -6907,7 +6964,10 @@ class _Builder:
         # what the pack's pict row says of each pictogram found (spelled, fits, first: fixes.md 6, wordgen's order R)
         self.pict_facts = facts = {}
 
+        self.pict_types = ptypes = {}
+
         def note(pid, types, form, loc, written):
+            ptypes.setdefault(pid, set()).update(types or ())
             row = facts.setdefault(pid, [0, 0, 0])
             if _exact_form(written) in self.pict_exact.get(loc, {}).get(pid, ()):
                 row[0] = 1                    # the keyword met is the word as written
@@ -6981,6 +7041,187 @@ class _Builder:
             for pid in got:
                 note(pid, found.get(pid) or set(), head, "en", head)
         return sorted(got)
+
+    def _pict_words(self, loc):
+        """{pictogram: [its keywords and plurals, as written]} of an installed ARASAAC list, {} where it is not here."""
+        cache = self.__dict__.setdefault("_pict_words_of", {})
+        if loc not in cache:
+            out = {}
+            try:
+                import getarasaac as ga                       # noqa: E402
+                for pid, entries in (ga.words(loc) or {}).items():
+                    out[int(pid)] = [x for e in entries if isinstance(e, dict) for x in (e.get("k"), e.get("p")) if x]
+            except Exception:                                 # noqa: BLE001 -- no list: nothing to compare with
+                out = {}
+            cache[loc] = out
+        return cache[loc]
+
+    def _pict_syn(self):
+        """English synonyms by stem (the file lib/getsyn.py makes, already on the computer: nothing is fetched)."""
+        if not hasattr(self, "_pict_synonyms"):
+            self._pict_synonyms = self.synonyms if self.G.code == "en" and self.synonyms else {}
+            if not self._pict_synonyms:
+                try:
+                    import getsyn                             # noqa: E402
+                    with builtins.open(os.path.join(getsyn.MT_DIR, "synonyms.en.json"), encoding="utf-8") as fh:
+                        self._pict_synonyms = getsyn.keyed_now(json.load(fh))
+                except Exception:                             # noqa: BLE001
+                    self._pict_synonyms = {}
+        return self._pict_synonyms
+
+    def pict_agree(self, keywords, meanings, code):
+        """How a pictogram's keywords name one of the meanings (both as written, in the language `code`): PICT_TAUGHT
+        as written (folded, articles and "to" off, an English plural's ending), PICT_LONGER where a word of the one is
+        the whole other ("piece of" and "piece", "of" and the like aside), PICT_SYNONYM where the two are one word and
+        English's synonyms (or its stem) tie them, else PICT_NONE."""
+        ks = set().union(*(_pict_items(k, code) for k in keywords)) if keywords else set()
+        ms = set().union(*(_pict_items(m, code) for m in meanings)) if meanings else set()
+        if not ks or not ms:
+            return PICT_NONE
+        if ks & ms:
+            return PICT_TAUGHT
+        lk = [x for x in (_pict_light(k) for k in ks) if x]
+        lm = [x for x in (_pict_light(m) for m in ms) if x]
+        if any(a <= b or b <= a for a in lk for b in lm):
+            return PICT_LONGER
+        if code == "en":
+            syn = self._pict_syn()
+            try:
+                import getsyn                                 # noqa: E402
+                stem = getsyn.stem
+            except Exception:                                 # noqa: BLE001
+                return PICT_NONE
+            one_k = {stem(k) for k in ks if " " not in k}
+            for m in ms:
+                if " " in m:
+                    continue
+                sm = stem(m)
+                if sm in one_k or one_k & set(syn.get(sm) or ()):
+                    return PICT_SYNONYM
+        return PICT_NONE
+
+    def pict_meanings(self, w, picts, trs, lead, unit_of, places, gloss, senses=()):
+        """{pictogram: (meant, agree)}: which of the word's meanings each pictogram pictures (RULE_PICT_BY_MEANING).
+
+        THE MEANINGS A UNIT TEACHES.  The word's own unit: the gloss's items and the translations of its unit that come
+        from the same dictionary entry as the gloss (دور "far" and "distant"; پر's "feather" is another entry's: another
+        translation, shown on the word's page under it, never on a card).  A unit of its own (the meanings brief E): its
+        translations.  Each unit's part of speech is its entry's: a unit of an adverb, a preposition... takes no
+        picture (I), and a picture's type must fit it (F).
+
+        THE COMPARISON.  The pictogram's keywords in the gloss language, where that list is installed, with the
+        meanings as the pack shows them; for a gloss language that is not English, English's keywords with the
+        dictionary's English lines the meanings come from too.  The best of the units wins, a meaning written alike
+        before a longer one or a synonym."""
+        G, L = self.G.code, self.L.code
+        written = [t for t in trs if t.n or t is lead]
+        kw_g = self._pict_words(G)
+        # (an English word glossed in a language whose list is not here: English's keywords with its own dictionary's
+        # lines, the only meanings in English it has; wordjobs fetches the learned language's list and English's)
+        kw_en = self._pict_words("en") if G != "en" and (L != "en" or not kw_g) else {}
+
+        # A PAIR WITHOUT ENGLISH (fa-it, built through English's tables: the meanings brief's "bridged" lines) has no
+        # line of its own dictionary: each meaning's English is the table's English headword and the sense it stands
+        # under (word_heads, word_origin), its entry that headword's, its part of speech that entry's
+        bridged = getattr(self, "word_from", "") == "bridged"
+        b_heads, b_origin = getattr(self, "word_heads", None) or {}, getattr(self, "word_origin", None) or {}
+        b_pos = getattr(self, "word_pos", None) or {}
+
+        def b_line(ds):
+            return " | ".join(x for x in (b_heads.get(ds), b_origin.get(ds)) if x)
+
+        def entry_of(t):
+            ds = t.dict_sense if t.dict_sense is not None else -1
+            if bridged:
+                return ("bridged", b_heads.get(ds), b_pos.get(ds)) if ds >= 0 and b_heads.get(ds) else None
+            pl = places.get(ds) if ds >= 0 else None
+            return pl[0] if pl else None
+
+        def line_of(t):
+            ds = t.dict_sense if t.dict_sense is not None else -1
+            if bridged:
+                return b_line(ds) if ds >= 0 else ""
+            pl = places.get(ds) if ds >= 0 else None
+            return pl[2] if pl else ""
+
+        gitems = _pict_items(gloss, G) if gloss else set()
+        own = [t for t in written if not unit_of.get(t.trans)]
+        g_entry, g_line = None, ""
+        for t in own:
+            if gitems and _pict_items(t.shown or t.trans, G) & gitems and entry_of(t) is not None:
+                g_entry, g_line = entry_of(t), line_of(t)
+                break
+        if g_entry is None and gitems:
+            first = re.split(r"[;,]", _PAREN_RE.sub(" ", gloss))[0]
+            if bridged:
+                for ln, text in senses or ():
+                    if _pict_items(first, G) & _pict_items(text, G) and b_heads.get(ln):
+                        g_entry, g_line = ("bridged", b_heads.get(ln), b_pos.get(ln)), b_line(ln)
+                        break
+            for _ln, (eid, _i, text) in sorted(places.items()):
+                if g_entry is not None:
+                    break
+                if _pict_items(first, G) & _pict_items(text, G):
+                    g_entry, g_line = eid, text
+                    break
+        units = []                  # (unit, entry, [taught translations], extra meanings, extra English lines)
+        # (a word whose every meaning is a unit of its own has no own unit: its gloss is its leading unit's)
+        if own or (gloss and not unit_of):
+            if not gloss:
+                head = lead if lead in own else own[0]
+                g_entry, g_line = entry_of(head), line_of(head)
+            taught = [t for t in own if (g_entry is not None and entry_of(t) == g_entry)
+                      or (gitems and _pict_items(t.shown or t.trans, G) & gitems)
+                      or (not gloss and t is (lead if lead in own else own[0]))]
+            units.append(("", g_entry, taught, [gloss] if gloss else [], [g_line] if g_line else []))
+        leads = []
+        for t in written:
+            u = unit_of.get(t.trans)
+            if u and u not in leads:
+                leads.append(u)
+        by = {t.trans: t for t in written}
+        for u in leads:
+            members = [t for t in written if unit_of.get(t.trans) == u]
+            head = by.get(u) or (members[0] if members else None)
+            units.append((u, entry_of(head) if head else None, members, [], []))
+        taught_keys = {t.trans for _u, _e, ts, _g, _l in units for t in ts}
+        others = [t for t in written if t.trans not in taught_keys]
+        ptypes = getattr(self, "pict_types", None) or {}
+        ents = getattr(self, "entries", None) or {}
+        out = {}
+        for pid in picts:
+            best = None
+            for order, (u, eid, ts, extra, lines) in enumerate(units):
+                pos = ((eid[2] or w.pos or "") if isinstance(eid, tuple)
+                       else ents[eid][1] if eid is not None and eid in ents else w.pos or "").lower()
+                if RULE_PICT_FUNCTION_WORDS and pos in _PICT_FUNCTION:
+                    continue
+                if RULE_PICT_OWN_POS and not _pict_types_fit(pos, ptypes.get(pid, set()), _PICT_TYPES.get(pos)):
+                    continue
+                for t in ts + [None]:
+                    shown = [t.shown or t.trans] if t is not None else extra
+                    eng = [line_of(t)] if t is not None and line_of(t) else lines
+                    a = self.pict_agree(kw_g.get(pid), shown, G)
+                    if kw_en and a == PICT_NONE:
+                        a = self.pict_agree(kw_en.get(pid), eng, "en")
+                    if a == PICT_NONE:
+                        continue
+                    meant = t.trans if t is not None else next(
+                        (x.trans for x in ts if _pict_items(x.shown or x.trans, G) & gitems), u)
+                    rank = (a, order)
+                    if best is None or rank < best[0]:
+                        best = (rank, meant, a)
+            if best is not None:
+                out[pid] = (best[1], best[2])
+                continue
+            for t in others:
+                if self.pict_agree(kw_g.get(pid), [t.shown or t.trans], G) == PICT_TAUGHT or (
+                        kw_en and line_of(t) and self.pict_agree(kw_en.get(pid), [line_of(t)], "en") == PICT_TAUGHT):
+                    out[pid] = (t.trans, PICT_OTHER)
+                    break
+            else:
+                out[pid] = ("", PICT_NONE)
+        return out
 
     def spelled_forms(self, w):
         """The word's other spellings its dictionary files as the word itself (lookup's `spelled`
@@ -7779,6 +8020,14 @@ class _Builder:
             self.has["pictograms_through_en"] = sum(
                 1 for k in self.pict_en_keys
                 if o.execute("SELECT 1 FROM pict WHERE key = ? LIMIT 1", (k,)).fetchone())
+        if RULE_PICT_BY_MEANING and self.has.get("pictograms"):
+            # what the pictures picture (RULE_PICT_BY_MEANING): pictograms by PICT_*, and the words with a picture
+            # of a meaning a card teaches
+            self.has["pictures_by_meaning"] = {
+                "pictograms": {str(a): n for a, n in o.execute("SELECT agree, COUNT(*) FROM pict GROUP BY agree")},
+                "words": o.execute("SELECT COUNT(DISTINCT key) FROM pict").fetchone()[0],
+                "words_taught": o.execute("SELECT COUNT(DISTINCT key) FROM pict WHERE agree = ?",
+                                          (PICT_TAUGHT,)).fetchone()[0]}
         if self.tables is not None:
             # C10: words given a gloss in the gloss language by the tables (en-it), and translations
             # the tables confirmed (it-en)

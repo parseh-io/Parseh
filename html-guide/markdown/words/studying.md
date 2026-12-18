@@ -105,7 +105,13 @@ has one from the same source, so you learn the word, not the sentence; a
 sentence from a [more trusted source](origin.md#the-five-sources-and-how-far-to-trust-each)
 always comes first. **The whole sentence**
 only ever uses a whole sentence translated directly, never one that went
-through a third language or a passage cut from a longer text. The picture
+through a third language or a passage cut from a longer text. A picture is
+always one of **the meaning the card teaches**: ARASAAC files a picture by
+its words, and a word of several meanings names the pictures of all of them,
+so a word whose pictures all show another of its meanings — *پیش* taught as
+"ago" has only two discs side by side, "next to" — is not asked by picture,
+and a picture of another meaning (*پر*'s feather, where the card teaches
+"full") is never shown on its card. The picture
 cards leave out the pictograms ARASAAC marks as violence or sex, or files
 under a category of them, and no meaning, option or answer is a word the
 dictionary marks as vulgar, offensive or a slur.
@@ -325,9 +331,8 @@ answers** off in the settings: every blank is then picked from a bank.
 **Hint** shows what helps without giving the word away: its **first
 letter**, the **word it matches** in the translation, and its
 **pictogram** where there is one. A word with two or more meanings in the
-pack has no hint picture: its pictograms are filed by the word, not by the
-meaning, and would as often show the other one. Its picture cards keep
-them. A typed blank has its own **Hint**
+pack has no hint picture: the sentence may carry another meaning than the
+picture shows. Its picture cards keep them. A typed blank has its own **Hint**
 beside it, which writes the first letter in the blank; then the page's
 **Hint** offers only the rest. A right answer after either hint is counted
 as **Hard**.
