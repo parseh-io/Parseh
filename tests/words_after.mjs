@@ -228,6 +228,13 @@ try {
   console.log('a pair with no translator here');
   {
     await fresh('fa-en');
+    // the new word is drawn (a0.8.5): the pack's other words (tests/words_fixture.py persian) already met, a review
+    // due far ahead, so the one new word is سگ, as when the commonest came first
+    await Deno.mkdir(`${TMP}/words/fa-en/schedule`, {recursive: true});
+    for (const k of ['میکنم', 'گربه', 'موش', 'نان'])
+      await Deno.writeTextFile(schedPath('fa-en', k), JSON.stringify({head: k, trans: '', level: 1, rank: 70, introduced: old,
+        state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
+        history: [{at: old, rating: 'good', result: 'right', before: 'review', form: 2, ref: '', trans: ''}]}));
     await api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'comprehension'}});
     const r = await drawn('fa-en', 'سگ', x => x.form === 5);
     const page = await study(desk, 'fa-en', 'fa-en');
