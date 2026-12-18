@@ -8260,6 +8260,7 @@ class _Builder:
         self.say("  the analyzer's roles, %d sentences" % len(srcs))
         places = {}                                  # key or spelling -> [(src_h, at, len, class)]
         filed = {}                                   # key -> [agree?]
+        filed_at = {}                                # (src_h, at) -> the class of the entry the pack filed it under
         own = {}
         for key, trans, src, at in o.execute("SELECT key, trans, src, at FROM sent WHERE trans != ''"):
             if (key, trans) in meaning_pos and len(classes.get(key, ())) > 1:
@@ -8276,6 +8277,7 @@ class _Builder:
             parse = wordgen.parse_of(res)
             h = wordgen.sentence_hash(src)
             for at, key, mpos in own.get(src, ()):
+                filed_at[(h, at)] = mpos
                 got = parse.get(at)
                 if got:
                     filed.setdefault(key, []).append(mpos in _UPOS_CLASS.get(got[0], ()))
@@ -8319,6 +8321,10 @@ class _Builder:
             trusted += 1
             for h, at, ln, upos in ps:
                 match = [c for c in sorted(cls) if c in _UPOS_CLASS.get(upos, ())]
+                if filed_at.get((h, at), match[0] if match else None) not in match:
+                    # the pack filed this sentence under another entry (UDPipe reads the door's در ADP in «او در را
+                    # بست»): the reading is not said where the filing says otherwise
+                    continue
                 if len(match) == 1:
                     rows.append((h, at, ln, who, match[0]))
         o.executemany("INSERT INTO role VALUES (?,?,?,?,?)", rows)

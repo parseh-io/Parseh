@@ -294,6 +294,23 @@ class Roles(Tree):
         self.assertTrue(mine, got)
         self.assertEqual({r[2] for r in mine}, {"noun", "prep"})
 
+    def test_a_filed_sentence_is_never_said_to_be_what_its_meaning_is_not(self):
+        # UDPipe reads در ADP in «او در را بست» "He closed the door" (20 of 20 such sentences of the owner's fa-en): a
+        # word whose reading is trusted elsewhere gets no row where the pack filed the sentence under another entry,
+        # or the cloud would call the door's در a preposition (D)
+        for name, v in (("ROLE_MIN", 2), ("ROLE_TRUST", 0.5)):
+            self.addCleanup(setattr, wordpack, name, getattr(wordpack, name))
+            setattr(wordpack, name, v)
+        c = self.build_with({"در": lambda prev: ("در", "NOUN" if prev == "" else "ADP"),
+                             "را": lambda _p: ("را", "PART")})
+        filed = {wordgen.sentence_hash(src): (at, trans) for src, trans, at in
+                 c.execute("SELECT src, trans, at FROM sent WHERE key = 'در' AND trans != ''")}
+        self.assertTrue([1 for _at, t in filed.values() if t == "door"], filed)
+        said = {(h, at): pos for h, at, key, pos in c.execute("SELECT src_h, at, key, pos FROM role WHERE key = 'در'")}
+        wrong = [(h, at, filed[h][1], pos) for (h, at), pos in said.items()
+                 if h in filed and filed[h][0] == at and (filed[h][1] == "door") != (pos == "noun")]
+        self.assertEqual(wrong, [])
+
     def test_without_the_analyzer_the_table_is_empty(self):
         c = self.build("fa", "en")
         self.assertEqual(list(c.execute("SELECT * FROM role")), [])
