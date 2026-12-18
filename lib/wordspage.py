@@ -1412,6 +1412,19 @@ def dictionary_view(code, gloss, key, card=None, c=None):
             "licence": getdict.LICENCE}
 
 
+def dict_says_all(v, meanings):
+    """Every meaning of the pack's short entry is a line the pack teaches of the dictionary's entry drawn first (the
+    one a cloud shows whole), and the pack has no meaning the dictionary lacks: the short entry would say it twice
+    (a0.8.5's look-and-use review).  False where there is nothing to compare."""
+    if not v or not v.get("entries") or v.get("notin") or not meanings:
+        return False
+    fold = lambda t: re.sub(r"\s+", " ", t or "").strip().casefold()
+    lines = v["entries"][0]["lines"]
+    said = {fold(x["shown"]) for x in lines if x["mark"] and x["shown"]} | \
+        {fold(x["t"]) for x in lines if x["mark"]}
+    return all(fold(m) in said for m in meanings)
+
+
 def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/studio"):
     """The block of `dictionary_view`, drawn the same wherever it stands (after the answer, a tapped word's cloud,
     the word's page): the short meaning stays where it is; this adds to it.  `page`: the word's page, whose taught
@@ -2550,10 +2563,14 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             if first is not None:
                 card = body.get("card") if isinstance(body.get("card"), dict) else {}
                 mine = wordstore._base(str(card.get("key") or "")) == first["key"]
-                dh = dictionary_html(dictionary_view(code, gloss, first["key"], str(card.get("trans") or "") if mine else None),
-                                     code, gloss, shown=1)
+                v = dictionary_view(code, gloss, first["key"], str(card.get("trans") or "") if mine else None)
+                dh = dictionary_html(v, code, gloss, shown=1)
                 if dh:
                     got["entries_html"] = dh
+                    # SAID ONCE (a0.8.5's look-and-use review): the pack's short entry is not drawn above a dictionary
+                    # entry that already says every meaning of it
+                    if dict_says_all(v, first.get("meanings")):
+                        got["entries_said"] = True
         return h.send_json(dict(got, ok=True))
     if what == "add":
         got = wordstore.add_word(code, gloss, str(body.get("text") or ""))

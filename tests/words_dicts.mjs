@@ -198,6 +198,13 @@ try {
     eq([l.state, l.entries_html], ['closed', undefined], 'the look door before the answer: closed, no entries');
     l = (await api('/words/api/look', {code: 'it', gloss: 'en', text: 'cane', key: 'cane', closed: '', card: {key: 'cane', trans: 'dog'}})).json;
     assert(/dog this card’s meaning/.test(textOf(l.entries_html || '')), 'after it: the entries, the card\'s line marked');
+    // SAID ONCE (a0.8.5's look-and-use review): "dog", cane's one meaning, is a line of the entry shown -- the
+    // dictionary's block alone; gatto's "cat" is not in the dictionary -- both stay
+    eq(l.entries_said, true, 'cane: every meaning of the pack\'s entry is in the dictionary\'s entry: said once');
+    {
+      const g = (await api('/words/api/look', {code: 'it', gloss: 'en', text: 'gatto', key: 'gatto', closed: '', card: {key: 'gatto', trans: 'cat'}})).json;
+      eq([!!g.entries_html, !!g.entries_said], [true, false], 'gatto: a meaning the dictionary lacks: both stay');
+    }
     l = (await api('/words/api/look', {code: 'it', gloss: 'en', text: 'cane', key: 'cane', closed: '', card: {key: 'gatto', trans: 'cat'}})).json;
     assert(/dog taught/.test(textOf(l.entries_html || '')), 'another card\'s word: "taught", nothing of the card');
     l = (await api('/words/api/look', {code: 'en', gloss: 'fa', text: 'dog', key: 'dog', closed: ''})).json;
@@ -284,6 +291,8 @@ try {
     eq(await page.locator('[data-wd-cloud] [data-wd-dl="this"] .wd-dl-t').textContent(), 'dog', `${where}: after it, the cloud holds the entries, "dog" marked`);
     eq(await page.locator('[data-wd-cloud] [data-wd-dicts-more] summary').textContent(), '4 more entries',
        `${where}: in the cloud the card's entry alone open, the other four one press away`);
+    eq(await page.locator('[data-wd-cloud] [data-wd-entry]').count(), 0,
+       `${where}: "dog" said once: the dictionary's block alone, no short entry above it saying "dog" again`);
     const cl = await page.locator('[data-wd-cloud]').boundingBox();
     const vh = isPhone ? 844 : 800;
     assert(cl.height <= vh * 0.75, `${where}: the cloud the size of a cloud (${Math.round(cl.height)} of ${vh} px)`);

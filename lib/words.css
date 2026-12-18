@@ -530,6 +530,7 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-more > summary{min-height:44px}
 .wd-dicts .wd-dict-src{font-size:12.5px;margin:6px 0 0}
 /* inside a tapped word's cloud: under the short entry, a rule apart */
 .wd-cloud .wd-dicts{border-top:1px solid var(--rule,#e3d9dd);padding-top:8px}
+.wd-cloud .wd-dicts:first-child{border-top:0;padding-top:0}
 .wd-cloud .wd-dicts-head{font-size:12px}
 /* one press away (Add a word's found words, the match's other rows): the block folded behind its own summary */
 .wd-dicts-fold{margin:6px 0;text-align:start}
