@@ -996,6 +996,56 @@ an editor*, *this is the only copy*…). With no partner the page's own box is
 unchanged. `lib/syncpage.js`: `ParsehSync.askDelete(thing)` → `'plain'` (no
 partner) | `'everywhere'` | `'here'` | `null`.
 
+**A thing that is not on this device** (a0.8.5). The box is asked for a thing
+a page still shows after sync took it away, or one kept on a partner only.
+`delete-choice` then also answers `gone` (`devicespage.gone_words`, from
+`syncexchange.gone(owner)`), and the box says which of two cases it is:
+
+- **deleted** (the whole thing's own row is a tombstone here: a partner's
+  deletion taken, or this device's): no red button, a notice in the box's own
+  style, *“hp1” was already deleted on bruno-kubuntu (yesterday 21:10).*, and
+  one button, **OK**, which presses the page's own delete door; the door
+  answers that it was already gone, and the page takes it away;
+- **elsewhere** (`elsewhere` rows: removed from this device, or never fetched):
+  *“hp1” is not on this computer. It is on bruno-kubuntu.*, with **Delete on
+  every device** and no *Remove from this device only*. The page presses its
+  own door, and the door, for a thing that is not here, calls
+  `devicespage.delete_gone` → `syncexchange.delete_elsewhere(owner)`: a
+  tombstone is written HERE for each of its units, its vector the partner's last
+  seen one (`elsewhere_vv`, kept at every pull and by `remove_here`) merged and
+  bumped once by this install, so the partner takes the deletion at its next
+  sync as any other (kept there for a day) and nothing comes back. A version
+  changed there since this device last pulled is not behind the tombstone: the
+  edit wins, as always. The pull no longer lists as *on <partner>* a unit whose
+  tombstone here is ahead of the partner's row.
+
+The doors that answer for a thing that is gone, in words and never a bare 404:
+a book's `__delete` (`{"ok": true, "gone": true, "said", "state", "everywhere"}`,
+the Books page written again), a video's `/youtube/api/delete` (the same, the
+video found by its id in the log, `devicespage.video_unit_known`), a deck's
+`DELETE /exercises/api/decks/<folder>/<slug>` (the same, `deckroutes._deck_gone`;
+one sync knows nothing of is still "deck not found"). The studio's document door
+answers 404 for a gone document, which its page takes as gone: the card goes and
+the toast says *“…” was already gone from this computer*. The app's select bar
+(`lib/appholds.js`, every shelf) asks `delete-choice` first: one thing not on
+this device gets the notice (**OK**, or **Delete on every device** for one kept
+on the computer only), never "to the bin", and the shelf then says the door's
+words. A Words set's door (`wordlist` `set-delete`) still refuses one ("there is
+no such set"): the Words lanes'.
+
+**What a deletion by sync leaves behind** (a0.8.5). The deletion takes the
+unit's own files; a book's build (`reader/`, its PDF, LaTeX's files) and a
+video's derived files (`waveform.json`, `parts/`, `build/`) are no unit's and
+stay in the folder for the day the kept copy lasts, so a thing put back finds
+them. When `synckeep.clean` lets that kept copy go, the folder goes with it
+(`synckeep._leftover`) -- unless the thing is back (`book.json` or `video.json`,
+or a row that is not a tombstone) or a note kept in it is still alive.
+
+The sentence under **Delete on every device** says what happens: *It goes to
+the trash here. On <partner> it is deleted at the next sync, and kept there for
+a day.* A deletion that arrives by sync is kept by `synckeep` for a day
+(Settings → Devices puts it back), never put in a trash.
+
 **Another version as an editor opens.** `other_versions(uid)` asks every
 reachable partner (not one that only calls) at once with `rules.when`, at most
 `OTHER_TIMEOUT` (2.5 s); one whose vector is ahead (`"newer"`) or diverged
@@ -1444,7 +1494,37 @@ A reader is put in place in one rename. A unit left out (`holding`) never has
 its build fetched; a book being built here at that moment is left for the next
 sync. A book whose build arrived has its library page written again
 (`syncbuilds.ON_ARRIVED`, serve.py); the phone's shelf (`/m/books/`) and the
-studio's library read the folders as they are. A build made here asks for a
+studio's library read the folders as they are.
+
+**The Books page never lists what is not on the shelf** (a0.8.5). The page is a
+file (`books/index.html`, so that it also opens from the disk), and sync changes
+the shelf from outside every door that writes it. Two mends for one cause:
+
+- **When `/books/` is asked** the server compares the shelf with the page
+  (`serve.books_page_fresh`): `make_index.shelf_stamp` (each book's folder, its
+  `book.json`'s and its reader's time and size; a few stats) against the stamp
+  the page was written with (`<meta name="parseh-shelf">`), and writes the page
+  only when they differ. This is the guarantee, for whatever changed the shelf:
+  sync, a folder put there by hand, a restore, a crash between a move and a
+  write. *write the list again* stays.
+- **After a sync that changed a book here** the page is written once
+  (`serve.books_page_soon`): `ON_TAKEN` and `ON_MOVED` for a `book:` unit,
+  `ON_REMOVED` (new: after `remove_here`) and `AFTER_PULL`, debounced, so a
+  sync taking ten books writes it once. A page that cannot be written says so in
+  the server's log; it never fails the sync.
+
+An open page learns it too: `/books/__glossing` answers the shelf's stamp, and
+the page, which asks it when it opens and when its tab is shown again, is drawn
+again when the stamp is not its own (once a stamp, never in a loop). Every
+other shelf a person can have open does the same when it is shown again (the
+tab, or the app brought back), from one door, `/api/shelf-stamp?kind=books |
+videos | decks` (`make_index.shelf_stamp`, and `make_index.dir_stamp` over the
+videos' and the decks' folders): the phone's `/m/books/`, `/m/videos/` and a
+channel's page, and the computer's `/youtube/` and a channel's page
+(lib/parseh.js `shelfWatch`, which reloads them), and the decks' page, on the
+computer and in the app (`decks.js`, which draws its list again); never while
+cards are being picked. `make_index.py` writes the shelf it is told (`PARSEH_BOOKS_DIR`, which
+the server passes), in one rename. A build made here asks for a
 sync with every partner (`syncexchange.request`), so a rebuild travels without
 waiting for an edit.
 

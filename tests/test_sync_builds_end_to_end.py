@@ -132,14 +132,16 @@ class BuildsEndToEnd(unittest.TestCase):
         st, page = get(self.B, "/%s/reader/index.html" % BOOK)
         self.assertEqual(st, 200)
         self.assertIn(b"built from: \\chapter{One}", page)
-        # the library page is written again on B (the harness notes it instead of writing the
-        # checkout's books/index.html), and the card it writes opens the reader that arrived
-        until("B's library rewritten", lambda: os.path.isfile(os.path.join(self.B.tree, "library-rewritten")))
-        import books
-        import make_index
-        card = make_index.card(books.Book(self.p(self.B, *BOOK.split("/"))))
-        self.assertIn("Three", card)
-        self.assertIn("reader/index.html", card)
+        # the library page is written again on B -- in B's own tree (a0.8.5: the harness turns make_index.py
+        # there, never to the checkout's books/index.html) -- and the card it writes opens the reader that arrived:
+        # the FILE B's server wrote, before anybody asked, then the page B serves
+        built = '<a class="book" href="english/three/reader/index.html"'
+        until("B's library rewritten with the built card",
+              lambda: built in (read(self.p(self.B, "books", "index.html")) or b"").decode("utf-8"))
+        st, shelf = get(self.B, "/books/")
+        self.assertEqual(st, 200)
+        self.assertIn(built, shelf.decode("utf-8"))
+        self.assertIn("Three", shelf.decode("utf-8"))
         self.assertFalse(rules(self.B, "out_of_date")["out_of_date"])
 
     def test_2_an_edit_on_A_marks_B_out_of_date_until_As_rebuild_arrives(self):

@@ -47,9 +47,9 @@ words, lists them; **New set…** makes one.
 - **Taking out, renaming, deleting.** **Remove** beside the set on the word's
   page; **More…** beside the set holds **Rename…** and **Delete…**. Deleting a
   set takes away the grouping only: every word stays as you learned it. With
-  another device, you choose to delete it on every device or on this device
-  only; a set already deleted on another device leaves the page with a line
-  that says so.
+  another device, you choose **Delete on every device** or **Remove from this
+  device only**, the same two as for a book or a video; a set already deleted
+  on another device leaves the page with a line that says so.
 
 ## The kinds of exercise
 

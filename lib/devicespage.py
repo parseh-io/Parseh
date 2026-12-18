@@ -31,6 +31,7 @@ import os
 import re
 import sys
 import threading
+import time
 
 LIB = os.path.dirname(os.path.realpath(__file__))
 if LIB not in sys.path:
@@ -109,10 +110,33 @@ def resolve(body):
                     return "video:%s/%s" % (folder, vid)
         except (OSError, TypeError):
             return None
-        return None
+        return video_unit_known(vid)
     m = re.search(r"/deck/([^/]+)/([^/]+)(?:/|$)", path)
     if m:
         return _known("deck:%s/%s" % m.groups())
+    return None
+
+
+def video_unit_known(vid):
+    """A video that is NOT on this shelf, by its id, from what sync knows of it (a0.8.5): its tombstone, or a
+    partner that holds it -> its unit, or None.  Its language folder is no longer here to say it."""
+    return unit_known("video", vid)
+
+
+def unit_known(kind, ident):
+    """A whole thing (a video, a studio document) that is NOT on this shelf, by the id its pages use, from what sync
+    knows of it (a0.8.5): its tombstone, or a partner that holds it -> its unit "<kind>:<folder>/<id>", or None."""
+    try:
+        import synclog
+        X = exchange()
+        if X is None or not any(not p.get("removed_you") for p in _partners()):
+            return None
+        for uid in [r["unit"] for r in synclog.rows(kind + ":")] + [e["unit"] for e in X.elsewhere()]:
+            k, _, rest = uid.partition(":")
+            if k == kind and rest.count("/") == 1 and rest.rsplit("/", 1)[1] == ident:
+                return uid
+    except Exception:                                   # noqa: BLE001
+        return None
     return None
 
 
@@ -493,7 +517,7 @@ def _doc_unit(doc_id):
                 return _known("doc:%s/%s" % (a, doc_id))
     except OSError:
         return None
-    return _known("doc:" + doc_id)
+    return unit_known("doc", doc_id) or _known("doc:" + doc_id)
 
 
 REFUSED_SAID = {"not-here": "it is not on this device", "only-copy": "this is the only copy, so removing it here "
@@ -505,16 +529,90 @@ def _why(got):
     return w[:1].upper() + w[1:] + ("" if w.endswith(".") else ".")
 
 
+def _day(at):
+    """A deletion's day, for its sentence: "on 3 December" (this year), "on 3 December 2025"."""
+    try:
+        t = time.localtime(float(at))
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    return "on %d %s%s" % (t.tm_mday, time.strftime("%B", t),
+                           "" if t.tm_year == time.localtime().tm_year else " %d" % t.tm_year)
+
+
+def gone_words(B, owner):
+    """A THING THAT IS NOT ON THIS DEVICE (a0.8.5), as the delete box and the thing's own delete door say it ->
+    {"state": "deleted" | "elsewhere" | "unknown", "said": a sentence, "partners": [names], "by", "at"}."""
+    got = {"state": "unknown"}
+    if B is not None and owner:
+        try:
+            got = B.gone(owner)
+        except Exception:                               # noqa: BLE001 -- said plainly, never a failure
+            got = {"state": "unknown"}
+    st = got.get("state")
+    if st == "deleted":
+        where = ("on " + got["by"]) if got.get("by") else "here"
+        day = _day(got.get("at"))
+        got["said"] = "It was already deleted %s%s." % (where, (", " + day) if day else "")
+    elif st == "elsewhere":
+        got["said"] = "It is not on this %s. It is on %s." % (_this(), " and ".join(got.get("partners") or [])
+                                                             or "another device")
+    else:
+        got["said"] = "It was already gone from this %s." % _this()
+    return got
+
+
+def _this():
+    try:
+        import syncid
+        return "device" if syncid.device().get("holds_little") else "computer"
+    except Exception:                                   # noqa: BLE001
+        return "computer"
+
+
+def delete_gone(owner):
+    """THE THING'S OWN DELETE DOOR, PRESSED FOR A THING THAT IS NOT HERE (a0.8.5): kept on a partner only, it is
+    deleted there through sync (syncexchange.delete_elsewhere); deleted already, or unknown, nothing is done.  ->
+    {"state", "said", "deleted_everywhere": bool}; never raises."""
+    try:
+        paired = any(not p.get("removed_you") for p in _partners())
+    except Exception:                                   # noqa: BLE001
+        paired = False
+    B = exchange() if paired else None                  # never a sync store opened where nothing is paired
+    got = gone_words(B, owner)
+    got["deleted_everywhere"] = False
+    if got.get("state") == "elsewhere" and B is not None:
+        try:
+            done = B.delete_elsewhere(owner)
+        except Exception as e:                          # noqa: BLE001
+            done = {"ok": False, "why": str(e)}
+        if done.get("ok"):
+            names = " and ".join(done.get("partners") or got.get("partners") or []) or "the other devices"
+            got.update(deleted_everywhere=True,
+                       said="Deleted on every device: on %s at the next sync, kept there for a day." % names)
+        else:
+            got["said"] += " It could not be deleted there: %s." % str(done.get("why") or "no reason given").rstrip(".")
+    return got
+
+
 def delete_choice(body):
     """THE DELETE BOX (a0.8.0, the owner's decision 2): what it offers.  With no partner the box stays as it was
     -> {"partners": []}.  With one -> {"owner", "partners": [names], "here": {"ok"} | {"ok": False, "why"}}: "Remove
-    from this device only" is offered, or said in words why not (syncexchange.can_remove)."""
+    from this device only" is offered, or said in words why not (syncexchange.can_remove).  A thing that is not on
+    this device (a0.8.5) also says which case it is: "gone": {"state": "deleted" | "elsewhere" | "unknown", "said",
+    "partners", "by", "at"} -- the box then says so rather than offer what cannot be done."""
     names = [p.get("name") or p.get("id", "")[:8] for p in _partners() if not p.get("removed_you")]
     if not names:
         return {"partners": []}
     owner = _owner(body)
     B = exchange()
     out = {"owner": owner, "partners": names}
+    if owner and B is not None:
+        try:
+            own = synclog_get(owner)
+            if (own is None or own.get("deleted")) and not _here_now(owner):
+                out["gone"] = {k: v for k, v in gone_words(B, owner).items() if k != "ids"}
+        except Exception:                               # noqa: BLE001 -- the box as before
+            pass
     # a0.8.1 (decision 13): ON A DEVICE the box is a deletion only.  Taking a thing off this device is "Leave on
     # <computer>" in its *Where it is* sheet, never one choice inside the deletion's box
     try:
@@ -541,6 +639,21 @@ def delete_choice(body):
         got = B.can_remove(owner)
     out["here"] = {"ok": True} if got.get("ok") else {"ok": False, "why": _why(got), "reason": got.get("reason")}
     return out
+
+
+def synclog_get(uid):
+    import synclog
+    return synclog.get(uid)
+
+
+def _here_now(owner):
+    """Is the thing on the shelf this moment (made a moment ago, before any scan)?"""
+    import syncunits
+    try:
+        u = syncunits.locate(owner)
+        return u.key is None and bool(syncunits.files_of(u))
+    except Exception:                                   # noqa: BLE001
+        return False
 
 
 def _partner(body):

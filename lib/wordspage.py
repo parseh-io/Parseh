@@ -612,6 +612,7 @@ def state(code, gloss, now=None, where=None):
     # English, on a device, and before the sentences are here (the note under "Get the sentences" says it then)
     out["bridge_plan"] = bridge_plan(code, gloss) if cs.get("installed") and not out["device"] else None
     out["corpus_note"] = "" if cs.get("installed") or out["device"] else _corpus_note(code, gloss)
+    out["sentmodel"] = None if out["device"] else sentmodel_view(code, gloss)
     # the paired computers that offer this pair's pack: on a device, and (a0.8.2) on a computer, which may take one
     # instead of building its own
     out.update(pack_offers(code, gloss))
@@ -792,6 +793,20 @@ def level_sources(code, gloss, has_pack):
     return out
 
 
+def sentmodel_view(code, gloss):
+    """THE SENTENCE MODEL ON THE PAIR'S PAGE (a0.8.5, the brief's E), a computer's only -> {"installed", "knows": both
+    languages known to it, "unknown": the names of those it does not know, "page": its Settings door}.  Cheap:
+    sentmodel.status reads files, starts nothing."""
+    try:
+        import sentmodel
+        st = sentmodel.status()
+        unknown = [languages.get_or_default(c).name for c in (code, gloss) if not sentmodel.knows(c)]
+    except Exception:                                   # noqa: BLE001 -- said as not installed
+        st, unknown = {"installed": False}, []
+    return {"installed": bool(st.get("installed")), "knows": not unknown, "unknown": unknown,
+            "page": "/settings/sentence-model/"}
+
+
 def _public_settings(cfg):
     return {k: cfg[k] for k in wordstore.DEFAULTS}
 
@@ -911,8 +926,12 @@ def _build_work(t, code, gloss, resumed=False):
     wordmachine.keep_old(code, gloss)
     # `missing` only when a piece is missing: wordpack.build reads none and {} alike, and a builder without the
     # keyword (one stood in by a test) is called as before
-    path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel,
-                          **({"missing": bridge["missing"]} if bridge["missing"] else {}))
+    # THE SENTENCE MODEL (a0.8.5): used where it is installed and knows both languages, unless the pair's tick is off;
+    # the keyword only when it is off, so that a builder stood in by a test is called as before
+    kw = {"missing": bridge["missing"]} if bridge["missing"] else {}
+    if not wordstore.settings(code, gloss).get("sentence_model", True):
+        kw["sentence_model"] = False
+    path = wordpack.build(code, gloss, say=say, progress=progress, cancel=cancel, **kw)
     # the pieces wordpack does not name itself (the gloss language's dictionary) get their line in meta `bridge`
     wordbridge.record(path, code, gloss, bridge["missing"])
     # MADE WHEN THE PACK IS ASSEMBLED (the owner, 2026-12-12): its machine readings next, as a task of their own --
@@ -2048,7 +2067,9 @@ def word_page(code, gloss, key, studio_base="/studio"):
                         % (esc(s["ref"]), esc(unit))))
     topics = w.get("topics") or []
     if topics:
-        parts.append('<h2 class="wd-h2">Topics</h2><p>%s</p>' % ", ".join(esc(topic_name(t)) for t in topics))
+        said = w.get("topic_titles") or {}
+        parts.append('<h2 class="wd-h2">Topics</h2><p>%s</p>' % ", ".join(
+            '<bdi>%s</bdi>' % esc(said.get(t) or topic_name(t)) for t in topics))
     if units:
         # FORGET THIS WORD AT THE FOOT, ALONE (a0.8.5, the UI review E1): not between the schedule and the choices
         parts.append('<p class="wd-line wd-foot-danger"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'

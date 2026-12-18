@@ -200,7 +200,7 @@ try {
   await page.locator('[data-wl-set-more-sheet] [data-wl-set-delete]').tap();
   await page.waitForSelector('[data-wl-set-delete-sheet] [data-wl-where=here]');
   const here = page.locator('[data-wl-set-delete-sheet] [data-wl-where=here]');
-  check(!(await here.isDisabled()), '"Delete on this device only" is offered: ' +
+  check(!(await here.isDisabled()), '"Remove from this device only" is offered (the shelves\' wording): ' +
     (await page.textContent('[data-wl-set-delete-sheet]')).replace(/\s+/g, ' ').slice(0, 220));
   await here.tap();
   await page.waitForSelector('.wl-sets-none');

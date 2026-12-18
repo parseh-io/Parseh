@@ -149,7 +149,7 @@ def api(h, method, what, q, body, pair_of):
             return h.send_json(out)
         if what == "set-plan":
             if _gone_set(code, gloss, q.get("id")):
-                return h.send_json(GONE)
+                return h.send_json(gone_answer(code, gloss, q.get("id"), delete=False))
             plan = wordstore.delete_set_plan(code, gloss, str(q.get("id") or ""))
             out = {k: plan[k] for k in ("id", "name", "words", "typed")}
             out["choice"] = choice(plan["uids"])
@@ -198,7 +198,7 @@ def api(h, method, what, q, body, pair_of):
                                 ok=True))
     if what == "set-delete":
         if _gone_set(code, gloss, body.get("id")):
-            return h.send_json(GONE)
+            return h.send_json(gone_answer(code, gloss, body.get("id"), delete=True))
         plan = wordstore.delete_set_plan(code, gloss, str(body.get("id") or ""))
         quiet = _quiet(str(body.get("where") or "everywhere"), plan["uids"])
         got = wordstore.delete_set(code, gloss, plan["id"], quiet=quiet)
@@ -223,10 +223,30 @@ def api(h, method, what, q, body, pair_of):
     return h.send_json(dict(got, ok=True))
 
 
-# A SET ALREADY GONE (a0.8.5): deleted on another device, and a sync took it away while a page still showed it.  The
-# books' and the videos' doors answer such a delete {ok, gone, said} (the shelf lane's devicespage.delete_gone); this
-# door answers the same shape, so the page lets the set go and says so as news, not as an error.
-GONE = {"ok": True, "gone": True, "said": "This set was already deleted, here or on another device."}
+# A SET ALREADY GONE (a0.8.5): deleted on another device, and a sync took it away while a page still showed it, or
+# kept on another device only.  The books', the videos' and the decks' doors answer such a delete through the shelf
+# lane's devicespage.delete_gone, and this door does too (the integration, X3), so the three say it in one wording:
+# {ok, gone, said, state, everywhere}.  The plan asks devicespage.gone_words without deleting; a set kept on another
+# device only is "elsewhere", and the page then offers Delete on every device.  Sync knowing nothing of it (nothing
+# paired, or a set never synced) is a set deleted here.
+GONE = {"ok": True, "gone": True, "said": "It was already deleted here.", "state": "deleted", "everywhere": False}
+
+
+def gone_answer(code, gloss, sid, delete):
+    owner = "wordset:%s/%s" % (wordstore.pair_name(code, gloss), str(sid or ""))
+    try:
+        import devicespage
+        if delete:
+            got = devicespage.delete_gone(owner)
+        else:
+            paired = any(not p.get("removed_you") for p in devicespage._partners())
+            got = devicespage.gone_words(devicespage.exchange() if paired else None, owner)
+    except Exception:                                   # noqa: BLE001 -- said plainly, never a failure
+        got = {"state": "unknown"}
+    if got.get("state") not in ("deleted", "elsewhere"):
+        return dict(GONE)
+    return {"ok": True, "gone": True, "said": got.get("said") or GONE["said"], "state": got["state"],
+            "everywhere": bool(got.get("deleted_everywhere"))}
 
 
 def _gone_set(code, gloss, sid):

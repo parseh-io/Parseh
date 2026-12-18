@@ -164,7 +164,9 @@ def _behind(code, gloss, meta, pack_time):
             choice = None
         moved = wordpack.shelf_moved(meta, wordpack.shelf_fingerprint(code, gloss), choice)
         if moved:
-            return "your books and videos changed after the pack was built (%s)" % ", ".join(moved[:5]) + (
+            # each title isolated (U+2068 .. U+2069): Persian titles in a list do not turn its commas around
+            return "your books and videos changed after the pack was built (%s)" % ", ".join(
+                "\u2068%s\u2069" % t for t in moved[:5]) + (
                 " and %d more" % (len(moved) - 5) if len(moved) > 5 else "")
     return ""
 
@@ -218,6 +220,11 @@ def pack_state(code, gloss):
         return out
     out.update(built=meta.get("built", ""), fetched_from=meta.get("fetched_from", ""),
                fetched_from_id=meta.get("fetched_from_id", ""), fetched_at=meta.get("fetched_at", ""))
+    # WHETHER THE SENTENCE MODEL BUILT IT (a0.8.5, meta `model`; absent before a0.8.5): {"used": bool}
+    try:
+        out["model"] = {"used": bool((json.loads(meta.get("model") or "{}") or {}).get("used"))}
+    except (ValueError, AttributeError):
+        out["model"] = {"used": False}
     with contextlib.suppress(sqlite3.Error):
         c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
         try:

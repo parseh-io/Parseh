@@ -33,7 +33,8 @@ import time
 
 LIB = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, LIB)
-from books import all_books, ROOT, BOOKS_DIR                  # noqa: E402
+import books as booklib                                       # noqa: E402
+from books import all_books, book_dirs, ROOT, BOOKS_DIR       # noqa: E402
 import scratch                                                # noqa: E402
 import languages                                              # noqa: E402
 import making                                                 # noqa: E402  a book an agent is still making says so on its card
@@ -743,6 +744,16 @@ GLOSSING_JS = """<script>
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j || !j.ok) return;
+        // THE SHELF CHANGED SINCE THIS PAGE WAS WRITTEN (a0.8.5): a book sync took away or brought while the tab
+        // was open.  The page is drawn again (the server writes it first); once for one stamp, so that a page the
+        // server could not write is never reloaded in a loop
+        var mine = document.querySelector('meta[name="parseh-shelf"]');
+        mine = mine && mine.getAttribute('content');
+        if (j.shelf && mine && j.shelf !== mine) {
+          var key = 'parseh-shelf-redrawn', done = null;
+          try { done = sessionStorage.getItem(key); sessionStorage.setItem(key, j.shelf); } catch (x) {}
+          if (done !== j.shelf) { location.reload(); return; }
+        }
         Array.prototype.forEach.call(document.querySelectorAll('[data-glossed][data-book]'), function (tag) {
           var c = j.books[tag.getAttribute('data-book')];
           tag.hidden = !c || !c[1];
@@ -781,15 +792,107 @@ def groups(bs):
     return "\n".join(out), counts
 
 
+# WHICH SHELF THE PAGE IS OF (a0.8.5).  The server's own (books.BOOKS_DIR, read when the page is written, so a
+# harness that points the server at a tree of its own gets that tree's page written there), or PARSEH_BOOKS_DIR
+# in the environment: a test harness sets it, so that this file run as a tool by anything the server starts writes
+# the shelf it serves and never the checkout's books/index.html.
+_BOOKS_DIR_AT_IMPORT = BOOKS_DIR
+_ALL_BOOKS = all_books                              # a harness may put its own in (tests/mobile_harness.py)
+
+
+def shelf_dir():
+    """The books/ folder whose page this writes."""
+    if os.environ.get("PARSEH_BOOKS_DIR"):
+        return os.environ["PARSEH_BOOKS_DIR"]
+    if BOOKS_DIR != _BOOKS_DIR_AT_IMPORT:           # a harness that set this module's own
+        return BOOKS_DIR
+    return booklib.BOOKS_DIR
+
+
+# THE SHELF'S STAMP (a0.8.5): what the page lists, in a few bytes, so that the server can tell a page that no longer
+# says what is on the shelf -- a book that sync took away, or brought, or a folder put there by hand -- without
+# writing the page at every request.  Each book's folder, its book.json's time and size, and whether its reader is
+# there and when it was written (a card says "not built yet" without one, and its counts come from it).  The page
+# carries the stamp it was written with (<meta name="parseh-shelf">); the server compares the two when /books/ is
+# asked, and an open page compares them when it asks /books/__glossing.
+SHELF_META = re.compile(r'<meta name="parseh-shelf" content="([0-9a-f]*)"')
+
+
+def shelf_stamp(root=None):
+    root = root or shelf_dir()
+    h = hashlib.sha1()
+    for d in book_dirs(root):
+        rel = os.path.relpath(d, root).replace(os.sep, "/")
+        for name in ("book.json", os.path.join("reader", "index.html")):
+            try:
+                st = os.stat(os.path.join(d, name))
+                h.update(("%s\0%s\0%d\0%d\n" % (rel, name, st.st_mtime_ns, st.st_size)).encode("utf-8"))
+            except OSError:
+                h.update(("%s\0%s\0-\n" % (rel, name)).encode("utf-8"))
+    return h.hexdigest()[:20]
+
+
+def dir_stamp(root, marker):
+    """THE STAMP OF ANOTHER SHELF (a0.8.5): the videos' (marker video.json) or the decks' (deck.json), two folders
+    deep as theirs are -> a short hash of each <language>/<thing> holding the marker, with its time and size.  An
+    open page of that shelf asks it (serve.py /__shelf-stamp) when shown again, and draws itself again when it
+    moved.  Folders whose name starts with a dot (.trash) are not things."""
+    h = hashlib.sha1()
+    try:
+        langs = sorted(n for n in os.listdir(root) if not n.startswith("."))
+    except OSError:
+        langs = []
+    for L in langs:
+        try:
+            names = sorted(n for n in os.listdir(os.path.join(root, L)) if not n.startswith("."))
+        except OSError:
+            continue
+        for n in names:
+            try:
+                st = os.stat(os.path.join(root, L, n, marker))
+            except OSError:
+                continue
+            h.update(("%s/%s\0%d\0%d\n" % (L, n, st.st_mtime_ns, st.st_size)).encode("utf-8"))
+    return h.hexdigest()[:20]
+
+
+def page_stamp(path=None):
+    """The stamp the page on disk was written with -> str, or None (no page, or one written before a0.8.5)."""
+    path = path or os.path.join(shelf_dir(), "index.html")
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(4096).decode("utf-8", "replace")
+    except OSError:
+        return None
+    m = SHELF_META.search(head)
+    return m.group(1) if m else None
+
+
 def main():
-    bs = all_books()
+    shelf = shelf_dir()
+    was = booklib.BOOKS_DIR
+    booklib.BOOKS_DIR = shelf                       # what each book's address is relative to
+    try:
+        _write(shelf)
+    finally:
+        booklib.BOOKS_DIR = was
+
+
+def _write(shelf):
+    # the stamp first: a book that comes while the list is read makes the next look write it again, never less
+    stamp = shelf_stamp(shelf)
+    bs = all_books(shelf) if all_books is _ALL_BOOKS else all_books()
     for b in bs:
         b.check_placement()
     # the readers and this page link lib/langs.css by a relative path, so the
     # generated tokens have to exist ON DISK beside parseh.css (the server
     # also answers /lib/langs.css itself, for the pages it assembles)
     languages.write_css()
-    lib_rel = os.path.relpath(LIB, BOOKS_DIR).replace(os.sep, "/")
+    # beside the server's lib/ as the page is served (/books/ -> ../lib/): a shelf in a tree of its own (a test
+    # harness's) whose lib/ is not beside it still links ../lib, which is what the server answers
+    lib_rel = os.path.relpath(LIB, shelf).replace(os.sep, "/")
+    if lib_rel.startswith("../../"):
+        lib_rel = "../lib"
     cards, counts = groups(bs)
     # The chip row filters the cards and the headings; the "Add a book" card
     # carries no data-lang and must stay whatever is picked, so the selector
@@ -799,6 +902,7 @@ def main():
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="parseh-shelf" content="%(stamp)s">
 <title>Books &mdash; %(app)s</title>
 <script>if (location.protocol !== 'file:' && navigator.onLine) document.documentElement.classList.add('awaiting-glosses')</script>
 <link rel="stylesheet" href="%(lib)s/parseh.css">
@@ -842,9 +946,22 @@ def main():
        "find": shelffind.bar("books") if bs else "", "find_assets": shelffind.assets(lib_rel),
        "take": (bundle_panel("book", "/books/__upload")
                 + shelf_panel("book", "/books/__backup", "/books/__restore")),
-       "making": MAKING_JS + GLOSSING_JS, "relist": RELIST_JS}
-    out = os.path.join(BOOKS_DIR, "index.html")
-    open(out, "w", encoding="utf-8").write(page)
+       "making": MAKING_JS + GLOSSING_JS, "relist": RELIST_JS, "stamp": stamp}
+    out = os.path.join(shelf, "index.html")
+    # whole or not at all: the server may be sending the page while it is written again (a dot file, which no
+    # walker takes for a book)
+    fd, tmp = tempfile.mkstemp(prefix=".index-", suffix=".html", dir=shelf)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(page)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, out)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     print("books/index.html  %d book%s: %s"
           % (len(bs), "" if len(bs) == 1 else "s",
              ", ".join("%s [%s]" % (b.rel_from_books(), b.language) for b in bs)))

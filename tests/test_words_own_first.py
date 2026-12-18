@@ -107,6 +107,9 @@ class Behind(Shelf):
         st = wordjobs.pack_state("it", "en")
         self.assertEqual(st["state"], "behind", st)
         self.assertIn("Un libro nuovo", st["why"])
+        # each title isolated (U+2068 .. U+2069): a Persian title's commas and brackets do not turn the list around
+        # on the pair's page (a0.8.5's look-and-use review)
+        self.assertIn("(\u2068Un libro nuovo\u2069)", st["why"])
 
     def test_the_choice_changed_alone_is_not_the_shelf_moving(self):
         # a0.8.3: the pair's page says "The pack does not follow this choice yet"; the shelf itself did not move
@@ -133,6 +136,20 @@ class Behind(Shelf):
 def sent(ref, source, words=8, group=1, trans="dog"):
     return {"ref": ref, "source": source, "words": words, "trans": trans, "others": "[]",
             "origin": json.dumps({"group": group}), "whole": 1, "src": ref, "dst": ref}
+
+
+class WordPageTopics(Shelf):
+    def test_a_book_topic_on_the_word_page_is_its_title(self):
+        # a0.8.5's look-and-use review: the word's page said "book:tanti-cani", the pair's topics "Tanti cani"
+        import wordspage
+        self.shelf()
+        self.build().close()
+        w = wordstore.word_page("it", "en", "cane")
+        self.assertTrue(any(t.startswith("book:") for t in w["topics"]), w["topics"])
+        html = wordspage.word_page("it", "en", "cane")
+        topics = html.split('<h2 class="wd-h2">Topics</h2>', 1)[1].split("</p>", 1)[0]
+        self.assertIn(DOG_BOOK[1], topics)
+        self.assertNotIn("book:", topics)
 
 
 class Pick(unittest.TestCase):

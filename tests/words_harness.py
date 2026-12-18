@@ -145,7 +145,7 @@ def serve_it(tmp, port):
     import words_fixture
 
     # the builder's stand-in: four steps a second apart, then the fixture's Japanese pack
-    def build_pack(code, gloss, say=print, progress=None, cancel=None, missing=None):
+    def build_pack(code, gloss, say=print, progress=None, cancel=None, missing=None, sentence_model=None):
         for k in range(4):
             if cancel and cancel():
                 raise RuntimeError("cancelled")

@@ -481,7 +481,28 @@ def api_deck_update(h, folder, slug):
     h.send_json({"ok": True, "deck": deck})
 
 
+def _deck_gone(folder, slug):
+    """A DECK THAT IS NOT HERE, ASKED TO BE DELETED (a0.8.5): a card still drawn for a deck sync deleted, or one
+    kept on a partner only.  What sync knows of it (lib/devicespage.py delete_gone: deleted there, or deleted
+    everywhere now) -> {"ok", "gone", "said", "state", "everywhere"}; None when sync knows nothing of it (the
+    door's 404 stands)."""
+    try:
+        import devicespage
+        got = devicespage.delete_gone("deck:%s/%s" % (folder, slug))
+    except Exception:                                   # noqa: BLE001 -- the 404 stands
+        return None
+    if got.get("state") not in ("deleted", "elsewhere"):
+        return None
+    return {"ok": True, "gone": True, "said": got.get("said") or "", "state": got.get("state"),
+            "everywhere": bool(got.get("deleted_everywhere"))}
+
+
 def api_deck_delete(h, folder, slug):
+    d = decks.deck_dir(folder, slug)                    # NotFound for what is not a folder and a slug
+    if not (d / "deck.json").is_file():
+        gone = _deck_gone(folder, slug)
+        if gone:
+            return h.send_json(gone)
     _here(folder, slug)
     # Record the owners before the directory goes away; their pictures keep
     # the normal grace period rather than becoming permanent cache debris.

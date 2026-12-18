@@ -134,7 +134,7 @@ html[data-mode=mobile] .wd-lang{flex-wrap:wrap;column-gap:0}
 .wd-sheet-acts:empty{display:none}
 .wd-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:95;max-width:90%;
   background:var(--ink,#241e21);color:var(--bg,#f3eff1);padding:8px 14px;border-radius:8px;font-size:14px}
-.wd-toast.wd-bad{background:var(--danger,#a32a3c);color:#fff}
+.wd-toast.wd-bad{background:var(--danger,#a32a3c);color:var(--danger-fg,#fff)}
 /* the study page is the studio's (app.css, sheet.css), whose colours have other names: the sheet and its line take
    them, so that in a dark theme the sheet is dark too (parseh.css's --card is not on this page) */
 body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);

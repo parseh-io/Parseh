@@ -94,7 +94,10 @@ DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200
             # study uses (wordpack.shelf_choice; docs/words.md "Which books and videos a pack uses")
             "shelf_build": wordpack.SHELF_ALL, "shelf_study": wordpack.SHELF_ALL,
             # a0.8.5: Cram…'s last choice, the sheet's pre-selected one: the words met (True) or every word (False)
-            "cram_met": True}
+            "cram_met": True,
+            # a0.8.5 (the sentence-model brief, E): the pair page's tick "Build with the sentence model", on by
+            # default; read at the build only where the model is installed (wordspage._build_work)
+            "sentence_model": True}
 # THE SCALE A STORED "lowest source" IS ON: 6 since sentences with no translation came in as source 5
 # (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
 # on the older scale of five, where a stored 5 meant "everything": it is read as 6.
@@ -103,7 +106,7 @@ SOURCE_SCALE = 6
 # Spoken" switch, kept per pair (pair.json travels with sync)
 _CHOICES = {"direction": ("production", "comprehension"), "reading": ("cards", "always", "off"),
             "cards": ("typed", "flip"), "practice": ("door", "recall"), "line_sound": ("written", "spoken")}
-_BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met")
+_BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met", "sentence_model")
 
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
 TOPIC_MIN = 20                 # words with sentences for a topic to be offered
@@ -2958,6 +2961,14 @@ def bring_back(code, gloss, copy_id, now=None):
 
 # ---------------------------------------------------------------- a word's page
 
+def _shelf_titles(c):
+    """The pack's titles of its books and videos (meta "shelf": {"book:<slug>": title}), {} for a pack before them."""
+    try:
+        return json.loads((c.execute("SELECT value FROM meta WHERE key='shelf'").fetchone() or ["{}"])[0]) or {}
+    except (sqlite3.Error, ValueError):
+        return {}
+
+
 def word_page(code, gloss, key):
     """A word's page: {"state", "key", "head", "pos", "rank", "level", "gloss",
     "senses": [{"trans", "shown", "n", "split", "unit"}],
@@ -3007,6 +3018,8 @@ def word_page(code, gloss, key):
                "topics": sorted(t for t in wordgen._topics(c, word)
                                 if not (t.startswith(("book:", "video:")) and t.partition(":")[2] in off)),
                "pictograms": [p for p, _n in wordgen._pictures(c, word)],
+               # a book's or a video's topic by its title, as the pair's topics show it (a0.8.5's look-and-use review)
+               "topic_titles": _shelf_titles(c),
                # a0.8.5 (the meanings brief G): the dictionary's entries the pack keeps, and where each meaning
                # comes from ({"entries": [], "meanings": []} for a pack built before)
                "dictionary": wordgen.entries(c, word)}

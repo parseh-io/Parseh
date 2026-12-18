@@ -180,8 +180,9 @@ With a paired device, deleting a book, a video, a document, a note or a deck
 asks how, each choice explained under its button (the box starts on
 **Cancel**, so Enter alone deletes nothing):
 
-- **Delete on every device.** It goes here, and from every paired device at
-  its next sync, with no question there. Each keeps it for a day.
+- **Delete on every device.** It goes to the trash here; on every paired
+  device it is deleted at the next sync, with no question there, and kept
+  there for a day (**Settings → Devices** can put it back).
 - **Remove from this device only** (on a computer; a device in the app has
   [Leave on <computer>](#choosing) instead). It goes from this computer and stays on
   the others; this computer stops taking it, and lists it as **on
@@ -189,6 +190,24 @@ asks how, each choice explained under its button (the box starts on
   yet, the box says why under the button — *Not possible here: sync has not
   finished with it yet: sync first, then try again.*, or *… this is the only
   copy: removing it here would delete it.*
+
+**A thing that is no longer here.** A page left open may still show a book,
+a video, a document or a deck that sync has taken away since. Its delete then
+says so instead of offering what cannot be done:
+
+- **Already deleted.** *“hp1” was already deleted on bruno-kubuntu
+  (yesterday 21:10).*, with one button, **OK**: the card goes. Nothing else
+  happens anywhere.
+- **On another device only** (removed from this computer, or never fetched).
+  *“hp1” is not on this computer. It is on bruno-kubuntu.*, with **Delete on
+  every device**, which deletes it there at its next sync (kept there for a
+  day), and no **Remove from this device only**.
+
+The Books page itself never keeps a card for a book that has gone: it is
+written again after a sync that changed a book, and checked whenever it is
+opened; a page already open is drawn again when you come back to its tab. So
+are the pages of videos and of exercise decks, on a computer and on another
+device.
 
 A deck is one thing: deleted, it goes whole, its exercises and their
 scheduling with it.
