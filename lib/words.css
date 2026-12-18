@@ -325,6 +325,16 @@ body[data-page=words-study] .ex-option[role=group]:hover,body[data-page=words-st
 .wd-cloud-alone .wd-cloud-word{font-size:1.05em}
 .wd-cloud-label{color:var(--graytx,#666);font-size:.9em;margin:0 0 2px}
 .wd-cloud-alone .wd-cloud-entry+.wd-cloud-entry{margin-top:2px}
+/* a0.8.5, the function-words brief D: the meaning the word has in this sentence, marked; the others under a quiet
+   heading; what it is here; a word of no translation of its own */
+.wd-cloud-here{font-weight:600;list-style:none;margin-inline-start:-1.4em;padding-inline-start:.4em;
+  border-inline-start:3px solid var(--accent,#a0185a)}
+.wd-cloud-tag{display:inline-block;font-size:.78em;font-weight:600;padding:0 .4em;border-radius:4px;margin-inline-end:.2em;
+  color:var(--accent,#a0185a);background:color-mix(in srgb,var(--accent,#a0185a) 12%,transparent)}
+.wd-cloud-elsewhere{font-size:.92em}
+.wd-cloud-elsewhere .wd-cloud-means{margin-top:0}
+.wd-cloud-role,.wd-cloud-one{font-size:.88em;margin:0 0 4px}
+.wd-cloud-noown{border-inline-start:3px solid var(--rulec,#ccc);padding-inline-start:.5em}
 .wd-copyrow{display:flex;flex-wrap:wrap;gap:8px;margin:.4em 0}
 html[data-mode=mobile] .wd-copyrow .btn,html[data-app] .wd-copyrow .btn{min-height:48px}
 html[data-mode=mobile] .wd-cloud [data-wd-cloud-add]{min-height:44px}

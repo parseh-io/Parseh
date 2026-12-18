@@ -613,6 +613,7 @@ def state(code, gloss, now=None, where=None):
     out["bridge_plan"] = bridge_plan(code, gloss) if cs.get("installed") and not out["device"] else None
     out["corpus_note"] = "" if cs.get("installed") or out["device"] else _corpus_note(code, gloss)
     out["sentmodel"] = None if out["device"] else sentmodel_view(code, gloss)
+    out["analysis"] = None if out["device"] else analysis_view(code)
     # the paired computers that offer this pair's pack: on a device, and (a0.8.2) on a computer, which may take one
     # instead of building its own
     out.update(pack_offers(code, gloss))
@@ -805,6 +806,22 @@ def sentmodel_view(code, gloss):
         st, unknown = {"installed": False}, []
     return {"installed": bool(st.get("installed")), "knows": not unknown, "unknown": unknown,
             "page": "/settings/sentence-model/"}
+
+
+def analysis_view(code):
+    """THE WORD ANALYZER ON THE PAIR'S PAGE (a0.8.5, the function-words brief), a computer's only -> {"offered": an
+    analyzer exists for the language (Settings → Linguistic analysis), "have": it is installed here, "page"}.  Reads
+    files, starts nothing."""
+    try:
+        import getanalysis
+        import analysispins as pins
+        offered = code in pins.UDPIPE_MODELS or code in ("ar", "tr")
+        have = bool(getanalysis.installed()) and (getanalysis.model_here(code) if code in pins.UDPIPE_MODELS
+                                                  else getanalysis.package_here({"ar": "farahidi", "tr": "starlang"}
+                                                                                .get(code, "")))
+    except Exception:                                   # noqa: BLE001 -- said as not offered
+        offered, have = False, False
+    return {"offered": bool(offered), "have": bool(have), "page": "/settings/analysis/"}
 
 
 def _public_settings(cfg):
@@ -1588,6 +1605,7 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
     c = wordstore._open_pack(code, gloss)
     dictionary = False
     entries, alone, also = [], [], []
+    no_own = None
     try:
         if c is not None and key:
             pack_entry(c, key, entries)
@@ -1636,6 +1654,16 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
                     if h:
                         e["translit"] = e["translit"] or h.get("translit") or ""
                         e["pos"] = e["pos"] or h.get("pos") or ""
+        # WHAT THE PACK FILED HERE (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md C and D): the pack's sentence
+        # row whose form covers the tapped word.  A piece written apart («می دانم», «گربه ای») is filed whole under its
+        # word: a tap on either piece opens that word first, both pieces lit, the word alone under it
+        here = _filed_here(c, sentence, at) if (c is not None and sentence and at is not None) else None
+        if here and not entries and here["key"] not in keys and _apart(here) \
+                and wordstore._pack_key(c, text, code) != here["key"]:
+            if asks_closed(here["key"], ()):
+                return {"state": "closed", "word": text, "entries": [], "alone": [], "also": [],
+                        "dictionary": dictionary}
+            pack_entry(c, here["key"], entries, set())
         # ELSE THE DICTIONARY, BY THE NEIGHBOURS (part E): the entries of several words standing here
         if not entries and dictionary and sentence and at is not None:
             try:
@@ -1669,14 +1697,91 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
         if also:
             heads = {x["entry"]["head"] for x in also}
             alone = [x for x in alone if x["head"] not in heads]
+        if c is not None and sentence and at is not None:
+            _say_here(c, code, text, sentence, at, here, entries + alone)
+            no_own = _no_translation(c, code, text)
     finally:
         if c is not None:
             c.close()
     if not entries:
         entries, alone = alone, []
     state = "ok" if entries else "none"
-    return {"state": state, "word": text, "entries": entries[:LOOK_ENTRIES], "alone": alone[:LOOK_ENTRIES],
-            "also": also[:LOOK_ENTRIES], "dictionary": dictionary}
+    out = {"state": state, "word": text, "entries": entries[:LOOK_ENTRIES], "alone": alone[:LOOK_ENTRIES],
+           "also": also[:LOOK_ENTRIES], "dictionary": dictionary}
+    if no_own:
+        out["no_own"] = no_own
+    return out
+
+
+def _filed_here(c, sentence, at):
+    """The pack's row of `sentence` whose form covers the place `at` (the longest: a piece written apart is filed
+    whole, «می دانم» under دانستن) -> {"key", "trans", "at", "len", "form"}, or None where the pack keeps no such
+    sentence.  (A scan of `sent` by its text: about 10 ms on a full fa-en pack.)"""
+    try:
+        rows = c.execute("SELECT key, trans, at, len, form FROM sent WHERE src = ?", (sentence,)).fetchall()
+    except sqlite3.Error:
+        return None
+    best = None
+    for k, trans, a, n, form in rows:
+        if a <= at < a + max(1, n) and (best is None or n > best["len"]):
+            best = {"key": k, "trans": trans or "", "at": a, "len": n, "form": form or ""}
+    return best
+
+
+def _apart(here):
+    """A ONE-WORD word the sentence writes in pieces (a prefix or an ending apart: «می دانم» دانستن), not a compound
+    of several words (تماس گرفتن), whose tap has its own rules (the compound-gloss brief)."""
+    return len(here["form"].split()) > 1 and " " not in here["key"].strip()
+
+
+def _say_here(c, code, text, sentence, at, here, entries):
+    """D: the meaning the word has in THIS sentence (the pack filed the sentence under it), first among the entry's
+    meanings, as `here`; what the analyzer read the word as here, where the pack keeps that (`role`, a0.8.5: kept only
+    where its reading agreed with the pack's filing), in the dictionary's own words, as `role`.  Neither is said
+    without the pack's word for it: no claim from a guess.  A piece written apart (C): its word's entry says the
+    pieces are one form (`one_form`) and lights them (`pieces`), whichever piece was tapped."""
+    if here and _apart(here):
+        for e in entries:
+            if e.get("from") == "pack" and e.get("key") == here["key"] and not e.get("pieces"):
+                e["pieces"] = [[here["at"], here["len"]]]
+                e["one_form"] = here["form"]
+    if here and here["trans"]:
+        for e in entries:
+            if e.get("from") != "pack" or e.get("key") != here["key"]:
+                continue
+            shown = next((t["shown"] for t in wordgen._trans(c, here["key"])
+                          if t["trans"] == here["trans"] and wordgen.trans_ok(t)), None)
+            if shown:
+                e["here"] = shown
+                e["meanings"] = [shown] + [m for m in e["meanings"] if m != shown]
+            break
+    try:
+        rows = c.execute("SELECT at, len, key, pos FROM role WHERE src_h = ?",
+                         (wordgen.sentence_hash(sentence),)).fetchall()
+    except sqlite3.Error:
+        return
+    import wordsound                                           # noqa: E402
+    for a, n, k, pos in rows:
+        if a <= at < a + max(1, n):
+            for e in entries:
+                if e.get("from") == "pack" and e.get("key") == k and wordsound.pos_said(pos):
+                    e["role"] = wordsound.pos_said(pos)
+            break
+
+
+def _no_translation(c, code, text):
+    """D: a word the pack does not teach whose sentences give it no translation of its own (را, the object's mark):
+    the `role` row the build kept for its spelling, where the analyzer read it as its one dictionary class ->
+    {"word", "pos": in the dictionary's own words}, else None."""
+    import lookup                                              # noqa: E402
+    import wordsound                                           # noqa: E402
+    L = languages.get_or_default(code)
+    f = lookup._fold(lookup._bare(text, L), L)
+    try:
+        r = c.execute("SELECT pos FROM role WHERE src_h = 0 AND at = -1 AND key = ?", (f,)).fetchone()
+    except sqlite3.Error:
+        return None
+    return {"word": text, "pos": wordsound.pos_said(r[0])} if r and wordsound.pos_said(r[0]) else None
 
 
 def lookup_available(code):

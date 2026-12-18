@@ -318,6 +318,88 @@ class Roles(Tree):
         self.assertNotIn("roles", json.loads(dict(c.execute("SELECT * FROM meta").fetchall())["has"]))
 
 
+class Tap(Tree):
+    """D and C's tap: the cloud opens the meaning the word has in THIS sentence, the others under it; what the analyzer
+    read it as, where the pack keeps that; را's "no translation of its own"; a piece written apart opens its word."""
+
+    def setUp(self):
+        super().setUp()
+        self.corpus("fa", "en", DAR + VA_SENTS + FA + RA + [
+            ("من خوب می دانم که او اینجاست.", "I know well that he is here."),
+            ("او می داند که من اینجا هستم.", "He knows that I am here.")])
+        self.dictionary("fa", DICT + [(90, "را", "particle", "marks the definite direct object", [])])
+
+    def look(self, src, word, nth=0, **kw):
+        at = -1
+        for _ in range(nth + 1):
+            at = src.index(word, at + 1)
+        import wordspage
+        return wordspage.look_word("fa", "en", word, sentence=src, at=at, **kw)
+
+    def filed(self, c, key, trans):
+        rows = list(c.execute("SELECT src, at FROM sent WHERE key = ? AND trans = ?", (key, trans)))
+        self.assertTrue(rows, (key, trans))
+        return rows[0]
+
+    def test_the_meaning_here_comes_first_the_others_under_it(self):
+        c = self.build("fa", "en")
+        import wordspage
+        # the pack files a sentence of در under "in" and keeps "door" for two others: "in" here, first
+        src, at = self.filed(c, "در", "in")
+        e = wordspage.look_word("fa", "en", "در", sentence=src, at=at)["entries"][0]
+        self.assertEqual((e["key"], e.get("here"), e["meanings"][0]), ("در", "in", "in"), e)
+        # the meaning here is first even where it is not the commonest: the door's sentence, filed under door
+        w = sqlite3.connect(wordpack.path_for("fa", "en"))
+        w.execute("UPDATE sent SET trans = 'door' WHERE src = ? AND key = 'در'", (src,))
+        w.commit()
+        w.close()
+        e = wordspage.look_word("fa", "en", "در", sentence=src, at=at)["entries"][0]
+        self.assertEqual((e.get("here"), e["meanings"][:2]), ("door", ["door", "in"]), e)
+        # a sentence the pack does not keep, and no sentence: the commonest first, nothing said to be "here"
+        for kw in ({"sentence": "در را باز کن.", "at": 0}, {}):
+            e = wordspage.look_word("fa", "en", "در", **kw)["entries"][0]
+            self.assertNotIn("here", e)
+            self.assertEqual(e["meanings"][0], "in", e)
+
+    def test_a_piece_written_apart_opens_its_word(self):
+        self.build("fa", "en")
+        src = "من خوب می دانم که او اینجاست."
+        for word in ("می", "دانم"):
+            got = self.look(src, word)
+            e = got["entries"][0]
+            self.assertEqual(e.get("key"), "دانستن", (word, got))
+            self.assertEqual(e.get("one_form"), "می دانم", got)
+            self.assertEqual(e.get("pieces"), [[src.index("می"), len("می دانم")]], got)
+        # before the answer of the verb's own card, the piece is the word asked: nothing shown
+        self.assertEqual(self.look(src, "می", closed="دانستن")["state"], "closed")
+
+    def test_the_analyzer_s_role_and_ra_s_no_translation(self):
+        for name, v in (("ROLE_MIN", 2), ("ROLE_TRUST", 0.5)):
+            self.addCleanup(setattr, wordpack, name, getattr(wordpack, name))
+            setattr(wordpack, name, v)
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+
+        def put_back():
+            with analyzer._LOCK:
+                analyzer._BACKENDS.clear()
+                analyzer._BACKENDS.update(was[0])
+                analyzer._defaults_loaded = was[1]
+            analyzer.clear_cache()
+        self.addCleanup(put_back)
+        analyzer.reset([FakeAnalyzer(("fa",), {"در": lambda prev: ("در", "NOUN" if prev == "" else "ADP"),
+                                               "را": lambda _p: ("را", "PART")})])
+        c = self.build("fa", "en")
+        src, at = self.filed(c, "در", "in")
+        import wordspage
+        got = wordspage.look_word("fa", "en", "در", sentence=src, at=at)
+        self.assertEqual(got["entries"][0].get("role"), "a preposition", got)
+        src = "من کتاب را خواندم."
+        got = self.look(src, "را")
+        self.assertEqual(got.get("no_own"), {"word": "را", "pos": "a particle"}, got)
+        # without a sentence, nothing is said of the word here
+        self.assertNotIn("role", wordspage.look_word("fa", "en", "در")["entries"][0])
+
+
 RA = [("من کتاب را خواندم.", "I read the book."), ("او نان را خورد.", "He ate the bread."),
       ("ما در را بستیم.", "We closed the door."), ("شما کتاب را آوردید.", "You brought the book.")]
 

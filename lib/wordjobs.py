@@ -225,6 +225,12 @@ def pack_state(code, gloss):
         out["model"] = {"used": bool((json.loads(meta.get("model") or "{}") or {}).get("used"))}
     except (ValueError, AttributeError):
         out["model"] = {"used": False}
+    # WHETHER THE WORD ANALYZER BUILT IT (a0.8.5, the function-words brief: meta `has` holds "roles" where the build
+    # read its sentences with the analyzer, the count of the readings kept): {"used": bool}
+    try:
+        out["analyzer"] = {"used": "roles" in (json.loads(meta.get("has") or "{}") or {})}
+    except (ValueError, TypeError):
+        out["analyzer"] = {"used": False}
     with contextlib.suppress(sqlite3.Error):
         c = sqlite3.connect("file:%s?mode=ro" % path, uri=True)
         try:
