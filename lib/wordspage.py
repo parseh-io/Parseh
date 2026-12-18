@@ -1048,7 +1048,9 @@ def notes_html(code, footnotes, studio_base="/studio"):
 # tests/test_words_cgloss.py fails on a key that is in neither list.
 PAGE_FIELDS = ("form", "graded", "hint", "accept", "near", "judge_lang", "origin", "sentence", "trans", "word",
                "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view",
-               "recall", "match", "footnotes_before", "self_rate", "compounds")
+               "recall", "match", "footnotes_before", "self_rate", "compounds",
+               # a0.8.5, the transliteration brief: the line word by word (words.js drawLines)
+               "line")
 KEPT_BACK = {
     "unit": "the answer's own `unit` (wordstore.next's) is passed: the same key",
     "after": "passed as `after`, with the line under the exercise drawn (notes_html) and `picture` always named",

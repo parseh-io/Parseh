@@ -544,3 +544,29 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
    is its first entry, the rest one press away (wordspage: shown=1) */
 .wd-dicts .wd-nowrap{white-space:nowrap}
 .wd-dicts-page{margin-bottom:22px}
+
+/* a0.8.5 (the transliteration brief, B): THE LINE WORD BY WORD (words.js drawLines).  A word with other readings or
+   said otherwise carries a light mark -- a dotted line under it, never a colour -- and opens a small sheet over it;
+   the sheet stays inside the screen (320 px too) and takes the sheet's own colours in every theme */
+.wd-lw-more{cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:.22em;
+  border-radius:3px}
+.wd-lw-more:focus-visible{outline:2px solid var(--accent,#b5305f);outline-offset:2px}
+.wd-lw-more[aria-expanded=true]{background:color-mix(in srgb,var(--accent,#b5305f) 12%,transparent)}
+.wd-line-pop{position:absolute;z-index:60;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100vw - 16px));
+  padding:10px 12px;border:1px solid var(--line,#d8cfd3);border-radius:8px;background:var(--paper,#fff);
+  color:var(--ink,#241e21);box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:.92rem;line-height:1.4;
+  overflow-wrap:anywhere}
+.wd-line-pop p{margin:0 0 4px}
+.wd-line-pop .wd-lp-word{font-weight:600}
+.wd-line-pop .wd-lp-how,.wd-line-pop .wd-lp-h{color:var(--graytx,#6b5f65)}
+.wd-line-pop .wd-lp-alts{margin:2px 0 0;padding-inline-start:18px}
+/* the "Written | Spoken" switch, beside Hide transliterations */
+.wd-sound-switch{display:inline-flex;gap:0;margin-inline-start:6px;vertical-align:middle}
+.wd-sound-switch button{font:inherit;font-size:.85rem;padding:2px 10px;border:1px solid var(--line,#d8cfd3);
+  background:transparent;color:inherit;cursor:pointer}
+.wd-sound-switch button:first-child{border-radius:6px 0 0 6px}
+.wd-sound-switch button:last-child{border-radius:0 6px 6px 0;border-inline-start:0}
+.wd-sound-switch button[aria-pressed=true]{background:var(--accent,#b5305f);border-color:var(--accent,#b5305f);color:#fff}
+html[data-mode=mobile] body[data-page=words-study] .wd-sound-switch button,
+html[data-app] body[data-page=words-study] .wd-sound-switch button{min-height:44px;min-width:44px;padding-inline:12px}
+body.ex-hide-transliteration .wd-sound-switch{display:none}

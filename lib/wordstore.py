@@ -85,7 +85,7 @@ WORDS_DIR = os.path.join(ROOT, "words")
 
 DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200,
             "build_sentence": False, "full_sentence": True, "typed": True, "pictures": True,
-            "lowest_source": 6, "reading": "cards", "cards": "typed",
+            "lowest_source": 6, "reading": "cards", "cards": "typed", "line_sound": "written",
             # a0.8.1, lane D: the types of exercise unticked on the pair's page (workstream 6; wordgen.TYPES)
             "types_off": [],
             # a0.8.1, lane D: how the pair is practised (workstream 7): the door's own way, or recall
@@ -99,8 +99,10 @@ DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200
 # (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
 # on the older scale of five, where a stored 5 meant "everything": it is read as 6.
 SOURCE_SCALE = 6
+# a0.8.5 (the transliteration brief, C): the transliteration line as written or as spoken, the card's "Written |
+# Spoken" switch, kept per pair (pair.json travels with sync)
 _CHOICES = {"direction": ("production", "comprehension"), "reading": ("cards", "always", "off"),
-            "cards": ("typed", "flip"), "practice": ("door", "recall")}
+            "cards": ("typed", "flip"), "practice": ("door", "recall"), "line_sound": ("written", "spoken")}
 _BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met")
 
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")

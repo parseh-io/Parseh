@@ -2461,14 +2461,17 @@ def studied_entries(pack, key, unit_trans=""):
     return set(own[:1])
 
 
-def line_view(said):
+def line_view(said, cfg=None):
     """What the page draws of a line word by word (sentence_reading's), or None where nothing differs from the plain
-    line (no word has another sound, nothing is said otherwise)."""
+    line (no word has another sound, nothing is said otherwise); `sound`, the pair's choice of the line written or
+    spoken (the card's switch, wordstore `line_sound`)."""
     out = {}
     for k in ("reading", "translit"):
         ws = said.get(k + "_words")
         if ws and (said.get(k + "_spoken") or any(w.get("alts") for w in ws)):
             out[k] = {"words": ws, "spoken": said.get(k + "_spoken") or ""}
+    if out:
+        out["sound"] = (cfg or {}).get("line_sound") or "written"
     return out or None
 
 
@@ -3251,8 +3254,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 whole = whole_said["translit"]
                 if whole and whole != said["translit"]:
                     ex["after"]["translit"] = whole
-                    ex["after"]["line"] = line_view(whole_said)
-            ex["line"] = line_view(said)
+                    ex["after"]["line"] = line_view(whole_said, cfg)
+            ex["line"] = line_view(said, cfg)
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
         # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined
