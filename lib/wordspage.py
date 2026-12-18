@@ -2086,10 +2086,11 @@ def sentences_in_order(code, gloss, key, sents):
     return sorted(sents, key=lambda x: place.get(x.get("ref"), len(place)))
 
 
-def word_page(code, gloss, key, studio_base="/studio"):
+def word_page(code, gloss, key, studio_base="/studio", now=None):
     """A word's page, written here: its senses, its schedule, its sentences and where each came from."""
     L, G = languages.get(code), languages.get(gloss)
-    w = wordstore.word_page(code, gloss, key)
+    # `now`: the request's time (the handler passes it), for Study again's `again_moot`; None reads no clock
+    w = wordstore.word_page(code, gloss, key, now=now)
     if w.get("state") == "unknown":
         raise PageError("the door does not know that word", 404)
     tl = 'lang="%s" dir="%s"' % (esc(L.code), esc(L.dir))
@@ -2523,7 +2524,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
         key = wordstore.key_of(wm.group(1) + ".json")
         if key is None:
             raise PageError("no such word", 404)
-        return h.send_html(word_page(code, gloss, key, studio_base))
+        return h.send_html(word_page(code, gloss, key, studio_base, now=wordstore._clock()))
     raise PageError("no such page", 404)
 
 
