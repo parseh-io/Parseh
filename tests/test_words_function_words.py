@@ -143,6 +143,21 @@ class Builder(Tree):
                   (4, "door")]
         self.assertEqual(b.closed_lines(senses), frozenset({0, 1, 2}))
 
+    def test_a_conjunction_with_a_preposition_s_page_is_still_taught(self):
+        # English "or": a conjunction, and an old preposition ("ere"); its sentences say "o", which its conjunction's
+        # line names: a word to learn, not grammar (the owner's rule of 2026-12-03 is for articles and prepositions)
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.line_pos = {0: "conj", 1: "prep"}
+        b.G = type("G", (), {"code": "it"})()
+        b.dict = type("D", (), {"execute": lambda self, q, a: iter([("conj",), ("prep",)])})()
+        b.social = lambda w: False
+        b.lines_named = lambda senses: {"o": {0}}
+        b.gx = index(["Vieni o resti?", "Il cane e il gatto."])
+        w = type("W", (), {"entries": [1, 2], "rank": 77, "key": "or"})()
+        t = ws.Translation("o", 0)
+        t.n, t.small, t.shown = 15, True, "o"
+        self.assertFalse(b.grammatical(w, [t], [(0, "o, oppure"), (1, "prima")], ["Vieni o resti?"]))
+
     def test_a_content_word_never_earns_a_small_word(self):
         self.corpus("fa", "en", DAR + VA_SENTS + FA)
         self.dictionary("fa", DICT)

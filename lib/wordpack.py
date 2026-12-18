@@ -5535,6 +5535,10 @@ class _Builder:
             if not lines:
                 continue
             content = any(_content_line(self.line_pos.get(n, "")) for n in lines)
+            if getattr(t, "small", False) and not any(self.line_pos.get(n, "") in _GRAMMAR_POS for n in lines):
+                # A FUNCTION WORD'S OWN SMALL WORD (the function-words brief A) from a conjunction's, pronoun's or
+                # determiner's line is a word to learn: English "or" (o) has a page as a preposition too ("ere")
+                return False
             if (t.shown or t.trans).lower() in glue and not content:
                 grammar_named = True
                 continue
