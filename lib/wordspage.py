@@ -2067,7 +2067,9 @@ def word_page(code, gloss, key, studio_base="/studio"):
                         % (esc(s["ref"]), esc(unit))))
     topics = w.get("topics") or []
     if topics:
-        parts.append('<h2 class="wd-h2">Topics</h2><p>%s</p>' % ", ".join(esc(topic_name(t)) for t in topics))
+        said = w.get("topic_titles") or {}
+        parts.append('<h2 class="wd-h2">Topics</h2><p>%s</p>' % ", ".join(
+            '<bdi>%s</bdi>' % esc(said.get(t) or topic_name(t)) for t in topics))
     if units:
         # FORGET THIS WORD AT THE FOOT, ALONE (a0.8.5, the UI review E1): not between the schedule and the choices
         parts.append('<p class="wd-line wd-foot-danger"><button type="button" class="wd-btn wl-danger" data-wl-forget="%s">'

@@ -138,6 +138,20 @@ def sent(ref, source, words=8, group=1, trans="dog"):
             "origin": json.dumps({"group": group}), "whole": 1, "src": ref, "dst": ref}
 
 
+class WordPageTopics(Shelf):
+    def test_a_book_topic_on_the_word_page_is_its_title(self):
+        # a0.8.5's look-and-use review: the word's page said "book:tanti-cani", the pair's topics "Tanti cani"
+        import wordspage
+        self.shelf()
+        self.build().close()
+        w = wordstore.word_page("it", "en", "cane")
+        self.assertTrue(any(t.startswith("book:") for t in w["topics"]), w["topics"])
+        html = wordspage.word_page("it", "en", "cane")
+        topics = html.split('<h2 class="wd-h2">Topics</h2>', 1)[1].split("</p>", 1)[0]
+        self.assertIn(DOG_BOOK[1], topics)
+        self.assertNotIn("book:", topics)
+
+
 class Pick(unittest.TestCase):
     CANDS = [sent("chunk:b:1", 3)] + [sent("tatoeba:%d" % i, 1) for i in range(5)]
 

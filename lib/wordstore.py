@@ -2961,6 +2961,14 @@ def bring_back(code, gloss, copy_id, now=None):
 
 # ---------------------------------------------------------------- a word's page
 
+def _shelf_titles(c):
+    """The pack's titles of its books and videos (meta "shelf": {"book:<slug>": title}), {} for a pack before them."""
+    try:
+        return json.loads((c.execute("SELECT value FROM meta WHERE key='shelf'").fetchone() or ["{}"])[0]) or {}
+    except (sqlite3.Error, ValueError):
+        return {}
+
+
 def word_page(code, gloss, key):
     """A word's page: {"state", "key", "head", "pos", "rank", "level", "gloss",
     "senses": [{"trans", "shown", "n", "split", "unit"}],
@@ -3010,6 +3018,8 @@ def word_page(code, gloss, key):
                "topics": sorted(t for t in wordgen._topics(c, word)
                                 if not (t.startswith(("book:", "video:")) and t.partition(":")[2] in off)),
                "pictograms": [p for p, _n in wordgen._pictures(c, word)],
+               # a book's or a video's topic by its title, as the pair's topics show it (a0.8.5's look-and-use review)
+               "topic_titles": _shelf_titles(c),
                # a0.8.5 (the meanings brief G): the dictionary's entries the pack keeps, and where each meaning
                # comes from ({"entries": [], "meanings": []} for a pack built before)
                "dictionary": wordgen.entries(c, word)}
