@@ -95,6 +95,14 @@ try {
     const sw = page.locator('#study-stage .wd-sound-switch button').first();
     const h = (await sw.boundingBox() || {}).height || 0;
     check(h >= 44, `the switch a finger's size on a phone (${h} px)`);
+    // nothing of the head out of the card, nothing squeezed: the switch and Hide transliterations whole on a 320 px screen
+    const card = await page.locator('#study-stage .exercise').first().boundingBox();
+    for (const sel of ['.wd-sound-switch', '.ex-translit-switch']) {
+      const b = await page.locator('#study-stage ' + sel).first().boundingBox();
+      check(b && card && b.x >= card.x && b.x + b.width <= card.x + card.width + 0.5, `${sel} inside the card`);
+    }
+    const hideH = ((await page.locator('#study-stage .ex-translit-switch').boundingBox()) || {}).height || 0;
+    check(hideH <= 72, `Hide transliterations on at most two lines (${hideH} px)`);
     await ctx.close();
   });
 
@@ -117,6 +125,24 @@ try {
     check((await words(page)).includes('kenārat'), 'Written: kenārat again');
     await until(async () => ((await pairJson()).settings || {}).line_sound === 'written', 5000, 'written stored');
     check(true, 'and Written kept in the pair');
+    await ctx.close();
+  });
+
+  await part('c2) the sheet in the dark theme', async () => {
+    const ctx = await ctxOf(browser, B, 'desk', true);
+    const page = await study(ctx, 'fa dark');
+    await page.locator(`${LINE} .wd-lw-more`).hover();
+    await page.locator('.wd-line-pop').waitFor({timeout: 5000});
+    // the contrast of the sheet's text on its own background, by the WCAG formula: 4.5 at least
+    const ratio = await page.locator('.wd-line-pop').evaluate(e => {
+      const rgb = c => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = c => { const [r, g, b] = rgb(c).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+                         return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const a = lum(getComputedStyle(e).backgroundColor), b = lum(getComputedStyle(e).color);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    check(ratio >= 4.5, `the sheet readable in the dark (contrast ${ratio.toFixed(1)})`);
+    await shot(page, 'translit-dark-sheet');
     await ctx.close();
   });
 
