@@ -1108,7 +1108,8 @@ class NoAnalyzer(Tree):
 
     def same_with_and_without(self, code, rules, keys, backend=None, other=()):
         """Build the pack with no analyzer, then with one made available for `code`: every table equal but
-        `reading` (and the tables named in `other`) -> (its rows without, its rows with)."""
+        `reading`, `choice` (a0.8.5: the transliteration line's choices by the sentence, the analyzer's work, empty
+        without it) and the tables named in `other` -> (`reading`'s rows without, its rows with)."""
         self.analyzer_put_back_after()
         analyzer.reset(())
         with patch.object(wordpack, "EXPLAIN_RANK", 0):
@@ -1123,8 +1124,9 @@ class NoAnalyzer(Tree):
         self.assertTrue(without["sent"])
         self.assertEqual(sorted(without), sorted(with_one))
         for t in sorted(without):
-            if t != "reading" and t not in other:
+            if t not in ("reading", "choice") and t not in other:
                 self.assertEqual(without[t], with_one[t], "table %s differs" % t)
+        self.assertEqual(without["choice"], [])
         self.assertNotIn("analysis", json.loads(dict(without["meta"])["has"]))
         self.tables_with = with_one
         self.tables_without = without
@@ -1261,7 +1263,12 @@ class NoAnalyzer(Tree):
         # owner's answers of 2026-12-11 let it in: the readings of the line's unread words (wordpack's `readings`,
         # which asks only a language whose analyzer reads the line, and lib/wordsound.py's reading of an answer)
         # (a0.8.4: and the Persian ezafe's parse, wordpack's `ezafes`, which imports it only where it may be there)
-        allowed = {"wordpack": {"readings", "ezafes"}, "wordsound": {"taken", "analyzer_readings"}}
+        # (a0.8.5: and the transliteration line's choices by the sentence, wordpack's `choices`, the same way)
+        # and wordgen's `line_parse`, the line of a sentence the pack did not parse, made on a computer whose analyzer
+        # is loaded already or installed (its folder not empty): never during a build, as the run above shows
+        allowed = {"wordpack": {"readings", "ezafes", "choices"},
+                   "wordsound": {"taken", "analyzer_readings", "analyzer_choices"},
+                   "wordgen": {"line_parse"}}
         for mod in ("wordpack", "wordsense", "wordalign", "wordgen", "corpus", "wordsound"):
             with open(os.path.join(ROOT, "lib", mod + ".py"), encoding="utf-8") as fh:
                 tree = ast.parse(fh.read())

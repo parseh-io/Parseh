@@ -46,6 +46,10 @@ def meta_of(c):
     return dict(c.execute("SELECT key, value FROM meta"))
 
 
+# a table a0.8.5 adds that is empty in a pack built without an analyzer: the transliteration line's choices by the
+# sentence (TODOs/PROMPT-a0.8.5-words-transliteration.md A, wordpack `choices`)
+SINCE_A084 = ("choice",)
+
 class FaIt(Tree):
     """fa-it built with a made-up model: every pair scores 0.85 but those named."""
 
@@ -377,7 +381,9 @@ wordpack.build(sys.argv[2], sys.argv[3], say=lambda *a: None, **kw)
         self.outside_material(old)
         self.outside_material(new)
         a, b = self.dump(self.build(old, "it", "en")), self.dump(self.build(new, "it", "en"))
-        self.assertEqual(sorted(a), sorted(b))
+        self.assertEqual(sorted(a), sorted(set(b) - set(SINCE_A084)))
+        for name in SINCE_A084:
+            self.assertFalse(b.get(name), name)
         for name in a:
             self.assertEqual(a[name], b[name], name)
         self.assertGreater(len(a["sent"]), 20)
@@ -387,7 +393,9 @@ wordpack.build(sys.argv[2], sys.argv[3], say=lambda *a: None, **kw)
         self.material(old)
         self.material(new)
         a, b = self.dump(self.build(old, "fa", "it")), self.dump(self.build(new, "fa", "it"))
-        self.assertEqual(sorted(a), sorted(b))
+        self.assertEqual(sorted(a), sorted(set(b) - set(SINCE_A084)))
+        for name in SINCE_A084:
+            self.assertFalse(b.get(name), name)
         for name in a:
             self.assertEqual(a[name], b[name], name)
         self.assertGreater(len(a["sent"]), 20)

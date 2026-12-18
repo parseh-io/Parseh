@@ -509,7 +509,23 @@ let desk = await ctxOf(false, false);
   await shot(pair, 'a-pair');
   await pair.close();
 }
+// THE NEW WORD IS DRAWN (a0.8.5: seeded by the day and the pair's answers): another word of the topic, written as a
+// review due far ahead with k answers behind it, moves the pair's seed until the server's own `next` names forno
+async function steerTo(unit) {
+  const old = '2026-01-10T09:00:00+00:00';
+  const later = k => ({head: 'riva', trans: '', level: 1, rank: 40, introduced: old,
+    state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
+    history: Array.from({length: k + 1}, () => ({at: old, rating: 'good', result: 'right', before: 'review', form: 2, ref: '', trans: ''}))});
+  await Deno.mkdir(`${TMP}/words/it-en/schedule`, {recursive: true});
+  for (let k = 0; k < 60; k++) {
+    await Deno.writeTextFile(`${TMP}/words/it-en/schedule/riva.json`, JSON.stringify(later(k)));
+    const r = await (await fetch(B + '/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}})})).json();
+    if (r && r.unit === unit) return;
+  }
+}
 {
+  await steerTo('forno');
   const st = await open(desk, '/words/it-en/study?topic=noun.artifact', 'study forno');
   const r = await studied(st);
   eq([r.unit, r.form, r.machine && r.machine.when], ['forno', 1, 'now'], 'forno, a bank cloze from a sentence nobody translated');

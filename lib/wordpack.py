@@ -8042,7 +8042,6 @@ class _Builder:
         o.executemany("INSERT INTO choice VALUES (?,?,?,?,?,?,?,?)", rows)
         self.rule_counts["choice: words"] = chosen
         self.rule_counts["choice: seconds"] = round(time.time() - t0, 1)
-        self.has["translit_choices"] = chosen
 
     @staticmethod
     def _choices_by_parse(code, src, parse):
