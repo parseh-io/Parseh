@@ -367,6 +367,17 @@ console.log('d) studying');
   assert(/CC BY 2\.0 FR/.test(await page.locator('.wd-sheet').textContent()), 'and the licence');
   eq(await page.locator('.wd-sheet a', {hasText: 'The word’s page'}).count(), 1, 'and a link to the word\'s page');
   await shot(page, 'e1-origin');
+  // Escape closes the sheet and gives the focus back to the ⓘ that opened it (a0.8.5's look-and-use review)
+  await until(() => page.evaluate(() => !!(document.activeElement && document.activeElement.closest('.wd-sheet'))), 4000, 'the focus in the sheet');
+  await page.keyboard.press('Escape');
+  await until(() => page.locator('.wd-sheet').count().then(n => n === 0), 4000, 'the sheet closed by Escape');
+  eq(await page.evaluate(() => document.activeElement && document.activeElement.id), 'btn-origin', 'Escape gives the focus back to the ⓘ');
+  // and Enter on the ⓘ opens it again: a focused button's Enter is its own, not the page's Check
+  const judged = () => page.evaluate(() => (document.querySelector('#study-result') || {}).textContent || '');
+  const judgedBefore = await judged();
+  await page.keyboard.press('Enter');
+  await until(() => page.locator('.wd-sheet').count().then(n => n === 1), 4000, 'Enter on the focused ⓘ opens its sheet');
+  eq(await judged(), judgedBefore, 'and checks nothing');
   await page.locator('.wd-sheet [data-keep]').click();
   await page.waitForSelector('.wd-sheet [data-deck]');
   eq(await page.locator('.wd-sheet [data-deck] option').first().textContent(), 'A new deck: Words · Italian', 'Copy into a deck…: a deck named for Words in Italian by default');
@@ -1129,6 +1140,10 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
                                 getComputedStyle(document.querySelector('.wd-sheet-acts .wd-btn')).color]),
        ['rgb(33, 26, 29)', 'rgb(33, 26, 29)', 'rgb(230, 218, 222)'], where + ': in the dark theme the sheet and its buttons are dark, their words light');
     await shot(st, 'm3-sheet-dark-' + where);
+    // a line of a fault, in the dark theme: dark words on the light red, as the reader's toast (a0.8.5's review)
+    const bad = await st.evaluate(() => { document.documentElement.setAttribute('data-theme', 'dark'); const t = document.createElement('div'); t.className = 'wd-toast wd-bad'; document.body.appendChild(t);
+      const s = getComputedStyle(t), r = [s.color, s.backgroundColor]; t.remove(); document.documentElement.removeAttribute('data-theme'); return r; });
+    eq(bad, ['rgb(23, 18, 20)', 'rgb(231, 155, 132)'], where + ': a fault\'s line in the dark theme is dark on light red');
     await st.evaluate(() => document.body.removeAttribute('data-theme'));
     await st.locator('.wd-sheet [data-wd-form1]').tap();
     await until(() => st.locator('.wd-sheet [data-wd-form1]').textContent().then(t => t === 'Let me choose this word, not type it'), 5000, 'and back');
