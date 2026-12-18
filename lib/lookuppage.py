@@ -929,7 +929,8 @@ SCRIPT = r"""
     pairs.forEach(function (gl) {
       var c = L.corpora.filter(function (x) { return x.gloss === gl; })[0];
       var pair = nameOf(L.code) + '–' + nameOf(gl);
-      var r = {kind: 'corpus', key: L.code + '-' + gl, name: 'Sentences people translated', lang: L.code,
+      // two pairs, two rows: each named by its pair, as the app names them (a0.8.5's look-and-use review)
+      var r = {kind: 'corpus', key: L.code + '-' + gl, name: 'Sentences people translated' + (pairs.length > 1 ? ' · ' + pair : ''), lang: L.code,
                'for': 'A real sentence and a person’s translation, sharing the chunk’s rare words.',
                have: !!c, credits: (S.corpus_credits || {})[L.code + '-' + gl], credit: lic.corpus, pair: pair,
                facts: c ? pair + ' · ' + heldSaid(c) + ' · ' + MB(c.size) + ' · ' + built(c.built) : '',
@@ -1443,9 +1444,9 @@ SCRIPT = r"""
     var sm = S.sentmodel || {}, smc = lic.sentmodel || {who: '', licence: ''};
     var smRow = sm.page ? '<div class="it" data-sentmodel><div class="it-main"><div class="it-head"><span class="it-name">' +
       'The sentence model · LaBSE</span>' +
-      (sm.have ? pill('ok', '✓', 'Installed') : pill('not', '○', 'Not installed')) +
+      (sm.have ? pill('ok', '✓', 'Installed') : pill('not', '○', 'Not yet')) +
       '</div><div class="it-for">Checks that the two sides of a pair of Words sentences say the same thing. ' +
-      'On a computer only: gotten and removed under Settings › Sentence model.</div>' +
+      'On a computer only: gotten and removed under Settings → Sentence model.</div>' +
       '<div class="it-lic">' + smc.who + ' · ' + smc.licence + '</div></div><span></span>' +
       '<div class="it-act"><a class="plain" href="' + esc(sm.page) + '">Open</a></div></div>' : '';
     return '<h2 class="part">Shared by every language</h2><section class="shared">' + engRow + row(syn) + row(ids) + smRow + '</section>';
