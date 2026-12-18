@@ -152,7 +152,7 @@ class Rows(Base):
         self.assertEqual({k: (r["kind"], r["stage"]) for k, r in by.items()}, {
             "cane": ("studied", "young"), "gatto": ("studied", "mature"), "città": ("studied", "learning"),
             "banca": ("studied", "learning"), "pane": ("added", "new"), "ingenuo": ("known", "known")})
-        self.assertEqual(got["counts"], {"all": 6, "studied": 4, "added": 1, "set": 0, "known": 1, "new": 1, "learning": 2,
+        self.assertEqual(got["counts"], {"all": 6, "meanings": 7, "studied": 4, "added": 1, "set": 0, "known": 1, "new": 1, "learning": 2,
                                          "young": 1, "mature": 1})
         self.assertEqual(got["total"], 6)
         # a word split into senses is ONE row, its senses named; its due the soonest of them
@@ -181,10 +181,21 @@ class Rows(Base):
         self.assertEqual(pick(by["pane"]), [("pane", "bread", "new", None, 0)])
         self.assertEqual(by["ingenuo"]["per_unit"], [])
         u = by["cane"]["per_unit"][0]
-        self.assertEqual(sorted(u), ["again", "answers", "due", "due_in", "last", "meaning", "stage", "step", "unit"])
+        self.assertEqual(sorted(u), ["again", "again_moot", "answers", "due", "due_in", "last", "meaning", "stage", "step",
+                                     "unit"])
         self.assertEqual([u["step"], u["last"], u["again"]], [{"form": 2, "said": "Type the missing word"},
                                                              (T0 - timedelta(days=1)).isoformat(), False])
         self.assertEqual(by["banca"]["due_in"], -3, "the row's own fields as they were: its due the soonest")
+
+    def test_the_count_of_meanings_beside_the_count_of_words(self):
+        # a0.8.5's look-and-use review, second pass: "12 words" over 14 rows said nothing of the two words in two
+        # meanings; the counts say both, for the whole list and for a filter (banca: bank and bench)
+        got = self.rows(limit=200)
+        self.assertEqual((got["counts"]["all"], got["counts"]["meanings"]), (6, 7))
+        found = self.rows(q="banca")
+        self.assertEqual((found["total"], found["total_meanings"]), (1, 2))
+        found = self.rows(q="cane")
+        self.assertEqual((found["total"], found["total_meanings"]), (1, 1))
 
     def test_one_item_per_unit_through_the_packs_units(self):
         # a pack of a0.8.5: "bench" reviewed in the unit of "bank" (the meaning table's `unit`, empty in the fixture);

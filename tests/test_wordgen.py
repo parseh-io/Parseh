@@ -346,7 +346,10 @@ class Rules(Base):
             self.assertEqual(o["place"], where)
             # after the full stop of "says" the place begins as a sentence does (driven in the app, a0.8.1 lane G:
             # "… with the meaning you saved. the video Mi vídeo, line 2, chunk 1.")
-            self.assertIn("you saved. The %s Un titolo, %s." % (kind, where), wordgen._note(o))
+            # a book's chunk number is not said in the note (a0.8.5's look-and-use review): a learner does not know
+            # it; the origin keeps it (`place` above)
+            shown = "" if kind == "book" else ", " + where
+            self.assertIn("you saved. The %s Un titolo%s." % (kind, shown), wordgen._note(o))
 
     def test_blocked_and_lowest_source(self):
         refs = [r[0] for r in self.pack.execute("SELECT ref FROM sent WHERE key='cane'")]

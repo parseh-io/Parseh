@@ -69,7 +69,9 @@ now · first in your next session*. **Undo** in the notice that follows
 puts it back as it was. It goes to your other devices at the next sync;
 an answer given there afterwards is newer, and wins. A new word, a word
 you added that waits, or one the placement test counted as known has no
-**Study again**: it is first already, or has **Study it**.
+**Study again**: it is first already, or has **Study it**. Nor has a word
+learning on its first step and due now: it is where **Study again** would
+put it.
 
 ## Forgetting a word
 

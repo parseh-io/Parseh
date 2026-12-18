@@ -327,8 +327,16 @@ async function phone(S) {
   await shot(page, 'phone-cram-end');
 
   console.log('f) Study again on the word\'s page');
-  const k = S.met[4];
-  const w = (await api(`/words/api/list?${P}&q=${encodeURIComponent(k)}&limit=5`)).rows.find(r => r.key === k);
+  // a word where Study again changes something (a0.8.5's look-and-use review): not one learning on its first step
+  // and due now -- that one is where Study again would put it, and its page has no button
+  const rows = (await api(`/words/api/list?${P}&limit=400`)).rows.filter(r => r.kind === 'studied');
+  const moot = rows.find(r => r.again_moot), w = rows.find(r => !r.again_moot && r.stage !== 'new' && !r.again);
+  assert(moot && w, 'the fixture has both: a word due now on its first step, and a word Study again moves');
+  const k = w.key;
+  page = await open(ctx, `/words/it-en/word/${moot.file}`, 'word phone (due now)');
+  await page.waitForSelector('h2');
+  eq(await page.locator('[data-wd-again]').count(), 0, `${moot.key}, learning on its first step and due now: no Study again`);
+  await page.close();
   page = await open(ctx, '/words/it-en/list', 'list phone');
   await settled(page);
   eq(await page.locator('[data-wl-again]').count(), 0, 'no Study again in the phone\'s rows');
@@ -344,7 +352,7 @@ async function phone(S) {
   eq(await line.textContent(), 'learning · comes back: now · first in your next session', 'it says so at once');
   assert(await b.isHidden(), 'and the button is gone');
   const u = (await api(`/words/api/word?${P}&key=${encodeURIComponent(k)}`)).units;
-  assert(u.some(x => x.again && x.state === 'learning'), 'the word\'s schedule: learning, studied again');
+  assert(u.some(x => x.again && (x.state === 'learning' || x.state === 'relearning')), 'the word\'s schedule: learning (or relearning), studied again');
   await shot(page, 'phone-word-study-again');
   await page.locator('[data-wl-again-undo]').tap();
   await until(() => line.textContent().then(t => t === was), 8000, 'the line back');

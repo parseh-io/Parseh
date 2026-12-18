@@ -1412,6 +1412,19 @@ def dictionary_view(code, gloss, key, card=None, c=None):
             "licence": getdict.LICENCE}
 
 
+def dict_says_all(v, meanings):
+    """Every meaning of the pack's short entry is a line the pack teaches of the dictionary's entry drawn first (the
+    one a cloud shows whole), and the pack has no meaning the dictionary lacks: the short entry would say it twice
+    (a0.8.5's look-and-use review).  False where there is nothing to compare."""
+    if not v or not v.get("entries") or v.get("notin") or not meanings:
+        return False
+    fold = lambda t: re.sub(r"\s+", " ", t or "").strip().casefold()
+    lines = v["entries"][0]["lines"]
+    said = {fold(x["shown"]) for x in lines if x["mark"] and x["shown"]} | \
+        {fold(x["t"]) for x in lines if x["mark"]}
+    return all(fold(m) in said for m in meanings)
+
+
 def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/studio"):
     """The block of `dictionary_view`, drawn the same wherever it stands (after the answer, a tapped word's cloud,
     the word's page): the short meaning stays where it is; this adds to it.  `page`: the word's page, whose taught
@@ -2039,7 +2052,7 @@ def word_page(code, gloss, key, studio_base="/studio"):
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
             parts.append("<li>%s%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits), one))
         parts.append("</ul>")
-    parts.append(again_line(w.get("key") or "", units))
+    parts.append(again_line(w.get("key") or "", units, moot=bool(w.get("again_moot"))))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
     # SETS OF YOUR OWN (a0.8.4): the sets the word is in, "Remove from this set", "Add to a set…" (lib/wordlist.js)
     parts.append('<h2 class="wd-h2">Your sets</h2><div class="wl-word-sets" data-wl-sets data-key="%s" data-head="%s">'
@@ -2141,13 +2154,17 @@ def on_day(said):
     return "on " + said if re.match(r"\d+ [A-Z][a-z]{2}\b", said or "") else said
 
 
-def again_line(word, units):
+def again_line(word, units, moot=False):
     """STUDY AGAIN under the schedule (a0.8.5, docs/words.md "Study again"): on a word studied -- not new, not added and
-    waiting -- the button; on one studied again and not answered since, what it is now.  lib/wordlist.js binds it."""
+    waiting -- the button; on one studied again and not answered since, what it is now.  lib/wordlist.js binds it.
+    `moot` (a0.8.5's look-and-use review): learning on its first step and due now, where Study again would put it --
+    no line, as the schedule above says it already."""
     live = [u for u in units if not u.get("retired")]
     if not any(u.get("answers") and u.get("state") != "new" for u in live):
         return ""
     first = any(u.get("again") for u in live)
+    if moot and not first:
+        return ""
     return ('<p class="wd-line wd-again" data-wd-again-line data-key="%s"><span class="wd-dim" data-wd-again-said>%s</span>'
             '<button type="button" class="wd-btn" data-wd-again%s>Study again</button></p>'
             % (esc(word), "learning · comes back: now · first in your next session" if first else
@@ -2194,8 +2211,10 @@ def origin_html(o):
         bits.append("through %s%s" % (esc(o.get("via_name") or o["via"]),
                                       ": &ldquo;%s&rdquo;" % esc(o["mid"]) if o.get("mid") else ""))
     if o.get("book"):
+        # a book's chunk number is not said (a0.8.5's look-and-use review): a learner does not know it; the data keeps it
+        place = o.get("place") if o.get("kind") != "book" else ""
         bits.append("from %s%s%s" % ("the %s " % o["kind"] if o.get("kind") in ("book", "video") else "",
-                                     esc(o["book"]), ", %s" % esc(o["place"]) if o.get("place") else ""))
+                                     esc(o["book"]), ", %s" % esc(place) if place else ""))
     if o.get("entry"):
         bits.append("Wiktionary: %s" % esc(o["entry"]))
     if o.get("source") == "solo" and not o.get("tatoeba"):
@@ -2546,10 +2565,14 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             if first is not None:
                 card = body.get("card") if isinstance(body.get("card"), dict) else {}
                 mine = wordstore._base(str(card.get("key") or "")) == first["key"]
-                dh = dictionary_html(dictionary_view(code, gloss, first["key"], str(card.get("trans") or "") if mine else None),
-                                     code, gloss, shown=1)
+                v = dictionary_view(code, gloss, first["key"], str(card.get("trans") or "") if mine else None)
+                dh = dictionary_html(v, code, gloss, shown=1)
                 if dh:
                     got["entries_html"] = dh
+                    # SAID ONCE (a0.8.5's look-and-use review): the pack's short entry is not drawn above a dictionary
+                    # entry that already says every meaning of it
+                    if dict_says_all(v, first.get("meanings")):
+                        got["entries_said"] = True
         return h.send_json(dict(got, ok=True))
     if what == "add":
         got = wordstore.add_word(code, gloss, str(body.get("text") or ""))

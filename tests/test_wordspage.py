@@ -162,6 +162,11 @@ class Served(unittest.TestCase):
         st, page, _l = self.ask("GET", "/words/it-en/word/topo")
         self.assertIn("your own video", page)
         self.assertIn("from the video Un video, line 2, chunk 1", page)
+        # a0.8.5's look-and-use review: a book's chunk number is not said -- a learner does not know it (the data
+        # keeps it); the book's title is
+        said = wordspage.origin_html({"kind": "book", "book": "Il libro", "place": "chunk 7495", "source": "own"})
+        self.assertIn("from the book Il libro", said)
+        self.assertNotIn("7495", said)
         # THE LIST'S ORDER (a0.8.5, the books-first brief D): his own chunk first, before the collection's sentence
         # (the pack's order puts it second)
         self.assertEqual(re.findall(r'class="wd-sent[^"]*" data-ref="([^"]*)"', page), ["chunk:abc123:1.0", "tatoeba:1006-5006"])

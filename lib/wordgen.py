@@ -1922,8 +1922,10 @@ def _note(o, picture=None, before=False):
             if o.get("cite"):
                 bits.append(_clean(o["cite"]))
     if o.get("book"):
+        # a book's chunk number is not said (a0.8.5's look-and-use review): a learner does not know it; `place` keeps it
+        place = o.get("place") if o.get("kind") != "book" else ""
         bits.append("%s%s%s" % ("the %s " % o["kind"] if o.get("kind") in ("book", "video") else "",
-                                _clean(o["book"]), ", %s" % _clean(o["place"]) if o.get("place") else ""))
+                                _clean(o["book"]), ", %s" % _clean(place) if place else ""))
     if o.get("licence"):
         bits.append(o["licence"])
     # the bits follow the full stop of "says", so the first begins as a sentence does ("… you saved. The video …")

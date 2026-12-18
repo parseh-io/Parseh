@@ -1928,6 +1928,23 @@ def _again_open(s):
     return at if last is None or last < at else None
 
 
+def _again_moot(s, now):
+    """Study again would change nothing (a0.8.5's look-and-use review): the unit is learning on its first step and due
+    now -- where study_again would put it -- or studied again and not answered since."""
+    if _again_open(s) is not None:
+        return True
+    st = (s or {}).get("state") or {}
+    if st.get("state") not in ("learning", "relearning"):
+        return False
+    try:
+        if int(st.get("step") or 0) != 0:
+            return False
+    except (TypeError, ValueError):
+        return False
+    due = _parse(st.get("due")) if st.get("due") else None
+    return due is not None and due <= now
+
+
 def _again_waiting(scheds, skip=(), inside=None):
     """The units studied again and waiting for their answer, in the order asked for (oldest first)."""
     rows = []
@@ -2481,7 +2498,11 @@ def _rows(code, gloss, now):
                      "answers": sum(len(s.get("history") or []) for _k, s in units),
                      "senses": senses, "units": sorted(k for k, _s in units),
                      # STUDIED AGAIN (a0.8.5) and not answered since: first in the next session
-                     "again": any(_again_open(s) is not None for _k, s in units)})
+                     "again": any(_again_open(s) is not None for _k, s in units),
+                     # Study again would change nothing for any of its units: the button is not drawn
+                     "again_moot": all(_again_moot(s, now) for _k, s in active),
+                     # the rows Your words draws for it: one a unit reviewed (_per_unit), at least one
+                     "n_meanings": max(1, len(active))})
     for word in placed:
         pw = packw.get(word)
         rank, lvl, _n = info.words[word]
@@ -2567,7 +2588,8 @@ def _per_unit(code, gloss, page, now):
                               "step": _step_of([(k, x)]), "due": due.isoformat() if due else None,
                               "due_in": (srs.day_number(due.astimezone(now.tzinfo), scfg) - today) if due else None,
                               "last": last.isoformat() if last else None,
-                              "answers": len(x.get("history") or []), "again": _again_open(x) is not None})
+                              "answers": len(x.get("history") or []), "again": _again_open(x) is not None,
+                              "again_moot": _again_moot(x, now)})
             r["per_unit"] = items
     finally:
         if c is not None:
@@ -2611,8 +2633,9 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
         except (TypeError, ValueError):
             raise WordsError("level must be a number")
     rows, info = _rows(code, gloss, now)
-    counts = {"all": len(rows), "studied": 0, "added": 0, "set": 0, "known": 0, "new": 0, "learning": 0,
-              "young": 0, "mature": 0}
+    # the meanings beside the words (a0.8.5's look-and-use review): a word reviewed in two units is two rows
+    counts = {"all": len(rows), "meanings": sum(r.get("n_meanings", 1) for r in rows), "studied": 0, "added": 0,
+              "set": 0, "known": 0, "new": 0, "learning": 0, "young": 0, "mature": 0}
     for r in rows:
         counts[r["kind"]] += 1
         if r["stage"] in counts and r["kind"] not in ("known", "set"):
@@ -2672,7 +2695,8 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
         if fq is None:
             _warm_sounds(code, [r["head"] for r in rows])
     L = languages.get_or_default(code)
-    return {"state": "ok", "rows": page, "total": len(out), "offset": offset, "limit": limit, "order": order,
+    return {"state": "ok", "rows": page, "total": len(out), "total_meanings": sum(r.get("n_meanings", 1) for r in out),
+            "offset": offset, "limit": limit, "order": order,
             "counts": counts, "forgotten": forgotten(code, gloss, now), "pack": info is not None,
             "sound_line": bool(L.reading or L.require_tr)}
 
@@ -2969,13 +2993,14 @@ def _shelf_titles(c):
         return {}
 
 
-def word_page(code, gloss, key):
+def word_page(code, gloss, key, now=None):
     """A word's page: {"state", "key", "head", "pos", "rank", "level", "gloss",
     "senses": [{"trans", "shown", "n", "split", "unit"}],
     "units": [{"key", "stage", "state", "due", "level", "introduced", "added", "split",
                "retired", "answers"}],
     "sentences": [{"ref", "src", "dst", "trans", "source", "origin", "blocked"}],
     "topics": [...], "pictograms": [ids], "dictionary": wordgen.entries}"""
+    now = _clock(now)
     word = _base(key or "")
     d = pair_dir(code, gloss)
     with _lock(d):
@@ -2988,7 +3013,7 @@ def word_page(code, gloss, key):
                       "due": s["state"].get("due"), "level": s.get("level"),
                       "introduced": s.get("introduced"), "added": s.get("added"), "split": s.get("split"),
                       "retired": s.get("retired"), "answers": len(s.get("history") or []),
-                      "form1": on_form1(s), "again": _again_open(s) is not None})
+                      "form1": on_form1(s), "again": _again_open(s) is not None, "again_moot": _again_moot(s, now)})
     c = _open_pack(code, gloss)
     if c is None:
         out = _no_pack(code, gloss)
@@ -3014,7 +3039,10 @@ def word_page(code, gloss, key):
                   # from a book or a video switched off (a0.8.3, item 8): its title, and never asked
                   "left_out": off.get(_chunk_name(s["ref"])) or ""}
                  for s in wordgen._sentences(c, word) if not (s["trans"] and s["trans"] in hidden)]
+        live = [u for u in units if not u["retired"]]
         out = {"state": "ok", "key": word, "units": units, "senses": senses, "sentences": sents,
+               # Study again would change nothing for any unit still studied (a0.8.5's look-and-use review)
+               "again_moot": bool(live) and all(u["again_moot"] for u in live),
                "topics": sorted(t for t in wordgen._topics(c, word)
                                 if not (t.startswith(("book:", "video:")) and t.partition(":")[2] in off)),
                "pictograms": [p for p, _n in wordgen._pictures(c, word)],

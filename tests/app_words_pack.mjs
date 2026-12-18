@@ -85,7 +85,8 @@ try {
     // the hub: each language's two names apart, and nothing here yet
     await dev.open('/words/?all');
     await p0.waitForSelector('.wd-langs a.wd-lang');
-    const touching = await p0.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].map(a =>
+    // (a row whose English name is its own -- English -- says it once since a0.8.5's look-and-use review)
+    const touching = await p0.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].filter(a => a.querySelector('.wd-name')).map(a =>
       a.querySelector('.wd-name').getBoundingClientRect().left - a.querySelector('.wd-native').getBoundingClientRect().right).filter(g => g < 4));
     check(touching.length === 0, 'the hub on a device: each language\'s own name and its English one apart');
     check(await p0.locator('[data-hub-state]').count() === 0, 'and no row says a pack is here or offered');

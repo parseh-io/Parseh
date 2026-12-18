@@ -133,6 +133,25 @@ class StudyAgain(Base):
             wordstore.study_again(*self.pair, "zanzara", T0)                 # added and waiting: first already
 
 
+class StudyAgainWhereItChangesSomething(Base):
+    # a0.8.5's look-and-use review, second pass: Study again is not drawn where it would change nothing -- a word
+    # learning on its first step and due now is already where Study again would put it
+    def test_moot_for_a_word_on_its_first_step_due_now_not_for_a_mature_one(self):
+        import wordspage
+        wordstore.set_settings(*self.pair, {"direction": "production"})
+        wordstore.answer(*self.pair, "cane", {"form": 2, "result": "wrong"}, T0)
+        wordstore.answer(*self.pair, "gatto", {"form": 2, "result": "right"}, T0)
+        mature(self, "gatto", T0)
+        now = T0 + timedelta(hours=2)
+        rows = {r["key"]: r for r in wordstore._rows(*self.pair, now)[0]}
+        self.assertTrue(rows["cane"].get("again_moot"), rows["cane"])
+        self.assertFalse(rows["gatto"].get("again_moot"), rows["gatto"])
+        self.assertTrue(wordstore.word_page(*self.pair, "cane", now=now)["again_moot"])
+        self.assertFalse(wordstore.word_page(*self.pair, "gatto", now=now)["again_moot"])
+        units = wordstore.word_page(*self.pair, "cane", now=now)["units"]
+        self.assertEqual(wordspage.again_line("cane", units, moot=True), "")
+
+
 class Cram(Base):
     def setUp(self):
         super().setUp()
