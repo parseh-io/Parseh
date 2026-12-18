@@ -121,10 +121,20 @@ async function ctxOf(kind, lang) {
 }
 // THE TWO NAMES OF A LANGUAGE APART on the door's list (the UI review's finding 2): the gap between the language's
 // own name and its English one, measured as drawn, per row -> the rows whose names touch
-const touching = pg => pg.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].map(a => {
-  const n = a.querySelector('.wd-native').getBoundingClientRect(), e = a.querySelector('.wd-name').getBoundingClientRect();
-  return [a.textContent.trim().slice(0, 24), Math.round(e.left - n.right)];
+// (a0.8.5's look-and-use review: and each "N due" tag apart from the name before it; a row whose English name is its
+// own name -- English -- says it once, so there is no second name to measure)
+const touching = pg => pg.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].flatMap(a => {
+  const out = [], n = a.querySelector('.wd-native'), e = a.querySelector('.wd-name'), t = a.querySelector('.tag');
+  if (e) out.push([a.textContent.trim().slice(0, 24), Math.round(e.getBoundingClientRect().left - n.getBoundingClientRect().right)]);
+  if (t) out.push([a.textContent.trim().slice(0, 24) + ' (due)', Math.round(t.getBoundingClientRect().left - (e || n).getBoundingClientRect().right)]);
+  return out;
 }).filter(([, gap]) => gap < 4));
+// the same name twice ("English English") -> the rows that say it
+const twice = pg => pg.evaluate(() => [...document.querySelectorAll('.wd-langs a.wd-lang')].filter(a =>
+  a.querySelector('.wd-name') && a.querySelector('.wd-name').textContent === a.querySelector('.wd-native').textContent)
+  .map(a => a.textContent.trim()));
+// "glossed in …" on a phone: a finger's height -> the links shorter than 44 px
+const short = pg => pg.evaluate(() => [...document.querySelectorAll('.wd-also')].map(a => Math.round(a.getBoundingClientRect().height)).filter(h => h < 44));
 // A TICK OF "SETTINGS OF THIS PAIR" (finding 4): the box and its words on one line, the whole row the tap target
 const ticks = pg => pg.evaluate(() => [...document.querySelectorAll('.wd-settings .wd-check')].map(l => {
   const b = l.querySelector('input').getBoundingClientRect(), t = l.querySelector('span').getBoundingClientRect();
@@ -218,6 +228,7 @@ const desk = await ctxOf('desk', 'it');
   assert(/\/words\/\?all$/.test(page.url()) && await page.locator('.wd-langs a.wd-lang[href="/words/it-en/"]').count() === 1,
          'up from a pair: every language, Italian among them (' + page.url() + ')');
   eq(await touching(page), [], 'each language\'s own name and its English one apart, on the computer');
+  eq(await twice(page), [], 'no language named twice ("English English")');
   await page.goto(B + '/words/de-en/');
   await page.locator('[data-get-corpus]').click();
   await page.waitForSelector('.wd-sheet [data-dl]');
@@ -518,6 +529,7 @@ console.log('g) a phone');
   const home = await open(ctx, '/words/?all', 'phone home');
   await home.waitForSelector('.wd-lang');
   eq(await touching(home), [], 'on a phone too, each language\'s own name and its English one apart (Persian, Japanese, Hindi…)');
+  eq(await short(home), [], 'on a phone, each "glossed in …" link a finger\'s height');
   // THE PAIR'S PAGE SHORTER ON A PHONE (finding 17): "Where the levels come from" and "A machine's reading" fold there
   eq(await page.locator('details[data-wd-sources]').evaluate(d => d.open), false, 'a phone: "Where the levels come from" folded');
   const mc = page.locator('details[data-wd-machine-card]');
