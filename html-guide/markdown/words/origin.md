@@ -113,7 +113,9 @@ a slur.
 translation is that meaning's own and it is no little everyday word such
 as *be* or *the* — but for a little word's own meaning: a preposition, a
 conjunction or a pronoun is taught as the dictionary's entry for it says,
-so Persian *در* is *in* (and, apart, *door*), *و* is *and*, *من* is *I*.
+so Persian *در* is *in* (and, apart, *door*), *و* is *and*, *به* *to*,
+*با* *with*, *یک* *one*, *من* is *I*. A little word's rare meaning, held
+by one or two sentences beside many under its first, is left out.
 A word that no sentence translates on its own, such as Persian *را*,
 gets no meaning. A name is taught as a name, with its capital (*جان*
 *John*), apart from the word's other meanings.

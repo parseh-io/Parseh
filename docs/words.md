@@ -1124,6 +1124,10 @@ particle: their translations are noise (a `but`, per `do`, に `see`). So senza 
 articles and al/alla/dei, は の を に が で, را به از با go (Italian 32 words, Japanese 88, Persian 42).
 A corpus translation that is itself a gloss-language preposition ("than" for più) is dropped where
 the dictionary names another.
+**Since a0.8.5 a preposition its own line names is taught** (the owner's aim in the function-words brief,
+2026-12-18, reverses the rule above for these): where a translation with sentences is a small word a closed-class
+line of the word names (`Translation.small`: با *with*, برای *for*, English *with* "con"), the word stays. Articles
+still go, and so does a particle no sentence translates (را).
 
 **For a common word the dictionary's gloss leads** (4 December 2026, the owner's decision on the improvements
 brief's 4.1: "for the commonest words the dictionary's gloss leads"). A closed-class word (`_CLOSED_POS`:
@@ -1235,8 +1239,8 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
   the meaning with more sentences comes first.
 - **B. The gloss after the colon** (`RULE_COLON_GLOSS`, `colon_gloss`). Wiktionary writes a function word's lines
   as an explanation, a colon and the gloss ("connecting two clauses: and"); the explanation named و *two*, *clauses*
-  and *numbers*. The part after the colon is the line; a line that ends at its colon names nothing. Only where the
-  explanation has two words and the gloss at most `PHRASE_MAX`.
+  and *numbers*. The part after the colon is the line; a line that ends at its colon names nothing
+  but a short heading (below). Only where the explanation has two words and the gloss at most `PHRASE_MAX`.
 - **B. A name is a name** (`RULE_NAME_APART`, `NAME_CAPS`). A translation the tables confirm that the sentences
   write with a capital (0.8 of its places inside a sentence) is a name (kind `name`): shown with its capital (جان
   *John*) and never one unit with a meaning (`units`), so a card of جان *life* never reviews *John*.
@@ -1250,6 +1254,27 @@ made the rule that no meaning is one of the gloss language's small words (E2 bel
   not (below). Where the reader does not join (هوشمندانه ای: the dictionary does not know the word before), the
   builder does not either. Turkish *mi* is left alone. Every other language of the registry was looked at; the table
   is in the hand-over.
+
+- **The second round** (after the reader's notes on the full fa-en):
+  - **A closed-class usage note's gloss** (`usage_glossed`): به's lines are "Expresses the indirect object: to; for";
+    a line opening with a usage word (`_USAGE`) named nothing, so به was taught nothing. A closed-class line with a
+    gloss after its colon names that gloss.
+  - **A preposition is a word to learn** where its own line names its small word (`grammatical`, above).
+  - **A line that is one word alone** (`RULE_ALONE_WORD`, `alone_word`) is the dictionary's whole gloss: it names
+    the word though the index counts it noise (یک *one*) and keeps it though it is one of the gloss language's
+    commonest (چطور *how*, Turkish değil *not*). Never an article or a preposition alone.
+  - **A short heading line** (`COLON_HEAD_WORDS`): a line ending at its colon whose first part has at most three
+    words names it (رفیق "a companion:", بلند شدن "to rise, in particular:"); only an explanation names nothing.
+  - **No stray small word** (`RULE_RARE_SMALL`, `rare_small`): a small word that is not the first meaning, on fewer
+    than `RARE_SMALL_N` (3) of the word's drawn sentences where the first has `RARE_SMALL_RATIO` (10) times as many,
+    is no meaning; its sentences are unsorted (و *by*, the oath's line; ما *me*).
+  - **A name the gloss dictionary writes so** (`find(capital=)`, `gloss_capital`): a capitalised translation is a
+    name only where the gloss language's dictionary has that spelling as a headword or a form of one (John, India,
+    Poles); "the Tablet of …", "the Killer" are common nouns written as titles (لوح, آدمکش). Without that
+    dictionary, as before.
+  - **A compound's sentences with their joins** (`multis`, `pivoted_compound`): a sentence is kept for a compound
+    when its other words are within the compound's band, read as the reader reads them (`rejoin`, `joined_words`).
+    Once most نمی are joined, نمی and توانم alone counted as rare, and «نمی توانم … تحمل کنم» was lost to تحمل کردن.
 
 Measured on the owner's data: see the hand-over `TODOs/IMPLEMENTED-a0.8.5-words-function-words.md`.
 

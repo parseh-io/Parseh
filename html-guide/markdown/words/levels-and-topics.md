@@ -62,11 +62,12 @@ keep their ranks and levels, so the pack needs no new build. The list is
 kept per language in `corpus/<code>.cefr.txt`, never synced, and **Remove
 the list** takes the names away again.
 
-**Grammar words are not among them.** Articles, and the prepositions and
-particles that are grammar rather than meaning (Italian *di*, *a*, *da*,
-Japanese *は*, *を*, Persian *را*, *به*), are left out of every level: you
-meet them in every sentence anyway. A preposition with a meaning of its own,
-such as *senza* (without) or *sotto* (under), stays.
+**Grammar words are not among them.** Articles, and the particles that no
+sentence translates on their own (Japanese *は*, *を*, Persian *را*), are
+left out of every level: you meet them in every sentence anyway. A
+preposition is taught where its sentences translate it as the dictionary's
+entry for it says: Persian *به* is *to*, *با* *with*, *برای* *for*, English
+*with* is *con*, and *senza* (without) and *sotto* (under) stay as before.
 
 **A level is shown only when it has enough words** with three sentences or
 more — fifty. A large pair has all six; a small one fewer: Persian–English
