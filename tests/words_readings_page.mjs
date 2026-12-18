@@ -61,7 +61,7 @@ try {
     const fa = page.locator('[data-pack-unread]');
     await fa.waitFor({timeout: 10000});
     const faText = (await fa.textContent()).trim();
-    check(faText === '1 of the pack’s 1 sentence has a word the transliteration line cannot read (…).',
+    check(faText === '1 of the pack’s 1 sentence has a word the transliteration line cannot read: it shows … in its place.',
           'Persian: the count, and nothing of an analyzer: ' + faText);
     await page.goto(`${B}/words/ar-en/`);
     const ar = page.locator('[data-pack-unread]');
