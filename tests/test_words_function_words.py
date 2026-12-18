@@ -139,6 +139,22 @@ class Builder(Tree):
         self.assertIn("مَن نمی دانَم", know)
 
 
+    def test_the_ending_written_apart_is_its_word_s(self):
+        # ای "oh" stands free in «ای برادر»; «گربه ای» is گربه with its ending, written apart (a book's chunk)
+        chunk = [(1, "شکلِ دُمِ گُربِه ای را دید", "he saw the shape of a cat's tail", True),
+                 (2, "ای برادر، بیا اینجا", "oh brother, come here", True)]
+        self.corpus("fa", "en", DAR + VA_SENTS + FA + [("ای خدا، کمک کن!", "Oh God, help!"),
+                                                       ("ای دوست من، بیا.", "Oh my friend, come."),
+                                                       ("ای کاش اینجا بودی.", "Oh, if only you were here.")])
+        self.dictionary("fa", DICT + [(91, "ای", "adv", "oh (vocative)", []), (92, "گربه", "noun", "cat", []),
+                                      (93, "برادر", "noun", "brother", [])])
+        with mock.patch.object(wordpack, "shelf_items",
+                               lambda *_a, **_k: iter([("book", "b", "A book", chunk)])):
+            c = self.build("fa", "en")
+        ey = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'ای'")]
+        self.assertTrue(ey)
+        self.assertFalse([x for x in ey if "گُربِه" in x], ey)
+
 
 class Roles(Tree):
     """The analyzer at the build: its reading is kept where it agreed with the pack's filing, and files nothing."""

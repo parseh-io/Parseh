@@ -2806,15 +2806,16 @@ class _Builder:
         return [x for x in ws if x not in drop] + [x for x in dict.fromkeys(add) if x not in ws]
 
     def prefix_free(self, w, cands):
-        """C: a word the language writes apart before its verb (Persian می, نمی: `join_next`) keeps only the
-        sentences where it stands free -- «تا مِی خوریم» -- and not those where it is the verb's prefix written
-        apart («می دانم»), which are the verb's.  The corpus's pairs were read so already (joins: `rejoin`); a
+        """C: a word the language writes apart before its verb (Persian می, نمی: `join_next`), or after its word (an
+        ending: ها, ای, ام ...: `suffix_words`), keeps only the sentences where it stands free -- «تا مِی خوریم», «ای
+        برادر» -- and not those where it is the verb's prefix or the word's ending written apart («می دانم», «گربه
+        ای»), which are that word's.  The corpus's pairs were read so already (joins: `rejoin`); a
         book's chunk, a dictionary's example, a pivoted pair and a sentence nobody translated were not."""
         if not RULE_PREFIX_APART or w.multi:
             return cands
-        nxt, _suf = self._join_rules()
+        nxt, suf = self._join_rules()
         firsts = set(nxt[0]) if nxt and nxt[0] else set()
-        if not firsts or not (set(w.forms) & firsts):
+        if not (set(w.forms) & (firsts | suf)):
             return cands
         L, lk = self.L, self.lookup
         out = []
@@ -2823,10 +2824,15 @@ class _Builder:
             fs = [self.fold(lk._bare(t, L)) for t in toks]
             free = False
             for i, f in enumerate(fs):
-                if f in w.forms and not (i + 1 < len(toks) and fs[i + 1] and f in firsts
-                                         and self._join_at(toks, fs, i)):
-                    free = True
-                    break
+                if f not in w.forms:
+                    continue
+                # the verb's prefix before its verb; an ending (ها, ای, ام ...) after its word
+                if f in firsts and i + 1 < len(toks) and fs[i + 1] and self._join_at(toks, fs, i):
+                    continue
+                if f in suf and i > 0 and fs[i - 1] and self._join_at(toks, fs, i - 1):
+                    continue
+                free = True
+                break
             if free:
                 out.append(c)
             else:
