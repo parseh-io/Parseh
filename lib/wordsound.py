@@ -1,21 +1,35 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""THE SOUND OF A WORD THE DICTIONARY LEAVES UNREAD, for the Words door's transliteration line (a0.8.3).
+"""THE SOUND OF A WORD ON THE WORDS DOOR'S TRANSLITERATION LINE: the one shown, the others, the one said
+(a0.8.3, a0.8.5).
+
+A0.8.5: THE MOST PLAUSIBLE SOUND, THE OTHERS ON THE WORD (TODOs/PROMPT-a0.8.5-words-transliteration.md; docs/words.md,
+"The transliteration line").  The owner reversed the rule below, "its own sound or nothing": a word whose form
+has several sounds of its own (کنارت kenārat, konārat) is no longer a gap.  lib/wordgen.py word_choice gathers
+every sound of that very form; `choose` takes, in order, the studied entry, the analyzer's by the sentence, the
+sound whose entries weigh most (Arabic: the dictionary's order, BY_ORDER), the first; the others go to the
+popover with their part of speech and meaning.  A sound the guards refuse is still refused: a word reached by
+taking an affix off never says its stem's sound, a form never its lemma's.  The SPOKEN layer below says how a
+word is said where it differs (Persian, everyday speech in Tehran; Japanese's particles; Chinese's tone
+changes), "said as written" wherever no safe rule gives it.
+
+WHAT FOLLOWS IS A0.8.3's, for a word the dictionary leaves unread, and stands.
 
 The line under a Persian or Arabic sentence prints each word's own sound, from the dictionary (lib/wordgen.py
 sentence_tokens), and a gap -- `…` -- for a word whose own sound the dictionary does not hold: a word it reached
 by taking an affix off (نکرد, found as کرد), a form it lists with no romanisation of its own (هستند under بودن),
 a word it does not hold at all.  The evaluation of a0.8.3 counted a gap in 61 % of the Persian lines and 52 % of
-the Arabic ones.  Two things read more of them here, and the rule of the line does not change: A WORD'S SOUND
-IS ITS OWN OR NOTHING.  A wrong sound is worse than a gap.
+the Arabic ones.  Two things read more of them here; a sound is still one the form itself has, never a
+neighbour's (a0.8.3 said "its own or nothing": since a0.8.5 several own sounds give the most plausible and the
+others, not a gap).
 
 THE CLOSED TABLE OF AFFIX SOUNDS (`affix_sound`).  `affix_sounds` in lib/lang/<code>.lookup.json: the
 affixes the language writes on a word (Persian ـش, ـند, نـ, می‌; Arabic و, ل, ـها) with the sound each
 adds.  A word is taken apart by the table alone, at most three affixes and one prefix, the shallowest way
 that reaches a form whose own sound the dictionary holds (a headword, or a form row with its own
 romanisation: the present stem ده, `dah`); the sound is that form's with the affixes' sounds put back
-(می‌دهد mi-dahad, نکرد nakard, بيتها bayt-hā).  Where two ways, or two entries, give two sounds, the word stays
-a gap.  It needs no analyzer and runs where the line is made, so it mends every install and every pack.
+(می‌دهد mi-dahad, نکرد nakard, بيتها bayt-hā).  Where two ways, or two entries, give two sounds, `affix_sound`
+gives none and `affix_ways` gives both (a0.8.5: `choose` picks one, the other is on the word).  It needs no analyzer and runs where the line is made, so it mends every install and every pack.
 
 THE ANALYZER'S READING (`analyzer_readings`).  Where the language's analyzer is installed (Settings ->
 Linguistic analysis), the practice pack's builder asks it for the words of a sentence that are still unread,
@@ -865,8 +879,16 @@ def zh_tones(words):
         return [("", "", []) for _w in words]
     han = [bool(re.match(r"[㐀-鿿]", c)) for c in chars]
     cit = [e[0] if h else "" for e, h in zip(got, han)]
+    # pypinyin's list of words writes some with the change said (一百 yìbǎi, 一样 yíyàng): the written line is
+    # in citation tones, 一 yī and 不 bù wherever their tone is changed (the reader, 2026-12-18)
+    for i, c in enumerate(chars):
+        if c == "一" and cit[i] in ("yi2", "yi4"):
+            cit[i] = "yi1"
+        elif c == "不" and cit[i] == "bu2":
+            cit[i] = "bu4"
     said = list(cit)
-    nums = set("一二三四五六七八九十百千万零两")
+    # 一 in a counting (一二三, 十一) keeps yī; before 百, 千, 万 it changes like any other (一百 yìbǎi, 一万 yíwàn)
+    nums = set("一二三四五六七八九十零两")
     for i, c in enumerate(chars):
         nxt = next((said[j] for j in range(i + 1, len(chars)) if said[j]), None) if i + 1 < len(chars) and han[i + 1] \
             else None

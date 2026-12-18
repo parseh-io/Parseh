@@ -2116,7 +2116,8 @@ As built (lane D):
   `sentence_tokens(code, text)` gives each word's reading and sound: lib/words.py's proposal for Japanese
   (kana) and Chinese (pinyin, its transliteration), else the dictionary word by word (`look_up`, each hit's
   `translit`, the form's own sound); [] where neither is here (a device without them: no line). **A word's
-  sound is its own or nothing** (a0.8.3, fixes.md 3 `translit`; `own_sound`): a spoken form's own sound where
+  sound is its own** (a0.8.3, fixes.md 3 `translit`; `own_sound`; since a0.8.5 the line shows the most plausible
+  of a word's own sounds and keeps the others on it: "The transliteration line", below): a spoken form's own sound where
   the spoken pass gave one; a gap (`…`) for a word reached by taking an affix off (`kind` "affix": نکرد was
   printed `kard`, "did"; `RULE_TRANSLIT_PEELED_GAP`) and for a word that is not its headword and has no
   romanisation of its own (هستند was printed `budan`, "to be"; `RULE_TRANSLIT_LEMMA_GAP`); both on. The
@@ -2144,8 +2145,7 @@ As built (lane D):
   glide or the indefinite, written alike), leave the gap. Persian's ezafe is said only where it is sure
   ("The ezafe", below; a0.8.4); without it a word written with its glide, نیروهای, keeps its gap (a sound
   without the ی is a word whose last letter is not said, and the evaluation's check counts it so); Arabic has no case endings (a hyphen stands where the case vowel before a
-  pronoun is not said: bayt-hā; Arabic's -ī and -ka/-ki are not in the table, being too often no pronoun or
-  unvowelled). (3) Otherwise one gap `…` at the word's place, distinct from the answer's `＿＿`/`___`; the study page
+  pronoun is not said: bayt-hā; Arabic's -ī and -ka/-ki joined the table in a0.8.5, below). (3) Otherwise one gap `…` at the word's place, distinct from the answer's `＿＿`/`___`; the study page
   puts a title on it (`words.js` `markUnread`, `[data-wd-unread]`: "A word not read: neither the dictionary nor the
   analyzer gives its own sound."). The two-in-three rule stays. Japanese, Chinese and Hindi are untouched (their
   line does not come from here, or has no table).
@@ -2225,6 +2225,64 @@ As built (lane D):
     read 100 new lines of a pack assembled again: 158 right, 28 wrong, 31 missing (15.1 %). Over one in ten both
     times, so a0.8.4 ships the line without it (`RULE_TRANSLIT_EZAFE_SAID = False`); the table is still made and
     travels in the pack. TODOs/IMPLEMENTED-words-persian-ezafe.md.
+- **The transliteration line** (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md; the owner reversed "its own
+  sound or nothing": «با این کار احساس می‌کنم کنارت هستم.» printed `… mi-konam … hastam.`, کنار having four
+  entries, kenār three times and konār, the jujube tree). `RULE_TRANSLIT_CHOICE` and `RULE_TRANSLIT_SPOKEN`, on.
+  - **The candidates** (`wordgen.word_choice`): every sound of THIS VERY FORM -- the dictionary's own for each
+    entry it reached the word under (`own_sound`, whose guards stay: نکرد is never `kard`, هستند never `budan`),
+    the table of affix sounds' compositions through each of those entries (`wordsound.affix_ways`: کنارت
+    `kenārat`, `konārat`), and the analyzer's reading the pack keeps. A sound the dictionary writes as two
+    (`lī / liya`) is its first; one sound written two ways is one reading (`wordsound.same_sound`: Hindi's
+    `hameṁ`, `hamẽ`).
+  - **The choice** (`wordsound.choose`), the first that decides: (1) the studied entry -- the exercise's word in
+    colour is the meaning taught (the pack's `meaning` table, `studied_entries`); (2) the analyzer by the
+    sentence -- the pack's stored choice (`pack_choice`), else, on a computer whose analyzer is installed, the
+    sentence parsed where the line is made (`line_parse`): Persian UDPipe's part of speech (`UPOS_POS`) and lemma,
+    Arabic Farahidi's contextual choice taken even where its candidates sound differently (`analyzer_choices`);
+    (3) the sound whose entries weigh most, an entry weighing its live lines (those the dictionary does not mark
+    archaic or obsolete) over the square root of its headword's place in the frequency list
+    (`corpus/<key>.freq.txt`; کرد `kard` over `kord`, Kurd; سه `se` over `sah`) -- Arabic takes the dictionary's
+    order here instead (`BY_ORDER`: أنا `ana`, never `unnā`; the weights took the rarer reading); (4) the
+    dictionary's first. Never shown while another is there: a letter's name or a numeral (و `wāw`), an entry all
+    of whose lines are archaic, a form noted as another spelling, a dialect's or an old one (او `ow`, a spelling of
+    آب; `wordsound.variant`), and a Persian sound with the classical ē, ō (`dihēd`). The popover says which rule
+    chose (`how`, `said`: "the word you are studying", "chosen by the sentence: a preposition", "what most of the
+    dictionary says", "the standard language's: …", "the dictionary's first entry") and lists each other sound
+    with its part of speech and first meaning (`alts`).
+  - **The pack** (`choice` table: sentence hash, `at`, `len`, `sound`, `how`, `pos`, `alts`, `full`; a row at -1
+    marks a sentence parsed): filled at assembly by `_Builder.choices` where the language's analyzer is installed
+    (Persian, Arabic), so a device with no analyzer draws the computer's choice. A sentence the pack did not parse
+    is chosen where the line is made; an older pack has no table and the rules alone choose. `PACK_RULES` and
+    `PACK_FORMAT` unchanged: the table is extra.
+  - **The spoken form** (`RULE_TRANSLIT_SPOKEN`): a word's `spoken` sound where it differs, and the line's
+    `translit_spoken` / `reading_spoken`. Persian, "everyday speech in Tehran" (`wordsound.fa_spoken`,
+    `fa_spoken_after`; `lib/lang/fa.spoken.say.json`): the spoken table read backwards (`fa.spoken.words.tsv`, a
+    single formal word said one way: نان `nun`, آن `un` -- ān > un only from that list; a contraction carrying an
+    enclitic the formal word lacks is not one: بشون is not به), the verbs' spoken stems (می‌رود `mi-re`), the
+    endings -ad, -and, -id > -e, -an, -in, the enclitics -at, -aš > -et, -eš (کنارت `kenāret`), است after a word
+    > `-e` said with it (`xub-e`), را > `-o` after a consonant and `-ro` after a vowel (`ketāb-o`, `xune-ro`; the
+    brief wrote the two the other way round). Japanese: the particles は, へ, を said わ, え, お (`JA_PARTICLES`).
+    Chinese: the written line in citation tones (一 yī, 不 bù even where pypinyin's list of words writes the
+    change: 一百), the spoken with the tone changes of 不, 一 and the third tone (`zh_tones`: `bù qù`, `bú qù`;
+    `nǐhǎo`, `níhǎo`). Arabic: the line is said at a pause; the full form with its case ending, from the
+    analyzer, is the written one (`full`). Nothing else gives a spoken form: "said as written".
+  - **Other readings**: Japanese, the dictionary's other readings of the same written form that SudachiPy's
+    lexicon holds as a word (`ja_word_reading`: 今日 きょう, こんにち; 手紙 てがん is not); Chinese, pypinyin's
+    heteronyms of a character standing alone that its list of words uses twice or more (`zh_in_use`: 行 xíng,
+    háng; 他 tuó is not).
+  - **The tables**: Hindi's endings (`affix_sounds` in `lib/lang/hi.lookup.json`: तुम्हारे `tumhāre` from
+    तुम्हारा, गए, the plurals -ẽ, -õ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
+    (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties read with
+    the Arabic dictionary and its table (`ar.egy`, `ar.gulf`, `ar.lev`, `ar.mor` have no dictionary of their
+    own). Latin-script languages draw no line.
+  - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
+    [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
+    word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the
+    word before), `blank` the cloze's gap, which carries nothing else. The old strings stay.
+  - **Measured** on 2,000 sentences a language (TODOs/a0.8.5-transliteration/): words left a gap, before and after
+    -- Persian 9.1 % > 7.3 %, Arabic 11.3 % > 6.1 %, Hindi 8.3 % > 5.6 % (the rest mostly names: Tom alone 227),
+    Japanese and Chinese none either time; a low-effort reader per language read 100 alternatives and 100 spoken
+    forms (the counts in the hand-over, TODOs/IMPLEMENTED-a0.8.5-words-transliteration.md).
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a

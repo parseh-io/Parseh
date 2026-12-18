@@ -325,6 +325,10 @@ class Chinese(Tmp):
     def test_a_reading_no_word_uses_is_not_offered(self):
         self.assertEqual(wordgen.sentence_reading("zh", "他")["translit_words"][0].get("alts"), None)   # not tuó
 
+    def test_a_change_the_word_list_writes_is_not_written(self):
+        said = wordgen.sentence_reading("zh", "一百")
+        self.assertEqual((said["translit"], said["translit_spoken"]), ("yībǎi", "yìbǎi"))
+
     def test_a_character_alone_lists_its_readings(self):
         w = wordgen.sentence_reading("zh", "行")["translit_words"][0]
         self.assertIn("háng", [a["sound"] for a in w["alts"]] + [w["t"]])
