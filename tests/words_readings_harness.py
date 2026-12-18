@@ -55,6 +55,25 @@ def build(tmp):
     c.execute("INSERT OR REPLACE INTO meta VALUES ('rules', ?)", (str(wordpack.PACK_RULES),))
     c.commit()
     c.close()
+    # THE NEW WORD IS DRAWN (a0.8.5, at random): each pair's other words already met, a review due far ahead, so the
+    # one new word is the sentence's
+    met(("fa", "en", ("گربه", "موش", "نان")), ("ar", "en", ("كلب", "فأر", "خبز")))
+
+
+def met(*pairs):
+    import json
+    import wordstore
+    old = "2026-01-10T09:00:00+00:00"
+    for code, gloss, keys in pairs:
+        sched = Path(wordstore.pair_dir(code, gloss)) / "schedule"
+        sched.mkdir(parents=True, exist_ok=True)
+        for key in keys:
+            (sched / wordstore.file_of(key)).write_text(json.dumps({
+                "head": key, "trans": "", "level": 1, "rank": 70, "introduced": old,
+                "state": {"state": "review", "due": "2099-01-01T09:00:00+00:00", "step": 0, "interval": 40,
+                          "ease": 2.5, "reps": 6, "lapses": 0, "last_review": old},
+                "history": [{"at": old, "rating": "good", "result": "right", "before": "review", "form": 2, "ref": "",
+                             "trans": ""}]}, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":

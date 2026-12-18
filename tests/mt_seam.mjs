@@ -515,7 +515,7 @@ let desk = await ctxOf(false, false);
 }
 // THE NEW WORD IS DRAWN (a0.8.5: seeded by the day and the pair's answers): another word of the topic, written as a
 // review due far ahead with k answers behind it, moves the pair's seed until the server's own `next` names forno
-async function steerTo(unit) {
+async function steerTo(unit, form = null, via = null) {
   const old = '2026-01-10T09:00:00+00:00';
   const later = k => ({head: 'riva', trans: '', level: 1, rank: 40, introduced: old,
     state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
@@ -523,9 +523,13 @@ async function steerTo(unit) {
   await Deno.mkdir(`${TMP}/words/it-en/schedule`, {recursive: true});
   for (let k = 0; k < 60; k++) {
     await Deno.writeTextFile(`${TMP}/words/it-en/schedule/riva.json`, JSON.stringify(later(k)));
-    const r = await (await fetch(B + '/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}})})).json();
-    if (r && r.unit === unit) return;
+    // through a page of the device where one is given: the app mode answers only its own pages (its key)
+    const ask = () => fetch('/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}})}).then(q => q.json());
+    const r = via ? await via.evaluate(ask)
+      : await (await fetch(B + '/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}})})).json();
+    if (r && r.unit === unit && (form === null || r.form === form)) return;
   }
 }
 {
@@ -635,6 +639,8 @@ desk = await ctxOf(false, false);
   const pair = await pairPage(desk);
   await setting(pair, 'direction', 'comprehension');
   await pair.close();
+  // the new word is drawn (a0.8.5): steered to forno asked by its meaning, as above
+  await steerTo('forno', 5);
   const st = await open(desk, '/words/it-en/study?topic=noun.artifact', 'meaning choice');
   const r = await studied(st);
   eq([r.unit, r.form, r.machine && r.machine.when], ['forno', 5, 'after'], 'forno, a meaning choice');
@@ -681,6 +687,8 @@ await start({PARSEH_TRANSLATORS: FAKE, PARSEH_APP: 'android', PARSEH_APP_KEY: KE
   assert(/on this device when you ask/.test(await pair.locator('[data-wd-machine-card]').innerText()), 'made on this device, it says');
   eq(await pair.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), 0, 'nothing sideways');
   await shot(pair, 'b-pair-phone');
+  // the new word is drawn (a0.8.5): steered to forno's bank cloze, as above, through the device's own page
+  await steerTo('forno', 1, pair);
   await pair.close();
   const st = await open(phone, '/words/it-en/study?topic=noun.artifact', 'study forno, app');
   const r = await studied(st);
@@ -717,6 +725,8 @@ for (const preferred of [false, true]) {
   const pair = await pairPage(ctx);
   const card = pair.locator('[data-wd-machine-card]');
   eq(await card.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', `${who}: the pair's page, the model is here`);
+  // folded under its name since a0.8.5 (the UI review, D3), as above: opened before it is read
+  if (!(await card.evaluate(d => d.open))) await card.locator('summary').click();
   const cardText = await card.innerText();
   assert(cardText.includes(preferred ? NAME : MOZ_NAME) && !cardText.includes(preferred ? MOZ_NAME : NAME),
          `${who}: the pair's card names ${preferred ? 'the made-up' : 'the first'} translator alone`);
@@ -726,6 +736,7 @@ for (const preferred of [false, true]) {
   if (preferred) {
     // the button, the line, its warning and the ⓘ sheet: the preferred translator's (the first one's adapter, its
     // bytes made up, is never loaded: the request goes to the server, which the made-up one runs on)
+    await steerTo('forno');   // the new word is drawn (a0.8.5): steered, as above
     const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, preferred');
     eq((await studied(st)).unit, 'forno', 'forno');
     const {credit} = await readMachine(st, 'preferred', LINE);
@@ -737,6 +748,7 @@ for (const preferred of [false, true]) {
     // A TRANSLATOR THAT FAILS GIVES WAY (a0.8.3, more translators 5.1): the first translator is in use, and its
     // engine -- bytes made up -- cannot start; the next installed one makes the line, the credit names that one, and
     // the failure is in this run's log, without the sentence
+    await steerTo('forno');   // the new word is drawn (a0.8.5): steered, as above
     const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, the first fails');
     const r = await studied(st);
     eq(r.unit, 'forno', 'forno');
@@ -773,6 +785,11 @@ await start({PARSEH_TRANSLATORS: FAKE, PARSEH_FIXEDLINE_ABSENT: '1'}, `${TMP}/mt
   await st.close();
   const pair = await pairPage(ctx);
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'none', 'the pair\'s page: not here');
+  // folded under its name since a0.8.5 (the UI review, D3), as above: opened before it is read
+  {
+    const card = pair.locator('[data-wd-machine-card]');
+    if (!(await card.evaluate(d => d.open))) await card.locator('summary').click();
+  }
   const get = pair.locator('[data-wd-mach-get]');
   // the size the reading help's own door says (the first translator's measured Italian model, and its engine)
   const mb = await modelMB();
@@ -802,6 +819,7 @@ await start({}, `${TMP}/mt-d`);
   eq([w.reliability, w.reliability_card, w.reliability_credit], [MOZ_LINE, MOZ_CARD, MOZ_CREDIT],
      'its descriptor carries what it says of its reliability');
   const ctx = await ctxOf(false, false);
+  await steerTo('forno');   // the new word is drawn (a0.8.5): steered, as above
   const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', 'study forno, old install');
   eq((await studied(st)).unit, 'forno', 'forno');
   await st.locator('[data-wd-machine-go]').waitFor();
@@ -810,6 +828,11 @@ await start({}, `${TMP}/mt-d`);
   await st.close();
   const pair = await pairPage(ctx);
   eq(await pair.locator('[data-wd-mach-said]').getAttribute('data-mach'), 'here', 'the pair\'s page: here');
+  // folded under its name since a0.8.5 (the UI review, D3), as above: opened before it is read
+  {
+    const card = pair.locator('[data-wd-machine-card]');
+    if (!(await card.evaluate(d => d.open))) await card.locator('summary').click();
+  }
   assert(/\(\d+\s[KM]B\)/.test(await pair.locator('[data-wd-mach-said]').innerText()), 'with its size');
   eq(await pair.locator('[data-wd-machine-card] [data-wd-machine-warn]').innerText(), MOZ_CARD,
      'the first translator\'s card says what a0.8.3 said, now in its own words');
@@ -888,6 +911,12 @@ if (REAL) {
   await ctx.close();
   await start({PARSEH_APP: 'android', PARSEH_APP_KEY: KEY}, MTE);
   const phone = await ctxOf(true, true);
+  {
+    // the new word is drawn (a0.8.5): steered, as above, through a page of the device (the app's key)
+    const via = await pairPage(phone);
+    await steerTo('forno', null, via);
+    await via.close();
+  }
   const st = await open(phone, '/words/it-en/study?topic=noun.artifact', 'study forno, real, app');
   const r = await studied(st);
   eq(r.unit, 'forno', 'forno');

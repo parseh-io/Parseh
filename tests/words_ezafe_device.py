@@ -123,6 +123,8 @@ def device(tree):
         raise SystemExit("the pack has not the sentence %r under %r" % (SENT, WORD))
     c.execute("DELETE FROM sent WHERE key = ? AND src != ?", (WORD, SENT))
     c.execute("UPDATE word SET rank = rank + 1")
+    # the new word is drawn among the lowest level's (a0.8.5, wordstore.draw_new): WORD alone at level 1 is the one
+    c.execute("UPDATE word SET level = MAX(level, 2)")
     c.execute("UPDATE word SET rank = 1, level = 1, nsent = 1 WHERE key = ?", (WORD,))
     c.commit()
     c.close()
