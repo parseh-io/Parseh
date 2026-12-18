@@ -153,6 +153,36 @@ class Builder(Tree):
                   (4, "door")]
         self.assertEqual(b.closed_lines(senses), frozenset({0, 1, 2}))
 
+    def test_an_informal_line_is_the_word_s_own(self):
+        # نه: "not; no" and "no" are tagged informal in the owner's dictionary, "nine" is not; an informal line is no
+        # dialect's, and نه is "no" in its sentences (the full fa-en lost it when every marked line was kept out)
+        na = [("نه، من دیروز آمدم.", "No, I came yesterday."), ("نه، او در خانه است.", "No, he is in the house."),
+              ("نه، ما نان خوردیم.", "No, we ate bread."), ("نه، کتاب در کیف است.", "No, the book is in the bag."),
+              ("او نه سال دارد.", "He is nine years old.")]
+        self.corpus("fa", "en", na + DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT + [(96, "نه", "adv", "not\nno", []), (97, "نه", "particle", "no", []),
+                                      (98, "نه", "num", "nine", [])])
+        import lookup
+        c = sqlite3.connect(lookup.path_for("fa"))
+        c.execute("UPDATE entry SET sense_tags = ?||char(10)||'informal' WHERE id = 96", ("",))
+        c.execute("UPDATE entry SET sense_tags = 'informal' WHERE id = 97")
+        c.commit()
+        c.close()
+        # the rule, during a real build: the particle's "no" (tagged informal) is a closed line that may name its
+        # small word, as the full fa-en's 49 sentences of "no" need (a fixture this small has too few sentences to
+        # keep "no" as a meaning on other grounds)
+        seen = {}
+        real = wordpack._Builder.closed_lines
+
+        def spy(b, senses):
+            got = real(b, senses)
+            if any(t == "nine" for _l, t in senses):
+                seen.update({t: (line in got) for line, t in senses})
+            return got
+        with mock.patch.object(wordpack._Builder, "closed_lines", spy):
+            self.build("fa", "en")
+        self.assertEqual(seen.get("no"), True, seen)
+
     def test_a_conjunction_with_a_preposition_s_page_is_still_taught(self):
         # English "or": a conjunction, and an old preposition ("ere"); its sentences say "o", which its conjunction's
         # line names: a word to learn, not grammar (the owner's rule of 2026-12-03 is for articles and prepositions)

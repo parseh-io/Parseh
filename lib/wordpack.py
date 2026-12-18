@@ -1179,6 +1179,8 @@ _AFTER_COLON = re.compile(r"^(.*\S)\s*:\s+(\S.*)$")
 # colloquial one, and one of a place (wiktextract's tags name it with a capital: Switzerland,
 # Tuscany) -- zucchino's "German-speaking Swiss" is both
 _MARKED_HERE = re.compile(r"\b(colloquial|informal)\b|(^|[,\s])[A-Z][a-z]")
+# a line of a dialect, a region or a past state of the language (closed_lines): a place's name among its tags too
+_DIALECT_TAG = re.compile(r"\b(dialectal|dialect|regional|archaic|obsolete|historical)\b|(^|[,\s])[A-Z][a-z]")
 _KANA = re.compile(r"^[\u3040-\u30ff]+$")
 # explained(): the commonest words name everything ("a", "essere") and explain nothing away
 EXPLAIN_RANK = 100
@@ -4218,7 +4220,7 @@ class _Builder:
         out, line = [], 0
         # each line's part of speech and tier, for grammatical() and first_gloss()
         self.line_pos, self.line_tier = {}, {}
-        self.line_marked = {}               # line -> tagged dialectal, regional, archaic... (closed_lines)
+        self.line_marked = {}               # line -> a dialect's, a region's or an old line (closed_lines)
         self.aux_here = set()
         self.line_src = {}                  # line -> (entry id, its line there), for own_tagged_lines
         q = "SELECT id, sense, %s, pos FROM entry WHERE id IN (%s) ORDER BY id" % (
@@ -4242,7 +4244,9 @@ class _Builder:
                 if tier == 0 and _MARKED_HERE.search(t):
                     tier = 1
                 self.line_pos[line + i] = pos or ""
-                self.line_marked[line + i] = tier > 0
+                # a dialect's or a region's line (از "I" in Dashtestan, می "but" in Shiraz), never an informal one:
+                # نه's "no" is tagged informal and is the word's own
+                self.line_marked[line + i] = bool(_DIALECT_TAG.search(t or ""))
                 self.line_src[line + i] = (_eid, i)
                 text = _social_tail(text)
                 if tier < 2 and text.strip():
