@@ -421,6 +421,18 @@ RULE_FUNCTION_NAMED = True
 # builder reads (a book's chunks, examples, pivoted pairs, sentences nobody translated, as the corpus's pairs were
 # already: joins); می keeps only the sentences where it stands free (wordpack.prefix_free, joined_words)
 RULE_PREFIX_APART = True
+# THE ANALYZER AT THE BUILD (the function-words brief): its reading of each sentence is kept (`role`) where it agreed with
+# the pack's filing, ROLE_TRUST of ROLE_MIN sentences or more (roles); it files no sentence
+RULE_ANALYZER_ROLE = True
+ROLE_TRUST = 0.8
+ROLE_MIN = 3
+# the analyzer's UPOS -> the dictionary's parts of speech it may be
+_UPOS_CLASS = {"ADP": ("prep", "postp"), "CCONJ": ("conj",), "SCONJ": ("conj",), "PRON": ("pron",),
+               "DET": ("det", "article"), "PART": ("particle",), "NOUN": ("noun",), "PROPN": ("name",),
+               "NUM": ("num",), "ADV": ("adv",), "VERB": ("verb",), "AUX": ("aux", "verb"), "ADJ": ("adj",),
+               "INTJ": ("intj",)}
+# the classes a word the pack does not teach may be named in (را: "has no translation of its own")
+_ROLE_NO_TRANSLATION = frozenset(("particle", "prep", "postp", "conj"))
 # C2 for a pair without English (a0.8.4): where English's tables or a dictionary name senses of the word, a meaning
 # from the alignment alone that none of them names is no sense (دادن is never "posso") (default on)
 RULE_BRIDGED_NAMED_ONLY = True
@@ -644,6 +656,15 @@ CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT
 -- `via` the English line a translation table stood under for a pair without English (else ''), `unit` the leading
 -- translation of the unit it is reviewed in ('' the word's own unit: not split), `kind` gloss | head | synonym |
 -- corpus | table (wordsense.Translation).  A pack built before has none: each `split` row is a unit of its own
+-- a0.8.5 (the function-words brief, the analyzer at the build): the role the analyzer reads a word in, in a sentence, as
+-- the dictionary labels it (`pos`: prep, noun ...): a row per place (`src_h` the sentence's hash, `at`/`len` the word
+-- as written, `key` the pack's word) only for a word that has entries of more than one part of speech and whose reading
+-- agreed with the pack's own filing (roles: ROLE_TRUST); a row with `at` -1 per word the pack does not teach that the
+-- reading confirmed as its dictionary's only class, a particle or a preposition with no translation of its own (را).
+-- A pack built without the analyzer has the table, empty
+CREATE TABLE role (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL DEFAULT 0,
+                   key TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '');
+CREATE INDEX role_ix ON role(src_h);
 CREATE TABLE meaning (key TEXT NOT NULL, trans TEXT NOT NULL, entry INTEGER NOT NULL DEFAULT -1,
                       line INTEGER NOT NULL DEFAULT -1, via TEXT NOT NULL DEFAULT '', unit TEXT NOT NULL DEFAULT '',
                       kind TEXT NOT NULL DEFAULT '');
@@ -8130,6 +8151,122 @@ class _Builder:
         self.rule_counts["choice: words"] = chosen
         self.rule_counts["choice: seconds"] = round(time.time() - t0, 1)
 
+    def roles(self):
+        """THE ROLE THE ANALYZER READS A WORD IN (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md, the analyzer at the
+        build): where the language's analyzer is installed, each sentence of the pack is read once, and the reading is
+        kept in `role` where it proved itself against the pack's own filing, so a device says the word's role (D) with
+        no analyzer of its own.
+
+        THE READING IS EVIDENCE ONLY WHERE IT AGREES.  Measured on the owner's fa-en (UDPipe, Seraji): در read ADP in 3
+        of the 4 sentences the alignment filed under *door*, جان NOUN under *John*, می NOUN both where it is the verb's
+        prefix written apart and where it is wine.  So the reading files no sentence (the alignment and the forms do),
+        and is kept for a word only where it agreed with that filing (ROLE_TRUST of ROLE_MIN or more sentences): for a
+        word of several parts of speech, at each place; for a word the pack does not teach whose dictionary has one
+        class (را, a particle), once.  Additive: nothing else of the pack changes."""
+        if not RULE_ANALYZER_ROLE:
+            return
+        import wordgen                                           # noqa: E402
+        code = self.L.key
+        ga = sys.modules.get("getanalysis")
+        folder = getattr(ga, "FOLDER", None) or os.path.join(ROOT, "analysis")
+        if "analyzer" not in sys.modules and not (os.path.isdir(folder) and os.listdir(folder)):
+            return
+        try:
+            import analyzer                                      # noqa: E402
+            if not analyzer.available(code):
+                return
+        except Exception:
+            return
+        o, L, lk = self.out, self.L, self.lookup
+        t0 = time.time()
+        # each word's classes, as its dictionary entries label them; its meanings' entries
+        classes = {}
+        for key, pos in o.execute("SELECT key, pos FROM dentry"):
+            if pos:
+                classes.setdefault(key, set()).add(pos)
+        entry_pos = {(k, e): p for k, e, p in o.execute("SELECT key, entry, pos FROM dentry")}
+        meaning_pos = {}
+        for key, trans, entry in o.execute("SELECT key, trans, entry FROM meaning WHERE entry >= 0"):
+            p = entry_pos.get((key, entry))
+            if p:
+                meaning_pos[(key, trans)] = p
+        keys_of = {}
+        for form, key in o.execute("SELECT form, key FROM form"):
+            keys_of.setdefault(form, set()).add(key)
+        taught = {k for (k,) in o.execute("SELECT key FROM word")}
+        srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        self.say("  the analyzer's roles, %d sentences" % len(srcs))
+        places = {}                                  # key or spelling -> [(src_h, at, len, class)]
+        filed = {}                                   # key -> [agree?]
+        own = {}
+        for key, trans, src, at in o.execute("SELECT key, trans, src, at FROM sent WHERE trans != ''"):
+            if (key, trans) in meaning_pos and len(classes.get(key, ())) > 1:
+                own.setdefault(src, []).append((at, key, meaning_pos[(key, trans)]))
+        for n, src in enumerate(srcs):
+            if n % 500 == 0:
+                self.download.check(self.cancel)
+            try:
+                res = analyzer.analyze(code, src)
+            except Exception:
+                continue
+            if not res.ok:
+                continue
+            parse = wordgen.parse_of(res)
+            h = wordgen.sentence_hash(src)
+            for at, key, mpos in own.get(src, ()):
+                got = parse.get(at)
+                if got:
+                    filed.setdefault(key, []).append(mpos in _UPOS_CLASS.get(got[0], ()))
+            for m in re.finditer(r"\S+", src):
+                got = parse.get(m.start())
+                if not got or got[0] in ("PUNCT", "SYM", "X"):
+                    continue
+                bare = lk._bare(m.group(), L)
+                f = self.fold(bare)
+                if not f:
+                    continue
+                ks = keys_of.get(f)
+                key = next(iter(ks)) if ks and len(ks) == 1 else ("" if not ks else None)
+                if key is None:
+                    continue
+                at = m.start() + m.group().find(bare) if bare in m.group() else m.start()
+                places.setdefault(key or ("\0" + f), []).append((h, at, len(bare), got[0]))
+        rows, trusted, untrusted = [], 0, 0
+        for who, ps in places.items():
+            if who.startswith("\0"):
+                # a word the pack does not teach: its dictionary's classes, by its spelling
+                f = who[1:]
+                cls = {self.entries[e][1] for e in self.by_head.get(f, ()) if e in self.entries and self.entries[e][1]}
+                if len(cls) != 1 or f in taught:
+                    continue
+                c = next(iter(cls))
+                if c not in _ROLE_NO_TRANSLATION:
+                    continue
+                agree = sum(1 for p in ps if c in _UPOS_CLASS.get(p[3], ()))
+                if len(ps) >= ROLE_MIN and agree >= ROLE_TRUST * len(ps):
+                    rows.append((0, -1, 0, f, c))
+                    trusted += 1
+                continue
+            cls = classes.get(who, set())
+            if len(cls) < 2:
+                continue
+            got = filed.get(who, [])
+            if len(got) < ROLE_MIN or sum(got) < ROLE_TRUST * len(got):
+                untrusted += 1
+                continue
+            trusted += 1
+            for h, at, ln, upos in ps:
+                match = [c for c in sorted(cls) if c in _UPOS_CLASS.get(upos, ())]
+                if len(match) == 1:
+                    rows.append((h, at, ln, who, match[0]))
+        o.executemany("INSERT INTO role VALUES (?,?,?,?,?)", rows)
+        # (the pair's page says the pack was built with the analyzer: wordspage)
+        self.has["roles"] = len(rows)
+        self.rule_counts["roles: words whose reading agreed"] = trusted
+        self.rule_counts["roles: words whose reading did not"] = untrusted
+        self.rule_counts["roles: rows"] = len(rows)
+        self.rule_counts["roles: seconds"] = round(time.time() - t0, 1)
+
     @staticmethod
     def _choices_by_parse(code, src, parse):
         """{(start, end): {"sound", "how", "pos"}} of the words of `src` whose sound the parse alone chose among several
@@ -8168,6 +8305,7 @@ class _Builder:
         self.readings()
         self.ezafes()
         self.choices()
+        self.roles()
         self.collections_used()
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation

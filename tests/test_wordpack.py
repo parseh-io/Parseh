@@ -1044,10 +1044,12 @@ class PersianSyntaxStandIn(FakeAnalyzer):
 
 class NoAnalyzer(Tree):
     """The after-second-evaluation brief, workstream 1, as the owner's answers of 2026-12-11 changed it
-    (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md §3.3): the builder asks the analyzer for nothing but the
-    reading of the words the transliteration line leaves unread.  A pack built where one is installed has the same
-    rows in every table as the pack built where none is, but the one that keeps the readings (`reading`); for a
-    language the analyzer does not read the line of, that one too; the builder never imports it there."""
+    (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md §3.3), and the function-words brief (a0.8.5): the
+    analyzer only says which of a word's entries a sentence uses -- the reading of the words the transliteration line
+    leaves unread, the line's choices, and the role a word is read in (`role`, kept where the reading agreed with the
+    pack's filing).  A pack built where one is installed has the same rows in every table as the pack built where none
+    is, but those three (`reading`, `choice`, `role`) and the line of `has` that says the analyzer was used; for a
+    language the analyzer does not read the line of, the reading too; the builder never imports it there."""
 
     # the fixtures the analyzer used to act on: a form two headwords share (chiese), a word that is its
     # own headword (soldi), a noun and an adverb (piano), a sentence with no translation whose form is shared
@@ -1099,6 +1101,21 @@ class NoAnalyzer(Tree):
             analyzer.clear_cache()
         self.addCleanup(put_back)
 
+    @staticmethod
+    def meta_but_the_analyzer(meta):
+        """`meta` without what says the analyzer was used: `has`'s "roles" and the counts of them."""
+        out = []
+        for k, v in meta:
+            try:
+                x = json.loads(v)
+            except (TypeError, ValueError):
+                x = None
+            if isinstance(x, dict):
+                x = {a: b for a, b in x.items() if a != "roles" and not str(a).startswith("roles:")}
+                v = json.dumps(x, sort_keys=True)
+            out.append((k, v))
+        return out
+
     def test_the_stand_in_leaves_the_analyzer_as_it_was(self):
         was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
         self.analyzer_put_back_after()
@@ -1124,9 +1141,13 @@ class NoAnalyzer(Tree):
         self.assertTrue(without["sent"])
         self.assertEqual(sorted(without), sorted(with_one))
         for t in sorted(without):
-            if t not in ("reading", "choice") and t not in other:
+            if t not in ("reading", "choice", "role", "meta") and t not in other:
                 self.assertEqual(without[t], with_one[t], "table %s differs" % t)
+        self.assertEqual(self.meta_but_the_analyzer(without["meta"]), self.meta_but_the_analyzer(with_one["meta"]))
+        self.assertIn("roles", json.loads(dict(with_one["meta"])["has"]))
+        self.assertNotIn("roles", json.loads(dict(without["meta"])["has"]))
         self.assertEqual(without["choice"], [])
+        self.assertEqual(without["role"], [])
         self.assertNotIn("analysis", json.loads(dict(without["meta"])["has"]))
         self.tables_with = with_one
         self.tables_without = without
@@ -1266,7 +1287,8 @@ class NoAnalyzer(Tree):
         # (a0.8.5: and the transliteration line's choices by the sentence, wordpack's `choices`, the same way)
         # and wordgen's `line_parse`, the line of a sentence the pack did not parse, made on a computer whose analyzer
         # is loaded already or installed (its folder not empty): never during a build, as the run above shows
-        allowed = {"wordpack": {"readings", "ezafes", "choices"},
+        # (a0.8.5, the function-words brief: and the role a word is read in, wordpack's `roles`, the same way)
+        allowed = {"wordpack": {"readings", "ezafes", "choices", "roles"},
                    "wordsound": {"taken", "analyzer_readings", "analyzer_choices"},
                    "wordgen": {"line_parse"}}
         for mod in ("wordpack", "wordsense", "wordalign", "wordgen", "corpus", "wordsound"):

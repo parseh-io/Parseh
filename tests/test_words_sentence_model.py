@@ -48,7 +48,7 @@ def meta_of(c):
 
 # a table a0.8.5 adds that is empty in a pack built without an analyzer: the transliteration line's choices by the
 # sentence (TODOs/PROMPT-a0.8.5-words-transliteration.md A, wordpack `choices`)
-SINCE_A084 = ("choice",)
+SINCE_A084 = ("choice", "role")
 
 class FaIt(Tree):
     """fa-it built with a made-up model: every pair scores 0.85 but those named."""

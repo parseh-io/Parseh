@@ -14,7 +14,9 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
-from test_wordpack import FA, Tree                    # noqa: E402
+from test_wordpack import FA, FakeAnalyzer, Tree      # noqa: E402
+import analyzer                                       # noqa: E402
+import wordgen                                        # noqa: E402
 from test_words_meanings import index                 # noqa: E402
 import wordpack                                       # noqa: E402
 import wordsense as ws                                # noqa: E402
@@ -73,10 +75,10 @@ class Names(unittest.TestCase):
 
 # در: the preposition in most sentences, the door in two
 DAR = [("من در خانه هستم.", "I am in the house."),
-       ("ما در مدرسه کار می‌کنیم.", "We work in the school."),
+       ("ما هر روز در مدرسه کار می‌کنیم.", "We work in the school every day."),
        ("او در شهر زندگی می‌کند.", "He lives in the city."),
        ("کتاب در کیف است.", "The book is in the bag."),
-       ("در اتاق کسی نیست.", "There is nobody in the room."),
+       ("کسی در اتاق نیست.", "There is nobody in the room."),
        ("در را باز کن.", "Open the door."),
        ("در بسته است.", "The door is closed.")]
 VA_SENTS = [("من و تو آمدیم.", "You and I came."),
@@ -135,6 +137,68 @@ class Builder(Tree):
         self.assertFalse([s for s in mi if "دان" in s], mi)
         know = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'دانستن'")]
         self.assertIn("مَن نمی دانَم", know)
+
+
+
+class Roles(Tree):
+    """The analyzer at the build: its reading is kept where it agreed with the pack's filing, and files nothing."""
+
+    def build_with(self, rules):
+        was = (dict(analyzer._BACKENDS), analyzer._defaults_loaded)
+
+        def put_back():
+            with analyzer._LOCK:
+                analyzer._BACKENDS.clear()
+                analyzer._BACKENDS.update(was[0])
+                analyzer._defaults_loaded = was[1]
+            analyzer.clear_cache()
+        self.addCleanup(put_back)
+        analyzer.reset([FakeAnalyzer(("fa",), rules)])
+        return self.build("fa", "en")
+
+    def rows(self, c):
+        srcs = {wordgen.sentence_hash(a): a for a, _b in DAR + VA_SENTS + FA + RA}
+        return {(srcs[h][at:at + n] if at >= 0 else "", key, pos) for h, at, n, key, pos in
+                c.execute("SELECT src_h, at, len, key, pos FROM role")}
+
+    def setUp(self):
+        super().setUp()
+        self.corpus("fa", "en", DAR + VA_SENTS + FA + RA)
+        self.dictionary("fa", DICT + [(90, "را", "particle", "marks the definite direct object", [])])
+
+    def test_a_reading_that_agrees_is_kept(self):
+        door = ("در را باز کن.", "در بسته است.")
+        c = self.build_with({"در": lambda prev, s=None: ("در", "ADP"), "را": lambda _p: ("را", "PART")})
+        before = {r[0]: r[1] for r in c.execute("SELECT src, trans FROM sent WHERE key = 'در'")}
+        got = self.rows(c)
+        # در read ADP everywhere, the door's sentences too: the reading did not agree, nothing is kept of it
+        self.assertFalse([r for r in got if r[1] == "در"], got)
+        # را, which the pack does not teach, read PART as its dictionary has it: kept once
+        self.assertIn(("", "را", "particle"), got)
+        # and nothing was filed by it
+        self.assertTrue(all(before.get(s) in ("door", "", None) for s in door), before)
+
+    def test_a_reading_that_agrees_is_kept_at_each_place(self):
+        # the stand-in reads the door's در NOUN (at a sentence's start, or after ما), the preposition ADP; the
+        # fixture's pack keeps two of در's sentences filed, both agreeing
+        self.addCleanup(setattr, wordpack, "ROLE_MIN", wordpack.ROLE_MIN)
+        wordpack.ROLE_MIN = 2
+        c = self.build_with({"در": lambda prev: ("در", "NOUN" if prev in ("", "ما") else "ADP"),
+                             "را": lambda _p: ("را", "PART")})
+        got = self.rows(c)
+        mine = {r for r in got if r[1] == "در"}
+        self.assertTrue(mine, got)
+        self.assertEqual({r[2] for r in mine}, {"noun", "prep"})
+
+    def test_without_the_analyzer_the_table_is_empty(self):
+        c = self.build("fa", "en")
+        self.assertEqual(list(c.execute("SELECT * FROM role")), [])
+        import json
+        self.assertNotIn("roles", json.loads(dict(c.execute("SELECT * FROM meta").fetchall())["has"]))
+
+
+RA = [("من کتاب را خواندم.", "I read the book."), ("او نان را خورد.", "He ate the bread."),
+      ("ما در را بستیم.", "We closed the door."), ("شما کتاب را آوردید.", "You brought the book.")]
 
 
 if __name__ == "__main__":
