@@ -932,9 +932,9 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             lst = alone_list(text, gx) if (unmarked is None or line in unmarked) else ()
             if best in lst and (best in gx.noise() or best in common):
                 t.small = True          # هم "also, too": a list of words alone, the one taken common, as one word alone
-            if line in closed_lines and (best in small_names(text, gx) or best in stop or best in gx.noise()
-                                         or best in closed
-                                         or all(k in stop or k in gx.noise() for k in best.split(" "))):
+            if line in closed_lines:
+                # a closed-class line's word is the function word's own, whatever the gloss index counts small: en-it
+                # but's "ma" is in no Italian list, and the preposition's page left but out (round three)
                 t.small = True
 
     # the word's own dictionary words are never explained away by another word's

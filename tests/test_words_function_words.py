@@ -99,6 +99,17 @@ class Lines(unittest.TestCase):
         got = ws.find(dsts, gx, senses=[(0, "also, in addition")])
         self.assertFalse(any(t.small for t in got), got)
 
+    def test_a_closed_class_line_s_word_is_small_whatever_the_index_counts(self):
+        # en-it but: its conjunction's line names "ma, però, tuttavia"; the Italian index does not count ma among its
+        # small words, so "ma" was no small word and the preposition's page left the word out (a stray "che" of the
+        # corpus had kept it before); here English plays Italian with a word the index counts nowhere
+        dsts = ["Nevertheless he came.", "Nevertheless she went.", "He was tired; nevertheless he ran."]
+        gx = index(dsts + ["The cat and the dog."])
+        self.assertNotIn(gx.fold("nevertheless"), gx.stop() | ws.common_keys(gx) | gx.noise())
+        got = ws.find(dsts, gx, senses=[(0, "nevertheless, yet")], closed_lines=frozenset({0}))
+        t = next((t for t in got if t.trans == gx.fold("nevertheless")), None)
+        self.assertTrue(t is not None and t.small, got)
+
     def test_a_content_line_never_names_one(self):
         gx = index()
         self.assertNotIn(gx.fold("in"), ws.line_names("at, in, inside, within", gx)[0])
