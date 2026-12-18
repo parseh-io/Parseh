@@ -463,7 +463,7 @@ console.log('o) your own books first, said');
   await page.reload();
   await page.waitForSelector('[data-pack-state="behind"]');
   const line = await page.locator('[data-pack-state="behind"]').textContent();
-  assert(/^The pack is behind: your books and videos changed after the pack was built \(Un video\)\. It still works; build it again to bring it up to date\.$/.test(line),
+  assert(/^The pack is behind: your books and videos changed after the pack was built \(\u2068Un video\u2069\)\. It still works; build it again to bring it up to date\.$/.test(line),
          'a pack whose shelf moved is behind and names the video: ' + line);
   assert(await page.locator('[data-wd-build]').isVisible(), 'Build it again is offered');
   eq(await page.locator('[data-wd-build]').textContent().then(t => /^Build it again/.test(t)), true, 'and says so');

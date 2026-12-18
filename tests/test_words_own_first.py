@@ -107,6 +107,9 @@ class Behind(Shelf):
         st = wordjobs.pack_state("it", "en")
         self.assertEqual(st["state"], "behind", st)
         self.assertIn("Un libro nuovo", st["why"])
+        # each title isolated (U+2068 .. U+2069): a Persian title's commas and brackets do not turn the list around
+        # on the pair's page (a0.8.5's look-and-use review)
+        self.assertIn("(\u2068Un libro nuovo\u2069)", st["why"])
 
     def test_the_choice_changed_alone_is_not_the_shelf_moving(self):
         # a0.8.3: the pair's page says "The pack does not follow this choice yet"; the shelf itself did not move

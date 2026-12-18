@@ -164,7 +164,9 @@ def _behind(code, gloss, meta, pack_time):
             choice = None
         moved = wordpack.shelf_moved(meta, wordpack.shelf_fingerprint(code, gloss), choice)
         if moved:
-            return "your books and videos changed after the pack was built (%s)" % ", ".join(moved[:5]) + (
+            # each title isolated (U+2068 .. U+2069): Persian titles in a list do not turn its commas around
+            return "your books and videos changed after the pack was built (%s)" % ", ".join(
+                "\u2068%s\u2069" % t for t in moved[:5]) + (
                 " and %d more" % (len(moved) - 5) if len(moved) > 5 else "")
     return ""
 
