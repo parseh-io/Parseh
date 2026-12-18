@@ -622,6 +622,15 @@ CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags T
 -- not installed or did not read it (wordgen.pack_readings; RULE_READINGS)
 CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL DEFAULT '');
 CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL);
+-- a0.8.5 (the transliteration brief, A3): the analyzer's choice among a word's sounds, made at the assembly so a device
+-- with no analyzer draws the same line.  Per sentence (`src_h`) a row per word the sentence chose for (`at`, `len`),
+-- its `sound`, `how` (wordsound.HOW_*), the part of speech it chose by (`pos`), `alts` JSON [{"sound", "pos",
+-- "meaning"}] where the analyzer gives sounds the dictionary does not (Arabic), and `full` the word written in full
+-- with its case ending (Arabic; the line says it at a pause).  One row `at` -1 marks a sentence parsed with nothing to
+-- choose.  A pack without it is drawn by the rules alone (wordgen.pack_choice)
+CREATE TABLE choice (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL DEFAULT 0,
+                     sound TEXT NOT NULL DEFAULT '', how TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '',
+                     alts TEXT NOT NULL DEFAULT '[]', full TEXT NOT NULL DEFAULT '');
 -- a0.8.4 (rules 4): every compound of the pack standing in a sentence, a row per piece (docs/words.md "A compound in a
 -- sentence"); a pack built before has none, and its pieces are words of their own
 CREATE TABLE compound (sent INTEGER NOT NULL, key TEXT NOT NULL, nth INTEGER NOT NULL DEFAULT 0,
@@ -659,6 +668,7 @@ CREATE INDEX span_ix ON span(sent);
 CREATE INDEX word_level_ix ON word(level, rank);
 CREATE INDEX reading_ix ON reading(src_h);
 CREATE INDEX ezafe_ix ON ezafe(src_h);
+CREATE INDEX choice_ix ON choice(src_h);
 """
 
 
@@ -7979,6 +7989,76 @@ class _Builder:
         self.rule_counts["ezafe: words"] = o.execute("SELECT COUNT(*) FROM ezafe").fetchone()[0]
         self.rule_counts["ezafe: seconds"] = round(time.time() - t0, 1)
 
+    def choices(self):
+        """THE ANALYZER'S CHOICE AMONG A WORD'S SOUNDS (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md, A3;
+        wordgen.RULE_TRANSLIT_CHOICE): where the language's analyzer is installed, each sentence of the pack is read once
+        and what it decides is kept in `choice`, so a device draws the same line with no analyzer of its own.
+          Persian (UDPipe): its part of speech and lemma of each word keep the dictionary's entries that agree
+            (wordsound.choose, 2); a row for each word where that alone decided among several sounds.
+          Arabic (Farahidi): its contextual choice, even where the candidates sound differently, with the other
+            candidates' sounds as alternatives and the word in full with its case ending.
+        Additive: a pack without it is drawn by the rules alone.  Nothing else of the pack changes."""
+        import wordgen                                           # noqa: E402
+        import wordsound                                         # noqa: E402
+        code = self.L.key
+        lang = self.L.code
+        if not wordgen.RULE_TRANSLIT_CHOICE or lang not in ("fa", "ar"):
+            return
+        ga = sys.modules.get("getanalysis")
+        folder = getattr(ga, "FOLDER", None) or os.path.join(ROOT, "analysis")
+        if "analyzer" not in sys.modules and not (os.path.isdir(folder) and os.listdir(folder)):
+            return
+        try:
+            import analyzer                                      # noqa: E402
+            if not analyzer.available(code):
+                return
+        except Exception:
+            return
+        o = self.out
+        t0 = time.time()
+        srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        self.say("  the transliteration line's choices, by the analyzer, %d sentences" % len(srcs))
+        rows, chosen = [], 0
+        for n, src in enumerate(srcs):
+            if n % 500 == 0:
+                self.download.check(self.cancel)
+            h = wordgen.sentence_hash(src)
+            try:
+                res = analyzer.analyze(code, src)
+            except Exception:
+                continue
+            if not res.ok:
+                continue
+            got = (wordsound.analyzer_choices(code, src, res) if lang == "ar"
+                   else self._choices_by_parse(code, src, wordgen.parse_of(res)))
+            rows.append((h, -1, 0, "", "", "", "[]", ""))
+            for (a, b), c in got.items():
+                rows.append((h, a, b - a, c["sound"], c["how"], c.get("pos") or "",
+                             json.dumps(c.get("alts") or [], ensure_ascii=False), c.get("full") or ""))
+                chosen += 1
+            if len(rows) >= 5000:
+                o.executemany("INSERT INTO choice VALUES (?,?,?,?,?,?,?,?)", rows)
+                rows = []
+        o.executemany("INSERT INTO choice VALUES (?,?,?,?,?,?,?,?)", rows)
+        self.rule_counts["choice: words"] = chosen
+        self.rule_counts["choice: seconds"] = round(time.time() - t0, 1)
+        self.has["translit_choices"] = chosen
+
+    @staticmethod
+    def _choices_by_parse(code, src, parse):
+        """{(start, end): {"sound", "how", "pos"}} of the words of `src` whose sound the parse alone chose among several
+        (Persian): the line's own word_choice, given the parse."""
+        import wordgen                                           # noqa: E402
+        import wordsound                                         # noqa: E402
+        out = {}
+        for tok in wordgen.sentence_tokens(code, src, parse=parse) or ():
+            if len(tok) < 5 or not tok[4] or tok[4].get("how") != wordsound.HOW_SENTENCE:
+                continue
+            info = tok[4]
+            out[(info["at"], info["at"] + info["len"])] = {"sound": tok[3], "how": wordsound.HOW_SENTENCE,
+                                                           "pos": info.get("pos") or ""}
+        return out
+
     def finish(self, cmeta):
         o = self.out
         # target words sharing a translation: "another word", never a distractor
@@ -8001,6 +8081,7 @@ class _Builder:
         self.has["spans"] = o.execute("SELECT COUNT(DISTINCT sent) FROM span").fetchone()[0]
         self.readings()
         self.ezafes()
+        self.choices()
         self.collections_used()
         if self.interjections_by_translation:
             self.has["interjections_by_translation"] = self.interjections_by_translation

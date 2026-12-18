@@ -893,7 +893,8 @@ class Readings(Tmp):
         dictionary(lookup.path_for("ar"), [(h, t, pos, sense, [(h, "", "")] + forms) for h, t, pos, sense, forms in self.AR])
 
     def line(self, code, text, **kw):
-        return [tr for _a, _b, _r, tr in wordgen.sentence_tokens(code, text, **kw)]
+        # a word may carry a fifth item, what the line's popover says of it (a0.8.5): the sound is the fourth
+        return [tok[3] for tok in wordgen.sentence_tokens(code, text, **kw)]
 
     def constant(self, mod, name, value):
         old = getattr(mod, name)

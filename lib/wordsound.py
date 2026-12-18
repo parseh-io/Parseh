@@ -66,8 +66,13 @@ def _own_sounds(c, form, pos, L, entries=None, not_pos=()):
     """The sounds the dictionary gives THIS spelling as its own: a headword's sound, a form row's own
     romanisation.  An entry that lists the spelling with no sound of its own adds nothing either way.
     `entries`, where given, are the only entries that may answer."""
+    return set(_own_sounds_by(c, form, pos, L, entries, not_pos))
+
+
+def _own_sounds_by(c, form, pos, L, entries=None, not_pos=()):
+    """{sound: [entry, ...]}: `_own_sounds`, each sound with the entries that give it (a0.8.5)."""
     import lookup                                                # noqa: E402
-    out = set()
+    out = {}
     f = lookup._fold(form, L)
     for h in lookup._hits_for(c, form):
         if pos and (h.get("pos") or "") not in pos:
@@ -83,7 +88,9 @@ def _own_sounds(c, form, pos, L, entries=None, not_pos=()):
         else:
             s = h.get("of_form") or ""
         if s and not any(L.has_script(ch) for ch in s) and " " not in s.strip() and "/" not in s:
-            out.add(s.strip())
+            got = out.setdefault(s.strip(), [])
+            if h.get("entry") not in got:
+                got.append(h.get("entry"))
     return out
 
 
@@ -118,28 +125,37 @@ def _compose(stem_sound, stem_written, path):
 
 
 def affix_sound(code, word, entries=None):
-    """The sound of `word` by the closed table of affix sounds, or "" (module docstring).
+    """The sound of `word` by the closed table of affix sounds, or "" (module docstring): the one sound the shallowest
+    way gives, "" where it gives two (`affix_ways` keeps them all, for the choice among sounds).
 
     `entries`: the dictionary entries the lookup found the word under (its hits' `entry`), where it found any.
     The table then answers only through one of them: پست, a word of its own that the dictionary gives no
     sound, is not پس "pas" with -at put back, and لیموترش is not read through an entry the lookup did not
     choose.  None for a word the dictionary does not hold at all."""
+    ways = affix_ways(code, word, entries)
+    return next(iter(ways)) if len(ways) == 1 else ""
+
+
+def affix_ways(code, word, entries=None):
+    """{sound: {"entries": [entry, ...], "path": [rule, ...]}} of `word` by the closed table of affix sounds: every sound
+    the SHALLOWEST way that reaches one gives, each with the entries its stem's sound comes from and the rules taken
+    (outermost first), or {} (a0.8.5: two sounds there are the word's alternatives, chosen among by `choose`)."""
     L = languages.get_or_default(code)
     table = _table(L)
     if not table:
-        return ""
+        return {}
     import lookup                                                # noqa: E402
     c = lookup._conn(L.code)
     if c is None:
-        return ""
+        return {}
     # a prefix or an ending written apart (نمی بینی, بخش هایی) is the same word
     w = lookup._trim(lookup._bare(word or "", L)).replace(" ", "\u200c")
     if not w:
-        return ""
+        return {}
     seen = {w}
     frontier = [(w, [], False)]
     for _depth in range(MAX_AFFIXES):
-        nxt, sounds = [], set()
+        nxt, sounds = [], {}
         for form, path, prefixed in frontier:
             for r in table:
                 suf, pre = r.get("suffix") or "", r.get("prefix") or ""
@@ -161,21 +177,22 @@ def affix_sound(code, word, entries=None):
                     if x.get("pos"):
                         pos = set(x["pos"]) if pos is None else pos & set(x["pos"])
                 not_pos = {p for x in took for p in (x.get("not_pos") or ())}
-                own = _own_sounds(c, stem, pos, L, entries, not_pos) if pos is None or pos else set()
-                for s in own:
+                own = _own_sounds_by(c, stem, pos, L, entries, not_pos) if pos is None or pos else {}
+                for s, ents in own.items():
                     got = _compose(s, stem, took)
                     if got is not None:
-                        sounds.add(got)
+                        way = sounds.setdefault(got, {"entries": [], "path": took})
+                        way["entries"] += [e for e in ents if e not in way["entries"]]
                 nxt.append((stem, took, prefixed or bool(pre)))
         for stem, _p, _x in nxt:
             seen.add(stem)
         if sounds:
-            # the shallowest way that reaches a sound decides; two sounds there leave the word a gap
-            return sounds.pop() if len(sounds) == 1 else ""
+            # the shallowest way that reaches a sound decides
+            return sounds
         frontier = nxt
         if not frontier:
             break
-    return ""
+    return {}
 
 
 # ---------------------------------------------------------------- vowelled Arabic
@@ -479,4 +496,357 @@ def analyzer_readings(code, text, unread, first=None):
         s = taken(got[0], got[1], first)
         if s:
             out[(a, b)] = s
+    return out
+
+
+# ---------------------------------------------------------------- several sounds: the most plausible, the others kept
+#
+# a0.8.5 (TODOs/PROMPT-a0.8.5-words-transliteration.md, A): a word with more than one sound OF ITS OWN FORM -- the
+# dictionary's own for several entries, the table's compositions through several entries (کنارت: kenārat through
+# "side", "next to", "aside", konārat through "the jujube tree") -- shows the most plausible, and the others are kept
+# for the line's popover.  Never the sound of another form: the guards of wordgen.own_sound stay (نکرد is never kard).
+
+# the analyzer's universal parts of speech -> the dictionary's that agree with them
+UPOS_POS = {"ADP": {"prep", "postp", "preposition", "postposition"}, "NOUN": {"noun"},
+            "PROPN": {"name", "noun", "proper noun"}, "ADJ": {"adj", "adjective"}, "ADV": {"adv", "adverb"},
+            "VERB": {"verb"}, "AUX": {"verb"}, "PRON": {"pron", "pronoun"}, "DET": {"det", "determiner", "pron"},
+            "NUM": {"num", "numeral"}, "CCONJ": {"conj"}, "SCONJ": {"conj"}, "INTJ": {"intj"}, "PART": {"particle"}}
+# how a sound was chosen, as the popover says it (lib/words.js draws the words, wordgen gives the key)
+HOW_ONE, HOW_STUDIED, HOW_SENTENCE, HOW_MOST, HOW_FIRST, HOW_ANALYZER = "", "studied", "sentence", "most", "first", \
+    "analyzer"
+HOW_SAID = {HOW_STUDIED: "the word you are studying", HOW_SENTENCE: "chosen by the sentence",
+            HOW_MOST: "what most of the dictionary's entries say", HOW_FIRST: "the dictionary's first entry",
+            HOW_ANALYZER: "chosen by the sentence"}
+_POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun", "name": "a name", "adj": "an adjective",
+             "adv": "an adverb", "verb": "a verb", "pron": "a pronoun", "det": "a determiner", "num": "a number",
+             "conj": "a conjunction", "intj": "an interjection", "particle": "a particle"}
+
+
+# an entry that is not a word in running text: a letter's name, its numeral, a syllable, an affix (phase-2 review B 19:
+# و in a sentence is the conjunction wa, never the letter wāw); dropped wherever a word's entry is left
+NOT_A_WORD_POS = {"character", "symbol", "letter", "syllable", "affix", "prefix", "suffix", "infix", "interfix",
+                  "circumfix", "punctuation mark", "diacritical mark"}
+
+
+def pos_said(pos):
+    return _POS_SAID.get((pos or "").lower(), "")
+
+
+def _meaning(c):
+    m = c.get("meaning") or ""
+    return m[0] if isinstance(m, (list, tuple)) and m else (m if isinstance(m, str) else "")
+
+
+def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None):
+    """THE MOST PLAUSIBLE SOUND among a word's candidates, or None where it has none.
+
+    `cands`: [{"sound", "entry", "pos", "meaning", "headword", "own"}] in the lookup's order, `own` True for a sound
+    the dictionary gives the form itself, False for the table's composition.  In order, the first that decides wins:
+      1. `studied`, the entries the exercise studies (the card's coloured word): their sound;
+      2. the analyzer, by the sentence: `upos` (its part of speech of the token) keeps the candidates whose entry agrees,
+         `lemma` those whose headword it is; one sound left decides;
+      3. the sound most entries share -- among the form's own sounds where it has any, else among the compositions --,
+         then the lookup's first.
+    `prefer`, (sound, how, pos): the analyzer's choice the pack keeps (wordgen pack_choice), taken after 1 where it is
+    one of the candidates.
+    -> {"sound", "how", "pos" (the part of speech of the choice where the sentence chose it), "alts": [{"sound", "pos",
+    "meaning"}, ...] (each other sound, said by its first entry)}."""
+    cands = [c for c in cands if c.get("sound")]
+    if not cands:
+        return None
+    words = [c for c in cands if (c.get("pos") or "").lower() not in NOT_A_WORD_POS]
+    cands = words or cands
+    sounds = list(dict.fromkeys(c["sound"] for c in cands))
+
+    def alts(chosen):
+        out = []
+        for snd in sounds:
+            if snd == chosen:
+                continue
+            c = next(x for x in cands if x["sound"] == snd)
+            out.append({"sound": snd, "pos": c.get("pos") or "", "meaning": _meaning(c)})
+        return out
+
+    def said(snd, how, pos=""):
+        return {"sound": snd, "how": how, "pos": pos, "alts": alts(snd)}
+    if len(sounds) == 1:
+        return said(sounds[0], HOW_ONE)
+    if studied:
+        got = {c["sound"] for c in cands if c.get("entry") in studied}
+        if len(got) == 1:
+            snd = got.pop()
+            return said(snd, HOW_STUDIED, next(c.get("pos") or "" for c in cands if c["sound"] == snd))
+    if prefer and prefer[0] in sounds:
+        return said(prefer[0], prefer[1] or HOW_SENTENCE, prefer[2] or "")
+    if upos:
+        agree = UPOS_POS.get(upos.upper(), set())
+        keep = [c for c in cands if (c.get("pos") or "").lower() in agree]
+        if lemma and fold:
+            by_lemma = [c for c in keep if fold(c.get("headword") or "") == fold(lemma)]
+            keep = by_lemma or keep
+        got = list(dict.fromkeys(c["sound"] for c in keep))
+        if len(got) == 1:
+            return said(got[0], HOW_SENTENCE, keep[0].get("pos") or "")
+    group = [c for c in cands if c.get("own")] or cands
+    count = {}
+    for c in group:
+        count.setdefault(c["sound"], set()).add(c.get("entry"))
+    best = max(len(v) for v in count.values())
+    top = [snd for snd in dict.fromkeys(c["sound"] for c in group) if len(count[snd]) == best]
+    if len(top) == 1 and len(count) > 1:
+        return said(top[0], HOW_MOST)
+    return said(group[0]["sound"], HOW_FIRST)
+
+
+# ---------------------------------------------------------------- the spoken layer
+#
+# a0.8.5 (the brief's C and D): how a word is SAID where that differs from how it is written, by safe rules only, and
+# "said as written" ("") wherever nothing gives it -- never a guess.
+#   Persian: everyday speech in Tehran, from lib/lang/fa.spoken.say.json (the verbs' spoken stems, the endings and
+#            the enclitics) and the spoken table read backwards (fa.spoken.words.tsv: a formal word's spoken twin and
+#            its `say=` sound: نان nun, خانه xune -- ān > un is a word's, never a rule);
+#   Japanese: the particles は へ を, said wa e o (kana);
+#   Chinese: the tone changes of 不, 一 and the third tone (the written line keeps the citation tones);
+#   Arabic: the pausal form, the full one with its case ending being the written (wordgen, the analyzer's reading).
+
+def _say_table(code):
+    import json
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang", "%s.spoken.say.json" % code)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+_FA_SAY = None
+
+
+def _fa_say():
+    """(the say table, {formal word: spoken sound}) of Persian, read once."""
+    global _FA_SAY
+    if _FA_SAY is None:
+        import os
+        table = _say_table("fa")
+        words = {}
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang", "fa.spoken.words.tsv")
+        bad = set()
+        try:
+            with open(path, encoding="utf-8") as f:
+                head = None
+                for line in f:
+                    if line.startswith("#") or not line.strip():
+                        continue
+                    row = line.rstrip("\n").split("\t")
+                    if head is None:
+                        head = row
+                        continue
+                    r = dict(zip(head, row))
+                    flags = [x.strip() for x in (r.get("flags") or "").split(",")]
+                    say = next((x[4:] for x in flags if x.startswith("say=")), "")
+                    formal, spoken = (r.get("formal") or "").strip(), (r.get("spoken") or "").strip()
+                    # a formal word of its own, said one way: a standalone row is no twin, a phrase is no word,
+                    # and a formal word two rows say differently says neither
+                    if not say or r.get("kind") != "word" or "certain" not in flags or " " in formal \
+                            or not formal or formal == spoken:
+                        continue
+                    if formal in words and words[formal] != say:
+                        bad.add(formal)
+                    words[formal] = say
+        except OSError:
+            pass
+        for k in bad:
+            words.pop(k, None)
+        for formal, say in (table.get("words") or {}).items():
+            words[formal] = say
+        _FA_SAY = (table, words)
+    return _FA_SAY
+
+
+_FA_PREFIX = ("nemi-", "mi-")
+
+
+def fa_spoken(word, sound, path=None):
+    """(the spoken sound of a Persian word, how it was found) or ("", "") -- said as written.  `word` as the sentence
+    writes it, `sound` the written sound the line shows, `path` the affix rules the table composed it by (outermost
+    first, affix_ways), where it did."""
+    if not sound:
+        return "", ""
+    table, words = _fa_say()
+    w = (word or "").strip()
+    if w in words and words[w] != sound:
+        return words[w], "list"
+    # the enclitics -at, -aš > -et, -eš (the table's ت and ش on a stem: کنارت kenāret)
+    if path:
+        outer = path[0] if path and path[0].get("suffix") else None
+        enc = table.get("enclitics") or {}
+        if outer and outer.get("suffix") in ("ت", "ش"):
+            for a, b in enc.items():
+                if sound.endswith(a) and len(sound) > len(a):
+                    return sound[:-len(a)] + b, "rule"
+    # a present verb with its می- (written, and said): the spoken stem, and -ad -and -id > -e -an -in
+    if w.startswith(("می‌", "نمی‌", "می", "نمی")) and sound.startswith(_FA_PREFIX):
+        pre = next(p for p in _FA_PREFIX if sound.startswith(p))
+        rest = sound[len(pre):]
+        out = rest
+        for a, b in sorted((table.get("endings") or {}).items(), key=lambda x: -len(x[0])):
+            if out.endswith(a) and len(out) > len(a) + 1:
+                stem = out[:-len(a)]
+                for formal, spoken in (table.get("verbs") or {}).values():
+                    if stem == formal:
+                        stem = spoken
+                        break
+                else:
+                    if stem.endswith(tuple(table.get("vowel_stems") or ())):
+                        return "", ""                            # می‌آید miyād: a word's, not a rule's
+                out = stem + b
+                break
+        else:
+            for a in sorted(("am", "i", "im"), key=len, reverse=True):
+                if out.endswith(a):
+                    stem = out[:-len(a)]
+                    for formal, spoken in (table.get("verbs") or {}).values():
+                        if stem == formal:
+                            out = spoken + a
+                            break
+                    break
+        if out != rest:
+            return pre + out, "rule"
+    return "", ""
+
+
+def fa_spoken_after(prev_sound, word):
+    """The spoken sound of a little word that leans on the word before it, said with it: (the word before's spoken
+    end) or None.  است after a consonant -> -e (xub-e); را -> -o after a consonant (ketāb-o), -ro after a vowel
+    (xune-ro): as Tehran says them (the brief wrote the two the other way round; every grammar of the colloquial gives
+    کتابو and خونه‌رو)."""
+    if not prev_sound:
+        return None
+    w = (word or "").strip()
+    v = _ends_in_vowel(prev_sound)
+    if w == "است" and not v:
+        return "-e"
+    if w == "را":
+        return "-ro" if v else "-o"
+    return None
+
+
+# Japanese: a particle written は へ を is said わ え お (kana, as the reading line writes it)
+JA_PARTICLES = {"は": "わ", "へ": "え", "を": "お"}
+
+
+def ja_spoken(morphemes):
+    """The spoken kana of a Japanese word from its morphemes [(surface, part of speech, dictionary form, reading)],
+    or "" where it is said as written: only the particles は へ を (part of speech 助詞) change."""
+    out, changed = "", False
+    for surface, pos, _df, reading in morphemes:
+        if pos and pos[0] == "助詞" and surface in JA_PARTICLES:
+            out += JA_PARTICLES[surface]
+            changed = True
+        else:
+            out += reading or surface
+    return out if changed else ""
+
+
+# Chinese: the citation tones written, the tone changes said
+def _tone3(syl):
+    return int(syl[-1]) if syl[-1:].isdigit() else 5
+
+
+def zh_tones(words):
+    """[(written, spoken, alternatives)] for each word of `words` (the cut of the sentence): the pinyin in citation
+    tones, the pinyin with the tone changes of 不 and 一 before a fourth tone and of a third tone before a third (said
+    in pairs, word by word, from the left), "" where it is said as written; the heteronyms of a character standing
+    alone as its alternatives."""
+    from pypinyin import Style, pinyin
+    from pypinyin.contrib.tone_convert import to_tone
+    chars = list("".join(words))
+    got = pinyin(words, style=Style.TONE3, errors=lambda cs: list(cs)) if words else []
+    if len(got) != len(chars):
+        return [("", "", []) for _w in words]
+    han = [bool(re.match(r"[㐀-鿿]", c)) for c in chars]
+    cit = [e[0] if h else "" for e, h in zip(got, han)]
+    said = list(cit)
+    nums = set("一二三四五六七八九十百千万零两")
+    for i, c in enumerate(chars):
+        nxt = next((said[j] for j in range(i + 1, len(chars)) if said[j]), None) if i + 1 < len(chars) and han[i + 1] \
+            else None
+        if c == "不" and cit[i]:
+            said[i] = "bu2" if nxt and _tone3(nxt) == 4 else "bu4"
+        elif c == "一" and cit[i]:
+            prev = chars[i - 1] if i else ""
+            after = chars[i + 1] if i + 1 < len(chars) else ""
+            if nxt is None or prev == "第" or after in nums:
+                said[i] = "yi1"
+            else:
+                said[i] = "yi2" if _tone3(nxt) == 4 else "yi4"
+    # a third tone before a third is said as a second, inside a word and across two words read together
+    for i in range(len(chars) - 1):
+        if said[i] and said[i + 1] and _tone3(said[i]) == 3 and _tone3(said[i + 1]) == 3:
+            said[i] = said[i][:-1] + "2"
+
+    def join(parts):
+        out = ""
+        for k, p in enumerate(parts):
+            p = to_tone(p)
+            if k and p[:1] in "aoeāáǎàōóǒòēéěè":
+                out += "'"
+            out += p
+        return out
+    out, i = [], 0
+    for w in words:
+        n = len(w)
+        written = join([x for x in cit[i:i + n] if x])
+        spoken = join([x for x in said[i:i + n] if x])
+        alts = []
+        if n == 1 and han[i]:
+            many = pinyin(w, style=Style.TONE, heteronym=True)
+            # the tone change said is not another reading (不 bú before a fourth tone)
+            alts = [x for x in (many[0] if many else []) if x not in (written, spoken)]
+        out.append((written, spoken if spoken != written else "", alts))
+        i += n
+    return out
+
+
+def ar_full_sound(cand):
+    """One Farahidi candidate's sound IN FULL, with its case ending (kitābun, al-madrasatu), or "": the written form
+    the Arabic line's popover gives beside the pausal one it shows."""
+    s = vowelled_ar(unicodedata.normalize("NFC", cand.vocalized or ""))
+    if s.startswith("ʾ"):
+        s = s[1:]
+    return s
+
+
+def analyzer_choices(code, text, res):
+    """{(start, end): {"sound", "how", "alts", "full"}} for the words of one sentence the Arabic analyzer read (`res`,
+    an analyzer.Result): its contextual choice even where the candidates sound differently (the brief's A2: Farahidi's
+    choice is taken, the others kept as alternatives), said at a pause, with the word in full (its case ending).  Only
+    a word the sentence chose (CONTEXTUAL), and only a token of one word."""
+    if code.split(".")[0] != "ar" or not res or not res.ok:
+        return {}
+    import analyzer                                              # noqa: E402
+    out = {}
+    for tok in res.tokens:
+        sel = tok.selection
+        if not sel or not sel.lemma or sel.lemma_status != analyzer.CONTEXTUAL:
+            continue
+        cands = [c for c in tok.candidates if c.lemma == sel.lemma] or list(tok.candidates)
+        if sel.analysis is not None and 0 <= sel.analysis < len(tok.candidates) \
+                and tok.candidates[sel.analysis] in cands:
+            # the analysis the sentence chose, first among its lemma's
+            first = tok.candidates[sel.analysis]
+            cands = [first] + [c for c in cands if c is not first]
+        others = [c for c in tok.candidates if c not in cands]
+        sounds = [ar_candidate_sound(c) for c in cands]
+        if not sounds or not sounds[0]:
+            continue
+        alts = []
+        for c in cands[1:] + others:
+            snd = ar_candidate_sound(c)
+            if snd and snd != sounds[0] and snd not in [a["sound"] for a in alts]:
+                alts.append({"sound": snd, "pos": (c.upos or "").lower(), "meaning": getattr(c, "gloss", "") or ""})
+        full = ar_full_sound(cands[0])
+        out[(tok.start, tok.end)] = {"sound": sounds[0], "how": HOW_ANALYZER, "alts": alts,
+                                     "full": full if full and full != sounds[0] else ""}
     return out

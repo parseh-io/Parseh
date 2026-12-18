@@ -1,0 +1,19 @@
+{
+  "_about": "HOW A FORMAL PERSIAN WORD IS SAID in everyday speech in Tehran (a0.8.5, lib/wordsound.py fa_spoken): the spoken layer of the Words door's transliteration line. Only what is safe by its place; where nothing here or in fa.spoken.words.tsv (read backwards: a formal word's spoken twin and its say= sound) gives a spoken sound, the line says 'said as written'. Sounds are in the line's letters (lib/translit.py).",
+  "_sources": "The verbs' spoken present stems are those of fa.spoken.verbs.tsv (note+hazm: Hazm's iverbs.dat, MIT, see fa.spoken.HAZM-LICENSE.txt), given their sound here; the endings and the enclitics are the regular colloquial ones every grammar of spoken Tehrani Persian gives (Thackston, 'An Introduction to Persian', ch. on the colloquial; Windfuhr, 'Persian Grammar').",
+  "verbs": {
+    "رو": ["rav", "r"],
+    "گوی": ["guy", "g"],
+    "شو": ["šav", "š"],
+    "ده": ["dah", "d"],
+    "خواه": ["xāh", "xā"],
+    "توان": ["tavān", "tun"],
+    "دان": ["dān", "dun"],
+    "خوان": ["xān", "xun"],
+    "مان": ["mān", "mun"]
+  },
+  "endings": {"ad": "e", "and": "an", "id": "in"},
+  "vowel_stems": ["ā", "āy", "u", "uy", "oy"],
+  "enclitics": {"at": "et", "aš": "eš"},
+  "words": {}
+}
