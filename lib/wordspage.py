@@ -2211,8 +2211,10 @@ def origin_html(o):
         bits.append("through %s%s" % (esc(o.get("via_name") or o["via"]),
                                       ": &ldquo;%s&rdquo;" % esc(o["mid"]) if o.get("mid") else ""))
     if o.get("book"):
+        # a book's chunk number is not said (a0.8.5's look-and-use review): a learner does not know it; the data keeps it
+        place = o.get("place") if o.get("kind") != "book" else ""
         bits.append("from %s%s%s" % ("the %s " % o["kind"] if o.get("kind") in ("book", "video") else "",
-                                     esc(o["book"]), ", %s" % esc(o["place"]) if o.get("place") else ""))
+                                     esc(o["book"]), ", %s" % esc(place) if place else ""))
     if o.get("entry"):
         bits.append("Wiktionary: %s" % esc(o["entry"]))
     if o.get("source") == "solo" and not o.get("tatoeba"):

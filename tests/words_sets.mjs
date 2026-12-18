@@ -179,6 +179,15 @@ async function computer() {
     page = await open(ctx, `/words/it-en/word/${f}`, 'word ' + k);
     await page.waitForSelector('[data-wl-set-open]');
     assert(/In no set of yours/.test(await page.textContent('[data-wl-sets]')), k + ': in no set yet');
+    {
+      // a0.8.5's look-and-use review: "Add to a set…" has its space before the next heading ("Sentences")
+      const gap = await page.evaluate(() => {
+        const b = document.querySelector('[data-wl-set-open]').getBoundingClientRect();
+        const h = [...document.querySelectorAll('h2')].find(x => x.getBoundingClientRect().top > b.top);
+        return h ? Math.round(h.getBoundingClientRect().top - b.bottom) : null;
+      });
+      assert(gap === null || gap >= 12, k + ': "Add to a set…" stands apart from the next heading (' + gap + ' px)');
+    }
     await page.click('[data-wl-set-open]');
     await page.waitForSelector('[data-wl-set-sheet]');
     eq(await page.$eval('[data-wl-set-sheet] select[data-wl-set-choose]', s => [...s.options].map(o => o.textContent)), ['Colours', 'New set…'],

@@ -140,7 +140,8 @@ html[data-mode=mobile] .wl-mine-btn,html[data-app] .wl-mine-btn{min-height:48px}
 .wl-sets-none { margin: .2em 0 0; }
 .wl-in-sets { list-style: none; margin: .2em 0; padding: 0; }
 .wl-in-set { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .6em; padding: .2em 0; }
-.wl-set-add-line { margin: .4em 0 0; }
+/* its space before the next heading on the word's page (a0.8.5's look-and-use review: it touched "Sentences") */
+.wl-set-add-line { margin: .4em 0 18px; }
 .wl-set-what { flex: 1 1 12rem; min-width: 0; }
 a.wl-set-name { font-weight: 600; color: var(--ink,#241e21); }
 .wl-set-chooser { display: flex; flex-direction: column; gap: .4em; margin: .4em 0; }
