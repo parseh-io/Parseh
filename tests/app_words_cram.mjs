@@ -149,8 +149,11 @@ try {
   check(JSON.stringify(after) === JSON.stringify(before), 'every file of the device\'s words/it-en as it was, byte for byte');
 
   console.log('3 Study again on a word\'s page');
-  const w = (await J('/words/api/list?code=it&gloss=en&stage=learning&order=alpha&limit=6')).rows[5] ||
-    (await J('/words/api/list?code=it&gloss=en&stage=learning&order=alpha&limit=6')).rows[0];
+  // a word where Study again changes something (a0.8.5's look-and-use review, as tests/words_cram.mjs): not one learning
+  // on its first step and due now -- that one is where Study again would put it, and its page has no button
+  const rows = (await J('/words/api/list?code=it&gloss=en&order=alpha&limit=400')).rows.filter(r => r.kind === 'studied');
+  const w = rows.find(r => !r.again_moot && r.stage !== 'new' && !r.again);
+  check(!!w, 'the device has a word Study again moves: ' + (w && w.key));
   await dev.open(`/words/it-en/word/${w.file}`);
   const b = page.locator('[data-wd-again]');
   await b.waitFor();

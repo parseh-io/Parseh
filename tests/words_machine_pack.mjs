@@ -158,6 +158,20 @@ try {
     'the device: the pack that came with the sync carries them -- ' + there);
   check(/with no translator needed on this device/.test(there), 'and says none is needed here');
   check(await page.locator('[data-wd-machine-make]').count() === 0, 'nothing offered on the device');
+  // THE NEW WORD IS DRAWN (a0.8.5: seeded by the day and the pair's answers), as tests/mt_seam.mjs steers it: another
+  // word of the topic, written as a review due far ahead with k answers behind it, moves the pair's seed until the
+  // device's own `next` names forno (asked through the device's page: the app mode answers only its own pages)
+  for (let k = 0; k < 60; k++) {
+    const old = '2026-01-10T09:00:00+00:00';
+    await Deno.mkdir(`${dev.tree}/words/it-en/schedule`, {recursive: true});
+    await Deno.writeTextFile(`${dev.tree}/words/it-en/schedule/riva.json`, JSON.stringify({head: 'riva', trans: '', level: 1,
+      rank: 40, introduced: old, state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5,
+        reps: 6, lapses: 0, last_review: old},
+      history: Array.from({length: k + 1}, () => ({at: old, rating: 'good', result: 'right', before: 'review', form: 2, ref: '', trans: ''}))}));
+    const nx = await page.evaluate(() => fetch('/words/api/next', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}})}).then(q => q.json()));
+    if (nx && nx.unit === 'forno') break;
+  }
   await dev.open('/words/it-en/study?topic=noun.artifact');
   const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 20000, 'an exercise');
   check(r.unit === 'forno' && r.machine && r.machine.stored === LINE, 'forno, from a sentence nobody translated, its reading in the pack');

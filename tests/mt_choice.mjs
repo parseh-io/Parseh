@@ -482,6 +482,9 @@ console.log('e) the Words pair\'s Remove takes the one in use alone');
   await fetch(B + '/mt/api/prefer', {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({from: 'it', to: 'en', provider: 'pageline'})});
   const pair = await open(desk, '/words/it-en/', 'pair it-en, remove');
+  // folded under its name since a0.8.5 (the UI review, D3), as in tests/mt_seam.mjs: opened before it is used
+  { const card = pair.locator('[data-wd-machine-card]');
+    if (await card.count() && !(await card.evaluate(d => d.open))) await card.locator('summary').first().click(); }
   await pair.waitForSelector('[data-wd-mach-drop]');
   await pair.locator('[data-wd-mach-drop]').click();
   const sheet = await pair.locator('.wd-sheet').innerText();
@@ -658,6 +661,9 @@ console.log('i) the phase-2 mends (a0.8.3): what the rows, the reader and the Wo
   await rd.close();
   // THE WORDS PAIR'S CARD NAMES ITS TRANSLATOR (fault 14), and its Remove says which
   const pair = await open(c, '/words/it-en/', 'p2 pair');
+  // folded under its name since a0.8.5 (the UI review, D3), as in tests/mt_seam.mjs: opened before it is used
+  { const card = pair.locator('[data-wd-machine-card]');
+    if (await card.count() && !(await card.evaluate(d => d.open))) await card.locator('summary').first().click(); }
   await pair.waitForSelector('[data-wd-mach-drop]');
   const said2 = await pair.locator('[data-wd-mach-said]').innerText(), btn = await pair.locator('[data-wd-mach-drop]').innerText();
   assert(said2.startsWith(NAME + ' reads Italian into English here'), 'the card names the translator in use: ' + said2);
