@@ -29,7 +29,7 @@ const failed = [];
 const check = (v, m) => { if (v) { counter.passed++; console.log('  ok', m); } else { failed.push(m); console.log('  FAIL', m); } };
 const ALL = ['meaning', 'bank', 'typed', 'build', 'whole', 'word', 'word_meaning', 'picture_word', 'picture_choice',
              'picture_name', 'match', 'match_pictures'];
-// the pairs, their first new word (the lowest rank, with a pictogram) and its meaning, and the words of a match
+// the pairs, the word asked (the lowest rank, with a pictogram) and its meaning, and the words of a match
 const PAIRS = [
   {code: 'fa', gloss: 'en', word: 'داخل', meaning: 'inside', wrong: 'غلط', dict: true,
    met: ['داخل', 'بیرون', 'بالا', 'پایین', 'کنار', 'جلو', 'پشت', 'میان']},
@@ -51,7 +51,8 @@ async function run(env, kind, app) {
   const press = (loc) => touch ? loc.tap() : loc.click();
   const where = app ? 'the app at 390px' : 'a computer at 1280px';
 
-  // only the type asked, the rest unticked; the schedules emptied (every word new again)
+  // only the type asked, the rest unticked; the schedules emptied and the word asked the only new one: a0.8.5 draws
+  // the next new word at random, a commoner likelier (it drew میان before داخل), so the others are met, due later
   async function only(P, type, extra = {}) {
     const r = await env.api('/words/api/settings', {code: P.code, gloss: P.gloss, changes: {types_off: ALL.filter(t => ![].concat(type).includes(t)),
                                                                                              direction: 'production', ...extra}});
@@ -59,6 +60,11 @@ async function run(env, kind, app) {
     const dir = `${TMP}/words/${P.code}-${P.gloss}/schedule`;
     try { await Deno.remove(dir, {recursive: true}); } catch (_) {}
     await Deno.mkdir(dir, {recursive: true});
+    for (const k of P.met.filter(x => x !== P.word)) {
+      const s = SCHED.mature(k, 2);
+      s.state.due = '2027-06-01T09:00:00+00:00';
+      await Deno.writeTextFile(`${dir}/${fileOf(k)}`, JSON.stringify(s));
+    }
     return dir;
   }
   async function study(P, label) {
