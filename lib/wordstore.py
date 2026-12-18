@@ -3000,7 +3000,8 @@ def word_page(code, gloss, key, now=None):
                "retired", "answers"}],
     "sentences": [{"ref", "src", "dst", "trans", "source", "origin", "blocked"}],
     "topics": [...], "pictograms": [ids], "dictionary": wordgen.entries}"""
-    now = _clock(now)
+    # `now`: the caller's time, for `again_moot` only (the page's server passes it); None reads no clock and says
+    # nothing of it (False), as a word's page asked by a test or a tool does
     word = _base(key or "")
     d = pair_dir(code, gloss)
     with _lock(d):
@@ -3013,7 +3014,7 @@ def word_page(code, gloss, key, now=None):
                       "due": s["state"].get("due"), "level": s.get("level"),
                       "introduced": s.get("introduced"), "added": s.get("added"), "split": s.get("split"),
                       "retired": s.get("retired"), "answers": len(s.get("history") or []),
-                      "form1": on_form1(s), "again": _again_open(s) is not None, "again_moot": _again_moot(s, now)})
+                      "form1": on_form1(s), "again": _again_open(s) is not None, "again_moot": now is not None and _again_moot(s, now)})
     c = _open_pack(code, gloss)
     if c is None:
         out = _no_pack(code, gloss)
