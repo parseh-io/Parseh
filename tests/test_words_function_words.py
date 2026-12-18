@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""A function word is taught as the function word it is (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md A to C:
+lib/wordsense.py, lib/wordpack.py; docs/words.md "A meaning is earned", "A function word's meaning").
+
+    python3 -m unittest tests.test_words_function_words
+
+The owner's cases, made here: در taught *door, lid* and never *in*; و taught *two*; جان *life, john*; «می دانم» (the
+verb's prefix written apart) filed under می *wine*.  The lines are Wiktionary's, the sentences fixtures."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+from test_wordpack import FA, Tree                    # noqa: E402
+from test_words_meanings import index                 # noqa: E402
+import wordpack                                       # noqa: E402
+import wordsense as ws                                # noqa: E402
+
+# Wiktionary's Persian و and در, as the owner's dictionary has them
+VA = ("expressing two elements to be taken together or in addition to each other:\nconnecting words to each other: "
+      "and\nconnecting two clauses: and\nconnecting certain numbers: and\ncombining numbers in addition")
+DAR_PREP = "at, in, inside, within\nin, on; used of time units.\nby, per"
+
+
+class Lines(unittest.TestCase):
+    """A and B's cause, in a line's reading."""
+
+    def test_a_closed_class_line_names_its_small_word(self):
+        gx = index()
+        self.assertIn(gx.fold("in"), ws.line_names("at, in, inside, within", gx, closed=True)[0])
+        self.assertIn(gx.fold("and"), ws.line_names("connecting words to each other: and", gx, closed=True)[0])
+
+    def test_a_content_line_never_names_one(self):
+        gx = index()
+        self.assertNotIn(gx.fold("in"), ws.line_names("at, in, inside, within", gx)[0])
+        self.assertNotIn(gx.fold("the"), ws.line_names("the", gx)[0])
+
+    def test_the_gloss_after_the_colon(self):
+        # "connecting two clauses: and" explains, then glosses: it names "and", never "two" or "clauses"
+        gx = index()
+        for line in VA.split("\n"):
+            got = ws.line_names(line, gx)[0]
+            self.assertFalse({gx.fold("two"), gx.fold("number"), gx.fold("clause")} & set(got), (line, got))
+        self.assertEqual(ws.line_names("expressing two elements to be taken together or in addition to each "
+                                       "other:", gx, closed=True)[0], [])
+
+
+class Names(unittest.TestCase):
+    """B: a name is a name, written with its capital, its own unit."""
+
+    def test_a_name_the_sentences_write_with_a_capital(self):
+        gx = index()
+        dsts = ["He has a son whose name is John.", "She and John had a son and a daughter.",
+                "Yesterday John came home late.", "I saw John at the station."]
+        for d in dsts:
+            gx.add(d)
+        got = ws.find(dsts, gx, senses=[(0, "soul; life")], confirmed=frozenset({gx.fold("john")}))
+        t = next((t for t in got if t.trans == gx.fold("john")), None)
+        self.assertIsNotNone(t, got)
+        self.assertEqual((t.kind, t.shown), ("name", "John"))
+
+    def test_a_name_is_never_joined_to_a_meaning(self):
+        gx = index()
+        life = ws.Meaning("life", 1148, 0, ws.line_keys("soul; life; life-force", gx), "soul; life; life-force")
+        john = ws.Meaning("john", word="John", name=True)
+        # even where a list would say they are near
+        got = ws.units([life, john], gloss_lines=lambda w: {"life", "john", "soul"})
+        self.assertEqual(got, {"life": "life", "john": "john"})
+
+
+# در: the preposition in most sentences, the door in two
+DAR = [("من در خانه هستم.", "I am in the house."),
+       ("ما در مدرسه کار می‌کنیم.", "We work in the school."),
+       ("او در شهر زندگی می‌کند.", "He lives in the city."),
+       ("کتاب در کیف است.", "The book is in the bag."),
+       ("در اتاق کسی نیست.", "There is nobody in the room."),
+       ("در را باز کن.", "Open the door."),
+       ("در بسته است.", "The door is closed.")]
+VA_SENTS = [("من و تو آمدیم.", "You and I came."),
+            ("نان و پنیر خوردیم.", "We ate bread and cheese."),
+            ("ما دو پسر و یک دختر داریم.", "We have two boys and a girl."),
+            ("او و برادرش رفتند.", "He and his brother left.")]
+DICT = [(70, "در", "prep", DAR_PREP, []), (71, "در", "noun", "door\nlid", []),
+        (72, "و", "conj", VA, []),
+        (73, "خانه", "noun", "house", []), (74, "مدرسه", "noun", "school", []), (75, "شهر", "noun", "city", []),
+        (76, "کتاب", "noun", "book", []), (77, "اتاق", "noun", "room", []), (78, "نان", "noun", "bread", []),
+        (79, "دو", "num", "two", []), (80, "می", "noun", "wine\nalcoholic beverage", []),
+        (81, "دانستن", "verb", "to know", ["می‌دانم", "دانم", "نمی‌دانم", "می‌دانی", "دانی"])]
+
+
+class Builder(Tree):
+    def trans(self, c, key):
+        return [r[0] for r in c.execute("SELECT shown FROM trans WHERE key = ? ORDER BY rowid", (key,))]
+
+    def test_dar_is_taught_in_first_and_keeps_the_door(self):
+        self.corpus("fa", "en", DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT)
+        c = self.build("fa", "en")
+        got = self.trans(c, "در")
+        self.assertTrue(got and got[0] == "in", got)
+        self.assertIn("door", got)
+        units = {r[0]: r[1] for r in c.execute("SELECT trans, unit FROM meaning WHERE key = 'در'")}
+        self.assertNotEqual(units.get("in") or "in", units.get("door") or "door", units)
+
+    def test_va_is_and_never_two(self):
+        self.corpus("fa", "en", DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT)
+        c = self.build("fa", "en")
+        got = self.trans(c, "و")
+        self.assertNotIn("two", got)
+        self.assertNotIn("numbers", got)
+        self.assertEqual(got[:1], ["and"], got)
+
+    def test_a_content_word_never_earns_a_small_word(self):
+        self.corpus("fa", "en", DAR + VA_SENTS + FA)
+        self.dictionary("fa", DICT)
+        c = self.build("fa", "en")
+        small = {"in", "and", "the", "of", "to", "at", "a"}
+        for (key, shown) in c.execute("SELECT t.key, t.shown FROM trans t JOIN word w ON w.key = t.key "
+                                      "WHERE w.pos IN ('noun', 'verb', 'adj', 'num')"):
+            self.assertNotIn(shown.lower(), small, key)
+
+    def test_the_prefix_written_apart_is_the_verbs(self):
+        chunk = [(1, "مَن نمی دانَم", "I don't know", True), (2, "تا مِی خوریم،", "and drink wine,", True)]
+        self.corpus("fa", "en", DAR + VA_SENTS + FA + [("من نمی دانم کجاست.", "I don't know where it is."),
+                                                       ("تو می دانی؟ من نمی دانم.", "Do you know? I don't know.")])
+        self.dictionary("fa", DICT)
+        with mock.patch.object(wordpack, "shelf_items",
+                               lambda *_a, **_k: iter([("book", "b", "A book", chunk)])):
+            c = self.build("fa", "en")
+        mi = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'می'")]
+        self.assertFalse([s for s in mi if "دان" in s], mi)
+        know = [r[0] for r in c.execute("SELECT src FROM sent WHERE key = 'دانستن'")]
+        self.assertIn("مَن نمی دانَم", know)
+
+
+if __name__ == "__main__":
+    unittest.main()

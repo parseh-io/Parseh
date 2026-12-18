@@ -134,7 +134,7 @@ def strict_sort(cands, translations, gx, verb_of=None, lost=None):
         drop |= {t.trans for t in translations if t.dict_sense < 0}
     if RULE_SORT_NOT_COMMON:
         common = common_keys(gx)
-        drop |= {t.trans for t in translations if t.trans in common}
+        drop |= {t.trans for t in translations if t.trans in common and not t.small}
     for s in cands:
         t = s.get("trans")
         if not t:
@@ -426,7 +426,11 @@ class Translation:
     # `spelled` the dictionary's own spelling of it, its bracket kept where the word has several lines (D)
     # `whole`: a dictionary meaning found anywhere in its sentences, not only at the word (a table's or a bridge's
     # words, where B does not hold: find's at_word)
-    __slots__ = ("trans", "shown", "n", "dict_sense", "variants", "k", "kind", "spelled", "whole")
+    # `kind` "name" (B of the function-words brief): a gloss word the sentences write with a capital every time, which
+    # a translation table ties to the word (جان "John"): a name, shown with its capital, its own unit
+    # `small`: a small word of the gloss language a closed-class line names (در "in", و "and":
+    # RULE_CLOSED_SMALL_WORDS), which the sorter's rule against the commonest words leaves alone
+    __slots__ = ("trans", "shown", "n", "dict_sense", "variants", "k", "kind", "spelled", "whole", "small")
 
     def __init__(self, trans, dict_sense=-1, variants=(), kind=None, spelled=""):
         self.trans = trans
@@ -438,6 +442,7 @@ class Translation:
         self.kind = kind or ("gloss" if dict_sense >= 0 else "corpus")
         self.spelled = spelled or ""
         self.whole = False
+        self.small = False
 
     def __repr__(self):
         return "Translation(%r, n=%d, sense=%d)" % (self.trans, self.n, self.dict_sense)
@@ -485,6 +490,23 @@ RULE_EXPLANATION_HEAD = True
 RULE_MEANING_AT_WORD = True
 GLOSS_WORDS = 2
 HEAD_WORDS = 3
+# A FUNCTION WORD'S OWN MEANING (a0.8.5, TODOs/PROMPT-a0.8.5-words-function-words.md A; the owner, 2026-12-18): a part
+# that is only small words of the gloss language ("in", "and", "except for") names them where the line is a
+# closed-class entry's (a preposition, a conjunction, a pronoun...: `closed`), so Persian در earns "in" from "at, in,
+# inside, within", و "and".  A content entry's line never does: a content word is never taught "the" or "of" (a0.8.4).
+# At most CLOSED_SMALL_WORDS words: "in front of" is one gloss, "as well as" another
+RULE_CLOSED_SMALL_WORDS = True
+CLOSED_SMALL_WORDS = 3
+# A NAME IS A NAME (B): a translation the tables confirm that the sentences write with a capital (NAME_CAPS of the times
+# it stands inside a sentence) is a name -- جان "John" -- shown with its capital and never one unit with a meaning
+RULE_NAME_APART = True
+NAME_CAPS = 0.8
+# THE GLOSS AFTER THE COLON (B): Wiktionary writes a function word's lines as an explanation, a colon and the gloss
+# ("connecting two clauses: and"); its explanation names nothing (و was taught "two" and "numbers" by it), the part
+# after the colon is the line.  A line that ends at its colon introduces the lines after it and names nothing.  Only
+# where the explanation has two words at least and the gloss is short (PHRASE_MAX): "ratio: proportion" is no such line
+RULE_COLON_GLOSS = True
+_COLON_LINE = re.compile(r"^\s*(?P<ex>[^:()]*?\S\s+\S[^:()]*?)\s*:\s*(?P<gl>[^:]*?)\s*\.?\s*$")
 _EN_GENUS = frozenset((
     "person people someone somebody something thing things one act action activity state quality condition kind "
     "type sort variety form part piece portion place area region way manner method means name term word instance "
@@ -528,15 +550,23 @@ def _opener(word, i):
     return False
 
 
-def read_part(part, gx):
+def read_part(part, gx, closed=False):
     """One part of a sense line, read (A): ("gloss", [(key, as written)]) for a gloss, every content word; ("head",
     [(key, as written)]) for an explanation's head, one entry, a phrase's keys joined by spaces; ("none", []) for
-    an explanation that names nothing.  Outside English every part is a gloss (as before)."""
+    an explanation that names nothing.  Outside English every part is a gloss (as before).  `closed`: the line is a
+    closed-class entry's, whose part of small words alone names them (RULE_CLOSED_SMALL_WORDS)."""
     bare = _PAREN.sub(" ", part or "")
     toks = gx.tokens(bare)
     noise = gx.noise()
     content = [(k, s) for s, k in toks if k not in noise and k not in _PLACEHOLDER and len(k) >= 2
                and not k.isdigit()]
+    if closed and RULE_CLOSED_SMALL_WORDS and not content and toks and len(toks) <= CLOSED_SMALL_WORDS:
+        # a function word's gloss of small words: "in", "and", "in front of" (one phrase, its keys joined)
+        small = [(k, s) for s, k in toks if k and k not in _PLACEHOLDER and not k.isdigit()]
+        if len(small) == 1:
+            return "gloss", small
+        if small:
+            return "gloss", [(" ".join(k for k, _s in small), " ".join(s for _k, s in small))]
     if not RULE_EXPLANATION_HEAD or not gx.english or len(content) <= GLOSS_WORDS:
         return "gloss", content
     i = 0
@@ -590,15 +620,31 @@ def genus_keys(gx):
     return got
 
 
-def line_names(text, gx, synonyms=None, several=False):
+def colon_gloss(text):
+    """The line read for its names (B, RULE_COLON_GLOSS): "connecting two clauses: and" -> "and"; a line that ends at
+    its colon -> ""; any other line as it is."""
+    if not RULE_COLON_GLOSS or ":" not in (text or ""):
+        return text
+    m = _COLON_LINE.match(text)
+    if not m:
+        return text
+    gl = m.group("gl").strip()
+    if len(gl.split()) > PHRASE_MAX:
+        return text
+    return gl
+
+
+def line_names(text, gx, synonyms=None, several=False, closed=False):
     """What a sense line names (A): (names, wide, kinds, spelled).  `names` the keys in order (a head of two or three
     words one key, its words joined by spaces); `wide` those widened with the synonym table, only a gloss's; `kinds`
     {key: "gloss" | "head"}; `spelled` {key: the dictionary's spelling} -- a part that is the word alone written whole,
-    its bracket kept where the word has `several` lines ("number (of people)"), else the word as the line writes it."""
+    its bracket kept where the word has `several` lines ("number (of people)"), else the word as the line writes it.
+    `closed`: a closed-class entry's line, which may name the gloss language's small words (RULE_CLOSED_SMALL_WORDS)."""
     names, kinds, spelled = [], {}, {}
     wide = set()
+    text = colon_gloss(text)
     for part in _parts(text):
-        kind, got = read_part(part, gx)
+        kind, got = read_part(part, gx, closed)
         if kind == "none":
             continue
         whole = re.sub(r"^(?:(?:a|an|the)\s+)?(?:to\s+)?", "", part.strip(), flags=re.I).strip(" .:")
@@ -640,7 +686,7 @@ def _families(keys):
 
 
 def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_keys=None, aligned=None,
-         confirmed=None, at_word=True):
+         confirmed=None, at_word=True, closed_lines=frozenset()):
     """The translations of one word: [Translation], strongest first.
 
     `dsts` are the gloss sides of its sentences; `sample` more of them, only
@@ -657,7 +703,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     gives the word in that sentence (lib/wordalign.py); `confirmed` the gloss
     keys an English entry's translation table ties the word to (C10: dog for
     cane), kept on CONFIRMED_HITS sentences, with no lift asked and never
-    explained away.
+    explained away; `closed_lines` the lines that are a closed-class entry's, which may name the gloss
+    language's small words (RULE_CLOSED_SMALL_WORDS).
 
     WITH AN ALIGNMENT, A SENTENCE COUNTS ONLY THE WORDS THAT ARE THIS WORD'S.
     The rest of its translation is the other words' (novello's sentences are
@@ -689,7 +736,8 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
     phr = {}
     # each line read once (A): its names, widened names, kinds and spellings
     several = len(senses or ()) > 1
-    read = [(line, text) + line_names(text, gx, synonyms, several) for line, text in (senses or ())]
+    read = [(line, text) + line_names(text, gx, synonyms, several, closed=line in closed_lines)
+            for line, text in (senses or ())]
     if senses:
         noise = gx.noise()
         for _line, text, names, _w, _k, _s in read:
@@ -757,7 +805,7 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             # taught as "not").  "that, those" for quello and "to be" for essere keep theirs: there the
             # function word is the whole gloss.
             drop = set()
-            for part in re.split(r"[,;]", _PAREN.sub(" ", text or "")):
+            for part in re.split(r"[,;]", _PAREN.sub(" ", colon_gloss(text or ""))):
                 keys = sense_words(part, gx)[0]
                 if any(k not in stop for k in keys):
                     drop |= {k for k in keys if k in stop}
@@ -795,6 +843,9 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
                 out.append(t)
             else:
                 t.variants |= wide
+            if line in closed_lines and (best in stop or best in gx.noise() or best in closed
+                                         or all(k in stop or k in gx.noise() for k in best.split(" "))):
+                t.small = True
 
     # the word's own dictionary words are never explained away by another word's
     own_keys = set()
@@ -815,6 +866,12 @@ def find(dsts, gx, senses=None, synonyms=None, sample=(), explained=None, base_k
             # write, where the corpus alone asks three and a share of them
             cands.append(Translation(k, variants=members.get(k, ())))
             cands[-1].k = c
+            cs = caps.get(k)
+            if RULE_NAME_APART and cs and cs[0] >= 1 and cs[1] >= NAME_CAPS * cs[0]:
+                # a name (B): written as the sentences write it, never joined to a meaning (units)
+                cands[-1].kind = "name"
+                cands[-1].shown = next((w for d in texts for w, x in gx.tokens(d)[1:] if x == k
+                                        and w[:1] != w[:1].lower()), k)
             continue
         if c < need or k in stop or len(k) < 2 or k.isdigit():
             continue
@@ -1074,7 +1131,7 @@ def shown_forms(dsts_hits, translations, gx=None):
             # D (a0.8.5): a meaning only the sentences name is lower case in English unless it is "I": its one
             # sentence wrote "Number One" (a name is never such a meaning: wordsense.find leaves names out)
             if not (RULE_SHOWN_DICTIONARY and gx is not None and gx.english and t.dict_sense < 0
-                    and best != "i"):
+                    and best != "i" and t.kind != "name"):
                 best = written
         t.shown = best
 
@@ -1180,11 +1237,12 @@ def _family(a, b):
 class Meaning:
     """A meaning as the grouping sees it: its translation, its entry and line (None for the sentences'), the keys its
     line names (brackets included), the line's text and the meaning as a word of the gloss language."""
-    __slots__ = ("trans", "entry", "line", "keys", "text", "word")
+    __slots__ = ("trans", "entry", "line", "keys", "text", "word", "name")
 
-    def __init__(self, trans, entry=None, line=None, keys=(), text="", word=""):
+    def __init__(self, trans, entry=None, line=None, keys=(), text="", word="", name=False):
         self.trans, self.entry, self.line, self.keys, self.text = trans, entry, line, frozenset(keys), text
         self.word = word or trans
+        self.name = name                # a name (RULE_NAME_APART): never joined
 
 
 def line_keys(text, gx):
@@ -1240,7 +1298,11 @@ def units(meanings, synonyms=None, gloss_lines=None, score=None, why=None):
             t = lead[t]
         return t
 
+    names = {m.trans for m in meanings if m.name and RULE_NAME_APART}
+
     def join(x, y):
+        if x in names or y in names:
+            return                      # a name is its own unit (B)
         rx, ry = root(x), root(y)
         if rx == ry:
             return

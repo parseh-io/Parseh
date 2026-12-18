@@ -417,6 +417,10 @@ RULE_FUNCTION_WORDS_WIDE = True
 FUNCTION_SAMPLE = 60000      # the sentences of that corpus they are counted on
 # E2: a function word of the gloss language is a meaning only where a dictionary or a table names it (default on)
 RULE_FUNCTION_NAMED = True
+# C of the function-words brief (a0.8.5): a verb's prefix written apart («می دانم») is the verb's, in every sentence the
+# builder reads (a book's chunks, examples, pivoted pairs, sentences nobody translated, as the corpus's pairs were
+# already: joins); می keeps only the sentences where it stands free (wordpack.prefix_free, joined_words)
+RULE_PREFIX_APART = True
 # C2 for a pair without English (a0.8.4): where English's tables or a dictionary name senses of the word, a meaning
 # from the alignment alone that none of them names is no sense (دادن is never "posso") (default on)
 RULE_BRIDGED_NAMED_ONLY = True
@@ -1102,6 +1106,9 @@ _ARTICLES = frozenset(("a", "an", "the"))
 # gloss languages' own articles and prepositions (a translation that is one of
 # them is no meaning to learn)
 _GRAMMAR_POS = frozenset(("prep", "postp", "particle", "contraction"))
+# THE CLOSED CLASSES WHOSE LINES MAY NAME A SMALL WORD of the gloss language (the function-words brief A): a
+# preposition, a postposition, a conjunction, a determiner or article, a pronoun, a particle, an auxiliary
+_CLOSED_LINE_POS = frozenset(("prep", "postp", "conj", "det", "article", "pron", "particle", "aux", "contraction"))
 _CONTENT_POS = frozenset(("noun", "verb", "adj", "adv", "num", "pron"))
 
 
@@ -2710,6 +2717,101 @@ class _Builder:
         nxt, suf = self._join_rules()
         return set(nxt[0] if nxt else ()) | suf
 
+    def _join_at(self, toks, fs, i):
+        """The joined form (folded) the words at i and i+1 make where the reader reads them as one (joins: می
+        and نمی before a verb, the plural and the copula after their word), else None.  Asked once per pair of
+        words (`_join_said`)."""
+        L, lk = self.L, self.lookup
+        if not hasattr(self, "_join_said"):
+            self._join_nxt, self._join_suf = self._join_rules()
+            self._join_firsts = set(self._join_nxt[0]) if self._join_nxt else set()
+            self._join_said = {}
+            if self.lk_conn is None:
+                self.lk_conn = lk._conn(L.key)
+        nxt, suf, firsts, said = self._join_nxt, self._join_suf, self._join_firsts, self._join_said
+        a, b = toks[i], toks[i + 1]
+        if fs[i] in firsts:
+            k = (a, b)
+            if k not in said:
+                r = lk._joined(self.lk_conn, a, b, L, nxt)
+                jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
+                e = self._best([(h["entry"], h["headword"], h.get("pos") or "", jf)
+                                for h in (r or {}).get("hits") or ()]) if jf else None
+                said[k] = (jf, e) if e is not None else None
+            got = said[k]
+            if got:
+                self.join_entry.setdefault(got[0], got[1])
+                return got[0]
+            return None
+        if fs[i + 1] in suf and fs[i] and fs[i] not in suf and fs[i] not in firsts:
+            if not (lk._keeps(a[-1]) and lk._keeps(b[0])):
+                return None
+            k = (fs[i], fs[i + 1])
+            if k not in said:
+                jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
+                ok = bool(jf) and not self.form_is_name(fs[i]) and self.peel(jf) is not None
+                said[k] = jf if ok else None
+            return said[k]
+        return None
+
+    def joined_words(self, src, ws):
+        """A sentence's words (`ws`, words_of) read as the reader reads them (joins): the joined forms added, a
+        piece all of whose places went into a join taken out.  For the sentences that are no corpus pair (a book's
+        chunks: «مَن می دانَم» is دانستن's, never می's; the function-words brief C)."""
+        if not RULE_PREFIX_APART:
+            return ws
+        nxt, suf = self._join_rules()
+        firsts = set(nxt[0]) if nxt and nxt[0] else set()
+        if not (firsts or suf) or not any(x in firsts or x in suf for x in ws):
+            return ws
+        L, lk = self.L, self.lookup
+        toks = L.split_words(src)
+        fs = [self.fold(lk._bare(t, L)) for t in toks]
+        used, add = set(), []
+        i = 0
+        while i + 1 < len(toks):
+            jf = self._join_at(toks, fs, i) if fs[i] and fs[i + 1] else None
+            if jf:
+                add.append(jf)
+                used |= {i, i + 1}
+                self.apart.setdefault(jf, set()).add(fs[i] + " " + fs[i + 1])
+                i += 2
+            else:
+                i += 1
+        if not add:
+            return ws
+        rest = {fs[k] for k in range(len(fs)) if k not in used and fs[k]}
+        drop = {fs[k] for k in used if fs[k] not in rest}
+        return [x for x in ws if x not in drop] + [x for x in dict.fromkeys(add) if x not in ws]
+
+    def prefix_free(self, w, cands):
+        """C: a word the language writes apart before its verb (Persian می, نمی: `join_next`) keeps only the
+        sentences where it stands free -- «تا مِی خوریم» -- and not those where it is the verb's prefix written
+        apart («می دانم»), which are the verb's.  The corpus's pairs were read so already (joins: `rejoin`); a
+        book's chunk, a dictionary's example, a pivoted pair and a sentence nobody translated were not."""
+        if not RULE_PREFIX_APART or w.multi:
+            return cands
+        nxt, _suf = self._join_rules()
+        firsts = set(nxt[0]) if nxt and nxt[0] else set()
+        if not firsts or not (set(w.forms) & firsts):
+            return cands
+        L, lk = self.L, self.lookup
+        out = []
+        for c in cands:
+            toks = L.split_words(c.get("src") or "")
+            fs = [self.fold(lk._bare(t, L)) for t in toks]
+            free = False
+            for i, f in enumerate(fs):
+                if f in w.forms and not (i + 1 < len(toks) and fs[i + 1] and f in firsts
+                                         and self._join_at(toks, fs, i)):
+                    free = True
+                    break
+            if free:
+                out.append(c)
+            else:
+                self.rule_counts["prefix apart: the verb's sentence, not the word's"] += 1
+        return out
+
     def _join_rules(self):
         """The language's `join_next` (lookup._join_rule: Persian's می and
         نمی before a verb, with the part of speech the two must make) and the
@@ -2748,7 +2850,7 @@ class _Builder:
         follows, so a joined form is counted, ranked and grouped as any other.
         `apart` keeps the spelling with the space (`می کنم`) of each joined
         form (`میکنم`) for finding it where it stands."""
-        L, lk = self.L, self.lookup
+        L = self.L
         nxt, suf = self._join_rules()
         if not ((nxt and nxt[0]) or suf):
             return
@@ -2757,34 +2859,8 @@ class _Builder:
             return
         pids = sorted({p for (p,) in self.c.execute(
             "SELECT DISTINCT pair_id FROM tok WHERE word IN (%s)" % ",".join("?" * len(ask)), ask)})
-        firsts = set(nxt[0]) if nxt else set()
-        said = {}
-
-        def at(toks, fs, i):
-            a, b = toks[i], toks[i + 1]
-            if fs[i] in firsts:
-                k = (a, b)
-                if k not in said:
-                    r = lk._joined(self.lk_conn, a, b, L, nxt)
-                    jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
-                    e = self._best([(h["entry"], h["headword"], h.get("pos") or "", jf)
-                                    for h in (r or {}).get("hits") or ()]) if jf else None
-                    said[k] = (jf, e) if e is not None else None
-                got = said[k]
-                if got:
-                    self.join_entry.setdefault(got[0], got[1])
-                    return got[0]
-                return None
-            if fs[i + 1] in suf and fs[i] and fs[i] not in suf and fs[i] not in firsts:
-                if not (lk._keeps(a[-1]) and lk._keeps(b[0])):
-                    return None
-                k = (fs[i], fs[i + 1])
-                if k not in said:
-                    jf = self.fold(lk._bare(a, L) + "‌" + lk._bare(b, L))
-                    ok = bool(jf) and not self.form_is_name(fs[i]) and self.peel(jf) is not None
-                    said[k] = jf if ok else None
-                return said[k]
-            return None
+        lk = self.lookup
+        at = self._join_at
 
         for n in range(0, len(pids), 900):
             self.check()
@@ -4024,19 +4100,21 @@ class _Builder:
             prev_end = True
             for place, src, dst, first in items:
                 src = (src or "").strip()
-                ws = self.words_of(src) if src else []
+                raw = self.words_of(src) if src else []
+                # (the length is the words as written: «مَن می دانَم» is three, read as two)
+                ws = self.joined_words(src, raw) if raw else []
                 seen.update(ws)
                 ends = bool(_SENT_END.search(src))
                 whole = (prev_end or first) and ends
                 prev_end = ends
                 dst = _TEX_MACRO.sub("", dst or "").replace("{", "").replace("}", "").strip()
-                if not dst or not (min(3, self.lens["short"]) <= len(ws) <= self.lens["max"]):
+                if not dst or not (min(3, self.lens["short"]) <= len(raw) <= self.lens["max"]):
                     continue
                 i = len(self.chunks)
                 self.chunks.append((src, dst, "chunk:%s:%s" % (name, place),
                                     {"source": "chunk", "kind": kind, "book": title,
                                      "slug": name, "place": str(place)},
-                                    1 if (whole and len(ws) >= self.lens["short"]) else 0, ws))
+                                    1 if (whole and len(raw) >= self.lens["short"]) else 0, ws))
                 for f in ws:
                     self.chunk_ix.setdefault(f, []).append(i)
         self.has["chunks"] = len(self.chunks)
@@ -4205,7 +4283,8 @@ class _Builder:
                     keys |= ws_mod.line_keys(hw, kx)
                 ms.append(ws_mod.Meaning(t.trans, entry, line, keys, text, word=t.shown or t.trans))
             else:
-                ms.append(ws_mod.Meaning(t.trans, None, None, (), t.shown or t.trans, word=t.shown or t.trans))
+                ms.append(ws_mod.Meaning(t.trans, None, None, (), t.shown or t.trans, word=t.shown or t.trans,
+                                         name=t.kind == "name"))
         unit = ws_mod.units(ms, self.synonyms, self.gloss_lines if self.gloss_db() is not None else None,
                             self.near_score())
         good, named = {}, set()
@@ -5506,6 +5585,12 @@ class _Builder:
                 return plain_ones[0][:120] if plain_ones else ""
         return glosses[0][:120]
 
+    def closed_lines(self, senses):
+        """The word's lines that are a closed-class entry's (a preposition's, a conjunction's...): they may name
+        the gloss language's small words (wordsense.RULE_CLOSED_SMALL_WORDS; the function-words brief A)."""
+        pos = getattr(self, "line_pos", None) or {}
+        return frozenset(line for line, _t in senses or () if (pos.get(line) or "") in _CLOSED_LINE_POS)
+
     def gloss_leads(self, w):
         """Is this word shown by its dictionary gloss first (4.1)?  A closed-class word, and every
         word under GRAMMAR_RANK (GLOSS_LEAD_RANK)."""
@@ -6278,13 +6363,14 @@ class _Builder:
                 continue
             cands += self.examples(w)
             cands += self.own_chunks(w)
+            cands = self.prefix_free(w, cands)
             # PIVOTED PAIRS for a word the sources above leave short of three (brief 1.2): they were
             # read only for a word with no sentence at all, and Persian used 970 of its corpus's 6,973.
             # Short is what `choose` would keep of them; its cap per translation is five, so the
             # translations, not found yet, cannot change whether three are kept
             short = self.short_of_three(cands, w) if (self.pivots or self.solo) else False
             if self.pivots and short:
-                more = self.pivoted(w)
+                more = self.prefix_free(w, self.pivoted(w))
                 if more:
                     cands += more
                     short = self.short_of_three(cands, w) if self.solo else False
@@ -6344,7 +6430,8 @@ class _Builder:
             trs = ws_mod.find([s["dst"] for s in cands], gx, named or None, self.synonyms, sample,
                               explained=self.explained(cands, w) if named else None, base_keys=base_keys,
                               aligned=aligned or None, confirmed=confirmed or None,
-                              at_word=bool(self.dict_gloss) and self.word_from != "bridged")
+                              at_word=bool(self.dict_gloss) and self.word_from != "bridged",
+                              closed_lines=self.closed_lines(named))
             if RULE_FUNCTION_NAMED and w.pos not in _PICT_FUNCTION:
                 # E2: a function word of the gloss language is a meaning only where a dictionary line or a table
                 # names it for the word (dict_sense): سفارش is never "non".  A word that is one itself (a pronoun,
@@ -6415,7 +6502,7 @@ class _Builder:
                 picts = self.pictograms_of(w, gloss, trs)
             # SENTENCES NOBODY TRANSLATED (source 5), for a word the translated ones leave short of
             # three: read now that the word's meanings are known, since the sense rule needs them
-            solos = self.solo_of(w, trs, named) if (self.solo and short and not w.multi) else []
+            solos = self.prefix_free(w, self.solo_of(w, trs, named)) if (self.solo and short and not w.multi) else []
             if solos and self._cpd_first:
                 kept_solos = [x for x in solos if not self.piece_here(x, w)]
                 for _x in range(len(solos) - len(kept_solos)):
