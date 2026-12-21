@@ -152,10 +152,12 @@ def affix_sound(code, word, entries=None):
     return next(iter(ways)) if len(ways) == 1 else ""
 
 
-def affix_ways(code, word, entries=None):
+def affix_ways(code, word, entries=None, own_by=None):
     """{sound: {"entries": [entry, ...], "path": [rule, ...]}} of `word` by the closed table of affix sounds: every sound
     the SHALLOWEST way that reaches one gives, each with the entries its stem's sound comes from and the rules taken
-    (outermost first), or {} (a0.8.5: two sounds there are the word's alternatives, chosen among by `choose`)."""
+    (outermost first), or {} (a0.8.5: two sounds there are the word's alternatives, chosen among by `choose`).
+    `own_by(stem, pos, not_pos)` -> {sound: [entry, ...]}, where given, says a stem's sound instead of the dictionary
+    (a0.8.5: lib/soundlist.py, a list of sounds through the same endings)."""
     L = languages.get_or_default(code)
     table = _table(L)
     if not table:
@@ -181,7 +183,7 @@ def affix_ways(code, word, entries=None):
     if not w:
         return {}
     if tanwin:
-        own = _own_sounds_by(c, w, None, L, entries)
+        own = own_by(w, None, ()) if own_by else _own_sounds_by(c, w, None, L, entries)
         if own:
             return {s + "an": {"entries": ents, "path": []} for s, ents in own.items()}
     seen = {w}
@@ -209,7 +211,8 @@ def affix_ways(code, word, entries=None):
                     if x.get("pos"):
                         pos = set(x["pos"]) if pos is None else pos & set(x["pos"])
                 not_pos = {p for x in took for p in (x.get("not_pos") or ())}
-                own = _own_sounds_by(c, stem, pos, L, entries, not_pos) if pos is None or pos else {}
+                own = (own_by(stem, pos, not_pos) if own_by else _own_sounds_by(c, stem, pos, L, entries, not_pos)) \
+                    if pos is None or pos else {}
                 for s, ents in own.items():
                     got = _compose(s, stem, took)
                     if got is not None:

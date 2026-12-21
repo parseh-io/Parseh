@@ -300,6 +300,41 @@ def words_credits():
     return {"words": (who, lic)}
 
 
+def sound_list_credits():
+    """{"sounds:<code>.<list>": (whose, licence)} for each list of sounds a language declares (lib/soundlist.py)."""
+    import soundlist
+    out = {}
+    for code in soundlist.languages_with():
+        for x in soundlist.lists(code):
+            cr = x.get("credit") or {}
+            out["sounds:%s.%s" % (code, x["key"])] = (
+                "%s, by %s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", ""))),
+                licence_link(cr.get("licence", "")))
+    return out
+
+
+def sound_list_works(who):
+    """The licences page's entry of each list of sounds: name, authors, paper, licence as its card names it, its own
+    sentence about its sources quoted, the address it is fetched from."""
+    import soundlist
+    import languages
+    out = []
+    for code in soundlist.languages_with():
+        for x in soundlist.lists(code):
+            cr = x.get("credit") or {}
+            key = "sounds:%s.%s" % (code, x["key"])
+            what = ("A list of how %s words are said, in <code>dict/</code>, fetched when you ask for it on "
+                    "<a href=\"/settings/reading-help/\">Reading help</a>: the sound of a word %s&rsquo;s dictionary "
+                    "gives no sound, in a book&rsquo;s or a video&rsquo;s dictionary panel, the Vocabulary list and the "
+                    "Words door&rsquo;s line. It has no meanings. Paper: %s. Gathered from %s. Its card says: "
+                    "&ldquo;%s&rdquo; Fetched from <code>%s</code>, checked against its sha256 <code>%s</code>."
+                    % (esc(languages.get_or_default(code).name), esc(languages.get_or_default(code).name),
+                       esc(cr.get("paper", "")), esc(cr.get("sources", "")), esc(cr.get("said", "")),
+                       esc(x.get("url", "")), esc(x.get("sha256", ""))))
+            out.append(work("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a list of sounds"), what, *who[key]))
+    return out
+
+
 def credits():
     """Whose work each download of the reading help is, and under which
     licence: {what: (whose, the licence as HTML)} -- "dict", "corpus",
@@ -318,6 +353,7 @@ def credits():
            "synonyms": (esc(getsyn.SOURCE), licence_link(getsyn.LICENCE, "WordNet")),
            "freq": (esc(getfreq.SOURCE), licence_link(getfreq.LICENCE))}
     out.update(translator_credits())
+    out.update(sound_list_credits())
     for key, pack in decomposition.PACKS.items():
         out["components:" + key] = (esc(pack["attribution"]), licence_link(pack["licence"]))
     out.update(speech_credits())
@@ -396,7 +432,8 @@ def fetched():
                 "(Egyptian and Levantine Arabic, translated into English).", *who["corpus"]),
            *_translator_works(who),
            work("English synonyms", "One file in <code>mt/</code>: how a machine translation "
-                "is matched word by word to the chunk it translates.", *who["synonyms"])]
+                "is matched word by word to the chunk it translates.", *who["synonyms"]),
+           *sound_list_works(who)]
     for key, pack in decomposition.PACKS.items():
         out.append(work(
             "Character components: " + pack["name"],

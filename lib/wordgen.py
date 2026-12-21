@@ -2036,7 +2036,7 @@ BLANK_READING = "＿＿"
 BLANK_TRANSLIT = "___"
 
 
-def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None):
+def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None, listed=None):
     """The words of a target sentence with their reading and transliteration:
     [(start, end, reading, translit)] over `text`, in order, or [] where nothing here
     can say (no dictionary, no analyzer).  Tests replace this.
@@ -2097,7 +2097,7 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                 same = hits and fold(h.get("headword"), code) == fold(word, code)
                 out.append((i, at, (h.get("reading") if same else "") or word, ""))
             elif RULE_TRANSLIT_CHOICE:
-                sound, info = word_choice(code, text, i, w, readings, choice, studied, parse)
+                sound, info = word_choice(code, text, i, w, readings, choice, studied, parse, listed)
                 out.append((i, at, "", sound, info) if info else (i, at, "", sound))
             else:
                 sound = own_sound(w, h, code)
@@ -2199,7 +2199,7 @@ def _said_how(got):
     return said
 
 
-def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None):
+def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None, listed=None):
     """(the sound the line shows for one word, what its popover says) -- a0.8.5, the brief's A.
 
     The candidates are every sound OF THIS VERY FORM: the dictionary's own for each entry it reached the word under
@@ -2207,7 +2207,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     compositions through each entry its stem's sound comes from (wordsound.affix_ways: کنارت kenārat, konārat).  The
     choice is wordsound.choose's: the studied entry, the analyzer's (the pack's stored choice, `choice`, or `parse`
     here), most entries, the first.  A word the dictionary leaves unread keeps the analyzer's reading the pack holds
-    (`readings`).  The popover's facts: {"how", "said", "alts", "spoken"}; None where there is nothing to say."""
+    (`readings`).  The popover's facts: {"how", "said", "alts", "spoken"}; None where there is nothing to say.
+    a0.8.5 (more Persian sounds): a word nothing of that reads, nor the hand list, takes a list of sounds' (`listed`,
+    the pack's: pack_listed; None asks this computer's lists, lib/soundlist.py), its facts saying whose sound it is
+    ("from") and, where the spelling has several, that it is a guess ("list_guess")."""
     import lookup                                                # noqa: E402
     import wordsound                                             # noqa: E402
     L = languages.get_or_default(code)
@@ -2264,6 +2267,11 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
         if hs:
             return hs, ({"how": "", "said": "", "alts": [], "pos": hp, "at": at, "len": len(bare or word),
                          "rule_pos": hp} if hp else None)
+        ls = list_sound(code, bare or word, at, listed, upos)
+        if ls:
+            return ls["sound"], {"how": "", "said": "", "alts": ls.get("alts") or [], "pos": ls.get("pos") or "",
+                                 "at": at, "len": len(bare or word), "from": ls["source"]["name"],
+                                 "list_guess": bool(ls.get("several"))}
         return "", None
     sound = got["sound"]
     info = {"how": got["how"], "said": _said_how(got), "alts": got["alts"], "pos": got.get("pos") or "", "at": at,
@@ -2374,6 +2382,9 @@ def unread_sound(code, text, i, w, readings=None, table=None):
     hs = hand_sound(code, word)[0]
     if hs:
         return hs
+    ls = list_sound(code, word, i, None)
+    if ls:
+        return ls["sound"]
     if RULE_TRANSLIT_PACK_READINGS and readings:
         import lookup                                            # noqa: E402
         bare = lookup._bare(word, languages.get_or_default(code))
@@ -2398,7 +2409,7 @@ def unread_words(code, text):
     return line_gaps(code, text)[0]
 
 
-def line_gaps(code, text):
+def line_gaps(code, text, listed=None):
     """([(start, end)] of the words the line leaves a gap, the number of words of the line): unread_words's, and the
     words it counts among (A7: the pair page's share of words), from the same function as the line."""
     L = languages.get_or_default(code)
@@ -2408,7 +2419,7 @@ def line_gaps(code, text):
     if not lookup.available(L.code):
         return [], 0
     try:
-        _said, spots = _sentence_reading(code, text)
+        _said, spots = _sentence_reading(code, text, listed=listed)
     except Exception:
         return [], 0
     out = []
@@ -2447,6 +2458,45 @@ def pack_readings(pack, src):
             "SELECT at, sound FROM reading WHERE src_h = ? AND sound != ''", (sentence_hash(src),))}
     except Exception:                                            # an older pack has no such table
         return {}
+
+
+# a pack of a0.8.5 or later says what the lists of sounds said at its assembly, even nothing: the line then asks no
+# list of this device's (pack_listed)
+NO_LIST = {"_pack": True}
+
+
+def pack_listed(pack, src):
+    """{"_pack": True, start: {"sound", "alts", "several", "source": {"key", "name"}}}: what a list of sounds said at
+    the pack's assembly for the words of `src` nothing else read (the pack's `listed`, lib/wordpack.py readings; a0.8.5,
+    more Persian sounds), so a phone, the app and a computer that never fetched the list draw the same line -- or None
+    for a pack assembled before it (the line then asks this computer's lists)."""
+    if pack is None:
+        return None
+    try:
+        rows = pack.execute("SELECT at, sound, alts, several, source, name FROM listed WHERE src_h = ?",
+                            (sentence_hash(src),)).fetchall()
+    except Exception:                                            # an older pack has no such table
+        return None
+    out = dict(NO_LIST)
+    for at, sound, alts, several, key, name in rows:
+        try:
+            alts = json.loads(alts or "[]")
+        except ValueError:
+            alts = []
+        out[at] = {"sound": sound, "alts": alts, "several": bool(several), "source": {"key": key, "name": name}}
+    return out
+
+
+def list_sound(code, word, at, listed=None, upos=""):
+    """A list of sounds' answer for `word` at `at` (soundlist.listed's shape) -- the pack's where `listed` is given
+    (pack_listed), else this computer's lists'; None where neither says."""
+    if listed is not None:
+        return listed.get(at) if isinstance(listed, dict) else None
+    try:
+        import soundlist                                         # noqa: E402
+        return soundlist.listed(code, word, upos)
+    except Exception:                                            # a reading is a help, never a fault
+        return None
 
 
 def pack_ezafe(pack, src):
@@ -3054,6 +3104,7 @@ def _tu_choice(code, words, i, p, n, closed, demo):
 
 GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"
 GUESS_EZAFE_GLIDE = "read as the ezafe's glide; it may be the indefinite -i"
+GUESS_SEVERAL = "this spelling has more than one sound"            # a list of sounds' (soundlist.GUESS_SEVERAL)
 
 
 def mark_guess(word, why, alts=(), end=""):
@@ -3106,12 +3157,14 @@ def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=
     return got, "", []
 
 
-def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None):
+def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
+                     listed=None):
     """sentence_reading's line (below, `_sentence_reading`), without the places of its words."""
-    return _sentence_reading(code, text, blank, readings, ezafe, choice, studied, parse)[0]
+    return _sentence_reading(code, text, blank, readings, ezafe, choice, studied, parse, listed)[0]
 
 
-def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None):
+def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
+                      listed=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
     them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
@@ -3140,7 +3193,7 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
 
     def lone_kasra(piece):
         return bool(apart) and piece.strip() == "\u0650"
-    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse)) if v}
+    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse), ("listed", listed)) if v}
     toks = None
     if extra:
         try:
@@ -3202,6 +3255,10 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
                 more.pop("said", None)                           # the choice's own words stay (said_as)
         if info and info.get("rule_pos"):
             more["pos"] = info["rule_pos"]
+        if info and info.get("from"):
+            more["from"] = info["from"]                          # a list of sounds' (a0.8.5): the sheet says whose
+            if info.get("list_guess") and not more.get("guess"):
+                mark_guess(more, GUESS_SEVERAL, info.get("alts") or ())
         if tr != before and info and info.get("spoken") and tr.startswith(before):
             more["s_end"] = tr[len(before):]                     # the spoken line says the ezafe too
         spots.append((at, end, tr))
@@ -3327,7 +3384,7 @@ def _line_words(items, lean):
                 out[-1]["s"] += t
             continue
         w = {"t": t}
-        for k in ("s", "alts", "how", "said", "full", "guess", "guess_end", "pos"):
+        for k in ("s", "alts", "how", "said", "full", "guess", "guess_end", "pos", "from"):
             if it.get(k):
                 w[k] = it[k]
         if it.get("s_end") and w.get("s"):
@@ -3831,7 +3888,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
             # analyzer's choices are the pack's, else this computer's analyzer's where it has one
             chosen = pack_choice(pack, src)
             line = {"studied": (s["at"], s["at"] + s["len"], studied_entries(pack, word["key"], u["trans"])),
-                    "choice": chosen, "parse": None if chosen else line_parse(code, src)}
+                    "choice": chosen, "parse": None if chosen else line_parse(code, src),
+                    "listed": pack_listed(pack, src)}
             said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src),
                                     pack_ezafe(pack, src), **line)
             if form in (1, 2) and said["translit"]:

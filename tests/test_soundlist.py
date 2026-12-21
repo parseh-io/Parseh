@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.5, more Persian sounds (TODOs/PROMPT-a0.8.5-seven-line-persian-sounds.md, Part 1): a list of sounds
+(lib/soundlist.py, KaamelDict for Persian) asked where nothing else gives a word a sound.
+
+The list is made here from a few rows written as KaamelDict writes them (its symbols, its POS and likelihood columns);
+the dictionary is test_words_line_ezafe's.  No test reads the network: a refused file is fetched from a file:// address."""
+import json
+import os
+import sqlite3
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import test_words_line_ezafe as T                              # noqa: E402  (its Dict sets up DICT_DIR and fa.db)
+import languages                                               # noqa: E402
+import lookup                                                  # noqa: E402
+import soundlist                                               # noqa: E402
+import wordgen                                                 # noqa: E402
+
+ZW = "\u200c"
+CSV = "\n".join([
+    "grapheme,phoneme,nodiff,POS,prob",
+    'ادوارد,"[(\'?\', \'e\', \'d\', \'v\', \'A\', \'r\', \'d\')]",False,[],[]',
+    'اتومبیل,"[(\'?\', \'o\', \'t\', \'o\', \'m\', \'o\', \'b\', \'i\', \'l\')]",False,[],[]',
+    'شیکاگو,"[(\'S\', \'i\', \'k\', \'A\', \'g\', \'o\')]",False,[],[]',
+    'ده,"[(\'d\', \'a\', \'h\'), (\'d\', \'e\', \'h\')]",False,"[\'NUM\', \'NOUN\']","[10.0, 90.0]"',
+    'قول,"[(\'q\', \'o\', \'u\', \'l\'), (\'q\', \'o\', \'l\')]",True,[],[]',
+    'حیفا,"[(\'h\', \'a\', \'i\', \'f\', \'A\')]",False,[],[]',
+    'متاسف,"[(\'m\', \'o\', \'t\', \'a\', \'?\', \'a\', \'s\', \'s\', \'e\', \'f\')]",False,[],[]',
+    'خانه,"[(\'x\', \'A\', \'n\', \'e\', \'y\', \'e\')]",False,"[\'N,EZ\']",[]',
+    'سال,"[(\'s\', \'A\', \'l\', \'l\')]",False,[],[]',
+    'دهکده,"[(\'d\', \'e\', \'h\', \'k\', \'a\', \'d\', \'e\')]",False,[],[]',
+    'سیلندر,"[(\'s\', \'i\', \'l\', \'a\', \'n\', \'d\'), (\'s\', \'i\', \'l\', \'a\', \'n\', \'d\', \'r\')]",False,[],[]',
+    'تشعشع,"[(\'t\', \'a\', \'S\', \'a\', \'?\', \'S\', \'o\', \'?\')]",False,[],[]',
+    'فلفل قرمز,"[(\'f\', \'e\', \'l\', \'f\', \'e\', \'l\', \'q\', \'e\', \'r\', \'m\', \'e\', \'z\')]",False,[],[]',
+]) + "\n"
+
+
+class Listed(T.Dict):
+    def setUp(self):
+        super().setUp()
+        self.x = soundlist.declared("fa.kaamel")[1]
+        self.install(CSV)
+
+    def install(self, text):
+        with open(soundlist._download("fa.kaamel"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        soundlist.build("fa.kaamel", say=lambda *_: None)
+        self.addCleanup(soundlist._CONNS.__dict__.clear)
+
+
+class Declared(unittest.TestCase):
+    """A3: a kind, declared in the registry: Persian has a list, pinned and credited; no other language has one."""
+
+    def test_persian_has_one_list_pinned(self):
+        x = soundlist.declared("fa.kaamel")[1]
+        self.assertEqual(x["name"], "KaamelDict")
+        self.assertIn("/resolve/" + x["revision"] + "/", x["url"])
+        self.assertEqual(len(x["sha256"]), 64)
+        self.assertEqual(x["size"], 9519631)
+        for k in ("by", "paper", "home", "licence", "said"):
+            self.assertTrue(x["credit"].get(k), k)
+        self.assertEqual(soundlist.languages_with(), ["fa"])
+
+    def test_notation(self):
+        """B2: the source's symbols into Parseh's, and its habits settled (ou → ow, ai → ay), a glottal stop at the
+        start of a word left out and kept inside one."""
+        x = soundlist.declared("fa")[1]
+        rows = {w: [r[2] for r in rows] for w, rows in _by_word(soundlist.rows_of(CSV, x)).items()}
+        self.assertEqual(rows["ادوارد"], ["edvārd"])
+        self.assertEqual(rows["شیکاگو"], ["šikāgo"])
+        self.assertEqual(rows["قول"], ["qowl", "qol"])
+        self.assertEqual(rows["حیفا"], ["hayfā"])
+        self.assertEqual(rows["متاسف"], ["mota'assef"])
+        self.assertNotIn("خانه", rows)                                 # B3: "N,EZ" carries its ezafe: never the plain sound
+
+
+def _by_word(rows):
+    out = {}
+    for r in rows:
+        out.setdefault(r[0], []).append(r)
+    return out
+
+
+class Fetch(T.Dict):
+    """A2: a file that is not the one pinned is refused, and nothing is installed."""
+
+    def test_refused(self):
+        src = os.path.join(self.tmp, "other.csv")
+        with open(src, "w", encoding="utf-8") as fh:
+            fh.write(CSV)
+        x = soundlist.declared("fa.kaamel")[1]
+        with mock.patch.dict(x, {"url": "file://" + src, "size": os.path.getsize(src)}):
+            with self.assertRaises(SystemExit) as e:
+                soundlist.build("fa.kaamel", say=lambda *_: None)
+        self.assertIn("not the file Parseh knows", str(e.exception))
+        self.assertFalse(soundlist.installed("fa.kaamel"))
+        self.assertFalse(soundlist.about("fa.kaamel")["have"])
+        self.assertIsNone(soundlist.listed("fa", "ادوارد"))
+
+
+class Reading(Listed):
+    def test_one_sound_is_no_guess(self):
+        got = soundlist.listed("fa", "ادوارد")
+        self.assertEqual((got["sound"], got["alts"], got["several"]), ("edvārd", [], False))
+        self.assertEqual(got["source"], {"key": "kaamel", "name": "KaamelDict"})
+
+    def test_several_in_the_source_order(self):
+        """B3: the first sound, not the likelihood column (KaamelDict's misplaces it: soundlist._ordered)."""
+        got = soundlist.listed("fa", "ده")
+        self.assertEqual(got["sound"], "dah")
+        self.assertEqual([a["sound"] for a in got["alts"]], ["deh"])
+        self.assertTrue(got["several"])
+        self.assertEqual(soundlist.listed("fa", "ده", upos="NOUN")["sound"], "deh")     # a parse's part of speech
+
+    def test_one_word_said_two_ways_is_no_guess(self):
+        got = soundlist.listed("fa", "قول")
+        self.assertEqual((got["sound"], got["several"]), ("qowl", False))
+
+    def test_through_an_ending(self):
+        """B1: the stems and endings the look-up reads (ها with and without its joiner)."""
+        self.assertEqual(soundlist.listed("fa", "اتومبیل" + ZW + "ها")["sound"], "otomobilhā")
+        self.assertEqual(soundlist.listed("fa", "اتومبیل" + ZW + "ها")["stem"], "اتومبیل")
+
+    def test_a_stem_of_several_sounds(self):
+        """The 150 words read: سیلندرهایی took the stem's first sound alone (siland, a fault of the file) with no other
+        offered and no guess; every sound of the stem goes through, so the line marks it and offers silandr."""
+        got = soundlist.listed("fa", "سیلندرها")
+        self.assertEqual(got["stem"], "سیلندر")
+        self.assertEqual([got["sound"]] + [a["sound"] for a in got["alts"]], ["silandhā", "silandrhā"])
+        self.assertTrue(got["several"])
+
+    def test_not_through_at(self):
+        """The table's ات is the possessive -at; written onto a stem it is the plural -āt the table lacks."""
+        self.assertIsNone(soundlist.listed("fa", "تشعشعات"))
+
+    def test_never_two_words(self):
+        self.assertIsNone(soundlist.listed("fa", "فلفل قرمز"))
+        self.assertIsNone(soundlist.listed("fa", "ده نفر"))
+
+
+class Seam(Listed):
+    """B: the look-up carries the list's answer on a word no hit says, never over the dictionary's."""
+
+    def words(self, text):
+        return {w["word"].strip(".,"): w for w in lookup.look_up("fa", text)["words"]}
+
+    def test_a_word_the_dictionary_lacks(self):
+        w = self.words("ادوارد سال")["ادوارد"]
+        self.assertEqual(w["hits"], [])
+        self.assertEqual(w["listed"]["sound"], "edvārd")
+
+    def test_never_over_the_dictionary(self):
+        self.assertNotIn("listed", self.words("ادوارد سال")["سال"])          # the list's sāll is not asked
+
+    def test_nothing_without_the_list(self):
+        soundlist.remove("fa.kaamel")
+        self.assertNotIn("listed", self.words("ادوارد سال")["ادوارد"])
+
+
+class Line(Listed):
+    """C1, C3: the line reads the list's words; one sound is no guess and says whose it is; several is a guess."""
+
+    def test_read_and_credited(self):
+        ws = self.words("ادوارد در شیکاگو است.")
+        self.assertEqual(ws["ادوارد"]["t"], "edvārd")
+        self.assertEqual(ws["ادوارد"]["from"], "KaamelDict")
+        self.assertNotIn("guess", ws["ادوارد"])
+
+    def test_several_is_a_guess(self):
+        w = self.words("ده سال")["ده"]
+        self.assertEqual(w["t"], "dah")
+        self.assertEqual(w["guess"], wordgen.GUESS_SEVERAL)
+        self.assertIn("deh", [a["sound"] for a in w["alts"]])
+
+    def test_counted_as_read(self):
+        self.assertEqual(wordgen.line_gaps("fa", "ادوارد در اتومبیل")[0], [])
+        self.assertEqual(wordgen.line_gaps("fa", "ادوارد در اتومبیل", listed=wordgen.NO_LIST)[0], [(0, 6), (10, 17)])
+
+    def test_order_dictionary_rules_then_the_list(self):
+        """The order: the dictionary (سال sāl, not the list's sāll), the rules (the table of affix sounds through the
+        dictionary: سال‌ها), then the list (ادوارد)."""
+        ws = self.words("سال سال" + ZW + "ها ادوارد")
+        self.assertEqual(ws["سال"]["t"], "sāl")
+        self.assertNotIn("from", ws["سال"])
+        self.assertEqual(ws["سال" + ZW + "ها"]["t"], "sālhā")
+        self.assertNotIn("from", ws["سال" + ZW + "ها"])
+        self.assertEqual(ws["ادوارد"]["from"], "KaamelDict")
+
+
+class Pack(Listed):
+    """C2: what the list said at the build is the pack's, so every device draws the same line."""
+
+    def pack(self, rows):
+        p = os.path.join(self.tmp, "p.db")
+        c = sqlite3.connect(p)
+        c.execute("CREATE TABLE listed (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, "
+                  "sound TEXT NOT NULL, alts TEXT NOT NULL DEFAULT '[]', several INTEGER NOT NULL DEFAULT 0, "
+                  "source TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '')")
+        c.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?)", rows)
+        c.commit()
+        return c
+
+    def test_the_pack_without_the_list_here(self):
+        text = "ادوارد در اتومبیل"
+        c = self.pack([(wordgen.sentence_hash(text), 0, 6, "edvārd", "[]", 0, "kaamel", "KaamelDict")])
+        soundlist.remove("fa.kaamel")
+        said = wordgen.sentence_reading("fa", text, None, None, None, listed=wordgen.pack_listed(c, text))
+        self.assertEqual(said["translit"], "edvārd dar …")
+        self.assertEqual(said["translit_words"][0].get("from"), "KaamelDict")
+
+    def test_a_pack_that_read_nothing_asks_no_list_here(self):
+        text = "ادوارد در اتومبیل"
+        c = self.pack([])
+        said = wordgen.sentence_reading("fa", text, None, None, None, listed=wordgen.pack_listed(c, text))
+        self.assertEqual(said["translit"], "")                           # two words in three unknown: no line
+        self.assertIsNone(wordgen.pack_listed(sqlite3.connect(":memory:"), text))   # an older pack: asks this one's
+
+
+if __name__ == "__main__":
+    unittest.main()

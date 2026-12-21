@@ -649,6 +649,14 @@ CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags T
 -- not installed or did not read it (wordgen.pack_readings; RULE_READINGS)
 CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL DEFAULT '');
 CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL);
+-- a0.8.5 (more Persian sounds, lib/soundlist.py): per sentence (`src_h`), each word the line leaves unread that a list
+-- of sounds says (`at`, `len`), its `sound`, the others the list gives (`alts` JSON [{"sound", "pos", "meaning"}]),
+-- whether they are other sounds and not one word said two ways (`several`: the line marks it a guess), and whose list
+-- (`source` its key, `name`).  The table is there in every pack built since, empty where no list was installed: a
+-- device then asks no list of its own (wordgen.pack_listed), and every device draws the same line
+CREATE TABLE listed (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL,
+                     alts TEXT NOT NULL DEFAULT '[]', several INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '',
+                     name TEXT NOT NULL DEFAULT '');
 -- a0.8.5 (the transliteration brief, A3): the analyzer's choice among a word's sounds, made at the assembly so a device
 -- with no analyzer draws the same line.  Per sentence (`src_h`) a row per word the sentence chose for (`at`, `len`),
 -- its `sound`, `how` (wordsound.HOW_*), the part of speech it chose by (`pos`), `alts` JSON [{"sound", "pos",
@@ -8223,24 +8231,46 @@ class _Builder:
         srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
         self.say("  the transliteration line's unread words, %d sentences%s" % (
             len(srcs), ", read by the analyzer" if ask else ""))
-        rows = []
+        rows, lrows = [], []
         words_n = gaps_n = 0
+        lists = {}
         for n, src in enumerate(srcs):
             if n % 500 == 0:
                 self.download.check(self.cancel)
-            unread, nw = wordgen.line_gaps(code, src)
+            # a0.8.5 (more Persian sounds): the gaps as a device with no list of sounds sees them, then the list's
+            # sound of each the analyzer did not read, kept in `listed`
+            unread, nw = wordgen.line_gaps(code, src, listed=wordgen.NO_LIST)
             words_n += nw
             if not unread:
                 continue
             said = wordsound.analyzer_readings(code, src, unread) if ask else {}
-            # the count is the card's: a word the analyzer read here is drawn on every device (A1)
-            gaps_n += sum(1 for a, b in unread if not said.get((a, b)))
             h = wordgen.sentence_hash(src)
-            rows += [(h, a, b - a, said.get((a, b), "")) for a, b in unread]
+            for a, b in unread:
+                if said.get((a, b)):
+                    continue
+                ls = wordgen.list_sound(code, src[a:b], a)
+                if ls:
+                    said[(a, b)] = None
+                    lists[ls["source"]["key"]] = ls["source"]["name"]
+                    lrows.append((h, a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False),
+                                  1 if ls.get("several") else 0, ls["source"]["key"], ls["source"]["name"]))
+            # the count is the card's: a word the analyzer or a list read here is drawn on every device (A1)
+            gaps_n += sum(1 for a, b in unread if (a, b) not in said or said[(a, b)] == "")
+            rows += [(h, a, b - a, said.get((a, b)) or "") for a, b in unread]
             if len(rows) >= 5000:
                 o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
                 rows = []
+            if len(lrows) >= 5000:
+                o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?)", lrows)
+                lrows = []
         o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
+        o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?)", lrows)
+        n_listed = o.execute("SELECT COUNT(*) FROM listed").fetchone()[0]
+        if lists:
+            # the pack's record of its sources: the credit travels with the pack
+            self.has["sound_lists"] = [{"key": k, "name": v} for k, v in sorted(lists.items())]
+            self.has["sound_lists_words"] = n_listed
+        self.rule_counts["readings: from a list of sounds"] = n_listed
         # A7 (the seven points): the words the line counts among, for the pair page's share of words
         o.execute("INSERT OR REPLACE INTO meta VALUES ('line_words', ?)",
                   (json.dumps({"words": words_n, "gaps": gaps_n}),))

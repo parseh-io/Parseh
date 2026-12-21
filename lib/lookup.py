@@ -1612,7 +1612,81 @@ def look_up(code, text, pieces=None, authoritative=False, register=None, variety
         w.pop("_rule", None)
         for h in w.get("hits") or []:
             h.pop("_tier", None)
+    _listed_sounds(L, words)
     return {"lang": L.code, "source": about(code) or {}, "words": words}
+
+
+def own_sound_of(w, L):
+    """Does any hit of look_up's word `w` say how THIS spelling is said: the form's own sound, a headword written as
+    the word is with its sound, the spoken pass's own?  (A hit reached through a stem says its stem's.)"""
+    f = _fold(_bare(w.get("word") or "", L), L)
+    for h in w.get("hits") or ():
+        sp = h.get("spoken") or {}
+        if sp.get("sound_kind") == "spoken" and sp.get("sound"):
+            return True
+        if h.get("of_form"):
+            return True
+        if h.get("translit") and _fold(h.get("spelled") or h.get("headword") or "", L) == f:
+            return True
+    return False
+
+
+MAX_SOUNDS_ASKED = 400
+
+
+def sounds_of(code, words, variety=None):
+    """A0.8.5 (more Persian sounds): HOW EACH OF `words` IS SAID, for a page that holds words with no sound of their own
+    (a book's or a video's Vocabulary list, lib/vocab.js): {word: {"sound", "from": "dictionary" | "list", "source": the
+    name to say, "alts", "several"}} -- the dictionary's own sound for that spelling where it has one, else a list of
+    sounds' (look_up's `listed`); a word neither says is left out.  One request for the whole list."""
+    L = languages.get_or_default(code)
+    out = {}
+    for word in list(dict.fromkeys(w for w in words if isinstance(w, str) and w.strip()))[:MAX_SOUNDS_ASKED]:
+        r = look_up(code, word.strip(), variety=variety) or {}
+        ws = r.get("words") or []
+        if len(ws) != 1:
+            continue
+        w = ws[0]
+        f = _fold(_bare(w.get("word") or "", L), L)
+        got = None
+        for h in w.get("hits") or ():
+            sp = h.get("spoken") or {}
+            if sp.get("sound_kind") == "spoken" and sp.get("sound"):
+                got = sp["sound"]
+            elif h.get("of_form"):
+                got = h["of_form"]
+            elif h.get("translit") and _fold(h.get("spelled") or h.get("headword") or "", L) == f:
+                got = h["translit"]
+            if got:
+                break
+        if got:
+            out[word] = {"sound": got, "from": "dictionary", "source": "the dictionary", "alts": [], "several": False}
+        elif w.get("listed"):
+            x = w["listed"]
+            out[word] = {"sound": x["sound"], "from": "list", "source": x["source"]["name"],
+                         "alts": x.get("alts") or [], "several": bool(x.get("several"))}
+    return out
+
+
+def _listed_sounds(L, words):
+    """A0.8.5 (more Persian sounds): THE ONE SEAM of a list of sounds (lib/soundlist.py).  Each word no hit gives its
+    own sound (own_sound_of) carries `listed`, what the language's lists say of it ({"sound", "alts", "several",
+    "source": {"key", "name"}, "stem", "pos"}), beside its hits and never in them: a list says how a word is said and
+    nothing else, so a page says the sound, whose it is, and that there is no meaning in it.  Nothing where the
+    language has no list installed."""
+    try:
+        import soundlist                                       # noqa: E402
+        if not soundlist.installed_lists(L.code):
+            return
+        for w in words:
+            word = _bare(w.get("word") or "", L)
+            if not word or " " in word or own_sound_of(w, L):
+                continue
+            got = soundlist.listed(L.code, word)
+            if got:
+                w["listed"] = got
+    except Exception:                                          # noqa: BLE001 -- a sound is a help, never a fault
+        return
 
 
 def _with_variety(c, raw, alts, V, from_model, initial):
