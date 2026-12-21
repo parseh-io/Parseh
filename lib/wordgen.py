@@ -2600,6 +2600,8 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False, _force=False):
         if base.endswith("eye") and not base.endswith("-ye"):
             base = base[:-2]
         sound = base
+    if sound and ", " in sound and RULE_TRANSLIT_EZAFE_RULES:
+        sound = sound.split(", ")[0]                             # the glide's word in two sounds: its first
     if not sound or not sound.strip():
         return sound
     if sound.endswith(_EZAFE_SAID):
@@ -2773,7 +2775,10 @@ def mend_text(code, text, joins=None):
     L = languages.get_or_default(code)
     if L.code != "fa" or not text or not RULE_TRANSLIT_MEND:
         return text
-    t = "".join(_FA_LETTERS.get(ch, ch) for ch in text)
+    # ە is a heh that never joins: before a letter it stands for ه and a ZWNJ (منطقەای), which a letter for a letter
+    # cannot write -- left as it is there (a gap, never the plural منطقهای `manteqhā`)
+    t = "".join(ch if ch == "ە" and i + 1 < len(text) and _PERSIAN_LETTER.match(text[i + 1])
+                else _FA_LETTERS.get(ch, ch) for i, ch in enumerate(text))
     try:
         import lookup                                            # noqa: E402
         if not lookup.available(L.code):
@@ -3111,6 +3116,8 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         more = {}
         if not tr:
             tr = as_itself(core)
+        if tr and ", " in tr and RULE_TRANSLIT_EZAFE_RULES:
+            tr = tr.split(", ")[0]                               # طرح‌ها `tarh-hā, tarah-hā`: the first, as for "lī / liya"
         end = at + len(core)
         before = tr
         tr, guess, others = ezafe_said(code, core, tr, end in ez, end in apart, end in facts["sure"],

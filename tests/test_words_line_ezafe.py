@@ -89,6 +89,8 @@ FA = [
     ("آقا", "āqā", "noun", "sir", "", []),
     ("آقای", "āqāy", "noun", "Mr", "", []),
     ("به", "be", "prep", "to", "", []),
+    ("آنکه", "ānke", "conj", "that which", "", []),
+    ("طرح", "tarh, tarah", "noun", "design", "", [("طرح‌ها", "plural", "tarh-hā, tarah-hā")]),
 ]
 
 
@@ -233,6 +235,10 @@ class Said(Dict):
 
     def test_a_function_word_takes_none_whatever_the_parse(self):
         self.assertEqual(self.line("به کار", {len("به")}), "be kār")
+        self.assertEqual(self.line("آنکه کار", {len("آنکه")}), "ānke kār")
+
+    def test_a_word_of_two_sounds_takes_its_first(self):
+        self.assertEqual(self.line("طرح‌های من", {len("طرح‌های")}), "tarh-hā-ye man")
 
     def test_a_word_whose_yeh_is_its_own(self):
         # حاوی is no glide: without its ی nothing reads, so it keeps its sound and takes -ye
@@ -294,6 +300,8 @@ class Mend(Dict):
 
     def test_what_the_reader_refused_is_left_apart(self):
         # the joins sample's refusals: a lone mark or a tatweel, a split onto و, the vocative ای after no ه
+        self.assertEqual(wordgen.mend_text("fa", "کار\u06d5ای"), "کار\u06d5ای")   # ە before a letter: left
+        self.assertEqual(wordgen.mend_text("fa", "خان\u06d5 من"), "خانه من")
         for text in ("\u064b در", "\u0640\u0640 خونه", "خو و", "با ای", "کار ای"):
             self.assertEqual(wordgen.mend_text("fa", text), text, text)
         self.assertEqual(wordgen.mend_text("en", "كار"), "كار")
