@@ -303,6 +303,9 @@ async function computer() {
   await page.click('[data-wl-set-study]');
   await page.waitForURL(/\/study\?topic=set%3A/);
   await until(() => cur(page), 10000, 'the set\'s first exercise');
+  // the head counts the set whole, arancione (one's own, no level) too: as its card (the integration, a0.8.5)
+  await until(async () => /Colours: 5 words/.test(await page.textContent('[data-wd-choice-said]').catch(() => '')), 8000,
+              'the head "Studying: your set Colours: 5 words." (' + await page.textContent('[data-wd-choice-said]').catch(() => '') + ')');
   await shot(page, 'computer-study-set');
   const met = [];
   for (let i = 0; i < 40; i++) {

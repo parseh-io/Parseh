@@ -1504,6 +1504,14 @@ def _cells(info, keys, tally):
         w = info.words.get(k)
         lvl = tally["lv"].get(k) or (w[1] if w else 0)
         if not lvl:
+            if w is None and keys is not None:
+                # a word of one's own the filter names (a set's, Added by me's: put in from Add a word): not in the
+                # pack, of no level, but studied there -- counted in the whole, never in a level (the integration,
+                # a0.8.5: a set's head said 1 word where its card said 2)
+                tot["words"] += 1
+                if k not in tally["met"] and k not in tally["placed"]:
+                    tot["new"] += 1
+                tot["due"] += tally["due"].get(k, 0)
             continue
         c = cells.setdefault(lvl, {"words": 0, "new": 0, "due": 0})
         if w:

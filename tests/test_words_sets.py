@@ -114,6 +114,24 @@ class Putting(Base):
         r = wordstore.next(*P, {}, now=T0)
         self.assertNotEqual(r.get("kind"), "added", "never first in an ordinary session (the owner's answer)")
 
+    def test_the_study_head_counts_the_set_whole(self):
+        """The set's study head (`filter.count`, a0.8.5's What to study) and its card count the same words: a word of
+        one's own put in it from Add a word (no level, not in the pack) is in the set and is studied in it."""
+        sid = self.colours("cane")
+        wordstore.put_in_set(*P, sid, "arancione", meaning="orange", own=True, now=T0)
+        topic = "set:" + sid
+        r = wordstore.next(*P, {"topic": topic}, now=T0)
+        self.assertEqual(r["state"], "ok", r)
+        self.assertEqual(r["filter"]["count"]["words"], 2, r["filter"])
+        self.assertEqual(r["filter"]["count"]["new"], 2, r["filter"])
+        asked, skip = set(), []
+        for _ in range(4):
+            x = wordstore.next(*P, {"topic": topic}, now=T0, skip=skip)
+            if x.get("state") != "ok":
+                break
+            asked.add(wordstore._base(x["unit"])); skip.append(x["unit"])
+        self.assertEqual(asked, {"cane", "arancione"})
+
     def test_a_typed_word_waits_in_the_set_only(self):
         sid = self.colours()
         got = wordstore.put_in_set(*P, sid, "arancione", meaning="orange", own=True, now=T0)
