@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Parseh — Your own sentences (a0.8.5, lib/wordsentences.js): the list, and the page that adds or edits one.  On top
+   of lib/words.css (its tokens, buttons, sheet and toast) and lib/wordlist.css's sheet choices.
+
+   TWO LAYOUTS (#ws-root[data-ws-layout]): "wide" -- the sentence's words over the translation's with the ties drawn
+   as lines, the word's panel beside them; "narrow" (the phone, the app, a window under 900 px) -- the rows alone, a
+   word's panel a sheet from the foot, a tie a number on both words, every control a finger's height. */
+body[data-page=words-sentences] .wd-main{max-width:1120px}
+.ws-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ws-said{color:var(--dim,#6b5f65);margin:8px 0}
+.ws-said.wd-bad{color:var(--danger,#a32a3c)}
+.ws-danger{color:var(--danger,#a32a3c);border-color:var(--danger,#a32a3c)}
+.ws-danger:disabled{color:var(--dim,#6b5f65);border-color:var(--rule,#e3d9dd)}
+
+/* the list */
+.ws-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:8px 0 10px;border-bottom:1px solid var(--rule,#e3d9dd)}
+.ws-search{flex:1 1 16rem;min-width:0;display:block}
+.ws-search input{font:inherit;font-size:16px;width:100%;box-sizing:border-box;padding:8px 12px;min-height:40px;
+  border:1px solid var(--rule,#e3d9dd);border-radius:10px;background:var(--card,#fff);color:var(--ink,#241e21)}
+.ws-search input:focus{outline:2px solid var(--accent,#be3455);outline-offset:1px}
+.ws-counts{color:var(--dim,#6b5f65);margin:8px 0}
+.ws-list{list-style:none;margin:0;padding:0}
+.ws-row{border-bottom:1px solid var(--rule,#e3d9dd);padding:10px 2px}
+.ws-row-look{border-inline-start:3px solid var(--danger,#a32a3c);padding-inline-start:10px}
+.ws-look-line{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--danger,#a32a3c)}
+.ws-src{margin:0;font-size:18px;color:var(--ink,#241e21)}
+.ws-dst{margin:2px 0 4px;color:var(--dim,#6b5f65)}
+.ws-links{list-style:none;margin:4px 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.ws-l-w{font-weight:600}
+.ws-tag{color:var(--dim,#6b5f65);font-size:12.5px}
+.ws-look .ws-why{color:var(--danger,#a32a3c)}
+.ws-acts{display:flex;gap:8px;margin:6px 0 0}
+.ws-foot{margin:16px 0}
+.ws-foot [hidden]{display:none}
+
+/* adding, editing */
+.ws-part{margin:14px 0 18px}
+.ws-field{display:block;margin:0 0 10px}
+.ws-label{display:block;font-size:13.5px;color:var(--dim,#6b5f65);margin:0 0 3px}
+.ws-text{font:inherit;font-size:18px;width:100%;box-sizing:border-box;padding:8px 12px;border:1px solid var(--rule,#e3d9dd);
+  border-radius:10px;background:var(--card,#fff);color:var(--ink,#241e21);resize:vertical}
+.ws-text:focus{outline:2px solid var(--accent,#be3455);outline-offset:1px}
+.ws-line{margin:-4px 0 10px;color:var(--dim,#6b5f65);font-style:italic;overflow-wrap:anywhere}
+.ws-acts1{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.ws-hint{margin:0 0 8px}
+.ws-stage{display:flex;gap:18px;align-items:flex-start}
+.ws-rows{position:relative;flex:1;min-width:0}
+.ws-ties{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.ws-tie{stroke:var(--accent,#be3455);stroke-width:1.5;opacity:.55}
+.ws-tie-cur{stroke-width:2.5;opacity:1}
+.ws-row-src,.ws-row-dst{position:relative;display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}
+.ws-row-dst{margin-top:46px}
+.ws-w{font:inherit;font-size:17px;position:relative;display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:4px 10px;
+  border:1px solid var(--rule,#e3d9dd);border-radius:9px;background:var(--card,#fff);color:var(--ink,#241e21);cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.ws-w:hover{border-color:var(--accent,#be3455)}
+.ws-w:focus-visible{outline:2px solid var(--accent,#be3455);outline-offset:1px}
+/* a word the pack teaches: a dot before it */
+.ws-w.ws-pack::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent,#be3455);flex:none}
+/* ticked: filled */
+.ws-w.ws-on{background:color-mix(in srgb,var(--accent,#be3455) 16%,var(--card,#fff));border-color:var(--accent,#be3455)}
+.ws-w.ws-cur{box-shadow:0 0 0 2px var(--accent,#be3455)}
+.ws-w.ws-tied{border-color:var(--accent,#be3455)}
+.ws-w.ws-look{border-color:var(--danger,#a32a3c);border-style:dashed;border-width:2px}
+.ws-look-mark{font-size:11px;font-weight:700;line-height:16px;min-width:16px;height:16px;border-radius:8px;text-align:center;background:var(--danger,#a32a3c);color:#fff;margin-left:4px}
+.ws-num{font-size:11px;font-weight:700;line-height:1;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:8px;
+  display:inline-flex;align-items:center;justify-content:center;background:var(--accent,#be3455);color:var(--accent-fg,#fff)}
+.ws-panel{flex:0 0 340px;max-width:340px;box-sizing:border-box;border:1px solid var(--rule,#e3d9dd);border-radius:12px;
+  background:var(--card,#fff);padding:10px 14px}
+.ws-panel[hidden]{display:none}
+.ws-p-head{margin:0 0 4px;font-size:20px}
+.ws-p-about{margin:0 0 8px;font-size:13.5px}
+.ws-tick{display:flex;gap:8px;align-items:center;margin:4px 0 8px;font-weight:600}
+.ws-proposed{font-size:12.5px;margin:-4px 0 8px}
+.ws-meanings{border:0;margin:0 0 8px;padding:0}
+.ws-meanings legend{font-size:13.5px;color:var(--dim,#6b5f65);padding:0;margin:0 0 4px}
+.ws-unit{margin:8px 0 2px;font-size:12.5px;color:var(--dim,#6b5f65)}
+.ws-m{display:flex;gap:8px;align-items:center;margin:2px 0;min-height:32px}
+.ws-other{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.ws-other-text{font:inherit;font-size:15px;flex:1 1 10rem;min-width:0;padding:6px 10px;min-height:36px;box-sizing:border-box;
+  border:1px solid var(--rule,#e3d9dd);border-radius:8px;background:var(--card,#fff);color:var(--ink,#241e21)}
+.ws-dict{margin:6px 0 8px}
+.ws-dict summary{cursor:pointer;color:var(--accent,#be3455);min-height:32px;display:flex;align-items:center}
+.ws-dict-box{font-size:14px}
+.ws-ties-head{margin:8px 0 2px;font-size:13.5px;color:var(--dim,#6b5f65)}
+.ws-small{font-size:12.5px;margin:2px 0 8px}
+.ws-row-dst.ws-in-panel{margin-top:0}
+.ws-sum{margin:0 0 6px}
+.ws-sum.wd-bad{color:var(--danger,#a32a3c)}
+.ws-sheet-said{margin:0 16px 4px;padding:6px 10px;background:var(--boxbg,#f7f1f3);border-left:3px solid var(--accent,#be3455);border-radius:4px}
+.ws-sheet-said:empty{display:none}
+.ws-sheet-said.wd-bad{color:var(--danger,#a32a3c);border-left-color:var(--danger,#a32a3c)}
+
+/* narrow: the phone, the app, a window under 900 px */
+#ws-root[data-ws-layout=narrow] .ws-stage{display:block}
+#ws-root[data-ws-layout=narrow] .ws-panel{display:none}
+#ws-root[data-ws-layout=narrow] .ws-row-dst{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule,#e3d9dd)}
+#ws-root[data-ws-layout=narrow] .ws-w,.ws-sheet .ws-w{min-height:48px;font-size:18px}
+#ws-root[data-ws-layout=narrow] .wd-btn,html[data-mode=mobile] body[data-page=words-sentences] .wd-btn,
+html[data-app] body[data-page=words-sentences] .wd-btn{min-height:48px}
+.ws-sheet .ws-m{min-height:48px}
+.ws-sheet .ws-other-text{min-height:48px;font-size:16px}
+.ws-sheet .ws-dict summary{min-height:48px}
+.ws-sheet .wd-check input{width:22px;height:22px}
+.ws-sheet{max-width:560px}
+.ws-sheet .wd-sheet-body{overflow-wrap:anywhere}
+html[data-mode=mobile] .ws-acts .wd-btn,html[data-app] .ws-acts .wd-btn{flex:1}
+@media (max-width: 400px) {
+  .ws-w{font-size:16px;padding:4px 8px}
+  .ws-sheet .wd-sheet-body{padding:4px 12px 8px}
+}
+/* the sheet's close button a finger's height (the door's × is 36 px) */
+html[data-mode=mobile] .ws-sheet-back .wd-x,html[data-app] .ws-sheet-back .wd-x,#ws-root[data-ws-layout=narrow] ~ .ws-sheet-back .wd-x,
+body[data-page=words-sentences] .ws-sheet-back .wd-x{min-width:48px;min-height:48px}

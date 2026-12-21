@@ -99,6 +99,9 @@ DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200
             # a0.8.5 (the sentence-model brief, E): the pair page's tick "Build with the sentence model", on by
             # default; read at the build only where the model is installed (wordspage._build_work)
             "sentence_model": True,
+            # a0.8.5 (the seven points, point 6): "Your sentences first", his own sentences first in the draw
+            # (wordgen.SOURCE_PLACE); off, among the others
+            "own_sentences_first": True,
             # a0.8.5 (the seven points, point 5): WHAT TO STUDY, a topic and levels chosen together, one choice per
             # pair, studied by next() when the page names no filter of its own: {"topic", "levels", "only"}; {} is
             # every topic at every level (choices(), study_choice())
@@ -111,7 +114,8 @@ SOURCE_SCALE = 6
 # Spoken" switch, kept per pair (pair.json travels with sync)
 _CHOICES = {"direction": ("production", "comprehension"), "reading": ("cards", "always", "off"),
             "cards": ("typed", "flip"), "practice": ("door", "recall"), "line_sound": ("written", "spoken")}
-_BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met", "sentence_model")
+_BOOLS = ("build_sentence", "full_sentence", "typed", "pictures", "cram_met", "sentence_model",
+          "own_sentences_first")
 
 RESULTS = ("right", "hint", "wrong", "typo", "near", "self")
 TOPIC_MIN = 20                 # words with sentences for a topic to be offered
@@ -1867,7 +1871,7 @@ def _exercise_of(c, d, cfg, flt, every, scheds, known, off, pick, now, turn=None
             avoid |= set(shown)
         ex = wordgen.make(c, _unit_for(scheds, pick), sched, gcfg, known, seed=seed,
                           direction=direction, avoid=avoid, need_sentence=shown is not None,
-                          prefer_form=prefer_form)
+                          prefer_form=prefer_form, keep_meaning_of=shown[-1] if shown else None)
         if ex is None:
             return None
         return ex, sched, (sched or {}).get("state") or srs.new_state()

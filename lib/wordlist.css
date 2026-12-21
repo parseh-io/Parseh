@@ -168,3 +168,9 @@ html[data-mode=mobile] .wl-forget-all,html[data-app] .wl-forget-all{min-height:4
 .p-src{display:inline-block;font:500 max(11.5px,.78em)/1.45 system-ui,sans-serif;font-style:normal;letter-spacing:.01em;
   color:var(--dim,#666);border:1px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:3px;padding:0 5px;
   white-space:nowrap;vertical-align:1px}
+
+/* Your sentences on the pair's page (a0.8.5, point 6): the door and Add a sentence… wrap as a pair, each on one line */
+.wl-sents .wl-sets-head { flex-wrap: wrap; }
+.wl-sents .wl-sets-head > a { white-space: nowrap; }
+.wl-sents-first { margin: .4em 0 0; }
+.wl-sents-says { margin: .2em 0 0; font-size: .9em; }

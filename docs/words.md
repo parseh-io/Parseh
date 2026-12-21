@@ -2820,6 +2820,7 @@ returns `{judge, compare, hint, exercises, chains}`:
 words/<key>-<gloss>/
     pair.json            {"settings": {sparse}, "placement": {"rank": N, "at": iso}}
     blocked.json         {"refs": {ref: {"at": iso, "src": "…"}}}
+    sentences/<id>.json  your own sentences (a0.8.5; "Your own sentences", below)
     schedule/<file>.json {"key", "head", "trans", "level", "rank", "introduced": iso,
                           "added": {"at", "meaning", "sentence", "own"?}?, "split": "pack"|"evidence"?,
                           "form1": {"on", "at"}?,
@@ -2833,6 +2834,7 @@ Settings keys (sparse over these defaults): `direction` ("production"), `new_per
 everything: its stored 5 is read as 6 and the mark set, `_pair`), `reading` "cards", `cards` "typed" | "flip".
 `shelf_build` and `shelf_study` `{"off": [], "videos": true}` (a0.8.3: which books and videos the build uses, and which
 the study uses of those the pack holds; "Which books and videos a pack uses", below).
+`own_sentences_first` true (a0.8.5: his own sentences first in the draw; "Your own sentences", below).
 
 Ratings from outcomes: right → good, right after the hint → hard, wrong or typo → again, near → none (try
 again), right at first sight on a new word → easy, self-rated forms → the learner's rating; an override
@@ -3667,6 +3669,18 @@ sentence of the SAME unit and makes the card again on it.
   drawn with weight `PICK_FALL ** i`). Seeded with the card's seed and `|another<n>`: the same on every device.
   `need_sentence`: never the word alone nor a match (None -> `{"state": "none"}`); `prefer_form` keeps 5 (or 8)
   where the sentence allows it, else the generator's kind, said by the page over the sentences. Nothing written.
+- **The meaning in front is kept** (the coordinator's decision of 2026-12-21, after the Study lane's reader found 6
+  of 30 cards misleading -- کت coat then suit, koç coach then ram, *too* anche then troppo -- the meaning switched with
+  nothing on screen to say so): `another` passes the sentence in front (`shown[-1]`) as `make(…, keep_meaning_of=)`;
+  `make` reads the meaning it carries (`_meaning_here`: a sorted sentence's translation, his sentence's meaning) and
+  marks every candidate with its own (`here`); `_pick_sentence(…, keep=)` draws among those of that meaning where the
+  unit has one, and only then among all. A preference inside the one draw, never a second one; the unit is the same.
+  **How far the data can say it**: an unsorted sentence of a word of several meanings carries none (`trans` empty,
+  never "kept"); in the packs of `~/.cache/parseh-a085-meanings/packs-after3-…` that is 26 % (en-it), 38 % (fa-en),
+  34 % (fa-it), 27 % (tr-en) of the sentences of such words. The card Another sentence is offered on (form 5) always
+  has a sentence that carries a meaning in front (make re-draws among the sorted ones), and the meaning in front has a
+  second sentence for 89 % (en-it), 97 % (fa-en), 52 % (fa-it), 94 % (tr-en) of those words. Tested in
+  `tests/test_words_another_meaning.py` (red first: `['peach', 'fishing', 'fishing']`).
 - **`sentences_left`** (in `make`'s exercise and `PAGE_FIELDS`): the unit's other candidates this card could still
   draw. The button says "Another sentence · N more", or "No other sentence", disabled.
 - **The answer**: one for the unit; the page sends `also` (the earlier refs), kept on the history row; `sentence_order`
@@ -4270,6 +4284,89 @@ word page, the study page's cram), `lib/wordlist.js` (Your words' rows, the sets
   sentence blocked is the one change), `tests/test_sync_words.py` (Study again between two installs),
   `tests/words_cram.mjs` (the pages) and `tests/app_words_cram.mjs` (the app, offline).
 
+## Your own sentences (a0.8.5)
+
+The owner asked to add sentences of his own to a pair, each word tied to its word or words in the translation, its
+meaning chosen (or typed), and the words of the pack it counts for chosen by him; kept apart from the pack, so no
+rebuild drops them, and drawn before every other kind (brief `TODOs/PROMPT-a0.8.5-seven-own-sentences.md`, point 6
+of seven). As built: `lib/wordsentences.py` (the store, the reading of the words, the candidates, the doors and the
+pages), `lib/wordsentences.js` and `lib/wordsentences.css` (Your sentences and the page that adds or edits one), the
+sync's `lib/syncunits.py` and `lib/syncrules.py`; serve.py hands `/words/<pair>/sentences…` and the `own-*` doors to
+`wordsentences.route` (one place).
+
+- **The store.** One file a sentence, `words/<pair>/sentences/<id>.json`, the id eight hex digits:
+  `{id, made, at, src, dst, words: [link]}` (`at` the last change). A link is one word of the sentence that the sentence counts for:
+  `{at, len, form, pieces?, key, head, meaning, trans, own, word_own?, ties: [[at, len], …]}` -- where the word is in
+  the sentence (a word written apart, Persian *می کنم*, has `pieces`), the pack's key and head, the meaning as shown
+  and the pack's `trans` it is (`own: true` for a meaning typed by him, `trans` empty), and its words in the
+  translation by place. Never in the practice pack: a rebuild, a pack fetched from a computer, or a pack deleted
+  leaves the folder as it is.
+- **What a page sends is checked** (`save`): a sentence with no word ticked, a ticked word with no meaning, a tie
+  outside the translation, are refused with a sentence that says so. A word the pack does not have is added as Add a
+  word adds one (`wordstore.add_confirm`, the sentence as its `added.sentence`, `own`): it joins Your words. A pack
+  word gets no schedule from being ticked: the sentence comes when the word does.
+- **Found again after a rebuild** (`_found`): each link is looked up in the pack as it is now, by key and by
+  meaning (`trans`, or the meaning's unit under a0.8.5's `meaning` table). Found: `ok`. The word gone, or the
+  meaning no longer given to it: `look`, with `why` ("The practice pack no longer has the word “banca”.", "… no
+  longer gives “banca” the meaning “bench”."). A sentence with such a link is listed first with **needs a look**,
+  its chip drawn dashed with a "!" on its page; nothing is dropped and nothing is changed until he saves it again.
+  A link of a typed meaning, or of a word of his own, is always `ok`. No pack yet: `unchecked`.
+- **Reading the words** (`analyse`, `POST /words/api/own-words`): the sentence is cut by the language's own rules,
+  the ones the cards use -- `lookup._spans` for spaced scripts, `wordgen.build_pieces` for Japanese and Chinese,
+  Persian's prefix and endings written apart joined (`lookup._join_rule`) when the joined form is one word of the
+  dictionary, a compound of the pack (`lookup.around`) offered as one word. Each word says whether the pack has it,
+  its units with their meanings, its dictionary entries, and a **proposal**: the pack's meaning whose word or words
+  stand in the translation (folded, an ending of three letters at most allowed), with those words tied. A proposal
+  is ticked on the page but marked "Proposed by Parseh from the translation" until he changes it or saves. With
+  the sentence model installed (`POST own-align`, `sentmodel.open().links`) the ties of words with no proposal are
+  offered too; no machine ever judges the translation itself.
+- **The candidates** (`candidates(code, gloss, unit)`): for the generator, his sentences that count for a word's
+  unit, as rows of the pack's sentence shape with `source 0`, `ref "mine:<id>:<n>"`, the hit the tied translation
+  words, and `mine: {id, meaning, own, ties, pieces}`. A link that needs a look is never asked; a link counts for
+  exactly the unit it resolves to.
+- **In the draw** (`wordgen.make`): the unit's sentences of his join the pack's candidates (source 0, `SOURCES[0]`
+  "mine"), never one in `avoid`. `SOURCE_PLACE[0] = -1`: the first place of `sentence_order`, before his books and
+  videos, still drawn with `PICK_FALL ** place` through the one `_pick_sentence` -- so Another sentence draws them
+  the same way, and one shown comes last as any. The pair's setting **Your sentences first**
+  (`own_sentences_first`, on by default; the tick on the pair's page) off gives each row `place = MINE_AMONG` (1.5):
+  after the collections a person translated, before Wiktionary's examples. His sentences pass every
+  `lowest_source` (source 0).
+- **The card.** `_meaning_here` of his row is his meaning, so the meaning choice's right answer, `accept` and the
+  card's `trans` are his; the hint `gloss_hit` is the translation's words he tied; `pieces_of` his pieces (a verb
+  written apart). ⓘ (`origin_of`): source "mine", `mine` the id, "Your own sentence, with your translation and the
+  meaning you chose" (or "typed"); in the sheet **Edit…** (`/words/<pair>/sentences/<id>?from=study`) in place of
+  **Bad sentence**, in the card's ⓘ and an earlier sentence's. The footnote says the same.
+- **The cloud.** A tap sends the sentence's ref when it is one of his (`mine`, the card's or an earlier sentence's);
+  `look_word` finds his link (`wordsentences.filed_by_ref`, or `filed_here` by the sentence and the place) and says
+  his meaning as **Here** (`_say_here`), the pack's others under "Elsewhere it also means".
+- **The doors.** The pair's page: a card under Your sets (`lib/wordlist.js sentencesCard`, `[data-wl-sents-card]`):
+  **Your sentences (N)**, **Add a sentence…**, how many need a look, and the tick **Your sentences first**. The study
+  page: a line at the foot of **+ Add a word**'s sheet, "Or add a sentence of your own…" (`?from=study`): no new
+  button beside Another sentence or the line "Studying: … Change…" (320 px and the app looked at, light and dark).
+- **The pages.** `/words/<pair>/sentences` (**Your sentences**: a search by either side, "needs a look" first then
+  the newest, **Edit…**, **Delete**, **Delete all…**, **Add a sentence…**), `/words/<pair>/sentences/new` and
+  `/words/<pair>/sentences/<id>` (the sentence and its translation; **Show the words**; the words it counts for;
+  **Save**, **Cancel**). **Translate it** is offered only when a translator for the pair is installed
+  (`ParsehMT.has`). The words: on a computer at 900 px and wider, the two sides in rows with the ties drawn
+  between them and one word's panel beside them (tick, its meaning by unit, **My own:**, the dictionary's entries,
+  its words in the translation); in a narrower window, on a phone and in the app, a word opens a sheet from the
+  foot, tap a word then tap its words in the translation. Leaving with changes asks once (the page, the back link,
+  Android's back). `?from=study` sends Save and Cancel back to the study page.
+- **Deleting.** One sentence or all of the pair's, each saying first what goes; with another device, **on every
+  device** or **on this device only** (`wordlist.choice`, `_quiet`), as a set. A sentence already deleted by sync
+  answers `{ok, gone, said: "It was already deleted."}`. Deleting never touches a schedule.
+- **The doors** (`lib/wordsentences.py`): `GET /words/api/own-list?code&gloss&q`, `own-get?id`, `own-count`,
+  `own-delete-plan?id` or `?all=1`; `POST own-words {code, gloss, src, dst}`, `own-align`, `own-save {id?, src,
+  dst, words}`, `own-delete {id, where}`, `own-delete-all {where, confirm: true}`.
+- **No export.** The brief asked for them in "the pair's export where sets are": there is none (sets are in no
+  export, and `lib/wholebackup.py` has no `words/` shelf at all). Sync carries them; a backup of the Words door is a
+  follow-up of its own.
+- **Tests.** `tests/test_words_own_sentences.py` (the store, a rebuild, the proposals, the candidates, the draw),
+  `tests/test_sync_words_sentences.py` (two installs), `tests/words_own_sentences.mjs` (the pages: a computer, 820
+  px, 390 and 320 px, light and dark), `tests/app_words_own_sentences.mjs` (the app on a phone and a tablet, light
+  and dark, Android's back; the pair's card and the study page's ⓘ and door), `tests/words_own_study.mjs` (the
+  study page and the pair's page: a computer and 320 px, light and dark; his sentence in front and earlier).
+
 ## Sync
 
 `words/<pair>/schedule/<file>.json` is a `progress` unit (`wordprog:`), newest answer wins, never asked;
@@ -4284,8 +4381,9 @@ As built (lane F; `lib/syncunits.py`, `lib/syncrules.py`, docs/sync.md "The Word
 | `words/<pair>/schedule/<file>.json` | `wordprog:<pair>/<file name without .json>` (`wordprog:it-en/cane%7Cdog`) | `progress` |
 | `words/<pair>/pair.json` | `wordpair:<pair>` | `choice`: changed on both, the newer change wins everywhere, never asked (a0.8.0, `ec7e022f`); the version replaced is kept for a day, with one line under **Settled by sync** ("Words, Italian–English: the settings was changed here and on …") |
 | `words/<pair>/blocked.json` | `wordblock:<pair>` | `additions`, combined by union: never asked, not even a deletion |
+| `words/<pair>/sentences/<id>.json` (a0.8.5) | `wordsent:<pair>/<id>` | `choice`: the newest change wins; a change on one side beats a deletion on the other; "Words, Italian–English: your sentence «Il cane…»" |
 
-- Only these three are units. Anything else in a pair's folder (a cache of due dates, a temporary file, a
+- Only these are units (with the sets of a0.8.4 and your own sentences of a0.8.5). Anything else in a pair's folder (a cache of due dates, a temporary file, a
   name `wordstore.file_of` never makes) is never carried; a folder that is not `<code>-<gloss>` is no pair.
   `syncunits.SHELVES["words"]` is `wordstore.WORDS_DIR` (serve.py passes it; the harnesses point it at their
   tree).

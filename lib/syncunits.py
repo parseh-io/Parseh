@@ -87,6 +87,8 @@ KINDS = collections.OrderedDict([
     # a set of the learner's own (a0.8.4): its name, and each word put in it (docs/sync.md "The Words door")
     ("wordset",       (CHOICE,    "a set of your own in Words", "")),
     ("wordsetword",   (CHOICE,    "a word in a set of your own in Words", "")),
+    # a sentence of the learner's own (a0.8.5, the seven points: 6): words/<pair>/sentences/<id>.json
+    ("wordsent",      (CHOICE,    "a sentence of your own in Words", "")),
 ])
 
 # A unit: its id, its kind, the rule it follows, where it lives on THIS disk
@@ -407,6 +409,10 @@ def _words(within=None):
             for f in _names(os.path.join(sets, sid)):
                 if f.endswith(".json") and _word_stem_ok(f[:-5]):
                     yield unit("wordsetword:%s/%s/%s" % (pair, sid, f[:-5]), d)
+        # sentences of the learner's own (a0.8.5): sentences/<id>.json
+        for f in _names(os.path.join(d, "sentences")):
+            if f.endswith(".json") and _WORD_SET.fullmatch(f[:-5]):
+                yield unit("wordsent:%s/%s" % (pair, f[:-5]), d)
 
 
 # ---- the personal keys of config/ (docs/sync.md labels every key of every file)
@@ -548,9 +554,9 @@ def files_of(u):
     if k == "progress":
         p = os.path.join(u.where, "schedule", name.rsplit("/", 1)[1] + ".json")
         return {"schedule/%s" % os.path.basename(p): p} if os.path.isfile(p) else {}
-    if k in ("wordset", "wordsetword"):
+    if k in ("wordset", "wordsetword", "wordsent"):
         rest = name.split("/", 1)[1]
-        inner = "sets/%s.json" % rest
+        inner = ("sentences/%s.json" if k == "wordsent" else "sets/%s.json") % rest
         p = os.path.join(u.where, *inner.split("/"))
         return {inner: p} if os.path.isfile(p) else {}
     if k in ("wordprog", "wordpair", "wordblock"):
@@ -756,7 +762,8 @@ def locate(uid):
         return unit(uid, os.path.join(S["words"], parts[0]))
     if kind == "wordprog" and len(parts) == 2 and word_pair_ok(parts[0]) and _word_stem_ok(parts[1]):
         return unit(uid, os.path.join(S["words"], parts[0]))
-    if kind == "wordset" and len(parts) == 2 and word_pair_ok(parts[0]) and _WORD_SET.fullmatch(parts[1]):
+    if kind in ("wordset", "wordsent") and len(parts) == 2 and word_pair_ok(parts[0]) \
+            and _WORD_SET.fullmatch(parts[1]):
         return unit(uid, os.path.join(S["words"], parts[0]))
     if kind == "wordsetword" and len(parts) == 3 and word_pair_ok(parts[0]) and _WORD_SET.fullmatch(parts[1]) \
             and _word_stem_ok(parts[2]):

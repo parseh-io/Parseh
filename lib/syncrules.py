@@ -155,7 +155,7 @@ def title(uid):
                     return t.strip()
             except (OSError, ValueError, AttributeError):
                 continue
-    if u.kind in ("wordprog", "wordpair", "wordblock", "wordset", "wordsetword"):
+    if u.kind in ("wordprog", "wordpair", "wordblock", "wordset", "wordsetword", "wordsent"):
         return _words_title(u.kind, uid.split(":", 1)[1], u)
     words = syncunits.KINDS.get(u.kind, ("", u.kind, ""))[1]
     return "%s: %s" % (words[:1].upper() + words[1:], uid.split(":", 1)[1] or u.kind)
@@ -178,6 +178,17 @@ def _words_title(kind, name, u=None):
         return "Words, %s: the settings" % pair_words
     if kind == "wordblock":
         return "Words, %s: the sentences flagged as bad" % pair_words
+    if kind == "wordsent":
+        # a sentence of the learner's own (a0.8.5): by its text where this side has it
+        said = ""
+        try:
+            with open(os.path.join(u.where, "sentences", stem + ".json"), encoding="utf-8") as fh:
+                said = str(json.load(fh).get("src") or "")
+        except (OSError, ValueError, AttributeError):
+            pass
+        if len(said) > 60:
+            said = said[:59].rstrip() + "…"
+        return "Words, %s: %s" % (pair_words, "your sentence «%s»" % said if said else "a sentence of your own")
     if kind in ("wordset", "wordsetword"):
         # a set of the learner's own (a0.8.4): by its name where this side has it
         sid, _, stem = stem.partition("/")

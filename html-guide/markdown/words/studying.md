@@ -301,8 +301,10 @@ When the card shows a sentence and keeps its translation for after the
 answer — **Choose the meaning**, with or without its picture — **Another
 sentence** is beside **Copy the sentence**, saying how many more the word
 has: *Another sentence · 3 more*. It shows the same word in another of its
-sentences, drawn as the door always draws one (your own books and videos
-first, at random, never a sentence already shown on this card), and asks
+sentences, drawn as the door always draws one ([your own
+sentences](your-sentences.md), then your own books and videos first, at
+random, never a sentence already shown on this card), with the same meaning
+as the sentence in front while the word has another sentence of it, and asks
 it again in the same kind of exercise; where that sentence does not allow
 it, the page says in which kind it asks it instead. On a computer the key
 **A** does the same. When the word has no other sentence the button says

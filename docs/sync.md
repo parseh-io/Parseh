@@ -142,6 +142,7 @@ and an untouched one is deleted there too.
 | `blocked.json` (the sentences flagged as bad) | `wordstore.block` | **the sentences flagged as bad in Words** · `wordblock:<pair>` | additions, a union never asked (not even a deletion) |
 | `sets/<id>.json` (a set of your own: its name; a0.8.4) | `wordstore.make_set`, `rename_set`, `delete_set` | **a set of your own in Words** · `wordset:<pair>/<id>` | choice (the newest name wins); its deletion against a word put in it on the other side brings the set back whole |
 | `sets/<id>/<file>.json` (a word in a set, the order it was put in) | `wordstore.put_in_set`, `remove_from_set` | **a word in a set of your own in Words** · `wordsetword:<pair>/<id>/<file>` | choice; a removal is a deletion every partner takes; owned by its set (`owner_of`) |
+| `sentences/<id>.json` (a sentence of your own, its translation and its words' ties; a0.8.5) | `lib/wordsentences.py` `save`, `delete`, `delete_all` | **a sentence of your own in Words** · `wordsent:<pair>/<id>` | choice (the newest change wins); a change on one side beats its deletion on the other |
 | anything else in a pair's folder | — | — | never |
 | `corpus/<pair>.words.db` (the practice pack) | `lib/wordpack.py` on a computer only | no unit | carried from a computer to a device or another computer beside the change log, as builds are ("Practice packs ride the pull", below) |
 
@@ -158,6 +159,15 @@ on the other comes back whole on both (`wordset` is one of `COME_BACK_ROOTS`, it
 with it. "On this device only" for a deletion is `change_quietly`, as for a forgotten word. A typed word that waits
 in a set travels as any schedule (`added.set`). Tested through the real exchange in
 `tests/test_sync_words_sets.py`.
+
+#### Your own sentences (a0.8.5)
+
+docs/words.md "Your own sentences" says what the person sees. A sentence is one file and one `wordsent` unit: an
+edit is a change of it, the newest wins; a deletion is an ordinary change the partner takes, and a deletion on one side
+against an edit on the other keeps the edited sentence (`syncrules.on_deletion`). **Delete all…** is one deletion a
+sentence. "On this device only" is `change_quietly`, as for a set. A word of his own a sentence added travels as any
+schedule. The title names the sentence: "Words, Italian–English: your sentence «Il cane dorme sul divano.»" (60
+characters at most). Tested through the real exchange in `tests/test_sync_words_sentences.py`.
 
 #### A reset, a forgotten word, and bringing them back (a0.8.4)
 
