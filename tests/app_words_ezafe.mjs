@@ -99,7 +99,7 @@ try {
     const box = await page.evaluate(() => { const r = document.querySelector('.wd-line-pop').getBoundingClientRect();
       return {left: r.left, right: r.right, width: innerWidth}; });
     console.log('the sheet: ' + JSON.stringify(box));
-    check(box.left >= 0 && box.right <= box.width + 0.5, 'the sheet inside the screen');
+    check(box.left >= 7.5 && box.right <= box.width - 7.5, 'the sheet inside the screen, its margin kept');
     await page.screenshot({path: SHOTS + '/' + TAG + '-guess-sheet.png'});
     await page.keyboard.press('Escape');
     await page.mouse.click(5, 5);

@@ -1115,6 +1115,8 @@ class NoAnalyzer(Tree):
                 x = None
             if isinstance(x, dict):
                 x = {a: b for a, b in x.items() if a != "roles" and not str(a).startswith("roles:")}
+                if k == "line_words":
+                    x.pop("gaps", None)    # a0.8.5 (A7): the words the line cannot read, fewer with the analyzer's
                 v = json.dumps(x, sort_keys=True)
             out.append((k, v))
         return out
