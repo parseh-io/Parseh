@@ -933,11 +933,11 @@ SCRIPT = r"""
     // LISTS OF SOUNDS (a0.8.5, lib/soundlist.py): how words are said, for a word the dictionary gives no sound;
     // no meanings.  A row each, counted in "Partly", "Get everything" and "Get the rest" as the others are
     (L.sounds || []).forEach(function (x) {
-      var eg = x.example && x.example.length > 1 ?
-        ' For example <span lang="' + esc(L.code) + '" dir="auto">' + esc(x.example[0]) + '</span> <i>' + esc(x.example[1]) + '</i>.' : '';
+      // plain text: the row draws `for` as text (esc), so no markup here
+      var eg = x.example && x.example.length > 1 ? ' For example \u2068' + x.example[0] + '\u2069 is said ' + x.example[1] + '.' : '';
       rows.push({kind: 'sounds', key: x.key, name: x.what + ' · ' + x.name, lang: L.code, norebuild: !x.older,
-                 'for': 'How ' + L.name + ' words are said, for the words its dictionary gives no sound: in a book\u2019s and a video\u2019s dictionary panel, the Vocabulary list and the Words door\u2019s line. Sounds only, no meanings; each is said to be ' + esc(x.name) + '\u2019s.' + eg,
-                 have: x.have, older: x.older, olderWhy: x.older ? 'A newer copy of ' + esc(x.name) + ' is pinned: Get it again.' : '',
+                 'for': 'How ' + L.name + ' words are said, for the words its dictionary gives no sound: in a book\u2019s and a video\u2019s dictionary panel, the Vocabulary list and the Words door\u2019s line. Sounds only, no meanings; each is said to be ' + x.name + '\u2019s.' + eg,
+                 have: x.have, older: x.older, olderWhy: x.older ? 'A newer copy of ' + x.name + ' is pinned: Get it again.' : '',
                  credit: lic['sounds:' + x.key],
                  facts: x.have ? num(x.words) + ' words · ' + MB(x.size) + ' · ' + built(x.built) : '',
                  kept: x.size, get: 'getsounds', drop: 'dropsounds', body: {code: L.code, key: x.key}});
@@ -1221,7 +1221,8 @@ SCRIPT = r"""
       act = may('reading.stop') ? '<button class="plain" type="button" data-stop="' + esc(id) + '">Leave it out</button>' : '';
     } else if (r.have) {
       facts = r.facts;
-      if (r.older && r.olderWhy === 'rules') note = '<div class="note" data-dict-rules>Built by an older Parseh, which ' +
+      if (r.older && r.kind === 'sounds') note = '<div class="note" data-sounds-older>' + esc(r.olderWhy) + '</div>';
+      else if (r.older && r.olderWhy === 'rules') note = '<div class="note" data-dict-rules>Built by an older Parseh, which ' +
         'read Wiktionary differently: Rebuild to have this version’s dictionary. The download is taken again; the old ' +
         'one stays until the new one is whole.</div>';
       else if (r.older) note = '<div class="note" data-dict-index>It reads correctly, only more slowly: a rebuild adds the index a newer ' +
