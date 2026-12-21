@@ -2519,6 +2519,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                               "headword": h.get("headword") or "", "own": False, "stale": entry_stale(code, e),
                               "lines": entry_lines(code, e)[1], "rank": headword_rank(code, h.get("headword"))})
     stored = (choice or {}).get(at) or {}
+    if stored.get("fill"):
+        # the rule says which part of speech it is (a preposition taking the ezafe): that entry's sound, if one
+        snd = list(dict.fromkeys(c["sound"] for c in cands if c.get("sound") and (c.get("pos") or "") == stored["pos"]))
+        stored = dict(stored, sound=snd[0], how=wordsound.HOW_SENTENCE) if len(snd) == 1 else {}
     ar = None
     if L.code == "ar" and RULE_TRANSLIT_ARABIC:
         import wordarabic                                        # noqa: E402
@@ -3388,6 +3392,10 @@ def line_facts(code, text):
                         ok = False                               # سر تکان داد
                     if ok:
                         out["sure"].add(x["e"])
+                        # said as the preposition it is here (the integration, a0.8.5: his «بین ما» read bin-e, the
+                        # verb's sound): its preposition entry's sound, where the pack holds no analyzer's choice
+                        out["choice"].setdefault(x["s"], {"sound": "", "how": "", "pos": "prep", "alts": [], "full": "",
+                                                          "rule": True, "fill": True})
             if RULE_TRANSLIT_TU and W == "تو":
                 out["choice"][x["s"]] = _tu_choice(code, words, i, p, n, preps | stops, demo)
     except Exception:                                            # a reading is a help, never a fault
@@ -3517,7 +3525,10 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
     ez = set(ezafe or ()) - facts["none"]                        # a dictionary entry of two words reads as itself
     if facts["choice"]:
         choice = dict(choice or {})
-        choice.update(facts["choice"])                           # the line's own rule decides (تو)
+        for k, v in facts["choice"].items():                     # the line's own rule decides (تو)
+            if v.get("fill") and (choice.get(k) or {}).get("sound"):
+                continue                                         # a preposition's: the analyzer's choice stays
+            choice[k] = v
     # a kasra written on its own after a word («دنبال ِ منی»): that word's ezafe, and nothing of the line itself
     apart = {m.start() for m in re.finditer("(?<=\\S)\\s+\u0650(?=\\s|$|[.,;:!?،؛؟])", text)} if is_fa else set()
     spots = []
@@ -3639,7 +3650,7 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
                 rd, tr = said_as.get(core, ("", ""))
                 info = said_info.get(core)
                 ruled = facts["choice"].get(lo_at + m.start())
-                if ruled and tr:
+                if ruled and ruled.get("sound") and tr:
                     # the same word again, chosen otherwise here by the line's rule (پیشِ تو after تو خونه)
                     tr, info = ruled["sound"], {"rule_pos": ruled["pos"]}
                 tr, more = said_with(core, tr, lo_at + m.start(), info)

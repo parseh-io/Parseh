@@ -160,6 +160,46 @@ class OwnersExamples(Dict):
         self.assertEqual(self.line("من حس کردم چیزی بین ما هست."), "man hes kardam čizi beyn-e mā hast.")
 
 
+class OwnersExamplesHisDictionary(Dict):
+    """The owner's lines with HIS dictionary's shape (the integration, a0.8.5; found on a fresh fa-en build of his
+    material): تو has no preposition entry, its "inside" tu is marked archaic, and بین is a noun and a verb bin
+    before the preposition beyn.  The rule's tu stands, and a preposition taking the ezafe is said as one."""
+
+    def setUp(self):
+        super().setUp()
+        lookup._CONNS.__dict__.clear()
+        path = lookup.path_for("fa")
+        os.remove(path)
+        drop = {("تو", "prep"), ("تو", "adv"), ("بین", "noun"), ("بین", "prep")}
+        dictionary(path, [e for e in FA if (e[0], e[2]) not in drop] + [
+            ("بین", "bin", "noun", "sight", "", []), ("بین", "beyn", "prep", "between", "[bejn]", []),
+            ("بین", "bin", "verb", "see!", "", [])])
+        c = sqlite3.connect(path)
+        cols = [r[1] for r in c.execute("PRAGMA table_info(entry)")]
+        self.assertIn("sense_tags", cols)
+        c.execute("UPDATE entry SET sense_tags = 'archaic' WHERE headword = 'تو' AND translit = 'tu'")
+        c.commit()
+        c.close()
+        lookup._CONNS.__dict__.clear()
+        wordgen._STALE.clear()
+        wordgen._FACTS.clear()
+
+    def test_tu_xune(self):
+        self.assertEqual(self.line("نمی شه تو خو نه پیش تو باشم؟"), "nemi-še tu xune piš-e to bāšam?")
+
+    def test_to_where_the_rule_says_the_pronoun(self):
+        self.assertEqual(self.said("تو خونه را دیدی؟")["translit_words"][0]["t"], "to")      # را after: "you"
+
+    def test_beyn_e_ma(self):
+        self.assertEqual(self.line("من حس کردم چیزی بین ما هست."), "man hes kardam čizi beyn-e mā hast.")
+
+    def test_the_analyzers_choice_stays(self):
+        text = "من حس کردم چیزی بین ما هست."
+        at = text.index("بین")
+        said = self.said(text, choice={at: {"sound": "bin", "how": "the analyzer", "pos": "verb", "alts": [],
+                                            "full": ""}})
+        self.assertIn(" bin", said["translit"])
+
 class Prepositions(Dict):
     """A3: a closed list of prepositions takes the ezafe before a noun or a pronoun, by the word and the next."""
 

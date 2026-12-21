@@ -304,6 +304,7 @@ ROUTES = {
     "/lookup/api/models": READ,
     "/lookup/api/syn": READ,
     "/lookup/api/freq": READ,
+    "/lookup/api/sounds": READ,
     "/lookup/api/decompositions": READ,
     # a reader's own read -- the Kanji/Hanzi dialog -- and not a setting at all
     "/lookup/api/decompose": READ,

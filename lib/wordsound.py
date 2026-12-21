@@ -682,6 +682,9 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=
     cands = [c for c in cands if c["sound"]]
     if not cands:
         return None
+    # a sound the sentence chose (the line's rule, the analyzer) stands where the dictionary has it, even on an entry
+    # left out below as archaic (the integration, a0.8.5: تو "inside" tu, marked so in his dictionary, read to)
+    every = {c["sound"] for c in cands}
     words = [c for c in cands if (c.get("pos") or "").lower() not in NOT_A_WORD_POS]
     cands = words or cands
     # nor an entry every line of which the dictionary marks archaic or obsolete (که keh "small"), nor a sound that is
@@ -708,6 +711,8 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=
 
     def said(snd, how, pos=""):
         return {"sound": snd, "how": how, "pos": pos, "alts": alts(snd)}
+    if prefer and prefer[0] in every and prefer[0] not in sounds and not studied:
+        return {"sound": prefer[0], "how": prefer[1] or HOW_SENTENCE, "pos": prefer[2] or "", "alts": alts(prefer[0])}
     if len(sounds) == 1:
         return said(sounds[0], HOW_ONE)
     if studied:

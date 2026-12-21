@@ -80,6 +80,11 @@ HARNESSES = {
     "words_funcwords_harness.py": "words_harness.py",
     "words_pictures_harness.py": "words_harness.py",
     "words_translit_harness.py": "words_harness.py",
+    "words_another_harness.py": "words_harness.py",
+    "words_arabic_line_harness.py": "words_harness.py",
+    "words_guess_harness.py": "words_harness.py",
+    "words_otherlines_harness.py": "words_harness.py",
+    "words_sounds_harness.py": "words_harness.py",
     # a0.8.0 6.8: the outside collections' fake server and a Spanish-English tree (tests/words_outside.mjs)
     "outside_harness.py": "cardkit_harness.py",
     "decks_harness.py": "redirects",

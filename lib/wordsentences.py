@@ -608,9 +608,17 @@ def analyse(code, gloss, src, dst):
     dst = " ".join(str(dst or "").split())
     c = wordstore._open_pack(code, gloss)
     try:
-        toks = _cut(code, src, c)
-        toks = _joined(code, c, src, toks)
-        comps = _compounds(code, c, src, toks)
+        # cut as the pack's build cut its sentences (the integration, a0.8.5): the text mended one character for one
+        # (ZWNJ in «نمی شه», «خو نه» joined), so a place found in it is a place in his sentence as he wrote it
+        try:
+            cut = wordgen.mend_text(code, src)
+        except Exception:                                      # noqa: BLE001 -- a mend is a help, never a fault
+            cut = src
+        if len(cut) != len(src):
+            cut = src
+        toks = _cut(code, cut, c)
+        toks = _joined(code, c, cut, toks)
+        comps = _compounds(code, c, cut, toks)
         inside = {tuple(p) for x in comps for p in x[4]}
         items = [(w, a, n, None, None) for w, a, n in toks if (a, n) not in inside] + comps
         items.sort(key=lambda x: x[1])
@@ -618,7 +626,7 @@ def analyse(code, gloss, src, dst):
         out = []
         for form, a, n, key, pieces in items:
             k = key or _pack_has(c, form, code)
-            w = {"form": form, "at": a, "len": n, "pack": bool(k), "key": k or wordgen.fold(form, code)}
+            w = {"form": src[a:a + n] or form, "at": a, "len": n, "pack": bool(k), "key": k or wordgen.fold(form, code)}
             if pieces:
                 w["pieces"] = pieces
             if k:
@@ -632,7 +640,7 @@ def analyse(code, gloss, src, dst):
                 if p:
                     w["proposed"] = p
             else:
-                w.update(head=form, pos="", units=[])
+                w.update(head=w["form"], pos="", units=[])
             out.append(w)
     finally:
         if c is not None:

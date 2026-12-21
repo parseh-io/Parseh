@@ -283,6 +283,18 @@ class Proposal(Base):
         F.persian(wordpack.path_for("fa", "en")).close()
         got = WS.analyse("fa", "en", "من کار می کنم.", "I work.")
         self.assertIn("می کنم", [w["form"] for w in got["words"]])       # the prefix written apart joins its word
+        # cut as the pack's build cut (wordgen.mend_text, one character for one: «خو نه» joined, ة read ه): the word
+        # ties to the pack's, and the page shows it as he wrote it (the integration, a0.8.5)
+        typed = "گربة در خانه است."
+        real = wordgen.mend_text
+        wordgen.mend_text = lambda code, text, joins=None: (
+            text.replace("گربة", "گربه") if code == "fa" else real(code, text, joins))
+        try:
+            got = WS.analyse("fa", "en", typed, "The cat is at home.")
+        finally:
+            wordgen.mend_text = real
+        cat = next(w for w in got["words"] if w["at"] == typed.index("گربة"))
+        self.assertEqual((cat["form"], cat["len"], cat["pack"], cat["head"]), ("گربة", 4, True, "گربه"))
         F.japanese(wordpack.path_for("ja", "en")).close()
         got = WS.analyse("ja", "en", "犬が好きです。", "I like dogs.")
         self.assertEqual(got["words"][0]["form"], "犬")
