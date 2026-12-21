@@ -2302,10 +2302,13 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                 sound, info = word_choice(code, text, i, w, readings, choice, studied, parse, listed=listed)
                 if L.code == "hi":
                     sound, info = hi_line_word(text, i, w, sound, info)
+                # the word as the lists hold it, without the punctuation the lookup leaves on it («جیمز،»: the hand
+                # list's name was missed, the build read it; the integration, a0.8.5)
+                named = lookup._bare(word, L) or word
                 if not sound and L.code == "fa":                 # the list asked first (in word_choice): a name the
-                    sound, info = name_sound(code, word, other)  # list holds takes its sound; last, a name's guess
+                    sound, info = name_sound(code, named, other)  # list holds takes its sound; last, a name's guess
                 elif L.code == "fa" and info and info.get("from"):
-                    sound, info = list_or_name(code, word, other, sound, info)
+                    sound, info = list_or_name(code, named, other, sound, info)
                 out.append((i, at, "", sound, info) if info else (i, at, "", sound))
             else:
                 sound = own_sound(w, h, code)

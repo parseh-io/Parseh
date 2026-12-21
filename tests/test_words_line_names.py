@@ -41,6 +41,12 @@ class Persian(FAX.Dict):
         self.assertEqual(wordnames.capitals("This is Marco's problem, and Jesus' too."), ["Marco", "Jesus"])
         self.assertEqual(self.read("مارکو کار خوب", other="Marco's work is good.")["translit"], "mārko kār xub")
 
+    def test_a_name_with_punctuation_on_it(self):
+        # the lookup leaves the comma on the word («جیمز،»): the hand list and the guess ask the word without it
+        self.assertEqual(self.read("مارکو، کار خوب", other="Marco works well.")["translit"], "mārko, kār xub")
+        with mock.patch.object(lookup, "rules", lambda code: {"line": {"names": {"زیری": "ziri"}}}):
+            self.assertEqual(self.read("زیری، کار خوب")["translit"], "ziri, kār xub")           # the hand list
+
     def test_any_latin_side_italian(self):
         self.assertEqual(self.read("مارکو کار خوب", other="Marco lavora bene.")["translit"], "mārko kār xub")
 
