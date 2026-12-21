@@ -26,6 +26,7 @@ RASAD = [("رصدت", V + "first-person masculine singular", "raṣadtu"),
          ("رصدت", "first-person indicative masculine passive past perfective singular", "ruṣidtu")]
 KANA = [("يكن", "active jussive masculine singular third-person", "yakun"),
         ("يكن", "active energetic masculine singular third-person", "yakunna"),
+        ("يكن", "active feminine indicative jussive plural subjunctive third-person", "yakunna"),
         ("تكون", "active imperfective indicative masculine non-past second-person singular", "takūnu"),
         ("تكون", "active masculine second-person singular subjunctive", "takūna")]
 AR = [("لم", "lamma", "verb", "to gather", []),
@@ -33,6 +34,9 @@ AR = [("لم", "lamma", "verb", "to gather", []),
       ("رصد", "raṣada", "verb", "to watch", RASAD),
       ("كان", "kāna", "verb", "to be", KANA),
       ("تكون", "takawwana", "verb", "to be formed", []),
+      ("أكتب", "aktaba", "verb", "to dictate", []),
+      ("كتب", "kataba", "verb", "to write", [("أكتب", "active first-person imperfective indicative non-past singular",
+                                              "aktubu")]),
       ("شرطة", "šurṭa", "noun", "police", [("الشرطة", "definite", "aš-šurṭa")]),
       ("منطقة", "minṭaqa", "noun", "region", []),
       ("قبائل", "qabāʾil", "noun", "tribes", [("القبائل", "definite", "al-qabāʾil")]),
@@ -175,6 +179,12 @@ class Verbs(Tmp):
         w = self.word(self.line("رصدت"), "raṣadtu")
         self.assertTrue(w.get("guess"))
         self.assertEqual({a["sound"] for a in w["alts"]} >= {"raṣadta", "raṣadti", "raṣadat"}, True)
+
+    def test_lam_yakun_not_they_women(self):
+        self.assertEqual(self.line("لم يكن")["translit"], "lam yakun")
+
+    def test_a_pronoun_before_chooses_another_verb(self):
+        self.assertEqual(self.line("أنا أكتب")["translit"], "ana aktubu")
 
     def test_subjunctive_after_an_not_the_form_v_headword(self):
         self.assertEqual(self.line("أن تكون")["translit"], "an takūna")

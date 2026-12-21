@@ -136,9 +136,9 @@ def _unit_re(ch, marks, first, last, verb=False):
     if ch == "ة":
         return "(?:[aā]?[th]?)" + vow
     if ch == "و":
-        return "(?:ww|w|ū|u|o|aw)?" + (vow if v else _ANY_V + "-?")
+        return ("(?:ww|ūw|uww)" if shadda else "(?:ww|w|ū|u|o|aw)?") + (vow if v else _ANY_V + "-?")
     if ch == "ي":
-        return "(?:yy|y|ī|i|e|ay)?" + (vow if v else _ANY_V + "-?")
+        return ("(?:yy|īy|iyy|ayy)" if shadda else "(?:yy|y|ī|i|e|ay)?") + (vow if v else _ANY_V + "-?")
     cs = _CONS.get(ch)
     if not cs:
         return ".*?"
@@ -341,7 +341,7 @@ _SUBJ_BEFORE = {"أن", "ان", "لن", "كي", "لكي", "حتى", "وأن", "�
 _VERB_BEFORE = _JUSSIVE_BEFORE | _SUBJ_BEFORE | {"قد", "لقد", "سوف", "لا", "ما", "وقد", "فقد", "كان", "كانت"}
 _NOUN_BEFORE = {"في", "من", "على", "إلى", "الى", "عن", "مع", "حول", "بعد", "قبل", "عند", "بين", "تحت", "فوق", "مثل",
                 "كل", "بعض", "أي", "كم", "أحد", "هذا", "هذه", "ذلك", "تلك", "دون", "بدون", "لدى", "خلال", "منذ", "نحو",
-                "أمام", "خلف", "ضد", "عدة", "جميع", "معظم", "أكثر", "أقل", "غير"}
+                "أمام", "خلف", "ضد", "عدة", "جميع", "معظم", "غير"}
 _EN_SUBJ = {"i": ("1", "s"), "we": ("1", "p"), "you": ("2", ""), "he": ("3", "s"), "she": ("3", "s"),
             "they": ("3", "p")}
 
@@ -384,10 +384,10 @@ def context(code, text, at, english=""):
     nxt_w = ws[k + 1][2] if 0 <= k < len(ws) - 1 else ""
     between = text[ws[k - 1][1]:ws[k][0]] if k > 0 else ""
     after = text[ws[k][1]:ws[k + 1][0]] if 0 <= k < len(ws) - 1 else ""
-    subj = None
+    subj, subj_before = None, False
     for j, (_a, _b, w, p) in enumerate(ws):
         if p in _PRON and abs(j - k) <= 3 and j != k:
-            subj = _PRON[p]
+            subj, subj_before = _PRON[p], j == k - 1
             if w.endswith("\u0650") and p in ("أنت", "انت"):
                 subj = ("2", "s", "f")
             break
@@ -397,19 +397,21 @@ def context(code, text, at, english=""):
         en = _EN_SUBJ[m.group(1).lower()]
     return {"words": ws, "k": k, "prev": prev, "next": nxt, "next_written": nxt_w,
             "punct_before": bool(re.search(r"[^\s]", between)), "punct_after": bool(re.search(r"[^\s]", after)),
-            "subject": subj, "english": en, "english_text": english or "",
+            "subject": subj, "subject_before": subj_before, "english": en, "english_text": english or "",
             "question": bool(re.search(r"[؟?]", text or "")), "first": k == 0}
 
 
-def verb_cue(code, cands, ctx, word):
+def verb_cue(code, cands, ctx, word, top=False):
     """Among a word's verb candidates (each with `feats`), those the sentence's cues keep, and whether a cue decided:
     ([cands], decided, guess).  A cue that removes every candidate is not followed."""
     keep = list(cands)
     decided = False
 
-    def narrow(pred):
+    def narrow(pred, free=False):
         nonlocal keep, decided
         got = [c for c in keep if pred(c)]
+        if top is not False and not free and not any(c.get("entry") == top for c in got):
+            return False                                         # a cue chooses a form of the verb, never another verb
         if got and len(got) < len(keep):
             keep = got
             decided = True
@@ -423,7 +425,7 @@ def verb_cue(code, cands, ctx, word):
     if prev in _JUSSIVE_BEFORE:
         narrow(lambda c: "jus" in c["feats"]["mood"] or c["feats"]["aspect"] == "perf" and prev == "لما")
     elif prev in _SUBJ_BEFORE or (p[:1] == "ل" and any(c["sound"].startswith("li-") for c in keep)):
-        narrow(lambda c: "sub" in c["feats"]["mood"]) or narrow(lambda c: "sub" in c["feats"]["mood"] or not
+        narrow(lambda c: "sub" in c["feats"]["mood"] and "pass" not in c["feats"]["voice"]) or narrow(lambda c: "sub" in c["feats"]["mood"] or not
                                                                  c["feats"]["mood"])
     strong = decided
     # an energetic or an imperative is never the plain reading (يكن yakunna, أنظر unẓur where nothing asks for it)
@@ -436,7 +438,8 @@ def verb_cue(code, cands, ctx, word):
     # the person: a subject pronoun near it, an attached -nī (never I with me), a feminine subject after it
     subj = ctx["subject"]
     if subj:
-        narrow(lambda c: not c["feats"]["person"] or subj[0] in c["feats"]["person"])
+        # a subject pronoun said before it may choose another verb (أنا أكتب aktubu, never aktaba "he dictated")
+        narrow(lambda c: not c["feats"]["person"] or subj[0] in c["feats"]["person"], free=ctx.get("subject_before"))
         if subj[2]:
             narrow(lambda c: not c["feats"]["gender"] or subj[2] in c["feats"]["gender"])
     if p.endswith("ني") or p.endswith("نا"):
@@ -446,6 +449,11 @@ def verb_cue(code, cands, ctx, word):
         (nxt.startswith("ال") and nxt.endswith("ة")) or name_of(code, nxt)[1])
     if fem_next and not subj:
         narrow(lambda c: c["feats"]["person"] == "3" and "f" in c["feats"]["gender"])
+    # one person, where nothing says more (يكن yakun, never yakunna "they (women)")
+    if not (subj and subj[1] and "s" not in subj[1]):
+        d0 = decided
+        narrow(lambda c: not c["feats"]["number"] or "s" in c["feats"]["number"])
+        decided = d0
     sure = strong or decided
     decided2 = False
     if not decided and ctx["english"]:
@@ -457,6 +465,8 @@ def verb_cue(code, cands, ctx, word):
     before = len(keep)
     narrow(lambda c: "pass" not in c["feats"]["voice"] or "act" in c["feats"]["voice"])
     voice_cut = len(keep) < before
+    if top is not False:
+        keep = [c for c in keep if c.get("entry") == top] + [c for c in keep if c.get("entry") != top]
     return keep, (sure or decided2), (decided2 or voice_cut) and not sure
 
 
@@ -485,6 +495,10 @@ def decide(code, text, i, w, cands, english=None):
             forms = (h or {}).get("forms") or []
             first = forms[0] if forms else None
             c = dict(c, feats=feats(first[1] if first and first[0] == c["sound"] else ""))
+            # a verb's headword is its he-did form (أكتب aktaba "he dictated", never "I write" with أنا before it)
+            if RULE_AR_VERBS and (c.get("pos") or "") == "verb" and not any(c["feats"].values()) \
+                    and plain(c.get("headword") or "") == p:
+                c["feats"] = feats("third-person masculine singular past active")
             cs.append(c)
             if RULE_AR_VERBS and h and forms and c["sound"] in {f[0] for f in forms}:
                 for snd, note in forms:
@@ -515,6 +529,11 @@ def decide(code, text, i, w, cands, english=None):
             ok = [c for c in cs if agrees(word, c["sound"], c.get("pos") or "") is not False]
             if ok and len(ok) < len(cs):
                 cs = ok
+        # -tu-nī "I … me" is never said: the -t is "you" (أخبرتني aḫbartanī)
+        if RULE_AR_VERBS and p.endswith("تني"):
+            for c in cs:
+                if c["sound"].endswith(("tunī", "tu-nī")):
+                    c["sound"] = c["sound"][:-4 - c["sound"].endswith("tu-nī")] + "tanī"
         seen, uniq = set(), []
         for c in cs:
             k = (c["sound"], c.get("entry"))
@@ -566,7 +585,7 @@ def decide(code, text, i, w, cands, english=None):
         if nouns and verbs and not ctx["punct_before"]:
             if prev in _NOUN_BEFORE:
                 group = nouns
-            elif prev in _VERB_BEFORE or prev in _PRON or p[:1] == "س" and any(
+            elif prev in _VERB_BEFORE or p[:1] == "س" and any(
                     c["sound"].startswith("sa-") for c in verbs):
                 group = verbs
             if group is nouns or group is verbs:
@@ -576,7 +595,9 @@ def decide(code, text, i, w, cands, english=None):
         verbs = [c for c in group if (c.get("pos") or "") == "verb"]
         common = (R.get("common") or {}).get(p)
         if verbs and len(verbs) == len(group) and len({c["sound"] for c in verbs}) > 1:
-            keep, decided, weak = verb_cue(code, verbs, ctx, word)
+            if common:
+                verbs = [c for c in verbs if c["sound"] == common] + [c for c in verbs if c["sound"] != common]
+            keep, decided, weak = verb_cue(code, verbs, ctx, word, top=verbs[0].get("entry"))
             ks = list(dict.fromkeys(c["sound"] for c in keep))
             if common and common in ks:
                 ks = [common] + [x for x in ks if x != common]
@@ -612,9 +633,13 @@ def _particle(code, p, ctx, R):
             and nxt and nxt not in ("أين", "اين", "هنا", "هناك", "فضلك", "فضلكم", "قبل", "بعد", "أجل", "الذي") \
             and not nxt.startswith("ال"):
         return {"من": "man", "ومن": "wa-man", "فمن": "fa-man"}[p]
+    if p in ("من", "ومن", "فمن"):
+        return {"من": "min", "ومن": "wa-min", "فمن": "fa-min"}[p]    # never manna, mann: "from" where not "who"
     if p in (R.get("names") or {}) and p in parts and ctx.get("english_text") and _skel_ar(p) in {
             _skel_en(x) for x in _caps(ctx["english_text"])}:
         return ""                                                # أليس, Alice: the English names her
+    if p == "ألا":
+        return "alā" if ctx["first"] else "allā"                 # an opening ألا asks or urges; after a word, an + lā
     if p in ("أن", "ان", "بأن", "وأن", "لأن", "لان", "كأن", "إن"):
         pre = {"بأن": "bi-", "وأن": "wa-", "لأن": "li-", "لان": "li-", "كأن": "ka-"}.get(p, "")
         anna = bool(nxt) and not ctx["punct_after"] and (
@@ -756,6 +781,8 @@ def link(code, text, toks):
             nxt = out[k + 1] if k + 1 < len(out) else None
             word = plain(text[t[0]:t[1]])
             gap = text[t[1]:nxt[0]] if nxt else ""
+            if re.search("[^\u0621-\u064a\u064b-\u0652\u0670\u0640]$", text[t[0]:t[1]]):
+                gap = "."                                        # the word's own stop or question mark: no link
             if RULE_AR_LINK_MARBUTA and nxt and nxt[3] and word.endswith("ة") and not word.startswith(("ال", "وال",
                     "بال", "فال", "كال", "لل")) and not gap.strip() and t[3].endswith("a") \
                     and plain(text[nxt[0]:nxt[1]]) not in times:
