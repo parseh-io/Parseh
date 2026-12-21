@@ -15,6 +15,8 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
+## a0.8.6 — not yet released
+
 ## a0.8.5 — 21 December 2026
 
 - **Words: sentences of your own.** **Your sentences** on a pair's page lists the sentences you wrote yourself, with their translations; **Add a sentence…** opens a page where Parseh shows the sentence's words, the pack's ones marked, and proposes what it can find in the translation. You say which words the sentence counts for, the meaning of each — one of the pack's or one you type — and its words in the translation: lines drawn between the two on a computer, a sheet to tap on a phone and in the app. A word you wrote a sentence for is asked in it first, still at random (**Your sentences first** on the pair's page), with your meaning as the answer and **Edit…** in its ⓘ. They are kept apart from the practice pack, so no rebuild loses them: a word the pack no longer has says the sentence *needs a look*. **Edit…**, **Delete** and **Delete all…** beside them, and they travel to your other devices with the sync. [Your own sentences](../words/your-sentences.md).

@@ -1,3 +1,6 @@
+## [a0.8.6] - unreleased
+### Added
+
 ## [a0.8.5] - 2026-12-21
 ### Added
 - Words: sentences of your own, each word tied to its translation, kept apart from the pack and asked first
