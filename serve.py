@@ -196,6 +196,7 @@ import tasks                # noqa: E402  long work kept on disk, resumed or clo
 import metered              # noqa: E402  the mobile-data rule for work resumed after a start (a0.7.5, P4.5)
 laterpage = lazymod.module("laterpage") # noqa: E402  /later/, the flags across every book and video
 wordspage = lazymod.module("wordspage") # noqa: E402  /words/, the Words door's pages (a0.8.0, docs/words.md)
+wordsentences = lazymod.module("wordsentences")  # noqa: E402  /words/<pair>/sentences: your own (a0.8.5)
 wordstore = lazymod.module("wordstore") # noqa: E402  the Words door's schedules and counts (the hub's due count)
 import network              # noqa: E402  who may reach this Parseh, and on which port (§1.1, §3.3)
 import crosssite            # noqa: E402  and that only its own pages may write to it (§3.1)
@@ -4770,6 +4771,8 @@ class Handler(SimpleHTTPRequestHandler):
         # THE WORDS DOOR (a0.8.0, lib/wordspage.py): open to every device let in, as the decks are; a
         # pack is built on the reading help's terms, since it is made from the sentences that page gets
         if path == "/words" or path.startswith("/words/"):
+            if wordsentences.handles(path):     # YOUR OWN SENTENCES (a0.8.5, lib/wordsentences.py)
+                return wordsentences.route(self, method, path)
             return wordspage.route(self, method, path, studio_base=STUDIO_BASE, glossed=_glossed_in,
                                    may_get=lambda: settingspage.may_post("/lookup/api/getcorpus", self._where()),
                                    started=studio_started)
