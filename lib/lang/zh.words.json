@@ -1,13 +1,539 @@
 {
-  "_comment": "How Chinese words are cut out of a chunk, for lib/words.py. spacy-pkuseg cuts (the maintained pkuseg: the original stopped at Python 3.8), and pypinyin reads each word. Both are proposals the word strip edits: a single-character word takes its commonest reading, and 很长 comes back zhǎng where it is cháng.",
-
+  "_comment": "How Chinese words are cut out of a chunk, for lib/words.py. spacy-pkuseg cuts (the maintained pkuseg: the original stopped at Python 3.8), and pypinyin reads each word. Both are proposals the word strip edits. Since a0.8.5 a traditional text is cut and read through its simplified twin, a lone character by the words beside it (`lone`), with erhua and the neutral tones (`erhua`, `neutral`); what no rule decides takes pypinyin's commonest reading.",
   "analyzer": "spacy_pkuseg",
   "model": "spacy_ontonotes",
   "_analyzer": "spacy-pkuseg DROPS WHITESPACE from what it cuts -- 我 爱 北京 comes back 我|爱|北京 and no longer rejoins the text -- so lib/words.py hands it only the runs between whitespace and never the whitespace itself.",
-
   "reading": "pinyin",
   "_reading": "Tone marks, the syllables of one word written together (běijīng), as docs/lang/zh.md writes tr. pypinyin is asked for the whole word list of a chunk in one call, so its phrase dictionary reads 银行 yínháng and 还给 huángěi where a character at a time would not.",
-
-  "tone_change": ["一", "不"],
-  "_tone_change": "docs/lang/zh.md writes the tone sentences say for these two and no other: 不 before a fourth tone is bú; 一 before a fourth tone is yí and before any other tone yì, but stays yī where it counts (第一, 一二三) or ends the phrase. Every other tone is written as the word has it, sandhi or not."
+  "tone_change": [
+    "一",
+    "不"
+  ],
+  "_tone_change": "docs/lang/zh.md writes the tone sentences say for these two and no other: 不 before a fourth tone is bú; 一 before a fourth tone is yí and before any other tone yì, but stays yī where it counts (第一, 一二三) or ends the phrase. Every other tone is written as the word has it, sandhi or not.",
+  "_lone": "a0.8.5 (Z1): a character standing alone (or inside a word pypinyin does not hold, read a character at a time) is read by the words beside it, the first rule that matches giving its sound (TONE3, a toneless syllable neutral). prev/next: the word before/after, in its simplified twin; prev_end/next_start: its last/first character; first/last: no word before/after (punctuation is none); prev_any/next_any: a word there; not_next: not that word. @name stands for a list of `classes`. No rule: pypinyin's commonest reading. 行 has none: a lone 行 is xíng in nearly every sentence (不行, 行吗) and pypinyin's phrases already read 银行, 行业 háng. Inside a word pypinyin does not hold, only a rule of prev_end/next_start applies (the character beside it), and one marked inside (only there) with word_end (the word's last character): 解得 jiěde, 悄地 qiāode. @han: any character.",
+  "classes": {
+    "pron": [
+      "我",
+      "你",
+      "他",
+      "她",
+      "它",
+      "您",
+      "我们",
+      "你们",
+      "他们",
+      "她们",
+      "它们",
+      "咱们",
+      "咱",
+      "大家",
+      "自己",
+      "人家",
+      "谁",
+      "汤姆",
+      "玛丽"
+    ],
+    "adv_must": [
+      "还",
+      "就",
+      "也",
+      "都",
+      "总",
+      "总是",
+      "必须",
+      "非",
+      "只",
+      "还是",
+      "可",
+      "又",
+      "真",
+      "可能",
+      "恐怕",
+      "一定",
+      "现在",
+      "今天",
+      "明天",
+      "早上",
+      "晚上"
+    ],
+    "num": "一二三四五六七八九十两几百千万0123456789０１２３４５６７８９",
+    "very": [
+      "很",
+      "有",
+      "太",
+      "多",
+      "真",
+      "好",
+      "挺",
+      "最",
+      "更",
+      "不",
+      "较",
+      "比较",
+      "非常",
+      "特别",
+      "这么",
+      "那么",
+      "多么",
+      "越来越",
+      "又",
+      "那样",
+      "这样",
+      "相当",
+      "够",
+      "更加",
+      "十分"
+    ],
+    "after_de_place": "这那一土草本当各外此该某原满整每块片陆田山平高低雪荒",
+    "verb_zhe": "拿穿试开戴让过呆操随来看等坐站躺走跑带笑哭听说唱想写读吃喝抱握背骑住活忙跟接顺朝沿照向挂留守盯望闭睁拄关放装藏护陪围捧扶举牵提"
+  },
+  "lone": {
+    "得": [
+      {
+        "sound": "de2",
+        "prev": [
+          "@pron",
+          "@adv_must"
+        ],
+        "next": [
+          "了"
+        ]
+      },
+      {
+        "sound": "dei3",
+        "prev": [
+          "@pron",
+          "@adv_must"
+        ],
+        "next_any": true,
+        "not_next": [
+          "到",
+          "了"
+        ]
+      },
+      {
+        "sound": "dei3",
+        "first": true,
+        "next_any": true
+      },
+      {
+        "sound": "de",
+        "prev_any": true
+      },
+      {
+        "sound": "de",
+        "inside": true,
+        "word_end": true,
+        "prev_end": "@han"
+      }
+    ],
+    "地": [
+      {
+        "sound": "di4",
+        "prev_end": "@after_de_place"
+      },
+      {
+        "sound": "di4",
+        "first": true
+      },
+      {
+        "sound": "di4",
+        "last": true
+      },
+      {
+        "sound": "de",
+        "prev_any": true,
+        "next_any": true
+      },
+      {
+        "sound": "de",
+        "inside": true,
+        "word_end": true,
+        "prev_end": "@han"
+      }
+    ],
+    "只": [
+      {
+        "sound": "zhi1",
+        "prev_end": "@num"
+      },
+      {
+        "sound": "zhi1",
+        "prev_end": "这那每哪"
+      },
+      {
+        "sound": "zhi1",
+        "prev": [
+          "了"
+        ],
+        "next_any": true
+      }
+    ],
+    "着": [
+      {
+        "sound": "zhao2",
+        "prev_end": "睡"
+      },
+      {
+        "sound": "zhe",
+        "prev_end": "@verb_zhe"
+      },
+      {
+        "sound": "zhao2",
+        "next_start": "急火凉迷"
+      },
+      {
+        "sound": "zhe",
+        "prev_any": true
+      }
+    ],
+    "著": [
+      {
+        "sound": "zhao2",
+        "prev_end": "睡"
+      },
+      {
+        "sound": "zhao2",
+        "next_start": "急火凉迷"
+      },
+      {
+        "sound": "zhe",
+        "prev_end": "@verb_zhe"
+      },
+      {
+        "sound": "zhe",
+        "prev_any": true
+      }
+    ],
+    "了": [
+      {
+        "sound": "liao3",
+        "prev": [
+          "得",
+          "不"
+        ],
+        "last": true
+      }
+    ],
+    "长": [
+      {
+        "sound": "chang2",
+        "prev": [
+          "@very"
+        ]
+      },
+      {
+        "sound": "chang2",
+        "prev_end": "倍米尺里么"
+      },
+      {
+        "sound": "chang2",
+        "next": [
+          "的",
+          "时间",
+          "久",
+          "短",
+          "途",
+          "寿",
+          "城",
+          "江",
+          "达",
+          "期"
+        ]
+      }
+    ],
+    "还": [
+      {
+        "sound": "huan2",
+        "next": [
+          "给",
+          "钱",
+          "债",
+          "清",
+          "了",
+          "回"
+        ]
+      },
+      {
+        "sound": "huan2",
+        "prev_end": "借归偿"
+      },
+      {
+        "sound": "huan2",
+        "prev_any": true,
+        "last": true
+      }
+    ],
+    "教": [
+      {
+        "sound": "jiao1"
+      }
+    ],
+    "觉": [
+      {
+        "sound": "jiao4",
+        "prev_end": "一睡午个好"
+      }
+    ],
+    "乐": [
+      {
+        "sound": "yue4",
+        "prev_end": "音奏器声"
+      },
+      {
+        "sound": "yue4",
+        "next_start": "器队曲谱团"
+      }
+    ],
+    "都": [
+      {
+        "sound": "du1",
+        "prev_end": "首古旧国京建定迁"
+      }
+    ],
+    "为": [
+      {
+        "sound": "wei2",
+        "prev": [
+          "以",
+          "成",
+          "作",
+          "称",
+          "认",
+          "视",
+          "改",
+          "变",
+          "化",
+          "转",
+          "选",
+          "分",
+          "当选",
+          "成为",
+          "被选",
+          "选为"
+        ]
+      },
+      {
+        "sound": "wei2",
+        "prev_end": "选认成作称视"
+      },
+      {
+        "sound": "wei2",
+        "next": [
+          "止",
+          "主",
+          "人",
+          "难"
+        ]
+      }
+    ],
+    "弹": [
+      {
+        "sound": "tan2"
+      }
+    ]
+  },
+  "_erhua": "a0.8.5 (Z3): a word ending in 儿 is said with -r on the syllable before (这儿 zhèr, 一会儿 yíhuìr), and a lone 儿 after 这 那 哪 点 会 块 边 些 玩 事 is cut with it (lib/words.py); `not`: the words whose 儿 is a syllable ér.",
+  "erhua": {
+    "not": [
+      "女儿",
+      "婴儿",
+      "孤儿",
+      "健儿",
+      "男儿",
+      "胎儿",
+      "幼儿",
+      "少儿",
+      "宠儿",
+      "新生儿",
+      "混血儿",
+      "患儿",
+      "弃儿",
+      "孩儿",
+      "育儿",
+      "托儿",
+      "乳儿",
+      "侍儿",
+      "犬儿",
+      "儿"
+    ]
+  },
+  "_neutral": "a0.8.5 (Z5): the commonest words said with a neutral syllable, as the standard dictionaries write them (Xiandai Hanyu Cidian; checked by a reader), for a computer without the Chinese dictionary; where the dictionary is installed, a word it writes with a neutral syllable is read so too (lib/words.py _zh_neutral). Simplified only: a traditional word is looked up by its twin.",
+  "neutral": {
+    "朋友": "péngyou",
+    "东西": "dōngxi",
+    "喜欢": "xǐhuan",
+    "妻子": "qīzi",
+    "告诉": "gàosu",
+    "先生": "xiānsheng",
+    "衣服": "yīfu",
+    "知道": "zhīdao",
+    "时候": "shíhou",
+    "漂亮": "piàoliang",
+    "休息": "xiūxi",
+    "明白": "míngbai",
+    "学生": "xuésheng",
+    "名字": "míngzi",
+    "客气": "kèqi",
+    "舒服": "shūfu",
+    "豆腐": "dòufu",
+    "事情": "shìqing",
+    "麻烦": "máfan",
+    "认识": "rènshi",
+    "关系": "guānxi",
+    "地方": "dìfang",
+    "打算": "dǎsuan",
+    "消息": "xiāoxi",
+    "聪明": "cōngming",
+    "清楚": "qīngchu",
+    "热闹": "rènao",
+    "暖和": "nuǎnhuo",
+    "凉快": "liángkuai",
+    "厉害": "lìhai",
+    "眼睛": "yǎnjing",
+    "耳朵": "ěrduo",
+    "鼻子": "bízi",
+    "嘴巴": "zuǐba",
+    "尾巴": "wěiba",
+    "脑袋": "nǎodai",
+    "头发": "tóufa",
+    "眉毛": "méimao",
+    "胳膊": "gēbo",
+    "肚子": "dùzi",
+    "窗户": "chuānghu",
+    "月亮": "yuèliang",
+    "太阳": "tàiyang",
+    "萝卜": "luóbo",
+    "葡萄": "pútao",
+    "玻璃": "bōli",
+    "衣裳": "yīshang",
+    "饺子": "jiǎozi",
+    "馒头": "mántou",
+    "石头": "shítou",
+    "木头": "mùtou",
+    "骨头": "gǔtou",
+    "舌头": "shétou",
+    "枕头": "zhěntou",
+    "里头": "lǐtou",
+    "外头": "wàitou",
+    "前头": "qiántou",
+    "后头": "hòutou",
+    "西边": "xībian",
+    "东边": "dōngbian",
+    "南边": "nánbian",
+    "北边": "běibian",
+    "外边": "wàibian",
+    "里边": "lǐbian",
+    "上边": "shàngbian",
+    "下边": "xiàbian",
+    "前边": "qiánbian",
+    "后边": "hòubian",
+    "这么": "zhème",
+    "那么": "nàme",
+    "怎么": "zěnme",
+    "什么": "shénme",
+    "多么": "duōme",
+    "为什么": "wèishénme",
+    "怎么样": "zěnmeyàng",
+    "多少": "duōshao",
+    "早上": "zǎoshang",
+    "晚上": "wǎnshang",
+    "觉得": "juéde",
+    "记得": "jìde",
+    "晓得": "xiǎode",
+    "认得": "rènde",
+    "爸爸": "bàba",
+    "妈妈": "māma",
+    "哥哥": "gēge",
+    "姐姐": "jiějie",
+    "弟弟": "dìdi",
+    "妹妹": "mèimei",
+    "爷爷": "yéye",
+    "奶奶": "nǎinai",
+    "姥姥": "lǎolao",
+    "叔叔": "shūshu",
+    "伯伯": "bóbo",
+    "舅舅": "jiùjiu",
+    "姑姑": "gūgu",
+    "宝宝": "bǎobao",
+    "谢谢": "xièxie",
+    "星星": "xīngxing",
+    "太太": "tàitai",
+    "丈夫": "zhàngfu",
+    "大夫": "dàifu",
+    "姑娘": "gūniang",
+    "媳妇": "xífu",
+    "亲戚": "qīnqi",
+    "师傅": "shīfu",
+    "生意": "shēngyi",
+    "买卖": "mǎimai",
+    "主意": "zhǔyi",
+    "道理": "dàoli",
+    "规矩": "guīju",
+    "本事": "běnshi",
+    "学问": "xuéwen",
+    "笑话": "xiàohua",
+    "故事": "gùshi",
+    "日子": "rìzi",
+    "招呼": "zhāohu",
+    "打扮": "dǎban",
+    "收拾": "shōushi",
+    "商量": "shāngliang",
+    "糊涂": "hútu",
+    "结实": "jiēshi",
+    "老实": "lǎoshi",
+    "踏实": "tāshi",
+    "痛快": "tòngkuai",
+    "干净": "gānjing",
+    "委屈": "wěiqu",
+    "模糊": "móhu",
+    "马虎": "mǎhu",
+    "力气": "lìqi",
+    "脾气": "píqi",
+    "运气": "yùnqi",
+    "小气": "xiǎoqi",
+    "和气": "héqi",
+    "狐狸": "húli",
+    "骆驼": "luòtuo",
+    "蘑菇": "mógu",
+    "核桃": "hétao",
+    "芝麻": "zhīma",
+    "黄瓜": "huánggua",
+    "孩子": "háizi",
+    "桌子": "zhuōzi",
+    "椅子": "yǐzi",
+    "房子": "fángzi",
+    "帽子": "màozi",
+    "裤子": "kùzi",
+    "鞋子": "xiézi",
+    "杯子": "bēizi",
+    "筷子": "kuàizi",
+    "盘子": "pánzi",
+    "瓶子": "píngzi",
+    "箱子": "xiāngzi",
+    "本子": "běnzi",
+    "包子": "bāozi",
+    "儿子": "érzi",
+    "孙子": "sūnzi",
+    "样子": "yàngzi",
+    "叶子": "yèzi",
+    "鸽子": "gēzi",
+    "兔子": "tùzi",
+    "猴子": "hóuzi",
+    "狮子": "shīzi",
+    "蚊子": "wénzi",
+    "句子": "jùzi",
+    "被子": "bèizi",
+    "院子": "yuànzi",
+    "柜子": "guìzi",
+    "镜子": "jìngzi",
+    "胡子": "húzi",
+    "嗓子": "sǎngzi",
+    "脖子": "bózi",
+    "个子": "gèzi",
+    "妹子": "mèizi",
+    "小伙子": "xiǎohuǒzi",
+    "便宜": "piányi",
+    "意思": "yìsi"
+  }
 }

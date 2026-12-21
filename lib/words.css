@@ -576,6 +576,10 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
   white-space:nowrap;vertical-align:1px}
 .wd-lp-from{color:var(--dim,#666);font-size:.92em}
 .wd-lp-from .p-src{margin-inline-end:4px}
+/* a word of the line is never broken inside itself (a0.8.5: at 320 px `fī l-` | `masāʾ.` broke at the word's own
+   hyphen, the same risk for kār-e, mi-kardim): one box, the row breaks between words; a word longer than the row
+   still wraps inside its box rather than run off the card */
+.wd-lw{display:inline-block;max-width:100%;overflow-wrap:anywhere;text-indent:0}
 .wd-lp-guess{font-style:italic}
 /* the card's part of speech, beside what is asked (wordspage.pos_label) */
 .wd-pos{font-size:12px;line-height:1.4;padding:1px 8px;border:1px solid var(--rule,#e3d9dd);

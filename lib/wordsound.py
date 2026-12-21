@@ -139,6 +139,9 @@ def _compose(stem_sound, stem_written, path):
         snd = r.get("after_vowel") if _ends_in_vowel(s) else r.get("sound")
         if snd is None:
             return None
+        if r.get("syncope") and snd[:1] in _VOWELS:
+            import translit                                      # noqa: E402
+            s = translit.hi_syncope(s)                           # a0.8.5: बहनें bahneṁ (lib/lang/hi.lookup.json)
         s += snd
     pres = [r for r in path if r.get("prefix")]
     for r in pres[::-1]:
@@ -577,6 +580,11 @@ HOW_SAID = {HOW_STUDIED: "the word you are studying", HOW_SENTENCE: "chosen by t
             HOW_ANALYZER: "chosen by the sentence",
             "standard": "the standard language's (the others are a dialect's, an old one's or another spelling's)"}
 HOW_STANDARD = "standard"
+# a0.8.5 (the seven points, the other languages): a Hindi word the dictionary does not hold, read by its letters (a
+# guess), or as the dictionary holds another spelling of it (lib/wordgen.py hi_unread)
+HOW_LETTERS, HOW_SPELLING = "letters", "spelling"
+HOW_SAID[HOW_LETTERS] = "read by its letters (the dictionary does not hold the word)"
+HOW_SAID[HOW_SPELLING] = "the dictionary's, which writes it %s"
 _POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun", "name": "a name", "adj": "an adjective",
              "adv": "an adverb", "verb": "a verb", "pron": "a pronoun", "det": "a determiner", "num": "a number",
              "conj": "a conjunction", "intj": "an interjection", "particle": "a particle"}
@@ -630,7 +638,8 @@ def _meaning(c):
 # script also spells (أنّى, عنّ, لنّ) -- measured on 2,000 Tatoeba sentences, the weights changed 1,094 words and
 # took the rarer reading in most; Farahidi, the analyzer, is Arabic's chooser
 BY_ORDER = {"ar"}
-_ONE_OF = re.compile(r"\s*(?:/|,|;|\bor\b)\s*")
+# a0.8.5: "or" splits only between two sounds -- a sound that IS "or" (Hindi ओर "side") lost the whole sentence's line
+_ONE_OF = re.compile(r"\s*(?:/|,|;)\s*|\s+or\s+")
 
 _HI_NASAL = re.compile("(?<=[aiueo\u0304])(?:m\u0307|m\u0323|\u0303)")
 _HI_GLIDE = re.compile("([aiueo]\u0304?)y(?=[ie])")
@@ -668,8 +677,11 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=
     if not cands:
         return None
     # a sound the dictionary writes as two ("lī / liya", "ager, eger", "nah or neh") is its first
-    cands = [dict(c, sound=_ONE_OF.split(c["sound"])[0].strip()) if _ONE_OF.search(c["sound"]) else c for c in cands]
+    cands = [dict(c, sound=_ONE_OF.split(c["sound"])[0].strip() or c["sound"].strip()) if _ONE_OF.search(c["sound"])
+             else c for c in cands]
     cands = [c for c in cands if c["sound"]]
+    if not cands:
+        return None
     words = [c for c in cands if (c.get("pos") or "").lower() not in NOT_A_WORD_POS]
     cands = words or cands
     # nor an entry every line of which the dictionary marks archaic or obsolete (که keh "small"), nor a sound that is
@@ -915,12 +927,14 @@ def zh_tones(words):
     alone as its alternatives."""
     from pypinyin import Style, pinyin
     from pypinyin.contrib.tone_convert import to_tone
+    import words as wordcut                                      # noqa: E402
     chars = list("".join(words))
-    got = pinyin(words, style=Style.TONE3, errors=lambda cs: list(cs)) if words else []
-    if len(got) != len(chars):
+    # a0.8.5 (the seven points, Z1-Z5): the cut read through words.zh_syllables, as the word strip reads it
+    got = wordcut.zh_syllables(list(words)) if words else ([], [])
+    if got is None:
         return [("", "", []) for _w in words]
-    han = [bool(re.match(r"[㐀-鿿]", c)) for c in chars]
-    cit = [e[0] if h else "" for e, h in zip(got, han)]
+    han = [bool(re.match(r"[㐀-鿿〇]", c)) for c in chars]
+    cit, more = [x if h else "" for x, h in zip(got[0], han)], got[1]
     # pypinyin's list of words writes some with the change said (一百 yìbǎi, 一样 yíyàng): the written line is
     # in citation tones, 一 yī and 不 bù wherever their tone is changed (the reader, 2026-12-18)
     for i, c in enumerate(chars):
@@ -949,19 +963,41 @@ def zh_tones(words):
             said[i] = said[i][:-1] + "2"
 
     def join(parts):
-        out = ""
+        out, lit = "", False
         for k, p in enumerate(parts):
+            if p.startswith("\0"):                              # a figure or a Latin letter of the word, as written
+                out += ("" if lit or not out else " ") + p[1:]
+                lit = True
+                continue
             p = to_tone(p)
-            if k and p[:1] in "aoeāáǎàōóǒòēéěè":
+            if lit:
+                out += " "
+            elif k and p[:1] in "aoeāáǎàōóǒòēéěè":
                 out += "'"
             out += p
+            lit = False
+        return out
+
+    def pieces(seq, lo, hi):
+        """The word's syllables, and (a0.8.5) its figures and Latin letters where it mixes them with characters
+        (1990年 `1990 nián`, 3个 `3 gè`): a word of them alone is the line's as_itself."""
+        got = [x for x in seq[lo:hi] if x]
+        if not got:
+            return got
+        out = []
+        for j in range(lo, hi):
+            c = unicodedata.normalize("NFKC", chars[j])
+            if seq[j]:
+                out.append(seq[j])
+            elif not han[j] and c.isalnum():
+                out.append("\0" + c)
         return out
     out, i = [], 0
     for w in words:
         n = len(w)
-        written = join([x for x in cit[i:i + n] if x])
-        spoken = join([x for x in said[i:i + n] if x])
-        alts = []
+        written = join(pieces(cit, i, i + n))
+        spoken = join(pieces(said, i, i + n))
+        alts = list(more[len(out)]) if len(out) < len(more) else []   # the dictionary's toned reading (dōngxī)
         if n == 1 and han[i]:
             many = pinyin(w, style=Style.TONE, heteronym=True)
             # the tone change said is not another reading (不 bú before a fourth tone)

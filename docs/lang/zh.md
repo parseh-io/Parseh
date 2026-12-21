@@ -175,8 +175,11 @@ paragraph or a video's part — and then corrects every line; a video's prompt
 lists the machine's division under each caption for the same reason.{{/new}} Never
 write the words from nothing. Where the chunk already has its `tr`, each
 word's pinyin is cut from it, tones, capitals and all; where it has none yet,
-a word of one character takes its commonest reading, so `很长` comes back
-`zhǎng` where it is `cháng`.
+a word of one character is read by the words beside it (`很长` *cháng*,
+`走得快` *de*, `我得走` *děi*), a traditional text through its simplified
+twin, with the neutral tones and erhua (`朋友` *péngyou*, `哪儿` *nǎr*), and
+anything those rules do not decide takes its commonest reading: still a
+draft.
 
 ## Vocabulary
 

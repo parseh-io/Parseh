@@ -206,6 +206,17 @@ def carried():
         "MIT licence &mdash; its text, with the copyright line, is <code>lib/lang/fa.spoken.HAZM-LICENSE.txt</code>, "
         "beside the table: " + licence_link("MIT")))
     out.append(work(
+        "OpenCC's table of traditional and simplified Chinese characters",
+        "Each traditional character and its simplified form, from OpenCC&rsquo;s <code>TSCharacters.txt</code> "
+        "(release ver.1.4.2), in <code>lib/lang/zh.simplified.json</code>: a sentence in traditional characters is cut "
+        "and read through its simplified twin, so its words and their pinyin are those of the same sentence written "
+        "simplified, and it is still shown as written. Changed by Parseh: turned into JSON, each row&rsquo;s first "
+        "candidate only. From <a href=\"https://github.com/BYVoid/OpenCC\" rel=\"noopener\" "
+        "target=\"_blank\">github.com/BYVoid/OpenCC</a>.",
+        "&copy; Carbo Kuo (BYVoid) and the OpenCC contributors",
+        "Apache License 2.0 &mdash; its text is <code>lib/lang/zh.simplified.OPENCC-LICENSE.txt</code>, beside the "
+        "table: " + licence_link("its text", "Apache-2.0")))
+    out.append(work(
         "The Swadesh list of basic concepts",
         "The 207 meanings of Wiktionary&rsquo;s <a href=\"https://en.wiktionary.org/wiki/Appendix:English_Swadesh_list\" "
         "rel=\"noopener\" target=\"_blank\">Appendix:English Swadesh list</a>, with their English words, in "

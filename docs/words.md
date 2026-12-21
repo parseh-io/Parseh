@@ -2411,7 +2411,7 @@ As built (lane D):
     heteronyms of a character standing alone that its list of words uses twice or more (`zh_in_use`: 行 xíng,
     háng; 他 tuó is not).
   - **The tables**: Hindi's endings (`affix_sounds` in `lib/lang/hi.lookup.json`: तुम्हारे `tumhāre` from
-    तुम्हारा, गए, the plurals -ẽ, -õ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
+    तुम्हारा, गए, the plurals -eṁ, -oṁ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
     (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties (`ar.egy`,
     `ar.gulf`, `ar.lev`, `ar.mor`) read with the Arabic table, and with their own dictionary first where one is
     installed (since a0.8.5, below). Latin-script languages draw no line.
@@ -2508,7 +2508,15 @@ As built (lane D):
     the line's own italic in the line's own colour -- the line is already in the secondary text colour, so a lighter
     one would no longer read as text (contrast measured 4.8 to 6.9 : 1 in sepia, light and dark) -- only the end
     where `guess_end` is given, else the whole word; its sheet says "A guess:" and the reason, then the other
-    readings. **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
+    readings. A line whose only mark is a guess (a Hindi word read by its letters has no other reading) is sent
+    word by word all the same (`line_view`, a0.8.5: it was the plain line, the guess unseen). Italic does not show
+    in kana: in the line's face the kana of row two of the probe barely slant (TODOs/a0.8.5-otherlines/shots/
+    kana-italic-*.png); no Japanese or Chinese word is a guess today, so no line draws one. **Every word whole on its
+    row** (a0.8.5): each word of the line is one box (`.wd-lw`, `display:inline-block`), so the row breaks between
+    words, never at a word's own hyphen (at 320 px `fī l-` | `masāʾ.` had; kār-e, mi-kardim alike); a word longer
+    than the row still wraps inside its box. Tests: tests/words_arabic_line_page.mjs (red first at 320 px),
+    tests/words_otherlines_page.mjs, tests/app_words_otherlines.mjs (Hindi, Chinese and Japanese on the page and in
+    the app). **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
     share of the pack's words it cannot read (`_unread`'s `words` and `word_gaps`, meta `line_words`; a pack built
     before rules 6 says the sentences only).
   - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (the mark above,
@@ -2531,6 +2539,85 @@ As built (lane D):
     on 426 after, each a word the analyzer's reading fills, which the builder now counts as read. The ezafe sample of TODOs/a0.8.5-seven-points/2-ezafe.md (300 sentences, 854 places, 470 said by a
     speaker as three low-effort readers judged): right / wrong / missing 20 / 0 / 450 before, 352 / 77 / 118 after,
     75 of the 77 wrong among the guesses. The hand-over has the rest (TODOs/IMPLEMENTED-a0.8.5-seven-line-ezafe-pos.md).
+- **The line in Hindi, Chinese and Japanese, mended** (a0.8.5, the seven points: the other languages;
+  `TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md`; rules 6 is the Persian line lane's, nothing here raises it). Every
+  language: a sound that is "or" (Hindi ओर) is no longer split as the English "or" between two sounds, which
+  dropped the whole sentence's line (`wordsound._ONE_OF`).
+  - **Hindi** (`wordgen.hi_line_word`, `RULE_HI_LETTERS`, `RULE_HI_SAID`, `RULE_HI_SPOKEN`): a word the
+    dictionary leaves unread is read as the dictionary holds another spelling of it (a nuqta left out or
+    written, the owner's choice: खतम *xatam*; the anusvara for the candrabindu and back; a half nasal), a
+    hyphenated pair half by half, figures as figures, Latin letters as written, and anything else BY ITS LETTERS
+    (`translit.hi_letters`: the schwa dropped at the end and by the rule V C _ C V; the anusvara by the next
+    stop): that reading is a GUESS, the word carries `guess` (the Persian line's mark) and the popover says
+    "read by its letters (the dictionary does not hold the word)", drawn as a guess. `deva_to_iast`, the classical languages' walk, is unchanged. A hit's sound
+    takes the dictionary's IPA where the two differ only in a schwa (इंतज़ार *intazār*, कृपया *kripyā*), an
+    inflected form drops its stem's schwa before -eṁ/-oṁ (बहनें *bahneṁ*: the table's `syncope` and the
+    dictionary's own rows), never after a glide (नियमों *niyamoṁ*); the table writes ṁ (*garīboṁ*); a glide y
+    only between i/ī and e (*liye*, *āī*, *gae*). Spoken: `line.spoken` of `hi.lookup.json` (वह *vo*, यह *ye*),
+    ज्ञ *gy*, and the first syllable's ah said eh (*pehlā*, *śehar*). Measured on the investigation's 2,000
+    Tatoeba sentences: gaps 711 > 2 words, sentences with no line 30 > 0, 612 words read by their letters; a
+    low-effort reader found 0 wrong words in 150 lines, 10 wrong in 200 former gaps (8 of 164 letter readings)
+    and 2 regressions in 100 changed lines (both the IPA's: सहन, बदतमीज़). Not done: a ड or ढ typed without its
+    dot between vowels stays ḍ (the dictionary holds 126 loans and names with a plain ḍ there: रेडियो, कनाडा).
+  - **Chinese** (`words.zh_syllables`, one reading for the word strip's proposal of books and videos and for the
+    Words line, `wordsound.zh_tones`; switches `RULE_ZH_TWIN`, `RULE_ZH_LONE`, `RULE_ZH_ERHUA`, `RULE_ZH_NEUTRAL` in
+    `lib/words.py`, on):
+    - **Traditional through its simplified twin** (Z4): a traditional text is cut as its twin
+      (`words.zh_twin`, character for character, so every offset stands) and each word read as pypinyin reads its
+      twin (睡覺 *shuìjiào*, 認為 *rènwéi*, 音樂 *yīnyuè*), a character whose twin reads otherwise read as written (髮
+      *fà*, 隻 *zhī*: `_zh_same_sound`; for the cut, 隻 is cut as 个 and 乾 髒 髮 kept); the sentence is shown as
+      written. The table is OpenCC's `TSCharacters.txt` (release ver.1.4.2, Apache-2.0, pinned by commit and sha256
+      in `lib/lang/zh.simplified.json`, the licence beside it, an entry on the licences page).
+    - **A lone character by its neighbours** (Z1, `zh.words.json` `lone`): 得 *de* after a verb, *děi* after a
+      pronoun or 还/就/也 before a verb, *dé* before 了 after one; 地 *de* between two words; 只 *zhī* after a number
+      or 这/那/了; 着/著 *zhe* after a verb, *zháo* after 睡 or before 急; 长 *cháng* after 很/有/倍; 教 *jiāo*; 觉
+      *jiào* after 睡/一; 为 *wéi* after 认/成/选; 还 *huán* before 给; 弹 *tán*. Inside a word pypinyin does not
+      hold, only a rule about the character beside it (pypinyin's list leaves out 教授, read as its characters).
+    - **Erhua** (Z3): a word ending in 儿 is said with -r (这儿 *zhèr*, 一会儿 *yīhuìr*), a lone 儿 after
+      这/那/哪/点 is cut with it; 女儿, 婴儿 … keep *ér* (`erhua.not`).
+    - **Neutral tones** (Z5): a short shipped list (`neutral`, 175 words: 朋友 *péngyou*, 东西 *dōngxi*, 爷爷 *yéye*;
+      -们 after one), and where the Chinese dictionary is installed, a word whose FIRST reading there has a toneless
+      syllable (知识 *zhīshi*, 要是 *yàoshi*), the other reading kept as the alternative; a neutral syllable takes no
+      tone change in the spoken line. Written and spoken alike.
+    - **Figures and Latin letters** (Z2): written as themselves by the line's `as_itself` (full-width too: ３ *3*,
+      ＪＡＬ *JAL*), and inside a word (1990年 *1990 nián*, 3个 *3 gè*); 〇 read *líng*.
+    - Measured on the investigation's 2,000 Tatoeba sentences (before = this branch before the change; the
+      dictionary changes 54 words more): lone 得 read *dé* 49 > 0, 地 *dì* 19 > 0, 只 *zhǐ* 10 > 3, erhua said *ér*
+      18 > 0, words of the investigation's neutral-tone list read neutral 64 > 364 of about 430, traditional lines
+      read as their twin's 359 > 862 of 892, "…" 1 > 0 (53 before the Persian lane's `as_itself`). A low-effort
+      reader: 150 lines, 8 wrong words and 3 missing neutral tones (pkuseg's cut of 請待, a Japanese name, 砍倒
+      *kǎndào*); 100 changed lines, 4 regressions, all mended after it (教 inside a word, 那隻好), 66 better; 122
+      lone characters, 118 right; the neutral list, 165 of 176 right, 10 right for the commoner sense, 照顾 taken
+      out. Not done: the directional complements (回来, 起来) and 父亲/母亲 keep their full tones, as pypinyin
+      gives them.
+  - **Japanese** (`words._japanese_words` and `words._japanese`: the word strip's proposal of books and videos and
+    the Words line alike; switches `RULE_JA_KATAKANA`, `RULE_JA_NUMBERS`, `RULE_JA_READINGS` in `lib/words.py`, on):
+    - **Readings Sudachi's costs choose wrongly** (J1, `ja.words.json` `readings`, `prefix_readings`,
+      `next_readings`, `suffix_readings`): 何 *なに* before を, が, も, か, に, へ, より or a verb, else *なん* (何の,
+      何で, 何です); 何時 *なんじ*; 日本 *にほん*, and in a word that starts so (日本海 *にほんかい*; 日本銀行 kept);
+      明日 *あした*; 箱 *はこ*; 一列 *いちれつ*; 一日 *いちにち*, *ついたち* after a month; 行った *いった* (after を
+      行う's *おこなった*); 行き
+      after a place *ゆき*; 十分 *じゅうぶん*.
+    - **Katakana stays katakana inside a word** (J2): each morpheme's reading is taken apart, a katakana morpheme
+      kept as written (スペイン語 *スペインご*, ホワイト氏 *ホワイトし*, ビル君 *ビルくん*); a word of katakana alone
+      has no reading and stands as written, as before. The line writes katakana where the sentence does.
+    - **Numbers and counters** (J3, `ja.words.json` `counters`, 60 counters: `words.ja_number`, `ja_counted`,
+      `_ja_numbers`): a number in figures (half or full width) or kanji numerals is joined with the counter after
+      it into one word and read with the counter's sound changes (三人 *さんにん*, 一個 *いっこ*, ９月 *くがつ*, ２つ
+      *ふたつ*, 四人 *よにん*, 二日 *ふつか*, 一本 *いっぽん*, 十四日 *じゅうよっか*, 二十歳 *はたち*, 三百五十円
+      *さんびゃくごじゅうえん*, 2024年 *にせんにじゅうよねん*); 第 and 約 before it are read with it. A kanji numeral
+      alone is read (十 *じゅう*), a figure alone stays a figure, a code with a leading 0 (００２) is no number, and a
+      kanji numeral before a kanji word the table does not hold stays unread (一晩中): a wrong reading is worse than
+      none. Never across a space.
+    - Measured on the investigation's 2,000 Tatoeba sentences (before = this branch before the change): a figure
+      before a counter left apart and unread 67 > 0, a word with its kanji unread 50 > 9, katakana written in
+      hiragana 39 > 1, 何 always *なん* 45 > 14 (31 now *なに*, the 14 before の/で/です/と), 何時 *いつ* 4 > 0,
+      日本 *にっぽん* 18 > 0, 明日 *あす* 17 > 0, a lone 箱 *ばこ* 6 > 0; 209 lines changed. A low-effort reader: 150
+      lines, 2 wrong (映画観に cut as えいがかん, 一曲, mended after it), 0 unread, 0 katakana in hiragana; 100
+      changed lines, 1 regression (３０日 *さんとおか*, mended), 84 better; 208 numbers, 199 right, 8 wrong (all
+      mended or left unread); the counter table, 1 wrong (６キロ, mended). Not done: 一晩中, 一日中, 一等賞 keep
+      their numeral unread (Sudachi cuts 一 from them); 行う's 行った without を before it is read *いった*; 後 *ご*
+      where it is *あと*.
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a

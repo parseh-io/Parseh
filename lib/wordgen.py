@@ -2040,6 +2040,162 @@ BLANK_READING = "＿＿"
 BLANK_TRANSLIT = "___"
 
 
+# ---------------------------------------------------------------- Hindi's line (a0.8.5)
+#
+# a0.8.5, the seven points, the other languages (TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md, A; the owner, 2026-12-21:
+# "all the fixes"): a word the dictionary does not hold was a gap ("…") although Devanagari spells its sound -- 711 of
+# 12,727 words of 2,000 Tatoeba sentences, 30 % of the sentences.
+# A1 + A5 (hi_unread): a spelling the dictionary holds otherwise (a nuqta written or left out -- गलत is said ġalat, the
+# owner's choice --, the anusvara for the candrabindu and back, a half nasal for the anusvara) reads as the
+# dictionary's; a hyphenated pair half by half; figures as figures; anything else BY ITS LETTERS (translit.hi_letters),
+# marked as a GUESS (the word carries "guess", the page draws it lighter: the Persian line's mark)
+RULE_HI_LETTERS = True
+# A4 (hi_said): the dictionary's IPA decides a schwa its romanisation disagrees on (intazār, kripyā), and an inflected
+# form drops its stem's schwa before a vowel ending (bahneṁ); the glide one way, as said (liye, āī: hi_glide)
+RULE_HI_SAID = True
+# A3 (hi_spoken): the spoken line says वह vo, यह ye, ज्ञ gy, and the ah of पहला, रहना, शहर as eh
+RULE_HI_SPOKEN = True
+_DEVA = re.compile("[\u0900-\u097f]")
+
+
+def hi_said(w, h, snd):
+    """A4: the sound of one dictionary hit (`h`, of look_up's word `w`) as the line writes it."""
+    if not (RULE_HI_SAID and snd):
+        return snd
+    import translit                                              # noqa: E402
+    word = w.get("word") or ""
+    if h.get("ipa") and not h.get("of_form") and fold(word, "hi") == fold(h.get("headword") or "", "hi"):
+        snd = translit.hi_schwa_by_ipa(snd, h["ipa"])
+    head = h.get("head_sound") or ""
+    if h.get("of_form") and head and snd.startswith(head) and snd[len(head):] in ("eṁ", "oṁ", "o"):
+        snd = translit.hi_syncope(head) + snd[len(head):]
+    return hi_glide(snd)
+
+
+def hi_glide(snd):
+    """A2: the glide between two vowels written one way, as said: y between i or ī and e (लिए liye, चाहिए cāhiye,
+    पिए piye), and none between any other two (आई āī, गए gae, गयी gaī, जाएगा jāegā), whatever the source wrote."""
+    if not (RULE_HI_SAID and snd):
+        return snd
+    snd = re.sub("([aāuūeoŏ]|ai|au)y(?=[iīe])", r"\1", snd)
+    return re.sub("([iī])(?=e)", r"\1y", snd)
+
+
+def _hi_dictionary_sound(text):
+    """The line's sound of one Hindi word as the dictionary (and its table of affix sounds) gives it, or ""."""
+    import lookup                                                # noqa: E402
+    res = lookup.look_up("hi", text) or {}
+    ws = [x for x in res.get("words") or () if x.get("word")]
+    if len(ws) != 1 or lookup._bare(ws[0]["word"], languages.get_or_default("hi")) != text:
+        return ""
+    return word_choice("hi", text, 0, ws[0])[0]
+
+
+def _hi_spellings(word):
+    """A5: the other spellings of a Hindi word a writer uses for one sound, the commonest first: a nuqta left out or
+    written (क ख ग ज फ), the anusvara for the candrabindu and back, a half nasal for the anusvara."""
+    w = unicodedata.normalize("NFD", word)
+    out = []
+
+    def add(x):
+        x = unicodedata.normalize("NFC", x)
+        if x != unicodedata.normalize("NFC", word) and x not in out:
+            out.append(x)
+    add(w.replace("\u093c", ""))
+    spots = [k for k, ch in enumerate(w) if ch in "कखगजफ" and w[k + 1:k + 2] != "\u093c"]
+    for k in spots[:4]:
+        add(w[:k + 1] + "\u093c" + w[k + 1:])
+    if 1 < len(spots) <= 3:
+        x = w
+        for k in spots[::-1]:
+            x = x[:k + 1] + "\u093c" + x[k + 1:]
+        add(x)
+    add(w.replace("\u0902", "\u0901"))
+    add(w.replace("\u0901", "\u0902"))
+    add(re.sub("[नमणङञ]\u094d(?=[\u0915-\u0939])", "\u0902", w))
+    for x in list(out):
+        add(x.replace("\u0902", "\u0901"))
+    return out
+
+
+def hi_unread(word):
+    """A1 + A5: (the sound of a Hindi word the dictionary leaves unread, what its popover says) -- ("", None) where
+    nothing reads it."""
+    import translit                                              # noqa: E402
+    import wordsound                                             # noqa: E402
+    if not RULE_HI_LETTERS or not word:
+        return "", None
+    if not _DEVA.search(word) or as_itself(word):
+        return "", None                     # Latin letters and figures (१७६३ 1763): the line's own as_itself, for every language
+    for other in _hi_spellings(word):
+        snd = _hi_dictionary_sound(other)
+        if snd:
+            return snd, {"how": wordsound.HOW_SPELLING, "said": wordsound.HOW_SAID[wordsound.HOW_SPELLING] % other}
+    if "-" in word.strip("-"):
+        parts, guess = [], False
+        for part in word.strip("-").split("-"):
+            snd = _hi_dictionary_sound(part) if part else ""
+            if not snd:
+                snd, info = hi_unread(part)
+                guess = guess or bool(info and info.get("guess"))
+            if not snd:
+                return "", None
+            parts.append(snd)
+        return "-".join(parts), (_hi_guess() if guess else None)
+    snd = translit.hi_letters(word)
+    return (snd, _hi_guess()) if snd else ("", None)
+
+
+def _hi_guess():
+    import wordsound                                             # noqa: E402
+    why = wordsound.HOW_SAID[wordsound.HOW_LETTERS]
+    return {"how": wordsound.HOW_LETTERS, "said": why, "guess": why}   # mark_guess's reason (word_info)
+
+
+# A3: the ah of a first syllable said eh before a consonant or a last schwa (पहला pehlā, रहना rehnā, शहर śehar, बहन
+# behan, महल mehal); never before a vowel (कहा kahā, रहा rahā, पहुँच)
+_HI_CONS = "bcdfgjklmnpqrstvxzṭḍṇṛśñṅġ"
+_HI_AH = re.compile("a(?=h(?:[%s]|a[%s]h?$|$))" % (_HI_CONS, _HI_CONS))
+
+
+def hi_spoken(word, sound):
+    """A3: how a Hindi word is SAID where that differs from its written sound, or "": the short checked list of
+    lib/lang/hi.lookup.json `line.spoken` (वह vo, यह ye), ज्ञ gy, and the ah said eh."""
+    if not (RULE_HI_SPOKEN and sound):
+        return ""
+    import lookup                                                # noqa: E402
+    said = ((lookup.rules(languages.get_or_default("hi")).get("line") or {}).get("spoken") or {}).get(word)
+    if said is None:
+        said = sound
+        if "ज्ञ" in word:
+            said = said.replace("jñ", "gy")
+        m = re.match("[^aāiīuūeoŏ]*", said)
+        if m and _HI_AH.match(said, m.end()):
+            said = said[:m.end()] + "e" + said[m.end() + 1:]
+    return said if said != sound else ""
+
+
+def hi_line_word(text, i, w, sound, info):
+    """Hindi only (A1, A3, A5): the line's (sound, popover facts) of one word, the gaps read and the spoken form
+    said."""
+    import lookup                                                # noqa: E402
+    word = w.get("word") or ""
+    bare = lookup._bare(word, languages.get_or_default("hi"))
+    sound = hi_glide(sound)
+    if not sound:
+        sound, more = hi_unread(bare)
+        sound = hi_glide(sound)
+        if more:
+            at = i + max(0, word.find(bare)) if bare else i
+            info = dict(info or {}, at=at, len=len(bare), alts=[], pos="", **more)
+    sp = hi_spoken(bare, sound)
+    if sp:
+        at = i + max(0, word.find(bare)) if bare else i
+        info = dict({"how": "", "said": "", "alts": [], "pos": "", "at": at, "len": len(bare)}, **(info or {}))
+        info["spoken"] = sp
+    return sound, info
+
+
 def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None, english=None, other=None,
                     listed=None):
     """The words of a target sentence with their reading and transliteration:
@@ -2112,6 +2268,8 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                 out.append((i, at, (h.get("reading") if same else "") or word, ""))
             elif RULE_TRANSLIT_CHOICE:
                 sound, info = word_choice(code, text, i, w, readings, choice, studied, parse, listed=listed)
+                if L.code == "hi":
+                    sound, info = hi_line_word(text, i, w, sound, info)
                 if not sound and L.code == "fa":                 # the list asked first (in word_choice): a name the
                     sound, info = name_sound(code, word, other)  # list holds takes its sound; last, a name's guess
                 elif L.code == "fa" and info and info.get("list_guess") == GUESS_LIST_STEM:
@@ -2125,6 +2283,8 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                     sound = ""
                 if not sound:
                     sound = unread_sound(code, text, i, w, readings)
+                if L.code == "hi" and not sound:
+                    sound = hi_line_word(text, i, w, sound, None)[0]
                 out.append((i, at, "", sound))
     except Exception:                                            # a reading is a help, never a fault
         return []
@@ -2295,6 +2455,8 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     cands = []
     for h in hits:
         snd = own_sound(w, h, code)
+        if L.code == "hi":
+            snd = hi_said(w, h, snd)
         if snd and not any(L.has_script(ch) for ch in snd):
             cands.append({"sound": snd, "entry": h.get("entry"), "pos": h.get("pos") or "",
                           "meaning": h.get("senses") or "", "headword": h.get("headword") or "", "own": True,
@@ -2469,8 +2631,10 @@ def _cut_infos(L, text, pairs):
                 if RULE_TRANSLIT_SPOKEN and spoken:
                     info["spoken"] = spoken
                 if alts:
-                    info["alts"] = [{"sound": a, "pos": "", "meaning": ""} for a in alts]
-                    info["how"], info["said"] = wordsound.HOW_ANALYZER, "how pypinyin reads it here"
+                    info["alts"] = [a if isinstance(a, dict) else {"sound": a, "pos": "", "meaning": ""} for a in alts]
+                    info["how"], info["said"] = wordsound.HOW_ANALYZER, (
+                        "the commoner reading of the characters here" if not isinstance(alts[0], dict)
+                        else "the dictionary's other reading")
                 out[k] = info
     except Exception:                                            # a reading is a help, never a fault
         return [None] * len(pairs)
@@ -2706,7 +2870,8 @@ def line_view(said, cfg=None):
     out = {}
     for k in ("reading", "translit"):
         ws = said.get(k + "_words")
-        if ws and (said.get(k + "_spoken") or any(w.get("alts") for w in ws)):
+        # a0.8.5: a guess or a full form alone is reason enough (a Hindi word read by its letters has no other reading)
+        if ws and (said.get(k + "_spoken") or any(w.get("alts") or w.get("guess") or w.get("full") for w in ws)):
             out[k] = {"words": ws, "spoken": said.get(k + "_spoken") or ""}
     if out:
         out["sound"] = (cfg or {}).get("line_sound") or "written"
@@ -3090,15 +3255,15 @@ def hand_sound(code, word):
     return (got or ""), ""
 
 
-_DIGITS = re.compile(r"^[0-9\u0660-\u0669\u06f0-\u06f9]+(?:[.,/٫٬][0-9\u0660-\u0669\u06f0-\u06f9]+)*$")
+_DIGITS = re.compile(r"^[0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]+(?:[.,/٫٬][0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]+)*$")  # a0.8.5: Devanagari's too
 
 
 def as_itself(word):
     """A word the line writes as it stands: a number in any digits (۱۹۸۰ → 1980), a word in Latin letters (pH)."""
-    w = (word or "").strip()
+    w = unicodedata.normalize("NFKC", (word or "").strip())   # a0.8.5: full-width ３ and ＪＡＬ too (Chinese, Japanese)
     if _DIGITS.match(w):
         return "".join(str(unicodedata.decimal(ch)) if unicodedata.category(ch) == "Nd" else ch for ch in w)
-    if w and all(("a" <= ch.lower() <= "z") or ch in "-'" for ch in w) and any(ch.isalpha() for ch in w):
+    if w and all(("a" <= ch.lower() <= "z") or ("0" <= ch <= "9") or ch in "-'" for ch in w) and any(ch.isalpha() for ch in w):
         return w
     return ""
 
@@ -3336,6 +3501,9 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         if info.get("alts"):
             out["alts"] = info["alts"]
             out["how"], out["said"] = info.get("how") or "", info.get("said") or ""
+        if info.get("guess") and kind == "t":
+            out["how"], out["said"] = info.get("how") or "", info.get("said") or ""
+            mark_guess(out, info["guess"] if isinstance(info["guess"], str) else out["said"], info.get("alts") or ())
         sp = info.get("spoken") or ""
         if sp and (kind == "r") == bool(languages.get_or_default(code).reading_label):
             out["s"] = _clean(sp) + tail
