@@ -1,7 +1,7 @@
 ---
 title: Levels and topics
 weight: 2
-description: Level 1 to Level 6, bands of rarity counted on the pair's own sentences; topics, a filter over the same words; and studying the levels you tick, inside a topic or not, a book's own sentences among them.
+description: Level 1 to Level 6, bands of rarity counted on the pair's own sentences; topics, a filter over the same words; and What to study, a topic and its levels chosen together, a book's own sentences among them.
 ---
 
 The words of a pair can be studied all together, by level, or by topic.
@@ -97,32 +97,58 @@ order you put it in, and a word you added yourself comes first.
 its own sentences and could rank the word a little differently; the level
 stays the one it had when you met it.
 
-Each row of **Levels** has a box to tick and says how many words the level
-has, and how many of them are new, learning and known (a word is *known*
-once it waits three weeks or more between reviews). After a
-[placement test](placement.md) it also says how many are below your start.
+Each row of **Levels** says how many words the level has, and how many of
+them are new, learning and known (a word is *known* once it waits three
+weeks or more between reviews). After a [placement test](placement.md) it
+also says how many are below your start.
 
-**Tick the levels to study**, as many as you like: levels 1 and 3, say. A
-line under the rows says what will be studied — *Studying levels 1 and 3.*
-— and **Study these** studies it: its reviews, the words of it you are
-learning, then its new words, and the line at the top of the study page
-counts only those. With no box ticked every level is studied, and the line
-says so. The words you have just [added by hand](adding-a-word.md) still
-come first, whatever you chose.
+## What to study {#what-to-study}
 
-**A level inside a topic.** Under the rows, **Topic** chooses one of the
-topics below; each level's row then counts that topic's words (*8 words in
-food*), and a level the topic has none of cannot be ticked. *Food, levels 2
-and 3* studies only the food words of those two levels. For a **book or a
-video of your shelf**, a box **Only sentences from this book** (or *video*)
-appears, unticked: unticked, its words are asked with the book's own
-sentences first wherever they have one there, and with the pair's other
-sentences otherwise; ticked, only with the book's, and a word that has none
-there is not asked — the study page says how many: *Only its own
+A level and a topic are chosen **together, in one place**. The pair's page
+says what **Study** studies, with its count — *Studying: Every topic, every
+level: 1,240 words, 12 due.* — and **Change…** beside it (also **Choose
+what to study…** under the levels, and **Study…** on each topic's row,
+which opens on that topic) opens **What to study**:
+
+- each topic is a row with how many words it has, new and due; **Every
+  topic** is the first row, a choice like the others, and **Added by me**,
+  your books and your videos are topics too;
+- the chosen row shows its levels, each with its count: **Every level**,
+  *Level 1*, *Level 2*… Press as many as you like (levels 1 and 3, say);
+  pressing **Every level** clears them. A crossing with no word cannot be
+  pressed;
+- under the rows the choice is said with its count — *food, levels 1 and 3:
+  14 words, 3 due* — and **Study this** studies it. **Find a topic**
+  narrows the rows as you type.
+
+On a computer the rows are a table, a topic a row and a level a column. On
+a phone and in the app the box is a sheet from the foot of the screen, and
+only the chosen topic shows its levels, each a finger's height.
+
+The next word is drawn only among the words in **both** the topic and the
+levels: its reviews, the words of it you are learning, then its new words,
+and the line at the top of the study page counts only those. The words you
+have just [added by hand](adding-a-word.md) still come first. The study page
+says the choice over the exercise — *Studying: food, levels 1 and 3: 14
+words, 3 due.* — with its own **Change…**.
+
+**When a choice runs out**, the study page says so — *food, level 3 has
+nothing more to study now. Study wider?* — and offers the nearest wider
+choices that hold something (the next level of the topic, the topic at
+every level, every topic at the same levels), each with its count. Nothing
+changes until you press one.
+
+For a **book or a video of your shelf**, a box **Only sentences from this
+book** (or *video*) appears, unticked: unticked, its words are asked with
+the book's own sentences first wherever they have one there, and with the
+pair's other sentences otherwise; ticked, only with the book's, and a word
+that has none there is not asked — the line says how many: *Only its own
 sentences: 10 of its 20 words have none there and are not asked here.*
 
-What you ticked and chose is remembered on this device for the pair. The
-study page says it over the exercise: *Studying: food · Levels 2 and 3.*
+**The choice is the pair's**: it is kept with the pair's settings and goes to
+your [other devices](other-devices.md) with them. A [set of your
+own](studying.md) keeps its own **Study** and its own order, and **Cram…**
+asks its own topic: neither changes the choice.
 
 ## Topics
 
@@ -142,8 +168,8 @@ door gathers topics from what is installed:
 
 A topic is offered when it has at least twenty words with sentences in the
 pair; a line under the list says how many smaller ones were left out. Each
-row has the same counts as a level, its own **Study**, and **Cram…**
-([below](#cram)).
+row has the same counts as a level, its own **Study…** (What to study, open
+on that topic), and **Cram…** ([below](#cram)).
 
 **The order.** The topics a beginner needs come first, in one order for
 every language: basic concepts, food, family, the body, the house, time,
@@ -155,14 +181,12 @@ then every other topic, those whose words are commoner first, not those
 with the most words. Last come religions, politics and war, sex and
 offensive words, drugs, death and disease, peoples and nations, and narrow
 fields such as heraldry or Wiktionary's anatomy: nothing is hidden, and each
-works as any topic does. The list of **topic** under the levels is in the
-same order.
+works as any topic does. **What to study** lists them in the same order.
 
 **The menu.** The topics are many — a large pair has more than two hundred
 — so the card is folded when the page opens, its heading saying how many:
 **Topics · 260**. A tap or **Enter** on the heading opens it, and it stays
-open on this device the next time. When a topic is chosen for **Study
-these**, the folded heading names it, with **Drop it** beside it. Opened,
+open on this device the next time. Opened,
 **Find a topic** narrows the list as you type, whatever the case or the
 accents (*cien anos* finds *Cien años de soledad*, a book's title); it says
 so when nothing matches, and **Esc** empties it. The list scrolls inside

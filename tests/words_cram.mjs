@@ -223,7 +223,7 @@ async function computer() {
   }
   assert(TOPIC, 'a topic with two words met or more');
   const row = page.locator(`[data-topics] li[data-topic="${TOPIC}"]`);
-  eq(await row.locator('.wd-btn').allTextContents(), ['Study', 'Cram…'], 'a topic\'s row: Study and Cram…');
+  eq(await row.locator('.wd-btn').allTextContents(), ['Study…', 'Cram…'], 'a topic\'s row: Study… (What to study, on this topic: a0.8.5 point 5) and Cram…');
 
   console.log('b) the sheet');
   await row.locator('[data-wd-cram-topic]').click();

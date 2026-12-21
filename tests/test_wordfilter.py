@@ -59,7 +59,10 @@ class Levels(Base):
     def test_a_topic_and_two_levels(self):
         got, _r = self.asked({"levels": "2,3", "topic": "food"})
         self.assertEqual(set(got), {w for w in FOOD if LEVEL[w] in (2, 3)})
-        self.assertEqual(_r.get("filter"), {"topic": "food", "name": "food", "levels": [2, 3]})
+        said = dict(_r.get("filter"))
+        # a0.8.5 (point 5): the crossing's count is said with it, every word of the crossing counted
+        self.assertEqual(said.pop("count")["words"], len({w for w in FOOD if LEVEL[w] in (2, 3)}))
+        self.assertEqual(said, {"topic": "food", "name": "food", "levels": [2, 3]})
 
     def test_a_topic_says_its_words_per_level(self):
         rows = {t["topic"]: t for t in wordstore.topics("es", "en")["topics"]}

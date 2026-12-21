@@ -90,10 +90,14 @@ def _own_sounds_by(c, form, pos, L, entries=None, not_pos=()):
     import lookup                                                # noqa: E402
     out = {}
     f = lookup._fold(form, L)
-    for h in lookup._hits_for(c, form):
-        if pos and (h.get("pos") or "") not in pos:
+    hits = lookup._hits_for(c, form)
+    if L.code == "ar":
+        hits = hits + lookup.heads_beyond(c, form, {h.get("entry") for h in hits})   # عمر's noun, fifth
+    for h in hits:
+        hp = _ar_nominal(h) if L.code == "ar" else (h.get("pos") or "")
+        if pos and hp not in pos:
             continue
-        if not_pos and (h.get("pos") or "") in not_pos:
+        if not_pos and hp in not_pos:
             continue
         if entries is not None and h.get("entry") not in entries:
             continue
@@ -110,6 +114,16 @@ def _own_sounds_by(c, form, pos, L, entries=None, not_pos=()):
     return out
 
 
+def _ar_nominal(h):
+    """An Arabic hit's part of speech for the table: a verb's participle or verbal noun (the dictionary files
+    متوقع, انتباه as rows of توقع, انتبه) is a noun -- bi-intibāh, mutawaqqaʿa (a0.8.5, the seven points 3)."""
+    p = h.get("pos") or ""
+    notes = [n.strip() for n in (h.get("note") or "").split(",") if n.strip()]
+    if p == "verb" and notes and all("participle" in n or "verbal noun" in n or "noun-from-verb" in n for n in notes):
+        return "noun"
+    return p
+
+
 def _compose(stem_sound, stem_written, path):
     """The stem's sound with the affixes' put back, innermost first; "" where a rule has no sound for the
     place it stands, None (an enclitic after a vowel whose sound changes there: that way does not say the word)."""
@@ -120,6 +134,8 @@ def _compose(stem_sound, stem_written, path):
             if not s.endswith(drop):
                 return None
             s = s[:-len(drop)]
+        if r.get("not_end") and s.endswith(tuple(r["not_end"])):
+            return None                                          # Arabic: a nisba's -ī takes -iyya, -iyyan
         snd = r.get("after_vowel") if _ends_in_vowel(s) else r.get("sound")
         if snd is None:
             return None
@@ -132,7 +148,12 @@ def _compose(stem_sound, stem_written, path):
         snd = r.get("before_vowel") if s[:1] in _VOWELS else r.get("sound")
         if snd is None:
             return None
-        if snd.endswith("-"):
+        if snd.endswith("-") and r.get("article"):
+            # Arabic's article written on a word the dictionary holds bare (a0.8.5, the seven points 3): al-mazīd,
+            # li-l-ʿamal; before a sun letter the article's l is that letter, as vowelled_ar says it (aš-šams)
+            if stem_written[:1] in _AR_SUN and s[:1] and s[0] not in _VOWELS and s[:1] != "-":
+                snd = snd[:-2] + s[0] + "-"
+        elif snd.endswith("-"):
             # Arabic: wa- + al-bayt is wa-l-bayt, bi- + aš-šams bi-š-šams; a stem written with a bare alif
             # begins with a vowel nobody says after a prefix (wa- + iltaḥaqa is wa-ltaḥaqa)
             if re.match(r"a[^\W\d_]{1,2}-", s):
@@ -193,6 +214,8 @@ def affix_ways(code, word, entries=None):
         nxt, sounds = [], {}
         for form, path, prefixed in frontier:
             for r in table:
+                if r.get("gap_only") and entries is not None:
+                    continue                                     # a word the dictionary holds: its own sounds say it
                 suf, pre = r.get("suffix") or "", r.get("prefix") or ""
                 if suf and form.endswith(suf) and len(form) > len(suf):
                     stem = lookup._trim(form[:-len(suf)] + (r.get("add") or ""))
@@ -1009,6 +1032,11 @@ def analyzer_choices(code, text, res):
             # the analysis the sentence chose, first among its lemma's
             first = tok.candidates[sel.analysis]
             cands = [first] + [c for c in cands if c is not first]
+        else:
+            # a0.8.5 (TODOs/PROMPT-a0.8.5-seven-line-arabic.md, 6): Farahidi chooses the lemma only; among its
+            # analyses, the person, voice and mood the sentence shows (lib/wordarabic.py rank_analyses)
+            import wordarabic                                    # noqa: E402
+            cands = wordarabic.rank_analyses(text, tok, cands)
         others = [c for c in tok.candidates if c not in cands]
         sounds = [ar_candidate_sound(c) for c in cands]
         if not sounds or not sounds[0]:

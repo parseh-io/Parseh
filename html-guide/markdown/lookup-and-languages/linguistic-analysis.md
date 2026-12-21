@@ -59,8 +59,9 @@ Each is off until you change it, and each can be set by itself. The page says in
 - **Words: the transliteration line of Arabic sentences.** Installed, the Arabic analyzer reads, as a
   [practice pack](../words/practice-pack.md) is built, the words whose sound the dictionary does not
   give, and the pack keeps what it read: the line under an Arabic sentence has fewer gaps on every
-  device. It is asked for nothing else in the pack, and only where it chose the word by the sentence
-  and every reading of it sounds the same. Build the pack again after installing it.
+  device. It also chooses, by the sentence, which word a written form is and the person of a verb
+  (since a0.8.5), and on this computer it does so for a line the pack did not keep too. Build the pack
+  again after installing it.
 
 A book being made in place by an agent can ask too: while the gloss prompts' choice is on, the book's
 instructions tell the agent about a helper that reads a sentence and writes nothing.

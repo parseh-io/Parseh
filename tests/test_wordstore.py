@@ -694,5 +694,51 @@ class OtherLanguages(Base):
         self.assertEqual(wordstore.add_confirm("tr", "en", "İstanbul", "Istanbul", now=T0)["key"], "istanbul")
 
 
+class PosSplit(Base):
+    """A WORD STUDIED WHOLE, THEN SPLIT BY PART OF SPEECH (a0.8.5, the seven points B; the owner's rule of
+    2026-12-21): the part that keeps the word's first meaning keeps its schedule and its history, the other starts as
+    new. A split of one part of speech (banca: bank and bench, both nouns) still gives each part the word's state."""
+
+    def split_by_pos(self, pos_bench="verb"):
+        def edit(c):
+            c.execute("UPDATE trans SET split = 1 WHERE key = 'banca'")
+            c.execute("CREATE TABLE IF NOT EXISTS meaning (key TEXT NOT NULL, trans TEXT NOT NULL, entry INTEGER NOT "
+                      "NULL DEFAULT -1, line INTEGER NOT NULL DEFAULT -1, via TEXT NOT NULL DEFAULT '', unit TEXT NOT "
+                      "NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '')")
+            c.execute("CREATE TABLE IF NOT EXISTS dentry (key TEXT NOT NULL, entry INTEGER NOT NULL, nth INTEGER NOT "
+                      "NULL, head TEXT NOT NULL, sound TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '', parts "
+                      "TEXT NOT NULL DEFAULT '', lines TEXT NOT NULL DEFAULT '[]', said TEXT NOT NULL DEFAULT '', "
+                      "words TEXT NOT NULL DEFAULT '[]')")
+            c.execute("DELETE FROM meaning WHERE key = 'banca'")
+            c.execute("DELETE FROM dentry WHERE key = 'banca'")
+            c.executemany("INSERT INTO meaning (key, trans, entry) VALUES ('banca', ?, ?)", [("bank", 901), ("bench", 902)])
+            c.executemany("INSERT INTO dentry (key, entry, nth, head, pos) VALUES ('banca', ?, ?, 'banca', ?)",
+                          [(901, 0, "noun"), (902, 1, pos_bench)])
+        self.rebuild(edit)
+
+    def studied_whole(self):
+        self.rebuild(lambda c: c.execute("UPDATE trans SET split = 0 WHERE key = 'banca'"))
+        wordstore.answer(*self.pair, "banca", {"form": 1, "result": "right", "trans": "bank"}, T0)
+        wordstore.answer(*self.pair, "banca", {"form": 1, "result": "right", "trans": "bank"}, T0 + timedelta(days=1))
+        self.assertEqual(self.files(), ["banca.json"])
+        return self.sched("banca")
+
+    def test_the_part_with_the_first_meaning_keeps_the_schedule(self):
+        whole = self.studied_whole()
+        self.split_by_pos()
+        wordstore.next(*self.pair, {"new_per_day": 0}, T0 + timedelta(days=60))
+        bank, bench = self.sched("banca|bank"), self.sched("banca|bench")
+        self.assertEqual(bank["state"], whole["state"])
+        self.assertEqual(len(bank["history"]), len(whole["history"]))
+        self.assertEqual(bench["state"], srs.new_state())
+        self.assertEqual(bench["history"], [])
+
+    def test_one_part_of_speech_still_inherits(self):
+        whole = self.studied_whole()
+        self.split_by_pos("noun")
+        wordstore.next(*self.pair, {"new_per_day": 0}, T0 + timedelta(days=60))
+        self.assertEqual(self.sched("banca|bench")["state"], whole["state"])
+
+
 if __name__ == "__main__":
     unittest.main()

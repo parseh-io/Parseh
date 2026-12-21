@@ -209,6 +209,10 @@ RULE_TRANSLIT_CHOICE = True
 # ... (C, D): the spoken layer -- how a word is said where that differs from the written line (wordsound fa_spoken,
 # ja_spoken, zh_tones; Arabic's pausal form against the full one)
 RULE_TRANSLIT_SPOKEN = True
+# a0.8.5, the seven points for Arabic (TODOs/PROMPT-a0.8.5-seven-line-arabic.md): Arabic's line by its own rules
+# (lib/wordarabic.py): particles, the page's marks, names, the article and the endings, the tā' marbūṭa and the elided
+# article, every person's sound of a verb chosen by the sentence, a variety read by its own dictionary first
+RULE_TRANSLIT_ARABIC = True
 # a0.8.5, the seven points 1 and 2 (TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md, A; the owner, 2026-12-21: "implement the
 # 7 recommendations"):
 # A1 a sound counts only where it is the word's own: never the sound of the word the spoken pass read it as (توی
@@ -979,6 +983,33 @@ def unit_map(pack, key):
         return {}
 
 
+def unit_pos(pack, unit):
+    """THE PART OF SPEECH A CARD SAYS (a0.8.5, the seven points B): "noun", "verb" ... -- the dictionary's label of a
+    unit's meanings, said only where the word's units are of different parts of speech (pesce|fish and pescare's
+    unit, a noun and a verb): a word of one part of speech says nothing.  From the pack's `meaning` rows and their
+    entries (`dentry.pos`); a bridged pair's meanings have no entry, so its cards say nothing.  "" otherwise."""
+    if pack is None or not unit:
+        return ""
+    key, _, trans = unit.partition("|")
+    try:
+        split = {t for (t,) in pack.execute("SELECT trans FROM trans WHERE key = ? AND split = 1", (key,))}
+        pos_of = {e: (p or "").lower() for e, p in pack.execute("SELECT entry, pos FROM dentry WHERE key = ?", (key,))}
+        rows = list(pack.execute("SELECT trans, entry, unit FROM meaning WHERE key = ?", (key,)))
+    except sqlite3.OperationalError:
+        return ""
+    by = {}
+    for t, e, u in rows:
+        lead = u or (t if t in split else "")
+        p = pos_of.get(e, "") if e is not None and e >= 0 else ""
+        if p:
+            by.setdefault(lead, set()).add(p)
+    mine = by.get(trans, set())                                  # the unit `word|trans`, or the whole word's ("")
+    kinds = {next(iter(v)) for v in by.values() if len(v) == 1}
+    if len(mine) != 1 or len(kinds) < 2:
+        return ""
+    return next(iter(mine))
+
+
 def members_of(units, trans):
     """The translations a unit named by `trans` reviews: itself and those whose unit it leads."""
     return {trans} | {t for t, u in (units or {}).items() if u == trans}
@@ -1389,14 +1420,35 @@ def source_allowed(source, lowest):
     return source <= lowest or (RULE_PICK_DRAWN and source == 3)
 
 
+def shown_refs(h):
+    """The sentences one answer showed (a0.8.5, point 7): those drawn first on its card ("Another sentence", the
+    history row's `also`), then the one answered."""
+    if not isinstance(h, dict):
+        return []
+    also = h.get("also") if isinstance(h.get("also"), list) else []
+    return [r for r in also if isinstance(r, str)] + [h.get("ref")]
+
+
+def _ago(history):
+    """{ref: how many answers ago it was last shown}, over the last RECENT answers; every sentence a card drew
+    counts as shown (`also`)."""
+    ago = {}
+    for i, h in enumerate(reversed([h for h in (history or []) if isinstance(h, dict)][-RECENT:])):
+        for r in shown_refs(h):
+            ago.setdefault(r, i)
+    return ago
+
+
 def sentence_order(cands, history, known):
-    """The word's candidates in the order of the list (B1), first the likeliest."""
-    recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
-    shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+    """The word's candidates in the order of the list (B1), first the likeliest.  A CLASS OF SENTENCES IS WEIGHTED
+    HERE: the key's third place (SOURCE_PLACE) puts a source before another; every sentence then gets its weight
+    from its place in this order (_pick_sentence: PICK_FALL ** place)."""
+    ago = _ago(history)
+    shown = {r for h in (history or []) for r in shown_refs(h)}
 
     def key(s):
         ref = s["ref"]
-        age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+        age = (RECENT - ago[ref]) if ref in ago else 0
         return (1 if age else 0, age, SOURCE_PLACE.get(s["source"], s["source"]), _group(s), 1 if ref in shown else 0,
                 -round(_known_share(s, known), 2), 0 if s["words"] >= 6 else 1, ref or "")
     return sorted(cands, key=key)
@@ -1413,12 +1465,12 @@ def _pick_sentence(cands, history, known, rng):
     if not cands:
         return None
     if not RULE_PICK_DRAWN:
-        recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
-        shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+        ago = _ago(history)
+        shown = {r for h in (history or []) for r in shown_refs(h)}
 
         def score(s):
             ref = s["ref"]
-            age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+            age = (RECENT - ago[ref]) if ref in ago else 0
             return (s["source"], _group(s), age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
                     0 if s["words"] >= 6 else 1, rng.random())
         return min(cands, key=score)
@@ -1427,9 +1479,10 @@ def _pick_sentence(cands, history, known, rng):
         return order[0]
     # NEVER TWICE RUNNING (the brief's "Done means"): the sentence of the last answer is left out of the draw where
     # the word has another; the others shown lately stay at the end of the list, drawn seldom
-    last = next((h.get("ref") for h in reversed(history or []) if isinstance(h, dict)), None)
-    if last and any(s["ref"] != last for s in order):
-        order = [s for s in order if s["ref"] != last]
+    # every sentence that answer's card drew (`also`, a0.8.5 point 7) is "the last answer's"
+    last = set(shown_refs(next((h for h in reversed(history or []) if isinstance(h, dict)), None))) - {None}
+    if last and any(s["ref"] not in last for s in order):
+        order = [s for s in order if s["ref"] not in last]
     weights = [PICK_FALL ** i for i in range(len(order))]
     x = rng.random() * sum(weights)
     for s, wt in zip(order, weights):
@@ -2143,7 +2196,7 @@ def hi_line_word(text, i, w, sound, info):
     return sound, info
 
 
-def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None):
+def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None, english=None, other=None):
     """The words of a target sentence with their reading and transliteration:
     [(start, end, reading, translit)] over `text`, in order, or [] where nothing here
     can say (no dictionary, no analyzer).  Tests replace this.
@@ -2162,9 +2215,18 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
     a0.8.5: each word may carry a fifth item, what the line's popover says of it (`word_choice`: how its sound was
     chosen, the other sounds of its form, its spoken sound); `choice` ({start: the pack's stored choice}, pack_choice),
     `studied` ((start, end, {entry}) of the word the card studies) and `parse` ({start: (part of speech, lemma)}, the
-    analyzer's where the line is made) choose among a word's sounds."""
+    analyzer's where the line is made) choose among a word's sounds.  `english`, the sentence's English where the line
+    knows it, is a cue for an Arabic verb's person and a name (lib/wordarabic.py, Arabic's own rules); `other`, the
+    sentence's translations in Latin letters (wordnames.other_side), read for a name the line leaves a gap (Arabic and
+    Persian: lib/wordnames.py, last in the order)."""
     L = languages.get_or_default(code)
     out = []
+    if L.code == "ar" and RULE_TRANSLIT_CHOICE and RULE_TRANSLIT_ARABIC:
+        try:
+            import wordarabic                                    # noqa: E402
+            return wordarabic.sentence_tokens(code, text, readings, choice, studied, parse, english, other)
+        except Exception:                                        # a reading is a help, never a fault
+            return []
     try:
         if L.words:
             import words as wordcut                              # noqa: E402
@@ -2207,6 +2269,8 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                 sound, info = word_choice(code, text, i, w, readings, choice, studied, parse)
                 if L.code == "hi":
                     sound, info = hi_line_word(text, i, w, sound, info)
+                if not sound and L.code == "fa":
+                    sound, info = name_sound(code, word, other)  # last: a name (wordnames)
                 out.append((i, at, "", sound, info) if info else (i, at, "", sound))
             else:
                 sound = own_sound(w, h, code)
@@ -2222,6 +2286,31 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
     except Exception:                                            # a reading is a help, never a fault
         return []
     return out
+
+
+def name_sound(code, word, other=None):
+    """(sound, popover facts) of a Persian word nothing else reads, LAST in the order: the hand list of names
+    (`line.names` in fa.lookup.json), then wordnames.source_sound (the one place for another source of sounds), then
+    the name the other side writes (wordnames.name_guess, a guess); ("", None) otherwise."""
+    import wordnames                                             # noqa: E402
+    if not wordnames.RULE_NAMES_FA:
+        return "", None
+    try:
+        import lookup                                            # noqa: E402
+        names = (lookup.rules(code).get("line") or {}).get("names") or {}
+    except Exception:
+        names = {}
+    snd = wordnames.listed(code, word, names)
+    if snd:
+        return snd, {"how": "name", "said": "a name", "alts": [], "pos": "name"}
+    snd, info = wordnames.source_sound(code, word)
+    if snd:
+        return snd, info
+    snd = wordnames.name_guess(code, word, other)
+    if snd:
+        return snd, {"how": "name", "said": wordnames.GUESS_NAME, "alts": [], "pos": "name",
+                     "guess": wordnames.GUESS_NAME}
+    return "", None
 
 
 def _entry_facts(code, eid):
@@ -2304,13 +2393,16 @@ def _said_how(got):
     import wordsound                                             # noqa: E402
     how = got.get("how") or ""
     said = wordsound.HOW_SAID.get(how, "")
+    if not said and how:
+        import wordarabic                                        # noqa: E402
+        said = wordarabic.HOW_SAID.get(how, "")
     pos = wordsound.pos_said(got.get("pos"))
     if how in (wordsound.HOW_SENTENCE, wordsound.HOW_ANALYZER) and pos:
         said += ": " + pos
     return said
 
 
-def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None):
+def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None, english=None):
     """(the sound the line shows for one word, what its popover says) -- a0.8.5, the brief's A.
 
     The candidates are every sound OF THIS VERY FORM: the dictionary's own for each entry it reached the word under
@@ -2352,10 +2444,34 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                               "headword": h.get("headword") or "", "own": False, "stale": entry_stale(code, e),
                               "lines": entry_lines(code, e)[1], "rank": headword_rank(code, h.get("headword"))})
     stored = (choice or {}).get(at) or {}
+    ar = None
+    if L.code == "ar" and RULE_TRANSLIT_ARABIC:
+        import wordarabic                                        # noqa: E402
+        ar = wordarabic.decide(code, text, i, w, cands, english)
+        cands = ar["cands"]
+        if ar["sure"]:
+            stored = {"sound": ar["sure"][0], "how": ar["sure"][1], "pos": ar["sure"][2]}
+        elif stored.get("sound") and wordarabic.RULE_AR_ANALYZER_SNAP and cands:
+            # the analyzer chooses the word; the dictionary says it, and the sentence's cues its person and mood.
+            # Its full form is matched first (aḥḍara: its line's aḥḍur is a jussive the sentence does not ask for)
+            by = {c["sound"]: c for c in cands}
+            near = by.get(stored.get("full") or "") or by.get(stored["sound"]) \
+                or wordarabic.nearest(stored.get("full") or stored["sound"], cands) \
+                or wordarabic.nearest(stored["sound"], cands)
+            if near:
+                cue = ar["cue"] and next((c for c in cands if c["sound"] == ar["cue"][0]), None)
+                mood = (near.get("feats") or {}).get("mood") or ""
+                if cue and (cue.get("entry") == near.get("entry") or (
+                        mood and "ind" not in mood and mood != (cue.get("feats") or {}).get("mood"))):
+                    near = cue                   # a jussive or subjunctive nothing in the sentence asks for (aḥḍur)
+                stored = dict(stored, sound=near["sound"], pos=near.get("pos") or stored.get("pos") or "")
+        elif not stored.get("sound") and ar["cue"]:
+            stored = {"sound": ar["cue"][0], "how": ar["cue"][1], "pos": ar["cue"][2], "_cue": True}
     analyzer_said = ""
     if RULE_TRANSLIT_PACK_READINGS and readings and readings.get(at):
         analyzer_said = readings[at]                             # the analyzer's reading of a word left unread
-    elif stored.get("sound") and stored["sound"] not in {c["sound"] for c in cands}:
+    elif stored.get("sound") and stored["sound"] not in {c["sound"] for c in cands} and not (ar and (
+            ar["sure"] or stored.get("_cue"))):
         analyzer_said = stored["sound"]                          # the analyzer's own (Arabic: Farahidi's vowels)
     st = None
     if studied and i < studied[1] and i + len(word) > studied[0]:
@@ -2381,6 +2497,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     sound = got["sound"]
     info = {"how": got["how"], "said": _said_how(got), "alts": got["alts"], "pos": got.get("pos") or "", "at": at,
             "len": len(bare or word)}
+    if ar and got["how"] not in (wordsound.HOW_STUDIED, wordsound.HOW_ANALYZER) and (
+            (ar["guess"] and (stored.get("_cue") or got["how"] in (wordsound.HOW_FIRST, wordsound.HOW_MOST)))
+            ) and got["alts"]:
+        mark_guess(info, __import__("wordarabic").GUESS_FORM)   # a verb form chosen with nothing deciding
     if stored.get("rule"):
         info["rule_pos"] = stored.get("pos") or ""                # the line's own rule chose (تو "in")
     if RULE_TRANSLIT_SPOKEN:
@@ -2390,7 +2510,7 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
             # the line says the word at a pause; the full form, with its case ending, is the written one
             info["spoken"], info["full"] = sound, stored["full"]
     if not info["alts"] and not info.get("spoken") and not info.get("full") and not info["how"] \
-            and not info.get("rule_pos"):
+            and not info.get("rule_pos") and not info.get("guess"):
         info = None
     return sound, info
 
@@ -2505,15 +2625,15 @@ def unread_sound(code, text, i, w, readings=None, table=None):
     return ""
 
 
-def unread_words(code, text):
+def unread_words(code, text, other=None):
     """[(start, end)] of the words of a target sentence the transliteration line leaves a gap ("…"): what the pack's
     builder asks the analyzer about (lib/wordpack.py `readings`), and what the pair's page counts.  a0.8.5 (the seven
     points, A1): the line's OWN gaps (_sentence_reading, its words' places), so the count and the card agree -- it
     took only the first dictionary hit before, and the line every sound of the form."""
-    return line_gaps(code, text)[0]
+    return line_gaps(code, text, other)[0]
 
 
-def line_gaps(code, text):
+def line_gaps(code, text, other=None):
     """([(start, end)] of the words the line leaves a gap, the number of words of the line): unread_words's, and the
     words it counts among (A7: the pair page's share of words), from the same function as the line."""
     L = languages.get_or_default(code)
@@ -2523,7 +2643,7 @@ def line_gaps(code, text):
     if not lookup.available(L.code):
         return [], 0
     try:
-        _said, spots = _sentence_reading(code, text)
+        _said, spots = _sentence_reading(code, text, other=other)
     except Exception:
         return [], 0
     out = []
@@ -2539,9 +2659,9 @@ def line_gaps(code, text):
     return out, len(spots)
 
 
-def line_counts(code, text):
+def line_counts(code, text, other=None):
     """(words of the line, words it leaves a gap) of a target sentence (line_gaps)."""
-    gaps, n = line_gaps(code, text)
+    gaps, n = line_gaps(code, text, other)
     return n, len(gaps)
 
 
@@ -3171,14 +3291,18 @@ GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"
 GUESS_EZAFE_GLIDE = "read as the ezafe's glide; it may be the indefinite -i"
 
 
-def mark_guess(word, why, alts=()):
+def mark_guess(word, why, alts=(), end=""):
     """THE GUESS MARK (a0.8.5), for any language's line: a word of `translit_words` whose sound nothing decided
     carries `"guess": why`, a short reason in English ("the ezafe is the parse's, not written in the sentence"; a
     name read through the alignment; a word read by its letters), and the sheet's other readings in `alts`
     ([{"sound", "pos", "meaning"}], those it had kept first). The page draws every guessed word one way, lighter,
-    and says the reason. A word with no guess has no key. Returns `word`."""
+    and says the reason. `end`: where only the end of the sound is the guess (Persian's ezafe: kār and -e), that end,
+    as `"guess_end"`; the page draws it lighter and the word as usual. A word with no guess has no key. Returns
+    `word`."""
     if why:
         word["guess"] = str(why)
+        if end:
+            word["guess_end"] = end
         had = list(word.get("alts") or ())
         word["alts"] = had + [a for a in alts if a.get("sound") not in {x.get("sound") for x in had}]
         if not word.get("said"):
@@ -3217,12 +3341,14 @@ def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=
     return got, "", []
 
 
-def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None):
+def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
+                     english=None, other=None):
     """sentence_reading's line (below, `_sentence_reading`), without the places of its words."""
-    return _sentence_reading(code, text, blank, readings, ezafe, choice, studied, parse)[0]
+    return _sentence_reading(code, text, blank, readings, ezafe, choice, studied, parse, english, other)[0]
 
 
-def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None):
+def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
+                      english=None, other=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
     them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
@@ -3251,7 +3377,8 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
 
     def lone_kasra(piece):
         return bool(apart) and piece.strip() == "\u0650"
-    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse)) if v}
+    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse), ("english", english),
+                                           ("other", other)) if v}
     toks = None
     if extra:
         try:
@@ -3294,6 +3421,10 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
             out["s"] = _clean(sp) + tail
             if info.get("full"):
                 out["full"] = info["full"]
+        if info.get("guess") and kind == "t":                    # the page draws it lighter (an Arabic verb's form, a name)
+            if not out.get("said"):
+                out["how"], out["said"] = info.get("how") or "", info.get("said") or ""
+            mark_guess(out, info["guess"] if isinstance(info["guess"], str) else "a guess", info.get("alts") or ())
         return out
 
     def said_with(core, tr, at, info):
@@ -3309,7 +3440,8 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         tr, guess, others = ezafe_said(code, core, tr, end in ez, end in apart, end in facts["sure"],
                                        end in facts["next"])
         if guess and RULE_TRANSLIT_EZAFE_RULES:
-            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others))
+            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others),
+                       end=tr[len(before):] if before and tr.startswith(before) and tr != before else "")
             if (info or {}).get("alts"):
                 more.pop("how", None)
                 more.pop("said", None)                           # the choice's own words stay (said_as)
@@ -3440,7 +3572,7 @@ def _line_words(items, lean):
                 out[-1]["s"] += t
             continue
         w = {"t": t}
-        for k in ("s", "alts", "how", "said", "full", "guess", "pos"):
+        for k in ("s", "alts", "how", "said", "full", "guess", "guess_end", "pos"):
             if it.get(k):
                 w[k] = it[k]
         if it.get("s_end") and w.get("s"):
@@ -3626,7 +3758,7 @@ def shelf_off_prefixes(cfg):
     return tuple("chunk:%s:" % t.partition(":")[2] for t in (cfg.get("shelf_off") or ()) if ":" in t)
 
 
-def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
+def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sentence=False, prefer_form=None):
     """One exercise for `unit`.
 
     pack       an open practice pack (sqlite3 connection, lib/wordpack.py)
@@ -3640,7 +3772,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                words are known are preferred
     seed       any string: the same seed draws the same exercise
     direction  "production" | "comprehension"; None takes cfg["direction"]
-    avoid      sentence references never to use (the blocked list)
+    avoid      sentence references never to use (the blocked list; for "Another sentence", those shown on the card)
+    need_sentence  "Another sentence" (a0.8.5, point 7): None rather than the word alone or a match
+    prefer_form    the kind of the card asked again on another sentence: kept where that sentence allows it
 
     Returns the dict docs/words.md "Generating" names, plus "footnotes", "unit",
     "judge_lang" (the language `accept` is in) and "word" (headword, level, rank).
@@ -3755,6 +3889,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                       "ref": "own:" + hashlib.sha1(own.encode("utf-8")).hexdigest()[:12],
                       "origin": "{}", "others": "[]"}]
     s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng)
+    if need_sentence and s is None:
+        return None
     here = cfg.get("pictured")
     here = None if here is None else set(here)
     # THE WORD ALONE IS RANK 6 (the specification, "Sources and trust": "The dictionary's gloss,
@@ -3825,6 +3961,13 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS:
             choices.append(3)
         form = rng.choice(choices)
+    if prefer_form in (5, 8) and s is not None and not recall and form in (5, 8) and form != prefer_form:
+        # ANOTHER SENTENCE, THE SAME KIND (a0.8.5, point 7): the meaning chosen stays the meaning chosen, the picture
+        # stays the picture, where this sentence allows it; else the kind the generator gives (the page says which)
+        if prefer_form == 5 and _meaning_here(s, trans, added, fb, strict) is not None:
+            form = 5
+        elif prefer_form == 8 and pic and one_pic:
+            form = 8
     if form == 5 and not meanings and _meaning_here(s, trans, added, fb, strict) is None:
         form = 1
     # the picture choice's two ways round, drawn here rather than in its branch below (where it was drawn, with the
@@ -3848,14 +3991,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None],
                                sched.get("history"), set(known or ()), rng)
         if form in (6, 7, 8) and s is not None:
-            if shelf and shelf.get("only"):
-                return None            # only the book's sentences were asked for: never the word alone instead
+            if (shelf and shelf.get("only")) or need_sentence:
+                return None            # only the book's sentences were asked for (or another sentence): never the word alone instead
             s, meanings = None, (word_alone_meanings(word, trans, meanings, u, added) if alone else typed_meaning)
     # A MATCH (a0.8.1, workstream 11), now and then, for a word met already: drawn with a generator of its own, so
     # every other draw is the one it was (tests/test_wordgen.py), and only where the store says which words were met;
     # never for a word kept on form 1 (its own choice: always the bank, words_door's "kept on the bank")
-    if not recall and cfg.get("met") is not None and pack is not None and st != "new" and not form1 and not \
-            (shelf and shelf.get("only")):
+    if not recall and not need_sentence and cfg.get("met") is not None and pack is not None and st != "new" \
+            and not form1 and not (shelf and shelf.get("only")):
         m = _match(pack, word, cfg, direction, off, here, code, gloss,
                    random.Random("%s|%s|match" % (seed, u["key"])), added, unit=u["trans"] or "")
         if m is not None:
@@ -3876,7 +4019,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
           "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
           "origin": origin_of(s, added, own), "help": [],
           # WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN (a0.8.3): `picture`, a pictogram held back (fixes.md 4)
-          "after": {"picture": None}}
+          "after": {"picture": None},
+          # ANOTHER SENTENCE (a0.8.5, point 7): how many other sentences of the unit this card could still draw
+          "sentences_left": sum(1 for x in cands if s is not None and x["ref"] != s["ref"])}
     picture_used = None
     kind = L.name
     footref = "[^o]"
@@ -3930,8 +4075,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             # a0.8.5 (the transliteration brief, A): the word studied is read through the entry the card studies; the
             # analyzer's choices are the pack's, else this computer's analyzer's where it has one
             chosen = pack_choice(pack, src)
+            if chosen is None and L.code == "ar" and RULE_TRANSLIT_ARABIC:
+                chosen = __import__("wordarabic").line_choice(code, src)   # this computer's Farahidi, where it is
             line = {"studied": (s["at"], s["at"] + s["len"], studied_entries(pack, word["key"], u["trans"])),
                     "choice": chosen, "parse": None if chosen else line_parse(code, src)}
+            if L.code == "ar" and RULE_TRANSLIT_ARABIC and s.get("dst") and languages.get_or_default(gloss).code == "en":
+                line["english"] = s["dst"]                       # the sentence's own translation: a verb's person
+            if L.code in ("ar", "fa"):
+                line["other"] = __import__("wordnames").other_side(s.get("dst"), s.get("origin"))   # a name
             said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src),
                                     pack_ezafe(pack, src), **line)
             if form in (1, 2) and said["translit"]:
@@ -3942,6 +4093,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                     ex["after"]["translit"] = whole
                     ex["after"]["line"] = line_view(whole_said, cfg)
             ex["line"] = line_view(said, cfg)
+            if ex["line"] and L.code == "ar" and chosen is None:
+                # DRAWN WITHOUT THE ANALYZER (a0.8.5, the Arabic line's page part): neither the pack nor this computer
+                # chose among the words' readings, so the page says once how such a line reads (words.js lineNote)
+                ex["line"]["bare"] = True
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
         # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined

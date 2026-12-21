@@ -16,8 +16,9 @@ word comes back.
    even when the day's reviews are used up
    ([Study again](your-words.md#study-again)).
 3. **The reviews due today**, and the words you are still learning.
-4. **New words**, from the level or the topic you chose, or from the
-   commonest words you have not met.
+4. **New words**, from what you chose to study — a topic and its levels
+   together ([What to study](levels-and-topics.md#what-to-study)) — or from
+   the commonest words you have not met.
 
 Each day has a limit: 20 new words and 200 reviews, unless you change them
 in the [settings](settings.md). The door's limits are its own; a deck's
@@ -25,7 +26,8 @@ study does not use them up. The line at the top says what is left: reviews,
 learning, added by you, new.
 
 When nothing is left, the page says **Nothing more to study now**, and when
-the next word is due.
+the next word is due; when what you chose to study has run out, it offers
+the nearest wider choices ([What to study](levels-and-topics.md#what-to-study)).
 
 ## Sets of your own {#sets}
 
@@ -40,8 +42,9 @@ words, lists them; **New set…** makes one.
   first in your next session: the sheet says "It comes when you study
   Colours". In your other sessions it is an ordinary word.
 - **Studying a set.** **Study** beside the set, or the set on the Topics
-  card and in **Study these**. Its new words come in the order you put them
-  in; the day's limits hold. The set's name opens its words in Your words.
+  card. Its new words come in the order you put them in; the day's limits
+  hold. A set is not among the topics of **What to study**: studying it
+  does not change what **Study** studies. The set's name opens its words in Your words.
   **Cram…** beside it goes over its words without changing when any comes
   back ([Cram](levels-and-topics.md#cram)).
 - **Taking out, renaming, deleting.** **Remove** beside the set on the word's
@@ -233,14 +236,32 @@ for the pair, on every device it syncs with.
 ![The line under «با این کار احساس می‌کنم کنارت هستم.»: kenārat's sheet says it is said kenāret in Tehran, chosen by what most of the dictionary says, and also read konārat, the jujube tree](shots/words-translit-sheet.png){width=70 align=center}
 
  Arabic is said as at a
-pause, without case endings. Persian says the ezafe (*ketāb-e xub*,
+pause, without case endings. Arabic is written without its short vowels, so
+the line reads it by the sentence: a small word by its own sound (*lam*,
+never *lamma*; *min* "from", *man* "who" only where it asks), the vowel marks
+the sentence does write, the names of the sentences (*tūm*, *mārī*), the
+article and its sun letters (*aš-šams*, *fī l-bayt*), *-at* where a word is
+joined to the next (*madīnat al-qāhira*), and a verb's person, mood and voice
+by what comes before it (*lam yakun*, *an takūna*, *ana aktubu*) or by the
+English. Where nothing in the sentence decides, it may be the wrong person:
+the sheet lists the others. With the Arabic analyzer of
+[Linguistic analysis](../lookup-and-languages/linguistic-analysis.md)
+installed, the analyzer chooses the word, and in a dialect the dialect's own
+dictionary is read first. In Persian and Arabic, a name the dictionary does
+not know is read from its letters when the sentence's translation, in any
+language written in Latin letters, writes it (*tām* for «Tom»): a guess,
+its vowels taken from that spelling. Under an Arabic line drawn without the word
+analyzer, the page says once a visit that Arabic is written without its short
+vowels, so a verb may be in another person. Persian says the ezafe (*ketāb-e xub*,
 *xāne-ye man*) where the sentence writes it, with a kasra or ۀ, and after a
 preposition such as *بین* or *پشت* before a word (*beyn-e mā*, *pošt-e sar*),
 never before a verb. Where the Persian analyzer of
 [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) found an
 ezafe when the pack was assembled, the line says it as a guess: its sheet says
 *the ezafe is the parse's, not written in the sentence* and gives the reading
-without it. An ending is said
+without it. In every language, a sound the line guesses is drawn in italic —
+only the ezafe's *-e* where only the ezafe is guessed (*kār-e*) — and its
+sheet says **A guess:** and why. An ending is said
 with its word (*xāne-i*, *ketāb-hā*), and *تو* before a place is *tu*, "in",
 not *to*, "you". Numbers and words in Latin letters are written as they are.
 A word whose sound nothing gives keeps a gap, **…**, at its place: hover or long-press
@@ -263,6 +284,39 @@ translation** is beside **Copy the sentence** once you have answered. A sentence
 translation shows none: its meaning stays the dictionary's, and a
 machine's reading, if you ask for one, stays marked as a machine's, with a
 line that says it is often wrong.
+
+### Another sentence {#another-sentence}
+
+When the card shows a sentence and keeps its translation for after the
+answer — **Choose the meaning**, with or without its picture — **Another
+sentence** is beside **Copy the sentence**, saying how many more the word
+has: *Another sentence · 3 more*. It shows the same word in another of its
+sentences, drawn as the door always draws one (your own books and videos
+first, at random, never a sentence already shown on this card), and asks
+it again in the same kind of exercise; where that sentence does not allow
+it, the page says in which kind it asks it instead. On a computer the key
+**A** does the same. When the word has no other sentence the button says
+**No other sentence** and cannot be pressed. There is no limit: you can go
+through every sentence the word has.
+
+The sentences shown before stay above the card, in the language you learn
+only — their words open on a tap, their transliteration line follows the
+switch — and none with its translation, so the card is still a question.
+On a computer they are stacked; on a phone and in the app they come one at
+a time, with *2 of 3* and **‹ ›** to step through them. You answer once, on
+the sentence in front.
+
+After the answer every sentence shown is there, each with its translation,
+its **ⓘ Where it came from**, **Copy the sentence**, **Copy the
+translation**, a machine's reading where the card offers one, and the word
+marked; on a phone and in the app the list scrolls inside its own box. The
+verdict and the dictionary's entries are said once. **Bad sentence** in the
+card's own **ⓘ** marks the sentence in front; an earlier sentence has its
+own **Bad sentence** in its own **ⓘ** after the answer.
+
+The word gets one answer, as for any card, and every sentence shown counts
+as shown: the next time the word comes, those sentences come last. In a
+[cram](levels-and-topics.md#cram) nothing is kept, as for every cram answer.
 
 ### After the answer: what a book's reader offers {#after-the-answer}
 

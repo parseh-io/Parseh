@@ -50,5 +50,34 @@ class Apart(unittest.TestCase):
         self.assertEqual(got["running"], "run")
 
 
+class CardSays(unittest.TestCase):
+    """C: the card and the word's page say the part of speech where a word is studied as two (wordgen.unit_pos)."""
+
+    def pack(self, rows):
+        import sqlite3
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE trans (key TEXT, trans TEXT, shown TEXT, n INTEGER, dict_sense INTEGER, split INTEGER)")
+        c.execute("CREATE TABLE meaning (key TEXT, trans TEXT, entry INTEGER, line INTEGER, via TEXT, unit TEXT, kind TEXT)")
+        c.execute("CREATE TABLE dentry (key TEXT, entry INTEGER, nth INTEGER, head TEXT, sound TEXT, pos TEXT, parts TEXT,"
+                  " lines TEXT, said TEXT, words TEXT)")
+        for key, trans, entry, pos, split in rows:
+            c.execute("INSERT INTO trans VALUES (?,?,?,1,-1,?)", (key, trans, trans, split))
+            c.execute("INSERT INTO meaning VALUES (?,?,?,-1,'','','')", (key, trans, entry))
+            c.execute("INSERT INTO dentry VALUES (?,?,0,?,'',?,'','[]','','[]')", (key, entry, key, pos))
+        return c
+
+    def test_a_noun_and_a_verb_say_which(self):
+        import wordgen
+        c = self.pack([("fish", "pesce", 1, "noun", 1), ("fish", "pescare", 2, "verb", 1)])
+        self.assertEqual(wordgen.unit_pos(c, "fish|pesce"), "noun")
+        self.assertEqual(wordgen.unit_pos(c, "fish|pescare"), "verb")
+
+    def test_one_part_of_speech_says_nothing(self):
+        import wordgen
+        c = self.pack([("banca", "bank", 1, "noun", 1), ("banca", "bench", 2, "noun", 1)])
+        self.assertEqual(wordgen.unit_pos(c, "banca|bank"), "")
+        self.assertEqual(wordgen.unit_pos(None, "banca|bank"), "")
+
+
 if __name__ == "__main__":
     unittest.main()

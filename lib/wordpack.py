@@ -8221,6 +8221,13 @@ class _Builder:
         o = self.out
         t0 = time.time()
         srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        # a name the other side writes is read (wordnames, a0.8.5): the count is the card's, which reads it there
+        sides = {}
+        if self.L.code in ("ar", "fa"):
+            import wordnames                                     # noqa: E402
+            for src, dst, origin in o.execute("SELECT src, dst, origin FROM sent ORDER BY id"):
+                if src not in sides:
+                    sides[src] = wordnames.other_side(dst, origin)
         self.say("  the transliteration line's unread words, %d sentences%s" % (
             len(srcs), ", read by the analyzer" if ask else ""))
         rows = []
@@ -8228,7 +8235,7 @@ class _Builder:
         for n, src in enumerate(srcs):
             if n % 500 == 0:
                 self.download.check(self.cancel)
-            unread, nw = wordgen.line_gaps(code, src)
+            unread, nw = wordgen.line_gaps(code, src, sides.get(src))
             words_n += nw
             if not unread:
                 continue
