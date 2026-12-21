@@ -291,6 +291,11 @@ class Mend(Dict):
 
     def test_letters(self):
         self.assertEqual(wordgen.mend_text("fa", "كار خوب ي"), "کار خوب ی")
+
+    def test_what_the_reader_refused_is_left_apart(self):
+        # the joins sample's refusals: a lone mark or a tatweel, a split onto و, the vocative ای after no ه
+        for text in ("\u064b در", "\u0640\u0640 خونه", "خو و", "با ای", "کار ای"):
+            self.assertEqual(wordgen.mend_text("fa", text), text, text)
         self.assertEqual(wordgen.mend_text("en", "كار"), "كار")
 
     def test_prefix_apart(self):

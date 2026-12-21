@@ -2830,6 +2830,9 @@ def _mend_join(L, A, B):
         return got
     got = ""
     a, b = _plain(A), _plain(B)
+    if not (_PERSIAN_LETTER.match(a[:1] or " ") and _PERSIAN_LETTER.match(b[:1] or " ")):
+        _FACTS[k] = got                                          # «ً در»: a lone mark is no piece of a word
+        return got
     R = lookup.rules(L)
     suf = set(((R.get("spoken") or {}).get("join") or {}).get("suffix_words") or ())
     if a in ("می", "نمی"):
@@ -2838,7 +2841,8 @@ def _mend_join(L, A, B):
             else ""
     elif b == "ی" and a[-1:] in ("ه", "ا", "و"):
         got = "ye"
-    elif b in suf and len(a) >= 2 and a not in suf:
+    elif b in suf and len(a) >= 2 and a not in suf and not A.endswith("\u0650") and (b != "ای" or a.endswith("ه")):
+        # (never under a kasra, باغِ هاتون; ای only after ه, حرفه ای -- «با ای و», «شو ای غریبه» is the vocative)
         rows = (lookup.look_up(L.code, a + _ZW + b) or {}).get("words") or []
         got = "ending" if len(rows) == 1 and bool(rows[0].get("hits")) and \
             not any((h.get("pos") or "") == "name" for h in rows[0].get("hits") or ()) else ""
@@ -2849,7 +2853,7 @@ def _mend_join(L, A, B):
         whole = a + b
         rw, ra = headword_rank(L.code, whole), headword_rank(L.code, a)
         stops = set(_line_rules(L.code).get("no_ezafe_before") or ()) | set(_line_rules(L.code).get("pronouns") or ())
-        if rw and rw <= 5000 and a not in stops and b not in suf and _known_word(L, whole) and \
+        if rw and rw <= 5000 and a not in stops and b not in ("و", "یا", "را", "رو") and b not in suf and _known_word(L, whole) and \
                 (not _known_word(L, a) or (len(a) <= 2 and (ra == 0 or ra > 2000))):
             got = "split"
     _FACTS[k] = got
