@@ -234,10 +234,15 @@ for the pair, on every device it syncs with.
 
  Arabic is said as at a
 pause, without case endings. Persian says the ezafe (*ketāb-e xub*,
-*xāne-ye man*) where the sentence writes it, with a kasra or ۀ. Where the
-sentence does not write it, the line does not say it yet: the Persian
-analyzer of [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md)
-finds it when a pack is assembled, but it was wrong too often to be said.
+*xāne-ye man*) where the sentence writes it, with a kasra or ۀ, and after a
+preposition such as *بین* or *پشت* before a word (*beyn-e mā*, *pošt-e sar*),
+never before a verb. Where the Persian analyzer of
+[Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) found an
+ezafe when the pack was assembled, the line says it as a guess: its sheet says
+*the ezafe is the parse's, not written in the sentence* and gives the reading
+without it. An ending is said
+with its word (*xāne-i*, *ketāb-hā*), and *تو* before a place is *tu*, "in",
+not *to*, "you". Numbers and words in Latin letters are written as they are.
 A word whose sound nothing gives keeps a gap, **…**, at its place: hover or long-press
 it and it says so. It is never the answer's gap (**___**), and a line that
 would know fewer than two words in three is not shown.
