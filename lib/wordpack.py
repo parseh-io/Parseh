@@ -8281,7 +8281,10 @@ class _Builder:
                                   ls.get("stem") or ""))
             # the count is the card's: a word the analyzer or a list read here is drawn on every device (A1)
             gaps_n += sum(1 for a, b in unread if (a, b) not in said or said[(a, b)] == "")
-            rows += [(h, a, b - a, said.get((a, b)) or "") for a, b in unread]
+            # a word a list of sounds read is in `listed`, not a gap: no row here, or the pair page (which counts the
+            # sentences with an empty row) would count it unread where the card reads it (the integration, a0.8.5)
+            rows += [(h, a, b - a, said.get((a, b)) or "") for a, b in unread
+                     if not ((a, b) in said and said[(a, b)] is None)]
             if len(rows) >= 5000:
                 o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
                 rows = []

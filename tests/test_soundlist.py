@@ -309,5 +309,33 @@ class Pack(Listed):
         self.assertIsNone(wordgen.pack_listed(sqlite3.connect(":memory:"), text))   # an older pack: asks this one's
 
 
+class BuildCount(Listed):
+    """The integration (a0.8.5): the builder's count of unread words (meta `line_words`) and the pair page's count of
+    sentences with a gap (wordjobs._unread, the `reading` rows with no sound) agree with the card: a word the list
+    read at the build is in `listed`, never a gap row too."""
+
+    def test_the_page_counts_what_the_card_shows(self):
+        import types
+        import wordjobs
+        import wordpack
+        c = sqlite3.connect(":memory:")
+        c.executescript(wordpack.SCHEMA)
+        for i, (src, dst) in enumerate((("حیفا در اتومبیل", "Haifa in a car"),       # both read by the list
+                                        ("در زرتشتیان", "among Zoroastrians"))):      # a gap nothing reads
+            cols = [r[1] for r in c.execute("PRAGMA table_info(sent)")]
+            row = {k: "" for k in cols}
+            row.update(id=i + 1, key="در", src=src, dst=dst, at=0, len=2, form="در", origin="{}", source=1, level=1,
+                       words=len(src.split()), whole=1, trans="in")
+            c.execute("INSERT INTO sent (%s) VALUES (%s)" % (",".join(cols), ",".join("?" * len(cols))),
+                      [row[k] if row[k] != "" or k in ("src", "dst") else 0 for k in cols])
+        b = types.SimpleNamespace(L=languages.get_or_default("fa"), out=c, has={}, rule_counts={}, say=lambda *_: None,
+                                  download=types.SimpleNamespace(check=lambda *_: None), cancel=None)
+        wordpack._Builder.readings(b)
+        lw = json.loads(c.execute("SELECT value FROM meta WHERE key = 'line_words'").fetchone()[0])
+        self.assertEqual(lw["gaps"], 1)                                      # زرتشتیان alone
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM listed").fetchone()[0], 2)
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM reading WHERE sound = ''").fetchone()[0], lw["gaps"])
+        self.assertEqual(wordjobs._unread(c, "fa")["lines"], 1)             # one sentence keeps a gap, as the card
+
 if __name__ == "__main__":
     unittest.main()
