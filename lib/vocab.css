@@ -41,6 +41,11 @@
   line-height:1.6}
 .vr-w{font-family:var(--tl-font,inherit);font-size:19px;unicode-bidi:isolate}
 .vr-rom{font-style:italic;font-size:14px;color:var(--ink,#241e21);unicode-bidi:isolate}
+/* a0.8.5: the look-up's sound of a word whose line gives none -- upright and dim, never the book's own italic, with
+   the one mark beside it (lib/parseh.js .p-src); "or …" where its spelling has several */
+.vr-looked{unicode-bidi:isolate;white-space:normal}
+.vr-looked .vr-rom{font-style:normal;color:var(--dim,#6b6266)}
+.vr-looked .vr-alts{font-size:12px;color:var(--dim,#6b6266);margin-inline-start:6px}
 .vr-lab{font-size:13px;color:var(--dim,#635358);unicode-bidi:isolate}
 .vr-n{flex:0 0 auto;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--dim,#635358)}
 .vr-mean{margin:1px 0 0;font-size:13.5px;line-height:1.5;color:var(--dim,#635358);overflow-wrap:anywhere}

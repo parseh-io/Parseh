@@ -41,7 +41,27 @@
       "dict": ["شیر", "šir", "noun", ["milk", "lion", "tap, faucet"]],
       "corpus": ["من <m>شیر</m> دوست دارم.", "I like <m>milk</m>."],
       "model": ["دوباره می‌سازمت، وطن", "I will rebuild you, my country"]
-    }
+    },
+    "_sound_lists": "LISTS OF SOUNDS (a0.8.5, lib/soundlist.py): a source that says how words are said and nothing else, fetched on Settings > Reading help and asked only where the dictionary, the rules and the hand list give a word no sound. Each is pinned (`url` at a revision, `sha256`, `size`); `map` turns its symbols into this language's transliteration, `habits` (regular expressions, in order) settle the source's own spelling habits toward it; `credit` is the licences page's entry.",
+    "sound_lists": [
+      {"key": "kaamel", "name": "KaamelDict",
+       "what": "Sounds of words the dictionary lacks",
+       "format": "kaamel-csv",
+       "url": "https://huggingface.co/datasets/MahtaFetrat/KaamelDict/resolve/ecde21ffaaf2968c616b96ded9451e002f0d9c1c/KaamelDict.csv",
+       "revision": "ecde21ffaaf2968c616b96ded9451e002f0d9c1c",
+       "sha256": "d5f6982ba93d94d8de19bceac2d0c843857a0b2ea751e9e1c3876fc0514d22c9",
+       "size": 9519631, "words": 116629, "kept": 12492800,
+       "map": {"A": "ā", "S": "š", "C": "č", "Z": "ž", "?": "'"},
+       "habits": [["^'", ""], ["aiy", "ayy"], ["ai(?=[^aeiouāy]|$)", "ay"], ["ou(?=[^aeiouāy]|$)", "ow"]],
+       "skip_pos": ["N,EZ"],
+       "example": ["اتومبیل", "otomobil"],
+       "credit": {"by": "Mahta Fetrat Qharabagh, Zahra Dehghanian, Hamid R. Rabiee (Sharif University of Technology)",
+                  "paper": "Kaamel-Dict: A Comprehensive Persian G2P Dictionary, arXiv:2409.08554",
+                  "home": "https://huggingface.co/datasets/MahtaFetrat/KaamelDict",
+                  "licence": "GPL (the dataset card names no version)",
+                  "said": "Kaamel-Dict is distributed under the GNU General Public License, making it freely available for redistribution and modification under the same terms as its source materials. All source dictionaries are licensed for redistribution.",
+                  "sources": "Tihu, ipa-dict, Wiktionary, Zaya (peykaregan.ir), the Jame` glossary (farhang.apll.ir) and three G2P projects"}}
+    ]
   },
   "ar": {
     "name": "Arabic", "native": "العربية", "folder": "arabic", "tag": "arabic",

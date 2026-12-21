@@ -109,6 +109,9 @@ class Line(Dict):
         self.assertEqual(self.line("خانۀ بزرگ را"), "… bozorg rā")
 
     def test_the_glide_is_an_ezafe_only_where_the_parse_says_so(self):
+        # a0.8.4's rule, a0.8.5's rules off (a0.8.5 guesses the glide where another word follows:
+        # tests/test_words_line_ezafe.py YeEndings)
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_RULES", False)
         text = "صدای مرد را"
         self.assertEqual(self.line(text), "… mard rā")                                    # as before: a gap
         self.assertEqual(self.line(text, None, self.ends(text, "صدای")), "sedā-ye mard rā")
@@ -118,7 +121,9 @@ class Line(Dict):
         self.assertEqual(self.line(text, None, self.ends(text, "دانشجوی")), "dānešju-ye xub rā")
         # ه‌ای is the indefinite: never the glide, whatever a parse says
         text = "مزه" + ZW + "ای خوب را"
-        self.assertEqual(self.line(text, None, self.ends(text, "مزه" + ZW + "ای")), "… xub rā")
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_RULES", True)        # (a0.8.5 reads ‌ای as the indefinite -i)
+        self.assertEqual(self.line(text, None, self.ends(text, "مزه" + ZW + "ای")), "maze-i xub rā")
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_RULES", False)
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_PARSED", False)
         text = "صدای مرد را"
         self.assertEqual(self.line(text, None, self.ends(text, "صدای")), "… mard rā")
@@ -206,12 +211,14 @@ def conllu(rows, text=None):
 
 
 class Off(Dict):
-    """a0.8.4 ships B off in the line: two fresh readers found more than one in ten of what it adds wrong (16.7 %,
-    then 15.1 % with the guards). The pack keeps the parse's table all the same; the written signs stay on."""
+    """a0.8.4 shipped B off in the line: two fresh readers found more than one in ten of what it adds wrong (16.7 %,
+    then 15.1 % with the guards). The pack keeps the parse's table all the same; the written signs stay on.  a0.8.5
+    says it, as a guess (the owner, 2026-12-21): these tests keep the switch's off position honest."""
 
     def setUp(self):
         super().setUp()
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_SAID", False)
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_RULES", False)
 
     def test_b_is_off_in_the_line_and_the_pack_keeps_the_table(self):
         self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_WRITTEN)
@@ -227,10 +234,10 @@ class Off(Dict):
         c.execute("INSERT INTO ezafe VALUES (?,?)", (wordgen.sentence_hash("s"), 4))
         self.assertEqual(wordgen.pack_ezafe(c, "s"), set())
 
-    def test_shipped_off(self):
-        # the constant as written in lib/wordgen.py, whatever a test has set it to since
+    def test_shipped_on_in_a085(self):
+        # the constant as written in lib/wordgen.py, whatever a test has set it to since: a0.8.5 says it, as a guess
         with open(wordgen.__file__, encoding="utf-8") as f:
-            self.assertIn("\nRULE_TRANSLIT_EZAFE_SAID = False\n", f.read())
+            self.assertIn("\nRULE_TRANSLIT_EZAFE_SAID = True\n", f.read())
 
 
 class Rule(unittest.TestCase):

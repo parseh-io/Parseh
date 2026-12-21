@@ -2072,12 +2072,31 @@ row is a unit of its own, as before, and an older Parseh reading a new pack sees
 stay with the whole word). The three-failures rule (`"split": "evidence"`) stays. Keys keep the contract: the
 headword, a bar and a folded translation, a unit of several named by its leading one.
 
+**A unit never holds two parts of speech (a0.8.5, rules 6; the seven-points brief B; `wordsense.RULE_UNIT_ONE_POS`).**
+The meanings of a word's noun and its verb, or its noun and its adjective, are two units even when their glosses
+are one family (pesce and pescare, rent's affitto and noleggiare, مشکل problem and difficult, yabancı stranger and
+foreign): `units` never joins two roots whose parts of speech differ (`_POS_KINDS`: the dictionary's labels folded,
+"Verb" and "verb" one kind; a meaning with none joins either). The part of speech is the dictionary entry's, or
+for a bridged pair English's table's (`wordpack.meaning_pos`). A sentence goes to the unit of its part of
+speech. Measured (`TODOs/a0.8.5-seven-line/tools/pos_units.py`): units holding two parts of speech that both have
+sentences, before and after -- tr-en 26 → 0, en-it 74 → 0, the owner's fa-en 28 → 0; what remains mixed has
+sentences under one part of speech only. A word already studied that the new pack splits BY PART OF SPEECH (its
+parts' kinds differ, `wordgen.unit_pos`): the part with the word's first meaning -- the translation most of its
+answers were given on, else the first in the pack's order -- keeps the schedule and the history; a part of ANOTHER
+part of speech starts as new; a part of the keeper's own part of speech (or of none) inherits the word's state, as a
+split within one part of speech (banca: bank, bench) always did (the owner's rule, `wordstore._pos_keeper`,
+`RULE_POS_SPLIT_FIRST_KEEPS`). Driven on a copy of the owner's store with a pack of rules 6: آخر keeps its three
+answers on *last* (adj), *end* (noun) starts new; پیش keeps them on *ago* (adv), *ahead* (adv) inherits its state,
+*front* (noun) and *with* (prep) start new. **The card and the word's page say the part of speech** where a word is studied as two
+(`wordspage.pos_label`, the exercise's `pos_label`: the dictionary's word, *noun*, *verb*; nothing for a word of one
+part of speech): beside what is asked on the card, beside the part's name on the word's schedule.
+
 **What happens to a word already studied** when a rebuild changes its units (driven on a copy of the owner's
 store, the hand-over): a split the new pack no longer supports is merged back into the whole word, which takes
 the state with the newest answer, as before; a split part whose translation is now a member of another unit
 (`عدد|figur`, now in `عدد|number`'s) is merged into that unit's schedule, which takes the newer state of the two,
 the part resting `retired: "merged"` with its history kept; a word the new pack splits is split at its next
-showing and each part inherits the whole word's state. No answer is lost: every history stays in its file. A whole word left with only unsorted sentences rests
+showing and each part inherits the whole word's state (by part of speech, the rule above). No answer is lost: every history stays in its file. A whole word left with only unsorted sentences rests
 (`retired: "split"`); a part reviews in the production direction with unsorted sentences too. While a
 split word has parts, its parts and the whole are one word for the day: after one of them is answered the
 others are held (`_held`, passed to `srs.queue(buried=…)`) and the day's counts are made over every file,
@@ -2362,7 +2381,8 @@ As built (lane D):
     (3) the sound whose entries weigh most, an entry weighing its live lines (those the dictionary does not mark
     archaic or obsolete) over the square root of its headword's place in the frequency list
     (`corpus/<key>.freq.txt`; کرد `kard` over `kord`, Kurd; سه `se` over `sah`) -- Arabic takes the dictionary's
-    order here instead (`BY_ORDER`: أنا `ana`, never `unnā`; the weights took the rarer reading); (4) the
+    order here instead (`BY_ORDER`: أنا `ana`, never `unnā`; the weights took the rarer reading), after its own
+    rules (below); (4) the
     dictionary's first. Never shown while another is there: a letter's name or a numeral (و `wāw`), an entry all
     of whose lines are archaic, a form noted as another spelling, a dialect's or an old one (او `ow`, a spelling of
     آب; `wordsound.variant`), and a Persian sound with the classical ē, ō (`dihēd`). The popover says which rule
@@ -2391,10 +2411,95 @@ As built (lane D):
     heteronyms of a character standing alone that its list of words uses twice or more (`zh_in_use`: 行 xíng,
     háng; 他 tuó is not).
   - **The tables**: Hindi's endings (`affix_sounds` in `lib/lang/hi.lookup.json`: तुम्हारे `tumhāre` from
-    तुम्हारा, गए, the plurals -ẽ, -õ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
-    (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties read with
-    the Arabic dictionary and its table (`ar.egy`, `ar.gulf`, `ar.lev`, `ar.mor` have no dictionary of their
-    own). Latin-script languages draw no line.
+    तुम्हारा, गए, the plurals -eṁ, -oṁ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
+    (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties (`ar.egy`,
+    `ar.gulf`, `ar.lev`, `ar.mor`) read with the Arabic table, and with their own dictionary first where one is
+    installed (since a0.8.5, below). Latin-script languages draw no line.
+  - **The Arabic line by its own rules** (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-arabic.md, lib/wordarabic.py,
+    `RULE_TRANSLIT_ARABIC` in wordgen and one `RULE_AR_*` per proposal there, all on; the investigation
+    TODOs/a0.8.5-seven-points/other-languages/ar.md found 139 of 150 lines with a word read as another). The
+    closed list in `ar.lookup.json` → `line` decides first: `particles` (لم `lam`, never *lamma* "to gather"; من
+    `man` only opening a question, else `min`; أن/إن `anna`/`inna` before the article, a name or a pronoun, else
+    `an`/`in`), then the page's own marks (`agrees`: a sound the harakat contradict loses, هاتِفِكِ `-ki`; a mark
+    that fits one sound only makes it sure), then `names` (the collections' frequent names, a hand-written sound
+    each; `names_feminine` for the verb's person), then the rules. A word the dictionary does not hold is taken
+    apart by the affix table, which now has the article and لل with the sun letters assimilated (`aš-šams`,
+    `li-š-šurb`; one convention, `al-` written, the vowel elided after a vowel: *fī l-bayt*, the owner's choice),
+    -ka -ki -ī -hu -hā after ة as `-at-` (`muhimmat-ka`) and -āh stems (`ḥayāt-hu`), the feminine, plural and
+    tanwin endings (`not_end`, `gap_only`: never read over a dictionary sound), then the spelling variants
+    (hamza seats, ى/ي, ة/ه), then a name the English side shows read from its letters and marked `guess`.
+    Linking: ة is `-at` before an article word or a name (the construct, `madīnat al-qāhira`), not before a time
+    word (`no_construct_before`) or across a mark; a citation's pausal -iyy is -ī; -ī wins over the dual's -ay
+    where nothing shows two. **Verbs**: every person, voice and mood sound of the form is kept (`lookup`
+    `hit["forms"]`, `RULE_AR_EVERY_FORM_SOUND`), the commonest verb first (`common`, not the dictionary's first
+    entry), and the sentence chooses its form: the particle before (لم, لما, لا of the prohibition: the jussive;
+    أن, لن, كي, لـ: the subjunctive; nothing: the indicative, never the energetic or the imperative), a subject
+    pronoun (one right before it may choose another verb: أنا أكتب `aktubu`, never *aktaba* "he dictated"), -nī
+    (never "I … me": أخبرتني `aḫbartanī`), a feminine subject after it, the pack's English side ("you", "she"),
+    one person where nothing says more, the active voice. A cue chooses a form of the commonest verb, never
+    another verb (كنت `kuntu`, never *kannat*). A verb form chosen with nothing deciding is a `guess` (the same
+    mark as Persian's, drawn lighter), its other persons in `alts`. **Farahidi** (Settings → Linguistic analysis):
+    its contextual lemma, and the person among its analyses by the same cues (`rank_analyses`); its own vowels,
+    written by a program (*aḥḍur* for aḥḍara, *la-li-nawm*), only for a word the dictionary cannot say: else it
+    chooses the dictionary's sound nearest its own (`nearest`, `RULE_AR_ANALYZER_SNAP`), the sentence's cue the
+    form of that same entry; also for a line
+    outside a pack (`line_choice`, kept in memory for the session; the pack keeps it in `choice`). **Varieties**
+    (`ar.egy` and the others): the variety's own dictionary first where it is installed, the standard one for the
+    words it lacks (`miš fī l-bayt`). Written | Spoken: not offered for Arabic -- the line is already the pausal
+    spoken form, and the only other true form, the full one with its case endings, is the analyzer's and shows in
+    the popover (`full`). Tests: tests/test_words_line_arabic.py.
+  - **Names read from the other side** (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-persian-sounds.md Part 2,
+    lib/wordnames.py, `RULE_NAMES_OTHER_SIDE`, `RULE_NAMES_FA`, on). Arabic and Persian, one function, each
+    language's letters in its own tables (`LETTERS`, `CLASS`, `VOWELS`). A word the line would leave a gap is read
+    as a name when its consonants are those of a capitalised word of a translation of the sentence written in Latin
+    letters (`other_side`: the card's own translation whatever its language -- fa-it has the names in Italian --
+    and the English between the two sides of a bridged pair, `origin.mid`): its sound from its letters, the short
+    vowels the letters do not write taken from the Latin spelling consonant by consonant (`sound_of`: تام «Tom»
+    `tām`, شیکاگو «Chicago» `šikāgo`, کریمو «Karimo» `karīmū`). Guards: two consonants at least, every one
+    agreeing (`latin_pattern`); a capital at the start of a sentence counts only for no ordinary word
+    (`capitals`); a word any dictionary or rule reads is never touched. A guess, `mark_guess` "a name, read from
+    its letters": the consonants are right by the match, the vowels the other language's spelling, often wrong in
+    length or quality (هرمیون «Hermione» `hermyun`). The order for such a word: the dictionary, the rules, the
+    hand list (`line.names` of fa.lookup.json and ar.lookup.json: the commonest unread names of the owner's
+    packs, sounds by hand), a list of sounds (**`wordgen.list_sound`**, asked in `word_choice` after the hand list of names: the one path)
+    (Persian's KaamelDict list, Part 1; "A list of sounds" below) -- and the name guess last. The line gets the other side from the card
+    (`line["other"]` in `_match`); the builder's count (`line_gaps(code, src, other)`) reads it too, so the pack's
+    count and the card agree. Also: Arabic's article written apart before a figure (الـ 24, ال 24) is `al-`;
+    ة is not `-at` before a word chosen as an adjective; each word of the lookup is placed where it stands as a
+    whole word (ال is not the end of خلال), and a word the sentence says twice is read at both places
+    (`RULE_AR_REPEATED`). Tests: tests/test_words_line_names.py.
+  - **A list of sounds** (a0.8.5, more Persian sounds; `lib/soundlist.py`, docs/languages.md §1 `sound_lists`):
+    Persian's KaamelDict says how 116,000 words are said, no meanings. THE ORDER for a word of the line: the
+    dictionary, the rules (the ezafe glide too: `glide_reads` -- the list never takes a word the line's own glide
+    reads, کارهای is `kār-hā-ye`, never the list's `kāre-i`), the hand sounds, the hand list of names, the list's
+    word AS WRITTEN, the name guess, the list's word WITH AN ENDING (`soundlist._stem_ways`: every sound of the
+    stem, never a one-letter ending nor ات). Several sounds, or a word with an ending, are guesses (`mark_guess`
+    "this spelling has more than one sound", "the list's word with an ending"), the others in `alts`.
+    AGAINST A NAME OF THE OTHER SIDE (`wordgen.list_or_name`, settled 2026-12-21 by a reader's 150 words of the
+    owner's pack where the list's sound had replaced the name guess: the list right 93 times, the name guess 97;
+    where the list's vowels can be the name's (`wordnames.vowels_agree`: the name's vowel classes a/ā, e/i/y,
+    o/u in order among the sound's) the list was right 72 times in 93, where they cannot 21 in 57; the rule below
+    picks the right one 115 times in 150): a word the list holds AS WRITTEN keeps the list's sound where its vowels
+    can be the name's, the name guess where they cannot (کلی `kolli` "general" for Kelly → `keli`); the list's
+    word with an ending always gives way to the name guess; whichever loses goes into `alts`, and the word is a
+    guess whenever the two differ. On the owner's 89,425 sentences: sentences with a gap 29.2 % with names only,
+    13.4 % with the list; the rule moved 399 words in 388 sentences to the name guess.
+    THE PLACES, each with the one source mark `.p-src` "sound from KaamelDict" (upright, outlined, never italic):
+    the readers' panels and the phone's sheet (`Parseh.listed`), the Vocabulary list (one request after it is
+    drawn, its own deadline, nothing away from the computer), the line's sheet (`.wd-lp-from`), a tapped word's
+    cloud (`look_word`'s `listed`, an entry's `translit_from`), the readers' door after the answer
+    (`wordsafter.js`), **In the dictionary** (the pack's `dsound`, written at the assembly by `entry_rows`), Your
+    words' Sound column (`wordstore._SOUND_FROM`), a card's reading (`reading_of`'s `from`, the exercise's
+    `sound_from`), a Persian infinitive's `\vb` sound (`verbs/fa._listed_inf`, a note), and the prompt's context
+    (llm.js, only where it already carries sounds). The pack's `listed` table carries the line's list sounds, so a
+    device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/sound_list_pages.mjs,
+    tests/words_sounds_page.mjs, tests/app_sound_row.mjs.
+  - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
+    nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
+    `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the
+    line of the first such card: "Arabic is written without its short vowels, so a verb may be another person. Italics are guesses; tap one for its other readings." Under the
+    line, not beside its controls or Another sentence; hidden with the line (words.js `lineNote`, words.css
+    `.wd-line-note`). Tests: tests/words_arabic_line_page.mjs, tests/app_words_arabic_line.mjs.
   - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the
@@ -2403,6 +2508,142 @@ As built (lane D):
     -- Persian 9.1 % > 7.3 %, Arabic 11.3 % > 6.1 %, Hindi 8.3 % > 5.6 % (the rest mostly names: Tom alone 227),
     Japanese and Chinese none either time; a low-effort reader per language read 100 alternatives and 100 spoken
     forms (the counts in the hand-over, TODOs/IMPLEMENTED-a0.8.5-words-transliteration.md).
+- **The Persian line, read further** (a0.8.5, rules 6; TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md A; the owner's
+  three lines: «… پشت سر گذاشته‌ایم» *pošt-e sar*, «نمی شه تو خو نه پیش تو باشم؟» *nemi-še tu xune piš-e to bāšam*,
+  «… بین ما هست» *beyn-e mā*, tests in tests/test_words_line_ezafe.py). Each rule is a switch in `lib/wordgen.py`, on.
+  - **One function for the count and the line** (A1): `line_gaps` is the line's own gaps (`_sentence_reading`'s
+    spots), so `unread_words`, the pack's `reading` table, the pair page's count and the card agree; the builder
+    counts a word the analyzer read as read (meta `line_words`). A spoken form gives no sound of another spelling
+    (`RULE_TRANSLIT_OWN_FORM`: خو نه was `xu na`).
+  - **The ی endings** (A2): ‌ای and یی are the indefinite, said -i (مزه‌ای `maze-i`, never with the ezafe; a sound
+    ending -i takes none); ه‌ی (or ه ی) is the ezafe, sure. A ی after ا or و is the glide where the parse says so,
+    the other reading in the alternatives; a word whose ی is its own (حاوی) keeps its sound (`hāvi-ye`); a line that
+    already says the glide (روی `ruy`) is read `ru-ye`. Clitics after a vowel (`affix_sounds`: -m, -t, -š after ی;
+    -yam, -yaš after ا and و), the tanwin (`-an`).
+  - **Prepositions** (A3, `RULE_TRANSLIT_EZAFE_RULES`; the list in `lib/lang/fa.lookup.json` `line`): a closed list
+    (`ezafe_before`: بین, پشت, پیش, روی, زیر, کنار, برای, مثل, آقای …) and a word the dictionary gives as a preposition
+    whose romanisation ends -i/-e take the ezafe before a word, sure: never before a verb, a function word
+    (`no_ezafe_before`: پیش از) or a punctuation mark; پیش not after a time word or a number (دو سال پیش: ago);
+    سر, زیر not where the word after next is a verb (سر تکان داد). A dictionary entry of two words is read as
+    itself; one whose sound carries the ezafe («پشت سر گذاشتن» `[poʃ.tʰe sær …]`) gives its own.
+  - **The guess mark** (`wordgen.mark_guess`, for every language's line): a word of `translit_words` whose sound
+    nothing decided carries `"guess": "<a short reason in English>"`, its other readings in `alts` and, where no
+    choice said otherwise, the reason as its `said`; a word with no guess has no key. Persian's reasons are
+    `GUESS_EZAFE_PARSE` and `GUESS_EZAFE_GLIDE`. Where only the word's end is the guess (the ezafe: kār-e), the
+    word carries `"guess_end": "-e"` as well. The page draws every guess one way (`.wd-lw-guessed`, lib/words.css):
+    the line's own italic in the line's own colour -- the line is already in the secondary text colour, so a lighter
+    one would no longer read as text (contrast measured 4.8 to 6.9 : 1 in sepia, light and dark) -- only the end
+    where `guess_end` is given, else the whole word; its sheet says "A guess:" and the reason, then the other
+    readings. A line whose only mark is a guess (a Hindi word read by its letters has no other reading) is sent
+    word by word all the same (`line_view`, a0.8.5: it was the plain line, the guess unseen). Italic does not show
+    in kana: in the line's face the kana of row two of the probe barely slant (TODOs/a0.8.5-otherlines/shots/
+    kana-italic-*.png); no Japanese or Chinese word is a guess today, so no line draws one. **Every word whole on its
+    row** (a0.8.5): each word of the line is one box (`.wd-lw`, `display:inline-block`), so the row breaks between
+    words, never at a word's own hyphen (at 320 px `fī l-` | `masāʾ.` had; kār-e, mi-kardim alike); a word longer
+    than the row still wraps inside its box. Tests: tests/words_arabic_line_page.mjs (red first at 320 px),
+    tests/words_otherlines_page.mjs, tests/app_words_otherlines.mjs (Hindi, Chinese and Japanese on the page and in
+    the app). **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
+    share of the pack's words it cannot read (`_unread`'s `words` and `word_gaps`, meta `line_words`; a pack built
+    before rules 6 says the sentences only).
+  - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (the mark above,
+    "the ezafe is the parse's, not written in the sentence", the alternative without it); never inside a two-word entry, between two names
+    (`wordezafe.RULE_NO_EZAFE_IN_A_NAME`), or on a function word (به, از, که, آنکه).
+  - **The text mended at the build** (A5, `wordpack.RULE_MEND_TEXT`, `wordgen.mend_text`): letter for letter, so
+    every offset stands: ك ي ى ە as ک ی ی ه, ة as ه where the dictionary has it, a space as the ZWNJ in می/نمی + a
+    verb, a lone ی after ه/ا/و, an ending the spoken pass reads with its word (کتاب ها, قهوه ای; ای only after ه), a
+    word the dictionary writes with the ZWNJ (هیچ‌وقت), and a word the source split (خو نه, as long as the whole is
+    among the 5,000 commonest and the piece is no word of its own). Never onto a lone mark, a tatweel, و or یا, nor a
+    word under a kasra. The pack keeps the text as written in `origin.as_written`; a card whose word was a piece of a
+    split word is dropped. Harakat and the tanwin are read off at the line, a final kasra kept (the ezafe's sign).
+  - **The hand list** (A6, `line.sounds`, 71 words the dictionary gives no sound of their own: اینکه `inke`, بوده
+    `bude`, توی `tu-ye`, broken plurals); digits and Latin letters are read as themselves (۱۹۸۰ `1980`).
+  - **Colloquial تو** (`RULE_TRANSLIT_TU`): `tu` (in) before a noun that is not a verb's subject, else `to` (you): no
+    word after it, after a preposition, before a verb, a demonstrative or را, or in a sentence whose verb is the
+    second person singular. The line's choice carries `pos` "prep", so the tap opens the preposition.
+  - **Measured** on a copy of the owner's fa-en pack (89,425 sentences, drawn as a device draws them): words left a
+    gap 6.91 % → 4.56 %, sentences with a gap 48.9 % → 35.3 %; the count and the line disagreed on 14,443 sentences,
+    on 426 after, each a word the analyzer's reading fills, which the builder now counts as read. The ezafe sample of TODOs/a0.8.5-seven-points/2-ezafe.md (300 sentences, 854 places, 470 said by a
+    speaker as three low-effort readers judged): right / wrong / missing 20 / 0 / 450 before, 352 / 77 / 118 after,
+    75 of the 77 wrong among the guesses. The hand-over has the rest (TODOs/IMPLEMENTED-a0.8.5-seven-line-ezafe-pos.md).
+- **The line in Hindi, Chinese and Japanese, mended** (a0.8.5, the seven points: the other languages;
+  `TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md`; rules 6 is the Persian line lane's, nothing here raises it). Every
+  language: a sound that is "or" (Hindi ओर) is no longer split as the English "or" between two sounds, which
+  dropped the whole sentence's line (`wordsound._ONE_OF`).
+  - **Hindi** (`wordgen.hi_line_word`, `RULE_HI_LETTERS`, `RULE_HI_SAID`, `RULE_HI_SPOKEN`): a word the
+    dictionary leaves unread is read as the dictionary holds another spelling of it (a nuqta left out or
+    written, the owner's choice: खतम *xatam*; the anusvara for the candrabindu and back; a half nasal), a
+    hyphenated pair half by half, figures as figures, Latin letters as written, and anything else BY ITS LETTERS
+    (`translit.hi_letters`: the schwa dropped at the end and by the rule V C _ C V; the anusvara by the next
+    stop): that reading is a GUESS, the word carries `guess` (the Persian line's mark) and the popover says
+    "read by its letters (the dictionary does not hold the word)", drawn as a guess. `deva_to_iast`, the classical languages' walk, is unchanged. A hit's sound
+    takes the dictionary's IPA where the two differ only in a schwa (इंतज़ार *intazār*, कृपया *kripyā*), an
+    inflected form drops its stem's schwa before -eṁ/-oṁ (बहनें *bahneṁ*: the table's `syncope` and the
+    dictionary's own rows), never after a glide (नियमों *niyamoṁ*); the table writes ṁ (*garīboṁ*); a glide y
+    only between i/ī and e (*liye*, *āī*, *gae*). Spoken: `line.spoken` of `hi.lookup.json` (वह *vo*, यह *ye*),
+    ज्ञ *gy*, and the first syllable's ah said eh (*pehlā*, *śehar*). Measured on the investigation's 2,000
+    Tatoeba sentences: gaps 711 > 2 words, sentences with no line 30 > 0, 612 words read by their letters; a
+    low-effort reader found 0 wrong words in 150 lines, 10 wrong in 200 former gaps (8 of 164 letter readings)
+    and 2 regressions in 100 changed lines (both the IPA's: सहन, बदतमीज़). Not done: a ड or ढ typed without its
+    dot between vowels stays ḍ (the dictionary holds 126 loans and names with a plain ḍ there: रेडियो, कनाडा).
+  - **Chinese** (`words.zh_syllables`, one reading for the word strip's proposal of books and videos and for the
+    Words line, `wordsound.zh_tones`; switches `RULE_ZH_TWIN`, `RULE_ZH_LONE`, `RULE_ZH_ERHUA`, `RULE_ZH_NEUTRAL` in
+    `lib/words.py`, on):
+    - **Traditional through its simplified twin** (Z4): a traditional text is cut as its twin
+      (`words.zh_twin`, character for character, so every offset stands) and each word read as pypinyin reads its
+      twin (睡覺 *shuìjiào*, 認為 *rènwéi*, 音樂 *yīnyuè*), a character whose twin reads otherwise read as written (髮
+      *fà*, 隻 *zhī*: `_zh_same_sound`; for the cut, 隻 is cut as 个 and 乾 髒 髮 kept); the sentence is shown as
+      written. The table is OpenCC's `TSCharacters.txt` (release ver.1.4.2, Apache-2.0, pinned by commit and sha256
+      in `lib/lang/zh.simplified.json`, the licence beside it, an entry on the licences page).
+    - **A lone character by its neighbours** (Z1, `zh.words.json` `lone`): 得 *de* after a verb, *děi* after a
+      pronoun or 还/就/也 before a verb, *dé* before 了 after one; 地 *de* between two words; 只 *zhī* after a number
+      or 这/那/了; 着/著 *zhe* after a verb, *zháo* after 睡 or before 急; 长 *cháng* after 很/有/倍; 教 *jiāo*; 觉
+      *jiào* after 睡/一; 为 *wéi* after 认/成/选; 还 *huán* before 给; 弹 *tán*. Inside a word pypinyin does not
+      hold, only a rule about the character beside it (pypinyin's list leaves out 教授, read as its characters).
+    - **Erhua** (Z3): a word ending in 儿 is said with -r (这儿 *zhèr*, 一会儿 *yīhuìr*), a lone 儿 after
+      这/那/哪/点 is cut with it; 女儿, 婴儿 … keep *ér* (`erhua.not`).
+    - **Neutral tones** (Z5): a short shipped list (`neutral`, 175 words: 朋友 *péngyou*, 东西 *dōngxi*, 爷爷 *yéye*;
+      -们 after one), and where the Chinese dictionary is installed, a word whose FIRST reading there has a toneless
+      syllable (知识 *zhīshi*, 要是 *yàoshi*), the other reading kept as the alternative; a neutral syllable takes no
+      tone change in the spoken line. Written and spoken alike.
+    - **Figures and Latin letters** (Z2): written as themselves by the line's `as_itself` (full-width too: ３ *3*,
+      ＪＡＬ *JAL*), and inside a word (1990年 *1990 nián*, 3个 *3 gè*); 〇 read *líng*.
+    - Measured on the investigation's 2,000 Tatoeba sentences (before = this branch before the change; the
+      dictionary changes 54 words more): lone 得 read *dé* 49 > 0, 地 *dì* 19 > 0, 只 *zhǐ* 10 > 3, erhua said *ér*
+      18 > 0, words of the investigation's neutral-tone list read neutral 64 > 364 of about 430, traditional lines
+      read as their twin's 359 > 862 of 892, "…" 1 > 0 (53 before the Persian lane's `as_itself`). A low-effort
+      reader: 150 lines, 8 wrong words and 3 missing neutral tones (pkuseg's cut of 請待, a Japanese name, 砍倒
+      *kǎndào*); 100 changed lines, 4 regressions, all mended after it (教 inside a word, 那隻好), 66 better; 122
+      lone characters, 118 right; the neutral list, 165 of 176 right, 10 right for the commoner sense, 照顾 taken
+      out. Not done: the directional complements (回来, 起来) and 父亲/母亲 keep their full tones, as pypinyin
+      gives them.
+  - **Japanese** (`words._japanese_words` and `words._japanese`: the word strip's proposal of books and videos and
+    the Words line alike; switches `RULE_JA_KATAKANA`, `RULE_JA_NUMBERS`, `RULE_JA_READINGS` in `lib/words.py`, on):
+    - **Readings Sudachi's costs choose wrongly** (J1, `ja.words.json` `readings`, `prefix_readings`,
+      `next_readings`, `suffix_readings`): 何 *なに* before を, が, も, か, に, へ, より or a verb, else *なん* (何の,
+      何で, 何です); 何時 *なんじ*; 日本 *にほん*, and in a word that starts so (日本海 *にほんかい*; 日本銀行 kept);
+      明日 *あした*; 箱 *はこ*; 一列 *いちれつ*; 一日 *いちにち*, *ついたち* after a month; 行った *いった* (after を
+      行う's *おこなった*); 行き
+      after a place *ゆき*; 十分 *じゅうぶん*.
+    - **Katakana stays katakana inside a word** (J2): each morpheme's reading is taken apart, a katakana morpheme
+      kept as written (スペイン語 *スペインご*, ホワイト氏 *ホワイトし*, ビル君 *ビルくん*); a word of katakana alone
+      has no reading and stands as written, as before. The line writes katakana where the sentence does.
+    - **Numbers and counters** (J3, `ja.words.json` `counters`, 60 counters: `words.ja_number`, `ja_counted`,
+      `_ja_numbers`): a number in figures (half or full width) or kanji numerals is joined with the counter after
+      it into one word and read with the counter's sound changes (三人 *さんにん*, 一個 *いっこ*, ９月 *くがつ*, ２つ
+      *ふたつ*, 四人 *よにん*, 二日 *ふつか*, 一本 *いっぽん*, 十四日 *じゅうよっか*, 二十歳 *はたち*, 三百五十円
+      *さんびゃくごじゅうえん*, 2024年 *にせんにじゅうよねん*); 第 and 約 before it are read with it. A kanji numeral
+      alone is read (十 *じゅう*), a figure alone stays a figure, a code with a leading 0 (００２) is no number, and a
+      kanji numeral before a kanji word the table does not hold stays unread (一晩中): a wrong reading is worse than
+      none. Never across a space.
+    - Measured on the investigation's 2,000 Tatoeba sentences (before = this branch before the change): a figure
+      before a counter left apart and unread 67 > 0, a word with its kanji unread 50 > 9, katakana written in
+      hiragana 39 > 1, 何 always *なん* 45 > 14 (31 now *なに*, the 14 before の/で/です/と), 何時 *いつ* 4 > 0,
+      日本 *にっぽん* 18 > 0, 明日 *あす* 17 > 0, a lone 箱 *ばこ* 6 > 0; 209 lines changed. A low-effort reader: 150
+      lines, 2 wrong (映画観に cut as えいがかん, 一曲, mended after it), 0 unread, 0 katakana in hiragana; 100
+      changed lines, 1 regression (３０日 *さんとおか*, mended), 84 better; 208 numbers, 199 right, 8 wrong (all
+      mended or left unread); the counter table, 1 wrong (６キロ, mended). Not done: 一晩中, 一日中, 一等賞 keep
+      their numeral unread (Sudachi cuts 一 from them); 行う's 行った without を before it is read *いった*; 後 *ご*
+      where it is *あと*.
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a
@@ -3378,6 +3619,70 @@ without it, 188 before a0.8.4), then one in every ten new words until level 1 ha
 
 Tests: `tests/test_wordfilter.py` (all six failed on 39960c32+F1), `tests/words_filter.mjs` (Chromium computer, phone,
 tablet, light and dark; WebKit phone and tablet).
+
+### What to study: a topic and its levels chosen together (a0.8.5, the seven points, point 5)
+
+The owner: "one must be able to select the intersection between levels and theme for studying, currently it seems
+like theme and levels are independent things" (`TODOs/PROMPT-a0.8.5-seven-study-page.md`, point 5). **Found:** the
+store already crossed them (`_filter_keys`/`_filter_units`); the pages chose in three places (the Levels card's
+checkboxes and Topic select, a topic row's Study link, the Study card's plain Study), kept the choice in the
+browser's `localStorage` (not synced), counted new/learning/known but no due, and a crossing that ran out said only
+"Nothing more to study now". **Now** one place, one choice per pair:
+
+- **The choice** is `study_choice` in the pair's settings (`pair.json`, synced with them): `{topic, levels, only}`
+  (`wordstore.study_choice` checks it: a topic string, not a set; levels 1..99; `only` kept for a book's or a
+  video's topic only). `next(filter)` with no filter of the page's own studies it (`choice_filter`); a set, Cram…
+  and a link with its own filter still win for their session (`_study_filter`). An old link
+  (`?topic=…&levels=…`) is saved as the choice by the study page and the address cleaned.
+- **The counts** (`GET /words/api/choices` -> `wordstore.choices`): every topic (sets left out; "Every topic",
+  "Added by me", books and videos among them) against every level, each crossing `{words, new, due}` (`_tally`,
+  `_cells`: due = due by the end of today; new = not met, not placed, with a sentence); a book's or a video's row also
+  `only` (its words with a chunk there); `said`, the current choice with its count.
+- **Said as one** (`next`'s `filter` gains `count`: `_said_with_count`): "food, levels 1 and 3: 14 words, 3 due".
+- **Runs out** (`next`'s "done" gains `widen`, `_widen`): for a topic and levels, the topic at the next level, the
+  topic at every level, every topic at the same levels; at most two that hold something due or new (new only while
+  the day has room), each with its count; the study page offers them and changes nothing until one is pressed.
+- **The page** (`words.js studyChooser`, sheet "What to study", classes `wd-wt-*`): opened from the "Studying: …"
+  line's **Change…** (pair page and study page), **Choose what to study…** under the levels, a topic row's
+  **Study…** (opens on that topic). A computer draws a table (`@media (min-width:760px)` outside the phone layout
+  and the app: grid with `display:contents` rows); a phone and the app a sheet from the foot that fits 320 px, the
+  chosen row's levels only, every control 44–48 px. The Levels card keeps its rows with counts, no checkbox; the
+  Topic select, "Study these" and the topics card's chosen-topic chip are gone.
+
+Tests: `tests/test_words_choice.py` (red: 4 errors before), `tests/words_filter.mjs` (rewritten; red on the old page:
+timeout on `[data-wd-choice-line]`), `tests/app_words_choice.mjs` (app mode, phone and tablet, light and dark: the
+sheet, Android's back closes it). Brought along: `tests/test_wordfilter.py` (`count` in `filter`),
+`tests/words_pair_topics.mjs` and `tests/words_sets.mjs` (the Topic select gone), `tests/words_cram.mjs` (Study…).
+
+### Another sentence for the same word (a0.8.5, the seven points, point 7)
+
+On a card whose sentence's translation is held back until the answer (form 5, the meaning chosen in a sentence,
+with or without its hint picture: no `data-wd-gloss` or `data-wd-cue` block), **Another sentence** draws another
+sentence of the SAME unit and makes the card again on it.
+
+- **One draw.** `POST /words/api/another {unit, shown, form, direction, filter | cram}` -> `wordstore.another` ->
+  `_exercise_of(…, shown=, prefer_form=, direction=)` -> `wordgen.make(…, avoid=blocked ∪ shown,
+  need_sentence=True, prefer_form=form)` -> **`wordgen._pick_sentence`**, the generator's one draw, weighted along
+  **`wordgen.sentence_order`** (a class of sentences is placed by the sort key's `SOURCE_PLACE`; each place `i`
+  drawn with weight `PICK_FALL ** i`). Seeded with the card's seed and `|another<n>`: the same on every device.
+  `need_sentence`: never the word alone nor a match (None -> `{"state": "none"}`); `prefer_form` keeps 5 (or 8)
+  where the sentence allows it, else the generator's kind, said by the page over the sentences. Nothing written.
+- **`sentences_left`** (in `make`'s exercise and `PAGE_FIELDS`): the unit's other candidates this card could still
+  draw. The button says "Another sentence · N more", or "No other sentence", disabled.
+- **The answer**: one for the unit; the page sends `also` (the earlier refs), kept on the history row; `sentence_order`
+  and "never twice running" read every ref a row showed (`wordgen.shown_refs`), so those come last. A cram writes
+  nothing, as always.
+- **The page** (`words.js anotherOffer`, `anotherSentence`, `drawEarlier`, `earlierAfter`): the earlier sentences
+  above the card in `[data-wd-earlier]` (the learned language only, words tappable, the card's transliteration line
+  cloned and redrawn by `keepLine`), stacked on a computer, one at a time with "n of m" and ‹ › on a phone and in
+  the app. After the answer each gets its translation, ⓘ (its own sheet, with **Bad sentence** for that ref),
+  Copy the sentence / Copy the translation, a machine's reading where the card has one, the word marked open; on a
+  phone and in the app the list scrolls inside its box (`max-height:55vh`). The key **A** (never Enter, Check, nor
+  1–4, the ratings) presses it. Bad sentence in the card's ⓘ marks the sentence in front.
+
+Tests: `tests/test_words_another.py` (red: 6 errors, 2 failures before), `tests/words_another.mjs` (computer wide and
+narrow, phone 390 and 320, light and dark; right to left; a cram), `tests/app_words_another.mjs` (app mode, phone
+and tablet, light and dark), over `tests/words_another_harness.py`'s packs.
 
 ### Your own books first; the sentence and the word drawn (a0.8.5)
 

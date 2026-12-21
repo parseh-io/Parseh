@@ -163,6 +163,7 @@ prompts = lazymod.module("prompts")     # noqa: E402  the prompts a person wrote
 promptkit = lazymod.module("promptkit") # noqa: E402  the choices a person makes for one prompt (lib/promptkit.py OPTIONS)
 promptspage = lazymod.module("promptspage") # noqa: E402  Settings -> Your prompts
 getarasaac = lazymod.module("getarasaac") # noqa: E402  the ARASAAC pictograms: their words and their pictures (§8.40, W9)
+soundlist = lazymod.module("soundlist")  # noqa: E402  a language's list of sounds (a0.8.5: KaamelDict for Persian)
 getfreq = lazymod.module("getfreq")     # noqa: E402  a language's frequency list, the Words door's ranks (a0.8.0)
 latexbatch = lazymod.module("latexbatch") # noqa: E402  the LaTeX drawings of many documents, made in the background (a0.5.6)
 arasaacpage = lazymod.module("arasaacpage") # noqa: E402  Settings -> Pictograms (ARASAAC)
@@ -2305,9 +2306,10 @@ def update_daily():
 #   stopped              True when the person stopped it (not a failure)
 #   queue                the language whose "get everything" it is a step of
 #   waiting              True while it waits its turn in that queue
-READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq")
+READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq", "sounds")
 WORDS_JOBS = {}                 # a word analyzer's own models (lib/getwords.py, TO-DO §5.10)
 FREQ_JOBS = {}                  # a language's frequency list (lib/getfreq.py, a0.8.0: the Words door's ranks)
+SOUNDS_JOBS = {}                # a language's list of sounds, "fa.kaamel" (lib/soundlist.py, a0.8.5)
 CANCELS = {}                    # (kind, key) -> the Event its Stop button sets
 SPEECH_START_LOCKS = {}         # validated catalogue parts; one start per part
 PLANS = {}                      # (kind, key) -> (when, plan): what it was said to cost
@@ -2325,7 +2327,7 @@ def reading_table(kind):
         return {"": SYN_JOB} if SYN_JOB else {}
     return {"dict": DICT_JOBS, "corpus": CORPUS_JOBS, "model": MT_JOBS,
             "components": DECOMPOSITION_JOBS, "speech": STT_JOBS, "words": WORDS_JOBS,
-            "freq": FREQ_JOBS}[kind]
+            "freq": FREQ_JOBS, "sounds": SOUNDS_JOBS}[kind]
 
 
 def reading_job(kind, key):
@@ -2393,6 +2395,12 @@ def reading_check(kind, key):
             return "no such language", 404
         if not getfreq.has_list(key):
             return "there is no frequency list for %s" % languages.LANGS[key].name, 400
+    elif kind == "sounds":
+        code, x = soundlist.declared(key)
+        if code not in languages.LANGS:
+            return "no such language", 404
+        if not x or key != "%s.%s" % (code, x["key"]):
+            return "there is no such list of sounds for %s" % languages.LANGS[code].name, 400
     elif key:
         return "there is one synonym table, not one per language", 400
     return "", 200
@@ -2425,7 +2433,7 @@ def reading_folder(kind):
     return {"dict": lookup.DICT_DIR, "corpus": corpus.CORPUS_DIR, "model": translators.MT_DIR,
             "synonyms": translators.MT_DIR, "components": str(decomposition.DATA_DIR),
             "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home(),
-            "freq": corpus.CORPUS_DIR}[kind]
+            "freq": corpus.CORPUS_DIR, "sounds": lookup.DICT_DIR}[kind]
 
 
 disk_free = lambda *a, **k: lookuppage.disk_free(*a, **k)
@@ -2463,6 +2471,9 @@ def reading_named(kind, key):
         return "the %s word models" % languages.get_or_default(key).name
     if kind == "freq":
         return "the %s frequency list" % languages.get_or_default(key).name
+    if kind == "sounds":
+        code, x = soundlist.declared(key)
+        return "%s, the sounds of %s words" % ((x or {}).get("name") or key, languages.get_or_default(code).name)
     what = {"dict": "dictionary", "corpus": "translated sentences",
             "model": "translation model"}[kind]
     if kind == "model" and "~" in str(key):
@@ -2774,6 +2785,10 @@ def queue_steps(code, gloss):
     steps = []
     if not lookup.available(code):
         steps.append(("dict", code))
+    # a0.8.5: its lists of sounds (lib/soundlist.py), asked where the dictionary gives a word no sound
+    for x in soundlist.lists(code):
+        if not soundlist.installed("%s.%s" % (code, x["key"])):
+            steps.append(("sounds", "%s.%s" % (code, x["key"])))
     pack = decomposition.PREFERRED.get(code)
     if pack and not decomposition.about(pack):
         steps.append(("components", pack))
@@ -5607,6 +5622,11 @@ class Handler(SimpleHTTPRequestHandler):
                "corpus": (corpus.about(code, gloss) or (said or {}).get("about") or {}) if has_corpus else {}}
         if said:
             out["corpus_variety"] = {k: v for k, v in said.items() if k != "about"}
+        if isinstance(body.get("sounds"), list):
+            # A0.8.5 (more Persian sounds): a Vocabulary list's words with no sound in their line, asked at once (lib/vocab.js);
+            # the dictionary's sound for each, else a list of sounds' (lookup.sounds_of)
+            out["sounds"] = lookup.sounds_of(code, body["sounds"], variety=variety) if have else {}
+            return out
         text = (body.get("text") or "")[:LOOKUP_TEXT]
         if not body.get("about") and text.strip():
             corpus_only = bool(body.get("corpus_only"))
@@ -5848,6 +5868,15 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"ok": True, "freq": getfreq.about(code),
                                    "plan": reading_plan("freq", code) if getfreq.has_list(code) else None,
                                    "job": dict(job) if job else None})
+        if what == "sounds":
+            # one language's lists of sounds and their jobs, for a pair's page of the Words door to poll (a0.8.5)
+            code = str(body.get("code") or "").strip()
+            if code not in languages.LANGS:
+                return self.send_json({"ok": False, "error": "no such language"}, 404)
+            keys = ["%s.%s" % (code, x["key"]) for x in soundlist.lists(code)]
+            return self.send_json({"ok": True, "lists": [dict(soundlist.about(k), plan=reading_plan("sounds", k),
+                                                              job=dict(reading_job("sounds", k) or {}) or None)
+                                                         for k in keys]})
         if what == "corpora":
             return self.send_json({"ok": True,
                                    "corpora": lookuppage.corpora(),
@@ -5903,13 +5932,17 @@ class Handler(SimpleHTTPRequestHandler):
                                 ("components", "getdecomposition", "dropdecomposition"),
                                 ("synonyms", "getsyn", "dropsyn"),
                                 ("speech", "getspeech", "dropspeech"),
-                                ("freq", "getfreq", "dropfreq")):
+                                ("freq", "getfreq", "dropfreq"),
+                                ("sounds", "getsounds", "dropsounds")):
             if what in (get, drop):
                 if kind == "speech":
                     part = body.get("key")
                     return kind, part if isinstance(part, str) else ""
                 if kind in ("dict", "freq"):
                     return kind, code
+                if kind == "sounds":
+                    key = body.get("key")
+                    return kind, key if isinstance(key, str) else ""
                 if kind == "components":
                     source = body.get("source")
                     return kind, source if isinstance(source, str) else ""
@@ -6059,6 +6092,8 @@ class Handler(SimpleHTTPRequestHandler):
                 decomposition.path_for(key).unlink(missing_ok=True)
             elif kind == "freq":
                 getfreq.remove(key)
+            elif kind == "sounds":
+                soundlist.remove(key)
             elif kind == "speech":
                 if key == "runtime" and any(j.get("running") for j in STT_JOBS.values()):
                     # a model being fetched may be installing the program

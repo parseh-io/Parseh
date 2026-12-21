@@ -43,6 +43,15 @@ answers the other language question too — `gloss(code)`, `GLOSS_CODES`,
 writes or serves a page embeds that page's language record (`Lang.as_json()`)
 into it.
 
+A language may also declare **lists of sounds** (`sound_lists`, a0.8.5): a list of how its words are said, with no
+meanings, fetched only when asked on Settings → Reading help and stored as `dict/<code>.sounds.<key>.db`
+(`lib/soundlist.py`). Each entry pins its source — `url` at one `revision`, its `sha256`, `size` and the `kept`
+size built — and says how its notation becomes the language's line (`map`, `habits`), which of its parts of speech
+to leave out (`skip_pos`), an `example` for its row, and its `credit` (whose, the paper, the licence as the source
+says it). Persian declares KaamelDict. Every place that shows a word's sound asks it last, after the dictionary
+and the line's rules, through one seam (`lookup._listed_sounds` for the look-up, `wordgen.list_sound` for the
+Words line), and says whose the sound is (docs/words.md, "A list of sounds").
+
 **No other file may hold a list of languages, a language-specific regex, a
 font name or a digit table.** A tool that needs one asks the registry.
 

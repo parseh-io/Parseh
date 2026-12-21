@@ -1067,6 +1067,7 @@ def _hits_for(c, form, prefer=()):
         chosen)}
     notes = {i: [] for i in chosen}
     romans = {i: [] for i in chosen}
+    rownotes = {i: [] for i in chosen}
     ipas = {i: [] for i in chosen}
     spelled = set()
     spelt = set(R.get("spelled") or ())
@@ -1084,6 +1085,7 @@ def _hits_for(c, form, prefer=()):
             [form] + chosen):
         i = r[0]
         romans[i].append(r[2] or "")
+        rownotes[i].append((r[1] or "").strip())
         ipas[i].append(r[3] or "")
         note = (r[1] or "").strip()
         if note in spelt:
@@ -1107,8 +1109,58 @@ def _hits_for(c, form, prefer=()):
         # the word is can carry a note too -- جوان is its own ezafe form,
         # hacer its own infinitive.
         hit["_tier"] = tiers[i]
+        if of_form and RULE_AR_EVERY_FORM_SOUND and L.code == "ar":
+            hit["forms"] = _form_sounds(c, romans[i], rownotes[i], form)
         hits.append(hit)
     return hits
+
+
+# a0.8.5 (TODOs/PROMPT-a0.8.5-seven-line-arabic.md, 6): an Arabic form's rows each say one person, voice or mood
+# (رصدت: raṣadtu, raṣadta, raṣadti, raṣadat, ruṣidtu ...), and the hit kept only the first row's sound -- the line
+# always said the 1st person.  Every distinct sound is kept beside it, with the rows' notes, for the line to choose
+# among by the sentence (lib/wordarabic.py) and the word's sheet to list.
+RULE_AR_EVERY_FORM_SOUND = True
+
+
+def heads_beyond(c, form, have=()):
+    """The entries whose headword IS `form` that `_hits_for`'s four left out, as hits (a0.8.5, the seven points 6):
+    Arabic's dictionary lists a spelling's verbs first, so عمر was four verbs and never the noun ʿumr, "age".  For the
+    transliteration line's candidates only (lib/wordarabic.py, lib/wordsound.py): what a panel shows is unchanged."""
+    try:
+        rows = c.execute(
+            "SELECT id, headword, translit, %s AS ipa, %s AS reading, pos, sense, %s AS sense_tags FROM entry "
+            "WHERE headword = ? ORDER BY id LIMIT 12"
+            % ("ipa" if _has_ipa(c) else "''", "reading" if _has_col(c, "reading") else "''",
+               "sense_tags" if _has_col(c, "sense_tags") else "''"), (form,)).fetchall()
+    except Exception:                                            # an older or a stand-in file
+        return []
+    out = []
+    for r in rows:
+        if r[0] in have:
+            continue
+        r = dict(zip(("id", "headword", "translit", "ipa", "reading", "pos", "sense", "sense_tags"), r))
+        out.append(_hit(c, r, [], ""))
+    return out
+
+
+def _form_sounds(c, romans, notes, form):
+    """[[sound, the notes of the rows that say it], ...] of one entry's rows for `form`, in the source's order."""
+    out, at = [], {}
+    code = _sound_code(c)
+    for roman, note in zip(romans, notes):
+        r = (roman or "").strip()
+        if not r or "/" in r:
+            continue
+        snd = translit.tidy_roman(code, r, form)
+        if not snd:
+            continue
+        if snd in at:
+            if note and note not in out[at[snd]][1]:
+                out[at[snd]][1] += ("; " if out[at[snd]][1] else "") + note
+            continue
+        at[snd] = len(out)
+        out.append([snd, note])
+    return out
 
 
 # What a row's note says when it is not an inflection of the entry: a
@@ -1612,7 +1664,81 @@ def look_up(code, text, pieces=None, authoritative=False, register=None, variety
         w.pop("_rule", None)
         for h in w.get("hits") or []:
             h.pop("_tier", None)
+    _listed_sounds(L, words)
     return {"lang": L.code, "source": about(code) or {}, "words": words}
+
+
+def own_sound_of(w, L):
+    """Does any hit of look_up's word `w` say how THIS spelling is said: the form's own sound, a headword written as
+    the word is with its sound, the spoken pass's own?  (A hit reached through a stem says its stem's.)"""
+    f = _fold(_bare(w.get("word") or "", L), L)
+    for h in w.get("hits") or ():
+        sp = h.get("spoken") or {}
+        if sp.get("sound_kind") == "spoken" and sp.get("sound"):
+            return True
+        if h.get("of_form"):
+            return True
+        if h.get("translit") and _fold(h.get("spelled") or h.get("headword") or "", L) == f:
+            return True
+    return False
+
+
+MAX_SOUNDS_ASKED = 400
+
+
+def sounds_of(code, words, variety=None):
+    """A0.8.5 (more Persian sounds): HOW EACH OF `words` IS SAID, for a page that holds words with no sound of their own
+    (a book's or a video's Vocabulary list, lib/vocab.js): {word: {"sound", "from": "dictionary" | "list", "source": the
+    name to say, "alts", "several"}} -- the dictionary's own sound for that spelling where it has one, else a list of
+    sounds' (look_up's `listed`); a word neither says is left out.  One request for the whole list."""
+    L = languages.get_or_default(code)
+    out = {}
+    for word in list(dict.fromkeys(w for w in words if isinstance(w, str) and w.strip()))[:MAX_SOUNDS_ASKED]:
+        r = look_up(code, word.strip(), variety=variety) or {}
+        ws = r.get("words") or []
+        if len(ws) != 1:
+            continue
+        w = ws[0]
+        f = _fold(_bare(w.get("word") or "", L), L)
+        got = None
+        for h in w.get("hits") or ():
+            sp = h.get("spoken") or {}
+            if sp.get("sound_kind") == "spoken" and sp.get("sound"):
+                got = sp["sound"]
+            elif h.get("of_form"):
+                got = h["of_form"]
+            elif h.get("translit") and _fold(h.get("spelled") or h.get("headword") or "", L) == f:
+                got = h["translit"]
+            if got:
+                break
+        if got:
+            out[word] = {"sound": got, "from": "dictionary", "source": "the dictionary", "alts": [], "several": False}
+        elif w.get("listed"):
+            x = w["listed"]
+            out[word] = {"sound": x["sound"], "from": "list", "source": x["source"]["name"],
+                         "alts": x.get("alts") or [], "several": bool(x.get("several"))}
+    return out
+
+
+def _listed_sounds(L, words):
+    """A0.8.5 (more Persian sounds): THE ONE SEAM of a list of sounds (lib/soundlist.py).  Each word no hit gives its
+    own sound (own_sound_of) carries `listed`, what the language's lists say of it ({"sound", "alts", "several",
+    "source": {"key", "name"}, "stem", "pos"}), beside its hits and never in them: a list says how a word is said and
+    nothing else, so a page says the sound, whose it is, and that there is no meaning in it.  Nothing where the
+    language has no list installed."""
+    try:
+        import soundlist                                       # noqa: E402
+        if not soundlist.installed_lists(L.code):
+            return
+        for w in words:
+            word = _bare(w.get("word") or "", L)
+            if not word or " " in word or own_sound_of(w, L):
+                continue
+            got = soundlist.listed(L.code, word)
+            if got:
+                w["listed"] = got
+    except Exception:                                          # noqa: BLE001 -- a sound is a help, never a fault
+        return
 
 
 def _with_variety(c, raw, alts, V, from_model, initial):

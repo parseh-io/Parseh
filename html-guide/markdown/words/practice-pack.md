@@ -209,7 +209,8 @@ taken away, or when the word loses its picture, and a sentence you marked
 bad stays bad.
 **Words the transliteration line cannot read.** The pair's page of a
 Persian or Arabic pack says how many of its sentences keep a word whose
-sound the line cannot give (**…**). An Arabic pack built before Settings →
+sound the line cannot give (**…**) and, for a pack built since a0.8.5, what
+share of its words that is. An Arabic pack built before Settings →
 [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) installed the analyzer says
 that installing it and building the pack again reads more of them, with
 the way there: the analyzer reads them as the pack is built, so the line

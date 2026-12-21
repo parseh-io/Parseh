@@ -42,6 +42,7 @@ its licence, which travels with it.
 | MathJax 3.2.2 | `lib/mathjax/` | © The MathJax Consortium | Apache License 2.0 |
 | The Italian hyphenation patterns, `hyph-it.tex` | `markdown/exlex/assets/hyph/` | © 2008–2011 Claudio Beccari | LaTeX Project Public License 1.3 or later, or MIT |
 | Hazm's lists of informal Persian words and verbs, as `hazm` rows of the spoken-Persian tables, `fa.spoken.words.tsv` and `fa.spoken.verbs.tsv` | `lib/lang/` | © 2013 Alireza Nourian | MIT |
+| OpenCC's table of traditional and simplified Chinese characters (release ver.1.4.2, `TSCharacters.txt`, each row's first candidate, as JSON): the Words line cuts and reads a traditional sentence through its simplified twin | `lib/lang/zh.simplified.json` | © Carbo Kuo (BYVoid) and the OpenCC contributors | Apache License 2.0 |
 | The Swadesh list of 207 basic concepts with their English words, from Wiktionary's Appendix:English Swadesh list (the Words door checks which of them a pack's first levels have no word for) | `lib/lang/en.concepts.json` | Wiktionary's contributors | CC BY-SA 4.0 |
 | Conjugation rows, and sentences with their machine translations, in the tests' data | `tests/fixtures/verbs/`, `tests/fixtures/align/` | Wiktionary's contributors; Tatoeba's contributors | CC BY-SA 4.0 (Wiktionary); CC BY 2.0 FR (Tatoeba) |
 
@@ -57,6 +58,7 @@ The texts sit beside the files:
   licence.
 - `lib/mathjax/LICENSE` is MathJax's licence.
 - `lib/lang/fa.spoken.HAZM-LICENSE.txt` is Hazm's licence (MIT), with its copyright line, beside the tables it seeded.
+- `lib/lang/zh.simplified.OPENCC-LICENSE.txt` is OpenCC's licence (Apache 2.0), beside the table taken from it.
 - `hyph-it.tex` says in its own header which licences it is under, and
   carries the MIT text.
 - `tests/fixtures/README.md` says where every text the tests read comes
@@ -166,6 +168,16 @@ names it, as it asks:
 [Settings → Linguistic analysis](../lookup-and-languages/linguistic-analysis.md), each keep their own licence: UDPipe
 (MPL-2.0), Farahidi (GPL-3.0-or-later) and Starlang's Turkish morphology (GPL-3.0). UDPipe's **models** are
 **CC BY-NC-SA 4.0**: free for non-commercial use, and shared on the same licence.
+
+**KaamelDict**, a list of how Persian words are said, fetched only if you ask on
+[Settings → Reading help](../lookup-and-languages/reading-help.md#sounds-of-words-the-dictionary-lacks), keeps its own
+licence and is no part of Parseh: Mahta Fetrat Qharabagh, Zahra Dehghanian and Hamid R. Rabiee (Sharif University of
+Technology), *Kaamel-Dict: A Comprehensive Persian G2P Dictionary*, arXiv:2409.08554, from
+[Hugging Face](https://huggingface.co/datasets/MahtaFetrat/KaamelDict), pinned to one revision and its checksum;
+**GPL** (its card names no version: *"distributed under the GNU General Public License, making it freely available
+for redistribution and modification under the same terms as its source materials"*). It gathers Tihu, ipa-dict,
+Wiktionary, Zaya, the Jame` glossary and three G2P projects. It holds sounds only, no meanings; a Words pack built
+with it carries the sounds it gave to the words of its sentences, each said to be KaamelDict's.
 
 **The sentence model**, fetched only if you ask on [Settings → Sentence model](../words/sentence-model.md), keeps
 its own licences and is no part of Parseh: **LaBSE** (Fangxiaoyu Feng, Yinfei Yang, Daniel Cer, Naveen Arivazhagan and

@@ -997,6 +997,8 @@ console.log('j) reading and transliteration, keep on form 1, added first, typed 
     assert(!['gatto', 'zzqparola'].includes(x.unit) && x.kind !== 'review', 'level 2: the reviews due at level 1 are not shown (' + x.kind + ' ' + x.unit + ')');
     const said = await st.locator('#study-counts').textContent();
     assert(!/review/.test(said), 'level 2: nor counted at the top: ' + said);
+    // a0.8.5 (the seven points, 5): an address with a level is kept as the pair's choice; Every level chosen again
+    await api('/words/api/settings', {code: 'it', gloss: 'en', changes: {study_choice: null}});
     await st.goto(B + '/words/it-en/study');
     await until(() => cur(st), 10000, 'the whole pair');
     assert(/review/.test(await st.locator('#study-counts').textContent()), 'the whole pair counts them');

@@ -56,6 +56,8 @@ import languages
 # candidates all sound the same is read (a0.8.3's brief, §3.3).
 READING_FIRST_CANDIDATE = False
 MAX_AFFIXES = 3
+# a0.8.5 (the seven points, A5): Persian's harakat and tanwin are no hindrance to the table (affix_ways)
+RULE_FA_MARKS = True
 
 
 # ---------------------------------------------------------------- the closed table of affix sounds
@@ -88,10 +90,14 @@ def _own_sounds_by(c, form, pos, L, entries=None, not_pos=()):
     import lookup                                                # noqa: E402
     out = {}
     f = lookup._fold(form, L)
-    for h in lookup._hits_for(c, form):
-        if pos and (h.get("pos") or "") not in pos:
+    hits = lookup._hits_for(c, form)
+    if L.code == "ar":
+        hits = hits + lookup.heads_beyond(c, form, {h.get("entry") for h in hits})   # عمر's noun, fifth
+    for h in hits:
+        hp = _ar_nominal(h) if L.code == "ar" else (h.get("pos") or "")
+        if pos and hp not in pos:
             continue
-        if not_pos and (h.get("pos") or "") in not_pos:
+        if not_pos and hp in not_pos:
             continue
         if entries is not None and h.get("entry") not in entries:
             continue
@@ -108,6 +114,16 @@ def _own_sounds_by(c, form, pos, L, entries=None, not_pos=()):
     return out
 
 
+def _ar_nominal(h):
+    """An Arabic hit's part of speech for the table: a verb's participle or verbal noun (the dictionary files
+    متوقع, انتباه as rows of توقع, انتبه) is a noun -- bi-intibāh, mutawaqqaʿa (a0.8.5, the seven points 3)."""
+    p = h.get("pos") or ""
+    notes = [n.strip() for n in (h.get("note") or "").split(",") if n.strip()]
+    if p == "verb" and notes and all("participle" in n or "verbal noun" in n or "noun-from-verb" in n for n in notes):
+        return "noun"
+    return p
+
+
 def _compose(stem_sound, stem_written, path):
     """The stem's sound with the affixes' put back, innermost first; "" where a rule has no sound for the
     place it stands, None (an enclitic after a vowel whose sound changes there: that way does not say the word)."""
@@ -118,16 +134,26 @@ def _compose(stem_sound, stem_written, path):
             if not s.endswith(drop):
                 return None
             s = s[:-len(drop)]
+        if r.get("not_end") and s.endswith(tuple(r["not_end"])):
+            return None                                          # Arabic: a nisba's -ī takes -iyya, -iyyan
         snd = r.get("after_vowel") if _ends_in_vowel(s) else r.get("sound")
         if snd is None:
             return None
+        if r.get("syncope") and snd[:1] in _VOWELS:
+            import translit                                      # noqa: E402
+            s = translit.hi_syncope(s)                           # a0.8.5: बहनें bahneṁ (lib/lang/hi.lookup.json)
         s += snd
     pres = [r for r in path if r.get("prefix")]
     for r in pres[::-1]:
         snd = r.get("before_vowel") if s[:1] in _VOWELS else r.get("sound")
         if snd is None:
             return None
-        if snd.endswith("-"):
+        if snd.endswith("-") and r.get("article"):
+            # Arabic's article written on a word the dictionary holds bare (a0.8.5, the seven points 3): al-mazīd,
+            # li-l-ʿamal; before a sun letter the article's l is that letter, as vowelled_ar says it (aš-šams)
+            if stem_written[:1] in _AR_SUN and s[:1] and s[0] not in _VOWELS and s[:1] != "-":
+                snd = snd[:-2] + s[0] + "-"
+        elif snd.endswith("-"):
             # Arabic: wa- + al-bayt is wa-l-bayt, bi- + aš-šams bi-š-šams; a stem written with a bare alif
             # begins with a vowel nobody says after a prefix (wa- + iltaḥaqa is wa-ltaḥaqa)
             if re.match(r"a[^\W\d_]{1,2}-", s):
@@ -150,10 +176,12 @@ def affix_sound(code, word, entries=None):
     return next(iter(ways)) if len(ways) == 1 else ""
 
 
-def affix_ways(code, word, entries=None):
+def affix_ways(code, word, entries=None, own_by=None):
     """{sound: {"entries": [entry, ...], "path": [rule, ...]}} of `word` by the closed table of affix sounds: every sound
     the SHALLOWEST way that reaches one gives, each with the entries its stem's sound comes from and the rules taken
-    (outermost first), or {} (a0.8.5: two sounds there are the word's alternatives, chosen among by `choose`)."""
+    (outermost first), or {} (a0.8.5: two sounds there are the word's alternatives, chosen among by `choose`).
+    `own_by(stem, pos, not_pos)` -> {sound: [entry, ...]}, where given, says a stem's sound instead of the dictionary
+    (a0.8.5: lib/soundlist.py, a list of sounds through the same endings)."""
     L = languages.get_or_default(code)
     table = _table(L)
     if not table:
@@ -164,16 +192,32 @@ def affix_ways(code, word, entries=None):
         return {}
     # a prefix or an ending written apart (نمی بینی, بخش هایی) is the same word
     w = lookup._trim(lookup._bare(word or "", L)).replace(" ", "\u200c")
+    tanwin = False
+    if L.code == "fa" and RULE_FA_MARKS:
+        # a0.8.5 (the seven points, A5): a vowelled text (بودَم, خودَش, his Harry Potter) is read without its harakat,
+        # and a tanwin adverb (فوراً) is its stem's sound and -an
+        tanwin = w.endswith(("ا\u064b", "\u064bا"))
+        # (a kasra at the end is the ezafe written, never a piece of the word: جایِ stays the line's, ezafe_sound)
+        end = "\u0650" if w.endswith("\u0650") else ""
+        w = "".join(ch for ch in w if ch not in _AR_MARKS) + end
+        if tanwin:
+            w = w[:-1]
     if L.code == "ar":
         w = "".join(ch for ch in w if ch not in _AR_MARKS)          # بكلّ, لطبيبٍ: the stems the dictionary holds
     if not w:
         return {}
+    if tanwin:
+        own = own_by(w, None, ()) if own_by else _own_sounds_by(c, w, None, L, entries)
+        if own:
+            return {s + "an": {"entries": ents, "path": []} for s, ents in own.items()}
     seen = {w}
     frontier = [(w, [], False)]
     for _depth in range(MAX_AFFIXES):
         nxt, sounds = [], {}
         for form, path, prefixed in frontier:
             for r in table:
+                if r.get("gap_only") and entries is not None:
+                    continue                                     # a word the dictionary holds: its own sounds say it
                 suf, pre = r.get("suffix") or "", r.get("prefix") or ""
                 if suf and form.endswith(suf) and len(form) > len(suf):
                     stem = lookup._trim(form[:-len(suf)] + (r.get("add") or ""))
@@ -193,7 +237,8 @@ def affix_ways(code, word, entries=None):
                     if x.get("pos"):
                         pos = set(x["pos"]) if pos is None else pos & set(x["pos"])
                 not_pos = {p for x in took for p in (x.get("not_pos") or ())}
-                own = _own_sounds_by(c, stem, pos, L, entries, not_pos) if pos is None or pos else {}
+                own = (own_by(stem, pos, not_pos) if own_by else _own_sounds_by(c, stem, pos, L, entries, not_pos)) \
+                    if pos is None or pos else {}
                 for s, ents in own.items():
                     got = _compose(s, stem, took)
                     if got is not None:
@@ -535,6 +580,11 @@ HOW_SAID = {HOW_STUDIED: "the word you are studying", HOW_SENTENCE: "chosen by t
             HOW_ANALYZER: "chosen by the sentence",
             "standard": "the standard language's (the others are a dialect's, an old one's or another spelling's)"}
 HOW_STANDARD = "standard"
+# a0.8.5 (the seven points, the other languages): a Hindi word the dictionary does not hold, read by its letters (a
+# guess), or as the dictionary holds another spelling of it (lib/wordgen.py hi_unread)
+HOW_LETTERS, HOW_SPELLING = "letters", "spelling"
+HOW_SAID[HOW_LETTERS] = "read by its letters (the dictionary does not hold the word)"
+HOW_SAID[HOW_SPELLING] = "the dictionary's, which writes it %s"
 _POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun", "name": "a name", "adj": "an adjective",
              "adv": "an adverb", "verb": "a verb", "pron": "a pronoun", "det": "a determiner", "num": "a number",
              "conj": "a conjunction", "intj": "an interjection", "particle": "a particle"}
@@ -588,7 +638,8 @@ def _meaning(c):
 # script also spells (أنّى, عنّ, لنّ) -- measured on 2,000 Tatoeba sentences, the weights changed 1,094 words and
 # took the rarer reading in most; Farahidi, the analyzer, is Arabic's chooser
 BY_ORDER = {"ar"}
-_ONE_OF = re.compile(r"\s*(?:/|,|;|\bor\b)\s*")
+# a0.8.5: "or" splits only between two sounds -- a sound that IS "or" (Hindi ओर "side") lost the whole sentence's line
+_ONE_OF = re.compile(r"\s*(?:/|,|;)\s*|\s+or\s+")
 
 _HI_NASAL = re.compile("(?<=[aiueo\u0304])(?:m\u0307|m\u0323|\u0303)")
 _HI_GLIDE = re.compile("([aiueo]\u0304?)y(?=[ie])")
@@ -626,8 +677,11 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=
     if not cands:
         return None
     # a sound the dictionary writes as two ("lī / liya", "ager, eger", "nah or neh") is its first
-    cands = [dict(c, sound=_ONE_OF.split(c["sound"])[0].strip()) if _ONE_OF.search(c["sound"]) else c for c in cands]
+    cands = [dict(c, sound=_ONE_OF.split(c["sound"])[0].strip() or c["sound"].strip()) if _ONE_OF.search(c["sound"])
+             else c for c in cands]
     cands = [c for c in cands if c["sound"]]
+    if not cands:
+        return None
     words = [c for c in cands if (c.get("pos") or "").lower() not in NOT_A_WORD_POS]
     cands = words or cands
     # nor an entry every line of which the dictionary marks archaic or obsolete (که keh "small"), nor a sound that is
@@ -873,12 +927,14 @@ def zh_tones(words):
     alone as its alternatives."""
     from pypinyin import Style, pinyin
     from pypinyin.contrib.tone_convert import to_tone
+    import words as wordcut                                      # noqa: E402
     chars = list("".join(words))
-    got = pinyin(words, style=Style.TONE3, errors=lambda cs: list(cs)) if words else []
-    if len(got) != len(chars):
+    # a0.8.5 (the seven points, Z1-Z5): the cut read through words.zh_syllables, as the word strip reads it
+    got = wordcut.zh_syllables(list(words)) if words else ([], [])
+    if got is None:
         return [("", "", []) for _w in words]
-    han = [bool(re.match(r"[㐀-鿿]", c)) for c in chars]
-    cit = [e[0] if h else "" for e, h in zip(got, han)]
+    han = [bool(re.match(r"[㐀-鿿〇]", c)) for c in chars]
+    cit, more = [x if h else "" for x, h in zip(got[0], han)], got[1]
     # pypinyin's list of words writes some with the change said (一百 yìbǎi, 一样 yíyàng): the written line is
     # in citation tones, 一 yī and 不 bù wherever their tone is changed (the reader, 2026-12-18)
     for i, c in enumerate(chars):
@@ -907,19 +963,41 @@ def zh_tones(words):
             said[i] = said[i][:-1] + "2"
 
     def join(parts):
-        out = ""
+        out, lit = "", False
         for k, p in enumerate(parts):
+            if p.startswith("\0"):                              # a figure or a Latin letter of the word, as written
+                out += ("" if lit or not out else " ") + p[1:]
+                lit = True
+                continue
             p = to_tone(p)
-            if k and p[:1] in "aoeāáǎàōóǒòēéěè":
+            if lit:
+                out += " "
+            elif k and p[:1] in "aoeāáǎàōóǒòēéěè":
                 out += "'"
             out += p
+            lit = False
+        return out
+
+    def pieces(seq, lo, hi):
+        """The word's syllables, and (a0.8.5) its figures and Latin letters where it mixes them with characters
+        (1990年 `1990 nián`, 3个 `3 gè`): a word of them alone is the line's as_itself."""
+        got = [x for x in seq[lo:hi] if x]
+        if not got:
+            return got
+        out = []
+        for j in range(lo, hi):
+            c = unicodedata.normalize("NFKC", chars[j])
+            if seq[j]:
+                out.append(seq[j])
+            elif not han[j] and c.isalnum():
+                out.append("\0" + c)
         return out
     out, i = [], 0
     for w in words:
         n = len(w)
-        written = join([x for x in cit[i:i + n] if x])
-        spoken = join([x for x in said[i:i + n] if x])
-        alts = []
+        written = join(pieces(cit, i, i + n))
+        spoken = join(pieces(said, i, i + n))
+        alts = list(more[len(out)]) if len(out) < len(more) else []   # the dictionary's toned reading (dōngxī)
         if n == 1 and han[i]:
             many = pinyin(w, style=Style.TONE, heteronym=True)
             # the tone change said is not another reading (不 bú before a fourth tone)
@@ -957,6 +1035,11 @@ def analyzer_choices(code, text, res):
             # the analysis the sentence chose, first among its lemma's
             first = tok.candidates[sel.analysis]
             cands = [first] + [c for c in cands if c is not first]
+        else:
+            # a0.8.5 (TODOs/PROMPT-a0.8.5-seven-line-arabic.md, 6): Farahidi chooses the lemma only; among its
+            # analyses, the person, voice and mood the sentence shows (lib/wordarabic.py rank_analyses)
+            import wordarabic                                    # noqa: E402
+            cands = wordarabic.rank_analyses(text, tok, cands)
         others = [c for c in tok.candidates if c not in cands]
         sounds = [ar_candidate_sound(c) for c in cands]
         if not sounds or not sounds[0]:

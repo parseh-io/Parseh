@@ -75,7 +75,16 @@ PACK_FORMAT = 3
 # `model`, check `pivots_out`); a pack built without the model is built as rules 4 built it.  The lanes built on it in
 # a0.8.5 (meanings, pictures, transliteration) build under 5 too and say there what it covers of theirs.  Nothing is
 # taken away: a pack of rules 4 is read as it is, and called behind.
-PACK_RULES = 5
+# 6 (a0.8.5, the seven points: TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md; the owner built packs with rc1's rules 5, and
+# they must show as behind): a Persian sentence's text is kept mended one letter for one (wordgen.mend_text: ك ي ە
+# folded, the verb prefix and an ending written apart joined, a word the source split joined where sure; the text as
+# the source wrote it in `origin.as_written`), the `reading` table counts the line's own gaps (wordgen.unread_words),
+# the parse's ezafe is kept apart from a two-word entry and two names (wordezafe), and a unit never holds meanings of
+# two parts of speech (wordsense.units: shop the noun and shop the verb are two cards).  Nothing is taken away: a pack
+# of rules 5 is read as it is, and called behind.
+PACK_RULES = 6
+# a0.8.5, the seven points A5: the sentences' text kept mended (mend_texts)
+RULE_MEND_TEXT = True
 # WHAT A PACK BUILT BY OLDER RULES LACKS, in the learner's words: one sentence per rules number it is below
 # (wordjobs.pack_state's "why").  Joined when it lacks more than one.
 RULES_LACKED = {
@@ -85,6 +94,8 @@ RULES_LACKED = {
        "transliteration line",
     4: "before Parseh took each meaning from its sentence and read compound verbs as one word",
     5: "before Parseh's a0.8.5 rules for sentences and meanings",
+    6: "before Parseh read more of the Persian transliteration line, its ezafe, and studied a word's noun and verb "
+       "apart",
 }
 
 # THE SOURCES OF A SENTENCE, `sent.source`, most trusted first (wordgen.SOURCES names them, the learner's
@@ -638,6 +649,15 @@ CREATE TABLE register (key TEXT NOT NULL, trans TEXT NOT NULL DEFAULT '', tags T
 -- not installed or did not read it (wordgen.pack_readings; RULE_READINGS)
 CREATE TABLE reading (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL DEFAULT '');
 CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL);
+-- a0.8.5 (more Persian sounds, lib/soundlist.py): per sentence (`src_h`), each word the line leaves unread that a list
+-- of sounds says (`at`, `len`), its `sound`, the others the list gives (`alts` JSON [{"sound", "pos", "meaning"}]),
+-- whether they are other sounds and not one word said two ways (`several`: the line marks it a guess), and whose list
+-- (`source` its key, `name`), and the stem the list held where the word is that stem with an ending (`stem`, "" for the
+-- word itself: the line marks such a word a guess, "the list's word with an ending").  The table is there in every pack built since, empty where no list was installed: a
+-- device then asks no list of its own (wordgen.pack_listed), and every device draws the same line
+CREATE TABLE listed (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL,
+                     alts TEXT NOT NULL DEFAULT '[]', several INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '',
+                     name TEXT NOT NULL DEFAULT '', stem TEXT NOT NULL DEFAULT '');
 -- a0.8.5 (the transliteration brief, A3): the analyzer's choice among a word's sounds, made at the assembly so a device
 -- with no analyzer draws the same line.  Per sentence (`src_h`) a row per word the sentence chose for (`at`, `len`),
 -- its `sound`, `how` (wordsound.HOW_*), the part of speech it chose by (`pos`), `alts` JSON [{"sound", "pos",
@@ -678,6 +698,9 @@ CREATE TABLE dentry (key TEXT NOT NULL, entry INTEGER NOT NULL, nth INTEGER NOT 
                      sound TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '', parts TEXT NOT NULL DEFAULT '',
                      lines TEXT NOT NULL DEFAULT '[]', said TEXT NOT NULL DEFAULT '', words TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX dentry_ix ON dentry(key);
+-- a0.8.5 (more Persian sounds): a dictionary entry whose sound no dictionary gives, taken from a list of sounds at the
+-- assembly (lib/soundlist.py): whose it is, so every device draws the one source mark (wordgen.entries "sound_from")
+CREATE TABLE dsound (key TEXT NOT NULL, entry INTEGER NOT NULL, source TEXT NOT NULL);
 CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
@@ -1229,6 +1252,7 @@ class _Builder:
         self.meter = download.Meter(progress, cancel)
         self.cancel = cancel
         self.has = {}
+        self.dsound = []                                      # (key, entry, source): rows of `dsound`
         self._sense_keys = {}
         self.own_trans = {}
         self.model, self.al = None, {}
@@ -4361,12 +4385,16 @@ class _Builder:
                     # the English headword its table stands on: rain the noun and rain the verb are one meaning
                     hw = (getattr(self, "word_heads", None) or {}).get(t.dict_sense) or ""
                     keys |= ws_mod.line_keys(hw, kx)
-                ms.append(ws_mod.Meaning(t.trans, entry, line, keys, text, word=t.shown or t.trans))
+                ms.append(ws_mod.Meaning(t.trans, entry, line, keys, text, word=t.shown or t.trans,
+                                         pos=self.meaning_pos(entry, t.dict_sense, bridged)))
             else:
                 ms.append(ws_mod.Meaning(t.trans, None, None, (), t.shown or t.trans, word=t.shown or t.trans,
                                          name=t.kind == "name"))
+        why = {}
         unit = ws_mod.units(ms, self.synonyms, self.gloss_lines if self.gloss_db() is not None else None,
-                            self.near_score())
+                            self.near_score(), why)
+        if any(len(k) == 3 for k in why):
+            self.rule_counts["units: kept apart by part of speech (words)"] += 1
         good, named = {}, set()
         for t, m in zip(written, ms):
             good[unit[t.trans]] = good.get(unit[t.trans], 0) + kept_by.get(t.trans, 0)
@@ -4380,6 +4408,19 @@ class _Builder:
             return {}, {}
         self.rule_counts["units: words split by distance"] += 1
         return ({t.trans: unit[t.trans] for t in written if unit[t.trans] in apart}, {u: 1 for u in apart})
+
+    def meaning_pos(self, entry, line, bridged):
+        """The part of speech of a meaning from the dictionary (a0.8.5, the seven points 4): its entry's, or for a pair
+        without English the English table's it stood under; '' where it is not known."""
+        try:
+            if bridged:
+                return (getattr(self, "word_pos", None) or {}).get(line) or ""
+            if entry is not None and entry >= 0:
+                got = self.entries[entry] if isinstance(self.entries, dict) else None
+                return (got[1] or "") if got else ""
+        except (KeyError, IndexError, TypeError):
+            return ""
+        return ""
 
     def entry_rows(self, w):
         """The dictionary's entries of the word's spelling, whole (G): rows of `dentry`."""
@@ -4407,6 +4448,16 @@ class _Builder:
                     sound = translit.tidy_roman(self.L.code, src, head=head) if src else ""
                 except Exception:                             # noqa: BLE001
                     sound = src
+            if not sound and head and " " not in head:
+                # a list of sounds (a0.8.5): the entry's headword as the list holds it, marked whose in `dsound`
+                import wordgen                                # noqa: E402
+                try:
+                    ls = wordgen.list_sound(self.L.code, head, 0)
+                except Exception:                             # noqa: BLE001 -- a help, never a fault
+                    ls = None
+                if ls and ls.get("sound"):
+                    sound = ls["sound"]
+                    self.dsound.append((w.key, eid, (ls.get("source") or {}).get("name") or ""))
             lines = []
             tl = (tags or "").split("\n")
             for i, text in enumerate((sense or "").split("\n")):
@@ -6760,6 +6811,8 @@ class _Builder:
             self.out.executemany("INSERT INTO meaning VALUES (?,?,?,?,?,?,?)", rows_meaning)
         if rows_entry:
             self.out.executemany("INSERT INTO dentry VALUES (?,?,?,?,?,?,?,?,?,?)", rows_entry)
+        if self.dsound:
+            self.out.executemany("INSERT INTO dsound VALUES (?,?,?)", self.dsound)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)
@@ -8118,6 +8171,57 @@ class _Builder:
         if per or self.outside:
             self.has["collections"] = per
 
+    def mend_texts(self):
+        """THE SENTENCES' TEXT MENDED ONE LETTER FOR ONE (a0.8.5, the seven points A5; wordgen.mend_text, Persian): ك ي ى
+        ە folded, the verb prefix می/نمی and an ending written apart joined by a ZWNJ, a lone ی after a vowel (the ezafe
+        written apart), a spelling the dictionary writes with a ZWNJ, a word the source split in two («خو نه») joined
+        where sure.  Every offset stays true (a word's `at`, `span`, `compound`); the text as the source wrote it is
+        kept in `origin.as_written`, so the sentence's sheet can show it as it is.  A card whose word is a piece of a
+        word the source split («خو» of «خو نه») is no card of it any more: that row goes ("mend: a piece of a split
+        word").  Before `reading`, `ezafe`, `choice` and `role`, which key the sentence by its text."""
+        import wordgen                                           # noqa: E402
+        if not RULE_MEND_TEXT or self.L.code != "fa":
+            return
+        o = self.out
+        mended, kinds, dropped = {}, {}, []
+        for sid, src, at, ln, form, origin in o.execute(
+                "SELECT id, src, at, len, form, origin FROM sent").fetchall():
+            if src not in mended:
+                joins = []
+                mended[src] = (wordgen.mend_text(self.L.key, src, joins), joins)
+                for _i, k in joins:
+                    kinds[k] = kinds.get(k, 0) + 1
+            m, joins = mended[src]
+            if m == src:
+                continue
+            if any(k == "split" and (at + ln == i or at == i + 1) for i, k in joins):
+                dropped.append(sid)
+                continue
+            try:
+                o_ = json.loads(origin or "{}")
+            except ValueError:
+                o_ = {}
+            o_["as_written"] = src
+            new_form = m[at:at + ln] if form == src[at:at + ln] else form
+            o.execute("UPDATE sent SET src = ?, form = ?, origin = ? WHERE id = ?",
+                      (m, new_form, json.dumps(o_, ensure_ascii=False), sid))
+        keys = {k for (k,) in o.execute("SELECT DISTINCT key FROM sent WHERE id IN (%s)" % ",".join(
+            str(int(x)) for x in dropped))} if dropped else set()
+        for sid in dropped:
+            o.execute("DELETE FROM sent WHERE id = ?", (sid,))
+            o.execute("DELETE FROM span WHERE sent = ?", (sid,))
+            o.execute("DELETE FROM compound WHERE sent = ?", (sid,))
+        for key in keys:
+            self.lost(key, "a piece of a word the source split")
+            o.execute("UPDATE word SET nsent = (SELECT COUNT(*) FROM sent WHERE key = ?) WHERE key = ?", (key, key))
+        for src, (m, _j) in mended.items():
+            if m != src:
+                o.execute("UPDATE alt SET src = ? WHERE src = ?", (m, src))
+        self.rule_counts["mend: sentences"] = sum(1 for s, (m, _j) in mended.items() if m != s)
+        for k, n in sorted(kinds.items()):
+            self.rule_counts["mend: joined, " + k] = n
+        self.rule_counts["mend: a piece of a split word"] = len(dropped)
+
     def readings(self):
         """THE WORDS THE TRANSLITERATION LINE LEAVES UNREAD, and the analyzer's reading of them (RULE_READINGS): for
         each sentence of the pack, the words neither the dictionary nor the table of affix sounds reads
@@ -8142,22 +8246,59 @@ class _Builder:
         o = self.out
         t0 = time.time()
         srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        # a name the other side writes is read (wordnames, a0.8.5): the count is the card's, which reads it there
+        sides = {}
+        if self.L.code in ("ar", "fa"):
+            import wordnames                                     # noqa: E402
+            for src, dst, origin in o.execute("SELECT src, dst, origin FROM sent ORDER BY id"):
+                if src not in sides:
+                    sides[src] = wordnames.other_side(dst, origin)
         self.say("  the transliteration line's unread words, %d sentences%s" % (
             len(srcs), ", read by the analyzer" if ask else ""))
-        rows = []
+        rows, lrows = [], []
+        words_n = gaps_n = 0
+        lists = {}
         for n, src in enumerate(srcs):
             if n % 500 == 0:
                 self.download.check(self.cancel)
-            unread = wordgen.unread_words(code, src)
+            # a0.8.5 (more Persian sounds): the gaps as a device with no list of sounds sees them, then the list's
+            # sound of each the analyzer did not read, kept in `listed`
+            unread, nw = wordgen.line_gaps(code, src, sides.get(src), listed=wordgen.NO_LIST)
+            words_n += nw
             if not unread:
                 continue
             said = wordsound.analyzer_readings(code, src, unread) if ask else {}
             h = wordgen.sentence_hash(src)
-            rows += [(h, a, b - a, said.get((a, b), "")) for a, b in unread]
+            for a, b in unread:
+                if said.get((a, b)):
+                    continue
+                ls = wordgen.list_sound(code, src[a:b], a)
+                if ls:
+                    said[(a, b)] = None
+                    lists[ls["source"]["key"]] = ls["source"]["name"]
+                    lrows.append((h, a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False),
+                                  1 if ls.get("several") else 0, ls["source"]["key"], ls["source"]["name"],
+                                  ls.get("stem") or ""))
+            # the count is the card's: a word the analyzer or a list read here is drawn on every device (A1)
+            gaps_n += sum(1 for a, b in unread if (a, b) not in said or said[(a, b)] == "")
+            rows += [(h, a, b - a, said.get((a, b)) or "") for a, b in unread]
             if len(rows) >= 5000:
                 o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
                 rows = []
+            if len(lrows) >= 5000:
+                o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?,?)", lrows)
+                lrows = []
         o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
+        o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?,?)", lrows)
+        n_listed = o.execute("SELECT COUNT(*) FROM listed").fetchone()[0]
+        if lists:
+            # the pack's record of its sources: the credit travels with the pack
+            self.has["sound_lists"] = [{"key": k, "name": v} for k, v in sorted(lists.items())]
+            self.has["sound_lists_words"] = n_listed
+        self.rule_counts["readings: from a list of sounds"] = n_listed
+        # A7 (the seven points): the words the line counts among, for the pair page's share of words
+        o.execute("INSERT OR REPLACE INTO meta VALUES ('line_words', ?)",
+                  (json.dumps({"words": words_n, "gaps": gaps_n}),))
         self.rule_counts["readings: seconds"] = round(time.time() - t0, 1)
 
     def ezafes(self):
@@ -8399,6 +8540,7 @@ class _Builder:
 
     def finish(self, cmeta):
         o = self.out
+        self.mend_texts()
         # target words sharing a translation: "another word", never a distractor
         rows = []
         for trans, keys in self.trans_of.items():

@@ -413,6 +413,10 @@ class Builder(Tree):
             self.assertNotIn(shown.lower(), small, key)
 
     def test_the_prefix_written_apart_is_the_verbs(self):
+        # a pack of rules 5 (or RULE_MEND_TEXT off) keeps the text as written: this pins that path; a0.8.5's mend
+        # joins the piece with a ZWNJ at the build (tests/test_words_line_ezafe.py MendAtBuild)
+        self.addCleanup(setattr, wordpack, "RULE_MEND_TEXT", wordpack.RULE_MEND_TEXT)
+        wordpack.RULE_MEND_TEXT = False
         chunk = [(1, "مَن نمی دانَم", "I don't know", True), (2, "تا مِی خوریم،", "and drink wine,", True)]
         self.corpus("fa", "en", DAR + VA_SENTS + FA + [("من نمی دانم کجاست.", "I don't know where it is."),
                                                        ("تو می دانی؟ من نمی دانم.", "Do you know? I don't know.")])
@@ -446,6 +450,10 @@ class Builder(Tree):
 
     def test_the_prefix_in_another_spelling_is_the_verb_s_too(self):
         # «مي دانم» in the Arabic yeh: the reader reads it as دانستن (its spoken pass), and so does the builder now
+        # a pack of rules 5 (or RULE_MEND_TEXT off) keeps the text as written: this pins that path; a0.8.5's mend
+        # joins the piece with a ZWNJ at the build (tests/test_words_line_ezafe.py MendAtBuild)
+        self.addCleanup(setattr, wordpack, "RULE_MEND_TEXT", wordpack.RULE_MEND_TEXT)
+        wordpack.RULE_MEND_TEXT = False
         yeh = [("من خوب مي دانم که او اینجاست.", "I know well that he is here."),
                ("او مي داند که من اینجا هستم.", "He knows that I am here.")]
         self.corpus("fa", "en", DAR + VA_SENTS + FA + yeh + [
@@ -615,6 +623,10 @@ class Tap(Tree):
             self.assertEqual(e["meanings"][0], "in", e)
 
     def test_a_piece_written_apart_opens_its_word(self):
+        # a pack of rules 5 (or RULE_MEND_TEXT off) keeps the text as written: this pins that path; a0.8.5's mend
+        # joins the piece with a ZWNJ at the build (tests/test_words_line_ezafe.py MendAtBuild)
+        self.addCleanup(setattr, wordpack, "RULE_MEND_TEXT", wordpack.RULE_MEND_TEXT)
+        wordpack.RULE_MEND_TEXT = False
         self.build("fa", "en")
         src = "من خوب می دانم که او اینجاست."
         for word in ("می", "دانم"):

@@ -198,8 +198,10 @@ RULE_TRANSLIT_EZAFE_WRITTEN = True
 RULE_TRANSLIT_EZAFE_PARSED = True
 # SAID: the line says what the table holds.  OFF in a0.8.4: two fresh readers found more than one in ten of what the
 # parse adds wrong (32 of 192; then, with the guards of lib/wordezafe.py, 28 of 186), so the table travels in the
-# pack and the line does not read it yet (TODOs/IMPLEMENTED-words-persian-ezafe.md)
-RULE_TRANSLIT_EZAFE_SAID = False
+# pack and the line does not read it yet (TODOs/IMPLEMENTED-words-persian-ezafe.md).  ON in a0.8.5 (the seven points,
+# A4, the owner's yes of 2026-12-21): said AS A GUESS, the word marked "guess" for the page to draw lighter, never inside
+# a two-word dictionary entry (سیب زمینی), never between two names (wordezafe's guard at the build)
+RULE_TRANSLIT_EZAFE_SAID = True
 # a0.8.5 (TODOs/PROMPT-a0.8.5-words-transliteration.md, A, B): a word with more than one sound of its own form shows the
 # most plausible (the studied entry's, the analyzer's by the sentence, most entries', the first entry's: wordsound
 # choose), and the others are on the word; off: the word's one sound or a gap, as before
@@ -207,6 +209,27 @@ RULE_TRANSLIT_CHOICE = True
 # ... (C, D): the spoken layer -- how a word is said where that differs from the written line (wordsound fa_spoken,
 # ja_spoken, zh_tones; Arabic's pausal form against the full one)
 RULE_TRANSLIT_SPOKEN = True
+# a0.8.5, the seven points for Arabic (TODOs/PROMPT-a0.8.5-seven-line-arabic.md): Arabic's line by its own rules
+# (lib/wordarabic.py): particles, the page's marks, names, the article and the endings, the tā' marbūṭa and the elided
+# article, every person's sound of a verb chosen by the sentence, a variety read by its own dictionary first
+RULE_TRANSLIT_ARABIC = True
+# a0.8.5, the seven points 1 and 2 (TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md, A; the owner, 2026-12-21: "implement the
+# 7 recommendations"):
+# A1 a sound counts only where it is the word's own: never the sound of the word the spoken pass read it as (توی
+# printed `dar`, برایم `berān`, برنامه‌ریزی `rizi`), and the pair page counts the line's own gaps (unread_words)
+RULE_TRANSLIT_OWN_FORM = True
+# A2-A4 the ezafe by rule (EZAFE_RULES): a closed list of prepositions before a noun or a pronoun (بینِ ما), a longer
+# dictionary entry's own ezafe (پشتِ سر of «پشت سر گذاشتن»), ه‌ی written; the parse's and the ی-glide's said as a GUESS
+# (the word carries "guess" in translit_words, the page draws it lighter)
+RULE_TRANSLIT_EZAFE_RULES = True
+# A5 the text the line reads, mended one letter for one (mend_text): ك ي ى ە folded, the verb prefix and an ending
+# written apart joined by a ZWNJ, a word the source split in two joined where sure; the builder stores it so
+# (wordpack mend_texts) and the line mends what it is given
+RULE_TRANSLIT_MEND = True
+# A6 and the colloquial تو "in": a closed hand list of sounds (fa.lookup.json `line.sounds`); تو before a noun that is
+# not a verb's subject is the preposition tu, and "you" is to
+RULE_TRANSLIT_HAND_LIST = True
+RULE_TRANSLIT_TU = True
 MARK_COLOUR = "crimson"        # the word asked about in a meaning choice (a segmented colour run)
 
 
@@ -960,6 +983,33 @@ def unit_map(pack, key):
         return {}
 
 
+def unit_pos(pack, unit):
+    """THE PART OF SPEECH A CARD SAYS (a0.8.5, the seven points B): "noun", "verb" ... -- the dictionary's label of a
+    unit's meanings, said only where the word's units are of different parts of speech (pesce|fish and pescare's
+    unit, a noun and a verb): a word of one part of speech says nothing.  From the pack's `meaning` rows and their
+    entries (`dentry.pos`); a bridged pair's meanings have no entry, so its cards say nothing.  "" otherwise."""
+    if pack is None or not unit:
+        return ""
+    key, _, trans = unit.partition("|")
+    try:
+        split = {t for (t,) in pack.execute("SELECT trans FROM trans WHERE key = ? AND split = 1", (key,))}
+        pos_of = {e: (p or "").lower() for e, p in pack.execute("SELECT entry, pos FROM dentry WHERE key = ?", (key,))}
+        rows = list(pack.execute("SELECT trans, entry, unit FROM meaning WHERE key = ?", (key,)))
+    except sqlite3.OperationalError:
+        return ""
+    by = {}
+    for t, e, u in rows:
+        lead = u or (t if t in split else "")
+        p = pos_of.get(e, "") if e is not None and e >= 0 else ""
+        if p:
+            by.setdefault(lead, set()).add(p)
+    mine = by.get(trans, set())                                  # the unit `word|trans`, or the whole word's ("")
+    kinds = {next(iter(v)) for v in by.values() if len(v) == 1}
+    if len(mine) != 1 or len(kinds) < 2:
+        return ""
+    return next(iter(mine))
+
+
 def members_of(units, trans):
     """The translations a unit named by `trans` reviews: itself and those whose unit it leads."""
     return {trans} | {t for t, u in (units or {}).items() if u == trans}
@@ -978,6 +1028,10 @@ def entries(pack, key):
                             "ORDER BY nth", (key,)).fetchall()
     except Exception:                                          # noqa: BLE001 -- a pack built before a0.8.5
         return out
+    try:                                                       # a list of sounds' (a0.8.5): whose sound it is
+        sfrom = {e: s for e, s in pack.execute("SELECT entry, source FROM dsound WHERE key = ?", (key,))}
+    except Exception:                                          # noqa: BLE001 -- a pack built before it
+        sfrom = {}
     for eid, _nth, head, sound, pos, parts, lines, said, words in rows:
         try:
             lines = json.loads(lines or "[]")
@@ -989,6 +1043,8 @@ def entries(pack, key):
             words = []
         out["entries"].append({"entry": eid, "head": head, "sound": sound, "pos": pos, "parts": parts,
                                "lines": lines, "said": said, "words": words})
+        if sfrom.get(eid):
+            out["entries"][-1]["sound_from"] = sfrom[eid]
     shown = {t["trans"]: t for t in _trans(pack, key)}
     pics = picture_meanings(pack, key)
     for trans, eid, line, via, unit, kind in pack.execute(
@@ -1370,14 +1426,35 @@ def source_allowed(source, lowest):
     return source <= lowest or (RULE_PICK_DRAWN and source == 3)
 
 
+def shown_refs(h):
+    """The sentences one answer showed (a0.8.5, point 7): those drawn first on its card ("Another sentence", the
+    history row's `also`), then the one answered."""
+    if not isinstance(h, dict):
+        return []
+    also = h.get("also") if isinstance(h.get("also"), list) else []
+    return [r for r in also if isinstance(r, str)] + [h.get("ref")]
+
+
+def _ago(history):
+    """{ref: how many answers ago it was last shown}, over the last RECENT answers; every sentence a card drew
+    counts as shown (`also`)."""
+    ago = {}
+    for i, h in enumerate(reversed([h for h in (history or []) if isinstance(h, dict)][-RECENT:])):
+        for r in shown_refs(h):
+            ago.setdefault(r, i)
+    return ago
+
+
 def sentence_order(cands, history, known):
-    """The word's candidates in the order of the list (B1), first the likeliest."""
-    recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
-    shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+    """The word's candidates in the order of the list (B1), first the likeliest.  A CLASS OF SENTENCES IS WEIGHTED
+    HERE: the key's third place (SOURCE_PLACE) puts a source before another; every sentence then gets its weight
+    from its place in this order (_pick_sentence: PICK_FALL ** place)."""
+    ago = _ago(history)
+    shown = {r for h in (history or []) for r in shown_refs(h)}
 
     def key(s):
         ref = s["ref"]
-        age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+        age = (RECENT - ago[ref]) if ref in ago else 0
         return (1 if age else 0, age, SOURCE_PLACE.get(s["source"], s["source"]), _group(s), 1 if ref in shown else 0,
                 -round(_known_share(s, known), 2), 0 if s["words"] >= 6 else 1, ref or "")
     return sorted(cands, key=key)
@@ -1394,12 +1471,12 @@ def _pick_sentence(cands, history, known, rng):
     if not cands:
         return None
     if not RULE_PICK_DRAWN:
-        recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
-        shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+        ago = _ago(history)
+        shown = {r for h in (history or []) for r in shown_refs(h)}
 
         def score(s):
             ref = s["ref"]
-            age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+            age = (RECENT - ago[ref]) if ref in ago else 0
             return (s["source"], _group(s), age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
                     0 if s["words"] >= 6 else 1, rng.random())
         return min(cands, key=score)
@@ -1408,9 +1485,10 @@ def _pick_sentence(cands, history, known, rng):
         return order[0]
     # NEVER TWICE RUNNING (the brief's "Done means"): the sentence of the last answer is left out of the draw where
     # the word has another; the others shown lately stay at the end of the list, drawn seldom
-    last = next((h.get("ref") for h in reversed(history or []) if isinstance(h, dict)), None)
-    if last and any(s["ref"] != last for s in order):
-        order = [s for s in order if s["ref"] != last]
+    # every sentence that answer's card drew (`also`, a0.8.5 point 7) is "the last answer's"
+    last = set(shown_refs(next((h for h in reversed(history or []) if isinstance(h, dict)), None))) - {None}
+    if last and any(s["ref"] not in last for s in order):
+        order = [s for s in order if s["ref"] not in last]
     weights = [PICK_FALL ** i for i in range(len(order))]
     x = rng.random() * sum(weights)
     for s, wt in zip(order, weights):
@@ -1954,7 +2032,12 @@ def reading_of(code, head):
         for w in res.get("words") or ():
             for h in w.get("hits") or ():
                 if fold(h.get("headword"), code) == fold(head, code):
-                    return {"reading": h.get("reading") or "", "translit": h.get("head_sound") or ""}
+                    if h.get("reading") or h.get("head_sound") or not w.get("listed"):
+                        return {"reading": h.get("reading") or "", "translit": h.get("head_sound") or ""}
+            # A LIST OF SOUNDS (a0.8.5, lib/soundlist.py): the word as the list holds it, saying whose ("from")
+            ls = w.get("listed")
+            if ls and ls.get("sound") and fold(w.get("word") or head, code) == fold(head, code):
+                return {"reading": "", "translit": ls["sound"], "from": (ls.get("source") or {}).get("name") or ""}
     except Exception:                                          # a reading is a help, never a fault
         return {}
     return {}
@@ -1968,7 +2051,164 @@ BLANK_READING = "＿＿"
 BLANK_TRANSLIT = "___"
 
 
-def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None):
+# ---------------------------------------------------------------- Hindi's line (a0.8.5)
+#
+# a0.8.5, the seven points, the other languages (TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md, A; the owner, 2026-12-21:
+# "all the fixes"): a word the dictionary does not hold was a gap ("…") although Devanagari spells its sound -- 711 of
+# 12,727 words of 2,000 Tatoeba sentences, 30 % of the sentences.
+# A1 + A5 (hi_unread): a spelling the dictionary holds otherwise (a nuqta written or left out -- गलत is said ġalat, the
+# owner's choice --, the anusvara for the candrabindu and back, a half nasal for the anusvara) reads as the
+# dictionary's; a hyphenated pair half by half; figures as figures; anything else BY ITS LETTERS (translit.hi_letters),
+# marked as a GUESS (the word carries "guess", the page draws it lighter: the Persian line's mark)
+RULE_HI_LETTERS = True
+# A4 (hi_said): the dictionary's IPA decides a schwa its romanisation disagrees on (intazār, kripyā), and an inflected
+# form drops its stem's schwa before a vowel ending (bahneṁ); the glide one way, as said (liye, āī: hi_glide)
+RULE_HI_SAID = True
+# A3 (hi_spoken): the spoken line says वह vo, यह ye, ज्ञ gy, and the ah of पहला, रहना, शहर as eh
+RULE_HI_SPOKEN = True
+_DEVA = re.compile("[\u0900-\u097f]")
+
+
+def hi_said(w, h, snd):
+    """A4: the sound of one dictionary hit (`h`, of look_up's word `w`) as the line writes it."""
+    if not (RULE_HI_SAID and snd):
+        return snd
+    import translit                                              # noqa: E402
+    word = w.get("word") or ""
+    if h.get("ipa") and not h.get("of_form") and fold(word, "hi") == fold(h.get("headword") or "", "hi"):
+        snd = translit.hi_schwa_by_ipa(snd, h["ipa"])
+    head = h.get("head_sound") or ""
+    if h.get("of_form") and head and snd.startswith(head) and snd[len(head):] in ("eṁ", "oṁ", "o"):
+        snd = translit.hi_syncope(head) + snd[len(head):]
+    return hi_glide(snd)
+
+
+def hi_glide(snd):
+    """A2: the glide between two vowels written one way, as said: y between i or ī and e (लिए liye, चाहिए cāhiye,
+    पिए piye), and none between any other two (आई āī, गए gae, गयी gaī, जाएगा jāegā), whatever the source wrote."""
+    if not (RULE_HI_SAID and snd):
+        return snd
+    snd = re.sub("([aāuūeoŏ]|ai|au)y(?=[iīe])", r"\1", snd)
+    return re.sub("([iī])(?=e)", r"\1y", snd)
+
+
+def _hi_dictionary_sound(text):
+    """The line's sound of one Hindi word as the dictionary (and its table of affix sounds) gives it, or ""."""
+    import lookup                                                # noqa: E402
+    res = lookup.look_up("hi", text) or {}
+    ws = [x for x in res.get("words") or () if x.get("word")]
+    if len(ws) != 1 or lookup._bare(ws[0]["word"], languages.get_or_default("hi")) != text:
+        return ""
+    return word_choice("hi", text, 0, ws[0])[0]
+
+
+def _hi_spellings(word):
+    """A5: the other spellings of a Hindi word a writer uses for one sound, the commonest first: a nuqta left out or
+    written (क ख ग ज फ), the anusvara for the candrabindu and back, a half nasal for the anusvara."""
+    w = unicodedata.normalize("NFD", word)
+    out = []
+
+    def add(x):
+        x = unicodedata.normalize("NFC", x)
+        if x != unicodedata.normalize("NFC", word) and x not in out:
+            out.append(x)
+    add(w.replace("\u093c", ""))
+    spots = [k for k, ch in enumerate(w) if ch in "कखगजफ" and w[k + 1:k + 2] != "\u093c"]
+    for k in spots[:4]:
+        add(w[:k + 1] + "\u093c" + w[k + 1:])
+    if 1 < len(spots) <= 3:
+        x = w
+        for k in spots[::-1]:
+            x = x[:k + 1] + "\u093c" + x[k + 1:]
+        add(x)
+    add(w.replace("\u0902", "\u0901"))
+    add(w.replace("\u0901", "\u0902"))
+    add(re.sub("[नमणङञ]\u094d(?=[\u0915-\u0939])", "\u0902", w))
+    for x in list(out):
+        add(x.replace("\u0902", "\u0901"))
+    return out
+
+
+def hi_unread(word):
+    """A1 + A5: (the sound of a Hindi word the dictionary leaves unread, what its popover says) -- ("", None) where
+    nothing reads it."""
+    import translit                                              # noqa: E402
+    import wordsound                                             # noqa: E402
+    if not RULE_HI_LETTERS or not word:
+        return "", None
+    if not _DEVA.search(word) or as_itself(word):
+        return "", None                     # Latin letters and figures (१७६३ 1763): the line's own as_itself, for every language
+    for other in _hi_spellings(word):
+        snd = _hi_dictionary_sound(other)
+        if snd:
+            return snd, {"how": wordsound.HOW_SPELLING, "said": wordsound.HOW_SAID[wordsound.HOW_SPELLING] % other}
+    if "-" in word.strip("-"):
+        parts, guess = [], False
+        for part in word.strip("-").split("-"):
+            snd = _hi_dictionary_sound(part) if part else ""
+            if not snd:
+                snd, info = hi_unread(part)
+                guess = guess or bool(info and info.get("guess"))
+            if not snd:
+                return "", None
+            parts.append(snd)
+        return "-".join(parts), (_hi_guess() if guess else None)
+    snd = translit.hi_letters(word)
+    return (snd, _hi_guess()) if snd else ("", None)
+
+
+def _hi_guess():
+    import wordsound                                             # noqa: E402
+    why = wordsound.HOW_SAID[wordsound.HOW_LETTERS]
+    return {"how": wordsound.HOW_LETTERS, "said": why, "guess": why}   # mark_guess's reason (word_info)
+
+
+# A3: the ah of a first syllable said eh before a consonant or a last schwa (पहला pehlā, रहना rehnā, शहर śehar, बहन
+# behan, महल mehal); never before a vowel (कहा kahā, रहा rahā, पहुँच)
+_HI_CONS = "bcdfgjklmnpqrstvxzṭḍṇṛśñṅġ"
+_HI_AH = re.compile("a(?=h(?:[%s]|a[%s]h?$|$))" % (_HI_CONS, _HI_CONS))
+
+
+def hi_spoken(word, sound):
+    """A3: how a Hindi word is SAID where that differs from its written sound, or "": the short checked list of
+    lib/lang/hi.lookup.json `line.spoken` (वह vo, यह ye), ज्ञ gy, and the ah said eh."""
+    if not (RULE_HI_SPOKEN and sound):
+        return ""
+    import lookup                                                # noqa: E402
+    said = ((lookup.rules(languages.get_or_default("hi")).get("line") or {}).get("spoken") or {}).get(word)
+    if said is None:
+        said = sound
+        if "ज्ञ" in word:
+            said = said.replace("jñ", "gy")
+        m = re.match("[^aāiīuūeoŏ]*", said)
+        if m and _HI_AH.match(said, m.end()):
+            said = said[:m.end()] + "e" + said[m.end() + 1:]
+    return said if said != sound else ""
+
+
+def hi_line_word(text, i, w, sound, info):
+    """Hindi only (A1, A3, A5): the line's (sound, popover facts) of one word, the gaps read and the spoken form
+    said."""
+    import lookup                                                # noqa: E402
+    word = w.get("word") or ""
+    bare = lookup._bare(word, languages.get_or_default("hi"))
+    sound = hi_glide(sound)
+    if not sound:
+        sound, more = hi_unread(bare)
+        sound = hi_glide(sound)
+        if more:
+            at = i + max(0, word.find(bare)) if bare else i
+            info = dict(info or {}, at=at, len=len(bare), alts=[], pos="", **more)
+    sp = hi_spoken(bare, sound)
+    if sp:
+        at = i + max(0, word.find(bare)) if bare else i
+        info = dict({"how": "", "said": "", "alts": [], "pos": "", "at": at, "len": len(bare)}, **(info or {}))
+        info["spoken"] = sp
+    return sound, info
+
+
+def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None, english=None, other=None,
+                    listed=None):
     """The words of a target sentence with their reading and transliteration:
     [(start, end, reading, translit)] over `text`, in order, or [] where nothing here
     can say (no dictionary, no analyzer).  Tests replace this.
@@ -1987,9 +2227,18 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
     a0.8.5: each word may carry a fifth item, what the line's popover says of it (`word_choice`: how its sound was
     chosen, the other sounds of its form, its spoken sound); `choice` ({start: the pack's stored choice}, pack_choice),
     `studied` ((start, end, {entry}) of the word the card studies) and `parse` ({start: (part of speech, lemma)}, the
-    analyzer's where the line is made) choose among a word's sounds."""
+    analyzer's where the line is made) choose among a word's sounds.  `english`, the sentence's English where the line
+    knows it, is a cue for an Arabic verb's person and a name (lib/wordarabic.py, Arabic's own rules); `other`, the
+    sentence's translations in Latin letters (wordnames.other_side), read for a name the line leaves a gap (Arabic and
+    Persian: lib/wordnames.py, last in the order)."""
     L = languages.get_or_default(code)
     out = []
+    if L.code == "ar" and RULE_TRANSLIT_CHOICE and RULE_TRANSLIT_ARABIC:
+        try:
+            import wordarabic                                    # noqa: E402
+            return wordarabic.sentence_tokens(code, text, readings, choice, studied, parse, english, other)
+        except Exception:                                        # a reading is a help, never a fault
+            return []
     try:
         if L.words:
             import words as wordcut                              # noqa: E402
@@ -2029,7 +2278,13 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                 same = hits and fold(h.get("headword"), code) == fold(word, code)
                 out.append((i, at, (h.get("reading") if same else "") or word, ""))
             elif RULE_TRANSLIT_CHOICE:
-                sound, info = word_choice(code, text, i, w, readings, choice, studied, parse)
+                sound, info = word_choice(code, text, i, w, readings, choice, studied, parse, listed=listed)
+                if L.code == "hi":
+                    sound, info = hi_line_word(text, i, w, sound, info)
+                if not sound and L.code == "fa":                 # the list asked first (in word_choice): a name the
+                    sound, info = name_sound(code, word, other)  # list holds takes its sound; last, a name's guess
+                elif L.code == "fa" and info and info.get("from"):
+                    sound, info = list_or_name(code, word, other, sound, info)
                 out.append((i, at, "", sound, info) if info else (i, at, "", sound))
             else:
                 sound = own_sound(w, h, code)
@@ -2039,10 +2294,74 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                     sound = ""
                 if not sound:
                     sound = unread_sound(code, text, i, w, readings)
+                if L.code == "hi" and not sound:
+                    sound = hi_line_word(text, i, w, sound, None)[0]
                 out.append((i, at, "", sound))
     except Exception:                                            # a reading is a help, never a fault
         return []
     return out
+
+
+def _hand_name(code, word):
+    """The hand list of names' sound of `word` (`line.names` in the language's lookup.json), or ""."""
+    import wordnames                                             # noqa: E402
+    if not wordnames.RULE_NAMES_FA:
+        return ""
+    try:
+        import lookup                                            # noqa: E402
+        names = (lookup.rules(code).get("line") or {}).get("names") or {}
+    except Exception:
+        return ""
+    return wordnames.listed(code, word, names)
+
+
+def list_or_name(code, word, other, sound, info):
+    """A LIST'S SOUND AGAINST THE NAME OF THE OTHER SIDE (a0.8.5; the coordinator, 2026-12-21, settled by a reader's
+    150 words): where the sentence's other side shows a name whose consonants agree with the WHOLE word --
+      - the list's word with an ending gives way to the name guess (a composition against evidence about this word);
+      - the list's word as written keeps its sound where its vowels can be the name's (wordnames.vowels_agree), and
+        gives way to the name guess where they cannot (کلی kolli for Kelly, لری lori for Larry, دنا denā for Dana:
+        the list holds another word written the same).
+    Whichever loses goes into `alts`, and the word is a guess whenever the two differ.  (sound, info)."""
+    import wordnames                                             # noqa: E402
+    if not (wordnames.RULE_NAMES_FA and other):
+        return sound, info
+    g = wordnames.name_guess(code, word, other)
+    if not g or g == sound:
+        return sound, info
+    stem = info.get("list_guess") == GUESS_LIST_STEM
+    if not stem and wordnames.vowels_agree(sound, wordnames.name_of(code, word, other)):
+        info = dict(info, alts=list(info.get("alts") or ()) + [{"sound": g, "pos": "name", "meaning": GUESS_NAME_DIFFERS}],
+                    list_guess=info.get("list_guess") or GUESS_NAME_DIFFERS)
+        return sound, info
+    why = GUESS_LIST_STEM if stem else "the list of sounds' word as written"
+    lost = [{"sound": sound, "pos": info.get("pos") or "", "meaning": why + " (%s)" % info.get("from", "")}]
+    return g, {"how": "name", "said": wordnames.GUESS_NAME, "alts": lost + list(info.get("alts") or ()),
+               "pos": "name", "guess": wordnames.GUESS_NAME}
+
+
+def name_sound(code, word, other=None):
+    """(sound, popover facts) of a Persian word nothing else reads, LAST in the order: the hand list of names
+    (`line.names` in fa.lookup.json), then the name the other side writes (wordnames.name_guess, a guess); ("", None)
+    otherwise.  THE ONE PATH for a list of sounds (KaamelDict) is word_choice's list_sound, just before this: it
+    gives way to the hand list of names (_hand_name), so the order stays the dictionary, the rules, the hand lists,
+    the list, the name guess -- a name the list holds takes the list's sound and is no guess (ادوارد edvārd)."""
+    import wordnames                                             # noqa: E402
+    if not wordnames.RULE_NAMES_FA:
+        return "", None
+    try:
+        import lookup                                            # noqa: E402
+        names = (lookup.rules(code).get("line") or {}).get("names") or {}
+    except Exception:
+        names = {}
+    snd = wordnames.listed(code, word, names)
+    if snd:
+        return snd, {"how": "name", "said": "a name", "alts": [], "pos": "name"}
+    snd = wordnames.name_guess(code, word, other)
+    if snd:
+        return snd, {"how": "name", "said": wordnames.GUESS_NAME, "alts": [], "pos": "name",
+                     "guess": wordnames.GUESS_NAME}
+    return "", None
 
 
 def _entry_facts(code, eid):
@@ -2125,13 +2444,16 @@ def _said_how(got):
     import wordsound                                             # noqa: E402
     how = got.get("how") or ""
     said = wordsound.HOW_SAID.get(how, "")
+    if not said and how:
+        import wordarabic                                        # noqa: E402
+        said = wordarabic.HOW_SAID.get(how, "")
     pos = wordsound.pos_said(got.get("pos"))
     if how in (wordsound.HOW_SENTENCE, wordsound.HOW_ANALYZER) and pos:
         said += ": " + pos
     return said
 
 
-def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None):
+def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None, english=None, listed=None):
     """(the sound the line shows for one word, what its popover says) -- a0.8.5, the brief's A.
 
     The candidates are every sound OF THIS VERY FORM: the dictionary's own for each entry it reached the word under
@@ -2139,7 +2461,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     compositions through each entry its stem's sound comes from (wordsound.affix_ways: کنارت kenārat, konārat).  The
     choice is wordsound.choose's: the studied entry, the analyzer's (the pack's stored choice, `choice`, or `parse`
     here), most entries, the first.  A word the dictionary leaves unread keeps the analyzer's reading the pack holds
-    (`readings`).  The popover's facts: {"how", "said", "alts", "spoken"}; None where there is nothing to say."""
+    (`readings`).  The popover's facts: {"how", "said", "alts", "spoken"}; None where there is nothing to say.
+    a0.8.5 (more Persian sounds): a word nothing of that reads, nor the hand list, takes a list of sounds' (`listed`,
+    the pack's: pack_listed; None asks this computer's lists, lib/soundlist.py), its facts saying whose sound it is
+    ("from") and, where the spelling has several, that it is a guess ("list_guess")."""
     import lookup                                                # noqa: E402
     import wordsound                                             # noqa: E402
     L = languages.get_or_default(code)
@@ -2150,6 +2475,8 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     cands = []
     for h in hits:
         snd = own_sound(w, h, code)
+        if L.code == "hi":
+            snd = hi_said(w, h, snd)
         if snd and not any(L.has_script(ch) for ch in snd):
             cands.append({"sound": snd, "entry": h.get("entry"), "pos": h.get("pos") or "",
                           "meaning": h.get("senses") or "", "headword": h.get("headword") or "", "own": True,
@@ -2171,10 +2498,34 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                               "headword": h.get("headword") or "", "own": False, "stale": entry_stale(code, e),
                               "lines": entry_lines(code, e)[1], "rank": headword_rank(code, h.get("headword"))})
     stored = (choice or {}).get(at) or {}
+    ar = None
+    if L.code == "ar" and RULE_TRANSLIT_ARABIC:
+        import wordarabic                                        # noqa: E402
+        ar = wordarabic.decide(code, text, i, w, cands, english)
+        cands = ar["cands"]
+        if ar["sure"]:
+            stored = {"sound": ar["sure"][0], "how": ar["sure"][1], "pos": ar["sure"][2]}
+        elif stored.get("sound") and wordarabic.RULE_AR_ANALYZER_SNAP and cands:
+            # the analyzer chooses the word; the dictionary says it, and the sentence's cues its person and mood.
+            # Its full form is matched first (aḥḍara: its line's aḥḍur is a jussive the sentence does not ask for)
+            by = {c["sound"]: c for c in cands}
+            near = by.get(stored.get("full") or "") or by.get(stored["sound"]) \
+                or wordarabic.nearest(stored.get("full") or stored["sound"], cands) \
+                or wordarabic.nearest(stored["sound"], cands)
+            if near:
+                cue = ar["cue"] and next((c for c in cands if c["sound"] == ar["cue"][0]), None)
+                mood = (near.get("feats") or {}).get("mood") or ""
+                if cue and (cue.get("entry") == near.get("entry") or (
+                        mood and "ind" not in mood and mood != (cue.get("feats") or {}).get("mood"))):
+                    near = cue                   # a jussive or subjunctive nothing in the sentence asks for (aḥḍur)
+                stored = dict(stored, sound=near["sound"], pos=near.get("pos") or stored.get("pos") or "")
+        elif not stored.get("sound") and ar["cue"]:
+            stored = {"sound": ar["cue"][0], "how": ar["cue"][1], "pos": ar["cue"][2], "_cue": True}
     analyzer_said = ""
     if RULE_TRANSLIT_PACK_READINGS and readings and readings.get(at):
         analyzer_said = readings[at]                             # the analyzer's reading of a word left unread
-    elif stored.get("sound") and stored["sound"] not in {c["sound"] for c in cands}:
+    elif stored.get("sound") and stored["sound"] not in {c["sound"] for c in cands} and not (ar and (
+            ar["sure"] or stored.get("_cue"))):
         analyzer_said = stored["sound"]                          # the analyzer's own (Arabic: Farahidi's vowels)
     st = None
     if studied and i < studied[1] and i + len(word) > studied[0]:
@@ -2192,17 +2543,34 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                 alts.append({"sound": c["sound"], "pos": c.get("pos") or "", "meaning": wordsound._meaning(c)})
         got = {"sound": analyzer_said, "how": wordsound.HOW_ANALYZER, "pos": stored.get("pos") or "", "alts": alts}
     if not got:
+        hs, hp = hand_sound(code, bare or word)
+        if hs:
+            return hs, ({"how": "", "said": "", "alts": [], "pos": hp, "at": at, "len": len(bare or word),
+                         "rule_pos": hp} if hp else None)
+        ls = None if _hand_name(code, bare or word) else list_sound(code, bare or word, at, listed, upos)
+        if ls:
+            return ls["sound"], {"how": "", "said": "", "alts": ls.get("alts") or [], "pos": ls.get("pos") or "",
+                                 "at": at, "len": len(bare or word), "from": ls["source"]["name"],
+                                 "list_guess": GUESS_SEVERAL if ls.get("several") else (
+                                     GUESS_LIST_STEM if ls.get("stem") else "")}
         return "", None
     sound = got["sound"]
     info = {"how": got["how"], "said": _said_how(got), "alts": got["alts"], "pos": got.get("pos") or "", "at": at,
             "len": len(bare or word)}
+    if ar and got["how"] not in (wordsound.HOW_STUDIED, wordsound.HOW_ANALYZER) and (
+            (ar["guess"] and (stored.get("_cue") or got["how"] in (wordsound.HOW_FIRST, wordsound.HOW_MOST)))
+            ) and got["alts"]:
+        mark_guess(info, __import__("wordarabic").GUESS_FORM)   # a verb form chosen with nothing deciding
+    if stored.get("rule"):
+        info["rule_pos"] = stored.get("pos") or ""                # the line's own rule chose (تو "in")
     if RULE_TRANSLIT_SPOKEN:
         if L.code == "fa":
             info["spoken"] = wordsound.fa_spoken(bare or word, sound, paths.get(sound))[0]
         elif L.code == "ar" and stored.get("full") and stored["full"] != sound:
             # the line says the word at a pause; the full form, with its case ending, is the written one
             info["spoken"], info["full"] = sound, stored["full"]
-    if not info["alts"] and not info.get("spoken") and not info.get("full") and not info["how"]:
+    if not info["alts"] and not info.get("spoken") and not info.get("full") and not info["how"] \
+            and not info.get("rule_pos") and not info.get("guess"):
         info = None
     return sound, info
 
@@ -2283,8 +2651,10 @@ def _cut_infos(L, text, pairs):
                 if RULE_TRANSLIT_SPOKEN and spoken:
                     info["spoken"] = spoken
                 if alts:
-                    info["alts"] = [{"sound": a, "pos": "", "meaning": ""} for a in alts]
-                    info["how"], info["said"] = wordsound.HOW_ANALYZER, "how pypinyin reads it here"
+                    info["alts"] = [a if isinstance(a, dict) else {"sound": a, "pos": "", "meaning": ""} for a in alts]
+                    info["how"], info["said"] = wordsound.HOW_ANALYZER, (
+                        "the commoner reading of the characters here" if not isinstance(alts[0], dict)
+                        else "the dictionary's other reading")
                 out[k] = info
     except Exception:                                            # a reading is a help, never a fault
         return [None] * len(pairs)
@@ -2296,6 +2666,12 @@ def unread_sound(code, text, i, w, readings=None, table=None):
     analyzer's reading kept in the pack (`readings`, RULE_TRANSLIT_PACK_READINGS), else the closed table of affix
     sounds' (RULE_TRANSLIT_AFFIX_SOUNDS; `table` False leaves it out).  A word's sound is its own or nothing."""
     word = w.get("word") or ""
+    hs = hand_sound(code, word)[0]
+    if hs:
+        return hs
+    ls = list_sound(code, word, i, None)
+    if ls:
+        return ls["sound"]
     if RULE_TRANSLIT_PACK_READINGS and readings:
         import lookup                                            # noqa: E402
         bare = lookup._bare(word, languages.get_or_default(code))
@@ -2312,40 +2688,44 @@ def unread_sound(code, text, i, w, readings=None, table=None):
     return ""
 
 
-def unread_words(code, text):
-    """[(start, end)] of the words of a target sentence the dictionary and the table of affix sounds leave
-    unread: what the pack's builder asks the analyzer about (lib/wordpack.py `readings`), and what it counts."""
+def unread_words(code, text, other=None):
+    """[(start, end)] of the words of a target sentence the transliteration line leaves a gap ("…"): what the pack's
+    builder asks the analyzer about (lib/wordpack.py `readings`), and what the pair's page counts.  a0.8.5 (the seven
+    points, A1): the line's OWN gaps (_sentence_reading, its words' places), so the count and the card agree -- it
+    took only the first dictionary hit before, and the line every sound of the form."""
+    return line_gaps(code, text, other)[0]
+
+
+def line_gaps(code, text, other=None, listed=None):
+    """([(start, end)] of the words the line leaves a gap, the number of words of the line): unread_words's, and the
+    words it counts among (A7: the pair page's share of words), from the same function as the line."""
     L = languages.get_or_default(code)
     if L.words:
-        return []
+        return [], 0
     import lookup                                                # noqa: E402
     if not lookup.available(L.code):
-        return []
-    out = []
+        return [], 0
     try:
-        res = lookup.look_up(L.code, text) or {}
+        _said, spots = _sentence_reading(code, text, other=other, listed=listed)
     except Exception:
-        return []
-    at = 0
-    for w in res.get("words") or ():
-        word = w.get("word") or ""
-        i = text.find(word, at)
-        if not word or i < 0:
+        return [], 0
+    out = []
+    for a, b, tr in spots:
+        if tr:
             continue
-        at = i + len(word)
-        bare = lookup._bare(word, L)
+        core = text[a:b]
+        bare = lookup._bare(core, L)
         if not bare:
             continue
-        hits = w.get("hits") or ()
-        sound = own_sound(w, hits[0] if hits else {}, code)
-        if any(L.has_script(ch) for ch in sound):
-            sound = ""
-        if not sound:
-            sound = unread_sound(code, text, i, w)
-        if not sound:
-            b = i + word.find(bare)
-            out.append((b, b + len(bare)))
-    return out
+        s0 = a + max(0, core.find(bare))
+        out.append((s0, s0 + len(bare)))
+    return out, len(spots)
+
+
+def line_counts(code, text, other=None):
+    """(words of the line, words it leaves a gap) of a target sentence (line_gaps)."""
+    gaps, n = line_gaps(code, text, other)
+    return n, len(gaps)
 
 
 def sentence_hash(src):
@@ -2365,6 +2745,63 @@ def pack_readings(pack, src):
             "SELECT at, sound FROM reading WHERE src_h = ? AND sound != ''", (sentence_hash(src),))}
     except Exception:                                            # an older pack has no such table
         return {}
+
+
+# a pack of a0.8.5 or later says what the lists of sounds said at its assembly, even nothing: the line then asks no
+# list of this device's (pack_listed)
+NO_LIST = {"_pack": True}
+
+
+def pack_listed(pack, src):
+    """{"_pack": True, start: {"sound", "alts", "several", "source": {"key", "name"}, "stem"}}: what a list of sounds said at
+    the pack's assembly for the words of `src` nothing else read (the pack's `listed`, lib/wordpack.py readings; a0.8.5,
+    more Persian sounds), so a phone, the app and a computer that never fetched the list draw the same line -- or None
+    for a pack assembled before it (the line then asks this computer's lists)."""
+    if pack is None:
+        return None
+    try:
+        rows = pack.execute("SELECT at, sound, alts, several, source, name, stem FROM listed WHERE src_h = ?",
+                            (sentence_hash(src),)).fetchall()
+    except Exception:                                            # an older pack has no such table
+        return None
+    out = dict(NO_LIST)
+    for at, sound, alts, several, key, name, stem in rows:
+        try:
+            alts = json.loads(alts or "[]")
+        except ValueError:
+            alts = []
+        out[at] = {"sound": sound, "alts": alts, "several": bool(several), "source": {"key": key, "name": name},
+                   "stem": stem or ""}
+    return out
+
+
+def glide_reads(code, word):
+    """Whether ezafe_said's glide rule reads `word` where the line leaves it a gap and another word follows."""
+    if not RULE_TRANSLIT_EZAFE_RULES or languages.get_or_default(code).code != "fa":
+        return False
+    w = (word or "").rstrip()
+    if not (_glide(w) or w.endswith("های")) or w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ای")):
+        return False
+    try:
+        return bool(ezafe_sound(code, w, "", parsed=True, apart=False, _force=True))
+    except Exception:                                            # a reading is a help, never a fault
+        return False
+
+
+def list_sound(code, word, at, listed=None, upos=""):
+    """A list of sounds' answer for `word` at `at` (soundlist.listed's shape) -- the pack's where `listed` is given
+    (pack_listed), else this computer's lists'; None where neither says.  Never a word the line's own ezafe glide reads
+    (ezafe_said: کارهای kār-hā-ye, صدای sedā-ye): a rule, and the rules come before the list -- it read نامهای as
+    نامه + ای nāme-i over the line's nām-hā-ye."""
+    if glide_reads(code, word):
+        return None
+    if listed is not None:
+        return listed.get(at) if isinstance(listed, dict) else None
+    try:
+        import soundlist                                         # noqa: E402
+        return soundlist.listed(code, word, upos)
+    except Exception:                                            # a reading is a help, never a fault
+        return None
 
 
 def pack_ezafe(pack, src):
@@ -2470,7 +2907,8 @@ def line_view(said, cfg=None):
     out = {}
     for k in ("reading", "translit"):
         ws = said.get(k + "_words")
-        if ws and (said.get(k + "_spoken") or any(w.get("alts") for w in ws)):
+        # a0.8.5: a guess or a full form alone is reason enough (a Hindi word read by its letters has no other reading)
+        if ws and (said.get(k + "_spoken") or any(w.get("alts") or w.get("guess") or w.get("full") for w in ws)):
             out[k] = {"words": ws, "spoken": said.get(k + "_spoken") or ""}
     if out:
         out["sound"] = (cfg or {}).get("line_sound") or "written"
@@ -2489,7 +2927,8 @@ def _glide(word):
         return False
     before = w[:-1]
     if before.endswith("\u200c"):
-        return before[:-1].endswith("ه")                         # خانه‌ی
+        # خانه‌ی; صدا‌ی and نیرو‌ی, a lone ی the text wrote apart and mend_text joined
+        return before[:-1].endswith(("ه", "ا", "و")) and not before[:-1].endswith(("ه\u200cا",))
     if before.endswith("ا"):
         return not before[:-1].endswith(("ه\u200c", "ه "))      # not خانه‌ای
     return before.endswith("و")
@@ -2516,7 +2955,7 @@ def word_sound(code, word):
         return ""
 
 
-def ezafe_sound(code, word, sound, parsed=False, apart=False):
+def ezafe_sound(code, word, sound, parsed=False, apart=False, _force=False):
     """THE WORD'S SOUND WITH THE EZAFE where it takes one, else `sound` as it is (Persian only).  `word` is the word as
     the sentence writes it (its trailing punctuation off), `sound` the line's sound of it ("" is a gap, and stays
     one: never `…-e`), `parsed` whether the pack's parse found it taking the ezafe (B), `apart` whether the sentence
@@ -2531,11 +2970,18 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False):
     kasra = w.endswith(_KASRA) or bool(apart)
     heh = w.endswith(_HEH_HAMZA) or w.endswith("ه" + _HAMZA_ABOVE)
     sign = RULE_TRANSLIT_EZAFE_WRITTEN and (kasra or heh)
-    parsed = RULE_TRANSLIT_EZAFE_PARSED and RULE_TRANSLIT_EZAFE_SAID and bool(parsed)
+    # `_force` (ezafe_said): an ezafe a0.8.5's rules found sure (a preposition, ه‌ی written) or chose to guess
+    parsed = _force or (RULE_TRANSLIT_EZAFE_PARSED and RULE_TRANSLIT_EZAFE_SAID and bool(parsed))
+    if parsed and not sign and RULE_TRANSLIT_EZAFE_RULES and (w.endswith(("ه\u200cای", "ه ای", "یی"))
+                                                              or (sound or "").endswith("-i")):
+        parsed = False                                           # مزه‌ای, صدایی: the indefinite takes none
     if not (sign or parsed):
         return sound
     import wordsound                                             # noqa: E402
     bare = w[:-1] if w.endswith(_KASRA) else w
+    if (parsed or (sign and kasra)) and _glide(bare) and (sound.endswith("-ye") or (
+            sound.endswith("ye") and not word_sound(code, bare[:-1].rstrip("\u200c ")))):
+        return sound                                             # برای `barāye`, توی `tu-ye`: its sound says it
     if (parsed or (sign and kasra)) and _glide(bare):
         # the word's sound without its ی: the dictionary's of the word before it, or the line's own where that
         # already leaves the ی unsaid (مرغ های morq-hā), or says it as a y after its vowel (جای jāy)
@@ -2543,7 +2989,13 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False):
         if not own and len(sound) > 1 and sound.endswith("y") and wordsound._ends_in_vowel(sound[:-1]):
             own = sound[:-1]
         base = bare[:-1].rstrip("\u200c ")
-        sound = word_sound(code, base) or own
+        whole = sound
+        glided = RULE_TRANSLIT_EZAFE_RULES and own and len(whole) > 1 and whole.endswith("y") \
+            and wordsound._ends_in_vowel(whole[:-1])
+        # روی `ruy`: the line's own sound already says the ی as the glide after its vowel -- ru, never رو's `row`
+        sound = own if glided else (word_sound(code, base) or own)
+        if not sound and RULE_TRANSLIT_EZAFE_RULES and whole and whole.endswith("i"):
+            sound = whole                                        # حاوی hāvi, معنوی ma'navi: its ی is its own (hāvi-ye)
         if len(sound) > 1 and sound.endswith("y") and wordsound._ends_in_vowel(sound[:-1]) \
                 and not base.endswith(("ی", "ي")):
             sound = sound[:-1]                                   # جا `jāy` (its IPA's optional glide): the glide is the ezafe's
@@ -2553,6 +3005,8 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False):
         if base.endswith("eye") and not base.endswith("-ye"):
             base = base[:-2]
         sound = base
+    if sound and ", " in sound and RULE_TRANSLIT_EZAFE_RULES:
+        sound = sound.split(", ")[0]                             # the glide's word in two sounds: its first
     if not sound or not sound.strip():
         return sound
     if sound.endswith(_EZAFE_SAID):
@@ -2570,6 +3024,12 @@ def own_sound(w, h, code):
     sp = h.get("spoken") or {}
     if sp.get("sound_kind") == "spoken" and sp.get("sound"):
         return sp["sound"]
+    if RULE_TRANSLIT_OWN_FORM and w.get("kind") == "spoken" and not sp.get("same") and \
+            _joinless(sp.get("as") or "", code) != _joinless(w.get("word") or "", code):
+        # a0.8.5 (the seven points, A1): the spoken pass read the word as ANOTHER word (توی as در, برایم as برای + م,
+        # برنامه‌ریزی as برنامه + ریزی): a hit's sound is that word's or a piece's (dar, barāye, rizi), and one it
+        # found on the way with no mark (راندن's berān for برایم) is another spelling's too
+        return ""
     if RULE_TRANSLIT_PEELED_GAP and w.get("kind") == "affix":
         return ""
     if RULE_TRANSLIT_LEMMA_GAP and "of_form" in h and not h.get("of_form") \
@@ -2578,7 +3038,443 @@ def own_sound(w, h, code):
     return h.get("translit") or ""
 
 
-def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None):
+# ---------------------------------------------------------------- a0.8.5, the seven points: the line's own rules
+
+_ZW = "\u200c"
+_FA_LETTERS = {"ك": "ک", "ي": "ی", "ى": "ی", "ە": "ه"}
+_HARAKAT = re.compile("[\u064b-\u065f\u0670]")
+_PERSIAN_LETTER = re.compile("[\u0621-\u064a\u067e\u0686\u0698\u06a9\u06af\u06cc\u06c0\u0629\u06d5]")
+# the letters that never join the one after them: a ZWNJ after them is not seen (خو‌نه is drawn as خونه)
+_NON_JOINING = set("اآأإدذرزژوؤۀة")
+_FACTS = {}
+
+
+def _joinless(s, code):
+    """A spelling with its spaces and joiners taken out, folded: هیچ وقت and هیچ‌وقت are one word to the line."""
+    return fold((s or "").replace(" ", "").replace(_ZW, ""), code)
+
+
+def _plain(word):
+    """A Persian word as the line's lists name it: harakat and tatweel off, the letters folded (ك ي → ک ی)."""
+    w = _HARAKAT.sub("", word or "").replace("\u0640", "")
+    return "".join(_FA_LETTERS.get(ch, ch) for ch in w)
+
+
+def _line_rules(code):
+    """The language's closed tables for the line (lib/lang/<code>.lookup.json `line`): `ezafe_before` (the
+    prepositions that take the ezafe), `no_ezafe_before`, `time_words`, `light_guard`, `sounds` (the hand list)."""
+    try:
+        import lookup                                            # noqa: E402
+        return lookup.rules(languages.get_or_default(code)).get("line") or {}
+    except Exception:                                            # a reading is a help, never a fault
+        return {}
+
+
+def _facts_of(code, word):
+    """(the parts of speech of the dictionary's hits of `word` alone, their notes, whether one of its preposition
+    entries writes the ezafe in its romanisation: پشت `pušt-i`, مثل `misl-i`, داخل `dâxel-e`) -- cached per
+    dictionary."""
+    import lookup                                                # noqa: E402
+    k = (lookup.DICT_DIR, code, word)
+    got = _FACTS.get(k)
+    if got is not None:
+        return got
+    pos, notes, ez = set(), [], False
+    try:
+        res = lookup.look_up(code, word) or {}
+        ws = [w for w in res.get("words") or () if (w.get("word") or "").strip()]
+        if len(ws) == 1:
+            for h in ws[0].get("hits") or ():
+                p = h.get("pos") or ""
+                pos.add(p)
+                notes.append(h.get("note") or "")
+                if p in ("prep", "postp") and re.search(r"-(?:i|e|ye|yi)$", _entry_roman(code, h.get("entry"))):
+                    ez = True
+    except Exception:                                            # a reading is a help, never a fault
+        pass
+    if len(_FACTS) > 60000:
+        _FACTS.clear()
+    got = (frozenset(pos - {""}), " ".join(notes), ez)
+    _FACTS[k] = got
+    return got
+
+
+def _entry_roman(code, eid):
+    """An entry's own romanisation as the dictionary writes it (its `translit` column: the classical `pušt-i`)."""
+    if eid is None:
+        return ""
+    try:
+        import lookup                                            # noqa: E402
+        c = lookup._conn(code)
+        row = c.execute("SELECT translit FROM entry WHERE id = ?", (eid,)).fetchone() if c is not None else None
+        return (row[0] or "").strip() if row else ""
+    except Exception:
+        return ""
+
+
+def _verbish(code, word, only=True):
+    """Is `word` a verb here: the verb prefix (می, نمی, written on or apart), or a word the dictionary knows ONLY as a
+    verb (`only`), or at all as one (not `only`)?"""
+    w = _plain(word)
+    if w in ("می", "نمی") or w.startswith(("می" + _ZW, "نمی" + _ZW)):
+        return True
+    pos = _facts_of(code, w)[0]
+    return bool(pos) and ((pos <= {"verb"}) if only else ("verb" in pos))
+
+
+def _entry_ezafe(code, a, b):
+    """(a dictionary entry begins with the two words `a b`, its own sound says the ezafe after `a`): «سیب زمینی» is
+    (True, False), «پشت سر گذاشتن» `[poʃ.tʰe sær …]` (True, True).  Cached per dictionary."""
+    import lookup                                                # noqa: E402
+    k = (lookup.DICT_DIR, code, "\x00entry", a, b)
+    got = _FACTS.get(k)
+    if got is not None:
+        return got
+    has = says = False
+    try:
+        c = lookup._conn(code)
+        pre = a + " " + b
+        try:
+            rows = c.execute("SELECT headword, ipa FROM entry WHERE headword >= ? AND headword < ?",
+                             (pre, pre + "\U0010ffff")).fetchall()
+        except Exception:                                        # a dictionary before the IPA column
+            rows = [(h, "") for (h,) in c.execute("SELECT headword FROM entry WHERE headword >= ? AND headword < ?",
+                                                  (pre, pre + "\U0010ffff"))]
+        own = None
+        for head, ipa in rows:
+            if head != pre and not head.startswith(pre + " "):
+                continue
+            has = True
+            if not ipa:
+                continue
+            import translit                                      # noqa: E402
+            snd = translit.from_ipa(languages.get_or_default(code).code, ipa, words=True) or ""
+            first = snd.split()[0] if snd.split() else ""
+            if own is None:
+                own = word_sound(code, a)
+            if own and first and first != own and first.replace("-", "") in (own + "e", own + "ye"):
+                says = True
+    except Exception:                                            # a reading is a help, never a fault
+        pass
+    got = (has, says)
+    _FACTS[k] = got
+    return got
+
+
+def mend_text(code, text, joins=None):
+    """THE TEXT AS THE LINE READS IT (a0.8.5, the seven points A5), ONE CHARACTER FOR ONE, so every offset the pack
+    keeps of the sentence as written (a word's place, its spans, a compound's pieces) stays true of it: Persian only.
+
+    - the Arabic and Kurdish letters ك ي ى ە are Persian's ک ی ی ه; ة is ه where that makes a word the dictionary
+      holds (همة); harakat and tanwin stay (the line reads them, a vowelled book keeps them);
+    - a space becomes a ZWNJ where the two words are one as written: the verb prefix می/نمی before its verb («نمی شه»,
+      as the lookup joins it), an ending the spoken pass reads with its word («قهوه ای», «داده اند»: the language's
+      `spoken.join.suffix_words`), a lone ی after ه, ا or و (the ezafe written apart: «همه ی»), a spelling the
+      dictionary writes with a ZWNJ («هیچ وقت»);
+    - a word the source split in two («خو نه» in 25 Mizan lines) is joined where SURE: the two together are a common
+      word of the dictionary (the frequency list's first 5,000) and the first piece is no word to speak of (not in
+      the dictionary, or two letters long and outside the list's first 2,000); never a function word (او را is no
+      اورا, به من no بهمن).  Where the language has no frequency list here, nothing is joined so.
+
+    `joins`, a list, is given (the space's offset, its kind: "prefix" | "ye" | "ending" | "zwnj" | "split")."""
+    L = languages.get_or_default(code)
+    if L.code != "fa" or not text or not RULE_TRANSLIT_MEND:
+        return text
+    # ە is a heh that never joins: before a letter it stands for ه and a ZWNJ (منطقەای), which a letter for a letter
+    # cannot write -- left as it is there (a gap, never the plural منطقهای `manteqhā`)
+    t = "".join(ch if ch == "ە" and i + 1 < len(text) and _PERSIAN_LETTER.match(text[i + 1])
+                else _FA_LETTERS.get(ch, ch) for i, ch in enumerate(text))
+    try:
+        import lookup                                            # noqa: E402
+        if not lookup.available(L.code):
+            return t
+        out = list(t)
+        toks = [(m.start(), m.end()) for m in re.finditer(r"\S+", t)]
+        if "ة" in t:
+            for a, b in toks:
+                w = t[a:b]
+                if "ة" in w:
+                    core = re.sub(r"[^\w\u064b-\u065f]+$", "", w)
+                    alt = core.replace("ة", "ه")
+                    if not _known_word(L, core) and _known_word(L, alt):
+                        for j in range(a, a + len(core)):
+                            if out[j] == "ة":
+                                out[j] = "ه"
+        for k in range(len(toks) - 1):
+            (a0, a1), (b0, b1) = toks[k], toks[k + 1]
+            if b0 - a1 != 1 or t[a1] != " ":
+                continue
+            A, B = t[a0:a1], t[b0:b1]
+            if not (_PERSIAN_LETTER.match(A[-1]) or A[-1] in "\u064b\u064e\u064f\u0650\u0652") \
+                    or not _PERSIAN_LETTER.match(B[0]):
+                continue
+            kind = _mend_join(L, A, B)
+            if kind:
+                out[a1] = _ZW
+                if joins is not None:
+                    joins.append((a1, kind))
+        return "".join(out)
+    except Exception:                                            # a reading is a help, never a fault
+        return t
+
+
+def _known_word(L, w):
+    """Is `w` a word of the dictionary as written (a headword or a form row of it, folded as the lookup folds)?"""
+    import lookup                                                # noqa: E402
+    c = lookup._conn(L.code)
+    if c is None or not w:
+        return False
+    try:
+        return bool(lookup._hits_for(c, w))
+    except Exception:
+        return False
+
+
+def _mend_join(L, A, B):
+    """Are the words `A` and `B`, written with a space between them, one word as written (mend_text)?  The kind of
+    join ("prefix", "ye", "ending", "zwnj", "split"), or "".  Cached."""
+    import lookup                                                # noqa: E402
+    k = (lookup.DICT_DIR, L.code, "\x00join", A, B)
+    got = _FACTS.get(k)
+    if got is not None:
+        return got
+    got = ""
+    a, b = _plain(A), _plain(B)
+    if not (_PERSIAN_LETTER.match(a[:1] or " ") and _PERSIAN_LETTER.match(b[:1] or " ")):
+        _FACTS[k] = got                                          # «ً در»: a lone mark is no piece of a word
+        return got
+    R = lookup.rules(L)
+    suf = set(((R.get("spoken") or {}).get("join") or {}).get("suffix_words") or ())
+    if a in ("می", "نمی"):
+        rows = (lookup.look_up(L.code, "%s %s" % (A, B)) or {}).get("words") or []
+        got = "prefix" if len(rows) == 1 and any((h.get("pos") or "") == "verb" for h in rows[0].get("hits") or ()) \
+            else ""
+    elif b == "ی" and a[-1:] in ("ه", "ا", "و"):
+        got = "ye"
+    elif b in suf and len(a) >= 2 and a not in suf and not A.endswith("\u0650") and (b != "ای" or a.endswith("ه")):
+        # (never under a kasra, باغِ هاتون; ای only after ه, حرفه ای -- «با ای و», «شو ای غریبه» is the vocative)
+        rows = (lookup.look_up(L.code, a + _ZW + b) or {}).get("words") or []
+        got = "ending" if len(rows) == 1 and bool(rows[0].get("hits")) and \
+            not any((h.get("pos") or "") == "name" for h in rows[0].get("hits") or ()) else ""
+    elif _known_word(L, a + _ZW + b) and lookup._fold(a + _ZW + b, L) != lookup._fold(a + " " + b, L) and \
+            _written_with_zwnj(L, a + _ZW + b):
+        got = "zwnj"
+    else:
+        whole = a + b
+        rw, ra = headword_rank(L.code, whole), headword_rank(L.code, a)
+        stops = set(_line_rules(L.code).get("no_ezafe_before") or ()) | set(_line_rules(L.code).get("pronouns") or ())
+        if rw and rw <= 5000 and a not in stops and b not in ("و", "یا", "را", "رو") and b not in suf and _known_word(L, whole) and \
+                (not _known_word(L, a) or (len(a) <= 2 and (ra == 0 or ra > 2000))):
+            got = "split"
+    _FACTS[k] = got
+    return got
+
+
+def _written_with_zwnj(L, w):
+    """Does the dictionary write `w` with its ZWNJ, as a headword or a form (هیچ‌وقت)?"""
+    import lookup                                                # noqa: E402
+    c = lookup._conn(L.code)
+    try:
+        return bool(c.execute("SELECT 1 FROM form WHERE form = ? LIMIT 1", (w,)).fetchone()
+                    or c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (w,)).fetchone())
+    except Exception:
+        return False
+
+
+def hand_sound(code, word):
+    """The closed hand list's sound of a word the dictionary gives none of its own (A6: اینکه inke, بوده bude, توی
+    tu-ye ...), as (sound, part of speech), or ("", "")."""
+    if not RULE_TRANSLIT_HAND_LIST:
+        return "", ""
+    got = (_line_rules(code).get("sounds") or {}).get(_plain(word).replace(" ", _ZW))
+    if isinstance(got, list):
+        return (got[0] if got else ""), (got[1] if len(got) > 1 else "")
+    return (got or ""), ""
+
+
+_DIGITS = re.compile(r"^[0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]+(?:[.,/٫٬][0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]+)*$")  # a0.8.5: Devanagari's too
+
+
+def as_itself(word):
+    """A word the line writes as it stands: a number in any digits (۱۹۸۰ → 1980), a word in Latin letters (pH)."""
+    w = unicodedata.normalize("NFKC", (word or "").strip())   # a0.8.5: full-width ３ and ＪＡＬ too (Chinese, Japanese)
+    if _DIGITS.match(w):
+        return "".join(str(unicodedata.decimal(ch)) if unicodedata.category(ch) == "Nd" else ch for ch in w)
+    if w and all(("a" <= ch.lower() <= "z") or ("0" <= ch <= "9") or ch in "-'" for ch in w) and any(ch.isalpha() for ch in w):
+        return w
+    return ""
+
+
+def line_facts(code, text):
+    """THE LINE'S EZAFE AND CHOICES BY RULE in a Persian sentence (a0.8.5, A2-A4 and the colloquial تو), with no parse:
+    {"sure": {end offset of a word that takes the ezafe}, "none": {end offset where a dictionary entry of two words
+    stands, read as itself}, "next": {end offset of a word another follows with no punctuation between}, "choice":
+    {start offset: a choice as pack_choice gives one}}.
+
+    The prepositions (`line.ezafe_before`, and every preposition entry whose own romanisation writes the ezafe: پشت
+    `pušt-i`) take it before a noun, a pronoun, a word the dictionary does not hold (a name) -- never before a verb or
+    the verb prefix, a function word (`no_ezafe_before`: پیش از, بعد از), punctuation or the end; پیش not after a time
+    word or a number (دو سال پیش: "ago"); سر and زیر not where a verb follows the next word (سر تکان داد).  A longer
+    dictionary entry that begins with the two words says its own ezafe (پشتِ سر of «پشت سر گذاشتن»), and one that
+    does not (سیب زمینی) keeps the parse from adding one.  تو is the preposition tu before a noun or a demonstrative
+    that no را follows, not after a preposition, in a sentence whose verbs are none of them the second person
+    singular's; else the pronoun to (توی is always tu-ye: the hand list)."""
+    out = {"sure": set(), "none": set(), "next": set(), "choice": {}}
+    if languages.get_or_default(code).code != "fa" or not RULE_TRANSLIT_EZAFE_RULES:
+        return out
+    R = _line_rules(code)
+    preps = set(R.get("ezafe_before") or ())
+    stops = set(R.get("no_ezafe_before") or ())
+    times = set(R.get("time_words") or ())
+    light = set(R.get("light_guard") or ())
+    demo = set(R.get("demonstratives") or ())
+    words = []
+    for m in re.finditer(r"\S+", text):
+        tok = m.group(0)
+        lead = len(tok) - len(tok.lstrip("".join(ch for ch in tok if unicodedata.category(ch)[0] not in "LNM")))
+        core = tok[lead:]
+        while core and unicodedata.category(core[-1])[0] not in "LNM":
+            core = core[:-1]
+        if not core:
+            words.append(None)
+            continue
+        s = m.start() + lead
+        words.append({"s": s, "e": s + len(core), "w": core, "p": _plain(core), "punct": s + len(core) < m.end()})
+    try:
+        for i, x in enumerate(words):
+            if x is None:
+                continue
+            n = words[i + 1] if i + 1 < len(words) and not x["punct"] else None
+            if n is not None:
+                out["next"].add(x["e"])
+            p = words[i - 1] if i > 0 and words[i - 1] is not None and not words[i - 1]["punct"] else None
+            W = x["p"]
+            if W in stops:
+                out["none"].add(x["e"])                          # از، به، که, است: a function word takes none itself
+            if n is not None and _PERSIAN_LETTER.match(n["p"][:1] or " "):
+                has, says = _entry_ezafe(code, W, n["p"])
+                if says:
+                    out["sure"].add(x["e"])
+                elif has:
+                    out["none"].add(x["e"])
+                if W in preps or (not x["w"].endswith("\u0650") and _facts_of(code, W)[2]):
+                    nn = words[i + 2] if i + 2 < len(words) and not n["punct"] else None
+                    ok = not _verbish(code, n["w"]) and n["p"] not in stops
+                    if ok and W in times_guarded(R) and p is not None and (p["p"] in times or as_itself(p["w"])
+                                                                          or "num" in _facts_of(code, p["p"])[0]):
+                        ok = False                               # دو سال پیش: ago
+                    if ok and W in light and nn is not None and _verbish(code, nn["w"], only=False):
+                        ok = False                               # سر تکان داد
+                    if ok:
+                        out["sure"].add(x["e"])
+            if RULE_TRANSLIT_TU and W == "تو":
+                out["choice"][x["s"]] = _tu_choice(code, words, i, p, n, preps | stops, demo)
+    except Exception:                                            # a reading is a help, never a fault
+        pass
+    return out
+
+
+def times_guarded(R):
+    """The prepositions that mean "ago" after a time word (`line.time_guard`: پیش)."""
+    return set(R.get("time_guard") or ("پیش",))
+
+
+def _tu_choice(code, words, i, p, n, closed, demo):
+    """تو at word `i`: the preposition tu ("in") or the pronoun to ("you"), as a choice of the line (line_facts)."""
+    import wordsound                                             # noqa: E402
+    tu = {"sound": "tu", "how": wordsound.HOW_SENTENCE, "pos": "prep", "alts": [], "full": "", "rule": True}
+    to = {"sound": "to", "how": wordsound.HOW_SENTENCE, "pos": "pron", "alts": [], "full": "", "rule": True}
+    if n is None or p is not None and p["p"] in closed:
+        return to
+    if _verbish(code, n["w"]):
+        return to
+    npos = _facts_of(code, n["p"])[0]
+    if not (n["p"] in demo or "noun" in npos or "name" in npos):
+        return to
+    for k in (i + 2, i + 3):
+        if k < len(words) and words[k] is not None and words[k]["p"] in ("را", "رو"):
+            return to
+        if k < len(words) and (words[k] is None or words[k]["punct"]):
+            break
+    verbs = 0
+    for x in words[i + 1:]:
+        if x is None:
+            continue
+        pos, notes, _ez = _facts_of(code, x["p"])
+        if "verb" in pos or _verbish(code, x["w"]):
+            verbs += 1
+            if "second-person singular" in notes:
+                return to
+    return tu if verbs else to
+
+
+GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"
+GUESS_EZAFE_GLIDE = "read as the ezafe's glide; it may be the indefinite -i"
+GUESS_SEVERAL = "this spelling has more than one sound"            # a list of sounds' (soundlist.GUESS_SEVERAL)
+# the list holds the stem, the ending's sound is the table's: the less sure source and a composition (of 50 such words
+# read, 7 wrong, against 5 of 100 the list holds as written) -- a guess, even with one sound
+GUESS_LIST_STEM = "the list's word with an ending"
+GUESS_NAME_DIFFERS = "the name in the translation may be said otherwise"       # list_or_name: the list's kept
+
+
+def mark_guess(word, why, alts=(), end=""):
+    """THE GUESS MARK (a0.8.5), for any language's line: a word of `translit_words` whose sound nothing decided
+    carries `"guess": why`, a short reason in English ("the ezafe is the parse's, not written in the sentence"; a
+    name read through the alignment; a word read by its letters), and the sheet's other readings in `alts`
+    ([{"sound", "pos", "meaning"}], those it had kept first). The page draws every guessed word one way, lighter,
+    and says the reason. `end`: where only the end of the sound is the guess (Persian's ezafe: kār and -e), that end,
+    as `"guess_end"`; the page draws it lighter and the word as usual. A word with no guess has no key. Returns
+    `word`."""
+    if why:
+        word["guess"] = str(why)
+        if end:
+            word["guess_end"] = end
+        had = list(word.get("alts") or ())
+        word["alts"] = had + [a for a in alts if a.get("sound") not in {x.get("sound") for x in had}]
+        if not word.get("said"):
+            word["how"], word["said"] = "", why
+    return word
+
+
+def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=True):
+    """(the word's sound with the ezafe where it takes one, why that ezafe is a GUESS or "", [the other readings]) --
+    ezafe_sound's, with a0.8.5's rules (the seven points A2-A4): `sure` (line_facts: a preposition, a longer entry's
+    own ezafe) and ه‌ی written are no guess; the parse's (`parsed`) is one; and a word the line leaves a gap that
+    ends in a ی after ا or و, or in های (صدای, کارهای), is read as the ezafe's glide where another word follows
+    (`before`) -- a guess, its other reading (the indefinite: sedāyi) kept beside it."""
+    if languages.get_or_default(code).code != "fa":
+        return sound, "", []
+    w = (word or "").rstrip()
+    heh_ye = RULE_TRANSLIT_EZAFE_RULES and RULE_TRANSLIT_EZAFE_WRITTEN and w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ي"))
+    sure = RULE_TRANSLIT_EZAFE_RULES and bool(sure)
+    if heh_ye or sure:
+        got = ezafe_sound(code, w, sound, parsed=True, apart=apart, _force=True)
+        return got, "", []
+    got = ezafe_sound(code, w, sound, parsed, apart)
+    written = RULE_TRANSLIT_EZAFE_WRITTEN and (w.endswith(_KASRA) or bool(apart) or w.endswith(_HEH_HAMZA)
+                                                or w.endswith("ه" + _HAMZA_ABOVE))
+    if written:
+        return got, "", []
+    if got != sound and got:
+        return got, GUESS_EZAFE_PARSE, ([{"sound": sound, "pos": "", "meaning": "without the ezafe"}] if sound else [])
+    if RULE_TRANSLIT_EZAFE_RULES and not sound and before and (_glide(w) or w.endswith("های")) \
+            and not w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ای")):
+        got = ezafe_sound(code, w, "", parsed=True, apart=False, _force=True)
+        if got:
+            base = got[:-3] if got.endswith("-ye") else got
+            return got, GUESS_EZAFE_GLIDE, [{"sound": base + "yi" if not base.endswith("hā") else base + "yi", "pos": "",
+                                "meaning": "the indefinite -i"}]
+    return got, "", []
+
+
+def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
+                     english=None, other=None, listed=None):
+    """sentence_reading's line (below, `_sentence_reading`), without the places of its words."""
+    return _sentence_reading(code, text, blank, readings, ezafe, choice, studied, parse, english, other, listed)[0]
+
+
+def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
+                      english=None, other=None, listed=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
     them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
@@ -2593,14 +3489,22 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
     است, را), "how", "said", "alts", "blank", "gap"}] -- and "reading_spoken", "translit_spoken", the whole line as said
     ("" where it is said as written).  A blank's word is {"t": "___", "blank": True} and nothing else: no sound, no
     alternative, nothing that gives the answer.  `choice`, `studied`, `parse`: sentence_tokens'."""
-    ez = ezafe or ()
     is_fa = languages.get_or_default(code).code == "fa"
+    if is_fa and RULE_TRANSLIT_MEND:
+        text = mend_text(code, text)                             # one letter for one: every offset stays true
+    facts = line_facts(code, text) if is_fa else {"sure": set(), "none": set(), "next": set(), "choice": {}}
+    ez = set(ezafe or ()) - facts["none"]                        # a dictionary entry of two words reads as itself
+    if facts["choice"]:
+        choice = dict(choice or {})
+        choice.update(facts["choice"])                           # the line's own rule decides (تو)
     # a kasra written on its own after a word («دنبال ِ منی»): that word's ezafe, and nothing of the line itself
     apart = {m.start() for m in re.finditer("(?<=\\S)\\s+\u0650(?=\\s|$|[.,;:!?،؛؟])", text)} if is_fa else set()
+    spots = []
 
     def lone_kasra(piece):
         return bool(apart) and piece.strip() == "\u0650"
-    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse)) if v}
+    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse), ("english", english),
+                                           ("other", other), ("listed", listed)) if v}
     toks = None
     if extra:
         try:
@@ -2610,7 +3514,7 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
     if toks is None:
         toks = (sentence_tokens(code, text, readings) if readings else sentence_tokens(code, text)) or []
     if not toks:
-        return {"reading": "", "translit": ""}
+        return {"reading": "", "translit": ""}, spots
     blanks = ([tuple(blank)] if blank and not isinstance(blank[0], (list, tuple)) else list(blank or ()))
 
     def blanked(a, b):
@@ -2635,12 +3539,48 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
         if info.get("alts"):
             out["alts"] = info["alts"]
             out["how"], out["said"] = info.get("how") or "", info.get("said") or ""
+        if info.get("guess") and kind == "t":
+            out["how"], out["said"] = info.get("how") or "", info.get("said") or ""
+            mark_guess(out, info["guess"] if isinstance(info["guess"], str) else out["said"], info.get("alts") or ())
         sp = info.get("spoken") or ""
         if sp and (kind == "r") == bool(languages.get_or_default(code).reading_label):
             out["s"] = _clean(sp) + tail
             if info.get("full"):
                 out["full"] = info["full"]
+        if info.get("guess") and kind == "t":                    # the page draws it lighter (an Arabic verb's form, a name)
+            if not out.get("said"):
+                out["how"], out["said"] = info.get("how") or "", info.get("said") or ""
+            mark_guess(out, info["guess"] if isinstance(info["guess"], str) else "a guess", info.get("alts") or ())
         return out
+
+    def said_with(core, tr, at, info):
+        """The word's sound as the line says it (the ezafe, a number as itself), what the word carries for it (a0.8.5:
+        "guess" for an ezafe by the parse or the glide, its other reading in "alts"), and its place kept (`spots`)."""
+        more = {}
+        if not tr:
+            tr = as_itself(core)
+        if tr and ", " in tr and RULE_TRANSLIT_EZAFE_RULES:
+            tr = tr.split(", ")[0]                               # طرح‌ها `tarh-hā, tarah-hā`: the first, as for "lī / liya"
+        end = at + len(core)
+        before = tr
+        tr, guess, others = ezafe_said(code, core, tr, end in ez, end in apart, end in facts["sure"],
+                                       end in facts["next"])
+        if guess and RULE_TRANSLIT_EZAFE_RULES:
+            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others),
+                       end=tr[len(before):] if before and tr.startswith(before) and tr != before else "")
+            if (info or {}).get("alts"):
+                more.pop("how", None)
+                more.pop("said", None)                           # the choice's own words stay (said_as)
+        if info and info.get("rule_pos"):
+            more["pos"] = info["rule_pos"]
+        if info and info.get("from"):
+            more["from"] = info["from"]                          # a list of sounds' (a0.8.5): the sheet says whose
+            if info.get("list_guess") and not more.get("guess"):
+                mark_guess(more, info["list_guess"], info.get("alts") or ())
+        if tr != before and info and info.get("spoken") and tr.startswith(before):
+            more["s_end"] = tr[len(before):]                     # the spoken line says the ezafe too
+        spots.append((at, end, tr))
+        return tr, more
 
     def between(lo_at, hi_at):
         """What lies between two words the reader gave: punctuation as written, and a word nobody
@@ -2677,14 +3617,17 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
                 core = piece.rstrip("".join(ch for ch in piece if unicodedata.category(ch)[0] not in "LNM"))
                 rd, tr = said_as.get(core, ("", ""))
                 info = said_info.get(core)
-                tr = ezafe_sound(code, core, tr, lo_at + m.start() + len(core) in ez,
-                                 lo_at + m.start() + len(core) in apart)
+                ruled = facts["choice"].get(lo_at + m.start())
+                if ruled and tr:
+                    # the same word again, chosen otherwise here by the line's rule (پیشِ تو after تو خونه)
+                    tr, info = ruled["sound"], {"rule_pos": ruled["pos"]}
+                tr, more = said_with(core, tr, lo_at + m.start(), info)
                 tail = piece[len(core):]
                 if tr:
                     known += 1
                 ttail = tail.translate(_LATIN_PUNCT)
                 put((rd or core) + tail, (tr or "…") + ttail, dict(word_info(info, tail, "r"), w=core),
-                    dict(word_info(info, ttail, "t"), w=core, sound=tr, gap=not tr))
+                    dict(word_info(info, ttail, "t"), w=core, sound=tr, gap=not tr, **more))
             else:
                 put(piece, piece.translate(_LATIN_PUNCT), {"p": True}, {"p": True})
 
@@ -2717,7 +3660,7 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
         while core and unicodedata.category(core[-1])[0] not in "LNM":
             trail, core = core[-1] + trail, core[:-1]
         rtext = _clean(rd) + (trail if not rd.endswith(trail) else "")
-        tr = ezafe_sound(code, core, tr, start + len(core) in ez, start + len(core) in apart)
+        tr, more = said_with(core, tr, start, info)
         ttail = trail.translate(_LATIN_PUNCT)
         if tr:
             known += 1
@@ -2725,7 +3668,7 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
         else:
             ttext = "…" + ttail
         put(rtext, ttext, dict(word_info(info, trail, "r"), w=core),
-            dict(word_info(info, ttail, "t"), w=core, sound=_clean(tr), gap=not tr))
+            dict(word_info(info, ttail, "t"), w=core, sound=_clean(tr), gap=not tr, **more))
     between(prev, len(text))
 
     def join(parts):
@@ -2740,7 +3683,7 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
             out["reading_words"], out["reading_spoken"] = _line_words(ritems, False)
         if out["translit"]:
             out["translit_words"], out["translit_spoken"] = _line_words(titems, is_fa)
-    return out
+    return out, spots
 
 
 def _line_words(items, lean):
@@ -2759,9 +3702,12 @@ def _line_words(items, lean):
                 out[-1]["s"] += t
             continue
         w = {"t": t}
-        for k in ("s", "alts", "how", "said", "full"):
+        for k in ("s", "alts", "how", "said", "full", "guess", "guess_end", "pos", "from"):
             if it.get(k):
                 w[k] = it[k]
+        if it.get("s_end") and w.get("s"):
+            tail = re.search(r"[.,;:!?\"]*$", w["s"]).group(0)
+            w["s"] = w["s"][:len(w["s"]) - len(tail)] + it["s_end"] + tail
         if it.get("blank"):
             w = {"t": t, "blank": True}
         elif it.get("gap"):
@@ -2942,7 +3888,7 @@ def shelf_off_prefixes(cfg):
     return tuple("chunk:%s:" % t.partition(":")[2] for t in (cfg.get("shelf_off") or ()) if ":" in t)
 
 
-def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
+def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sentence=False, prefer_form=None):
     """One exercise for `unit`.
 
     pack       an open practice pack (sqlite3 connection, lib/wordpack.py)
@@ -2956,7 +3902,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                words are known are preferred
     seed       any string: the same seed draws the same exercise
     direction  "production" | "comprehension"; None takes cfg["direction"]
-    avoid      sentence references never to use (the blocked list)
+    avoid      sentence references never to use (the blocked list; for "Another sentence", those shown on the card)
+    need_sentence  "Another sentence" (a0.8.5, point 7): None rather than the word alone or a match
+    prefer_form    the kind of the card asked again on another sentence: kept where that sentence allows it
 
     Returns the dict docs/words.md "Generating" names, plus "footnotes", "unit",
     "judge_lang" (the language `accept` is in) and "word" (headword, level, rank).
@@ -3071,6 +4019,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                       "ref": "own:" + hashlib.sha1(own.encode("utf-8")).hexdigest()[:12],
                       "origin": "{}", "others": "[]"}]
     s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng)
+    if need_sentence and s is None:
+        return None
     here = cfg.get("pictured")
     here = None if here is None else set(here)
     # THE WORD ALONE IS RANK 6 (the specification, "Sources and trust": "The dictionary's gloss,
@@ -3141,6 +4091,13 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS:
             choices.append(3)
         form = rng.choice(choices)
+    if prefer_form in (5, 8) and s is not None and not recall and form in (5, 8) and form != prefer_form:
+        # ANOTHER SENTENCE, THE SAME KIND (a0.8.5, point 7): the meaning chosen stays the meaning chosen, the picture
+        # stays the picture, where this sentence allows it; else the kind the generator gives (the page says which)
+        if prefer_form == 5 and _meaning_here(s, trans, added, fb, strict) is not None:
+            form = 5
+        elif prefer_form == 8 and pic and one_pic:
+            form = 8
     if form == 5 and not meanings and _meaning_here(s, trans, added, fb, strict) is None:
         form = 1
     # the picture choice's two ways round, drawn here rather than in its branch below (where it was drawn, with the
@@ -3164,14 +4121,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None],
                                sched.get("history"), set(known or ()), rng)
         if form in (6, 7, 8) and s is not None:
-            if shelf and shelf.get("only"):
-                return None            # only the book's sentences were asked for: never the word alone instead
+            if (shelf and shelf.get("only")) or need_sentence:
+                return None            # only the book's sentences were asked for (or another sentence): never the word alone instead
             s, meanings = None, (word_alone_meanings(word, trans, meanings, u, added) if alone else typed_meaning)
     # A MATCH (a0.8.1, workstream 11), now and then, for a word met already: drawn with a generator of its own, so
     # every other draw is the one it was (tests/test_wordgen.py), and only where the store says which words were met;
     # never for a word kept on form 1 (its own choice: always the bank, words_door's "kept on the bank")
-    if not recall and cfg.get("met") is not None and pack is not None and st != "new" and not form1 and not \
-            (shelf and shelf.get("only")):
+    if not recall and not need_sentence and cfg.get("met") is not None and pack is not None and st != "new" \
+            and not form1 and not (shelf and shelf.get("only")):
         m = _match(pack, word, cfg, direction, off, here, code, gloss,
                    random.Random("%s|%s|match" % (seed, u["key"])), added, unit=u["trans"] or "")
         if m is not None:
@@ -3192,7 +4149,11 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
           "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
           "origin": origin_of(s, added, own), "help": [],
           # WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN (a0.8.3): `picture`, a pictogram held back (fixes.md 4)
-          "after": {"picture": None}}
+          "after": {"picture": None},
+          # ANOTHER SENTENCE (a0.8.5, point 7): how many other sentences of the unit this card could still draw
+          "sentences_left": sum(1 for x in cands if s is not None and x["ref"] != s["ref"])}
+    if reading.get("from"):
+        ex["sound_from"] = {"sound": reading.get("translit") or "", "name": reading["from"]}
     picture_used = None
     kind = L.name
     footref = "[^o]"
@@ -3246,8 +4207,15 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             # a0.8.5 (the transliteration brief, A): the word studied is read through the entry the card studies; the
             # analyzer's choices are the pack's, else this computer's analyzer's where it has one
             chosen = pack_choice(pack, src)
+            if chosen is None and L.code == "ar" and RULE_TRANSLIT_ARABIC:
+                chosen = __import__("wordarabic").line_choice(code, src)   # this computer's Farahidi, where it is
             line = {"studied": (s["at"], s["at"] + s["len"], studied_entries(pack, word["key"], u["trans"])),
-                    "choice": chosen, "parse": None if chosen else line_parse(code, src)}
+                    "choice": chosen, "parse": None if chosen else line_parse(code, src),
+                    "listed": pack_listed(pack, src)}
+            if L.code == "ar" and RULE_TRANSLIT_ARABIC and s.get("dst") and languages.get_or_default(gloss).code == "en":
+                line["english"] = s["dst"]                       # the sentence's own translation: a verb's person
+            if L.code in ("ar", "fa"):
+                line["other"] = __import__("wordnames").other_side(s.get("dst"), s.get("origin"))   # a name
             said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src),
                                     pack_ezafe(pack, src), **line)
             if form in (1, 2) and said["translit"]:
@@ -3258,6 +4226,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                     ex["after"]["translit"] = whole
                     ex["after"]["line"] = line_view(whole_said, cfg)
             ex["line"] = line_view(said, cfg)
+            if ex["line"] and L.code == "ar" and chosen is None:
+                # DRAWN WITHOUT THE ANALYZER (a0.8.5, the Arabic line's page part): neither the pack nor this computer
+                # chose among the words' readings, so the page says once how such a line reads (words.js lineNote)
+                ex["line"]["bare"] = True
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
         # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined

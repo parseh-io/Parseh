@@ -355,8 +355,9 @@ wordpack.build(sys.argv[2], sys.argv[3], say=lambda *a: None, **kw)
             rows = c.execute("SELECT * FROM %s" % name).fetchall()
             if name == "meta":
                 m = dict(rows)
-                for k in ("rules", "model", "built", "shelf_read", "shelf_kept"):
-                    m.pop(k, None)         # (shelf_read, shelf_kept: what the build read of the shelf, a0.8.5)
+                for k in ("rules", "model", "built", "shelf_read", "shelf_kept", "line_words"):
+                    m.pop(k, None)         # (shelf_read, shelf_kept: what the build read of the shelf, a0.8.5;
+                                           # line_words: the line's count of words, a0.8.5's seven points, A7)
                 ch = json.loads(m.get("check") or "{}")
                 ch.pop("pivots_out", None)
                 m["check"] = ch
@@ -396,8 +397,12 @@ wordpack.build(sys.argv[2], sys.argv[3], say=lambda *a: None, **kw)
         self.assertEqual(sorted(a), sorted(set(b) - set(SINCE_A084)))
         for name in SINCE_A084:
             self.assertFalse(b.get(name), name)
+        # the line's gaps (`reading`) are the seven points' (a0.8.5, PACK_RULES 6): the line reads more of the
+        # words, so fewer rows; every other table as a0.8.4 built it
+        self.assertLessEqual(len(b["reading"]), len(a["reading"]))
         for name in a:
-            self.assertEqual(a[name], b[name], name)
+            if name != "reading":
+                self.assertEqual(a[name], b[name], name)
         self.assertGreater(len(a["sent"]), 20)
 
 

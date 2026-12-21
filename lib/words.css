@@ -141,7 +141,7 @@ html[data-mode=mobile] .wd-also{display:inline-flex;align-items:center;min-heigh
 .wd-toast.wd-bad{background:var(--danger,#a32a3c);color:var(--danger-fg,#fff)}
 /* the study page is the studio's (app.css, sheet.css), whose colours have other names: the sheet and its line take
    them, so that in a dark theme the sheet is dark too (parseh.css's --card is not on this page) */
-body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);
+body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch,.wd-wt-change,.wd-widen,.wd-earlier){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);
   --rule:var(--rulec)}
 
 /* the study page: the hint, under the exercise */
@@ -564,7 +564,30 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
    said otherwise carries a light mark -- a dotted line under it, never a colour -- and opens a small sheet over it;
    the sheet stays inside the screen (320 px too) and takes the sheet's own colours in every theme */
 .wd-lw-more{cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:.22em;
-  border-radius:3px}
+  border-radius:3px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none}
+/* a tap on a word of the line selects nothing (a0.8.5: the browser's blue tap fill stayed on it in the app on a phone):
+   its open mark is the tint below, its sheet the rest */
+/* A GUESSED SOUND (a0.8.5, every language, wordgen.mark_guess): the one look of a sound nothing decided, its sheet
+   saying why. The line is already in the secondary text colour (--graytx, 4.8:1 on the app's card): a lighter colour
+   would no longer read as text, and the fonts have no light weight -- so the guess is the line's italic, in its colour */
+.wd-lw-guessed{font-style:italic}
+/* a0.8.5: THE ONE SOURCE MARK, the readers' own (lib/parseh.js SOUND_MARK_CSS): a quiet outlined label in the dim ink,
+   upright -- never the guess's italic, never a fault's colour */
+.p-src{display:inline-block;font:500 max(11.5px,.78em)/1.45 system-ui,sans-serif;font-style:normal;letter-spacing:.01em;
+  color:var(--dim,#666);border:1px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:3px;padding:0 5px;
+  white-space:nowrap;vertical-align:1px}
+.wd-lp-from{color:var(--dim,#666);font-size:.92em}
+.wd-lp-from .p-src{margin-inline-end:4px}
+.wd-cloud-sound .p-src,.wd-dent-sound+.p-src{margin-inline-start:6px}
+/* a word of the line is never broken inside itself (a0.8.5: at 320 px `fī l-` | `masāʾ.` broke at the word's own
+   hyphen, the same risk for kār-e, mi-kardim): one box, the row breaks between words; a word longer than the row
+   still wraps inside its box rather than run off the card */
+.wd-lw{display:inline-block;max-width:100%;overflow-wrap:anywhere;text-indent:0}
+.wd-lp-guess{font-style:italic}
+/* the card's part of speech, beside what is asked (wordspage.pos_label) */
+.wd-pos{font-size:12px;line-height:1.4;padding:1px 8px;border:1px solid var(--rule,#e3d9dd);
+  border-radius:999px;color:var(--dim,#6f6268);white-space:nowrap;align-self:center}
 .wd-lw-more:focus-visible{outline:2px solid var(--accent,#b5305f);outline-offset:2px}
 .wd-lw-more[aria-expanded=true]{background:color-mix(in srgb,var(--accent,#b5305f) 12%,transparent)}
 .wd-line-pop{position:absolute;z-index:60;box-sizing:border-box;width:max-content;max-width:min(360px,calc(100vw - 16px));
@@ -575,20 +598,108 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
 .wd-line-pop .wd-lp-word{font-weight:600}
 .wd-line-pop .wd-lp-how,.wd-line-pop .wd-lp-h{color:var(--graytx,#6b5f65)}
 .wd-line-pop .wd-lp-alts{margin:2px 0 0;padding-inline-start:18px}
-/* the "Written | Spoken" switch, beside Hide transliterations */
-.wd-sound-switch{display:inline-flex;gap:0;margin-inline-start:6px;vertical-align:middle}
-.wd-sound-switch button{font:inherit;font-size:.85rem;padding:2px 10px;border:1px solid var(--rule,#e3d9dd);
-  background:transparent;color:inherit;cursor:pointer}
-.wd-sound-switch button:first-child{border-radius:6px 0 0 6px}
-.wd-sound-switch button:last-child{border-radius:0 6px 6px 0;border-inline-start:0}
+/* THE LINE'S CONTROLS, ONE GROUP (a0.8.5, the seven points, point 3; words.js lineGroup).  His screenshot, the app on a
+   phone: Hide transliterations (48 px in the app, reaching 12 px above and below its line: lib/appbar.css) lay over
+   the card's label, cut, and over the top of Written | Spoken, which had a line of its own under it, in the serif.
+   Now: the label first, never shrunk under the group; the group beside it where both fit, else on a line of its own
+   under it, at the line's end; in it Hide transliterations and Written | Spoken one height (32 px with a mouse, 44 on
+   a phone's page, 48 in the app), one type (the sans of every control: the UI review's G2), 8 px apart, and where
+   the two do not fit side by side (320 px) one under the other, ending at one edge */
+body[data-page=words-study] .ex-head:has(.wd-line-ctl){flex-wrap:wrap;row-gap:8px;column-gap:12px}
+body[data-page=words-study] .ex-head:has(.wd-line-ctl) > .ex-kicker{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.wd-line-ctl{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;
+  margin-inline-start:auto;max-width:100%}
+.wd-line-ctl > .ex-translit-switch,.wd-line-ctl .wd-sound-switch button{
+  font:500 .8rem/1.2 var(--sans,system-ui,sans-serif);height:32px;min-height:0;margin:0;padding:0 12px;
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.wd-line-ctl > .ex-translit-switch{border-radius:6px}
+/* the sentence under an Arabic line drawn without the analyzer (words.js lineNote): small, under the line, gone with it */
+.wd-line-note{font-size:.85em;line-height:1.4;margin:.35em 0 0;max-width:100%;overflow-wrap:anywhere}
+body.ex-hide-transliteration .wd-line-note{display:none}
+.wd-sound-switch{display:inline-flex;gap:0;margin:0}
+.wd-sound-switch button{border:1px solid var(--rulec,var(--rule,#e3d9dd));background:var(--sheet-bg,transparent);
+  color:var(--graytx,inherit);cursor:pointer}
+.wd-sound-switch button:first-child{border-start-start-radius:6px;border-end-start-radius:6px}
+.wd-sound-switch button:last-child{border-start-end-radius:6px;border-end-end-radius:6px;border-inline-start:0}
 .wd-sound-switch button[aria-pressed=true]{background:var(--accent,#b5305f);border-color:var(--accent,#b5305f);color:#fff}
-html[data-mode=mobile] body[data-page=words-study] .wd-sound-switch button,
-html[data-app] body[data-page=words-study] .wd-sound-switch button{min-height:44px;min-width:44px;padding-inline:12px}
+html[data-mode=mobile] body[data-page=words-study] .wd-line-ctl :is(.ex-translit-switch,.wd-sound-switch button){height:44px;min-width:44px}
+html[data-app] body[data-page=words-study] .wd-line-ctl :is(.ex-translit-switch,.wd-sound-switch button){height:48px;min-width:48px;
+  margin-block:0;font-size:.8rem}
 body.ex-hide-transliteration .wd-sound-switch{display:none}
-/* ON A NARROW SCREEN THE SWITCH TAKES ITS OWN LINE under the head's kicker and Hide transliterations, at the line's
-   end: the head is one row of three things only where there is room (at 320 px "Hide transliterations" broke letter
-   by letter beside it) */
-body[data-page=words-study] .ex-head:has(> .wd-sound-switch){flex-wrap:wrap}
-@media (max-width:560px){
-  body[data-page=words-study] .ex-head > .wd-sound-switch{order:2;flex:0 0 100%;justify-content:flex-end;margin-inline-start:0}
+
+
+/* ================ WHAT TO STUDY (a0.8.5, the seven points, point 5; words.js studyChooser) ================
+   One DOM for every form.  The phone layout and the app: a sheet from the foot, the rows one under another, each a
+   finger's height; the chosen row's levels wrap under it as buttons, the others' are not drawn; the sheet scrolls
+   inside itself and fits 320 px.  A computer: a wider dialog, the rows a table, Every level and each level a column,
+   every cell pressable, the chosen row's cells marked. */
+.wd-sheet.wd-sheet-wide{max-width:min(1100px,96vw)}
+.wd-wt{display:flex;flex-direction:column;gap:8px;min-width:0}
+.wd-wt-help{margin:0}
+.wd-wt-find{width:100%;box-sizing:border-box}
+.wd-wt-rows{display:flex;flex-direction:column;gap:6px;min-width:0}
+.wd-wt-row{display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--rule,#e3d9dd);border-radius:10px;padding:6px}
+.wd-wt-row.wd-on{border-color:var(--accent,#be3455);box-shadow:0 0 0 1px var(--accent,#be3455)}
+.wd-wt-headrow{display:none}
+.wd-wt-topic{font:inherit;text-align:start;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+  gap:2px 10px;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer;min-width:0}
+.wd-wt-name{font-weight:600;overflow-wrap:anywhere}
+.wd-wt-n{color:var(--dim,#6b5f65);font-size:13px}
+.wd-wt-topic[aria-pressed=true] .wd-wt-name{color:var(--accent,#be3455)}
+.wd-wt-cells{display:none;flex-wrap:wrap;gap:6px;min-width:0}
+.wd-wt-row.wd-on .wd-wt-cells{display:flex}
+.wd-wt-cell{font:inherit;font-size:14px;display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  min-height:48px;min-width:48px;padding:4px 10px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;
+  background:var(--card,#fff);color:inherit;cursor:pointer;box-sizing:border-box;line-height:1.25}
+.wd-wt-cell small{color:var(--dim,#6b5f65);font-size:12px}
+.wd-wt-cell[aria-pressed=true]{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:#fff}
+.wd-wt-cell[aria-pressed=true] small{color:#fff}
+.wd-wt-cell:disabled{opacity:.45;cursor:default}
+.wd-wt-only{display:flex;align-items:center;gap:8px;min-height:44px}
+.wd-wt-said{margin:0;font-weight:600}
+.wd-wt-change{margin-inline-start:4px}
+.wd-widen{margin-top:10px}
+.wd-choice-line{margin:6px 0 4px}
+html[data-mode=mobile] .wd-wt-change,html[data-app] .wd-wt-change{min-height:48px}
+/* the computer: a table */
+@media (min-width:760px){
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-rows{display:grid;gap:0;overflow-x:auto;
+    grid-template-columns:minmax(180px,1.4fr) repeat(var(--wd-wt-cols,7),minmax(76px,1fr))}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row{display:contents}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row[hidden]{display:none}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-cells{display:contents}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-headrow{display:contents;color:var(--dim,#6b5f65);font-size:12px}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-headrow > *,
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-headrow .wd-wt-cell{position:sticky;top:0;background:var(--card,#fff);
+    border:0;border-bottom:1px solid var(--rule,#e3d9dd);min-height:0;padding:4px 6px;font-weight:600;z-index:1}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-topic{border-bottom:1px solid var(--rule,#e3d9dd);border-radius:0;min-height:40px}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell{border-radius:0;border-width:0 0 1px 1px;min-height:40px;
+    align-items:center;text-align:center}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell .wd-wt-lv{display:none}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell small{font-size:13px;color:inherit}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row.wd-on > .wd-wt-topic{background:color-mix(in srgb,var(--accent,#be3455) 10%,transparent)}
 }
+/* the topic's name at the row's start on every form (the phone's own button rule centres a button's text) */
+.wd-wt .wd-wt-row > .wd-wt-topic{justify-content:space-between;text-align:start;width:100%;box-sizing:border-box}
+html[data-mode=mobile] .wd-wt .wd-wt-cell,html[data-app] .wd-wt .wd-wt-cell{align-items:flex-start;text-align:start}
+/* a sheet's × a finger's height on a phone and in the app */
+html[data-mode=mobile] .wd-sheet .wd-x,html[data-app] .wd-sheet .wd-x{min-width:48px;min-height:48px}
+/* ANOTHER SENTENCE (a0.8.5, point 7): the sentences drawn before, above the card; stacked on a computer, one at a
+   time with a stepper on a phone and in the app, and after the answer a list that scrolls inside its box */
+.wd-earlier{border:1px dashed var(--rule,#e3d9dd);border-radius:10px;padding:8px 12px;margin:0 0 12px;min-width:0}
+.wd-earlier-h{font:600 .85rem/1.3 var(--sans,system-ui,sans-serif);color:var(--dim,#6b5f65);margin:0 0 6px}
+.wd-earlier-kind{margin:0 0 6px;font-size:.85rem}
+.wd-earlier-list{display:flex;flex-direction:column;gap:10px;min-width:0}
+.wd-earlier-item{min-width:0;overflow-wrap:anywhere}
+.wd-earlier-item + .wd-earlier-item{border-top:1px solid var(--rule,#e3d9dd);padding-top:10px}
+.wd-earlier-item .wd-sentence{font-size:1.05em;opacity:.92}
+.wd-earlier-item.wd-earlier-bad .wd-sentence{text-decoration:line-through;opacity:.6}
+.wd-earlier-step{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:6px}
+.wd-earlier-step[hidden]{display:none}
+.wd-earlier-acts{margin-top:6px}
+html[data-mode=mobile] .wd-earlier-step .btn,html[data-app] .wd-earlier-step .btn,
+html[data-mode=mobile] .wd-earlier-acts .btn,html[data-app] .wd-earlier-acts .btn,
+html[data-mode=mobile] .wd-another,html[data-app] .wd-another{min-height:48px;min-width:48px}
+html[data-mode=mobile] .wd-earlier-after .wd-earlier-list,html[data-app] .wd-earlier-after .wd-earlier-list{
+  max-height:55vh;overflow:auto;overscroll-behavior:contain;padding-inline-end:4px}
+.wd-earlier-step .btn{font-size:1.25rem;line-height:1}

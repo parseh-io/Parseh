@@ -1,6 +1,6 @@
 {
   "_comment": "Hindi's optional lookup rules (lib/lookup.py rules).  Only the table of affix sounds (a0.8.5, TODOs/PROMPT-a0.8.5-words-transliteration.md D): Hindi's dictionary is in Devanagari already and needs no fold; nothing here changes what the lookup finds.",
-  "_affix_sounds": "The sound of a word the dictionary does not hold, from one it does: the endings of the adjectives and possessives in -ā (तुम्हारे, हमारी from तुम्हारा, हमारा), of the perfective गया (गए, गई), the plural endings -ẽ, -õ, -iyõ, -iyā̃, and the anusvara written where the dictionary writes the candrabindu (वहां for वहाँ: the stem's own sound, unchanged).  Measured on 2,000 Tatoeba sentences: 363 of the line's 1,035 gaps were these; the rest are names (टॉम Tom alone 227).  A rule's `drop` is taken off the stem's sound and its `sound` put on; `after_vowel` null: the rule does not say a stem that ends in a vowel.",
+  "_affix_sounds": "The sound of a word the dictionary does not hold, from one it does: the endings of the adjectives and possessives in -ā (तुम्हारे, हमारी from तुम्हारा, हमारा), of the perfective गया (गए, गई), the plural endings -eṁ, -oṁ, -iyoṁ, -iyāṁ, and the anusvara written where the dictionary writes the candrabindu (वहां for वहाँ: the stem's own sound, unchanged).  Measured on 2,000 Tatoeba sentences: 363 of the line's 1,035 gaps were these; the rest are names (टॉम Tom alone 227).  A rule's `drop` is taken off the stem's sound and its `sound` put on; `after_vowel` null: the rule does not say a stem that ends in a vowel.  a0.8.5 (the seven points, the other languages, A2 and A4): the endings in the line's own notation, ṁ for a nasal vowel as the dictionary's sounds are written (garīboṁ, never garībõ beside pairoṁ), and `syncope` drops the stem's last schwa before the ending where a vowel, one consonant, a and one consonant end it (बहनें bahneṁ, सड़कों saṛkoṁ; lib/translit.py hi_syncope).",
   "affix_sounds": [
     {
       "suffix": "े",
@@ -20,8 +20,8 @@
       "suffix": "ीं",
       "add": "ा",
       "drop": "ā",
-      "sound": "ī̃",
-      "after_vowel": "ī̃"
+      "sound": "īṁ",
+      "after_vowel": "īṁ"
     },
     {
       "suffix": "ए",
@@ -41,41 +41,43 @@
       "suffix": "ईं",
       "add": "या",
       "drop": "yā",
-      "sound": "ī̃",
-      "after_vowel": "ī̃"
+      "sound": "īṁ",
+      "after_vowel": "īṁ"
     },
     {
       "suffix": "ें",
       "add": "",
-      "sound": "ẽ",
-      "after_vowel": null
+      "sound": "eṁ",
+      "after_vowel": null,
+      "syncope": true
     },
     {
       "suffix": "ों",
       "add": "",
-      "sound": "õ",
-      "after_vowel": null
+      "sound": "oṁ",
+      "after_vowel": null,
+      "syncope": true
     },
     {
       "suffix": "ियों",
       "add": "ी",
       "drop": "ī",
-      "sound": "iyõ",
-      "after_vowel": "iyõ"
+      "sound": "iyoṁ",
+      "after_vowel": "iyoṁ"
     },
     {
       "suffix": "ियाँ",
       "add": "ी",
       "drop": "ī",
-      "sound": "iyā̃",
-      "after_vowel": "iyā̃"
+      "sound": "iyāṁ",
+      "after_vowel": "iyāṁ"
     },
     {
       "suffix": "ियां",
       "add": "ी",
       "drop": "ī",
-      "sound": "iyā̃",
-      "after_vowel": "iyā̃"
+      "sound": "iyāṁ",
+      "after_vowel": "iyāṁ"
     },
     {
       "suffix": "ां",
@@ -89,5 +91,12 @@
       "sound": "",
       "after_vowel": ""
     }
-  ]
+  ],
+  "_line": "a0.8.5 (the seven points, the other languages, A3): the Words door's line SAID, where a word is said otherwise than written (lib/wordgen.py hi_spoken): `spoken`, a short checked list of whole words; beside it two rules, ज्ञ said gy (vijñān > vigyān) and the ah of a first syllable said eh before a consonant or a last schwa (pahlā > pehlā, śahar > śehar). The written line is untouched.",
+  "line": {
+    "spoken": {
+      "वह": "vo",
+      "यह": "ye"
+    }
+  }
 }

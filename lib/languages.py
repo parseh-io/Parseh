@@ -252,6 +252,8 @@ class Lang:
         # page would add (dict, corpus, model) and what a gloss button writes
         # (macros: dw, vb, bw, pw).  A language without them is shown without.
         self.examples = dict(d.get("examples") or {})
+        # a0.8.5: the lists of sounds this language can have (lib/soundlist.py), each a dict as declared
+        self.sound_lists = [dict(x) for x in (d.get("sound_lists") or []) if isinstance(x, dict) and x.get("key")]
         # how a compound is glossed: "parts" (the whole with its parts: German,
         # Japanese, Chinese, Arabic) or "verb" (a light verb with the word it
         # carries: the default)

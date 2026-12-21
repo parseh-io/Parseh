@@ -316,6 +316,7 @@ ROUTES = {
     "/lookup/api/getwords": ("reading.get",),
     "/lookup/api/dropwords": ("reading.remove",),
     "/lookup/api/getfreq": ("reading.get",),
+    "/lookup/api/getsounds": ("reading.get",),
     "/lookup/api/getall": ("reading.get",),
     # removing
     "/lookup/api/dropdict": ("reading.remove",),
@@ -324,6 +325,7 @@ ROUTES = {
     "/lookup/api/dropsyn": ("reading.remove",),
     "/lookup/api/dropdecomposition": ("reading.remove",),
     "/lookup/api/dropfreq": ("reading.remove",),
+    "/lookup/api/dropsounds": ("reading.remove",),
     "/lookup/api/stop": ("reading.stop",),
     # speech to text (lib/getstt.py, its own door: lib/speechpage.py): how it
     # stands, and looking at the graphics card again, open; getting, removing and

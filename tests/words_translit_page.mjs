@@ -13,8 +13,12 @@
 //  c) "Written | Spoken": Spoken shows kenāret; kept per pair (pair.json) and drawn so after a reload; Written back
 //  d) the answer given: the whole line, word by word, still with its sheet
 //  e) Italian, a Latin-script pair: no line and no switch
+//  g) THE LINE'S CONTROLS (a0.8.5, the seven points, point 3; tests/words_line_geom.mjs): on a computer wide and narrow
+//     and on a phone 390 and 320 px wide, light and dark, studying from the word and from the meaning, before and after
+//     the answer (d): the card's label whole, Hide transliterations and Written | Spoken one group, one height, one type
 //  f) nothing went wrong: no page error, the checkout's config/ as it was
 import { counter, hubUp, browserUp, ctxOf, shot, cur, until } from './words_f_common.mjs';
+import { lineControls } from './words_line_geom.mjs';
 
 const env = await hubUp('parseh-wtl-', 'tests/words_translit_harness.py');
 const {B, TMP} = env;
@@ -146,6 +150,27 @@ try {
     await ctx.close();
   });
 
+  await part('g) the line\'s controls, one group, on every form', async () => {
+    const FORMS = [['desk', 1280], ['narrow', 700], ['phone', 390], ['phone', 320]];
+    for (const direction of ['production', 'comprehension']) {
+      await env.api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction}});
+      for (const dark of [false, true]) {
+        for (const [kind, w] of FORMS) {
+          const label = `${kind} ${w} ${dark ? 'dark' : 'light'} ${direction}`;
+          const ctx = await ctxOf(browser, B, kind, dark);
+          const page = await study(ctx, 'fa ' + label);
+          await page.setViewportSize({width: w, height: kind === 'phone' ? 700 : 900});
+          await page.waitForTimeout(200);
+          let g = await lineControls(page);
+          check(g.ok, `${label}: the label whole, the line's controls one group ` + (g.ok ? JSON.stringify(g.said.buttons.map(b => [b.t, b.h])) : '-- ' + g.why.join('; ')));
+          await shot(page, `line-ctl-${kind}${w}-${dark ? 'dark' : 'light'}-${direction}`);
+          await ctx.close();
+        }
+      }
+    }
+    await env.api('/words/api/settings', {code: 'fa', gloss: 'en', changes: {direction: 'production'}});
+  });
+
   await part('d) once answered: the whole line, word by word', async () => {
     const ctx = await ctxOf(browser, B, 'desk');
     const page = await study(ctx, 'fa answer');
@@ -159,6 +184,13 @@ try {
     check(JSON.stringify(await words(page)) === JSON.stringify(['bā', 'in', 'kār', 'ehsās', 'mi-konam', 'kenārat', 'hastam.']),
           'the whole line: ' + (await words(page)).join(' '));
     check(await page.locator(`${LINE} .wd-lw-more`).count() === 1, 'kenārat still opens its sheet');
+    for (const w of [1280, 320]) {
+      await page.setViewportSize({width: w, height: 800});
+      await page.waitForTimeout(200);
+      const g = await lineControls(page);
+      check(g.ok, `answered, ${w} px: still one group, the label whole ` + (g.ok ? '' : '-- ' + g.why.join('; ')));
+      await shot(page, `line-ctl-answered-${w}`);
+    }
     await ctx.close();
   });
 

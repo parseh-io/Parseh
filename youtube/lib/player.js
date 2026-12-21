@@ -1150,13 +1150,18 @@
     var h = '<div class="dw"><div class="dwd" lang="' + esc(L.code) + '">' +
             esc(at ? at[0] : w.word) +
             posChip(w) + (at && at[1] ? ' <span class="dread">' + esc(at[1]) + '</span>' : '') + '</div>';
+    // A LIST OF SOUNDS' ANSWER (a0.8.5, lib/soundlist.py, drawn by lib/parseh.js as the book's panel draws it)
+    var LS = window.Parseh && Parseh.listed;
+    var lsb = LS && w.listed ? LS.block(w, { form: !!w.hits.length }) : null;
     if (!w.hits.length) {
+      if (lsb) return h + lsb.outerHTML + LS.none(w).outerHTML + machineRow(w) + '</div>';
       // what it looked for, not merely that it failed: a reader can then
       // tell "not in the dictionary" from "the dictionary was never asked"
       return h + '<div class="dnone">not found (tried ' +
              esc(w.tried.join(', ')) + ')</div>' +
              machineRow(w) + '</div>';
     }
+    if (lsb) h += lsb.outerHTML;
     // WHAT THE SPOKEN PASS READ (lib/spoken.py): drawn by lib/parseh.js, as the book's panel draws it -- a pill, the word it
     // was read as, why, its pieces, its sound -- and a word with several readings numbers them
     var SP = Parseh.spoken, many = SP.many(w);
@@ -2280,6 +2285,23 @@
                   (line ? '<div class="sreadl">' + esc(line) + '</div>' : '');
     into.appendChild(d);
   }
+  /* A LIST OF SOUNDS' ANSWER (a0.8.5, lib/soundlist.py), as the book's editor draws it (tex2html.py sideListed): the
+     sound with the one mark (lib/parseh.js), that it has no meaning, and romanisation ->, which says whose sound it is.
+     \u2192 vocabulary writes it only once it has been put in the transliteration (LISTED_PUT). */
+  var LISTED_PUT = {};
+  function srcListed(into, w) {
+    var x = w && w.listed, LS = window.Parseh && Parseh.listed;
+    if (!x || !x.sound || !LS) return;
+    var hits = (w.hits || []).length, alts = (x.alts || []).map(function (a) { return a.sound; }).filter(Boolean);
+    var name = (x.source || {}).name || 'a list of sounds';
+    var main = (hits ? 'this form' : tlWord(w.word)) + ' \u00b7 <span dir="ltr">' + esc(x.sound) + '</span>' +
+               LS.mark(name).outerHTML;
+    var sub = (hits ? '' : 'a sound only: no meaning in Parseh\u2019s dictionary') +
+      (alts.length ? (hits ? '' : '; ') + (x.several ? 'one of ' + (alts.length + 1) + ' sounds, or ' : 'also said ') + alts.join(', ') : '');
+    srcRow(into, main, sub, [['romanisation \u2192', 'put ' + x.sound + ' in the transliteration: the sound ' + name +
+      ' gives' + (x.several ? ', the first of ' + (alts.length + 1) + ' it gives this spelling' : ''),
+      function () { srcPut('tr', x.sound); LISTED_PUT[w.word] = x.sound; }]]);
+  }
   function srcHit(into, h) {
     var sense = (h.senses || [])[0] || '';
     var vb = (h.vb && h.vb.here) ? h.vb : null;
@@ -2357,7 +2379,7 @@
     } else {
       var hs = headSound(h);
       btns.push(['\u2192 vocabulary', 'add this word to the vocabulary line',
-                 function () { srcPut('voc', dwEntry(word, hs, sense), VOC_JOIN); }]);
+                 function () { srcPut('voc', dwEntry(word, hs || LISTED_PUT[word] || '', sense), VOC_JOIN); }]);
     }
     if (sense)
       btns.push(['meaning \u2192', 'put this sense in the meaning',
@@ -2642,6 +2664,7 @@
                          'these words</div>';
       found.forEach(function (w) {
         srcReading(dict, w);
+        srcListed(dict, w);
         (w.hits || []).forEach(function (h) {
           var n = dict.children.length;
           srcHit(dict, h);
@@ -8771,7 +8794,13 @@
       scope: function () { return 'all'; },
       chunks: vocabChunks, goTo: vocabGo,
       card: { can: function () { return !mobileNow(); }, open: vocabSheet },
-      none: vocabNone
+      none: vocabNone,
+      // a0.8.5: the sounds of the words whose line gives none, from the player's look-up (serve.py _lookup_answer)
+      sounds: function (words, signal) {
+        return pAsk('/youtube/api/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: signal,
+                                             body: JSON.stringify({ video: CFG.id, sounds: words }) })
+          .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.sounds; });
+      }
     });
     var after = laterBtn || document.querySelector('header .ttl'), hd = document.querySelector('header');
     if (after && after.parentNode) after.parentNode.insertBefore(vocabPanel.button, after.nextSibling);

@@ -1115,6 +1115,8 @@ class NoAnalyzer(Tree):
                 x = None
             if isinstance(x, dict):
                 x = {a: b for a, b in x.items() if a != "roles" and not str(a).startswith("roles:")}
+                if k == "line_words":
+                    x.pop("gaps", None)    # a0.8.5 (A7): the words the line cannot read, fewer with the analyzer's
                 v = json.dumps(x, sort_keys=True)
             out.append((k, v))
         return out
@@ -1885,6 +1887,10 @@ class Grouping(Tree):
 
     def test_a_verb_prefix_written_apart_is_read_with_its_verb(self):
         # می کنم is کردن where it stands, marked as written; می ناب stays wine and pure
+        # a pack of rules 5 (or RULE_MEND_TEXT off) keeps the text as written: this pins that path; a0.8.5's mend
+        # joins the piece with a ZWNJ at the build (tests/test_words_line_ezafe.py MendAtBuild)
+        self.addCleanup(setattr, wordpack, "RULE_MEND_TEXT", wordpack.RULE_MEND_TEXT)
+        wordpack.RULE_MEND_TEXT = False
         self.corpus("fa", "en", APART + FA)
         self.dictionary("fa", FA_DICT)
         c = self.build("fa", "en")
@@ -1930,6 +1936,10 @@ class Grouping(Tree):
 
     def test_a_plural_written_apart_is_read_with_its_word(self):
         # کتاب ها is کتابها, as the reader's spoken pass reads it (spoken.join.suffix_words)
+        # a pack of rules 5 (or RULE_MEND_TEXT off) keeps the text as written: this pins that path; a0.8.5's mend
+        # joins the piece with a ZWNJ at the build (tests/test_words_line_ezafe.py MendAtBuild)
+        self.addCleanup(setattr, wordpack, "RULE_MEND_TEXT", wordpack.RULE_MEND_TEXT)
+        wordpack.RULE_MEND_TEXT = False
         self.corpus("fa", "en", APART + FA)
         self.dictionary("fa", FA_DICT)
         c = self.build("fa", "en")
