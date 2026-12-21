@@ -575,20 +575,29 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
 .wd-line-pop .wd-lp-word{font-weight:600}
 .wd-line-pop .wd-lp-how,.wd-line-pop .wd-lp-h{color:var(--graytx,#6b5f65)}
 .wd-line-pop .wd-lp-alts{margin:2px 0 0;padding-inline-start:18px}
-/* the "Written | Spoken" switch, beside Hide transliterations */
-.wd-sound-switch{display:inline-flex;gap:0;margin-inline-start:6px;vertical-align:middle}
-.wd-sound-switch button{font:inherit;font-size:.85rem;padding:2px 10px;border:1px solid var(--rule,#e3d9dd);
-  background:transparent;color:inherit;cursor:pointer}
-.wd-sound-switch button:first-child{border-radius:6px 0 0 6px}
-.wd-sound-switch button:last-child{border-radius:0 6px 6px 0;border-inline-start:0}
+/* THE LINE'S CONTROLS, ONE GROUP (a0.8.5, the seven points, point 3; words.js lineGroup).  His screenshot, the app on a
+   phone: Hide transliterations (48 px in the app, reaching 12 px above and below its line: lib/appbar.css) lay over
+   the card's label, cut, and over the top of Written | Spoken, which had a line of its own under it, in the serif.
+   Now: the label first, never shrunk under the group; the group beside it where both fit, else on a line of its own
+   under it, at the line's end; in it Hide transliterations and Written | Spoken one height (32 px with a mouse, 44 on
+   a phone's page, 48 in the app), one type (the sans of every control: the UI review's G2), 8 px apart, and where
+   the two do not fit side by side (320 px) one under the other, ending at one edge */
+body[data-page=words-study] .ex-head:has(.wd-line-ctl){flex-wrap:wrap;row-gap:8px;column-gap:12px}
+body[data-page=words-study] .ex-head:has(.wd-line-ctl) > .ex-kicker{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.wd-line-ctl{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;
+  margin-inline-start:auto;max-width:100%}
+.wd-line-ctl > .ex-translit-switch,.wd-line-ctl .wd-sound-switch button{
+  font:500 .8rem/1.2 var(--sans,system-ui,sans-serif);height:32px;min-height:0;margin:0;padding:0 12px;
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.wd-line-ctl > .ex-translit-switch{border-radius:6px}
+.wd-sound-switch{display:inline-flex;gap:0;margin:0}
+.wd-sound-switch button{border:1px solid var(--rulec,var(--rule,#e3d9dd));background:var(--sheet-bg,transparent);
+  color:var(--graytx,inherit);cursor:pointer}
+.wd-sound-switch button:first-child{border-start-start-radius:6px;border-end-start-radius:6px}
+.wd-sound-switch button:last-child{border-start-end-radius:6px;border-end-end-radius:6px;border-inline-start:0}
 .wd-sound-switch button[aria-pressed=true]{background:var(--accent,#b5305f);border-color:var(--accent,#b5305f);color:#fff}
-html[data-mode=mobile] body[data-page=words-study] .wd-sound-switch button,
-html[data-app] body[data-page=words-study] .wd-sound-switch button{min-height:44px;min-width:44px;padding-inline:12px}
+html[data-mode=mobile] body[data-page=words-study] .wd-line-ctl :is(.ex-translit-switch,.wd-sound-switch button){height:44px;min-width:44px}
+html[data-app] body[data-page=words-study] .wd-line-ctl :is(.ex-translit-switch,.wd-sound-switch button){height:48px;min-width:48px;
+  margin-block:0;font-size:.8rem}
 body.ex-hide-transliteration .wd-sound-switch{display:none}
-/* ON A NARROW SCREEN THE SWITCH TAKES ITS OWN LINE under the head's kicker and Hide transliterations, at the line's
-   end: the head is one row of three things only where there is room (at 320 px "Hide transliterations" broke letter
-   by letter beside it) */
-body[data-page=words-study] .ex-head:has(> .wd-sound-switch){flex-wrap:wrap}
-@media (max-width:560px){
-  body[data-page=words-study] .ex-head > .wd-sound-switch{order:2;flex:0 0 100%;justify-content:flex-end;margin-inline-start:0}
-}
+

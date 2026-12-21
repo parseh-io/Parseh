@@ -8,6 +8,7 @@ pack is words_harness's: a Latin-script pair, no line and no switch.
 
     python3 tests/words_translit_harness.py build <tmp>
     python3 tests/words_translit_harness.py serve <tmp> <port>
+    python3 tests/words_translit_harness.py device <tree>   (tests/app_words_line.mjs: what a device holds)
 
 Never touches the checkout's words/, corpus/, dict/, books/, videos/ or config/ (words_harness.point); the analyzer is
 reported not installed whatever the checkout holds."""
@@ -81,6 +82,22 @@ if __name__ == "__main__":
     if what == "build":
         words_harness.point(tmp)
         build(tmp)
+    elif what == "device":
+        # what a device holds for tests/app_words_line.mjs (a0.8.5, the seven points): the tree built beside it, and
+        # of it the Persian pack, the Persian dictionary and the pair's words, as the computer's sync brings them
+        import shutil
+        import tempfile
+        tmp.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=str(tmp.parent)) as scratch:
+            scratch = Path(scratch)
+            words_harness.point(scratch)
+            build(scratch)
+            for sub in ("corpus", "dict", "words"):
+                (tmp / sub).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(scratch / "corpus" / "fa-en.words.db", tmp / "corpus" / "fa-en.words.db")
+            shutil.copy2(scratch / "dict" / "fa.db", tmp / "dict" / "fa.db")
+            shutil.copytree(scratch / "words" / "fa-en", tmp / "words" / "fa-en", dirs_exist_ok=True)
+        print("{}")
     else:
         import analyzer
         analyzer.available = lambda *_a, **_k: False
