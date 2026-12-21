@@ -934,7 +934,8 @@ class Readings(Tmp):
         # a ی after a vowel: the ezafe's glide or the indefinite, written alike; its sound would need the ezafe
         self.assertEqual(wordsound.affix_sound("fa", "نیروی"), "")
         self.assertEqual(wordsound.affix_sound("fa", "نیروها"), "niruhā")
-        self.assertEqual(wordsound.affix_sound("fa", "خانه" + "\u200c" + "ای"), "")
+        # a0.8.5 (the seven points, A2, the owner's yes): ‌ای after ه is the indefinite, said -i
+        self.assertEqual(wordsound.affix_sound("fa", "خانه" + "\u200c" + "ای"), "xāne-i")
         self.assertEqual(wordsound.affix_sound("fa", "نیروش"), "")                   # -aš after a vowel: a gap
 
     def test_the_conjunction_wa_is_not_the_letter_s_name(self):

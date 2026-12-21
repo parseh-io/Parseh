@@ -302,5 +302,36 @@ class Clitics(Dict):
         self.assertEqual(self.line("گلویم"), "galuyam")
 
 
+from test_wordpack import Tree, APART, FA as PACK_FA, FA_DICT      # noqa: E402
+import json                                                          # noqa: E402
+import wordpack                                                      # noqa: E402
+
+
+class MendAtBuild(Tree):
+    """A5 at the build: the pack's sentence is the mended text (می کنم -> می‌کنم, کتاب ها -> کتاب‌ها, the same
+    length), the text as written kept beside it in `origin.as_written`; the word stands where it did."""
+
+    def test_the_pack_keeps_the_mended_text_and_the_written(self):
+        self.corpus("fa", "en", APART + PACK_FA)
+        self.dictionary("fa", FA_DICT)
+        c = self.build("fa", "en")
+        rows = [dict(r) for r in c.execute("SELECT * FROM sent WHERE key = 'کردن'")]
+        self.assertTrue(rows)
+        written = {s for s, _d in APART}
+        for r in rows:
+            o = json.loads(r["origin"] or "{}")
+            if "\u200c" in r["src"] and o.get("as_written"):
+                self.assertIn(o["as_written"], written)
+                self.assertEqual(len(o["as_written"]), len(r["src"]))
+                self.assertEqual(r["src"][r["at"]:r["at"] + r["len"]], "می\u200cکنم")
+                break
+        else:
+            self.fail(rows)
+        self.assertTrue([r for r in c.execute("SELECT src FROM sent WHERE key = 'کتاب'") if "کتاب\u200cها" in r[0]])
+        # می ناب stays wine and pure: no verb after it
+        self.assertTrue([r for r in c.execute("SELECT src FROM sent WHERE src LIKE '%می ناب%'")])
+        self.assertEqual(json.loads(c.execute("SELECT value FROM meta WHERE key = 'rules'").fetchone()[0]), 6)
+
+
 if __name__ == "__main__":
     unittest.main()
