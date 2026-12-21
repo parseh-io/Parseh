@@ -3433,6 +3433,70 @@ without it, 188 before a0.8.4), then one in every ten new words until level 1 ha
 Tests: `tests/test_wordfilter.py` (all six failed on 39960c32+F1), `tests/words_filter.mjs` (Chromium computer, phone,
 tablet, light and dark; WebKit phone and tablet).
 
+### What to study: a topic and its levels chosen together (a0.8.5, the seven points, point 5)
+
+The owner: "one must be able to select the intersection between levels and theme for studying, currently it seems
+like theme and levels are independent things" (`TODOs/PROMPT-a0.8.5-seven-study-page.md`, point 5). **Found:** the
+store already crossed them (`_filter_keys`/`_filter_units`); the pages chose in three places (the Levels card's
+checkboxes and Topic select, a topic row's Study link, the Study card's plain Study), kept the choice in the
+browser's `localStorage` (not synced), counted new/learning/known but no due, and a crossing that ran out said only
+"Nothing more to study now". **Now** one place, one choice per pair:
+
+- **The choice** is `study_choice` in the pair's settings (`pair.json`, synced with them): `{topic, levels, only}`
+  (`wordstore.study_choice` checks it: a topic string, not a set; levels 1..99; `only` kept for a book's or a
+  video's topic only). `next(filter)` with no filter of the page's own studies it (`choice_filter`); a set, Cram…
+  and a link with its own filter still win for their session (`_study_filter`). An old link
+  (`?topic=…&levels=…`) is saved as the choice by the study page and the address cleaned.
+- **The counts** (`GET /words/api/choices` -> `wordstore.choices`): every topic (sets left out; "Every topic",
+  "Added by me", books and videos among them) against every level, each crossing `{words, new, due}` (`_tally`,
+  `_cells`: due = due by the end of today; new = not met, not placed, with a sentence); a book's or a video's row also
+  `only` (its words with a chunk there); `said`, the current choice with its count.
+- **Said as one** (`next`'s `filter` gains `count`: `_said_with_count`): "food, levels 1 and 3: 14 words, 3 due".
+- **Runs out** (`next`'s "done" gains `widen`, `_widen`): for a topic and levels, the topic at the next level, the
+  topic at every level, every topic at the same levels; at most two that hold something due or new (new only while
+  the day has room), each with its count; the study page offers them and changes nothing until one is pressed.
+- **The page** (`words.js studyChooser`, sheet "What to study", classes `wd-wt-*`): opened from the "Studying: …"
+  line's **Change…** (pair page and study page), **Choose what to study…** under the levels, a topic row's
+  **Study…** (opens on that topic). A computer draws a table (`@media (min-width:760px)` outside the phone layout
+  and the app: grid with `display:contents` rows); a phone and the app a sheet from the foot that fits 320 px, the
+  chosen row's levels only, every control 44–48 px. The Levels card keeps its rows with counts, no checkbox; the
+  Topic select, "Study these" and the topics card's chosen-topic chip are gone.
+
+Tests: `tests/test_words_choice.py` (red: 4 errors before), `tests/words_filter.mjs` (rewritten; red on the old page:
+timeout on `[data-wd-choice-line]`), `tests/app_words_choice.mjs` (app mode, phone and tablet, light and dark: the
+sheet, Android's back closes it). Brought along: `tests/test_wordfilter.py` (`count` in `filter`),
+`tests/words_pair_topics.mjs` and `tests/words_sets.mjs` (the Topic select gone), `tests/words_cram.mjs` (Study…).
+
+### Another sentence for the same word (a0.8.5, the seven points, point 7)
+
+On a card whose sentence's translation is held back until the answer (form 5, the meaning chosen in a sentence,
+with or without its hint picture: no `data-wd-gloss` or `data-wd-cue` block), **Another sentence** draws another
+sentence of the SAME unit and makes the card again on it.
+
+- **One draw.** `POST /words/api/another {unit, shown, form, direction, filter | cram}` -> `wordstore.another` ->
+  `_exercise_of(…, shown=, prefer_form=, direction=)` -> `wordgen.make(…, avoid=blocked ∪ shown,
+  need_sentence=True, prefer_form=form)` -> **`wordgen._pick_sentence`**, the generator's one draw, weighted along
+  **`wordgen.sentence_order`** (a class of sentences is placed by the sort key's `SOURCE_PLACE`; each place `i`
+  drawn with weight `PICK_FALL ** i`). Seeded with the card's seed and `|another<n>`: the same on every device.
+  `need_sentence`: never the word alone nor a match (None -> `{"state": "none"}`); `prefer_form` keeps 5 (or 8)
+  where the sentence allows it, else the generator's kind, said by the page over the sentences. Nothing written.
+- **`sentences_left`** (in `make`'s exercise and `PAGE_FIELDS`): the unit's other candidates this card could still
+  draw. The button says "Another sentence · N more", or "No other sentence", disabled.
+- **The answer**: one for the unit; the page sends `also` (the earlier refs), kept on the history row; `sentence_order`
+  and "never twice running" read every ref a row showed (`wordgen.shown_refs`), so those come last. A cram writes
+  nothing, as always.
+- **The page** (`words.js anotherOffer`, `anotherSentence`, `drawEarlier`, `earlierAfter`): the earlier sentences
+  above the card in `[data-wd-earlier]` (the learned language only, words tappable, the card's transliteration line
+  cloned and redrawn by `keepLine`), stacked on a computer, one at a time with "n of m" and ‹ › on a phone and in
+  the app. After the answer each gets its translation, ⓘ (its own sheet, with **Bad sentence** for that ref),
+  Copy the sentence / Copy the translation, a machine's reading where the card has one, the word marked open; on a
+  phone and in the app the list scrolls inside its box (`max-height:55vh`). The key **A** (never Enter, Check, nor
+  1–4, the ratings) presses it. Bad sentence in the card's ⓘ marks the sentence in front.
+
+Tests: `tests/test_words_another.py` (red: 6 errors, 2 failures before), `tests/words_another.mjs` (computer wide and
+narrow, phone 390 and 320, light and dark; right to left; a cram), `tests/app_words_another.mjs` (app mode, phone
+and tablet, light and dark), over `tests/words_another_harness.py`'s packs.
+
 ### Your own books first; the sentence and the word drawn (a0.8.5)
 
 The owner (2026-12-17, `TODOs/PROMPT-a0.8.5-words-own-books-first.md`): "the own books ... should have higher priority
