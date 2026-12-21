@@ -1683,8 +1683,8 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
 
         # THE COMPOUND THE PACK MARKED (its `compound` row): its entry first, the word alone under it
         if compound and c is not None and not asks_closed(compound, ()):
-            mine = set()
-            e = pack_entry(c, compound, entries, mine)
+            seen = set()                                          # its own name: `mine` is a sentence's ref
+            e = pack_entry(c, compound, entries, seen)
             if e is not None:
                 if dictionary:
                     try:

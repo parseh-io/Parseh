@@ -188,6 +188,27 @@ class TheCloud(Built):
         self.assertEqual([e["head"] for e in self.look("گرفتم", compound=CALL)["alone"]], ["گرفتن"])
         self.assertEqual([e["head"] for e in self.look("تماس", compound=CALL)["alone"]], ["تماس"])
 
+    def test_a_piece_tapped_with_nothing_closed(self):
+        """The device's tap (the integration, a0.8.5): a compound's piece asked with no word closed and no sentence of
+        his -- the compound's entries once filled answered 500 (TypeError: a set passed as a sentence's ref)."""
+        for sentence in (F.OWNER, F.OWN):              # the pack's sentence, and one the pack does not hold
+            for piece in ("تماس", "گرفتم"):
+                d = self.look(piece, sentence=sentence, compound=CALL, closed="")
+                self.assertEqual(d.get("state"), "ok", (sentence, piece, d))
+                self.assertEqual([e["head"] for e in d["entries"]][:1], [CALL], (sentence, piece, d))
+
+    def test_a_piece_in_a_sentence_of_his_with_its_ref(self):
+        """The same tap with a sentence's ref (`mine`, the own-sentences lane): his link is asked by the ref, a string,
+        and the compound still opens first."""
+        import wordsentences
+        asked = []
+        with mock.patch.object(wordsentences, "filed_by_ref", lambda code, gloss, ref, text: asked.append(ref)):
+            for piece in ("تماس", "گرفتم"):
+                d = self.look(piece, sentence=F.OWN, compound=CALL, closed="", mine="own:d00db8d0")
+                self.assertEqual(d.get("state"), "ok", (piece, d))
+                self.assertEqual([e["head"] for e in d["entries"]][:1], [CALL], (piece, d))
+        self.assertEqual(asked, ["own:d00db8d0", "own:d00db8d0"])
+
     def test_never_a_compound_that_is_not_in_the_sentence(self):
         res = lookup.look_up("fa", "گرفتم")
         heads = [h["headword"] for h in res["words"][0]["hits"]]
