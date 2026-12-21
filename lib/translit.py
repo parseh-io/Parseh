@@ -162,6 +162,185 @@ def deva_to_iast(s):
     return "".join(out)
 
 
+
+# ---------------------------------------------------------------- Hindi read by its letters (a0.8.5)
+#
+# a0.8.5 (the seven points, the other languages, TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md A1): the Words door's line
+# reads a Hindi word the dictionary does not hold BY ITS LETTERS, and says that reading is a GUESS (the word carries
+# "guess"; lib/wordgen.py hi_unread).  deva_to_iast above stays as it is, for the classical languages, where keeping
+# every inherent a is right; this one guesses which a Hindi drops, by the textbook rule, and says so.  It writes the
+# line's own notation (Wiktionary's scheme through lib/lang/hi.ipa.json): ā ī ū, ṭ ḍ ṇ, ṛ ṛh for ड़ ढ़, c ch, ś for श and
+# ष, ri for ऋ, ŏ for ऑ, q x ġ z f for the nuqta letters, ḥ, jñ, the anusvara before a stop as that stop's nasal and ṁ
+# for a nasal vowel.  Measured on the investigation's 2,000 sentences: it agrees with the dictionary on 98 % of the
+# words the line already reads (TODOs/a0.8.5-seven-points/other-languages/hi.md).
+
+_HI_V = {"अ": "a", "आ": "ā", "इ": "i", "ई": "ī", "उ": "u", "ऊ": "ū", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o",
+         "औ": "au", "ऑ": "ŏ", "ऍ": "e", "ॲ": "e", "ऎ": "e", "ऒ": "o"}
+_HI_M = {"ा": "ā", "ि": "i", "ी": "ī", "ु": "u", "ू": "ū", "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au",
+         "ॉ": "ŏ", "ॅ": "e", "ॆ": "e", "ॊ": "o"}
+_HI_C = {"क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "ṅ", "च": "c", "छ": "ch", "ज": "j", "झ": "jh", "ञ": "ñ",
+         "ट": "ṭ", "ठ": "ṭh", "ड": "ḍ", "ढ": "ḍh", "ण": "ṇ", "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+         "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m", "य": "y", "र": "r", "ल": "l", "ळ": "ḷ", "व": "v",
+         "श": "ś", "ष": "ś", "स": "s", "ह": "h"}
+_HI_NUQTA = {"क": "q", "ख": "x", "ग": "ġ", "ज": "z", "फ": "f", "ड": "ṛ", "ढ": "ṛh", "य": "y", "र": "r", "न": "n",
+             "ल": "l"}
+# the nasal of each class of stop, for the anusvara before it
+_HI_CLASS = {ch: nas for nas, row in (("ṅ", "कखगघ"), ("ñ", "चछजझ"), ("ṇ", "टठडढ"), ("n", "तथदध"), ("m", "पफबभ"))
+             for ch in row}
+_HI_SEMI = {"y", "r", "v"}            # a final a kept after a cluster ending in one of these: mantra, kṣatriya
+
+
+def _hi_units(word):
+    """[[kind, sound, vowel, letter]]: C (a consonant: its vowel a matra's, "a" the inherent one, "" under a virama),
+    V (an independent vowel), N (anusvara, candrabindu), H (visarga), D (a figure); None where a letter is not one
+    this reads (an avagraha, another script)."""
+    w = unicodedata.normalize("NFD", word or "").replace("\u200d", "").replace("\u200c", "")
+    out, i = [], 0
+    while i < len(w):
+        ch = w[i]
+        if ch in _HI_C:
+            cons, i = _HI_C[ch], i + 1
+            if i < len(w) and w[i] == "\u093c":
+                cons, i = _HI_NUQTA.get(ch, cons), i + 1
+            vow = "a"
+            if i < len(w) and w[i] == VIRAMA:
+                vow, i = "", i + 1
+            elif i < len(w) and w[i] in _HI_M:
+                vow, i = _HI_M[w[i]], i + 1
+                while i < len(w) and w[i] in _HI_M:              # a doubled matra (मेेरी): one
+                    i += 1
+            out.append(["C", cons, vow, ch])
+        elif ch in _HI_V:
+            out.append(["V", _HI_V[ch], "", ch])
+            i += 1
+        elif ch in "\u0902\u0901":
+            out.append(["N", ch, "", ch])
+            i += 1
+        elif ch == "\u0903":
+            out.append(["H", "ḥ", "", ch])
+            i += 1
+        elif "०" <= ch <= "९":
+            out.append(["D", chr(ord(ch) - 0x0966 + 0x30), "", ch])
+            i += 1
+        elif ch in ("\u093c", "\u0951", "\u0952"):
+            i += 1
+        else:
+            return None
+    return out
+
+
+def hi_letters(word):
+    """THE SOUND OF A HINDI WORD READ BY ITS LETTERS, or "" where a letter is not one this reads: a GUESS, the caller
+    says so.  The inherent a is dropped at the end of a word (kept in a word of one consonant, na, and after a cluster
+    ending in y r v: mantra) and before a consonant with a vowel of its own where a consonant with a vowel (or a
+    comes before it -- the textbook rule a > 0 / V C _ C V, applied from the right, never two syllables running --
+    and before an independent vowel (मेकअप mekap).  No seams: a compound is one word (where it errs).  Measured: also
+    dropping it after a cluster (invesṭmeṇṭ) was wrong on 690 of the dictionary's headwords for 99 right."""
+    u = _hi_units(word)
+    if not u:
+        return ""
+    if not any(x[0] in "CV" for x in u):
+        return "".join(x[1] for x in u)                          # a figure
+
+    def voiced(k):
+        return u[k][0] == "V" or (u[k][0] == "C" and u[k][2] != "")
+    last = len(u) - 1
+    while last >= 0 and u[last][0] in "NH":
+        last -= 1
+    if last >= 0 and u[last][0] == "C" and u[last][2] == "a" and last == len(u) - 1:
+        one = not any(voiced(k) for k in range(last))
+        cluster = last >= 1 and u[last - 1][0] == "C" and u[last - 1][2] == ""
+        if not one and not (cluster and u[last][1] in _HI_SEMI):
+            u[last][2] = ""
+    k, dropped = len(u) - 2, False
+    while k >= 1:
+        x = u[k]
+        if x[0] == "C" and x[2] == "a" and not dropped:
+            nxt, prv = u[k + 1], u[k - 1]
+            before = (prv[0] == "C" and prv[2] != "") or prv[0] == "V"
+            if nxt[0] == "V" and nxt[3] == "अ":
+                x[2] = ""                                        # मेकअप: me-k-ap
+                dropped = True
+            elif nxt[0] == "C" and nxt[2] != "" and before:
+                x[2] = ""
+                dropped = True
+            k -= 1
+            continue
+        dropped = False if x[0] != "N" else dropped
+        k -= 1
+    s = []
+    for k, x in enumerate(u):
+        if x[0] == "C":
+            s.append(x[1] + x[2])
+        elif x[0] == "N":
+            nxt = u[k + 1] if k + 1 < len(u) else None
+            if x[1] == "\u0902" and nxt and nxt[0] == "C" and nxt[3] in _HI_CLASS:
+                s.append(_HI_CLASS[nxt[3]])
+            else:
+                s.append("ṁ")
+        else:
+            s.append(x[1])
+    return unicodedata.normalize("NFC", "".join(s))
+
+
+# the dictionary's IPA of a Hindi headword in the line's letters, ONLY to say where it drops a schwa the romanisation
+# keeps or keeps one it drops (a0.8.5 A4: इंतज़ार intazār /ɪn.t̪ə.zɑːɾ/, कृपया kripyā /kɾɪp.jɑː/)
+_HI_IPA = sorted({
+    "t͡ʃʰ": "ch", "t͡ʃ": "c", "d͡ʒʱ": "jh", "d͡ʒ": "j", "t̪ʰ": "th", "d̪ʱ": "dh", "t̪": "t", "d̪": "d", "ʈʰ": "ṭh",
+    "ɖʱ": "ḍh", "ʈ": "ṭ", "ɖ": "ḍ", "ɽʱ": "ṛh", "ɽ": "ṛ", "kʰ": "kh", "ɡʱ": "gh", "ɡ": "g", "g": "g", "pʰ": "ph",
+    "bʱ": "bh", "k": "k", "p": "p", "b": "b", "ɾ": "r", "r": "r", "ʋ": "v", "w": "v", "j": "y", "ɦ": "h", "h": "h",
+    "ʃ": "ś", "ʂ": "ś", "s": "s", "z": "z", "f": "f", "x": "x", "ɣ": "ġ", "q": "q", "ɲ": "ñ", "ŋ": "ṅ", "ɳ": "ṇ",
+    "n": "n", "m": "m", "l": "l", "ɑː": "ā", "aː": "ā", "iː": "ī", "uː": "ū", "eː": "e", "oː": "o", "ɛː": "ai",
+    "ɔː": "au", "æː": "ai", "ə": "a", "ɐ": "a", "ɪ": "i", "ʊ": "u", "e": "e", "o": "o", "i": "i", "u": "u",
+    "ɛ": "e", "ɔ": "o", "a": "a"}.items(), key=lambda x: -len(x[0]))
+
+
+def hi_from_ipa(ipa):
+    """The dictionary's IPA of a Hindi word in the line's letters (a nasal vowel ṁ), or "" where a sign is not one this
+    knows: used only to compare where each writes a schwa."""
+    s = unicodedata.normalize("NFC", (ipa or "").split(",")[0].strip().strip("/[]"))
+    s = re.sub(r"[.ˈˌ‿()\s]", "", s)
+    out, i = [], 0
+    while i < len(s):
+        if s[i] == "\u0303":                                     # a nasal vowel
+            out.append("ṁ")
+            i += 1
+            continue
+        if s[i] == "ʔ":
+            i += 1
+            continue
+        for k, v in _HI_IPA:
+            if s.startswith(k, i):
+                out.append(v)
+                i += len(k)
+                break
+        else:
+            return ""
+    return "".join(out)
+
+
+def hi_schwa_by_ipa(roman, ipa):
+    """`roman` with its schwas where the dictionary's IPA has them, where the two differ ONLY in their schwas (every
+    other letter the same, in order); else `roman` as it is."""
+    said = hi_from_ipa(ipa)
+    if not said or said == roman:
+        return roman
+    if said.replace("a", "") != roman.replace("a", "") or not said.replace("a", ""):
+        return roman
+    return said
+
+
+# a0.8.5 A4: an inflected form does not keep its stem's schwa before a vowel (बहनें bahneṁ, not bahaneṁ; सड़कें saṛkeṁ,
+# स्टेशनों sṭeśnoṁ): the last a of a stem V C a C goes before an ending that begins with a vowel
+_HI_ROMAN_C = "bcdfghjklmnpqrstvwxyzṭḍṇṛśṣñṅġḥ"
+_HI_SYNCOPE = re.compile("(?<=[aāiīuūeoŏ])([%s]h?)a([%s]h?)$" % (_HI_ROMAN_C.replace("y", ""), _HI_ROMAN_C))
+
+
+def hi_syncope(stem):
+    """A stem's sound before a vowel ending: its last schwa dropped where a vowel, one consonant, a and one consonant
+    end it (bahan > bahn-, ādat > ādt-, but ghar, jaṅgal stay, and niyam after its glide: niyamoṁ)."""
+    return _HI_SYNCOPE.sub(r"\1\2", stem)
+
 def tidy_roman(code, s, head=""):
     """A romanisation the source gives, written the way this edition writes.
 

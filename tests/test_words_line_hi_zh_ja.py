@@ -40,5 +40,107 @@ class SoundOr(Tmp):
         self.assertEqual(wordgen.sentence_reading("fa", "این اُر کار")["translit"], "in or kār")
 
 
+def hi_dictionary(path, entries):
+    """A Hindi dictionary: entries = [(headword, translit, ipa, pos, sense, [(form, note, roman)])]."""
+    c = lookup.create(path)
+    for i, (head, tr, ipa, pos, sense, forms) in enumerate(entries, 1):
+        c.execute("INSERT INTO entry (id, headword, translit, ipa, pos, sense) VALUES (?,?,?,?,?,?)",
+                  (i, head, tr, ipa, pos, sense))
+        for form, note, roman in [(head, "", "")] + list(forms):
+            c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (form, i, note, roman))
+    c.commit()
+    c.close()
+
+
+HI = [("ने", "ne", "", "postp", "by", []), ("देखा", "dekhā", "", "verb", "saw", []),
+      ("ख़तम", "xatam", "", "adj", "finished", []), ("हो", "ho", "", "verb", "be", []),
+      ("गया", "gayā", "", "verb", "went", []), ("नहीं", "nahīṁ", "", "adv", "not", []),
+      ("जल्द", "jald", "", "adv", "soon", []), ("से", "se", "", "postp", "from", []),
+      ("में", "meṁ", "", "postp", "in", []), ("इंतज़ार", "intzār", "/ɪn.t̪ə.zɑːɾ/", "noun", "waiting", []),
+      ("कृपया", "kripayā", "/kɾɪp.jɑː/", "adv", "please", []),
+      ("बहन", "bahan", "/bə.ɦən/", "noun", "sister", [("बहनें", "direct plural", "bahaneṁ")]),
+      ("सड़क", "saṛak", "/sə.ɽək/", "noun", "road", []), ("गरीब", "garīb", "", "adj", "poor", []),
+      ("आई", "āyī", "", "verb", "came", []), ("लिए", "lie", "", "postp", "for", []),
+      ("नियम", "niyam", "", "noun", "rule", []), ("वह", "vah", "/ʋəɦ/", "pron", "he, that", []),
+      ("यह", "yah", "/jəɦ/", "pron", "this", []), ("विज्ञान", "vijñān", "", "noun", "science", []),
+      ("पहला", "pahlā", "", "adj", "first", []), ("शहर", "śahar", "", "noun", "city", []),
+      ("कहा", "kahā", "", "verb", "said", []), ("है", "hai", "", "verb", "is", [])]
+
+
+class Hindi(Tmp):
+    """A. Hindi (hi.md): a word the dictionary lacks was "…" although Devanagari spells its sound."""
+
+    def setUp(self):
+        super().setUp()
+        hi_dictionary(lookup.path_for("hi"), HI)
+
+    def line(self, text):
+        return wordgen.sentence_reading("hi", text)
+
+    def test_a1_an_unknown_word_is_read_by_its_letters_as_a_guess(self):
+        said = self.line("टॉम ने देखा")
+        self.assertEqual(said["translit"], "ṭŏm ne dekhā")
+        w = said["translit_words"][0]
+        self.assertTrue(w.get("guess"))
+        self.assertEqual(w.get("said"), wordsound.HOW_SAID[wordsound.HOW_LETTERS])
+        self.assertFalse(said["translit_words"][1].get("guess"))
+
+    def test_a1_figures_and_latin_letters_as_written(self):
+        self.assertEqual(self.line("१७६३ में")["translit"], "1763 meṁ")
+        self.assertEqual(self.line("A ने देखा")["translit"], "A ne dekhā")
+
+    def test_a1_the_letters_agree_with_the_dictionary(self):
+        """The reading by letters against the line's own sounds of 120 words of the investigation's 2,000 sentences
+        (hi.md: 98.3 per cent of the 11,999 words the line reads), spelling-only differences folded."""
+        import re
+        import translit
+
+        def fold(s):
+            s = re.sub("([aāiīuūeo])y(?=[iīe])", r"\1", s)
+            return s.replace("-", "")
+        pairs = [x.split("=") for x in SAMPLE.split()]
+        same = sum(1 for word, snd in pairs if fold(translit.hi_letters(word)) == fold(snd))
+        self.assertGreaterEqual(same, 112, [(w, s, translit.hi_letters(w)) for w, s in pairs
+                                            if fold(translit.hi_letters(w)) != fold(s)])
+
+    def test_a1_the_rule(self):
+        import translit
+        for word, snd in (("कमल", "kamal"), ("समझना", "samajhnā"), ("मंत्र", "mantra"), ("न", "na"),
+                          ("मेकअप", "mekap"), ("ठंडा", "ṭhaṇḍā"), ("हिंदी", "hindī"), ("दुःख", "duḥkh"),
+                          ("ज़िरी", "zirī"), ("ऑफ़िस", "ŏfis"), ("कम्प्यूटर", "kampyūṭar")):
+            self.assertEqual(translit.hi_letters(word), snd, word)
+
+    def test_a2_the_table_s_endings_in_the_line_s_notation(self):
+        self.assertEqual(self.line("गरीबों")["translit"], "garīboṁ")
+
+    def test_a2_the_glide_one_way(self):
+        self.assertEqual(self.line("आई")["translit"], "āī")
+        self.assertEqual(self.line("लिए")["translit"], "liye")              # the dictionary's lie, said liye
+
+    def test_a3_spoken(self):
+        said = self.line("वह यह विज्ञान पहला शहर कहा")
+        self.assertEqual(said["translit"], "vah yah vijñān pahlā śahar kahā")
+        self.assertEqual(said["translit_spoken"], "vo ye vigyān pehlā śehar kahā")
+
+    def test_a4_the_ipa_decides_a_schwa(self):
+        self.assertEqual(self.line("इंतज़ार कृपया")["translit"], "intazār kripyā")
+        self.assertEqual(self.line("बहन")["translit"], "bahan")
+
+    def test_a4_an_inflected_form_drops_the_stem_s_schwa(self):
+        self.assertEqual(self.line("बहनें")["translit"], "bahneṁ")           # the dictionary's own row
+        self.assertEqual(self.line("सड़कें")["translit"], "saṛkeṁ")          # the table of affix sounds
+        self.assertEqual(self.line("नियमों")["translit"], "niyamoṁ")         # never after the glide
+
+    def test_a5_spelling_folds(self):
+        said = self.line("खतम हो गया")                 # the nuqta left out: said as the dictionary says it
+        self.assertEqual(said["translit"], "xatam ho gayā")
+        self.assertFalse(said["translit_words"][0].get("guess"))
+        self.assertEqual(self.line("नहीँ")["translit"], "nahīṁ")             # candrabindu for the anusvara
+        self.assertEqual(self.line("जल्द-से-जल्द")["translit"], "jald-se-jald")
+
+
+SAMPLE = """पास=pās शोर=śor बेवक़ूफ़ी=bevaqūfī प्रदेश=pradeś कक्षा=kakśā स्पेनी=spenī बजाई=bajāyī भला=bhalā लगाऊँगा=lagāūṅgā गर्भवती=garbhvatī लेती=letī जायेगा=jāyegā कम=kam हिंदू=hindū बदल=badal वह=vah ऑस्ट्रेलिया=ŏsṭreliyā सा=sā अधिकार=adhikār जहाज़=jahāz मदद=madad होने=hone यादें=yādeṁ रखना=rakhnā जल्दबाज़ी=jaldbāzī अमरीकी=amrīkī ख़राब=xarāb सत्तर=sattar अच्छाई=acchāī उसका=uskā करते=karte अध्यापक=adhyāpak दूध=dūdh जूते=jūte घुसते=ghuste रहेगा=rahegā पैसा=paisā केला=kelā चले=cale अनहोनी=anhonī धीरे=dhīre पहनना=pahannā शराब=śarāb मुझे=mujhe था=thā सुन=sun हे=he कोशिश=kośiś सम्मानित=sammānit थोड़ी=thoṛī पहचाना=pahcānā प्रारम्भिक=prārambhik जापानी=jāpānī आने=āne पीना=pīnā वर्ष=varś हादसे=hādse जीता=jītā सीखी=sīkhī होकर=hokar पत्र=patra बनाया=banāyā रेल=rel गुड=guḍ स्वाधीनता=svādhīntā काली=kālī घुन=ghun कुत्ते=kutte पवित्र=pavitra घनिष्ठ=ghaniśṭh करेगी=karegī सितारे=sitāre सालगिरह=sālgirah मुझसे=mujhse इसके=iske झंडे=jhaṇḍe मंगल=maṅgal प्रक्रिया=prakriyā गर्म=garm मौत=maut बिल=bil ठंड=ṭhaṇḍ इतालवी=itālvī भूखे=bhūkhe आऊँगा=āūṅgā करोगी=karogī चढ़ेगा=caṛhegā आते=āte जाने=jāne किला=qilā निर्माण=nirmāṇ बेटा=beṭā प्रधान=pradhān महत्त्वपूर्ण=mahattvapūrṇ झगड़ा=jhagṛā उल्टी=ulṭī लम्बी=lambī आएगी=āyegī शिक्षा=śikśā तलाश=talāś लगभग=lagbhag तुम्हारे=tumhāre मैं=maiṁ कायदे=kāyde आ=ā माहौल=māhaul प्याला=pyālā लेते=lete कहती=kahtī की=kī सीख=sīkh फ़ोन=fon हमेशा=hameśā खराब=kharāb काट=kāṭ कहो=kaho उड़ता=uṛtā बनाना=banānā टोपी=ṭopī मसीह=masīh"""
+
+
 if __name__ == "__main__":
     unittest.main()

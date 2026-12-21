@@ -121,6 +121,9 @@ def _compose(stem_sound, stem_written, path):
         snd = r.get("after_vowel") if _ends_in_vowel(s) else r.get("sound")
         if snd is None:
             return None
+        if r.get("syncope") and snd[:1] in _VOWELS:
+            import translit                                      # noqa: E402
+            s = translit.hi_syncope(s)                           # a0.8.5: बहनें bahneṁ (lib/lang/hi.lookup.json)
         s += snd
     pres = [r for r in path if r.get("prefix")]
     for r in pres[::-1]:
@@ -535,6 +538,11 @@ HOW_SAID = {HOW_STUDIED: "the word you are studying", HOW_SENTENCE: "chosen by t
             HOW_ANALYZER: "chosen by the sentence",
             "standard": "the standard language's (the others are a dialect's, an old one's or another spelling's)"}
 HOW_STANDARD = "standard"
+# a0.8.5 (the seven points, the other languages): a Hindi word the dictionary does not hold, read by its letters (a
+# guess), or as the dictionary holds another spelling of it (lib/wordgen.py hi_unread)
+HOW_LETTERS, HOW_SPELLING = "letters", "spelling"
+HOW_SAID[HOW_LETTERS] = "read by its letters, a guess (the dictionary does not hold the word)"
+HOW_SAID[HOW_SPELLING] = "the dictionary's, which writes it %s"
 _POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun", "name": "a name", "adj": "an adjective",
              "adv": "an adverb", "verb": "a verb", "pron": "a pronoun", "det": "a determiner", "num": "a number",
              "conj": "a conjunction", "intj": "an interjection", "particle": "a particle"}
