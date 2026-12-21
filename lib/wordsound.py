@@ -588,7 +588,8 @@ def _meaning(c):
 # script also spells (أنّى, عنّ, لنّ) -- measured on 2,000 Tatoeba sentences, the weights changed 1,094 words and
 # took the rarer reading in most; Farahidi, the analyzer, is Arabic's chooser
 BY_ORDER = {"ar"}
-_ONE_OF = re.compile(r"\s*(?:/|,|;|\bor\b)\s*")
+# a0.8.5: "or" splits only between two sounds -- a sound that IS "or" (Hindi ओर "side") lost the whole sentence's line
+_ONE_OF = re.compile(r"\s*(?:/|,|;)\s*|\s+or\s+")
 
 _HI_NASAL = re.compile("(?<=[aiueo\u0304])(?:m\u0307|m\u0323|\u0303)")
 _HI_GLIDE = re.compile("([aiueo]\u0304?)y(?=[ie])")
@@ -626,8 +627,11 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=
     if not cands:
         return None
     # a sound the dictionary writes as two ("lī / liya", "ager, eger", "nah or neh") is its first
-    cands = [dict(c, sound=_ONE_OF.split(c["sound"])[0].strip()) if _ONE_OF.search(c["sound"]) else c for c in cands]
+    cands = [dict(c, sound=_ONE_OF.split(c["sound"])[0].strip() or c["sound"].strip()) if _ONE_OF.search(c["sound"])
+             else c for c in cands]
     cands = [c for c in cands if c["sound"]]
+    if not cands:
+        return None
     words = [c for c in cands if (c.get("pos") or "").lower() not in NOT_A_WORD_POS]
     cands = words or cands
     # nor an entry every line of which the dictionary marks archaic or obsolete (که keh "small"), nor a sound that is
