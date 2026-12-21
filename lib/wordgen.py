@@ -983,6 +983,33 @@ def unit_map(pack, key):
         return {}
 
 
+def unit_pos(pack, unit):
+    """THE PART OF SPEECH A CARD SAYS (a0.8.5, the seven points B): "noun", "verb" ... -- the dictionary's label of a
+    unit's meanings, said only where the word's units are of different parts of speech (pesce|fish and pescare's
+    unit, a noun and a verb): a word of one part of speech says nothing.  From the pack's `meaning` rows and their
+    entries (`dentry.pos`); a bridged pair's meanings have no entry, so its cards say nothing.  "" otherwise."""
+    if pack is None or not unit:
+        return ""
+    key, _, trans = unit.partition("|")
+    try:
+        split = {t for (t,) in pack.execute("SELECT trans FROM trans WHERE key = ? AND split = 1", (key,))}
+        pos_of = {e: (p or "").lower() for e, p in pack.execute("SELECT entry, pos FROM dentry WHERE key = ?", (key,))}
+        rows = list(pack.execute("SELECT trans, entry, unit FROM meaning WHERE key = ?", (key,)))
+    except sqlite3.OperationalError:
+        return ""
+    by = {}
+    for t, e, u in rows:
+        lead = u or (t if t in split else "")
+        p = pos_of.get(e, "") if e is not None and e >= 0 else ""
+        if p:
+            by.setdefault(lead, set()).add(p)
+    mine = by.get(trans, set())                                  # the unit `word|trans`, or the whole word's ("")
+    kinds = {next(iter(v)) for v in by.values() if len(v) == 1}
+    if len(mine) != 1 or len(kinds) < 2:
+        return ""
+    return next(iter(mine))
+
+
 def members_of(units, trans):
     """The translations a unit named by `trans` reviews: itself and those whose unit it leads."""
     return {trans} | {t for t, u in (units or {}).items() if u == trans}
@@ -1393,14 +1420,35 @@ def source_allowed(source, lowest):
     return source <= lowest or (RULE_PICK_DRAWN and source == 3)
 
 
+def shown_refs(h):
+    """The sentences one answer showed (a0.8.5, point 7): those drawn first on its card ("Another sentence", the
+    history row's `also`), then the one answered."""
+    if not isinstance(h, dict):
+        return []
+    also = h.get("also") if isinstance(h.get("also"), list) else []
+    return [r for r in also if isinstance(r, str)] + [h.get("ref")]
+
+
+def _ago(history):
+    """{ref: how many answers ago it was last shown}, over the last RECENT answers; every sentence a card drew
+    counts as shown (`also`)."""
+    ago = {}
+    for i, h in enumerate(reversed([h for h in (history or []) if isinstance(h, dict)][-RECENT:])):
+        for r in shown_refs(h):
+            ago.setdefault(r, i)
+    return ago
+
+
 def sentence_order(cands, history, known):
-    """The word's candidates in the order of the list (B1), first the likeliest."""
-    recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
-    shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+    """The word's candidates in the order of the list (B1), first the likeliest.  A CLASS OF SENTENCES IS WEIGHTED
+    HERE: the key's third place (SOURCE_PLACE) puts a source before another; every sentence then gets its weight
+    from its place in this order (_pick_sentence: PICK_FALL ** place)."""
+    ago = _ago(history)
+    shown = {r for h in (history or []) for r in shown_refs(h)}
 
     def key(s):
         ref = s["ref"]
-        age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+        age = (RECENT - ago[ref]) if ref in ago else 0
         return (1 if age else 0, age, SOURCE_PLACE.get(s["source"], s["source"]), _group(s), 1 if ref in shown else 0,
                 -round(_known_share(s, known), 2), 0 if s["words"] >= 6 else 1, ref or "")
     return sorted(cands, key=key)
@@ -1417,12 +1465,12 @@ def _pick_sentence(cands, history, known, rng):
     if not cands:
         return None
     if not RULE_PICK_DRAWN:
-        recent = [h.get("ref") for h in (history or [])[-RECENT:] if isinstance(h, dict)]
-        shown = {h.get("ref") for h in (history or []) if isinstance(h, dict)}
+        ago = _ago(history)
+        shown = {r for h in (history or []) for r in shown_refs(h)}
 
         def score(s):
             ref = s["ref"]
-            age = (RECENT - recent[::-1].index(ref)) if ref in recent else 0
+            age = (RECENT - ago[ref]) if ref in ago else 0
             return (s["source"], _group(s), age, 1 if ref in shown else 0, -round(_known_share(s, known), 2),
                     0 if s["words"] >= 6 else 1, rng.random())
         return min(cands, key=score)
@@ -1431,9 +1479,10 @@ def _pick_sentence(cands, history, known, rng):
         return order[0]
     # NEVER TWICE RUNNING (the brief's "Done means"): the sentence of the last answer is left out of the draw where
     # the word has another; the others shown lately stay at the end of the list, drawn seldom
-    last = next((h.get("ref") for h in reversed(history or []) if isinstance(h, dict)), None)
-    if last and any(s["ref"] != last for s in order):
-        order = [s for s in order if s["ref"] != last]
+    # every sentence that answer's card drew (`also`, a0.8.5 point 7) is "the last answer's"
+    last = set(shown_refs(next((h for h in reversed(history or []) if isinstance(h, dict)), None))) - {None}
+    if last and any(s["ref"] not in last for s in order):
+        order = [s for s in order if s["ref"] not in last]
     weights = [PICK_FALL ** i for i in range(len(order))]
     x = rng.random() * sum(weights)
     for s, wt in zip(order, weights):
@@ -3078,14 +3127,18 @@ GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"
 GUESS_EZAFE_GLIDE = "read as the ezafe's glide; it may be the indefinite -i"
 
 
-def mark_guess(word, why, alts=()):
+def mark_guess(word, why, alts=(), end=""):
     """THE GUESS MARK (a0.8.5), for any language's line: a word of `translit_words` whose sound nothing decided
     carries `"guess": why`, a short reason in English ("the ezafe is the parse's, not written in the sentence"; a
     name read through the alignment; a word read by its letters), and the sheet's other readings in `alts`
     ([{"sound", "pos", "meaning"}], those it had kept first). The page draws every guessed word one way, lighter,
-    and says the reason. A word with no guess has no key. Returns `word`."""
+    and says the reason. `end`: where only the end of the sound is the guess (Persian's ezafe: kār and -e), that end,
+    as `"guess_end"`; the page draws it lighter and the word as usual. A word with no guess has no key. Returns
+    `word`."""
     if why:
         word["guess"] = str(why)
+        if end:
+            word["guess_end"] = end
         had = list(word.get("alts") or ())
         word["alts"] = had + [a for a in alts if a.get("sound") not in {x.get("sound") for x in had}]
         if not word.get("said"):
@@ -3220,7 +3273,8 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         tr, guess, others = ezafe_said(code, core, tr, end in ez, end in apart, end in facts["sure"],
                                        end in facts["next"])
         if guess and RULE_TRANSLIT_EZAFE_RULES:
-            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others))
+            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others),
+                       end=tr[len(before):] if before and tr.startswith(before) and tr != before else "")
             if (info or {}).get("alts"):
                 more.pop("how", None)
                 more.pop("said", None)                           # the choice's own words stay (said_as)
@@ -3351,7 +3405,7 @@ def _line_words(items, lean):
                 out[-1]["s"] += t
             continue
         w = {"t": t}
-        for k in ("s", "alts", "how", "said", "full", "guess", "pos"):
+        for k in ("s", "alts", "how", "said", "full", "guess", "guess_end", "pos"):
             if it.get(k):
                 w[k] = it[k]
         if it.get("s_end") and w.get("s"):
@@ -3537,7 +3591,7 @@ def shelf_off_prefixes(cfg):
     return tuple("chunk:%s:" % t.partition(":")[2] for t in (cfg.get("shelf_off") or ()) if ":" in t)
 
 
-def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
+def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sentence=False, prefer_form=None):
     """One exercise for `unit`.
 
     pack       an open practice pack (sqlite3 connection, lib/wordpack.py)
@@ -3551,7 +3605,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                words are known are preferred
     seed       any string: the same seed draws the same exercise
     direction  "production" | "comprehension"; None takes cfg["direction"]
-    avoid      sentence references never to use (the blocked list)
+    avoid      sentence references never to use (the blocked list; for "Another sentence", those shown on the card)
+    need_sentence  "Another sentence" (a0.8.5, point 7): None rather than the word alone or a match
+    prefer_form    the kind of the card asked again on another sentence: kept where that sentence allows it
 
     Returns the dict docs/words.md "Generating" names, plus "footnotes", "unit",
     "judge_lang" (the language `accept` is in) and "word" (headword, level, rank).
@@ -3666,6 +3722,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                       "ref": "own:" + hashlib.sha1(own.encode("utf-8")).hexdigest()[:12],
                       "origin": "{}", "others": "[]"}]
     s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng)
+    if need_sentence and s is None:
+        return None
     here = cfg.get("pictured")
     here = None if here is None else set(here)
     # THE WORD ALONE IS RANK 6 (the specification, "Sources and trust": "The dictionary's gloss,
@@ -3736,6 +3794,13 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
                 and 2 <= len(build_pieces(pack, code, s["src"])) <= BUILD_MAX_WORDS:
             choices.append(3)
         form = rng.choice(choices)
+    if prefer_form in (5, 8) and s is not None and not recall and form in (5, 8) and form != prefer_form:
+        # ANOTHER SENTENCE, THE SAME KIND (a0.8.5, point 7): the meaning chosen stays the meaning chosen, the picture
+        # stays the picture, where this sentence allows it; else the kind the generator gives (the page says which)
+        if prefer_form == 5 and _meaning_here(s, trans, added, fb, strict) is not None:
+            form = 5
+        elif prefer_form == 8 and pic and one_pic:
+            form = 8
     if form == 5 and not meanings and _meaning_here(s, trans, added, fb, strict) is None:
         form = 1
     # the picture choice's two ways round, drawn here rather than in its branch below (where it was drawn, with the
@@ -3759,14 +3824,14 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None],
                                sched.get("history"), set(known or ()), rng)
         if form in (6, 7, 8) and s is not None:
-            if shelf and shelf.get("only"):
-                return None            # only the book's sentences were asked for: never the word alone instead
+            if (shelf and shelf.get("only")) or need_sentence:
+                return None            # only the book's sentences were asked for (or another sentence): never the word alone instead
             s, meanings = None, (word_alone_meanings(word, trans, meanings, u, added) if alone else typed_meaning)
     # A MATCH (a0.8.1, workstream 11), now and then, for a word met already: drawn with a generator of its own, so
     # every other draw is the one it was (tests/test_wordgen.py), and only where the store says which words were met;
     # never for a word kept on form 1 (its own choice: always the bank, words_door's "kept on the bank")
-    if not recall and cfg.get("met") is not None and pack is not None and st != "new" and not form1 and not \
-            (shelf and shelf.get("only")):
+    if not recall and not need_sentence and cfg.get("met") is not None and pack is not None and st != "new" \
+            and not form1 and not (shelf and shelf.get("only")):
         m = _match(pack, word, cfg, direction, off, here, code, gloss,
                    random.Random("%s|%s|match" % (seed, u["key"])), added, unit=u["trans"] or "")
         if m is not None:
@@ -3787,7 +3852,9 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
           "word": {"key": word["key"], "head": word["head"], "level": word["level"], "rank": word["rank"]},
           "origin": origin_of(s, added, own), "help": [],
           # WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN (a0.8.3): `picture`, a pictogram held back (fixes.md 4)
-          "after": {"picture": None}}
+          "after": {"picture": None},
+          # ANOTHER SENTENCE (a0.8.5, point 7): how many other sentences of the unit this card could still draw
+          "sentences_left": sum(1 for x in cands if s is not None and x["ref"] != s["ref"])}
     picture_used = None
     kind = L.name
     footref = "[^o]"

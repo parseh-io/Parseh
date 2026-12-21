@@ -223,21 +223,28 @@ async function topics(engine, kind, tag) {
   const card = await page.$$eval('[data-wd-topics-card] li[data-topic]', ls => ls.map(l => l.querySelector('.wd-rname').textContent));
   eq(card, ['food', 'family', 'animal', 'motion (verbs)', 'Cien años de soledad', 'astronomy', 'heraldry', 'Islam', 'war'],
     'everyday first, the book by its title, the rest, the sensitive ones last');
-  const sel = await page.$$eval('select[data-topic] option', os => os.map(o => o.textContent).slice(1));
-  eq(sel, card, 'the Levels card\'s topic: the same order');
+  // a0.8.5 (seven points, 5): the Levels card's Topic select is gone; "What to study" lists the topics in the card's order
+  await page.click('[data-wd-choice-line] [data-wd-choose]');
+  await page.waitForSelector('[data-wd-what] .wd-wt-row[data-topic]');
+  const sel = await page.$$eval('[data-wd-what] .wd-wt-row[data-topic] .wd-wt-name', ns => ns.map(n => n.textContent));
+  eq(sel.slice(1), card, '"What to study": every topic, then the topics in the card\'s order');
+  eq(sel[0], 'Every topic', 'every topic a choice like the others, first');
   console.log(`d) the topics' menu (${tag})`);
   assert(await page.isHidden('[data-wd-tp-panel]'), 'folded on arrival');
   eq((await page.textContent('[data-wd-tp-toggle]')).trim(), 'Topics · 9', 'its heading says how many');
   eq(await page.getAttribute('[data-wd-tp-toggle]', 'aria-expanded'), 'false', 'and says it is folded');
-  await page.selectOption('select[data-topic]', 'Islam');
-  assert(await page.isVisible('[data-wd-tp-chosen]'), 'a topic chosen for Study these: named on the folded heading');
-  eq(await page.textContent('[data-wd-tp-chosen] b'), 'Islam', 'by its name');
+  await page.click('[data-wd-what] .wd-wt-row[data-topic="Islam"] .wd-wt-topic');
+  await page.click('[data-wd-ch-go]');
+  await page.waitForFunction(() => /^Studying: Islam, every level/.test(document.querySelector('[data-wd-choice-line] [data-wd-choice-said]')?.textContent || ''));
+  assert(true, 'a topic chosen: the Study card says it ("Studying: Islam, every level: …")');
   await page.locator('[data-wd-topics-card]').scrollIntoViewIfNeeded();
   await shot(page, `d-topics-folded-chosen-${tag}`);
-  await page.click('[data-wd-tp-drop]');
-  eq(await page.inputValue('select[data-topic]'), '', 'its own button drops it');
-  assert(await page.isHidden('[data-wd-tp-chosen]'), 'and the heading says no topic');
-  assert(!(await page.getAttribute('[data-range]', 'href')).includes('topic=Islam'), 'Study these takes every topic again');
+  await page.click('[data-wd-choice-line] [data-wd-choose]');
+  await page.waitForSelector('[data-wd-what] .wd-wt-row[data-topic=""] .wd-wt-topic');
+  await page.click('[data-wd-what] .wd-wt-row[data-topic=""] .wd-wt-topic');
+  await page.click('[data-wd-ch-go]');
+  await page.waitForFunction(() => /^Studying: Every topic, every level/.test(document.querySelector('[data-wd-choice-line] [data-wd-choice-said]')?.textContent || ''));
+  assert(true, 'Every topic chosen again: Study takes every topic');
   if (kind !== 'desk') await page.tap('[data-wd-tp-toggle]');
   else { await page.focus('[data-wd-tp-toggle]'); await page.keyboard.press('Enter'); }
   assert(await page.isVisible('[data-wd-tp-find]'), kind !== 'desk' ? 'a tap opens it' : 'the keyboard alone opens it');

@@ -2080,16 +2080,22 @@ foreign): `units` never joins two roots whose parts of speech differ (`_POS_KIND
 for a bridged pair English's table's (`wordpack.meaning_pos`). A sentence goes to the unit of its part of
 speech. Measured (`TODOs/a0.8.5-seven-line/tools/pos_units.py`): units holding two parts of speech that both have
 sentences, before and after -- tr-en 26 → 0, en-it 74 → 0, the owner's fa-en 28 → 0; what remains mixed has
-sentences under one part of speech only. A word already studied: the store splits it as any split (each part
-inherits the word's state, above); the owner's rule that the part keeping the first meaning keeps the schedule and
-the other starts new is the store's to make (lib/wordstore.py, the hand-over).
+sentences under one part of speech only. A word already studied that the new pack splits BY PART OF SPEECH (its
+parts' kinds differ, `wordgen.unit_pos`): the part with the word's first meaning -- the translation most of its
+answers were given on, else the first in the pack's order -- keeps the schedule and the history, every other part
+starts as new (the owner's rule, `wordstore._pos_keeper`, `RULE_POS_SPLIT_FIRST_KEEPS`); a split within one part of
+speech (banca: bank, bench) still gives each part the word's state. Driven on a copy of the owner's store with a
+pack of rules 6: آخر keeps its three answers on *last* (adj), *end* (noun) starts new; پیش keeps them on *ago*, its
+three other parts start new. **The card and the word's page say the part of speech** where a word is studied as two
+(`wordspage.pos_label`, the exercise's `pos_label`: the dictionary's word, *noun*, *verb*; nothing for a word of one
+part of speech): beside what is asked on the card, beside the part's name on the word's schedule.
 
 **What happens to a word already studied** when a rebuild changes its units (driven on a copy of the owner's
 store, the hand-over): a split the new pack no longer supports is merged back into the whole word, which takes
 the state with the newest answer, as before; a split part whose translation is now a member of another unit
 (`عدد|figur`, now in `عدد|number`'s) is merged into that unit's schedule, which takes the newer state of the two,
 the part resting `retired: "merged"` with its history kept; a word the new pack splits is split at its next
-showing and each part inherits the whole word's state. No answer is lost: every history stays in its file. A whole word left with only unsorted sentences rests
+showing and each part inherits the whole word's state (by part of speech, the rule above). No answer is lost: every history stays in its file. A whole word left with only unsorted sentences rests
 (`retired: "split"`); a part reviews in the production direction with unsorted sentences too. While a
 split word has parts, its parts and the whole are one word for the day: after one of them is answered the
 others are held (`_held`, passed to `srs.queue(buried=…)`) and the day's counts are made over every file,
@@ -2490,7 +2496,14 @@ As built (lane D):
   - **The guess mark** (`wordgen.mark_guess`, for every language's line): a word of `translit_words` whose sound
     nothing decided carries `"guess": "<a short reason in English>"`, its other readings in `alts` and, where no
     choice said otherwise, the reason as its `said`; a word with no guess has no key. Persian's reasons are
-    `GUESS_EZAFE_PARSE` and `GUESS_EZAFE_GLIDE`; the page draws every guessed word one way, lighter.
+    `GUESS_EZAFE_PARSE` and `GUESS_EZAFE_GLIDE`. Where only the word's end is the guess (the ezafe: kār-e), the
+    word carries `"guess_end": "-e"` as well. The page draws every guess one way (`.wd-lw-guessed`, lib/words.css):
+    the line's own italic in the line's own colour -- the line is already in the secondary text colour, so a lighter
+    one would no longer read as text (contrast measured 4.8 to 6.9 : 1 in sepia, light and dark) -- only the end
+    where `guess_end` is given, else the whole word; its sheet says "A guess:" and the reason, then the other
+    readings. **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
+    share of the pack's words it cannot read (`_unread`'s `words` and `word_gaps`, meta `line_words`; a pack built
+    before rules 6 says the sentences only).
   - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (the mark above,
     "the ezafe is the parse's, not written in the sentence", the alternative without it); never inside a two-word entry, between two names
     (`wordezafe.RULE_NO_EZAFE_IN_A_NAME`), or on a function word (به, از, که, آنکه).
@@ -3486,6 +3499,70 @@ without it, 188 before a0.8.4), then one in every ten new words until level 1 ha
 
 Tests: `tests/test_wordfilter.py` (all six failed on 39960c32+F1), `tests/words_filter.mjs` (Chromium computer, phone,
 tablet, light and dark; WebKit phone and tablet).
+
+### What to study: a topic and its levels chosen together (a0.8.5, the seven points, point 5)
+
+The owner: "one must be able to select the intersection between levels and theme for studying, currently it seems
+like theme and levels are independent things" (`TODOs/PROMPT-a0.8.5-seven-study-page.md`, point 5). **Found:** the
+store already crossed them (`_filter_keys`/`_filter_units`); the pages chose in three places (the Levels card's
+checkboxes and Topic select, a topic row's Study link, the Study card's plain Study), kept the choice in the
+browser's `localStorage` (not synced), counted new/learning/known but no due, and a crossing that ran out said only
+"Nothing more to study now". **Now** one place, one choice per pair:
+
+- **The choice** is `study_choice` in the pair's settings (`pair.json`, synced with them): `{topic, levels, only}`
+  (`wordstore.study_choice` checks it: a topic string, not a set; levels 1..99; `only` kept for a book's or a
+  video's topic only). `next(filter)` with no filter of the page's own studies it (`choice_filter`); a set, Cram…
+  and a link with its own filter still win for their session (`_study_filter`). An old link
+  (`?topic=…&levels=…`) is saved as the choice by the study page and the address cleaned.
+- **The counts** (`GET /words/api/choices` -> `wordstore.choices`): every topic (sets left out; "Every topic",
+  "Added by me", books and videos among them) against every level, each crossing `{words, new, due}` (`_tally`,
+  `_cells`: due = due by the end of today; new = not met, not placed, with a sentence); a book's or a video's row also
+  `only` (its words with a chunk there); `said`, the current choice with its count.
+- **Said as one** (`next`'s `filter` gains `count`: `_said_with_count`): "food, levels 1 and 3: 14 words, 3 due".
+- **Runs out** (`next`'s "done" gains `widen`, `_widen`): for a topic and levels, the topic at the next level, the
+  topic at every level, every topic at the same levels; at most two that hold something due or new (new only while
+  the day has room), each with its count; the study page offers them and changes nothing until one is pressed.
+- **The page** (`words.js studyChooser`, sheet "What to study", classes `wd-wt-*`): opened from the "Studying: …"
+  line's **Change…** (pair page and study page), **Choose what to study…** under the levels, a topic row's
+  **Study…** (opens on that topic). A computer draws a table (`@media (min-width:760px)` outside the phone layout
+  and the app: grid with `display:contents` rows); a phone and the app a sheet from the foot that fits 320 px, the
+  chosen row's levels only, every control 44–48 px. The Levels card keeps its rows with counts, no checkbox; the
+  Topic select, "Study these" and the topics card's chosen-topic chip are gone.
+
+Tests: `tests/test_words_choice.py` (red: 4 errors before), `tests/words_filter.mjs` (rewritten; red on the old page:
+timeout on `[data-wd-choice-line]`), `tests/app_words_choice.mjs` (app mode, phone and tablet, light and dark: the
+sheet, Android's back closes it). Brought along: `tests/test_wordfilter.py` (`count` in `filter`),
+`tests/words_pair_topics.mjs` and `tests/words_sets.mjs` (the Topic select gone), `tests/words_cram.mjs` (Study…).
+
+### Another sentence for the same word (a0.8.5, the seven points, point 7)
+
+On a card whose sentence's translation is held back until the answer (form 5, the meaning chosen in a sentence,
+with or without its hint picture: no `data-wd-gloss` or `data-wd-cue` block), **Another sentence** draws another
+sentence of the SAME unit and makes the card again on it.
+
+- **One draw.** `POST /words/api/another {unit, shown, form, direction, filter | cram}` -> `wordstore.another` ->
+  `_exercise_of(…, shown=, prefer_form=, direction=)` -> `wordgen.make(…, avoid=blocked ∪ shown,
+  need_sentence=True, prefer_form=form)` -> **`wordgen._pick_sentence`**, the generator's one draw, weighted along
+  **`wordgen.sentence_order`** (a class of sentences is placed by the sort key's `SOURCE_PLACE`; each place `i`
+  drawn with weight `PICK_FALL ** i`). Seeded with the card's seed and `|another<n>`: the same on every device.
+  `need_sentence`: never the word alone nor a match (None -> `{"state": "none"}`); `prefer_form` keeps 5 (or 8)
+  where the sentence allows it, else the generator's kind, said by the page over the sentences. Nothing written.
+- **`sentences_left`** (in `make`'s exercise and `PAGE_FIELDS`): the unit's other candidates this card could still
+  draw. The button says "Another sentence · N more", or "No other sentence", disabled.
+- **The answer**: one for the unit; the page sends `also` (the earlier refs), kept on the history row; `sentence_order`
+  and "never twice running" read every ref a row showed (`wordgen.shown_refs`), so those come last. A cram writes
+  nothing, as always.
+- **The page** (`words.js anotherOffer`, `anotherSentence`, `drawEarlier`, `earlierAfter`): the earlier sentences
+  above the card in `[data-wd-earlier]` (the learned language only, words tappable, the card's transliteration line
+  cloned and redrawn by `keepLine`), stacked on a computer, one at a time with "n of m" and ‹ › on a phone and in
+  the app. After the answer each gets its translation, ⓘ (its own sheet, with **Bad sentence** for that ref),
+  Copy the sentence / Copy the translation, a machine's reading where the card has one, the word marked open; on a
+  phone and in the app the list scrolls inside its box (`max-height:55vh`). The key **A** (never Enter, Check, nor
+  1–4, the ratings) presses it. Bad sentence in the card's ⓘ marks the sentence in front.
+
+Tests: `tests/test_words_another.py` (red: 6 errors, 2 failures before), `tests/words_another.mjs` (computer wide and
+narrow, phone 390 and 320, light and dark; right to left; a cram), `tests/app_words_another.mjs` (app mode, phone
+and tablet, light and dark), over `tests/words_another_harness.py`'s packs.
 
 ### Your own books first; the sentence and the word drawn (a0.8.5)
 

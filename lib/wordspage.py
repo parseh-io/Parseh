@@ -7,9 +7,10 @@
     /words/<pair>/study             studying: today's reviews, then the words added by hand, then new words
     /words/<pair>/word/<file>       a word's page: its senses, its schedule, its sentences and their origin
     GET  /words/api/state|overview|pairs|word|decks|build      reads
-    POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
+    POST /words/api/next|another|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
     GET  /words/api/cram-plan|cram   POST /words/api/cram-next|cram-answer   Cram… (a0.8.5): reads only, no write path
+    GET  /words/api/choices          what to study: every topic against every level, counted (a0.8.5, point 5)
     GET  /words/api/entries?key&card&asked   "In the dictionary" for a word (a0.8.5): asked by the page after the answer only
 
 `<pair>` is wordstore.pair_name: `it-en`, `ar.egy-en`.  `<file>` is a schedule
@@ -1086,7 +1087,9 @@ PAGE_FIELDS = ("form", "graded", "hint", "accept", "near", "judge_lang", "origin
                "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view",
                "recall", "match", "footnotes_before", "self_rate", "compounds",
                # a0.8.5, the transliteration brief: the line word by word (words.js drawLines)
-               "line")
+               "line",
+               # a0.8.5, the seven points, point 7: how many other sentences "Another sentence" can still draw
+               "sentences_left")
 KEPT_BACK = {
     "unit": "the answer's own `unit` (wordstore.next's) is passed: the same key",
     "after": "passed as `after`, with the line under the exercise drawn (notes_html) and `picture` always named",
@@ -1105,6 +1108,7 @@ def exercise_view(code, r, studio_base="/studio", gloss=None):
     for k in PAGE_FIELDS:
         out[k] = ex.get(k)
     out["compounds"], out["compounds_read"] = compounds_view(code, gloss, ex)
+    out["pos_label"] = pos_label(code, gloss, r["unit"])
     # a0.8.3: WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN -- a pictogram held back from "Choose the meaning"
     # (`after.picture`, fixes.md 4) and the full line under the exercise (fixes.md 18), drawn as the deck draws it
     after = dict(ex.get("after") or {})
@@ -1123,6 +1127,23 @@ def exercise_view(code, r, studio_base="/studio", gloss=None):
     if ex.get("graded") == "self":
         out["solution"] = render(code, ex, studio_base, solved=True)
     return out
+
+
+def pos_label(code, gloss, unit):
+    """The card's part of speech (a0.8.5, the seven points B: wordgen.unit_pos), in the dictionary's word: "noun",
+    "verb", "adjective" ... where the word's units are of different parts of speech; "" otherwise."""
+    if not gloss or not unit:
+        return ""
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return ""
+    try:
+        p = wordgen.unit_pos(c, unit)
+    finally:
+        c.close()
+    import wordsound                                           # noqa: E402
+    said = wordsound.pos_said(p)
+    return said.split(" ", 1)[1] if said.startswith(("a ", "an ")) else (said or p)
 
 
 _OPTION_RE = re.compile(r"^- \[[^\]]*\] (.*)$", re.M)
@@ -2156,7 +2177,11 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             # a sense of its own is forgotten alone from here (a0.8.4); the whole word by the button below
             one = (' <button type="button" class="wd-btn wd-small" data-wl-forget="%s" data-unit="%s">Forget this '
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
-            parts.append("<li>%s%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits), one))
+            # the part of speech, where the word is studied as two (a0.8.5, the seven points B: the card says it too)
+            pl = pos_label(code, gloss, u["key"]) if not u.get("retired") else ""
+            said = ('<b>%s</b>' % esc(name) if name else "") + \
+                (' <span class="wd-pos" data-wd-pos="%s">%s</span>' % (esc(pl), esc(pl)) if pl else "")
+            parts.append("<li>%s%s%s</li>" % (said + ": " if said else "", " &middot; ".join(bits), one))
         parts.append("</ul>")
     parts.append(again_line(w.get("key") or "", units, moot=bool(w.get("again_moot"))))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))
@@ -2528,8 +2553,8 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries")
-POSTS = ("cram-next", "cram-answer", "next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
+POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
@@ -2580,6 +2605,10 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             v = dictionary_view(code, gloss, wordstore._base(str(q.get("key") or "")),
                                 str(q.get("card") or "") if q.get("card") or q.get("asked") else None)
             return h.send_json({"ok": True, "html": dictionary_html(v, code, gloss), "has": bool(v)})
+        if what == "choices":
+            # WHAT TO STUDY (a0.8.5, the seven points, point 5): every topic against every level, each crossing's
+            # words, new and due, and the pair's choice -- the chooser's sheet (words.js chooser)
+            return h.send_json(dict(wordstore.choices(code, gloss), ok=True))
         if what == "cram-plan":
             # CRAM… (a0.8.5): what each choice would draw, and the choice made last (the pair's setting cram_met)
             plan = wordstore.cram_plan(code, gloss, str(q.get("topic") or ""))
@@ -2636,6 +2665,18 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             raise PageError("skip must be a list")
         r = wordstore.next(code, gloss, _filter_of(body.get("filter") or {}), skip=[str(s) for s in skip][:500])
         return h.send_json(exercise_view(code, r, studio_base, gloss))
+    if what == "another":
+        # ANOTHER SENTENCE (a0.8.5, the seven points, point 7): the card made again on another sentence of its unit,
+        # by the generator's own draw; nothing written.  `cram`: the cram's topic, when the card is a cram's
+        shown, form, cram = body.get("shown") or [], body.get("form"), body.get("cram")
+        if not isinstance(shown, list) or not all(isinstance(x, str) for x in shown):
+            raise PageError("shown must be a list of sentences")
+        r = wordstore.another(code, gloss, str(body.get("unit") or ""), shown[:200],
+                              form if isinstance(form, int) and not isinstance(form, bool) else None,
+                              body.get("direction") if body.get("direction") in ("production", "comprehension") else None,
+                              filter=_filter_of(body.get("filter") or {}) if cram is None else None,
+                              cram=str(cram) if cram is not None else None)
+        return h.send_json(exercise_view(code, r, studio_base, gloss) if r.get("state") == "ok" else dict(r, ok=True))
     if what == "answer":
         reps = body.get("reps")
         r = wordstore.answer(code, gloss, str(body.get("unit") or ""), body.get("outcome"),

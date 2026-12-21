@@ -58,15 +58,15 @@ class Root(unittest.TestCase):
 
 class OldRulesSaySo(Root):
     def test_the_rules_lacked_are_named_one_clause_each(self):
-        self.assertEqual(wordpack.PACK_RULES, 5)
-        self.assertEqual(wordpack.rules_lacked({"rules": "5"}), "")
-        # a0.8.5 (rules 5): a pack of a0.8.4's rules is behind once, for the one reason
+        self.assertEqual(wordpack.PACK_RULES, 6)
+        self.assertEqual(wordpack.rules_lacked({"rules": "6"}), "")
+        # a0.8.5's seven points (rules 6): a pack of rules 5 is behind once, for the one reason
+        six = ("before Parseh read more of the Persian transliteration line, its ezafe, and studied a word's noun and "
+               "verb apart")
+        self.assertEqual(wordpack.rules_lacked({"rules": "5"}), "it was built " + six)
+        # a0.8.5 (rules 5): a pack of a0.8.4's rules lacks both of a0.8.5's
         self.assertEqual(wordpack.rules_lacked({"rules": "4"}), "it was built before Parseh's a0.8.5 rules for "
-                         "sentences and meanings")
-        # a0.8.4 (rules 4): a pack of a0.8.3's rules lacks both
-        self.assertEqual(wordpack.rules_lacked({"rules": "3"}), "it was built before Parseh took each meaning from "
-                         "its sentence and read compound verbs as one word, and before Parseh's a0.8.5 rules for "
-                         "sentences and meanings")
+                         "sentences and meanings, and " + six)
         self.assertIn("meanings that only the sentences show", wordpack.rules_lacked({"rules": "2"}))
         self.assertNotIn("a0.8.3 rules", wordpack.rules_lacked({"rules": "2"}))
         one = wordpack.rules_lacked({"rules": "1"})
