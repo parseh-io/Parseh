@@ -10,6 +10,7 @@
     POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
     GET  /words/api/cram-plan|cram   POST /words/api/cram-next|cram-answer   Cram… (a0.8.5): reads only, no write path
+    GET  /words/api/choices          what to study: every topic against every level, counted (a0.8.5, point 5)
     GET  /words/api/entries?key&card&asked   "In the dictionary" for a word (a0.8.5): asked by the page after the answer only
 
 `<pair>` is wordstore.pair_name: `it-en`, `ar.egy-en`.  `<file>` is a schedule
@@ -2528,7 +2529,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
     raise PageError("no such page", 404)
 
 
-GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries")
+GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
 POSTS = ("cram-next", "cram-answer", "next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
@@ -2580,6 +2581,10 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             v = dictionary_view(code, gloss, wordstore._base(str(q.get("key") or "")),
                                 str(q.get("card") or "") if q.get("card") or q.get("asked") else None)
             return h.send_json({"ok": True, "html": dictionary_html(v, code, gloss), "has": bool(v)})
+        if what == "choices":
+            # WHAT TO STUDY (a0.8.5, the seven points, point 5): every topic against every level, each crossing's
+            # words, new and due, and the pair's choice -- the chooser's sheet (words.js chooser)
+            return h.send_json(dict(wordstore.choices(code, gloss), ok=True))
         if what == "cram-plan":
             # CRAM… (a0.8.5): what each choice would draw, and the choice made last (the pair's setting cram_met)
             plan = wordstore.cram_plan(code, gloss, str(q.get("topic") or ""))

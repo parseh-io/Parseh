@@ -97,7 +97,11 @@ DEFAULTS = {"direction": "production", "new_per_day": 20, "reviews_per_day": 200
             "cram_met": True,
             # a0.8.5 (the sentence-model brief, E): the pair page's tick "Build with the sentence model", on by
             # default; read at the build only where the model is installed (wordspage._build_work)
-            "sentence_model": True}
+            "sentence_model": True,
+            # a0.8.5 (the seven points, point 5): WHAT TO STUDY, a topic and levels chosen together, one choice per
+            # pair, studied by next() when the page names no filter of its own: {"topic", "levels", "only"}; {} is
+            # every topic at every level (choices(), study_choice())
+            "study_choice": {}}
 # THE SCALE A STORED "lowest source" IS ON: 6 since sentences with no translation came in as source 5
 # (a0.8.0 improvements), when the word alone moved from 5 to 6.  A pair file without this mark was written
 # on the older scale of five, where a stored 5 meant "everything": it is read as 6.
@@ -437,6 +441,8 @@ def _check(key, value):
             value = wordpack.shelf_choice(value)
         except ValueError as e:
             raise WordsError("%s: %s" % (key, e))
+    elif key == "study_choice":
+        value = study_choice(value)
     elif key in ("new_per_day", "reviews_per_day"):
         try:
             srs.settings({key: value})
@@ -1383,6 +1389,219 @@ def topics(code, gloss, now=None, min_words=TOPIC_MIN):
     return {"state": "ok", "topics": rows, "hidden": hidden, "min_words": min_words}
 
 
+# ---------------------------------------------------------------- what to study: a topic and levels together
+
+# A0.8.5, THE SEVEN POINTS, POINT 5 (the owner: "one must be able to select the intersection between levels and theme
+# for studying, currently it seems like theme and levels are independent things").  next() always crossed them (a
+# word in the topic AND at a level ticked); the pages chose them in three places and kept the choice on one device.
+# Now ONE choice per pair, in pair.json (which sync carries), the counts of every crossing to choose it by, and a
+# crossing that runs out offering the nearest widening.
+LEVEL_MAX = 99
+
+
+def study_choice(value):
+    """A choice as the pair keeps it: {"topic": "" | a topic | "added" | "book:…" | "video:…", "levels": [n, …]
+    (none: every level), "only": bool (a book's or a video's own sentences only)}.  WordsError on another shape.  A
+    set is not a choice: it keeps its own order and ignores both."""
+    if not isinstance(value, dict):
+        raise WordsError("study_choice must be an object: topic, levels, only")
+    topic = value.get("topic") or ""
+    levels = value.get("levels") or []
+    only = value.get("only", False)
+    if not isinstance(topic, str) or len(topic) > 300 or set_of_topic(topic) is not None:
+        raise WordsError("study_choice: the topic must be a topic's name (a set is studied from its own row)")
+    if not isinstance(levels, list) or any(not isinstance(x, int) or isinstance(x, bool) or not 1 <= x <= LEVEL_MAX
+                                           for x in levels):
+        raise WordsError("study_choice: levels must be a list of level numbers")
+    if not isinstance(only, bool):
+        raise WordsError("study_choice: only must be true or false")
+    return {"topic": topic, "levels": sorted(set(levels)), "only": bool(only and shelf_of({"topic": topic}))}
+
+
+def choice_filter(choice):
+    """next()'s filter for a pair's choice."""
+    ch = choice or {}
+    flt = {}
+    if ch.get("topic") == "added":
+        flt["added"] = True
+    elif ch.get("topic"):
+        flt["topic"] = ch["topic"]
+        if ch.get("only"):
+            flt["only"] = True
+    if ch.get("levels"):
+        flt["levels"] = list(ch["levels"])
+    return flt
+
+
+def _due_today(s, now, scfg):
+    """A unit met and due now: a learning step whose time has come, a review due today."""
+    st = s["state"]
+    if st.get("state", "new") == "new":
+        return False
+    due = srs.due_at(st)
+    if due is None:
+        return True
+    if st.get("state") == "review":
+        return srs.due_day(st.get("due"), now, scfg) <= srs.day_number(now, scfg)
+    return due <= now
+
+
+def _tally(info, scheds, now, placement, scfg):
+    """Per word (base key): the level it is counted at (the one fixed when it was first shown, else the pack's), whether
+    it waits as new (never met, not below the start, with a sentence or a picture to ask it by: the pack's nsent), and
+    how many of its units are due now."""
+    placed = info.placed(placement)
+    met = _studied(scheds)
+    due, lv = {}, {}
+    for k, s in scheds.items():
+        b = _base(k)
+        if s.get("level"):
+            lv[b] = s["level"]
+        if _due_today(s, now, scfg):
+            due[b] = due.get(b, 0) + 1
+    return {"placed": placed, "met": met, "due": due, "lv": lv}
+
+
+def _cells(info, keys, tally):
+    """{level: {"words", "new", "due"}} and the sum, for the words `keys` (None: every word of the pack)."""
+    cells, tot = {}, {"words": 0, "new": 0, "due": 0}
+    pool = info.words.keys() if keys is None else keys
+    for k in pool:
+        w = info.words.get(k)
+        lvl = tally["lv"].get(k) or (w[1] if w else 0)
+        if not lvl:
+            continue
+        c = cells.setdefault(lvl, {"words": 0, "new": 0, "due": 0})
+        if w:
+            c["words"] += 1
+            tot["words"] += 1
+        if w and k not in tally["met"] and k not in tally["placed"] and w[2]:
+            c["new"] += 1
+            tot["new"] += 1
+        n = tally["due"].get(k, 0)
+        c["due"] += n
+        tot["due"] += n
+    return cells, tot
+
+
+def _count_of(cells, tot, levels):
+    if not levels:
+        return dict(tot)
+    out = {"words": 0, "new": 0, "due": 0}
+    for lv in levels:
+        for f in out:
+            out[f] += cells.get(lv, {}).get(f, 0)
+    return out
+
+
+def _keys_of(info, c, flt, scheds):
+    """The words a filter's topic names (None: every word), as choices() counts them."""
+    if flt.get("added"):
+        return {_base(k) for k, s in scheds.items() if isinstance(s.get("added"), dict)}
+    if flt.get("set_keys") is not None:
+        return set(flt["set_keys"])
+    if flt.get("topic"):
+        keys = info.topic_map(c).get(flt["topic"], set())
+        sh = shelf_of(flt)
+        if sh and flt.get("only"):
+            keys = keys & shelf_keys(c, sh["name"])
+        return keys
+    return None
+
+
+def _levels_of(flt):
+    if flt.get("level") is not None:
+        return [int(flt["level"])]
+    return sorted({int(x) for x in flt.get("levels") or ()})
+
+
+def _said_with_count(info, c, flt, scheds, now, placement, scfg):
+    """filter_said, said always (Every topic, every level: {}), with the crossing's count {"words", "new", "due"}."""
+    out = dict(filter_said(info, c, flt) or {})
+    tally = _tally(info, scheds, now, placement, scfg)
+    cells, tot = _cells(info, _keys_of(info, c, flt, scheds), tally)
+    out["count"] = _count_of(cells, tot, _levels_of(flt))
+    return out
+
+
+def _widen(info, c, flt, scheds, now, placement, room, scfg):
+    """THE NEAREST WIDENINGS of a crossing that ran out, those that hold something now (due, or new while the day has
+    room for new words), two at most, nearest first: the topic's next level, the topic at every level, every topic at
+    the same levels, everything.  [] for a set, Added by me, or a choice already as wide as it goes."""
+    if flt.get("set_keys") is not None or flt.get("added"):
+        return []
+    levels, topic = _levels_of(flt), flt.get("topic") or ""
+    if not levels and not topic:
+        return []
+    tally = _tally(info, scheds, now, placement, scfg)
+    tries = []
+    if topic and levels:
+        nxt = max(levels) + 1
+        tries.append({"topic": topic, "levels": [nxt]})
+        tries.append({"topic": topic, "levels": []})
+        tries.append({"topic": "", "levels": levels})
+    elif topic:
+        tries.append({"topic": "", "levels": []})
+    else:
+        tries.append({"topic": "", "levels": [max(levels) + 1]})
+        tries.append({"topic": "", "levels": []})
+    out = []
+    for t in tries:
+        f = dict({"topic": t["topic"]} if t["topic"] else {}, **({"levels": t["levels"]} if t["levels"] else {}))
+        if flt.get("only") and t["topic"]:
+            f["only"] = True
+        cells, tot = _cells(info, _keys_of(info, c, f, scheds), tally)
+        n = _count_of(cells, tot, t["levels"])
+        if n["words"] and (n["due"] or (room and n["new"])):
+            said = filter_said(info, c, f) or {}
+            out.append({"topic": t["topic"], "levels": t["levels"], "only": bool(f.get("only")),
+                        "name": said.get("name") or "", "count": n})
+        if len(out) == 2:
+            break
+    return out
+
+
+def choices(code, gloss, now=None, min_words=TOPIC_MIN):
+    """WHAT TO STUDY, EVERY CROSSING COUNTED (point 5): {"state": "ok", "levels": [n, …], "rows": [{"topic", "name",
+    "kind": every|added|book|video|topic, "all": count, "cells": {"<level>": count}}], "choice": the pair's, "hidden",
+    "min_words"}; a count is {"words", "new", "due"}.  The rows: Every topic, Added by me, then the topics as topics()
+    orders them (his books and videos among them); never a set (a set keeps its own order)."""
+    now = _clock(now)
+    t = topics(code, gloss, now, min_words)
+    if t.get("state") != "ok":
+        return t
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    try:
+        info = _pack_info(c, code, gloss)
+        cfg = settings(code, gloss)
+        d = pair_dir(code, gloss)
+        with _lock(d):
+            scheds = _active(_schedules(d))
+        tally = _tally(info, scheds, now, placement_rank(code, gloss), _srs_cfg(cfg))
+        levels = sorted({w[1] for w in info.words.values() if w[1]})
+
+        def row(topic, name, kind, keys):
+            cells, tot = _cells(info, keys, tally)
+            return {"topic": topic, "name": name, "kind": kind, "all": tot,
+                    "cells": {str(lv): cells.get(lv, {"words": 0, "new": 0, "due": 0}) for lv in levels}}
+        rows = [row("", "Every topic", "every", None)]
+        for r in t["topics"]:
+            if r.get("own_set"):
+                continue
+            tp = r["topic"]
+            if tp == "added":
+                rows.append(row("added", "Added by me", "added", _keys_of(info, c, {"added": True}, scheds)))
+                continue
+            kind = "book" if tp.startswith("book:") else "video" if tp.startswith("video:") else "topic"
+            rows.append(row(tp, r.get("name") or tp, kind, _keys_of(info, c, {"topic": tp}, scheds)))
+        return {"state": "ok", "levels": levels, "rows": rows, "choice": cfg["study_choice"],
+                "hidden": t.get("hidden", 0), "min_words": t.get("min_words", min_words)}
+    finally:
+        c.close()
+
+
 # ---------------------------------------------------------------- next and answer
 
 def _blocked_refs(d):
@@ -1407,6 +1626,11 @@ def next(code, gloss, filter=None, now=None, skip=()):          # noqa: A001  (t
         return _no_pack(code, gloss)
     try:
         flt = dict(filter or {})
+        chosen = not flt
+        if chosen:
+            # WHAT TO STUDY (a0.8.5, point 5): no filter of the page's own studies the pair's choice, a topic and
+            # levels together; a set, Cram… and a link with its own filter still win for their session
+            flt = choice_filter(settings(code, gloss)["study_choice"])
         if flt.get("topic") and flt["topic"] in shelf_off(c, settings(code, gloss)):
             # a book or a video switched off has no topic: a filter that still names it studies everything
             flt.pop("topic", None)
@@ -1492,8 +1716,14 @@ def _next_once(c, code, gloss, flt, now, skip):
             elif q["next"] is not None:
                 pick, kind = q["next"], "ahead"
             if pick is None:
-                return {"state": "done", "counts": counts, "next_due": q["next_due"],
-                        "filter": filter_said(info, c, flt)}
+                out = {"state": "done", "counts": counts, "next_due": q["next_due"],
+                       "filter": _said_with_count(info, c, flt, scheds, now, placement, scfg)}
+                # A CROSSING THAT RUNS OUT (a0.8.5, point 5) says so and offers the nearest widenings that hold
+                # something; nothing changes until one is chosen
+                wid = _widen(info, c, flt, scheds, now, placement, room, scfg)
+                if wid:
+                    out["widen"] = wid
+                return out
             # a word about to be shown is split or merged first; then ask again
             if kind != "new" and _reconcile(d, c, _base(pick), now):
                 continue
@@ -1508,7 +1738,8 @@ def _next_once(c, code, gloss, flt, now, skip):
                 # a part split off its word inherits its state with no answers of its own: seen, not new
                 "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
         return {"state": "ok", "unit": pick, "kind": kind, "exercise": ex, "post": post, "form1": on_form1(sched),
-                "counts": counts, "next_due": q["next_due"], "filter": filter_said(info, c, flt),
+                "counts": counts, "next_due": q["next_due"],
+                "filter": _said_with_count(info, c, flt, scheds, now, placement, scfg),
                 "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
 
 
