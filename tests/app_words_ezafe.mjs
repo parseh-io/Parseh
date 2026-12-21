@@ -7,7 +7,7 @@
 
      - the cloze of حرف in «کتاب من با حرفِ بزرگ شروع می‌شود.»: the line says the answer's gap with no ezafe on it;
      - once answered (its word tapped on the bank, Check), the line whole says harf-e bozorg, the ezafe the sentence
-       writes with a kasra, and ketāb man: the table's ezafe on کتاب is not said (a0.8.4 ships the parse's off).
+       writes with a kasra, and ketāb-e man: the table's ezafe on کتاب is said as a guess (a0.8.5; a0.8.4 had it off).
 
      deno run --allow-all tests/app_words_ezafe.mjs
      WORDS_SHOTS=<dir> saves the screenshots.  By hand, on a real pack: PARSEH_EZAFE_FROM=<a Parseh tree> and the
@@ -36,10 +36,10 @@ const SHOTS = Deno.env.get('WORDS_SHOTS') || RUN;
 // B (a pack assembled with the analyzer): another word and sentence, and the two lines wanted, by the environment
 const E = k => Deno.env.get('PARSEH_EZAFE_' + k);
 const WORD = E('WORD') || 'حرف', SENT = E('SENT') || 'کتاب من با حرفِ بزرگ شروع می‌شود.';
-// the fixture's (tests/words_ezafe_device.py): the written ezafe said (harf-e), the parse's in the pack's table not
-// (ketāb man: a0.8.4 ships wordgen.RULE_TRANSLIT_EZAFE_SAID off)
-const BEFORE = E('BEFORE') || 'ketāb man bā ___ bozorg šoru\' mi-šavad.';
-const AFTER = E('AFTER') || 'ketāb man bā harf-e bozorg šoru\' mi-šavad.';
+// the fixture's (tests/words_ezafe_device.py): the written ezafe said (harf-e), and since a0.8.5 the parse's in the
+// pack's table too, as a guess (ketāb-e man: wordgen.RULE_TRANSLIT_EZAFE_SAID on, the owner's yes of 2026-12-21)
+const BEFORE = E('BEFORE') || 'ketāb-e man bā ___ bozorg šoru\' mi-šavad.';
+const AFTER = E('AFTER') || 'ketāb-e man bā harf-e bozorg šoru\' mi-šavad.';
 const TAG = E('TAG') || 'app-ezafe';
 await py(['tests/words_ezafe_device.py', 'device', RUN + '/device']);
 const dev = await startDevice({tree: 'empty', partner: false, form: 'phone', run: RUN, keep: !!Deno.env.get('KEEP_RUN')});
