@@ -2391,7 +2391,7 @@ As built (lane D):
     heteronyms of a character standing alone that its list of words uses twice or more (`zh_in_use`: 行 xíng,
     háng; 他 tuó is not).
   - **The tables**: Hindi's endings (`affix_sounds` in `lib/lang/hi.lookup.json`: तुम्हारे `tumhāre` from
-    तुम्हारा, गए, the plurals -ẽ, -õ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
+    तुम्हारा, गए, the plurals -eṁ, -oṁ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
     (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties read with
     the Arabic dictionary and its table (`ar.egy`, `ar.gulf`, `ar.lev`, `ar.mor` have no dictionary of their
     own). Latin-script languages draw no line.
@@ -2403,6 +2403,26 @@ As built (lane D):
     -- Persian 9.1 % > 7.3 %, Arabic 11.3 % > 6.1 %, Hindi 8.3 % > 5.6 % (the rest mostly names: Tom alone 227),
     Japanese and Chinese none either time; a low-effort reader per language read 100 alternatives and 100 spoken
     forms (the counts in the hand-over, TODOs/IMPLEMENTED-a0.8.5-words-transliteration.md).
+- **The line in Hindi, Chinese and Japanese, mended** (a0.8.5, the seven points: the other languages;
+  `TODOs/PROMPT-a0.8.5-seven-line-hi-zh-ja.md`; rules 6 is the Persian line lane's, nothing here raises it). Every
+  language: a sound that is "or" (Hindi ओर) is no longer split as the English "or" between two sounds, which
+  dropped the whole sentence's line (`wordsound._ONE_OF`).
+  - **Hindi** (`wordgen.hi_line_word`, `RULE_HI_LETTERS`, `RULE_HI_SAID`, `RULE_HI_SPOKEN`): a word the
+    dictionary leaves unread is read as the dictionary holds another spelling of it (a nuqta left out or
+    written, the owner's choice: खतम *xatam*; the anusvara for the candrabindu and back; a half nasal), a
+    hyphenated pair half by half, figures as figures, Latin letters as written, and anything else BY ITS LETTERS
+    (`translit.hi_letters`: the schwa dropped at the end and by the rule V C _ C V; the anusvara by the next
+    stop): that reading is a GUESS, the word carries `guess` (the Persian line's mark) and the popover says
+    "read by its letters, a guess". `deva_to_iast`, the classical languages' walk, is unchanged. A hit's sound
+    takes the dictionary's IPA where the two differ only in a schwa (इंतज़ार *intazār*, कृपया *kripyā*), an
+    inflected form drops its stem's schwa before -eṁ/-oṁ (बहनें *bahneṁ*: the table's `syncope` and the
+    dictionary's own rows), never after a glide (नियमों *niyamoṁ*); the table writes ṁ (*garīboṁ*); a glide y
+    only between i/ī and e (*liye*, *āī*, *gae*). Spoken: `line.spoken` of `hi.lookup.json` (वह *vo*, यह *ye*),
+    ज्ञ *gy*, and the first syllable's ah said eh (*pehlā*, *śehar*). Measured on the investigation's 2,000
+    Tatoeba sentences: gaps 711 > 2 words, sentences with no line 30 > 0, 612 words read by their letters; a
+    low-effort reader found 0 wrong words in 150 lines, 10 wrong in 200 former gaps (8 of 164 letter readings)
+    and 2 regressions in 100 changed lines (both the IPA's: सहन, बदतमीज़). Not done: a ड or ढ typed without its
+    dot between vowels stays ḍ (the dictionary holds 126 loans and names with a plain ḍ there: रेडियो, कनाडा).
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a

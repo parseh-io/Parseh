@@ -195,6 +195,7 @@ def _hi_units(word):
     V (an independent vowel), N (anusvara, candrabindu), H (visarga), D (a figure); None where a letter is not one
     this reads (an avagraha, another script)."""
     w = unicodedata.normalize("NFD", word or "").replace("\u200d", "").replace("\u200c", "")
+    w = w.replace("\u093e\u0945", "\u0949")                    # ा + ॅ typed for ॉ (काॅफी kŏfī)
     out, i = [], 0
     while i < len(w):
         ch = w[i]

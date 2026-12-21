@@ -107,7 +107,8 @@ class Hindi(Tmp):
         import translit
         for word, snd in (("कमल", "kamal"), ("समझना", "samajhnā"), ("मंत्र", "mantra"), ("न", "na"),
                           ("मेकअप", "mekap"), ("ठंडा", "ṭhaṇḍā"), ("हिंदी", "hindī"), ("दुःख", "duḥkh"),
-                          ("ज़िरी", "zirī"), ("ऑफ़िस", "ŏfis"), ("कम्प्यूटर", "kampyūṭar")):
+                          ("ज़िरी", "zirī"), ("ऑफ़िस", "ŏfis"), ("कम्प्यूटर", "kampyūṭar"),
+                          ("काॅफी", "kŏphī")):
             self.assertEqual(translit.hi_letters(word), snd, word)
 
     def test_a2_the_table_s_endings_in_the_line_s_notation(self):
