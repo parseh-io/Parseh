@@ -208,9 +208,13 @@ class Arabic(Tmp):
         self.assertEqual((w["how"], w["said"]), ("analyzer", "chosen by the sentence: a noun"))
         self.assertEqual([a["sound"] for a in w["alts"]], ["kataba"])
         self.assertEqual(w["full"], "kutubin")                                  # the full form, the written one
-        # without the analyzer: the first entry (two sounds, one entry each)
-        w = word(wordgen.sentence_reading("ar", text), "kataba")
-        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]]), (wordsound.HOW_FIRST, ["kutub"]))
+        # without the analyzer (a0.8.5, the seven points for Arabic, 6): a preposition before it asks for the noun
+        w = word(wordgen.sentence_reading("ar", text), "kutub")
+        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]]), (wordsound.HOW_SENTENCE, ["kataba"]))
+        # and with nothing before it, the first entry, marked a guess (a verb among its readings)
+        w = word(wordgen.sentence_reading("ar", "كتب"), "kataba")
+        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]], w.get("guess")),
+                         (wordsound.HOW_FIRST, ["kutub"], True))
 
     def test_farahidi_s_contextual_choice_even_where_the_candidates_differ(self):
         import analyzer
@@ -245,8 +249,9 @@ class ArabicTable(Tmp):
         self.assertEqual(wordgen.sentence_reading("ar", "بكلّ")["translit"], "bi-kull")
 
     def test_the_dictionary_s_order_decides(self):
+        # a0.8.5 (the seven points for Arabic, 1): أنا is a word of the closed list of particles and pronouns
         w = word(wordgen.sentence_reading("ar", "أنا"), "ana")
-        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]]), (wordsound.HOW_FIRST, ["unnā"]))
+        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]]), ("particle", ["unnā"]))
 
 
 class Hindi(Tmp):

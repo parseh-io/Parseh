@@ -207,6 +207,10 @@ RULE_TRANSLIT_CHOICE = True
 # ... (C, D): the spoken layer -- how a word is said where that differs from the written line (wordsound fa_spoken,
 # ja_spoken, zh_tones; Arabic's pausal form against the full one)
 RULE_TRANSLIT_SPOKEN = True
+# a0.8.5, the seven points for Arabic (TODOs/PROMPT-a0.8.5-seven-line-arabic.md): Arabic's line by its own rules
+# (lib/wordarabic.py): particles, the page's marks, names, the article and the endings, the tā' marbūṭa and the elided
+# article, every person's sound of a verb chosen by the sentence, a variety read by its own dictionary first
+RULE_TRANSLIT_ARABIC = True
 MARK_COLOUR = "crimson"        # the word asked about in a meaning choice (a segmented colour run)
 
 
@@ -1968,7 +1972,7 @@ BLANK_READING = "＿＿"
 BLANK_TRANSLIT = "___"
 
 
-def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None):
+def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None, english=None):
     """The words of a target sentence with their reading and transliteration:
     [(start, end, reading, translit)] over `text`, in order, or [] where nothing here
     can say (no dictionary, no analyzer).  Tests replace this.
@@ -1987,9 +1991,16 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
     a0.8.5: each word may carry a fifth item, what the line's popover says of it (`word_choice`: how its sound was
     chosen, the other sounds of its form, its spoken sound); `choice` ({start: the pack's stored choice}, pack_choice),
     `studied` ((start, end, {entry}) of the word the card studies) and `parse` ({start: (part of speech, lemma)}, the
-    analyzer's where the line is made) choose among a word's sounds."""
+    analyzer's where the line is made) choose among a word's sounds.  `english`, the sentence's English where the line
+    knows it, is a cue for an Arabic verb's person and a name (lib/wordarabic.py, Arabic's own rules)."""
     L = languages.get_or_default(code)
     out = []
+    if L.code == "ar" and RULE_TRANSLIT_CHOICE and RULE_TRANSLIT_ARABIC:
+        try:
+            import wordarabic                                    # noqa: E402
+            return wordarabic.sentence_tokens(code, text, readings, choice, studied, parse, english)
+        except Exception:                                        # a reading is a help, never a fault
+            return []
     try:
         if L.words:
             import words as wordcut                              # noqa: E402
@@ -2125,13 +2136,16 @@ def _said_how(got):
     import wordsound                                             # noqa: E402
     how = got.get("how") or ""
     said = wordsound.HOW_SAID.get(how, "")
+    if not said and how:
+        import wordarabic                                        # noqa: E402
+        said = wordarabic.HOW_SAID.get(how, "")
     pos = wordsound.pos_said(got.get("pos"))
     if how in (wordsound.HOW_SENTENCE, wordsound.HOW_ANALYZER) and pos:
         said += ": " + pos
     return said
 
 
-def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None):
+def word_choice(code, text, i, w, readings=None, choice=None, studied=None, parse=None, english=None):
     """(the sound the line shows for one word, what its popover says) -- a0.8.5, the brief's A.
 
     The candidates are every sound OF THIS VERY FORM: the dictionary's own for each entry it reached the word under
@@ -2171,10 +2185,20 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                               "headword": h.get("headword") or "", "own": False, "stale": entry_stale(code, e),
                               "lines": entry_lines(code, e)[1], "rank": headword_rank(code, h.get("headword"))})
     stored = (choice or {}).get(at) or {}
+    ar = None
+    if L.code == "ar" and RULE_TRANSLIT_ARABIC:
+        import wordarabic                                        # noqa: E402
+        ar = wordarabic.decide(code, text, i, w, cands, english)
+        cands = ar["cands"]
+        if ar["sure"]:
+            stored = {"sound": ar["sure"][0], "how": ar["sure"][1], "pos": ar["sure"][2]}
+        elif not stored.get("sound") and ar["cue"]:
+            stored = {"sound": ar["cue"][0], "how": ar["cue"][1], "pos": ar["cue"][2], "_cue": True}
     analyzer_said = ""
     if RULE_TRANSLIT_PACK_READINGS and readings and readings.get(at):
         analyzer_said = readings[at]                             # the analyzer's reading of a word left unread
-    elif stored.get("sound") and stored["sound"] not in {c["sound"] for c in cands}:
+    elif stored.get("sound") and stored["sound"] not in {c["sound"] for c in cands} and not (ar and (
+            ar["sure"] or stored.get("_cue"))):
         analyzer_said = stored["sound"]                          # the analyzer's own (Arabic: Farahidi's vowels)
     st = None
     if studied and i < studied[1] and i + len(word) > studied[0]:
@@ -2196,13 +2220,18 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     sound = got["sound"]
     info = {"how": got["how"], "said": _said_how(got), "alts": got["alts"], "pos": got.get("pos") or "", "at": at,
             "len": len(bare or word)}
+    if ar and got["how"] not in (wordsound.HOW_STUDIED, wordsound.HOW_ANALYZER) and (
+            (ar["guess"] and (stored.get("_cue") or got["how"] in (wordsound.HOW_FIRST, wordsound.HOW_MOST)))
+            ) and got["alts"]:
+        info["guess"] = True                                     # a verb form chosen with nothing deciding
     if RULE_TRANSLIT_SPOKEN:
         if L.code == "fa":
             info["spoken"] = wordsound.fa_spoken(bare or word, sound, paths.get(sound))[0]
         elif L.code == "ar" and stored.get("full") and stored["full"] != sound:
             # the line says the word at a pause; the full form, with its case ending, is the written one
             info["spoken"], info["full"] = sound, stored["full"]
-    if not info["alts"] and not info.get("spoken") and not info.get("full") and not info["how"]:
+    if not info["alts"] and not info.get("spoken") and not info.get("full") and not info["how"] \
+            and not info.get("guess"):
         info = None
     return sound, info
 
@@ -2578,7 +2607,8 @@ def own_sound(w, h, code):
     return h.get("translit") or ""
 
 
-def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None):
+def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
+                     english=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
     them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
@@ -2600,7 +2630,7 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
 
     def lone_kasra(piece):
         return bool(apart) and piece.strip() == "\u0650"
-    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse)) if v}
+    extra = {k: v for k, v in (("choice", choice), ("studied", studied), ("parse", parse), ("english", english)) if v}
     toks = None
     if extra:
         try:
@@ -2640,6 +2670,10 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
             out["s"] = _clean(sp) + tail
             if info.get("full"):
                 out["full"] = info["full"]
+        if info.get("guess") and kind == "t":
+            out["guess"] = True                                  # the page draws it lighter (an Arabic verb's form, a name)
+            if not out.get("said"):
+                out["how"], out["said"] = info.get("how") or "", info.get("said") or ""
         return out
 
     def between(lo_at, hi_at):
@@ -2759,7 +2793,7 @@ def _line_words(items, lean):
                 out[-1]["s"] += t
             continue
         w = {"t": t}
-        for k in ("s", "alts", "how", "said", "full"):
+        for k in ("s", "alts", "how", "said", "full", "guess", "pos"):
             if it.get(k):
                 w[k] = it[k]
         if it.get("blank"):
@@ -3246,8 +3280,12 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=()):
             # a0.8.5 (the transliteration brief, A): the word studied is read through the entry the card studies; the
             # analyzer's choices are the pack's, else this computer's analyzer's where it has one
             chosen = pack_choice(pack, src)
+            if chosen is None and L.code == "ar" and RULE_TRANSLIT_ARABIC:
+                chosen = __import__("wordarabic").line_choice(code, src)   # this computer's Farahidi, where it is
             line = {"studied": (s["at"], s["at"] + s["len"], studied_entries(pack, word["key"], u["trans"])),
                     "choice": chosen, "parse": None if chosen else line_parse(code, src)}
+            if L.code == "ar" and RULE_TRANSLIT_ARABIC and s.get("dst") and languages.get_or_default(gloss).code == "en":
+                line["english"] = s["dst"]                       # the sentence's own translation: a verb's person
             said = sentence_reading(code, src, gaps if form in (1, 2) else None, pack_readings(pack, src),
                                     pack_ezafe(pack, src), **line)
             if form in (1, 2) and said["translit"]:
