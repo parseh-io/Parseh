@@ -699,9 +699,12 @@ class PosSplit(Base):
     2026-12-21): the part that keeps the word's first meaning keeps its schedule and its history, the other starts as
     new. A split of one part of speech (banca: bank and bench, both nouns) still gives each part the word's state."""
 
-    def split_by_pos(self, pos_bench="verb"):
+    def split_by_pos(self, pos_bench="verb", seat=None):
         def edit(c):
             c.execute("UPDATE trans SET split = 1 WHERE key = 'banca'")
+            if seat:
+                c.execute("INSERT INTO trans (key, trans, shown, n, dict_sense, split) VALUES ('banca', 'seat', 'seat', "
+                          "3, -1, 1)")
             c.execute("CREATE TABLE IF NOT EXISTS meaning (key TEXT NOT NULL, trans TEXT NOT NULL, entry INTEGER NOT "
                       "NULL DEFAULT -1, line INTEGER NOT NULL DEFAULT -1, via TEXT NOT NULL DEFAULT '', unit TEXT NOT "
                       "NULL DEFAULT '', kind TEXT NOT NULL DEFAULT '')")
@@ -711,9 +714,10 @@ class PosSplit(Base):
                       "words TEXT NOT NULL DEFAULT '[]')")
             c.execute("DELETE FROM meaning WHERE key = 'banca'")
             c.execute("DELETE FROM dentry WHERE key = 'banca'")
-            c.executemany("INSERT INTO meaning (key, trans, entry) VALUES ('banca', ?, ?)", [("bank", 901), ("bench", 902)])
+            c.executemany("INSERT INTO meaning (key, trans, entry) VALUES ('banca', ?, ?)",
+                          [("bank", 901), ("bench", 902)] + ([("seat", 903)] if seat else []))
             c.executemany("INSERT INTO dentry (key, entry, nth, head, pos) VALUES ('banca', ?, ?, 'banca', ?)",
-                          [(901, 0, "noun"), (902, 1, pos_bench)])
+                          [(901, 0, "noun"), (902, 1, pos_bench)] + ([(903, 2, seat)] if seat else []))
         self.rebuild(edit)
 
     def studied_whole(self):
@@ -732,6 +736,18 @@ class PosSplit(Base):
         self.assertEqual(len(bank["history"]), len(whole["history"]))
         self.assertEqual(bench["state"], srs.new_state())
         self.assertEqual(bench["history"], [])
+
+    def test_a_part_of_the_keepers_own_kind_inherits(self):
+        # the coordinator's answer (2026-12-21, پیش: ago and ahead both adverbs): only a part of ANOTHER part of speech
+        # starts new; a second part of the keeper's kind inherits, as a split within one part of speech always did
+        whole = self.studied_whole()
+        self.split_by_pos("verb", seat="noun")
+        wordstore.next(*self.pair, {"new_per_day": 0}, T0 + timedelta(days=60))
+        bank, seat, bench = self.sched("banca|bank"), self.sched("banca|seat"), self.sched("banca|bench")
+        self.assertEqual((bank["state"], len(bank["history"])), (whole["state"], len(whole["history"])))
+        self.assertEqual(seat["state"], whole["state"])
+        self.assertEqual(seat["history"], [])
+        self.assertEqual(bench["state"], srs.new_state())
 
     def test_one_part_of_speech_still_inherits(self):
         whole = self.studied_whole()

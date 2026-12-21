@@ -50,8 +50,9 @@ them is the same task.
 A word whose senses are of two parts of speech — a noun and a verb, a noun
 and an adjective — is always split, and the card and the word's schedule say
 which part is which (*noun*, *verb*). If you had already studied it as one,
-the sense you met first keeps your progress and its answers; the other starts
-as a new word.
+the sense you met first keeps your progress and its answers; a sense of
+another part of speech starts as a new word, one of the same part of speech
+starts from where the word stood.
 
 It also splits on evidence: if you keep missing a word in the sentences of
 one translation and getting it right in the others, that translation

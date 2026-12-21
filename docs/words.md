@@ -2082,11 +2082,12 @@ speech. Measured (`TODOs/a0.8.5-seven-line/tools/pos_units.py`): units holding t
 sentences, before and after -- tr-en 26 → 0, en-it 74 → 0, the owner's fa-en 28 → 0; what remains mixed has
 sentences under one part of speech only. A word already studied that the new pack splits BY PART OF SPEECH (its
 parts' kinds differ, `wordgen.unit_pos`): the part with the word's first meaning -- the translation most of its
-answers were given on, else the first in the pack's order -- keeps the schedule and the history, every other part
-starts as new (the owner's rule, `wordstore._pos_keeper`, `RULE_POS_SPLIT_FIRST_KEEPS`); a split within one part of
-speech (banca: bank, bench) still gives each part the word's state. Driven on a copy of the owner's store with a
-pack of rules 6: آخر keeps its three answers on *last* (adj), *end* (noun) starts new; پیش keeps them on *ago*, its
-three other parts start new. **The card and the word's page say the part of speech** where a word is studied as two
+answers were given on, else the first in the pack's order -- keeps the schedule and the history; a part of ANOTHER
+part of speech starts as new; a part of the keeper's own part of speech (or of none) inherits the word's state, as a
+split within one part of speech (banca: bank, bench) always did (the owner's rule, `wordstore._pos_keeper`,
+`RULE_POS_SPLIT_FIRST_KEEPS`). Driven on a copy of the owner's store with a pack of rules 6: آخر keeps its three
+answers on *last* (adj), *end* (noun) starts new; پیش keeps them on *ago* (adv), *ahead* (adv) inherits its state,
+*front* (noun) and *with* (prep) start new. **The card and the word's page say the part of speech** where a word is studied as two
 (`wordspage.pos_label`, the exercise's `pos_label`: the dictionary's word, *noun*, *verb*; nothing for a word of one
 part of speech): beside what is asked on the card, beside the part's name on the word's schedule.
 
