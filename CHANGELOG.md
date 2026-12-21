@@ -1,4 +1,4 @@
-## [a0.8.5] - unreleased
+## [a0.8.5] - 2026-12-21
 ### Added
 - Words: sentences of your own, each word tied to its translation, kept apart from the pack and asked first
 - Words: What to study, a topic and its levels chosen together, every crossing counted; Another sentence on Choose the meaning
