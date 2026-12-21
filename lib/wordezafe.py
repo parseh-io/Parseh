@@ -72,6 +72,9 @@ SUFFIXES_APART = {"دار", "داران", "خیز", "کاران", "گر", "گر�
                   "مند", "مندان", "نشین", "شناس", "شناسان", "گذار", "گزار", "پرداز", "زا"}
 IDIOMS = {("به", "نظر")}                       # به نظر before an adjective: "it seems", no ezafe
 _ZWNJ = "‌"
+# a0.8.5 (the seven points, A4: the parse's ezafe said, as a guess): never between two names; a two-word dictionary
+# entry (سیب زمینی) is kept from it where the line is drawn (wordgen.line_facts "none")
+RULE_NO_EZAFE_IN_A_NAME = True
 
 
 def takes_parse(code):
@@ -279,6 +282,8 @@ def _sentence_ends(text, toks):
                 break                                # دوان دوان: an adverb said twice
             if surface(lo) in SUFFIXES_APART:
                 break                                # لعاب دار: a suffix written apart
+            if RULE_NO_EZAFE_IN_A_NAME and upos(prev_end) == "PROPN" and upos(lo) == "PROPN":
+                break                                # توماس کلی: a name of two words (a0.8.5, the seven points A4)
             if verb_like(m) or misread_verb(lo, hi) or comparative_than(lo, hi):
                 break                                # طول می کشد: a verb in the piece; بالاتر از: a comparative
             if hi + 1 < n and surface(hi + 1) in TIME_AFTER and hi == m:

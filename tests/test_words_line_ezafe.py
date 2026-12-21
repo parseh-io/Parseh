@@ -1,0 +1,306 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.5, the seven points 1, 2 and the colloquial تو (TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md, A).
+
+The transliteration line of a Persian sentence: one function for the count and the line, and no sound from another
+spelling (A1); the ی endings (A2); the prepositions that take the ezafe, and a dictionary entry's own ezafe (A3); the
+parse's ezafe said, marked as a guess (A4); the text normalised (A5: letters, می/نمی with a space, a word split by
+the source); a short hand list (A6); the colloquial تو "in".  The owner's three examples are the first tests.
+
+The dictionary is made by lookup.create and INSERTs, shaped as the owner's real fa.db holds these words (copied by
+hand from ~/.cache/parseh-a085-investigate: پشت's preposition is `pušt-i` with the IPA [poʃt], «پشت سر گذاشتن» says
+the ezafe in its IPA, خونه is خانه's colloquial form `xune`).  No test reads a real pack or the network."""
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import words_fixture as F                                      # noqa: E402,F401  (puts lib/ on the path)
+import lookup                                                  # noqa: E402
+import wordgen                                                 # noqa: E402
+
+ZW = "\u200c"
+KASRA = "\u0650"
+
+# (headword, translit, pos, sense, ipa, [(form, note, roman)])
+FA = [
+    ("فکر", "fekr", "noun", "thought", "", []),
+    ("کردن", "kardan", "verb", "to do", "", [("می‌کردیم", "past progressive first-person plural", "mi-kardim"),
+                                            ("کردم", "past first-person singular", "kardam")]),
+    ("همه", "hame", "pron", "all", "[hæ.mé]", []),
+    ("همه", "hame-ye", "adj", "all, every", "[hæ.mé.je]", []),
+    ("دردسر", "dardesar", "noun", "trouble", "", []),
+    ("را", "rā", "particle", "object marker", "", []),
+    ("پشت", "pušt", "noun", "back", "[pʰoʃt̪ʰ]", []),
+    ("پشت", "pušt-i", "prep", "behind", "[pʰoʃt̪ʰ]", []),
+    ("سر", "sar", "noun", "head", "[sæɹ]", []),
+    ("سر", "sar", "prep", "on top, on", "[sæɹ]", []),
+    ("گذاشتن", "gozāštan", "verb", "to put", "", [("گذاشته‌ایم", "present perfect first-person plural",
+                                                   "gozāšte-im")]),
+    ("پشت سر گذاشتن", "pušt-i sar guzāštan", "verb", "to pass through, to overcome",
+     "[pʰoʃ.t̪ʰe sǽɹ ɡ̥o.zɒːʃ.t̪ʰæn]", []),
+    ("شدن", "šodan", "verb", "to become", "", [("نمی‌شه", "colloquial", "nemi-še"), ("شه", "colloquial", "še")]),
+    ("تو", "to", "pron", "you", "[t̪ʰo]", []),
+    ("تو", "tu", "noun", "inside; interior", "/tuː/", []),
+    ("تو", "tu", "prep", "in; inside", "/tuː/", []),
+    ("تو", "tu", "adv", "inside", "/tuː/", []),
+    ("خانه", "xāne", "noun", "house", "", [("خونه", "alternative Tehrani colloquial", "xune")]),
+    ("خو", "xō", "noun", "temper, disposition", "[xuː]", []),
+    ("نه", "na", "adv", "not", "[næ]", []),
+    ("پیش", "pēš", "noun", "front", "[pʰiːʃ]", []),
+    ("پیش", "pēš", "adv", "ago, before", "[pʰiːʃ]", []),
+    ("پیش", "pēš", "prep", "in front of, with", "[pʰiːʃ]", []),
+    ("بودن", "budan", "verb", "to be", "", [("باشم", "subjunctive first-person singular", "bāšam"),
+                                           ("بوده", "past participle", ""), ("هست", "present", "hast")]),
+    ("من", "man", "pron", "I", "", []),
+    ("حس", "hes", "noun", "feeling", "", []),
+    ("چیز", "čiz", "noun", "thing", "", []),
+    ("بین", "bayn", "noun", "separation", "[bejn]", []),
+    ("بین", "bayn", "prep", "between", "[bejn]", []),
+    ("ما", "mā", "pron", "we", "", []),
+    ("سال", "sāl", "noun", "year", "", []),
+    ("دو", "do", "num", "two", "", []),
+    ("صدا", "sedā", "noun", "voice", "", []),
+    ("مرد", "mard", "noun", "man", "", []),
+    ("کار", "kār", "noun", "work", "", []),
+    ("خوب", "xub", "adj", "good", "", []),
+    ("لحظه", "lahze", "noun", "moment", "", []),
+    ("زندگی", "zendegi", "noun", "life", "", []),
+    ("گلو", "galu", "noun", "throat", "", []),
+    ("سیب زمینی", "sib-zamini", "noun", "potato", "", []),
+    ("سیب", "sib", "noun", "apple", "", []),
+    ("زمینی", "zamini", "adj", "earthly", "", []),
+    ("در", "dar", "prep", "in", "", []),
+    ("در", "dar", "noun", "door", "", []),
+    ("اتاق", "otāq", "noun", "room", "", []),
+    ("دیدن", "didan", "verb", "to see", "", [("دیدی", "past second-person singular", "didi")]),
+    ("رفتن", "raftan", "verb", "to go", "", [("رفتم", "past first-person singular", "raftam")]),
+    ("که", "ke", "conj", "that", "", []),
+    ("و", "va", "conj", "and", "", []),
+    ("تکان", "tekān", "noun", "shake", "", []),
+    ("دادن", "dādan", "verb", "to give", "", [("داد", "past third-person singular", "dād")]),
+]
+
+
+def dictionary(path, entries):
+    c = lookup.create(path)
+    for i, (head, tr, pos, sense, ipa, forms) in enumerate(entries, 1):
+        c.execute("INSERT INTO entry (id, headword, translit, pos, sense, ipa) VALUES (?,?,?,?,?,?)",
+                  (i, head, tr, pos, sense, ipa))
+        c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (head, i, "", ""))
+        for form, note, roman in forms:
+            c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (form, i, note, roman))
+    c.commit()
+    c.close()
+
+
+class Dict(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="wordline-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(lookup._CONNS.__dict__.clear)
+        lookup._CONNS.__dict__.clear()
+        dictionary(lookup.path_for("fa"), FA)
+        # the frequency list's ranks of the words the split join asks (the owner's fa.freq.txt has these)
+        ranks = {"خونه": 86, "خو": 7932, "نه": 15, "من": 10, "تو": 7}
+        p = mock.patch.object(wordgen, "headword_rank", lambda code, w: ranks.get(w, 0))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def constant(self, mod, name, value):
+        old = getattr(mod, name)
+        self.addCleanup(setattr, mod, name, old)
+        setattr(mod, name, value)
+
+    def said(self, text, ezafe=None, choice=None):
+        return wordgen.sentence_reading("fa", text, None, None, ezafe, choice=choice)
+
+    def line(self, text, ezafe=None):
+        return self.said(text, ezafe)["translit"]
+
+    def words(self, text, ezafe=None):
+        """The line's words, each by the word as written (translit_words keeps none: zipped with the text's)."""
+        ws = [w for w in self.said(text, ezafe).get("translit_words") or () if not w.get("p")]
+        written = [x.strip(".,;:!?،؛؟") for x in text.split()]
+        self.assertEqual(len(ws), len(written), ws)
+        return dict(zip(written, ws))
+
+
+class OwnersExamples(Dict):
+    """The owner's three cards, as his screenshots drew them before and as they must read now."""
+
+    def test_posht_e_sar(self):
+        text = "فکر می‌کردیم همه" + ZW + "ی دردسرها را پشت سر گذاشته‌ایم."
+        self.assertEqual(self.line(text), "fekr mi-kardim hame-ye dardesarhā rā pošt-e sar gozāšte-im.")
+
+    def test_nemi_she_tu_xune_pish_e_to_basham(self):
+        raw = "نمی شه تو خو نه پیش تو باشم؟"
+        mended = wordgen.mend_text("fa", raw)
+        self.assertEqual(len(mended), len(raw))                       # offsets kept: one letter for one
+        self.assertEqual(mended, "نمی" + ZW + "شه تو خو" + ZW + "نه پیش تو باشم؟")
+        self.assertEqual(self.line(mended), "nemi-še tu xune piš-e to bāšam?")
+        self.assertEqual(self.line(raw), "nemi-še tu xune piš-e to bāšam?")   # the line mends what it reads
+
+    def test_beyn_e_ma(self):
+        self.assertEqual(self.line("من حس کردم چیزی بین ما هست."), "man hes kardam čizi beyn-e mā hast.")
+
+
+class Prepositions(Dict):
+    """A3: a closed list of prepositions takes the ezafe before a noun or a pronoun, by the word and the next."""
+
+    def test_before_a_noun_or_a_pronoun_not_before_a_verb_or_a_stop(self):
+        self.assertEqual(self.line("پیش ما"), "piš-e mā")
+        self.assertEqual(self.line("بین صدا و کار"), "beyn-e sedā va kār")
+        self.assertEqual(self.line("من پیش رفتم"), "man piš raftam")                 # before a verb: none
+        self.assertEqual(self.line("بین، ما"), "beyn, mā")                           # punctuation: none
+        self.assertEqual(self.line("ما بین"), "mā beyn")                             # at the end: none
+
+    def test_pish_after_a_time_word_is_ago(self):
+        self.assertEqual(self.line("دو سال پیش من"), "do sāl piš man")
+
+    def test_sar_before_a_light_verb(self):
+        self.assertEqual(self.line("سر تکان داد"), "sar tekān dād")               # shook his head: no ezafe
+        self.assertEqual(self.line("سر کار من"), "sar-e kār man")
+
+    def test_a_longer_entry_says_its_own_ezafe(self):
+        # «پشت سر» by the rule, and «پشت سر گذاشتن»'s IPA [poʃ.tʰe sær …] says it too: one ezafe, never two
+        w = self.words("پشت سر گذاشته‌ایم")
+        self.assertEqual(w["پشت"]["t"], "pošt-e")
+        self.assertFalse(w["پشت"].get("guess"))
+
+    def test_sure_ezafe_is_no_guess(self):
+        w = self.words("بین ما")
+        self.assertEqual(w["بین"]["t"], "beyn-e")
+        self.assertFalse(w["بین"].get("guess"))
+
+
+class YeEndings(Dict):
+    """A2: ه‌ی is a written ezafe, ‌ای and یی the indefinite; ا/و + ی and های by the parse, the other kept."""
+
+    def test_heh_zwnj_ye_is_the_ezafe(self):
+        self.assertEqual(self.line("همه" + ZW + "ی کار"), "hame-ye kār")
+        w = self.words("همه" + ZW + "ی کار")
+        self.assertFalse(w["همه" + ZW + "ی"].get("guess"))
+
+    def test_zwnj_ay_and_yi_are_the_indefinite(self):
+        self.assertEqual(self.line("لحظه" + ZW + "ای کار"), "lahze-i kār")
+        self.assertEqual(self.line("صدایی کار"), "sedāyi kār")
+
+    def test_glide_after_a_vowel_is_a_guess_with_the_other_reading(self):
+        w = self.words("صدای مرد")
+        self.assertEqual(w["صدای"]["t"], "sedā-ye")
+        self.assertTrue(w["صدای"].get("guess"))
+        self.assertIn("sedāyi", [a["sound"] for a in w["صدای"].get("alts") or ()])
+        w = self.words("کارهای خوب")
+        self.assertEqual(w["کارهای"]["t"], "kārhā-ye")
+        self.assertTrue(w["کارهای"].get("guess"))
+
+    def test_the_parse_decides_and_the_mark_is_kept(self):
+        text = "صدای مرد"
+        w = self.words(text, {text.index("صدای") + 4})
+        self.assertEqual(w["صدای"]["t"], "sedā-ye")
+        self.assertTrue(w["صدای"].get("guess"))
+
+
+class Said(Dict):
+    """A4: the parse's ezafe said, as a guess; never inside a two-word dictionary entry."""
+
+    def test_the_parse_on_a_noun_is_said_as_a_guess(self):
+        text = "کار خوب"
+        w = self.words(text, {len("کار")})
+        self.assertEqual(w["کار"]["t"], "kār-e")
+        self.assertTrue(w["کار"].get("guess"))
+
+    def test_a_two_word_entry_is_read_as_itself(self):
+        text = "سیب زمینی"
+        self.assertEqual(self.line(text, {len("سیب")}), "sib zamini")
+
+    def test_switched_on(self):
+        self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_SAID)
+
+
+class Colloquial(Dict):
+    """تو "in" before a noun that is not a verb's subject; تو "you" otherwise; توی always "in"."""
+
+    def test_tu_before_a_place(self):
+        self.assertEqual(self.line("من تو اتاق رفتم"), "man tu otāq raftam")
+        self.assertEqual(self.line("توی اتاق"), "tu-ye otāq")
+
+    def test_to_you(self):
+        self.assertEqual(self.line("پیش تو"), "piš-e to")
+        self.assertEqual(self.line("تو کار را دیدی"), "to kār rā didi")         # you saw the work
+        self.assertEqual(self.line("تو رفتم"), "to raftam")
+
+    def test_the_line_chooses_the_preposition(self):
+        w = self.words("من تو اتاق رفتم")
+        self.assertEqual(w["تو"].get("pos"), "prep")
+
+
+class OneFunction(Dict):
+    """A1: the count is the line's own gaps, and a sound of another spelling never reaches the line."""
+
+    def test_count_and_line_agree(self):
+        for text in ("فکر می‌کردیم همه" + ZW + "ی دردسرها را پشت سر گذاشته‌ایم.", "من زززز کار", "صدای مرد"):
+            said = self.said(text)
+            ws = [w for w in said.get("translit_words") or () if not w.get("p")]
+            gaps = [x.strip(".,;:!?،؛؟") for x, w in zip(text.split(), ws) if w.get("gap")]
+            got = [text[a:b] for a, b in wordgen.unread_words("fa", text)]
+            self.assertEqual(got, gaps, text)
+
+    def test_no_sound_of_another_spelling(self):
+        # a spoken-pass hit whose sound is the formal word's (توی → در "dar") is not this word's sound
+        w = {"word": "توی", "kind": "spoken",
+             "hits": [{"headword": "در", "translit": "dar", "of_form": "dar", "spelled": "", "pos": "prep",
+                       "spoken": {"kind": "table", "as": "در", "sound": "dar", "sound_kind": "formal"}}]}
+        self.assertEqual(wordgen.own_sound(w, w["hits"][0], "fa"), "")
+        w["hits"][0]["spoken"]["sound_kind"] = "spoken"
+        w["hits"][0]["spoken"]["sound"] = "tuy"
+        self.assertEqual(wordgen.own_sound(w, w["hits"][0], "fa"), "tuy")
+
+    def test_a_number_reads_as_itself(self):
+        self.assertEqual(self.line("سال ۱۹۸۰ کار"), "sāl 1980 kār")
+
+
+class Mend(Dict):
+    """A5: letters, the verb prefix written apart, a word the source split; one letter for one."""
+
+    def test_letters(self):
+        self.assertEqual(wordgen.mend_text("fa", "كار خوب ي"), "کار خوب ی")
+        self.assertEqual(wordgen.mend_text("en", "كار"), "كار")
+
+    def test_prefix_apart(self):
+        self.assertEqual(wordgen.mend_text("fa", "من نمی شه"), "من نمی" + ZW + "شه")
+        self.assertEqual(wordgen.mend_text("fa", "می ناب"), "می ناب")                  # wine, not a verb
+
+    def test_a_split_word_joined_only_where_sure(self):
+        self.assertEqual(wordgen.mend_text("fa", "تو خو نه"), "تو خو" + ZW + "نه")
+        self.assertEqual(wordgen.mend_text("fa", "من نه"), "من نه")                  # two words of their own
+
+    def test_a_lone_ye_after_heh_is_joined(self):
+        self.assertEqual(wordgen.mend_text("fa", "همه ی کار"), "همه" + ZW + "ی کار")
+
+
+class HandList(Dict):
+    """A6: a closed list of words written together and forms with no sound of their own."""
+
+    def test_written_together_and_no_sound_forms(self):
+        self.assertEqual(self.line("بوده"), "bude")
+        self.assertEqual(self.line("اینکه کار"), "inke kār")
+
+
+class Clitics(Dict):
+    """A5: a clitic after a vowel is read; a name is not cut."""
+
+    def test_after_a_vowel(self):
+        self.assertEqual(self.line("زندگیش"), "zendegiš")
+        self.assertEqual(self.line("گلویم"), "galuyam")
+
+
+if __name__ == "__main__":
+    unittest.main()
