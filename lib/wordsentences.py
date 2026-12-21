@@ -753,6 +753,7 @@ def page(code, gloss, W, which="", q=None):
                     attrs=' data-page="words-sentences"', extra=TAGS)
 
 
-TAGS = ('<link rel="stylesheet" href="/words/lib/wordsentences.css">\n'
+TAGS = ('<link rel="stylesheet" href="/words/lib/wordlist.css">\n'
+        '<link rel="stylesheet" href="/words/lib/wordsentences.css">\n'
         '<script src="/lib/mt.js" defer></script>\n'
         '<script src="/words/lib/wordsentences.js" defer></script>')
