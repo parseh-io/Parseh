@@ -3003,35 +3003,54 @@ def _tu_choice(code, words, i, p, n, closed, demo):
     return tu if verbs else to
 
 
+GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"
+GUESS_EZAFE_GLIDE = "read as the ezafe's glide; it may be the indefinite -i"
+
+
+def mark_guess(word, why, alts=()):
+    """THE GUESS MARK (a0.8.5), for any language's line: a word of `translit_words` whose sound nothing decided
+    carries `"guess": why`, a short reason in English ("the ezafe is the parse's, not written in the sentence"; a
+    name read through the alignment; a word read by its letters), and the sheet's other readings in `alts`
+    ([{"sound", "pos", "meaning"}], those it had kept first). The page draws every guessed word one way, lighter,
+    and says the reason. A word with no guess has no key. Returns `word`."""
+    if why:
+        word["guess"] = str(why)
+        had = list(word.get("alts") or ())
+        word["alts"] = had + [a for a in alts if a.get("sound") not in {x.get("sound") for x in had}]
+        if not word.get("said"):
+            word["how"], word["said"] = "", why
+    return word
+
+
 def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=True):
-    """(the word's sound with the ezafe where it takes one, whether that ezafe is a GUESS, [the other readings]) --
+    """(the word's sound with the ezafe where it takes one, why that ezafe is a GUESS or "", [the other readings]) --
     ezafe_sound's, with a0.8.5's rules (the seven points A2-A4): `sure` (line_facts: a preposition, a longer entry's
     own ezafe) and ه‌ی written are no guess; the parse's (`parsed`) is one; and a word the line leaves a gap that
     ends in a ی after ا or و, or in های (صدای, کارهای), is read as the ezafe's glide where another word follows
     (`before`) -- a guess, its other reading (the indefinite: sedāyi) kept beside it."""
     if languages.get_or_default(code).code != "fa":
-        return sound, False, []
+        return sound, "", []
     w = (word or "").rstrip()
     heh_ye = RULE_TRANSLIT_EZAFE_RULES and RULE_TRANSLIT_EZAFE_WRITTEN and w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ي"))
     sure = RULE_TRANSLIT_EZAFE_RULES and bool(sure)
     if heh_ye or sure:
         got = ezafe_sound(code, w, sound, parsed=True, apart=apart, _force=True)
-        return got, False, []
+        return got, "", []
     got = ezafe_sound(code, w, sound, parsed, apart)
     written = RULE_TRANSLIT_EZAFE_WRITTEN and (w.endswith(_KASRA) or bool(apart) or w.endswith(_HEH_HAMZA)
                                                 or w.endswith("ه" + _HAMZA_ABOVE))
     if written:
-        return got, False, []
+        return got, "", []
     if got != sound and got:
-        return got, True, ([{"sound": sound, "pos": "", "meaning": "without the ezafe"}] if sound else [])
+        return got, GUESS_EZAFE_PARSE, ([{"sound": sound, "pos": "", "meaning": "without the ezafe"}] if sound else [])
     if RULE_TRANSLIT_EZAFE_RULES and not sound and before and (_glide(w) or w.endswith("های")) \
             and not w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ای")):
         got = ezafe_sound(code, w, "", parsed=True, apart=False, _force=True)
         if got:
             base = got[:-3] if got.endswith("-ye") else got
-            return got, True, [{"sound": base + "yi" if not base.endswith("hā") else base + "yi", "pos": "",
+            return got, GUESS_EZAFE_GLIDE, [{"sound": base + "yi" if not base.endswith("hā") else base + "yi", "pos": "",
                                 "meaning": "the indefinite -i"}]
-    return got, False, []
+    return got, "", []
 
 
 def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None):
@@ -3123,11 +3142,10 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         tr, guess, others = ezafe_said(code, core, tr, end in ez, end in apart, end in facts["sure"],
                                        end in facts["next"])
         if guess and RULE_TRANSLIT_EZAFE_RULES:
-            more["guess"] = True
-            alts = list((info or {}).get("alts") or ())
-            more["alts"] = alts + [a for a in others if a["sound"] not in {x.get("sound") for x in alts}]
-            if not (info or {}).get("alts"):
-                more["how"], more["said"] = "", "the ezafe is a guess"
+            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others))
+            if (info or {}).get("alts"):
+                more.pop("how", None)
+                more.pop("said", None)                           # the choice's own words stay (said_as)
         if info and info.get("rule_pos"):
             more["pos"] = info["rule_pos"]
         if tr != before and info and info.get("spoken") and tr.startswith(before):

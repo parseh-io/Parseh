@@ -224,7 +224,18 @@ class Said(Dict):
         text = "کار خوب"
         w = self.words(text, {len("کار")})
         self.assertEqual(w["کار"]["t"], "kār-e")
-        self.assertTrue(w["کار"].get("guess"))
+        # the general guess mark: a reason, the sheet's other reading, and no key on a word nothing guessed
+        self.assertEqual(w["کار"]["guess"], wordgen.GUESS_EZAFE_PARSE)
+        self.assertEqual(w["کار"]["said"], wordgen.GUESS_EZAFE_PARSE)
+        self.assertIn("kār", [a["sound"] for a in w["کار"]["alts"]])
+        self.assertNotIn("guess", w["خوب"])
+
+    def test_the_mark_is_any_language_s(self):
+        word = wordgen.mark_guess({"t": "Tom", "alts": [{"sound": "Tum", "pos": "", "meaning": ""}]},
+                                  "a name read through the alignment", [{"sound": "tom", "pos": "", "meaning": ""}])
+        self.assertEqual(word["guess"], "a name read through the alignment")
+        self.assertEqual([a["sound"] for a in word["alts"]], ["Tum", "tom"])
+        self.assertEqual(wordgen.mark_guess({"t": "x"}, ""), {"t": "x"})
 
     def test_a_two_word_entry_is_read_as_itself(self):
         text = "سیب زمینی"

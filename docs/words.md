@@ -2433,8 +2433,12 @@ As built (lane D):
     (`no_ezafe_before`: پیش از) or a punctuation mark; پیش not after a time word or a number (دو سال پیش: ago);
     سر, زیر not where the word after next is a verb (سر تکان داد). A dictionary entry of two words is read as
     itself; one whose sound carries the ezafe («پشت سر گذاشتن» `[poʃ.tʰe sær …]`) gives its own.
-  - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (`guess`, the
-    popover "the ezafe is a guess", the alternative without it); never inside a two-word entry, between two names
+  - **The guess mark** (`wordgen.mark_guess`, for every language's line): a word of `translit_words` whose sound
+    nothing decided carries `"guess": "<a short reason in English>"`, its other readings in `alts` and, where no
+    choice said otherwise, the reason as its `said`; a word with no guess has no key. Persian's reasons are
+    `GUESS_EZAFE_PARSE` and `GUESS_EZAFE_GLIDE`; the page draws every guessed word one way, lighter.
+  - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (the mark above,
+    "the ezafe is the parse's, not written in the sentence", the alternative without it); never inside a two-word entry, between two names
     (`wordezafe.RULE_NO_EZAFE_IN_A_NAME`), or on a function word (به, از, که, آنکه).
   - **The text mended at the build** (A5, `wordpack.RULE_MEND_TEXT`, `wordgen.mend_text`): letter for letter, so
     every offset stands: ك ي ى ە as ک ی ی ه, ة as ه where the dictionary has it, a space as the ZWNJ in می/نمی + a

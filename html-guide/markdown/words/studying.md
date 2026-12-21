@@ -239,7 +239,8 @@ preposition such as *بین* or *پشت* before a word (*beyn-e mā*, *pošt-e s
 never before a verb. Where the Persian analyzer of
 [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md) found an
 ezafe when the pack was assembled, the line says it as a guess: its sheet says
-*the ezafe is a guess* and gives the reading without it. An ending is said
+*the ezafe is the parse's, not written in the sentence* and gives the reading
+without it. An ending is said
 with its word (*xāne-i*, *ketāb-hā*), and *تو* before a place is *tu*, "in",
 not *to*, "you". Numbers and words in Latin letters are written as they are.
 A word whose sound nothing gives keeps a gap, **…**, at its place: hover or long-press
