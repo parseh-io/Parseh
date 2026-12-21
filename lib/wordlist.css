@@ -163,3 +163,8 @@ html[data-mode=mobile] .wl-forget-all,html[data-app] .wl-forget-all{min-height:4
 /* A NOTICE WITH ITS WAY BACK (a0.8.5, Study again's Undo): the button sits in the notice and stays until it is used */
 .wd-toast.wl-toast-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .wl-toast-btn{flex:none}
+/* Your sentences on the pair's page (a0.8.5, point 6): the door and Add a sentence… wrap as a pair, each on one line */
+.wl-sents .wl-sets-head { flex-wrap: wrap; }
+.wl-sents .wl-sets-head > a { white-space: nowrap; }
+.wl-sents-first { margin: .4em 0 0; }
+.wl-sents-says { margin: .2em 0 0; font-size: .9em; }

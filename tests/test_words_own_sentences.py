@@ -303,24 +303,57 @@ class Drawn(Base):
         self.assertEqual([x["trans"] for x in WS.candidates(*P, "banca|bench")], ["bench"])
         self.assertEqual(WS.candidates(*P, "banca|bank"), [])
 
-    def test_the_draw_puts_his_first_and_still_varies(self):
-        self.save([link("cane", "dog", ["dog"])])
-        sched = {"key": "cane", "head": "cane", "state": {"state": "review", "due": T0.isoformat(), "interval": 3,
-                                                          "ease": 2.5, "reps": 3, "lapses": 0, "step": 0},
-                 "history": []}
+    def review(self, key="cane"):
+        return {"key": key, "head": key, "state": {"state": "review", "due": T0.isoformat(), "interval": 3,
+                                                   "ease": 2.5, "reps": 3, "lapses": 0, "step": 0}, "history": []}
+
+    def drawn(self, n=300, unit="cane", direction="comprehension", **settings):
+        if settings:
+            wordstore.set_settings(*P, settings)
         cfg = dict(wordstore.settings(*P), lang="it", gloss="en")
         c = wordstore._open_pack(*P)
         try:
-            got = collections.Counter()
-            for i in range(300):
-                ex = wordgen.make(c, "cane", sched, cfg, set(), "seed%d" % i, direction="comprehension")
-                got[(ex["sentence"] or "")[:5]] += 1
+            return [wordgen.make(c, unit, self.review(unit.split("|")[0]), cfg, set(), "seed%d" % i,
+                                 direction=direction) for i in range(n)]
         finally:
             c.close()
-        mine = got.get("mine:", 0)
-        self.assertGreater(mine, max(n for k, n in got.items() if k != "mine:"), got)
-        self.assertLess(mine, 300, got)
 
+    def test_the_draw_puts_his_first_and_still_varies(self):
+        # one draw along one list: his sentence is the list's first place, so the likeliest sentence, and the
+        # others still come (PICK_FALL ** place)
+        self.save([link("cane", "dog", ["dog"])])
+        got = collections.Counter(ex["sentence"] for ex in self.drawn())
+        mine = [r for r in got if r.startswith("mine:")]
+        self.assertEqual(len(mine), 1, got)
+        self.assertGreater(got[mine[0]], max(n for r, n in got.items() if r != mine[0]), got)
+        self.assertGreater(len(got), 3, "every kind still comes: %s" % got)
+        self.assertLess(got[mine[0]], 300, got)
+
+    def test_your_sentences_first_off_puts_them_among_the_others(self):
+        self.save([link("cane", "dog", ["dog"])])
+        self.assertTrue(wordstore.settings(*P).get("own_sentences_first", True), "on to begin with")
+        on = collections.Counter(ex["sentence"][:5] for ex in self.drawn())
+        off = collections.Counter(ex["sentence"][:5] for ex in self.drawn(own_sentences_first=False))
+        self.assertGreater(on["mine:"], off["mine:"], (on, off))
+        self.assertGreater(off["mine:"], 0, "off, still drawn: among the others")
+
+    def test_the_card_of_his_sentence_is_his_meaning_and_ties(self):
+        self.save([link("banca", "bench", ["bench"])])
+        exs = [ex for ex in self.drawn(60, "banca|bench") if (ex["sentence"] or "").startswith("mine:")]
+        self.assertTrue(exs)
+        ex = exs[0]
+        self.assertEqual(ex["origin"]["source"], "mine")
+        self.assertIn("your own sentence", ex["origin"]["says"].lower())
+        self.assertTrue(ex["origin"].get("mine"), "the id, for Edit…")
+        self.assertIn("Your own sentence", ex["footnotes"])
+
+    def test_a_meaning_he_typed_is_the_answer(self):
+        self.save([link("cane", "hound", ["dog"], own=True)])
+        exs = [ex for ex in self.drawn(80) if (ex["sentence"] or "").startswith("mine:")]
+        self.assertTrue(exs)
+        for ex in exs:
+            self.assertEqual(ex["form"], 5)
+            self.assertIn("hound", ex["accept"] or [ex.get("answer")], ex)
 
 if __name__ == "__main__":
     unittest.main()

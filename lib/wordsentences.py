@@ -21,7 +21,7 @@ THE DOORS, under /words/api/ (serve.py hands /words/<pair>/sentences..., /words/
 
     GET  own-list         ?code&gloss&q          the list: "needs a look" first, then the newest
     GET  own-get          ?code&gloss&id         one sentence with its links found again
-    GET  own-count        ?code&gloss            {"count", "look"}: the pair's page's line
+    GET  own-count        ?code&gloss            {"count", "look", "first"}: the pair's page's card
     POST own-words        {code, gloss, src, dst} the words of both sides, the pack's marked, a proposal for each
     POST own-align        {code, gloss, src, dst} the sentence model's links, where it is installed (else none)
     POST own-save         {code, gloss, id?, src, dst, words}
@@ -310,7 +310,8 @@ def get(code, gloss, sid):
 
 def count(code, gloss):
     got = sentences(code, gloss)
-    return {"count": got["count"], "look": got["look"]}
+    return {"count": got["count"], "look": got["look"],
+            "first": bool(wordstore.settings(code, gloss).get("own_sentences_first", True))}
 
 
 def delete_plan(code, gloss, sid):
@@ -365,6 +366,8 @@ def candidates(code, gloss, unit, c=None):
     `mine`: {"id", "meaning", "own", "ties"}.  A link that needs a look is never asked; a link counts for exactly
     the unit its meaning is in now."""
     d = wordstore.pair_dir(code, gloss)
+    if not os.path.isdir(_dir(d)):
+        return []                          # (every card asks: a pair with no sentence of his costs one stat)
     with wordstore._lock(d):
         docs = [x for x in (_doc(d, sid) for sid in _ids(d)) if x is not None]
     if not docs:
@@ -396,6 +399,49 @@ def candidates(code, gloss, unit, c=None):
     finally:
         if mine and c is not None:
             c.close()
+
+
+def filed_here(code, gloss, sentence, at):
+    """A tapped word of a sentence of his (the study page's cloud): the link whose word covers `at` in a sentence of
+    his written `sentence` -> wordspage._filed_here's shape {"key", "trans", "at", "len", "form"} plus "shown", the
+    meaning he chose or typed; None where none of his sentences is this one or no word of it is linked there."""
+    d = wordstore.pair_dir(code, gloss)
+    if not os.path.isdir(os.path.join(d, SENT_DIR)):
+        return None
+    with wordstore._lock(d):
+        docs = [x for x in (_doc(d, sid) for sid in _ids(d)) if x is not None and x.get("src") == sentence]
+    for doc in docs:
+        for link in doc.get("words") or []:
+            if not isinstance(link, dict):
+                continue
+            spans = [(link["at"], link["len"])] + [tuple(p) for p in link.get("pieces") or []]
+            if any(a <= at < a + max(1, n) for a, n in spans):
+                return {"key": link.get("key") or "", "trans": link.get("trans") or "", "at": link["at"],
+                        "len": link["len"], "form": link.get("form") or "", "shown": link.get("meaning") or ""}
+    return None
+
+
+def filed_by_ref(code, gloss, ref, text):
+    """filed_here by a sentence's ref (`mine:<id>:<n>`, the card's or an earlier sentence's) and the tapped word as
+    written: the link whose word or one of whose pieces is `text`, the card's own link first; None where none is."""
+    m = re.fullmatch(r"%s([0-9a-f]{8}):(\d+)" % re.escape(REF), ref or "")
+    if not m:
+        return None
+    d = wordstore.pair_dir(code, gloss)
+    with wordstore._lock(d):
+        doc = _doc(d, m.group(1))
+    if doc is None:
+        return None
+    words = [x for x in doc.get("words") or [] if isinstance(x, dict)]
+    n = int(m.group(2))
+    order = ([words[n]] if n < len(words) else []) + words
+    t = (text or "").strip().casefold()
+    for link in order:
+        spans = [(link["at"], link["len"])] + [tuple(p) for p in link.get("pieces") or []]
+        if any(doc["src"][a:a + b].casefold() == t for a, b in spans) or (link.get("form") or "").casefold() == t:
+            return {"key": link.get("key") or "", "trans": link.get("trans") or "", "at": link["at"],
+                    "len": link["len"], "form": link.get("form") or "", "shown": link.get("meaning") or ""}
+    return None
 
 
 # ---------------------------------------------------------------- the words of a sentence, for the page

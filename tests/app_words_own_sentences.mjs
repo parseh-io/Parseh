@@ -118,6 +118,34 @@ for (const form of ['phone', 'tablet']) {
       await until(async () => !/\/sentences\/[0-9a-f]{8}$/.test(page.url()), 5000, 'leaving');
       check(true, `${form}: and leaves when the answer is yes`);
       page.answer = 'dismiss';
+      /* ---------------- 4: the pair's page and the study page (the hooks) ---------------- */
+      await dev.open('/words/it-en/');
+      await page.waitForSelector('[data-wl-sents-card]');
+      eq((await page.textContent('[data-wl-sents-open]')).trim(), 'Your sentences (1)', `${form}: the pair's page, Your sentences (1)`);
+      check(await page.isChecked('[data-wl-sents-first]'), `${form}: Your sentences first, on`);
+      eq(await small(page, '[data-wl-sents-card]'), [], `${form}: the card's controls a finger's height`);
+      eq(await widest(page), [], `${form}: the pair's page fits`);
+      if (SHOTS) { await page.locator('[data-wl-sents-card]').scrollIntoViewIfNeeded();
+        await page.locator('[data-wl-sents-card]').screenshot({path: `${SHOTS}/app-${form}-${look}-pair-card.png`}); }
+      await dev.open('/words/it-en/study');
+      // mangia, typed by him with his sentence, waits first in the session; its one sentence is his
+      const r = await until(() => page.evaluate(() => window.ParsehWords && ParsehWords.study && ParsehWords.study.current()), 15000, 'a card');
+      eq([r.unit, String(r.sentence).slice(0, 5)], ['mangia', 'mine:'], `${form}: mangia's card, in his sentence`);
+      eq(await widest(page), [], `${form}: the study page fits`);
+      await page.locator('#btn-origin').tap();
+      await page.waitForSelector('.wd-sheet [data-wd-mine-edit]');
+      check((await page.textContent('.wd-sheet')).includes('Your own sentence'), `${form}: ⓘ says "Your own sentence", with Edit…`);
+      if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${look}-study-origin.png`});
+      await dev.back();
+      await page.waitForSelector('.wd-sheet [data-wd-mine-edit]', {state: 'detached', timeout: 5000});
+      await page.locator('[data-wd-add]:visible').first().tap();
+      await page.waitForSelector('[data-wd-add-sentence]');
+      eq(await page.getAttribute('[data-wd-add-sentence]', 'href'), '/words/it-en/sentences/new?from=study', `${form}: + Add's sheet: add a sentence of your own…`);
+      eq(await widest(page), [], `${form}: the sheet fits`);
+      if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${look}-study-add.png`});
+      await dev.back();
+      await page.waitForSelector('[data-wd-add-sentence]', {state: 'detached', timeout: 5000});
+      check(true, `${form}: Android's back closes it`);
       // the next round starts clean
       const list = await page.evaluate(() => fetch('/words/api/own-list?code=it&gloss=en').then(r => r.json()));
       for (const r of list.sentences) {

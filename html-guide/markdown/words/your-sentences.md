@@ -64,6 +64,21 @@ with **needs a look**, and on its page the word is drawn with a dashed
 border and a **!**, saying what changed. Until you save it again, the
 sentence does not count for that word; it still counts for its others.
 
+## When they come {#when}
+
+A word you wrote a sentence for is asked in it more often than in any
+other sentence it has: yours come first, then the sentences of your own
+books and videos, then the rest — still at random, so the others come
+too. **Your sentences first**, under Your sentences on the pair's page,
+turns that off: yours then come among the sentences people translated.
+
+On a card from your sentence, the meaning asked is the one you chose or
+typed, the words you tied are the ones lit in the translation, and a tap
+on the word says that meaning as **Here**. ⓘ says *Your own sentence*,
+with **Edit…**, which opens it on its page and comes back to your study.
+On the study page, **+ Add a word** ends with *Or add a sentence of your
+own…*.
+
 ## Editing and deleting {#editing}
 
 - **Edit…** beside a sentence opens it on the same page.

@@ -77,7 +77,7 @@ PIVOT = 4                     # the source rank of a pivoted pair
 SOLO = 5                      # of a sentence with no translation (wordpack.SOURCE_SOLO)
 ALONE = 6                     # the word alone: no sentence; "lowest source" 6 allows everything
 
-SOURCES = {1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "solo", 6: "dictionary"}
+SOURCES = {0: "mine", 1: "tatoeba", 2: "wiktionary", 3: "chunk", 4: "pivot", 5: "solo", 6: "dictionary"}
 # THE COLLECTIONS A SENTENCE WITH NO TRANSLATION COMES FROM, by the key its origin names
 # (corpus.SOLO_GROUPS); one an origin names itself ("name") is called so
 COLLECTIONS = {"tatoeba": "Tatoeba", "commonvoice": "Mozilla Common Voice", "covost": "CoVoST 2",
@@ -761,6 +761,9 @@ def pieces_of(pack, s):
     if s is None:
         return []
     one = [(int(s["at"] or 0), int(s["len"] or 0))]
+    if isinstance(s.get("mine"), dict) and s["mine"].get("pieces"):
+        # a sentence of his (lib/wordsentences.py): the pieces he saw lit, a prefix written apart with its verb
+        return sorted((int(a), int(n)) for a, n in s["mine"]["pieces"])
     if pack is None or not s.get("id"):
         return one
     try:
@@ -1359,8 +1362,12 @@ def _known_share(s, known):
 # minimum of that order by source first, the draw only breaking a tie
 RULE_PICK_DRAWN = True
 PICK_FALL = 0.6
-# the place of a source in the list: his own books and videos first
-SOURCE_PLACE = {3: 0, 1: 1, 2: 2, 4: 3, 5: 4}
+# the place of a source in the list: his own sentences (source 0, lib/wordsentences.py; a0.8.5 point 6), then his own
+# books and videos.  "Your sentences first" off (the pair's `own_sentences_first`), his sentences come right after
+# the collections a person translated, before Wiktionary's examples (MINE_AMONG): among the others, still drawn
+SOURCE_PLACE = {0: -1, 3: 0, 1: 1, 2: 2, 4: 3, 5: 4}
+MINE = 0
+MINE_AMONG = 1.5
 
 
 def source_allowed(source, lowest):
@@ -1399,19 +1406,24 @@ def sentence_order(cands, history, known):
     def key(s):
         ref = s["ref"]
         age = (RECENT - ago[ref]) if ref in ago else 0
-        return (1 if age else 0, age, SOURCE_PLACE.get(s["source"], s["source"]), _group(s), 1 if ref in shown else 0,
+        place = s["place"] if "place" in s else SOURCE_PLACE.get(s["source"], s["source"])
+        return (1 if age else 0, age, place, _group(s), 1 if ref in shown else 0,
                 -round(_known_share(s, known), 2), 0 if s["words"] >= 6 else 1, ref or "")
     return sorted(cands, key=key)
 
 
-def _pick_sentence(cands, history, known, rng):
+def _pick_sentence(cands, history, known, rng, keep=None):
     """The sentence to show, drawn from the word's candidates along one list (RULE_PICK_DRAWN, sentence_order): the
     sentence at place i with weight PICK_FALL ** i, never the last answer's where the word has another, from the
     exercise's own seeded `rng`, so the same state gives the same sentence on every device.  A word with one
     sentence has it.
 
     Off (a0.8.4): from the most trusted source the unit has (the specification, "Sources and trust"), one not shown
-    lately where it can, then one never shown, then the one whose other words the learner knows best."""
+    lately where it can, then one never shown, then the one whose other words the learner knows best.
+
+    `keep` ("Another sentence", the coordinator's decision of 2026-12-21): the meaning of the sentence in front; the
+    draw keeps to the sentences that carry it (each row's `here`, set by make from _meaning_here) where the unit has
+    one, and only then draws any meaning.  A preference inside this one draw, not a second one."""
     if not cands:
         return None
     if not RULE_PICK_DRAWN:
@@ -1425,6 +1437,9 @@ def _pick_sentence(cands, history, known, rng):
                     0 if s["words"] >= 6 else 1, rng.random())
         return min(cands, key=score)
     order = sentence_order(cands, history, known)
+    if keep:
+        same = [s for s in order if (s.get("here") or "").casefold() == keep.casefold()]
+        order = same or order
     if len(order) == 1:
         return order[0]
     # NEVER TWICE RUNNING (the brief's "Done means"): the sentence of the last answer is left out of the draw where
@@ -1778,6 +1793,8 @@ def _meaning_here(s, trans, added, fallback=None, strict=False):
         return None
     if (s.get("ref") or "").startswith("own:") and added and added.get("meaning"):
         return added["meaning"]
+    if isinstance(s.get("mine"), dict) and s["mine"].get("meaning"):
+        return s["mine"]["meaning"]            # a sentence of his: the meaning he chose or typed for this word
     if s.get("source") == SOLO and not s.get("trans"):
         # no translation tells which meaning: one only where the word has one
         return fallback if _one_sense(s) else None
@@ -1860,6 +1877,8 @@ def origin_of(s, added=None, own=False):
         elif o.get("kind") == "book" and str(o.get("place") or "").isdigit():
             o["place"] = "chunk %s" % o["place"]
         src = SOURCES.get(s.get("source"), "dictionary")
+        if src == "mine" and isinstance(s.get("mine"), dict):
+            o["mine"] = s["mine"].get("id") or ""
         if (s.get("ref") or "").startswith("own:"):
             src = "added"
         o["source"] = src
@@ -1884,6 +1903,8 @@ def origin_of(s, added=None, own=False):
                     "dictionary's." % o.get("name", ""),
             "dictionary": "The word alone, with its meaning from the dictionary.",
             "added": "A sentence you typed yourself.",
+            "mine": "Your own sentence, with your translation and the meaning you %s."
+                    % ("typed" if (s.get("mine") or {}).get("own") else "chose"),
         }[src]
         # A PAIR FROM OUTSIDE TATOEBA (lib/outside/): named, credited and licensed as its collection asks
         outside = src in ("tatoeba", "pivot") and o.get("collection") not in (None, "", "tatoeba")
@@ -2964,7 +2985,8 @@ def shelf_off_prefixes(cfg):
     return tuple("chunk:%s:" % t.partition(":")[2] for t in (cfg.get("shelf_off") or ()) if ":" in t)
 
 
-def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sentence=False, prefer_form=None):
+def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sentence=False, prefer_form=None,
+         keep_meaning_of=None):
     """One exercise for `unit`.
 
     pack       an open practice pack (sqlite3 connection, lib/wordpack.py)
@@ -2981,6 +3003,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
     avoid      sentence references never to use (the blocked list; for "Another sentence", those shown on the card)
     need_sentence  "Another sentence" (a0.8.5, point 7): None rather than the word alone or a match
     prefer_form    the kind of the card asked again on another sentence: kept where that sentence allows it
+    keep_meaning_of  "Another sentence": the sentence in front (its ref); the draw keeps to its meaning where the
+               unit has another sentence of it (_pick_sentence's `keep`)
 
     Returns the dict docs/words.md "Generating" names, plus "footnotes", "unit",
     "judge_lang" (the language `accept` is in) and "word" (headword, level, rank).
@@ -3063,8 +3087,24 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
             if not s["trans"] and st == "new" and not _one_sense(s):
                 continue           # unsorted: may review a word, never introduce one
             cands.append(s)
+    # HIS OWN SENTENCES (a0.8.5, point 6; lib/wordsentences.py): kept apart from the pack, the unit's sentences of his
+    # join the list as source 0, first in it ("Your sentences first", on to begin with) or among the others
+    every_mine = []
+    if code and pack is not None:
+        import wordsentences
+        try:
+            every_mine = wordsentences.candidates(code, gloss, u["key"], pack)
+        except Exception:                                      # noqa: BLE001 -- a broken file never stops a card
+            every_mine = []
+        first = cfg.get("own_sentences_first", True)
+        for m in every_mine:
+            if not first:
+                m["place"] = MINE_AMONG
+            if m["ref"] not in avoid:
+                cands.append(m)
+    if pack is not None:
         if want_trans and not u["trans"]:
-            chosen = [s for s in cands if s["trans"] == want_trans]
+            chosen = [s for s in cands if s["trans"] == want_trans or s["source"] == MINE]
             cands = chosen or cands
     shelf = cfg.get("shelf") if isinstance(cfg.get("shelf"), dict) else None
     if shelf and shelf.get("name"):
@@ -3094,7 +3134,19 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
                       "hit": "", "level": word["level"], "words": len(own.split()), "whole": 0,
                       "ref": "own:" + hashlib.sha1(own.encode("utf-8")).hexdigest()[:12],
                       "origin": "{}", "others": "[]"}]
-    s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng)
+    keep = None
+    if keep_meaning_of and cands:
+        # THE MEANING OF THE SENTENCE IN FRONT ("Another sentence"): what that sentence carries, as the meaning
+        # choice would say it; each candidate is marked with its own, read the same way
+        fb0 = meanings[0] if meanings else None
+        front = next((m for m in every_mine if m["ref"] == keep_meaning_of), None)
+        if front is None and pack is not None:
+            front = next((x for x in _sentences(pack, word["key"]) if x["ref"] == keep_meaning_of), None)
+        keep = _meaning_here(front, trans, added, fb0, strict) if front is not None else None
+        if keep:
+            for x in cands:
+                x["here"] = _meaning_here(x, trans, added, fb0, strict) or ""
+    s = _pick_sentence(cands, sched.get("history"), set(known or ()), rng, keep)
     if need_sentence and s is None:
         return None
     here = cfg.get("pictured")
@@ -3149,7 +3201,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
             # the word is asked the other way.
             sorted_ = [x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None]
             if sorted_:
-                s = _pick_sentence(sorted_, sched.get("history"), set(known or ()), rng)
+                s = _pick_sentence(sorted_, sched.get("history"), set(known or ()), rng, keep)
             else:
                 form = 1
     elif st == "new" or form1:
@@ -3195,7 +3247,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
         form, direction, variant8 = TYPE_FORMS[pick]
         if form == 5 and _meaning_here(s, trans, added, fb, strict) is None:
             s = _pick_sentence([x for x in cands if _meaning_here(x, trans, added, fb, strict) is not None],
-                               sched.get("history"), set(known or ()), rng)
+                               sched.get("history"), set(known or ()), rng, keep)
         if form in (6, 7, 8) and s is not None:
             if (shelf and shelf.get("only")) or need_sentence:
                 return None            # only the book's sentences were asked for (or another sentence): never the word alone instead
@@ -3568,7 +3620,7 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
             ex.setdefault("after", {})["words"] = [{"text": t, "key": k} for t, k in
                                                    zip(said, [word["key"]] + [k for _v, k in others])]
         picture_used = pic
-    if own and s is not None and ex["origin"].get("source") != "added" \
+    if own and s is not None and ex["origin"].get("source") not in ("added", "mine") \
             and _clean(added["meaning"]) in ex["markdown"]:
         # a door's sentence, and the meaning the learner typed shown with it (a meaning choice,
         # say): the sentence is the door's, the meaning theirs, and the sheet says which is which

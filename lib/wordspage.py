@@ -1528,7 +1528,7 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
     return "".join(parts)
 
 
-def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at=None, read=False):
+def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at=None, read=False, mine=""):
     """A WORD OF THE EXERCISE'S SENTENCE, TAPPED (a0.8.1, workstream 5): what the reading help shows of it -- the
     headword, its part of speech, its meanings in the gloss language -- from what THIS install holds: the pair's
     practice pack first (its meanings are the gloss language's, as the door teaches them), then the dictionary
@@ -1612,6 +1612,10 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
     try:
         if c is not None and key:
             pack_entry(c, key, entries)
+            if entries and mine:
+                # the card's own word in a sentence of his: the meaning he gave it there, as Here
+                _say_here(c, code, text, sentence, at,
+                          __import__("wordsentences").filed_by_ref(code, gloss, mine, text), entries)
             if entries:
                 return {"state": "ok", "word": text, "entries": entries, "alone": [], "also": [],
                         "dictionary": bool(lookup_available(code))}
@@ -1661,6 +1665,13 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
         # row whose form covers the tapped word.  A piece written apart («می دانم», «گربه ای») is filed whole under its
         # word: a tap on either piece opens that word first, both pieces lit, the word alone under it
         here = _filed_here(c, sentence, at) if (c is not None and sentence and at is not None) else None
+        if here is None and sentence and at is not None:
+            # A SENTENCE OF HIS (a0.8.5, point 6): the word he tied there, with the meaning he chose or typed
+            here = __import__("wordsentences").filed_here(code, gloss, sentence, at)
+        if here is None and mine:
+            # tapped with its sentence's ref (the card's own word, or a word of an earlier sentence): his link by the
+            # word as written
+            here = __import__("wordsentences").filed_by_ref(code, gloss, mine, text)
         if here and not entries and here["key"] not in keys and _apart(here) \
                 and wordstore._pack_key(c, text, code) != here["key"]:
             if asks_closed(here["key"], ()):
@@ -1703,6 +1714,8 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
         if c is not None and sentence and at is not None:
             _say_here(c, code, text, sentence, at, here, entries + alone)
             no_own = _no_translation(c, code, text)
+        elif c is not None and here and here.get("shown"):
+            _say_here(c, code, text, sentence, at, here, entries + alone)       # his sentence, tapped by its ref
     finally:
         if c is not None:
             c.close()
@@ -1748,6 +1761,14 @@ def _say_here(c, code, text, sentence, at, here, entries):
             if e.get("from") == "pack" and e.get("key") == here["key"] and not e.get("pieces"):
                 e["pieces"] = [[here["at"], here["len"]]]
                 e["one_form"] = here["form"]
+    if here and here.get("shown"):
+        # his own sentence: the meaning he gave this word there, said as the pack's filing is
+        for e in entries:
+            if e.get("from") == "pack" and e.get("key") == here["key"]:
+                e["here"] = here["shown"]
+                e["meanings"] = [here["shown"]] + [m for m in e["meanings"] if m != here["shown"]]
+                break
+        return
     if here and here["trans"]:
         for e in entries:
             if e.get("from") != "pack" or e.get("key") != here["key"]:
@@ -2681,7 +2702,8 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
         closed = str(body.get("closed") or "")
         got = look_word(code, gloss, str(body.get("text") or ""), closed,
                         str(body.get("key") or ""), compound=str(body.get("compound") or ""),
-                        sentence=str(body.get("sentence") or ""), at=body.get("at"), read=bool(body.get("read")))
+                        sentence=str(body.get("sentence") or ""), at=body.get("at"), read=bool(body.get("read")),
+                        mine=str(body.get("mine") or "")[:80])
         # THE TAPPED WORD'S DICTIONARY ENTRIES, AFTER THE ANSWER (a0.8.5, the meanings brief H): under the short entry,
         # for the pack's word the cloud opens first; before the answer (`closed` names the asked word) it opens as
         # before.  `card` {key, trans}: the card's word and meaning, so its line is "this card's meaning"
