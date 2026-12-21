@@ -213,7 +213,7 @@ class Arabic(Tmp):
         self.assertEqual((w["how"], [a["sound"] for a in w["alts"]]), (wordsound.HOW_SENTENCE, ["kataba"]))
         # and with nothing before it, the first entry, marked a guess (a verb among its readings)
         w = word(wordgen.sentence_reading("ar", "كتب"), "kataba")
-        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]], w.get("guess")),
+        self.assertEqual((w["how"], [a["sound"] for a in w["alts"]], bool(w.get("guess"))),
                          (wordsound.HOW_FIRST, ["kutub"], True))
 
     def test_farahidi_s_contextual_choice_even_where_the_candidates_differ(self):

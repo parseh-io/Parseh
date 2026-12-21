@@ -1366,12 +1366,13 @@ def _family(a, b):
 class Meaning:
     """A meaning as the grouping sees it: its translation, its entry and line (None for the sentences'), the keys its
     line names (brackets included), the line's text and the meaning as a word of the gloss language."""
-    __slots__ = ("trans", "entry", "line", "keys", "text", "word", "name")
+    __slots__ = ("trans", "entry", "line", "keys", "text", "word", "name", "pos")
 
-    def __init__(self, trans, entry=None, line=None, keys=(), text="", word="", name=False):
+    def __init__(self, trans, entry=None, line=None, keys=(), text="", word="", name=False, pos=""):
         self.trans, self.entry, self.line, self.keys, self.text = trans, entry, line, frozenset(keys), text
         self.word = word or trans
         self.name = name                # a name (RULE_NAME_APART): never joined
+        self.pos = pos or ""            # the part of speech of its entry ('' for a meaning only the sentences name)
 
 
 def line_keys(text, gx):
@@ -1417,6 +1418,19 @@ def near(a, b, synonyms=None, gloss_lines=None, score=None):
     return False, "far"
 
 
+# a0.8.5, the seven points 4: a unit never holds meanings of two parts of speech
+RULE_UNIT_ONE_POS = True
+# the dictionary's labels that are one part of speech to a learner (a proper noun's page is a name's, never joined)
+_POS_KINDS = {"proper noun": "noun", "propn": "noun", "n": "noun", "v": "verb", "adjective": "adj", "adverb": "adv",
+              "preposition": "prep", "postposition": "prep", "postp": "prep", "pronoun": "pron", "determiner": "det",
+              "article": "det", "numeral": "num", "conjunction": "conj", "particle": "particle"}
+
+
+def _pos_kind(pos):
+    p = (pos or "").strip().lower()
+    return _POS_KINDS.get(p, p)
+
+
 def units(meanings, synonyms=None, gloss_lines=None, score=None, why=None):
     """The units of a word's meanings (E): {trans: the leading trans of its unit}, in `meanings`' order (its first
     leads).  `why` {(a, b): reason} is filled for the pairs compared."""
@@ -1428,16 +1442,26 @@ def units(meanings, synonyms=None, gloss_lines=None, score=None, why=None):
         return t
 
     names = {m.trans for m in meanings if m.name and RULE_NAME_APART}
+    # a0.8.5, the seven points 4 (the owner: "the cases where it acts as a noun should be studied with a different
+    # progression than the cases where it acts as a verb"): the parts of speech each unit holds, and no join of two
+    # units of different ones (RULE_UNIT_ONE_POS): shop the noun and shop the verb, which the "family" rule joined
+    kinds = {m.trans: ({_pos_kind(m.pos)} if m.pos and RULE_UNIT_ONE_POS else set()) for m in meanings}
 
     def join(x, y):
         if x in names or y in names:
-            return                      # a name is its own unit (B)
+            return False                # a name is its own unit (B)
         rx, ry = root(x), root(y)
         if rx == ry:
-            return
+            return True
+        if kinds[rx] and kinds[ry] and kinds[rx] != kinds[ry]:
+            if why is not None:
+                why[(x, y, "pos")] = "parts of speech"
+            return False                # a noun's meaning and a verb's: two units
         order = [m.trans for m in meanings]
         a, b = sorted((rx, ry), key=order.index)
         lead[b] = a
+        kinds[a] = kinds[a] | kinds[b]
+        return True
     named = [m for m in meanings if m.entry is not None]
     corpus = [m for m in meanings if m.entry is None]
     for i, a in enumerate(named):
@@ -1453,7 +1477,6 @@ def units(meanings, synonyms=None, gloss_lines=None, score=None, why=None):
             ok, how = near(c, b, synonyms, gloss_lines, score)
             if why is not None:
                 why[(c.trans, b.trans)] = how
-            if ok:
-                join(c.trans, b.trans)
+            if ok and join(c.trans, b.trans):
                 break
     return {m.trans: root(m.trans) for m in meanings}

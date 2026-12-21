@@ -116,6 +116,11 @@ class Pieces(Built):
     """B: the pieces as the page finds them."""
 
     def test_a_piece_written_as_two_words_is_sent_whole(self):
+        # a pack of rules 5 (or RULE_MEND_TEXT off) keeps the text as written: this pins that path; a0.8.5's mend
+        # joins the piece with a ZWNJ at the build (tests/test_words_line_ezafe.py MendAtBuild)
+        self.addCleanup(setattr, wordpack, "RULE_MEND_TEXT", wordpack.RULE_MEND_TEXT)
+        wordpack.RULE_MEND_TEXT = False
+        self.c = self.build("fa", "en")
         row = self.sent(F.SPACED)
         cs = wordpieces.compounds(self.c, row, wordgen.pieces_of(self.c, row))
         by = {x["key"]: [p["word"] for p in x["pieces"]] for x in cs}

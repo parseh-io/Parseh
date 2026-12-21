@@ -37,6 +37,9 @@ def make_pack(corpus_path, dict_path):
                                    (91, "دفتر", "noun", "notebook", [])])
     # the fixture is small: a reading is trusted on two sentences, half of them agreeing
     wordpack.ROLE_MIN, wordpack.ROLE_TRUST = 2, 0.5
+    # c) drives a piece written apart: a pack of rules 5 keeps the text as written (a0.8.5's mend joins it at
+    # the build, wordpack.RULE_MEND_TEXT; tests/test_words_line_ezafe.py MendAtBuild)
+    wordpack.RULE_MEND_TEXT = False
     analyzer.reset([FakeAnalyzer(("fa",), {"در": lambda prev: ("در", "NOUN" if prev == "" else "ADP"),
                                            "را": lambda _p: ("را", "PART")})])
     wordpack.build("fa", "en", say=lambda *_a: None)

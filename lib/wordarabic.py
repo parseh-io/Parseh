@@ -472,6 +472,10 @@ def verb_cue(code, cands, ctx, word, top=False):
 
 # ---------------------------------------------------------------- the word's choice (wordgen.word_choice)
 
+# the guess mark's reasons (wordgen.mark_guess)
+GUESS_FORM = "nothing in the sentence says which person or form of the verb"
+GUESS_NAME = "a name, read from its letters"
+
 RULE_AR_ANALYZER_SNAP = True    # Farahidi chooses among the dictionary's sounds; its own vowels only for a gap
 
 
@@ -783,8 +787,7 @@ def gap_sound(code, word, english=None):
             return _GAPS[k][0], dict(_GAPS[k][1])
     g = name_guess(code, word, english)
     if g:
-        return g, {"how": HOW_NAME, "said": "a name, read from its letters: a guess", "alts": [], "pos": "name",
-                   "guess": True}
+        return g, {"how": HOW_NAME, "said": GUESS_NAME, "alts": [], "pos": "name", "guess": GUESS_NAME}
     return "", None
 
 

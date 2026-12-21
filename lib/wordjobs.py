@@ -186,6 +186,15 @@ def _unread(c, code):
         return None
     of = c.execute("SELECT COUNT(DISTINCT src) FROM sent").fetchone()[0]
     out = {"lines": lines, "of": of, "by_analyzer": read, "analyzer": ""}
+    # a0.8.5 (the seven points, A7): the share of words as well, from the same function as the line (meta
+    # `line_words`, a pack of rules 6); a pack built before says the sentences only
+    try:
+        row = c.execute("SELECT value FROM meta WHERE key = 'line_words'").fetchone()
+        lw = json.loads(row[0]) if row else None
+    except (sqlite3.Error, ValueError, TypeError):
+        lw = None
+    if lw and lw.get("words"):
+        out["words"], out["word_gaps"] = int(lw["words"]), int(lw.get("gaps") or 0)
     if wordsound.reads_by_analyzer(code) and not read and lines:
         try:
             import analyzer

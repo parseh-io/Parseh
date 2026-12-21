@@ -2072,6 +2072,18 @@ row is a unit of its own, as before, and an older Parseh reading a new pack sees
 stay with the whole word). The three-failures rule (`"split": "evidence"`) stays. Keys keep the contract: the
 headword, a bar and a folded translation, a unit of several named by its leading one.
 
+**A unit never holds two parts of speech (a0.8.5, rules 6; the seven-points brief B; `wordsense.RULE_UNIT_ONE_POS`).**
+The meanings of a word's noun and its verb, or its noun and its adjective, are two units even when their glosses
+are one family (pesce and pescare, rent's affitto and noleggiare, مشکل problem and difficult, yabancı stranger and
+foreign): `units` never joins two roots whose parts of speech differ (`_POS_KINDS`: the dictionary's labels folded,
+"Verb" and "verb" one kind; a meaning with none joins either). The part of speech is the dictionary entry's, or
+for a bridged pair English's table's (`wordpack.meaning_pos`). A sentence goes to the unit of its part of
+speech. Measured (`TODOs/a0.8.5-seven-line/tools/pos_units.py`): units holding two parts of speech that both have
+sentences, before and after -- tr-en 26 → 0, en-it 74 → 0, the owner's fa-en 28 → 0; what remains mixed has
+sentences under one part of speech only. A word already studied: the store splits it as any split (each part
+inherits the word's state, above); the owner's rule that the part keeping the first meaning keeps the schedule and
+the other starts new is the store's to make (lib/wordstore.py, the hand-over).
+
 **What happens to a word already studied** when a rebuild changes its units (driven on a copy of the owner's
 store, the hand-over): a split the new pack no longer supports is merged back into the whole word, which takes
 the state with the newest answer, as before; a split part whose translation is now a member of another unit
@@ -2437,6 +2449,48 @@ As built (lane D):
     -- Persian 9.1 % > 7.3 %, Arabic 11.3 % > 6.1 %, Hindi 8.3 % > 5.6 % (the rest mostly names: Tom alone 227),
     Japanese and Chinese none either time; a low-effort reader per language read 100 alternatives and 100 spoken
     forms (the counts in the hand-over, TODOs/IMPLEMENTED-a0.8.5-words-transliteration.md).
+- **The Persian line, read further** (a0.8.5, rules 6; TODOs/PROMPT-a0.8.5-seven-line-ezafe-pos.md A; the owner's
+  three lines: «… پشت سر گذاشته‌ایم» *pošt-e sar*, «نمی شه تو خو نه پیش تو باشم؟» *nemi-še tu xune piš-e to bāšam*,
+  «… بین ما هست» *beyn-e mā*, tests in tests/test_words_line_ezafe.py). Each rule is a switch in `lib/wordgen.py`, on.
+  - **One function for the count and the line** (A1): `line_gaps` is the line's own gaps (`_sentence_reading`'s
+    spots), so `unread_words`, the pack's `reading` table, the pair page's count and the card agree; the builder
+    counts a word the analyzer read as read (meta `line_words`). A spoken form gives no sound of another spelling
+    (`RULE_TRANSLIT_OWN_FORM`: خو نه was `xu na`).
+  - **The ی endings** (A2): ‌ای and یی are the indefinite, said -i (مزه‌ای `maze-i`, never with the ezafe; a sound
+    ending -i takes none); ه‌ی (or ه ی) is the ezafe, sure. A ی after ا or و is the glide where the parse says so,
+    the other reading in the alternatives; a word whose ی is its own (حاوی) keeps its sound (`hāvi-ye`); a line that
+    already says the glide (روی `ruy`) is read `ru-ye`. Clitics after a vowel (`affix_sounds`: -m, -t, -š after ی;
+    -yam, -yaš after ا and و), the tanwin (`-an`).
+  - **Prepositions** (A3, `RULE_TRANSLIT_EZAFE_RULES`; the list in `lib/lang/fa.lookup.json` `line`): a closed list
+    (`ezafe_before`: بین, پشت, پیش, روی, زیر, کنار, برای, مثل, آقای …) and a word the dictionary gives as a preposition
+    whose romanisation ends -i/-e take the ezafe before a word, sure: never before a verb, a function word
+    (`no_ezafe_before`: پیش از) or a punctuation mark; پیش not after a time word or a number (دو سال پیش: ago);
+    سر, زیر not where the word after next is a verb (سر تکان داد). A dictionary entry of two words is read as
+    itself; one whose sound carries the ezafe («پشت سر گذاشتن» `[poʃ.tʰe sær …]`) gives its own.
+  - **The guess mark** (`wordgen.mark_guess`, for every language's line): a word of `translit_words` whose sound
+    nothing decided carries `"guess": "<a short reason in English>"`, its other readings in `alts` and, where no
+    choice said otherwise, the reason as its `said`; a word with no guess has no key. Persian's reasons are
+    `GUESS_EZAFE_PARSE` and `GUESS_EZAFE_GLIDE`; the page draws every guessed word one way, lighter.
+  - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (the mark above,
+    "the ezafe is the parse's, not written in the sentence", the alternative without it); never inside a two-word entry, between two names
+    (`wordezafe.RULE_NO_EZAFE_IN_A_NAME`), or on a function word (به, از, که, آنکه).
+  - **The text mended at the build** (A5, `wordpack.RULE_MEND_TEXT`, `wordgen.mend_text`): letter for letter, so
+    every offset stands: ك ي ى ە as ک ی ی ه, ة as ه where the dictionary has it, a space as the ZWNJ in می/نمی + a
+    verb, a lone ی after ه/ا/و, an ending the spoken pass reads with its word (کتاب ها, قهوه ای; ای only after ه), a
+    word the dictionary writes with the ZWNJ (هیچ‌وقت), and a word the source split (خو نه, as long as the whole is
+    among the 5,000 commonest and the piece is no word of its own). Never onto a lone mark, a tatweel, و or یا, nor a
+    word under a kasra. The pack keeps the text as written in `origin.as_written`; a card whose word was a piece of a
+    split word is dropped. Harakat and the tanwin are read off at the line, a final kasra kept (the ezafe's sign).
+  - **The hand list** (A6, `line.sounds`, 71 words the dictionary gives no sound of their own: اینکه `inke`, بوده
+    `bude`, توی `tu-ye`, broken plurals); digits and Latin letters are read as themselves (۱۹۸۰ `1980`).
+  - **Colloquial تو** (`RULE_TRANSLIT_TU`): `tu` (in) before a noun that is not a verb's subject, else `to` (you): no
+    word after it, after a preposition, before a verb, a demonstrative or را, or in a sentence whose verb is the
+    second person singular. The line's choice carries `pos` "prep", so the tap opens the preposition.
+  - **Measured** on a copy of the owner's fa-en pack (89,425 sentences, drawn as a device draws them): words left a
+    gap 6.91 % → 4.56 %, sentences with a gap 48.9 % → 35.3 %; the count and the line disagreed on 14,443 sentences,
+    on 426 after, each a word the analyzer's reading fills, which the builder now counts as read. The ezafe sample of TODOs/a0.8.5-seven-points/2-ezafe.md (300 sentences, 854 places, 470 said by a
+    speaker as three low-effort readers judged): right / wrong / missing 20 / 0 / 450 before, 352 / 77 / 118 after,
+    75 of the 77 wrong among the guesses. The hand-over has the rest (TODOs/IMPLEMENTED-a0.8.5-seven-line-ezafe-pos.md).
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a

@@ -56,6 +56,8 @@ import languages
 # candidates all sound the same is read (a0.8.3's brief, §3.3).
 READING_FIRST_CANDIDATE = False
 MAX_AFFIXES = 3
+# a0.8.5 (the seven points, A5): Persian's harakat and tanwin are no hindrance to the table (affix_ways)
+RULE_FA_MARKS = True
 
 
 # ---------------------------------------------------------------- the closed table of affix sounds
@@ -185,10 +187,24 @@ def affix_ways(code, word, entries=None):
         return {}
     # a prefix or an ending written apart (نمی بینی, بخش هایی) is the same word
     w = lookup._trim(lookup._bare(word or "", L)).replace(" ", "\u200c")
+    tanwin = False
+    if L.code == "fa" and RULE_FA_MARKS:
+        # a0.8.5 (the seven points, A5): a vowelled text (بودَم, خودَش, his Harry Potter) is read without its harakat,
+        # and a tanwin adverb (فوراً) is its stem's sound and -an
+        tanwin = w.endswith(("ا\u064b", "\u064bا"))
+        # (a kasra at the end is the ezafe written, never a piece of the word: جایِ stays the line's, ezafe_sound)
+        end = "\u0650" if w.endswith("\u0650") else ""
+        w = "".join(ch for ch in w if ch not in _AR_MARKS) + end
+        if tanwin:
+            w = w[:-1]
     if L.code == "ar":
         w = "".join(ch for ch in w if ch not in _AR_MARKS)          # بكلّ, لطبيبٍ: the stems the dictionary holds
     if not w:
         return {}
+    if tanwin:
+        own = _own_sounds_by(c, w, None, L, entries)
+        if own:
+            return {s + "an": {"entries": ents, "path": []} for s, ents in own.items()}
     seen = {w}
     frontier = [(w, [], False)]
     for _depth in range(MAX_AFFIXES):
