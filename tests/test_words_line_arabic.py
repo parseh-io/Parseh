@@ -191,6 +191,11 @@ class Verbs(Tmp):
         said = self.line("للعمل", choice={0: {"sound": "la-li-ʿamal", "how": wordsound.HOW_ANALYZER, "pos": "noun"}})
         self.assertEqual(said["translit"], "li-l-ʿamal")
 
+    def test_the_analyzer_s_full_form_first(self):
+        # its line's sound may be another form of the dictionary's (aḥḍur, a jussive): its full form is the one meant
+        said = self.line("رصدت", choice={0: {"sound": "raṣadat", "full": "raṣadtu", "how": wordsound.HOW_ANALYZER}})
+        self.assertEqual(said["translit"], "raṣadtu")
+
     def test_subjunctive_after_an_not_the_form_v_headword(self):
         self.assertEqual(self.line("أن تكون")["translit"], "an takūna")
 
