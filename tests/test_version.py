@@ -414,7 +414,10 @@ class DataFormats(unittest.TestCase):
             # the ARASAAC pictograms keep a manifest, their facts and each language's words
             # in one shape, which an older Parseh does not know
             "arasaac/": ("parseh-arasaac",),
-            "analysis/": ()}
+            "analysis/": (),
+            # the sentence model (a0.8.5): its program and model, as stt/'s, judged by the pin they were made for
+            # (lib/getsentmodel.py), no store of Parseh's
+            "sentmodel/": ()}
     # the rows that are not a store but a file made to travel: each is read
     # back by its own stamp, whatever wrote it
     TRAVEL = {"parseh-bundle", "parseh-shelf", "parseh-narration", "parseh-exercise-shelf",
