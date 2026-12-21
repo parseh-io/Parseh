@@ -2467,6 +2467,12 @@ As built (lane D):
     ة is not `-at` before a word chosen as an adjective; each word of the lookup is placed where it stands as a
     whole word (ال is not the end of خلال), and a word the sentence says twice is read at both places
     (`RULE_AR_REPEATED`). Tests: tests/test_words_line_names.py.
+  - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
+    nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
+    `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the
+    line of the first such card: "Arabic is written without its short vowels, so a verb may be another person. Italics are guesses; tap one for its other readings." Under the
+    line, not beside its controls or Another sentence; hidden with the line (words.js `lineNote`, words.css
+    `.wd-line-note`). Tests: tests/words_arabic_line_page.mjs, tests/app_words_arabic_line.mjs.
   - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the

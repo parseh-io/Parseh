@@ -3926,6 +3926,10 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
                     ex["after"]["translit"] = whole
                     ex["after"]["line"] = line_view(whole_said, cfg)
             ex["line"] = line_view(said, cfg)
+            if ex["line"] and L.code == "ar" and chosen is None:
+                # DRAWN WITHOUT THE ANALYZER (a0.8.5, the Arabic line's page part): neither the pack nor this computer
+                # chose among the words' readings, so the page says once how such a line reads (words.js lineNote)
+                ex["line"]["bare"] = True
         read_fields = [("reading", said["reading"]), ("transliteration", said["translit"])]
         # THE WORD WRITTEN WITH OR WITHOUT ITS SPACE IS THE SAME ANSWER: a sentence writing می کنم (the verb
         # prefix apart, as much of the Web does) accepts میکنم and می‌کنم, and one writing the word joined

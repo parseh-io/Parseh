@@ -598,6 +598,9 @@ body[data-page=words-study] .ex-head:has(.wd-line-ctl) > .ex-kicker{flex:0 1 aut
   font:500 .8rem/1.2 var(--sans,system-ui,sans-serif);height:32px;min-height:0;margin:0;padding:0 12px;
   box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 .wd-line-ctl > .ex-translit-switch{border-radius:6px}
+/* the sentence under an Arabic line drawn without the analyzer (words.js lineNote): small, under the line, gone with it */
+.wd-line-note{font-size:.85em;line-height:1.4;margin:.35em 0 0;max-width:100%;overflow-wrap:anywhere}
+body.ex-hide-transliteration .wd-line-note{display:none}
 .wd-sound-switch{display:inline-flex;gap:0;margin:0}
 .wd-sound-switch button{border:1px solid var(--rulec,var(--rule,#e3d9dd));background:var(--sheet-bg,transparent);
   color:var(--graytx,inherit);cursor:pointer}
