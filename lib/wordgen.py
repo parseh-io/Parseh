@@ -2272,8 +2272,8 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                     sound, info = hi_line_word(text, i, w, sound, info)
                 if not sound and L.code == "fa":                 # the list asked first (in word_choice): a name the
                     sound, info = name_sound(code, word, other)  # list holds takes its sound; last, a name's guess
-                elif L.code == "fa" and info and info.get("list_guess") == GUESS_LIST_STEM:
-                    sound, info = stem_or_name(code, word, other, sound, info)
+                elif L.code == "fa" and info and info.get("from"):
+                    sound, info = list_or_name(code, word, other, sound, info)
                 out.append((i, at, "", sound, info) if info else (i, at, "", sound))
             else:
                 sound = own_sound(w, h, code)
@@ -2304,18 +2304,27 @@ def _hand_name(code, word):
     return wordnames.listed(code, word, names)
 
 
-def stem_or_name(code, word, other, sound, info):
-    """THE LIST'S WORD WITH AN ENDING GIVES WAY TO THE NAME GUESS (the coordinator, 2026-12-21): a name of the other
-    side whose consonants agree with the WHOLE word is evidence about this very word, a stem and an ending only a
-    composition.  The order: the dictionary, the rules, the hand lists, the list's word as written, the name guess,
-    the list's word with an ending; the reading that lost goes into `alts`.  (sound, info), the name's or as given."""
+def list_or_name(code, word, other, sound, info):
+    """A LIST'S SOUND AGAINST THE NAME OF THE OTHER SIDE (a0.8.5; the coordinator, 2026-12-21, settled by a reader's
+    150 words): where the sentence's other side shows a name whose consonants agree with the WHOLE word --
+      - the list's word with an ending gives way to the name guess (a composition against evidence about this word);
+      - the list's word as written keeps its sound where its vowels can be the name's (wordnames.vowels_agree), and
+        gives way to the name guess where they cannot (کلی kolli for Kelly, لری lori for Larry, دنا denā for Dana:
+        the list holds another word written the same).
+    Whichever loses goes into `alts`, and the word is a guess whenever the two differ.  (sound, info)."""
     import wordnames                                             # noqa: E402
     if not (wordnames.RULE_NAMES_FA and other):
         return sound, info
     g = wordnames.name_guess(code, word, other)
     if not g or g == sound:
         return sound, info
-    lost = [{"sound": sound, "pos": info.get("pos") or "", "meaning": GUESS_LIST_STEM + " (%s)" % info.get("from", "")}]
+    stem = info.get("list_guess") == GUESS_LIST_STEM
+    if not stem and wordnames.vowels_agree(sound, wordnames.name_of(code, word, other)):
+        info = dict(info, alts=list(info.get("alts") or ()) + [{"sound": g, "pos": "name", "meaning": GUESS_NAME_DIFFERS}],
+                    list_guess=info.get("list_guess") or GUESS_NAME_DIFFERS)
+        return sound, info
+    why = GUESS_LIST_STEM if stem else "the list of sounds' word as written"
+    lost = [{"sound": sound, "pos": info.get("pos") or "", "meaning": why + " (%s)" % info.get("from", "")}]
     return g, {"how": "name", "said": wordnames.GUESS_NAME, "alts": lost + list(info.get("alts") or ()),
                "pos": "name", "guess": wordnames.GUESS_NAME}
 
@@ -3394,6 +3403,7 @@ GUESS_SEVERAL = "this spelling has more than one sound"            # a list of s
 # the list holds the stem, the ending's sound is the table's: the less sure source and a composition (of 50 such words
 # read, 7 wrong, against 5 of 100 the list holds as written) -- a guess, even with one sound
 GUESS_LIST_STEM = "the list's word with an ending"
+GUESS_NAME_DIFFERS = "the name in the translation may be said otherwise"       # list_or_name: the list's kept
 
 
 def mark_guess(word, why, alts=(), end=""):

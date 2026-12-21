@@ -263,3 +263,65 @@ def other_side(dst, origin=None):
     if mid and mid not in out and re.search(r"[A-Za-z]", mid):
         out.append(mid)
     return " | ".join(out)
+
+
+# ---------------------------------------------------------------- a list's sound against the name of the other side
+# (a0.8.5, more Persian sounds): where a list of sounds (KaamelDict) holds the word as written and the other side shows
+# a name its consonants agree with, the list often holds ANOTHER Persian word written the same (کلی kolli "general"
+# for Kelly, لری lori for Larry, دنا denā for Dana). Of 150 such words of the owner's pack read by a reader, the
+# list's sound was wrong 36 times in 57 where its vowels disagree with the name's, 20 in 93 where they agree: the
+# vowels decide (wordgen.list_or_name).
+_P_CLASS = {"a": "A", "ā": "A", "e": "E", "i": "E", "o": "O", "u": "O"}
+_L_CLASS = {"a": "A", "e": "E", "i": "E", "y": "E", "o": "O", "u": "O"}
+
+
+def sound_vowels(sound):
+    """The vowel classes of a line's sound, in order (A: a ā; E: e i ey; O: o u ow), its ezafe left out."""
+    s = re.sub(r"-(y?e)$", "", (sound or "").lower()).replace("'", "").replace("-", "")
+    out, prev = [], False
+    for i, ch in enumerate(s):
+        if ch in _P_CLASS:
+            if not prev:
+                out.append(_P_CLASS[ch])
+            prev = True
+        elif ch in "yw" and prev and (i + 1 == len(s) or s[i + 1] not in _P_CLASS):
+            continue                                         # ey, ay, ow: one vowel
+        else:
+            prev = False
+    return out
+
+
+def latin_vowels(name):
+    """The vowel classes of a Latin spelling, in order: a silent final e left out, a y a vowel only after a letter."""
+    w = (name or "").lower()
+    if len(w) > 3:
+        w = re.sub(r"(?<=[^aeiouy])e$", "", w)
+    w = re.sub(r"^y(?=[aeiou])", "", w)
+    out, prev = [], False
+    for i, ch in enumerate(w):
+        v = ch in "aeiou" or (ch == "y" and i > 0 and (i + 1 == len(w) or w[i + 1] not in "aeiou"))
+        if v:
+            if not prev:
+                out.append(_L_CLASS[ch])
+            prev = True
+        else:
+            prev = False
+    return out
+
+
+def vowels_agree(sound, name):
+    """Whether a sound's vowels can be the name's: the name's in order among the sound's (Persian adds a vowel to
+    break a cluster: ferānsis, estil), the first the same where the name begins with a vowel."""
+    p, n = sound_vowels(sound), latin_vowels(name)
+    if not n:
+        return True
+    if (name or "")[:1].lower() in "aeiou" and p[:1] != n[:1]:
+        return False
+    it = iter(p)
+    return all(any(x == y for y in it) for x in n)
+
+
+def name_of(code, word, other):
+    """The other side's name the word's consonants agree with (the name guess's), or ""."""
+    got = matches(code, plain(word), other) if other else []
+    return got[0] if got else ""

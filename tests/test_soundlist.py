@@ -34,6 +34,8 @@ CSV = "\n".join([
     'سیلندر,"[(\'s\', \'i\', \'l\', \'a\', \'n\', \'d\'), (\'s\', \'i\', \'l\', \'a\', \'n\', \'d\', \'r\')]",False,[],[]',
     'تشعشع,"[(\'t\', \'a\', \'S\', \'a\', \'?\', \'S\', \'o\', \'?\')]",False,[],[]',
     'کاره,"[(\'k\', \'A\', \'r\', \'e\')]",False,[],[]',
+    'کلی,"[(\'k\', \'o\', \'l\', \'l\', \'i\')]",False,[],[]',
+    'کوین,"[(\'k\', \'e\', \'v\', \'i\', \'n\')]",False,[],[]',
     'فلفل قرمز,"[(\'f\', \'e\', \'l\', \'f\', \'e\', \'l\', \'q\', \'e\', \'r\', \'m\', \'e\', \'z\')]",False,[],[]',
 ]) + "\n"
 
@@ -200,6 +202,21 @@ class Line(Listed):
         self.assertEqual((ws[0]["t"], ws[0].get("from"), ws[0].get("guess")), ("hayfā", "KaamelDict", None))
         self.assertNotEqual(ws[2].get("from"), "KaamelDict")
         self.assertTrue(ws[2].get("guess"))                                # the name guess, its own mark
+
+    def test_the_vowels_decide_against_the_name(self):
+        """The list's word as written against a name of the other side (a reader's 150 words: the list wrong 36 in 57
+        where its vowels disagree with the name's, 20 in 93 where they agree). کلی kolli ("general") for Kelly: the
+        vowels cannot be Kelly's, the name guess keli wins, kolli in alts, a guess. کوین kevin for Kevin: they can,
+        the list's kevin stays, the name's kvin in alts, a guess all the same (the two differ)."""
+        said = wordgen.sentence_reading("fa", "کلی و کوین", other="Kelly and Kevin")
+        ws = [w for w in said["translit_words"] if not w.get("p")]
+        self.assertEqual((ws[0]["t"], bool(ws[0].get("guess"))), ("keli", True))
+        self.assertIn("kolli", [a["sound"] for a in ws[0].get("alts") or ()])
+        self.assertEqual((ws[2]["t"], ws[2].get("from"), bool(ws[2].get("guess"))), ("kevin", "KaamelDict", True))
+        self.assertIn("kvin", [a["sound"] for a in ws[2].get("alts") or ()])
+        said = wordgen.sentence_reading("fa", "کلی و کوین", other="Nobody here")   # no name: the list's, no guess
+        ws = [w for w in said["translit_words"] if not w.get("p")]
+        self.assertEqual((ws[0]["t"], ws[0].get("guess")), ("kolli", None))
 
     def test_with_an_ending_is_a_guess(self):
         """A sound made of the list's word and an ending is a guess, even with one sound; as written it is none."""

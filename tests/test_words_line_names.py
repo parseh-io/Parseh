@@ -72,12 +72,13 @@ class Persian(FAX.Dict):
 
     def test_the_one_place_before_the_guess(self):
         """The list of sounds (wordgen.list_sound, the one path) is asked before the name guess, after the hand list."""
-        said = {"sound": "tomm", "alts": [], "pos": "", "several": False, "source": {"key": "k", "name": "a list"}}
+        # (its vowels can be Robert's: wordgen.list_or_name keeps the list's where they can)
+        said = {"sound": "robert", "alts": [], "pos": "", "several": False, "source": {"key": "k", "name": "a list"}}
         with mock.patch.object(wordgen, "list_sound", lambda *a, **k: said):
-            self.assertEqual(self.read("رابرت کار خوب", other="Robert works well.")["translit"], "tomm kār xub")
-        with mock.patch.object(wordgen, "list_sound", lambda *a, **k: said), \
-                mock.patch.object(lookup, "rules", lambda code: {"line": {"names": {"رابرت": "robert"}}}):
             self.assertEqual(self.read("رابرت کار خوب", other="Robert works well.")["translit"], "robert kār xub")
+        with mock.patch.object(wordgen, "list_sound", lambda *a, **k: said), \
+                mock.patch.object(lookup, "rules", lambda code: {"line": {"names": {"رابرت": "rabart"}}}):
+            self.assertEqual(self.read("رابرت کار خوب", other="Robert works well.")["translit"], "rabart kār xub")
 
 
 class Letters(unittest.TestCase):
