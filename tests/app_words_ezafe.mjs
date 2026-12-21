@@ -60,6 +60,50 @@ try {
   console.log('RAW line before the answer: ' + JSON.stringify(before));
   check(before === BEFORE, 'the answer\'s gap carries no ezafe: ' + BEFORE);
   await page.screenshot({path: SHOTS + '/' + TAG + '-before.png', fullPage: true});
+  // A GUESSED SOUND (a0.8.5, part C): only the ezafe is the guess, so -e alone is drawn as a guess, ketāb as usual, and
+  // still text: a contrast of 4.5 or more on the card, in light and in dark; its sheet says why
+  if (!E('BEFORE')) {
+    const look = () => page.evaluate(() => {
+      const g = document.querySelector('#study-stage .ex-card-transliteration .wd-lw-guessed');
+      if (!g) return null;
+      const rgb = c => { const v = (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+        return /^color\(srgb/.test(c) ? v.map(x => x * 255) : v; };
+      const lum = c => { const v = rgb(c).map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+      let bg = 'rgb(255, 255, 255)';
+      for (let x = g; x; x = x.parentElement) {
+        const b = getComputedStyle(x).backgroundColor;
+        if (b && !/rgba\(.*, 0\)|transparent/.test(b)) { bg = b; break; }
+      }
+      const word = g.parentElement, fg = getComputedStyle(g).color, base = getComputedStyle(word).color;
+      const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+      return {text: g.textContent, word: word.textContent, fg, base, bg, ratio: Math.round(ratio * 100) / 100,
+              italic: getComputedStyle(g).fontStyle, wordItalic: getComputedStyle(word).fontStyle};
+    });
+    // the app's own themes (its sepia first, then dark), set as the Settings door sets them: the root and the body
+    for (const scheme of ['sepia', 'light', 'dark']) {
+      await page.evaluate(t => { localStorage.setItem('parseh_theme', t); document.documentElement.dataset.theme = t;
+                                 document.body.dataset.theme = t; }, scheme);
+      await sleep(200);
+      const g = await look();
+      console.log('the guessed end, ' + scheme + ': ' + JSON.stringify(g));
+      check(g && g.text === '-e' && g.word === 'ketāb-e', scheme + ': only the ezafe of ketāb-e is drawn as a guess');
+      check(g.italic === 'italic' && g.wordItalic !== 'italic', scheme + ': the guess is drawn apart from its word (italic)');
+      check(g.ratio >= 4.5, scheme + ': the guess still reads as text (contrast ' + g.ratio + ')');
+      await page.screenshot({path: SHOTS + '/' + TAG + '-guess-' + scheme + '.png'});
+    }
+    await page.locator('#study-stage .ex-card-transliteration [data-wd-guess]').first().tap();
+    const why = await until(() => page.locator('[data-wd-lp-guess]').textContent(), 5000, 'the sheet of the guess');
+    console.log('the sheet says: ' + JSON.stringify(why));
+    check(/A guess: the ezafe is the parse/.test(why), 'the sheet says why it is a guess');
+    const box = await page.evaluate(() => { const r = document.querySelector('.wd-line-pop').getBoundingClientRect();
+      return {left: r.left, right: r.right, width: innerWidth}; });
+    console.log('the sheet: ' + JSON.stringify(box));
+    check(box.left >= 0 && box.right <= box.width + 0.5, 'the sheet inside the screen');
+    await page.screenshot({path: SHOTS + '/' + TAG + '-guess-sheet.png'});
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+  }
   // answered on the bank, as a person taps it: its word, then Check
   const bank = page.locator('#study-stage .ex-bank .ex-item, #study-stage .ex-bank button');
   const right = bank.filter({hasText: WORD});

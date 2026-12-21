@@ -565,9 +565,10 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
    the sheet stays inside the screen (320 px too) and takes the sheet's own colours in every theme */
 .wd-lw-more{cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:.22em;
   border-radius:3px}
-/* A GUESSED SOUND (a0.8.5, every language, wordgen.mark_guess): the one look of a sound nothing decided -- the text's
-   own colour mixed toward the page, still text (no opacity, nothing struck or faded to grey), its sheet saying why */
-.wd-lw-guessed{color:color-mix(in srgb,currentColor 72%,var(--card,var(--bg,Canvas)))}
+/* A GUESSED SOUND (a0.8.5, every language, wordgen.mark_guess): the one look of a sound nothing decided, its sheet
+   saying why. The line is already in the secondary text colour (--graytx, 4.8:1 on the app's card): a lighter colour
+   would no longer read as text, and the fonts have no light weight -- so the guess is the line's italic, in its colour */
+.wd-lw-guessed{font-style:italic}
 .wd-lp-guess{font-style:italic}
 /* the card's part of speech, beside what is asked (wordspage.pos_label) */
 .wd-pos{font-size:12px;line-height:1.4;padding:1px 8px;border:1px solid var(--rule,#e3d9dd);

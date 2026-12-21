@@ -2080,16 +2080,22 @@ foreign): `units` never joins two roots whose parts of speech differ (`_POS_KIND
 for a bridged pair English's table's (`wordpack.meaning_pos`). A sentence goes to the unit of its part of
 speech. Measured (`TODOs/a0.8.5-seven-line/tools/pos_units.py`): units holding two parts of speech that both have
 sentences, before and after -- tr-en 26 → 0, en-it 74 → 0, the owner's fa-en 28 → 0; what remains mixed has
-sentences under one part of speech only. A word already studied: the store splits it as any split (each part
-inherits the word's state, above); the owner's rule that the part keeping the first meaning keeps the schedule and
-the other starts new is the store's to make (lib/wordstore.py, the hand-over).
+sentences under one part of speech only. A word already studied that the new pack splits BY PART OF SPEECH (its
+parts' kinds differ, `wordgen.unit_pos`): the part with the word's first meaning -- the translation most of its
+answers were given on, else the first in the pack's order -- keeps the schedule and the history, every other part
+starts as new (the owner's rule, `wordstore._pos_keeper`, `RULE_POS_SPLIT_FIRST_KEEPS`); a split within one part of
+speech (banca: bank, bench) still gives each part the word's state. Driven on a copy of the owner's store with a
+pack of rules 6: آخر keeps its three answers on *last* (adj), *end* (noun) starts new; پیش keeps them on *ago*, its
+three other parts start new. **The card and the word's page say the part of speech** where a word is studied as two
+(`wordspage.pos_label`, the exercise's `pos_label`: the dictionary's word, *noun*, *verb*; nothing for a word of one
+part of speech): beside what is asked on the card, beside the part's name on the word's schedule.
 
 **What happens to a word already studied** when a rebuild changes its units (driven on a copy of the owner's
 store, the hand-over): a split the new pack no longer supports is merged back into the whole word, which takes
 the state with the newest answer, as before; a split part whose translation is now a member of another unit
 (`عدد|figur`, now in `عدد|number`'s) is merged into that unit's schedule, which takes the newer state of the two,
 the part resting `retired: "merged"` with its history kept; a word the new pack splits is split at its next
-showing and each part inherits the whole word's state. No answer is lost: every history stays in its file. A whole word left with only unsorted sentences rests
+showing and each part inherits the whole word's state (by part of speech, the rule above). No answer is lost: every history stays in its file. A whole word left with only unsorted sentences rests
 (`retired: "split"`); a part reviews in the production direction with unsorted sentences too. While a
 split word has parts, its parts and the whole are one word for the day: after one of them is answered the
 others are held (`_held`, passed to `srs.queue(buried=…)`) and the day's counts are made over every file,
@@ -2436,7 +2442,14 @@ As built (lane D):
   - **The guess mark** (`wordgen.mark_guess`, for every language's line): a word of `translit_words` whose sound
     nothing decided carries `"guess": "<a short reason in English>"`, its other readings in `alts` and, where no
     choice said otherwise, the reason as its `said`; a word with no guess has no key. Persian's reasons are
-    `GUESS_EZAFE_PARSE` and `GUESS_EZAFE_GLIDE`; the page draws every guessed word one way, lighter.
+    `GUESS_EZAFE_PARSE` and `GUESS_EZAFE_GLIDE`. Where only the word's end is the guess (the ezafe: kār-e), the
+    word carries `"guess_end": "-e"` as well. The page draws every guess one way (`.wd-lw-guessed`, lib/words.css):
+    the line's own italic in the line's own colour -- the line is already in the secondary text colour, so a lighter
+    one would no longer read as text (contrast measured 4.8 to 6.9 : 1 in sepia, light and dark) -- only the end
+    where `guess_end` is given, else the whole word; its sheet says "A guess:" and the reason, then the other
+    readings. **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
+    share of the pack's words it cannot read (`_unread`'s `words` and `word_gaps`, meta `line_words`; a pack built
+    before rules 6 says the sentences only).
   - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (the mark above,
     "the ezafe is the parse's, not written in the sentence", the alternative without it); never inside a two-word entry, between two names
     (`wordezafe.RULE_NO_EZAFE_IN_A_NAME`), or on a function word (به, از, که, آنکه).
