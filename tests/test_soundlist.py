@@ -163,10 +163,10 @@ class Line(Listed):
     """C1, C3: the line reads the list's words; one sound is no guess and says whose it is; several is a guess."""
 
     def test_read_and_credited(self):
-        ws = self.words("ادوارد در شیکاگو است.")
-        self.assertEqual(ws["ادوارد"]["t"], "edvārd")
-        self.assertEqual(ws["ادوارد"]["from"], "KaamelDict")
-        self.assertNotIn("guess", ws["ادوارد"])
+        ws = self.words("حیفا در اتومبیل است.")
+        self.assertEqual(ws["حیفا"]["t"], "hayfā")
+        self.assertEqual(ws["حیفا"]["from"], "KaamelDict")
+        self.assertNotIn("guess", ws["حیفا"])
 
     def test_several_is_a_guess(self):
         w = self.words("ده سال")["ده"]
@@ -175,18 +175,35 @@ class Line(Listed):
         self.assertIn("deh", [a["sound"] for a in w["alts"]])
 
     def test_counted_as_read(self):
-        self.assertEqual(wordgen.line_gaps("fa", "ادوارد در اتومبیل")[0], [])
-        self.assertEqual(wordgen.line_gaps("fa", "ادوارد در اتومبیل", listed=wordgen.NO_LIST)[0], [(0, 6), (10, 17)])
+        self.assertEqual(wordgen.line_gaps("fa", "حیفا در اتومبیل")[0], [])
+        self.assertEqual(wordgen.line_gaps("fa", "حیفا در اتومبیل", listed=wordgen.NO_LIST)[0], [(0, 4), (8, 15)])
 
     def test_order_dictionary_rules_then_the_list(self):
         """The order: the dictionary (سال sāl, not the list's sāll), the rules (the table of affix sounds through the
-        dictionary: سال‌ها), then the list (ادوارد)."""
-        ws = self.words("سال سال" + ZW + "ها ادوارد")
+        dictionary: سال‌ها), the hand list of names (ادوارد, the Arabic lane's: the list's edvārd is not asked), then
+        the list (حیفا)."""
+        ws = self.words("سال سال" + ZW + "ها ادوارد حیفا")
         self.assertEqual(ws["سال"]["t"], "sāl")
         self.assertNotIn("from", ws["سال"])
         self.assertEqual(ws["سال" + ZW + "ها"]["t"], "sālhā")
         self.assertNotIn("from", ws["سال" + ZW + "ها"])
-        self.assertEqual(ws["ادوارد"]["from"], "KaamelDict")
+        self.assertEqual(ws["ادوارد"]["t"], "edvārd")
+        self.assertNotIn("from", ws["ادوارد"])
+        self.assertEqual(ws["حیفا"]["from"], "KaamelDict")
+
+    def test_the_list_before_the_name_guess(self):
+        """The order's end: a name the list holds takes the list's sound, no guess, though the other side writes it
+        (Haifa would make the name guess); a name it does not hold is the name guess (هرمیون: Hermione)."""
+        said = wordgen.sentence_reading("fa", "حیفا و هرمیون", other="Haifa and Hermione")
+        ws = [w for w in said["translit_words"] if not w.get("p")]
+        self.assertEqual((ws[0]["t"], ws[0].get("from"), ws[0].get("guess")), ("hayfā", "KaamelDict", None))
+        self.assertNotEqual(ws[2].get("from"), "KaamelDict")
+        self.assertTrue(ws[2].get("guess"))                                # the name guess, its own mark
+
+    def test_with_an_ending_is_a_guess(self):
+        """A sound made of the list's word and an ending is a guess, even with one sound; as written it is none."""
+        w = self.words("اتومبیل" + ZW + "ها سال")["اتومبیل" + ZW + "ها"]
+        self.assertEqual((w["t"], w["from"], w["guess"]), ("otomobilhā", "KaamelDict", wordgen.GUESS_LIST_STEM))
 
 
 class Pack(Listed):
@@ -197,21 +214,30 @@ class Pack(Listed):
         c = sqlite3.connect(p)
         c.execute("CREATE TABLE listed (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, "
                   "sound TEXT NOT NULL, alts TEXT NOT NULL DEFAULT '[]', several INTEGER NOT NULL DEFAULT 0, "
-                  "source TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '')")
-        c.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?)", rows)
+                  "source TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', stem TEXT NOT NULL DEFAULT '')")
+        c.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?,?)", rows)
         c.commit()
         return c
 
     def test_the_pack_without_the_list_here(self):
-        text = "ادوارد در اتومبیل"
-        c = self.pack([(wordgen.sentence_hash(text), 0, 6, "edvārd", "[]", 0, "kaamel", "KaamelDict")])
+        text = "حیفا در اتومبیل"
+        c = self.pack([(wordgen.sentence_hash(text), 0, 4, "hayfā", "[]", 0, "kaamel", "KaamelDict", "")])
         soundlist.remove("fa.kaamel")
         said = wordgen.sentence_reading("fa", text, None, None, None, listed=wordgen.pack_listed(c, text))
-        self.assertEqual(said["translit"], "edvārd dar …")
+        self.assertEqual(said["translit"], "hayfā dar …")
         self.assertEqual(said["translit_words"][0].get("from"), "KaamelDict")
+        self.assertNotIn("guess", said["translit_words"][0])            # held as written, one sound: no guess
+
+    def test_the_pack_keeps_the_stem_guess(self):
+        text = "حیفا در اتومبیل"
+        c = self.pack([(wordgen.sentence_hash(text), 0, 4, "hayfā", "[]", 0, "kaamel", "KaamelDict", ""),
+                       (wordgen.sentence_hash(text), 8, 7, "otomobil", "[]", 0, "kaamel", "KaamelDict", "اتوم")])
+        soundlist.remove("fa.kaamel")
+        said = wordgen.sentence_reading("fa", text, None, None, None, listed=wordgen.pack_listed(c, text))
+        self.assertEqual(said["translit_words"][-1].get("guess"), wordgen.GUESS_LIST_STEM)
 
     def test_a_pack_that_read_nothing_asks_no_list_here(self):
-        text = "ادوارد در اتومبیل"
+        text = "حیفا در اتومبیل"
         c = self.pack([])
         said = wordgen.sentence_reading("fa", text, None, None, None, listed=wordgen.pack_listed(c, text))
         self.assertEqual(said["translit"], "")                           # two words in three unknown: no line

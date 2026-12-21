@@ -236,7 +236,23 @@ for the pair, on every device it syncs with.
 ![The line under «با این کار احساس می‌کنم کنارت هستم.»: kenārat's sheet says it is said kenāret in Tehran, chosen by what most of the dictionary says, and also read konārat, the jujube tree](shots/words-translit-sheet.png){width=70 align=center}
 
  Arabic is said as at a
-pause, without case endings. Persian says the ezafe (*ketāb-e xub*,
+pause, without case endings. Arabic is written without its short vowels, so
+the line reads it by the sentence: a small word by its own sound (*lam*,
+never *lamma*; *min* "from", *man* "who" only where it asks), the vowel marks
+the sentence does write, the names of the sentences (*tūm*, *mārī*), the
+article and its sun letters (*aš-šams*, *fī l-bayt*), *-at* where a word is
+joined to the next (*madīnat al-qāhira*), and a verb's person, mood and voice
+by what comes before it (*lam yakun*, *an takūna*, *ana aktubu*) or by the
+English. Where nothing in the sentence decides, it may be the wrong person:
+the sheet lists the others. With the Arabic analyzer of
+[Linguistic analysis](../lookup-and-languages/linguistic-analysis.md)
+installed, the analyzer chooses the word, and in a dialect the dialect's own
+dictionary is read first. In Persian and Arabic, a name the dictionary does
+not know is read from its letters when the sentence's translation, in any
+language written in Latin letters, writes it (*tām* for «Tom»): a guess,
+its vowels taken from that spelling. Under an Arabic line drawn without the word
+analyzer, the page says once a visit that Arabic is written without its short
+vowels, so a verb may be in another person. Persian says the ezafe (*ketāb-e xub*,
 *xāne-ye man*) where the sentence writes it, with a kasra or ۀ, and after a
 preposition such as *بین* or *پشت* before a word (*beyn-e mā*, *pošt-e sar*),
 never before a verb. Where the Persian analyzer of

@@ -1067,6 +1067,7 @@ def _hits_for(c, form, prefer=()):
         chosen)}
     notes = {i: [] for i in chosen}
     romans = {i: [] for i in chosen}
+    rownotes = {i: [] for i in chosen}
     ipas = {i: [] for i in chosen}
     spelled = set()
     spelt = set(R.get("spelled") or ())
@@ -1084,6 +1085,7 @@ def _hits_for(c, form, prefer=()):
             [form] + chosen):
         i = r[0]
         romans[i].append(r[2] or "")
+        rownotes[i].append((r[1] or "").strip())
         ipas[i].append(r[3] or "")
         note = (r[1] or "").strip()
         if note in spelt:
@@ -1107,8 +1109,58 @@ def _hits_for(c, form, prefer=()):
         # the word is can carry a note too -- جوان is its own ezafe form,
         # hacer its own infinitive.
         hit["_tier"] = tiers[i]
+        if of_form and RULE_AR_EVERY_FORM_SOUND and L.code == "ar":
+            hit["forms"] = _form_sounds(c, romans[i], rownotes[i], form)
         hits.append(hit)
     return hits
+
+
+# a0.8.5 (TODOs/PROMPT-a0.8.5-seven-line-arabic.md, 6): an Arabic form's rows each say one person, voice or mood
+# (رصدت: raṣadtu, raṣadta, raṣadti, raṣadat, ruṣidtu ...), and the hit kept only the first row's sound -- the line
+# always said the 1st person.  Every distinct sound is kept beside it, with the rows' notes, for the line to choose
+# among by the sentence (lib/wordarabic.py) and the word's sheet to list.
+RULE_AR_EVERY_FORM_SOUND = True
+
+
+def heads_beyond(c, form, have=()):
+    """The entries whose headword IS `form` that `_hits_for`'s four left out, as hits (a0.8.5, the seven points 6):
+    Arabic's dictionary lists a spelling's verbs first, so عمر was four verbs and never the noun ʿumr, "age".  For the
+    transliteration line's candidates only (lib/wordarabic.py, lib/wordsound.py): what a panel shows is unchanged."""
+    try:
+        rows = c.execute(
+            "SELECT id, headword, translit, %s AS ipa, %s AS reading, pos, sense, %s AS sense_tags FROM entry "
+            "WHERE headword = ? ORDER BY id LIMIT 12"
+            % ("ipa" if _has_ipa(c) else "''", "reading" if _has_col(c, "reading") else "''",
+               "sense_tags" if _has_col(c, "sense_tags") else "''"), (form,)).fetchall()
+    except Exception:                                            # an older or a stand-in file
+        return []
+    out = []
+    for r in rows:
+        if r[0] in have:
+            continue
+        r = dict(zip(("id", "headword", "translit", "ipa", "reading", "pos", "sense", "sense_tags"), r))
+        out.append(_hit(c, r, [], ""))
+    return out
+
+
+def _form_sounds(c, romans, notes, form):
+    """[[sound, the notes of the rows that say it], ...] of one entry's rows for `form`, in the source's order."""
+    out, at = [], {}
+    code = _sound_code(c)
+    for roman, note in zip(romans, notes):
+        r = (roman or "").strip()
+        if not r or "/" in r:
+            continue
+        snd = translit.tidy_roman(code, r, form)
+        if not snd:
+            continue
+        if snd in at:
+            if note and note not in out[at[snd]][1]:
+                out[at[snd]][1] += ("; " if out[at[snd]][1] else "") + note
+            continue
+        at[snd] = len(out)
+        out.append([snd, note])
+    return out
 
 
 # What a row's note says when it is not an inflection of the entry: a

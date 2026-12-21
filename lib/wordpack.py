@@ -652,11 +652,12 @@ CREATE TABLE ezafe (src_h INTEGER NOT NULL, at INTEGER NOT NULL);
 -- a0.8.5 (more Persian sounds, lib/soundlist.py): per sentence (`src_h`), each word the line leaves unread that a list
 -- of sounds says (`at`, `len`), its `sound`, the others the list gives (`alts` JSON [{"sound", "pos", "meaning"}]),
 -- whether they are other sounds and not one word said two ways (`several`: the line marks it a guess), and whose list
--- (`source` its key, `name`).  The table is there in every pack built since, empty where no list was installed: a
+-- (`source` its key, `name`), and the stem the list held where the word is that stem with an ending (`stem`, "" for the
+-- word itself: the line marks such a word a guess, "the list's word with an ending").  The table is there in every pack built since, empty where no list was installed: a
 -- device then asks no list of its own (wordgen.pack_listed), and every device draws the same line
 CREATE TABLE listed (src_h INTEGER NOT NULL, at INTEGER NOT NULL, len INTEGER NOT NULL, sound TEXT NOT NULL,
                      alts TEXT NOT NULL DEFAULT '[]', several INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '',
-                     name TEXT NOT NULL DEFAULT '');
+                     name TEXT NOT NULL DEFAULT '', stem TEXT NOT NULL DEFAULT '');
 -- a0.8.5 (the transliteration brief, A3): the analyzer's choice among a word's sounds, made at the assembly so a device
 -- with no analyzer draws the same line.  Per sentence (`src_h`) a row per word the sentence chose for (`at`, `len`),
 -- its `sound`, `how` (wordsound.HOW_*), the part of speech it chose by (`pos`), `alts` JSON [{"sound", "pos",
@@ -8229,6 +8230,13 @@ class _Builder:
         o = self.out
         t0 = time.time()
         srcs = [r[0] for r in o.execute("SELECT DISTINCT src FROM sent ORDER BY src")]
+        # a name the other side writes is read (wordnames, a0.8.5): the count is the card's, which reads it there
+        sides = {}
+        if self.L.code in ("ar", "fa"):
+            import wordnames                                     # noqa: E402
+            for src, dst, origin in o.execute("SELECT src, dst, origin FROM sent ORDER BY id"):
+                if src not in sides:
+                    sides[src] = wordnames.other_side(dst, origin)
         self.say("  the transliteration line's unread words, %d sentences%s" % (
             len(srcs), ", read by the analyzer" if ask else ""))
         rows, lrows = [], []
@@ -8239,7 +8247,7 @@ class _Builder:
                 self.download.check(self.cancel)
             # a0.8.5 (more Persian sounds): the gaps as a device with no list of sounds sees them, then the list's
             # sound of each the analyzer did not read, kept in `listed`
-            unread, nw = wordgen.line_gaps(code, src, listed=wordgen.NO_LIST)
+            unread, nw = wordgen.line_gaps(code, src, sides.get(src), listed=wordgen.NO_LIST)
             words_n += nw
             if not unread:
                 continue
@@ -8253,7 +8261,8 @@ class _Builder:
                     said[(a, b)] = None
                     lists[ls["source"]["key"]] = ls["source"]["name"]
                     lrows.append((h, a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False),
-                                  1 if ls.get("several") else 0, ls["source"]["key"], ls["source"]["name"]))
+                                  1 if ls.get("several") else 0, ls["source"]["key"], ls["source"]["name"],
+                                  ls.get("stem") or ""))
             # the count is the card's: a word the analyzer or a list read here is drawn on every device (A1)
             gaps_n += sum(1 for a, b in unread if (a, b) not in said or said[(a, b)] == "")
             rows += [(h, a, b - a, said.get((a, b)) or "") for a, b in unread]
@@ -8261,10 +8270,10 @@ class _Builder:
                 o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
                 rows = []
             if len(lrows) >= 5000:
-                o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?)", lrows)
+                o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?,?)", lrows)
                 lrows = []
         o.executemany("INSERT INTO reading VALUES (?,?,?,?)", rows)
-        o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?)", lrows)
+        o.executemany("INSERT INTO listed VALUES (?,?,?,?,?,?,?,?,?)", lrows)
         n_listed = o.execute("SELECT COUNT(*) FROM listed").fetchone()[0]
         if lists:
             # the pack's record of its sources: the credit travels with the pack

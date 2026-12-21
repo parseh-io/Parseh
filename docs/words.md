@@ -2380,7 +2380,8 @@ As built (lane D):
     (3) the sound whose entries weigh most, an entry weighing its live lines (those the dictionary does not mark
     archaic or obsolete) over the square root of its headword's place in the frequency list
     (`corpus/<key>.freq.txt`; کرد `kard` over `kord`, Kurd; سه `se` over `sah`) -- Arabic takes the dictionary's
-    order here instead (`BY_ORDER`: أنا `ana`, never `unnā`; the weights took the rarer reading); (4) the
+    order here instead (`BY_ORDER`: أنا `ana`, never `unnā`; the weights took the rarer reading), after its own
+    rules (below); (4) the
     dictionary's first. Never shown while another is there: a letter's name or a numeral (و `wāw`), an entry all
     of whose lines are archaic, a form noted as another spelling, a dialect's or an old one (او `ow`, a spelling of
     آب; `wordsound.variant`), and a Persian sound with the classical ē, ō (`dihēd`). The popover says which rule
@@ -2410,9 +2411,68 @@ As built (lane D):
     háng; 他 tuó is not).
   - **The tables**: Hindi's endings (`affix_sounds` in `lib/lang/hi.lookup.json`: तुम्हारे `tumhāre` from
     तुम्हारा, गए, the plurals -ẽ, -õ, and the anusvara for the candrabindu); Arabic's -ka and -ki both, and -ī
-    (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties read with
-    the Arabic dictionary and its table (`ar.egy`, `ar.gulf`, `ar.lev`, `ar.mor` have no dictionary of their
-    own). Latin-script languages draw no line.
+    (`ar.lookup.json`), the page's shadda and tanwin taken off before the table. The Arabic varieties (`ar.egy`,
+    `ar.gulf`, `ar.lev`, `ar.mor`) read with the Arabic table, and with their own dictionary first where one is
+    installed (since a0.8.5, below). Latin-script languages draw no line.
+  - **The Arabic line by its own rules** (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-arabic.md, lib/wordarabic.py,
+    `RULE_TRANSLIT_ARABIC` in wordgen and one `RULE_AR_*` per proposal there, all on; the investigation
+    TODOs/a0.8.5-seven-points/other-languages/ar.md found 139 of 150 lines with a word read as another). The
+    closed list in `ar.lookup.json` → `line` decides first: `particles` (لم `lam`, never *lamma* "to gather"; من
+    `man` only opening a question, else `min`; أن/إن `anna`/`inna` before the article, a name or a pronoun, else
+    `an`/`in`), then the page's own marks (`agrees`: a sound the harakat contradict loses, هاتِفِكِ `-ki`; a mark
+    that fits one sound only makes it sure), then `names` (the collections' frequent names, a hand-written sound
+    each; `names_feminine` for the verb's person), then the rules. A word the dictionary does not hold is taken
+    apart by the affix table, which now has the article and لل with the sun letters assimilated (`aš-šams`,
+    `li-š-šurb`; one convention, `al-` written, the vowel elided after a vowel: *fī l-bayt*, the owner's choice),
+    -ka -ki -ī -hu -hā after ة as `-at-` (`muhimmat-ka`) and -āh stems (`ḥayāt-hu`), the feminine, plural and
+    tanwin endings (`not_end`, `gap_only`: never read over a dictionary sound), then the spelling variants
+    (hamza seats, ى/ي, ة/ه), then a name the English side shows read from its letters and marked `guess`.
+    Linking: ة is `-at` before an article word or a name (the construct, `madīnat al-qāhira`), not before a time
+    word (`no_construct_before`) or across a mark; a citation's pausal -iyy is -ī; -ī wins over the dual's -ay
+    where nothing shows two. **Verbs**: every person, voice and mood sound of the form is kept (`lookup`
+    `hit["forms"]`, `RULE_AR_EVERY_FORM_SOUND`), the commonest verb first (`common`, not the dictionary's first
+    entry), and the sentence chooses its form: the particle before (لم, لما, لا of the prohibition: the jussive;
+    أن, لن, كي, لـ: the subjunctive; nothing: the indicative, never the energetic or the imperative), a subject
+    pronoun (one right before it may choose another verb: أنا أكتب `aktubu`, never *aktaba* "he dictated"), -nī
+    (never "I … me": أخبرتني `aḫbartanī`), a feminine subject after it, the pack's English side ("you", "she"),
+    one person where nothing says more, the active voice. A cue chooses a form of the commonest verb, never
+    another verb (كنت `kuntu`, never *kannat*). A verb form chosen with nothing deciding is a `guess` (the same
+    mark as Persian's, drawn lighter), its other persons in `alts`. **Farahidi** (Settings → Linguistic analysis):
+    its contextual lemma, and the person among its analyses by the same cues (`rank_analyses`); its own vowels,
+    written by a program (*aḥḍur* for aḥḍara, *la-li-nawm*), only for a word the dictionary cannot say: else it
+    chooses the dictionary's sound nearest its own (`nearest`, `RULE_AR_ANALYZER_SNAP`), the sentence's cue the
+    form of that same entry; also for a line
+    outside a pack (`line_choice`, kept in memory for the session; the pack keeps it in `choice`). **Varieties**
+    (`ar.egy` and the others): the variety's own dictionary first where it is installed, the standard one for the
+    words it lacks (`miš fī l-bayt`). Written | Spoken: not offered for Arabic -- the line is already the pausal
+    spoken form, and the only other true form, the full one with its case endings, is the analyzer's and shows in
+    the popover (`full`). Tests: tests/test_words_line_arabic.py.
+  - **Names read from the other side** (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-persian-sounds.md Part 2,
+    lib/wordnames.py, `RULE_NAMES_OTHER_SIDE`, `RULE_NAMES_FA`, on). Arabic and Persian, one function, each
+    language's letters in its own tables (`LETTERS`, `CLASS`, `VOWELS`). A word the line would leave a gap is read
+    as a name when its consonants are those of a capitalised word of a translation of the sentence written in Latin
+    letters (`other_side`: the card's own translation whatever its language -- fa-it has the names in Italian --
+    and the English between the two sides of a bridged pair, `origin.mid`): its sound from its letters, the short
+    vowels the letters do not write taken from the Latin spelling consonant by consonant (`sound_of`: تام «Tom»
+    `tām`, شیکاگو «Chicago» `šikāgo`, کریمو «Karimo» `karīmū`). Guards: two consonants at least, every one
+    agreeing (`latin_pattern`); a capital at the start of a sentence counts only for no ordinary word
+    (`capitals`); a word any dictionary or rule reads is never touched. A guess, `mark_guess` "a name, read from
+    its letters": the consonants are right by the match, the vowels the other language's spelling, often wrong in
+    length or quality (هرمیون «Hermione» `hermyun`). The order for such a word: the dictionary, the rules, the
+    hand list (`line.names` of fa.lookup.json and ar.lookup.json: the commonest unread names of the owner's
+    packs, sounds by hand), a list of sounds (**`wordgen.list_sound`**, asked in `word_choice` after the hand list of names: the one path)
+    (Persian's KaamelDict list, Part 1) -- and the name guess last. The line gets the other side from the card
+    (`line["other"]` in `_match`); the builder's count (`line_gaps(code, src, other)`) reads it too, so the pack's
+    count and the card agree. Also: Arabic's article written apart before a figure (الـ 24, ال 24) is `al-`;
+    ة is not `-at` before a word chosen as an adjective; each word of the lookup is placed where it stands as a
+    whole word (ال is not the end of خلال), and a word the sentence says twice is read at both places
+    (`RULE_AR_REPEATED`). Tests: tests/test_words_line_names.py.
+  - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
+    nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
+    `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the
+    line of the first such card: "Arabic is written without its short vowels, so a verb may be another person. Italics are guesses; tap one for its other readings." Under the
+    line, not beside its controls or Another sentence; hidden with the line (words.js `lineNote`, words.css
+    `.wd-line-note`). Tests: tests/words_arabic_line_page.mjs, tests/app_words_arabic_line.mjs.
   - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the
