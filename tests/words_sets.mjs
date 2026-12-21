@@ -252,8 +252,11 @@ async function computer() {
   await page.click('[data-wd-tp-toggle]');
   const tops = await page.$$eval('[data-topics] li[data-topic]', ls => ls.slice(0, 2).map(l => [l.getAttribute('data-topic'), l.querySelector('.wd-rname').textContent]));
   eq(tops, [['added', 'Added by me'], ['set:' + SID, 'Colours (your set)']], 'the Topics card: the set right after "Added by me", named as yours');
-  const opt = await page.$eval('select[data-topic]', (s, v) => { const o = [...s.options].find(x => x.value === v); return o && o.textContent; }, 'set:' + SID);
-  eq(opt, 'Colours (your set)', 'and in Study these\' Topic');
+  // a0.8.5 (seven points, 5): a set keeps its own order and its own Study button; "What to study" does not list it
+  await page.click('[data-wd-choice-line] [data-wd-choose]');
+  await page.waitForSelector('[data-wd-what] .wd-wt-row[data-topic]');
+  eq(await page.locator(`[data-wd-what] .wd-wt-row[data-topic="set:${SID}"]`).count(), 0, 'a set is not among "What to study"\'s topics');
+  await page.keyboard.press('Escape');
   // the fourth from the pair's page's link to the list
   await page.waitForSelector('[data-wl-set]');
   assert(/4 words · 4 not studied yet/.test(await page.textContent('[data-wl-set]')), 'the card counts 4 words, 4 not studied yet');

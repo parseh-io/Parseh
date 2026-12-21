@@ -141,7 +141,7 @@ html[data-mode=mobile] .wd-also{display:inline-flex;align-items:center;min-heigh
 .wd-toast.wd-bad{background:var(--danger,#a32a3c);color:var(--danger-fg,#fff)}
 /* the study page is the studio's (app.css, sheet.css), whose colours have other names: the sheet and its line take
    them, so that in a dark theme the sheet is dark too (parseh.css's --card is not on this page) */
-body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);
+body[data-page=words-study] :is(.wd-sheet-back,.wd-toast,.wd-line-pop,.wd-sound-switch,.wd-wt-change,.wd-widen,.wd-earlier){--card:var(--sheet-bg);--bg:var(--sheet-bg);--dim:var(--graytx);
   --rule:var(--rulec)}
 
 /* the study page: the hint, under the exercise */
@@ -601,3 +601,79 @@ html[data-app] body[data-page=words-study] .wd-line-ctl :is(.ex-translit-switch,
   margin-block:0;font-size:.8rem}
 body.ex-hide-transliteration .wd-sound-switch{display:none}
 
+
+/* ================ WHAT TO STUDY (a0.8.5, the seven points, point 5; words.js studyChooser) ================
+   One DOM for every form.  The phone layout and the app: a sheet from the foot, the rows one under another, each a
+   finger's height; the chosen row's levels wrap under it as buttons, the others' are not drawn; the sheet scrolls
+   inside itself and fits 320 px.  A computer: a wider dialog, the rows a table, Every level and each level a column,
+   every cell pressable, the chosen row's cells marked. */
+.wd-sheet.wd-sheet-wide{max-width:min(1100px,96vw)}
+.wd-wt{display:flex;flex-direction:column;gap:8px;min-width:0}
+.wd-wt-help{margin:0}
+.wd-wt-find{width:100%;box-sizing:border-box}
+.wd-wt-rows{display:flex;flex-direction:column;gap:6px;min-width:0}
+.wd-wt-row{display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--rule,#e3d9dd);border-radius:10px;padding:6px}
+.wd-wt-row.wd-on{border-color:var(--accent,#be3455);box-shadow:0 0 0 1px var(--accent,#be3455)}
+.wd-wt-headrow{display:none}
+.wd-wt-topic{font:inherit;text-align:start;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+  gap:2px 10px;min-height:44px;padding:6px 8px;border:0;border-radius:8px;background:none;color:inherit;cursor:pointer;min-width:0}
+.wd-wt-name{font-weight:600;overflow-wrap:anywhere}
+.wd-wt-n{color:var(--dim,#6b5f65);font-size:13px}
+.wd-wt-topic[aria-pressed=true] .wd-wt-name{color:var(--accent,#be3455)}
+.wd-wt-cells{display:none;flex-wrap:wrap;gap:6px;min-width:0}
+.wd-wt-row.wd-on .wd-wt-cells{display:flex}
+.wd-wt-cell{font:inherit;font-size:14px;display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  min-height:48px;min-width:48px;padding:4px 10px;border:1px solid var(--rule,#e3d9dd);border-radius:8px;
+  background:var(--card,#fff);color:inherit;cursor:pointer;box-sizing:border-box;line-height:1.25}
+.wd-wt-cell small{color:var(--dim,#6b5f65);font-size:12px}
+.wd-wt-cell[aria-pressed=true]{background:var(--accent,#be3455);border-color:var(--accent,#be3455);color:#fff}
+.wd-wt-cell[aria-pressed=true] small{color:#fff}
+.wd-wt-cell:disabled{opacity:.45;cursor:default}
+.wd-wt-only{display:flex;align-items:center;gap:8px;min-height:44px}
+.wd-wt-said{margin:0;font-weight:600}
+.wd-wt-change{margin-inline-start:4px}
+.wd-widen{margin-top:10px}
+.wd-choice-line{margin:6px 0 4px}
+html[data-mode=mobile] .wd-wt-change,html[data-app] .wd-wt-change{min-height:48px}
+/* the computer: a table */
+@media (min-width:760px){
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-rows{display:grid;gap:0;overflow-x:auto;
+    grid-template-columns:minmax(180px,1.4fr) repeat(var(--wd-wt-cols,7),minmax(76px,1fr))}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row{display:contents}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row[hidden]{display:none}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-cells{display:contents}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-headrow{display:contents;color:var(--dim,#6b5f65);font-size:12px}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-headrow > *,
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-headrow .wd-wt-cell{position:sticky;top:0;background:var(--card,#fff);
+    border:0;border-bottom:1px solid var(--rule,#e3d9dd);min-height:0;padding:4px 6px;font-weight:600;z-index:1}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-topic{border-bottom:1px solid var(--rule,#e3d9dd);border-radius:0;min-height:40px}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell{border-radius:0;border-width:0 0 1px 1px;min-height:40px;
+    align-items:center;text-align:center}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell .wd-wt-lv{display:none}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row .wd-wt-cell small{font-size:13px;color:inherit}
+  html:not([data-mode=mobile]):not([data-app]) .wd-wt-row.wd-on > .wd-wt-topic{background:color-mix(in srgb,var(--accent,#be3455) 10%,transparent)}
+}
+/* the topic's name at the row's start on every form (the phone's own button rule centres a button's text) */
+.wd-wt .wd-wt-row > .wd-wt-topic{justify-content:space-between;text-align:start;width:100%;box-sizing:border-box}
+html[data-mode=mobile] .wd-wt .wd-wt-cell,html[data-app] .wd-wt .wd-wt-cell{align-items:flex-start;text-align:start}
+/* a sheet's × a finger's height on a phone and in the app */
+html[data-mode=mobile] .wd-sheet .wd-x,html[data-app] .wd-sheet .wd-x{min-width:48px;min-height:48px}
+/* ANOTHER SENTENCE (a0.8.5, point 7): the sentences drawn before, above the card; stacked on a computer, one at a
+   time with a stepper on a phone and in the app, and after the answer a list that scrolls inside its box */
+.wd-earlier{border:1px dashed var(--rule,#e3d9dd);border-radius:10px;padding:8px 12px;margin:0 0 12px;min-width:0}
+.wd-earlier-h{font:600 .85rem/1.3 var(--sans,system-ui,sans-serif);color:var(--dim,#6b5f65);margin:0 0 6px}
+.wd-earlier-kind{margin:0 0 6px;font-size:.85rem}
+.wd-earlier-list{display:flex;flex-direction:column;gap:10px;min-width:0}
+.wd-earlier-item{min-width:0;overflow-wrap:anywhere}
+.wd-earlier-item + .wd-earlier-item{border-top:1px solid var(--rule,#e3d9dd);padding-top:10px}
+.wd-earlier-item .wd-sentence{font-size:1.05em;opacity:.92}
+.wd-earlier-item.wd-earlier-bad .wd-sentence{text-decoration:line-through;opacity:.6}
+.wd-earlier-step{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:6px}
+.wd-earlier-step[hidden]{display:none}
+.wd-earlier-acts{margin-top:6px}
+html[data-mode=mobile] .wd-earlier-step .btn,html[data-app] .wd-earlier-step .btn,
+html[data-mode=mobile] .wd-earlier-acts .btn,html[data-app] .wd-earlier-acts .btn,
+html[data-mode=mobile] .wd-another,html[data-app] .wd-another{min-height:48px;min-width:48px}
+html[data-mode=mobile] .wd-earlier-after .wd-earlier-list,html[data-app] .wd-earlier-after .wd-earlier-list{
+  max-height:55vh;overflow:auto;overscroll-behavior:contain;padding-inline-end:4px}
+.wd-earlier-step .btn{font-size:1.25rem;line-height:1}

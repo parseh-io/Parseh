@@ -1563,8 +1563,9 @@ def _widen(info, c, flt, scheds, now, placement, room, scfg):
 
 def choices(code, gloss, now=None, min_words=TOPIC_MIN):
     """WHAT TO STUDY, EVERY CROSSING COUNTED (point 5): {"state": "ok", "levels": [n, …], "rows": [{"topic", "name",
-    "kind": every|added|book|video|topic, "all": count, "cells": {"<level>": count}}], "choice": the pair's, "hidden",
-    "min_words"}; a count is {"words", "new", "due"}.  The rows: Every topic, Added by me, then the topics as topics()
+    "kind": every|added|book|video|topic, "all": count, "cells": {"<level>": count}, "only": {"all", "cells"} for a book
+    or a video: asked only with its own sentences}], "choice": the pair's, "said": the choice as next() says it, with its
+    count, "hidden", "min_words"}; a count is {"words", "new", "due"}.  The rows: Every topic, Added by me, then the topics as topics()
     orders them (his books and videos among them); never a set (a set keeps its own order)."""
     now = _clock(now)
     t = topics(code, gloss, now, min_words)
@@ -1596,7 +1597,13 @@ def choices(code, gloss, now=None, min_words=TOPIC_MIN):
                 continue
             kind = "book" if tp.startswith("book:") else "video" if tp.startswith("video:") else "topic"
             rows.append(row(tp, r.get("name") or tp, kind, _keys_of(info, c, {"topic": tp}, scheds)))
-        return {"state": "ok", "levels": levels, "rows": rows, "choice": cfg["study_choice"],
+            if kind != "topic":
+                # asked only with its own sentences: the words that have one there
+                o = row(tp, "", kind, _keys_of(info, c, {"topic": tp, "only": True}, scheds))
+                rows[-1]["only"] = {"all": o["all"], "cells": o["cells"]}
+        placement = placement_rank(code, gloss)
+        said = _said_with_count(info, c, choice_filter(cfg["study_choice"]), scheds, now, placement, _srs_cfg(cfg))
+        return {"state": "ok", "levels": levels, "rows": rows, "choice": cfg["study_choice"], "said": said,
                 "hidden": t.get("hidden", 0), "min_words": t.get("min_words", min_words)}
     finally:
         c.close()
@@ -1625,17 +1632,69 @@ def next(code, gloss, filter=None, now=None, skip=()):          # noqa: A001  (t
     if c is None:
         return _no_pack(code, gloss)
     try:
-        flt = dict(filter or {})
-        chosen = not flt
-        if chosen:
-            # WHAT TO STUDY (a0.8.5, point 5): no filter of the page's own studies the pair's choice, a topic and
-            # levels together; a set, Cram… and a link with its own filter still win for their session
-            flt = choice_filter(settings(code, gloss)["study_choice"])
-        if flt.get("topic") and flt["topic"] in shelf_off(c, settings(code, gloss)):
-            # a book or a video switched off has no topic: a filter that still names it studies everything
-            flt.pop("topic", None)
-            flt.pop("only", None)
-        return _next(c, code, gloss, flt, now, set(skip or ()))
+        return _next(c, code, gloss, _study_filter(c, code, gloss, filter), now, set(skip or ()))
+    finally:
+        c.close()
+
+
+def _study_filter(c, code, gloss, filter):
+    """The filter a session studies: the page's own, else the pair's choice."""
+    flt = dict(filter or {})
+    if not flt:
+        # WHAT TO STUDY (a0.8.5, point 5): no filter of the page's own studies the pair's choice, a topic and
+        # levels together; a set, Cram… and a link with its own filter still win for their session
+        flt = choice_filter(settings(code, gloss)["study_choice"])
+    if flt.get("topic") and flt["topic"] in shelf_off(c, settings(code, gloss)):
+        # a book or a video switched off has no topic: a filter that still names it studies everything
+        flt.pop("topic", None)
+        flt.pop("only", None)
+    return flt
+
+
+def another(code, gloss, unit, shown, form=None, direction=None, filter=None, cram=None, now=None):
+    """ANOTHER SENTENCE FOR THE SAME UNIT (a0.8.5, the seven points, point 7): the card made again on another sentence
+    of `unit`, drawn by the generator's own draw (wordgen.make -> wordgen._pick_sentence along
+    wordgen.sentence_order), never one in `shown` (the sentences already shown on this card) nor a blocked one, of
+    the kind `form` where that sentence allows it, in `direction`.  `filter` is the session's (next()'s); `cram`, a
+    cram's topic ("" for every topic), makes it as cram_exercise does.  Nothing is written.
+
+    -> next()'s {"state": "ok", "unit", "kind": "another", "exercise", "post", ...}, or {"state": "none", "unit"}
+    when the unit has no other sentence."""
+    now = _clock(now)
+    if not isinstance(unit, str) or not unit or len(unit) > 400:
+        raise WordsError("unit must be a word's key")
+    if not isinstance(shown, (list, tuple)) or len(shown) > 200 or \
+            not all(isinstance(x, str) and len(x) <= 300 for x in shown):
+        raise WordsError("shown must be the sentences shown on the card")
+    if direction not in (None, "production", "comprehension"):
+        raise WordsError("direction must be production or comprehension")
+    c = _open_pack(code, gloss)
+    if c is None:
+        return _no_pack(code, gloss)
+    try:
+        d = pair_dir(code, gloss)
+        cfg = settings(code, gloss)
+        info = _pack_info(c, code, gloss)
+        placement = placement_rank(code, gloss)
+        with _lock(d):
+            if cram is not None:
+                flt = _set_filter(d, {"topic": cram} if cram else {})
+            else:
+                flt = _set_filter(d, _study_filter(c, code, gloss, filter))
+            every = _schedules(d)
+        scheds = _active(every)
+        made = _exercise_of(c, d, cfg, flt, every, scheds, _known(info, scheds, placement), shelf_off(c, cfg), unit,
+                            now, shown=list(shown), prefer_form=form if form in (5, 8) else None,
+                            direction=direction)
+        if made is None:
+            return {"state": "none", "unit": unit}
+        ex, sched, state = made
+        post = {"unit": unit, "form": ex["form"], "ref": ex["sentence"], "trans": ex["trans"],
+                "reps": int(state.get("reps") or 0),
+                "first_sight": not (sched or {}).get("history") and state.get("state", "new") == "new"}
+        return {"state": "ok", "unit": unit, "kind": "another", "exercise": ex, "post": post,
+                "form1": on_form1(sched), "counts": None, "next_due": None, "filter": None,
+                "preview": {k: v["label"] for k, v in srs.preview(state, now, _srs_cfg(cfg), seed=unit).items()}}
     finally:
         c.close()
 
@@ -1743,12 +1802,14 @@ def _next_once(c, code, gloss, flt, now, skip):
                 "preview": {k: v["label"] for k, v in srs.preview(state, now, scfg, seed=pick).items()}}
 
 
-def _exercise_of(c, d, cfg, flt, every, scheds, known, off, pick, now, turn=None):
+def _exercise_of(c, d, cfg, flt, every, scheds, known, off, pick, now, turn=None, shown=None, prefer_form=None,
+                 direction=None):
     """One unit's exercise, as a session makes it -> (exercise, schedule, state), or None when nothing can be made of
-    it.  `turn` (the cram's) gives another exercise each time a word comes back."""
+    it.  `turn` (the cram's) gives another exercise each time a word comes back.  `shown` (another(), point 7): the
+    sentences already shown on the card, never drawn again; the card needs a sentence, of the kind `prefer_form`
+    where it can, in `direction`."""
     with _lock(d):
         sched = scheds.get(pick)
-        direction = cfg["direction"]
         gcfg = gen_cfg(cfg)
         # A MATCH (workstream 11) takes its other words among those met already, of the filter's topic first
         gcfg["met"] = sorted(_studied(scheds))
@@ -1762,13 +1823,21 @@ def _exercise_of(c, d, cfg, flt, every, scheds, known, off, pick, now, turn=None
             # A BOOK'S OR A VIDEO'S TOPIC (workstream 10.2): its own sentences first where the word has some there,
             # or, asked so, only them
             gcfg["shelf"] = {"name": sh["name"], "only": bool(flt.get("only"))}
+        asked = direction
+        direction = cfg["direction"]
         if "direction" not in cfg["explicit"] and _fresh(every):
             direction = "comprehension"     # a pair never studied starts with recognising (see _start_direction)
+        direction = asked or direction       # another sentence: the card's own direction
         seed = "%s|%s|%d" % (pick, now.date().isoformat(), len((sched or {}).get("history") or []))
         if turn is not None:
             seed += "|cram%d" % turn
+        avoid = set(_blocked_refs(d))
+        if shown is not None:
+            seed += "|another%d" % len(shown)
+            avoid |= set(shown)
         ex = wordgen.make(c, _unit_for(scheds, pick), sched, gcfg, known, seed=seed,
-                          direction=direction, avoid=set(_blocked_refs(d)))
+                          direction=direction, avoid=avoid, need_sentence=shown is not None,
+                          prefer_form=prefer_form)
         if ex is None:
             return None
         return ex, sched, (sched or {}).get("state") or srs.new_state()
@@ -1865,7 +1934,8 @@ def answer(code, gloss, unit, outcome, now=None, reps=None):
               "rating": again|hard|good|easy (self only), "override": bool,
               "typed": str, "ref": sentence ref, "trans": folded translation,
               "hinted": bool (a hint was shown: an override counts as right after the hint),
-              "first_sight": bool (default: the word has no answer yet)}
+              "first_sight": bool (default: the word has no answer yet),
+              "also": the sentences shown on the card before the one answered ("Another sentence")}
     Returns {"state": "again"} for a synonym (nothing written: try again), else
     {"state": "ok", "rating", "schedule": the file, "split": key|None}.
     Conflict("reviewed") when `reps` is given and the word has moved on."""
@@ -1874,6 +1944,10 @@ def answer(code, gloss, unit, outcome, now=None, reps=None):
         raise WordsError("the outcome must be an object")
     if not isinstance(unit, str) or not unit or len(unit) > 400:
         raise WordsError("unit must be a word's key")
+    also = outcome.get("also") or []
+    if not isinstance(also, list) or len(also) > 200 or not all(isinstance(x, str) and len(x) <= 300 for x in also):
+        raise WordsError("also must be the sentences shown before the one answered")
+    also = [x for x in dict.fromkeys(also) if x != outcome.get("ref")]
     d = pair_dir(code, gloss)
     cfg = settings(code, gloss)
     scfg = _srs_cfg(cfg)
@@ -1910,6 +1984,10 @@ def answer(code, gloss, unit, outcome, now=None, reps=None):
             new = srs.answer(state, rating, now, scfg, seed=unit)
             row = {"at": _stamp(now), "rating": rating, "result": outcome.get("result"), "before": before,
                    "form": outcome.get("form"), "ref": outcome.get("ref"), "trans": outcome.get("trans") or ""}
+            if also:
+                # ANOTHER SENTENCE (a0.8.5, point 7): one answer for the unit; every sentence drawn on its card counts
+                # as shown (wordgen.sentence_order, "never twice running")
+                row["also"] = also
             if isinstance(outcome.get("typed"), str) and outcome["typed"]:
                 row["typed"] = outcome["typed"][:500]
             if outcome.get("override"):

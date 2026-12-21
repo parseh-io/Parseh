@@ -7,7 +7,7 @@
     /words/<pair>/study             studying: today's reviews, then the words added by hand, then new words
     /words/<pair>/word/<file>       a word's page: its senses, its schedule, its sentences and their origin
     GET  /words/api/state|overview|pairs|word|decks|build      reads
-    POST /words/api/next|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
+    POST /words/api/next|another|judge|answer|add|add-confirm|bring-forward|form1|block|keep|settings|placement|
                     placement-done|build                 the door's own writes
     GET  /words/api/cram-plan|cram   POST /words/api/cram-next|cram-answer   Cram… (a0.8.5): reads only, no write path
     GET  /words/api/choices          what to study: every topic against every level, counted (a0.8.5, point 5)
@@ -1087,7 +1087,9 @@ PAGE_FIELDS = ("form", "graded", "hint", "accept", "near", "judge_lang", "origin
                "answer", "markdown", "footnotes", "direction", "help", "cue", "machine", "label", "sentence_view",
                "recall", "match", "footnotes_before", "self_rate", "compounds",
                # a0.8.5, the transliteration brief: the line word by word (words.js drawLines)
-               "line")
+               "line",
+               # a0.8.5, the seven points, point 7: how many other sentences "Another sentence" can still draw
+               "sentences_left")
 KEPT_BACK = {
     "unit": "the answer's own `unit` (wordstore.next's) is passed: the same key",
     "after": "passed as `after`, with the line under the exercise drawn (notes_html) and `picture` always named",
@@ -2530,7 +2532,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 
 GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
-POSTS = ("cram-next", "cram-answer", "next", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
+POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
          "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
 
 
@@ -2641,6 +2643,18 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
             raise PageError("skip must be a list")
         r = wordstore.next(code, gloss, _filter_of(body.get("filter") or {}), skip=[str(s) for s in skip][:500])
         return h.send_json(exercise_view(code, r, studio_base, gloss))
+    if what == "another":
+        # ANOTHER SENTENCE (a0.8.5, the seven points, point 7): the card made again on another sentence of its unit,
+        # by the generator's own draw; nothing written.  `cram`: the cram's topic, when the card is a cram's
+        shown, form, cram = body.get("shown") or [], body.get("form"), body.get("cram")
+        if not isinstance(shown, list) or not all(isinstance(x, str) for x in shown):
+            raise PageError("shown must be a list of sentences")
+        r = wordstore.another(code, gloss, str(body.get("unit") or ""), shown[:200],
+                              form if isinstance(form, int) and not isinstance(form, bool) else None,
+                              body.get("direction") if body.get("direction") in ("production", "comprehension") else None,
+                              filter=_filter_of(body.get("filter") or {}) if cram is None else None,
+                              cram=str(cram) if cram is not None else None)
+        return h.send_json(exercise_view(code, r, studio_base, gloss) if r.get("state") == "ok" else dict(r, ok=True))
     if what == "answer":
         reps = body.get("reps")
         r = wordstore.answer(code, gloss, str(body.get("unit") or ""), body.get("outcome"),
