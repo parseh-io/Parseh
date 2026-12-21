@@ -97,11 +97,15 @@ try {
         const b = c.querySelector('[data-wd-dict-listed]') || c.querySelector('[data-wd-cloud-listed]');
         const m = b.querySelector('.p-src');
         return {door: !!c.querySelector('[data-wd-dict-listed]'), sound: b.querySelector('.wd-cloud-sound').firstChild.textContent.trim(),
-                mark: m && m.textContent, italic: m && getComputedStyle(m).fontStyle, text: b.textContent};
+                mark: m && m.textContent, italic: m && getComputedStyle(m).fontStyle, text: b.textContent,
+                gap: m && parseFloat(getComputedStyle(m).marginInlineStart),
+                src: (c.querySelector('[data-wd-dict-src]') || {}).textContent || ''};
       });
       check(d.sound === 'edvārd' && d.mark === 'sound from KaamelDict' && d.italic === 'normal',
             `answered (${tag}): ادوارد edvārd with the one mark` + (d.door ? ', in the readers\' door' : ', in the cloud') + ': ' + JSON.stringify(d));
       check(/no meaning/.test(d.text), `answered (${tag}): no meaning`);
+      check(d.gap >= 4, `answered (${tag}): a gap between the sound and the mark (${d.gap} px)`);
+      check(!d.door || /^Sounds from KaamelDict/.test(d.src), `answered (${tag}): the block credits the list, not "a dictionary": ${d.src}`);
       await shot(page, `answered-${tag}`);
     }
     await ctx.close();

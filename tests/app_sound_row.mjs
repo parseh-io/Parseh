@@ -133,7 +133,7 @@ for (const form of ['phone', 'tablet']) {
     await rowShot(dev.page, ROW, `app-${form}-light-remove-asked`);
     const dlg = await dev.page.evaluate(() => { const d = [...document.querySelectorAll('.dk-sheet, [role=dialog], dialog')].reverse().find(x => x.getClientRects().length && /Remove/.test(x.textContent));
       return d ? d.textContent.replace(/\s+/g, ' ').trim() : ''; });
-    check(`${form}: Remove asks first: ${dlg.slice(0, 120)}`, /Remove/.test(dlg) && /download again/.test(dlg));
+    check(`${form}: Remove asks first: ${dlg.slice(0, 120)}`, /Remove/.test(dlg) && /10 MB to download again/.test(dlg));
     await dev.page.evaluate(() => { const b = [...document.querySelectorAll('.dk-sheet button, [role=dialog] button, dialog button')]
       .find(x => x.textContent.trim() === 'Remove' && x.getClientRects().length && !x.closest('[data-item]')); if (b) b.click(); });
     await waitFor(dev.page, s => { const li = document.querySelector(s); return li && li.querySelector('[data-get]'); }, ROW, 10000);
