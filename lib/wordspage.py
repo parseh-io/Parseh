@@ -608,6 +608,13 @@ def state(code, gloss, now=None, where=None):
     # what only serves a build is not said on a device (its sentences serve the reading help alone)
     out["pack_plan"] = pack_plan(code, gloss) if cs.get("installed") and not out["device"] else None
     out["dict_plan"] = dict_plan(code, gloss) if cs.get("installed") and not out["device"] else None
+    # A0.8.5: the language's lists of sounds (lib/soundlist.py), which the next build reads its gaps with and keeps in
+    # the pack: the same row as Settings -> Reading help, offered here before a build, the same doors
+    try:
+        import lookuppage
+        out["sound_lists"] = [] if out["device"] else lookuppage.sound_lists(languages.get_or_default(code).code)
+    except Exception:                                          # noqa: BLE001 -- an offer, never the page
+        out["sound_lists"] = []
     # ENGLISH'S MATERIAL FOR A PAIR WITHOUT ENGLISH (a0.8.4, A4): what the build gets first, each piece with its
     # source, licence and sizes from the measured tables (no request), and the card's words; None for a pair with
     # English, on a device, and before the sentences are here (the note under "Get the sentences" says it then)

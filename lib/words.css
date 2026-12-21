@@ -569,6 +569,13 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
    saying why. The line is already in the secondary text colour (--graytx, 4.8:1 on the app's card): a lighter colour
    would no longer read as text, and the fonts have no light weight -- so the guess is the line's italic, in its colour */
 .wd-lw-guessed{font-style:italic}
+/* a0.8.5: THE ONE SOURCE MARK, the readers' own (lib/parseh.js SOUND_MARK_CSS): a quiet outlined label in the dim ink,
+   upright -- never the guess's italic, never a fault's colour */
+.p-src{display:inline-block;font:500 10.5px/1.45 system-ui,sans-serif;font-style:normal;letter-spacing:.01em;
+  color:var(--dim,#666);border:1px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:3px;padding:0 5px;
+  white-space:nowrap;vertical-align:1px}
+.wd-lp-from{color:var(--dim,#666);font-size:.92em}
+.wd-lp-from .p-src{margin-inline-end:4px}
 .wd-lp-guess{font-style:italic}
 /* the card's part of speech, beside what is asked (wordspage.pos_label) */
 .wd-pos{font-size:12px;line-height:1.4;padding:1px 8px;border:1px solid var(--rule,#e3d9dd);

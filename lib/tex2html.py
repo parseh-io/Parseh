@@ -4931,7 +4931,17 @@ function dictLine(w, at) {
   dictPosChip(head, w);
   if (at && at[1]) { head.appendChild(document.createTextNode(' ')); head.appendChild(readingSpan(at[1])); }
   wrap.appendChild(head);
+  // A LIST OF SOUNDS' ANSWER (a0.8.5, lib/soundlist.py, drawn by lib/parseh.js): the sound, whose it is, and -- for a
+  // word the dictionary does not hold -- that there is no meaning; for a word reached through a stem, THIS form's sound
+  const LS = window.Parseh && Parseh.listed;
+  const lsb = LS && w.listed ? LS.block(w, {form: !!w.hits.length}) : null;
   if (!w.hits.length) {
+    if (lsb) {
+      wrap.appendChild(lsb);
+      wrap.appendChild(LS.none(w));
+      dictMachine(wrap, w);
+      return wrap;
+    }
     const none = document.createElement('div');
     none.className = 'dnone';
     // what it looked for, not merely that it failed: a reader can then tell
@@ -4941,6 +4951,7 @@ function dictLine(w, at) {
     dictMachine(wrap, w);
     return wrap;
   }
+  if (lsb) wrap.appendChild(lsb);
   // WHAT THE SPOKEN PASS READ (lib/spoken.py): a hit that was read as another word is drawn by lib/parseh.js, the same in the
   // player's panel -- a pill, the word it was read as, why, its pieces, its sound -- and a word with several readings numbers
   // them.  A page without parseh.js draws the hit as it always did, and the hit's note says the reason.
@@ -9334,6 +9345,29 @@ function sideReading(into, w, at) {
   if (line) { const l = document.createElement('div'); l.className = 'sreadl'; l.textContent = line; d.appendChild(l); }
   into.appendChild(d);
 }
+/* A LIST OF SOUNDS' ANSWER (a0.8.5, lib/soundlist.py): the word, its sound with the one mark ("sound from KaamelDict",
+   lib/parseh.js), that it has no meaning, and **romanisation →**, which says whose sound it puts and that it is one of
+   several where it is.  Nothing enters the chunk unasked: \dw -> vocabulary writes the list's sound only once the person
+   has put it in the transliteration (LISTED_PUT, the word's spelling -> the sound). */
+const LISTED_PUT = new Map();
+function sideListed(into, w) {
+  const x = w && w.listed, LS = window.Parseh && Parseh.listed;
+  if (!x || !x.sound || !LS) return;
+  const main = document.createElement('span');
+  main.appendChild(document.createTextNode((w.hits || []).length ? 'this form \u00b7 ' : w.word + ' \u00b7 '));
+  const snd = document.createElement('span');
+  snd.dir = 'ltr'; snd.textContent = x.sound;
+  main.appendChild(snd);
+  main.appendChild(LS.mark((x.source || {}).name));
+  const alts = (x.alts || []).map(a => a.sound).filter(Boolean);
+  const sub = ((w.hits || []).length ? '' : 'a sound only: no meaning in Parseh\u2019s dictionary') +
+    (alts.length ? ((w.hits || []).length ? '' : '; ') + (x.several ? 'one of ' + (alts.length + 1) + ' sounds, or ' : 'also said ') + alts.join(', ') : '');
+  const row = sideRow(into, main, sub, null);
+  const name = (x.source || {}).name || 'a list of sounds';
+  sideBtn(row, 'romanisation \u2192', 'put ' + x.sound + ' in the transliteration: the sound ' + name + ' gives' +
+          (x.several ? ', the first of ' + (alts.length + 1) + ' it gives this spelling' : ''),
+          () => { put(CH.tr, x.sound); LISTED_PUT.set(w.word, x.sound); });
+}
 function sideHit(into, h) {
   const sense = (h.senses || [])[0] || '';
   const said = h.head_sound || h.said || h.translit || '';
@@ -9446,7 +9480,7 @@ function sideHit(into, h) {
   } else {
     sideBtn(row, '\\dw \u2192 vocabulary',
             'add this word to the vocabulary line',
-            () => put(CH.voc, '\\dw{' + head + '}{' + said + '} ' + sense, '; '));
+            () => put(CH.voc, '\\dw{' + head + '}{' + (said || LISTED_PUT.get(head) || '') + '} ' + sense, '; '));
   }
   if (sense)
     sideBtn(row, 'meaning \u2192', 'put this sense in the meaning',
@@ -9712,6 +9746,7 @@ function sideFill(n) {
           cpdShown.add(c.hit.entry);
           sideHit(dict, c.hit);
         }
+        sideListed(dict, w);
         for (const h of (w.hits || [])) {
           const n = dict.children.length;
           sideHit(dict, h);

@@ -380,7 +380,7 @@ def glosses():
 # (lib/download.py's interface).  serve.py starts them through these.
 MODULES = {"dict": "getdict", "components": "getdecomposition", "corpus": "getcorpus",
            "model": "translators", "synonyms": "getsyn", "speech": "getstt", "words": "getwords",
-           "freq": "getfreq"}
+           "freq": "getfreq", "sounds": "soundlist"}
 
 
 def module_for(kind):
@@ -451,6 +451,10 @@ def sizes():
         out["words:" + code] = known_plan("words", code)
     for code in __import__("getfreq").languages_with():
         out["freq:" + code] = known_plan("freq", code)
+    import soundlist
+    for code in soundlist.languages_with():
+        for x in soundlist.lists(code):
+            out["sounds:%s.%s" % (code, x["key"])] = known_plan("sounds", "%s.%s" % (code, x["key"]))
     out["synonyms:"] = known_plan("synonyms", "")
     # speech to text's three parts: the plan says what a model costs WITH the program
     # when it is not there (its page, /settings/speech/, draws them)
@@ -476,6 +480,21 @@ PARTS = {"kanjivg": ("語", ["言", "吾"], "五 + 口"),
 # the synonym table's: what the machine wrote, and why it still matches
 SYNONYM = ("They will <m>begin</m> at noon.",
            "the dictionary said <i>start</i>; a synonym is weaker evidence than the word itself")
+
+
+def sound_lists(code):
+    """The lists of sounds `code` can have (lib/soundlist.py), for their rows: what each is, its state, an example of
+    what it adds, and whose work it is."""
+    import soundlist
+    out = []
+    for x in soundlist.lists(code):
+        key = "%s.%s" % (code, x["key"])
+        a = soundlist.about(key)
+        cr = x.get("credit") or {}
+        out.append(dict(a, key=key, name=x.get("name") or x["key"], what=x.get("what") or "",
+                        example=list(x.get("example") or []), by=cr.get("by", ""), licence=cr.get("licence", ""),
+                        home=cr.get("home", "")))
+    return out
 
 
 def examples():
@@ -554,7 +573,9 @@ def view(state=None, jobs=None, queues=None):
             "pack": decomposition.PREFERRED.get(L.code),
             "word_models": wm.get(L.code),
             # the Words door's ranks (a0.8.0): a frequency list, where its source has one for the language
-            "freq": __import__("getfreq").about(L.code)})
+            "freq": __import__("getfreq").about(L.code),
+            # a0.8.5: the lists of sounds it can have (lib/soundlist.py), each with what it is and an example
+            "sounds": sound_lists(L.code)})
     kept = sum(d["size"] + sum(v["size"] for v in d.get("varieties") or []) for d in dicts.values())
     kept += sum(r["size"] for c in corp.values() for r in c["have"])
     kept += sum(r["size"] for c in corp.values() for v in c["varieties"] for r in v["have"])
@@ -562,6 +583,7 @@ def view(state=None, jobs=None, queues=None):
     kept += sum(p.get("size") or 0 for p in packs.values())
     kept += (syn.get("size") or 0) + sum(e.get("size") or 0 for e in engs)
     kept += sum((L["freq"] or {}).get("size") or 0 for L in langs)
+    kept += sum(x.get("size") or 0 for L in langs for x in L["sounds"])
     try:
         free = disk_free(lookup.DICT_DIR)
     except OSError:
@@ -908,6 +930,18 @@ SCRIPT = r"""
       }
       rows.push(wr);
     }
+    // LISTS OF SOUNDS (a0.8.5, lib/soundlist.py): how words are said, for a word the dictionary gives no sound;
+    // no meanings.  A row each, counted in "Partly", "Get everything" and "Get the rest" as the others are
+    (L.sounds || []).forEach(function (x) {
+      var eg = x.example && x.example.length > 1 ?
+        ' For example <span lang="' + esc(L.code) + '" dir="auto">' + esc(x.example[0]) + '</span> <i>' + esc(x.example[1]) + '</i>.' : '';
+      rows.push({kind: 'sounds', key: x.key, name: x.what + ' · ' + x.name, lang: L.code, norebuild: !x.older,
+                 'for': 'How ' + L.name + ' words are said, for the words its dictionary gives no sound: in a book\u2019s and a video\u2019s dictionary panel, the Vocabulary list and the Words door\u2019s line. Sounds only, no meanings; each is said to be ' + esc(x.name) + '\u2019s.' + eg,
+                 have: x.have, older: x.older, olderWhy: x.older ? 'A newer copy of ' + esc(x.name) + ' is pinned: Get it again.' : '',
+                 credit: lic['sounds:' + x.key],
+                 facts: x.have ? num(x.words) + ' words · ' + MB(x.size) + ' · ' + built(x.built) : '',
+                 kept: x.size, get: 'getsounds', drop: 'dropsounds', body: {code: L.code, key: x.key}});
+    });
     // A FREQUENCY LIST (a0.8.0, lib/getfreq.py): how often each word is said, which the Words door ranks words
     // by instead of by Tatoeba's sentences.  A language its source has no list for is said so, with nothing offered
     if (L.freq) {
@@ -1386,6 +1420,7 @@ SCRIPT = r"""
   function sizeLabel(r) {
     // a translator's size names it (the review's fault 22: "translation model 60 MB · translation model 539 MB")
     if (r.kind === 'model' && r.provider) return r.name + (r.shared ? ', one download for every pair' : '');
+    if (r.kind === 'sounds') return (r.name || '').split(' \u00b7 ').pop();             // its list's name (KaamelDict)
     var what = {dict: 'dictionary', components: 'character components', corpus: 'sentences', model: 'translation model',
                 words: 'word models', freq: 'frequency list'}[r.kind] || String(r.name || r.kind).toLowerCase();
     // a variety's row is named "… · Egyptian Arabic": its size says whose it is
