@@ -159,6 +159,16 @@ try {
         if (W() >= 700) assert(d.reading <= 760, `${at} pair: H6 a reading width (${d.reading} px)`);
         await barIs(`${at} pair`, {title: 'Words · Italian', home: true, backTo: '/words/?all', heading: 'small'});
         await shot(`app-${form}-${theme}-pair`);
+        // a fold opened: its summary covers none of its first line (a0.8.5: a phone's -12px margin put it 4-6 px under)
+        const folds = await page.evaluate(() => [...document.querySelectorAll('details.wd-fold')].map(d => {
+          const was = d.open; d.open = true;
+          const s = d.querySelector(':scope > summary'), n = s && s.nextElementSibling;
+          const r = n && n.getClientRects().length ? [s.getBoundingClientRect().bottom, n.getBoundingClientRect().top] : null;
+          d.open = was;
+          return r && {what: s.textContent.trim().slice(0, 24), over: Math.round((r[0] - r[1]) * 10) / 10};
+        }).filter(Boolean));
+        assert(folds.length && folds.every(f => f.over <= 0.5),
+               `${at} pair: a fold opened covers none of its first line (${JSON.stringify(folds)})`);
         await sheetOk(`${at} the reset sheet`, async () => {
           await page.evaluate(() => { const x = document.querySelector('details.wd-settings'); if (x) x.open = true; });
           await page.locator('[data-wd-reset]').scrollIntoViewIfNeeded(); await page.locator('[data-wd-reset]').tap();

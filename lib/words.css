@@ -77,6 +77,8 @@ html[data-mode=mobile] .wd-chooser .wd-btn,html[data-app] .wd-chooser .wd-btn{mi
 .wd-fold > summary{cursor:pointer;margin:0}
 .wd-fold[open] > summary{margin-bottom:6px}
 html[data-mode=mobile] .wd-fold > summary{padding:12px 0;min-height:48px;box-sizing:border-box;margin:-12px 0}
+/* opened, the summary keeps its room below: its -12px pulled the first line 4-6 px under it on a phone (a0.8.5) */
+html[data-mode=mobile] .wd-fold[open] > summary{margin-bottom:6px}
 .wd-core{margin:8px 0 0;border-top:1px solid var(--rule,#e3d9dd);padding-top:6px}
 .wd-core > summary{cursor:pointer;color:var(--dim,#6b5f65)}
 html[data-mode=mobile] .wd-core > summary{padding:12px 0;min-height:48px;box-sizing:border-box}
