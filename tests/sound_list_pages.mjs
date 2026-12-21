@@ -179,6 +179,7 @@ const READ = ([word, where]) => {
   return {found: true, text: n(dw.textContent), mark: mark ? n(mark.textContent) : null,
           markItalic: ms ? ms.fontStyle : null, markColor: ms ? ms.color : null,
           markIn: r ? (r.left >= -0.5 && r.right <= innerWidth + 0.5) : null,
+          markPx: ms ? parseFloat(ms.fontSize) : null, bdi: !!dw.querySelector('.dnomean bdi'),
           hits: dw.querySelectorAll('.dhit').length};
 };
 
@@ -234,6 +235,8 @@ try {
     assert(e.markItalic === 'normal', `${tag}: the mark is upright, never the guess's italic`);
     assert(e.markIn, `${tag}: the mark inside the screen`);
     assert(/no meaning/.test(e.text), `${tag}: it says the dictionary gives no meaning`);
+    assert(e.bdi, `${tag}: each form tried apart from the bracket (<bdi>)`);
+    assert(e.markPx >= 11.4, `${tag}: the mark at least 11.5 px: ${e.markPx}`);
     assert(h.found && /hayfā/.test(h.text) && h.mark === 'sound from KaamelDict', `${tag}: حیفا hayfā, the mark`);
     assert(m.found && /mehr/.test(m.text) && /mohr/.test(m.text), `${tag}: مهر mehr, mohr offered: ${m.text}`);
     assert(d.found && !d.mark && /not found|no meaning/.test(d.text), `${tag}: در, which nothing holds, no mark: ${d.text}`);
@@ -333,11 +336,12 @@ try {
   }
   console.log('\nd) Remove, from the page');
   {
-    const ctx = await newContext();
+    const ctx = await newContext({colorScheme: 'light'});
     const page = await ctx.newPage();
     watch(page, 'reading-help-remove');
     page.on('dialog', d => d.accept());
     await page.goto(`${B}/settings/reading-help/`);
+    await page.evaluate(() => window.Parseh && Parseh.theme && Parseh.theme.set('light'));   // the theme is a pref: the dark run left it
     const row = page.locator('.it').filter({hasText: 'KaamelDict'});
     await row.waitFor({timeout: 10000});
     await row.getByRole('button', {name: /^Remove/}).first().click();
