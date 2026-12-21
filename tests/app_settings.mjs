@@ -644,8 +644,9 @@ async function words(broken = '') {
   check('H3: every language is one folded row, the others under "Other languages", closed',
     rd.n >= 11 && rd.folded && rd.otherClosed && rd.hidden && rd.rows.length === rd.mine.length, JSON.stringify(rd));
   const fa = rd.rows.find(r => /Persian/.test(r)) || '';
-  check('H3: this device\'s languages first, Persian among them, its row "Persian · n of 4 · … MB" (a size where one is known)',
-    rd.mine.includes('fa') && /Persian [0-4] of 4 · .*\d+ MB/.test(fa) && !/unknown/.test(fa), fa + ' | mine ' + rd.mine.join(','));
+  // five helps for Persian since a0.8.5: KaamelDict, its list of sounds
+  check('H3: this device\'s languages first, Persian among them, its row "Persian · n of 5 · … MB" (a size where one is known)',
+    rd.mine.includes('fa') && /Persian [0-5] of 5 · .*\d+ MB/.test(fa) && !/unknown/.test(fa), fa + ' | mine ' + rd.mine.join(','));
   // review mend P11: a language whose own name is its English one is named once ("English", not "English · English")
   const twice = await dev.page.evaluate(() => [...document.querySelectorAll('#as-reading .as-langname')].map(n => n.textContent.trim())
     .filter(t => { const [a, b] = t.split(' · '); return b !== undefined && a.trim().toLowerCase() === b.trim().toLowerCase(); }));

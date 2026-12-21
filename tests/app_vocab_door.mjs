@@ -125,12 +125,16 @@ for (const form of forms) {
           if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-${sc.what}.png`}); }
           // a2) ANDROID'S BACK CLOSES THE LIST, and the page stays (a0.8.5, the seven points, section 0: on rc1 the back
           // left the book or the film for the shelf with the list open)
-          const at = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin]);
+          const at = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin, scrollY]);
           await dev.back();
           await sleep(600);
-          const now = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin]);
-          assert(!(await isOpen(page)) && now[0] === at[0] && now[1] === at[1],
+          const now = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin, scrollY]);
+          assert(!(await isOpen(page)) && now[0] === at[0] && now[1] === at[1] && Math.abs(now[2] - at[2]) < 2,
                  `${name}: Android's back closes the list, and the page stays (${JSON.stringify(now)} was ${JSON.stringify(at)})`);
+          // the place stays too; a sideways phone's book hides its bar once the page is scrolled (it was, before the
+          // back): the reader scrolls up to show it, as a finger would, before the gear is tapped again
+          await page.evaluate(() => scrollTo(0, 0));
+          await sleep(500);
           await openList();
           // b) a word, by a finger: the sheet goes down and its place is lit
           await tapOn(page, page.locator('.vocab-wrap .vr-go').nth(1), `${name}: the second word`);
