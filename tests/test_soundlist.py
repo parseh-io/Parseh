@@ -206,6 +206,22 @@ class Line(Listed):
         self.assertEqual((w["t"], w["from"], w["guess"]), ("otomobilhā", "KaamelDict", wordgen.GUESS_LIST_STEM))
 
 
+    def test_with_an_ending_gives_way_to_the_name_guess(self):
+        """The coordinator's order: the list's word as written, the name guess, the list's word with an ending. A name
+        of the other side whose consonants agree with the whole word wins over the stem reading, which goes to alts;
+        the list's word as written still beats the name guess (test_the_list_before_the_name_guess, حیفا)."""
+        w = "اتومبیل" + ZW + "ها"
+        said = wordgen.sentence_reading("fa", w + " سال", other="Otomobilha is a year")
+        ws = [x for x in said["translit_words"] if not x.get("p")]
+        import wordnames
+        self.assertEqual(ws[0].get("guess"), wordnames.GUESS_NAME)
+        self.assertNotEqual(ws[0]["t"], "otomobilhā")
+        self.assertIn("otomobilhā", [a["sound"] for a in ws[0].get("alts") or ()])
+        said = wordgen.sentence_reading("fa", w + " سال", other="Nothing alike here")
+        ws = [x for x in said["translit_words"] if not x.get("p")]
+        self.assertEqual((ws[0]["t"], ws[0].get("guess")), ("otomobilhā", wordgen.GUESS_LIST_STEM))
+
+
 class Pack(Listed):
     """C2: what the list said at the build is the pack's, so every device draws the same line."""
 

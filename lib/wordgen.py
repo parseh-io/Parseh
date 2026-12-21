@@ -2114,6 +2114,8 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                 sound, info = word_choice(code, text, i, w, readings, choice, studied, parse, listed=listed)
                 if not sound and L.code == "fa":                 # the list asked first (in word_choice): a name the
                     sound, info = name_sound(code, word, other)  # list holds takes its sound; last, a name's guess
+                elif L.code == "fa" and info and info.get("list_guess") == GUESS_LIST_STEM:
+                    sound, info = stem_or_name(code, word, other, sound, info)
                 out.append((i, at, "", sound, info) if info else (i, at, "", sound))
             else:
                 sound = own_sound(w, h, code)
@@ -2140,6 +2142,22 @@ def _hand_name(code, word):
     except Exception:
         return ""
     return wordnames.listed(code, word, names)
+
+
+def stem_or_name(code, word, other, sound, info):
+    """THE LIST'S WORD WITH AN ENDING GIVES WAY TO THE NAME GUESS (the coordinator, 2026-12-21): a name of the other
+    side whose consonants agree with the WHOLE word is evidence about this very word, a stem and an ending only a
+    composition.  The order: the dictionary, the rules, the hand lists, the list's word as written, the name guess,
+    the list's word with an ending; the reading that lost goes into `alts`.  (sound, info), the name's or as given."""
+    import wordnames                                             # noqa: E402
+    if not (wordnames.RULE_NAMES_FA and other):
+        return sound, info
+    g = wordnames.name_guess(code, word, other)
+    if not g or g == sound:
+        return sound, info
+    lost = [{"sound": sound, "pos": info.get("pos") or "", "meaning": GUESS_LIST_STEM + " (%s)" % info.get("from", "")}]
+    return g, {"how": "name", "said": wordnames.GUESS_NAME, "alts": lost + list(info.get("alts") or ()),
+               "pos": "name", "guess": wordnames.GUESS_NAME}
 
 
 def name_sound(code, word, other=None):
