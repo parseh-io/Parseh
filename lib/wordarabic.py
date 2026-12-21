@@ -472,6 +472,33 @@ def verb_cue(code, cands, ctx, word, top=False):
 
 # ---------------------------------------------------------------- the word's choice (wordgen.word_choice)
 
+RULE_AR_ANALYZER_SNAP = True    # Farahidi chooses among the dictionary's sounds; its own vowels only for a gap
+
+
+def _dist(a, b):
+    a, b = a.replace("-", ""), b.replace("-", "")
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
+def nearest(sound, cands):
+    """The dictionary candidate nearest the analyzer's sound (its vowels written by a program: aḥḍur for aḥḍara,
+    la-li-nawm for li-n-nawm), or None where none is near enough to be the same word."""
+    best = None
+    for c in cands:
+        d = _dist(sound, c["sound"])
+        if best is None or d < best[0]:
+            best = (d, c)
+    if best and best[0] <= max(2, len(sound) // 3):
+        return best[1]
+    return None
+
+
 def decide(code, text, i, w, cands, english=None):
     """Arabic's part of the choice among one word's sounds (wordgen.word_choice): the candidates (every person's sound
     of a form added, -iyy said -ī, the dual -ay dropped where -ī is there, the sounds the page's marks contradict

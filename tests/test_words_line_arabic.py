@@ -186,6 +186,11 @@ class Verbs(Tmp):
     def test_a_pronoun_before_chooses_another_verb(self):
         self.assertEqual(self.line("أنا أكتب")["translit"], "ana aktubu")
 
+    def test_the_analyzer_chooses_the_dictionary_says_it(self):
+        # Farahidi's own vowels, written by a program (la-li-ʿamal), give way to the dictionary's sound it is nearest
+        said = self.line("للعمل", choice={0: {"sound": "la-li-ʿamal", "how": wordsound.HOW_ANALYZER, "pos": "noun"}})
+        self.assertEqual(said["translit"], "li-l-ʿamal")
+
     def test_subjunctive_after_an_not_the_form_v_headword(self):
         self.assertEqual(self.line("أن تكون")["translit"], "an takūna")
 

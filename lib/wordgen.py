@@ -2192,6 +2192,15 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
         cands = ar["cands"]
         if ar["sure"]:
             stored = {"sound": ar["sure"][0], "how": ar["sure"][1], "pos": ar["sure"][2]}
+        elif stored.get("sound") and wordarabic.RULE_AR_ANALYZER_SNAP and cands \
+                and stored["sound"] not in {c["sound"] for c in cands}:
+            # the analyzer chooses the word; the dictionary says it, and the sentence's cues its person and mood
+            near = wordarabic.nearest(stored["sound"], cands)
+            if near:
+                cue = ar["cue"] and next((c for c in cands if c["sound"] == ar["cue"][0]), None)
+                if cue and cue.get("entry") == near.get("entry"):
+                    near = cue
+                stored = dict(stored, sound=near["sound"], pos=near.get("pos") or stored.get("pos") or "")
         elif not stored.get("sound") and ar["cue"]:
             stored = {"sound": ar["cue"][0], "how": ar["cue"][1], "pos": ar["cue"][2], "_cue": True}
     analyzer_said = ""

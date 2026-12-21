@@ -2420,7 +2420,10 @@ As built (lane D):
     one person where nothing says more, the active voice. A cue chooses a form of the commonest verb, never
     another verb (كنت `kuntu`, never *kannat*). A verb form chosen with nothing deciding is a `guess` (the same
     mark as Persian's, drawn lighter), its other persons in `alts`. **Farahidi** (Settings → Linguistic analysis):
-    its contextual lemma, and the person among its analyses by the same cues (`rank_analyses`), also for a line
+    its contextual lemma, and the person among its analyses by the same cues (`rank_analyses`); its own vowels,
+    written by a program (*aḥḍur* for aḥḍara, *la-li-nawm*), only for a word the dictionary cannot say: else it
+    chooses the dictionary's sound nearest its own (`nearest`, `RULE_AR_ANALYZER_SNAP`), the sentence's cue the
+    form of that same entry; also for a line
     outside a pack (`line_choice`, kept in memory for the session; the pack keeps it in `choice`). **Varieties**
     (`ar.egy` and the others): the variety's own dictionary first where it is installed, the standard one for the
     words it lacks (`miš fī l-bayt`). Written | Spoken: not offered for Arabic -- the line is already the pausal
