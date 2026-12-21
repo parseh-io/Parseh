@@ -22,7 +22,9 @@ export async function lineControls(page, root = '#study-stage') {
     const group = head && head.querySelector('.wd-line-ctl');
     const hide = ex.querySelector('.ex-translit-switch');
     if (!kick) why.push('no label');
-    if (!hide) why.push('no Hide transliterations');
+    // a card with a transliteration has Hide transliterations; one whose line is a reading (Japanese kana) has none,
+    // and its group holds Written | Spoken alone
+    if (!hide && ex.querySelector('.ex-card-transliteration')) why.push('no Hide transliterations');
     if (!group) why.push('no group of the line\'s controls');
     if (hide && group && !group.contains(hide)) why.push('Hide transliterations is not in the group');
     const sw = ex.querySelector('.wd-sound-switch');
@@ -53,6 +55,8 @@ export async function lineControls(page, root = '#study-stage') {
       if (Math.max(...hs) - Math.min(...hs) > 1) why.push('two heights: ' + [...hs].join(', '));
       if (fs.size > 1) why.push('two types: ' + [...fs].join(' | '));
       // Hide and the switch: apart, not over each other; one row's middles at one height, wrapped rows at one edge
+      // (a card with no Hide -- Japanese's reading -- has the switch's two buttons alone: nothing to set apart)
+      if (hide && sw) {
       const hb = box(hide), sb = box(sw);
       if (meet(hb, sb)) why.push('Hide transliterations lies over Written | Spoken');
       const sameRow = Math.abs((hb.top + hb.bottom) / 2 - (sb.top + sb.bottom) / 2) <= 1;
@@ -61,6 +65,7 @@ export async function lineControls(page, root = '#study-stage') {
       said.rows = sameRow ? 1 : 2;
       if (apart < 6) why.push(`the two only ${Math.round(apart)} px apart`);
       if (!sameRow && Math.abs(hb.right - sb.right) > 1 && Math.abs(hb.left - sb.left) > 1) why.push('wrapped, the two rows end at no common edge');
+      }
     }
     // the head's controls stay in the head: nothing reaches down over the line or the sentence under it
     if (head) {

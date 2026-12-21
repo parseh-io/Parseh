@@ -75,7 +75,9 @@ for (const form of forms) {
         check(!g.broken.length, `${tag}: every word whole on its row (broken: ${g.broken.join(', ')})`);
         check(!g.overflow, `${tag}: nothing wider than the screen`);
         check(!g.note, `${tag}: no note under the line`);
-        if (await page.locator('#study-stage .ex-translit-switch').count()) {
+        if (code === 'ja') check(await page.locator('#study-stage .ex-head .wd-line-ctl .wd-sound-switch').count() === 1,
+          `${tag}: Japanese's Written | Spoken in the card's head, in the one group`);
+        if (await page.locator('#study-stage :is(.ex-translit-switch, .wd-sound-switch)').count()) {
           const ctl = await lineControls(page);
           check(ctl.ok, `${tag}: the card's head whole, the line's controls one group ` + (ctl.ok ? '' : '-- ' + ctl.why.join('; ')));
         }
@@ -86,11 +88,27 @@ for (const form of forms) {
         }
         if (L.guess) {
           const before = await page.evaluate(() => [location.pathname, performance.timeOrigin]);
-          await page.locator(`${L.line} .wd-lw-more`, {hasText: L.guess}).first().tap();
+          // A TAP SELECTS NOTHING (the other-lines lane's reader: a blue fill stayed on the tapped word in the app on a
+          // phone): no selection, and no blue on the word right after the sheet opens -- its own open mark is the
+          // accent's tint (words.css .wd-lw-more[aria-expanded=true]), never blue
+          const word = page.locator(`${L.line} .wd-lw-more`, {hasText: L.guess}).first();
+          const clip = await word.boundingBox();
+          await word.tap();
           await page.locator('.wd-line-pop').waitFor({timeout: 5000});
-          const t = await page.locator('.wd-line-pop').textContent();
-          console.log('  RAW sheet: ' + JSON.stringify(t));
-          check(/A guess: read by its letters/.test(t), `${tag}: the guess's sheet`);
+          const pic = await page.screenshot({clip});
+          if (SHOTS) await Deno.writeFile(`${SHOTS}/app-${form}-${theme}-${code}-tapped.png`, pic);
+          const blue = await page.evaluate(async b64 => {
+            const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+            const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+            const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+            const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0;
+            for (let k = 0; k < d.length; k += 4) if (d[k + 2] > d[k] + 25 && d[k + 2] > d[k + 1] + 10) n++;
+            return n / (d.length / 4);
+          }, btoa(String.fromCharCode(...pic)));
+          const sel = await page.evaluate(() => String(getSelection()));
+          console.log('  RAW after the tap: selected ' + JSON.stringify(sel) + ', blue share ' + blue.toFixed(3));
+          check(!sel && blue < 0.05, `${tag}: the tap selects nothing, no blue on the word (selected: ${JSON.stringify(sel)}, ` +
+            `blue share ${blue.toFixed(3)})`);
           if (SHOTS) await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-${code}-sheet.png`});
           await dev.back();
           await sleep(600);

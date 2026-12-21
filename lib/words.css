@@ -564,7 +564,10 @@ html:is([data-mode=mobile],[data-app]) .wd-dicts-fold > summary{min-height:44px}
    said otherwise carries a light mark -- a dotted line under it, never a colour -- and opens a small sheet over it;
    the sheet stays inside the screen (320 px too) and takes the sheet's own colours in every theme */
 .wd-lw-more{cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:.22em;
-  border-radius:3px}
+  border-radius:3px;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none}
+/* a tap on a word of the line selects nothing (a0.8.5: the browser's blue tap fill stayed on it in the app on a phone):
+   its open mark is the tint below, its sheet the rest */
 /* A GUESSED SOUND (a0.8.5, every language, wordgen.mark_guess): the one look of a sound nothing decided, its sheet
    saying why. The line is already in the secondary text colour (--graytx, 4.8:1 on the app's card): a lighter colour
    would no longer read as text, and the fonts have no light weight -- so the guess is the line's italic, in its colour */

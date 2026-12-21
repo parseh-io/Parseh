@@ -33,6 +33,7 @@ CSV = "\n".join([
     'دهکده,"[(\'d\', \'e\', \'h\', \'k\', \'a\', \'d\', \'e\')]",False,[],[]',
     'سیلندر,"[(\'s\', \'i\', \'l\', \'a\', \'n\', \'d\'), (\'s\', \'i\', \'l\', \'a\', \'n\', \'d\', \'r\')]",False,[],[]',
     'تشعشع,"[(\'t\', \'a\', \'S\', \'a\', \'?\', \'S\', \'o\', \'?\')]",False,[],[]',
+    'کاره,"[(\'k\', \'A\', \'r\', \'e\')]",False,[],[]',
     'فلفل قرمز,"[(\'f\', \'e\', \'l\', \'f\', \'e\', \'l\', \'q\', \'e\', \'r\', \'m\', \'e\', \'z\')]",False,[],[]',
 ]) + "\n"
 
@@ -205,6 +206,13 @@ class Line(Listed):
         w = self.words("اتومبیل" + ZW + "ها سال")["اتومبیل" + ZW + "ها"]
         self.assertEqual((w["t"], w["from"], w["guess"]), ("otomobilhā", "KaamelDict", wordgen.GUESS_LIST_STEM))
 
+
+    def test_the_ezafe_glide_before_the_list(self):
+        """The rules come before the list, the line's ezafe glide too (a word ending in های read as its glide where
+        the line leaves it a gap): on his pack the list read نامهای as nāme-i over the line's nām-hā-ye."""
+        w = self.words("کارهای خوب")["کارهای"]                     # the list holds کاره kāre: کاره + ای kāre-i
+        self.assertNotIn("from", w)
+        self.assertTrue(w["t"].startswith("kār") and w["t"].endswith("-ye"), w)        # the glide: kārhā-ye
 
     def test_with_an_ending_gives_way_to_the_name_guess(self):
         """The coordinator's order: the list's word as written, the name guess, the list's word with an ending. A name

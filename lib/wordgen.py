@@ -2755,9 +2755,26 @@ def pack_listed(pack, src):
     return out
 
 
+def glide_reads(code, word):
+    """Whether ezafe_said's glide rule reads `word` where the line leaves it a gap and another word follows."""
+    if not RULE_TRANSLIT_EZAFE_RULES or languages.get_or_default(code).code != "fa":
+        return False
+    w = (word or "").rstrip()
+    if not (_glide(w) or w.endswith("های")) or w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ای")):
+        return False
+    try:
+        return bool(ezafe_sound(code, w, "", parsed=True, apart=False, _force=True))
+    except Exception:                                            # a reading is a help, never a fault
+        return False
+
+
 def list_sound(code, word, at, listed=None, upos=""):
     """A list of sounds' answer for `word` at `at` (soundlist.listed's shape) -- the pack's where `listed` is given
-    (pack_listed), else this computer's lists'; None where neither says."""
+    (pack_listed), else this computer's lists'; None where neither says.  Never a word the line's own ezafe glide reads
+    (ezafe_said: کارهای kār-hā-ye, صدای sedā-ye): a rule, and the rules come before the list -- it read نامهای as
+    نامه + ای nāme-i over the line's nām-hā-ye."""
+    if glide_reads(code, word):
+        return None
     if listed is not None:
         return listed.get(at) if isinstance(listed, dict) else None
     try:

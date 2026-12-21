@@ -58,8 +58,10 @@ try {
           check(!g.broken.length, tag + ': every word whole on its row (broken: ' + g.broken.join(', ') + ')');
           check(!g.overflow, tag + ': nothing wider than the screen');
           check(!g.note, tag + ': no note under the line (Arabic\'s only)');
-          const hasSwitch = await page.locator('#study-stage .ex-translit-switch').count();
-          console.log('  RAW the card\'s Hide switch: ' + hasSwitch);
+          const hasSwitch = await page.locator('#study-stage :is(.ex-translit-switch, .wd-sound-switch)').count();
+          console.log('  RAW the card\'s Hide or Written | Spoken switch: ' + hasSwitch);
+          if (code === 'ja') check(await page.locator('#study-stage .ex-head .wd-line-ctl .wd-sound-switch').count() === 1,
+            tag + ': Japanese\'s Written | Spoken in the card\'s head, in the one group');
           const ctl = hasSwitch ? await lineControls(page) : {ok: true, why: []};
           check(ctl.ok, tag + ': the line\'s controls one group ' + (ctl.ok ? '' : '-- ' + ctl.why.join('; ')));
           await shot(page, `ol-${code}-${w}-${dark ? 'dark' : 'light'}`);
