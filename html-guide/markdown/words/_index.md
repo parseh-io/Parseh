@@ -74,7 +74,9 @@ From the top:
   words are due, how many you added, and how many new words are left for
   today.
 - **Your words (340)**: every word you have met in this pair, with a
-  search bar ([Your words](your-words.md)), and **Your sets**.
+  search bar ([Your words](your-words.md)), **Your sets**, and **Your
+  sentences (N)**, the sentences you wrote yourself
+  ([Your own sentences](your-sentences.md)).
 - **The practice pack**, here only when it asks for something: a pack
   behind, sentences to get again, a build running. Otherwise it comes
   further down, after the pair's name with **Change the pair**

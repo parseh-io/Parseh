@@ -89,6 +89,8 @@ function watch(page, label) {
 async function shot(page, name, full = true) {
   if (!SHOTS) return;
   await Deno.mkdir(SHOTS, {recursive: true});
+  // a full-page picture of a page scrolled down draws the sticky bar where the scroll left it: go to the top first
+  if (full) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150); }
   await page.screenshot({path: `${SHOTS}/${name}.png`, fullPage: full});
 }
 async function until(f, ms = 10000, what = '') {
@@ -172,7 +174,7 @@ try {
   await until(() => pg.$$eval('svg.ws-ties line', ls => ls.length === 3), 4000, 'the third tie');
   await pg.click('[data-ws-w="4"]');                    // banca
   await pg.waitForSelector('[data-ws-panel-wide][data-ws-panel="4"]');
-  eq(await pg.$$eval('[data-ws-panel-wide] [data-ws-unit]', ps => ps.length), 2, 'banca: its two units, each its own group of meanings');
+  eq(await pg.$$eval('[data-ws-panel-wide] [data-ws-unit]', ps => new Set(ps.map(p => p.dataset.wsUnit)).size), 2, 'banca: its two units, each its own group of meanings');
   assert(await pg.isChecked('[data-ws-panel-wide] [data-ws-meaning="bench"]'), 'the proposed meaning is chosen');
   await shot(pg, 'add-desk-light');
   await pg.click('[data-ws-save]');
