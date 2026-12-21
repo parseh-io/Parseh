@@ -951,15 +951,17 @@ def _pos_keeper(c, word, marked, rows, parent):
     """The part a split BY PART OF SPEECH leaves the word's schedule to (a0.8.5, the seven points B: the owner's rule
     of 2026-12-21), or None for a split whose parts are of one part of speech (each inherits, as before): the part
     with the word's first meaning -- the translation most of its answers were given on, else the first of the pack's
-    order."""
+    order.  -> (keeper, {translation: its part of speech}); (None, {}) for a split of one kind.  Only a part of a part
+    of speech other than the keeper's starts new (the coordinator, 2026-12-21: پیش's ahead, an adverb like ago,
+    inherits)."""
     kinds = {t: wordgen.unit_pos(c, "%s|%s" % (word, t)) for t in marked}
     if len({p for p in kinds.values() if p}) < 2:
-        return None
+        return None, {}
     said = collections.Counter(h.get("trans") for h in parent.get("history") or () if h.get("trans") in marked)
     if said:
-        return said.most_common(1)[0][0]
+        return said.most_common(1)[0][0], kinds
     order = [t for t, _s in rows if t in marked]
-    return order[0] if order else None
+    return (order[0] if order else None), kinds
 
 
 def _reconcile(d, c, word, now):
@@ -1018,7 +1020,7 @@ def _reconcile(d, c, word, now):
         parent, kids = scheds.get(word), _children(scheds, word)
     # split what the pack marks
     if parent is not None and marked:
-        keeper = _pos_keeper(c, word, marked, rows, parent) if RULE_POS_SPLIT_FIRST_KEEPS else None
+        keeper, kinds = _pos_keeper(c, word, marked, rows, parent) if RULE_POS_SPLIT_FIRST_KEEPS else (None, {})
         for t in sorted(marked):
             k = kids.get(t)
             if k is not None and not k.get("retired"):
@@ -1029,10 +1031,11 @@ def _reconcile(d, c, word, now):
                      "state": dict(parent["state"]), "history": []}
             if keeper is not None:
                 # SPLIT BY PART OF SPEECH (a0.8.5, the owner's rule): the part with the word's first meaning keeps its
-                # schedule and its history; the other is a new word
+                # schedule and its history; a part of ANOTHER part of speech is a new word; a part of the keeper's own
+                # kind (or of none) inherits the state, as a split within one part of speech always did
                 if t == keeper:
                     child["history"] = list(parent.get("history") or [])
-                else:
+                elif kinds.get(t) and kinds[t] != kinds.get(keeper):
                     child.update(state=srs.new_state(), introduced=None)
             if k is not None:
                 # A PART MERGED BACK AND SPLIT AGAIN keeps its own answers: two devices
