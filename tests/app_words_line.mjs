@@ -10,6 +10,7 @@
      b) the transliterations hidden: Written | Spoken is not shown either; shown again, it is;
      c) ANDROID'S BACK CLOSES THE READINGS SHEET of a marked word (.wd-line-pop), and the exercise stays: on rc1 the
         back left /words/fa-en/study (the app session's pages_a085_device.py);
+     c2) the same for the study page's own sheets (words.js sheet(): ⓘ, Add a word, and the new ones of a0.8.5);
      d) no page threw.
 
      CHROME_BIN=... PARSEH_PYTHON=python3 deno run --allow-all tests/app_words_line.mjs
@@ -97,6 +98,14 @@ for (const form of forms) {
       const after = await page.evaluate(() => [location.pathname, performance.timeOrigin, document.querySelectorAll('.wd-line-pop').length]);
       check(after[2] === 0 && after[0] === before[0] && after[1] === before[1],
             `${name}: Android's back closes the readings and the exercise stays (${JSON.stringify(after)} was ${JSON.stringify(before)})`);
+      // c2) the study page's own sheet (ⓘ, Where this exercise came from: words.js sheet()) closes on the back too
+      await page.locator('#btn-origin').tap();
+      await page.locator('.wd-sheet-back .wd-sheet').waitFor({timeout: 5000});
+      await dev.back();
+      await sleep(600);
+      const after2 = await page.evaluate(() => [location.pathname, performance.timeOrigin, document.querySelectorAll('.wd-sheet-back').length]);
+      check(after2[2] === 0 && after2[0] === before[0] && after2[1] === before[1],
+            `${name}: Android's back closes the ⓘ sheet and the exercise stays (${JSON.stringify(after2)})`);
       // and a second back, with nothing open, is the page's own again (to the pair)
       await dev.back();
       await until(() => page.evaluate(() => !location.pathname.endsWith('/study')), 8000, 'the back to the pair');
