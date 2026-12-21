@@ -698,6 +698,9 @@ CREATE TABLE dentry (key TEXT NOT NULL, entry INTEGER NOT NULL, nth INTEGER NOT 
                      sound TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '', parts TEXT NOT NULL DEFAULT '',
                      lines TEXT NOT NULL DEFAULT '[]', said TEXT NOT NULL DEFAULT '', words TEXT NOT NULL DEFAULT '[]');
 CREATE INDEX dentry_ix ON dentry(key);
+-- a0.8.5 (more Persian sounds): a dictionary entry whose sound no dictionary gives, taken from a list of sounds at the
+-- assembly (lib/soundlist.py): whose it is, so every device draws the one source mark (wordgen.entries "sound_from")
+CREATE TABLE dsound (key TEXT NOT NULL, entry INTEGER NOT NULL, source TEXT NOT NULL);
 CREATE INDEX compound_ix ON compound(sent);
 CREATE INDEX form_ix ON form(form);
 CREATE INDEX form_key_ix ON form(key);
@@ -1249,6 +1252,7 @@ class _Builder:
         self.meter = download.Meter(progress, cancel)
         self.cancel = cancel
         self.has = {}
+        self.dsound = []                                      # (key, entry, source): rows of `dsound`
         self._sense_keys = {}
         self.own_trans = {}
         self.model, self.al = None, {}
@@ -4444,6 +4448,16 @@ class _Builder:
                     sound = translit.tidy_roman(self.L.code, src, head=head) if src else ""
                 except Exception:                             # noqa: BLE001
                     sound = src
+            if not sound and head and " " not in head:
+                # a list of sounds (a0.8.5): the entry's headword as the list holds it, marked whose in `dsound`
+                import wordgen                                # noqa: E402
+                try:
+                    ls = wordgen.list_sound(self.L.code, head, 0)
+                except Exception:                             # noqa: BLE001 -- a help, never a fault
+                    ls = None
+                if ls and ls.get("sound"):
+                    sound = ls["sound"]
+                    self.dsound.append((w.key, eid, (ls.get("source") or {}).get("name") or ""))
             lines = []
             tl = (tags or "").split("\n")
             for i, text in enumerate((sense or "").split("\n")):
@@ -6797,6 +6811,8 @@ class _Builder:
             self.out.executemany("INSERT INTO meaning VALUES (?,?,?,?,?,?,?)", rows_meaning)
         if rows_entry:
             self.out.executemany("INSERT INTO dentry VALUES (?,?,?,?,?,?,?,?,?,?)", rows_entry)
+        if self.dsound:
+            self.out.executemany("INSERT INTO dsound VALUES (?,?,?)", self.dsound)
         self.has["used"], self.has["topics_by"] = used, topics_by
         self.has["solo_words"] = solo_words
         at(1.0)

@@ -1028,6 +1028,10 @@ def entries(pack, key):
                             "ORDER BY nth", (key,)).fetchall()
     except Exception:                                          # noqa: BLE001 -- a pack built before a0.8.5
         return out
+    try:                                                       # a list of sounds' (a0.8.5): whose sound it is
+        sfrom = {e: s for e, s in pack.execute("SELECT entry, source FROM dsound WHERE key = ?", (key,))}
+    except Exception:                                          # noqa: BLE001 -- a pack built before it
+        sfrom = {}
     for eid, _nth, head, sound, pos, parts, lines, said, words in rows:
         try:
             lines = json.loads(lines or "[]")
@@ -1039,6 +1043,8 @@ def entries(pack, key):
             words = []
         out["entries"].append({"entry": eid, "head": head, "sound": sound, "pos": pos, "parts": parts,
                                "lines": lines, "said": said, "words": words})
+        if sfrom.get(eid):
+            out["entries"][-1]["sound_from"] = sfrom[eid]
     shown = {t["trans"]: t for t in _trans(pack, key)}
     pics = picture_meanings(pack, key)
     for trans, eid, line, via, unit, kind in pack.execute(
@@ -2026,7 +2032,12 @@ def reading_of(code, head):
         for w in res.get("words") or ():
             for h in w.get("hits") or ():
                 if fold(h.get("headword"), code) == fold(head, code):
-                    return {"reading": h.get("reading") or "", "translit": h.get("head_sound") or ""}
+                    if h.get("reading") or h.get("head_sound") or not w.get("listed"):
+                        return {"reading": h.get("reading") or "", "translit": h.get("head_sound") or ""}
+            # A LIST OF SOUNDS (a0.8.5, lib/soundlist.py): the word as the list holds it, saying whose ("from")
+            ls = w.get("listed")
+            if ls and ls.get("sound") and fold(w.get("word") or head, code) == fold(head, code):
+                return {"reading": "", "translit": ls["sound"], "from": (ls.get("source") or {}).get("name") or ""}
     except Exception:                                          # a reading is a help, never a fault
         return {}
     return {}
@@ -4141,6 +4152,8 @@ def make(pack, unit, sched, cfg, known, seed, direction=None, avoid=(), need_sen
           "after": {"picture": None},
           # ANOTHER SENTENCE (a0.8.5, point 7): how many other sentences of the unit this card could still draw
           "sentences_left": sum(1 for x in cands if s is not None and x["ref"] != s["ref"])}
+    if reading.get("from"):
+        ex["sound_from"] = {"sound": reading.get("translit") or "", "name": reading["from"]}
     picture_used = None
     kind = L.name
     footref = "[^o]"

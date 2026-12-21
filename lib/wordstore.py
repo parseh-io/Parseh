@@ -2707,6 +2707,7 @@ def _step_of(units):
 
 _MEANINGS = {}                 # pack path -> (mark, {key: (head, [meanings])}): what the list shows of a pack's word
 _SOUNDS = {}                   # (code, head) -> the word's sound from the dictionary, or ""
+_SOUND_FROM = {}               # (code, head) -> the name of the list of sounds that gave _SOUNDS's (a0.8.5)
 
 
 def _pack_words(c, code, gloss, keys):
@@ -2743,6 +2744,8 @@ def _sound(code, head):
     if k not in _SOUNDS:
         r = wordgen.reading_of(code, head) or {}
         _SOUNDS[k] = (r.get("reading") or r.get("translit") or "").strip()
+        if _SOUNDS[k] and r.get("from"):
+            _SOUND_FROM[k] = r["from"]          # a list of sounds' (a0.8.5, wordgen.reading_of): marked whose
     return _SOUNDS[k]
 
 
@@ -3028,9 +3031,12 @@ def word_list(code, gloss, q="", stage=None, level=None, topic=None, order="due"
                                 r["rank"] or 10 ** 9, r["key"]))
     page = out[offset:offset + limit]
     _per_unit(code, gloss, page, now)
+    L0 = languages.get_or_default(code)
     if sounds:
         for r in page:
             r["sound"] = _sound(code, r["head"])
+            if _SOUND_FROM.get((L0.key, r["head"])):
+                r["sound_from"] = _SOUND_FROM[(L0.key, r["head"])]
         if fq is None:
             _warm_sounds(code, [r["head"] for r in rows])
     L = languages.get_or_default(code)

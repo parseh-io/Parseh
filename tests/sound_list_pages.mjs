@@ -85,6 +85,9 @@ ann = annwrite.read(str(d))
 first = len(ann['segments'])
 last = max(sg['start'] for sg in ann['segments'])
 ann['segments'].append({'start': last + 2, 'text': SENT, 'chunks': [{'fa': SENT}]})
+# the Vocabulary list's words whose line gives no romanisation, on a caption of their own (f)
+ann['segments'].append({'start': last + 4, 'text': 'ادوارد در حیفا', 'chunks': [{'fa': 'ادوارد در حیفا', 'tr': 'edvārd dar hayfā',
+                        'voc': r'\dw{ادوارد}{} Edward; \dw{حیفا}{} Haifa', 'en': 'Edward in Haifa'}]})
 annwrite.write(str(d), ann)
 caps = [{'start': sg['start'], 'text': sg['text'], 'chapter': sg.get('chapter')} for sg in ann['segments']]
 (d / 'transcript.txt').write_text(CA.transcript_text(caps), encoding='utf-8')
@@ -96,6 +99,9 @@ rel = 'persian/mini-fa'
 b = root / 'books' / rel
 shutil.copytree(str(REPO / 'tests/fixtures/books' / rel), str(b), ignore=shutil.ignore_patterns('reader', '.reader-key', 'source'))
 texwrite.edit_chunk(str(b / 'ch1.tex'), 120, {'fa': SENT, 'tr': '', 'voc': '', 'en': ''})
+# the Vocabulary list's words whose line gives no romanisation: on the chunk before, glossed (f)
+texwrite.edit_chunk(str(b / 'ch1.tex'), 119, {'fa': 'ادوارد در حیفا', 'tr': 'edvārd dar hayfā',
+                                               'voc': r'\dw{ادوارد}{} Edward; \dw{حیفا}{} Haifa', 'en': 'Edward in Haifa'})
 r = subprocess.run([sys.executable, 'lib/tex2html.py', '--book', str(b)], capture_output=True, text=True)
 if r.returncode:
     raise SystemExit(r.stderr or r.stdout)
@@ -314,7 +320,65 @@ try {
     await ctx.close();
   }
 
+  /* ---------------- f) the Vocabulary list: a word whose line gives no sound takes the look-up's, marked ---------------- */
+  // (\dw{ادوارد}{}: the book's line gives no romanisation; the list asks the look-up ONCE, after it is drawn, with its
+  // own deadline; away from the computer the list is drawn as it was, nothing said)
+  const vocabRow = (page, w) => page.evaluate(w => {
+    const li = [...document.querySelectorAll('.vocab-wrap .vr-head, .vocab-wrap li')].find(x => (x.querySelector('.vr-w') || {}).textContent === w);
+    if (!li) return null;
+    const m = li.querySelector('.vr-looked .p-src'), s = m && getComputedStyle(m);
+    return {rom: (li.querySelector('.vr-looked .vr-rom') || {}).textContent || '', mark: m && m.textContent,
+            italic: s && s.fontStyle, px: s && parseFloat(s.fontSize), text: li.textContent.replace(/\s+/g, ' ')};
+  }, w);
+  const openVocab = async page => {
+    await page.click('.vocab-btn');
+    await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel', {timeout: 15000});
+  };
+  for (const [what, theme, away] of [['book', 'light', false], ['book', 'dark', false], ['video', 'light', false],
+                                     ['video', 'dark', false], ['book', 'light', true], ['video', 'light', true]]) {
+    const tag = `${what} ${theme}${away ? ', away from the computer' : ''}`;
+    console.log(`\nf) the Vocabulary list, ${tag}`);
+    const ctx = await newContext({colorScheme: theme});
+    const page = await ctx.newPage();
+    watch(page, 'vocab-' + tag);
+    const asked = [];
+    page.on('request', r => { if (/__lookup|\/api\/lookup/.test(r.url()) && /sounds/.test(r.postData() || '')) asked.push(r.url()); });
+    if (away) await page.route(/__lookup|\/api\/lookup/, r => r.request().method() === 'POST' && /sounds/.test(r.request().postData() || '') ? r.abort('internetdisconnected') : r.continue());
+    if (what === 'book') {
+      await page.goto(`${B}/books/${B0.book.rel}/reader/`);
+      await page.waitForFunction(() => window.ParsehVocabReader && ParsehVocabReader.panel, null, {timeout: 25000});
+    } else {
+      await page.goto(`${B}/youtube/v/${B0.video.id}/`);
+      await page.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.vocab && ParsehPlayer.vocab.panel(), null, {timeout: 30000});
+    }
+    await page.evaluate(t => window.Parseh && Parseh.theme && Parseh.theme.set(t), theme);
+    await sleep(400);
+    if (await page.$('.pf-bar')) await page.click('.pf-stay').catch(() => {});
+    await openVocab(page);
+    // (Whole video draws another list, which asks once for its own words: counted from there)
+    if (what === 'video') { const whole = page.locator('.vocab-wrap button', {hasText: /^Whole video$/}); if (await whole.count()) { await sleep(800); asked.length = 0; await whole.first().click(); } }
+    await page.waitForFunction(() => [...document.querySelectorAll('.vocab-wrap .vr-w')].some(x => x.textContent === 'ادوارد'), null, {timeout: 15000});
+    if (!away) await page.waitForFunction(() => !!document.querySelector('.vocab-wrap .vr-looked'), null, {timeout: 15000});
+    else await sleep(1500);
+    const e = await vocabRow(page, 'ادوارد'), h = await vocabRow(page, 'حیفا');
+    console.log('  RAW ' + JSON.stringify({e, h, asked: asked.length}));
+    assert(asked.length === 1, `vocab ${tag}: ONE request for the words' sounds (${asked.length})`);
+    if (!away) {
+      assert(e && e.rom === 'edvārd' && e.mark === 'sound from KaamelDict' && e.italic === 'normal' && e.px >= 11.4,
+             `vocab ${tag}: ادوارد edvārd, the one mark, upright`);
+      assert(h && h.rom === 'hayfā' && h.mark === 'sound from KaamelDict', `vocab ${tag}: حیفا hayfā, the mark`);
+    } else {
+      assert(e && !e.mark && !e.rom, `vocab ${tag}: the list as it was, no sound and no mark: ${e && e.text}`);
+    }
+    await shot(page.locator('.vocab-wrap .vocab-panel'), `vocab-${what}-${theme}${away ? '-away' : ''}`);
+    await ctx.close();
+  }
+
   /* ---------------- d) the Reading help row ---------------- */
+  // SOUND_LIST_DB (a built fa.sounds.kaamel.db): the row drawn with the REAL list here, its real size, in place of the
+  // small one built above (the pages above are done with it); after Remove the row says the pinned file's size to get
+  const REAL = Deno.env.get('SOUND_LIST_DB') || '';
+  if (REAL) await Deno.copyFile(REAL, `${TMP}/dict/fa.sounds.kaamel.db`);
   for (const [vw, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']]) {
     console.log(`\nd) the Reading help page, ${vw} px, ${theme}: the list here`);
     const ctx = await newContext({viewport: {width: vw, height: 900}, colorScheme: theme});

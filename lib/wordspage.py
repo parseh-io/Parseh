@@ -1096,7 +1096,9 @@ PAGE_FIELDS = ("form", "graded", "hint", "accept", "near", "judge_lang", "origin
                # a0.8.5, the transliteration brief: the line word by word (words.js drawLines)
                "line",
                # a0.8.5, the seven points, point 7: how many other sentences "Another sentence" can still draw
-               "sentences_left")
+               "sentences_left",
+               # a0.8.5, more Persian sounds: whose the word's sound on a card is, where a list of sounds gave it
+               "sound_from")
 KEPT_BACK = {
     "unit": "the answer's own `unit` (wordstore.next's) is passed: the same key",
     "after": "passed as `after`, with the line under the exercise drawn (notes_html) and `picture` always named",
@@ -1438,6 +1440,7 @@ def dictionary_view(code, gloss, key, card=None, c=None):
                           "aux": bool(ln.get("aux")), "mark": mark, "own": own, "n": m["n"] if m else 0,
                           "shown": m["shown"] if m else "", "pics": pm.get(m["trans"], []) if m else []})
         out.append({"entry": e["entry"], "head": e.get("head") or key, "sound": e.get("sound") or "",
+                    "sound_from": e.get("sound_from") or "",
                     "pos": e.get("pos") or "", "parts": e.get("parts") or "", "said": e.get("said") or "",
                     "words": [w for w in (e.get("words") or []) if isinstance(w, str)], "lines": lines})
     # the entry the card's meaning comes from stands first; else the first entry that teaches; else the dictionary's
@@ -1506,6 +1509,8 @@ def dictionary_html(v, code, gloss, page=False, shown=DICT_SHOWN, studio_base="/
              '<p class="wd-dent-head"><b class="wd-dent-word" %s>%s</b>' % (tl, esc(e["head"]))]
         if e["sound"]:
             h.append(' <span class="wd-dent-sound">%s</span>' % esc(e["sound"]))
+            if e.get("sound_from"):                   # a list of sounds' (a0.8.5): the one source mark
+                h.append('<span class="p-src">sound from %s</span>' % esc(e["sound_from"]))
         if e["pos"]:
             h.append(' <span class="wd-dent-pos">%s</span>' % esc(e["pos"]))
         h.append("</p>")
@@ -1632,6 +1637,7 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
 
     c = wordstore._open_pack(code, gloss)
     dictionary = False
+    listed = None
     entries, alone, also = [], [], []
     no_own = None
     try:
@@ -1653,6 +1659,8 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
         except Exception:                                     # noqa: BLE001
             res = {}
         for w in res.get("words") or ():
+            if w.get("listed") and not listed:
+                listed = w["listed"]                          # a list of sounds' (a0.8.5): this computer's lists
             hits = w.get("hits") or ()
             if sentence:
                 hits = lookup.in_sentence(code, list(hits), sentence, text)
@@ -1733,9 +1741,19 @@ def look_word(code, gloss, text, closed="", key="", compound="", sentence="", at
             c.close()
     if not entries:
         entries, alone = alone, []
+    # A LIST OF SOUNDS (a0.8.5, lib/soundlist.py): an entry of the word that no dictionary gives a sound takes the
+    # list's, saying whose ("translit_from"); a word with no entry at all says the list's sound alone ("listed"), the
+    # page drawing it with the one source mark and "no meaning"
+    if listed:
+        for e in entries + alone:
+            if not e.get("translit") and e.get("head") == text:
+                e["translit"], e["translit_from"] = listed["sound"], listed["source"]["name"]
     state = "ok" if entries else "none"
     out = {"state": state, "word": text, "entries": entries[:LOOK_ENTRIES], "alone": alone[:LOOK_ENTRIES],
            "also": also[:LOOK_ENTRIES], "dictionary": dictionary}
+    if listed and not entries:
+        out["listed"] = {"sound": listed["sound"], "alts": [a["sound"] for a in listed.get("alts") or ()],
+                         "from": listed["source"]["name"]}
     if no_own:
         out["no_own"] = no_own
     return out

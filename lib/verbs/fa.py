@@ -195,6 +195,7 @@ class _Entry:
     def __init__(self, ctx, row, rows=None):
         self.ctx, self.row = ctx, row
         self._rows = rows
+        self.notes = []             # hints that are not missing (_listed_inf: whose the sound is)
 
     @property
     def headword(self):
@@ -291,6 +292,24 @@ def _table(ent, past):
         return got
     got.update(inf_s=inf_s, prs_s=prs_s, ps_s=ps_s)
     return got
+
+
+def _listed_inf(ent):
+    """A0.8.5 (more Persian sounds): the infinitive's sound from a list of sounds (lib/soundlist.py, KaamelDict) where
+    nothing of the dictionary says it -- the infinitive as the list holds it, one sound only and ending in -an; the
+    entry's notes say whose (ent.notes, "sound from KaamelDict")."""
+    try:
+        import soundlist                                       # noqa: E402
+        got = soundlist.listed("fa", ent.headword) if soundlist.installed_lists("fa") else None
+    except Exception:                                          # noqa: BLE001 -- a help, never a fault
+        return ""
+    if not got or got.get("several") or got.get("stem"):
+        return ""
+    s = _sound(got.get("sound") or "")
+    if not s.endswith("an"):
+        return ""
+    ent.notes.append("sound from %s" % ((got.get("source") or {}).get("name") or "a list of sounds"))
+    return s
 
 
 def _spelt_out(ent):
@@ -455,6 +474,8 @@ def _stems(ent):
             inf_s = ""
     if not inf_s:
         inf_s = _spelt_out(ent)
+    if not inf_s:
+        inf_s = _listed_inf(ent)
     if inf_s and not ps_s:
         ps_s = inf_s[:-2]
 
@@ -797,8 +818,9 @@ def recipe(ctx):
                          missing=missing + [_bw_note(ctx, element, row)],
                          compound=_compound_parts(ctx, element, row))
 
-    parts, missing, coll = _stems(_Entry(ctx, e, ctx.rows))
+    ent = _Entry(ctx, e, ctx.rows)
+    parts, missing, coll = _stems(ent)
     mean, more = _meaning(ctx, infinitive, ctx.meaning,
                           ctx.hit.get("senses") or _ranked(e))
     return Parts(parts=parts, meaning=mean, extras=_extras(ctx, infinitive),
-                 extras_video=_video(ctx, coll), missing=missing + more)
+                 extras_video=_video(ctx, coll), missing=missing + more, notes=ent.notes)

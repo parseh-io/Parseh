@@ -162,6 +162,30 @@ class Seam(Listed):
         self.assertNotIn("listed", self.words("ادوارد سال")["ادوارد"])
 
 
+class Places(Listed):
+    """The places a word's sound is shown, each saying whose a list's sound is (the reading of a card, the Words list,
+    a tapped word's cloud, the prompt's context is llm.js's: tests/sound_list_pages.mjs drives the pages)."""
+
+    def test_a_cards_reading(self):
+        r = wordgen.reading_of("fa", "ادوارد")
+        self.assertEqual((r.get("translit"), r.get("from")), ("edvārd", "KaamelDict"))
+        self.assertNotIn("from", wordgen.reading_of("fa", "سال"))           # the dictionary's: no mark
+
+    def test_the_words_lists_sound_column(self):
+        import wordstore
+        wordstore._SOUNDS.clear(); wordstore._SOUND_FROM.clear()
+        self.assertEqual(wordstore._sound("fa", "ادوارد"), "edvārd")
+        self.assertEqual(wordstore._SOUND_FROM.get((languages.get_or_default("fa").key, "ادوارد")), "KaamelDict")
+
+    def test_a_tapped_word_the_dictionary_lacks(self):
+        import wordspage
+        d = wordspage.look_word("fa", "en", "ادوارد")
+        self.assertEqual(d["state"], "none")
+        self.assertEqual((d["listed"]["sound"], d["listed"]["from"]), ("edvārd", "KaamelDict"))
+        d = wordspage.look_word("fa", "en", "سال")
+        self.assertNotIn("listed", d)
+
+
 class Line(Listed):
     """C1, C3: the line reads the list's words; one sound is no guess and says whose it is; several is a guess."""
 

@@ -163,3 +163,8 @@ html[data-mode=mobile] .wl-forget-all,html[data-app] .wl-forget-all{min-height:4
 /* A NOTICE WITH ITS WAY BACK (a0.8.5, Study again's Undo): the button sits in the notice and stays until it is used */
 .wd-toast.wl-toast-act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .wl-toast-btn{flex:none}
+
+/* a0.8.5: THE ONE SOURCE MARK (lib/words.css .p-src, the readers' own): a sound a list of sounds gave */
+.p-src{display:inline-block;font:500 max(11.5px,.78em)/1.45 system-ui,sans-serif;font-style:normal;letter-spacing:.01em;
+  color:var(--dim,#666);border:1px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:3px;padding:0 5px;
+  white-space:nowrap;vertical-align:1px}
