@@ -110,14 +110,22 @@ def _japanese_words(text, R):
     tail = [tuple(p) for p in R.get("tail") or []]
     words = []
     head, glue = None, False
+    run = 0                                     # where the words since the last whitespace begin
     for piece in _pieces(text):
+        words[run:] = _ja_numbers(words[run:], R)
+        run = len(words)
         for m in tok.tokenize(piece, mode):
             s = m.surface()
             if not s.strip():                   # whitespace is never a word,
                 head, glue = None, False        # and nothing joins across it
+                words[run:] = _ja_numbers(words[run:], R)
+                run = len(words)
                 continue
             pos = m.part_of_speech()
-            r = _hiragana(m.reading_form())
+            # a0.8.5 (J2): a katakana morpheme keeps its katakana in the word's reading (スペイン語 スペインご)
+            r = _ja_morph_reading(s, m.reading_form()) if RULE_JA_KATAKANA else _hiragana(m.reading_form())
+            if RULE_JA_READINGS and pos[0] == "接尾辞" and s in (R.get("suffix_readings") or {}):
+                r = R["suffix_readings"][s]                 # ニューヨーク行き ゆき
             said = (s, tuple(pos), m.dictionary_form())
             joins = words and (glue or pos[0] in back or
                                (head in inflected and _matches(pos, tail)))
@@ -131,7 +139,174 @@ def _japanese_words(text, R):
                 words.append([s, r, m.is_oov(), [said]])
                 head = pos[0]
             glue = pos[0] in forward
+    words[run:] = _ja_numbers(words[run:], R)
     return words
+
+
+# --- Japanese: the line's reading (a0.8.5, the seven points: J1-J3) ---------------------------------------------
+# Right for books and videos too: the word strip's proposal and the Words line read through these.
+RULE_JA_KATAKANA = True   # J2: katakana kept as katakana inside a word's reading
+RULE_JA_NUMBERS = True    # J3: numbers and counters read (ja.words.json `counters`)
+RULE_JA_READINGS = True   # J1: readings Sudachi's costs choose wrongly (ja.words.json `readings`, `next_readings`)
+_JA_KATA = re.compile(r"^[\u30a1-\u30fa\u30fc\uff66-\uff9f]+$")
+_JA_FIG = re.compile(r"[0-9０-９]")
+_JA_DIGIT = {"〇": 0, "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_JA_UNIT = {"十": 10, "百": 100, "千": 1000}
+_JA_BIG = {"万": 10 ** 4, "億": 10 ** 8}
+_JA_NUMBER_PREFIX = {"第": "だい", "約": "やく"}
+_JA_SAY = {1: "いち", 2: "に", 3: "さん", 4: "よん", 5: "ご", 6: "ろく", 7: "なな", 8: "はち", 9: "きゅう"}
+
+
+def _ja_morph_reading(surface, reading):
+    """A morpheme's reading in hiragana, its katakana kept as written (J2): スペイン語 スペインご, the katakana at either
+    end laid over the reading's own (katakana) start or end."""
+    if _JA_KATA.match(surface):
+        return surface
+    head = re.match(r"[\u30a1-\u30fa\u30fc]*", surface).group(0)
+    tail = re.search(r"[\u30a1-\u30fa\u30fc]*$", surface[len(head):]).group(0)
+    mid = reading
+    if head and mid.startswith(head):
+        mid = mid[len(head):]
+    else:
+        head = ""
+    if tail and mid.endswith(tail) and len(mid) > len(tail):
+        mid = mid[:-len(tail)]
+    else:
+        tail = ""
+    return head + _hiragana(mid) + tail
+
+
+def ja_number(text):
+    """The value of a Japanese number written in figures (half or full width) or kanji numerals (三百五十, 二〇二五,
+    ２万), or None: a figure with a leading 0 (００２, a code) or anything else is no number."""
+    t = unicodedata.normalize("NFKC", text or "").replace(",", "")
+    if not t:
+        return None
+    if t.isdigit():
+        return None if len(t) > 1 and t[0] == "0" else int(t)
+    total = section = 0
+    cur = None
+    for ch in t:
+        if ch.isdigit() or ch in _JA_DIGIT:
+            d = int(ch) if ch.isdigit() else _JA_DIGIT[ch]
+            cur = d if cur is None else cur * 10 + d
+        elif ch in _JA_UNIT:
+            section += (1 if cur is None else cur) * _JA_UNIT[ch]
+            cur = None
+        elif ch in _JA_BIG:
+            total += (section + (cur or 0) or 1) * _JA_BIG[ch]
+            section, cur = 0, None
+        else:
+            return None
+    return total + section + (cur or 0)
+
+
+def _ja_pieces(n):
+    """A number's reading in pieces [(kana, kind, multiplier)], kind "1", "10", "100", "1000" or "big"."""
+    out = []
+    for big, kana in ((10 ** 8, "おく"), (10 ** 4, "まん")):
+        if n >= big:
+            out += _ja_pieces(n // big)
+            out.append((kana, "big", 0))
+            n %= big
+    for unit, kind in ((1000, "1000"), (100, "100"), (10, "10")):
+        m = n // unit
+        n %= unit
+        if not m:
+            continue
+        if unit == 1000:
+            kana = {1: "せん", 3: "さんぜん", 8: "はっせん"}.get(m) or _JA_SAY[m] + "せん"
+        elif unit == 100:
+            kana = {1: "ひゃく", 3: "さんびゃく", 6: "ろっぴゃく", 8: "はっぴゃく"}.get(m) or _JA_SAY[m] + "ひゃく"
+        else:
+            kana = "じゅう" if m == 1 else _JA_SAY[m] + "じゅう"
+        out.append((kana, kind, m))
+    if n:
+        out.append((_JA_SAY[n], "1", n))
+    return out
+
+
+def ja_counted(n, c=None, date=False):
+    """How `n` is said before the counter `c` (a row of ja.words.json `counters`), or alone; None where the table
+    cannot say it (つ past 10)."""
+    if n == 0:
+        return "ゼロ" + ((c or {}).get("plain") or "") if not c or c.get("plain") else None
+    if n >= 10 ** 12:
+        return None
+    pieces = _ja_pieces(n)
+    if not c:
+        return "".join(p[0] for p in pieces)
+    if date and str(n) in (c.get("date") or {}):
+        return c["date"][str(n)]
+    if str(n) in (c.get("special") or {}):
+        return c["special"][str(n)]
+    if n <= 10:
+        return c.get(str(n))
+    if "plain" in c and not c["plain"]:
+        return None                                           # つ is not said past 10
+    comp = c.get("compound") or {}
+    kana, kind, m = pieces[-1]
+    head = "".join(p[0] for p in pieces[:-1])
+    if kind == "1":
+        form = comp.get(str(m)) or c.get(str(m))
+        return head + form if form else None
+    if kind == "10":
+        form = comp.get("10") or c.get("10")
+        return head + ("" if m == 1 else _JA_SAY[m]) + form if form else None
+    if kind in ("100", "1000") and m == 1 and c.get(kind):
+        return head + c[kind]
+    return "".join(p[0] for p in pieces) + c["plain"] if c.get("plain") else None
+
+
+def _ja_numbers(words, R):
+    """J3: a number and the counter after it as one word, read with the counter's sound changes (三人 さんにん, ９月
+    くがつ, ２つ ふたつ, 一本 いっぽん); a kanji numeral alone read (十 じゅう). `words`: _japanese_words', between two
+    stretches of whitespace (nothing joins across one)."""
+    if not RULE_JA_NUMBERS or not words:
+        return words
+    counters = R.get("counters") or {}
+    out, i = [], 0
+    while i < len(words):
+        w = words[i]
+        ms = w[3]
+        pre = _JA_NUMBER_PREFIX.get(ms[0][0], "") if ms else ""   # 第三 だいさん, 約300台 やくさんびゃくだい
+        k = 1 if pre else 0
+        j = k
+        while j < len(ms) and len(ms[j][1]) > 1 and ms[j][1][1] == "数詞":
+            j += 1
+        n = ja_number("".join(m[0] for m in ms[k:j])) if j > k else None
+        if n is None:
+            out.append(w)
+            i += 1
+            continue
+        rest = "".join(m[0] for m in ms[j:])
+        take, counter = 0, None
+        if not rest and i + 1 < len(words) and words[i + 1][0] in counters:
+            counter, take = words[i + 1][0], 1
+        elif rest in counters:
+            counter = rest
+        elif rest:
+            out.append(w)
+            i += 1
+            continue
+        date = bool(out) and out[-1][0].endswith("月")
+        if counter:
+            said = ja_counted(n, counters[counter], date)
+        elif _JA_FIG.search(w[0]):
+            said = None                                       # a figure alone stays a figure
+        elif not pre and i + 1 < len(words) and wordline.HAN.search(words[i + 1][0][:1]):
+            said = None                                       # 一|晩中, 一|等賞: no counter the table holds
+        else:
+            said = ja_counted(n)                              # 十 じゅう
+        if said is None:                                      # a number the table cannot say keeps the analyzer's
+            out.append(w)
+            i += 1
+            continue
+        surface = w[0] + (words[i + 1][0] if take else "")
+        morphs = list(ms) + (list(words[i + 1][3]) if take else [])
+        out.append([surface, pre + said, False, morphs])
+        i += 1 + take
+    return out
 
 
 def _japanese(text, R):
@@ -141,14 +316,42 @@ def _japanese(text, R):
     # everyday reading from the others, so the language's file names it (`alone`, lib/lang/ja.words.json): a table,
     # used only where the whole word is the entry -- 私たち, 私的 and the rest keep the analyzer's own reading.
     alone = R.get("alone") or {}
+    words = _japanese_words(text, R)
     out = []
-    for s, r, oov, _said in _japanese_words(text, R):
+    for k, (s, r, oov, said) in enumerate(words):
         has_han = bool(wordline.HAN.search(s))
-        keep = has_han and not (oov and not R.get("oov_reading"))
+        counted = RULE_JA_NUMBERS and _JA_FIG.search(s) and not oov and r != s and (
+            len(said) > 1 or has_han)                           # ２つ ふたつ, ９月 くがつ: a figure with its counter
+        keep = (has_han or counted) and not (oov and not R.get("oov_reading"))
         if keep and s in alone:
             r = alone[s]
+        if keep and RULE_JA_READINGS:
+            r = _ja_reading(words, k, r, R)
         out.append((s, r if keep else ""))
     return out
+
+
+def _ja_reading(words, k, r, R):
+    """J1: the reading of words[k] where Sudachi's costs choose another here (ja.words.json `readings`,
+    `prefix_readings`, `next_readings`)."""
+    s = words[k][0]
+    nxt = words[k + 1] if k + 1 < len(words) else None
+    rule = (R.get("next_readings") or {}).get(s)
+    if rule:
+        if nxt and (nxt[0] in rule.get("next", ()) or (nxt[3] and nxt[3][0][1][0] in rule.get("next_pos", ()))):
+            return rule["reading"]
+        return r
+    if s == "一日" and k and words[k - 1][0].endswith("月"):
+        return "ついたち"                                       # 五月一日: the first of the month
+    got = (R.get("readings") or {}).get(s)
+    if isinstance(got, dict):
+        got = None if k and words[k - 1][0] in got.get("not_after", ()) else got["reading"]
+    if got:
+        return got
+    for p in R.get("prefix_readings") or ():
+        if s.startswith(p["surface"]) and r.startswith(p["from"]) and s not in p.get("keep", ()):
+            return p["to"] + r[len(p["from"]):]
+    return r
 
 
 # --- Chinese ---------------------------------------------------------------

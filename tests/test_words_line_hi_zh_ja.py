@@ -260,3 +260,73 @@ class ChineseTable(unittest.TestCase):
         with open(os.path.join(os.path.dirname(HERE), "html-guide", "markdown", "reference", "licences.md"),
                   encoding="utf-8") as f:
             self.assertIn("lib/lang/zh.simplified.json", f.read())
+
+
+def _ja_ok():
+    import words
+    return words.available("ja")
+
+
+@unittest.skipUnless(_ja_ok(), "SudachiPy is not installed")
+class Japanese(Tmp):
+    """C. Japanese (zh-ja.md): a wrong sound in 5 % of sentences, misleading or unread 13 %."""
+
+    def kana(self, text):
+        return wordgen.sentence_reading("ja", text)["reading"]
+
+    def test_j1_readings(self):
+        self.assertIn("なんじ に", self.kana("何時にチェックインすればいいですか。"))
+        self.assertIn("なに を", self.kana("何をしているの。"))
+        self.assertIn("なに が", self.kana("トムとメアリーは何が違うでしょう？"))
+        self.assertIn("なに も", self.kana("実は、今朝から何も食べてないのです。"))
+        self.assertIn("なん の", self.kana("何の本ですか。"))             # なん kept before の
+        self.assertIn("にほん で", self.kana("日本で安い漢字の辞書があれば、買います。"))
+        self.assertIn("にほんかい", self.kana("移住者は大陸から日本海を渡ってきた。"))
+        self.assertIn("この はこ を", self.kana("この箱を持ち上げていただけますか。"))
+        self.assertIn("あした", self.kana("ドアの塗装は明日だよ。"))
+        self.assertIn("いちれつ", self.kana("タクシーが駅前で一列になっていた。"))
+        self.assertIn("まるいちにち", self.kana("たまにまる一日ぼけっとしていても別に悪い事じゃない。"))
+        self.assertIn("いった ん", self.kana("駅まで最短ルートで行ったんだ。"))
+        self.assertIn("おこなった", self.kana("調査を行った。"))           # 行う after を
+        self.assertIn("ニューヨークゆき", self.kana("ニューヨーク行きの便。"))
+
+    def test_j2_katakana_stays_katakana(self):
+        self.assertIn("スペインご", self.kana("娘はスペイン語の先生をしています。"))
+        self.assertIn("ホワイトし", self.kana("ホワイト氏は彼らを助けた。"))
+        self.assertIn("ビルくん", self.kana("ビル君、ここに来なさい。"))
+        self.assertIn("チェックイン", self.kana("何時にチェックインすればいいですか。"))   # a katakana word as written
+
+    def test_j3_numbers_and_counters(self):
+        for text, said in (("三人", "さんにん"), ("一個", "いっこ"), ("９月", "くがつ"), ("２つ", "ふたつ"),
+                           ("四人", "よにん"), ("二日", "ふつか"), ("一本", "いっぽん"), ("一杯", "いっぱい"),
+                           ("十月", "じゅうがつ"), ("１箱", "ひとはこ"), ("三百五十円", "さんびゃくごじゅうえん"),
+                           ("二十一人", "にじゅういちにん"), ("二十日", "はつか"), ("１０分", "じゅっぷん"),
+                           ("六本", "ろっぽん"), ("三匹", "さんびき"), ("2024年", "にせんにじゅうよねん")):
+            self.assertIn(said, self.kana("それは%sです。" % text), text)
+        self.assertIn("ごがつ とおか", self.kana("５月１０日の便。"))
+        self.assertIn("ごがつ ついたち", self.kana("五月一日に会おう。"))
+        self.assertIn("やくさんびゃくだい", self.kana("年間約300台もの車を売る。"))
+        self.assertIn("だいさん", self.kana("第三章を読む。"))
+        # the reader: 30日, 十分, a numeral before a word that is no counter, 14 with よ
+        self.assertIn("さんじゅうにち", self.kana("３０日に会う。"))
+        self.assertIn("じゅうぶん の", self.kana("十分の一だ。"))
+        self.assertIn("いっきょく", self.kana("一曲歌った。"))
+        self.assertIn("ふたとおり", self.kana("二通りに解釈できる。"))
+        self.assertIn("ろくねんめ", self.kana("６年目で戦争した。"))
+        self.assertNotIn("いち ばん", self.kana("一晩中起きていた。"))
+        for text, said in (("十四人", "じゅうよにん"), ("十四時", "じゅうよじ"), ("十四日", "じゅうよっか")):
+            self.assertIn(said, self.kana("それは%sです。" % text), text)
+        self.assertIn("十", "".join(w for w, _r in __import__("words").propose("十", "ja")))
+        self.assertIn("００２", self.kana("ＪＡＬ００２便。"))               # a code of figures stays as written
+        import words
+        self.assertEqual(words.ja_counted(14, words.rules("ja")["counters"]["日"]), "じゅうよっか")
+        self.assertEqual(words.ja_counted(800, words.rules("ja")["counters"]["本"]), "はっぴゃくほん")
+        self.assertIsNone(words.ja_counted(11, words.rules("ja")["counters"]["つ"]))
+
+    def test_j3_the_cut_still_rejoins_the_text(self):
+        import words
+        for text in ("５月１０日の便。", "一本の木と四人と二日。", "２ つ の 道"):
+            got = words.propose(text, "ja")                  # [] where the words do not rejoin the text
+            self.assertTrue(got, text)
+            self.assertEqual("".join(w for w, _r in got), text.replace(" ", ""))
+        self.assertNotIn("２つ", [w for w, _r in words.propose("２ つ の 道", "ja")])   # never across a space

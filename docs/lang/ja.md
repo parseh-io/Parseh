@@ -108,8 +108,9 @@ paragraph or a video's part — and then corrects every line; a video's prompt
 lists the machine's division under each caption for the same reason.{{/new}} Never
 write the words from nothing. Where the chunk already has its `kana`, each
 word's reading is cut from it, so the furigana say what `kana` says; where it
-has none yet, the readings are a dictionary's, which is not the sentence's
-(`私` comes back `わたくし` where the speaker says `わたし`).
+has none yet, the readings are the machine's, mended by short tables (`私`
+`わたし`, `何を` `なにを`, `三人` `さんにん`, `９月` `くがつ`, katakana kept),
+and still a dictionary's, which is not always the sentence's.
 
 ## Transliteration
 

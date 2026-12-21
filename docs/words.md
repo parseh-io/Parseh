@@ -2508,6 +2508,34 @@ As built (lane D):
       lone characters, 118 right; the neutral list, 165 of 176 right, 10 right for the commoner sense, 照顾 taken
       out. Not done: the directional complements (回来, 起来) and 父亲/母亲 keep their full tones, as pypinyin
       gives them.
+  - **Japanese** (`words._japanese_words` and `words._japanese`: the word strip's proposal of books and videos and
+    the Words line alike; switches `RULE_JA_KATAKANA`, `RULE_JA_NUMBERS`, `RULE_JA_READINGS` in `lib/words.py`, on):
+    - **Readings Sudachi's costs choose wrongly** (J1, `ja.words.json` `readings`, `prefix_readings`,
+      `next_readings`, `suffix_readings`): 何 *なに* before を, が, も, か, に, へ, より or a verb, else *なん* (何の,
+      何で, 何です); 何時 *なんじ*; 日本 *にほん*, and in a word that starts so (日本海 *にほんかい*; 日本銀行 kept);
+      明日 *あした*; 箱 *はこ*; 一列 *いちれつ*; 一日 *いちにち*, *ついたち* after a month; 行った *いった* (after を
+      行う's *おこなった*); 行き
+      after a place *ゆき*; 十分 *じゅうぶん*.
+    - **Katakana stays katakana inside a word** (J2): each morpheme's reading is taken apart, a katakana morpheme
+      kept as written (スペイン語 *スペインご*, ホワイト氏 *ホワイトし*, ビル君 *ビルくん*); a word of katakana alone
+      has no reading and stands as written, as before. The line writes katakana where the sentence does.
+    - **Numbers and counters** (J3, `ja.words.json` `counters`, 60 counters: `words.ja_number`, `ja_counted`,
+      `_ja_numbers`): a number in figures (half or full width) or kanji numerals is joined with the counter after
+      it into one word and read with the counter's sound changes (三人 *さんにん*, 一個 *いっこ*, ９月 *くがつ*, ２つ
+      *ふたつ*, 四人 *よにん*, 二日 *ふつか*, 一本 *いっぽん*, 十四日 *じゅうよっか*, 二十歳 *はたち*, 三百五十円
+      *さんびゃくごじゅうえん*, 2024年 *にせんにじゅうよねん*); 第 and 約 before it are read with it. A kanji numeral
+      alone is read (十 *じゅう*), a figure alone stays a figure, a code with a leading 0 (００２) is no number, and a
+      kanji numeral before a kanji word the table does not hold stays unread (一晩中): a wrong reading is worse than
+      none. Never across a space.
+    - Measured on the investigation's 2,000 Tatoeba sentences (before = this branch before the change): a figure
+      before a counter left apart and unread 67 > 0, a word with its kanji unread 50 > 9, katakana written in
+      hiragana 39 > 1, 何 always *なん* 45 > 14 (31 now *なに*, the 14 before の/で/です/と), 何時 *いつ* 4 > 0,
+      日本 *にっぽん* 18 > 0, 明日 *あす* 17 > 0, a lone 箱 *ばこ* 6 > 0; 209 lines changed. A low-effort reader: 150
+      lines, 2 wrong (映画観に cut as えいがかん, 一曲, mended after it), 0 unread, 0 katakana in hiragana; 100
+      changed lines, 1 regression (３０日 *さんとおか*, mended), 84 better; 208 numbers, 199 right, 8 wrong (all
+      mended or left unread); the counter table, 1 wrong (６キロ, mended). Not done: 一晩中, 一日中, 一等賞 keep
+      their numeral unread (Sudachi cuts 一 from them); 行う's 行った without を before it is read *いった*; 後 *ご*
+      where it is *あと*.
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a
