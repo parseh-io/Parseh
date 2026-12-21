@@ -82,6 +82,13 @@ FA = [
     ("و", "va", "conj", "and", "", []),
     ("تکان", "tekān", "noun", "shake", "", []),
     ("دادن", "dādan", "verb", "to give", "", [("داد", "past third-person singular", "dād")]),
+    ("حاوی", "hāvi", "adj", "containing", "", []),
+    ("مجسمه", "mojassame", "noun", "statue", "", []),
+    ("رو", "row", "noun", "going", "", []),
+    ("روی", "ruy", "prep", "on", "", []),
+    ("آقا", "āqā", "noun", "sir", "", []),
+    ("آقای", "āqāy", "noun", "Mr", "", []),
+    ("به", "be", "prep", "to", "", []),
 ]
 
 
@@ -223,6 +230,18 @@ class Said(Dict):
 
     def test_switched_on(self):
         self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_SAID)
+
+    def test_a_function_word_takes_none_whatever_the_parse(self):
+        self.assertEqual(self.line("به کار", {len("به")}), "be kār")
+
+    def test_a_word_whose_yeh_is_its_own(self):
+        # حاوی is no glide: without its ی nothing reads, so it keeps its sound and takes -ye
+        self.assertEqual(self.line("حاوی مجسمه", {len("حاوی")}), "hāvi-ye mojassame")
+
+    def test_the_line_s_own_glide_over_another_word(self):
+        # روی `ruy` says ru + the glide: ru-ye, never رو's `row`
+        self.assertEqual(self.line("روی مجسمه"), "ru-ye mojassame")
+        self.assertEqual(self.line("آقای من"), "āqā-ye man")
 
 
 class Colloquial(Dict):

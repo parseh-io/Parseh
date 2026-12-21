@@ -8230,10 +8230,11 @@ class _Builder:
                 self.download.check(self.cancel)
             unread, nw = wordgen.line_gaps(code, src)
             words_n += nw
-            gaps_n += len(unread)
             if not unread:
                 continue
             said = wordsound.analyzer_readings(code, src, unread) if ask else {}
+            # the count is the card's: a word the analyzer read here is drawn on every device (A1)
+            gaps_n += sum(1 for a, b in unread if not said.get((a, b)))
             h = wordgen.sentence_hash(src)
             rows += [(h, a, b - a, said.get((a, b), "")) for a, b in unread]
             if len(rows) >= 5000:

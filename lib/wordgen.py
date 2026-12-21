@@ -2567,7 +2567,8 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False, _force=False):
     sign = RULE_TRANSLIT_EZAFE_WRITTEN and (kasra or heh)
     # `_force` (ezafe_said): an ezafe a0.8.5's rules found sure (a preposition, ه‌ی written) or chose to guess
     parsed = _force or (RULE_TRANSLIT_EZAFE_PARSED and RULE_TRANSLIT_EZAFE_SAID and bool(parsed))
-    if parsed and not sign and RULE_TRANSLIT_EZAFE_RULES and w.endswith(("ه\u200cای", "ه ای", "یی")):
+    if parsed and not sign and RULE_TRANSLIT_EZAFE_RULES and (w.endswith(("ه\u200cای", "ه ای", "یی"))
+                                                              or (sound or "").endswith("-i")):
         parsed = False                                           # مزه‌ای, صدایی: the indefinite takes none
     if not (sign or parsed):
         return sound
@@ -2583,7 +2584,13 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False, _force=False):
         if not own and len(sound) > 1 and sound.endswith("y") and wordsound._ends_in_vowel(sound[:-1]):
             own = sound[:-1]
         base = bare[:-1].rstrip("\u200c ")
-        sound = word_sound(code, base) or own
+        whole = sound
+        glided = RULE_TRANSLIT_EZAFE_RULES and own and len(whole) > 1 and whole.endswith("y") \
+            and wordsound._ends_in_vowel(whole[:-1])
+        # روی `ruy`: the line's own sound already says the ی as the glide after its vowel -- ru, never رو's `row`
+        sound = own if glided else (word_sound(code, base) or own)
+        if not sound and RULE_TRANSLIT_EZAFE_RULES and whole and whole.endswith("i"):
+            sound = whole                                        # حاوی hāvi, معنوی ma'navi: its ی is its own (hāvi-ye)
         if len(sound) > 1 and sound.endswith("y") and wordsound._ends_in_vowel(sound[:-1]) \
                 and not base.endswith(("ی", "ي")):
             sound = sound[:-1]                                   # جا `jāy` (its IPA's optional glide): the glide is the ezafe's
@@ -2928,6 +2935,8 @@ def line_facts(code, text):
                 out["next"].add(x["e"])
             p = words[i - 1] if i > 0 and words[i - 1] is not None and not words[i - 1]["punct"] else None
             W = x["p"]
+            if W in stops:
+                out["none"].add(x["e"])                          # از، به، که, است: a function word takes none itself
             if n is not None and _PERSIAN_LETTER.match(n["p"][:1] or " "):
                 has, says = _entry_ezafe(code, W, n["p"])
                 if says:
