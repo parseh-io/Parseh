@@ -1,17 +1,20 @@
 ## [a0.8.5] - unreleased
 ### Added
-- Words: an optional sentence model (LaBSE), from Settings → Sentence model, ticked per pair: it reads each sentence beside its translation at the build
+- Words: sentences of your own, each word tied to its translation, kept apart from the pack and asked first
+- Words: What to study, a topic and its levels chosen together, every crossing counted; Another sentence on Choose the meaning
 - Words: your own books' and videos' sentences first; sentences and new words drawn at random, the commoner more often
-- Words: the dictionary's entries after every answer, in a word's cloud and on its page
-- Words: Study again brings a word back first; Cram… reviews a topic or a set and keeps nothing
-- Words: the transliteration line shows the likeliest reading, the others on the word, and Written | Spoken
+- Words: the dictionary's entries after every answer; Study again brings a word back first; Cram… keeps nothing
+- Words: an optional sentence model (LaBSE), from Settings → Sentence model, ticked per pair: it reads each sentence beside its translation at the build
+- Persian: KaamelDict says the words the dictionary lacks, in the readers, the Vocabulary list and the Words door
 - The Vocabulary list has a door in a video's header at every width, and in the app's ⚙ panel
 ### Changed
-- Words: a meaning is earned where its sentence translates the word; little words taught as what they are; a picture shows the meaning taught
+- Words: the line reads more in every language (Persian's ezafe and تو, Arabic by the sentence, Hindi by its letters, Chinese's tones, Japanese's readings, names from the translation), a guess in italic, the others on the word
+- Words: a meaning is earned where its sentence translates the word; a noun and its verb learned apart; little words taught as what they are; a picture shows the meaning taught
 - Words: a tapped word opens its compound and says what it is here; the pages reviewed, Study first, sets by name, meanings counted
 - Sentences and dictionaries fetched before a collection or by an older Parseh say so and come again in one press; every source credited
 - The Books, videos and decks pages follow what sync took or brought; Delete says when a thing is already gone
 ### Fixed
+- Android's back closes a word's readings, the Words sheets and the Vocabulary list; the line's controls never overlap on a phone
 - A book or a video that sync deleted leaves nothing on the disk once its one-day copy goes
 
 ## [a0.8.4] - 2026-12-15
