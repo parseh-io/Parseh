@@ -264,6 +264,16 @@ only the ezafe's *-e* where only the ezafe is guessed (*kār-e*) — and its
 sheet says **A guess:** and why. An ending is said
 with its word (*xāne-i*, *ketāb-hā*), and *تو* before a place is *tu*, "in",
 not *to*, "you". Numbers and words in Latin letters are written as they are.
+Hindi reads a word the dictionary does not hold by its letters, as a guess
+(*kampyūṭar*), and says *liye*, *āī*, *bahneṁ* as they are said; the spoken line
+says *vo* and *ye* for वह and यह. A Chinese line written in traditional
+characters is read as its simplified twin; a character with several sounds is
+read by its neighbours (得 *de*, *děi*, *dé*; 只 *zhī* after a number), a word
+ending in 儿 is said with *-r* (*zhèr*, *yīhuìr*), and a word said with a
+toneless syllable has it (*péngyou*, *dōngxi*). The Japanese line keeps the
+katakana of a word (*スペインご*), reads 何 *なに* or *なん* by the word after it,
+and reads a number with its counter (三人 *さんにん*, ９月 *くがつ*, ２つ *ふたつ*);
+a number before a word it cannot read with it is left as written.
 A word whose sound nothing gives keeps a gap, **…**, at its place: hover or long-press
 it and it says so. It is never the answer's gap (**___**), and a line that
 would know fewer than two words in three is not shown.

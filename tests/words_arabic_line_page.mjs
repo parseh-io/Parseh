@@ -38,7 +38,9 @@ const look = page => page.evaluate(([line, note]) => {
           note: n ? n.textContent : null, noteVisible: !!(n && n.getClientRects().length),
           noteInside: !!(nr && cr && nr.left >= cr.left - 0.5 && nr.right <= cr.right + 0.5 && nr.width > 0),
           noteAfterLine: !!(n && l && (l.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)),
-          overflow: document.documentElement.scrollWidth > innerWidth + 1};
+          overflow: document.documentElement.scrollWidth > innerWidth + 1,
+          // a word of the line never broken inside itself (the 320 px picture: `fī l-` | `masāʾ.`): one box each
+          broken: l ? [...l.querySelectorAll('.wd-lw')].filter(w => w.getClientRects().length > 1).map(w => w.textContent) : []};
 }, [LINE, NOTE]);
 const sheetOf = async (page, kind, word) => {
   const w = page.locator(`${LINE} .wd-lw-more`, {hasText: word}).first();
@@ -71,6 +73,7 @@ try {
         check(g.noteVisible && /without its short vowels/.test(g.note || ''), tag + ': the page says how the line reads');
         check(g.noteInside && g.noteAfterLine, tag + ': under the line, inside the card');
         check(!g.overflow, tag + ': nothing wider than the screen');
+        check(!g.broken.length, tag + ': every word of the line whole on its row (broken: ' + g.broken.join(', ') + ')');
         // the note reached by scrolling, not under the bottom bar (the reader's pictures: full-page shots draw the
         // fixed bar over it)
         const seen = await page.evaluate(sel => {

@@ -2508,7 +2508,15 @@ As built (lane D):
     the line's own italic in the line's own colour -- the line is already in the secondary text colour, so a lighter
     one would no longer read as text (contrast measured 4.8 to 6.9 : 1 in sepia, light and dark) -- only the end
     where `guess_end` is given, else the whole word; its sheet says "A guess:" and the reason, then the other
-    readings. **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
+    readings. A line whose only mark is a guess (a Hindi word read by its letters has no other reading) is sent
+    word by word all the same (`line_view`, a0.8.5: it was the plain line, the guess unseen). Italic does not show
+    in kana: in the line's face the kana of row two of the probe barely slant (TODOs/a0.8.5-otherlines/shots/
+    kana-italic-*.png); no Japanese or Chinese word is a guess today, so no line draws one. **Every word whole on its
+    row** (a0.8.5): each word of the line is one box (`.wd-lw`, `display:inline-block`), so the row breaks between
+    words, never at a word's own hyphen (at 320 px `fī l-` | `masāʾ.` had; kār-e, mi-kardim alike); a word longer
+    than the row still wraps inside its box. Tests: tests/words_arabic_line_page.mjs (red first at 320 px),
+    tests/words_otherlines_page.mjs, tests/app_words_otherlines.mjs (Hindi, Chinese and Japanese on the page and in
+    the app). **The share of words** (A7): the pair page says, beside the sentences the line cannot read all of, the
     share of the pack's words it cannot read (`_unread`'s `words` and `word_gaps`, meta `line_words`; a pack built
     before rules 6 says the sentences only).
   - **The parse's ezafe said** (A4, `RULE_TRANSLIT_EZAFE_SAID` on, the owner's yes): as a guess (the mark above,
@@ -2541,7 +2549,7 @@ As built (lane D):
     hyphenated pair half by half, figures as figures, Latin letters as written, and anything else BY ITS LETTERS
     (`translit.hi_letters`: the schwa dropped at the end and by the rule V C _ C V; the anusvara by the next
     stop): that reading is a GUESS, the word carries `guess` (the Persian line's mark) and the popover says
-    "read by its letters, a guess". `deva_to_iast`, the classical languages' walk, is unchanged. A hit's sound
+    "read by its letters (the dictionary does not hold the word)", drawn as a guess. `deva_to_iast`, the classical languages' walk, is unchanged. A hit's sound
     takes the dictionary's IPA where the two differ only in a schwa (इंतज़ार *intazār*, कृपया *kripyā*), an
     inflected form drops its stem's schwa before -eṁ/-oṁ (बहनें *bahneṁ*: the table's `syncope` and the
     dictionary's own rows), never after a glide (नियमों *niyamoṁ*); the table writes ṁ (*garīboṁ*); a glide y

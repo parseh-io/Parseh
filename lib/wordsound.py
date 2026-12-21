@@ -580,7 +580,7 @@ HOW_STANDARD = "standard"
 # a0.8.5 (the seven points, the other languages): a Hindi word the dictionary does not hold, read by its letters (a
 # guess), or as the dictionary holds another spelling of it (lib/wordgen.py hi_unread)
 HOW_LETTERS, HOW_SPELLING = "letters", "spelling"
-HOW_SAID[HOW_LETTERS] = "read by its letters, a guess (the dictionary does not hold the word)"
+HOW_SAID[HOW_LETTERS] = "read by its letters (the dictionary does not hold the word)"
 HOW_SAID[HOW_SPELLING] = "the dictionary's, which writes it %s"
 _POS_SAID = {"prep": "a preposition", "postp": "a postposition", "noun": "a noun", "name": "a name", "adj": "an adjective",
              "adv": "an adverb", "verb": "a verb", "pron": "a pronoun", "det": "a determiner", "num": "a number",

@@ -2593,7 +2593,7 @@ def _cut_infos(L, text, pairs):
                 if alts:
                     info["alts"] = [a if isinstance(a, dict) else {"sound": a, "pos": "", "meaning": ""} for a in alts]
                     info["how"], info["said"] = wordsound.HOW_ANALYZER, (
-                        "how pypinyin reads it here" if not isinstance(alts[0], dict)
+                        "the commoner reading of the characters here" if not isinstance(alts[0], dict)
                         else "the dictionary's other reading")
                 out[k] = info
     except Exception:                                            # a reading is a help, never a fault
@@ -2787,7 +2787,8 @@ def line_view(said, cfg=None):
     out = {}
     for k in ("reading", "translit"):
         ws = said.get(k + "_words")
-        if ws and (said.get(k + "_spoken") or any(w.get("alts") for w in ws)):
+        # a0.8.5: a guess or a full form alone is reason enough (a Hindi word read by its letters has no other reading)
+        if ws and (said.get(k + "_spoken") or any(w.get("alts") or w.get("guess") or w.get("full") for w in ws)):
             out[k] = {"words": ws, "spoken": said.get(k + "_spoken") or ""}
     if out:
         out["sound"] = (cfg or {}).get("line_sound") or "written"

@@ -330,3 +330,18 @@ class Japanese(Tmp):
             self.assertTrue(got, text)
             self.assertEqual("".join(w for w, _r in got), text.replace(" ", ""))
         self.assertNotIn("２つ", [w for w, _r in words.propose("２ つ の 道", "ja")])   # never across a space
+
+
+class LineView(unittest.TestCase):
+    """The page part: a line whose only mark is a guess (Hindi read by its letters, no other reading) is still sent
+    to the page word by word, so the guess is drawn (it was None: the plain line, the guess unseen)."""
+
+    def test_a_guess_alone_is_drawn(self):
+        said = {"translit": "merā kampyūṭar", "translit_spoken": "",
+                "translit_words": [{"t": "merā"}, {"t": "kampyūṭar", "how": "letters", "guess": "read by its letters"}]}
+        got = wordgen.line_view(said)
+        self.assertIsNotNone(got)
+        self.assertEqual(got["translit"]["words"][1]["guess"], "read by its letters")
+
+    def test_a_plain_line_stays_plain(self):
+        self.assertIsNone(wordgen.line_view({"translit": "merā dost", "translit_words": [{"t": "merā"}, {"t": "dost"}]}))
