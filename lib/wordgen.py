@@ -2201,8 +2201,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                 or wordarabic.nearest(stored["sound"], cands)
             if near:
                 cue = ar["cue"] and next((c for c in cands if c["sound"] == ar["cue"][0]), None)
-                if cue and cue.get("entry") == near.get("entry"):
-                    near = cue
+                mood = (near.get("feats") or {}).get("mood") or ""
+                if cue and (cue.get("entry") == near.get("entry") or (
+                        mood and "ind" not in mood and mood != (cue.get("feats") or {}).get("mood"))):
+                    near = cue                   # a jussive or subjunctive nothing in the sentence asks for (aḥḍur)
                 stored = dict(stored, sound=near["sound"], pos=near.get("pos") or stored.get("pos") or "")
         elif not stored.get("sound") and ar["cue"]:
             stored = {"sound": ar["cue"][0], "how": ar["cue"][1], "pos": ar["cue"][2], "_cue": True}

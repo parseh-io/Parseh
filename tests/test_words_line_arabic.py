@@ -196,6 +196,10 @@ class Verbs(Tmp):
         said = self.line("رصدت", choice={0: {"sound": "raṣadat", "full": "raṣadtu", "how": wordsound.HOW_ANALYZER}})
         self.assertEqual(said["translit"], "raṣadtu")
 
+    def test_the_analyzer_s_jussive_nothing_asks_for(self):
+        said = self.line("هل تكون", choice={3: {"sound": "takūna", "how": wordsound.HOW_ANALYZER}})
+        self.assertEqual(said["translit"], "hal takūnu")
+
     def test_subjunctive_after_an_not_the_form_v_headword(self):
         self.assertEqual(self.line("أن تكون")["translit"], "an takūna")
 
