@@ -11,6 +11,7 @@
 //   a) the gear ⚙, its first theme (Levels & reading / Watching & reading) where the sheet has an index, the row
 //      «Vocabulary» first in it, and the list's sheet up with its words;
 //   b) a tap on a word takes the sheet down and lights the word's place;
+//   a2) Android's back closes the list and the page stays (a0.8.5, the seven points: on rc1 it left for the shelf);
 //   c) no Interface group anywhere in the gear (the app has none), and no page error;
 //   d) the tree is a COPY of tests/vocab_harness.py's, so config/ and the checkout's shelves are not touched.
 import { startDevice, ROOT, PY, FORMS as ALL } from './applaunch.mjs';
@@ -91,34 +92,46 @@ for (const form of forms) {
           await sleep(500);
           eq(await page.evaluate(() => document.documentElement.getAttribute('data-app')), 'android', `${name}: the page is in the app mode`);
           // a) the gear, the first theme, the row
-          await tapOn(page, page.locator('[data-parseh-gear]').first(), `${name}: the gear ⚙`);
-          await page.waitForSelector('.pg-panel:not([hidden]), .pg-sheet:not([hidden])', {timeout: 6000});
-          await sleep(350);
-          const index = page.locator(`.pg-irow[data-pg-index="${sc.group}"]`);
-          if (await index.isVisible().catch(() => false)) {
-            const ix = (await index.textContent()).trim();
-            assert(ix.startsWith(sc.theme), `${name}: the index's theme reads «${ix.slice(0, 40)}»`);
-            await tapOn(page, index, `${name}: the index's row ${sc.theme}`);
-            await sleep(450);
-          }
-          eq(await page.evaluate(() => document.querySelectorAll('[data-pg-group="interface"]').length), 0, `${name}: the gear has no Interface group`);
-          const first = await page.evaluate(g => {
-            const sec = document.querySelector(`[data-pg-group="${g}"]`);
-            const acts = sec ? [...sec.querySelectorAll('button')].filter(b => b.getClientRects().length) : [];
-            return acts.length ? acts[0].textContent.trim().replace(/\s+/g, ' ').slice(0, 30) : '';
-          }, sc.group);
-          assert(/^Vocabulary/.test(first), `${name}: the first thing in ${sc.theme} is «Vocabulary» (${first})`);
-          await tapOn(page, page.locator(`[data-pg-group="${sc.group}"] button.pg-action`, {hasText: 'Vocabulary'}).first(), `${name}: the row «Vocabulary»`);
-          await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel', {timeout: 6000});
-          await until(() => page.evaluate(n => document.querySelectorAll('.vocab-wrap .vr').length >= n, sc.words), 8000, 'the words');
-          const d = await page.evaluate(() => {
-            const box = document.querySelector('.vocab-wrap .vocab-panel').getBoundingClientRect();
-            return {sheet: document.querySelector('.vocab-wrap').classList.contains('lp-sheet'), bottom: Math.round(box.bottom), h: innerHeight,
-                    inside: box.left >= -1 && box.right <= innerWidth + 1, gear: [...document.querySelectorAll('.pg-panel, .pg-sheet')].some(e => e.getClientRects().length && !e.hidden && getComputedStyle(e).visibility !== 'hidden')};
-          });
-          assert(d.sheet && d.inside && Math.abs(d.bottom - d.h) <= 1 && !d.gear,
-                 `${name}: the list is a sheet from the foot of the screen, inside it, and the gear's sheet went down (${JSON.stringify(d)})`);
+          const openList = async () => {
+            await tapOn(page, page.locator('[data-parseh-gear]').first(), `${name}: the gear ⚙`);
+            await page.waitForSelector('.pg-panel:not([hidden]), .pg-sheet:not([hidden])', {timeout: 6000});
+            await sleep(350);
+            const index = page.locator(`.pg-irow[data-pg-index="${sc.group}"]`);
+            if (await index.isVisible().catch(() => false)) {
+              const ix = (await index.textContent()).trim();
+              assert(ix.startsWith(sc.theme), `${name}: the index's theme reads «${ix.slice(0, 40)}»`);
+              await tapOn(page, index, `${name}: the index's row ${sc.theme}`);
+              await sleep(450);
+            }
+            eq(await page.evaluate(() => document.querySelectorAll('[data-pg-group="interface"]').length), 0, `${name}: the gear has no Interface group`);
+            const first = await page.evaluate(g => {
+              const sec = document.querySelector(`[data-pg-group="${g}"]`);
+              const acts = sec ? [...sec.querySelectorAll('button')].filter(b => b.getClientRects().length) : [];
+              return acts.length ? acts[0].textContent.trim().replace(/\s+/g, ' ').slice(0, 30) : '';
+            }, sc.group);
+            assert(/^Vocabulary/.test(first), `${name}: the first thing in ${sc.theme} is «Vocabulary» (${first})`);
+            await tapOn(page, page.locator(`[data-pg-group="${sc.group}"] button.pg-action`, {hasText: 'Vocabulary'}).first(), `${name}: the row «Vocabulary»`);
+            await page.waitForSelector('.vocab-wrap:not([hidden]) .vocab-panel', {timeout: 6000});
+            await until(() => page.evaluate(n => document.querySelectorAll('.vocab-wrap .vr').length >= n, sc.words), 8000, 'the words');
+            const d = await page.evaluate(() => {
+              const box = document.querySelector('.vocab-wrap .vocab-panel').getBoundingClientRect();
+              return {sheet: document.querySelector('.vocab-wrap').classList.contains('lp-sheet'), bottom: Math.round(box.bottom), h: innerHeight,
+                      inside: box.left >= -1 && box.right <= innerWidth + 1, gear: [...document.querySelectorAll('.pg-panel, .pg-sheet')].some(e => e.getClientRects().length && !e.hidden && getComputedStyle(e).visibility !== 'hidden')};
+            });
+            assert(d.sheet && d.inside && Math.abs(d.bottom - d.h) <= 1 && !d.gear,
+                   `${name}: the list is a sheet from the foot of the screen, inside it, and the gear's sheet went down (${JSON.stringify(d)})`);
+          };
+          await openList();
           if (SHOTS) { await Deno.mkdir(SHOTS, {recursive: true}); await page.screenshot({path: `${SHOTS}/app-${form}-${theme}-${sc.what}.png`}); }
+          // a2) ANDROID'S BACK CLOSES THE LIST, and the page stays (a0.8.5, the seven points, section 0: on rc1 the back
+          // left the book or the film for the shelf with the list open)
+          const at = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin]);
+          await dev.back();
+          await sleep(600);
+          const now = await page.evaluate(() => [location.pathname + location.search, performance.timeOrigin]);
+          assert(!(await isOpen(page)) && now[0] === at[0] && now[1] === at[1],
+                 `${name}: Android's back closes the list, and the page stays (${JSON.stringify(now)} was ${JSON.stringify(at)})`);
+          await openList();
           // b) a word, by a finger: the sheet goes down and its place is lit
           await tapOn(page, page.locator('.vocab-wrap .vr-go').nth(1), `${name}: the second word`);
           await until(async () => !(await isOpen(page)) && (await page.evaluate(sc.lit)) > 0, 6000, 'the place lit');
