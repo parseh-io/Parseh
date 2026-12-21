@@ -2457,8 +2457,10 @@ As built (lane D):
     packs, sounds by hand), **`wordnames.source_sound`** -- the one place where another source of sounds is asked
     (Persian's KaamelDict list, Part 1) -- and the name guess last. The line gets the other side from the card
     (`line["other"]` in `_match`); the builder's count (`line_gaps(code, src, other)`) reads it too, so the pack's
-    count and the card agree. Also: Arabic's article written with a tatweel before a figure (الـ 24) is `al-`, and
-    ة is not `-at` before an adjective (ساعة القادمة `sāʿa l-qādima`). Tests: tests/test_words_line_names.py.
+    count and the card agree. Also: Arabic's article written apart before a figure (الـ 24, ال 24) is `al-`;
+    ة is not `-at` before a word chosen as an adjective; each word of the lookup is placed where it stands as a
+    whole word (ال is not the end of خلال), and a word the sentence says twice is read at both places
+    (`RULE_AR_REPEATED`). Tests: tests/test_words_line_names.py.
   - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the

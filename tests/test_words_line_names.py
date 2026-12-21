@@ -97,5 +97,11 @@ class Arabic(ARX.Tmp):
         self.assertEqual(line, "fī l- 24 bayt")
 
 
+    def test_the_article_written_apart_is_not_the_end_of_another_word(self):
+        # خلال ال 24: the lookup's ال was placed inside خلال, the line said "… al- al- 24"
+        line = wordgen.sentence_reading("ar", "في البيت في ال 24 بيت")["translit"]
+        self.assertNotIn("al- al-", line)
+        self.assertTrue(line.endswith("fī l- 24 bayt"), line)
+
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,7 @@ import languages
 RULE_AR_PARTICLES = True          # 1
 RULE_AR_MARKS = True              # 1
 RULE_AR_NAMES = True              # 2
+RULE_AR_REPEATED = True          # a word the sentence says twice is read at both places (the lookup names it once)
 RULE_AR_NAME_GUESS = True         # 2
 RULE_AR_LINK_MARBUTA = True       # 4
 RULE_AR_PAUSAL_NISBA = True       # 4
@@ -626,6 +627,19 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
     return link(code, text, fixed)
 
 
+_LETTER = re.compile("[\u0621-\u064a\u0671-\u06d3\u064b-\u0652\u0670\u0640]")
+def _whole(text, word, at):
+    """Where `word` stands as a whole word from `at` (ال is not the end of خلال); else where it stands at all."""
+    k = text.find(word, at)
+    first = k
+    while k >= 0:
+        e = k + len(word)
+        if (k == 0 or not _LETTER.match(text[k - 1])) and (e >= len(text) or not _LETTER.match(text[e])):
+            return k
+        k = text.find(word, k + 1)
+    return first
+
+
 _TATWEEL_ART = re.compile("^([وفبكل]?)ال\u0640*$")     # الـ 24, and ال 24 written apart
 
 
@@ -637,14 +651,33 @@ def _dictionary_tokens(code, text, readings, choice, studied, parse, english, va
         return []
     res = (lookup.look_up(L.code, text, variety=variety) if variety else lookup.look_up(L.code, text)) or {}
     out, at = [], 0
-    for w in res.get("words") or ():
+    ws = list(res.get("words") or ())
+    places = []
+    for w in ws:
         word = w.get("word") or ""
-        i = text.find(word, at)
-        if not word or i < 0:
+        i = _whole(text, word, at) if word else -1
+        if i < 0:
             continue
         at = i + len(word)
+        places.append((i, w))
+    if RULE_AR_REPEATED:
+        # the lookup names a word once: a word the sentence says again (سيحدث خلال … سيحدث خلال) is read at each place
+        taken = [(i, i + len(w["word"])) for i, w in places]
+        for w in ws:
+            word = w.get("word") or ""
+            k = text.find(word) if word else -1
+            while k >= 0:
+                e = k + len(word)
+                whole = (k == 0 or not _LETTER.match(text[k - 1])) and (e >= len(text) or not _LETTER.match(text[e]))
+                if whole and not any(a < e and k < b for a, b in taken):
+                    places.append((k, w))
+                    taken.append((k, e))
+                k = text.find(word, e)
+        places.sort(key=lambda x: x[0])
+    for i, w in places:
         sound, info = wordgen.word_choice(code, text, i, w, readings, choice, studied, parse, english=english)
-        out.append((i, at, "", sound, info) if info else (i, at, "", sound))
+        e = i + len(w["word"])
+        out.append((i, e, "", sound, info) if info else (i, e, "", sound))
     return out
 
 
