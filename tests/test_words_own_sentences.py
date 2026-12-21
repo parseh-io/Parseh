@@ -295,6 +295,19 @@ class Proposal(Base):
             wordgen.mend_text = real
         cat = next(w for w in got["words"] if w["at"] == typed.index("گربة"))
         self.assertEqual((cat["form"], cat["len"], cat["pack"], cat["head"]), ("گربة", 4, True, "گربه"))
+        # the line is read as the card reads it: a name only the translation shows, from its letters
+        seen = {}
+        real_read = wordgen.sentence_reading
+
+        def reading(code, text, *a, **kw):
+            seen["other"] = kw.get("other")
+            return real_read(code, text, *a, **kw)
+        wordgen.sentence_reading = reading
+        try:
+            WS.analyse("fa", "en", "گربه مارکو است.", "It is Marco's cat.")
+        finally:
+            wordgen.sentence_reading = real_read
+        self.assertEqual(seen["other"], "It is Marco's cat.")
         F.japanese(wordpack.path_for("ja", "en")).close()
         got = WS.analyse("ja", "en", "犬が好きです。", "I like dogs.")
         self.assertEqual(got["words"][0]["form"], "犬")

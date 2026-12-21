@@ -647,7 +647,10 @@ def analyse(code, gloss, src, dst):
             c.close()
     line = ""
     try:
-        r = wordgen.sentence_reading(code, src) or {}
+        # as the card reads it (wordgen's exercise): a name only the translation shows is read from its letters
+        more = {"other": __import__("wordnames").other_side(dst)} if languages.get_or_default(code).code in (
+            "ar", "fa") and dst else {}
+        r = wordgen.sentence_reading(code, src, **more) or {}
         line = r.get("translit") or r.get("reading") or ""
     except Exception:                                          # noqa: BLE001 -- a line is a help, never a fault
         line = ""

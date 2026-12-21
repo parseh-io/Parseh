@@ -37,6 +37,10 @@ class Persian(FAX.Dict):
         self.assertEqual(said["translit"], "rābert kār xub")
         self.assertEqual(self.word(said, "rābert").get("guess"), wordnames.GUESS_NAME)
 
+    def test_a_name_in_the_possessive(self):
+        self.assertEqual(wordnames.capitals("This is Marco's problem, and Jesus' too."), ["Marco", "Jesus"])
+        self.assertEqual(self.read("مارکو کار خوب", other="Marco's work is good.")["translit"], "mārko kār xub")
+
     def test_any_latin_side_italian(self):
         self.assertEqual(self.read("مارکو کار خوب", other="Marco lavora bene.")["translit"], "mārko kār xub")
 

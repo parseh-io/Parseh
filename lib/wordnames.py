@@ -101,7 +101,7 @@ def capitals(other):
     text = other or ""
     out = []
     for m in re.finditer(r"[^\W\d_][\w'’]*", text):
-        w = m.group(0)
+        w = re.sub(r"['’]s?$", "", m.group(0))                 # Marco's, Jesus': the name (the integration, a0.8.5)
         if not w[:1].isupper() or not re.match(r"[A-Za-zÀ-ÿ]", w):
             continue
         before = text[:m.start()].rstrip(" \"'«“(")
