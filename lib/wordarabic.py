@@ -173,13 +173,6 @@ def agrees(written, sound, pos=""):
 
 # ---------------------------------------------------------------- 2. names
 
-_LAT = {"ب": "b", "ت": "t", "ث": "ṯ", "ج": "j", "ح": "ḥ", "خ": "ḫ", "د": "d", "ذ": "ḏ", "ر": "r", "ز": "z",
-        "س": "s", "ش": "š", "ص": "ṣ", "ض": "ḍ", "ط": "ṭ", "ظ": "ẓ", "ع": "ʿ", "غ": "ġ", "ف": "f", "ق": "q",
-        "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ء": "ʾ", "ؤ": "ʾ", "ئ": "ʾ"}
-_SKEL_AR = {"ث": "t", "ذ": "d", "ظ": "z", "ص": "s", "ض": "d", "ط": "t", "ق": "k", "ح": "h", "خ": "k", "غ": "g",
-            "ج": "j", "ش": "s"}
-
-
 def name_of(code, word):
     """(sound, feminine) of a name of the closed list (`line.names`; `line.names_feminine`), or ("", False).  A
     prefix written on it (و ب ل ف) is said before it: وتوم wa-tūm."""
@@ -199,101 +192,11 @@ def name_of(code, word):
     return "", False
 
 
-def _skel_ar(p):
-    s = ""
-    for ch in p:
-        ch = _SKEL_AR.get(ch, ch)
-        s += {"ا": "", "أ": "", "إ": "", "آ": "", "ى": "", "ة": "", "ء": "", "ؤ": "", "ئ": "", "ع": "", "و": "",
-              "ي": "", "ه": ""}.get(ch, _LAT.get(ch, ch))
-    return re.sub(r"(.)\1", r"\1", s.replace("ḥ", "h").replace("h", ""))
-
-
-def _skel_en(w):
-    s = w.lower().replace("ph", "f").replace("th", "t").replace("sh", "s").replace("ch", "s").replace("kh", "k")
-    s = s.replace("c", "k").replace("q", "k").replace("x", "ks").replace("v", "f").replace("p", "b").replace("g", "j")
-    s = re.sub(r"[aeiouyw'h]", "", s)
-    return re.sub(r"(.)\1", r"\1", s)
-
-
-def name_sound(p, english=""):
-    """A name's sound from its Arabic letters alone: the long vowels the letters write, no short vowel (the letters do
-    not say them), a cluster where two consonants meet (سكورا skūrā): a guess, as rough as the script is."""
-    out = ""
-    n = len(p)
-    for k, ch in enumerate(p):
-        prev = out[-1:] if out else ""
-        if ch == "ا" or ch == "ى":
-            out += "ā" if k else "a"
-        elif ch in "أإ":
-            out += "a" if ch == "أ" else "i"
-        elif ch == "آ":
-            out += "ā"
-        elif ch == "و":
-            out += "w" if (k == 0 or (k + 1 < n and p[k + 1] in "اىيو") or prev in "āū") else "ū"
-        elif ch == "ي":
-            out += "y" if (k == 0 or (k + 1 < n and p[k + 1] in "اىوة") or prev in "āū") else "ī"
-        elif ch == "ة":
-            out += "a"
-        else:
-            out += _LAT.get(ch, "")
-    if english:
-        out = _english_vowels(out, english)
-    return out
-
-
-def _english_vowels(snd, english):
-    """A name's short vowels where its Arabic letters write none, from the English spelling between the same two
-    consonants (krīmū and «Karimo»: karīmū); e is said i and o u, as Arabic has three vowels."""
-    e = english.lower()
-    gaps = re.findall(r"[^aeiouy]+([aeiouy]*)", e)                # the vowels after each consonant group
-    k, out = 0, ""
-    cons = [i for i, ch in enumerate(snd) if ch not in _VOWELS]
-    for j, ch in enumerate(snd):
-        out += ch
-        if ch in _VOWELS:
-            continue
-        nxt = snd[j + 1:j + 2]
-        if nxt and nxt not in _VOWELS and k < len(gaps) and gaps[k] and not (
-                gaps[k] == "e" and k == len(gaps) - 2 and not gaps[-1]):     # James: no vowel in the -mes
-            v = gaps[k][0]
-            out += {"e": "i", "o": "u", "y": "i"}.get(v, v)
-        k += 1
-    return out if len(cons) == len(gaps) or len(cons) == len(re.findall(r"[^aeiouy]+", e)) else snd
-
-
 def name_guess(code, word, english):
-    """A gap whose letters are the consonants of a capitalised word of the sentence's English (ديما, «Dima»): its
-    sound from the Arabic letters (name_sound), or "".  A guess: the page draws it lighter."""
-    if not (RULE_AR_NAME_GUESS and english):
-        return ""
-    p = plain(word)
-    pre = ""
-    for a, s in (("و", "wa-"), ("ب", "bi-"), ("ل", "li-")):
-        if len(p) > 4 and p.startswith(a) and not _skel_ar(p) in {_skel_en(x) for x in _caps(english)}:
-            pre, p = s, p[1:]
-            break
-    sk = _skel_ar(p)
-    if len(sk) < 2:
-        return ""
-    match = [x for x in _caps(english) if _skel_en(x) == sk]
-    if not match:
-        return ""
-    snd = name_sound(p, match[0])
-    return pre + snd if snd and any(ch in _VOWELS for ch in snd) else ""
-
-
-def _caps(english):
-    words = re.findall(r"[A-Za-z][a-z']+", english or "")
-    caps = re.findall(r"(?<![.!?]\s)(?<!^)\b[A-Z][a-z']+", english or "")
-    first = words[:1]
-    # the English sentence's first word is capitalised anyway: a name only where it is not an ordinary word
-    return [w for w in caps] + [w for w in first if w[:1].isupper() and w.lower() not in _EN_COMMON]
-
-
-_EN_COMMON = set("""i you he she it we they the a an this that these those my your his her our their what who where
-when why how is are was were do does did can could will would shall should may might must have has had there here
-please let don't i'm it's that's there's he's she's we're they're you're not no yes all some one two three
-mother father""".split())
+    """A gap whose consonants are a capitalised word's of the other side (ديما, «Dima»): wordnames.name_guess, the
+    one function for Arabic and Persian. A guess: the page draws it lighter."""
+    import wordnames                                             # noqa: E402
+    return wordnames.name_guess(code, word, english) if RULE_AR_NAME_GUESS else ""
 
 
 # ---------------------------------------------------------------- 5. spellings
@@ -474,7 +377,7 @@ def verb_cue(code, cands, ctx, word, top=False):
 
 # the guess mark's reasons (wordgen.mark_guess)
 GUESS_FORM = "nothing in the sentence says which person or form of the verb"
-GUESS_NAME = "a name, read from its letters"
+GUESS_NAME = __import__("wordnames").GUESS_NAME
 
 RULE_AR_ANALYZER_SNAP = True    # Farahidi chooses among the dictionary's sounds; its own vowels only for a gap
 
@@ -666,8 +569,8 @@ def _particle(code, p, ctx, R):
         return {"من": "man", "ومن": "wa-man", "فمن": "fa-man"}[p]
     if p in ("من", "ومن", "فمن"):
         return {"من": "min", "ومن": "wa-min", "فمن": "fa-min"}[p]    # never manna, mann: "from" where not "who"
-    if p in (R.get("names") or {}) and p in parts and ctx.get("english_text") and _skel_ar(p) in {
-            _skel_en(x) for x in _caps(ctx["english_text"])}:
+    if p in (R.get("names") or {}) and p in parts and ctx.get("english_text") and __import__("wordnames").matches(
+            code, p, ctx["english_text"]):
         return ""                                                # أليس, Alice: the English names her
     if p == "ألا":
         return "alā" if ctx["first"] else "allā"                 # an opening ألا asks or urges; after a word, an + lā
@@ -686,7 +589,7 @@ def _particle(code, p, ctx, R):
 
 # ---------------------------------------------------------------- the line: tokens, gaps, linking
 
-def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None, english=None):
+def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=None, english=None, other=None):
     """wordgen.sentence_tokens for Arabic and its varieties: the dictionary's words through wordgen.word_choice, then
     the gaps (a variety's word read by the standard dictionary, another spelling, a name), then the linking."""
     import lookup                                                # noqa: E402
@@ -704,17 +607,26 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                for t in out] if out else std
     fixed = []
     for t in out:
+        word = text[t[0]:t[1]]
+        m = _TATWEEL_ART.match(word)
+        if m:
+            # the article written with a tatweel before a figure (الـ 24 ساعة): al-, never a word of its own
+            fixed.append((t[0], t[1], "", {"و": "wa-", "ف": "fa-", "ب": "bi-", "ك": "ka-", "ل": "li-"}.get(
+                m.group(1) or "", "") + ("l-" if m.group(1) == "ل" else "al-")))
+            continue
         if t[3]:
             fixed.append(t)
             continue
-        word = text[t[0]:t[1]]
-        snd, info = gap_sound(code, word, english)
+        snd, info = gap_sound(code, word, english, other)
         if snd:
             info = dict(info or {}, at=t[0] + max(0, word.find(lookup._bare(word, L))), len=len(lookup._bare(word, L)))
             fixed.append((t[0], t[1], "", snd, info))
         else:
             fixed.append(t)
     return link(code, text, fixed)
+
+
+_TATWEEL_ART = re.compile("^([وفبكل]?)ال\u0640*$")     # الـ 24, and ال 24 written apart
 
 
 def _dictionary_tokens(code, text, readings, choice, studied, parse, english, variety=None):
@@ -739,7 +651,7 @@ def _dictionary_tokens(code, text, readings, choice, studied, parse, english, va
 _GAPS = {}
 
 
-def gap_sound(code, word, english=None):
+def gap_sound(code, word, english=None, other=None):
     """(sound, popover facts) of a word the line leaves a gap: a name of the list, the word under another spelling
     (5), a name the English side writes (a guess), or ("", None)."""
     p = plain(word)
@@ -785,7 +697,11 @@ def gap_sound(code, word, english=None):
             _GAPS[k] = got
         if _GAPS[k][0]:
             return _GAPS[k][0], dict(_GAPS[k][1])
-    g = name_guess(code, word, english)
+    import wordnames                                             # noqa: E402
+    snd, info = wordnames.source_sound(code, word)               # THE place for another source of sounds
+    if snd:
+        return snd, info
+    g = name_guess(code, word, " | ".join(x for x in (other, english) if x))
     if g:
         return g, {"how": HOW_NAME, "said": GUESS_NAME, "alts": [], "pos": "name", "guess": GUESS_NAME}
     return "", None
@@ -817,7 +733,11 @@ def link(code, text, toks):
                     "بال", "فال", "كال", "لل")) and not gap.strip() and t[3].endswith("a") \
                     and plain(text[nxt[0]:nxt[1]]) not in times:
                 nw = plain(text[nxt[0]:nxt[1]])
-                if (_article_sound(nxt[3]) and nw.startswith("ال")) or name_of(code, nw)[0] or (
+                ni = nxt[4] if len(nxt) > 4 and nxt[4] else {}
+                adj = ni.get("pos") == "adj"                     # chosen as one: never by its other readings alone
+                if adj:
+                    pass                                         # an adjective after its noun: ساعة القادمة sāʿa
+                elif (_article_sound(nxt[3]) and nw.startswith("ال")) or name_of(code, nw)[0] or (
                         len(nxt) > 4 and nxt[4] and nxt[4].get("pos") == "name"):
                     t[3] = t[3] + "t"
             prev = out[k - 1] if k > 0 else None

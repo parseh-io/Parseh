@@ -2441,6 +2441,24 @@ As built (lane D):
     words it lacks (`miš fī l-bayt`). Written | Spoken: not offered for Arabic -- the line is already the pausal
     spoken form, and the only other true form, the full one with its case endings, is the analyzer's and shows in
     the popover (`full`). Tests: tests/test_words_line_arabic.py.
+  - **Names read from the other side** (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-persian-sounds.md Part 2,
+    lib/wordnames.py, `RULE_NAMES_OTHER_SIDE`, `RULE_NAMES_FA`, on). Arabic and Persian, one function, each
+    language's letters in its own tables (`LETTERS`, `CLASS`, `VOWELS`). A word the line would leave a gap is read
+    as a name when its consonants are those of a capitalised word of a translation of the sentence written in Latin
+    letters (`other_side`: the card's own translation whatever its language -- fa-it has the names in Italian --
+    and the English between the two sides of a bridged pair, `origin.mid`): its sound from its letters, the short
+    vowels the letters do not write taken from the Latin spelling consonant by consonant (`sound_of`: تام «Tom»
+    `tām`, شیکاگو «Chicago» `šikāgo`, کریمو «Karimo» `karīmū`). Guards: two consonants at least, every one
+    agreeing (`latin_pattern`); a capital at the start of a sentence counts only for no ordinary word
+    (`capitals`); a word any dictionary or rule reads is never touched. A guess, `mark_guess` "a name, read from
+    its letters": the consonants are right by the match, the vowels the other language's spelling, often wrong in
+    length or quality (هرمیون «Hermione» `hermyun`). The order for such a word: the dictionary, the rules, the
+    hand list (`line.names` of fa.lookup.json and ar.lookup.json: the commonest unread names of the owner's
+    packs, sounds by hand), **`wordnames.source_sound`** -- the one place where another source of sounds is asked
+    (Persian's KaamelDict list, Part 1) -- and the name guess last. The line gets the other side from the card
+    (`line["other"]` in `_match`); the builder's count (`line_gaps(code, src, other)`) reads it too, so the pack's
+    count and the card agree. Also: Arabic's article written with a tatweel before a figure (الـ 24) is `al-`, and
+    ة is not `-at` before an adjective (ساعة القادمة `sāʿa l-qādima`). Tests: tests/test_words_line_names.py.
   - **What the page receives** (`line_view`): `ex.line` and `ex.after.line` = `{"reading"|"translit": {"words":
     [{"t", "s"?, "lean"?, "blank"?, "how"?, "said"?, "alts"?, "pos"?, "full"?}], "spoken": "…"}}`, the line
     word by word: `t` written, `s` spoken where it differs (a leaning word has `s` "" and `lean`: است said with the

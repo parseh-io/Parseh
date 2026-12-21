@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""NAMES READ FROM THE OTHER SIDE (a0.8.5, TODOs/PROMPT-a0.8.5-seven-line-persian-sounds.md, Part 2; lib/wordnames.py):
+a word of a Persian or Arabic sentence nothing else reads is read as a name of the sentence's translation in Latin
+letters (any language, and the English of a bridged pair), its consonants agreeing, marked a guess, LAST in the
+order; Persian's hand list of names; the one place for another source of sounds before the guess.  And two small
+Arabic mends: the article written with a tatweel before a figure, an adjective after a word in ة.
+
+Stand-in dictionaries (Persian's from tests/test_words_line_ezafe.py, Arabic's from tests/test_words_line_arabic.py):
+no test reads a real pack or the network."""
+import os
+import sys
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import test_words_line_ezafe as FAX                            # noqa: E402  (puts lib/ on the path)
+import test_words_line_arabic as ARX                           # noqa: E402
+import lookup                                                  # noqa: E402
+import wordgen                                                 # noqa: E402
+import wordnames                                               # noqa: E402
+
+
+class Persian(FAX.Dict):
+    def read(self, text, other=None):
+        return wordgen.sentence_reading("fa", text, other=other)
+
+    def word(self, said, sound):
+        for w in said.get("translit_words") or ():
+            if w.get("t", "").rstrip(".,!?؟") == sound:
+                return w
+        raise AssertionError("no %r in %r" % (sound, [w.get("t") for w in said.get("translit_words") or ()]))
+
+    def test_a_name_from_the_english_side(self):
+        said = self.read("رابرت کار خوب", other="Robert works well.")
+        self.assertEqual(said["translit"], "rābert kār xub")
+        self.assertEqual(self.word(said, "rābert").get("guess"), wordnames.GUESS_NAME)
+
+    def test_any_latin_side_italian(self):
+        self.assertEqual(self.read("مارکو کار خوب", other="Marco lavora bene.")["translit"], "mārko kār xub")
+
+    def test_the_english_of_a_bridged_pair(self):
+        side = wordnames.other_side("Marco lavora bene.", {"mid": "Edward works well.", "via": "eng"})
+        self.assertEqual(self.read("ادوارد کار خوب", other=side)["translit"], "edvārd kār xub")
+
+    def test_the_consonants_must_agree(self):
+        self.assertIn("…", self.read("رابرت کار خوب", other="Jim works well.")["translit"])
+
+    def test_a_capital_at_the_start_proves_nothing(self):
+        self.assertEqual(wordnames.capitals("Il lavoro è buono. The work is good, says Tom."), ["Tom"])
+
+    def test_a_word_the_dictionary_reads_is_never_touched(self):
+        said = self.read("کار خوب", other="Kur Xob")
+        self.assertEqual(said["translit"], "kār xub")
+        self.assertNotIn("guess", self.word(said, "kār"))
+
+    def test_the_hand_list_before_the_guess(self):
+        said = self.read("تام کار خوب", other="Tim works well.")       # the list's, whatever the other side says
+        self.assertEqual(said["translit"], "tām kār xub")
+        self.assertNotIn("guess", self.word(said, "tām"))
+
+    def test_the_hand_list(self):
+        with mock.patch.object(lookup, "rules", lambda code: {"line": {"names": {"زیری": "ziri"}}}):
+            said = self.read("زیری کار خوب")
+        self.assertEqual(said["translit"], "ziri kār xub")
+        self.assertNotIn("guess", self.word(said, "ziri"))
+
+    def test_the_count_reads_it(self):
+        self.assertEqual(len(wordgen.unread_words("fa", "رابرت کار خوب")), 1)
+        self.assertEqual(wordgen.unread_words("fa", "رابرت کار خوب", "Robert works well."), [])
+
+    def test_the_one_place_before_the_guess(self):
+        with mock.patch.object(wordnames, "source_sound", lambda code, w: ("tomm", {"how": "", "said": "a list",
+                                                                                     "alts": [], "pos": ""})):
+            self.assertEqual(self.read("رابرت کار خوب", other="Robert works well.")["translit"], "tomm kār xub")
+
+
+class Letters(unittest.TestCase):
+    def test_persian_sounds(self):
+        for w, latin, snd in (("شیکاگو", "Chicago", "šikāgo"), ("بوستون", "Boston", "boston"),
+                              ("هرمیون", "Hermione", "hermyun"), ("مری", "Mary", "mari")):
+            self.assertEqual(wordnames.name_guess("fa", w, latin), snd)
+
+    def test_arabic_sounds(self):
+        self.assertEqual(wordnames.name_guess("ar", "كريمو", "Sono Karimo."), "karīmū")
+
+
+class Arabic(ARX.Tmp):
+    def test_a_name_from_an_italian_side(self):
+        said = wordgen.sentence_reading("ar", "أنا كريمو", other="Sono Karimo.")
+        self.assertEqual(said["translit"], "ana karīmū")
+
+    def test_the_article_with_a_tatweel_before_a_figure(self):
+        line = wordgen.sentence_reading("ar", "في الـ 24 بيت")["translit"]
+        self.assertNotIn("al- al-", line)
+        self.assertEqual(line, "fī l- 24 bayt")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -244,7 +244,10 @@ English. Where nothing in the sentence decides, it may be the wrong person:
 the sheet lists the others. With the Arabic analyzer of
 [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md)
 installed, the analyzer chooses the word, and in a dialect the dialect's own
-dictionary is read first. Persian says the ezafe (*ketāb-e xub*,
+dictionary is read first. In Persian and Arabic, a name the dictionary does
+not know is read from its letters when the sentence's translation, in any
+language written in Latin letters, writes it (*tām* for «Tom»): a guess,
+its vowels taken from that spelling. Persian says the ezafe (*ketāb-e xub*,
 *xāne-ye man*) where the sentence writes it, with a kasra or ۀ, and after a
 preposition such as *بین* or *پشت* before a word (*beyn-e mā*, *pošt-e sar*),
 never before a verb. Where the Persian analyzer of
