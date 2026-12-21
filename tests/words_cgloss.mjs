@@ -11,7 +11,7 @@
 //     تماس and on گرفتم each opens "تماس گرفتن … to call" first, both words lit, then the word alone; never
 //     اندازه گرفتن; the word asked says it opens after the answer.  By mouse on a computer, by a finger on a phone,
 //     by the keyboard; the cloud inside the screen at 320 px; "Add to my words…" offers the compound
-//  b) فکر می کنم written with a space: «می» and «کنم» both marked, either opens فکر کردن; the sentence's second
+//  b) فکر می کنم written with a space, as the pack holds it (mended: «می‌کنم»): both pieces marked, either opens فکر کردن; the second
 //     compound (تماس گرفت) marked too
 //  c) فکر می‌کنم with the non-joiner, and the same compound twice: every piece marked, each place its own group
 //  d) a compound the pack refused here (its translation says "got in touch"): the word alone first, the compound
@@ -29,7 +29,10 @@ const {B, TMP} = env;
 let browser, failure;
 
 const OWNER = 'من سه ساعت پیش با شما تماس گرفتم.';
-const SPACED = 'فکر می کنم او با شما تماس گرفت.';
+// the fixture writes «می کنم» apart; the build mends a sentence's text before it stores it (a0.8.5, the line lane,
+// wordpack.mend_texts), so the pack holds «می‌کنم»: b) asks the sentence as the pack holds it.  A piece the build
+// leaves apart («مسخره ای», «نخورده ام») opening its whole word, both pieces lit, is words_funcwords' to guard
+const SPACED = 'فکر می\u200cکنم او با شما تماس گرفت.';
 const ZWNJ = 'فکر می‌کنم شما سه ساعت پیش آنجا بودید.';
 const TWICE = 'او دو ساعت پیش با ما تماس گرفت و با شما هم تماس گرفت.';
 const REFUSED = 'من دو ساعت پیش با او تماس گرفتم.';
@@ -164,19 +167,19 @@ try {
   }
 
   /* ---------------- b) فکر می کنم with a space, and a second compound ---------------- */
-  console.log('b)  «' + SPACED + '»: می and کنم both marked');
+  console.log('b)  «' + SPACED + '» (written «می کنم», mended by the build): می‌کنم opens فکر کردن, and the second compound');
   {
     const k = await cardOf('fa', SPACED);
     await drawn('fa-en', k, SPACED, onIt(SPACED), SCHED.mature);
     const ctx = await ctxOf(browser, B, 'desk', DARK);
     const page = await study(ctx, 'fa-en', 'spaced');
     eq(await page.locator('#study-stage [data-wd-sentence] [data-wd-compound]').evaluateAll(xs => xs.map(x => [x.textContent, x.getAttribute('data-wd-compound')])),
-       [['فکر', THINK], ['می', THINK], ['کنم', THINK], ['تماس', CALL], ['گرفت', CALL]], `${k}'s card: every piece marked, می کنم on both its words`);
-    for (const piece of ['می', 'کنم', 'فکر']) {
+       [['فکر', THINK], ['می\u200cکنم', THINK], ['تماس', CALL], ['گرفت', CALL]], `${k}'s card: every piece marked, می‌کنم one word`);
+    for (const piece of ['می\u200cکنم', 'فکر']) {
       await word(page, piece).click();
       const c = await cloud(page);
       eq(c.first, [THINK], `a tap on ${piece} opens فکر کردن`);
-      eq(c.lit.sort(), ['فکر', 'می', 'کنم'].sort(), `${piece}: its three words lit`);
+      eq(c.lit.sort(), ['فکر', 'می\u200cکنم'].sort(), `${piece}: its two words lit`);
       await close(page);
     }
     await word(page, 'گرفت').click();
