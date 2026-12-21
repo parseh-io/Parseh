@@ -1108,6 +1108,7 @@ def exercise_view(code, r, studio_base="/studio", gloss=None):
     for k in PAGE_FIELDS:
         out[k] = ex.get(k)
     out["compounds"], out["compounds_read"] = compounds_view(code, gloss, ex)
+    out["pos_label"] = pos_label(code, gloss, r["unit"])
     # a0.8.3: WHAT THE PAGE SHOWS ONLY ONCE THE ANSWER IS GIVEN -- a pictogram held back from "Choose the meaning"
     # (`after.picture`, fixes.md 4) and the full line under the exercise (fixes.md 18), drawn as the deck draws it
     after = dict(ex.get("after") or {})
@@ -1126,6 +1127,23 @@ def exercise_view(code, r, studio_base="/studio", gloss=None):
     if ex.get("graded") == "self":
         out["solution"] = render(code, ex, studio_base, solved=True)
     return out
+
+
+def pos_label(code, gloss, unit):
+    """The card's part of speech (a0.8.5, the seven points B: wordgen.unit_pos), in the dictionary's word: "noun",
+    "verb", "adjective" ... where the word's units are of different parts of speech; "" otherwise."""
+    if not gloss or not unit:
+        return ""
+    c = wordstore._open_pack(code, gloss)
+    if c is None:
+        return ""
+    try:
+        p = wordgen.unit_pos(c, unit)
+    finally:
+        c.close()
+    import wordsound                                           # noqa: E402
+    said = wordsound.pos_said(p)
+    return said.split(" ", 1)[1] if said.startswith(("a ", "an ")) else (said or p)
 
 
 _OPTION_RE = re.compile(r"^- \[[^\]]*\] (.*)$", re.M)
@@ -2159,7 +2177,11 @@ def word_page(code, gloss, key, studio_base="/studio", now=None):
             # a sense of its own is forgotten alone from here (a0.8.4); the whole word by the button below
             one = (' <button type="button" class="wd-btn wd-small" data-wl-forget="%s" data-unit="%s">Forget this '
                    'sense</button>' % (esc(w["key"]), esc(u["key"]))) if name and len(units) > 1 else ""
-            parts.append("<li>%s%s%s</li>" % ("<b>%s</b>: " % esc(name) if name else "", " &middot; ".join(bits), one))
+            # the part of speech, where the word is studied as two (a0.8.5, the seven points B: the card says it too)
+            pl = pos_label(code, gloss, u["key"]) if not u.get("retired") else ""
+            said = ('<b>%s</b>' % esc(name) if name else "") + \
+                (' <span class="wd-pos" data-wd-pos="%s">%s</span>' % (esc(pl), esc(pl)) if pl else "")
+            parts.append("<li>%s%s%s</li>" % (said + ": " if said else "", " &middot; ".join(bits), one))
         parts.append("</ul>")
     parts.append(again_line(w.get("key") or "", units, moot=bool(w.get("again_moot"))))
     parts.append(form1_line(w.get("key") or "", any(u.get("form1") for u in units if not u.get("retired"))))

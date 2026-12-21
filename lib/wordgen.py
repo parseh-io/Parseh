@@ -979,6 +979,33 @@ def unit_map(pack, key):
         return {}
 
 
+def unit_pos(pack, unit):
+    """THE PART OF SPEECH A CARD SAYS (a0.8.5, the seven points B): "noun", "verb" ... -- the dictionary's label of a
+    unit's meanings, said only where the word's units are of different parts of speech (pesce|fish and pescare's
+    unit, a noun and a verb): a word of one part of speech says nothing.  From the pack's `meaning` rows and their
+    entries (`dentry.pos`); a bridged pair's meanings have no entry, so its cards say nothing.  "" otherwise."""
+    if pack is None or not unit:
+        return ""
+    key, _, trans = unit.partition("|")
+    try:
+        split = {t for (t,) in pack.execute("SELECT trans FROM trans WHERE key = ? AND split = 1", (key,))}
+        pos_of = {e: (p or "").lower() for e, p in pack.execute("SELECT entry, pos FROM dentry WHERE key = ?", (key,))}
+        rows = list(pack.execute("SELECT trans, entry, unit FROM meaning WHERE key = ?", (key,)))
+    except sqlite3.OperationalError:
+        return ""
+    by = {}
+    for t, e, u in rows:
+        lead = u or (t if t in split else "")
+        p = pos_of.get(e, "") if e is not None and e >= 0 else ""
+        if p:
+            by.setdefault(lead, set()).add(p)
+    mine = by.get(trans, set())                                  # the unit `word|trans`, or the whole word's ("")
+    kinds = {next(iter(v)) for v in by.values() if len(v) == 1}
+    if len(mine) != 1 or len(kinds) < 2:
+        return ""
+    return next(iter(mine))
+
+
 def members_of(units, trans):
     """The translations a unit named by `trans` reviews: itself and those whose unit it leads."""
     return {trans} | {t for t, u in (units or {}).items() if u == trans}
@@ -3029,14 +3056,18 @@ GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"
 GUESS_EZAFE_GLIDE = "read as the ezafe's glide; it may be the indefinite -i"
 
 
-def mark_guess(word, why, alts=()):
+def mark_guess(word, why, alts=(), end=""):
     """THE GUESS MARK (a0.8.5), for any language's line: a word of `translit_words` whose sound nothing decided
     carries `"guess": why`, a short reason in English ("the ezafe is the parse's, not written in the sentence"; a
     name read through the alignment; a word read by its letters), and the sheet's other readings in `alts`
     ([{"sound", "pos", "meaning"}], those it had kept first). The page draws every guessed word one way, lighter,
-    and says the reason. A word with no guess has no key. Returns `word`."""
+    and says the reason. `end`: where only the end of the sound is the guess (Persian's ezafe: kār and -e), that end,
+    as `"guess_end"`; the page draws it lighter and the word as usual. A word with no guess has no key. Returns
+    `word`."""
     if why:
         word["guess"] = str(why)
+        if end:
+            word["guess_end"] = end
         had = list(word.get("alts") or ())
         word["alts"] = had + [a for a in alts if a.get("sound") not in {x.get("sound") for x in had}]
         if not word.get("said"):
@@ -3164,7 +3195,8 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         tr, guess, others = ezafe_said(code, core, tr, end in ez, end in apart, end in facts["sure"],
                                        end in facts["next"])
         if guess and RULE_TRANSLIT_EZAFE_RULES:
-            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others))
+            mark_guess(more, guess, list((info or {}).get("alts") or ()) + list(others),
+                       end=tr[len(before):] if before and tr.startswith(before) and tr != before else "")
             if (info or {}).get("alts"):
                 more.pop("how", None)
                 more.pop("said", None)                           # the choice's own words stay (said_as)
@@ -3295,7 +3327,7 @@ def _line_words(items, lean):
                 out[-1]["s"] += t
             continue
         w = {"t": t}
-        for k in ("s", "alts", "how", "said", "full", "guess", "pos"):
+        for k in ("s", "alts", "how", "said", "full", "guess", "guess_end", "pos"):
             if it.get(k):
                 w[k] = it[k]
         if it.get("s_end") and w.get("s"):

@@ -57,6 +57,7 @@ the reviews, the new words, the words ahead and the counts are the filter's.
 import bisect
 import json
 import os
+import collections
 import re
 import random
 import secrets
@@ -943,6 +944,24 @@ def _answered_on(s, trans):
     return max(times) if times else None
 
 
+RULE_POS_SPLIT_FIRST_KEEPS = True
+
+
+def _pos_keeper(c, word, marked, rows, parent):
+    """The part a split BY PART OF SPEECH leaves the word's schedule to (a0.8.5, the seven points B: the owner's rule
+    of 2026-12-21), or None for a split whose parts are of one part of speech (each inherits, as before): the part
+    with the word's first meaning -- the translation most of its answers were given on, else the first of the pack's
+    order."""
+    kinds = {t: wordgen.unit_pos(c, "%s|%s" % (word, t)) for t in marked}
+    if len({p for p in kinds.values() if p}) < 2:
+        return None
+    said = collections.Counter(h.get("trans") for h in parent.get("history") or () if h.get("trans") in marked)
+    if said:
+        return said.most_common(1)[0][0]
+    order = [t for t, _s in rows if t in marked]
+    return order[0] if order else None
+
+
 def _reconcile(d, c, word, now):
     """Split a word by its pack's translations, or merge it back, lazily: called
     for a word about to be shown and after an answer.  Returns True when a file
@@ -999,6 +1018,7 @@ def _reconcile(d, c, word, now):
         parent, kids = scheds.get(word), _children(scheds, word)
     # split what the pack marks
     if parent is not None and marked:
+        keeper = _pos_keeper(c, word, marked, rows, parent) if RULE_POS_SPLIT_FIRST_KEEPS else None
         for t in sorted(marked):
             k = kids.get(t)
             if k is not None and not k.get("retired"):
@@ -1007,6 +1027,13 @@ def _reconcile(d, c, word, now):
                      "level": parent.get("level"), "rank": parent.get("rank"),
                      "introduced": parent.get("introduced"), "split": "pack", "split_at": stamp,
                      "state": dict(parent["state"]), "history": []}
+            if keeper is not None:
+                # SPLIT BY PART OF SPEECH (a0.8.5, the owner's rule): the part with the word's first meaning keeps its
+                # schedule and its history; the other is a new word
+                if t == keeper:
+                    child["history"] = list(parent.get("history") or [])
+                else:
+                    child.update(state=srs.new_state(), introduced=None)
             if k is not None:
                 # A PART MERGED BACK AND SPLIT AGAIN keeps its own answers: two devices
                 # whose packs disagree about a split hand the word back and forth as

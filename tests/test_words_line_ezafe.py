@@ -229,6 +229,8 @@ class Said(Dict):
         self.assertEqual(w["کار"]["said"], wordgen.GUESS_EZAFE_PARSE)
         self.assertIn("kār", [a["sound"] for a in w["کار"]["alts"]])
         self.assertNotIn("guess", w["خوب"])
+        # only the ezafe is the guess: the page draws -e lighter and kār as usual
+        self.assertEqual(w["کار"]["guess_end"], "-e")
 
     def test_the_mark_is_any_language_s(self):
         word = wordgen.mark_guess({"t": "Tom", "alts": [{"sound": "Tum", "pos": "", "meaning": ""}]},
