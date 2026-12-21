@@ -337,5 +337,31 @@ class BuildCount(Listed):
         self.assertEqual(c.execute("SELECT COUNT(*) FROM reading WHERE sound = ''").fetchone()[0], lw["gaps"])
         self.assertEqual(wordjobs._unread(c, "fa")["lines"], 1)             # one sentence keeps a gap, as the card
 
+    def test_the_list_over_the_dictionarys_first_is_kept(self):
+        """A word the line read by the dictionary's first sound, where the list says which of its own: the build keeps
+        the list's in `listed`, so a card from the pack reads it on every device (list_over_first)."""
+        import types
+        from unittest import mock
+        import wordpack
+        c = sqlite3.connect(":memory:")
+        c.executescript(wordpack.SCHEMA)
+        cols = [r[1] for r in c.execute("PRAGMA table_info(sent)")]
+        row = {k: "" for k in cols}
+        row.update(id=1, key="خود", src="راز خودتان", dst="your secret", at=4, len=6, form="خودتان", origin="{}",
+                   source=1, level=1, words=2, whole=1, trans="self")
+        c.execute("INSERT INTO sent (%s) VALUES (%s)" % (",".join(cols), ",".join("?" * len(cols))),
+                  [row[k] if row[k] != "" or k in ("src", "dst") else 0 for k in cols])
+
+        def gaps(code, text, other=None, listed=None, firsts=None):
+            firsts.append((4, 10, {"xodetān", "xudatān"}))
+            return [], 2
+        said = {"sound": "xodetān", "alts": [], "several": False, "stem": "", "source": {"key": "kaamel", "name": "KaamelDict"}}
+        b = types.SimpleNamespace(L=languages.get_or_default("fa"), out=c, has={}, rule_counts={}, say=lambda *_: None,
+                                  download=types.SimpleNamespace(check=lambda *_: None), cancel=None)
+        with mock.patch.object(wordgen, "line_gaps", gaps), mock.patch.object(wordgen, "list_sound", lambda *a, **k: dict(said)):
+            wordpack._Builder.readings(b)
+        self.assertEqual(c.execute("SELECT at, len, sound FROM listed").fetchall(), [(4, 6, "xodetān")])
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM reading").fetchone()[0], 0)      # no gap: it was read
+
 if __name__ == "__main__":
     unittest.main()

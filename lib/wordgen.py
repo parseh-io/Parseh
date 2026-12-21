@@ -2305,6 +2305,8 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
                 # the word as the lists hold it, without the punctuation the lookup leaves on it («جیمز،»: the hand
                 # list's name was missed, the build read it; the integration, a0.8.5)
                 named = lookup._bare(word, L) or word
+                if not sound and L.code == "fa":
+                    sound, info = clitic_sound(code, named, w)
                 if not sound and L.code == "fa":                 # the list asked first (in word_choice): a name the
                     sound, info = name_sound(code, named, other)  # list holds takes its sound; last, a name's guess
                 elif L.code == "fa" and info and info.get("from"):
@@ -2324,6 +2326,32 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
     except Exception:                                            # a reading is a help, never a fault
         return []
     return out
+
+
+# A WORD AND ITS SPOKEN ENDING (the integration, a0.8.5): «خونه‌تون», «خونه تون» joined by mend_text, read by the
+# lookup as خانه + the spoken -تون; the line had no sound for it (… or, apart, تون as توان tavun): the word's own
+# sound and the ending's, xune-tun, dast-etun
+_SPOKEN_CLITICS = {"تون": "tun", "مون": "mun", "شون": "šun"}
+
+
+def clitic_sound(code, word, w):
+    """(sound, popover facts) of a Persian word that is a word and a spoken personal ending, where the lookup read the
+    ending as one (its hits' `spoken.pieces`); ("", None) otherwise."""
+    try:
+        piece = next((p.get("text") for h in w.get("hits") or () for p in (h.get("spoken") or {}).get("pieces") or ()
+                      if p.get("role") == "clitic" and p.get("text") in _SPOKEN_CLITICS), None)
+        if not piece or not word.endswith(piece) or len(word) <= len(piece) + 1:
+            return "", None
+        stem = word[:-len(piece)].rstrip(_ZW)
+        toks = sentence_tokens(code, stem)
+        stem_sound = toks[0][3] if len(toks) == 1 else ""
+        if not stem_sound or "-" in stem_sound:
+            return "", None
+        glue = "-" if stem_sound[-1:] in "aeiouāēīōû" else "-e"
+        return stem_sound + glue + _SPOKEN_CLITICS[piece], {"how": "sentence", "said": "the word and its spoken ending",
+                                                             "alts": [], "pos": ""}
+    except Exception:                                            # a reading is a help, never a fault
+        return "", None
 
 
 def _hand_name(code, word):
@@ -2523,8 +2551,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                               "lines": entry_lines(code, e)[1], "rank": headword_rank(code, h.get("headword"))})
     stored = (choice or {}).get(at) or {}
     if stored.get("fill"):
-        # the rule says which part of speech it is (a preposition taking the ezafe): that entry's sound, if one
-        snd = list(dict.fromkeys(c["sound"] for c in cands if c.get("sound") and (c.get("pos") or "") == stored["pos"]))
+        # the rule says which part of speech it is (a preposition taking the ezafe): that entry's sound, if one --
+        # without the ezafe the entry's own sound says in it (بدون: IPA [be.d̪úː.ne], romanised bedun-e: bedun)
+        snd = list(dict.fromkeys(_ezafe_free(code, c.get("entry"), c["sound"]) for c in cands
+                                 if c.get("sound") and (c.get("pos") or "") == stored["pos"]))
         stored = dict(stored, sound=snd[0], how=wordsound.HOW_SENTENCE) if len(snd) == 1 else {}
     ar = None
     if L.code == "ar" and RULE_TRANSLIT_ARABIC:
@@ -2570,6 +2600,14 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
             if c["sound"] != analyzer_said and c["sound"] not in {a["sound"] for a in alts}:
                 alts.append({"sound": c["sound"], "pos": c.get("pos") or "", "meaning": wordsound._meaning(c)})
         got = {"sound": analyzer_said, "how": wordsound.HOW_ANALYZER, "pos": stored.get("pos") or "", "alts": alts}
+    over = None
+    if got and got["how"] == wordsound.HOW_FIRST and L.code == "fa" and RULE_LIST_OVER_FIRST:
+        ls = list_sound(code, bare or word, at, listed, upos)
+        if list_over_first(ls, got["sound"], {a["sound"] for a in got["alts"]}):
+            over = ls["source"]["name"]
+            got = {"sound": ls["sound"], "how": "", "pos": got.get("pos") or "",
+                   "alts": [a for a in got["alts"] if a["sound"] != ls["sound"]] +
+                   [{"sound": got["sound"], "pos": "", "meaning": ""}]}
     if not got:
         hs, hp = hand_sound(code, bare or word)
         if hs:
@@ -2585,6 +2623,8 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
     sound = got["sound"]
     info = {"how": got["how"], "said": _said_how(got), "alts": got["alts"], "pos": got.get("pos") or "", "at": at,
             "len": len(bare or word)}
+    if over:
+        info["from"] = over                                      # the popover credits the list
     if ar and got["how"] not in (wordsound.HOW_STUDIED, wordsound.HOW_ANALYZER) and (
             (ar["guess"] and (stored.get("_cue") or got["how"] in (wordsound.HOW_FIRST, wordsound.HOW_MOST)))
             ) and got["alts"]:
@@ -2724,9 +2764,11 @@ def unread_words(code, text, other=None):
     return line_gaps(code, text, other)[0]
 
 
-def line_gaps(code, text, other=None, listed=None):
+def line_gaps(code, text, other=None, listed=None, firsts=None):
     """([(start, end)] of the words the line leaves a gap, the number of words of the line): unread_words's, and the
-    words it counts among (A7: the pair page's share of words), from the same function as the line."""
+    words it counts among (A7: the pair page's share of words), from the same function as the line.  `firsts`, a list,
+    gets (start, end, {sounds}) of each word whose sound nothing decided (the dictionary's first: a list of sounds may
+    say which of its own sounds, list_over_first) -- the build keeps the list's answer for them."""
     L = languages.get_or_default(code)
     if L.words:
         return [], 0
@@ -2738,6 +2780,15 @@ def line_gaps(code, text, other=None, listed=None):
     except Exception:
         return [], 0
     out = []
+    if firsts is not None:
+        ws = [w for w in _said.get("translit_words") or () if not w.get("p")]
+        if len(ws) == len(spots):
+            for (a, b, tr), w in zip(spots, ws):
+                if tr and w.get("how") == "first":
+                    core = text[a:b]
+                    bare = lookup._bare(core, L) or core
+                    s0 = a + max(0, core.find(bare))
+                    firsts.append((s0, s0 + len(bare), {x.get("sound") for x in w.get("alts") or ()}))
     for a, b, tr in spots:
         if tr:
             continue
@@ -3127,6 +3178,27 @@ def _facts_of(code, word):
     return got
 
 
+def _ezafe_free(code, eid, sound):
+    """`sound` of entry `eid` without an ezafe written into it: where one of the entry's romanisations is `X-e` or
+    `X-ye` and the sound is X + e (ye), X (بدون bedune, romanised bedun-e: bedun); else `sound` as it is."""
+    if eid is None or not sound:
+        return sound
+    try:
+        import lookup                                            # noqa: E402
+        c = lookup._conn(code)
+        rows = c.execute("SELECT roman FROM form WHERE entry_id = ? AND roman != '' UNION "
+                         "SELECT form FROM form WHERE entry_id = ? AND note = 'romanization' UNION "
+                         "SELECT translit FROM entry WHERE id = ?", (eid, eid, eid)).fetchall() if c else []
+    except Exception:
+        return sound
+    flat = unicodedata.normalize("NFC", sound).replace("â", "ā")
+    for (r,) in rows:
+        m = re.match(r"^(.+?)-(?:y?e)$", unicodedata.normalize("NFC", (r or "").strip()).replace("â", "ā"))
+        if m and flat in (m.group(1) + "e", m.group(1) + "ye") and len(m.group(1)) >= 2:
+            return m.group(1)
+    return sound
+
+
 def _entry_roman(code, eid):
     """An entry's own romanisation as the dictionary writes it (its `translit` column: the classical `pušt-i`)."""
     if eid is None:
@@ -3309,6 +3381,19 @@ def _written_with_zwnj(L, w):
         return False
 
 
+# THE LIST OVER THE DICTIONARY'S FIRST (the integration, a0.8.5): where nothing in the dictionary decided among its own
+# sounds of a word (its first: a form table's classical xuditān, dihad, kučeki), the list of sounds' one sound, if it
+# is one of them, says which (xodetān, dahad, kučaki); never a mere hyphen (kār-hā, kārhā) nor where the list hesitates
+RULE_LIST_OVER_FIRST = True
+
+
+def list_over_first(ls, sound, alts):
+    """Does the list's answer `ls` (list_sound's) say which of a word's own sounds, where the dictionary's first was
+    `sound` and its other sounds `alts`?"""
+    return bool(ls and not ls.get("several") and not ls.get("stem") and ls.get("sound") in alts
+                and ls["sound"].replace("-", "") != (sound or "").replace("-", ""))
+
+
 def hand_sound(code, word):
     """The closed hand list's sound of a word the dictionary gives none of its own (A6: اینکه inke, بوده bude, توی
     tu-ye ...), as (sound, part of speech), or ("", "")."""
@@ -3401,6 +3486,13 @@ def line_facts(code, text):
                                                           "rule": True, "fill": True})
             if RULE_TRANSLIT_TU and W == "تو":
                 out["choice"][x["s"]] = _tu_choice(code, words, i, p, n, preps | stops, demo)
+            if RULE_TRANSLIT_TU and W == "رو" and p is not None and p["p"] not in preps | stops and (
+                    n is None or _verbish(code, n["w"]) or n["p"] in preps | stops or
+                    not ({"noun", "name", "pron"} & set(_facts_of(code, n["p"])[0]))):
+                # the colloquial را after a word, before no noun (the integration, a0.8.5: «این دردسر رو درست کردی»
+                # read row, "sigh"): ro; before a noun it may be ru "on", and the dictionary says
+                out["choice"][x["s"]] = {"sound": "ro", "how": "sentence", "pos": "particle", "alts": [], "full": "",
+                                         "rule": True}
     except Exception:                                            # a reading is a help, never a fault
         pass
     return out

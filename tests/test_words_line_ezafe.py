@@ -200,6 +200,49 @@ class OwnersExamplesHisDictionary(Dict):
                                             "full": ""}})
         self.assertIn(" bin", said["translit"])
 
+class FourCommonWords(Dict):
+    """Four common words the line read wrongly on his cards after rc2 (the integration, a0.8.5), each with the shape
+    his dictionary has: بدون's preposition writes its ezafe in its own sound ([be.d̪úː.ne], romanised bedun-e); خودتان
+    has two sounds of its own and the list of sounds says which; تون written apart is the spoken ending -تون, which
+    the dictionary also reads as توان tavun; رو after a word is the colloquial را."""
+
+    def setUp(self):
+        super().setUp()
+        lookup._CONNS.__dict__.clear()
+        path = lookup.path_for("fa")
+        os.remove(path)
+        dictionary(path, [e for e in FA if e[0] != "را"] + [
+            ("بدون", "bidūn-i", "prep", "without", "[be.d̪úː.ne]", [("bedun-e", "romanization", "")]),
+            ("کمک", "komak", "noun", "help", "", []),
+            ("خودتان", "xuditān", "pron", "yourselves", "", []),
+            ("خودتان", "xodetān", "pron", "yourselves", "", []),
+            ("توان", "tavān", "noun", "power", "", [("تون", "colloquial", "tavun")]),
+            ("را", "rā", "particle", "object marker", "", [("رو", "alternative", "ro")]),
+            ("درست", "dorost", "adj", "right", "", []),
+            ("این", "in", "pron", "this", "", [])])
+        lookup._CONNS.__dict__.clear()
+        wordgen._STALE.clear()
+        wordgen._FACTS.clear()
+
+    def test_bedun_e(self):
+        self.assertEqual(self.words("بدون کمک")["بدون"]["t"], "bedun-e")
+
+    def test_the_list_says_which_of_its_own_sounds(self):
+        said = {"sound": "xodetān", "alts": [], "several": False, "stem": "",
+                "source": {"key": "kaamel", "name": "KaamelDict"}}
+        with mock.patch.object(wordgen, "list_sound", lambda *a, **k: dict(said)):
+            w = self.words("خودتان")["خودتان"]
+        self.assertEqual(w["t"], "xodetān")
+        with mock.patch.object(wordgen, "list_sound", lambda *a, **k: dict(said, several=True)):
+            self.assertEqual(self.words("خودتان")["خودتان"]["t"], "xuditān")      # the list hesitates: the first
+
+    def test_a_spoken_ending_written_apart(self):
+        self.assertIn("xāne-tun", self.line("خانه تون"))
+        self.assertIn("xune-tun", self.line("خونه تون"))
+
+    def test_ro_after_a_word(self):
+        self.assertEqual(self.line("این دردسر رو درست کردم."), "in dardesar ro dorost kardam.")
+
 class Prepositions(Dict):
     """A3: a closed list of prepositions takes the ezafe before a noun or a pronoun, by the word and the next."""
 

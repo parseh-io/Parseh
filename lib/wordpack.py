@@ -8263,8 +8263,17 @@ class _Builder:
                 self.download.check(self.cancel)
             # a0.8.5 (more Persian sounds): the gaps as a device with no list of sounds sees them, then the list's
             # sound of each the analyzer did not read, kept in `listed`
-            unread, nw = wordgen.line_gaps(code, src, sides.get(src), listed=wordgen.NO_LIST)
+            firsts = []
+            unread, nw = wordgen.line_gaps(code, src, sides.get(src), listed=wordgen.NO_LIST, firsts=firsts)
             words_n += nw
+            h = wordgen.sentence_hash(src)
+            for a, b, alts in firsts:
+                # a word the dictionary read by its first sound: the list's, if it says which (list_over_first)
+                ls = wordgen.list_sound(code, src[a:b], a)
+                if wordgen.list_over_first(ls, "", alts):
+                    lists[ls["source"]["key"]] = ls["source"]["name"]
+                    lrows.append((h, a, b - a, ls["sound"], json.dumps(ls.get("alts") or [], ensure_ascii=False), 0,
+                                  ls["source"]["key"], ls["source"]["name"], ""))
             if not unread:
                 continue
             said = wordsound.analyzer_readings(code, src, unread) if ask else {}
