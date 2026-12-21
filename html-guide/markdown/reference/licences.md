@@ -169,6 +169,16 @@ names it, as it asks:
 (MPL-2.0), Farahidi (GPL-3.0-or-later) and Starlang's Turkish morphology (GPL-3.0). UDPipe's **models** are
 **CC BY-NC-SA 4.0**: free for non-commercial use, and shared on the same licence.
 
+**KaamelDict**, a list of how Persian words are said, fetched only if you ask on
+[Settings → Reading help](../lookup-and-languages/reading-help.md#sounds-of-words-the-dictionary-lacks), keeps its own
+licence and is no part of Parseh: Mahta Fetrat Qharabagh, Zahra Dehghanian and Hamid R. Rabiee (Sharif University of
+Technology), *Kaamel-Dict: A Comprehensive Persian G2P Dictionary*, arXiv:2409.08554, from
+[Hugging Face](https://huggingface.co/datasets/MahtaFetrat/KaamelDict), pinned to one revision and its checksum;
+**GPL** (its card names no version: *"distributed under the GNU General Public License, making it freely available
+for redistribution and modification under the same terms as its source materials"*). It gathers Tihu, ipa-dict,
+Wiktionary, Zaya, the Jame` glossary and three G2P projects. It holds sounds only, no meanings; a Words pack built
+with it carries the sounds it gave to the words of its sentences, each said to be KaamelDict's.
+
 **The sentence model**, fetched only if you ask on [Settings → Sentence model](../words/sentence-model.md), keeps
 its own licences and is no part of Parseh: **LaBSE** (Fangxiaoyu Feng, Yinfei Yang, Daniel Cer, Naveen Arivazhagan and
 Wei Wang, *Language-agnostic BERT Sentence Embedding*, Google, 2020), as

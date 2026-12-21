@@ -126,6 +126,31 @@ Its state is a pill with a sign and a word, never a colour alone:
 | **! Stopped** | a download that did not finish, with why, in words — the line dropped, the source had nothing, you pressed **Stop**. |
 | **– Not available** or **– No model** | this cannot exist, and why, in the translator's own words: a translator whose models go only to and from English has none for Persian glossed in Italian ([the translation model](translation-model.md)); a language glossed in itself has no sentences to translate. |
 
+## Sounds of words the dictionary lacks
+
+Persian's card has one more row: **Sounds of words the dictionary lacks · KaamelDict**, about 10 MB to download and
+12 MB once built. KaamelDict is a list of how 116,000 Persian words are said, made at Sharif University of
+Technology; it has no meanings. With it, a word Parseh's dictionary does not hold, or holds without its sound —
+*ادوارد*, *حیفا* — is said all the same:
+
+- **in a book's and a video's dictionary panel**, and on a phone's sheet: the sound, then a small outlined label,
+  **sound from KaamelDict**, then *no meaning: not in Parseh's dictionary*. A word it says two ways gives the first,
+  with *or …* after it. **romanisation →** in the editor's sources puts the sound into the line;
+  **→ vocabulary** keeps the vocabulary line's sound empty unless you pressed **romanisation →** first;
+- **in the Vocabulary list**, beside a word whose line gives no sound, with the same label. The list is drawn first
+  and the sounds come after it in one request; away from the computer the list is as it always was. Copy, the
+  spreadsheet and the cards keep what your line says;
+- **in the Words door**: the transliteration line under a sentence, a tapped word, the dictionary's entries after
+  an answer, **In the dictionary**, the Sound column of Your words and a card's reading. The line under a sentence
+  draws a sound the list gives in two ways, or makes from a word of the list with an ending, in italic, as every
+  guess of the line; its sheet names KaamelDict. A practice pack carries those sounds, so a phone and the app
+  show them without the list.
+
+The list never changes a sound your dictionary gives, nor the line's own rules (*kār-hā-ye*, not *kāre-i*). For a
+name the translation shows, it gives way to the name read from the translation when its vowels cannot be that
+name's — کلی is *kolli* "general" in the list, *keli* for Kelly. **Remove…** takes it away, and every place says
+again what it said before.
+
 ## The sentences and their sources
 
 **Sentences people translated** holds Tatoeba's sentences and, for the
@@ -281,6 +306,7 @@ said in the row, in words.
 | Translation models and their engine | the translator's: see [the translation model](translation-model.md) and [Licences](../reference/licences.md) | each its own, said on its row; one of them allows **non-commercial use only** (CC-BY-NC-4.0), and its row says so |
 | Frequency lists | Hermit Dave's [FrequencyWords](https://github.com/hermitdave/FrequencyWords), counted from OpenSubtitles 2018 ([OPUS](https://opus.nlpl.eu/)), the subtitles of [www.opensubtitles.org](http://www.opensubtitles.org/); as OPUS asks, P. Lison and J. Tiedemann, 2016, *OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles*, LREC 2016 | CC BY-SA 4.0 |
 | Synonyms | [WordNet 3.1](https://wordnet.princeton.edu/) (Princeton University) | the WordNet 3.0 licence: free redistribution and modification, its notice kept |
+| How Persian words are said | [KaamelDict](https://huggingface.co/datasets/MahtaFetrat/KaamelDict), Mahta Fetrat Qharabagh, Zahra Dehghanian, Hamid R. Rabiee (Sharif University of Technology) | GPL (its card names no version) |
 
 A component pack keeps its own licence, attribution, upstream revision,
 source address, checksum and notices inside it; those terms go on applying

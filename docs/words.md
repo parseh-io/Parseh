@@ -2462,12 +2462,38 @@ As built (lane D):
     length or quality (هرمیون «Hermione» `hermyun`). The order for such a word: the dictionary, the rules, the
     hand list (`line.names` of fa.lookup.json and ar.lookup.json: the commonest unread names of the owner's
     packs, sounds by hand), a list of sounds (**`wordgen.list_sound`**, asked in `word_choice` after the hand list of names: the one path)
-    (Persian's KaamelDict list, Part 1) -- and the name guess last. The line gets the other side from the card
+    (Persian's KaamelDict list, Part 1; "A list of sounds" below) -- and the name guess last. The line gets the other side from the card
     (`line["other"]` in `_match`); the builder's count (`line_gaps(code, src, other)`) reads it too, so the pack's
     count and the card agree. Also: Arabic's article written apart before a figure (الـ 24, ال 24) is `al-`;
     ة is not `-at` before a word chosen as an adjective; each word of the lookup is placed where it stands as a
     whole word (ال is not the end of خلال), and a word the sentence says twice is read at both places
     (`RULE_AR_REPEATED`). Tests: tests/test_words_line_names.py.
+  - **A list of sounds** (a0.8.5, more Persian sounds; `lib/soundlist.py`, docs/languages.md §1 `sound_lists`):
+    Persian's KaamelDict says how 116,000 words are said, no meanings. THE ORDER for a word of the line: the
+    dictionary, the rules (the ezafe glide too: `glide_reads` -- the list never takes a word the line's own glide
+    reads, کارهای is `kār-hā-ye`, never the list's `kāre-i`), the hand sounds, the hand list of names, the list's
+    word AS WRITTEN, the name guess, the list's word WITH AN ENDING (`soundlist._stem_ways`: every sound of the
+    stem, never a one-letter ending nor ات). Several sounds, or a word with an ending, are guesses (`mark_guess`
+    "this spelling has more than one sound", "the list's word with an ending"), the others in `alts`.
+    AGAINST A NAME OF THE OTHER SIDE (`wordgen.list_or_name`, settled 2026-12-21 by a reader's 150 words of the
+    owner's pack where the list's sound had replaced the name guess: the list right 93 times, the name guess 97;
+    where the list's vowels can be the name's (`wordnames.vowels_agree`: the name's vowel classes a/ā, e/i/y,
+    o/u in order among the sound's) the list was right 72 times in 93, where they cannot 21 in 57; the rule below
+    picks the right one 115 times in 150): a word the list holds AS WRITTEN keeps the list's sound where its vowels
+    can be the name's, the name guess where they cannot (کلی `kolli` "general" for Kelly → `keli`); the list's
+    word with an ending always gives way to the name guess; whichever loses goes into `alts`, and the word is a
+    guess whenever the two differ. On the owner's 89,425 sentences: sentences with a gap 29.2 % with names only,
+    13.4 % with the list; the rule moved 399 words in 388 sentences to the name guess.
+    THE PLACES, each with the one source mark `.p-src` "sound from KaamelDict" (upright, outlined, never italic):
+    the readers' panels and the phone's sheet (`Parseh.listed`), the Vocabulary list (one request after it is
+    drawn, its own deadline, nothing away from the computer), the line's sheet (`.wd-lp-from`), a tapped word's
+    cloud (`look_word`'s `listed`, an entry's `translit_from`), the readers' door after the answer
+    (`wordsafter.js`), **In the dictionary** (the pack's `dsound`, written at the assembly by `entry_rows`), Your
+    words' Sound column (`wordstore._SOUND_FROM`), a card's reading (`reading_of`'s `from`, the exercise's
+    `sound_from`), a Persian infinitive's `\vb` sound (`verbs/fa._listed_inf`, a note), and the prompt's context
+    (llm.js, only where it already carries sounds). The pack's `listed` table carries the line's list sounds, so a
+    device draws them with no list of its own. Tests: tests/test_soundlist.py, tests/sound_list_pages.mjs,
+    tests/words_sounds_page.mjs, tests/app_sound_row.mjs.
   - **The sentence under an Arabic line drawn without the analyzer** (a0.8.5, the page part): where neither the pack
     nor this computer chose among the words' readings (no `choice` row, no Farahidi here), the card's `line` says
     `bare`, and the Study page says once a visit (the tab's sessionStorage, `parseh_wd_bare_line_said`), under the
