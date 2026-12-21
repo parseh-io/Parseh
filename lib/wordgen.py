@@ -2471,8 +2471,10 @@ def _cut_infos(L, text, pairs):
                 if RULE_TRANSLIT_SPOKEN and spoken:
                     info["spoken"] = spoken
                 if alts:
-                    info["alts"] = [{"sound": a, "pos": "", "meaning": ""} for a in alts]
-                    info["how"], info["said"] = wordsound.HOW_ANALYZER, "how pypinyin reads it here"
+                    info["alts"] = [a if isinstance(a, dict) else {"sound": a, "pos": "", "meaning": ""} for a in alts]
+                    info["how"], info["said"] = wordsound.HOW_ANALYZER, (
+                        "how pypinyin reads it here" if not isinstance(alts[0], dict)
+                        else "the dictionary's other reading")
                 out[k] = info
     except Exception:                                            # a reading is a help, never a fault
         return [None] * len(pairs)
@@ -3054,10 +3056,10 @@ _DIGITS = re.compile(r"^[0-9\u0660-\u0669\u06f0-\u06f9\u0966-\u096f]+(?:[.,/٫٬
 
 def as_itself(word):
     """A word the line writes as it stands: a number in any digits (۱۹۸۰ → 1980), a word in Latin letters (pH)."""
-    w = (word or "").strip()
+    w = unicodedata.normalize("NFKC", (word or "").strip())   # a0.8.5: full-width ３ and ＪＡＬ too (Chinese, Japanese)
     if _DIGITS.match(w):
         return "".join(str(unicodedata.decimal(ch)) if unicodedata.category(ch) == "Nd" else ch for ch in w)
-    if w and all(("a" <= ch.lower() <= "z") or ch in "-'" for ch in w) and any(ch.isalpha() for ch in w):
+    if w and all(("a" <= ch.lower() <= "z") or ("0" <= ch <= "9") or ch in "-'" for ch in w) and any(ch.isalpha() for ch in w):
         return w
     return ""
 

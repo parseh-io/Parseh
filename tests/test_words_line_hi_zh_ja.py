@@ -145,3 +145,118 @@ SAMPLE = """पास=pās शोर=śor बेवक़ूफ़ी=bevaqūfī
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _zh_ok():
+    import words
+    return words.available("zh")
+
+
+@unittest.skipUnless(_zh_ok(), "spacy-pkuseg and pypinyin are not installed")
+class Chinese(Tmp):
+    """B. Chinese (zh-ja.md): a wrong sound in 9 % of sentences, 27 % with the missing neutral tones."""
+
+    def line(self, text):
+        return wordgen.sentence_reading("zh", text)["translit"]
+
+    def test_z1_a_lone_character_by_its_neighbours(self):
+        self.assertIn("wǒ děi shuō", self.line("我得说这事。"))
+        self.assertIn("zǒu de bù tài", self.line("这块手表走得不太准啊。"))
+        self.assertIn("láoláo de zhuāzhù", self.line("他牢牢地抓住了她的手臂。"))
+        self.assertIn("nà zhī gǒu", self.line("他在抚摸那只狗。"))
+        self.assertIn("yǒu cháng ěr", self.line("兔子有长耳朵和短尾巴。"))
+        self.assertIn("néng jiāo wǒ", self.line("你能教我英语吗？"))
+        self.assertIn("dānxīn zhe", self.line("我们担心着爷爷和奶奶。"))
+        self.assertIn("zài dìshang", self.line("书在地上。").replace("dìshàng", "dìshang"))
+        self.assertIn("mǎi le zhī gǒu", self.line("昨日我伯伯买了只狗。"))
+        self.assertIn("bèi cháng", self.line("這條隧道是那條的兩倍長。"))
+        self.assertIn("kěyǐ wèi tā", self.line("她可以为她女儿感到自豪。"))
+        self.assertIn("dāngxuǎn wéi", self.line("她當選為委員會主席。"))
+        self.assertIn("zhǐ xiǎng", self.line("我只想说。"))
+        # the reader: a character's own rule never inside a word (教授 jiàoshòu, 基督教), the twin cut keeps 隻
+        self.assertIn("jiàoshòu", self.line("他是教授。"))
+        self.assertIn("jīdūjiào", self.line("他信基督教。"))
+        self.assertIn("zhī hǎo", self.line("這支鉛筆比那隻好。"))         # not zhǐhǎo "had to"
+        self.assertIn("tán", self.line("她彈鋼琴。"))
+        self.assertIn("jiěde kāi", self.line("這個鞋帶打成死結，不容易解得開。"))
+        self.assertIn("zháojí", self.line("他很著急。"))
+        self.assertIn("wùrènwéi", self.line("他誤認為我是老師。").replace(" ", ""))
+        self.assertIn("shì zhī", self.line("是隻螢火蟲。"))
+
+    def test_z2_latin_words_and_figures_as_written(self):
+        self.assertEqual(self.line("Tom在和Mary打牌。"), "Tom zài hé Mary dǎpái.")
+        self.assertEqual(self.line("我有３个。"), "wǒ yǒu 3 gè.")
+        self.assertIn("1990 nián", self.line("我是在1990年出生的。"))
+        self.assertIn("èr líng èr", self.line("二〇二五年。"))
+        self.assertTrue(self.line("ＪＡＬ００２很好。").startswith("JAL002"))
+
+    def test_z3_erhua_as_a_final_r(self):
+        self.assertIn("nǎr le", self.line("你是不是碰巧知道我把钥匙放哪儿了？"))
+        self.assertIn("qù nàr", self.line("你决定我们去不去那兒。"))
+        self.assertIn("yīhuìr", self.line("等一会儿。"))
+        self.assertIn("nǚ'ér", self.line("她是我的女儿。"))          # a 儿 that is a syllable
+
+    def test_z4_traditional_through_its_twin(self):
+        self.assertIn("shuìjiào", self.line("我能在這裡睡覺嗎？"))
+        self.assertIn("rènwéi", self.line("你認為他是故意犯錯?"))
+        self.assertIn("yīnyuè", self.line("不管是文學、音樂、都是。"))
+        self.assertIn("názhe", self.line("他總是隨手拿著一本字典。"))
+        self.assertIn("tāmen wèi", self.line("他們為自己買些東西。"))   # cut as its twin: 他们|为, not 他|們為
+        said = wordgen.sentence_reading("zh", "我能在這裡睡覺嗎？")
+        self.assertEqual("".join(w["t"] for w in said["translit_words"]).count("睡"), 0)
+        import words
+        self.assertEqual([w for w, _r in words.propose("我能在這裡睡覺嗎？", "zh")][3:5], ["這裡", "睡覺"])
+
+    def test_z4_a_character_whose_twin_reads_otherwise_is_read_as_written(self):
+        import words
+        self.assertEqual(words.zh_twin("頭髮"), "头发")
+        self.assertFalse(words._zh_same_sound("髮"))                 # 发 fā/fà: 髮 is fà
+        self.assertIn("fà", self.line("髮"))
+        self.assertIn("tóufa", self.line("她的頭髮很長。"))           # the twin's phrase: 头发, its neutral tone
+
+    def test_z5_neutral_tones_the_shipped_list(self):
+        self.assertIn("péngyou", self.line("我最好的朋友现在住在澳洲。"))
+        self.assertIn("péngyoumen", self.line("朋友们好。"))
+        self.assertIn("mǎi dōngxi", self.line("我在帮人在网上买东西。"))
+        self.assertIn("yéye hé nǎinai", self.line("我们担心着爷爷和奶奶。"))
+        self.assertIn("gàosu", self.line("告訴他我生病了。"))           # traditional, by its twin
+        said = wordgen.sentence_reading("zh", "我们担心着爷爷和奶奶。")
+        self.assertIn("nǎinai", said["translit_spoken"] or said["translit"])   # a neutral syllable takes no tone change
+
+    def test_z5_neutral_tones_from_the_dictionary(self):
+        self.assertIn("lǎobǎn", self.line("他是老板。"))
+        dictionary(lookup.path_for("zh"), [("老板", "lǎobǎn", "noun", "boss", []),
+                                           ("东边儿", "dōngbianr", "noun", "east side", []),
+                                           ("伙计", "huǒji", "noun", "fellow", []),
+                                           ("伙计", "huǒjì", "noun", "partner", [])])
+        said = wordgen.sentence_reading("zh", "他是我的伙计。")
+        self.assertIn("huǒji", said["translit"])
+        w = [x for x in said["translit_words"] if x["t"].startswith("huǒji")][0]
+        self.assertEqual([a["sound"] for a in w.get("alts") or ()], ["huǒjì"])
+        self.assertIn("lǎobǎn", self.line("他是老板。"))              # the dictionary's own tones: nothing made neutral
+
+
+class ChineseTable(unittest.TestCase):
+    """B4: the character table Parseh ships, its source pinned and its licence beside it and on the licences page."""
+
+    def test_the_table_its_pin_and_its_licence(self):
+        import json
+        import notices
+        lib = os.path.join(os.path.dirname(HERE), "lib")
+        with open(os.path.join(lib, "lang", "zh.simplified.json"), encoding="utf-8") as f:
+            doc = json.load(f)
+        self.assertIn("ver.1.4.2", doc["_source"])
+        self.assertIn("d5e960a8f60aa62fb252f48a23a577acb242f3f0", doc["_source"])
+        self.assertIn("737c21c66f55a419dd6956cb3089476cdefc5a36877452631617696df1e5d925", doc["_source"])
+        self.assertGreater(len(doc["chars"]), 3000)
+        self.assertEqual(doc["chars"]["們"], "们")
+        with open(os.path.join(lib, "lang", "zh.simplified.OPENCC-LICENSE.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("Apache License", text)
+        self.assertIn("END OF TERMS AND CONDITIONS", text)
+        page = notices.carried()
+        self.assertIn("OpenCC", page)
+        self.assertIn("lib/lang/zh.simplified.OPENCC-LICENSE.txt", page)
+        with open(os.path.join(os.path.dirname(HERE), "html-guide", "markdown", "reference", "licences.md"),
+                  encoding="utf-8") as f:
+            self.assertIn("lib/lang/zh.simplified.json", f.read())

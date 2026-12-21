@@ -13,7 +13,7 @@ Japanese is cut by SudachiPy and Chinese by spacy-pkuseg, read by pypinyin;
 lib/lang/<code>.words.json says how.  What comes back is a PROPOSAL -- the
 cut and the readings a person corrects in the word strip -- and nothing more:
 a machine's reading is a dictionary's, not the sentence's (私 comes back
-わたくし, 很长 zhǎng).  Given the chunk's own reading -- its kana, or its
+わたくし; a rule reads 很长 cháng, but no rule reads every sentence).  Given the chunk's own reading -- its kana, or its
 pinyin -- each word takes its stretch of that instead, wherever the cut can
 be laid over it (the section on the chunk's own reading, below).
 
@@ -190,14 +190,276 @@ def _chinese_words(text, R, tagged=False):
     tagger = _device_tagger(segmenter.pkuseg_home()) if device and tagged else None
     out = []
     for run in text.split():                    # pkuseg drops whitespace itself
-        parts = seg.cut(run)
+        twin = zh_twin(run, cut=True) if RULE_ZH_TWIN else run
+        parts = seg.cut(twin)
+        if twin != run:
+            parts = _zh_back(run, parts)        # the cut of the simplified twin, laid on the text as written
         if tagger and parts:
             parts = zip(parts, tagger.tag(parts.copy()))
         for w in parts:
             word, tag = (w, "") if isinstance(w, str) else (w[0], w[1])
             if word:
+                if (RULE_ZH_ERHUA and word in ("儿", "兒") and out and out[-1][0][-1:]
+                        and zh_twin(out[-1][0][-1]) in _ZH_ERHUA_JOIN and run.find(out[-1][0] + word) >= 0):
+                    out[-1] = (out[-1][0] + word, out[-1][1])   # 那|儿 is one word, nàr
+                    continue
                 out.append((word, tag))
     return out
+
+
+# --- Chinese: the line's reading (a0.8.5, the seven points: Z1-Z5) ---------------------------------------------
+# Every switch is on; each is right for books and videos too, so the word strip's proposal (_chinese) and the Words
+# door's line (wordsound.zh_tones) read through the same zh_syllables.
+RULE_ZH_TWIN = True       # Z4: a traditional sentence cut and read through its simplified twin (lib/lang/zh.simplified.json)
+RULE_ZH_LONE = True       # Z1: a lone character read by its neighbours (zh.words.json `lone`)
+RULE_ZH_ERHUA = True      # Z3: 这儿 zhèr, 一会儿 yíhuìr
+RULE_ZH_NEUTRAL = True    # Z5: the neutral tones (zh.words.json `neutral`, and the dictionary's where it is installed)
+_ZH_ERHUA_JOIN = set("这那哪点会块边些玩事")
+
+
+@functools.lru_cache(maxsize=1)
+def _zh_ts():
+    try:
+        with open(os.path.join(HERE, "lang", "zh.simplified.json"), encoding="utf-8") as f:
+            return json.load(f).get("chars") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def zh_twin(text, cut=False):
+    """The simplified twin of a Chinese text, character for character (the same length, so every offset stands):
+    OpenCC's traditional characters replaced, everything else as written.  `cut`: the twin the cutter is given, which
+    keeps a character whose twin reads otherwise (那隻好 is not 那|只好)."""
+    ts = _zh_ts()
+    if not ts:
+        return text
+    if cut:
+        return "".join(_ZH_CUT_AS.get(c) or (ts.get(c, c) if c not in ts or _zh_same_default(c) else c) for c in text)
+    return "".join(ts.get(c, c) for c in text)
+
+
+@functools.lru_cache(maxsize=None)
+def _zh_same_default(t):
+    """For the cut: does the twin's commonest reading match the character's (裡 里 lǐ yes; 隻 zhī against 只 zhǐ no)?"""
+    from pypinyin import Style, pinyin
+    s = _zh_ts().get(t)
+    if not s or t in _ZH_CUT_KEEP:
+        return False
+    return pinyin(t, style=Style.TONE3)[0][:1] == pinyin(s, style=Style.TONE3)[0][:1]
+
+
+# the characters whose twin is another word's character, zh-ja.md's list: the cut keeps them as written; 隻, the
+# measure word, is cut as the measure word 个 (那隻|好, not 那|只好; 是|隻|螢火蟲)
+_ZH_CUT_KEEP = set("隻乾髒髮")
+_ZH_CUT_AS = {"隻": "个"}
+
+
+def _zh_back(run, parts):
+    """The twin's cut, as slices of the text as written (pkuseg gives back what it was given, whitespace aside)."""
+    out, at = [], 0
+    for p in parts:
+        w = p if isinstance(p, str) else p[0]                 # the tagging cutter gives (word, tag)
+        out.append(run[at:at + len(w)] if isinstance(p, str) else (run[at:at + len(w)],) + tuple(p[1:]))
+        at += len(w)
+    return out if at == len(run) else list(parts)
+
+
+@functools.lru_cache(maxsize=None)
+def _zh_same_sound(t):
+    """Does a traditional character's simplified form read as it does?  覺 觉 jué/jiào yes; 髮 fà against 发 fā/fà,
+    著 zhù against 着 zhe, 隻 zhī against 只 zhǐ: no -- such a character is read as written."""
+    from pypinyin import Style, pinyin
+    s = _zh_ts().get(t)
+    if not s:
+        return False
+    a = pinyin(t, style=Style.TONE3, heteronym=True)[0]
+    b = pinyin(s, style=Style.TONE3, heteronym=True)[0]
+    return a[:1] == b[:1] and set(b) <= set(a)
+
+
+def _zh_read_as(word):
+    """What pypinyin is asked to read for one word: the simplified twin where its phrase list holds it (睡覺 as 睡觉
+    shuìjiào), else each character's twin where the two sound alike."""
+    from pypinyin.constants import PHRASES_DICT
+    twin = zh_twin(word)
+    if twin == word:
+        return word
+    if len(word) > 1 and twin in PHRASES_DICT:
+        return twin
+    return "".join(zh_twin(c) if _zh_same_sound(c) else c for c in word)
+
+
+def _zh_pinyin_parts(marked, toned3):
+    """The syllables of a dictionary's pinyin (`marked`, tone marks: péngyou) laid over pypinyin's for the same word
+    (TONE3: peng2 you3), each as TONE3 with a toneless one where the dictionary writes none; None where they do not
+    match letter for letter."""
+    from pypinyin.contrib.tone_convert import to_tone3
+    bare = [re.sub(r"\d", "", x) for x in toned3]
+    m = unicodedata.normalize("NFC", marked or "").lower().replace("'", "").replace(" ", "").replace("-", "")
+    out, at = [], 0
+    for b, t in zip(bare, toned3):
+        piece = m[at:at + len(b)]
+        if len(piece) != len(b) or re.sub(r"\d", "", to_tone3(piece, neutral_tone_with_five=False)) != b:
+            return None
+        got = to_tone3(piece, neutral_tone_with_five=False)
+        out.append(got)
+        at += len(b)
+    return out if at == len(m) else None
+
+
+def _zh_dictionary_pinyins(word):
+    """The pinyin the installed Chinese dictionary gives `word` (either script), with the first meaning of each, or []."""
+    try:
+        import lookup
+        if not lookup.available("zh"):
+            return []
+        got = []
+        for w in (lookup.look_up("zh", word) or {}).get("words") or ():
+            if w.get("word") != word:
+                continue
+            for h in w.get("hits") or ():
+                hw = h.get("headword") or ""
+                if (hw == word or zh_twin(hw) == zh_twin(word)) and h.get("translit"):
+                    got.append((h["translit"], (h.get("senses") or [""])[0]))
+        return got
+    except Exception:                                         # a reading is a help, never a fault
+        return []
+
+
+_zh_dict_cache = {}
+
+
+def _zh_neutral(word, sylls, R, dictionary=True):
+    """Z5: (`sylls` with the neutral syllables of `word` toneless, [the dictionary's toned reading as an alternative])."""
+    twin = zh_twin(word)
+    table = R.get("neutral") or {}
+    listed = table.get(twin)
+    if not listed and twin.endswith("们") and table.get(twin[:-1]):
+        listed = table[twin[:-1]] + "men"                       # 朋友们 péngyoumen
+    found = [(listed, "")] if listed else []
+    if dictionary and not found:
+        try:
+            import lookup
+            at = lookup.path_for("zh")
+            key = (at, os.path.getmtime(at) if os.path.exists(at) else 0, twin)   # a dictionary installed later
+        except Exception:
+            key = ("", 0, twin)
+        if key not in _zh_dict_cache:
+            if len(_zh_dict_cache) > 50000:
+                _zh_dict_cache.clear()
+            _zh_dict_cache[key] = _zh_dictionary_pinyins(word)
+        found = _zh_dict_cache[key]
+    # the FIRST reading the dictionary gives decides (朋友 péngyou before péngyǒu; 女人 nǚrén before nǚren), the
+    # first of the other kind is kept as the alternative the popover shows
+    first, other = None, None
+    for marked, meaning in found:
+        parts = _zh_pinyin_parts(marked, sylls)
+        if parts is None:
+            continue
+        neutral = any(not p[-1:].isdigit() and s[-1:].isdigit() for p, s in zip(parts, sylls))
+        if first is None:
+            first = (neutral, parts, marked)
+        elif other is None and neutral != first[0]:
+            other = (marked, meaning)
+    if first is None or not first[0]:
+        return sylls, ([{"sound": other[0], "pos": "", "meaning": other[1]}] if other else [])
+    said = [p if not p[-1:].isdigit() else s for p, s in zip(first[1], sylls)]
+    return said, ([{"sound": other[0], "pos": "", "meaning": other[1]}] if other else [])
+
+
+def _zh_lone_rule(rules, ch, prv, nxt, R):
+    """Z1: the TONE3 sound a rule of zh.words.json `lone` gives `ch` with the words beside it (`prv`, `nxt`: the
+    simplified twin of each, "" where none), or None."""
+    cls = R.get("classes") or {}
+
+    def words(v):
+        out = set()
+        for x in v:
+            out |= set(cls.get(x[1:], ())) if x.startswith("@") else {x}
+        return out
+
+    def chars(v):
+        return "".join(cls.get(v[1:], "")) if v.startswith("@") else v
+    for r in rules:
+        if "prev" in r and prv not in words(r["prev"]):
+            continue
+        if "prev_end" in r and not (prv and (wordline.HAN.search(prv[-1]) if r["prev_end"] == "@han"
+                                             else prv[-1] in chars(r["prev_end"]))):
+            continue
+        if "next" in r and nxt not in words(r["next"]):
+            continue
+        if "not_next" in r and nxt in words(r["not_next"]):
+            continue
+        if "next_start" in r and not (nxt and nxt[0] in chars(r["next_start"])):
+            continue
+        if r.get("first") and prv:
+            continue
+        if r.get("last") and nxt:
+            continue
+        if r.get("prev_any") and not prv:
+            continue
+        if r.get("next_any") and not nxt:
+            continue
+        return r["sound"]
+    return None
+
+
+def _zh_is_word(w):
+    return bool(w) and any(unicodedata.category(c)[0] in "LN" for c in w)
+
+
+def zh_syllables(surfaces, R=None, dictionary=True):
+    """(per character of "".join(surfaces): its syllable in TONE3, "" for a character that is not read, and per word
+    [the other readings the line's popover may show]): pypinyin's reading of the cut, mended -- the traditional words
+    read through their twins (Z4), a lone character by its neighbours (Z1), erhua as -r (Z3), the neutral tones (Z5).
+    None where pypinyin's answer cannot be laid over the characters."""
+    from pypinyin import Style, pinyin
+    from pypinyin.constants import PHRASES_DICT
+    R = R if R is not None else rules("zh")
+    asked = [_zh_read_as(w) for w in surfaces] if RULE_ZH_TWIN else list(surfaces)
+    chars = list("".join(surfaces))
+    got = pinyin(asked, style=Style.TONE3, errors=lambda cs: list(cs), neutral_tone_with_five=False) if asked else []
+    if len(got) != len(chars):
+        return None
+    sylls = [e[0] if (wordline.HAN.search(c) or c == "〇") else "" for c, e in zip(chars, got)]   # 二〇二五
+    twins = [zh_twin(w) for w in surfaces]
+    alts = [[] for _w in surfaces]
+    lone = R.get("lone") or {}
+    i = 0
+    for k, w in enumerate(surfaces):
+        n, tw = len(w), twins[k]
+        if RULE_ZH_LONE and lone:
+            # a character alone, or one of a word pypinyin does not hold (read a character at a time): its neighbours
+            pieces = [tw] if n == 1 else (list(tw) if tw not in PHRASES_DICT and asked[k] not in PHRASES_DICT else [])
+            for j, ch in enumerate(pieces):
+                if ch not in lone or not sylls[i + j]:
+                    continue
+                if n == 1:
+                    prv = next((twins[x] for x in range(k - 1, -1, -1) if surfaces[x].strip()), "")
+                    nxt = next((twins[x] for x in range(k + 1, len(surfaces)) if surfaces[x].strip()), "")
+                else:
+                    prv = tw[j - 1] if j else next((twins[x] for x in range(k - 1, -1, -1) if surfaces[x].strip()), "")
+                    nxt = tw[j + 1] if j + 1 < n else next((twins[x] for x in range(k + 1, len(surfaces))
+                                                            if surfaces[x].strip()), "")
+                prv, nxt = (prv if _zh_is_word(prv) else ""), (nxt if _zh_is_word(nxt) else "")
+                # inside a word only a rule about the character beside it (这只 zhī): pypinyin's list leaves out the
+                # words read as their characters are (教授 jiàoshòu), so a word's own rule would misread them
+                inside = {"prev_end", "next_start", "inside", "word_end"}
+                rules_ = [r for r in lone[ch] if not r.get("inside")] if n == 1 else \
+                    [r for r in lone[ch] if set(r) - {"sound"} and set(r) - {"sound"} <= inside
+                     and (not r.get("word_end") or j == n - 1)]
+                snd = _zh_lone_rule(rules_, ch, prv, nxt, R)
+                if snd:
+                    sylls[i + j] = snd
+        if RULE_ZH_NEUTRAL and n > 1 and all(sylls[i:i + n]):
+            sylls[i:i + n], alts[k] = _zh_neutral(w, sylls[i:i + n], R, dictionary)
+        if RULE_ZH_ERHUA and n > 1 and tw[-1] == "儿" and tw not in set((R.get("erhua") or {}).get("not") or ()) \
+                and sylls[i + n - 2] and sylls[i + n - 1]:
+            before = sylls[i + n - 2]
+            sylls[i + n - 2] = re.sub(r"(\d?)$", r"r\1", before, count=1)
+            sylls[i + n - 1] = ""
+        i += n
+    return sylls, alts
 
 
 def _tone(syllable):
@@ -225,14 +487,13 @@ def _changed(chars, sylls, i):
 
 
 def _chinese(text, R, tagged=False):
-    from pypinyin import Style, pinyin
     from pypinyin.contrib.tone_convert import to_tone
     surfaces = [w for w, _tag in _chinese_words(text, R, tagged)]
     chars = list("".join(surfaces))
-    got = pinyin(surfaces, style=Style.TONE3, errors=lambda cs: list(cs)) if surfaces else []
-    if len(got) != len(chars):
+    got = zh_syllables(surfaces, R)
+    if got is None:
         return []                               # alignment lost: propose nothing
-    sylls = [e[0] if wordline.HAN.search(c) else "" for c, e in zip(chars, got)]
+    sylls = got[0]
     changes = set(R.get("tone_change") or [])
     for i, c in enumerate(chars):
         if c in changes and sylls[i]:

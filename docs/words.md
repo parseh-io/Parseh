@@ -2477,6 +2477,37 @@ As built (lane D):
     low-effort reader found 0 wrong words in 150 lines, 10 wrong in 200 former gaps (8 of 164 letter readings)
     and 2 regressions in 100 changed lines (both the IPA's: सहन, बदतमीज़). Not done: a ड or ढ typed without its
     dot between vowels stays ḍ (the dictionary holds 126 loans and names with a plain ḍ there: रेडियो, कनाडा).
+  - **Chinese** (`words.zh_syllables`, one reading for the word strip's proposal of books and videos and for the
+    Words line, `wordsound.zh_tones`; switches `RULE_ZH_TWIN`, `RULE_ZH_LONE`, `RULE_ZH_ERHUA`, `RULE_ZH_NEUTRAL` in
+    `lib/words.py`, on):
+    - **Traditional through its simplified twin** (Z4): a traditional text is cut as its twin
+      (`words.zh_twin`, character for character, so every offset stands) and each word read as pypinyin reads its
+      twin (睡覺 *shuìjiào*, 認為 *rènwéi*, 音樂 *yīnyuè*), a character whose twin reads otherwise read as written (髮
+      *fà*, 隻 *zhī*: `_zh_same_sound`; for the cut, 隻 is cut as 个 and 乾 髒 髮 kept); the sentence is shown as
+      written. The table is OpenCC's `TSCharacters.txt` (release ver.1.4.2, Apache-2.0, pinned by commit and sha256
+      in `lib/lang/zh.simplified.json`, the licence beside it, an entry on the licences page).
+    - **A lone character by its neighbours** (Z1, `zh.words.json` `lone`): 得 *de* after a verb, *děi* after a
+      pronoun or 还/就/也 before a verb, *dé* before 了 after one; 地 *de* between two words; 只 *zhī* after a number
+      or 这/那/了; 着/著 *zhe* after a verb, *zháo* after 睡 or before 急; 长 *cháng* after 很/有/倍; 教 *jiāo*; 觉
+      *jiào* after 睡/一; 为 *wéi* after 认/成/选; 还 *huán* before 给; 弹 *tán*. Inside a word pypinyin does not
+      hold, only a rule about the character beside it (pypinyin's list leaves out 教授, read as its characters).
+    - **Erhua** (Z3): a word ending in 儿 is said with -r (这儿 *zhèr*, 一会儿 *yīhuìr*), a lone 儿 after
+      这/那/哪/点 is cut with it; 女儿, 婴儿 … keep *ér* (`erhua.not`).
+    - **Neutral tones** (Z5): a short shipped list (`neutral`, 175 words: 朋友 *péngyou*, 东西 *dōngxi*, 爷爷 *yéye*;
+      -们 after one), and where the Chinese dictionary is installed, a word whose FIRST reading there has a toneless
+      syllable (知识 *zhīshi*, 要是 *yàoshi*), the other reading kept as the alternative; a neutral syllable takes no
+      tone change in the spoken line. Written and spoken alike.
+    - **Figures and Latin letters** (Z2): written as themselves by the line's `as_itself` (full-width too: ３ *3*,
+      ＪＡＬ *JAL*), and inside a word (1990年 *1990 nián*, 3个 *3 gè*); 〇 read *líng*.
+    - Measured on the investigation's 2,000 Tatoeba sentences (before = this branch before the change; the
+      dictionary changes 54 words more): lone 得 read *dé* 49 > 0, 地 *dì* 19 > 0, 只 *zhǐ* 10 > 3, erhua said *ér*
+      18 > 0, words of the investigation's neutral-tone list read neutral 64 > 364 of about 430, traditional lines
+      read as their twin's 359 > 862 of 892, "…" 1 > 0 (53 before the Persian lane's `as_itself`). A low-effort
+      reader: 150 lines, 8 wrong words and 3 missing neutral tones (pkuseg's cut of 請待, a Japanese name, 砍倒
+      *kǎndào*); 100 changed lines, 4 regressions, all mended after it (教 inside a word, 那隻好), 66 better; 122
+      lone characters, 118 right; the neutral list, 165 of 176 right, 10 right for the commoner sense, 照顾 taken
+      out. Not done: the directional complements (回来, 起来) and 父亲/母亲 keep their full tones, as pypinyin
+      gives them.
 - **A word on its own shows the dictionary's gloss first** (a0.8.3, fixes.md 7 `gloss-first`,
   `RULE_GLOSS_FIRST`, on): forms 6 to 8 and a match's meaning (`word_alone_meanings`): `word.gloss` (never a
   usage note), then the translations that are a dictionary line's (`trans.dict_sense` >= 0) and not already a
