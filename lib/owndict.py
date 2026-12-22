@@ -358,6 +358,22 @@ _FORM_TAGS = {"form-of", "alt-of", "misspelling"}
 # A GLOSS THAT ONLY POINTS AT A SYNONYM ("oda kelimesinin eş anlamlısı": a synonym of oda) is kept as the sense, and
 # the word it names is that sense's synonym too
 _SYN_OF = {"tr": re.compile(r"^(.+?) kelimesinin eş anlamlısı\.?$")}
+# a form named in its gloss where the edition left out form_of (888 Italian senses): a form row, not a sense
+_FORM_GLOSS = {"it": re.compile(r"^(?:prima|seconda|terza) persona (?:singolare|plurale) .*? di ([^\s,;.]+)\s*\.?$")}
+
+
+def _clean_pron(p):
+    """A pronunciation as an edition writes it, its markup and placeholders out: `^((h muet)) \\ɔm\\` -> `\\ɔm\\`,
+    `[…]` -> "", `/,pɔ/` -> `/pɔ/`, `/pja'tʃere` -> `/pja'tʃere/` (turn 3: the readers' malformed sounds)."""
+    p = re.sub(r"\^\(\([^()]*\)\)\s*", "", (p or "").strip())
+    if re.fullmatch(r"[\[\(/\\]?\s*(?:…|\.\.\.|-|\?)?\s*[\]\)/\\]?", p):
+        return ""
+    p = re.sub(r"^([/\[\\])\s*[,，]\s*", r"\1", p)
+    p = re.sub(r"^([/\[\\])\s+|\s+([/\]\\])$", lambda m: m.group(1) or m.group(2), p)
+    for a in "/\\":
+        if p.count(a) == 1:
+            p = a + p if p.endswith(a) else p + a
+    return p
 # grammar shorthand a page leaves beside the headword where its definition should be (it: "casa ( approfondimento)
 # f sing")
 _NOT_A_GLOSS = re.compile(r"\([^()]*\)|\b(?:f|m|sing|pl|inv|s|agg|sost|n)\b\.?", re.I)
@@ -390,7 +406,7 @@ def _kaikki_kind(o, word, code=""):
         if pos == "verb":
             # a light verb with its word (yardım etmek); any other verb of several words is a verbal idiom
             # (demander la lune, göz atmak)
-            return "compound-verb" if word.split()[-1] in _LIGHT.get(code, ()) else "idiom"
+            return "compound-verb" if _compound(word.split(), code) else "idiom"
         return "phrase"
     return "word"
 
@@ -411,6 +427,10 @@ def _kaikki_entry(o, code):
             continue
         gloss = re.sub(r"\s+", " ", gl[-1]).strip()
         if _no_gloss(gloss, word):
+            continue
+        fm = _FORM_GLOSS.get(code) and _FORM_GLOSS[code].match(gloss)
+        if fm and fm.group(1) != word:
+            forms.append((word, fm.group(1), []))
             continue
         labels = [t for t in tags if t not in _FORM_TAGS] + list(s.get("raw_tags") or []) + list(s.get("topics") or [])
         ex = []
@@ -474,6 +494,7 @@ def _kaikki_entry(o, code):
             break
     for s in senses:
         s.pop("index", None)
+    sound = _clean_pron(sound)
     if code == "ja":
         word, sound, forms = _ja_spelling(o, word, sound, senses, forms)
         if word is None:
@@ -558,6 +579,13 @@ _WN_POS = {"n": "noun", "v": "verb", "a": "adj", "s": "adj", "r": "adv", "i": "i
 _LIGHT = {"tr": ("etmek", "olmak", "yapmak", "kılmak", "eylemek", "edilmek", "olunmak", "buyurmak")}
 
 
+def _compound(ws, code):
+    """A compound verb is ONE word with its light verb (yardım etmek); a light verb at the end of a longer verb
+    makes it an idiom (anadan yeni doğmuş gibi olmak), and a compound verb inside one (birlikte hareket etmek) is
+    hareket's (turn 3: the reader of 60 Turkish words)."""
+    return len(ws) == 2 and ws[-1] in _LIGHT.get(code, ())
+
+
 def read_wordnet(path, code, w, meter=None, size=None):
     """A wordnet in the Global WordNet Association's LMF (KeNet): each lemma an entry, each of its senses the
     definition of its synset, the synset's examples, its other members as the sense's synonyms, the members of an
@@ -611,7 +639,7 @@ def read_wordnet(path, code, w, meter=None, size=None):
         ws = word.split()
         kind = "word"
         if len(ws) > 1:
-            kind = ("compound-verb" if ws[-1] in light else "idiom") if pos == "v" else "phrase"
+            kind = ("compound-verb" if _compound(ws, code) else "idiom") if pos == "v" else "phrase"
         w.add({"word": word, "pos": _WN_POS.get(pos, pos), "kind": kind, "sound": "", "hint": "", "labels": [],
                "page": word, "senses": senses, "related": []})
     return {"lemmas": len(lemmas), "synsets": len(synsets), "lemmas_without_definition": no_def}
@@ -818,6 +846,26 @@ def usual_first(entry):
 _usual_first = usual_first
 
 
+def _usual_order(es, word):
+    """usual_first's order of the entries themselves.  Each source and each way of being found (itself, a redirect,
+    a form) stays where it is; inside one, the entry spelt as the word is written comes first (weg before Weg), then
+    the one with more plain senses (avere the verb before avere the noun), the page's order last.  Nothing in a source
+    says which homograph is commoner: the number of its plain senses is the nearest thing it writes."""
+    groups = []
+    for i, e in enumerate(es):
+        g = (e.get("source"), e.get("via"))
+        if not groups or groups[-1][0] != g:
+            groups.append((g, []))
+        groups[-1][1].append((i, e))
+    out = []
+    for _g, xs in groups:
+        xs.sort(key=lambda ie: (ie[1].get("headword") != word,
+                                -sum(1 for s in ie[1].get("senses") or () if sense_rank(s.get("labels")) == PLAIN),
+                                ie[0]))
+        out.extend(e for _i, e in xs)
+    return out
+
+
 def entries(code, word, *, via_forms=True, usual_first=False):
     """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
     of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
@@ -825,7 +873,7 @@ def entries(code, word, *, via_forms=True, usual_first=False):
     source, in the order declared; [] where none is here.  usual_first: each entry's senses as usual_first gives
     them (plain senses first; archaic, rare, dialect and field-only ones after, none dropped)."""
     if usual_first:
-        return [_usual_first(e) for e in entries(code, word, via_forms=via_forms)]
+        return _usual_order([_usual_first(e) for e in entries(code, word, via_forms=via_forms)], word)
     out = []
     f = fold(word, code)
     if not f:
@@ -896,6 +944,8 @@ def units(code, word):
         for eid, n, w, kind, pos in c.execute(
                 "SELECT e.id, p.n, e.word, e.kind, e.pos FROM part p JOIN entry e ON e.id = p.entry_id "
                 "WHERE p.folded = ? ORDER BY e.id", (f,)):
+            if any(u["id"] == _id(code, x, eid) for u in out):
+                continue                 # señor ... señor: the entry once, where the word first stands
             out.append({"id": _id(code, x, eid), "headword": w, "kind": kind, "pos": pos, "n": n,
                         "source": "%s.%s" % (code, x["key"])})
     return out

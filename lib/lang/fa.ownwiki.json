@@ -75,6 +75,8 @@
   "idiom_max_words": 8,
   "_examples_by_form": "A line of the examples section with no idiom marker, read only where its own form says what it is: ~ stands for the headword (مثل ~ که ... کنایه از: ...); a verse of two halves (... -- ... (سعدی)) or a line beginning مثال: is a quotation, the poet or book in brackets its reference, kept only on a page of one entry of one sense (which sense it shows is otherwise not written); short words between commas (میل، رغبت.) are a definition by synonyms.",
   "headword_sign": "~",
+  "_not_a_sense": "A numbered line that names itself an etymology (ریشه‌شناسی, ریشه‌یابی, ریشه لغت ...): an essay written where a sense goes (پول, چیز). Turn 3.",
+  "not_a_sense": "^\\s*(?:ریشه[\u200c ]?(?:شناسی|یابی|لغت|واژه)|ریشهٔ واژه)",
   "quotation": {"verse": "^[^-]{6,}\\s*-{2,}\\s*[^-]{6,}$", "example_prefix": "^مثال\\s*:\\s*",
                 "ref": "\\s*[(（]([^()]{2,40})[)）]\\s*\\.?\\s*$"},
   "synonym_list_max_words": 2,

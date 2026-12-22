@@ -70,6 +70,9 @@ class Recipe:
         # an example, the poet or book in brackets its reference; `synonym_list_max_words` -- short words between
         # commas ("میل، رغبت.") are a definition by synonyms
         self.head_sign = d.get("headword_sign") or ""
+        # A SENSE LINE THAT SAYS IT IS SOMETHING ELSE (turn 3): `not_a_sense`, its first words (fa: ریشه‌شناسی,
+        # "etymology": an essay the page wrote as a numbered line)
+        self.not_a_sense = re.compile(d["not_a_sense"]) if d.get("not_a_sense") else None
         q = d.get("quotation") or {}
         self.verse = re.compile(q["verse"]) if q.get("verse") else None
         self.example_prefix = re.compile(q["example_prefix"]) if q.get("example_prefix") else None
@@ -830,8 +833,30 @@ def parse_page(title, text, rx):
                 else:
                     ex.append({"text": body, "ref": ""})
             continue
+        if rx.not_a_sense is not None and rx.not_a_sense.search(body):
+            pg.lines_read["not_a_sense"] = pg.lines_read.get("not_a_sense", 0) + 1
+            continue
+        if rx.head_sign and rx.head_sign in body:
+            # "خواسته، دارایی. ؛~ خور کردن ...": after ؛ the page's sign starts another headword; the sense ends there
+            segs = re.split(r"\s*؛\s*(?=%s)" % re.escape(rx.head_sign), body)
+            body = segs[0].strip(" ؛")
+            for seg in segs[1:]:
+                got_i = _idiom(seg.replace(rx.head_sign, title).strip(), title, rx)
+                if got_i:
+                    idioms.append((got_i[0], got_i[1], [], [], False))
+                else:
+                    pg.unread = getattr(pg, "unread", 0) + 1
+                    pg.unread_lines = getattr(pg, "unread_lines", []) + [seg]
+            if not body:
+                continue
         gloss, labels = _label_of(body, rx)
         gloss = re.sub(r"(?:\s*[.。]){2,}\s*$", ".", gloss.lstrip("،,.؛; ")).strip()
+        # a sense that is its headword defines nothing (شدم: شدم); a parenthesis left open is a grammar note
+        # ("(ادات احتمال.")
+        if gloss and (_fold(gloss.strip(" .")) == _fold(title) or
+                      gloss.startswith("(") and ")" not in gloss and len(gloss.split()) <= 4):
+            pg.lines_read["not_a_sense"] = pg.lines_read.get("not_a_sense", 0) + 1
+            continue
         labels += [x for x in got["labels"] if x not in labels]
         if got["pos"] and not cur.pos:
             cur.pos = got["pos"]

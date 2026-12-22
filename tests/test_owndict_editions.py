@@ -497,6 +497,91 @@ class KeNet(Own):
         self.assertTrue(works and 'own header says license=&quot;GPL-3&quot;' in str(works[0]), works)
 
 
+# ---- turn 3: what the readers of 60 common words a language found that is the build's
+FA_POUL = """==فارسی==
+===اسم===
+'''پول'''
+#شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.
+# آن چه که معیار ارزش مادی است.
+# ریشه‌شناسی واژه «پول» در زبان فارسی، به‌ویژه در پیوند با زبان‌های ایرانی باستان، از مباحث مورد اختلاف است.
+"""
+FA_CHIZ = """==فارسی==
+===اسم===
+#شی ء.
+#خواسته، دارایی. ؛~ خور کردن کسی مخفیانه دارو به کسی خوراندن.
+#ریشه‌یابی واژه «چیز» را در اوستایی، پهلوی، فارسی باستان و سانسکریت ارائه کنیم.
+"""
+FA_SHODAM = """==فارسی==
+===فعل===
+'''شدُم'''
+#شدم
+"""
+FA_SHAYAD = """==فارسی==
+===قید===
+#ممکن است، احتمال دارد.
+#(ادات احتمال.
+"""
+IT_READ3 = [
+    {"word": "piace", "lang_code": "it", "pos": "verb", "senses": [
+        {"glosses": ["terza persona singolare dell'indicativo presente di piacere"]}]},
+    {"word": "piacere", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["sensazione gradevole"]}]},
+    {"word": "piacere", "lang_code": "it", "pos": "verb", "senses": [
+        {"glosses": ["essere gradito"]}, {"glosses": ["andare a genio"]}, {"glosses": ["attrarre"]}],
+     "sounds": [{"ipa": "/pja'tʃere"}]},
+    {"word": "po", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["un fiume"]}], "sounds": [{"ipa": "/,pɔ/"}]},
+    {"word": "sempre", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["in ogni tempo"]}],
+     "sounds": [{"ipa": "^((h muet)) /ˈsɛmpre/"}]},
+    {"word": "nun", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["ora"]}], "sounds": [{"ipa": "[…]"}]},
+    {"word": "Weg", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["strada"]}]},
+    {"word": "weg", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["via"]}]},
+    {"word": "non è sempre che sempre", "lang_code": "it", "pos": "phrase", "senses": [{"glosses": ["un modo di dire"]}]}]
+TR_READ3 = [
+    {"word": "yardım etmek", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["destek olmak"]}]},
+    {"word": "birlikte hareket etmek", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["beraber davranmak"]}]},
+    {"word": "anadan yeni doğmuş gibi olmak", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["dertsiz olmak"]}]}]
+
+
+class ReadThree(Own):
+    def test_persian_lines_the_page_writes_as_senses_that_are_not(self):
+        owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump([
+            ("پول", FA_POUL), ("چیز", FA_CHIZ), ("شدم", FA_SHODAM), ("شاید", FA_SHAYAD)])), say=lambda *a: None)
+        # a "sense" that names itself an etymology (ریشه‌شناسی, ریشه‌یابی) is an essay, not a sense
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "پول")[0]["senses"]],
+                         ["شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.", "آن چه که معیار ارزش مادی است."])
+        # "؛~ …" in a sense: another headword in the page's sign, not this sense's words
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "چیز")[0]["senses"]],
+                         ["شی ء.", "خواسته، دارایی."])
+        # a sense that is its own headword defines nothing
+        self.assertEqual(owndict.entries("fa", "شدم"), [])
+        # a parenthesis left open, a grammar note: not a sense
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "شاید")[0]["senses"]],
+                         ["ممکن است، احتمال دارد."])
+
+    def test_kaikki_editions(self):
+        owndict.build("it.wiktionary", src=self.write("it.jsonl.gz", kaikki(IT_READ3)), say=lambda *a: None)
+        # Italian's "terza persona ... di piacere" without its form_of: a form of piacere, not a sense of its own
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("it", "piace")],
+                         [("piacere", "form"), ("piacere", "form")])
+        # pronunciations: placeholders and markup out, a slash missing put back
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "po")], ["/pɔ/"])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "sempre", via_forms=False)], ["/ˈsɛmpre/"])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "nun")], [""])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "piacere") if x["pos"] == "verb"], ["/pja'tʃere/"])
+        # an entry that holds the word twice is attached once
+        self.assertEqual([u["headword"] for u in owndict.units("it", "sempre")], ["non è sempre che sempre"])
+        # usual_first: the spelling as written first, then the entry with more plain senses
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "weg", usual_first=True)], ["adv", "noun"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "Weg", usual_first=True)], ["noun", "adv"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere", usual_first=True)], ["verb", "noun"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere")], ["noun", "verb"])   # the page's
+
+    def test_a_turkish_compound_verb_is_two_words(self):
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(TR_READ3)), say=lambda *a: None)
+        self.assertEqual([owndict.entries("tr", w)[0]["kind"] for w in
+                          ("yardım etmek", "birlikte hareket etmek", "anadan yeni doğmuş gibi olmak")],
+                         ["compound-verb", "idiom", "idiom"])
+
+
 class PersianRomanization(unittest.TestCase):
     """The bilingual dictionary (lib/getdict.py): a Persian page's head gives its romanization twice, the classical
     register first and Iran's second (مثل: misl-i / mesl-e); the build keeps Iran's, the register Parseh reads."""
