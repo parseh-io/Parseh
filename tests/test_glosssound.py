@@ -497,6 +497,94 @@ class ArabicTextVowels(unittest.TestCase):
             self.assertEqual(G.chunk_sounds("ar", "تَجَاهُلٌ")["chunks"][0]["tr"], "tajāhala")
 
 
+class ArabicVocaliser(unittest.TestCase):
+    """a0.8.7, turn 6: a diacritiser (the analyzer level's optional rawi-ensemble) as ONE witness of the Arabic line:
+    its vowels choose among the line's sounds and read a word the line has none for; never a verb's person, voice or
+    mood, never a name or a particle's rule, never over the text's own vowels; MSA only; without it, today's line."""
+
+    def item(self, w, sound, alts=(), gap=False, **kw):
+        it = dict({"w": w, "sound": sound, "gap": gap, "alts": [dict(a) for a in alts]}, **kw)
+        return it
+
+    def test_it_chooses_among_the_line_s_sounds_said_in_pause(self):
+        it = self.item("آخر", "āḫar", [{"sound": "āḫir", "pos": "adj"}])
+        G._ar_diacritiser_witness(it, "آخِرَ")
+        self.assertEqual((it["sound"], it["how"]), ("āḫir", "vocaliser"))
+        self.assertIn("āḫar", [a["sound"] for a in it["alts"]])
+        it = self.item("دراجة", "darrāja", [{"sound": "darrājatan", "pos": "noun"}])
+        G._ar_diacritiser_witness(it, "دَرَّاجَةً")
+        self.assertEqual(it["sound"], "darrāja")                                    # never the tanwīn
+
+    def test_never_a_verb_s_person_voice_or_mood(self):
+        it = self.item("أحضرت", "aḥḍarat", [{"sound": "aḥḍartu", "pos": "verb"}], pos="verb")
+        G._ar_diacritiser_witness(it, "أَحْضَرْتُ")
+        self.assertEqual(it["sound"], "aḥḍarat")
+
+    def test_never_a_name_nor_a_particle_s_rule(self):
+        for how, source in (("name", "name"), ("particle", "rule")):
+            it = self.item("زيري", "zīrī", [{"sound": "zayrī"}], how=how, source=source)
+            G._ar_diacritiser_witness(it, "زَيْرِي")
+            self.assertEqual(it["sound"], "zīrī")
+
+    def test_a_gap_vowelled_whole_is_read(self):
+        it = self.item("نطحوا", "", gap=True)
+        G._ar_diacritiser_witness(it, "نَطَحُوا")
+        self.assertEqual((it["sound"], it["gap"], it["how"]), ("naṭaḥū", False, "vocaliser"))
+        it = self.item("نطحوا", "", gap=True)
+        G._ar_diacritiser_witness(it, "نطَحوا")                                     # not whole: nothing
+        self.assertTrue(it["gap"])
+
+    def line(self, sentence, words, **kw):
+        with mock.patch.object(G, "_windows", lambda *a, **k: ([dict(w) for w in words], {"analyzer": False})), \
+                mock.patch.object(G, "_installed", lambda *a: False):
+            return G.chunk_sounds("ar", sentence, **kw)
+
+    WORDS = [{"at": 0, "end": 3, "w": "آخر", "sound": "āḫar", "gap": False, "alts": [{"sound": "āḫir", "pos": "adj"}]},
+             {"at": 4, "end": 7, "w": "مرة", "sound": "marra", "gap": False, "alts": []}]
+
+    def test_the_text_s_own_vowels_come_first(self):
+        words = [dict(self.WORDS[0], w="آخَر", end=4)]
+        got = self.line("آخَر", words, diacritised="آخِر")
+        self.assertEqual(got["chunks"][0]["tr"], "āḫar")
+
+    def test_it_is_asked_at_the_analyzer_level_and_said_in_the_levels(self):
+        with mock.patch.object(G, "_vocalise", lambda code, s: "آخِرَ مَرَّةٍ") as _v:
+            got = self.line("آخر مرة", self.WORDS)
+        self.assertEqual(got["chunks"][0]["tr"], "āḫir marra")
+        self.assertTrue(got["levels"]["vocaliser"])
+
+    def test_without_it_the_line_is_today_s(self):
+        with mock.patch.object(G, "_vocalise", lambda code, s: None):
+            none = self.line("آخر مرة", self.WORDS)
+        self.assertEqual(none, self.line("آخر مرة", self.WORDS, diacritised=False))
+        self.assertEqual(none["chunks"][0]["tr"], "āḫar marra")
+        self.assertFalse(none["levels"]["vocaliser"])
+
+    def test_never_asked_without_the_analyzer_nor_for_a_variety(self):
+        asked = []
+        with mock.patch.object(G, "_vocalise", lambda code, s: asked.append(code) or "آخِرَ مَرَّةٍ"):
+            self.assertEqual(self.line("آخر مرة", self.WORDS, analyzer=False)["chunks"][0]["tr"], "āḫar marra")
+            with mock.patch.object(G, "_windows", lambda *a, **k: ([dict(w) for w in self.WORDS], {})), \
+                    mock.patch.object(G, "_installed", lambda *a: False):
+                G.chunk_sounds("ar.egy", "آخر مرة")
+        self.assertEqual(asked, [])
+
+    def test_a_text_whose_letters_differ_is_no_witness(self):
+        got = self.line("آخر مرة", self.WORDS, diacritised="آخِرَ مَرَّاتٍ")
+        self.assertEqual(got["chunks"][0]["tr"], "āḫar marra")
+
+    def test_its_marks_are_carried_onto_the_sentence_s_letters(self):
+        self.assertEqual(G._carry_marks("أحضرت، لي كأسا!", "أَحْضَرَتْ لِي كَأْسًا"), "أَحْضَرَتْ، لِي كَأْسًا!")
+        self.assertEqual(G._carry_marks("هذا", "هَٰذَا"), "هَذَا")                      # the dagger alif is not a mark here
+        self.assertEqual(G._carry_marks("آخر", ""), "آخر")
+
+    def test_off(self):
+        self.addCleanup(setattr, G, "RULE_AR_DIACRITISER", G.RULE_AR_DIACRITISER)
+        G.RULE_AR_DIACRITISER = False
+        with mock.patch.object(G, "_vocalise", lambda code, s: "آخِرَ مَرَّةٍ"):
+            self.assertEqual(self.line("آخر مرة", self.WORDS)["chunks"][0]["tr"], "āḫar marra")
+
+
 class OtherSide(unittest.TestCase):
     """`other` (a0.8.7, found by `core`): the sentence's translations in Latin letters, for a name read from them.  A
     list of them gave an empty `tr` and no error: wordnames read it as a string, the line's fault was swallowed."""

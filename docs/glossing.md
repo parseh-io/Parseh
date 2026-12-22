@@ -641,12 +641,13 @@ thing; what only `tr` needs is added beside the line, not in it.
 
 ```python
 glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None,
-                english=None, names=None, register=None)
+                english=None, names=None, register=None, diacritised=None)
 # -> {"tr", "kana", "levels",
 #     "pieces": [{"span", "w", "sound", "tr", "how", "alts", "sure", "source"}],
 #     "chunks": [{"text", "at", "end", "tr", "tr_spoken"?, "kana"?, "words"?, "unread", "sure", "word_index"}]}
 glosssound.chunk_sounds(code, sentence, chunks, scheme="", other=None, english=None, analyzer=None, pack=None,
-                        analysis=None)          # the same, chunks as texts or (start, length)
+                        analysis=None, names=None, register=None, diacritised=None)
+                                                # the same, chunks as texts or (start, length)
 glosssound.word_at(code, sentence, at)          # one piece as its sentence reads it: the dictionary panel's
 ```
 
@@ -673,7 +674,13 @@ glosssound.word_at(code, sentence, at)          # one piece as its sentence read
   speech and the parse's ezafe, Arabic's Farahidi choices (an `analysis` the caller made is used, never parsed
   twice); a list of sounds (KaamelDict) reads words the dictionary lacks; the language's own dictionary
   (`owndict.entries(code, word)`'s `pron`, read by `fa_vowelled` / `wordsound.vowelled_ar`) fills a gap and chooses
-  among a word's sounds, never a verb's person nor the ezafe. Japanese and Chinese: `lib/fill_words.py`'s way per
+  among a word's sounds, never a verb's person nor the ezafe. The analyzer level's optional **Arabic vocaliser**
+  (rawi-ensemble, Settings → Linguistic analysis, `getanalysis.vowel`) is one witness of a Modern Standard Arabic
+  line: its vowels choose among the line's sounds and read a word the line has none for (`how` `vocaliser`), never a
+  verb's person, voice or mood (the line's rules and `english` keep them), never a name or a particle's rule, and
+  never over the vowels the text writes; `levels["vocaliser"]` says it was used. `diacritised` gives that text
+  instead (False: never); without the vocaliser the line is what it was. Not for a variety: on the Egyptian sample it
+  made the line worse. Japanese and Chinese: `lib/fill_words.py`'s way per
   chunk (`words.line`, `wordline.reading_from`). A Latin-script language: no `tr`.
 - **Beside the line, for books**: a sentence of more than 20 words is read in windows cut at its clause marks
   (`lookup.look_up` reads 24 different words at most); a word the text runs together (بمن) or splits by a mark with
