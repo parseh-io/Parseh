@@ -236,8 +236,8 @@ DE_NOTES = {"kratzt": "present singular third-person", "Häuser": "plural, nomin
 ES = [(1, "hablar", "verb", "to speak", ["hablábamos"]), (2, "casa", "noun", "house", ["casas"]),
       (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", []),
       (6, "casar", "verb", "to marry", ["casa"]), (7, "e", "noun", "the letter e", ["es"]),
-      (8, "ser", "verb", "to be", ["es"])]
-ES_NOTES = {"hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural",
+      (8, "ser", "verb", "to be", ["es"]), (9, "los", "pron", "them", []), (10, "ustedes", "pron", "you", ["los"])]
+ES_NOTES = {"los": "accusative plural", "hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural",
             "casa": "indicative present singular third-person", "es": "plural"}
 
 JA = [(1, "読む", "verb", "to read", ["読んだ"]), (2, "本", "noun", "book", []), (3, "昨日", "noun", "yesterday", []),
@@ -274,18 +274,22 @@ class Base(unittest.TestCase):
         import sqlite3
         make_dict(lookup.path_for("ja"), JA)
         make_dict(lookup.path_for("en"), EN)
-        db = sqlite3.connect(lookup.path_for("de"))
-        db.execute("UPDATE form SET note = 'accusative first-person singular' WHERE form = 'mich' AND entry_id = 13")
-        db.execute("UPDATE form SET note = 'accusative first-person singular, accusative, pronoun' "
-                   "WHERE form = 'mich' AND entry_id = 14")
-        db.commit()
-        db.close()
         for code, notes in (("de", DE_NOTES), ("es", ES_NOTES), ("ja", JA_NOTES), ("en", EN_NOTES)):
             db = sqlite3.connect(lookup.path_for(code))
             for form, note in notes.items():
                 db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
             db.commit()
             db.close()
+        db = sqlite3.connect(lookup.path_for("de"))
+        db.execute("UPDATE form SET note = 'accusative first-person singular' WHERE form = 'mich' AND entry_id = 13")
+        db.execute("UPDATE form SET note = 'accusative first-person singular, accusative, pronoun' "
+                   "WHERE form = 'mich' AND entry_id = 14")
+        db.commit()
+        db.close()
+        db = sqlite3.connect(lookup.path_for("es"))
+        db.execute("UPDATE form SET note = 'accusative plural, second-person, formal' WHERE form = 'los' AND entry_id = 10")
+        db.commit()
+        db.close()
         make_dict(lookup.path_for("ar.egy"), [(1, "عايز", "adj", "wanting", []), (2, "حاجة", "noun", "thing", []),
                                              (3, "حاج", "noun", "pilgrim", [])])
         import sqlite3
@@ -1207,6 +1211,16 @@ class OtherLanguages(Base):
         self.assertEqual([u["lemma"] for u in glossunits.units("de", "gebaut")], ["bauen"])
         self.assertEqual([u["lemma"] for u in glossunits.units("de", "eine")], ["ein"])
         self.assertEqual([u["lemma"] for u in glossunits.units("de", "mich")], ["ich"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("es", "los")], ["los"])
+        w = {"word": "va", "fold": "va", "_hits": [{"headword": "anar", "pos": "verb", "note": "present third-person"}],
+             "_after": {"word": "dir", "_hits": [{"headword": "dir", "pos": "verb", "note": ""}]}}
+        self.assertEqual(glossendings.of_word("ca", w)["form"], "3sg past")
+        w = {"word": "hielt", "fold": "hielt",
+             "_hits": [{"headword": "halten", "pos": "verb", "note": "past, first-person, preterite, singular, third-person"}]}
+        self.assertEqual(glossendings.of_word("de", w)["form"], "1sg/3sg p.r.")
+        w = {"word": "deine", "fold": "deine",
+             "_hits": [{"headword": "dein", "pos": "det", "note": "feminine, plural, accusative, nominative, singular"}]}
+        self.assertEqual(glossendings.of_word("de", w), {})
         for word, note, form in (("volví", "first-person preterite singular", "1sg p.r."),
                                  ("tuvieran", "imperfect plural subjunctive third-person", "3pl subj. imperfect")):
             w = {"word": word, "fold": word, "_hits": [{"headword": "x", "pos": "verb", "note": note}]}

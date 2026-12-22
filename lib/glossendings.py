@@ -1052,13 +1052,20 @@ def _it_form_note(note):
                 if k and k not in who:
                     who.append(k)
             return " ".join(x for x in ("/".join(who), tense) if x)
-    who = next((k for a, b, k in IT_NOTE_PERSON if a in note and b in note), "")
+    # a flat list of tags («past, first-person, preterite, singular, third-person»: hielt): every person it names
+    tags = set(note.split(", "))
+    who = "/".join(k for a, b, k in IT_NOTE_PERSON if a in tags and b in tags) if len(tags) > 2 else ""
+    who = who or next((k for a, b, k in IT_NOTE_PERSON if a in note and b in note), "")
     what = next((k for a, k in IT_NOTE_TENSE if a in note), "")
     if "participle" in note and "past" in note:
         return ""
     if "infinitive" in note:
         return ""
     return " ".join(x for x in (who, what) if x)
+
+
+CA_PERIPHRASTIC = {"vaig": "1sg", "vas": "2sg", "vares": "2sg", "va": "3sg", "vam": "1pl", "vàrem": "1pl",
+                   "vau": "2pl", "vàreu": "2pl", "van": "3pl", "varen": "3pl"}
 
 
 def _italian(L, w, table):
@@ -1097,6 +1104,16 @@ def _italian(L, w, table):
             out["pieces"].append(_piece("", "plural", table))
             out["source"] = "analyzer"
         return out if (out.get("form") or out["pieces"] or out.get("parts")) else {}
+    # Catalan's periphrastic past: a present of anar before an infinitive is a past (va dir: he said)
+    nxt = w.get("_after") or {}
+    if L.code == "ca" and word in CA_PERIPHRASTIC and any(
+            "infinitive" in (h.get("note") or "") or ((h.get("pos") or "") == "verb" and
+                                                       lookup._fold(h.get("headword") or "", L) ==
+                                                       lookup._fold(nxt.get("word") or "", L))
+            for h in (nxt.get("_hits") or [])[:3]):
+        out["form"] = CA_PERIPHRASTIC[word] + " past"
+        out["source"] = "dictionary"
+        return out
     # no analyzer: the dictionary's form note
     if hits:
         h = hits[0]
@@ -1109,7 +1126,9 @@ def _italian(L, w, table):
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "dictionary"
-        elif "plural" in note and lookup._fold(out["base"], L) != word:
+        elif "plural" in note and lookup._fold(out["base"], L) != word and not (
+                (h.get("pos") or "") in ("det", "pron", "article", "adj") and "singular" in note):
+            # (a determiner's or adjective's ending that is also a singular's -- deine, diesen -- names no plural)
             # (a word as the dictionary has it is no plural: see, whatever its note says)
             out["pieces"].append(_piece("", "plural", table))
             out["source"] = "dictionary"

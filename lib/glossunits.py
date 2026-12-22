@@ -133,7 +133,9 @@ RECIPES = {
                auxiliaries=("haver", "ser", "estar"), verb_first_same=True,
                aux_forms={"ser": ("és", "sóc", "ets", "som", "sou", "són", "era", "eres", "érem", "eren", "fou",
                                   "sigui"),
-                          "haver": ("he", "has", "ha", "hem", "heu", "han", "havia", "havien")},
+                          "haver": ("he", "has", "ha", "hem", "heu", "han", "havia", "havien"),
+                          # the periphrastic past's anar (va dir: he said), never the adjective va (vain)
+                          "anar": ("vaig", "vas", "va", "vam", "vau", "van", "vares", "vàrem", "vàreu", "varen")},
                contractions={"al": "a", "als": "a", "del": "de", "dels": "de", "pel": "per", "pels": "per",
                              "can": "ca"}, adverb_gaps=True, placeholders=("algú", "alguna cosa", "res"),
                titles=("senyor", "senyora", "senyoreta", "en", "na", "doctor", "doctora", "sant", "santa", "rei",
@@ -1329,14 +1331,22 @@ def _choose_lemma(code, w, words, R, L, gram, register):
     if hits and w["fold"] in gram and (hits[0].get("pos") or "") not in CLOSED_POS + ("prep", "adv", "num"):
         # A GRAMMAR WORD is its closed class's word, never another word's form the dictionary lists first (eine:
         # ein, not einen; meinen: mein); of several pronouns that list the same form, the one whose own table
-        # writes it (its note is the longer: mich is ich's, not er's)
+        # writes it: the word's own headword where there is one (je, los, sie), else the one whose note adds
+        # readings of its own beyond the table's shared one, a spelling variant's not counted (mich is ich's,
+        # not er's; mir not wir's "dialectal spelling")
         closed = [h for h in hits if (h.get("pos") or "") in CLOSED_POS]
         if closed:
             _front(w, closed[0], L)
             hits = w["_hits"]
     prons = [h for h in hits if (h.get("pos") or "") == "pron"]
     if w["fold"] in gram and len({h.get("headword") for h in prons}) > 1 and hits and hits[0] is prons[0]:
-        best = max(prons, key=lambda h: len(h.get("note") or ""))
+        def own(h):
+            if lookup._fold(h.get("headword") or "", L) == w["fold"]:
+                return 1000
+            extra = [r for r in (h.get("note") or "").split(", ")[1:]
+                     if not re.search(r"alternative|colloquial|dialectal|error-unrecognized|spelling", r)]
+            return len(extra)
+        best = max(prons, key=own)
         if best is not hits[0]:
             _front(w, best, L)
             hits = w["_hits"]
@@ -1456,7 +1466,9 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             continue
         if hp == "verb" and not after_article and not (
                 R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]
-                and "participle" not in (h.get("note") or "")):
+                and not ("participle" in (h.get("note") or "")
+                         and all((x.get("pos") or "") == "adj" for x in hits
+                                 if lookup._fold(x.get("headword") or "", L) == w["fold"]))):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
             _front(w, h, L)
             return
