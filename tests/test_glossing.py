@@ -216,6 +216,7 @@ class Chooser(unittest.TestCase):
         self.assertFalse(G._spelt_as_name("حضور", {"words": ["حضور"], "kind": "word"}, cand,
                                           "They forgot about Dudley and Harry."))
         self.assertTrue(G._name_like("فوجي", "Fuji", strict=True))      # و a vowel, as in the loose test
+        self.assertTrue(G._name_like("ليلى", "Layla", strict=True))     # ى the alif maqsura, a vowel
         cand = [{"eq": {"text": "stale"}, "witnesses": []}]
         self.assertFalse(G._spelt_as_name("بیات", {"words": ["بیات"], "kind": "word"}, cand, "Harry watched TV."))
 
