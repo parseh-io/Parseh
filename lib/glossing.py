@@ -569,6 +569,35 @@ def _split(code, gloss, variety, u, ctx):
     return out if any(w["equivalent"] or w.get("marker") is not None for w in out) else []
 
 
+def _pieces_elsewhere(code, gloss, variety, words, spans, ctx):
+    """A unit whose pieces lie in two chunks (گردن … زد over a cut): its meaning stays on the chunk of its first piece,
+    and each piece in another chunk is read there as its own word in its own form ("struck"), as an LLM writes it, so
+    no chunk of the sentence is left with no en -> the piece words, each marked `piece_of` the unit's lemma."""
+    import glossunits
+    sentence = ctx["sentence"]
+
+    def chunk_of(x):
+        return next((j for j, (s, e) in enumerate(spans) if s <= x < e), None)
+    out = []
+    for w in words:
+        own = chunk_of(w["span"][0])
+        for a, b in w["unit"].get("pieces") or ():
+            if chunk_of(a) in (None, own):
+                continue
+            try:
+                got = glossunits.units(code, sentence[a:b], variety=variety) or []
+            except Exception:           # noqa: BLE001
+                got = []
+            for v in got:
+                v = dict(v, span=[v["span"][0] + a, v["span"][1] + a],
+                         pieces=[[x + a, y + a] for x, y in (v.get("pieces") or [v["span"]])])
+                pw, _end = _choose(code, gloss, variety, v, ctx)
+                pw["evidence"]["piece_of"] = w["lemma"]
+                pw["deprel"] = w.get("deprel")
+                out.append(pw)
+    return out
+
+
 def _word(u, best, cands, chose, endings, upos):
     sense = best["sense"] if best else None
     wit = [{"w": w, "for": 0, "weight": round(x, 3), "ref": ref} for (w, x, ref) in (best["witnesses"] if best else ())
@@ -1671,6 +1700,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     for w in words:
         w["deprel"] = _deprel_at(analysis, w["span"])
     _verb_groups(code, gloss, variety, words, groups, ctx)
+    if spans:
+        words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
     level = [n for n in got.names() if n in use]
     claimed_all = _claimed_all(gloss, words, translation, tspans, tw) if translation else {}
     out, taken = [], set()               # the translation's words a chunk's span already says

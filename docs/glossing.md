@@ -810,6 +810,11 @@ translation and that part agrees; else it is composed in the chunk's order from 
 (`from: "composed"`). `alone` (the chunk translated by itself) is not used: a chunk out of its sentence is
 translated wrongly too often.
 
+- **A unit over two chunks** (گردن … زد on both sides of a cut): the unit's meaning is said on the chunk of its first
+  piece ("he/she beheaded …"), and each piece lying in another chunk is read there as its own word in its own form
+  ("he/she struck."), its WordChoice marked `evidence.piece_of` with the unit's lemma: no chunk of a sentence is
+  left with no `en`.
+
 - **The span**: each unit claims the translation's words its links show for its chosen equivalent (else the first
   place the translation names it, else an alternative its links show); a name claims the capitalised word that
   sounds like it. The span runs from the chunk's first claimed word to its last, with the article or possessive just

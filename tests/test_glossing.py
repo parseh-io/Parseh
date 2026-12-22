@@ -394,6 +394,32 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn(at("او رفت.", "رفت")["equivalent"], ("to go", "to leave"))
 
 
+    def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
+        # گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the
+        # second ("struck"), as an LLM writes it; never a chunk of a to-do sentence with no en
+        import glossunits
+        s = "جلاد وزیر را گردن زد."
+        a, b = s.index("گردن"), s.index("زد")
+        real = glossunits.units
+
+        def units(code, sentence, **k):
+            us = real(code, sentence, **{x: v for x, v in k.items() if x != "bounds"})
+            if sentence != s:
+                return us
+            return [u for u in us if u["span"][0] < a] + [
+                {"span": [a, b + 2], "pieces": [[a, a + 4], [b, b + 2]], "kind": "compound-verb", "lemma": "گردن زدن",
+                 "entry": None, "words": ["گردن", "زد"], "sort": "compound-verb", "sure": True, "source": "dictionary",
+                 "relation": "", "attested": True, "checked": "dictionary"}]
+        with mock.patch.object(glossunits, "units", units):
+            r = G.read_sentence("fa", "en", s, [[0, b - 1], [b, len(s)]], levels=["dictionary", "analyzer"])
+        first, second = r["chunks"]
+        self.assertIn("behead", first["en"])
+        self.assertIn("struck", second["en"])
+        self.assertNotIn("behead", second["en"])
+        piece = [w for w in r["words"] if w["evidence"].get("piece_of")]
+        self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
+        self.assertTrue(second["voc"])
+
 class Phrase(unittest.TestCase):
     """A unit's part of `en` from its equivalent and its endings (section G), as the Turkish endings give them."""
     def w(self, eq, endings, upos="NOUN", **kw):
