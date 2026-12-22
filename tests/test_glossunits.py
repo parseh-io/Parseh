@@ -1247,6 +1247,16 @@ class OtherLanguages(Base):
         w = {"word": "waiting", "fold": "waiting", "_hits": [{"headword": "wait", "pos": "verb", "note": "gerund"}]}
         self.assertEqual(glossendings.of_word("en", w), {})
 
+    def test_catalans_periphrastic_past_with_the_analyzer(self):
+        class P:
+            upos, lemma, feats = "AUX", "anar", {"Mood": "Ind", "Tense": "Pres", "Person": "3", "Number": "Sing"}
+
+        class I:
+            upos, lemma, feats = "VERB", "dir", {"VerbForm": "Inf"}
+        w = {"word": "va", "fold": "va", "_parse": [P()], "_token": None, "_hits": [],
+             "_after": {"word": "dir", "_parse": [I()], "_hits": []}}
+        self.assertEqual(glossendings.of_word("ca", w)["form"], "3sg past")
+
     def test_germans_parse_plural_on_a_headword(self):
         class P:
             upos, lemma, feats = "NOUN", "Hinter", {"Number": "Plur", "Case": "Dat"}

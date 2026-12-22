@@ -1076,6 +1076,19 @@ def _italian(L, w, table):
     t = w.get("_token")
     hits = w.get("_hits") or []
     word = lookup._fold(w["word"], L)
+    # Catalan's periphrastic past, at both levels (the parse names va a present): a present of anar before an
+    # infinitive is a past (va dir: he said)
+    nxt = w.get("_after") or {}
+    if L.code == "ca" and word in CA_PERIPHRASTIC and any(
+            "infinitive" in (h.get("note") or "") or ((h.get("pos") or "") == "verb" and
+                                                       lookup._fold(h.get("headword") or "", L) ==
+                                                       lookup._fold(nxt.get("word") or "", L))
+            for h in (nxt.get("_hits") or [])[:3]) or (
+            L.code == "ca" and word in CA_PERIPHRASTIC and
+            any(dict(x.feats or {}).get("VerbForm") == "Inf" for x in nxt.get("_parse") or ())):
+        out["form"] = CA_PERIPHRASTIC[word] + " past"
+        out["source"] = "dictionary"
+        return out
     # a contraction or a clitic cluster the analyzer took apart (nel = in + il, cantarla = cantare + la)
     if t is not None and len(t.words) > 1:
         out["parts"] = [x.lemma or x.surface or "" for x in t.words]
@@ -1111,16 +1124,6 @@ def _italian(L, w, table):
             out["pieces"].append(_piece("", "plural", table))
             out["source"] = "analyzer"
         return out if (out.get("form") or out["pieces"] or out.get("parts")) else {}
-    # Catalan's periphrastic past: a present of anar before an infinitive is a past (va dir: he said)
-    nxt = w.get("_after") or {}
-    if L.code == "ca" and word in CA_PERIPHRASTIC and any(
-            "infinitive" in (h.get("note") or "") or ((h.get("pos") or "") == "verb" and
-                                                       lookup._fold(h.get("headword") or "", L) ==
-                                                       lookup._fold(nxt.get("word") or "", L))
-            for h in (nxt.get("_hits") or [])[:3]):
-        out["form"] = CA_PERIPHRASTIC[word] + " past"
-        out["source"] = "dictionary"
-        return out
     # no analyzer: the dictionary's form note
     if hits:
         h = hits[0]
