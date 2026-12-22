@@ -31,6 +31,10 @@ KIND = "glossmodel-writing"
 # pages of 250 words of the owner's shelf there were 178 (a Persian novel) and 164 (an English one); the page time
 # the door shows is this many times one question measured on this computer
 ASKED_PER_PAGE = 170
+# a sentence of 15 words asks at most this many questions (the page's 170 for 250 words): the seconds a sentence the
+# door says, from the seconds a question measured on this computer
+WORDS_PER_SENTENCE = 15
+ASKED_PER_SENTENCE = ASKED_PER_PAGE * WORDS_PER_SENTENCE / 250.0
 
 
 class ModelError(ValueError):
@@ -73,6 +77,7 @@ def status():
     part = {k: download.leftover(_path_of(k)) for k in glossmodelwrite.SIZES if not have[k]}
     runtime = glossmodelwrite.runtime_python()
     return {"record": rec, "sizes": glossmodelwrite.SIZES, "have": have, "runtime": bool(runtime),
+            "measured": _measured(),
             "part": {k: n for k, n in part.items() if n},
             "job": job(), "asked_per_page": ASKED_PER_PAGE,
             "in_use": glossmodel._W.get("writer") is not None}
@@ -167,12 +172,50 @@ def again():
     return _start("Asking the writing model again", lambda say: _use(rec["path"], rec.get("name"), rec.get("size"), say))
 
 
+def _measured_file():
+    return os.path.join(FOLDER, "measured.json")
+
+
+def _keep_measured(size, seconds):
+    """What a named size took on this computer, kept when another is installed: each card says it."""
+    if size not in glossmodelwrite.SIZES or not seconds:
+        return
+    try:
+        with open(_measured_file(), encoding="utf-8") as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        got = {}
+    got[size] = dict(seconds, at=int(time.time()))
+    os.makedirs(FOLDER, exist_ok=True)
+    tmp = _measured_file() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(got, f)
+    os.replace(tmp, _measured_file())
+
+
+def _measured():
+    """{size: {"sentence": seconds at most for a sentence of WORDS_PER_SENTENCE words, "phrase": seconds a phrase
+    made natural}} for the sizes asked on this computer."""
+    try:
+        with open(_measured_file(), encoding="utf-8") as f:
+            got = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for k, v in got.items():
+        if k in glossmodelwrite.SIZES and isinstance(v, dict):
+            out[k] = {"sentence": round(float(v.get("pick") or 0) * ASKED_PER_SENTENCE, 1) if v.get("pick") else None,
+                      "phrase": round(float(v["smooth"]), 1) if v.get("smooth") else None}
+    return out
+
+
 def _use(path, name, size, say):
     glossmodel.close_writer()
     rec = {"name": name, "size": size, "path": path, "earned": {}, "earned_smooth": {}, "seconds": {},
            "asked": time.strftime("%Y-%m-%d %H:%M")}
     glossmodel.write_record(dict(rec, earning=True))
     earn(path, rec, say)
+    _keep_measured(size, rec.get("seconds"))
     rec.pop("earning", None)
     glossmodel.write_record(rec)
 

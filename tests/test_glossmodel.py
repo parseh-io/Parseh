@@ -325,6 +325,28 @@ class Door(unittest.TestCase):
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
         self.assertIn("'Go on: '", page)
 
+    def test_the_small_size_is_recommended_and_the_others_say_they_were_not_better(self):
+        S = glossmodelwrite.SIZES
+        self.assertEqual([k for k, v in S.items() if v.get("recommended")], ["small"])
+        self.assertIn("Recommended", S["small"]["note"])
+        for k in ("medium", "large"):
+            self.assertIn("not better", S[k]["note"])
+            self.assertIn("slower", S[k]["note"])
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("data-wm-recommended", page)
+        self.assertIn("data-wm-measured", page)
+
+    def test_each_size_keeps_what_it_took_on_this_computer(self):
+        import glossmodelwriteget
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(glossmodelwriteget, "FOLDER", d):
+            glossmodelwriteget._keep_measured("medium", {"pick": 0.5, "smooth": 4.0})
+            glossmodelwriteget._keep_measured("own", {"pick": 0.1})
+            st = glossmodelwriteget.status()
+        self.assertEqual(set(st["measured"]), {"medium"})
+        m = st["measured"]["medium"]
+        self.assertEqual(m["sentence"], round(0.5 * glossmodelwriteget.ASKED_PER_SENTENCE, 1))
+        self.assertEqual(m["phrase"], 4.0)
+
 
 if __name__ == "__main__":
     unittest.main()

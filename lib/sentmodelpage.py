@@ -410,8 +410,13 @@ SCRIPT = r"""
     if (!busy) {
       h += '<div class="sizes">' + keys.map(function (k) {
         var z = sizes[k];
-        return '<div class="size" data-wm-size="' + k + '"><b>' + esc(k) + '</b> · ' + esc(z.name) + ' · ' + size(z.size) + ' · ' + esc(z.licence) +
+        var ms = (W.measured || {})[k];
+        return '<div class="size" data-wm-size="' + k + '"><b>' + esc(k) + '</b>' + (z.recommended ? ' <span class="state" data-wm-recommended>(recommended)</span>' : '') +
+          ' · ' + esc(z.name) + ' · ' + size(z.size) + ' · ' + esc(z.licence) +
           '<br><span class="why">' + esc(z.note || '') + '</span>' +
+          '<br><span class="why" data-wm-measured="' + k + '">' + (ms && ms.sentence ? 'On this computer: up to ' + ms.sentence + ' s a sentence of 15 words' +
+            (ms.phrase ? ', and ' + ms.phrase + ' s a phrase made natural' : '') + ', measured when it was asked its questions.' :
+            'Not asked here yet: its seconds a sentence are measured on this computer when it is installed.') + '</span>' +
           (z.credit ? '<br><span class="why" data-wm-credit="' + k + '">' + esc(z.credit) + (z.licence_url ? ' (<a href="' + esc(z.licence_url) +
             '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +
           (rec.path && rec.size === k ? '<br><span class="state" data-wm-inuse="' + k + '">✓ In use</span></div>' :
