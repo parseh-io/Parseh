@@ -569,8 +569,12 @@ translated wrongly too often.
 - **The span**: each unit claims the translation's words its links show for its chosen equivalent (else the first
   place the translation names it, else an alternative its links show); a name claims the capitalised word that
   sounds like it. The span runs from the chunk's first claimed word to its last, with the article or possessive just
-  before it and the chunk's grammar word's own word (در → "in") pulled in. It is KEPT ONLY WHERE every content word in
-  it is claimed by this chunk, no word in it by another chunk, and half the chunk's content units at least are in it.
+  before it and the chunk's grammar word's own word (در → "in") pulled in. A chunk with a verb takes the pronoun or auxiliary just before (never across a mark),
+  and a span that starts at its verb says the verb's subject ("they learn"). It is KEPT ONLY WHERE every content
+  word in it is claimed by this chunk, no word in it by another chunk, EVERY content unit of the chunk is in it, and
+  it has at least half as many words as the composed phrase.
+- **Names** are matched to the translation's capitalised word by their sound, or by their letters where there is no
+  sound (فلیتویک ~ Flitwick), and written as the translation spells them, in a composed phrase too.
   A bare machine translation is never written.
 
 - **Verbs** (`lib/glossphrase.py`): the endings' names and keys read into one feature bundle (person, tense, aspect,

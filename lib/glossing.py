@@ -175,6 +175,9 @@ STOP = {"en": set("""a an the of to in on at by for from with without into onto 
     vi ne lui lei io tu noi voi loro mio mia suo sua""".split())}
 
 
+# The words that lead a verb: taken into the span of a chunk with a verb, from just before it.
+VERB_LEADS = {"en": set("""i you he she it we they was were is am are had has have will would could can did do does
+    not to been being""".split()), "it": set("io tu lui lei noi voi loro non ha ho hanno è sono era".split())}
 # The words that lead a noun phrase: taken into a chunk's span from just before it.
 LEADS = {"en": set("a an the my your his her its our their this that these those some".split()),
          "it": set("il lo la i gli le un uno una mio mia suo sua questo questa quel quella".split())}
@@ -669,6 +672,8 @@ def _english_order(code, gloss, order, words, parts):
         else:
             break
     rest = [i for i in said if i not in run]
+    if any(_verbish(words[i]) for i in rest):
+        return order                    # two verbs in the chunk (انداخت و گفت: threw and said): as they stand
     head = 0
     while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
                                 _is_subject(words[rest[head]])):
@@ -676,6 +681,17 @@ def _english_order(code, gloss, order, words, parts):
     if head >= len(rest):
         return order
     return rest[:head] + run + rest[head:]
+
+
+def _verbish(w):
+    import glossphrase
+    if w.get("absorbed") is not None or w.get("marker") is not None:
+        return False
+    f = w.get("feats")
+    if f is None:
+        f = glossphrase.features(w["endings"])
+    return bool(w.get("aux") or (w["equivalent"] or "").startswith("to ") or w["upos"] in ("VERB", "AUX") or
+                f.get("tense") or f.get("person") and w["unit"]["kind"] != "grammar")
 
 
 def _is_subject(w):
@@ -792,6 +808,13 @@ def _model_links(code, gloss, sentence, us, translation, tspans):
     return out
 
 
+_LATIN = str.maketrans({"ا": "a", "آ": "a", "ب": "b", "پ": "p", "ت": "t", "ث": "s", "ج": "j", "چ": "č", "ح": "h",
+                        "خ": "x", "د": "d", "ذ": "z", "ر": "r", "ز": "z", "ژ": "ž", "س": "s", "ش": "š", "ص": "s",
+                        "ض": "z", "ط": "t", "ظ": "z", "ع": "", "غ": "g", "ف": "f", "ق": "g", "ک": "k", "ك": "k",
+                        "گ": "g", "ل": "l", "م": "m", "ن": "n", "و": "v", "ه": "h", "ی": "i", "ي": "i", "ئ": "i",
+                        "ء": "", "ة": "e", "\u200c": ""})
+
+
 def _name_like(said, word):
     """Is the translation's word the name said `said` (hari ~ Harry, tom ~ Tom)?  Letters folded, vowels and doubled
     letters left out, the skeletons near."""
@@ -804,15 +827,20 @@ def _name_like(said, word):
         x = x.replace("sh", "š").replace("ch", "č").replace("kh", "x").replace("w", "v").replace("y", "i")
         x = re.sub(r"(.)\1+", r"\1", x)
         return x[:1] + re.sub(r"[aeiouāēīōū]", "", x[1:])
+    if said and not re.search(r"[a-zA-Z\u00c0-\u024f]", said):
+        said = said.translate(_LATIN)   # a name with no sound: its letters, roughly (فلیتویک ~ flitvik)
     a, b = skel(said), skel(word)
-    return bool(a and b) and (a == b or difflib.SequenceMatcher(None, a, b).ratio() >= 0.6)
+    if not (a and b):
+        return False
+    near = lambda x, y: x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.6
+    return near(a, b) or near(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
 
 
 def _claims(gloss, w, tw, tcase):
     """The translation's words a chosen word stands for: its chosen equivalent where the links or the translation
     show it, else an alternative the links show; a name, the capitalised word that sounds like it."""
     linked = w["unit"].get("_links") or set()
-    if w["evidence"]["chose"] == "name" or (not w["equivalent"] and w.get("said")):
+    if w["evidence"]["chose"] == "name" or (not w["equivalent"] and w["unit"]["kind"] != "grammar"):
         said = w.get("said") or ""
         surface = " ".join(w["unit"].get("words") or ())
         return {k for k, t in enumerate(tcase) if t[:1].isupper() and (
@@ -835,7 +863,7 @@ def _claims(gloss, w, tw, tcase):
     return set()
 
 
-def _span_en(gloss, words, mine, spans, j, translation, tspans, tw):
+def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed=""):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
     lexicon holds for the chunk's units -> the text, or None (`composed` stands)."""
     stop = _stop(gloss)
@@ -852,7 +880,10 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw):
         return None
     lo, hi = ks[0], ks[-1]
     # the articles and possessives just before the span go with it, where no other chunk claims them
-    while lo > 0 and tw[lo - 1] in LEADS.get(gloss, ()) and lo - 1 not in claimed and hi - lo < 12:
+    def joined(k):                      # nothing but a space between the translation's words k and k + 1
+        return not translation[tspans[k][1]:tspans[k + 1][0]].strip()
+    while lo > 0 and tw[lo - 1] in LEADS.get(gloss, ()) and lo - 1 not in claimed and joined(lo - 1) and \
+            hi - lo < 12:
         lo -= 1
     # a grammar word of the chunk (در "in") pulls its own word in, where it stands just before the span
     for i in mine:
@@ -863,11 +894,17 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw):
             continue
         first = clean(said).casefold().split()[:1]
         for k in range(lo - 1, max(-1, lo - 4), -1):
-            if first and tw[k] == first[0]:
+            if first and tw[k] == first[0] and all(joined(x) for x in range(k, lo)):
                 lo = k
                 break
-    content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and (words[i]["equivalent"] or
-                                                                                    words[i]["evidence"]["chose"] == "name")]
+    # a verb's pronoun and auxiliary just before the span go with it ("they learn", "I was talking")
+    verbs = [i for i in mine if _verbish(words[i])]
+    if verbs:
+        while lo > 0 and tw[lo - 1] in VERB_LEADS.get(gloss, ()) and lo - 1 not in claimed and joined(lo - 1) \
+                and hi - lo < 12:
+            lo -= 1
+    content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
+                     and words[i].get("marker") is None]
     covered = {i for k in range(lo, hi + 1) for i in claimed.get(k, ()) if i in mine_set}
     for k in range(lo, hi + 1):
         who = claimed.get(k)
@@ -875,9 +912,16 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw):
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
             return None                 # a content word nothing of this chunk explains
-    if content_units and len(covered) * 2 < len(content_units):
-        return None
+    if set(content_units) - covered:
+        return None                     # a word of the chunk the span does not say
     text = translation[tspans[lo][0]:tspans[hi][1]]
+    if composed and len(text.split()) * 2 < len(composed.split()):
+        return None                     # the span says much less than the chunk's words
+    # a span that starts at its verb says the verb's subject where the chunk's phrase does ("they learn")
+    first = composed.split()[0] if composed else ""
+    if verbs and first in ("I", "you", "he/she", "we", "they") and tw[lo] not in VERB_LEADS.get(gloss, ()) and \
+            any(lo in claimed and v in claimed[lo] for v in verbs):
+        text = first + " " + text
     if j > 0 and text[:1].isupper() and text.split()[0].casefold() in stop and text.split()[0] != "I":
         text = text[:1].lower() + text[1:]
     return text
@@ -937,6 +981,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
         parts, vocs = [], []
         order = _ordered(mine, words, groups)
         said = {i: _phrase(gloss, words[i]) for i in order}
+        if translation:                 # a name as the translation spells it (Flitwick, not فلیتویک nor Filitvik)
+            tcase = [translation[a:b] for a, b in tspans]
+            for i in order:
+                w = words[i]
+                if w["evidence"]["chose"] == "name" or (not w["equivalent"] and w["unit"]["kind"] != "grammar"
+                                                        and w.get("marker") is None):
+                    ks = sorted(_claims(gloss, w, tw, tcase))
+                    if ks and len(ks) <= 3:
+                        said[i] = " ".join(tcase[k] for k in ks)
         for i in _english_order(code, gloss, order, words, said):
             if said.get(i):
                 parts.append(said[i])
@@ -950,7 +1003,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
         en = " ".join(parts)
         en_from = "composed"
         if translation:
-            got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw)
+            got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en)
             if got:
                 en, en_from = got, "span"
         # the chunk's own punctuation at its end, as an LLM's `en` keeps it

@@ -282,6 +282,22 @@ class Phrase(unittest.TestCase):
             f = P.combine(P.features([]), P.features([{"key": "form", "name": aux}]), "it")
             self.assertEqual(P.verb("en", "finish", f, False, form), said, aux)
 
+    def test_a_name_found_in_the_translation_by_its_letters(self):
+        # a name the sound line cannot say is matched to the translation's capitalised word by its letters
+        self.assertTrue(G._name_like("فلیتویک", "Flitwick"))
+        self.assertTrue(G._name_like("hari", "Harry"))
+        self.assertFalse(G._name_like("فلیتویک", "Hooch"))
+
+    def test_two_verbs_in_a_chunk_keep_their_order(self):
+        # انداخت و گفت (threw and said): coordinated verbs are not reordered as one verb after its subject
+        def w(eq, marker=None, deprel="", feats=None, kind="word"):
+            return {"equivalent": eq, "marker": marker, "deprel": deprel, "feats": feats, "upos": "VERB" if feats
+                    else "", "unit": {"kind": kind}, "evidence": {"chose": "sense"}, "endings": []}
+        words = [w("to throw", deprel="root", feats={"tense": "past"}), w("and", marker="and", kind="grammar"),
+                 w("to say", deprel="conj", feats={"tense": "past"})]
+        self.assertEqual(G._english_order("fa", "en", [0, 1, 2], words, {0: "threw", 1: "and", 2: "said"}),
+                         [0, 1, 2])
+
     def test_a_name_with_no_sound_is_written_as_it_is(self):
         w = self.w("", [], "PROPN", unit={"kind": "word", "words": ["Tom"]})
         w["evidence"] = {"chose": "name"}
