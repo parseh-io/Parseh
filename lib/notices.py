@@ -346,6 +346,47 @@ def sound_list_works(who):
     return out
 
 
+def own_dict_credits():
+    """{"own:<code>.<key>": (whose, licence)} for each dictionary in its own language a language declares
+    (lib/owndict.py, a0.8.7)."""
+    import owndict
+    out = {}
+    for code in owndict.languages_with():
+        for x in owndict.sources(code):
+            cr = x.get("credit") or {}
+            out["own:%s.%s" % (code, x["key"])] = (
+                "%s, by %s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", ""))),
+                licence_link(cr.get("licence", "")))
+    return out
+
+
+def own_dict_works(who):
+    """The licences page's entry of each dictionary in its own language: what it is, whose, where it is fetched
+    from and how it is checked."""
+    import owndict
+    import languages
+    out = []
+    for code in owndict.languages_with():
+        name = esc(languages.get_or_default(code).name)
+        for x in owndict.sources(code):
+            key = "own:%s.%s" % (code, x["key"])
+            if x.get("format") == "wikimedia-dump":
+                where = ("the Wikimedia dump of %s, <code>%s</code>, checked against its sha256 <code>%s</code> "
+                         "(where that dump is no longer served, the newest one, checked against the SHA-1 Wikimedia "
+                         "publishes), and read by Parseh&rsquo;s own parser"
+                         % (esc(x.get("revision", "")), esc(owndict._dump_url(x, x.get("revision", ""))),
+                            esc(x.get("sha256", ""))))
+            else:
+                where = "<code>%s</code>, rebuilt by kaikki.org every week" % esc(x.get("url", ""))
+            what = ("%s words explained in %s, in <code>dict/</code>, fetched when you ask for it on "
+                    "<a href=\"/settings/reading-help/\">Reading help</a>: the senses, idioms, compound verbs and "
+                    "proverbs Parseh chooses a word&rsquo;s meaning from, with their examples and synonyms. "
+                    "Its translations into other languages are not read. Fetched from %s."
+                    % (name, name, where))
+            out.append(work("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a dictionary"), what, *who[key]))
+    return out
+
+
 def credits():
     """Whose work each download of the reading help is, and under which
     licence: {what: (whose, the licence as HTML)} -- "dict", "corpus",
@@ -365,6 +406,7 @@ def credits():
            "freq": (esc(getfreq.SOURCE), licence_link(getfreq.LICENCE))}
     out.update(translator_credits())
     out.update(sound_list_credits())
+    out.update(own_dict_credits())
     for key, pack in decomposition.PACKS.items():
         out["components:" + key] = (esc(pack["attribution"]), licence_link(pack["licence"]))
     out.update(speech_credits())
@@ -444,7 +486,7 @@ def fetched():
            *_translator_works(who),
            work("English synonyms", "One file in <code>mt/</code>: how a machine translation "
                 "is matched word by word to the chunk it translates.", *who["synonyms"]),
-           *sound_list_works(who)]
+           *sound_list_works(who), *own_dict_works(who)]
     for key, pack in decomposition.PACKS.items():
         out.append(work(
             "Character components: " + pack["name"],

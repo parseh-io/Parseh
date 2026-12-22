@@ -37,6 +37,17 @@
     "duration_units": ["ثانیه", "دقیقه", "ساعت"],
     "chapter_words": ["فصل"],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
+    "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Persian Wiktionary",
+       "what": "Persian words explained in Persian",
+       "format": "wikimedia-dump", "dump": "fawiktionary", "revision": "20261201",
+       "sha256": "0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c",
+       "size": 18849844, "kept": 32821248, "recipe": "fa.ownwiki.json",
+       "example": ["دست", "قاعده، روش."],
+       "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser",
+                  "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["شیر", "šir", "noun", ["milk", "lion", "tap, faucet"]],
       "corpus": ["من <m>شیر</m> دوست دارم.", "I like <m>milk</m>."],
@@ -147,6 +158,16 @@
     "duration_units": ["secondo", "secondi", "minuto", "minuti", "ora", "ore"],
     "chapter_words": ["capitolo"],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
+    "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Italian Wiktionary",
+       "what": "Italian words explained in Italian",
+       "format": "kaikki-native", "url": "https://kaikki.org/itwiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 44213253, "kept": 99368960,
+       "example": ["mano", "aiuto, supporto"],
+       "credit": {"by": "Wiktionary contributors (it.wiktionary.org), extracted by kaikki.org (wiktextract)",
+                  "home": "https://kaikki.org/itwiktionary/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["casa", "", "noun", ["house", "home"]],
       "corpus": ["La <m>casa</m> è grande.", "The <m>house</m> is big."],
@@ -455,6 +476,16 @@
       "bölüm"
     ],
     "analysis": {"morphology": "starlang", "syntax": "udpipe"},
+    "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Turkish Wiktionary",
+       "what": "Turkish words explained in Turkish",
+       "format": "kaikki-native", "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 48659581, "kept": 66240512,
+       "example": ["göz", "suyun topraktan kaynadığı yer."],
+       "credit": {"by": "Wiktionary contributors (tr.wiktionary.org), extracted by kaikki.org (wiktextract)",
+                  "home": "https://kaikki.org/trwiktionary/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["ev", "", "noun", ["house, home", "household, family"]],
       "corpus": ["<m>Ev</m> çok büyük.", "The <m>house</m> is very big."],
