@@ -376,6 +376,43 @@ FA_TASE = """==فارسی==
 """
 
 
+TR_BOY = [
+    {"word": "boy", "lang_code": "tr", "pos": "noun", "senses": [
+        {"glosses": ["eski bir ölçü"], "tags": ["obsolete"]},
+        {"glosses": ["ortak bir atadan türeyen topluluk"], "topics": ["anthropology"]},
+        {"glosses": ["bir şeyin tabanı ile en yüksek noktası arasındaki uzaklık"]},
+        {"glosses": ["az kullanılan bir anlam"], "tags": ["rare"]},
+        {"glosses": ["bir ağızda"], "tags": ["dialectal"]},
+        {"glosses": ["mecazen bir anlam"], "tags": ["figuratively"]}]}]
+
+
+class UsualFirst(Own):
+    """The senses in the page's order by default; asked usual_first, the plain senses first and those only a
+    field, a dialect, rarity or age speak for after them -- none dropped, each keeping its page number n."""
+
+    def test_order_by_the_labels_none_dropped(self):
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(TR_BOY)), say=lambda *a: None)
+        page = owndict.entries("tr", "boy")[0]["senses"]
+        self.assertEqual([s["n"] for s in page], [0, 1, 2, 3, 4, 5])
+        usual = owndict.entries("tr", "boy", usual_first=True)[0]["senses"]
+        self.assertEqual([s["n"] for s in usual], [2, 5, 1, 4, 3, 0])
+        eid = owndict.entries("tr", "boy")[0]["id"]
+        self.assertEqual([s["n"] for s in owndict.entry("tr", eid, usual_first=True)["senses"]], [2, 5, 1, 4, 3, 0])
+        self.assertEqual([s["n"] for s in owndict.usual_first(owndict.entry("tr", eid))["senses"]],
+                         [2, 5, 1, 4, 3, 0])
+
+    def test_the_rank_of_labels_in_each_language(self):
+        r = owndict.sense_rank
+        self.assertEqual([r([]), r(["figuratively"]), r(["transitive", "colloquial"])], [0, 0, 0])
+        self.assertEqual([r(["medicine"]), r(["پزشکی"]), r(["köyler"]), r(["anatomia"])], [1, 1, 1, 1])
+        self.assertEqual([r(["dialectal"]), r(["Cantonese"]), r(["عراقية"]), r(["valencià"])], [2, 2, 2, 2])
+        self.assertEqual([r(["rare"]), r(["کمیاب"])], [3, 3])
+        self.assertEqual([r(["archaic"]), r(["outdated"]), r(["قدیم"]), r(["قديم"]), r(["antic"]),
+                          r(["literary"]), r(["medicine", "obsolete"])], [4, 4, 4, 4, 4, 4, 4])
+        # a field beside an ordinary register is still the field's
+        self.assertEqual(r(["colloquial", "medicine"]), 1)
+
+
 class Persian(Own):
     def setUp(self):
         super().setUp()
@@ -458,6 +495,27 @@ class KeNet(Own):
         self.assertIn('license=&quot;GPL-3&quot;', whose)
         works = [w for w in notices.own_dict_works(notices.own_dict_credits()) if "KeNet" in str(w)]
         self.assertTrue(works and 'own header says license=&quot;GPL-3&quot;' in str(works[0]), works)
+
+
+class PersianRomanization(unittest.TestCase):
+    """The bilingual dictionary (lib/getdict.py): a Persian page's head gives its romanization twice, the classical
+    register first and Iran's second (مثل: misl-i / mesl-e); the build keeps Iran's, the register Parseh reads."""
+
+    def test_iran_s_romanization_over_the_classical(self):
+        import getdict
+        prep = {"word": "مثل", "lang_code": "fa", "pos": "prep",
+                "forms": [{"form": "misl-i", "tags": ["romanization"]}, {"form": "mesl-e", "tags": ["romanization"]},
+                          {"form": "мисли", "tags": ["Cyrillic", "Tajik"]}],
+                "head_templates": [{"name": "head", "args": {"1": "fa", "tr": "misl-i /mesl-e"}}]}
+        self.assertEqual(getdict._translit(prep), "mesl-e")
+        self.assertEqual(getdict._translit({"lang_code": "fa", "head_templates": [
+            {"name": "head", "args": {"1": "fa", "tr": "misl-i /mesl-e"}}]}), "mesl-e")
+        one = {"lang_code": "fa", "forms": [{"form": "masal", "tags": ["romanization"]}]}
+        self.assertEqual(getdict._translit(one), "masal")
+        # another language's first romanization stays its own
+        self.assertEqual(getdict._translit({"lang_code": "hi", "forms": [{"form": "gayā", "tags": ["romanization"]},
+                                                                      {"form": "gaya", "tags": ["romanization"]}]}),
+                         "gayā")
 
 
 class English(Own):

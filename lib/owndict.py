@@ -736,11 +736,96 @@ def available(code):
     return bool(_open(code))
 
 
-def entries(code, word, *, via_forms=True):
+# ---- THE ORDER OF AN ENTRY'S SENSES (a0.8.7, turn 3).  Every source keeps its page's order (n); nothing in any of
+# them ranks senses by use.  What some of them do say is a sense's LABEL: a field (medicine), a dialect (Cantonese),
+# rarity, age.  usual_first reads those, and only those: the plain senses first, then the ones only a field speaks for,
+# then a dialect's, the rare, the old -- each group in the page's order, none dropped.  A sense's rank is that of its
+# furthest label; a label no list names is a FIELD (the long tail of every edition is topics in its own language:
+# köyler, 職業, Plantas), unless it is one of the grammar and register words below.
+PLAIN, FIELD, DIALECT, RARE, OLD = 0, 1, 2, 3, 4
+_RANK_OLD = {
+    "archaic", "obsolete", "outdated", "dated", "historical", "historic", "literary", "classical", "classical-chinese",
+    "poetic", "archaism", "ancient", "uso letterario", "letterario", "antico", "arcaico", "obsoleto", "veraltet",
+    "veraltend", "gehoben", "anticuado", "desusado", "antic", "arcaic", "arcaisme", "obsolet", "desusat", "històric",
+    "literari", "eskimiş", "eski", "قدیم", "قدیمی", "کهن", "منسوخ", "ادبی", "شعر", "قديم", "مهجور", "古語", "文語",
+    "古風", "文言", "在標準漢語中已棄用", "僅見於歷史詞典", "古", "書面語"}
+_RANK_RARE = {"rare", "rarely", "uncommon", "nonce-word", "très rare", "extrêmement rare", "raro", "selten",
+              "poco usado", "rar", "nadir", "کمیاب", "نادر", "稀", "罕用"}
+_RANK_DIALECT = {
+    "dialectal", "dialect", "regional", "régionalisme", "dialetto", "dialettale", "toscano", "regionalismo",
+    # Spanish, German, French, Italian, Turkish: a country's or a region's word
+    "argentina", "chile", "mexico", "venezuela", "colombia", "uruguay", "honduras", "peru", "bolivia", "cuba",
+    "el-salvador", "nicaragua", "ecuador", "america", "guatemala", "costa-rica", "paraguay", "puerto-rico",
+    "dominican-republic", "panama", "andalusia", "aragon", "chiloé", "lunfardo", "spain", "rural",
+    "austrian german", "swiss standard german", "north german", "south-german", "bavarian", "germany",
+    "québec", "canada", "suisse", "belgique", "france", "louisiane", "afrique",
+    # Catalan's dialects
+    "valencià", "mallorquí", "alguerès", "central", "septentrional", "menorquí", "nord-occidental", "balear",
+    "tortosí", "eivissenc", "occidental", "tarragoní", "pallarès", "andorra", "andorrà", "penedesenc", "gironí",
+    "valencià septentrional", "rossellonès", "ribagorçà",
+    # Chinese: a topolect's or a place's
+    "cantonese", "min-nan", "hakka", "taiwanese", "hokkien", "teochew", "min-dong", "wu", "puxian-min", "xiang",
+    "min-bei", "jin", "gan", "shanghai", "singapore", "taiwan", "mainland-china", "southwestern-mandarin", "huizhou",
+    "香港", "澳門", "馬來西亞", "區域用語",
+    # Arabic's, Persian's
+    "عراقية", "مصرية", "شامية", "خليجية", "مغربية", "تونسية", "جزائرية", "سودانية", "يمنية", "عامية",
+    "گویش", "محلی"}
+_RANK_PLAIN = {
+    "figuratively", "figurative", "figurat", "figuradament", "metaphoric", "metonymically", "broadly", "especially",
+    "especialment", "per extensió", "per antonomasia", "延伸", "literally", "analogy", "ellipsis", "idiomatic",
+    "colloquial", "familiar", "familiare", "informal", "casual", "formal", "slang", "argot", "vulgar", "derogatory",
+    "pejorative", "despectiu", "offensive", "impolite", "humorous", "jocular", "scherzoso", "par plaisanterie",
+    "ironic", "ironico", "euphemistic", "emotional verstärkend", "popolare", "col·loquial", "umgangssprachlich,",
+    "honorific", "尊敬語", "謙譲語", "neologism", "neologisme", "anglicism", "anglicisme", "forestierismo",
+    "castellanisme", "castellanisme no normatiu", "abbreviation", "short-form", "onomatopoeic", "ideophonic",
+    "transitive", "intransitive", "reflexive", "pronominal", "impersonal", "auxiliary", "auxiliary verb",
+    "transitiu", "intransitiu", "partitiu", "noun", "adjective", "adj+nom", "attributive", "countable",
+    "uncountable", "plural", "singular", "plural-only", "plural-normally", "no-plural", "masculine", "feminine",
+    "invariable", "només singular", "masculí singular", "genitive", "dative", "accusative", "nominative", "present",
+    "indicative", "usually", "general", "auch", "sonst", "meist singular", "plural selten", "hilfsverb haben",
+    "valor ordinal", "ordinal", "cardinal", "i", "_", "mandarin", "flowery", "internet", "grammar",
+    "کنایه", "مجاز", "گفتگو", "عامیانه", "گفتاری", "محاوره", "جمع", "دستور زبان",
+    "متعد", "لازم", "حديث", "مجاز", "كناية", "مذكر", "مؤنث", "لا مفرد"}
+
+
+def _label_rank(label):
+    k = (label or "").strip().lower()
+    if not k:
+        return PLAIN
+    for rank, words in ((OLD, _RANK_OLD), (RARE, _RANK_RARE), (DIALECT, _RANK_DIALECT), (PLAIN, _RANK_PLAIN)):
+        if k in words:
+            return rank
+    # Chinese: a topolect named as such (廈門話, 閩語, 粵語方言) or "mainly used in ..." (主要用於臺灣)
+    if k.endswith(("話", "語", "方言")) and k not in ("ことわざ",) or k.startswith("主要用於"):
+        return DIALECT
+    return FIELD
+
+
+def sense_rank(labels):
+    """A sense's place in usual_first by its labels: PLAIN 0, FIELD 1, DIALECT 2, RARE 3, OLD 4 (its furthest)."""
+    return max((_label_rank(x) for x in labels or ()), default=PLAIN)
+
+
+def usual_first(entry):
+    """`entry` (an Entry) with its senses re-ordered: plain ones first, then those only a field, a dialect, rarity
+    or age speak for, each group in the page's order; every sense kept, its `n` its place on the page."""
+    if not entry:
+        return entry
+    senses = sorted(entry.get("senses") or [], key=lambda s: (sense_rank(s.get("labels")), s.get("n", 0)))
+    return dict(entry, senses=senses)
+
+
+_usual_first = usual_first
+
+
+def entries(code, word, *, via_forms=True, usual_first=False):
     """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
     of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
     ("" : the word itself; "redirect"; "form", with `of` naming the lemma and `tags` the form's).  Every installed
-    source, in the order declared; [] where none is here."""
+    source, in the order declared; [] where none is here.  usual_first: each entry's senses as usual_first gives
+    them (plain senses first; archaic, rare, dialect and field-only ones after, none dropped)."""
+    if usual_first:
+        return [_usual_first(e) for e in entries(code, word, via_forms=via_forms)]
     out = []
     f = fold(word, code)
     if not f:
@@ -767,8 +852,10 @@ def entries(code, word, *, via_forms=True):
     return out
 
 
-def entry(code, eid):
-    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None."""
+def entry(code, eid, *, usual_first=False):
+    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None; usual_first as in entries."""
+    if usual_first:
+        return _usual_first(entry(code, eid))
     src, _, row = (eid or "").rpartition(":")
     c_, _, key = src.partition(".")
     if not row.isdigit() or c_ not in (code, code.split("-")[0]):

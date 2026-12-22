@@ -386,6 +386,18 @@ page that only points at its kana page is left out. A kanji's own page lists eve
 first sense names, （て）. Chinese: Mandarin's Pinyin as `pron`; a simplified spelling that only sends to the
 traditional page is a redirect (学习 → 學習).
 
+**The order of an entry's senses** is its page's, in every source, and `n` keeps it. Nothing in any source ranks
+senses by use: Persian's are Moin's order, a homograph to an etymology section in the page's order (سِرّ before سَر);
+Arabic's and Catalan's are the page's; Hindi's the Shabdsagar's; the kaikki editions' the edition's (Turkish's mostly
+the TDK's); KeNet's one synset an entry, in the order of the synsets' ids. What the sources do give is a sense's
+labels -- a field, a dialect, rarity, age -- on 3 % of Persian's senses, 8 % of Arabic's, a quarter of Catalan's and
+of Turkish's, a third to a half of the other kaikki editions', none of Hindi's or KeNet's. `entries(code, word,
+usual_first=True)` (and `entry(..., usual_first=True)`, `usual_first(entry)`) reads them: the plain senses first,
+then those only a field speaks for, then a dialect's, the rare, the old (archaic, obsolete, dated, literary, قدیم),
+each group in the page's order, none dropped; `sense_rank(labels)` says where a sense goes (0 to 4, by its furthest
+label). A label no list names counts as a field: the long tail of every edition is topics in its own language
+(köyler, 職業, Plantas). Entries of one headword are not re-ordered.
+
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208
 understood, 83,759 entries, 103,716 senses, 312 idioms and 13 proverbs with their own definitions, 2,724 compound
