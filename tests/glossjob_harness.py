@@ -183,6 +183,12 @@ if __name__ == "__main__":
         f = None
         if any(x == "--fake" or x.startswith("--fake=") for x in a):
             f = float(opt("--fake", "0") or 0) if any(x.startswith("--fake=") for x in a) else 0.0
+        if "--app" in a:
+            # a device in the app mode (lib/appmode.py), its launch key "glossjob-test-key-0123456789abcdefghij" (the drive's cookie)
+            os.environ.update(PARSEH_APP="android", PARSEH_APP_KEY="glossjob-test-key-0123456789abcdefghij")
+            sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
+            import appmode
+            appmode.reload()
         serve(a[1], int(a[2]), fake=f, data=opt("--data"), dict_only="--dict-only" in a, lexicon=opt("--lexicon"))
     else:
         sys.exit(__doc__)

@@ -3681,6 +3681,14 @@ ADD_PAGE_JS = r'''
       }, function () { say.textContent = 'What is installed could not be asked.'; ownAsked = ''; });
   }
   ['lang', 'gloss', 'variety'].forEach(function (id) { if ($(id)) $(id).addEventListener('change', ownStep); });
+  // a device in app mode glosses nothing itself: the answer is not offered there at all
+  fetch('/__glossjob/installed', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+    if (!(j && j.installed && j.installed.device)) return;
+    var card = document.querySelector('#q2 .path[data-by="own"]');
+    if (card) card.remove();
+    $('q2').classList.add('two');
+    if (BY === 'own') choose(SRC, 'empty', false, false);
+  }, function () {});
   $('add').onclick = function () { addVideo({}); };
   function addVideo(extra) {
     var w = who();

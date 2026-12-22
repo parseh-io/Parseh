@@ -3,7 +3,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
-//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|vocab runs one part.
+//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|vocab|app runs one part.
 //
 // "PARSEH ITSELF" AND THE VOCABULARY TOOLS ON THE PAGES (a0.8.7, workstream I; docs/glossing.md "I. The pages").
 // Booted alone, the real serve.main over a temporary tree (tests/glossjob_harness.py --fake: a stand-in seam that
@@ -637,7 +637,80 @@ async function vocabPart() {
   await p.context().close();
 }
 
+/* ---------------- g) a device in the app mode: none of it runs there, and no control says otherwise ---------------- */
+async function appPart() {
+  if (URL0) { console.log('  skipped: the app mode is driven on the stand-in only'); return; }
+  const port = freePort(), APP = `http://127.0.0.1:${port}`;
+  let withDict = false;
+  try { withDict = [...Deno.readDirSync((Deno.env.get('GLOSSJOB_DATA') || root) + '/dict')].some(f => f.name.endsWith('.db')); } catch (_e) { /* none */ }
+  const app = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--fake=0.4', '--app',
+                                           ...(withDict ? ['--data', Deno.env.get('GLOSSJOB_DATA') || root, '--dict-only'] : [])],
+                                    cwd: root, stdout: 'null', stderr: 'null'}).spawn();
+  try {
+    for (let i = 0; i < 150; i++) {
+      try { const r = await fetch(APP + '/__version', {headers: {Cookie: 'parseh_app_key=glossjob-test-key-0123456789abcdefghij'}}); await r.body?.cancel(); if (r.ok) break; } catch (_e) { /* not yet */ }
+      await sleep(200);
+    }
+    const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, deviceScaleFactor: 2});
+    await ctx.addCookies([{name: 'parseh_app_key', value: 'glossjob-test-key-0123456789abcdefghij', url: APP}]);
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => {
+      if (route.request().url() === 'https://www.youtube.com/iframe_api') return route.fulfill({contentType: 'text/javascript', body: FAKE_YT});
+      return route.abort();
+    });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push('app pageerror: ' + e.message));
+    const doors = [];
+    page.on('response', r => { if (/__glossjob\/|__choose$|\/api\/glossjob\/|\/api\/choose$/.test(r.url())) doors.push([r.url().split('/').slice(-2).join('/'), r.status()]); });
+    // the reader: the sheet offers the LLM alone, as before; no choice in any panel
+    await page.goto(APP + BOOK + '/reader/');
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-app'), null, {timeout: 20000});
+    assert(true, 'the reader opens on a device in the app mode (data-app)');
+    await page.waitForFunction(() => typeof RGOWN === 'object', null, {timeout: 20000});
+    await sleep(1500);
+    const way = await page.evaluate(() => ({row: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
+                                             on: RGOWN.on, job: document.querySelector('#rgnjob') ? document.querySelector('#rgnjob').textContent : ''}));
+    assert(way.row && !way.on && !way.job, 'the reader: no "who glosses" choice, no job count: ' + JSON.stringify(way));
+    if (await page.evaluate(() => typeof DICT === 'object' && DICT.ready && DICT.words)) {
+      await page.evaluate(() => { try { dictSwitch(DICT, dictBtn, 'dict', true); } catch (_e) { /* */ } });
+      const c = await page.evaluate(() => { for (const el of document.querySelectorAll('.p1 [data-c]')) { const s = SRC[+el.dataset.c] || []; if (s[1] && !s[4]) return +el.dataset.c; } return -1; });
+      if (c >= 0) {
+        const asked = page.waitForResponse(r => /__choose$/.test(r.url()), {timeout: 20000}).catch(() => null);
+        await page.locator(`.p1 [data-c="${c}"]`).tap();
+        const got = await asked;
+        await sleep(500);
+        assert(!(await page.$('.pchoice')), 'the reader\'s dictionary panel: the bare look-up only' +
+               (got ? ` (the door answered ${got.status()} with nothing)` : ' (the tap asked the chooser nothing)'));
+      }
+    }
+    await shot(page, 'app-390-reader');
+    await page.evaluate(() => window.ParsehVocabReader && ParsehVocabReader.panel && ParsehVocabReader.panel.open());
+    await sleep(1000);
+    assert(!(await page.$('.vocab-wrap .vr-pch')), 'the Vocabulary list: no "what Parseh chose here"');
+    // the player
+    await page.goto(APP + '/youtube/v/' + VIDEO + '/');
+    await page.waitForSelector('#segs .seg');
+    await sleep(1500);
+    const pway = await page.evaluate(() => ({row: !document.querySelector('#rgwayrow') || document.querySelector('#rgwayrow').hidden,
+                                              own: !document.querySelector('#rgownpart') || document.querySelector('#rgownpart').hidden}));
+    assert(pway.row && pway.own, 'the player: no "who glosses" choice, no Parseh part');
+    await page.evaluate(() => window.ParsehPlayer && ParsehPlayer.vocab.panel() && ParsehPlayer.vocab.panel().open());
+    await sleep(1000);
+    assert(!(await page.$('.vocab-wrap .vr-pch')), 'the player\'s Vocabulary list: no "what Parseh chose here"');
+    await shot(page, 'app-390-player');
+    const bad = doors.filter(d => d[1] >= 500);
+    assert(!bad.length, 'no door failed: ' + JSON.stringify(doors.slice(0, 8)));
+    await ctx.close();
+  } finally {
+    try { app.kill('SIGTERM'); } catch (_e) { /* gone */ }
+    await app.status;
+  }
+}
+
 try {
+  if (!ONLY || ONLY === 'app') {
+    console.log('g) a device in the app mode');
+    await appPart();
+  }
   if (!ONLY || ONLY === 'panel') {
     console.log('e) the vocabulary tools');
     await panelPart();

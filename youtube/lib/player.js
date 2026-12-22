@@ -8983,7 +8983,7 @@
       chunks: vocabChunks, goTo: vocabGo,
       card: { can: function () { return !mobileNow(); }, open: vocabSheet },
       // a0.8.7: what Parseh chose for a word where it first comes, in its caption (lib/glosspage.js)
-      choose: /^https?:$/.test(location.protocol) ? function (at) {
+      choose: /^https?:$/.test(location.protocol) && !document.documentElement.hasAttribute('data-app') ? function (at) {
         var sg = segs[at.i] || {}, ch = (sg.chunks || [])[at.j] || {};
         return window.ParsehChoice
           ? ParsehChoice.ask('/youtube/api/choose', { video: CFG.id, text: ch.fa || '', sentence: sg.text || '' })
