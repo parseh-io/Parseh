@@ -898,7 +898,10 @@ def _names(code, words, R, L, gram, known=None):
     for i, w in enumerate(words):
         hits = w.get("_hits") or []
         same = [h for h in hits if lookup._fold(h.get("headword") or "", L) == w["fold"]]
-        whole = bool(same) or (bool(hits) and (w.get("_via") or "") in ("", "as written"))
+        via = w.get("_via") or ""
+        # whole: as written, or with only its vowel marks taken off (گُفت is گفت, a form of گفتن)
+        whole = bool(same) or (bool(hits) and (via in ("", "as written") or via.startswith("without the marks")
+                                                or "zir on the last letter" in via))
         named = [h for h in hits if (h.get("pos") or "") in NAME_POS]
         # the grammar word plus an ending (هری: هر + ی), not another spelling of it (رو, spoken را)
         orphan = bool(hits) and not whole and all(

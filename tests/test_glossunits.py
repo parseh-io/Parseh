@@ -375,6 +375,13 @@ class Names(Base):
         self.assertEqual((us[0]["kind"], us[0]["sure"]), ("name", True))
 
 
+class NamesInAVowelledSentence(Base):
+    def test_a_vowelled_verb_beside_a_name_is_no_part_of_it(self):
+        us = glossunits.units("fa", "پروفسور دامبلدور آمَد")
+        self.assertEqual([(u["kind"], u["words"]) for u in us][1:], [("name", ["دامبلدور"]), ("word", ["آمَد"])])
+
+
+
 class Lemmas(Base):
     """Which hit is the word here: the look-up puts the entry the word IS first, right for the panel and wrong for a
     gloss where the spelling is a form of a commoner word."""
