@@ -179,8 +179,12 @@ A `Sense` is a `sense` row with its `examples`, `synonyms`, and `equivalents` (e
 
 ## What `dict` gives (B)
 
-The language's own dictionary, read through one module (proposed name `lib/owndict.py`; the tables and the file
-names are `dict`'s, `dict/<key>.own.db` proposed). What the lexicon and the units need to read:
+The language's own dictionary, read through `lib/owndict.py`. The tables are `dict`'s (section B); the files are
+`dict/<code>.own.<source>.db`, one per source, several sources per language allowed. A source's id is
+`<code>.<source>` (`fa.wiktionary`), an entry's `<code>.<source>:<row>`, valid only while that file is installed: a
+rebuilt file numbers anew, so whatever keeps an entry (the lexicon) keeps its headword and sense number beside the id
+and finds it again by them. A variety has no source of its own. **It does not peel**: pass it the lemma (the
+look-up's or the analyzer's), not the running word.
 
 ```python
 owndict.available(code)            # can it be read (code may be a variety's key)
@@ -197,7 +201,8 @@ Entry = {"id", "source", "headword", "pron",      # pron: the pronunciation as t
          "senses": [Sense]}
 Sense = {"n", "definition", "labels": [...],      # labels in the edition's words ("عامیانه") and, mapped, in the
                                                   # bilingual dictionary's tags ("colloquial", "figurative")
-         "gov": "...",                            # what it governs, where the edition says ("يتعدى بالباء")
+         "gov": "...",                            # what it governs, where the edition says ("يتعدى بالباء");
+                                                  # '' for fa, tr, it
          "examples": ["..."], "synonyms": ["..."]}
 ```
 
@@ -209,23 +214,28 @@ The translations lists of an edition are not read (B2). The yield per edition go
 
 ```python
 glossunits.units(code, sentence, analysis=None, variety=None)    # -> [Unit], every word of the sentence covered once
-glossendings.endings(code, gloss, unit, analysis=None)           # -> [Ending]
+glossunits.groups(code, sentence, analysis=None, variety=None)   # -> [Group]: ezafe groups and verb groups
+glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=None)   # -> [Ending]
 ```
 
 ```python
 Unit   = {"span": [s, e],                        # from its first piece to its last
           "pieces": [[s, e], ...],                # a split verb or an ending written apart has several
-          "kind": "word" | "idiom" | "compound-verb" | "split-verb" | "ezafe" | "clitic" | "suffix-chain"
+          "kind": "word" | "idiom" | "compound-verb" | "split-verb" | "clitic" | "suffix-chain"
                   | "phrase" | "proverb" | "grammar",
           "lemma": "...",                         # the headword it is looked up by
           "entry": {"dict": "own" | "bilingual" | "pack", "id", "headword"} | None,
-          "checked": "parse" | "dictionary"}      # parse: the analyzer agreed (relation compound:lvc, ...)
+          "checked": "parse" | "dictionary",      # parse: the analyzer agreed (relation compound:lvc, ...)
+          "sure": <bool>,                         # false: pieces found over lemmas with nothing linking them
+          "words", "sort", "source", "relation", "attested"}   # extras, section D
+Group  = {"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}
 Ending = {"span": [s, e], "piece": "...", "name": "...",     # name in the learner's language, by template
-          "feature": "Number=Plur" | ...}
+          "feature": "Number=Plur" | ..., "key": "plural" | ..., "label": "-hā"}
 ```
 
 `analysis` is `lib/analyzer.py`'s `Result` for the sentence, or `None` (no analyzer). `grammar` is a word of the
-closed lists (never glossed, function words). The cut (`lib/chunker.py`) asks `units` so it never cuts inside one
+closed lists (never glossed, function words). An ezafe group or a verb group is not a Unit (its words are each
+one, and a group may hold a compound verb): it is a Group. The cut (`lib/chunker.py`) asks `units` so it never cuts inside one
 (G).
 
 ## What `sound` gives (F)
@@ -233,12 +243,14 @@ closed lists (never glossed, function words). The cut (`lib/chunker.py`) asks `u
 `lib/glosssound*.py`: one function for a line's sounds, the same for the Words line, the panel and the option.
 
 ```python
-glosssound.line(code, sentence, units=None, analysis=None, variety=None)
-# -> {"tr": "...", "kana": "...", "pieces": [{"span", "sound", "how", "alts"}]}
+glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None)
+# -> {"tr", "kana", "pieces": [{"span", "sound", "tr", "how", "alts", "sure", "source"}],
+#     "chunks": [{"tr", "kana"?, "sure", ...}]}
 ```
 
-`tr` is what the chunk's `tr` would hold for the whole sentence, `kana` where the language has a reading ('' else);
-the seam cuts both by span. `how` is `wordsound.choose`'s.
+A chunk's `tr` is NEVER cut out of the sentence's string (a hyphen or a mark would be cut in two): the seam passes the
+chunks' spans as `chunks` and takes `chunks[j]["tr"]` (and `kana`). `tr` of the whole is for a caller with no chunks.
+`how` is `wordsound.choose`'s; `sure` is `sure | chosen | likely | guess | none`.
 
 ## The models (H)
 
