@@ -100,6 +100,7 @@ class Line(Dict):
         self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb-e xub rā")
         self.assertEqual(self.line("خانه" + KASRA + " من"), "xāne-ye man")                # -ye after a vowel
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_ADJ", False)       # a0.8.7: else the noun before its adjective
         self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb xub rā")
 
     def test_heh_with_the_ezafe_written_on_it(self):
@@ -136,6 +137,7 @@ class Line(Dict):
 
     def test_a_gap_word_stays_a_gap(self):
         # زرد is not in the dictionary: its ezafe, written or parsed, is never `…-e`
+        self.constant(wordgen, "RULE_TRANSLIT_EZAFE_ADJ", False)       # a0.8.7: ketāb-e xub by the dictionary
         text = "زرد" + KASRA + " کتاب خوب را"
         self.assertEqual(self.line(text), "… ketāb xub rā")
         text = "زرد کتاب خوب را"

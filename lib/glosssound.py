@@ -466,7 +466,40 @@ def _read_as(text, pack):
     return text.replace("\u0964", ".").replace("\u0965", ".")
 
 
-def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None):
+# a0.8.7 (the sound lane, turn 3; the coordinator, with lane `units`' count): ONCE THE TEXT GIVES ITS VOWELS, THE PARSE'S
+# EZAFE COSTS MORE THAN IT ADDS.  On the yardstick's 600 chunks (the analyzer level, the text as written) the 20 ezafes
+# the parse alone put on a chunk's last word were all wrong (be-šin-e, dustān-e, fahmidam-e), and 11 of 13 on a word
+# that writes its vowels but no kasra (zendegi-ye marg, salām-e).  So the parse's ezafe is not said:
+#   - ON A CHUNK'S LAST WORD, unless what it links, the next chunk's first word, is an adjective that qualifies it
+#     (amod; the sentence's parse, never the chunk's): a glosser cuts a chunk where a phrase ends;
+#   - ON A WORD THAT WRITES ITS VOWELS AND NO KASRA: the text says it has none (a word ending in ه excepted, whose
+#     kasra is not written on it: رُتبِه rotbe-ye).
+# A written ezafe (a kasra, ۀ, ه‌ی) and the dictionary's own are the line's and stay.
+RULE_PARSE_EZAFE_CHUNK_END = True
+RULE_PARSE_EZAFE_MARKED = True
+
+
+def _guard_parse_ezafe(text, ezafe, links, stops):
+    """The parse's ezafe `ezafe` (end offsets in `text`) without the ones the chunks and the written vowels rule out."""
+    out = set()
+    for e in ezafe:
+        a = e
+        while a > 0 and not text[a - 1].isspace():
+            a -= 1
+        word = text[a:e]
+        bare = re.sub("[\u064b-\u0652\u0670]", "", word)
+        if RULE_PARSE_EZAFE_MARKED and _FA_MARKS.search(word) and not word.endswith("\u0650") \
+                and not bare.endswith(("ه", "ة")):
+            continue
+        if RULE_PARSE_EZAFE_CHUNK_END and stops and any(
+                e <= s and not any(unicodedata.category(ch)[0] in "LN" for ch in text[e:s]) for s in stops) \
+                and (links or {}).get(e) != "ADJ:amod":
+            continue
+        out.add(e)
+    return out
+
+
+def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None, stops=()):
     """The Words line's reading of a whole sentence, word by word: [{"at", "end", "w", "sound", "s", "how", "said",
     "alts", "guess", "from", "gap", "lean"}] and what it was read with."""
     import wordgen                                              # noqa: E402
@@ -483,7 +516,10 @@ def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analys
             if key == "fa":
                 import wordezafe                                # noqa: E402
                 parse = parse if choice is not None else wordgen.parse_of(analysis)
-                ezafe = ezafe or set(wordezafe.ezafe_ends(analysis)) or None
+                if not ezafe:
+                    links = wordezafe.ezafe_links(analysis)
+                    ezafe = _guard_parse_ezafe(text, set(wordezafe.dictionary_guard(code, text, sorted(links))),
+                                               links, stops) or None
             elif key == "ar" and choice is None:
                 import wordsound                                # noqa: E402
                 choice = {a: dict(c, alts=c.get("alts") or []) for (a, _b), c in
@@ -497,7 +533,8 @@ def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analys
                 parse = wordgen.line_parse(code, text)
             if not ezafe:
                 import wordezafe                                # noqa: E402
-                ezafe = set(wordezafe.parsed_ezafe(code, text)) or None
+                links = wordezafe.parsed_links(code, text)
+                ezafe = _guard_parse_ezafe(text, set(links), links, stops) or None
             used["analyzer"] = bool(parse or ezafe)
         elif key == "ar" and choice is None:
             import wordarabic                                   # noqa: E402
@@ -780,9 +817,9 @@ WINDOW = 20
 _CLAUSE = re.compile(r"[،,؛;:–—\-]\s+|\s+[–—]\s*|[.!?؟]\s+")
 
 
-def _windows(code, text, other, english, use_analyzer, pack, analysis):
+def _windows(code, text, other, english, use_analyzer, pack, analysis, stops=()):
     if len(text.split()) <= WINDOW:
-        return _line_words(code, text, other, english, use_analyzer, pack, analysis=analysis)
+        return _line_words(code, text, other, english, use_analyzer, pack, analysis=analysis, stops=stops)
     cuts = [0]
     for m in _CLAUSE.finditer(text):
         cuts.append(m.end())
@@ -814,7 +851,8 @@ def _windows(code, text, other, english, use_analyzer, pack, analysis):
         part = seg.strip()
         if not part:
             continue
-        got, u = _line_words(code, part, other, english, use_analyzer, pack)
+        got, u = _line_words(code, part, other, english, use_analyzer, pack,
+                             stops=[x - a - lead for x in stops if a + lead < x <= b])
         used["analyzer"] = used["analyzer"] or u.get("analyzer")
         for w in got:
             w["at"] += a + lead
@@ -979,7 +1017,8 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
                           "tr": "", "unread": 0, "sure": SURE, "word_index": []} for c, s in zip(chunks, spans)]
         return res
     try:
-        words, used = _windows(code, sentence, other, english, use_an, pack, analysis)
+        words, used = _windows(code, sentence, other, english, use_an, pack, analysis,
+                               stops=[sp[1] for sp in spans[:-1] if sp])
     except Exception:                                           # a reading is a help, never a fault
         words, used = [], {"analyzer": False}
     levels["analyzer"] = bool(used.get("analyzer"))
