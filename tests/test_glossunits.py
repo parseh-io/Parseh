@@ -1305,6 +1305,16 @@ class Japanese(Base):
         self.assertEqual([u["words"] for u in got], [["ブルック"], ["は"], ["本"], ["を"], ["読んだ"]])
         self.assertEqual(got[0]["kind"], "name")
 
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_the_cutters_lemma(self):
+        # a page that is only the form's own («past tense of 言う») gives way to the verb the cutter names
+        make_dict(lookup.path_for("ja"), [(1, "言った", "verb", "past tense of 言う", []), (2, "言う", "verb", "to say", []),
+                                          (3, "彼", "pron", "he", []), (4, "が", "particle", "(subject)", [])])
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        got = glossunits.units("ja", "彼が言った")
+        self.assertEqual([u["lemma"] for u in got], ["彼", "が", "言う"])
+
     def test_longest_match_without_the_cutter(self):
         old = lookup._cutter_words
         lookup._cutter_words = lambda text, L: []

@@ -1542,8 +1542,14 @@ def _cutter_words(text, L):
         try:
             with words._LOCK:
                 if R.get("analyzer") == "sudachipy":
-                    raw = [(w[0], all(tuple(m[1][:2]) == ("名詞", "固有名詞") for m in w[3]))
-                           for w in words._japanese_words(text, R)]
+                    jw = words._japanese_words(text, R)
+                    raw = [(w[0], all(tuple(m[1][:2]) == ("名詞", "固有名詞") for m in w[3])) for w in jw]
+                    for w in jw:
+                        # the word's lemma, by the cutter: its first morpheme's dictionary form where that morpheme
+                        # inflects (言った: 言う; している: する; いた: いる)
+                        m = w[3][0] if w[3] else None
+                        if m and m[1][0] in ("動詞", "形容詞", "助動詞") and m[2] and m[2] != w[0]:
+                            _CUT_LEMMA[w[0]] = m[2]
                 else:
                     tagged = words.tagger_available(L.code)
                     raw = [(w, tag in ("nr", "ns", "nt", "nz")) for w, tag in words._chinese_words(text, R, tagged)]
@@ -1562,6 +1568,12 @@ def _cutter_words(text, L):
 _CUTTING = threading.local()
 # the words the cutter tagged as names (ブルック 固有名詞, 海吉拉 nr): read by cut_name()
 _CUT_NAMES = set()
+_CUT_LEMMA = {}       # a word the cutter cut -> its lemma by the cutter (Japanese): read by cut_lemma()
+
+
+def cut_lemma(word):
+    """The lemma the line's cutter gave `word` (言った: 言う), or ""."""
+    return _CUT_LEMMA.get(word, "")
 
 
 def cut_name(word):

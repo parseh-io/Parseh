@@ -1383,6 +1383,23 @@ def _choose_lemma(code, w, words, R, L, gram, register):
       - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
     hits = w.get("_hits") or []
     low = w["word"].lower()
+    cut = lookup.cut_lemma(w["word"]) if not L.spaced else ""
+    if cut and cut != w["word"]:
+        # THE CUTTER'S LEMMA (Japanese: SudachiPy's dictionary form): a page that is only this form's own (言った
+        # «past tense of 言う», している) gives way to the verb, the dictionary's where it has it
+        own = next((h for h in hits if (h.get("headword") or "") == cut), None)
+        if own is None:
+            got = _looked_up(code, cut, register)
+            own = next((h for h in got.get("hits") or [] if (h.get("headword") or "") == cut), None)
+            if own is not None:
+                own = dict(own, note=(hits[0].get("note") if hits else "") or own.get("note") or "")
+                w["_hits"] = hits = [own] + hits
+        if own is not None:
+            if own is not hits[0]:
+                _front(w, own, L)
+            w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
+            w["pos"] = own.get("pos") or w.get("pos")
+            return
     if hits and w["fold"] in gram and (hits[0].get("pos") or "") not in CLOSED_POS + ("prep", "adv", "num"):
         # A GRAMMAR WORD is its closed class's word, never another word's form the dictionary lists first (eine:
         # ein, not einen; meinen: mein); of several pronouns that list the same form, the one whose own table
