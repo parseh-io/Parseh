@@ -120,6 +120,26 @@ class Choices(unittest.TestCase):
                 self.assertFalse(glosspage.chosen(w), (chose, w["how"], w["equivalent"], w["evidence"]["chose"]))
         self.assertTrue(glosspage.chosen({"equivalent": "was", "how": "an auxiliary", "evidence": {"chose": "first"}}))
 
+    def test_a_unit_over_two_chunks_is_shown_once_from_either(self):
+        # گردن … زد over a cut, seen on the real book: the unit's meaning goes on its first chunk, a piece in another
+        # chunk is glossed there in its own form (glossing's `piece_of`); from either chunk the cloud shows the unit
+        # once, says where its other piece is, and offers its line only on the chunk of the first piece
+        sentence = "او کتاب را بر داشت."
+        first = glosspage.choices("fa", "en", sentence, "کتاب را بر", 3)
+        unit1 = [c for c in first if c["unit"]["several"]]
+        self.assertEqual(len(unit1), 1, first)
+        self.assertEqual(unit1[0]["after"], ["داشت"])
+        self.assertEqual(unit1[0]["before"], [])
+        self.assertTrue(unit1[0]["voc"], "its line on the chunk of its first piece")
+        second = glosspage.choices("fa", "en", sentence, "داشت.", 14)
+        self.assertEqual([c["written"] for c in second], ["بر … داشت"], "the same unit, once")
+        c = second[0]
+        self.assertEqual(c["before"], ["بر"])
+        self.assertEqual(c["voc"], "", "no second vocabulary line for it")
+        self.assertIs(c["equivalent_here"], False)
+        self.assertEqual(c["span"], [0, 4], "the part of the unit in this chunk")
+        self.assertEqual(c["equivalent"], unit1[0]["equivalent"])
+
     def test_a_video_has_its_line_as_plain_text(self):
         got = glosspage.choices("fa", "en", "من کتاب را خواندم.", "کتاب", surface="video")
         self.assertEqual(got[0]["voc"], "کتاب ketāb book")

@@ -84,9 +84,20 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
         if not chosen(w):
             continue
         written = " … ".join(sentence[a:b] for a, b in pieces) if len(pieces) > 1 else sentence[s:e]
+        # A UNIT OVER TWO CHUNKS (گردن … زد over a cut) is the same unit from either chunk, shown once; its meaning
+        # and its vocabulary line belong to the chunk of its first piece (glossing gives a piece in another chunk
+        # its own form there, evidence `piece_of`), so a chunk holding a later piece offers neither, and says where
+        # the others are.  The span is the part of the unit in this chunk.
+        inside = [(a, b) for a, b in pieces if a < end and b > start]
+        before = [sentence[a:b] for a, b in pieces if b <= start]
+        after = [sentence[a:b] for a, b in pieces if a >= end]
+        lo = min(a for a, _ in inside) if inside else max(s, start)
+        hi = max(b for _, b in inside) if inside else min(e, end)
         out.append({
             "written": written,
-            "span": [s - start, e - start],
+            "span": [lo - start, hi - start],
+            "before": before,
+            "after": after,
             "unit": {"kind": unit.get("kind") or "word", "lemma": unit.get("lemma") or w.get("lemma") or "",
                      "several": len(pieces) > 1},
             "lemma": w.get("lemma") or "",
@@ -98,8 +109,10 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
             "explanation": w.get("explanation") or "",
             "alts": [a.get("equivalent") for a in (w.get("alts") or []) if a.get("equivalent")][:6],
             "endings": [x.get("name") for x in (w.get("endings") or []) if x.get("name")],
-            "voc": voc if surface == "book" else _plain(code, voc),
+            "voc": "" if before else (voc if surface == "book" else _plain(code, voc)),
         })
+        if before:
+            out[-1]["equivalent_here"] = False
     return out
 
 
