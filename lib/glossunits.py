@@ -129,7 +129,8 @@ RECIPES = {
                placeholders=("alguien", "algo", "alguno", "alguna"),
                titles=("señor", "señora", "señorita", "don", "doña", "doctor", "doctora", "profesor", "profesora",
                        "san", "santa", "tío", "tía", "rey", "reina")),
-    "ca": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+    "ca": dict(DEFAULT, literal_grammar=True, elisions={"l'": "el", "d'": "de", "n'": "en", "s'": "es", "m'": "em", "t'": "et"},
+               gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("haver", "ser", "estar"), verb_first_same=True,
                aux_forms={"ser": ("és", "sóc", "ets", "som", "sou", "són", "era", "eres", "érem", "eren", "fou",
                                   "sigui"),
@@ -140,7 +141,9 @@ RECIPES = {
                              "can": "ca"}, adverb_gaps=True, placeholders=("algú", "alguna cosa", "res"),
                titles=("senyor", "senyora", "senyoreta", "en", "na", "doctor", "doctora", "sant", "santa", "rei",
                        "reina")),
-    "fr": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+    "fr": dict(DEFAULT, literal_grammar=True, elisions={"l'": "le", "d'": "de", "j'": "je", "n'": "ne", "s'": "se", "qu'": "que", "m'": "me", "t'": "te",
+                         "c'": "ce", "jusqu'": "jusque", "lorsqu'": "lorsque", "puisqu'": "puisque", "quoiqu'": "quoique"},
+               gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("avoir", "être"), verb_first_same=True,
                aux_forms={"être": ("suis", "es", "est", "sommes", "êtes", "sont", "était", "étaient", "fut", "soit"),
                           "avoir": ("ai", "as", "a", "avons", "avez", "ont", "avait", "avaient")},
@@ -171,7 +174,11 @@ RECIPES = {
                verb_group=True, inflected_pieces=True, auxiliaries=("olmak", "imek", "değil"),
                titles=("profesör", "doktor", "dr", "sayın"), titles_after=("bey", "hanım", "efendi", "paşa", "ağa"),
                ar_maz=True),
-    "it": dict(DEFAULT, gap=2, gap_parse=3, gap_other=(0, 1), parse_fixed=True,
+    "it": dict(DEFAULT, elisions={"l'": "il", "un'": "uno", "dell'": "della", "all'": "alla", "dall'": "dalla", "nell'": "nella",
+                         "sull'": "sulla", "coll'": "colla", "quest'": "questo", "quell'": "quello", "d'": "di",
+                         "bell'": "bello", "sant'": "santo", "dov'": "dove", "com'": "come", "anch'": "anche"},
+               elisions_kept=("c'",),
+               gap=2, gap_parse=3, gap_other=(0, 1), parse_fixed=True,
                placeholders=("qualcuno", "qualcosa", "qualche", "qlcu", "qlco", "qualcun", "qualcuna"),
                verb_group=True, stressed_forms=True, auxiliaries=("essere", "avere", "stare"), plural_beats=True,
                aux_forms={"avere": ("ho", "hai", "ha", "abbiamo", "avete", "hanno", "avevo", "avevi", "aveva",
@@ -440,6 +447,14 @@ def _looked_up(code, word, register):
     # standard language's (الجهاز is in the standard one only)
     V = languages.get_or_default(code)
     base, var = (V.code, V.variety) if getattr(V, "variety", None) else (code, None)
+    full = (recipe(code).get("elisions") or {}).get(lookup._fold(word, V).replace("’", "'"))
+    if full:
+        # an elided word cut off its next (n', l', qu'): its full form's page (ne, le, que)
+        got = dict(_looked_up(code, full, register))
+        got["via"] = "elided (%s)" % full
+        with _LOOKED_LOCK:
+            _LOOKED[key] = got
+        return got
 
     whole = None
     if not languages.get_or_default(code).spaced and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9'’\-]*", word or ""):
@@ -591,6 +606,21 @@ def _words_of(code, sentence):
                     continue
                 spans.append((piece, k, len(piece)))
                 at = k + len(piece)
+    eli = recipe(code).get("elisions") or {}
+    if eli:
+        # AN ELIDED WORD written onto the next (n'ai, s'est, l'homme, qu'il, dell'anno) is a word of its own: cut at
+        # its apostrophe, the longest elision first (jusqu' before qu'), where something follows
+        cut = []
+        for w, at, n in spans:
+            low = lookup._fold(w, L).replace("’", "'")
+            pre = next((e for e in sorted(eli, key=len, reverse=True)
+                        if low.startswith(e) and len(low) > len(e) and low[len(e)].isalpha()), None)
+            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()):
+                cut.append((w[:len(pre)], at, len(pre)))
+                cut.append((w[len(pre):], at + len(pre), n - len(pre)))
+            else:
+                cut.append((w, at, n))
+        spans = cut
     for i, (w, at, n) in enumerate(spans[:MAX_WORDS]):
         out.append({"i": i, "at": at, "len": n, "word": w, "fold": lookup._fold(w, L)})
     return out

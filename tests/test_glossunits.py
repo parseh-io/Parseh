@@ -1244,6 +1244,14 @@ class OtherLanguages(Base):
         w = {"word": "waiting", "fold": "waiting", "_hits": [{"headword": "wait", "pos": "verb", "note": "gerund"}]}
         self.assertEqual(glossendings.of_word("en", w), {})
 
+    def test_an_elided_word_is_its_own(self):
+        words = [w["word"] for w in glossunits._words_of("fr", "Je n'ai pas l'homme qu'il jusqu'à")]
+        self.assertEqual(words, ["Je", "n'", "ai", "pas", "l'", "homme", "qu'", "il", "jusqu'", "à"])
+        self.assertEqual([w["word"] for w in glossunits._words_of("it", "c'era dell'anno")],
+                         ["c'era", "dell'", "anno"])
+        self.assertEqual([w["word"] for w in glossunits._words_of("ca", "l'home")], ["l'", "home"])
+        self.assertEqual(glossunits._looked_up("fr", "n'", None).get("via"), "elided (ne)")
+
     def test_english_from_the_third_reading(self):
         lemmas = lambda s: [u["lemma"] for u in glossunits.units("en", s)]
         self.assertEqual(lemmas("the cat"), ["the", "cat"])                         # no thee
