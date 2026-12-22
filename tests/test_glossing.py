@@ -123,6 +123,66 @@ class Chooser(unittest.TestCase):
         self.assertEqual(s[place["span"][0]:place["span"][1]], "جایِ")
         self.assertEqual(r["chunks"][0]["voc"], G.read_sentence("fa", "en", "جای بزرگ")["chunks"][0]["voc"])
 
+    def test_units_and_sound_read_the_sentence_as_written(self):
+        # a reading edition's kasra is the ezafe: units and the sound line are given the vowelled sentence, and the
+        # spans they give come back on the words as the rest reads them
+        import glossunits
+        import glosssound
+        s = "جایِ بزرگ"
+        seen = {"units": [], "line": []}
+        real_u, real_l = glossunits.units, glosssound.line
+
+        def units(code, sentence, **kw):
+            seen["units"].append(sentence)
+            return real_u(code, sentence, **kw)
+
+        def line(code, sentence, **kw):
+            seen["line"].append(sentence)
+            return real_l(code, sentence, **kw)
+        with mock.patch.object(glossunits, "units", units), mock.patch.object(glosssound, "line", line):
+            r = G.read_sentence("fa", "en", s, [[0, len(s)]])
+        self.assertIn(s, seen["units"])
+        self.assertIn(s, seen["line"])
+        self.assertEqual(s[self.word(r, "جا")["span"][0]:self.word(r, "جا")["span"][1]], "جایِ")
+
+    def test_a_name_the_region_repeats_is_given_to_units(self):
+        # a word units guess is a name in two sentences of a region is given back as names=, so it is sure everywhere
+        import glossunits
+        got = []
+        real = glossunits.units
+
+        def units(code, sentence, **kw):
+            got.append(kw.get("names"))
+            out = real(code, sentence, **kw)
+            return out
+        region = [{"key": "a", "address": "1", "sentence": "زرتپرت آمد", "chunks": [
+                      {"j": 0, "fa": "زرتپرت آمد", "span": [0, 10], "todo": True}]},
+                  {"key": "b", "address": "2", "sentence": "زرتپرت رفت", "chunks": [
+                      {"j": 0, "fa": "زرتپرت رفت", "span": [0, 10], "todo": True}]}]
+        with mock.patch.object(glossunits, "units", units):
+            G.gloss_units("fa", "en", region, levels=["dictionary"])
+        self.assertTrue(any(n and "زرتپرت" in n for n in got), got)
+
+    def test_an_ezafe_group_the_parse_alone_gives_is_not_sure(self):
+        # a group with sure false makes the composed chunk weak: never written as sure
+        import glossunits
+
+        def weak(sure):
+            with mock.patch.object(glossunits, "groups", lambda *a, **k: [{"kind": "ezafe", "units": [0, 1],
+                                                                             "sure": sure, "span": [0, 8]}]), \
+                    mock.patch.object(G, "_choose", self._strong(G._choose)):
+                return G.read_sentence("fa", "en", "شیر بزرگ", levels=["dictionary"])["chunks"][0]["evidence"]["weak"]
+        self.assertFalse(weak(True))
+        self.assertTrue(weak(False))
+
+    @staticmethod
+    def _strong(choose):
+        def chosen(*a, **k):
+            w, end = choose(*a, **k)
+            w["evidence"] = dict(w["evidence"], weak=False)
+            return w, end
+        return chosen
+
     def test_a_unit_of_words_no_source_explains_is_read_in_its_words(self):
         # the units lane may match a phrase in an own dictionary whose entry gives no short meaning (it.wiktionary's
         # «un giorno»): the chunk is then not left empty but read word by word, as each word reads alone

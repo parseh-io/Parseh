@@ -782,7 +782,8 @@ def read_sentence(code, gloss, sentence, chunks=None, variety=None, context=None
     sentence, to_bare, to_text = _bare(code, text)
     if chunks:
         chunks = [[to_bare[s], to_bare[e]] for s, e in chunks]
-    r = _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
+    r = _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
+                   written=(text, to_bare, to_text) if sentence != text else None)
     if sentence != text:
         for w in r["words"]:
             w["span"] = [to_text[w["span"][0]], to_text[w["span"][1]]]       # the marks after its last letter too
@@ -927,17 +928,57 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="")
     return text
 
 
-def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier):
+def _on_written(analysis, to_text, text):
+    """The analysis of the bare sentence, its tokens moved onto the sentence as written."""
+    import dataclasses
+    if analysis is None:
+        return None
+    toks = tuple(dataclasses.replace(t, start=to_text[t.start], end=to_text[t.end], sentence=text)
+                 for t in analysis.tokens)
+    return dataclasses.replace(analysis, text=text, tokens=toks)
+
+
+def _to_bare_spans(x, to_bare):
+    """A unit's, group's or sound piece's spans moved from the written sentence onto the bare one."""
+    x = dict(x)
+    if x.get("span"):
+        x["span"] = [to_bare[x["span"][0]], to_bare[x["span"][1]]]
+    if x.get("pieces") and isinstance(x["pieces"][0], (list, tuple)):
+        x["pieces"] = [[to_bare[a], to_bare[b]] for a, b in x["pieces"]]
+    return x
+
+
+def _units_as_written(code, sentence, analysis, variety, written, names):
+    """units, groups and the sound line read the sentence AS WRITTEN (a reading edition's kasra is the ezafe), their
+    spans given back on the bare sentence the rest reads."""
+    import glossunits
+    if written is None:
+        return glossunits.units(code, sentence, analysis=analysis, variety=variety, names=names) or [], None
+    text, to_bare, to_text = written
+    wa = _on_written(analysis, to_text, text)
+    us = glossunits.units(code, text, analysis=wa, variety=variety, names=names) or []
+    return [_to_bare_spans(u, to_bare) for u in us], wa
+
+
+def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier, written=None):
     import glossunits
     import glosssound
     context = context or {}
     got, use = _levels(code, gloss, variety, levels)
     analysis = _analysis(code, sentence, use)
-    us = glossunits.units(code, sentence, analysis=analysis, variety=variety) or []
+    names = sorted((context.get("names") or ()))
+    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None)
     spans = chunks or [[0, len(sentence)]]
     try:
-        line = glosssound.line(code, sentence, units=us, analysis=analysis, variety=variety,
-                               chunks=[[s, e] for s, e in spans])
+        if written is None:
+            line = glosssound.line(code, sentence, units=us, analysis=analysis, variety=variety,
+                                   chunks=[[s, e] for s, e in spans])
+        else:
+            text, to_bare, to_text = written
+            wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None) or []
+            line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
+                                   chunks=[[to_text[s], to_text[e]] for s, e in spans])
+            line = dict(line, pieces=[_to_bare_spans(p, to_bare) for p in line.get("pieces") or ()])
     except Exception:                   # noqa: BLE001  no sound line: tr stays empty, and the landing says so
         line = {"chunks": [{} for _ in spans], "pieces": []}
     translation = (context.get("translation") or {}).get(sentence, "") if isinstance(
@@ -966,7 +1007,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
                 if p.get("span") and w["span"][0] <= p["span"][0] < w["span"][1]]
         w["said"] = re.sub(r"-(e|ye|i)$", "", " ".join(x for x in said if x and x != "…"))
     try:
-        groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety) or []
+        if written is None:
+            groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety) or []
+        else:
+            groups = [_to_bare_spans(g, written[1]) for g in
+                      glossunits.groups(code, written[0], analysis=wa, variety=variety) or []]
     except Exception:                   # noqa: BLE001
         groups = []
     groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])
@@ -1011,6 +1056,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
         if tail and en:
             en += tail.group(0).replace("،", ",").replace("؟", "?").replace("؛", ";").replace("»", "”")
         weak = all(words[i]["evidence"]["weak"] for i in mine) if mine else True
+        if en_from == "composed" and any(g.get("kind") == "ezafe" and g.get("sure") is False and
+                                         any(i in mine for i in g.get("units") or ()) for g in groups):
+            weak = True                 # an ezafe group the parse alone gives: never written as sure
         out.append({"tr": lc.get("tr") or "", "kana": lc.get("kana") or "", "en": en, "voc": "; ".join(vocs),
                     "evidence": {"v": EVIDENCE_V, "rules": RULES, "level": level, "words": mine,
                                  "en": {"from": en_from, "agree": sum(1 for i in mine
@@ -1019,6 +1067,32 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
     return {"words": words, "chunks": out, "level": level, "translation": translation}
+
+
+def _repeated_names(code, variety, units):
+    """The names a book or a video repeats that no dictionary has: a word units guess is a name (no entry, or a
+    capital inside the sentence) in two sentences of the region at least.  Given back to units as `names=`, which
+    makes the guess sure everywhere the word stands, the first time too."""
+    import glossunits
+    L = languages.get_or_default(code)
+    seen = {}
+    for u in units:
+        try:
+            got = glossunits.units(code, u["sentence"], variety=variety) or []
+        except Exception:               # noqa: BLE001  a sentence units cannot read names nothing
+            continue
+        for x in got:
+            if x.get("kind") == "name" or x.get("sort") == "name" or (
+                    x.get("kind") == "word" and not x.get("entry") and not x.get("sure")):    # in no dictionary
+                for word in x.get("words") or ():
+                    k = lookup_fold(word, L)
+                    seen.setdefault(k, [word, set()])[1].add(u["key"])
+    return sorted(w for w, keys in seen.values() if len(keys) >= 2)
+
+
+def lookup_fold(word, L):
+    import lookup
+    return lookup._fold(word, L)
 
 
 def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel=None, levels=None):
@@ -1034,6 +1108,8 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
         import glosstranslate           # every sentence to do translated in one go, kept for read_sentence
         glosstranslate.translate(code, gloss, [_bare(code, u["sentence"])[0] for u in units
                                                if any(c["todo"] for c in u["chunks"])], cancel=cancel)
+    if not (context or {}).get("names"):
+        context = dict(context or {}, names=_repeated_names(code, variety, units))
     for n, u in enumerate(units):
         if cancel is not None and cancel():
             break

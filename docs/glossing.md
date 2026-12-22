@@ -213,7 +213,8 @@ The translations lists of an edition are not read (B2). The yield per edition go
 `lib/glossunits*.py`, `lib/glossendings*.py`.
 
 ```python
-glossunits.units(code, sentence, analysis=None, variety=None)    # -> [Unit], every word of the sentence covered once
+glossunits.units(code, sentence, analysis=None, variety=None, register=None, names=None)
+                                                                 # -> [Unit], every word of the sentence covered once
 glossunits.groups(code, sentence, analysis=None, variety=None)   # -> [Group]: ezafe groups and verb groups
 glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=None)   # -> [Ending]
 ```
@@ -222,7 +223,7 @@ glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=No
 Unit   = {"span": [s, e],                        # from its first piece to its last
           "pieces": [[s, e], ...],                # a split verb or an ending written apart has several
           "kind": "word" | "idiom" | "compound-verb" | "split-verb" | "clitic" | "suffix-chain"
-                  | "phrase" | "proverb" | "grammar",
+                  | "phrase" | "proverb" | "grammar" | "name",
           "lemma": "...",                         # the headword it is looked up by
           "entry": {"dict": "own" | "bilingual" | "pack", "id", "headword"} | None,
           "checked": "parse" | "dictionary",      # parse: the analyzer agreed (relation compound:lvc, ...)
@@ -232,6 +233,12 @@ Group  = {"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes in
 Ending = {"span": [s, e], "piece": "...", "name": "...",     # name in the learner's language, by template
           "feature": "Number=Plur" | ..., "key": "plural" | ..., "label": "-hā"}
 ```
+
+`sentence` is given AS WRITTEN, with a reading edition's vowels: units and sound read the written kasra
+themselves (the analyzer and the translator are given the bare text by the caller). `names` is the words the
+caller knows are names: the chooser gives the capitalised or unknown words a book or a video repeats that no
+dictionary has (G). A name is the kind `name`: never looked up for a sense, said as the translation spells it or,
+with none, as its sound. A Group that the parse alone gives (`sure: false`) is never written as sure.
 
 `analysis` is `lib/analyzer.py`'s `Result` for the sentence, or `None` (no analyzer). `grammar` is a word of the
 closed lists (never glossed, function words). An ezafe group or a verb group is not a Unit (its words are each
