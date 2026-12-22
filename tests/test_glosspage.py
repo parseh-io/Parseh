@@ -98,7 +98,7 @@ class Choices(unittest.TestCase):
         def faulty(code, gloss, sentence, span, **kw):
             w = real(code, gloss, sentence, span, **kw)
             if w and w["lemma"] == "کتاب":
-                w["how"] = "nothing in the dictionaries"          # a meaning nothing chose
+                w["evidence"] = dict(w.get("evidence") or {}, chose="none")   # a meaning nothing chose
             if w and w["lemma"] == "خواندم":
                 w.update(lemma="خوا", equivalent="", voc="")      # a lemma and no meaning (the definition kept)
             if w and w["lemma"] == "من":
@@ -109,6 +109,16 @@ class Choices(unittest.TestCase):
         self.assertEqual(glosspage.choices("fa", "en", "من کتاب را خواندم.", "من کتاب را خواندم."), [])
         got = glosspage.choices("fa", "en", "او کتاب را بر داشت.", "کتاب را بر داشت")
         self.assertEqual([c["written"] for c in got], ["بر … داشت"], "what was chosen still shows")
+
+    def test_the_seam_says_nothing_chose_only_where_the_evidence_does(self):
+        # the rule reads the evidence, not the how line's words: wherever the seam's own _word says "nothing in the
+        # dictionaries", it has no meaning or its evidence says none chose it
+        u = {"span": [0, 3], "lemma": "بود", "kind": "word", "words": ["بود"]}
+        for chose in ("none", "sense", "first", "grammar"):
+            w = glossing._word(u, None, [], chose, [], "VERB")
+            if w["how"] == "nothing in the dictionaries":
+                self.assertFalse(glosspage.chosen(w), (chose, w["how"], w["equivalent"], w["evidence"]["chose"]))
+        self.assertTrue(glosspage.chosen({"equivalent": "was", "how": "an auxiliary", "evidence": {"chose": "first"}}))
 
     def test_a_video_has_its_line_as_plain_text(self):
         got = glosspage.choices("fa", "en", "من کتاب را خواندم.", "کتاب", surface="video")
