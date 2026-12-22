@@ -1141,6 +1141,15 @@ class Arabic(Base):
                  "_hits": [{"headword": "قال", "pos": "verb", "note": note}]}
             self.assertEqual(glossendings.of_word("ar.egy", w)["form"], form)
 
+    def test_a_varietys_pieces_at_their_place(self):
+        w = {"word": "مابيكتبش", "fold": "مابيكتبش", "_hits": [{"headword": "كتب", "pos": "verb", "note": ""}],
+             "_via": "the ما of a negation written onto the verb, then the -š of a negation (ما…ش) taken off"}
+        got = glossendings.of_word("ar.egy", w)
+        self.assertEqual([(p["key"], p.get("written")) for p in got["pieces"]], [("not", "ما"), ("not-š", "ش")])
+        w = dict(w, word="حيكتب", fold="حيكتب", _via="the future's حي- taken off a verb: حيكتب")
+        self.assertEqual([(p["key"], p.get("written")) for p in glossendings.of_word("ar.egy", w)["pieces"]],
+                         [("will", "حي")])
+
     def test_a_varietys_ta_marbuta_written_ha(self):
         us = glossunits.units("ar", "حاجه", variety="egy")
         self.assertEqual(us[0]["lemma"], "حاجة")

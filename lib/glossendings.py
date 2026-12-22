@@ -799,12 +799,12 @@ AR_PERSON = (("first-person", "singular", "I"), ("first-person", "plural", "we")
              ("second-person", "singular", "you"), ("third-person", "dual", "they two"),
              ("third-person", "plural", "they"), ("third-person", "feminine singular", "she"),
              ("third-person", "masculine singular", "he-m"))
-NAMES["en"].update({"and": "and", "so": "so, then", "the": "the", "for": "for, to", "on": "on", "in-ar": "in",
+NAMES["en"].update({"not-š": "not (…ش)", "and": "and", "so": "so, then", "the": "the", "for": "for, to", "on": "on", "in-ar": "in",
                     "present-b": "present", "his-m": "his, its", "her": "her", "him": "him", "her-obj": "her",
                     "them": "them", "you-pl-obj": "you (pl.)", "you-obj": "you", "us": "us", "me": "me",
                     "you two": "you two", "they two": "they two", "she": "she", "he-m": "he", "dual": "two (dual)",
                     "jussive past": "past (لم)"})
-NAMES["it"].update({"and": "e", "so": "e poi, quindi", "the": "il, la", "for": "per, a", "on": "su", "in-ar": "in",
+NAMES["it"].update({"not-š": "non (…ش)", "and": "e", "so": "e poi, quindi", "the": "il, la", "for": "per, a", "on": "su", "in-ar": "in",
                     "present-b": "presente", "his-m": "suo", "her": "suo (di lei)", "him": "lo", "her-obj": "la",
                     "them": "li", "you-pl-obj": "vi", "you-obj": "ti", "us": "ci", "me": "mi", "you two": "voi due",
                     "they two": "loro due", "she": "lei", "he-m": "lui", "dual": "due (duale)",
@@ -886,6 +886,18 @@ def _arabic(L, w, table):
     out = {"pieces": [], "source": "dictionary", "base": head}
     front, back = [], []
     for step in via.split(", then "):
+        if "-š of a negation" in step:
+            back.append(("not-š", "ش"))     # the negation's -š, at the end (ما…ش): placed from the end
+            continue
+        if "the ما of a negation" in step:
+            front.append(("not", "ما"))
+            continue
+        mark_of = re.search(r"the (present|future)'s (\S+?)-", step)
+        if mark_of:
+            key = "will" if mark_of.group(1) == "future" else "present-b"
+            if not any(k == key for k, _ in front):
+                front.append((key, mark_of.group(2)))
+            continue
         for mark, keys in AR_PEELED:
             if mark in step:
                 for key, written in keys:
