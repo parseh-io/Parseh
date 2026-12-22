@@ -502,7 +502,7 @@ pack adds no unit). `checked` is `parse` for a single word the analyzer read.
 They come from a second function on the same read:
 
 ```python
-glossunits.groups(code, sentence, analysis=None, variety=None)
+glossunits.groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None)
 # -> [{"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}]
 ```
 
