@@ -53,6 +53,8 @@ HARNESSES = {
     "arasaac_harness.py": "redirects",
     # a0.8.5: Settings -> Sentence model (tests/sentmodel_door.mjs); its install goes into its own temp folder
     "sentmodel_harness.py": "redirects",
+    # a0.8.7: Settings -> Models (tests/glossmodel_door.mjs); the models go into the <keep> folder it is given, never Parseh's own
+    "glossmodel_harness.py": "redirects",
     "backups_harness.py": "redirects",
     "cardkit_harness.py": "redirects",
     # a0.8.0: the Words door's pages (tests/words_door.mjs); it also points the corpus, words, dict and arasaac stores at its tree

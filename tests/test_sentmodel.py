@@ -314,7 +314,7 @@ class Door(unittest.TestCase):
                 mock.patch.object(network, "STORE", os.path.join(tmp, "network.json")):
             hub = settingspage.hub()
             self.assertIn('href="/settings/sentence-model/"', hub)
-            self.assertIn("not installed", hub)
+            self.assertIn("none installed", hub)    # a0.8.7: one door, three models
             self.assertIn('<a class="door" data-layout="browser" href="/settings/sentence-model/"', hub,
                           "hidden on the phone form")
         for route in ("state", "get", "stop", "remove"):

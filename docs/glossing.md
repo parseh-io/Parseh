@@ -779,3 +779,63 @@ translated wrongly too often.
 - `landable(glossed)` gives the JSON document `glossregion.book_apply` / `video_apply` take, the same as an LLM's.
 
 ### H. The models' door (`models`)
+
+Files: `lib/glossmodel.py` (the seam above), `lib/glossmodelsent.py` + `lib/glossmodelsentworker.py` (the light
+sentence model), `lib/glossmodelwrite.py` + `lib/glossmodelwriteworker.py` (the writing model and its questions),
+`lib/glossmodelwriteget.py` (its install and earning), `lib/glossmodelearn.py` (the earning's questions and rules),
+`lib/sentmodelpage.py` (the door). Everything they keep is in `glossmodel/` at the checkout's root: never synced,
+kept by an update, left out of a release, a backup, a book and an export.
+
+**What `installed(code)` answers.** It reads files only (a few ms):
+
+```python
+{"sentence": {"name": "multilingual MPNet", "kind": "light", "pin": "..."}     # or LaBSE's: {"kind": "labse", ...}
+             | None,
+ "writing": {"name": "Qwen3 0.6B", "size": "small" | "medium" | "large" | "own",
+             "jobs": ["pick", "order", "smooth"],      # earned here; [] while nothing is
+             "glosses": ["en"]}                        # the learner's languages whose phrases it may smooth
+            | None}
+```
+
+`pick` and `order` are earned per language (`code`); `smooth` per learner's language, so `jobs` lists `smooth` when
+it was earned for at least one and `glosses` says which. `smooth(code, gloss, ...)` answers only for an earned
+`gloss`. I propose `installed(code, gloss=None)` (with a gloss, `jobs` is exact) for `glosslevels.earned`.
+
+**Which sentence model.** `sentence(code)` gives the light model when it is installed and knows the language (a
+variety by its base code), else LaBSE when it is installed (`near` through `score`, links at
+`wordmodel.MODEL_LAYER`), else `None`. Both have `.kind`, `.pin`, `.score`, `.links`, `.near`, `.close`. The light
+model: `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, its own ONNX export at 8 bits (279 MB,
+Apache-2.0), run by ONNX Runtime in the program speech to text already uses: no PyTorch, no graphics card. At
+install one middle layer (5) is added to the graph as an output for the word links, the made file is checked
+against a pinned size and SHA-256, and a page of a book is timed on the computer (the door says it). Links answer as
+LaBSE's: mutual best pairs of word groups, `[[i, j, score]]` per item.
+
+**The writing model.** Any GGUF file, in the llama.cpp program LM likelihood installs, on the processor only. It
+generates nothing: each answer weighs the candidates after a prompt and returns one of them.
+
+- `pick` / `order`: "<Language> sentence: … In this sentence, the <language> word “…” means, in <learner's
+  language>: “" followed by each option's `equivalent`; the options by their whole log-probability (one weighing).
+- `smooth(code, gloss, phrase, meanings)`: the candidates are the phrase itself, its reorderings (every order up to
+  four words, neighbours swapped beyond) and the phrase with one of the learner's language's small words added or
+  dropped (`glossmodelwrite.SMALL`: articles and prepositions that are never pronouns; none yet for fa, tr, ar, hi,
+  zh, ja, so no smoothing there). The one with the highest log-probability after "A natural <language> phrase: “"
+  is the answer. No candidate has a content word the phrase lacks, so the caller's check holds by construction;
+  `glossmodel.same_meaning(phrase, smoothed, gloss)` is that check, offered to `core`: the same words once `SMALL`
+  is set aside.
+- Three sizes by name: small Qwen3 0.6B (639 MB, Apache-2.0), medium Qwen3 1.7B (1.42 GB, Apache-2.0), large
+  Phi-4-mini (2.49 GB, MIT), each pinned by repository, revision, file, size and SHA-256; or a file of the person's
+  own (`glossmodel.own`: from the computer only).
+
+**The earning.** On install and on "Ask it again", per language, against one learner's language (English first):
+40 pick questions from `glosslexicon.earning_items` where it has them, else from the corpus and the bilingual
+dictionary (a corpus sentence whose human translation names the equivalents of exactly one of a word's senses; the
+dictionaries' meanings are English, so only against English); `order` is judged on the same questions. 30 smoothing
+questions per learner's language: a short sentence a person wrote, damaged once (two neighbours swapped, a small
+word dropped or added), the original among the candidates. A job is earned when pick is right ≥ 55 % and ≥ the first
+sense + 5 points; order puts the answer higher than the dictionary's own order by ≥ 0.05 (mean 1/place); smoothing
+gives the sentence back ≥ 85 %. With fewer than 20 questions nothing is earned. The record is
+`glossmodel/writing.json`; the reasons (how many right) stay there and never go on a page.
+
+**What it costs**, on an i9-12900K with 8 threads: the light model ~6 s a page of 250 words; the writing model a
+question 0.3–0.4 s (small), 0.6–0.8 s (medium), 1.0–1.7 s (large), so up to 1, 2 and 4 minutes a page if every word
+with two or more meanings were asked. The chooser asks it only where nothing else decided.

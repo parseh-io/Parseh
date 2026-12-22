@@ -205,6 +205,11 @@ SETTINGS = {
     "sentmodel.get": (None, "It puts PyTorch and the LaBSE model, pinned by hash, on this computer's disk, and the "
                             "Words packs built here use it. Whoever presses the button gets the same files."),
     "sentmodel.remove": (None, "It frees the space the sentence model took; packs already built keep what it gave."),
+    # THE MODELS OF READING HELP (a0.8.7, lib/glossmodelsent.py, lib/glossmodelwriteget.py), on the same door and
+    # under the same two keys: the light sentence model and the three sizes of writing model are pinned files like
+    # LaBSE's.  A writing model of the person's own is a PLACE on this computer's disk, so only the computer itself
+    # may name one.
+    "glossmodel.own": (RUN, "It loads a model file from a place on this computer's disk and runs it."),
     # A LANGUAGE OF THIS COMPUTER'S (lib/languagespage.py, lib/newlang.py, lib/langprompts.py): adding one writes a
     # row Parseh reads as it runs and a LaTeX file every book in it compiles, and taking a chatbot's answer in writes
     # that LaTeX file, the conventions every prompt carries and the language's lookup rules.  What a device sends
@@ -318,6 +323,7 @@ ROUTES = {
     "/lookup/api/dropwords": ("reading.remove",),
     "/lookup/api/getfreq": ("reading.get",),
     "/lookup/api/getsounds": ("reading.get",),
+    "/lookup/api/getown": ("reading.get",),      # a0.8.7, lane dict: the dictionary in its own language
     "/lookup/api/getall": ("reading.get",),
     # removing
     "/lookup/api/dropdict": ("reading.remove",),
@@ -327,6 +333,7 @@ ROUTES = {
     "/lookup/api/dropdecomposition": ("reading.remove",),
     "/lookup/api/dropfreq": ("reading.remove",),
     "/lookup/api/dropsounds": ("reading.remove",),
+    "/lookup/api/dropown": ("reading.remove",),
     "/lookup/api/stop": ("reading.stop",),
     # speech to text (lib/getstt.py, its own door: lib/speechpage.py): how it
     # stands, and looking at the graphics card again, open; getting, removing and
@@ -633,9 +640,9 @@ DOORS = (
     ("/settings/analysis/", "Linguistic analysis",
      "Each word's part of speech in its sentence, for the dictionary, new phrases and gloss prompts",
      ("analysis.get", "analysis.remove", "analysis.use")),
-    ("/settings/sentence-model/", "Sentence model",
-     "LaBSE for the Words packs: pairs that mean the same, faithful translations first, words aligned",
-     ("sentmodel.get", "sentmodel.remove")),
+    ("/settings/sentence-model/", "Models",
+     "Optional models for reading help: a light sentence model, LaBSE for the Words packs, a writing model in sizes",
+     ("sentmodel.get", "sentmodel.remove", "glossmodel.own")),
     ("/settings/languages/", "Languages",
      "Every language and what it has; add one of your own, and write its prose with a chatbot",
      ("languages.add", "languages.prose")),
@@ -1062,9 +1069,9 @@ def _sentmodel_door(tags):
         import sentmodelpage
         tags = sentmodelpage.door_tags()
     return """  <a class="door" data-layout="browser" href="/settings/sentence-model/">
-    <div class="dname">Sentence model</div>
-    <div class="dwhat">LaBSE, optional, on this computer: a Words pack built with it leaves out the sentences joined through a
-    third language that do not mean the same, draws faithful translations first, and finds which word translates which.</div>
+    <div class="dname">Models</div>
+    <div class="dwhat">Optional, on this computer, each on its own: a light sentence model and a writing model in three sizes
+    for Parseh's own glossing, and LaBSE, which the Words packs are built with.</div>
     <div class="tags">%s%s</div>
   </a>
 """ % (gate(door_keys("/settings/sentence-model/")), tags)

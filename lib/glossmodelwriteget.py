@@ -1,0 +1,267 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The writing model on this computer: a named size fetched, or a file of the person's own taken; then EARNED.
+
+    glossmodel/writing/<file>.gguf   a size fetched from Settings (a file of the person's own stays where it is)
+    glossmodel/writing.json          which model, and what it earned per language (lib/glossmodel.py reads it)
+
+The earning is a task of lib/tasks.py, run after every install and on "Ask again": for each language that has a
+dictionary and a corpus here, the questions of lib/glossmodelearn.py, each job passed or not by its rule, and the
+seconds one question took.  A language with nothing to ask earns nothing: the model is never asked there.
+"""
+import json
+import os
+import shutil
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import glossmodel           # noqa: E402
+import glossmodelwrite      # noqa: E402
+
+FOLDER = os.path.join(glossmodel.FOLDER, "writing")
+URL = "https://huggingface.co/%(repo)s/resolve/%(revision)s/%(file)s"
+QUESTIONS = {"pick": 40, "smooth": 30}
+DISK_MARGIN = 300 * 1000 * 1000
+KIND = "glossmodel-writing"
+# how many questions a page of a book asks at most: one per word with two or more meanings in the dictionary.  On
+# pages of 250 words of the owner's shelf there were 178 (a Persian novel) and 164 (an English one); the page time
+# the door shows is this many times one question measured on this computer
+ASKED_PER_PAGE = 170
+
+
+class ModelError(ValueError):
+    """Said to a person as it is."""
+
+
+_JOB = {"state": "idle"}
+_LOCK = threading.Lock()
+_cancel = threading.Event()
+
+
+def job():
+    with _LOCK:
+        return dict(_JOB)
+
+
+def running():
+    return job().get("state") == "running"
+
+
+def _note(**kw):
+    with _LOCK:
+        _JOB.update(kw)
+
+
+def sizes():
+    return glossmodelwrite.SIZES
+
+
+def _path_of(size):
+    return os.path.join(FOLDER, glossmodelwrite.SIZES[size]["file"])
+
+
+def status():
+    rec = glossmodel.writing_record() or {}
+    have = {k: os.path.isfile(_path_of(k)) and os.path.getsize(_path_of(k)) == v["size"]
+            for k, v in glossmodelwrite.SIZES.items()}
+    runtime = glossmodelwrite.runtime_python()
+    return {"record": rec, "sizes": glossmodelwrite.SIZES, "have": have, "runtime": bool(runtime),
+            "job": job(), "asked_per_page": ASKED_PER_PAGE,
+            "in_use": glossmodel._W.get("writer") is not None}
+
+
+def _start(label, work):
+    if not glossmodelwrite.runtime_python():
+        raise ModelError("The llama.cpp runtime is not installed here: Settings \u2192 LM likelihood \u2192 Install, then "
+                         "come back.")
+    with _LOCK:
+        if _JOB.get("state") == "running":
+            return {"ok": False, "error": "The writing model is busy already.", "code": "busy"}, 409
+        _JOB.clear()
+        _JOB.update(state="running", now="", error="", done=0, total=0, started=time.time())
+    _cancel.clear()
+    import tasks
+
+    def task(t):
+        last = [0.0]
+
+        def say(line, done=None, total=None):
+            _note(now=line, **({} if done is None else {"done": done, "total": total}))
+            now = time.monotonic()
+            if done is None or now - last[0] >= 1.0 or (total and done >= total):
+                last[0] = now
+                t(line, done=done, total=total)
+        t.record["_on_cancel"] = stop
+        import download
+        try:
+            work(say)
+            _note(state="done", now="")
+        except download.Cancelled:
+            _note(state="stopped", now="")
+            raise tasks.Cancelled("Stopped")
+        except Exception as e:
+            _note(state="failed", now="", error=str(getattr(e, "say", None) or e)[:400])
+            raise RuntimeError(str(e)[:400])
+        return {"line": "Done"}
+    tid = tasks.start("glossmodel", label, task, act=None, label=label, fresh_only=True,
+                      shown_as="%s@%.3f" % (KIND, _JOB["started"]))
+    _note(task=tid)
+    return {"ok": True, "job": job()}, 202
+
+
+def get(size):
+    """Fetch a named size, then earn it."""
+    if size not in glossmodelwrite.SIZES:
+        raise ModelError("There is no size %r: small, medium or large." % (size,))
+    pin = glossmodelwrite.SIZES[size]
+
+    def work(say):
+        import download
+        import project
+        import version
+        dest = _path_of(size)
+        os.makedirs(FOLDER, exist_ok=True)
+        if not (os.path.isfile(dest) and os.path.getsize(dest) == pin["size"]):
+            free = shutil.disk_usage(FOLDER).free
+            if free < pin["size"] - download.leftover(dest) + DISK_MARGIN:
+                raise ModelError("The disk has %s free, and the %s writing model needs %s."
+                                 % (download.size_text(free), size, download.size_text(pin["size"] + DISK_MARGIN)))
+            say("Fetching the %s writing model" % size, download.leftover(dest), pin["size"])
+            download.fetch(URL % pin, dest, cancel=_cancel, sha256=pin["sha256"], size=pin["size"],
+                           limit=pin["size"] + 1, progress=lambda d, _w, _p: say(
+                               "Fetching the %s writing model: %s of %s" % (size, download.size_text(d),
+                                                                            download.size_text(pin["size"])),
+                               d, pin["size"]),
+                           headers={"User-Agent": project.agent(version.VERSION)})
+        _use(dest, pin["name"], size, say)
+    return _start("Installing the %s writing model" % size, work)
+
+
+def use_own(path):
+    """A GGUF file of the person's own, where it is: inspected, then earned."""
+    import lmgguf
+    path = os.path.expanduser(str(path or "").strip())
+    if not path:
+        raise ModelError("Write the place of a .gguf file on this computer.")
+    try:
+        ident = lmgguf.identity(path)
+        lmgguf.inspect(ident["path"])
+    except lmgguf.ScoringError as e:
+        raise ModelError(e.say)
+    real = ident["path"]
+    return _start("Trying your own writing model", lambda say: _use(real, os.path.basename(real), "own", say))
+
+
+def again():
+    rec = glossmodel.writing_record() or {}
+    if not rec.get("path") or not os.path.isfile(rec["path"]):
+        raise ModelError("No writing model is installed.")
+    return _start("Asking the writing model again", lambda say: _use(rec["path"], rec.get("name"), rec.get("size"), say))
+
+
+def _use(path, name, size, say):
+    glossmodel.close_writer()
+    rec = {"name": name, "size": size, "path": path, "earned": {}, "earned_smooth": {}, "seconds": {},
+           "asked": time.strftime("%Y-%m-%d %H:%M")}
+    glossmodel.write_record(dict(rec, earning=True))
+    earn(path, rec, say)
+    rec.pop("earning", None)
+    glossmodel.write_record(rec)
+
+
+def _pairs_here():
+    """(language, learner's language) pairs whose corpus is here, and every language with a dictionary."""
+    import corpus
+    import lookup
+    out = []
+    try:
+        names = sorted(os.listdir(corpus.CORPUS_DIR))
+    except OSError:
+        names = []
+    for n in names:
+        if n.endswith(".db") and n.count("-") == 1 and "." not in n[:-3]:
+            a, b = n[:-3].split("-")
+            for code, gloss in ((a, b), (b, a)):
+                if os.path.isfile(lookup.path_for(code)) and (code, gloss) not in out:
+                    out.append((code, gloss))
+    return out
+
+
+def earn(path, rec, say, writer=None):
+    """Ask the questions, fill rec["earned"] {code: {job: {"ok", "why"}}}, rec["earned_smooth"] {gloss: {...}} and
+    rec["seconds"] {job: one question's seconds}."""
+    import download
+    import glossmodelearn
+    pairs = _pairs_here()
+    plan = []
+    # pick and order: per language, against ONE learner's language (English first), the first that has questions --
+    # the lexicon's (glosslexicon.earning_items) where it has some, else the corpus's, which exist against English only
+    # (glossmodelearn.pick_items); what is earned is kept per language (docs/glossing.md "The models (H)")
+    for code in sorted({c for c, _g in pairs}):
+        for gloss in sorted({g for c, g in pairs if c == code and g != code}, key=lambda g: (g != "en", g)):
+            qs = glossmodelearn.items(code, gloss, "pick", QUESTIONS["pick"])
+            if qs:
+                plan.extend((code, gloss, q) for q in qs)
+                break
+    smooth_glosses = sorted({g for _c, g in pairs if g in glossmodelwrite.SMALL})
+    for gloss in smooth_glosses:
+        code = next(c for c, g in pairs if g == gloss)
+        for q in glossmodelearn.items(code, gloss, "smooth", QUESTIONS["smooth"]):
+            plan.append((code, gloss, q))
+    own = writer is None
+    w = writer or glossmodelwrite.Writer(path)
+    try:
+        rows, times = {}, {"pick": [], "smooth": []}
+        for k, (code, gloss, q) in enumerate(plan):
+            if _cancel.is_set():
+                raise download.Cancelled()
+            say("Asking the writing model what Parseh knows: %d of %d" % (k + 1, len(plan)), k, len(plan))
+            t = time.monotonic()
+            if q["job"] == "pick":
+                ranks = w.order(code, gloss, q["sentence"], q["span"], q["options"])
+                rows.setdefault(("pick", code), []).append({"answer": q["answer"], "got": ranks[0], "ranks": ranks,
+                                                            "gloss": gloss})
+                times["pick"].append(time.monotonic() - t)
+            else:
+                got = w.smooth(code, gloss, q["phrase"])
+                rows.setdefault(("smooth", gloss), []).append(
+                    {"answer": q["answer"], "got": [o["equivalent"] for o in q["options"]].index(got)})
+                times["smooth"].append(time.monotonic() - t)
+    finally:
+        if own:
+            w.close()
+    for (job, key), rs in rows.items():
+        if job == "pick":
+            for j in ("pick", "order"):
+                ok, why = glossmodelearn.passed(j, rs)
+                rec["earned"].setdefault(key, {})[j] = {"ok": ok, "why": why, "n": len(rs), "against": rs[0]["gloss"]}
+        else:
+            ok, why = glossmodelearn.passed("smooth", rs)
+            rec["earned_smooth"][key] = {"ok": ok, "why": why, "n": len(rs)}
+    rec["seconds"] = {j: round(sum(v) / len(v), 2) for j, v in times.items() if v}
+    say("Done", len(plan), len(plan))
+    return rec
+
+
+def stop():
+    if not running():
+        return False
+    _cancel.set()
+    return True
+
+
+def remove():
+    """The fetched sizes and the record; a file of the person's own is never touched."""
+    if running():
+        raise ModelError("The writing model is busy: stop it first.")
+    glossmodel.close_writer()
+    shutil.rmtree(FOLDER, ignore_errors=True)
+    try:
+        os.remove(glossmodel.WRITING)
+    except FileNotFoundError:
+        pass
+    return True
