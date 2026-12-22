@@ -581,6 +581,21 @@ variety looks it up, the variety's dictionary first and then the standard one (�
 the standard's endings hold for every standard word in them. The dialect's own prefixes are named where the
 variety's look-up rules take them off. Moroccan has no dictionary in this checkout, so nothing is named for it.
 
+**Catalan, French, Spanish, German, English.** Each has a recipe with its gaps, auxiliaries, articled
+prepositions (del: de, au: à, zum: zu, pel: per), titles and placeholders, and they all take Italian's endings: the
+parse's features where there is a parse, else the dictionary's form note («first-person imperfect indicative
+plural»: 1pl imperfect). A word as the dictionary has it is no plural whatever its note says (see), and an auxiliary
+written onto another word names nothing of it (I've). German writes every noun with a capital, so a capital is no
+name's witness there, and a name entry beside a noun is none either (Haus). A grammar word is never the name the
+dictionary lists first (die: der, not CIA).
+
+**Japanese, Chinese** (the dictionary level only: the analyzer is not asked for an unspaced language, its native
+backend gives no lemma or part of speech). Each run between punctuation is cut into words as the look-up cuts it, by
+the dictionary (昨日 本 を 読んだ), each word at its own place. A Japanese verb's or adjective's form comes from its
+ending and the look-up's tag: 読んだ past, 食べました polite past, いなかった progressive, not, past, してない not, 行動しろ
+imperative. Chinese does not inflect: its units only. A Chinese lemma is the dictionary's traditional headword of a
+simplified word (怀疑: 懷疑), as lane `dict` built it.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
