@@ -29,7 +29,8 @@ WHAT A FILE HOLDS (the tables; docs/glossing.md says what the glossing reads of 
            kind (word | phrase | idiom | proverb | compound-verb), sound (the written pronunciation, '' where none),
            hint (a partial vowel hint the page gives instead, '' where none), labels (JSON list, the entry's own:
            a field, a register), page (the page it came from)
-  sense    id, entry_id, n (the page's order, from 0), gloss (the definition, plain text), labels (JSON list)
+  sense    id, entry_id, n (the page's order, from 0), gloss (the definition, plain text), labels (JSON list),
+           gov (what it governs, where the edition says: Arabic's "يتعدى بالباء"; '' elsewhere)
   example  sense_id, n, text, ref (who wrote it, '' where nobody is named), trans ('' : a translation, where given)
   related  entry_id, sense_id (NULL: the entry's, no one sense), rel (syn | ant | idiom | proverb | compound-verb |
            derived | see), word, folded
@@ -60,7 +61,7 @@ sys.path.insert(0, HERE)
 import download                                                # noqa: E402
 import languages                                               # noqa: E402
 
-OWN_RULES = 1
+OWN_RULES = 2
 KINDS = ("word", "phrase", "idiom", "proverb", "compound-verb")
 RELS = ("syn", "ant", "idiom", "proverb", "compound-verb", "derived", "see")
 EXAMPLES_PER_SENSE = 3
@@ -195,7 +196,7 @@ CREATE TABLE entry (id INTEGER PRIMARY KEY, word TEXT NOT NULL, folded TEXT NOT 
                     kind TEXT NOT NULL DEFAULT 'word', sound TEXT NOT NULL DEFAULT '', hint TEXT NOT NULL DEFAULT '',
                     labels TEXT NOT NULL DEFAULT '[]', page TEXT NOT NULL DEFAULT '');
 CREATE TABLE sense (id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL, n INTEGER NOT NULL, gloss TEXT NOT NULL,
-                    labels TEXT NOT NULL DEFAULT '[]');
+                    labels TEXT NOT NULL DEFAULT '[]', gov TEXT NOT NULL DEFAULT '');
 CREATE TABLE example (sense_id INTEGER NOT NULL, n INTEGER NOT NULL, text TEXT NOT NULL,
                       ref TEXT NOT NULL DEFAULT '', trans TEXT NOT NULL DEFAULT '');
 CREATE TABLE related (entry_id INTEGER NOT NULL, sense_id INTEGER, rel TEXT NOT NULL, word TEXT NOT NULL,
@@ -235,7 +236,7 @@ class Writer:
 
     def add(self, e):
         f = fold(e["word"], self.code)
-        if not f or not e.get("senses"):
+        if not f or not (e.get("senses") or e.get("lemma_only")):
             return None
         eid = self.next_entry
         self.next_entry += 1
@@ -244,6 +245,8 @@ class Writer:
                        (eid, e["word"], f, e.get("pos") or "", kind, e.get("sound") or "", e.get("hint") or "",
                         json.dumps(list(e.get("labels") or []), ensure_ascii=False), e.get("page") or ""))
         self.count["entries"] += 1
+        if not e.get("senses"):
+            self.count["lemmas_without_senses"] = self.count.get("lemmas_without_senses", 0) + 1
         if e.get("sound"):
             self.count["sounds"] += 1
         elif e.get("hint"):
@@ -257,9 +260,9 @@ class Writer:
         for n, s in enumerate(e["senses"]):
             sid = self.next_sense
             self.next_sense += 1
-            self.c.execute("INSERT INTO sense VALUES (?,?,?,?,?)",
+            self.c.execute("INSERT INTO sense VALUES (?,?,?,?,?,?)",
                            (sid, eid, n, s["gloss"][:GLOSS_MAX],
-                            json.dumps(list(s.get("labels") or []), ensure_ascii=False)))
+                            json.dumps(list(s.get("labels") or []), ensure_ascii=False), s.get("gov") or ""))
             self.count["senses"] += 1
             for k, x in enumerate((s.get("examples") or [])[:EXAMPLES_PER_SENSE]):
                 self.c.execute("INSERT INTO example VALUES (?,?,?,?,?)",
@@ -475,12 +478,16 @@ TAGS = {
     "قدیم": "archaic", "قدیمی": "archaic", "کهن": "archaic", "کهن‌واژه": "archaic", "منسوخ": "obsolete",
     "ادبی": "literary", "شاعرانه": "poetic", "طنز": "humorous", "رکیک": "vulgar", "زشت": "vulgar",
     "گویشی": "dialectal", "لهجه": "dialectal", "نادر": "rare", "کم‌کاربرد": "rare", "رسمی": "formal",
+    # Arabic (ar.wiktionary)
+    "متعد": "transitive", "لازم": "intransitive", "قديم": "archaic", "كناية": "figurative", "عامية": "colloquial",
+    "مهجور": "obsolete",
     # kaikki's English words of the other editions
     "figuratively": "figurative", "metaphoric": "figurative", "metaphorically": "figurative",
     "informal": "colloquial", "familiar": "colloquial", "slang": "slang", "dialectal": "dialectal",
     "obsolete": "obsolete", "archaic": "archaic", "dated": "dated", "literary": "literary", "poetic": "poetic",
     "rare": "rare", "humorous": "humorous", "vulgar": "vulgar", "derogatory": "derogatory", "formal": "formal",
     "colloquial": "colloquial", "idiomatic": "idiomatic", "regional": "regional",
+    "transitive": "transitive", "intransitive": "intransitive",
 }
 _UNDER_RELS = ("idiom", "proverb", "compound-verb")
 
@@ -518,11 +525,15 @@ def _entry(c, row, code, x):
     (the examples with who wrote them and a translation where given)."""
     eid, word, folded, pos, kind, sound, hint, labels, page = row
     senses = []
-    for sid, n, gloss, sl in c.execute("SELECT id, n, gloss, labels FROM sense WHERE entry_id = ? ORDER BY n", (eid,)):
+    try:
+        rows = c.execute("SELECT id, n, gloss, labels, gov FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
+    except sqlite3.OperationalError:            # a file of rules 1 has no `gov`: its row says Get it again
+        rows = c.execute("SELECT id, n, gloss, labels, '' FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
+    for sid, n, gloss, sl, gov in rows:
         cited = [{"text": t, "ref": r, "trans": tr} for t, r, tr in c.execute(
             "SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n", (sid,))]
         rel = c.execute("SELECT rel, word FROM related WHERE sense_id = ?", (sid,)).fetchall()
-        senses.append({"n": n, "definition": gloss, "labels": tags(json.loads(sl)), "gov": "",
+        senses.append({"n": n, "definition": gloss, "labels": tags(json.loads(sl)), "gov": gov,
                        "examples": [y["text"] for y in cited], "cited": cited,
                        "synonyms": [w for r, w in rel if r == "syn"], "antonyms": [w for r, w in rel if r == "ant"]})
     related = [(r, w) for r, w in c.execute(

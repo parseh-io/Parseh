@@ -111,6 +111,19 @@
     "chapter_words": ["الفصل", "فصل"],
     "compounds": "parts",
     "analysis": {"morphology": "farahidi", "syntax": "udpipe"},
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Arabic Wiktionary",
+       "what": "Arabic words explained in Arabic",
+       "format": "wikimedia-dump",
+       "dump": "arwiktionary",
+       "revision": "20261201",
+       "sha256": "3884f48c106a778105e78338755c4f2c4847f88af7772ee48a2982de87d48fbb",
+       "size": 22962874,
+       "kept": 38236160,
+       "recipe": "ar.ownwiki.json",
+       "example": ["ذَهَبَ", "سَارَ مُبْتَعِدًا."],
+       "credit": {"by": "Wiktionary contributors (ar.wiktionary.org), read by Parseh's own parser", "home": "https://ar.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["كتاب", "kitāb", "noun", ["book", "letter, note"]],
       "corpus": ["هذا <m>كتاب</m> جديد.", "This is a new <m>book</m>."],

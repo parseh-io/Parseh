@@ -71,6 +71,17 @@ class Recipe:
         self.pos_icon = re.compile(d["pos_icon"], re.I) if d.get("pos_icon") else None
         self.abbr = re.compile(d["abbreviation"]) if d.get("abbreviation") else None
         self.abbrs = dict(d.get("abbreviations") or {})
+        # templates the edition writes inside a line, read BEFORE the line is cleaned (plain() drops templates)
+        self.templates = dict(d.get("templates") or {})
+        self.headword_line = re.compile(d["headword_line"]) if d.get("headword_line") else None
+        self.title_is_headword = bool(d.get("title_is_headword"))
+        self.title_sound = bool(d.get("vowelled_title_is_sound"))
+        self.sound_templates = list(d.get("sound_templates") or ())
+        self.headword_in_script = bool(d.get("headword_in_script"))
+        self.see_also = re.compile(d["see_also"]) if d.get("see_also") else None
+        self.gov = re.compile(d["gov"]) if d.get("gov") else None
+        self.page_forms = list(d.get("page_forms") or ())
+        self.lemma_keys = list(d.get("lemma_keys") or ())
 
     def abbreviation(self, line):
         """(pos, label) of a line that is only an abbreviated part of speech, or None."""
@@ -85,6 +96,8 @@ class Recipe:
 
     def heading(self, text):
         """('lang' | 'pos' | a section's kind | '', pos, kind, label) of a heading's cleaned text."""
+        if self.d.get("heading_without_marks"):
+            text = self.marks.sub("", text).replace("ٱ", "ا")
         for r in self.lang:
             if r.search(text):
                 return "lang", "", "", ""
@@ -138,6 +151,7 @@ class Page:
         self.entries = []
         self.outcome = ""
         self.forms = []
+        self.keys = []
 
 
 def _skeleton(s, rx):
@@ -204,6 +218,7 @@ def _kind(word, pos, given, rx):
 
 def _words_of(line, rx):
     t = plain(line.lstrip("*#: "))
+    t = re.sub(r"\s*\([^()]*\)\s*\.?\s*$", "", t)                # (للمعنى الأول): which sense, not a word
     return [w.strip(" .") for w in rx.seps.split(t) if w.strip(" .") and len(w.split()) <= 5]
 
 
@@ -217,9 +232,11 @@ class _Entry:
 
     def out(self, rx):
         sound, hint = _sound(self.said, self.word, rx)
+        if not sound and rx.title_sound and rx.marks.search(self.word):
+            sound = self.word
         return {"word": self.word, "pos": self.pos, "kind": _kind(self.word, self.pos, self.kind_given, rx),
                 "sound": sound, "hint": self.hint or hint, "labels": self.labels, "page": self.page,
-                "senses": self.senses, "related": self.related}
+                "senses": self.senses, "related": self.related, "lemma_only": getattr(self, "lemma_only", False)}
 
 
 def _label_of(gloss, rx):
@@ -265,6 +282,65 @@ def _idiom(text, head, rx):
     return None
 
 
+_INNER = re.compile(r"\{\{([^{}]*)\}\}")
+
+
+def targs(inner):
+    """(name, [positional], {named}) of a template's inside, "تكسير|خَاطِر" -> ("تكسير", ["خَاطِر"], {})."""
+    bits = inner.split("|")
+    pos, named = [], {}
+    for b in bits[1:]:
+        k, eq, v = b.partition("=")
+        if eq and re.match(r"^[^\s\[\]]{1,20}$", k.strip()):
+            named[k.strip()] = plain(v)
+        else:
+            pos.append(plain(b))
+    return bits[0].strip(), pos, named
+
+
+def templates_of(line, rx):
+    """A line's templates the recipe knows, read and put in words: -> (line, {"labels", "forms", "pos", "see"}).
+    A rule is {"label": X} (the sense gains label X), {"form": [tags]} (the page's word is a form of the first
+    argument: a form row), {"pos": X}, {"see": rel} (a related word, the first argument), and "text": what the
+    template is written as in the definition ("{1}" the first argument; none: it is taken out)."""
+    got = {"labels": [], "forms": [], "pos": "", "see": []}
+    if not rx.templates or "{{" not in line:
+        return line, got
+
+    def one(m):
+        name, pos, named = targs(m.group(1))
+        rule = rx.templates.get(name)
+        if rule is None:
+            return m.group(0)
+        arg = pos[0] if pos else ""
+        if rule.get("label"):
+            got["labels"].append(rule["label"])
+        if "form" in rule and arg:
+            got["forms"].append((arg, list(rule["form"])))
+        if rule.get("pos"):
+            got["pos"] = got["pos"] or rule["pos"]
+        if rule.get("see") and arg:
+            got["see"].append((rule["see"], arg))
+        return rule.get("text", "").replace("{1}", arg).replace("{label}", rule.get("label", ""))
+    for _ in range(2):
+        line2 = _INNER.sub(one, line)
+        if line2 == line:
+            break
+        line = line2
+    return line, got
+
+
+def _keys(text, rules):
+    """The (root|pattern) keys of a page's templates named by `rules` ([{"template", "root", "pattern"}])."""
+    out = []
+    for m in _INNER.finditer(text):
+        name, pos, named = targs(m.group(1))
+        for r in rules:
+            if name == r["template"] and named.get(r["root"]) and named.get(r["pattern"]):
+                out.append(re.sub(r"\s+", "", named[r["root"]]) + "|" + re.sub(r"\s+", " ", named[r["pattern"]]))
+    return out
+
+
 def parse_page(title, text, rx):
     """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood."""
     pg = Page()
@@ -294,6 +370,19 @@ def parse_page(title, text, rx):
     if rx.exclude is not None and any(rx.exclude.search(c) for c in cats) and \
             not (rx.keep is not None and any(rx.keep.search(c) for c in cats)):
         pg.outcome = "excluded"
+        return pg
+    body_text = "\n".join(part)
+    pg.keys = _keys(body_text, rx.lemma_keys) if rx.lemma_keys else []
+    if rx.page_forms and not re.search(r"^#", body_text, re.M):
+        keys = _keys(body_text, rx.page_forms)
+        if keys:
+            # a page that is only an inflected form, named by root and pattern: its lemma is the page that conjugates
+            # the same root by the same pattern, found when the whole dump is read
+            pg.outcome = "form"
+            pg.keyed = keys
+            return pg
+    if rx.see_also is not None and rx.see_also.search(body_text) and not re.search(r"^#", body_text, re.M):
+        pg.outcome = "see_also"
         return pg
     entries = []
     cur = _Entry(title, page=title)
@@ -339,6 +428,11 @@ def parse_page(title, text, rx):
             else:
                 section = what or "other"
             continue
+        if s.startswith(";") and section not in ("translations",):
+            sub = rx.heading(heading_text(plain(s[1:])).strip(" :"))[0]
+            if sub in ("syn", "ant", "derived", "see", "translations", "skip"):
+                section = sub
+                continue
         if section in ("translations", "skip", "other"):
             continue
         ab = rx.abbreviation(s)
@@ -351,6 +445,21 @@ def parse_page(title, text, rx):
             if lab:
                 cur.labels.append(lab)
             section = "pos"
+            continue
+        if rx.headword_line is not None and rx.headword_line.match(s) and section == "pos":
+            _t, got = templates_of(s, rx)
+            if cur.senses and not rx.title_is_headword:
+                new(title, cur.pos)
+            if got["pos"] and not cur.pos:
+                cur.pos = got["pos"]
+            elif not cur.pos:
+                hm = re.match(r"(?:\{\{[^|{}]*\|)?'''.*?'''(.*)", s)
+                rest = plain(hm.group(1)).lstrip(" ،,(") if hm else ""
+                for r, pos, kind, lab in rx.pos:
+                    if pos != "skip" and rest and r.search(rest[:40]):
+                        cur.pos = pos
+                        break
+            cur.labels.extend(x for x in got["labels"] if x not in cur.labels)
             continue
         if s.startswith("'''") and section == "pos":
             hw = plain(re.match(r"'''(.*?)'''", s).group(1)) if re.match(r"'''(.*?)'''", s) else ""
@@ -372,11 +481,21 @@ def parse_page(title, text, rx):
                 new(title, cur.pos)
             cur.hint = cur.hint or h
             continue
+        if section == "sound" and rx.sound_templates and not cur.said:
+            for m in _INNER.finditer(s):
+                name, pos, _n = targs(m.group(1))
+                if name in rx.sound_templates and pos and rx.script.search(pos[0]):
+                    cur.said = pos[0]
+                    break
+            continue
         if section == "sound":
             if s.startswith(("*", "/", "[")) and not cur.said:
                 cur.said = _sound_line(s, rx)
             continue
         if section in ("syn", "ant", "derived", "see"):
+            bold = re.match(r"[*#:]+\s*'''([^']+)'''", s)
+            if bold and _fold(plain(bold.group(1))) == _fold(title):
+                continue                 # the word described ('''X''' derived from the root ...), not a list
             if s[0] in "*#:":
                 rel = section
                 for w in _words_of(s, rx):
@@ -390,12 +509,18 @@ def parse_page(title, text, rx):
             if s[0] in "*#":
                 for w in _words_of(s, rx):
                     if rx.script.search(w):
-                        pg.forms.append((w, cur.word))
+                        pg.forms.append((w, cur.word, ["plural"]))
             continue
         if not s.startswith("#"):
             continue
         marker = re.match(r"#+[:*]*", s).group(0)
-        body = plain(s[len(marker):])
+        raw, got = templates_of(s[len(marker):], rx)
+        body = plain(raw)
+        if got["forms"] and ":" not in marker:
+            for lemma, tags in got["forms"]:
+                pg.forms.append((cur.word, lemma, tags))
+            if len(re.sub(r"[\W_]+", "", body)) < 2:
+                continue
         if not body:
             continue
         if section in ("idioms", "proverbs"):
@@ -430,12 +555,26 @@ def parse_page(title, text, rx):
                     ex.append({"text": body, "ref": ""})
             continue
         gloss, labels = _label_of(body, rx)
+        gloss = re.sub(r"(?:\s*[.。]){2,}\s*$", ".", gloss.lstrip("،,.؛; ")).strip()
+        labels += [x for x in got["labels"] if x not in labels]
+        if got["pos"] and not cur.pos:
+            cur.pos = got["pos"]
+        cur.related.extend(got["see"])
         if gloss:
-            cur.senses.append({"gloss": gloss, "labels": labels, "examples": []})
+            gm = rx.gov.search(gloss) if rx.gov is not None else None
+            cur.senses.append({"gloss": gloss, "labels": labels, "examples": [],
+                               "gov": gm.group(1).strip() if gm else ""})
     if cur.senses or cur.related:
         entries.append(cur)
     # an idiom is an entry of its own, with its meaning as its sense, and its parent names it (`related`)
     kept = [e for e in entries if e.senses]
+    if not kept and pg.keys and rx.d.get("lemma_without_senses"):
+        # a lemma page whose senses the dump does not hold (they are drawn in from elsewhere): kept as a lemma, its
+        # part of speech and its pronunciation, so the forms that name it reach it
+        first = entries[0] if entries else cur
+        first.word = title
+        first.lemma_only = True
+        kept = [first]
     head = next((e for e in kept if _fold(e.word) == _fold(title)), kept[0] if kept else None)
     def kind_of(idiom, prov):
         two = idiom.split()
@@ -447,8 +586,19 @@ def parse_page(title, text, rx):
     for idiom, meaning, labels, ex, prov in idioms:
         out.append({"word": idiom, "pos": "", "kind": kind_of(idiom, prov), "sound": "", "hint": "", "labels": [],
                     "page": title, "senses": [{"gloss": meaning, "labels": labels, "examples": ex}], "related": []})
+    if pg.keys and rx.d.get("lemma_keys_pos"):
+        for e in out:
+            e["pos"] = e["pos"] or rx.d["lemma_keys_pos"]
+    if rx.headword_in_script:
+        # a word of another language defined in this one (an English term in a glossary of science) is not an entry
+        out = [e for e in out if rx.script.search(e["word"])]
+        if not out and not rx.script.search(title):
+            pg.outcome = "not_language"
+            return pg
     pg.entries = out
     pg.outcome = "understood" if out else "no_definition"
+    if out and all(not e["senses"] for e in out):
+        pg.outcome = "lemma_only"
     pg.part = part
     return pg
 
@@ -482,6 +632,13 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
     counted, how many entries are words of the language defined in it, and a sample of the pages not read."""
     rx = load_recipe(recipe)
     count = {"pages": 0, "redirect": 0, "not_language": 0, "excluded": 0, "no_definition": 0, "understood": 0}
+    if rx.page_forms:
+        count["form"] = 0
+    if rx.see_also is not None:
+        count["see_also"] = 0
+    if rx.d.get("lemma_without_senses"):
+        count["lemma_only"] = 0
+    keyed, lemma_of = [], {}
     own = {"entries_own_script": 0, "defined_in_language": 0, "idioms": 0, "compounds": 0, "sounds": 0,
            "hints": 0, "senses": 0, "example_lines_not_split": 0}
     rng = random.Random(seed)
@@ -509,6 +666,12 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                 if pg.outcome == "redirect":
                     w.redirect(title, pg.target)
                     continue
+                if pg.outcome == "form":
+                    keyed.extend((title, k) for k in pg.keyed)
+                    continue
+                if pg.entries:
+                    for k in pg.keys:
+                        lemma_of.setdefault(k, pg.entries[0]["word"])
                 if pg.outcome == "no_definition":
                     seen_unread += 1
                     snippet = re.sub(r"\n{2,}", "\n", "\n".join(
@@ -520,8 +683,8 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                 own["example_lines_not_split"] += getattr(pg, "unread", 0)
                 for h in getattr(pg, "unknown", ()):
                     unknown[h] = unknown.get(h, 0) + 1
-                for f, lemma in pg.forms:
-                    w.form(f, lemma, ["plural"])
+                for f, lemma, tags in pg.forms:
+                    w.form(f, lemma, tags)
                 for e in pg.entries:
                     if w.add(e) is None:
                         continue
@@ -536,6 +699,16 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                     own["hints"] += bool(e["hint"]) and not e["sound"]
     finally:
         raw.close()
+    if rx.page_forms:
+        # the inflected forms named by root and pattern, now that every lemma page has been read
+        found = 0
+        for f, k in keyed:
+            lemma = lemma_of.get(k)
+            if lemma:
+                w.form(f, lemma, ["form"])
+                found += 1
+        own["forms_by_root_and_pattern"] = found
+        own["forms_without_their_lemma_page"] = len(keyed) - found
     top = sorted(unknown.items(), key=lambda kv: -kv[1])[:25]
     return dict(count, **own, unknown_headings=dict(top), unread_sample=unread)
 
