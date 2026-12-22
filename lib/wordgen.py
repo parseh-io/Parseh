@@ -2625,6 +2625,10 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                                  "at": at, "len": len(bare or word), "from": ls["source"]["name"],
                                  "list_guess": GUESS_SEVERAL if ls.get("several") else (
                                      GUESS_LIST_STEM if ls.get("stem") else "")}
+        fs, why = spoken_form_sound(code, bare or word, w)
+        if fs:
+            return fs, {"how": "", "said": why, "alts": [], "pos": "", "at": at, "len": len(bare or word),
+                        "guess": GUESS_SPOKEN_FORM, "spoken_form": True}
         return "", None
     sound = got["sound"]
     info = {"how": got["how"], "said": _said_how(got), "alts": got["alts"], "pos": got.get("pos") or "", "at": at,
@@ -3097,6 +3101,139 @@ def ezafe_sound(code, word, sound, parsed=False, apart=False, _force=False):
     if sound.endswith(_EZAFE_SAID):
         return sound
     return sound + ("-ye" if wordsound._ends_in_vowel(sound) else "-e")
+
+
+# a0.8.7 (the sound lane, turn 2): A SPOKEN FORM'S OWN SOUND.  The spoken pass (lib/spoken.py) reads خوبه as خوب است,
+# دستا as دست‌ها, براتون as برایتان, and the line left it unread (own_sound: another word's sound is never this one's) --
+# the videos' largest gap (TODOs/IMPLEMENTED-a0.8.7-sound.md: 9.6 % of video chunks).  Its sound is made from the
+# formal word's and the pieces the pass took off, said as Tehran says them (xub-e, dast-ā, in-o, barā-tun); a present
+# verb the pass leaves (می‌تونه, باشین) is read through its formal form and wordsound.fa_spoken's stems and endings
+# (mi-tavānad: mi-tune).  Said as a guess: a rule's, not the dictionary's.
+RULE_TRANSLIT_SPOKEN_FORMS = True
+GUESS_SPOKEN_FORM = "a spoken form, said by the rules of the colloquial"
+# a piece the pass took off: its letters -> how it is said (after a consonant, after a vowel)
+_SPOKEN_PIECES = {
+    # the copula's -ه and -ست only: its persons (-م, -ی, -ن ...) are the letters of too many other words (بمن is
+    # be-man, never bam-an "they are a bass")
+    ("copula", "ه"): ("-e", ""), ("copula", "ست"): ("-st", "-st"),
+    ("object", "و"): ("-o", "-ro"), ("object", "رو"): ("-ro", "-ro"),
+    ("plural", "ا"): ("-ā", "-hā"), ("emphatic", "ا"): ("-ā", ""), ("vocative", "ا"): ("-ā", ""),
+    ("clitic", "م"): ("-am", "-m"), ("clitic", "ت"): ("-et", "-t"), ("clitic", "ش"): ("-eš", "-š"),
+    ("clitic", "مون"): ("-emun", "-mun"), ("clitic", "تون"): ("-etun", "-tun"), ("clitic", "شون"): ("-ešun", "-šun"),
+    ("ending", "ه"): ("-e", ""), ("ending", "ن"): ("-an", "-n"), ("ending", "ین"): ("-in", "-yin"),
+}
+_SPOKEN_CLITIC_ENDS = (("تون", "tun"), ("شون", "šun"), ("مون", "mun"))
+# a present verb's spoken endings and the formal ones they stand for (می‌تونه: می‌تواند)
+_SPOKEN_VERB_ENDS = (("ین", "ید"), ("ن", "ند"), ("ه", "د"), ("یم", "یم"), ("م", "م"), ("ی", "ی"))
+_VOWEL_END = ("a", "e", "i", "o", "u", "ā")
+
+
+def _spoken_join(base, piece_sounds):
+    out = base
+    for after_c, after_v in piece_sounds:
+        tail = after_v if out.endswith(_VOWEL_END) else after_c
+        if not tail:
+            return ""
+        out += tail
+    return out
+
+
+def formal_said(sp):
+    return bool(sp.get("sound")) and "stem" in (sp.get("why") or "")
+
+
+def _spoken_stem(sp, wordsound):
+    """The formal sound with the verb's formal stem said as the spoken one (wordsound's say table: guy -> g)."""
+    table, _words = wordsound._fa_say()
+    snd = sp.get("sound") or ""
+    for formal, spoken in (table.get("verbs") or {}).values():
+        if formal in snd and formal != spoken:
+            return snd.replace(formal, spoken, 1)
+    return ""
+
+
+def spoken_form_sound(code, word, w):
+    """(the sound of a spoken form the dictionary does not write, what the popover says) or ("", "")."""
+    if not RULE_TRANSLIT_SPOKEN_FORMS or languages.get_or_default(code).code != "fa":
+        return "", ""
+    import wordsound                                             # noqa: E402
+    try:
+        hits = w.get("hits") or ()
+        sp = (hits[0].get("spoken") if hits else None) or {}
+        plain = _plain(word).replace(_ZW, "")
+        parts, pieces = sp.get("parts") or [], sp.get("pieces") or []
+        if sp.get("kind") == "rule" and len(pieces) == 1 and pieces[0].get("role") == "object" \
+                and pieces[0].get("text") == "رو" and plain.endswith("و") and len(plain) >= 4 \
+                and not plain.startswith("ها") and word_sound(code, plain[:-1]):
+            base = word_sound(code, plain[:-1])                  # کارو: kār-o (the pass read کا + رو)
+            if not base.endswith(_VOWEL_END):
+                return base + "-o", "the spoken form of «%s را»" % plain[:-1]
+        if sp.get("kind") == "rule" and not pieces and formal_said(sp):
+            got = _spoken_stem(sp, wordsound)                    # بگید: beguyid, the spoken stem g: begid
+            if got:
+                return got, "the spoken form of «%s»" % (sp.get("as") or "")
+        written = _plain(parts[0] if parts else "").replace(_ZW, "") + "".join(p.get("text") or "" for p in pieces)
+        bpos = _facts_of(code, _plain(parts[0]))[0] if parts else frozenset()
+        short = pieces and pieces[0].get("role") == "clitic" and len(_plain(parts[0] if parts else "")) < 3
+        if sp.get("kind") == "rule" and parts and len(pieces) == 1 and written == plain and not short \
+                and not (pieces[0].get("role") == "plural" and plain.endswith("ها")) \
+                and bpos & {"noun", "adj", "pron", "name", "adv", "num"} and not bpos & {"prep", "conj", "particle"}:
+            base = word_sound(code, parts[0])                    # (خونه‌تون: its base is spoken too, not this way;
+                                                                 # تام is a name, not تا + -m)
+            said = [_SPOKEN_PIECES.get((p.get("role"), p.get("text"))) for p in pieces]
+            if base and all(said):
+                got = _spoken_join(base, said)
+                if got:
+                    return got, "the spoken form of «%s»" % (sp.get("as") or "")
+        formal = sp.get("as") or ""
+        if sp.get("kind") == "table" and formal:
+            f = _plain(formal).replace(_ZW, "")
+            if plain.endswith("ا") and f == plain[:-1] and f.endswith("ی"):
+                base = word_sound(code, f)
+                if base and base.endswith("i"):
+                    return base + "-yā", "the spoken form of «%s»" % (f + "‌ها")   # بعضیا: ba'zi-yā
+            if plain.endswith("ا") and not plain.endswith("ها") and f.endswith("ها") and f[:-2] == plain[:-1]:
+                base = word_sound(code, f[:-2])
+                if base:
+                    return _spoken_join(base, [("-ā", "-hā")]), "the spoken form of «%s»" % formal
+            for end, snd in _SPOKEN_CLITIC_ENDS:
+                fbase = f[:-3] if f.endswith(("تان", "شان", "مان")) else ""
+                pbase = plain[:-len(end)]
+                if not fbase or fbase.rstrip("ی") != pbase.rstrip("ی"):
+                    continue                                     # خونه‌تون: the base is itself spoken (xune), not here
+                if plain.endswith(end) and len(plain) > len(end) + 1:
+                    base = word_sound(code, plain[:-len(end)]) or word_sound(code, plain[:-len(end)] + "ی")
+                    if base:
+                        base = base[:-3] if base.endswith("-ye") else base
+                        base = base[:-2] if base.endswith("ye") and len(base) > 3 else base   # barāye: barā
+                        return base + ("-e" if not base.endswith(_VOWEL_END) else "-") + snd, \
+                            "the spoken form of «%s»" % formal
+        # a present verb: می‌تونه, باشین -- its formal form read, then said
+        if plain.startswith(("می", "نمی", "ب", "ن")) or plain.startswith("باش"):
+            for end, formal_end in _SPOKEN_VERB_ENDS:
+                if not plain.endswith(end) or len(plain) <= len(end) + 1:
+                    continue
+                stem = word[:len(word) - len(end)] if word.endswith(end) else plain[:-len(end)]
+                for cand in (stem + formal_end, stem.replace("ون", "وان") + formal_end, stem.replace("ون", "ان") + formal_end):
+                    snd = word_sound(code, cand)
+                    if not snd or not snd.endswith(("ad", "and", "id", "am", "i", "im")):
+                        continue
+                    for pre, said_pre in (("نمی", "nemi"), ("می", "mi")):
+                        if cand.startswith(pre) and snd.startswith(said_pre) and not snd.startswith(said_pre + "-"):
+                            snd = said_pre + "-" + snd[len(said_pre):]          # mitavānad: mi-tavānad
+                            break
+                    sp_snd, _how = wordsound.fa_spoken(cand, snd)
+                    if not sp_snd:
+                        for a, b in (("and", "an"), ("ad", "e"), ("id", "in")):
+                            if snd.endswith(a):
+                                sp_snd = snd[:-len(a)] + b
+                                break
+                    if sp_snd and (sp_snd != snd or formal_end != end):
+                        return sp_snd, "the spoken form of «%s»" % cand
+                break
+    except Exception:                                            # a reading is a help, never a fault
+        pass
+    return "", ""
 
 
 def own_sound(w, h, code):

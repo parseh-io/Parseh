@@ -357,6 +357,9 @@ def dictionary_guard(code, text, ends):
             return False
 
         def clitic(w):
+            last = w.split("\u200c")[-1]
+            if "\u200c" in w and last in ("م", "ت", "ش") + _CLITICS:
+                return True                                      # همه‌ش, کتاب‌مون: written apart by a ZWNJ
             if wordgen._facts_of(code, w)[0]:
                 return False                                     # a word of its own (ستون, زیتون...)
             for c in _CLITICS:

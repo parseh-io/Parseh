@@ -560,7 +560,12 @@ def _reads_alone(code, w):
         toks = wordgen.sentence_tokens(code, w)
     except Exception:
         return ""
-    return toks[0][3] if len(toks) == 1 and toks[0][3] and toks[0][1] - toks[0][0] == len(w) else ""
+    if not (len(toks) == 1 and toks[0][3] and toks[0][1] - toks[0][0] == len(w)):
+        return ""
+    info = toks[0][4] if len(toks[0]) > 4 else None
+    if isinstance(info, dict) and info.get("spoken_form"):
+        return ""                                               # a spoken form's rule-made sound proves no stem
+    return toks[0][3]                                           # (خیالا: xiyāl-ā, so خیالات is never xiyāl-ā-t)
 
 
 def _cuts(code, word):
