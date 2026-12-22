@@ -1148,6 +1148,19 @@ class OtherLanguages(Base):
         self.assertEqual(self.names("es", "hablábamos"), [["1pl imperfect"]])
         self.assertEqual(self.names("es", "casas"), [["plural"]])
 
+    def test_a_headword_as_written_is_no_plural(self):
+        w = {"word": "casa", "fold": "casa", "_hits": [{"headword": "casa", "pos": "noun", "note": "plural"}]}
+        self.assertEqual(glossendings.of_word("es", w), {})
+
+    def test_an_auxiliary_written_onto_a_word_names_nothing_of_it(self):
+        mk = lambda n, surf, lemma, upos, feats: analyzer.Word(
+            id="s0.w%d" % n, token="t0", source="udpipe", lemma=lemma, upos=upos, feats=feats, head=None,
+            relation="", start=0, end=4, surface=surf)
+        w = {"word": "I've", "fold": "i've", "_hits": [{"headword": "I've", "pos": "pron", "note": ""}],
+             "_parse": [mk(0, "I", "I", "PRON", {}), mk(1, "'ve", "have", "AUX", {"Mood": "Ind", "Tense": "Pres"})],
+             "_token": None}
+        self.assertEqual(glossendings.of_word("en", w), {})
+
     def test_a_phrase_ending_on_a_preposition_takes_its_contraction(self):
         self.assertIn("al lado de", [u["lemma"] for u in glossunits.units("es", "al lado del río")])
 

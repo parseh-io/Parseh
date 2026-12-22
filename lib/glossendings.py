@@ -1038,6 +1038,8 @@ def _italian(L, w, table):
             and hits[0].get("note") and lookup._fold(main.lemma or "", L) != lookup._fold(hits[0].get("headword") or "", L):
         main = None             # the parse's lemma is no headword of the dictionary's (Arrivo: «arrivere»,
                                 # imperfect): its tense with it; the dictionary's form note names the form
+    if main is not None and len(parse) > 1 and (main.upos or "") == "AUX" and main is not parse[0]:
+        main = None             # an auxiliary written onto another word (I've, we'd) names nothing of it
     if main is not None:
         f = dict(main.feats or {})
         out["base"] = main.lemma or ""
@@ -1061,7 +1063,8 @@ def _italian(L, w, table):
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "dictionary"
-        elif "plural" in note:
+        elif "plural" in note and lookup._fold(out["base"], L) != word:
+            # (a word as the dictionary has it is no plural: see, whatever its note says)
             out["pieces"].append(_piece("", "plural", table))
             out["source"] = "dictionary"
         if (w.get("_via") or "") and "taken off" in w["_via"]:
