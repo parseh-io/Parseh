@@ -974,11 +974,12 @@ def _slots(snd):
 
 def _name_vowels(written, named):
     """A name's written vowels (`written`, fa_vowelled) with the name's reading `named` where they say no more: a و
-    the name reads o (mak-gunagāl, McGonagall: mak-gonagāl); where the consonants differ, the written as they are."""
+    the name reads o (mak-gunagāl, McGonagall: mak-gonagāl); where the consonants differ (هِرمیون: the written vowels
+    read و as v, hermivn), the name's reading stays (hermyun)."""
     la, a = _slots(written)
     _lb, b = _slots(named)
     if [c for c, _ in a] != [c for c, _ in b]:
-        return written
+        return named
     flat = la + "".join(c + ("o" if v == "u" and v2 == "o" else v) for (c, v), (_c, v2) in zip(a, b))
     out, k = "", 0
     for ch in written:                                          # the hyphens where the written reading has them

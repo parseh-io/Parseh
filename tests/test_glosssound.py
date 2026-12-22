@@ -383,7 +383,7 @@ class NameLetters(unittest.TestCase):
 
     def test_the_written_vowels_and_the_name(self):
         self.assertEqual(G._name_vowels("mak-gunagāl", "mkgonagāl"), "mak-gonagāl")
-        self.assertEqual(G._name_vowels("mak-gunagāl", "xyz"), "mak-gunagāl")
+        self.assertEqual(G._name_vowels("hermivn", "hermyun"), "hermyun")       # the consonants differ
 
     def test_off(self):
         self.addCleanup(setattr, G, "RULE_NAME_LETTERS", G.RULE_NAME_LETTERS)
