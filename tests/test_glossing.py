@@ -537,6 +537,49 @@ class Phrase(unittest.TestCase):
         self.assertIn([tuple(c) for c in chunks], [list(map(tuple, x)) for x in seen["groups"] if x])
         self.assertTrue(all(c["en"] for c in r["chunks"]))
 
+    def _cand(self, text, score, witnesses):
+        return {"eq": {"text": text, "trust": 3, "agree": 1, "rank": 0, "proof": []},
+                "sense": {"id": 1, "n": 0, "definition": "", "labels": "", "origin": ""},
+                "score": score, "witnesses": witnesses}
+
+    def test_the_writing_model_orders_only_where_nothing_decided(self):
+        import glossmodel
+        a, b = self._cand("bank", 1.0, [("first", 0.3, "")]), self._cand("shore", 0.9, [])
+        asked = []
+
+        def order(code, gloss, sentence, span, options):
+            asked.append([o["equivalent"] for o in options])
+            return [1, 0]
+        with mock.patch.object(glossmodel, "order", order), \
+                mock.patch.object(G, "glosslevels_jobs", lambda c, g: {"order", "pick"}):
+            best, cands = G._ask_writing("it", "en", "la riva del fiume", {"span": [3, 7]}, a, [a, b], set())
+            self.assertEqual(best["eq"]["text"], "shore")
+            self.assertEqual(asked, [["bank", "shore"]])
+            # a meaning a witness decided, ahead by more than the tie: the model is not asked
+            c, d = self._cand("bank", 3.0, [("translation", 2.5, "")]), self._cand("shore", 0.9, [])
+            best, _ = G._ask_writing("it", "en", "x", {"span": [0, 1]}, c, [c, d], {"translation"})
+            self.assertEqual(best["eq"]["text"], "bank")
+            self.assertEqual(len(asked), 1)
+
+    def test_the_writing_models_choice_alone_is_not_sure(self):
+        u = {"span": [0, 4], "lemma": "riva", "kind": "word"}
+        alone = self._cand("shore", 0.9, [("model", 0.01, "")])
+        self.assertTrue(G._word(u, alone, [alone], "sense", [], "NOUN")["evidence"]["weak"])
+        agreed = self._cand("shore", 0.9, [("translation", 2.5, ""), ("model", 0.01, "")])
+        rival = self._cand("bank", 1.0, [("first", 0.3, "")])
+        self.assertFalse(G._word(u, agreed, [agreed, rival], "sense", [], "NOUN")["evidence"]["weak"])
+
+    def test_a_smoothed_phrase_keeps_its_words(self):
+        import glossmodel
+        with mock.patch.object(G, "glosslevels_jobs", lambda c, g: {"smooth"}):
+            with mock.patch.object(glossmodel, "smooth", lambda c, g, p, meanings=None: "were of the same shape"):
+                # "of" is not one of English's small words (glossmodelwrite.SMALL): a word of meaning came in
+                self.assertIsNone(G._smooth("fa", "en", "were to the same shape."))
+            with mock.patch.object(glossmodel, "smooth", lambda c, g, p, meanings=None: "a week before my mother"):
+                self.assertEqual(G._smooth("tr", "en", "a week my mother before"), "a week before my mother")
+            with mock.patch.object(glossmodel, "smooth", lambda c, g, p, meanings=None: "a week before my father"):
+                self.assertIsNone(G._smooth("tr", "en", "a week my mother before"))
+
     def test_a_negative_chunk_keeps_its_negation(self):
         # Non penso, "I don't think": the span is never "think"; "don't" leads a verb's span as "do" does
         self.assertTrue(G.NEGATION.search("I do not think") and G.NEGATION.search("I don't think"))

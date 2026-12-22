@@ -394,6 +394,8 @@ def _choose(code, gloss, variety, u, ctx):
         if early:
             best = early[0]
             cands = [best] + [c for c in cands if c is not best]
+    if "writing" in use:
+        best, cands = _ask_writing(code, gloss, sentence, u, best, cands, strong)
     chose = "grammar" if u["kind"] == "grammar" else ("unit" if u["kind"] != "word" else "sense")
     if not best["witnesses"]:
         chose = "first" if chose == "sense" else chose
@@ -402,6 +404,77 @@ def _choose(code, gloss, variety, u, ctx):
     w["has_subject"] = u_subj
     w["parsed"] = analysis is not None
     return w, endings
+
+
+MODEL_ASKED = collections.Counter()     # the writing model's questions and their seconds, per job (for the drives)
+MODEL_SECONDS = collections.Counter()
+MODEL_TIE = 0.3                         # the witnesses decide where the best meaning leads the next by this much
+
+
+def _ask_writing(code, gloss, sentence, u, best, cands, strong):
+    """Where nothing else decided (no witness but the part of speech and the dictionary's order, or the first two
+    meanings within MODEL_TIE), the writing model orders the meanings (or picks, where only that was earned): its
+    first comes first, with the witness `model`. Alone it is an order, never sure; with one other witness for the
+    same meaning it is that witness agreed."""
+    import time
+    import glossmodel
+    opts, seen = [], set()
+    for c in cands:
+        k = clean(c["eq"]["text"]).casefold()
+        if k and k not in seen:
+            seen.add(k)
+            opts.append(c)
+        if len(opts) >= 6:
+            break
+    if len(opts) < 2:
+        return best, cands
+    if strong and best["score"] - opts[1]["score"] >= MODEL_TIE:
+        return best, cands
+    options = [{"equivalent": clean(c["eq"]["text"]), "definition": (c["sense"].get("definition") or "")[:200]}
+               for c in opts]
+    jobs = (glosslevels_jobs(code, gloss))
+    t0 = time.monotonic()
+    first = None
+    if "order" in jobs:
+        got = glossmodel.order(code, gloss, sentence, list(u["span"]), options)
+        MODEL_ASKED["order"] += 1
+        first = got[0] if got else None
+    elif "pick" in jobs:
+        first = glossmodel.pick(code, gloss, sentence, list(u["span"]), options)
+        MODEL_ASKED["pick"] += 1
+    MODEL_SECONDS["order" if "order" in jobs else "pick"] += time.monotonic() - t0
+    if first is None:
+        return best, cands
+    chosen = opts[first]
+    chosen["witnesses"] = list(chosen["witnesses"]) + [("model", 0.01, "writing model's order")]
+    return chosen, [chosen] + [c for c in cands if c is not chosen]
+
+
+def glosslevels_jobs(code, gloss):
+    """The writing model's earned jobs for this language (and smoothing for this learner's language)."""
+    import glossmodel
+    try:
+        return set(glossmodel.earned_jobs(code, gloss))
+    except Exception:                   # noqa: BLE001  no model: nothing to ask
+        return set()
+
+
+def _smooth(code, gloss, en):
+    """A composed or part chunk's phrase made natural by the writing model: only an order or the small words may
+    change (`glossmodel.same_meaning`), else the phrase stands."""
+    import time
+    import glossmodel
+    m = re.match(r"^(.*?)([.!?:;,”\"…]*)$", en.strip(), re.S)
+    body, tail = m.group(1), m.group(2)
+    if len(body.split()) < 2 or "smooth" not in glosslevels_jobs(code, gloss):
+        return None
+    t0 = time.monotonic()
+    got = glossmodel.smooth(code, gloss, body)
+    MODEL_ASKED["smooth"] += 1
+    MODEL_SECONDS["smooth"] += time.monotonic() - t0
+    if not got or not glossmodel.same_meaning(body, got, gloss):
+        return None
+    return got + tail
 
 
 def _split(code, gloss, variety, u, ctx):
@@ -452,7 +525,7 @@ def _word(u, best, cands, chose, endings, upos):
             "how": _how(chose, wit, best),
             "evidence": {"v": EVIDENCE_V, "chose": ("sense:%s" % sense["id"]) if sense and chose in ("sense", "unit")
                          else chose, "witnesses": wit, "agree": len(kinds - {"first"}) + (len(proofs) > 1),
-                         "weak": (not (kinds - {"first", "unit"})) or margin < 0.3,
+                         "weak": (not (kinds - {"first", "unit", "model"})) or (margin < 0.3 and "model" not in kinds),
                          "margin": round(margin, 3), "trust": best["eq"]["trust"] if best else None,
                          "proofs": sorted(proofs)}}
 
@@ -1399,6 +1472,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
+        smoothed = False
+        if "writing" in use and en:
+            sm = _smooth(code, gloss, en)
+            if sm and sm != en:
+                en, smoothed = sm, True
         if translation:
             def second(chunk=sentence[s:e]):
                 import glosstranslate
@@ -1426,7 +1504,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                                                          if not words[i]["evidence"]["weak"]),
                                         **({"learned": [x for i in mine for x in words[i].get("learned") or ()]}
                                            if en_from == "span" and any(words[i].get("learned") for i in mine)
-                                           else {})},
+                                           else {}),
+                                        **({"smoothed": True} if smoothed and en_from != "span" else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
