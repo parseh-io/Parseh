@@ -95,10 +95,13 @@ class OnePath(Dict):
 
     def test_a_long_sentence_is_read_to_its_end(self):
         # the look-up reads 24 words at once: a book's sentence of 30 is read in windows at its clause marks
-        s = "، ".join(["من حس کردم"] * 10) + "."
+        # (24 DIFFERENT words: the look-up counts a word once): 26 words no dictionary holds, then three it does
+        letters = "بپتجچخدذرزژسشصضطظعغفقگلمنو"
+        odd = ["ز" + a + "ک" for a in letters[:26]]
+        s = " ".join(odd[:13]) + "، " + " ".join(odd[13:]) + "، من حس کردم."
         r = self.run_(s)
-        self.assertEqual(len(r["words"]), 30)
-        self.assertEqual(sum(1 for w in r["words"] if w["gap"]), 0)
+        self.assertEqual(len(r["words"]), 29)
+        self.assertEqual([w["sound"] for w in r["words"][-3:]], ["man", "hes", "kardam"])
         self.assertTrue(r["chunks"][0]["tr"].endswith("man hes kardam."))
 
     def test_each_word_says_how_and_how_sure(self):
