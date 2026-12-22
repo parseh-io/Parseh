@@ -186,6 +186,25 @@ class Compile(unittest.TestCase):
         self.assertEqual(self.eq(self.by(LX.senses("fa", "en", "شیر"), "bilingual", 2)),
                          [("milk", 2, ["bilingual", "en-tables"]), ("dairy", 3, ["bilingual"])])
 
+    def test_the_earning_questions_cross_the_frequency_bands(self):
+        # lane models: the questions came in id order, the commonest words first (their first sense right 60-73 %), so
+        # a pick was never earned; they are drawn across the bands, one question a word, the same draw each time
+        c = self.db("fa-en.words.db", PACK)
+        rows = [("c%d" % k, "a") for k in range(5) for _ in range(40)] + [("r%d" % k, "a") for k in range(10)]
+        c.executemany("INSERT INTO sent (key, trans, src, at, len) VALUES (?, ?, 'x y', 0, 1)", rows)
+        c.commit()
+        c.close()
+        two = lambda code, gloss, key, **k: [{"equivalents": [{"text": "a"}], "definition": ""},
+                                             {"equivalents": [{"text": key + "b"}], "definition": ""}]
+        with mock.patch.object(LX, "senses", two):
+            got = LX.earning_items("fa", "en", 10)
+            again = LX.earning_items("fa", "en", 10)
+        keys = [g["options"][1]["equivalent"][:-1] for g in got]
+        self.assertEqual(len(got), 10)
+        self.assertEqual(len(set(keys)), 10)                       # one question a word
+        self.assertGreaterEqual(sum(k.startswith("r") for k in keys), 3)    # the rare band asked too
+        self.assertEqual(got, again)
+
     def test_the_short_items_of_a_line(self):
         self.assertEqual(LX.short_items("hand (side; part, camp; direction)"), ["hand"])
         self.assertEqual(LX.short_items("to grab, to grip; to take, to get"), ["to grab", "to grip", "to take"])

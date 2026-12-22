@@ -530,30 +530,67 @@ def senses(code, gloss, text, variety=None, kind=None):
         return [_sense_dict(c, r) for r in c.execute("SELECT * FROM sense WHERE head_id = ? ORDER BY n", (h[0],))]
 
 
+EARNING_BANDS = 5          # the frequency bands the earning's questions are drawn across
+EARNING_SEED = 8701        # a fixed draw: the same questions each time on the same pack
+
+
+def _band_rank(code, keys_counts):
+    """The keys from the commonest to the rarest: by the language's installed frequency list where it has them (a
+    word not in it after those that are), else by how many of the pack's sentences hold them."""
+    rank = {}
+    try:
+        import getfreq
+        with open(getfreq.path_for(code), encoding="utf-8") as f:
+            for i, line in enumerate(f):
+                rank.setdefault(line.strip().split(" ")[0], i)
+    except Exception:          # noqa: BLE001  no list: the pack's counts
+        rank = {}
+    big = 10 ** 9
+    return sorted(keys_counts, key=lambda kc: (rank.get(kc[0], big) if rank else 0, -kc[1], kc[0]))
+
+
 def earning_items(code, gloss, n):
     """Up to `n` questions whose answer the lexicon knows: a pack sentence whose human translation used exactly one of
-    a word's equivalents, and that equivalent is held by one sense only.  -> [{"job": "pick", "sentence", "span",
-    "options", "answer"}]."""
+    a word's equivalents, and that equivalent is held by one sense only.  The words are drawn across EARNING_BANDS
+    bands of frequency in turn, one question a word, by a fixed seed (in id order the commonest words came first,
+    whose first sense is right most of the time, and a pick could never be earned).  -> [{"job": "pick",
+    "sentence", "span", "options", "answer"}]."""
+    import random
     pk = _pack_path(code, gloss)
     if not pk:
         return []
     out = []
     p = sqlite3.connect("file:%s?mode=ro" % pk, uri=True)
     try:
-        for key, trans, src, at, ln in p.execute("SELECT key, trans, src, at, len FROM sent WHERE trans != '' "
-                                                 "ORDER BY id LIMIT ?", (n * 20,)):
+        kc = p.execute("SELECT key, count(*) FROM sent WHERE trans != '' GROUP BY key").fetchall()
+        ordered = _band_rank(code, kc)
+        size = max(1, -(-len(ordered) // EARNING_BANDS))
+        bands = [[k for k, _ in ordered[i:i + size]] for i in range(0, len(ordered), size)]
+        rnd = random.Random(EARNING_SEED)
+        for b in bands:
+            rnd.shuffle(b)
+        tried, b = 0, 0
+        while len(out) < n and any(bands) and tried < n * 20:
+            band = bands[b % len(bands)]
+            b += 1
+            if not band:
+                continue
+            key = band.pop()
+            tried += 1
             ss = senses(code, gloss, key)
             options = []
             for s in ss:
                 if s["equivalents"]:
                     options.append({"equivalent": s["equivalents"][0]["text"], "definition": s["definition"]})
             texts = [o["equivalent"].casefold() for o in options]
-            if len(options) < 2 or texts.count(trans.casefold()) != 1:
+            if len(options) < 2:
                 continue
-            out.append({"job": "pick", "sentence": src, "span": [at, at + ln], "options": options,
-                        "answer": texts.index(trans.casefold())})
-            if len(out) >= n:
-                break
+            for trans, src, at, ln in p.execute("SELECT trans, src, at, len FROM sent WHERE key = ? AND trans != '' "
+                                                "ORDER BY id", (key,)):
+                if texts.count(trans.casefold()) == 1:
+                    out.append({"job": "pick", "sentence": src, "span": [at, at + ln], "options": options,
+                                "answer": texts.index(trans.casefold())})
+                    break
     finally:
         p.close()
     return out
