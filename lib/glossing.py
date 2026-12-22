@@ -36,7 +36,7 @@ import languages                                                # noqa: E402
 
 # The witnesses of the chooser, by the names the record of evidence keeps (docs/glossing.md "The record").
 WITNESSES = ("unit", "grammar", "pos", "government", "neighbours", "translation", "links", "nearness", "field",
-             "earlier", "frequency", "first", "model")
+             "earlier", "frequency", "first", "model", "written")
 # What a choice names: a lexicon sense or unit, a grammar word, a template (an ending), the translation's word alone,
 # or the first sense where nothing settled it.
 CHOSE = ("sense", "unit", "grammar", "template", "translation", "first")
@@ -57,7 +57,7 @@ UPOS = {"NOUN": ("noun",), "PROPN": ("name", "propn", "noun"), "VERB": ("verb",)
 MARKERS = {"fa": {"را": "(obj.)", "رو": "(obj.)", "ای": "", "ی": ""}, "tr": {}, "it": {}}
 STALE = ("obsolete", "archaic", "dated", "historical", "rare", "قدیم")
 WEIGHTS = {"unit": 1.5, "pos": 1.0, "neighbours": 1.2, "translation": 2.5, "links": 2.0, "earlier": 0.8, "frequency": 1.5,
-           "first": 0.3}
+           "first": 0.3, "written": 1.6}
 
 
 # --------------------------------------------------------------------- the levels used
@@ -283,7 +283,64 @@ def _candidates(code, gloss, variety, u):
             if NOTE_NOT_MEANING.search(e.get("text") or ""):
                 continue                # "unhamzated form of الآن": a source's note, never a meaning
             out.append({"sense": s, "eq": e})
+    for c in _written_candidates(code, gloss, variety, u, out):
+        out.append(c)
     return out
+
+
+_FREQ = {}
+
+
+def _rank(code, word):
+    """The word's place in the language's installed frequency list (1 the commonest), or None."""
+    if code not in _FREQ:
+        _FREQ[code] = {}
+        try:
+            import getfreq
+            with open(getfreq.path_for(code), encoding="utf-8") as f:
+                for n, line in enumerate(f, 1):
+                    _FREQ[code].setdefault(line.strip().split(" ")[0], n)
+        except Exception:               # noqa: BLE001  no list: no rank
+            pass
+    return _FREQ[code].get(word)
+
+
+# A verb's forms that say it is alive: its past stem with the personal endings (Persian)
+LIVING_FORMS = {"fa": ("م", "ی", "یم", "ید", "ند")}
+
+
+def _living_verb(code, lemma):
+    """Is the verb `lemma` said often enough that its bare form is the verb (کرد, بود), by the installed frequency
+    list: two of its personal forms among the 20,000 commonest words?"""
+    ends = LIVING_FORMS.get(code)
+    if not ends or not lemma.endswith("ن"):
+        return False
+    stem = lemma[:-1]
+    return sum(1 for e in ends if (_rank(code, stem + e) or 10 ** 9) <= 20000) >= 2
+
+
+def _written_candidates(code, gloss, variety, u, lemma_cands):
+    """The word as written, where the dictionary has it as a headword of its own that the peeled lemma's meanings are
+    not (چای "tea" beside the peel چا, درود the greeting beside درودن "to reap"): its meanings join the
+    candidates, marked `written`; never where the verb is a living one (کرد: did, never Kurd)."""
+    import glosslexicon
+    words = u.get("words") or []
+    if len(words) != 1 or u["kind"] != "word" or _fold_any(words[0]) == _fold_any(u["lemma"]):
+        return []
+    base = languages.get_or_default(code).code.split(".")[0]
+    if _living_verb(base, u["lemma"]):
+        return []
+    ss = [s for s in glosslexicon.senses(code, gloss, words[0], variety=variety) if s["origin"] in ("bilingual", "own")]
+    eqs = [e for s in ss for e in s["equivalents"][:3] if e.get("text") and not NOTE_NOT_MEANING.search(e["text"])]
+    if not eqs:
+        return []
+    mine = {clean(c["eq"]["text"]).casefold() for c in lemma_cands if c["eq"]["text"]}
+    if mine & {clean(e["text"]).casefold() for e in eqs}:
+        return []                       # the dictionary lists the form as the lemma's own (رفت: to go)
+    usual = max(ss, key=lambda s: (s["share"], -s["n"])) if any(s["share"] for s in ss) else ss[0]
+    return [{"sense": s, "eq": e, "written": words[0], "usual": s is usual and k == 0}
+            for s in ss for k, e in enumerate(s["equivalents"][:3])
+            if e.get("text") and not NOTE_NOT_MEANING.search(e["text"])]
 
 
 def _fold_any(s):
@@ -322,6 +379,12 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
                 hit = _found(use_gloss, e["text"], translation, linked) if linked else []
             if hit:
                 w.append(("links", WEIGHTS["links"] + 0.3 * (len(hit) - 1), e["text"]))
+        if c.get("usual"):
+            w.append(("written", WEIGHTS["written"], "the word as written: %s" % c["written"]))
+        if c.get("written"):
+            w = [x for x in w if x[0] != "unit"]
+        elif any(x.get("written") for x in cands) and w and w[0][0] == "unit":
+            w = w[1:]                   # the unit's entry is the peel's: no witness where the word is a headword
         if earlier.get(u["lemma"]) == e["text"]:
             w.append(("earlier", WEIGHTS["earlier"], e["text"]))
         human = sum(p["count"] for p in e["proof"] if p["kind"] == "human")
@@ -363,6 +426,7 @@ def _choose(code, gloss, variety, u, ctx):
             w = _word(u, None, [], "grammar", endings, upos)
             w["aux"] = u["lemma"]
             w["equivalent"] = glossphrase.aux_equivalent(base_code, gloss, u["lemma"])
+            w["how"] = "an auxiliary"
             w["has_subject"] = _has_subject(analysis, u["span"])
             w["parsed"] = analysis is not None
             return w, endings
@@ -398,6 +462,8 @@ def _choose(code, gloss, variety, u, ctx):
             cands = [best] + [c for c in cands if c is not best]
     if "writing" in use:
         best, cands = _ask_writing(code, gloss, sentence, u, best, cands, strong)
+    if best.get("written"):
+        u = dict(u, lemma=best["written"], entry=None)
     chose = "grammar" if u["kind"] == "grammar" else ("unit" if u["kind"] != "word" else "sense")
     if not best["witnesses"]:
         chose = "first" if chose == "sense" else chose
@@ -526,7 +592,7 @@ def _word(u, best, cands, chose, endings, upos):
                        "source": sense["origin"]} if sense else None),
             "equivalent": best["eq"]["text"] if best else "",
             "explanation": "", "alts": alts, "endings": endings, "sound": "", "voc": "",
-            "how": _how(chose, wit, best),
+            "how": _how(chose, wit, best, cands),
             "evidence": {"v": EVIDENCE_V, "chose": ("sense:%s" % sense["id"]) if sense and chose in ("sense", "unit")
                          else chose, "witnesses": wit, "agree": len(kinds - {"first"}) + (len(proofs) > 1),
                          "weak": (not (kinds - {"first", "unit", "model"})) or (margin < 0.3 and "model" not in kinds),
@@ -534,17 +600,24 @@ def _word(u, best, cands, chose, endings, upos):
                          "proofs": sorted(proofs)}}
 
 
-def _how(chose, wit, best):
+def _how(chose, wit, best, cands=()):
+    """Why the word reads as it does, in a reader's words; never against the choice."""
     if chose == "name":
         return "a name"
+    if chose == "grammar" and not best:
+        return "a grammar word"
     if chose == "none" or not best:
         return "nothing in the dictionaries"
     said = {"unit": "the unit's own entry", "pos": "its part of speech", "neighbours": "the words beside it",
             "translation": "the translation uses it", "links": "the sentence model links it to the translation",
             "earlier": "chosen earlier in this text",
-            "frequency": "the commonest in human translations"}
+            "frequency": "the commonest in human translations", "written": "the dictionary's usual meaning",
+            "model": "the writing model's order"}
     parts = [said[w["w"]] for w in sorted(wit, key=lambda w: -w["weight"]) if w["w"] in said]
-    return "; ".join(parts) if parts else "the dictionary's first sense"
+    if parts:
+        return "; ".join(dict.fromkeys(parts))
+    only = {clean(c["eq"]["text"]).casefold() for c in cands if c["eq"]["text"]}
+    return "its only meaning" if len(only) <= 1 else "the dictionary's usual meaning"
 
 
 # --------------------------------------------------------------------- composing a chunk

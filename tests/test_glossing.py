@@ -363,6 +363,37 @@ class Chooser(unittest.TestCase):
 
 
 
+class OnTheInstalledDictionary(unittest.TestCase):
+    """choose_at on the Persian dictionary installed in the checkout, as the pages lane drives it."""
+    def test_how_never_contradicts_the_choice(self):
+        # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
+        # chosen by nothing but the dictionary says so in a reader's words
+        s = "هری آنجا بود."
+        w = G.choose_at("fa", "en", s, [s.index("بود"), len(s) - 1], levels=["dictionary"])
+        self.assertEqual(w["equivalent"], "to be")
+        self.assertEqual(w["how"], "an auxiliary")
+        s = "کتاب را خواند."
+        w = G.choose_at("fa", "en", s, [s.index("را"), s.index("را") + 2], levels=["dictionary"])
+        self.assertEqual(w["how"], "a grammar word")
+        for w in G.read_sentence("fa", "en", "شیر آمد", [[0, 7]], levels=["dictionary"])["words"]:
+            if w["equivalent"]:
+                self.assertNotIn("nothing", w["how"])
+                self.assertIn(w["how"].split(";")[0], ("the dictionary's usual meaning", "its only meaning",
+                                                      "the unit's own entry", "its part of speech",
+                                                      "the commonest in human translations"))
+
+    def test_the_word_as_written_before_a_peel(self):
+        # چای "tea" never چا with no meaning; درود the greeting, never "to reap" by its verb; a verb's living form stays
+        # the verb (کرد: did, never Kurd), and the translation still decides where it speaks
+        def at(s, word, lv=("dictionary",), ctx=None):
+            return G.choose_at("fa", "en", s, [s.index(word), s.index(word) + len(word)], levels=list(lv), context=ctx)
+        self.assertEqual(at("چای را خورد.", "چای")["equivalent"], "tea")
+        self.assertEqual(at("چای را خورد.", "چای")["lemma"], "چای")
+        self.assertIn(at("درود!", "درود")["equivalent"], ("hail", "hello", "greeting", "salutation"))
+        self.assertIn(at("او آن را کرد.", "کرد")["equivalent"], ("to do", "to make"))
+        self.assertIn(at("او رفت.", "رفت")["equivalent"], ("to go", "to leave"))
+
+
 class Phrase(unittest.TestCase):
     """A unit's part of `en` from its equivalent and its endings (section G), as the Turkish endings give them."""
     def w(self, eq, endings, upos="NOUN", **kw):

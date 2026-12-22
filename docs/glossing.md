@@ -136,7 +136,7 @@ ChunkEvidence = {"v": 1, "level": [...], "words": [<index into words>],
 ```
 
 Witness names, fixed: `unit`, `grammar`, `pos`, `government`, `neighbours`, `translation`, `links`, `nearness`,
-`field`, `earlier`, `frequency`, `first`, `model`.
+`field`, `earlier`, `frequency`, `first`, `model`, `written`.
 
 `en.learned`: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
 
@@ -735,6 +735,16 @@ WordChoice for a span.
 
 - **Candidates**: every unit that is not a grammar word gets `glosslexicon.senses`; the first three equivalents of
   each sense are candidates.
+- **The word as written** (`written` 1.6): a one-word unit whose lemma is a peel of the word (چای read چا, درود read
+  درودن) where the word as written is a headword of its own whose meanings are not the lemma's: its meanings join
+  the candidates, its usual one (the sense with the largest share, else the first) witnessed `written`, and the
+  units' `unit` witness, the peel's, is dropped. Never for a living verb (`LIVING_FORMS`: two of the verb's personal
+  forms among the 20,000 commonest words of the installed frequency list: کرد is "did", never "Kurd"), never where
+  the dictionary lists the form under the lemma's meanings (رفت). The analyzer's part of speech and the translation
+  still decide over it. The WordChoice's lemma is then the word as written.
+- **`how`**, in a reader's words and never against the choice: "an auxiliary", "a grammar word", "a name", the
+  witnesses that spoke ("the translation uses it", "the dictionary's usual meaning", ...), else "its only meaning"
+  or "the dictionary's usual meaning"; "nothing in the dictionaries" only where there is no meaning.
 - **The vote**, each witness only at the level that has it (`WEIGHTS`): `unit` 1.5 (the entry the units lane
   matched), `pos` 1.0 (the analyzer's UPOS against the sense's part of speech, `UPOS`), `neighbours` 1.2 (the
   sentence's content words among the sense's neighbours in the pack), `translation` 2.5 (the candidate in the
