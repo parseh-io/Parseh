@@ -588,7 +588,7 @@ def _cut_unspaced(c, run, L):
     """The look-up's cut of a run, mended where it takes a particle with the first kana of the next word (車に鍵|はか|
     かって: the particle は, then かかって...): a piece of kana that begins with a particle, after a word that does not
     end in kana, is cut again from the particle on when the word after the particle then reaches further."""
-    pieces = lookup._segment(c, run, L)
+    pieces = lookup._segment(c, run, L, cutter=True)
     if L.code != "ja":
         return pieces
     out, at = [], 0
@@ -596,7 +596,7 @@ def _cut_unspaced(c, run, L):
         p = pieces.pop(0)
         if out and len(p) >= 2 and p[0] in JA_PARTICLES and all(_is_kana(x) for x in p) and \
                 not _is_kana(out[-1][-1]):
-            again = lookup._segment(c, run[at + 1:], L)
+            again = lookup._segment(c, run[at + 1:], L, cutter=True)
             if again and len(again[0]) > len(p) - 1:
                 out.append(p[0])
                 at += 1
@@ -1239,6 +1239,8 @@ def _names(code, words, R, L, gram, known=None):
         # मेरी before केन is "my", not Mary)
         propn = any((pw.upos or "") == "PROPN" for pw in w.get("_parse") or ()) and \
             not any((h.get("pos") or "") in CLOSED_POS for h in hits)
+        if not L.spaced and lookup.cut_name(w["word"]) and not any((h.get("pos") or "") in CLOSED_POS for h in hits):
+            propn = True        # the line's cutter tagged it a name (ブルック 固有名詞, 海吉拉 nr)
         if w["fold"] in (R.get("possessives") or {}):
             continue
         prev = words[i - 1] if i else None

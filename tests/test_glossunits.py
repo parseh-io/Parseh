@@ -1275,5 +1275,21 @@ class Japanese(Base):
         self.assertEqual(names("してない"), [["not"]])
 
 
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_the_lines_cutter_where_installed(self):
+        # SudachiPy cuts where longest match cannot, and a name it tags stays one word
+        got = glossunits.units("ja", "ブルックは本を読んだ")
+        self.assertEqual([u["words"] for u in got], [["ブルック"], ["は"], ["本"], ["を"], ["読んだ"]])
+        self.assertEqual(got[0]["kind"], "name")
+
+    def test_longest_match_without_the_cutter(self):
+        old = lookup._cutter_words
+        lookup._cutter_words = lambda text, L: []
+        try:
+            self.assertEqual([u["words"] for u in glossunits.units("ja", "昨日本を読んだ。")],
+                             [["昨日"], ["本"], ["を"], ["読んだ"]])
+        finally:
+            lookup._cutter_words = old
+
 if __name__ == "__main__":
     unittest.main()

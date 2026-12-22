@@ -1411,7 +1411,7 @@ def _is_word(c, piece, L):
     return False
 
 
-def _segment(c, text, L):
+def _segment(c, text, L, cutter=False):
     """Cut a chunk of an unspaced language into words.
 
     JAPANESE HAS NO WORD SEPARATOR, so `split_words` hands back the whole
@@ -1431,6 +1431,88 @@ def _segment(c, text, L):
     long compound eaten where two short words were meant -- and being wrong
     here costs an entry the reader can see is wrong, not a silent one.
     """
+    cut = _cutter_words(text, L) if cutter else []
+    if cut:
+        # THE LINE'S OWN CUTTER, where it is installed and the caller asks for it (`cutter`: lib/glossunits.py's
+        # reading of a sentence; the look-up itself keeps the dictionary's own longest match, which is what finds
+        # an entry the cutter splits -- 電話をかける across 電話|を|かけた, lookup.around) (SudachiPy, pkuseg: lib/words.py) -- a model of the
+        # language cuts where longest match cannot (回中|国 is 回|中国; a name it has never seen stays one word,
+        # ブルック, 海吉拉).  Its word is kept where the dictionary knows it or longest match would leave a piece
+        # nobody knows; where every piece longest match finds is a word and the cutter's word is not (a long
+        # compound, an inflection the rules do not reach), those pieces are asked instead.
+        out = []
+        for word in cut:
+            if len(out) >= MAX_PIECES:
+                break
+            if not any(_keeps(ch) for ch in word):
+                continue
+            if word in _CUT_NAMES or _known(c, word):
+                out.append(word)                # a name the cutter tagged is one word, known or not
+                continue
+            # a word the dictionary has only through a rule (昨日本, by a counter's 本) or not at all: longest
+            # match's pieces where each is a word, else the cutter's word
+            inner = _greedy(c, word, L, longest=len(word) - 1)
+            out.extend(inner if inner and all(_is_word(c, p, L) for p in inner) else [word])
+        return out[:MAX_PIECES]
+    return _greedy(c, text, L)
+
+
+def _cutter_words(text, L):
+    """The words the line's cutter divides `text` into, or [] where none is installed here -- and never one that
+    would fetch its model to answer (pkuseg downloads its own the first time: lib/segmenter.py MODELS)."""
+    try:
+        import segmenter
+        if not segmenter.available(L.code):
+            return []
+        if any(not m["have"] for m in segmenter.models(L.code) if m["name"] == "spacy_ontonotes"):
+            return []
+        import words
+        R = words.rules(L.code)
+        if not R or getattr(_CUTTING, "on", False):
+            return []                           # asked again from inside the cutter (a reading's own look-up)
+        if not words._LOCK.acquire(blocking=False):
+            # held: by this thread, when a look-up is asked from inside the cutter (a reading's own pinyin), which
+            # longest match answers; else by another, whose turn is waited for
+            f = sys._getframe(1)
+            while f is not None:
+                if f.f_code.co_filename == words.__file__:
+                    return []
+                f = f.f_back
+            words._LOCK.acquire()
+        words._LOCK.release()
+        _CUTTING.on = True
+        try:
+            with words._LOCK:
+                if R.get("analyzer") == "sudachipy":
+                    raw = [(w[0], all(tuple(m[1][:2]) == ("名詞", "固有名詞") for m in w[3]))
+                           for w in words._japanese_words(text, R)]
+                else:
+                    tagged = words.tagger_available(L.code)
+                    raw = [(w, tag in ("nr", "ns", "nt", "nz")) for w, tag in words._chinese_words(text, R, tagged)]
+            got = [w for w, _n in raw]
+            for w, name in raw:
+                if name:
+                    _CUT_NAMES.add(w)
+        finally:
+            _CUTTING.on = False
+        # only a cut that gives back the text as written (whitespace aside) is used
+        return got if "".join(got) == "".join(text.split()) else []
+    except Exception:                           # a cutter's own failure is longest match's turn
+        return []
+
+
+_CUTTING = threading.local()
+# the words the cutter tagged as names (ブルック 固有名詞, 海吉拉 nr): read by cut_name()
+_CUT_NAMES = set()
+
+
+def cut_name(word):
+    """Did the line's cutter, cutting a sentence of an unspaced language here, tag `word` as a name?"""
+    return word in _CUT_NAMES
+
+
+def _greedy(c, text, L, longest=None):
+    """Longest match, left to right (above), of at most `longest` characters a piece."""
     out, i, n = [], 0, len(text)
     while i < n and len(out) < MAX_PIECES:
         # punctuation is passed over, not emitted: a chunk's text is verbatim
@@ -1440,7 +1522,7 @@ def _segment(c, text, L):
             i += 1
             continue
         hit = ""
-        for j in range(min(MAX_TOKEN, n - i), 0, -1):
+        for j in range(min(MAX_TOKEN, n - i, longest or MAX_TOKEN), 0, -1):
             piece = text[i:i + j]
             if _is_word(c, piece, L):
                 hit = piece
@@ -2145,7 +2227,7 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
     # So the fallback is allowed only when the language can EXPLAIN at least
     # one piece of it -- when some sub-piece resolved through an affix rule
     # rather than by being, coincidentally, a string somebody indexed.
-    parts = _segment(c, w, L)
+    parts = _greedy(c, w, L)
     if len(parts) <= 1:
         return mine
     sub = []
