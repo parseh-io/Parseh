@@ -148,6 +148,75 @@ TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (33, "gözü dönmek", "verb", "to see red", []),
       (34, "ben", "pron", "I", ["bana"])]
 
+HI = [(1, "करना", "verb", "to do", ["करता", "करते", "किया", "करके", "करेगा"]),
+      (2, "होना", "verb", "to be", ["हुई", "हो"]),
+      (3, "है", "verb", "is", ["हैं"]),
+      (4, "था", "verb", "was", ["थी", "थे"]),
+      (5, "रहना", "verb", "to stay", ["रहा"]),
+      (6, "जाना", "verb", "to go", ["जा", "गया"]),
+      (7, "समाप्त", "adj", "finished", []),
+      (8, "समाप्त होना", "verb", "to end", []),
+      (9, "पुस्तक", "noun", "book", ["पुस्तकें"]),
+      (10, "लड़का", "noun", "boy", ["लड़कों"]),
+      (11, "मैं", "pron", "I", ["मेरा"]),
+      (12, "तुम", "pron", "you", ["तुमने"]),
+      (13, "किताब", "noun", "book", []),
+      (14, "देना", "verb", "to give", ["दे", "दी"]),
+      (15, "केन", "name", "Ken", []),
+      (16, "से", "postp", "from", []),
+      (17, "काम", "noun", "work", []),
+      (18, "जलना", "verb", "to burn (itself)", ["जला"]),
+      (19, "जलाना", "verb", "to burn", ["जला"]),
+      (20, "सकना", "verb", "can", ["सकता"]),
+      (21, "बसना", "verb", "to settle", ["बसे"]),
+      (22, "होना", "verb", "to be", ["हुए", "है"]),
+      (23, "लेना", "verb", "to take", ["ले", "लिए"]),
+      (24, "चाहना", "verb", "to want", ["चाहिए"]),
+      (25, "के लिए", "postp", "for", []),
+      (26, "के", "postp", "of", []),
+      (27, "जाना", "verb", "to go", ["जाएँगे"]),
+      (29, "जन्म", "noun", "birth", []),
+      (30, "जन्मना", "verb", "to be born", ["जन्म"]),
+      (31, "पढ़ना", "verb", "to read", ["पढ़ो"]),
+      (32, "लड़का", "noun", "boy", ["लड़के"]),
+      (33, "आना", "verb", "to come", ["आए"]),
+      (34, "का", "postp", "of", ["की"]),
+      (35, "करना", "verb", "to do", ["की"])]
+HI_NOTES = {"करता": "direct habitual masculine singular, counterfactual masculine past singular",
+            "करते": "habitual masculine oblique singular, habitual masculine plural",
+            "किया": "direct masculine perfective singular, indicative masculine perfect singular",
+            "करके": "conjunctive", "करेगा": "future indicative masculine third-person singular",
+            "हुई": "feminine perfective singular", "रहा": "direct masculine perfective singular",
+            "गया": "direct masculine perfective singular", "पुस्तकें": "direct plural, direct, feminine, plural",
+            "लड़कों": "oblique plural, masculine, oblique, plural", "मेरा": "genitive, genitive, masculine",
+            "मेरी": "genitive, feminine", "तुमने": "ergative", "दी": "feminine perfective singular",
+            "सकता": "direct habitual masculine singular", "बसे": "masculine oblique perfective singular",
+            "हुए": "masculine oblique perfective singular", "चाहिए": "formal imperative",
+            "जाएँगे": "future indicative masculine plural", "लिए": "masculine oblique perfective singular",
+            "पढ़ो": "future masculine plural second-person subjunctive, imperative", "लड़के": "direct plural",
+            "आए": "masculine plural perfective", "जन्म": "stem, imperative"}
+
+AR = [(1, "كتب", "verb", "to write", ["كتبوا", "يكتب", "كتبت"]),
+      (2, "يد", "noun", "hand", []),
+      (3, "ودى", "verb", "to pay blood money", ["يد"]),
+      (4, "رسالة", "noun", "letter", ["الرسالة"]),
+      (5, "سياسة", "noun", "politics", ["السياسة"]),
+      (6, "ذهب", "verb", "to go", ["يذهب"]),
+      (7, "كتاب", "noun", "book", ["كتابين"]),
+      (8, "لم", "particle", "did not", []),
+      (9, "أن", "conj", "that", []),
+      (10, "بيت", "noun", "house", [])]
+AR_NOTES = {"كتبوا": "active indicative masculine past perfective plural third-person",
+            "يكتب": "non-past, active masculine singular subjunctive third-person, active jussive masculine singular "
+                    "third-person, active indicative masculine singular third-person imperfective non-past",
+            "كتبت": "active first-person indicative masculine past perfective singular, active indicative masculine "
+                    "past perfective second-person singular, active feminine indicative past perfective singular "
+                    "third-person",
+            "يد": "active jussive masculine singular third-person", "الرسالة": "definite singular triptote",
+            "السياسة": "definite singular triptote",
+            "يذهب": "active indicative masculine singular third-person imperfective non-past",
+            "كتابين": "dual informal oblique"}
+
 
 class Base(unittest.TestCase):
     def setUp(self):
@@ -164,6 +233,20 @@ class Base(unittest.TestCase):
         make_dict(lookup.path_for("fa"), FA)
         make_dict(lookup.path_for("it"), IT)
         make_dict(lookup.path_for("tr"), TR)
+        make_dict(lookup.path_for("hi"), HI)
+        make_dict(lookup.path_for("ar"), AR)
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("ar"))
+        for form, note in AR_NOTES.items():
+            db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
+        db.commit()
+        db.close()
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("hi"))
+        for form, note in HI_NOTES.items():
+            db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
+        db.commit()
+        db.close()
 
     def read(self, code, text):
         got = glossunits.read(code, text, analysis=False)
@@ -848,6 +931,148 @@ class UnjoinedRefused(Base):
         for word, piece in (("خوابم", "خواب"), ("اسمشو", "اسم"), ("صدام", "صدا")):
             self.assertTrue(glossunits._same_piece(L, R, {"fold": word, "lemmas": [], "_hits": []}, piece), word)
         self.assertFalse(glossunits._same_piece(L, R, {"fold": "مسافران", "lemmas": [], "_hits": []}, "مسافر"))
+
+
+def hi_parse(sentence, rows):
+    """A Hindi parse by hand: rows (word, lemma, upos, head row or None, relation, feats)."""
+    toks, at = [], 0
+    for n, (word, lemma, upos, head, rel, feats) in enumerate(rows):
+        a = sentence.index(word, at)
+        at = a + len(word)
+        w = analyzer.Word(id="s0.w%d" % n, token="t%d" % n, source="udpipe", lemma=lemma, upos=upos, feats=feats,
+                          head=("s0.w%d" % head) if head is not None else None, relation=rel, start=a, end=at,
+                          surface=word)
+        toks.append(analyzer.Token(id="t%d" % n, start=a, end=at, surface=word, sentence="s0", words=(w,)))
+    return analyzer.Result(language="hi", text=sentence, outcome=analyzer.OK, backend="hand",
+                           sentences=(("s0", 0, len(sentence)),), tokens=tuple(toks))
+
+
+class Hindi(Base):
+    """Hindi (step 5): the verb group's tense named once on its verb (करता है present, करता था past habitual, जा
+    रहा था past progressive, किया था pluperfect), the auxiliaries naming nothing; a noun's plural and oblique, a
+    pronoun's possessive and agent; a conjunct verb the parse joins (समाप्त हो); a pronoun is never a name."""
+
+    def names(self, s, analysis=None):
+        return [[e["name"] for e in glossendings.endings("hi", "en", u, analysis=analysis, sentence=s)]
+                for u in glossunits.units("hi", s, analysis=analysis)]
+
+    def test_the_verb_groups_tense_is_named_once(self):
+        self.assertEqual(self.names("काम करता है"), [[], ["present"], []])
+        self.assertEqual(self.names("काम करता था"), [[], ["past habitual"], []])
+        self.assertEqual(self.names("काम किया था"), [[], ["pluperfect"], []])
+        self.assertEqual(self.names("जा रहा था"), [["past progressive"], [], []])
+        self.assertEqual([g["kind"] for g in glossunits.groups("hi", "काम करता था")], ["verb-group"])
+
+    def test_a_verb_alone(self):
+        self.assertEqual(self.names("किया"), [["past"]])
+        self.assertEqual(self.names("करके"), [["having …"]])
+        self.assertEqual(self.names("करेगा"), [["fut."]])
+
+    def test_a_nouns_and_a_pronouns_endings(self):
+        self.assertEqual(self.names("पुस्तकें"), [["plural"]])
+        self.assertEqual(self.names("लड़कों से"), [["plural", "oblique"], []])
+        self.assertEqual(self.names("मेरा"), [["my"]])
+        self.assertEqual(self.names("तुमने"), [["agent (ने)"]])
+
+    def test_a_conjunct_verb_the_parse_joins(self):
+        s = "समय समाप्त हुई"
+        a = hi_parse(s, [("समय", "समय", "NOUN", 2, "nsubj", {}), ("समाप्त", "समाप्त", "ADJ", 2, "compound", {}),
+                         ("हुई", "हो", "VERB", None, "root", {})])
+        self.assertIn("समाप्त होना", [u["lemma"] for u in glossunits.units("hi", s, analysis=a)])
+
+    def test_but_a_noun_object_the_parse_calls_compound_is_no_conjunct_verb(self):
+        s = "किताब दे दी"
+        a = hi_parse(s, [("किताब", "किताब", "NOUN", 1, "compound", {}), ("दे", "दे", "VERB", None, "root", {}),
+                         ("दी", "दे", "AUX", 1, "aux", {})])
+        self.assertNotIn("किताब देना", [u["lemma"] for u in glossunits.units("hi", s, analysis=a)])
+
+    def test_a_pronoun_the_parse_calls_a_name_is_no_name(self):
+        s = "मेरी केन से"
+        a = hi_parse(s, [("मेरी", "मेरी", "PROPN", 1, "flat", {}), ("केन", "केन", "PROPN", None, "root", {}),
+                         ("से", "से", "ADP", 1, "case", {})])
+        self.assertEqual([u["words"] for u in glossunits.units("hi", s, analysis=a)][:2], [["मेरी"], ["केन"]])
+
+    def test_a_possessive_the_dictionary_lacks_is_its_pronoun(self):
+        s = "मेरी केन से"
+        a = hi_parse(s, [("मेरी", "मेरी", "PROPN", 1, "compound", {}), ("केन", "केन", "PROPN", None, "root", {}),
+                         ("से", "से", "ADP", 1, "case", {})])
+        us = glossunits.units("hi", s, analysis=a)
+        self.assertEqual((us[0]["words"], us[0]["lemma"]), (["मेरी"], "मैं"))
+        self.assertEqual(self.names(s, a)[0], ["my"])
+
+    def test_a_stem_and_its_vector_verb_are_one_compound_verb(self):
+        us = glossunits.units("hi", "जला दी")
+        self.assertEqual([(u["words"], u["lemma"], u["kind"]) for u in us], [(["जला", "दी"], "जलाना", "compound-verb")])
+        self.assertEqual(self.names("जला दी"), [["past"]])
+
+    def test_a_bare_stem_names_nothing_and_sakna_is_can(self):
+        self.assertEqual(self.names("जा सकता है"), [["can"], [], []])
+        self.assertEqual(self.names("जा सकता था"), [["could"], [], []])
+
+    def test_more_of_the_verb_group(self):
+        self.assertEqual(self.names("काम हुई थी"), [[], ["pluperfect"], []])
+        self.assertEqual(self.names("ले कर"), [["having …"], []])
+        self.assertEqual(self.names("जा कर"), [["having …"], []])
+        self.assertEqual(self.names("चाहिए"), [["should"]])
+
+    def test_a_noun_and_the_copula_is_no_compound_verb(self):
+        self.assertNotIn("समाप्त होना", [u["lemma"] for u in glossunits.units("hi", "समाप्त है")])
+
+    def test_a_postposition_phrase_names_nothing(self):
+        self.assertEqual(self.names("काम के लिए"), [[], []])
+
+    def test_the_anusvara_for_the_candrabindu(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("hi", "जाएंगे")], ["जाना"])
+
+    def test_what_the_reader_found(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("hi", "जन्म से")], ["जन्म", "से"])
+        self.assertEqual(self.names("पढ़ो"), [["imperative"]])
+        self.assertEqual(self.names("कि पढ़ो"), [[], ["subjunctive"]])
+        self.assertEqual(self.names("हैं"), [[]])
+        self.assertEqual(self.names("लड़के से"), [["oblique"], []])
+        self.assertEqual(self.names("लड़के आए"), [["plural"], ["past"]])
+        self.assertEqual([u["lemma"] for u in glossunits.units("hi", "फ़ाहिमा की है")][1], "का")
+
+    def test_a_stative_perfect_with_hua(self):
+        self.assertEqual(self.names("बसे हुए हैं"), [["perfect"], [], []])
+
+
+
+class Arabic(Base):
+    """Arabic (step 5): what the look-up took off named (و and, ب with, لل for + the, ال the, the pronoun after a noun
+    her, after a verb him), a verb's tense and every person its unvowelled spelling can be, the mood by the word
+    before (لم: the past, أن: subjunctive), the dual; a noun spelled as the word before a verb form of another
+    headword (يد is no ودى)."""
+
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("ar", "en", u, sentence=s)] for u in glossunits.units("ar", s)]
+
+    def test_the_pieces_taken_off(self):
+        self.assertEqual(self.names("وكتبوا"), [["and", "they, past"]])
+        self.assertEqual(self.names("يدها"), [["her"]])
+        self.assertEqual(self.names("الرسالة"), [["the"]])
+        self.assertEqual(self.names("بيتها"), [["her"]])
+        self.assertEqual(self.names("وبيت"), [["and"]])
+
+    def test_li_before_the_article(self):
+        us = glossunits.units("ar", "للسياسة")
+        self.assertEqual(us[0]["lemma"], "سياسة")
+        self.assertEqual(self.names("للسياسة"), [["for, to", "the"]])
+
+    def test_the_mood_by_the_word_before(self):
+        self.assertEqual(self.names("لم يكتب"), [[], ["he, past (لم)"]])
+        self.assertEqual(self.names("أن يكتب"), [[], ["he, subjunctive"]])
+        self.assertEqual(self.names("يكتب"), [["he, present"]])
+
+    def test_every_person_of_the_spelling(self):
+        self.assertEqual(self.names("كتبت"), [["I, you, she, past"]])
+
+    def test_will_and_the_dual(self):
+        self.assertEqual(self.names("سيذهب"), [["will", "he, present"]])
+        self.assertEqual(self.names("كتابين"), [["two (dual)"]])
+
+    def test_a_noun_spelled_as_the_word_is_not_another_verbs_form(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("ar", "يد")], ["يد"])
 
 
 if __name__ == "__main__":

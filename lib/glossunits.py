@@ -97,6 +97,14 @@ _IT_CONTRACTIONS = {p + a: base for base, p in (("di", "de"), ("a", "a"), ("da",
 _IT_CONTRACTIONS.update({"col": "con", "coi": "con", "dei": "di", "ai": "a", "dai": "da", "nei": "in", "sui": "su",
                          "degli": "di", "agli": "a", "dagli": "da", "negli": "in", "sugli": "su"})
 
+# THE HINDI POSSESSIVE PRONOUNS, which the dictionary lists under no pronoun: their pronoun and person
+_HI_POSSESSIVES = {}
+for _stem, _pron, _who in (("मेर", "मैं", "my"), ("तेर", "तू", "your"), ("तुम्हार", "तुम", "your"),
+                           ("हमार", "हम", "our"), ("अपन", "अपना", "own"), ("आपक", "आप", "your"), ("उसक", "वह", "his"),
+                           ("इसक", "यह", "his"), ("उनक", "वे", "their"), ("इनक", "ये", "their")):
+    for _end in ("ा", "ी", "े"):
+        _HI_POSSESSIVES[_stem + _end] = (_pron, _who)
+
 RECIPES = {
     "fa": dict(DEFAULT, gap=0, gap_parse=5, gap_other=(0, 1),
                placeholders=("کسی", "چیزی", "کسیرا", "جایی", "فلان"),
@@ -108,6 +116,10 @@ RECIPES = {
                clitics=("مان", "تان", "شان", "مون", "تون", "شون", "ام", "ات", "اش", "م", "ت", "ش"),
                titles=("پروفسور", "آقای", "آقا", "خانم", "دکتر", "استاد", "عمو", "خاله", "دایی", "عمه", "مادام",
                        "مستر", "میس", "لرد", "شاهزاده", "ملکه", "پادشاه")),
+    "hi": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), verb_group=True, possessives=_HI_POSSESSIVES,
+               copulas=("है", "हैं", "हूँ", "हूं", "था", "थे", "थी", "थीं"), verb_first_same=True,
+               vectors=("देना", "लेना", "जाना", "डालना", "बैठना", "उठना", "पड़ना", "आना", "रखना")),
+    "ar": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), verb_first_same=True),
     "tr": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), parse_fixed=True,
                placeholders=("birini", "birine", "birinin", "birinden", "biriyle", "bir şey", "bir şeyi",
                              "bir şeye", "bir şeyden", "kimseyi", "kimseye", "bir yere", "bir yeri"),
@@ -365,6 +377,24 @@ def _looked_up(code, word, register):
             _LOOKED.move_to_end(key)
             return _LOOKED[key]
     res = lookup.look_up(code, word, register=register) or {}
+    if not any(w.get("hits") for w in res.get("words") or ()) and "\u0902" in word and \
+            languages.get_or_default(code).code == "hi":
+        # Hindi's anusvara where the dictionary writes the candrabindu (जाएंगे, पकाएं: जाएँगे, पकाएँ)
+        alt = lookup.look_up(code, word.replace("\u0902", "\u0901"), register=register) or {}
+        if any(w.get("hits") for w in alt.get("words") or ()):
+            for w in alt["words"]:
+                w["word"] = word
+            res = alt
+    if not any(w.get("hits") for w in res.get("words") or ()) and word.startswith("لل") and len(word) > 4 and \
+            languages.get_or_default(code).code == "ar":
+        # li- before the article, its alif dropped (للسياسة: ل + السياسة)
+        alt = lookup.look_up(code, "ال" + word[2:], register=register) or {}
+        if any(w.get("hits") for w in alt.get("words") or ()):
+            for w in alt["words"]:
+                w["word"] = word
+                w["via"] = "li- with the article (لل) taken off" + (", then " + w["via"] if w.get("via") and
+                                                                      w["via"] != "as written" else "")
+            res = alt
     if not any(w.get("hits") for w in res.get("words") or ()) and word[:1] != word[:1].lower():
         low = word[:1].lower() + word[1:]
         if languages.get_or_default(code).code == "tr":
@@ -745,6 +775,12 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             w["upos"] = w["_parse"][0].upos or ""
     for w in words:
         w["_register"] = register or "written"
+        got = (R.get("possessives") or {}).get(w["fold"])
+        if got:
+            # a possessive pronoun (मेरी, तुम्हारे): its pronoun, the person named as its ending
+            w["_hits"] = [{"headword": got[0], "pos": "pron", "note": "genitive", "entry": None, "possessor": got[1]}]
+            w["lemmas"] = [got[0]]
+            w["pos"] = "pron"
     _names(code, words, R, L, gram, names)
     for w in words:
         if not w.get("_name"):
@@ -868,6 +904,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                                 # «غول … کرد» is no گوش کردن, «صورت … کرده» no صورت کردن
             if words[chosen[0]]["fold"] in markers:
                 continue        # the object marker opens no unit (رو … بگیره is تصمیم … گرفتن's)
+            if pos == "verb" and len(chosen) > 1 and words[chosen[-1]]["fold"] in (R.get("copulas") or ()):
+                continue        # a noun and the copula is no compound verb: «धर्म है» is no धर्म होना
             if parsed and R.get("refuse_unjoined", True) and not set(rels) & set(JOINING) and not open_unjoined(
                     chosen, _pieces, pos, 0 if eid in ents.open or adverbs_between(chosen) else biggest):
                 continue        # THE PARSE DOES NOT JOIN THEM: a match with a gap, or with a piece inflected
@@ -975,6 +1013,34 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                     claim(_unit("as soon as", "lexical", [i - 1, i], words, head=head, pos="verb", source="rule",
                                 sure=True, note="-ar … -maz"))
 
+    # 4c. A HINDI STEM AND ITS VECTOR VERB (जला दी, बैठ गया, कर दिया): one compound verb, the stem's verb; the vector
+    # carries the tense
+    if R.get("vectors"):
+        c = lookup._conn(code)
+        vec = {lookup._fold(x, L) for x in R["vectors"]}
+        for w in words[:-1]:
+            i = w["i"]
+            nxt = words[i + 1]
+            if w["_stop"] or i in taken or i + 1 in taken or w.get("_name"):
+                continue
+            stem_of = [h.get("headword") for h in w.get("_hits") or () if (h.get("pos") or "") == "verb"
+                       and (h.get("note") or "").startswith("stem")]
+            row = c.execute("SELECT headword FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1",
+                            (w["fold"] + "ना",)).fetchone() if c else None
+            verb = (stem_of or [row[0] if row else None])[0]
+            if not verb or not any(lookup._fold(h.get("headword") or "", L) in vec and (h.get("pos") or "") == "verb"
+                                   and h.get("note") for h in nxt.get("_hits") or ()):
+                continue
+            if lookup._fold(verb, L) in vec and w["fold"] + "ना" == lookup._fold(verb, L) and nxt["fold"] in HI_PROG:
+                continue
+            linked, rels = _links([i, i + 1], words, by_id) if parsed else (None, [])
+            if parsed and linked is False:
+                continue
+            claim(_unit("compound verb", "lexical", [i, i + 1], words, head=verb, pos="verb", source="rule",
+                        check="parse" if linked else "none", sure=bool(linked) if parsed else False,
+                        note="stem + vector verb"))
+            w["_stem"] = True
+
     # 5. THE LANGUAGE'S RULES: an ending or a prefix written apart (layer word)
     if R["apart"] or R["prefix_apart"]:
         for w in words:
@@ -1025,6 +1091,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             i = w["i"]
             if i > 0 and not words[i - 1]["_stop"]:
                 w["_before"] = words[i - 1]     # the word before, its endings named: the Turkish third person's
+            if i + 1 < len(words) and not w["_stop"]:
+                w["_after"] = words[i + 1]      # the word after: a Hindi oblique before its postposition
             w["endings"] = glossendings.of_word(code, w, gloss=gloss, register=register)
     for w in words:
         if _keep:
@@ -1066,7 +1134,12 @@ def _names(code, words, R, L, gram, known=None):
                     for cl in R.get("clitics") or ()) and all(
             lookup._fold(h.get("headword") or "", L) in gram and w["fold"] != lookup._fold(h.get("headword") or "", L)
             and w["fold"].startswith(lookup._fold(h.get("headword") or "", L)) for h in hits)
-        propn = any((pw.upos or "") == "PROPN" for pw in w.get("_parse") or ())
+        # (the parse's PROPN on a word the dictionary has as a pronoun or another closed word is the parse's slip:
+        # मेरी before केन is "my", not Mary)
+        propn = any((pw.upos or "") == "PROPN" for pw in w.get("_parse") or ()) and \
+            not any((h.get("pos") or "") in CLOSED_POS for h in hits)
+        if w["fold"] in (R.get("possessives") or {}):
+            continue
         prev = words[i - 1] if i else None
         nxt = words[i + 1] if i + 1 < len(words) else None
         titled = (prev is not None and prev["fold"] in titles and not prev["_stop"]) or \
@@ -1106,6 +1179,7 @@ def _names(code, words, R, L, gram, known=None):
         w["grammar"], w["never_gloss"] = "", False
 
 
+CLOSED_POS = ("pron", "det", "postp", "prep", "conj", "particle", "article")
 UPOS_POS = {"VERB": ("verb",), "AUX": ("verb", "aux"), "NOUN": ("noun",), "ADJ": ("adj",), "ADV": ("adv",),
             "PROPN": NAME_POS, "PRON": ("pron",), "DET": ("det", "article", "pron"), "ADP": ("prep", "postp"),
             "NUM": ("num",), "CCONJ": ("conj",), "SCONJ": ("conj",), "INTJ": ("intj",)}
@@ -1252,7 +1326,9 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         hp = h.get("pos") or ""
         if not h.get("note"):
             continue
-        if hp == "verb" and not after_article:
+        if hp == "verb" and not after_article and not (
+                R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]):
+            # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
             _front(w, h, L)
             return
         note = h.get("note") or ""
@@ -1624,6 +1700,110 @@ def _perfect(code, words):
     return out
 
 
+# THE HINDI TENSES: a participle (or a bare stem before रह-) and the auxiliaries after it
+HI_BE_PRESENT = ("है", "हैं", "हूँ", "हूं", "हो")
+HI_BE_PAST = ("था", "थे", "थी", "थीं")
+HI_PROG = ("रहा", "रही", "रहे", "रहीं")
+HI_DONE = ("चुका", "चुकी", "चुके", "चुकीं")
+HI_HUA = ("हुआ", "हुए", "हुई", "हुईं")
+HI_WOULD = ("होता", "होती", "होते", "होतीं")
+HI_CAN = ("सकता", "सकती", "सकते", "सकतीं", "सका", "सकी", "सके", "सकीं", "सकेगा", "सकेगी", "सकेंगे", "सकूँगा", "सकोगे")
+
+
+def _hi_aspect(w):
+    """A Hindi verb's aspect by its form note or its parse: "habitual" (करता), "perfective" (किया), "stem" (जा, the
+    bare stem before रहा or चुका), or None."""
+    for x in w.get("_parse") or ():
+        a = dict(x.feats or {}).get("Aspect")
+        if a == "Imp" and (x.upos or "") in ("VERB", "AUX"):
+            return "habitual"
+        if a == "Perf" and (x.upos or "") in ("VERB", "AUX"):
+            return "perfective"
+    for h in (w.get("_hits") or [])[:1]:      # the reading chosen (की is का's before it is करना's)
+        if (h.get("pos") or "") != "verb":
+            continue
+        first = (h.get("note") or "").split(",")[0]
+        if "habitual" in first:
+            return "habitual"
+        if "perfective" in first:
+            return "perfective"
+        head = h.get("headword") or ""
+        if head.endswith("ना") and w["fold"] == head[:-2]:
+            return "stem"
+    return None
+
+
+def _hindi_tenses(code, words):
+    """THE HINDI VERB GROUP: a participle and the auxiliaries after it are one group with one name on the verb --
+    करता है present, करता था past habitual, किया है perfect, किया था pluperfect, जा रहा है progressive, जा रहा था
+    past progressive, कर चुका है completed; the auxiliaries name nothing (a bare participle is named by its own form:
+    किया past, करता habitual)."""
+    if languages.get_or_default(code).code != "hi":
+        return []
+    out = []
+    for w in words:
+        i = w["i"]
+        if w.get("_hv") or w["fold"] in HI_BE_PRESENT + HI_BE_PAST + HI_PROG + HI_DONE + HI_CAN:
+            continue
+        aspect = _hi_aspect(w)
+        if aspect is None:
+            continue
+        nxt = words[i + 1] if i + 1 < len(words) and not w["_stop"] else None
+        if aspect == "stem" and nxt is not None and nxt["fold"] in ("कर", "के", "करके"):
+            w["_hv"], nxt["_hv"] = "having", "aux"         # ले कर: having taken
+            continue
+        if aspect == "perfective" and nxt is not None and nxt["fold"] in HI_WOULD:
+            w["_hv"], nxt["_hv"] = "past counterfactual", "aux"     # पहुँचा होता: would have reached
+            out.append(_unit("verb group", "phrase", [i, i + 1], words, head=w["word"], pos="verb", source="rule",
+                             check="none", sure=True, note="past counterfactual"))
+            continue
+        aux = []
+        k = i + 1
+        while k < len(words) and not words[k - 1]["_stop"] and len(aux) < 3:
+            f = words[k]["fold"]
+            if f in HI_HUA and not (aspect == "perfective" and not aux):
+                break           # हुआ only right after a perfective participle (बसे हुए हैं)
+            if f in HI_CAN and not (aspect == "stem" and not aux):
+                break           # सकना only right after a bare stem (जा सकता है)
+            if f not in HI_BE_PRESENT + HI_BE_PAST + HI_PROG + HI_DONE + HI_HUA + HI_CAN:
+                break
+            if f == "हो" and aspect == "stem" and not aux:
+                break           # जा हो: no auxiliary after a bare stem
+            aux.append(k)
+            k += 1
+        if not aux:
+            continue
+        folds = [words[k]["fold"] for k in aux]
+        past = any(f in HI_BE_PAST for f in folds)
+        present = any(f in HI_BE_PRESENT for f in folds)
+        if any(f in HI_CAN for f in folds):
+            can = next(f for f in folds if f in HI_CAN)
+            tense = "could" if past or can in ("सका", "सकी", "सके", "सकीं") else \
+                ("will be able" if "ग" in can[3:] else "can")
+            past = present = True
+        elif any(f in HI_PROG for f in folds):
+            tense = "past progressive" if past else "progressive"
+        elif any(f in HI_DONE for f in folds):
+            tense = "completed"
+        elif aspect == "habitual":
+            tense = "past habitual" if past else "present"
+        elif aspect == "perfective":
+            tense = "pluperfect" if past else "perfect"
+            if not (past or present) and any(f in HI_HUA for f in folds):
+                tense, present = "perfect", True        # बसे हुए: settled (stative)
+        else:
+            continue
+        if not (past or present or tense in ("progressive", "completed")):
+            continue
+        w["_hv"] = tense
+        for k in aux:
+            words[k]["_hv"] = "aux"
+        out.append(_unit("verb group", "phrase", [i] + aux, words,
+                         head=next((h["headword"] for h in w.get("_hits") or () if h.get("pos") == "verb"),
+                                   w["word"]), pos="verb", source="rule", check="none", sure=True, note=tense))
+    return out
+
+
 def _progressive(code, words, gram):
     """THE PERSIAN PROGRESSIVE: داشتن in the present or the past before a می- verb of the same person, a word or
     two apart (دارم کتاب می‌خوانم, داشت می‌رفت, داره شروع می‌شه), is one verb group with one name: the verb's,
@@ -1662,6 +1842,7 @@ def _verb_groups(code, words, by_id, parsed, gram, taken, units):
     L = languages.get_or_default(code)
     out.extend(_progressive(code, words, gram))
     out.extend(_perfect(code, words))
+    out.extend(_hindi_tenses(code, words))
     if parsed:
         groups = collections.defaultdict(set)
         for w in words:
