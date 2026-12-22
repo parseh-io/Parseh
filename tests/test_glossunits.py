@@ -40,7 +40,10 @@ FA = [(1, "فکر", "noun", "thought", []),
       (15, "نشست", "noun", "session", []),
       (16, "نشستن", "verb", "to sit", ["نشست"]),
       (17, "برخاستن", "verb", "to rise", []),
-      (18, "این", "det", "this", [])]
+      (18, "این", "det", "this", []),
+      (19, "جا", "noun", "place", []),
+      (20, "خالی", "adj", "empty", []),
+      (21, "بودن", "verb", "to be", ["است"])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -409,6 +412,29 @@ class TurkishEndings(Base):
         us = glossunits.units("tr", "dalar dalmaz")
         self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("idiom", "dalmak")])
         self.assertEqual(self.names("dalar dalmaz"), [["as soon as"]])
+
+
+class WrittenKasra(Base):
+    """A vowelled sentence keeps its kasra: the ezafe written is a sure witness, its span the kasra as written."""
+
+    def test_the_written_kasra_is_the_ezafe_and_nothing_else(self):
+        s = "جایِ خالی"
+        us = glossunits.units("fa", s)
+        self.assertEqual([u["lemma"] for u in us], ["جا", "خالی"])
+        got = glossendings.endings("fa", "en", us[0], sentence=s)
+        self.assertEqual([(e["key"], e["piece"], e["span"]) for e in got], [("ezafe", "\u0650", [3, 4])])
+        self.assertEqual([(g["kind"], g["sure"]) for g in glossunits.groups("fa", s)], [("ezafe", True)])
+
+    def test_a_lone_ya_after_alef_is_the_ezafes_glide(self):
+        s = "جای خالی"
+        got = glossendings.endings("fa", "en", glossunits.units("fa", s)[0], sentence=s)
+        self.assertEqual([e["key"] for e in got], ["ezafe"])
+        s = "جایی"
+        got = glossendings.endings("fa", "en", glossunits.units("fa", s)[0], sentence=s)
+        self.assertEqual([e["key"] for e in got], ["indefinite"])
+
+    def test_a_vowelled_word_finds_its_headword(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "خالیِ جا")], ["خالی", "جا"])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

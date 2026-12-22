@@ -146,6 +146,7 @@ def _fa_peel(rest):
     return best
 
 
+FA_EZAFE_SIGNS = ("\u0650", "ۀ", "هٔ", "\u0654")      # a kasra, the ezafe's hamza on ه: the ezafe, written
 FA_PERFECT_ENDS = ("ام", "ای", "است", "ایم", "اید", "اند", "ه")
 
 
@@ -217,8 +218,10 @@ def _persian(L, w, table):
             out["pieces"].append(_piece("ne-" if word.startswith("نمی") else "na-", "negative", table,
                                          written="نمی" if word.startswith("نمی") else "ن"))
         return out if (out.get("form") or out["pieces"]) else {}
-    formal = lookup._fold(spoken.get("as") or w["word"], L)
-    if spoken.get("parts") and len(spoken["parts"]) > 1:
+    written_ezafe = w["word"].endswith(FA_EZAFE_SIGNS)
+    formal = lookup._fold(spoken.get("as") or w["word"], L) if not written_ezafe else lookup._fold(w["word"], L)
+    if spoken.get("parts") and len(spoken["parts"]) > 1 and not written_ezafe:
+        # (a written kasra is the ezafe, never the spoken copula -e the spoken pass would read in it: جایِ)
         # the spoken pass took it apart: its formal pieces, named
         for part in spoken["parts"][1:]:
             got = _fa_peel(lookup._fold(part, L))
@@ -232,6 +235,11 @@ def _persian(L, w, table):
         got = _fa_peel(formal[len(head):])
         if got and w.get("_ezafe") and got[-1][0] in ("ی", "یی") and got[-1][1] == ("indefinite",):
             got = got[:-1]          # خانه‌ی: the ی after ه is the ezafe's glide, already named
+        elif got == [("ی", ("indefinite",))] and head.endswith(("ا", "و")):
+            # جای, سزای: after ا or و the indefinite is written یی (جایی); a lone ی is the ezafe's glide
+            out["pieces"].append(_piece("-ye", "ezafe", table, written="ی"))
+            out["source"] = "rule"
+            got = []
         if got:
             for text, keys in got:
                 for k in keys:
