@@ -587,7 +587,7 @@ present). A final ة written ه (حاجه, بسيطه) is put back on a noun or 
 a known noun is no "his". Lane `sound` reads a dialect verb from the look-up's peeled stem: the unit's `lemma` (كتب
 for مابيكتبش) and its endings, each with its `span` and its `piece` as written: مابيكتبش is ما [0, 2] not, ش [7, 8]
 not (…ش), and the form "he, present" over the whole word; حيكتب is حي [0, 2] will. Moroccan's dictionary is
-offered by `lib/getdict.py` as for every variety (Settings, Moroccan Arabic: kaikki's extract, about 1,930 entries);
+offered by `lib/getdict.py` as for every variety (the reading help's row "Dictionary · Moroccan Arabic": kaikki's extract, 1,930 entries, 2 MB);
 the owner's install has none built, Parseh has the door.
 
 **Catalan, French, Spanish, German, English.** Each has a recipe with its gaps, auxiliaries, articled
