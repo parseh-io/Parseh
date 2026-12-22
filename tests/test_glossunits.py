@@ -1157,6 +1157,9 @@ class Arabic(Base):
              "_via": "the ما of a negation written onto the verb, then the -š of a negation (ما…ش) taken off"}
         got = glossendings.of_word("ar.egy", w)
         self.assertEqual([(p["key"], p.get("written")) for p in got["pieces"]], [("not", "ما"), ("not-š", "ش")])
+        m = dict(w, word="كيكتب", fold="كيكتب", _via="the present's ka- taken off: كيكتب is يكتب")
+        self.assertEqual([(p["key"], p.get("written")) for p in glossendings.of_word("ar.mor", m)["pieces"]],
+                         [("present-b", "ك")])
         w = dict(w, word="حيكتب", fold="حيكتب", _via="the future's حي- taken off a verb: حيكتب")
         self.assertEqual([(p["key"], p.get("written")) for p in glossendings.of_word("ar.egy", w)["pieces"]],
                          [("will", "حي")])

@@ -14,6 +14,19 @@
       "note": "a final ة written ه, put back (حاجه is حاجة, بسيطه بسيطة): the spoken spelling of the tā' marbūṭa, tried before the pronoun -hu"
     },
     {
+      "prefix": "كا",
+      "min_stem_length": 3,
+      "verb": true,
+      "note": "the present's ka- written with its alif taken off: كاتعرف is تعرف"
+    },
+    {
+      "prefix": "كان",
+      "front": "أ",
+      "min_stem_length": 3,
+      "verb": true,
+      "note": "the present's ka- written with its alif and the first person's n- taken off, its أ put back: كانصلي is أصلي"
+    },
+    {
       "prefix": "كي",
       "note": "the present's ka- taken off: كيكتب is يكتب",
       "min_stem_length": 3,

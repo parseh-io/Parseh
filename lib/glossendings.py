@@ -895,8 +895,10 @@ def _arabic(L, w, table):
         mark_of = re.search(r"the (present|future)'s (\S+?)-", step)
         if mark_of:
             key = "will" if mark_of.group(1) == "future" else "present-b"
+            mark = mark_of.group(2)
+            mark = {"ka": "ك", "ta": "ت", "ġa": "غ"}.get(mark, mark)     # Moroccan's notes name the mark in Latin
             if not any(k == key for k, _ in front):
-                front.append((key, mark_of.group(2)))
+                front.append((key, mark))
             continue
         for mark, keys in AR_PEELED:
             if mark in step:
