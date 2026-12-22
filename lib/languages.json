@@ -542,7 +542,8 @@
        "sha256": "4023b4f815dcae78171c69d26e6f31aae3ba70c98fb2e44919a09e87d673d66c",
        "kept": 43532288,
        "example": ["göz", "Bir bütünü oluşturan bölümlerden her biri"],
-       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0",
+                  "note": "The repository's README puts its data files, kenet.xml by name, under CC BY-SA 4.0, and Parseh follows it; the file's own header says license=\"GPL-3\", as the repository's code is."}}
     ],
     "examples": {
       "dict": ["ev", "", "noun", ["house, home", "household, family"]],

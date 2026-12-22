@@ -452,6 +452,12 @@ class KeNet(Own):
         self.assertEqual(owndict.entries("tr", "(özel isim)"), [])
         self.assertEqual(owndict.sources("tr")[1]["yield"]["synsets"], 6)
         self.assertIn("own:tr.kenet", notices.credits())
+        # its two licence statements, both shown: the README's (followed) and the file's own header
+        whose, lic = notices.own_dict_credits()["own:tr.kenet"]
+        self.assertIn("CC BY-SA 4.0", lic)
+        self.assertIn('license=&quot;GPL-3&quot;', whose)
+        works = [w for w in notices.own_dict_works(notices.own_dict_credits()) if "KeNet" in str(w)]
+        self.assertTrue(works and 'own header says license=&quot;GPL-3&quot;' in str(works[0]), works)
 
 
 class English(Own):
