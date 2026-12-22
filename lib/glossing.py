@@ -1073,6 +1073,7 @@ def _english_order(code, gloss, order, words, parts):
 
 
 EDGE_WORDS = True
+TWO_TRANSLATORS = False     # a second translator's translation as a span's witness (docs/glossing.md): measured
 # the small words of the learner's language an ending's key carries (the endings' own names say the rest)
 CARRY_KEYS = {"en": {"to": {"to", "into", "onto", "toward", "towards"}, "in": {"in", "at", "on", "inside", "into"},
                      "in-ar": {"in", "at"}, "from": {"from", "out", "than", "since"}, "with": {"with", "by"},
@@ -2116,6 +2117,16 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     level = [n for n in got.names() if n in use]
     claimed_all = _claimed_all(gloss, words, translation, tspans, tw) if translation else {}
     out, taken = [], set()               # the translation's words a chunk's span already says
+    two = None                          # a second translator's translation: a chunk may take its span from it
+    if TWO_TRANSLATORS and translation and "translator" in use and not context.get("translation"):
+        import glosstranslate
+        for pid in glosstranslate.others(code, gloss):
+            t2 = glosstranslate.translate(code, gloss, [sentence], provider=pid)[0]
+            if t2 and t2.strip() and t2.strip() != translation.strip():
+                sp2 = _tspans(t2)
+                two = {"t": t2, "spans": sp2, "tw": [re.sub(r"['’]s$", "", t2[a:b].casefold()) for a, b in sp2],
+                       "taken": set(), "by": pid}
+                break
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
@@ -2146,6 +2157,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
+        agreed, from_two = False, None
         if translation:
             def second(chunk=sentence[s:e]):
                 import glosstranslate
@@ -2155,8 +2167,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     return ""
             got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
                            second if "translator" in use else None, taken)
+            got2 = _span_en(gloss, words, mine, spans, j, two["t"], two["spans"], two["tw"], en, None,
+                            two["taken"]) if two is not None else None
             if got:
                 en, en_from = got, "span"
+                if got2 and got2.casefold().strip() == got.casefold().strip():
+                    agreed = True       # the two translators say the chunk alike: the stronger witness
+            elif got2:
+                en, en_from, from_two = got2, "span", two["by"]     # the one translation dropped or merged the word
         if gloss == "en" and translation and en_from != "span":
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
@@ -2184,7 +2202,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         **({"learned": [x for i in mine for x in words[i].get("learned") or ()]}
                                            if en_from == "span" and any(words[i].get("learned") for i in mine)
                                            else {}),
-                                        **({"smoothed": True} if smoothed else {})},
+                                        **({"smoothed": True} if smoothed else {}),
+                                        **({"translator": from_two} if from_two else {}),
+                                        **({"agreed": True} if agreed else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}

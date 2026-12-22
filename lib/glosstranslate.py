@@ -3,6 +3,7 @@
 """THE TRANSLATOR AND THE SENTENCE MODEL AS WITNESSES of the chooser (docs/glossing.md sections E and G).
 
     glosstranslate.translator(code, gloss)              # the provider id that translates here on the computer, or None
+    glosstranslate.others(code, gloss)                  # [ids]: the other translators here, a second witness
     glosstranslate.translate(code, gloss, sentences)    # [str]: each sentence translated once, kept beside the lexicon
     glosstranslate.words(text)                          # [[start, end]]: the translation's words
     glosstranslate.links(code, gloss, pairs)            # the sentence model's word links, or None where there is none
@@ -51,6 +52,25 @@ def translator(code, gloss):
     except Exception:                   # noqa: BLE001  no translator is not a fault
         return None
     return None
+
+
+def others(code, gloss, besides=None):
+    """The ids of the OTHER translators that translate code -> gloss on this computer, after `besides` (the one
+    asked first): the second witnesses a chunk may take its span from (docs/glossing.md "A second translation")."""
+    out = []
+    try:
+        import translators
+        a = languages.get_or_default(code).code.split(".")[0]
+        first = besides or translator(code, gloss)
+        for p in translators._ordered(a, gloss):
+            pid = p.PROVIDER["id"]
+            if pid == first or p.PROVIDER.get("runs", "page") != "server":
+                continue
+            if translators._safe(p.can, a, gloss) and translators._safe(p.available, a, gloss):
+                out.append(pid)
+    except Exception:                   # noqa: BLE001  no other translator is not a fault
+        return []
+    return out
 
 
 def path_for(code, gloss):
