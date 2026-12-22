@@ -419,6 +419,20 @@ across a stop or a comma.
    carrying no case. Its lemma is named as a dictionary would (غلتی زد → غلت زدن), with the entry where there is one.
 4. A word said twice (pırıl pırıl), an ending or a verb prefix written apart (کتاب ها, نمی سوزانند): rules.
 
+**Guards, each from what a reader found wrong** (turn 3):
+- A closed-list word (`lib/lang/<key>.chunk.json`) takes its class's reading first (ona: o, not on), and matches
+  an entry only as itself, never through a headword it shares a spelling with (dei is no di, no dio).
+- No unit from an article and a possessive (i suoi). No unit from an own entry made only of grammar words and the
+  recipe's `auxiliaries` (non essere, است که), or with a grammar word at its end or a conjunction, a particle or
+  the object marker (the recipe's `object_markers`: را, رو) at its start (آدم رو, آید و, رو داشتن). The bilingual
+  dictionary's own set phrases of grammar words stand (به سوی, با هم, bir daha).
+- Persian (`lvc_strict`): a verb entry whose pieces stand apart is dropped where the parse makes the noun the
+  verb's subject, object or complement (غول … کرد is no گوش کردن); the parse's light verb takes no grammar word and
+  no noun with an ending on it (خانه‌ام کردم); the object marker opens no unit; ها after a verb is the spoken
+  emphasis, not a plural written apart.
+- Of two entries equal in every respect, the bilingual one is kept (it has a meaning in the learner's language),
+  the same on every run.
+
 The entries of several words are read once per language from the bilingual dictionary and from
 `owndict.multiword(code)` (an own entry the bilingual one already has, by the same pieces, is not added twice; no
 module or no file is no fault). A Words pack's `compound` table marks a unit `attested`; it adds none.
@@ -444,6 +458,10 @@ glossunits.groups(code, sentence, analysis=None, variety=None)
 The ezafe places come from `wordezafe.ezafe_ends` over the parse and from what is written (a kasra, ۀ, ه‌ی); a written
 one is `sure`, the parse's alone is not. Guards: never across a grammar word, a verb, a greeting or the indefinite.
 
+A sentence's words are looked up one by one (`lookup.look_up`); a caller that reads a sentence whole through the
+look-up passes `whole=True` (`lib/lookup.py`): every word in order, a word written twice twice, no guard on the
+number of words. Without it a chunk is read as the panel shows it, each word once and at most `CHUNK_WORDS`.
+
 **Endings.** `glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=None)`. The unit's
 sentence is found among the last 64 read (so units() then endings() costs one read), or given; failing both, each
 piece is read alone. Each Ending carries, beside the contract's keys, `key` (a stable name whatever the learner's
@@ -452,8 +470,10 @@ differs from the spelling). Names are by template (`glossendings.NAMES`: English
 language gets English and the word answer says `names_in`).
 
 - Persian: the formal form less the headword, peeled slot by slot (plural, degree, indefinite, possessive,
-  copula), the spoken pass's pieces, the ezafe on the group's words, a verb's person and tense from the
-  dictionary's form note, the negative prefix.
+  copula), the spoken pass's pieces, the ezafe on the group's words, the negative prefix, a verb's person from the
+  dictionary's form note and its tense by its shape (می + the present stem: present; می + the past stem: past
+  continuous; the past stem + ه + ام: perfect; the past stem + a person: past; ب: subjunctive), the note only where
+  the shape cannot tell (می‌خواند), because a note merges every reading of one spelling.
 - Turkish: Starlang's parses, the one agreeing with UDPipe's reading chosen; each tag's written shapes cut the word
   (ev-ler-imiz-den). The inability is one piece (bin-eme-z-di, "cannot"). With no analyzer, the dictionary's lemma
   and the shapes alone, only where the shortest cuts agree.
