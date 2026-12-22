@@ -1,0 +1,246 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The writing model: any GGUF file, in the llama.cpp runtime Parseh already has, asked only three questions.
+
+    pick    which of these options is meant here          -> an index
+    order   these options, the likeliest first            -> a permutation
+    smooth  this phrase made natural, adding no meaning   -> one of smoothings(phrase)
+
+It never writes: every answer is one of the candidates it was given, each weighed by the probability the model gives
+its words after a fixed question (lib/glossmodelwriteworker.py).  That is the grammar the brief asks for, held more
+strictly than a grammar can: there is nothing to sample.  A smoothing's candidates are made here by rule and differ
+from the phrase only by small words and by the order of its words, so no word of meaning can be added; the caller's
+check (docs/glossing.md "The models") still compares the meanings.
+
+Three sizes are offered by name (SIZES), and a file of the person's own is taken (lib/lmgguf.py inspects it).
+What a model may do is what it EARNED on this computer (lib/glossmodelearn.py), per language.
+"""
+import itertools
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+WORKER = os.path.join(HERE, "glossmodelwriteworker.py")
+LOAD_SECONDS = 300
+CALL_SECONDS = 120
+CONTEXT = 1024
+
+# THE THREE SIZES (chosen 2026-12-22 by trying open models on this processor; TODOs/IMPLEMENTED-a0.8.7-models.md has
+# the trial).  Each pinned by repository, revision, file, size and SHA-256; each under a licence that does not
+# restrict use.
+SIZES = {}
+
+# ------------------------------------------------------------------ the questions
+
+LANGUAGE_NAMES = {"en": "English", "it": "Italian", "fr": "French", "de": "German", "es": "Spanish", "fa": "Persian",
+                  "tr": "Turkish", "ar": "Arabic", "hi": "Hindi", "ja": "Japanese", "zh": "Chinese", "ca": "Catalan"}
+
+
+def name_of(code):
+    code = str(code or "").split(".")[0]
+    if code in LANGUAGE_NAMES:
+        return LANGUAGE_NAMES[code]
+    try:
+        import languages
+        return languages.get_or_default(code).name
+    except Exception:
+        return code
+
+
+def pick_question(code, gloss, sentence, span, options):
+    """(prefix, [option text]) -- the question every pick and order is asked as, and the same question without
+    the sentence (`base`), by which each option's own likelihood is taken away (an option is not chosen for being a
+    common word)."""
+    word = sentence[span[0]:span[1]]
+    lang, glang = name_of(code), name_of(gloss)
+    prefix = ("%s sentence: %s\nIn this sentence, the %s word \u201c%s\u201d means, in %s: \u201c"
+              % (lang, sentence.strip(), lang, word, glang))
+    base = "The %s word \u201c%s\u201d means, in %s: \u201c" % (lang, word, glang)
+    texts = [str(o.get("equivalent") or "").strip() + "\u201d" for o in options]
+    return prefix, base, texts
+
+
+def smooth_question(gloss):
+    return "A natural %s phrase: \u201c" % name_of(gloss)
+
+
+# the small words a smoothing may add or take away, per learner's language: they carry no meaning of their own
+SMALL = {"en": ("the", "a", "of", "to", "is"), "it": ("il", "la", "di", "a", "un"),
+         "fr": ("le", "la", "de", "à", "un"), "de": ("der", "die", "das", "zu", "ein"),
+         "es": ("el", "la", "de", "a", "un")}
+MAX_SMOOTHINGS = 48
+
+
+def smoothings(phrase, gloss):
+    """The candidates a phrase may be smoothed into, the phrase itself first: its words in another order (any order
+    of up to four words, else one neighbour swapped), one small word added or taken away.  Never a word of meaning
+    added: every word of a candidate is the phrase's, or one of SMALL."""
+    words = phrase.split()
+    small = SMALL.get(str(gloss).split(".")[0], ())
+    out = [" ".join(words)]
+
+    def put(ws):
+        t = " ".join(ws)
+        if t and t not in out:
+            out.append(t)
+    if 2 <= len(words) <= 4:
+        for p in itertools.permutations(words):
+            put(p)
+    else:
+        for i in range(len(words) - 1):
+            w = list(words)
+            w[i], w[i + 1] = w[i + 1], w[i]
+            put(w)
+    for i, w in enumerate(words):
+        if w.lower() in small:
+            put(words[:i] + words[i + 1:])
+    for i in range(len(words) + 1):
+        for s in small:
+            put(words[:i] + [s] + words[i:])
+    return out[:MAX_SMOOTHINGS]
+
+
+# ------------------------------------------------------------------ the program
+
+class Unavailable(Exception):
+    """No writing model can answer now; the message is a sentence a person can act on."""
+
+
+def runtime_python():
+    """The llama.cpp runtime's interpreter (the transcript review's, lib/lmlikelihoodconfig.py), or None."""
+    try:
+        import lmlikelihoodconfig
+        p = lmlikelihoodconfig.load()["python"]
+    except Exception:
+        return None
+    return p if p and os.path.isfile(p) else None
+
+
+def threads():
+    return max(1, min(8, os.cpu_count() or 1))
+
+
+class Writer:
+    """One GGUF file loaded in its program.  pick/order/smooth weigh; nothing is generated."""
+
+    def __init__(self, path, python=None, threads_=None, context=CONTEXT):
+        import lmgguf
+        python = python or runtime_python()
+        if not python:
+            raise Unavailable("The llama.cpp runtime is not installed: Settings \u2192 LM likelihood \u2192 Install.")
+        try:
+            ident = lmgguf.identity(path)
+            lmgguf.inspect(path)
+        except lmgguf.ScoringError as e:
+            raise Unavailable(e.say)
+        self.path = ident["path"]
+        self.config = {"model": {"path": self.path, "identity": ident}, "gpu_layers": 0, "backend": "cpu",
+                       "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context}
+        self.python = python
+        self.lock = threading.Lock()
+        self.proc = None
+        self._load()
+
+    def _start(self):
+        env = dict(os.environ, PYTHONNOUSERSITE="1", OMP_NUM_THREADS=str(self.config["threads"]))
+        self.proc = subprocess.Popen([self.python, "-I", "-u", WORKER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, env=env, start_new_session=os.name != "nt")
+
+    def _ask(self, body, seconds):
+        with self.lock:
+            if self.proc is None or self.proc.poll() is not None:
+                self._start()
+            answer, done = {}, threading.Event()
+            proc = self.proc
+
+            def read():
+                try:
+                    line = proc.stdout.readline()
+                    answer.update(json.loads(line) if line else {"ok": False, "error": "the program stopped"})
+                except (OSError, ValueError) as e:
+                    answer.update(ok=False, error=str(e))
+                done.set()
+            try:
+                proc.stdin.write((json.dumps(body, ensure_ascii=True) + "\n").encode())
+                proc.stdin.flush()
+            except OSError as e:
+                self._stop()
+                raise Unavailable("The writing model's program stopped: %s" % e)
+            threading.Thread(target=read, daemon=True).start()
+            if not done.wait(seconds):
+                self._stop()
+                raise Unavailable("The writing model gave no answer in %d seconds." % seconds)
+        if not answer.get("ok"):
+            raise Unavailable("The writing model could not answer: %s" % answer.get("error"))
+        return answer
+
+    def _load(self):
+        got = self._ask({"op": "load", "config": self.config}, LOAD_SECONDS)
+        self.layers = got.get("layers")
+
+    def weigh(self, prefix, options):
+        """[(log probability, tokens)] of each option after prefix."""
+        if not options:
+            return []
+        got = self._ask({"op": "score", "prefix": prefix, "options": list(options)}, CALL_SECONDS + 2 * len(options))
+        return [(float(s), int(n)) for s, n in got["scores"]]
+
+    # the three questions -------------------------------------------------
+
+    def _pick_scores(self, code, gloss, sentence, span, options):
+        prefix, base, texts = pick_question(code, gloss, sentence, span, options)
+        with_s = self.weigh(prefix, texts)
+        without = self.weigh(base, texts)
+        return [a - b for (a, _n), (b, _m) in zip(with_s, without)]
+
+    def pick(self, code, gloss, sentence, span, options):
+        if len(options) < 2:
+            return None
+        s = self._pick_scores(code, gloss, sentence, span, options)
+        return max(range(len(s)), key=lambda i: (s[i], -i))
+
+    def order(self, code, gloss, sentence, span, options):
+        if len(options) < 2:
+            return None
+        s = self._pick_scores(code, gloss, sentence, span, options)
+        return sorted(range(len(s)), key=lambda i: (-s[i], i))
+
+    def smooth(self, code, gloss, phrase, meanings=None):
+        cands = smoothings(phrase, gloss)
+        if len(cands) < 2:
+            return None
+        got = self.weigh(smooth_question(gloss), [c + "\u201d" for c in cands])
+        # per token, so that a candidate is not chosen for being shorter
+        best = max(range(len(cands)), key=lambda i: (got[i][0] / max(got[i][1], 1), -i))
+        return cands[best]
+
+    def _stop(self):
+        p, self.proc = self.proc, None
+        if p is not None:
+            try:
+                p.stdin.write(b'{"op": "unload"}\n')
+                p.stdin.flush()
+                p.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    p.kill()
+                    p.wait(5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+
+    def close(self):
+        with self.lock:
+            self._stop()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False

@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The models' seam of a0.8.7 (docs/glossing.md "The models"): every model optional, each job earned.
+
+    python3 -m unittest discover -s tests -p test_glossmodel.py
+
+Starts no model and fetches nothing: the ONNX file is made up byte by byte, the writing model's record is written into
+a temporary folder, and a writing model that is not there is never asked.
+"""
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+import glossmodel           # noqa: E402
+import glossmodelearn       # noqa: E402
+import glossmodelsent       # noqa: E402
+import glossmodelwrite      # noqa: E402
+
+
+def _field(n, wire, payload):
+    tag = glossmodelsent._varint(n << 3 | wire)
+    if wire == 2:
+        return tag + glossmodelsent._varint(len(payload)) + payload
+    return tag + payload
+
+
+def _read(buf):
+    """[(field, wire, value)] of one protobuf message."""
+    f, out = io.BytesIO(buf), []
+    while f.tell() < len(buf):
+        tag = glossmodelsent._read_varint(f)
+        field, wire = tag >> 3, tag & 7
+        if wire == 0:
+            out.append((field, 0, glossmodelsent._read_varint(f)))
+        elif wire == 2:
+            n = glossmodelsent._read_varint(f)
+            out.append((field, 2, f.read(n)))
+        else:
+            raise AssertionError("unexpected wire type %d" % wire)
+    return out
+
+
+class OnnxOutput(unittest.TestCase):
+    """The one change made to a published model: its link layer named as one more output of its graph."""
+
+    def test_the_layer_becomes_an_output_and_nothing_else_changes(self):
+        weights = os.urandom(300)
+        node = _field(1, 2, b"x") + _field(2, 2, b"/encoder/layer.3/out")
+        graph = _field(1, 2, node) + _field(5, 2, weights) + _field(12, 2, _field(1, 2, b"last_hidden_state"))
+        model = _field(1, 0, glossmodelsent._varint(8)) + _field(7, 2, graph) + _field(8, 2, _field(2, 0, b"\x11"))
+        with tempfile.TemporaryDirectory() as d:
+            src, dst = os.path.join(d, "a.onnx"), os.path.join(d, "b.onnx")
+            with open(src, "wb") as f:
+                f.write(model)
+            glossmodelsent.add_output(src, dst, "/encoder/layer.3/out")
+            with open(dst, "rb") as f:
+                got = _read(f.read())
+        self.assertEqual([x[0] for x in got], [1, 7, 8], "the model's fields, in their order")
+        g = _read(got[1][2])
+        self.assertEqual(g[:3], _read(graph), "the graph's own fields untouched, the weights among them")
+        outs = [dict((k, v) for k, _w, v in _read(v)) for k, _w, v in g if k == 12]
+        self.assertEqual([o[1] for o in outs], [b"last_hidden_state", b"/encoder/layer.3/out"])
+        self.assertEqual(_read(outs[1][2]), [(1, 2, _field(1, 0, b"\x01"))], "typed as a tensor of float")
+
+    def test_a_file_that_is_not_onnx_is_refused_in_words(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "a.onnx")
+            with open(src, "wb") as f:
+                f.write(_field(1, 0, b"\x08"))
+            with self.assertRaises(glossmodelsent.ModelError):
+                glossmodelsent.add_output(src, os.path.join(d, "b"), "x")
+
+
+class Smoothings(unittest.TestCase):
+    def test_the_phrase_first_and_no_word_of_meaning_added(self):
+        got = glossmodelwrite.smoothings("book read I", "en")
+        self.assertEqual(got[0], "book read I")
+        self.assertIn("I read book", got, "any order of up to four words")
+        small = set(glossmodelwrite.SMALL["en"])
+        for g in got:
+            self.assertTrue(glossmodel.same_meaning("book read I", g, "en"), g)
+            self.assertLessEqual({w.lower() for w in g.split()} - {"book", "read", "i"}, small, g)
+        self.assertLessEqual(len(got), glossmodelwrite.MAX_SMOOTHINGS)
+
+    def test_a_longer_phrase_swaps_neighbours_only(self):
+        got = glossmodelwrite.smoothings("he went to school with his friend", "en")
+        self.assertIn("he went school to with his friend", got)
+        self.assertNotIn("friend his with school to went he", got)
+
+    def test_the_check_compares_the_words_of_meaning(self):
+        self.assertTrue(glossmodel.same_meaning("house of my friend", "the house of my friend", "en"))
+        self.assertFalse(glossmodel.same_meaning("house of my friend", "house of my old friend", "en"))
+        self.assertFalse(glossmodel.same_meaning("house friend", "house", "en"))
+
+
+class NothingInstalled(unittest.TestCase):
+    """With no model at all every call answers None, and installed() says so, reading two files at most."""
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.p = [mock.patch.object(glossmodel, "WRITING", os.path.join(self.d.name, "writing.json")),
+                  mock.patch.object(glossmodelsent, "FOLDER", os.path.join(self.d.name, "glossmodel")),
+                  mock.patch.object(glossmodel, "_sentence_info", lambda code: None)]
+        for p in self.p:
+            p.start()
+        glossmodel._READ.clear()
+
+    def tearDown(self):
+        for p in self.p:
+            p.stop()
+        self.d.cleanup()
+        glossmodel._READ.clear()
+
+    def test_none_everywhere(self):
+        self.assertEqual(glossmodel.installed("fa"), {"sentence": None, "writing": None})
+        self.assertIsNone(glossmodel.sentence("fa"))
+        opts = [{"equivalent": "lion"}, {"equivalent": "milk"}]
+        self.assertIsNone(glossmodel.pick("fa", "en", "شیر خوردم", [0, 3], opts))
+        self.assertIsNone(glossmodel.order("fa", "en", "شیر خوردم", [0, 3], opts))
+        self.assertIsNone(glossmodel.smooth("fa", "en", "milk drank I", ["milk"]))
+
+    def test_only_the_jobs_earned_for_the_language(self):
+        model = os.path.join(self.d.name, "m.gguf")
+        open(model, "wb").close()
+        glossmodel.write_record({"name": "M", "size": "small", "path": model,
+                                 "earned": {"fa": {"pick": {"ok": True}, "order": {"ok": False}},
+                                            "tr": {"pick": {"ok": False}}},
+                                 "earned_smooth": {"en": {"ok": True}, "it": {"ok": False}}})
+        self.assertEqual(glossmodel.earned_jobs("fa", "en"), ["pick", "smooth"])
+        self.assertEqual(glossmodel.earned_jobs("fa", "it"), ["pick"])
+        self.assertEqual(glossmodel.earned_jobs("tr", "it"), [])
+        self.assertEqual(glossmodel.earned_jobs("ar.egy", "it"), [], "a language with no questions earned nothing")
+        self.assertEqual(glossmodel.earned_jobs("ar.egy", "en"), ["smooth"], "smoothing is the learner's language's")
+        got = glossmodel.installed("fa")["writing"]
+        self.assertEqual((got["name"], got["size"], got["jobs"], got["glosses"]), ("M", "small", ["pick", "smooth"], ["en"]))
+        # a job not earned never reaches a model: there is none to reach here, and nothing is started
+        with mock.patch.object(glossmodelwrite, "Writer", side_effect=AssertionError("a model was started")):
+            self.assertIsNone(glossmodel.pick("tr", "en", "x y", [0, 1], [{"equivalent": "a"}, {"equivalent": "b"}]))
+            self.assertIsNone(glossmodel.order("fa", "en", "x y", [0, 1], [{"equivalent": "a"}, {"equivalent": "b"}]))
+        os.remove(model)
+        self.assertIsNone(glossmodel.installed("fa")["writing"], "a model file that went away is not installed")
+
+
+class Rules(unittest.TestCase):
+    def rows(self, right, n, firsts):
+        return [{"answer": 0 if i < firsts else 1, "got": (0 if i < firsts else 1) if i < right else 2,
+                 "ranks": [0, 1, 2] if i < firsts else [1, 0, 2]} for i in range(n)]
+
+    def test_a_pick_must_beat_the_first_sense(self):
+        self.assertFalse(glossmodelearn.passed("pick", self.rows(20, 40, 20))[0], "50 % when the first sense gives 50 %")
+        self.assertTrue(glossmodelearn.passed("pick", self.rows(30, 40, 20))[0])
+        self.assertFalse(glossmodelearn.passed("pick", self.rows(10, 10, 5))[0], "too few questions to tell")
+
+    def test_a_smoothing_must_almost_never_be_wrong(self):
+        rows = [{"answer": 0, "got": 0 if i < 25 else 1} for i in range(30)]
+        self.assertFalse(glossmodelearn.passed("smooth", rows)[0])
+        rows = [{"answer": 0, "got": 0 if i < 28 else 1} for i in range(30)]
+        self.assertTrue(glossmodelearn.passed("smooth", rows)[0])
+
+
+class Door(unittest.TestCase):
+    def test_a_model_of_ones_own_is_named_from_the_computer_only(self):
+        import network
+        import sentmodelpage
+        code, got = sentmodelpage.api("get", {"model": "writing", "path": "/etc/passwd"}, network.LAN)
+        self.assertEqual(code, 403, got)
+        self.assertIn("changed on the computer", got["error"])
+
+    def test_the_state_says_all_three(self):
+        import sentmodelpage
+        code, v = sentmodelpage.api("state", {})
+        self.assertEqual(code, 200)
+        self.assertIn("light", v)
+        self.assertIn("writing", v)
+        self.assertIn("model", v)
+
+
+if __name__ == "__main__":
+    unittest.main()

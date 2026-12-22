@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The writing model's earning: questions whose answers Parseh knows, asked on install, per language.
+
+A model may do at reading only the jobs it passed here, on this computer, for that language (docs/glossing.md "The
+models").  The questions come from the compiled lexicon (`glosslexicon.earning_items`) once it exists; until then,
+and wherever it has none, from what is installed here:
+
+  pick, order   a sentence of the pair's corpus, one of its words with two or more senses in the bilingual
+                dictionary, and its human translation naming the equivalents of exactly one of them: that sense is
+                the answer, the senses are the options.  No model, no translator: the person who translated the
+                sentence decided.
+  smooth        a short sentence of the learner's language from the same corpus (a person wrote it), damaged by one
+                mechanical change (two neighbours swapped, a small word dropped or added); the options are every
+                phrase glossmodelwrite.smoothings makes of the damaged one, and the person's own sentence is the
+                answer.  So a model earns smoothing only by preferring what people write.
+
+The same seed gives the same questions on every computer that holds the same corpus and dictionary.
+
+    items(code, gloss, job, n)  -> [{"job", "sentence", "span", "options", "answer"}, ...]
+    passed(job, results)        -> (bool, why): the rule a job is earned by, on the answers of one language
+"""
+import os
+import random
+import re
+import sqlite3
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+SEED = 87
+WORD = re.compile(r"[^\W\d_]+(?:[\u200c'\u2019-][^\W\d_]+)*", re.U)
+# the words of the learner's language that carry no meaning of their own, by which an equivalent is never matched
+STOP = {
+    "en": set("the a an of to in on at by for with from and or but is are was were be been being it its this that these "
+              "those he she they we you i me him her them us his their my your our not no do does did have has had will "
+              "would can could shall should may might must there here what which who whom whose when where why how than "
+              "then so if also just very one ones something someone thing".split()),
+    "it": set("il lo la i gli le un uno una di a da in con su per tra fra e o ma è sono era erano che chi non si ci "
+              "mi ti vi ne del dello della dei degli delle al allo alla ai agli alle dal dalla nel nella sul sulla "
+              "questo questa quello quella lui lei loro noi voi io tu".split()),
+}
+# the job's rule (docs/glossing.md): a pick is earned when the model beats taking the first sense by a clear margin
+# and is right more often than not; an order when its first is as good as a pick that earned; a smoothing only when
+# it almost never makes a phrase worse
+PICK_MARGIN = 0.05
+PICK_FLOOR = 0.55
+SMOOTH_FLOOR = 0.85
+MIN_QUESTIONS = 20
+
+
+def _words(s):
+    return [(m.group(0), m.start(), m.end()) for m in WORD.finditer(s or "")]
+
+
+def _ro(path):
+    return sqlite3.connect("file:%s?mode=ro" % path, uri=True)
+
+
+def _corpus(code, gloss):
+    """(connection, the language's column, the gloss's column) of the pair's corpus, or None.  A corpus made for the
+    other direction holds the same human translations, sides swapped."""
+    import corpus
+    for a, b, src_is_code in ((code, gloss, True), (gloss, code, False)):
+        try:
+            p = corpus.path_for(a, b)
+        except Exception:
+            continue
+        if p and os.path.isfile(p):
+            return _ro(p), ("src", "dst") if src_is_code else ("dst", "src")
+    return None
+
+
+def _dictionary(code):
+    import lookup
+    try:
+        p = lookup.path_for(code)
+    except Exception:
+        return None
+    return _ro(p) if p and os.path.isfile(p) else None
+
+
+def _equivalent(sense):
+    """A sense line's first equivalent: 'lion; (figuratively) a brave man' -> 'lion'."""
+    s = re.sub(r"\([^)]*\)", " ", sense or "")
+    s = re.split(r"[;,:]", s)[0]
+    return " ".join(s.split()).strip(" .")
+
+
+def _keys(sense, stop):
+    return {w.lower() for w, _a, _b in _words(re.sub(r"\([^)]*\)", " ", sense or ""))
+            if w.lower() not in stop and len(w) > 2}
+
+
+def _senses(d, word, cache):
+    if word in cache:
+        return cache[word]
+    rows = d.execute("SELECT sense FROM entry WHERE headword = ? UNION SELECT e.sense FROM form f JOIN entry e "
+                     "ON e.id = f.entry_id WHERE f.form = ?", (word, word)).fetchall()
+    out = []
+    for (sense,) in rows:
+        for line in (sense or "").split("\n"):
+            line = line.strip()
+            if line and not any(t in line.lower() for t in ("form of", "spelling of", "plural of", "alternative")):
+                if line not in out:
+                    out.append(line)
+    cache[word] = out
+    return out
+
+
+def pick_items(code, gloss, n, seed=SEED, limit_rows=200000):
+    """Questions for pick and order: see the module's text."""
+    got = _corpus(code, gloss)
+    d = _dictionary(code)
+    if got is None or d is None or gloss not in STOP:
+        return []
+    c, (side, other) = got
+    stop = STOP[gloss]
+    rng = random.Random(seed)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    cache, out, seen = {}, [], set()
+    firsts = 0
+    tries = 0
+    while len(out) < n and tries < limit_rows:
+        tries += 1
+        row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+        if not row:
+            continue
+        text, trans = row
+        if not 4 <= len(_words(text)) <= 25:
+            continue
+        there = [w.lower() for w, _a, _b in _words(trans)]
+        for w, a, b in _words(text):
+            if w in seen:
+                continue
+            senses = _senses(d, w, cache)
+            if len(senses) < 2 or len(senses) > 8:
+                continue
+            keys = [_keys(s, stop) for s in senses]
+            hit = [i for i, ks in enumerate(keys) if any(t[:4] == k[:4] for t in there for k in ks)]
+            if len(hit) != 1:
+                continue
+            eqs = [_equivalent(s) for s in senses]
+            if not eqs[hit[0]] or len(set(e.lower() for e in eqs)) < len(eqs) or any(not e for e in eqs):
+                continue
+            # the answer's own words must not be any other option's: the translation decided between options that
+            # differ, not between two ways of writing one
+            if any(keys[hit[0]] & keys[j] for j in range(len(keys)) if j != hit[0]):
+                continue
+            # half the questions have an answer other than the first sense, so that "take the first" is not a pass
+            if hit[0] == 0 and firsts >= n // 2:
+                continue
+            firsts += hit[0] == 0
+            seen.add(w)
+            out.append({"job": "pick", "sentence": text, "span": [a, b], "word": w, "translation": trans,
+                        "options": [{"equivalent": e, "definition": s} for e, s in zip(eqs, senses)],
+                        "answer": hit[0]})
+            break
+    return out
+
+
+def _damage(words, gloss, rng):
+    """One mechanical change to a person's sentence: (kind, words) or None."""
+    small = [w for w in sorted(STOP.get(gloss, ())) if len(w) <= 3]
+    kinds = ["swap", "drop", "add"]
+    rng.shuffle(kinds)
+    for kind in kinds:
+        if kind == "swap" and len(words) >= 3:
+            i = rng.randrange(len(words) - 1)
+            if words[i].lower() != words[i + 1].lower():
+                w = list(words)
+                w[i], w[i + 1] = w[i + 1], w[i]
+                return kind, w
+        if kind == "drop":
+            at = [i for i, w in enumerate(words) if w.lower() in STOP.get(gloss, ())]
+            if at:
+                i = rng.choice(at)
+                return kind, words[:i] + words[i + 1:]
+        if kind == "add" and small:
+            i = rng.randrange(len(words) + 1)
+            return kind, words[:i] + [rng.choice(small)] + words[i:]
+    return None
+
+
+def smooth_items(code, gloss, n, seed=SEED, limit_rows=50000):
+    import glossmodelwrite
+    got = _corpus(code, gloss)
+    if got is None or gloss not in STOP:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 1)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    out, tries = [], 0
+    while len(out) < n and tries < limit_rows:
+        tries += 1
+        row = c.execute("SELECT %s FROM pair WHERE id = ?" % other, (rng.randint(1, top),)).fetchone()
+        if not row:
+            continue
+        sent = row[0].strip()
+        words = sent.rstrip(".!?").split()
+        if not 3 <= len(words) <= 7 or not all(_words(w) for w in words):
+            continue
+        hurt = _damage(words, gloss, rng)
+        if hurt is None:
+            continue
+        damaged = " ".join(hurt[1])
+        options = glossmodelwrite.smoothings(damaged, gloss)
+        original = " ".join(words)
+        if original not in options:
+            continue
+        out.append({"job": "smooth", "sentence": "", "span": None, "phrase": damaged, "damage": hurt[0],
+                    "options": [{"equivalent": o, "definition": ""} for o in options],
+                    "answer": options.index(original)})
+    return out
+
+
+def items(code, gloss, job, n):
+    """The questions of one job for one language: the lexicon's where it has them, else this module's."""
+    try:
+        import glosslexicon
+        got = [q for q in glosslexicon.earning_items(code, gloss, n) if q.get("job") == job]
+        if got:
+            return got[:n]
+    except Exception:
+        pass
+    if job in ("pick", "order"):
+        return pick_items(code, gloss, n)
+    if job == "smooth":
+        return smooth_items(code, gloss, n)
+    return []
+
+
+def passed(job, results):
+    """(earned, why) from [(answer, the model's answer, ...)] of one language.  `results` rows are dicts with
+    "answer", "got" and for order "ranks" (the model's order of the options)."""
+    n = len(results)
+    if n < MIN_QUESTIONS:
+        return False, "%d questions: too few to tell" % n
+    right = sum(1 for r in results if r["got"] == r["answer"])
+    acc = right / n
+    if job == "pick":
+        first = sum(1 for r in results if r["answer"] == 0) / n
+        ok = acc >= PICK_FLOOR and acc >= first + PICK_MARGIN
+        return ok, "%d of %d right (%.0f %%); taking the first sense: %.0f %%" % (right, n, 100 * acc, 100 * first)
+    if job == "order":
+        # the mean of 1/(the answer's place): the model's order against the dictionary's own
+        mine = sum(1.0 / (r["ranks"].index(r["answer"]) + 1) for r in results) / n
+        theirs = sum(1.0 / (r["answer"] + 1) for r in results) / n
+        ok = mine >= theirs + PICK_MARGIN
+        return ok, "the answer's place: %.2f in the model's order, %.2f in the dictionary's" % (mine, theirs)
+    if job == "smooth":
+        ok = acc >= SMOOTH_FLOOR
+        return ok, "%d of %d people's sentences chosen back (%.0f %%)" % (right, n, 100 * acc)
+    return False, "no such job"
