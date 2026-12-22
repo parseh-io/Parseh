@@ -110,7 +110,7 @@ RECIPES = {
                ar_maz=True),
     "it": dict(DEFAULT, gap=2, gap_parse=3, gap_other=(0, 1), parse_fixed=True,
                placeholders=("qualcuno", "qualcosa", "qualche", "qlcu", "qlco", "qualcun", "qualcuna"),
-               verb_group=True, stressed_forms=True, auxiliaries=("essere", "avere", "stare"),
+               verb_group=True, stressed_forms=True, auxiliaries=("essere", "avere", "stare"), plural_beats=True,
                aux_forms={"avere": ("ho", "hai", "ha", "abbiamo", "avete", "hanno", "avevo", "avevi", "aveva",
                                     "avevamo", "avevate", "avevano", "ebbi", "ebbe", "ebbero", "avrò", "avrai", "avrà",
                                     "avremo", "avrete", "avranno", "abbia", "abbiano", "avessi", "avesse", "avessero"),
@@ -1037,7 +1037,9 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             _front(w, h, L)
             return
         note = h.get("note") or ""
-        if hp == (first.get("pos") or "") and hp in ("noun", "adj") and ("plural" in note or "-person" in note):
+        if hp == (first.get("pos") or "") and hp in ("noun", "adj") and R.get("plural_beats") and \
+                ("plural" in note or "-person" in note):
+            # (Italian: mani is mano's; never Persian, where کتاب is a word before it is کاتب's broken plural)
             _front(w, h, L)
             return
         if register == "spoken" and h.get("spoken") and lookup._fold(h.get("headword") or "", L) in gram:
@@ -1307,6 +1309,38 @@ def _ezafe_groups(code, sentence, words, res):
     return out
 
 
+FA_HAVE = {"دار": "progressive", "داشت": "past progressive", "دا": "progressive"}     # دارم, داشتم, داره (spoken)
+
+
+def _progressive(code, words, gram):
+    """THE PERSIAN PROGRESSIVE: داشتن in the present or the past before a می- verb of the same person, a word or
+    two apart (دارم کتاب می‌خوانم, داشت می‌رفت, داره شروع می‌شه), is one verb group with one name: the verb's,
+    progressive or past progressive; داشتن itself names nothing."""
+    if languages.get_or_default(code).code != "fa":
+        return []
+    out = []
+    for w in words:
+        if not any((h.get("headword") or "") == "داشتن" for h in w.get("_hits") or ()):
+            continue
+        f = w["fold"].replace("\u200c", "")
+        tense = next((t for st, t in sorted(FA_HAVE.items(), key=lambda x: -len(x[0])) if f.startswith(st)), None)
+        if tense is None or f.startswith("ن"):
+            continue
+        i = w["i"]
+        for k in range(i + 1, min(i + 4, len(words))):
+            if words[k - 1]["_stop"]:
+                break
+            g = words[k]["fold"].replace("\u200c", "")
+            if g.startswith("می") and any((h.get("pos") or "") == "verb" for h in words[k].get("_hits") or ()):
+                w["_prog"] = "aux"
+                words[k]["_prog"] = tense
+                out.append(_unit("verb group", "phrase", [i, k], words,
+                                 head=next(h["headword"] for h in words[k]["_hits"] if h.get("pos") == "verb"),
+                                 pos="verb", source="rule", check="none", sure=True, note=tense))
+                break
+    return out
+
+
 def _verb_groups(code, words, by_id, parsed, gram, taken, units):
     """A VERB AND ITS AUXILIARIES as one phrase (ho visto, è andata, رفته است, خواهم رفت, gelmiş olabilir): by the
     parse's `aux` / `aux:pass` / `cop` arcs where it is installed; else an auxiliary of the closed list (the chunk
@@ -1314,6 +1348,7 @@ def _verb_groups(code, words, by_id, parsed, gram, taken, units):
     خواستن's future)."""
     out = []
     L = languages.get_or_default(code)
+    out.extend(_progressive(code, words, gram))
     if parsed:
         groups = collections.defaultdict(set)
         for w in words:

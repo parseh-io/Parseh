@@ -64,8 +64,9 @@ NAMES = {
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
            "habitual": "abituale", "past continuous": "imperfetto", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
 }
-NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as"})
-NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena"})
+NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as",
+                    "past progressive": "past progressive"})
+NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena", "past progressive": "stava …ndo"})
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
 IT_FORM = {"Pres": "pres.", "Imp": "imperfect", "Fut": "fut.", "Past": "p.r."}
 
@@ -123,7 +124,8 @@ FA_SOUND = {"هایی": "-hāyi", "های": "-hā", "ها": "-hā", "ان": "-ā
 FA_PERSON = (("first-person", "singular", "I"), ("second-person", "singular", "you"),
              ("third-person", "singular", "he"), ("first-person", "plural", "we"),
              ("second-person", "plural", "you-pl"), ("third-person", "plural", "they"))
-FA_TENSE_NOTE = (("progressive", "progressive"), ("future", "future"), ("imperative", "imperative"),
+FA_TENSE_NOTE = (("progressive", "progressive"), ("imperfect", "past continuous"), ("future", "future"),
+                 ("imperative", "imperative"),
                  ("preterite", "past"), ("past", "past"), ("present", "present"), ("perfect", "perfect"),
                  ("subjunctive", "subjunctive"), ("aorist", "subjunctive"))
 
@@ -179,14 +181,16 @@ def _fa_tense_by_shape(word, head):
     return None
 
 
-def _fa_verb_form(note, table, word="", head=""):
+def _fa_verb_form(note, table, word="", head="", tense=None):
     note = note or ""
     who = next((k for a, b, k in FA_PERSON if a in note and b in note), None)
-    tense = _fa_tense_by_shape(word, head) if word else None
     if tense is None:
-        # by the note: the plainest reading first, a reading the note merges in after it (perfect, subjunctive,
-        # aorist) only where nothing plainer is there
-        tense = next((k for a, k in FA_TENSE_NOTE if a in note), None)
+        tense = _fa_tense_by_shape(word, head) if word else None
+    if tense is None:
+        # by the note, word by word («imperfect» holds no «perfect»): the plainest reading first, a reading the
+        # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
+        said = set(re.findall(r"[\w-]+", note))
+        tense = next((k for a, k in FA_TENSE_NOTE if a in said), None)
     bits = [table.get(x, x) for x in (who, tense) if x]
     return ", ".join(bits)
 
@@ -208,7 +212,11 @@ def _persian(L, w, table):
     out["base"] = h.get("headword") or ""
     spoken = h.get("spoken") or {}
     if (h.get("pos") or "") == "verb":
-        form = _fa_verb_form(h.get("note"), table, word.replace(ZWNJ, ""), lookup._fold(h.get("headword") or "", L))
+        if w.get("_prog") == "aux":
+            return {}           # داشتن of the progressive: the group's verb carries the one name
+        prog = w.get("_prog")
+        form = _fa_verb_form(h.get("note"), table, word.replace(ZWNJ, ""), lookup._fold(h.get("headword") or "", L),
+                             tense=prog if prog in ("progressive", "past progressive") else None)
         if spoken:
             form = (form + "; " if form else "") + table["colloquial"]
         if form and lookup._fold(h.get("headword") or "", L) != word:

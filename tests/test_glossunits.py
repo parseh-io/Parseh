@@ -49,7 +49,15 @@ FA = [(1, "فکر", "noun", "thought", []),
       (24, "رفتن", "verb", "to go", ["برد"]),
       (25, "بردن", "verb", "to carry", ["برد"]),
       (26, "خواب رفتن", "verb", "to fall asleep (a limb)", []),
-      (27, "خواب بردن", "verb", "to fall asleep", [])]
+      (27, "خواب بردن", "verb", "to fall asleep", []),
+      (28, "کردن", "verb", "to do", ["می‌کرد"]),
+      (29, "باز", "adj", "open", []),
+      (30, "باز کردن", "verb", "to open", []),
+      (31, "داشتن", "verb", "to have", ["داشت", "دارم"]),
+      (32, "رفتن", "verb", "to go", ["می‌رفت"]),
+      (33, "کتاب", "noun", "book", []),
+      (34, "کاتب", "noun", "scribe", ["کتاب"]),
+      (35, "خواندن", "verb", "to read", ["می‌خوانم"])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -461,6 +469,38 @@ class CliticInsideAnIdiom(Base):
         us = glossunits.units("tr", s)
         self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("compound-verb", "ödü kopmak")])
         self.assertEqual([e["name"] for e in glossendings.endings("tr", "en", us[0], sentence=s)][:1], ["our"])
+
+
+class Progressive(Base):
+    """داشتن before a می- verb is one verb group with one name; «imperfect» holds no «perfect»."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("fa"))
+        for form, eid, note in (("می‌کرد", 28, "imperfect, indicative, singular, third-person"),
+                                ("داشت", 31, "past, indicative, singular, third-person"),
+                                ("دارم", 31, "present, indicative, singular, first-person"),
+                                ("می‌رفت", 32, "imperfect, indicative, singular, third-person"),
+                                ("کتاب", 34, "plural")):
+            db.execute("UPDATE form SET note = ? WHERE form = ? AND entry_id = ?", (note, form, eid))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("fa", "en", u, sentence=s)] for u in glossunits.units("fa", s)]
+
+    def test_imperfect_is_no_perfect(self):
+        self.assertEqual(self.names("باز می‌کرد"), [["he, she, past continuous"]])
+
+    def test_the_progressive_has_one_name(self):
+        self.assertEqual(self.names("داشت می‌رفت"), [[], ["he, she, past progressive"]])
+        self.assertEqual(self.names("دارم کتاب می‌خوانم")[0], [])
+        self.assertEqual([g["kind"] for g in glossunits.groups("fa", "داشت می‌رفت")], ["verb-group"])
+
+    def test_a_persian_word_before_a_broken_plural_reading(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "کتاب")], ["کتاب"])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):
