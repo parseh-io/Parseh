@@ -213,9 +213,10 @@ The translations lists of an edition are not read (B2). The yield per edition go
 `lib/glossunits*.py`, `lib/glossendings*.py`.
 
 ```python
-glossunits.units(code, sentence, analysis=None, variety=None, register=None, names=None)
+glossunits.units(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None)
                                                                  # -> [Unit], every word of the sentence covered once
-glossunits.groups(code, sentence, analysis=None, variety=None)   # -> [Group]: ezafe groups and verb groups
+glossunits.groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None)
+                                                                 # -> [Group]: ezafe groups and verb groups
 glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=None)   # -> [Ending]
 ```
 
@@ -238,7 +239,10 @@ Ending = {"span": [s, e], "piece": "...", "name": "...",     # name in the learn
 themselves (the analyzer and the translator are given the bare text by the caller). `names` is the words the
 caller knows are names: the chooser gives the capitalised or unknown words a book or a video repeats that no
 dictionary has (G). A name is the kind `name`: never looked up for a sense, said as the translation spells it or,
-with none, as its sound. A Group that the parse alone gives (`sure: false`) is never written as sure. The sound
+with none, as its sound. `bounds` is the page's cut, the chunks' spans `[(start, end), ...]` on the sentence given:
+every unit and group stays inside one chunk (portare a casa | il gioco da tavolo: no chunk left empty); the chooser
+gives it whenever it glosses a page's chunks. A Group that the parse alone gives (`sure: false`) is never written
+as sure. The sound
 line is given the same sentence as written, `names={the word as written: the translation's spelling}` for each
 name whose letters are like exactly one capitalised word of the translation (گرنجر: Granger), `english=` the
 translation where the learner's language is English, and `register="spoken"` on a video's page (units too): a

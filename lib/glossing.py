@@ -1281,16 +1281,22 @@ def _names_spelt(text, us, translation, to_text=None):
     return out
 
 
-def _units_as_written(code, sentence, analysis, variety, written, names, register=None):
+def _bounds_on(bounds, to_text):
+    """The chunks' spans on the bare sentence moved onto the sentence as written."""
+    return None if bounds is None else [(to_text[s], to_text[e]) for s, e in bounds]
+
+
+def _units_as_written(code, sentence, analysis, variety, written, names, register=None, bounds=None):
     """units, groups and the sound line read the sentence AS WRITTEN (a reading edition's kasra is the ezafe), their
     spans given back on the bare sentence the rest reads."""
     import glossunits
     if written is None:
         return glossunits.units(code, sentence, analysis=analysis, variety=variety, names=names,
-                                register=register) or [], None
+                                register=register, bounds=bounds) or [], None
     text, to_bare, to_text = written
     wa = _on_written(analysis, to_text, text)
-    us = glossunits.units(code, text, analysis=wa, variety=variety, names=names, register=register) or []
+    us = glossunits.units(code, text, analysis=wa, variety=variety, names=names, register=register,
+                          bounds=_bounds_on(bounds, to_text)) or []
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
@@ -1302,7 +1308,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     analysis = _analysis(code, sentence, use)
     names = sorted((context.get("names") or ()))
     register = context.get("register") or ("spoken" if context.get("surface") == "video" else None)
-    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register)
+    bounds = [(s, e) for s, e in chunks] if chunks else None    # units and groups never cross the page's cut
+    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
     spans = chunks or [[0, len(sentence)]]
     translation = (context.get("translation") or {}).get(sentence, "") if isinstance(
         context.get("translation"), dict) else (context.get("translation") or "")
@@ -1320,7 +1327,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         else:
             text, to_bare, to_text = written
             wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None,
-                                   register=register) or []
+                                   register=register, bounds=_bounds_on(bounds, to_text)) or []
             line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
                                    chunks=[[to_text[s], to_text[e]] for s, e in spans], names=spelt or None,
                                    register=register, english=english)
@@ -1349,10 +1356,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         w["said"] = re.sub(r"-(e|ye|i)$", "", " ".join(x for x in said if x and x != "…"))
     try:
         if written is None:
-            groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety) or []
+            groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety, register=register,
+                                       names=names or None, bounds=bounds) or []
         else:
             groups = [_to_bare_spans(g, written[1]) for g in
-                      glossunits.groups(code, written[0], analysis=wa, variety=variety) or []]
+                      glossunits.groups(code, written[0], analysis=wa, variety=variety, register=register,
+                                        names=names or None, bounds=_bounds_on(bounds, written[2])) or []]
     except Exception:                   # noqa: BLE001
         groups = []
     groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])
@@ -1433,7 +1442,8 @@ def _repeated_names(code, variety, units):
     seen = {}
     for u in units:
         try:
-            got = glossunits.units(code, u["sentence"], variety=variety) or []
+            got = glossunits.units(code, u["sentence"], variety=variety,
+                                   bounds=[tuple(c["span"]) for c in u.get("chunks") or ()] or None) or []
         except Exception:               # noqa: BLE001  a sentence units cannot read names nothing
             continue
         for x in got:

@@ -515,6 +515,28 @@ class Phrase(unittest.TestCase):
         self.assertEqual(G._unaccent("dìssi"), "dissi")
         self.assertEqual(G._unaccent("andò"), "andò")
 
+    def test_units_and_groups_keep_inside_the_pages_chunks(self):
+        # «portare a casa» across the page's cut: units and groups are given the chunks as bounds, no chunk is empty
+        import glossunits
+        s = "Puoi portare a casa il gioco da tavolo?"
+        a, b = s.index("a casa"), s.index("il gioco")
+        chunks = [[0, a - 1], [a, b - 1], [b, len(s)]]
+        seen = {"units": [], "groups": []}
+        real_u, real_g = glossunits.units, glossunits.groups
+
+        def units(code, sentence, **kw):
+            seen["units"].append(kw.get("bounds"))
+            return real_u(code, sentence, **kw)
+
+        def groups(code, sentence, **kw):
+            seen["groups"].append(kw.get("bounds"))
+            return real_g(code, sentence, **kw)
+        with mock.patch.object(glossunits, "units", units), mock.patch.object(glossunits, "groups", groups):
+            r = G.read_sentence("it", "en", s, chunks, levels=["dictionary"])
+        self.assertIn([tuple(c) for c in chunks], [list(map(tuple, x)) for x in seen["units"] if x])
+        self.assertIn([tuple(c) for c in chunks], [list(map(tuple, x)) for x in seen["groups"] if x])
+        self.assertTrue(all(c["en"] for c in r["chunks"]))
+
     def test_a_negative_chunk_keeps_its_negation(self):
         # Non penso, "I don't think": the span is never "think"; "don't" leads a verb's span as "do" does
         self.assertTrue(G.NEGATION.search("I do not think") and G.NEGATION.search("I don't think"))
