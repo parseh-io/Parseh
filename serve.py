@@ -2711,6 +2711,32 @@ def _reading_resume(t):
 
 
 tasks.resumer("reading", _reading_resume)
+# GLOSSES WRITTEN BY PARSEH ITSELF (a0.8.7, workstream I; lib/glossjob.py): a job that lands through glossregion's
+# rules, goes on after a restart, and builds the reader again after each landing, as the LLM's door does once
+import glossjob             # noqa: E402
+
+
+def _glossjob_rebuild(book):
+    try:
+        r = inproc.run_python(os.path.join(LIB, "tex2html.py"), ["--book", book], text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:
+        return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+    return {"ok": r.returncode == 0, "error": (r.stderr or r.stdout or "").strip()[-400:] if r.returncode else ""}
+
+
+def _glossjob_who(surface, where):
+    try:
+        if surface == "book":
+            name = booklib.Book(where).meta.get("title") or os.path.basename(where)
+        else:
+            name = annwrite._meta(where).get("title") or os.path.basename(where)
+    except (OSError, ValueError):
+        name = os.path.basename(where)
+    return "Glossing %s with Parseh" % name
+
+
+glossjob.REBUILD = _glossjob_rebuild
+glossjob.WHO = _glossjob_who
 # a Words practice pack whose build a restart stopped is built again (lib/wordspage.py, a0.8.0)
 tasks.resumer("wordpack", lambda t: wordspage.build_resume(t))
 # a pack fetched from a computer on a tap goes on from its part after a restart, and on Start again (a0.8.3 item 7)
@@ -4714,6 +4740,12 @@ class Handler(SimpleHTTPRequestHandler):
             if method != "GET":
                 return self._method_not_allowed()
             return self.send_json({"version": version.VERSION})
+        if path == "/__glossjob/installed":
+            # WHAT "PARSEH ITSELF" WILL USE for a language, in words (lib/glossjob.py installed), for a page
+            # that offers it before the book or the video exists: ?lang=fa&gloss=en&variety=
+            if method != "GET":
+                return self._method_not_allowed()
+            return self._glossjob_installed()
         if path == "/__prompt/options":
             # THE CHOICES A PERSON MAKES FOR ONE PROMPT, which lib/llmrow.js draws beside
             # the copy button: the scheme of its transliteration, the short vowels.  Read
@@ -5088,6 +5120,7 @@ class Handler(SimpleHTTPRequestHandler):
                                      or "/__reading/" in path
                                      or "/__struct/" in path or "/__clip/" in path
                                      or "/__lookup" in path or "/__words/" in path
+                                     or "/__glossjob/" in path
                                      or path.endswith("/__variety")):
                 return self._books_post(path)
             if method == "GET" and path.rstrip("/").endswith("/__offline"):
@@ -6290,6 +6323,8 @@ class Handler(SimpleHTTPRequestHandler):
                 finally:
                     self._video_held = False
         if method == "POST":
+            if sub.startswith("/api/glossjob/"):
+                return self._glossjob_video(sub.rsplit("/", 1)[1])
             if sub == "/api/subtitles":
                 return ytpages.api_subtitles(self)
             if sub == "/api/transcript":
@@ -6993,6 +7028,8 @@ class Handler(SimpleHTTPRequestHandler):
             except (ValueError, KeyError, OSError) as e:
                 return self.send_json({"ok": False, "error": str(e)}, 400)
             return self.send_json(self._variety_changed(book, b, body, got))
+        if "/__glossjob/" in p:
+            return self._glossjob_book(p.rsplit("/", 1)[1])
         if p.endswith("__lookup"):
             book = self._book_dir()
             if not book:
@@ -7636,8 +7673,11 @@ class Handler(SimpleHTTPRequestHandler):
                 r = glossregion.book_prompt(book, first, last, prompt=body.get("prompt"),
                                             translit=body.get("translit"), marks=body.get("marks"), **flags)
             else:
+                before = self._gloss_region_now("book", book, first, last)
                 r = glossregion.book_apply(book, first, last, answer,
                                            marks=body.get("marks"), **flags)
+                if r.get("wrote"):
+                    self._gloss_record_llm("book", book, first, last, before)
         except glossregion.NotFound as e:
             return self.send_json({"ok": False, "error": str(e)}, 404)
         except (glossregion.Refused, texwrite.Refused) as e:
@@ -8142,6 +8182,93 @@ class Handler(SimpleHTTPRequestHandler):
                                    "this video has no annotations.json yet"}, 404)
         self.send_json(dict(r, ok=True))
 
+    # ---- glosses written by Parseh itself (a0.8.7, workstream I; lib/glossjob.py)
+    def _gloss_region_now(self, surface, where, first, last):
+        """The region as it stands before an LLM's answer lands, for the record of who wrote what; None when it
+        will not read (the door itself then says why)."""
+        try:
+            import glossland
+            return glossland.region(surface, where, first, last, "regloss")
+        except Exception:                                        # noqa: BLE001 -- the record is not the door
+            return None
+
+    def _gloss_record_llm(self, surface, where, first, last, before):
+        if before is None:
+            return
+        try:
+            import glossland
+            glossjob.record_llm(surface, where, before, glossland.region(surface, where, first, last, "regloss"))
+        except Exception:                                        # noqa: BLE001 -- the glosses are written all the same
+            traceback.print_exc()
+
+    def _glossjob_on_device(self):
+        """A device runs none of it (the brief's 2.6): it shows what a computer made."""
+        return self.send_json({"ok": False, "device": True, "error": "glossing by Parseh runs on a computer: "
+                               "this device shows the glosses a computer made, when they arrive by sync"}, 409)
+
+    def _glossjob_installed(self):
+        q = lambda key: (self.query.get(key) or [""])[0]
+        if appmode.on():
+            return self.send_json({"ok": True, "installed": {"can": False, "device": True, "say": ""}})
+        try:
+            got = glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None)
+        except (KeyError, ValueError) as e:
+            return self.send_json({"ok": False, "error": str(e)}, 400)
+        return self.send_json({"ok": True, "installed": got})
+
+    def _glossjob_answer(self, surface, where, what, body, first_key, last_key):
+        """state | start | act for a book or a video found already."""
+        if what == "state":
+            code, gloss, variety = glossjob.language_of(surface, where)
+            return self.send_json({"ok": True, "installed": glossjob.installed(code, gloss, variety),
+                                   "job": glossjob.state(surface, where)})
+        if what == "start":
+            first, last = body.get(first_key), body.get(last_key)
+            flags, bad = self._region_flags(body, ("regloss", "perfield"))
+            if bad:
+                return self.send_json({"ok": False, "error": bad}, 400)
+            mode = "regloss" if flags.get("regloss") else "perfield" if flags.get("perfield") else "fill"
+            if surface == "book" and making.is_making(where):
+                return self._making_locked()
+            try:
+                tid = glossjob.start(surface, where, first, last, mode)
+            except (glossjob.Refused, glossregion.Refused) as e:
+                return self.send_json({"ok": False, "error": str(e)}, 400)
+            except glossregion.NotFound as e:
+                return self.send_json({"ok": False, "error": str(e)}, 404)
+            return self.send_json({"ok": True, "task": tid, "job": glossjob.state(surface, where)})
+        if what == "act":
+            status, answer = glossjob.act(str(body.get("task") or ""), str(body.get("do") or ""))
+            if status == 200:
+                answer["job"] = glossjob.state(surface, where)
+            return self.send_json(answer, status)
+        return self.send_json({"ok": False, "error": "no such door"}, 404)
+
+    def _glossjob_book(self, what):
+        if appmode.on():
+            return self._glossjob_on_device()
+        book = self._book_dir()
+        if not book:
+            return self.send_json({"ok": False, "error": "no book here"}, 404)
+        try:
+            body = self._json_body() if what != "state" else {}
+        except Exception:                                        # noqa: BLE001
+            return self.send_json({"ok": False, "error": "the request will not read"}, 400)
+        return self._glossjob_answer("book", book, what, body, "first", "last")
+
+    def _glossjob_video(self, what):
+        if appmode.on():
+            return self._glossjob_on_device()
+        try:
+            body = self._json_body()
+        except Exception:                                        # noqa: BLE001
+            return self.send_json({"ok": False, "error": "the request will not read"}, 400)
+        vid = body.get("video")
+        d = self._video_dir(vid) if isinstance(vid, str) and vid else None
+        if not d:
+            return self.send_json({"ok": False, "error": "no such video"}, 404)
+        return self._glossjob_answer("video", d, what, body, "from", "to")
+
     def _video_region(self, what):
         """Part of a video glossed by an LLM (lib/glossregion.py): the prompt
         for a run of captions, or the answer pasted back.  The books' route
@@ -8173,8 +8300,11 @@ class Handler(SimpleHTTPRequestHandler):
                 r = glossregion.video_prompt(d, frm, to, prompt=body.get("prompt"),
                                              translit=body.get("translit"), marks=body.get("marks"), **flags)
             else:
+                before = self._gloss_region_now("video", d, frm, to)
                 r = glossregion.video_apply(d, frm, to, answer,
                                             marks=body.get("marks"), **flags)
+                if r.get("wrote"):
+                    self._gloss_record_llm("video", d, frm, to, before)
         except glossregion.NotFound as e:
             return self.send_json({"ok": False, "error": str(e)}, 404)
         except glossregion.Refused as e:
