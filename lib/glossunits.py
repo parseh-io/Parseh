@@ -701,6 +701,22 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                 kind, layer = "doubled word", "lexical"
             elif _is_pronominal(L, words, pieces, gram):
                 kind, layer = "pronominal verb", "lexical"
+                nxt = pieces[-1] + 1
+                if head == "starsi" and nxt < len(words) and words[nxt]["fold"].endswith(("ando", "endo")):
+                    # STARE + A GERUND is the progressive of the gerund's verb, and the clitic is that verb's: «mi sto
+                    # stancando» is stancarsi, never starsi
+                    verb = next((h.get("headword") for h in words[nxt].get("_hits") or () if h.get("pos") == "verb"),
+                                "") or (words[nxt]["lemmas"] or [""])[0]
+                    if verb.endswith(("are", "ere", "ire")):
+                        refl = verb[:-1] + "si"
+                        c = lookup._conn(code)
+                        row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (refl,)).fetchone() \
+                            if c else None
+                        pool.append(((len(pieces) + 1, False, 2, 1, 0, True, False),
+                                     _unit("pronominal verb", "lexical", pieces + [nxt], words, head=refl,
+                                           entry=row[0] if row else None, pos="verb", source="rule",
+                                           check=check, sure=True, note="stare + gerund: progressive")))
+                    continue
             else:
                 verb_groups.append(_unit("verb group", "phrase", pieces, words, head=head, entry=hit.get("entry"),
                                          pos=pos, source="dictionary", check=check, sure=True,

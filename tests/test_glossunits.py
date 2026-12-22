@@ -85,7 +85,10 @@ IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (17, "mano", "noun", "hand", ["mani"]),
       (18, "porta", "noun", "door", []),
       (19, "portare", "verb", "to carry", ["porta"]),
-      (20, "la", "article", "the", [])]
+      (20, "la", "article", "the", []),
+      (21, "starsi", "verb", "to stay (oneself)", ["mi sto"]),
+      (22, "stancare", "verb", "to tire", ["stancando"]),
+      (23, "stancarsi", "verb", "to get tired", [])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (8, "on", "num", "ten", ["ona"]),
       (9, "o", "pron", "he, she, it", ["ona"]),
@@ -398,6 +401,12 @@ class WrittenPage(Base):
 
     def test_a_grammar_word_with_its_clitic_is_no_name(self):
         self.assertNotEqual([u["kind"] for u in glossunits.units("fa", "خودش")], ["name"])
+
+
+class ItalianProgressive(Base):
+    def test_stare_and_a_gerund_is_the_gerunds_pronominal_verb(self):
+        self.assertEqual([(u["words"], u["lemma"]) for u in glossunits.units("it", "mi sto stancando")],
+                         [(["mi", "sto", "stancando"], "stancarsi")])
 
 
 class EzafeWritten(Base):
