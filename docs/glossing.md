@@ -283,6 +283,44 @@ Each lane documents its inside here, under its heading, once it has merged this 
 
 ### F. The sound line (`sound`)
 
+`lib/glosssound.py` (tests: `tests/test_glosssound.py`). It reads a sentence with the Words door's own line
+(`wordgen._sentence_reading`, which it calls and never reshapes), so the Words line, the panel and the option say one
+thing; what only `tr` needs is added beside the line, not in it.
+
+```python
+glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="")
+# -> {"tr", "kana", "levels",
+#     "pieces": [{"span", "w", "sound", "tr", "how", "alts", "sure", "source"}],
+#     "chunks": [{"text", "at", "end", "tr", "tr_spoken"?, "kana"?, "words"?, "unread", "sure", "word_index"}]}
+glosssound.chunk_sounds(code, sentence, chunks, scheme="", other=None, english=None, analyzer=None, pack=None,
+                        analysis=None)          # the same, chunks as texts or (start, length)
+glosssound.word_at(code, sentence, at)          # one piece as its sentence reads it: the dictionary panel's
+```
+
+- **A chunk's `tr` is asked with `chunks`, not cut out of the sentence's string.** The sentence is read whole (an
+  ezafe whose qualifier is in the next chunk is still said), then each chunk's `tr` is written from its own pieces:
+  its punctuation in the Latin marks, quotation marks left out, a gap as `…`, the hyphens of `docs/lang/fa.md`, the
+  scheme. A substring of the sentence's `tr` would cut a hyphen or a mark in two. So the seam passes the chunks'
+  spans and takes `chunks[j]["tr"]` (and `kana`); `tr` of the whole stays for a caller with no chunks.
+- **`sound`, `tr` of a piece.** `sound` is the Words line's (dastam, the ezafe included: xāne-ye); `tr` the same with
+  the hyphens `tr` writes (dast-am, be-šenāsam, ketāb-hā-ye), only where the pieces prove them.
+- **`sure`**, of a piece and of a chunk (its least sure piece): `sure` (one sound, or a closed rule), `chosen` (the
+  sentence, the analyzer or the own dictionary chose among sounds), `likely` (the dictionary's weight, a list of
+  sounds, a word read in two pieces, a source of `SOURCES`), `guess` (the line's own guess mark, or the first of
+  several with nothing deciding), `none` (a gap). `source`: `dictionary`, `rule`, `analyzer`, `list`, `name`,
+  `letters`, `split`, or an own dictionary's name. ChunkEvidence's `tr.how` is the chunk's `sure`.
+- **What each level adds**: a dictionary alone reads Persian, Arabic and Hindi; the analyzer adds Persian's part of
+  speech and the parse's ezafe, Arabic's Farahidi choices (an `analysis` the caller made is used, never parsed
+  twice); a list of sounds (KaamelDict) reads words the dictionary lacks; the language's own dictionary
+  (`owndict.entries(code, word)`'s `pron`, read by `fa_vowelled` / `wordsound.vowelled_ar`) fills a gap and chooses
+  among a word's sounds, never a verb's person nor the ezafe. Japanese and Chinese: `lib/fill_words.py`'s way per
+  chunk (`words.line`, `wordline.reading_from`). A Latin-script language: no `tr`.
+- **Beside the line, for books**: a sentence of more than 20 words is read in windows cut at its clause marks
+  (`lookup.look_up` reads 24 different words at most); a word the text runs together (بمن) or splits by a mark with
+  no space («گفتم:باید») is read again in pieces; the parse's ezafe is not said after a clitic pronoun.
+- `units` is not needed: a unit the dictionary holds is read as itself by the line already. `variety` reads
+  `code.variety` (ar.egy).
+
 ### G. The chunk's phrase and the cut (`core`)
 
 ### H. The models' door (`models`)

@@ -152,8 +152,26 @@ def own_dictionary_sounds(code, word):
     """[{"sound", "source"}] of `word` by the language's own dictionaries' vowelled pronunciations (from_vowelled)."""
     if not RULE_OWN_DICTIONARY_SOUNDS:
         return []
-    import sqlite3                                              # noqa: E402
     out = []
+    # the contract's door (docs/glossing.md B): owndict.entries(code, word) -> [Entry] with `pron` (/دَست/), where
+    # the `dict` lane's module is there; else the files as that lane built them on 2026-12-22 (below)
+    try:
+        import owndict                                          # noqa: E402
+    except Exception:
+        owndict = None
+    if owndict is not None:
+        try:
+            if owndict.available(code):
+                for e in owndict.entries(code, word) or ():
+                    pron = (e.get("pron") or "").strip().strip("/[]").strip()
+                    said = fa_vowelled(pron, need_marks=False) if languages.get_or_default(code).code == "fa" \
+                        else from_vowelled(code, pron)
+                    if said:
+                        out.append({"sound": said, "source": e.get("source") or "the language's own dictionary"})
+                return list({x["sound"]: x for x in out}.values())
+        except Exception:                                       # a source is a help, never a fault
+            return []
+    import sqlite3                                              # noqa: E402
     for path in own_dictionary_paths(code):
         try:
             st = os.stat(path)

@@ -225,6 +225,19 @@ class OwnWitness(unittest.TestCase):
         self.assertEqual(it["sound"], "pā-ye")
 
 
+class OwnDict(Dict):
+    def test_through_the_contract_door(self):
+        # docs/glossing.md B: owndict.entries(code, word) -> [Entry], `pron` as the edition writes it
+        fake = mock.MagicMock()
+        fake.available.return_value = True
+        fake.entries.side_effect = lambda code, w: [{"id": 1, "source": "fa.wiktionary", "headword": w,
+                                                     "pron": "/زِرتِپِرت/"}] if w == "زرتپرت" else []
+        with mock.patch.dict(sys.modules, {"owndict": fake}):
+            r = self.run_("من زرتپرت")
+        self.assertEqual(r["chunks"][0]["tr"], "man zertepert")
+        self.assertEqual(r["words"][1]["source"], "fa.wiktionary")
+
+
 class Vowelled(unittest.TestCase):
     def test_persian(self):
         for w, s in (("دَست", "dast"), ("خانِه", "xāne"), ("جِلَو", "jelow"), ("پِیدا", "peydā"), ("بِینِ", "beyn-e"),
