@@ -1260,15 +1260,37 @@ def _to_bare_spans(x, to_bare):
     return x
 
 
-def _units_as_written(code, sentence, analysis, variety, written, names):
+def _names_spelt(text, us, translation, to_text=None):
+    """{a name as the text writes it: the translation's spelling} for the sound line (هری: Harry): a name unit, or a
+    word no dictionary has, whose letters are like exactly one capitalised word of the translation."""
+    if not translation:
+        return {}
+    caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
+    out = {}
+    for u in us:
+        if not (u.get("kind") == "name" or (u.get("kind") == "word" and u.get("entry") is None
+                                             and u.get("sure") is False)):
+            continue
+        s, e = u["span"]
+        if to_text is not None:
+            s, e = to_text[s], to_text[e]
+        word = text[s:e].strip()
+        hits = [c for c in caps if _name_like(word, c)]
+        if word and len(hits) == 1:
+            out[word] = hits[0]
+    return out
+
+
+def _units_as_written(code, sentence, analysis, variety, written, names, register=None):
     """units, groups and the sound line read the sentence AS WRITTEN (a reading edition's kasra is the ezafe), their
     spans given back on the bare sentence the rest reads."""
     import glossunits
     if written is None:
-        return glossunits.units(code, sentence, analysis=analysis, variety=variety, names=names) or [], None
+        return glossunits.units(code, sentence, analysis=analysis, variety=variety, names=names,
+                                register=register) or [], None
     text, to_bare, to_text = written
     wa = _on_written(analysis, to_text, text)
-    us = glossunits.units(code, text, analysis=wa, variety=variety, names=names) or []
+    us = glossunits.units(code, text, analysis=wa, variety=variety, names=names, register=register) or []
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
@@ -1279,25 +1301,32 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     got, use = _levels(code, gloss, variety, levels)
     analysis = _analysis(code, sentence, use)
     names = sorted((context.get("names") or ()))
-    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None)
+    register = context.get("register") or ("spoken" if context.get("surface") == "video" else None)
+    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register)
     spans = chunks or [[0, len(sentence)]]
-    try:
-        if written is None:
-            line = glosssound.line(code, sentence, units=us, analysis=analysis, variety=variety,
-                                   chunks=[[s, e] for s, e in spans])
-        else:
-            text, to_bare, to_text = written
-            wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None) or []
-            line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
-                                   chunks=[[to_text[s], to_text[e]] for s, e in spans])
-            line = dict(line, pieces=[_to_bare_spans(p, to_bare) for p in line.get("pieces") or ()])
-    except Exception:                   # noqa: BLE001  no sound line: tr stays empty, and the landing says so
-        line = {"chunks": [{} for _ in spans], "pieces": []}
     translation = (context.get("translation") or {}).get(sentence, "") if isinstance(
         context.get("translation"), dict) else (context.get("translation") or "")
     if not translation and "translator" in use:
         import glosstranslate
         translation = glosstranslate.translate(code, gloss, [sentence])[0]
+    try:
+        text, to_text = (sentence, None) if written is None else (written[0], written[2])
+        spelt = _names_spelt(text, us, translation, to_text)
+        english = translation if translation and gloss == "en" else None
+        if written is None:
+            line = glosssound.line(code, sentence, units=us, analysis=analysis, variety=variety,
+                                   chunks=[[s, e] for s, e in spans], names=spelt or None, register=register,
+                                   english=english)
+        else:
+            text, to_bare, to_text = written
+            wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None,
+                                   register=register) or []
+            line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
+                                   chunks=[[to_text[s], to_text[e]] for s, e in spans], names=spelt or None,
+                                   register=register, english=english)
+            line = dict(line, pieces=[_to_bare_spans(p, to_bare) for p in line.get("pieces") or ()])
+    except Exception:                   # noqa: BLE001  no sound line: tr stays empty, and the landing says so
+        line = {"chunks": [{} for _ in spans], "pieces": []}
     tspans = _tspans(translation)
     tw = [translation[a:b].casefold() for a, b in tspans]
     linked = _model_links(code, gloss, sentence, us, translation, tspans) if translation and "sentence" in use else {}

@@ -146,6 +146,28 @@ class Chooser(unittest.TestCase):
         self.assertIn(s, seen["line"])
         self.assertEqual(s[self.word(r, "جا")["span"][0]:self.word(r, "جا")["span"][1]], "جایِ")
 
+    def test_the_line_gets_the_translations_spelling_and_the_pages_register(self):
+        # گرنجر: the sound line is given {word as written: the translation's spelling}; a video's line is spoken
+        import glossunits
+        import glosssound
+        s = "هرمیون گرنجر به هری نگاه کرد."
+        seen = []
+        real_l, real_u = glosssound.line, glossunits.units
+
+        def line(code, sentence, **kw):
+            seen.append(kw)
+            return real_l(code, sentence, **kw)
+
+        def units(code, sentence, **kw):
+            us = real_u(code, sentence, **kw)
+            return [dict(u, kind="name", entry=None) if sentence[u["span"][0]:u["span"][1]] == "گرنجر" else u
+                    for u in us]
+        ctx = {"translation": {s: "Hermione Granger looked at Harry."}, "surface": "video"}
+        with mock.patch.object(glosssound, "line", line), mock.patch.object(glossunits, "units", units):
+            G.read_sentence("fa", "en", s, [[0, len(s)]], context=ctx, levels=["dictionary"])
+        self.assertEqual((seen[0].get("names") or {}).get("گرنجر"), "Granger")
+        self.assertEqual(seen[0].get("register"), "spoken")
+
     def test_a_name_the_region_repeats_is_given_to_units(self):
         # a word units guess is a name in two sentences of a region is given back as names=, so it is sure everywhere
         import glossunits

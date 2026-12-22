@@ -238,7 +238,11 @@ Ending = {"span": [s, e], "piece": "...", "name": "...",     # name in the learn
 themselves (the analyzer and the translator are given the bare text by the caller). `names` is the words the
 caller knows are names: the chooser gives the capitalised or unknown words a book or a video repeats that no
 dictionary has (G). A name is the kind `name`: never looked up for a sense, said as the translation spells it or,
-with none, as its sound. A Group that the parse alone gives (`sure: false`) is never written as sure.
+with none, as its sound. A Group that the parse alone gives (`sure: false`) is never written as sure. The sound
+line is given the same sentence as written, `names={the word as written: the translation's spelling}` for each
+name whose letters are like exactly one capitalised word of the translation (گرنجر: Granger), `english=` the
+translation where the learner's language is English, and `register="spoken"` on a video's page (units too): a
+video's line follows speech (منو man-o).
 
 `analysis` is `lib/analyzer.py`'s `Result` for the sentence, or `None` (no analyzer). `grammar` is a word of the
 closed lists (never glossed, function words). An ezafe group or a verb group is not a Unit (its words are each
