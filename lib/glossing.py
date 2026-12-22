@@ -248,6 +248,28 @@ def _choose(code, gloss, variety, u, ctx):
     return w, endings
 
 
+def _split(code, gloss, variety, u, ctx):
+    """A unit of several words that no source explains (it.wiktionary's «un giorno» with no short meaning) is read in
+    its words, each as the units lane reads a word alone -> [WordChoice], or [] where that explains nothing either."""
+    import glossunits
+    pieces = u.get("pieces") or ()
+    if len(pieces) < 2:
+        return []
+    sentence, out = ctx["sentence"], []
+    for a, b in pieces:
+        try:
+            got = glossunits.units(code, sentence[a:b], variety=variety) or []
+        except Exception:               # noqa: BLE001
+            got = []
+        for v in got:
+            v = dict(v, span=[v["span"][0] + a, v["span"][1] + a],
+                     pieces=[[x + a, y + a] for x, y in (v.get("pieces") or [v["span"]])])
+            w, _end = _choose(code, gloss, variety, v, ctx)
+            w["evidence"]["split"] = u["lemma"]
+            out.append(w)
+    return out if any(w["equivalent"] or w.get("marker") is not None for w in out) else []
+
+
 def _word(u, best, cands, chose, endings, upos):
     sense = best["sense"] if best else None
     wit = [{"w": w, "for": 0, "weight": round(x, 3), "ref": ref} for (w, x, ref) in (best["witnesses"] if best else ())
@@ -332,7 +354,7 @@ def _phrase(gloss, w):
             subj = ", ".join(bits[:2])
         if not subj:                    # a person ending of its own (Turkish: koy-du-m), not inside a "form"
             subj = next((n for k, n in zip(keys, names) if k in PERSON_KEYS and n in SUBJECTS), "")
-        past = any(b in ("past", "p.r.", "passato", "perfect", "perfetto", "imperfect") for b in bits) or \
+        past = any(re.search(r"\b(past|p\.r\.|passato|perfect|perfetto|imperfect|imperf\.)", b) for b in bits) or \
             "past" in keys
         if gloss == "en" and " " not in core:
             if past:
@@ -468,10 +490,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
            "translation": (context.get("translation") or {}).get(sentence, "") if isinstance(
                context.get("translation"), dict) else (context.get("translation") or ""),
            "earlier": earlier if earlier is not None else {}}
-    words = []
+    words, of_unit = [], []
     for u in us:
         w, _end = _choose(code, gloss, variety, u, ctx)
-        words.append(w)
+        subs = _split(code, gloss, variety, u, ctx) if not w["equivalent"] and w.get("marker") is None else []
+        of_unit.append(list(range(len(words), len(words) + (len(subs) or 1))))
+        words.extend(subs or [w])
     pieces = line.get("pieces") or []
     for w in words:                     # each word's sound, for a name no source explains
         said = [p.get("tr") or p.get("sound") or "" for p in pieces
@@ -481,6 +505,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
         groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety) or []
     except Exception:                   # noqa: BLE001
         groups = []
+    groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])
+              for g in groups]          # a unit read in its words is its words in the group
     level = [n for n in got.names() if n in use]
     out = []
     for j, (s, e) in enumerate(spans):

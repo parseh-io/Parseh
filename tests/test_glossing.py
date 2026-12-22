@@ -120,6 +120,24 @@ class Chooser(unittest.TestCase):
         self.assertEqual(s[place["span"][0]:place["span"][1]], "جایِ")
         self.assertEqual(r["chunks"][0]["voc"], G.read_sentence("fa", "en", "جای بزرگ")["chunks"][0]["voc"])
 
+    def test_a_unit_of_words_no_source_explains_is_read_in_its_words(self):
+        # the units lane may match a phrase in an own dictionary whose entry gives no short meaning (it.wiktionary's
+        # «un giorno»): the chunk is then not left empty but read word by word, as each word reads alone
+        import glossunits
+        s = "شیر بزرگ"
+        real = glossunits.units
+
+        def units(code, sentence, **kw):
+            if sentence == s:
+                return [{"span": [0, len(s)], "pieces": [[0, 3], [4, len(s)]], "kind": "idiom", "lemma": s,
+                         "entry": None, "words": s.split(), "sort": "idiom", "sure": False}]
+            return real(code, sentence, **kw)
+        with mock.patch.object(glossunits, "units", units):
+            r = G.read_sentence("fa", "en", s)
+        self.assertEqual([w["lemma"] for w in r["words"]], ["شیر", "بزرگ"])
+        self.assertEqual(r["words"][0]["evidence"]["split"], s)
+        self.assertTrue(r["chunks"][0]["en"].endswith("big"), r["chunks"][0]["en"])
+
     def test_the_seams_answer_lands_as_glossland_takes_it(self):
         s = "شیر در جنگل"
         units = [{"key": "ch1:1", "address": {"at": "ch1:1"}, "sentence": s,
@@ -149,6 +167,12 @@ class Phrase(unittest.TestCase):
 
     def test_the_endings_nearest_the_stem_are_said_nearest_the_word(self):
         self.assertEqual(G._phrase("en", self.w("edge", [("his", "his, her"), ("to", "to")])), "to his edge")
+
+    def test_a_past_named_inside_the_form(self):
+        # Italian's endings name the passato remoto inside the form ("3sg p.r."): trovò is found, not find
+        w = self.w("to find", [("form", "3sg p.r.")], "VERB")
+        with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want: "found" if "past" in want else lemma):
+            self.assertEqual(G._phrase("en", w), "found")
 
     def test_a_person_ending_of_its_own_says_the_subject(self):
         self.assertEqual(G._phrase("en", self.w("to put", [("past", "past"), ("I", "I")], "VERB")), "I put")
