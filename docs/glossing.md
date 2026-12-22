@@ -690,7 +690,9 @@ way, *Parseh itself — on this computer*, which says in words what is installed
 Settings → Reading help and Models, and is offered even when only a dictionary is.  The page asks the server, which
 runs `lib/glossjob.py` as a task (`lib/tasks.py`, kind `gloss`): six sentences glossed, then landed by `glossland.land`
 with the job's mode, so a Stop loses no finished sentence and every sentence lands whole or not at all.  Go on reads the
-region again.  A re-gloss glosses everything first (kept in a side file), lands once without confirm, stops on the
+region again.  A sentence with a chunk Parseh could not finish (no `en`, say, where a compound was glossed on the
+chunk before) is held back whole and listed, never landed with that chunk dropped, as glossregion would drop it alone.
+A re-gloss glosses everything first (kept in a side file), lands once without confirm, stops on the
 number glossregion says it would replace, and lands again with confirm on the page's "Replace N glosses".  What it
 writes is not marked differently on the page.
 
