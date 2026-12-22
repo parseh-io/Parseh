@@ -162,7 +162,15 @@ AUX_FORMS = {"it": {"stato": ("essere", "participle"), "stata": ("essere", "part
                     "erano": ("essere", "3pl imperfect"), "sarà": ("essere", "3sg fut."),
                     "sarebbe": ("essere", "3sg cond."), "fu": ("essere", "3sg p.r."), "ebbe": ("avere", "3sg p.r.")}}
 PROGRESSIVE = {"fa": {"داشتن"}}
-PROGRESSIVE_AFTER = {"hi": {"रहना"}}   # खा रहा हूँ: after a verb the units call progressive, it says nothing
+PROGRESSIVE_AFTER = {"hi": {"रहना"}}
+# A negation said by its own words beside a finite verb: the verb's own negative ("does not touch"), the words nothing.
+# French says it on both sides (ne … pas), the spoken language after only (c'est pas)
+NEG_BEFORE = {"it": {"non"}, "ca": {"no"}, "es": {"no"}, "fr": {"ne", "n'", "n’", "n"}}
+NEG_AFTER = {"fr": {"pas", "point"}}
+# Catalan's past: anar in the present + an infinitive (va enviar: sent)
+GO_PAST = {"ca": {"anar"}}
+# The Romance perfect: the auxiliary + a participle, where the units name no ending on the participle (a fait: has done)
+PERFECT_AUX = {"fr": {"avoir", "être"}, "ca": {"haver"}, "es": {"haber"}}   # खा रहा हूँ: after a verb the units call progressive, it says nothing
 # The languages whose grammar words follow their noun (घर पर, house on): said before it in the learner's language
 POSTPOSITIONAL = {"hi"}       # داشت … می‌کرد: داشتن before a continuous verb of the same person
 VERB_FINAL = {"fa", "tr", "ja", "hi", "ko"}
@@ -198,6 +206,7 @@ GRAMMAR = {
            "हमारे": "our", "उनका": "their", "उनकी": "their", "उनके": "their", "इसका": "its", "इसकी": "its",
            "इसके": "its", "अपना": "own", "अपनी": "own", "अपने": "own", "कौन": "who", "क्या": "what",
            "कहाँ": "where", "क्यों": "why", "कैसे": "how", "कब": "when", "जो": "who", "बहुत": "very", "सब": "all"},
+    "fr": {"ne": "", "n'": "", "n’": "", "pas": "not", "point": "not"},
     "it": {"il": "the", "lo": "the", "la": "the", "i": "the", "gli": "the", "le": "the", "l'": "the",
            "un": "a", "uno": "a", "una": "a", "un'": "a", "di": "of", "d'": "of", "a": "to", "ad": "to",
            "da": "from", "in": "in", "con": "with", "su": "on", "per": "for", "tra": "between", "fra": "between",

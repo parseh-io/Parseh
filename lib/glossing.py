@@ -756,6 +756,8 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
                     glossphrase.features(words[m]["endings"]).get("aspect") == "progressive":
                 w["absorbed"] = m
                 break
+    _romance_verbs(bc, words)
+    _negation(bc, words)
     # a subject the sentence says before the verb is not said again by the verb (من … رفتم: "I went", not "I I went")
     pron = {"I", "you", "he/she", "we", "they", "he", "she"}
     for m, w in enumerate(words):
@@ -871,6 +873,83 @@ def _english_order(code, gloss, order, words, parts):
     if head >= len(rest):
         return order
     return rest[:head] + run + rest[head:]
+
+
+def _negation(bc, words):
+    """Ne touche pas, no és, non paga: the negation's words beside a finite verb make it negative and say nothing
+    (glossphrase.NEG_BEFORE / NEG_AFTER); a clitic may stand between (ne le touche pas)."""
+    import glossphrase
+    before, after = glossphrase.NEG_BEFORE.get(bc, set()), glossphrase.NEG_AFTER.get(bc, set())
+    if not (before or after):
+        return
+
+    def said(x):
+        ws = (x["unit"].get("words") or [x["lemma"]])
+        return ws[0].casefold() if len(ws) == 1 else ""
+    for m, w in enumerate(words):
+        if w.get("absorbed") is not None or w.get("marker") is not None or not _verbish(w):
+            continue
+        f = glossphrase.features(w["endings"])
+        if not (w["equivalent"] or "").startswith("to ") and not w.get("aux"):
+            continue                    # "it is" (c'est): no verb's form to make negative
+        if not (f.get("person") or f.get("tense") or w.get("aux")) and said(w) in ("", w["lemma"].casefold()):
+            continue                    # an infinitive (no tenir res): its negation stays a word
+        between = lambda k: all(words[x]["unit"].get("kind") == "grammar" or words[x]["upos"] == "PRON" or
+                                words[x].get("absorbed") == m for x in range(k + 1, m))
+        neg = [k for k in range(max(0, m - 4), m) if words[k].get("absorbed") is None and
+               said(words[k]) in before | after and between(k)]       # n'a pas fait: both before the participle
+        post = [k for k in range(m + 1, min(len(words), m + 3)) if words[k].get("absorbed") is None and
+                said(words[k]) in after]
+        if not (neg or post):
+            continue
+        for k in neg + post[:1]:
+            words[k]["absorbed"] = m
+        f = dict(w.get("feats") or f)
+        f["negative"] = True
+        w["feats"] = glossphrase.Feats(f) if hasattr(glossphrase, "Feats") else f
+
+
+def _romance_verbs(bc, words):
+    """Catalan's va enviar (sent) and the Romance perfect a fait (has done), where the units name no ending on the
+    infinitive or the participle: the auxiliary's person and tense go to the main verb, the auxiliary says nothing."""
+    import glossphrase
+    go, perf = glossphrase.GO_PAST.get(bc, set()), glossphrase.PERFECT_AUX.get(bc, set())
+    if not (go or perf):
+        return
+
+    def said(x):
+        ws = (x["unit"].get("words") or [x["lemma"]])
+        return ws[0].casefold() if len(ws) == 1 else ""
+    for k, a in enumerate(words):
+        if a.get("absorbed") is not None or a["lemma"] not in go | perf:
+            continue
+        fa = glossphrase.features(a["endings"])
+        if not fa.get("person") and not fa.get("tense"):
+            continue
+        for m in range(k + 1, min(len(words), k + 3)):
+            v = words[m]
+            if v.get("absorbed") is not None or not (v["equivalent"] or "").startswith("to ") or \
+                    glossphrase.features(v["endings"]).get("person"):
+                if v["upos"] in ("ADV", "PRON") or v["unit"].get("kind") == "grammar":
+                    continue            # a clitic or an adverb between (n'a pas fait, li va dir)
+                break
+            infinitive = said(v) == v["lemma"].casefold()
+            f = glossphrase.Feats(dict(glossphrase.features(v["endings"])))
+            for x in ("person", "p", "num"):
+                if fa.get(x):
+                    f[x] = fa[x]
+            if a["lemma"] in go and infinitive and fa.get("tense") == "present":
+                f["tense"] = "past"
+            elif a["lemma"] in perf and not infinitive:
+                f["aspect"] = "perfect"
+                f["tense"] = "past" if fa.get("tense") in ("past", "imperfect") else "present"
+            else:
+                break
+            if fa.get("negative"):
+                f["negative"] = True
+            v["feats"] = f
+            a["absorbed"] = m
+            break
 
 
 def _postpositions(code, gloss, order, words, parts):

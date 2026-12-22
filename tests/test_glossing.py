@@ -677,6 +677,63 @@ class Phrase(unittest.TestCase):
         self.assertEqual(G._english_order("fa", "en", [0, 1, 2], words, {0: "threw", 1: "and", 2: "said"}),
                          [0, 1, 2])
 
+    def test_a_romance_negation_is_the_verbs_own(self):
+        # Ne touche pas: "does not touch", never "not he/she touches don't"; no és: "is not"; non paga: "does not pay"
+        def w(lemma, eq, endings=(), upos="VERB", kind="word", marker=None, surface=None):
+            return {"lemma": lemma, "equivalent": eq, "upos": upos, "span": [0, 1], "alts": [], "marker": marker,
+                    "endings": [{"name": n, "piece": "", "key": "", "feature": "", "span": [0, 0]} for n in endings],
+                    "unit": {"kind": kind, "span": [0, 1], "words": [surface or lemma]},
+                    "evidence": {"chose": "sense", "witnesses": [], "weak": False}}
+        for code, words in (
+                ("fr", [w("ne", "", upos="ADV", kind="grammar", marker="not"), w("toucher", "to touch", ["3sg pres."],
+                        surface="touche"), w("pas", "", upos="ADV", kind="grammar", marker="don't")]),
+                ("ca", [w("no", "", upos="ADV", kind="grammar", marker="not"),
+                        w("ser", "to be", ["3sg pres."], surface="és")]),
+                ("it", [w("non", "", upos="ADV", kind="grammar", marker="not"),
+                        w("pagare", "to pay", ["3sg pres."], surface="paga")])):
+            G._verb_groups(code, "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+            verb = next(x for x in words if x["upos"] == "VERB")
+            self.assertTrue(verb["feats"].get("negative"), code)
+            self.assertTrue(all(x.get("absorbed") is not None for x in words if x is not verb), code)
+
+    def _rw(self, lemma, eq, endings=(), upos="VERB", kind="word", marker=None, surface=None):
+        return {"lemma": lemma, "equivalent": eq, "upos": upos, "span": [0, 1], "alts": [], "marker": marker,
+                "endings": [{"name": n, "piece": "", "key": "", "feature": "", "span": [0, 0]} for n in endings],
+                "unit": {"kind": kind, "span": [0, 1], "words": [surface or lemma]},
+                "evidence": {"chose": "sense", "witnesses": [], "weak": False}}
+
+    def test_a_negation_beside_a_verb_without_endings_and_never_on_a_phrase(self):
+        w = self._rw
+        words = [w("être", "to be", surface="suis"), w("pas", "", upos="ADV", kind="grammar", marker="not")]
+        G._verb_groups("fr", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertTrue(words[0]["feats"].get("negative"))        # suis pas: written unlike its lemma, a verb
+        words = [w("c'est", "it is", ["3sg pres."]), w("pas", "", upos="ADV", kind="grammar", marker="not")]
+        G._verb_groups("fr", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertIsNone(words[1].get("absorbed"))                # "it is" is no verb to negate: pas stays "not"
+        import glossphrase
+        self.assertEqual(glossphrase.grammar("fr", "en", "pas", "pas"), "not")
+        self.assertEqual(glossphrase.grammar("fr", "en", "ne", "ne"), "")
+
+    def test_the_catalan_past_and_the_romance_perfect(self):
+        w = self._rw
+        words = [w("anar", "to go", ["3sg pres."], surface="va"), w("enviar", "to send", surface="enviar")]
+        G._verb_groups("ca", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertEqual(words[0].get("absorbed"), 1)               # va enviar: sent, never "goes sent"
+        self.assertEqual((words[1]["feats"].get("tense"), words[1]["feats"].get("p")), ("past", 3))
+        words = [w("avoir", "to have", ["3sg pres."], surface="a"), w("faire", "to do", surface="fait")]
+        G._verb_groups("fr", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertEqual(words[0].get("absorbed"), 1)               # a fait: has done, never "has do"
+        self.assertEqual(words[1]["feats"].get("aspect"), "perfect")
+        words = [w("ne", "", upos="ADV", kind="grammar", marker="", surface="n'"),
+                 w("avoir", "to have", ["3sg pres."], surface="a"),
+                 w("pas", "", upos="ADV", kind="grammar", marker="not"), w("faire", "to do", surface="fait")]
+        G._verb_groups("fr", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertTrue(words[3]["feats"].get("negative"))         # n'a pas fait: has not done
+        self.assertEqual([x.get("absorbed") for x in words[:3]], [3, 3, 3])
+        words = [w("avoir", "to have", ["3sg pres."], surface="a"), w("faim", "hunger", upos="NOUN")]
+        G._verb_groups("fr", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertIsNone(words[0].get("absorbed"))                 # a faim: no participle, avoir stays itself
+
     def test_the_hindi_progressive_says_rahna_nothing(self):
         # खा रहा हूँ: the units name the progressive on खाना itself; रहा after it is that progressive, never "stay"
         def w(lemma, eq, endings=()):
