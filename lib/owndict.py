@@ -22,6 +22,11 @@ built from one of two forms:
                     (lib/lang/<code>.ownwiki.json).  PINNED: the dated dump, its size and its SHA-256; where Wikimedia
                     no longer serves that date, the newest finished dump is taken, checked against the SHA-1 Wikimedia
                     publishes for it, and its date written in the file.
+  "wikidata-lexemes" Wikidata's lexemes (Arabic's second source): the dated dump of every language's lexemes
+                    (wikidatawiki/entities/<date>/wikidata-<date>-lexemes.json.bz2, 500 MB), read for the lexemes of
+                    the language's item (`language`, Arabic Q13955); pinned and falling back as a Wikimedia dump,
+                    against wikidata-<date>-sha1sums.txt.  No per-language extract exists; the query service would
+                    need ~40 paged queries for 1.8 million form rows from a live, undated store.
 
 WHAT A FILE HOLDS (the tables; docs/glossing.md says what the glossing reads of them):
   meta     key/value: name, source, licence, url, revision, sha256, built, rules, and the yield counts
@@ -171,7 +176,7 @@ def path_for(key):
 
 def _download(key):
     code, x = declared(key)
-    ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml"}.get((x or {}).get("format"), ".jsonl.gz")
+    ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml", "wikidata-lexemes": ".json.bz2"}.get((x or {}).get("format"), ".jsonl.gz")
     return os.path.join(_dict_dir(), "%s.own.%s%s" % (code, (x or {}).get("key", ""), ext))
 
 
@@ -645,6 +650,115 @@ def read_wordnet(path, code, w, meter=None, size=None):
     return {"lemmas": len(lemmas), "synsets": len(synsets), "lemmas_without_definition": no_def}
 
 
+# ---------------------------------------------------------------- Wikidata's lexemes (Arabic's second source)
+
+# a lexeme's lexical category (a Wikidata item) -> a part of speech as the other sources write it
+_WD_POS = {"Q1084": "noun", "Q24905": "verb", "Q34698": "adj", "Q380057": "adv", "Q4833830": "prep",
+           "Q36484": "conj", "Q36224": "pron", "Q83034": "intj", "Q63116": "num", "Q147276": "name",
+           "Q184943": "particle", "Q576271": "det", "Q187931": "phrase", "Q184511": "phrase", "Q35102": "proverb",
+           "Q1153504": "adj", "Q10401562": "name", "Q9788": "character", "Q62155": "prefix", "Q102047": "suffix"}
+# a form's grammatical features (items) -> the tags the other sources give a form row
+_WD_FEATURES = {"Q110786": "singular", "Q146786": "plural", "Q110022": "dual", "Q499327": "masculine",
+                "Q1775415": "feminine", "Q192613": "present", "Q1240211": "past", "Q22716": "imperative",
+                "Q21714344": "first-person", "Q51929049": "second-person", "Q51929074": "third-person",
+                "Q131105": "nominative", "Q146233": "genitive", "Q146078": "accusative", "Q53997851": "definite",
+                "Q53997857": "indefinite", "Q682111": "subjunctive", "Q12230930": "jussive", "Q1317831": "passive",
+                "Q1317831x": "active", "Q179230": "infinitive", "Q1350145": "verbal noun", "Q814722": "participle"}
+
+
+def _wd_value(d, code):
+    """The text of a lemma, representation or gloss in `code` (ar, or a variant of it: ar-x-...), or ""."""
+    if not d:
+        return ""
+    v = d.get(code) or next((x for k, x in d.items() if k.split("-")[0] == code), None)
+    return ((v or {}).get("value") or "").strip()
+
+
+def read_lexemes(path, code, qid, w, meter=None, size=None):
+    """Every lexeme of the language `qid` (Arabic: Q13955) in Wikidata's lexeme dump into the Writer `w`.  A sense
+    counts only where it is glossed in the language itself: one glossed only in English (or Bengali, French ...) is
+    no sense of a dictionary in its own language and is counted apart.  A lexeme with no such sense is no entry, and
+    its forms are not kept (they would lead to nothing in this file).  Usage examples (P5831) go to the sense they
+    demonstrate (P6072); synonyms and antonyms (P5973, P5974) name another sense, read as that sense's lemma."""
+    import bz2
+    seen = {"lexemes": 0, "with_senses": 0, "senses_in_arabic": 0, "senses_in_other_languages_only": 0,
+            "forms_of_entries": 0, "forms_all": 0}
+    needle = ('"language":"%s"' % qid).encode()
+    lemma_of, pending = {}, []
+    with open(path, "rb") as raw:
+        fh = bz2.open(raw, "rb")
+        n = 0
+        for line in fh:
+            n += 1
+            if meter is not None and n % 5000 == 0:
+                meter.at(min(raw.tell(), size or raw.tell()))
+            if needle not in line.replace(b'": "', b'":"'):
+                continue
+            try:
+                o = json.loads(line.rstrip(b",\n\r "))
+            except ValueError:
+                continue
+            if o.get("type") != "lexeme" or o.get("language") != qid:
+                continue
+            lemma = _wd_value(o.get("lemmas"), code)
+            if not lemma:
+                continue
+            seen["lexemes"] += 1
+            forms = [(_wd_value(f.get("representations"), code), f.get("grammaticalFeatures") or [])
+                     for f in o.get("forms") or ()]
+            seen["forms_all"] += sum(1 for f, _t in forms if f)
+            examples = {}
+            for cl in (o.get("claims") or {}).get("P5831") or ():
+                v = ((cl.get("mainsnak") or {}).get("datavalue") or {}).get("value") or {}
+                if not v.get("text") or (v.get("language") or code).split("-")[0] != code:
+                    continue
+                for q in (cl.get("qualifiers") or {}).get("P6072") or ():
+                    sid = (((q.get("datavalue") or {}).get("value")) or {}).get("id")
+                    if sid:
+                        examples.setdefault(sid, []).append({"text": v["text"].strip(), "ref": "", "trans": ""})
+            senses = []
+            for s in o.get("senses") or ():
+                g = _wd_value(s.get("glosses"), code)
+                if not g:
+                    if s.get("glosses"):
+                        seen["senses_in_other_languages_only"] += 1
+                    continue
+                lemma_of[s.get("id")] = lemma
+                rel = {}
+                for prop, key in (("P5973", "syn"), ("P5974", "ant")):
+                    for cl in (s.get("claims") or {}).get(prop) or ():
+                        t = (((cl.get("mainsnak") or {}).get("datavalue") or {}).get("value") or {}).get("id")
+                        if t:
+                            rel.setdefault(key, []).append(t)
+                senses.append({"gloss": re.sub(r"\s+", " ", g), "labels": [], "syn": [], "ant": [],
+                               "examples": examples.get(s.get("id"), []), "_rel": rel})
+            if not senses:
+                continue
+            seen["with_senses"] += 1
+            seen["senses_in_arabic"] += len(senses)
+            pos = _WD_POS.get(o.get("lexicalCategory") or "", "")
+            kind = "proverb" if pos == "proverb" else ("phrase" if " " in lemma else "word")
+            if kind == "phrase" and o.get("lexicalCategory") == "Q184511":
+                kind = "idiom"
+            for f, feats in forms:
+                if f and f != lemma:
+                    w.form(f, lemma, [_WD_FEATURES[q] for q in feats if q in _WD_FEATURES])
+                    seen["forms_of_entries"] += 1
+            pending.append({"word": lemma, "pos": "" if pos == "proverb" else pos, "kind": kind,
+                            "sound": lemma if _VOWEL_SIGNS.search(lemma) else "", "hint": "", "labels": [],
+                            "page": o.get("id") or "", "senses": senses, "related": []})
+    # a synonym names a sense of another lexeme: its lemma, once every lexeme is read
+    for e in pending:
+        for s in e["senses"]:
+            for key, ids in s.pop("_rel").items():
+                s[key].extend(lemma_of[i] for i in ids if i in lemma_of and lemma_of[i] != e["word"])
+        w.add(e)
+    return seen
+
+
+_VOWEL_SIGNS = re.compile("[\u064b-\u0652\u0670]")
+
+
 # ---------------------------------------------------------------- reading it
 
 def _conn(path):
@@ -1044,6 +1158,8 @@ def _agent():
 
 def _dump_url(x, rev):
     base = x.get("base") or "https://dumps.wikimedia.org"
+    if x.get("format") == "wikidata-lexemes":
+        return "%s/%s/%s/wikidata-%s-lexemes.json.bz2" % (base, x["dump"], rev, rev)
     return "%s/%s/%s/%s-%s-pages-articles.xml.bz2" % (base, x["dump"], rev, x["dump"], rev)
 
 
@@ -1056,6 +1172,21 @@ def _newest_dump(x, timeout=60):
         with urllib.request.urlopen(urllib.request.Request("%s/%s/" % (base, x["dump"]), headers=hdr),
                                     timeout=timeout) as r:
             dates = sorted(set(re.findall(r'href="(\d{8})/"', r.read().decode("utf-8", "replace"))), reverse=True)
+        if x.get("format") == "wikidata-lexemes":
+            # Wikidata's entity dumps: a folder a dump, its SHA-1s in wikidata-<date>-sha1sums.txt
+            for d in dates[:8]:
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(
+                            "%s/%s/%s/wikidata-%s-sha1sums.txt" % (base, x["dump"], d, d), headers=hdr),
+                            timeout=timeout) as r:
+                        sums = r.read().decode("utf-8", "replace")
+                except urllib.error.HTTPError:
+                    continue
+                m = re.search(r"^([0-9a-f]{40})\s+wikidata-%s-lexemes\.json\.bz2\s*$" % d, sums, re.M)
+                if m:
+                    url = _dump_url(x, d)
+                    return d, url, download.probe(url, headers=hdr), m.group(1)
+            return None
         for d in dates[:6]:
             with urllib.request.urlopen(urllib.request.Request(
                     "%s/%s/%s/dumpstatus.json" % (base, x["dump"], d), headers=hdr), timeout=timeout) as r:
@@ -1115,7 +1246,7 @@ def _fetch(key, x, say, progress, cancel, timeout):
             raise SystemExit("could not download %s (%s). What came is kept: the next try carries on from there."
                              % (name, e))
 
-    if x.get("format") == "wikimedia-dump":
+    if x.get("format") in ("wikimedia-dump", "wikidata-lexemes"):
         rev = x.get("revision") or ""
         if os.path.isfile(dest):
             return rev, _dump_url(x, rev), download.digest(dest)
@@ -1164,7 +1295,7 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
         path = _download(key)
     else:
         rev = x.get("revision") or ""
-        url = _dump_url(x, rev) if x.get("format") == "wikimedia-dump" else x.get("url") or ""
+        url = _dump_url(x, rev) if x.get("format") in ("wikimedia-dump", "wikidata-lexemes") else x.get("url") or ""
         path, sha = src, download.digest(src)
     target = os.path.abspath(out) if out else path_for(key)
     part = target + ".part"
@@ -1179,6 +1310,8 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
             yld = {"records": seen["records"], "of_language": seen["of_language"]}
         elif x.get("format") == "wordnet-lmf":
             yld = read_wordnet(path, code, w, meter=meter, size=size)
+        elif x.get("format") == "wikidata-lexemes":
+            yld = read_lexemes(path, code, x["language"], w, meter=meter, size=size)
         elif x.get("format") == "wikimedia-dump":
             import wikiparse
             yld = wikiparse.read_dump(path, code, x.get("recipe") or "%s.ownwiki.json" % code, w, meter=meter,

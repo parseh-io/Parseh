@@ -378,6 +378,13 @@ def own_dict_works(who):
                          "publishes), and read by Parseh&rsquo;s own parser"
                          % (esc(x.get("revision", "")), esc(owndict._dump_url(x, x.get("revision", ""))),
                             esc(x.get("sha256", ""))))
+            elif x.get("format") == "wikidata-lexemes":
+                where = ("Wikidata&rsquo;s dump of its lexemes of %s, <code>%s</code> (every language&rsquo;s; only "
+                         "the lexemes of this one are read, and of them only the senses glossed in it), checked "
+                         "against its sha256 <code>%s</code> (where that dump is no longer served, the newest one, "
+                         "checked against the SHA-1 Wikimedia publishes)"
+                         % (esc(x.get("revision", "")), esc(owndict._dump_url(x, x.get("revision", ""))),
+                            esc(x.get("sha256", ""))))
             elif x.get("format") == "wordnet-lmf":
                 where = ("<code>%s</code> (the repository&rsquo;s data files are under CC BY-SA 4.0, its code under "
                          "GPL-3.0; only the data is fetched), checked against its sha256 <code>%s</code>"

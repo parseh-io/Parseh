@@ -125,7 +125,18 @@
        "kept": 38236160,
        "recipe": "ar.ownwiki.json",
        "example": ["ذَهَبَ", "سَارَ مُبْتَعِدًا."],
-       "credit": {"by": "Wiktionary contributors (ar.wiktionary.org), read by Parseh's own parser", "home": "https://ar.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "Wiktionary contributors (ar.wiktionary.org), read by Parseh's own parser", "home": "https://ar.wiktionary.org/", "licence": "CC BY-SA 4.0"}},
+      {"key": "wikidata", "name": "Wikidata's Arabic lexemes",
+       "what": "Arabic words explained in Arabic, from Wikidata's lexemes",
+       "format": "wikidata-lexemes",
+       "language": "Q13955",
+       "dump": "wikidatawiki/entities",
+       "revision": "20261216",
+       "sha256": "9b85c3b1ef0569405b42111896dda9831588f7963c2199af0d44221864aef61b",
+       "size": 499979243,
+       "kept": 29949952,
+       "example": ["قَصَلَ", "قَصَلَ الشيءَ: قطعه من وسطه أو أسفلَ منه قطعاً سريعاً"],
+       "credit": {"by": "Wikidata contributors (lexicographical data)", "home": "https://www.wikidata.org/wiki/Wikidata:Lexicographical_data", "licence": "CC0"}}
     ],
     "examples": {
       "dict": ["كتاب", "kitāb", "noun", ["book", "letter, note"]],

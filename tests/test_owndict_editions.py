@@ -591,6 +591,73 @@ class ReadThree(Own):
                          ["compound-verb", "idiom", "idiom"])
 
 
+# ---- Wikidata's lexemes as Arabic's second source (the owner, 2026-12-22: "allow fetching of wikidata word data")
+def _lex(lid, lemma, cat, senses=(), forms=(), lang="Q13955", claims=None):
+    return {"type": "lexeme", "id": lid, "lemmas": {"ar": {"language": "ar", "value": lemma}},
+            "lexicalCategory": cat, "language": lang, "claims": claims or {},
+            "forms": [{"id": "%s-F%d" % (lid, i + 1), "representations": {"ar": {"language": "ar", "value": f}},
+                       "grammaticalFeatures": feats, "claims": {}} for i, (f, feats) in enumerate(forms)],
+            "senses": [{"id": "%s-S%d" % (lid, i + 1), "glosses": g, "claims": c} for i, (g, c) in enumerate(senses)]}
+
+
+def _gl(**kw):
+    return {k: {"language": k, "value": v} for k, v in kw.items()}
+
+
+WD_LEXEMES = [
+    _lex("L1491400", "قَصَلَ", "Q24905",
+         senses=[(_gl(ar="قَطَعَ الشيءَ من أصله.", en="to cut off"), {})],
+         forms=[("يَقْصِلُ", ["Q192613", "Q110786"]), ("قَصَلَ", [])],
+         claims={"P5831": [{"mainsnak": {"datavalue": {"value": {"text": "قَصَلَ الزرعَ.", "language": "ar"}}},
+                            "qualifiers": {"P6072": [{"datavalue": {"value": {"entity-type": "sense",
+                                                                              "id": "L1491400-S1"}}}]}}]}),
+    _lex("L2", "جَزَّ", "Q24905",
+         senses=[(_gl(ar="قَطَعَ."), {"P5973": [{"mainsnak": {"datavalue": {"value": {"entity-type": "sense",
+                                                                                     "id": "L1491400-S1"}}}}]})]),
+    _lex("L3", "كِتَاب", "Q1084", senses=[(_gl(en="book"), {})], forms=[("كُتُب", ["Q146786"])]),
+    _lex("L4", "book", "Q1084", senses=[(_gl(en="a written work"), {})], lang="Q1860"),
+    _lex("L5", "لِمَاذَا", "Q36224", forms=[("لماذا", [])])]
+
+
+def wd_dump(lexemes):
+    import bz2
+    body = "[\n" + ",\n".join(json.dumps(x, ensure_ascii=False) for x in lexemes) + "\n]\n"
+    return bz2.compress(body.encode("utf-8"))
+
+
+class ArabicWikidata(Own):
+    def setUp(self):
+        super().setUp()
+        owndict.build("ar.wikidata", src=self.write("wd.json.bz2", wd_dump(WD_LEXEMES)), say=lambda *a: None)
+
+    def test_lexemes_of_arabic_with_their_arabic_glosses(self):
+        self.assertEqual([x["id"] for x in owndict.sources("ar")], ["ar.wiktionary", "ar.wikidata"])
+        e = owndict.entries("ar", "قصل")
+        self.assertEqual([(x["source"], x["headword"], x["pron"], x["pos"]) for x in e],
+                         [("ar.wikidata", "قَصَلَ", "قَصَلَ", "verb")])
+        s = e[0]["senses"][0]
+        self.assertEqual((s["definition"], s["examples"]), ("قَطَعَ الشيءَ من أصله.", ["قَصَلَ الزرعَ."]))
+        # a form reaches its lemma; a synonym named by its sense is that sense's lemma
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("ar", "يقصل")], [("قَصَلَ", "form")])
+        self.assertEqual(owndict.entries("ar", "جز")[0]["senses"][0]["synonyms"], ["قَصَلَ"])
+        # a sense glossed only in English is no sense of Arabic's own dictionary; a lexeme of another language and
+        # one with no sense are not entries
+        self.assertEqual(owndict.entries("ar", "كتاب"), [])
+        self.assertEqual(owndict.entries("ar", "كتب"), [])
+        self.assertEqual(owndict.entries("ar", "book"), [])
+        self.assertEqual(owndict.entries("ar", "لماذا"), [])
+        y = owndict.sources("ar")[1]["yield"]
+        self.assertEqual((y["lexemes"], y["with_senses"], y["senses_in_arabic"], y["senses_in_other_languages_only"],
+                          y["forms_of_entries"], y["forms_all"]), (4, 2, 2, 1, 1, 4))
+
+    def test_credited_cc0_with_its_dated_dump(self):
+        whose, lic = notices.own_dict_credits()["own:ar.wikidata"]
+        self.assertIn("Wikidata", whose)
+        self.assertIn("CC0", lic)
+        works = [str(w) for w in notices.own_dict_works(notices.own_dict_credits()) if "lexeme" in str(w)]
+        self.assertTrue(works and "wikidata-20261216-lexemes.json.bz2" in works[0] and "SHA-1" in works[0], works)
+
+
 class PersianRomanization(unittest.TestCase):
     """The bilingual dictionary (lib/getdict.py): a Persian page's head gives its romanization twice, the classical
     register first and Iran's second (مثل: misl-i / mesl-e); the build keeps Iran's, the register Parseh reads."""
