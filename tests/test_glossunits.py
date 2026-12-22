@@ -384,6 +384,11 @@ class NamesInAVowelledSentence(Base):
                          [("name", ["هری"]), ("word", ["دستش"])])
         self.assertNotIn("name", [u["kind"] for u in glossunits.units("fa", "همه‌ی")])
 
+    def test_a_guessed_name_takes_no_neighbour_without_capitals(self):
+        # (a word with its ezafe written is the head of a phrase, not a guessed name's second half)
+        self.assertEqual([(u["kind"], u["words"]) for u in glossunits.units("fa", "هری جرئتِ")],
+                         [("name", ["هری"]), ("word", ["جرئتِ"])])
+
     def test_a_name_entry_first_is_no_witness_beside_a_verbs_form(self):
         self.assertEqual([u["kind"] for u in glossunits.units("fa", "آمد")], ["word"])
 

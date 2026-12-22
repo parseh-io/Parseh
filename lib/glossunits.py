@@ -934,7 +934,9 @@ def _names(code, words, R, L, gram, known=None):
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
-        if beside and ((not whole and (cased or not hits or orphan)) or inner_cap):
+        plain = "\u200c" not in w["word"] and not w["word"].endswith(("\u0650", "\u0654"))
+        if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
+                       or inner_cap):
             sure = sure or prev["_name"] == "sure"
         elif inner_cap and titled:
             sure = True
