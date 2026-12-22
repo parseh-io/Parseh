@@ -14,8 +14,9 @@ page asks for it AFTER the bare look-up has been drawn, never in its place.
         -> [{"written", "span", "unit", "lemma", "sound", "equivalent", "how", "definition", "source",
              "explanation", "alts", "endings", "voc"}]
 
-A word nothing settled (no sense, no equivalent, no vocabulary line: را, در) is left out, so a chunk nothing is known
-about gives [] and the page draws nothing.  `voc` is the TeX line for a book and its plain text for a video
+A word nothing chose is left out: no equivalent (را, در; a lemma with no meaning), or a `how` that says nothing
+chose it ("nothing in the dictionaries", evidence `chose: none`), so a chunk nothing is known about gives [] and the
+page draws nothing -- the bare look-up drawn below it is the answer there.  `voc` is the TeX line for a book and its plain text for a video
 (texparse.voc_text), as each page's own vocabulary box holds it.
 """
 import time
@@ -23,6 +24,7 @@ import time
 import glossing
 
 # a sentence or a chunk longer than this is not read for the panel (a pasted page in a box, not a sentence)
+NOTHING_CHOSE = "nothing in the dictionaries"   # glossing._how when nothing chose
 LONGEST = 2000
 
 
@@ -73,7 +75,10 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
         seen.add(key)
         sense = w.get("sense") or {}
         voc = w.get("voc") or ""
-        if not (w.get("equivalent") or sense.get("definition") or voc):
+        # a choice is a meaning something chose: none where the seam says nothing chose it, nor without a
+        # meaning (a lemma the look-up below may not even have, with no meaning, is no answer to show)
+        if not w.get("equivalent") or (w.get("how") or "") == NOTHING_CHOSE \
+                or (w.get("evidence") or {}).get("chose") == "none":
             continue
         written = " … ".join(sentence[a:b] for a, b in pieces) if len(pieces) > 1 else sentence[s:e]
         out.append({

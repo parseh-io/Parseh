@@ -3,7 +3,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
-//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|vocab|app runs one part.
+//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|app (vocab: the list, after a run of book) runs one part.
 //
 // "PARSEH ITSELF" AND THE VOCABULARY TOOLS ON THE PAGES (a0.8.7, workstream I; docs/glossing.md "I. The pages").
 // Booted alone, the real serve.main over a temporary tree (tests/glossjob_harness.py --fake: a stand-in seam that

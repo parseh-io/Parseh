@@ -89,6 +89,27 @@ class Choices(unittest.TestCase):
         self.assertEqual(glosspage.choices("fa", "en", "", ""), [])
         self.assertEqual(glosspage.choices("fa", "en", "x " * 2000, "x"), [], "a pasted page is not read for a panel")
 
+    def test_what_nothing_chose_is_not_shown(self):
+        # the seam's faults seen on the real Persian set (a0.8.7, lane pages' first turn): بود given "to be (past)"
+        # while its how line says nothing chose it; چای given the lemma چا and no meaning; a definition alone.
+        # None of them is a choice: the bare look-up drawn below is the answer there
+        real = fake_choose
+
+        def faulty(code, gloss, sentence, span, **kw):
+            w = real(code, gloss, sentence, span, **kw)
+            if w and w["lemma"] == "کتاب":
+                w["how"] = "nothing in the dictionaries"          # a meaning nothing chose
+            if w and w["lemma"] == "خواندم":
+                w.update(lemma="خوا", equivalent="", voc="")      # a lemma and no meaning (the definition kept)
+            if w and w["lemma"] == "من":
+                w["evidence"] = {"chose": "none"}                 # the evidence says nothing chose it
+            return w
+        faulty.calls = fake_choose.calls
+        glossing.choose_at = faulty
+        self.assertEqual(glosspage.choices("fa", "en", "من کتاب را خواندم.", "من کتاب را خواندم."), [])
+        got = glosspage.choices("fa", "en", "او کتاب را بر داشت.", "کتاب را بر داشت")
+        self.assertEqual([c["written"] for c in got], ["بر … داشت"], "what was chosen still shows")
+
     def test_a_video_has_its_line_as_plain_text(self):
         got = glosspage.choices("fa", "en", "من کتاب را خواندم.", "کتاب", surface="video")
         self.assertEqual(got[0]["voc"], "کتاب ketāb book")
