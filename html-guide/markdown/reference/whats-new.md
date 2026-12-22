@@ -17,6 +17,8 @@ guide and rebuilds the readers by itself.
 
 ## a0.8.6 — not yet released
 
+- **Words: a Persian pack builds again.** In a0.8.5, on a computer with the Persian analyzer installed, building a Persian pack stopped near its end and the pair's page said only *The last build failed: 'at'*. A word with a spoken ending written apart, *خونه تون*, was the cause: the build asked where the analyzer had chosen its sound, and the analyzer had not. The build passes such a word over now and the line reads it as before, *xune-tun*. Nothing else changes in a0.8.6; a pack built before is as it was. Build the pack again from the pair's page.
+
 ## a0.8.5 — 21 December 2026
 
 - **Words: sentences of your own.** **Your sentences** on a pair's page lists the sentences you wrote yourself, with their translations; **Add a sentence…** opens a page where Parseh shows the sentence's words, the pack's ones marked, and proposes what it can find in the translation. You say which words the sentence counts for, the meaning of each — one of the pack's or one you type — and its words in the translation: lines drawn between the two on a computer, a sheet to tap on a phone and in the app. A word you wrote a sentence for is asked in it first, still at random (**Your sentences first** on the pair's page), with your meaning as the answer and **Edit…** in its ⓘ. They are kept apart from the practice pack, so no rebuild loses them: a word the pack no longer has says the sentence *needs a look*. **Edit…**, **Delete** and **Delete all…** beside them, and they travel to your other devices with the sync. [Your own sentences](../words/your-sentences.md).

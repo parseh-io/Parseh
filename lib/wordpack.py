@@ -8546,6 +8546,12 @@ class _Builder:
             if len(tok) < 5 or not tok[4] or tok[4].get("how") != wordsound.HOW_SENTENCE:
                 continue
             info = tok[4]
+            if "at" not in info or "len" not in info:
+                # a sound the line makes by a rule of its own, with no analyzer («خونه تون» xune-tun, wordgen's
+                # clitic_sound): nothing the parse chose and no place of its own, so nothing to keep; a device
+                # draws it by the same rule.  (a0.8.5 read its place here, and every Persian build with the
+                # analyzer installed failed with the bare word 'at'.)
+                continue
             out[(info["at"], info["at"] + info["len"])] = {"sound": tok[3], "how": wordsound.HOW_SENTENCE,
                                                            "pos": info.get("pos") or ""}
         return out

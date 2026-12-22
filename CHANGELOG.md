@@ -1,5 +1,6 @@
 ## [a0.8.6] - unreleased
-### Added
+### Fixed
+- Words: a Persian pack builds again where the Persian analyzer is installed (a0.8.5 stopped with the one word 'at')
 
 ## [a0.8.5] - 2026-12-21
 ### Added

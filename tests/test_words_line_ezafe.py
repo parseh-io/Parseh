@@ -240,6 +240,17 @@ class FourCommonWords(Dict):
         self.assertIn("xāne-tun", self.line("خانه تون"))
         self.assertIn("xune-tun", self.line("خونه تون"))
 
+    def test_the_build_with_the_analyzer_passes_a_spoken_ending(self):
+        """a0.8.6: the pass that keeps the analyzer's choices read the place of every sound "chosen by the sentence";
+        the spoken ending's sound is one, made by the line's own rule with no place of its own, and every Persian
+        build on a computer with the analyzer failed with the bare word 'at'.  It is passed over: no choice kept."""
+        import wordpack
+        for text in ("خونه تون", "خانه تون درست", "این خونه تون"):
+            toks = wordgen.sentence_tokens("fa", text, parse={})
+            self.assertTrue(any(len(t) > 4 and t[4].get("how") == "sentence" and "at" not in t[4] for t in toks),
+                            (text, toks))                        # the case is the one the build met
+            self.assertEqual(wordpack._Builder._choices_by_parse("fa", text, {}), {}, text)
+
     def test_ro_after_a_word(self):
         self.assertEqual(self.line("این دردسر رو درست کردم."), "in dardesar ro dorost kardam.")
 
