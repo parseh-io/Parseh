@@ -739,7 +739,25 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
         return [{"span": list(unit["span"]), "piece": "", "name": table["as soon as"], "feature": "",
                  "key": "as soon as"}]
     out = []
-    for w, at in glossunits._words_at(code, unit, analysis, sentence, variety):
+    at_words = glossunits._words_at(code, unit, analysis, sentence, variety)
+    heads = (unit.get("lemma") or "").split()
+    verbal = len(at_words) > 1 and len(heads) == len(at_words) and \
+        (unit.get("kind") in ("compound-verb", "idiom") or (unit.get("entry") or {}).get("pos") == "verb")
+    for n, (w, at) in enumerate(at_words):
+        if verbal and n < len(at_words) - 1:
+            # A NON-FINAL PIECE OF A VERB ENTRY is the entry's noun, never a verb's form: خوابم in خوابم برد is
+            # خواب + my («my sleep took»), not «that I sleep»
+            hits = [h for h in (w.get("_hits") or []) if (h.get("pos") or "") != "verb"]
+            if not hits and w["fold"] != heads[n] and w["fold"].startswith(heads[n]):
+                hits = [{"headword": heads[n], "pos": "noun", "note": "", "entry": None}]
+            w = dict(w, _hits=hits, _parse=[p for p in (w.get("_parse") or []) if (p.upos or "") not in
+                                            ("VERB", "AUX")])
+        elif verbal:
+            # the last piece is the entry's verb: برد in خواب بردن is بردن's past, not رفتن's subjunctive
+            hits = w.get("_hits") or []
+            own = [h for h in hits if (h.get("headword") or "") == heads[-1]]
+            if own and own[0] is not hits[0]:
+                w = dict(w, _hits=own + [h for h in hits if h is not own[0]])
         got = of_word(glossunits._key_of(code, variety), w, gloss=gloss)
         if not got:
             continue

@@ -98,6 +98,8 @@ RECIPES = {
                       "اش", "تر", "ترین", "شان", "مان", "تان", "ست", "اند", "ایم", "اید"),
                prefix_apart=("می", "نمی"), verb_group=True, ezafe=True, lvc_strict=True,
                object_markers=("را", "رو"), auxiliaries=("بودن", "است", "هست", "نیست"), participle=("ه", "ن"),
+               stem_fit=True,
+               clitics=("مان", "تان", "شان", "مون", "تون", "شون", "ام", "ات", "اش", "م", "ت", "ش"),
                titles=("پروفسور", "آقای", "آقا", "خانم", "دکتر", "استاد", "عمو", "خاله", "دایی", "عمه", "مادام",
                        "مستر", "میس", "لرد", "شاهزاده", "ملکه", "پادشاه")),
     "tr": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), parse_fixed=True,
@@ -634,6 +636,14 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             ks = {w["fold"]}
         else:
             ks = {w["fold"]} | {lookup._fold(x, L) for x in w["lemmas"]}
+            # A PRONOUN CLITIC ON A PIECE (خوابم برد: خواب بردن, «my sleep took»): the word without it, where an
+            # entry of several words has that as a piece
+            for cl in R.get("clitics") or ():
+                if w["fold"].endswith(cl) and len(w["fold"]) - len(cl) >= 2:
+                    stem = w["fold"][:-len(cl)]
+                    if stem in ents.by_piece:
+                        ks.add(stem)
+                        break
         keys.append(ks)
         g = gram.get(w["fold"])
         w["grammar"] = g["class"] if g else ""
@@ -700,7 +710,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         u = _unit(kind, layer, pieces, words, head=head, entry=hit.get("entry"), pos=pos, source="dictionary",
                   check=check, relation=",".join(r for r in rels if r), sure=True, attested=head in packs,
                   note=hit.get("note") or "")
-        pool.append(((len(pieces), lvc, 2, 0, pos == "verb", head in packs), u))
+        pool.append(((len(pieces), lvc, 2, 1, 0, pos == "verb", head in packs), u))
 
     # 2. AN ENTRY'S PIECES OVER THE LEMMAS, in order, with the recipe's gaps
     cands = set()
@@ -726,7 +736,11 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             u = _unit(_kind(pos), "lexical", chosen, words, head=head, entry=eid, pos=pos, source="dictionary",
                       check=check, relation=",".join(r for r in rels if r), sure=bool(linked) if parsed else False,
                       attested=head in packs, apart=biggest > 0)
-            pool.append(((len(chosen), lvc, 1 if linked else 0, -biggest, pos == "verb", head in packs), u))
+            # the verb written in the sentence is this entry's verb by its stem (برد: بردن, not رفتن, of which برد
+            # is a form too: خوابم برد is خواب بردن)
+            fit = 1 if not R.get("stem_fit") or pos != "verb" else \
+                int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_pieces[-1], L)))
+            pool.append(((len(chosen), lvc, 1 if linked else 0, fit, -biggest, pos == "verb", head in packs), u))
 
     # 3. THE PARSE'S OWN: a light verb (or, where the recipe says, a fixed expression) the dictionary does not list
     if parsed:
@@ -768,7 +782,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                           pos="verb" if pw.relation != "fixed" else "", source="parse" if eid is None else
                           "parse+dictionary", check="parse", relation=pw.relation, sure=eid is not None,
                           apart=pieces[1] - pieces[0] > 1)
-                pool.append(((len(pieces), pw.relation == "compound:lvc", 1, -(pieces[1] - pieces[0] - 1),
+                pool.append(((len(pieces), pw.relation == "compound:lvc", 1, 1, -(pieces[1] - pieces[0] - 1),
                               True, False), u))
 
     pool.sort(key=lambda x: x[0], reverse=True)
@@ -941,6 +955,17 @@ def _front(w, h, L):
     w["pos"] = h.get("pos") or ""
 
 
+def _stem_fits(form, verb):
+    """A Persian verb's form begins with its stem, after the prefixes می, ب, ن (برد: بردن; نمی‌رفت: رفتن)."""
+    stem = verb[:-1] if verb.endswith("ن") else verb
+    stems = (stem,)
+    rest = [form]
+    for pre in ("نمی\u200c", "نمی", "می\u200c", "می", "ن", "ب"):
+        if form.startswith(pre):
+            rest.append(form[len(pre):])
+    return any(r.startswith(st) for r in rest for st in stems)
+
+
 def _choose_lemma(code, w, words, R, L, gram, register):
     """WHICH OF THE LOOK-UP'S HITS IS THIS WORD HERE.  The look-up puts the entry the word IS first (lib/lookup.py
     _hits_for), which is right for the panel and wrong for a gloss where the same spelling is a form of a commoner
@@ -1079,6 +1104,8 @@ def _case_of(form, lemma):
             if not cuts:
                 continue
             last = {([t for _s, t in cut if t in _CASES] or [""])[-1] for cut in cuts}
+            if last == {"", "ACC"} and any("P3SG" in [t for _s, t in cut] for cut in cuts):
+                return ""               # ödü: his (a headword's piece is the possessive), or the object: possessive
             if len(last) == 1:          # every shortest cut ends in the same case: aklına is «to» either way
                 return last.pop()
             return None

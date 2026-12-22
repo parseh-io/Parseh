@@ -43,7 +43,13 @@ FA = [(1, "فکر", "noun", "thought", []),
       (18, "این", "det", "this", []),
       (19, "جا", "noun", "place", []),
       (20, "خالی", "adj", "empty", []),
-      (21, "بودن", "verb", "to be", ["است"])]
+      (21, "بودن", "verb", "to be", ["است"]),
+      (22, "خواب", "noun", "sleep", []),
+      (23, "خوابیدن", "verb", "to sleep", ["خوابم"]),
+      (24, "رفتن", "verb", "to go", ["برد"]),
+      (25, "بردن", "verb", "to carry", ["برد"]),
+      (26, "خواب رفتن", "verb", "to fall asleep (a limb)", []),
+      (27, "خواب بردن", "verb", "to fall asleep", [])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -75,6 +81,9 @@ TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (15, "kitap", "noun", "book", []),
       (16, "dalmak", "verb", "to dive", []),
       (17, "taş", "noun", "stone", []),
+      (18, "öd", "noun", "gall", ["ödü"]),
+      (19, "kopmak", "verb", "to snap", ["koptu"]),
+      (20, "ödü kopmak", "verb", "to be scared stiff", []),
       (2, "gelmek", "verb", "to come", ["geldi"]),
       (3, "aklına gelmek", "verb", "to occur to", []),
       (4, "ev", "noun", "house", []),
@@ -435,6 +444,23 @@ class WrittenKasra(Base):
 
     def test_a_vowelled_word_finds_its_headword(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("fa", "خالیِ جا")], ["خالی", "جا"])
+
+
+class CliticInsideAnIdiom(Base):
+    """A possessive or a pronoun clitic on a non-final piece does not hide the entry."""
+
+    def test_a_persian_clitic_on_the_noun(self):
+        s = "خوابم برد"
+        us = glossunits.units("fa", s)
+        self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("compound-verb", "خواب بردن")])
+        self.assertEqual([e["name"] for e in glossendings.endings("fa", "en", us[0], sentence=s)],
+                         ["my", "past"])
+
+    def test_a_turkish_possessive_of_another_person(self):
+        s = "ödümüz koptu"
+        us = glossunits.units("tr", s)
+        self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("compound-verb", "ödü kopmak")])
+        self.assertEqual([e["name"] for e in glossendings.endings("tr", "en", us[0], sentence=s)][:1], ["our"])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):
