@@ -966,6 +966,10 @@ def _stem_fits(form, verb):
     return any(r.startswith(st) for r in rest for st in stems)
 
 
+def _is_spoken(h):
+    return bool(h.get("spoken")) or (h.get("note") or "").startswith("spoken")
+
+
 def _choose_lemma(code, w, words, R, L, gram, register):
     """WHICH OF THE LOOK-UP'S HITS IS THIS WORD HERE.  The look-up puts the entry the word IS first (lib/lookup.py
     _hits_for), which is right for the panel and wrong for a gloss where the same spelling is a form of a commoner
@@ -985,7 +989,25 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [verb] + [x for x in w["lemmas"] if x != verb]
             w["pos"] = "verb"
             return
+    if register != "spoken" and len(hits) > 1 and _is_spoken(hits[0]):
+        plain = [h for h in hits if not _is_spoken(h)]
+        if plain:
+            # on a written page a spoken reading (برخاست as برخ + ا + ست) comes after a written one (برخاستن)
+            _front(w, plain[0], L)
+            hits = w["_hits"]
     part = R.get("participle")
+    if part and hits and lookup._fold(hits[0].get("headword") or "", L) != w["fold"] \
+            and not any((h.get("headword") or "") == w["fold"] + part[1] for h in hits):
+        # a past stem the look-up peeled into something else (برخاست: برخ + ...): the verb it is the stem of
+        c = lookup._conn(code)
+        row = c.execute("SELECT headword, id FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1",
+                        (w["fold"] + part[1],)).fetchone() if c else None
+        if row:
+            h = {"headword": row[0], "pos": "verb", "note": "past, third-person singular", "entry": row[1]}
+            w["_hits"] = [h] + hits
+            w["lemmas"] = [row[0]] + [x for x in w["lemmas"] if x != row[0]]
+            w["pos"] = "verb"
+            return
     if not hits and part and w["fold"].endswith(part[0]) and len(w["fold"]) > len(part[0]) + 1:
         # a past participle the dictionary does not list (برخاسته): its verb, where the dictionary has that verb
         c = lookup._conn(code)

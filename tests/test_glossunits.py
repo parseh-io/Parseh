@@ -57,7 +57,8 @@ FA = [(1, "فکر", "noun", "thought", []),
       (32, "رفتن", "verb", "to go", ["می‌رفت"]),
       (33, "کتاب", "noun", "book", []),
       (34, "کاتب", "noun", "scribe", ["کتاب"]),
-      (35, "خواندن", "verb", "to read", ["می‌خوانم"])]
+      (35, "خواندن", "verb", "to read", ["می‌خوانم"]),
+      (36, "برخ", "noun", "share", [])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -410,6 +411,9 @@ class Lemmas(Base):
 
     def test_a_persian_participle_the_dictionary_does_not_list(self):
         self.assertEqual(self.lemmas("fa", "برخاسته"), ["برخاستن"])
+
+    def test_a_persian_past_stem_the_look_up_peels(self):
+        self.assertEqual(self.lemmas("fa", "برخاست"), ["برخاستن"])
 
 
 class TurkishEndings(Base):
