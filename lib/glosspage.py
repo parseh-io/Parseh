@@ -83,7 +83,12 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
         voc = w.get("voc") or ""
         if not chosen(w):
             continue
-        written = " … ".join(sentence[a:b] for a, b in pieces) if len(pieces) > 1 else sentence[s:e]
+        # pieces apart are joined by " … "; pieces side by side (خواهش کردم) are written as the sentence writes them
+        written = sentence[s:e]
+        if len(pieces) > 1:
+            written = sentence[pieces[0][0]:pieces[0][1]]
+            for (_, b0), (a1, b1) in zip(pieces, pieces[1:]):
+                written += (sentence[b0:a1] if not sentence[b0:a1].strip() else " … ") + sentence[a1:b1]
         # A UNIT OVER TWO CHUNKS (گردن … زد over a cut) is the same unit from either chunk, shown once; its meaning
         # and its vocabulary line belong to the chunk of its first piece (glossing gives a piece in another chunk
         # its own form there, evidence `piece_of`), so a chunk holding a later piece offers neither, and says where
@@ -99,7 +104,7 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
             "before": before,
             "after": after,
             "unit": {"kind": unit.get("kind") or "word", "lemma": unit.get("lemma") or w.get("lemma") or "",
-                     "several": len(pieces) > 1},
+                     "several": len(pieces) > 1, "pieces": len(pieces)},
             "lemma": w.get("lemma") or "",
             "sound": w.get("sound") or "",
             "equivalent": w.get("equivalent") or "",
@@ -115,6 +120,56 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
         })
         if before:
             out[-1]["equivalent_here"] = False
+    return out
+
+
+def _fold(t):
+    import unicodedata
+    t = unicodedata.normalize("NFC", str(t or ""))
+    t = "".join(ch for ch in t if not unicodedata.category(ch).startswith("M"))
+    return " ".join(t.replace("\u200c", " ").split()).casefold()
+
+
+def _meanings(t):
+    """The meanings a gloss lists ("to love; to like, adore" -> {"to love", "to like", "adore"}), folded."""
+    import re
+    # "to talk" is the card's "talk": a verb's "to" is the gloss's way of saying it, not another meaning
+    return {re.sub(r"^to ", "", m) for m in (_fold(x) for x in re.split(r"[;,/]|\s\u00b7\s", str(t or ""))) if m}
+
+
+def for_word(code, gloss, sentence, at, text, hidden=(), closed="", card=None, variety=None):
+    """THE WORDS DOOR'S TAP (a0.8.7, workstream J1): what Parseh chose for the word tapped at `at` of a Words
+    sentence, as the readers' cloud shows it -- the unit (a compound verb whole), its meaning with its endings named,
+    what chose it, the definition and explanation -- or None.
+
+    None where nothing chose (`chosen`), where the unit touches what the exercise hides before its answer (`hidden`,
+    spans of the sentence; `closed`, the asked word's key), and where the card already teaches that meaning
+    (`card` {key, trans}: the unit is the card's word and the meaning chosen is one of the card's).  A learned
+    equivalent is never asked for: `choose_at` reads the sentence whole, and the two witnesses' word lives only in a
+    chunk's `en`, never in a word's choice."""
+    text = (text or "").strip()
+    sentence = (sentence or "").strip()
+    if not text or not sentence or not isinstance(at, int) or isinstance(at, bool):
+        return None
+    got = choices(code, gloss, sentence, text, at, variety, surface="video")
+    if not got:
+        return None
+    c = got[0]
+    w = glossing.choose_at(code, gloss, sentence, [at + c["span"][0], at + c["span"][0] + 1], variety=variety)
+    pieces = [tuple(p) for p in ((w or {}).get("unit") or {}).get("pieces") or [(at + c["span"][0], at + c["span"][1])]]
+    for a, b in hidden or ():
+        if any(x < b and y > a for x, y in pieces):
+            return None
+    heads = {_fold(c["lemma"]), _fold(c["written"]), _fold(c["unit"].get("lemma"))} - {""}
+    if closed and _fold(closed.partition("|")[0]) in heads:
+        return None
+    card = card if isinstance(card, dict) else {}
+    if card.get("key") and _fold(str(card["key"]).partition("|")[0]) in heads \
+            and _meanings(c["equivalent"]) & _meanings(card.get("trans") or str(card["key"]).partition("|")[2]):
+        return None
+    # no vocabulary line: the door teaches words, it fills no box
+    out = {k: v for k, v in c.items() if k not in ("span", "before", "after", "equivalent_here", "voc", "voc_shown")}
+    out["pieces"] = [list(p) for p in pieces]
     return out
 
 

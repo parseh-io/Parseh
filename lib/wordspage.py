@@ -2525,6 +2525,7 @@ STUDY = """<!DOCTYPE html>
 <script src="%(studio)s/static/app.js"></script>
 <script src="/lib/mt.js"></script>
 <script src="/lib/roundtrip.js"></script>
+<script src="/lib/glosspage.js"></script>
 <script src="/lib/words.js"></script>
 <script src="/lib/wordsafter.js"></script>
 </body>
@@ -2601,7 +2602,7 @@ def _route(h, method, path, studio_base, glossed, may_get, started):
 
 GETS = ("state", "overview", "pairs", "word", "decks", "build", "reach", "shelf", "cram-plan", "cram", "entries", "choices")
 POSTS = ("cram-next", "cram-answer", "next", "another", "judge", "answer", "add", "add-confirm", "bring-forward", "form1", "block", "keep", "settings",
-         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "types-check", "found")
+         "placement", "placement-done", "build", "pack-get", "pack-delete", "machine-make", "cefr-import", "cefr-remove", "look", "chose", "types-check", "found")
 
 
 def _api(h, method, what, studio_base, glossed, may_get, started):
@@ -2777,6 +2778,23 @@ def _api(h, method, what, studio_base, glossed, may_get, started):
                     if single and dict_says_all(v, first.get("meanings")):
                         got["entries_said"] = True
         return h.send_json(dict(got, ok=True))
+    if what == "chose":
+        # WHAT PARSEH CHOSE FOR THE TAPPED WORD IN THIS SENTENCE (a0.8.7, J1), asked after the cloud is drawn: on the
+        # computer only -- a device's answer is the pack's stored gloss, and it reads nothing here
+        import appmode
+        import glosspage
+        if appmode.on():
+            return h.send_json({"ok": True, "chose": None, "device": True})
+        hidden = [tuple(x) for x in body.get("hidden") or [] if isinstance(x, list) and len(x) == 2
+                  and all(isinstance(y, int) and not isinstance(y, bool) for y in x)]
+        try:
+            got = glosspage.for_word(code, gloss, str(body.get("sentence") or "")[:glosspage.LONGEST],
+                                     body.get("at"), str(body.get("text") or "")[:200], hidden,
+                                     str(body.get("closed") or ""), body.get("card"))
+        except Exception as e:                                   # noqa: BLE001 -- the cloud keeps the pack's answer
+            sys.stderr.write("words chose: %s: %s\n" % (type(e).__name__, e))
+            got = None
+        return h.send_json({"ok": True, "chose": got})
     if what == "add":
         got = wordstore.add_word(code, gloss, str(body.get("text") or ""))
         # "IN THE DICTIONARY" ONE PRESS AWAY (a0.8.5, the meanings brief H): which found words the pack keeps entries

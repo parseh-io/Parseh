@@ -81,7 +81,7 @@ class Choices(unittest.TestCase):
 
     def test_a_unit_of_several_pieces_once(self):
         got = glosspage.choices("fa", "en", "او کتاب را بر داشت.", "کتاب را بر داشت")
-        self.assertEqual([c["written"] for c in got], ["کتاب", "بر … داشت"])
+        self.assertEqual([c["written"] for c in got], ["کتاب", "بر داشت"])
         self.assertTrue(got[1]["unit"]["several"])
 
     def test_nothing_known_draws_nothing(self):
@@ -108,7 +108,7 @@ class Choices(unittest.TestCase):
         glossing.choose_at = faulty
         self.assertEqual(glosspage.choices("fa", "en", "من کتاب را خواندم.", "من کتاب را خواندم."), [])
         got = glosspage.choices("fa", "en", "او کتاب را بر داشت.", "کتاب را بر داشت")
-        self.assertEqual([c["written"] for c in got], ["بر … داشت"], "what was chosen still shows")
+        self.assertEqual([c["written"] for c in got], ["بر داشت"], "what was chosen still shows")
 
     def test_the_seam_says_nothing_chose_only_where_the_evidence_does(self):
         # the rule reads the evidence, not the how line's words: wherever the seam's own _word says "nothing in the
@@ -132,7 +132,7 @@ class Choices(unittest.TestCase):
         self.assertEqual(unit1[0]["before"], [])
         self.assertTrue(unit1[0]["voc"], "its line on the chunk of its first piece")
         second = glosspage.choices("fa", "en", sentence, "داشت.", 14)
-        self.assertEqual([c["written"] for c in second], ["بر … داشت"], "the same unit, once")
+        self.assertEqual([c["written"] for c in second], ["بر داشت"], "the same unit, once")
         c = second[0]
         self.assertEqual(c["before"], ["بر"])
         self.assertEqual(c["voc"], "", "no second vocabulary line for it")
@@ -153,6 +153,59 @@ class Choices(unittest.TestCase):
         self.assertEqual(len(a["choices"]), 1)
         self.assertIsInstance(a["ms"], int)
 
+
+
+class WordsTap(unittest.TestCase):
+    """The Words door's tap (a0.8.7, J1): glosspage.for_word, the unit and its explanation for one tapped word."""
+    def setUp(self):
+        self.was = glossing.choose_at
+        fake_choose.calls = []
+        glossing.choose_at = fake_choose
+
+    def tearDown(self):
+        glossing.choose_at = self.was
+
+    def test_the_tapped_word_gives_its_unit_whole(self):
+        sentence = "او کتاب را بر خانه داشت."
+        at = sentence.index("داشت")
+        got = glosspage.for_word("fa", "en", sentence, at, "داشت")
+        self.assertEqual(got["written"], "بر … داشت", "the unit whole, from its second piece")
+        self.assertEqual(got["equivalent"], "picked up")
+        self.assertEqual(got["pieces"], [[sentence.index("بر "), sentence.index("بر ") + 2], [at, at + 4]])
+        self.assertNotIn("voc", got, "the door fills no box")
+        self.assertEqual(glosspage.for_word("fa", "en", "او بر داشت.", 6, "داشت")["written"], "بر داشت",
+                         "pieces side by side are written as the sentence writes them")
+        got = glosspage.for_word("fa", "en", "من کتاب را خواندم.", 11, "خواندم")
+        self.assertEqual((got["equivalent"], got["endings"]), ("I read", ["I, past"]), "the ending named")
+
+    def test_nothing_where_nothing_chose_or_the_exercise_hides_it(self):
+        self.assertIsNone(glosspage.for_word("fa", "en", "من کتاب را خواندم.", 8, "را"), "nothing chose را")
+        sentence = "او کتاب را بر خانه داشت."
+        at = sentence.index("داشت")
+        b = sentence.index("بر ")
+        self.assertIsNone(glosspage.for_word("fa", "en", sentence, at, "داشت", hidden=[(b, b + 2)]),
+                          "a unit touching the hidden word says nothing before the answer")
+        self.assertIsNone(glosspage.for_word("fa", "en", "من کتاب را خواندم.", 3, "کتاب", closed="کتاب|book"),
+                          "the asked word's own unit, closed")
+        self.assertIsNotNone(glosspage.for_word("fa", "en", "من کتاب را خواندم.", 11, "خواندم", closed="کتاب|book"))
+
+    def test_nothing_where_the_card_already_teaches_that_meaning(self):
+        s = "من کتاب را خواندم."
+        self.assertIsNone(glosspage.for_word("fa", "en", s, 3, "کتاب", card={"key": "کتاب|book", "trans": "book; volume"}))
+        got = glosspage.for_word("fa", "en", s, 3, "کتاب", card={"key": "کتاب|tome", "trans": "tome"})
+        self.assertEqual(got["equivalent"], "book", "another meaning of the card's word is said")
+        self.assertIsNotNone(glosspage.for_word("fa", "en", s, 11, "خواندم", card={"key": "کتاب|book", "trans": "book"}))
+        EQ["برداشت"] = "to pick up"
+        try:
+            self.assertIsNone(glosspage.for_word("fa", "en", "او بر داشت.", 6, "داشت",
+                                                 card={"key": "برداشت|pick up", "trans": "pick up"}),
+                              "a verb's 'to' is no other meaning")
+        finally:
+            EQ["برداشت"] = "picked up"
+
+    def test_a_bad_place_gives_nothing(self):
+        self.assertIsNone(glosspage.for_word("fa", "en", "من کتاب را خواندم.", None, "کتاب"))
+        self.assertIsNone(glosspage.for_word("fa", "en", "", 0, "کتاب"))
 
 if __name__ == "__main__":
     os.chdir(str(ROOT))
