@@ -89,3 +89,4 @@ PACKAGES = {
 
 # what each costs on the disk, measured in a fresh environment on Linux x86-64
 PROGRAM_MB = {"udpipe": 3, "farahidi": 12, "starlang": 75, "rawi": 145}     # rawi: onnxruntime and numpy 140, its files 5
+VOCALISER_MB = 5            # rawi's files alone: what Get fetches where the speech program (or its own) is here

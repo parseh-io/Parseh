@@ -136,7 +136,11 @@ rawi-ensemble by TigreGotico (Apache-2.0), two files fetched from `huggingface.c
 revision into `models/rawi-ensemble/`, each checked by its size and sha256 (`analysispins.VOCALISER`), with a
 `LICENSE.txt` beside them; its program is onnxruntime with numpy (`lib/analysis-rawi-requirements.txt`, the same
 pins and hashes as the speech program's, so Python 3.12 only, like it), 140 MB, run by `lib/vocaliser_rawi.py` in
-the analyzers' program (`{"op": "vowel"}`). *Remove* takes its folder and the packages no other analyzer's
+the analyzers' program (`{"op": "vowel"}`). WHERE THE SPEECH PROGRAM IS HERE (`getstt.runtime_ready`: speech, the
+aligners, the translators and the light sentence model all run in it), nothing is fetched twice: Get fetches the
+model alone (5 MB, the row says so), and `lib/vocaliser_rawi.py` runs as a program of its own with that program on
+its path (`getanalysis.VOCALISER_PROGRAM`, `getstt.worker_env`), as the light sentence model does
+(`vocaliser_program()`: "own" first where Get installed one, then "speech"). *Remove* takes its folder and the packages no other analyzer's
 requirements name. Its vowels are one witness of the Arabic line of sounds (`docs/glossing.md`, F), chosen on three
 samples read by a reader: Tatoeba (not worse), encyclopedia prose and a story (about a fifth fewer wrong words).
 

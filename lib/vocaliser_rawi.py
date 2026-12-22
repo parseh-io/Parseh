@@ -7,12 +7,21 @@ written again here: the text in NFD without symbols (So), its combining marks (M
 off, a class per character from the graph's `gated_cls`, the class's marks after each letter (never after a space or
 a sign), NFC again.  One sentence a call: its publisher says padded batches are unsafe.
 
-onnxruntime and numpy are imported on the first request, so that the program starts without them."""
+onnxruntime and numpy are imported on the first request, so that the program starts without them.
+
+Where the speech program is installed (lib/getstt.py: onnxruntime and NumPy for speech, the aligners, the translators
+and the light sentence model), this module runs as a program of its own in it, and nothing is fetched twice:
+
+    python -u lib/vocaliser_rawi.py <folder of the models>        (PYTHONPATH: the speech program)
+    {"op": "vowel", "text": "..."}  ->  {"ok": true, "text": "..."}
+"""
 import json
 import os
+import sys
 import unicodedata
 
-import analyzer
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import analyzer            # noqa: E402
 
 ONNX = "rawi_ensemble.int8.onnx"
 VOCAB = "vocab.json"
@@ -68,3 +77,25 @@ class Backend:
         out = "".join(ch + (self.i2d.get(int(c), "") if unicodedata.category(ch).startswith("L") else "")
                       for ch, c in zip(bare, cls))
         return unicodedata.normalize("NFC", out)
+
+
+def serve(models, stdin, stdout):
+    """The vocaliser alone, one answer for each request (in the speech program)."""
+    backend = Backend(models)
+    for line in stdin:
+        try:
+            ask = json.loads(line)
+            if ask.get("op") != "vowel":
+                raise analyzer.BackendError("no such request")
+            out = {"ok": True, "text": backend.vowel(str(ask.get("text") or "")),
+                   "loaded": {"rawi": list(backend.loaded())}}
+        except analyzer.BackendError as e:
+            out = {"ok": False, "error": str(e)}
+        except Exception as e:          # what the server has to be told, in place of a silent pipe
+            out = {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+        stdout.write(json.dumps(out, ensure_ascii=True) + "\n")
+        stdout.flush()
+
+
+if __name__ == "__main__":
+    serve(sys.argv[1] if len(sys.argv) > 1 else ".", sys.stdin, sys.stdout)

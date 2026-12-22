@@ -56,9 +56,10 @@ class Here(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="parseh-vocaliser-test-")
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
-        p = mock.patch.object(getanalysis, "FOLDER", self.tmp)
-        p.start()
-        self.addCleanup(p.stop)
+        for p in (mock.patch.object(getanalysis, "FOLDER", self.tmp),
+                  mock.patch.object(getanalysis, "_speech_ready", lambda: False)):
+            p.start()
+            self.addCleanup(p.stop)
         getanalysis._cancel.clear()                             # a Stop pressed by another test is not this one's
 
     def program(self, version="1.30.0"):
@@ -151,6 +152,62 @@ class Here(unittest.TestCase):
             self.assertEqual(getanalysis.vowel("ar", "كتب"), "كَتَبَ")
 
 
+class Shared(unittest.TestCase):
+    """A computer that has the speech program (and so the light sentence model's) does not fetch onnxruntime twice:
+    the vocaliser runs in that program and Get fetches its 5 MB only."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="parseh-vocaliser-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        for p in (mock.patch.object(getanalysis, "FOLDER", self.tmp),
+                  mock.patch.object(getanalysis, "_speech_ready", lambda: True)):
+            p.start()
+            self.addCleanup(p.stop)
+        getanalysis._cancel.clear()
+
+    def test_get_fetches_the_files_only(self):
+        pip = []
+
+        def fetch(url, dest, size=None, **k):
+            with open(dest, "wb") as f:
+                f.truncate(size)
+        with mock.patch.object(getanalysis, "_pip_install", lambda which, say: pip.append(which)), \
+                mock.patch.object(getanalysis.download, "fetch", fetch):
+            getanalysis.build(["rawi"], say=lambda *a: None)
+        self.assertEqual(pip, [])
+        self.assertTrue(getanalysis.vocaliser_here())
+        self.assertEqual(getanalysis.vocaliser_program(), "speech")
+
+    def test_the_row_says_what_it_fetches_and_what_it_runs_in(self):
+        st = getanalysis.status()
+        self.assertEqual(st["programs"]["rawi"]["mb"], 5)
+        import analysispage
+        row = [i for i in analysispage._items(st) if i["item"] == "rawi"][0]
+        self.assertEqual(row["mb"], 5)
+        self.assertIn("speech", row["note"])
+
+    def test_vowels_are_asked_of_the_speech_program(self):
+        os.makedirs(getanalysis.vocaliser_dir())
+        for name, (size, _sha) in pins.VOCALISER["files"].items():
+            with open(os.path.join(getanalysis.vocaliser_dir(), name), "wb") as f:
+                f.truncate(size)
+        asked = []
+        with mock.patch.object(getanalysis.VOCALISER_PROGRAM, "ask",
+                               lambda body, seconds=0: asked.append(body) or {"ok": True, "text": "كَتَبَ"}), \
+                mock.patch.object(getanalysis.WORKER_PROGRAM, "ask", lambda *a, **k: self.fail("the analyzers'")):
+            self.assertEqual(getanalysis.vowel("ar", "كتب"), "كَتَبَ")
+        self.assertEqual(asked[0]["op"], "vowel")
+
+    def test_its_own_program_says_its_size_where_speech_is_absent(self):
+        with mock.patch.object(getanalysis, "_speech_ready", lambda: False):
+            st = getanalysis.status()
+            self.assertEqual(st["programs"]["rawi"]["mb"], 145)
+            import analysispage
+            row = [i for i in analysispage._items(st) if i["item"] == "rawi"][0]
+            self.assertIn("onnxruntime", row["note"])
+            self.assertEqual(getanalysis.vocaliser_program(), None)
+
+
 class Credit(unittest.TestCase):
     def test_the_licences_page_names_it_with_its_licence(self):
         import notices
@@ -198,6 +255,15 @@ class Decode(unittest.TestCase):
 
 
 class Worker(unittest.TestCase):
+    def test_the_vocaliser_s_own_program_answers_in_the_speech_program(self):
+        out = io.StringIO()
+        with mock.patch.object(vocaliser_rawi.Backend, "vowel", lambda self, text: text + "\u064e"):
+            vocaliser_rawi.serve("/nowhere", io.StringIO(json.dumps({"op": "vowel", "text": "ك"}) + "\n"
+                                                         + "not json\n"), out)
+        lines = [json.loads(x) for x in out.getvalue().splitlines()]
+        self.assertEqual((lines[0]["ok"], lines[0]["text"]), (True, "ك\u064e"))
+        self.assertFalse(lines[1]["ok"])
+
     def test_the_program_answers_a_request_for_vowels(self):
         import analyzerworker
         out = io.StringIO()

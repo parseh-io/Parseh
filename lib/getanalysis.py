@@ -146,9 +146,28 @@ def vocaliser_files_here():
     return True
 
 
+def _speech_ready():
+    """Is the speech program (lib/getstt.py) here, whose onnxruntime and NumPy the vocaliser can run in?"""
+    try:
+        import getstt
+        return bool(getstt.runtime_ready())
+    except Exception:
+        return False
+
+
+def vocaliser_program():
+    """What the vocaliser runs in: "own" (the onnxruntime Get put in analysis/runtime/), "speech" (the speech
+    program's, shared: nothing fetched twice), or None while there is neither."""
+    if _onnxruntime_here():
+        return "own"
+    if _speech_ready():
+        return "speech"
+    return None
+
+
 def vocaliser_here():
     """Its program and its files: the line may ask it."""
-    return _onnxruntime_here() and vocaliser_files_here()
+    return vocaliser_files_here() and vocaliser_program() is not None
 
 
 def vowel(code, text):
@@ -157,7 +176,8 @@ def vowel(code, text):
         raise analyzer.BackendError("the vocaliser reads Arabic only")
     if not vocaliser_here():
         raise analyzer.BackendError("the Arabic vocaliser is not here: Settings \u2192 Linguistic analysis")
-    answer = WORKER_PROGRAM.ask({"op": "vowel", "text": text}, seconds=60)
+    program = VOCALISER_PROGRAM if vocaliser_program() == "speech" else WORKER_PROGRAM
+    answer = program.ask({"op": "vowel", "text": text}, seconds=60)
     got = answer.get("text")
     if not isinstance(got, str):
         raise analyzer.BackendError("an answer that could not be read")
@@ -295,9 +315,28 @@ class _Worker:
 WORKER_PROGRAM = _Worker()
 
 
+class _SpeechVocaliser(_Worker):
+    """lib/vocaliser_rawi.py as a program of its own, in the speech program (its folder on the path), where that
+    program is here and the analyzers' environment has no onnxruntime of its own."""
+
+    def _start(self):
+        import getstt
+        env = dict(os.environ, OMP_NUM_THREADS="2")
+        env.update(getstt.worker_env())
+        self.process = subprocess.Popen(
+            [sys.executable, "-u", VOCALISER_WORKER, models_dir()],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env,
+            start_new_session=os.name != "nt")
+
+
+VOCALISER_WORKER = os.path.join(LIB, "vocaliser_rawi.py")
+VOCALISER_PROGRAM = _SpeechVocaliser()
+
+
 def stop_worker():
     """Asked at shutdown, and before anything in analysis/ is replaced."""
     WORKER_PROGRAM.stop()
+    VOCALISER_PROGRAM.stop()
 
 
 class _Remote:
@@ -362,8 +401,11 @@ def status():
                              "licence": "GPL-3.0", "mb": pins.PROGRAM_MB["starlang"],
                              "compiler": compiler()},
                 "rawi": {"have": vocaliser_here(), "version": pins.VOCALISER["revision"][:7],
-                         "licence": pins.VOCALISER["licence"], "mb": pins.PROGRAM_MB["rawi"],
-                         "loaded": "ar" in WORKER_PROGRAM.loaded.get("rawi", ())}},
+                         "licence": pins.VOCALISER["licence"], "program": vocaliser_program(),
+                         # what Get fetches: the model alone where a program to run it is here
+                         "mb": pins.VOCALISER_MB if vocaliser_program() else pins.PROGRAM_MB["rawi"],
+                         "loaded": "ar" in WORKER_PROGRAM.loaded.get("rawi", ()) or
+                                   "ar" in VOCALISER_PROGRAM.loaded.get("rawi", ())}},
             "models": models, "job": job(), "cannot": cannot_run()}
 
 
@@ -509,7 +551,7 @@ def build(items, say=print):
             if not package_here("starlang"):
                 _build_starlang(say)
         elif item == "rawi":
-            if not _onnxruntime_here():
+            if vocaliser_program() is None:                 # the speech program's is shared where it is here
                 _pip_install("rawi", say)
             _get_vocaliser(say)
         else:
