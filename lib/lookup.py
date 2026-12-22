@@ -1519,7 +1519,10 @@ def pos_weights(code, word, dictionary=None):
     return []
 
 
-def look_up(code, text, pieces=None, authoritative=False, register=None, variety=None):
+CHUNK_WORDS = 24                 # look_up without `whole`: the most words a chunk is looked up in
+
+
+def look_up(code, text, pieces=None, authoritative=False, register=None, variety=None, whole=False):
     """Look every word of a chunk up.  Returns None when the language has no
     dictionary installed, so a caller can tell "nothing found" from "nothing
     to find with".
@@ -1555,6 +1558,10 @@ def look_up(code, text, pieces=None, authoritative=False, register=None, variety
     For a language with spoken rules (Persian) a spoken reading of a word
     the dictionary knows is offered only where a word of the chunk is
     certainly spoken or the page says so; it changes nothing for the rest.
+
+    `whole` is for a caller that reads a SENTENCE, not a chunk (a sentence's reading, its units): every word in
+    order, a word written twice has its row twice (यह ... है। यह ... है।), and no guard on the number of words.
+    Without it a word is listed once and a chunk at most CHUNK_WORDS words, as the panel shows them.
 
     `variety` is the one the book or the video says it is written in
     (Arabic's `egy`, `lev`, `gulf`, `mor`): each word is then looked for with
@@ -1653,11 +1660,11 @@ def look_up(code, text, pieces=None, authoritative=False, register=None, variety
                                                  if f not in got[0]["tried"]]
         also = joined["tried"] if joined is not None and not joined["hits"] else []
         for one in got:
-            if one["word"] in seen:
+            if one["word"] in seen and not whole:
                 continue
             seen.add(one["word"])
             words.append(one)
-        if len(words) >= 24:               # a chunk is 2-6 words; this is a guard
+        if len(words) >= CHUNK_WORDS and not whole:     # a chunk is 2-6 words; this is a guard
             break
     _by_use(L.code, words)
     for w in words:

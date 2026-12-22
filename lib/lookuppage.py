@@ -380,7 +380,7 @@ def glosses():
 # (lib/download.py's interface).  serve.py starts them through these.
 MODULES = {"dict": "getdict", "components": "getdecomposition", "corpus": "getcorpus",
            "model": "translators", "synonyms": "getsyn", "speech": "getstt", "words": "getwords",
-           "freq": "getfreq", "sounds": "soundlist"}
+           "freq": "getfreq", "sounds": "soundlist", "own": "owndict"}
 
 
 def module_for(kind):
@@ -455,6 +455,10 @@ def sizes():
     for code in soundlist.languages_with():
         for x in soundlist.lists(code):
             out["sounds:%s.%s" % (code, x["key"])] = known_plan("sounds", "%s.%s" % (code, x["key"]))
+    import owndict
+    for code in owndict.languages_with():
+        for x in owndict.fetched(code):
+            out["own:%s.%s" % (code, x["key"])] = known_plan("own", "%s.%s" % (code, x["key"]))
     out["synonyms:"] = known_plan("synonyms", "")
     # speech to text's three parts: the plan says what a model costs WITH the program
     # when it is not there (its page, /settings/speech/, draws them)
@@ -490,6 +494,21 @@ def sound_lists(code):
     for x in soundlist.lists(code):
         key = "%s.%s" % (code, x["key"])
         a = soundlist.about(key)
+        cr = x.get("credit") or {}
+        out.append(dict(a, key=key, name=x.get("name") or x["key"], what=x.get("what") or "",
+                        example=list(x.get("example") or []), by=cr.get("by", ""), licence=cr.get("licence", ""),
+                        home=cr.get("home", "")))
+    return out
+
+
+def own_dicts(code):
+    """The dictionaries in its own language `code` can have (lib/owndict.py, a0.8.7), for their rows: what each is,
+    its state, how much it holds, an example of what it adds, and whose work it is."""
+    import owndict
+    out = []
+    for x in owndict.fetched(code):
+        key = "%s.%s" % (code, x["key"])
+        a = owndict.about(key)
         cr = x.get("credit") or {}
         out.append(dict(a, key=key, name=x.get("name") or x["key"], what=x.get("what") or "",
                         example=list(x.get("example") or []), by=cr.get("by", ""), licence=cr.get("licence", ""),
@@ -575,7 +594,9 @@ def view(state=None, jobs=None, queues=None):
             # the Words door's ranks (a0.8.0): a frequency list, where its source has one for the language
             "freq": __import__("getfreq").about(L.code),
             # a0.8.5: the lists of sounds it can have (lib/soundlist.py), each with what it is and an example
-            "sounds": sound_lists(L.code)})
+            "sounds": sound_lists(L.code),
+            # a0.8.7: the dictionaries in its own language (lib/owndict.py), each with what it holds and an example
+            "own": own_dicts(L.code)})
     kept = sum(d["size"] + sum(v["size"] for v in d.get("varieties") or []) for d in dicts.values())
     kept += sum(r["size"] for c in corp.values() for r in c["have"])
     kept += sum(r["size"] for c in corp.values() for v in c["varieties"] for r in v["have"])
@@ -584,6 +605,7 @@ def view(state=None, jobs=None, queues=None):
     kept += (syn.get("size") or 0) + sum(e.get("size") or 0 for e in engs)
     kept += sum((L["freq"] or {}).get("size") or 0 for L in langs)
     kept += sum(x.get("size") or 0 for L in langs for x in L["sounds"])
+    kept += sum(x.get("size") or 0 for L in langs for x in L["own"])
     try:
         free = disk_free(lookup.DICT_DIR)
     except OSError:
@@ -901,6 +923,19 @@ SCRIPT = r"""
                  have: v.have, older: v.older, olderWhy: v.older_why, credit: lic.dict,
                  facts: v.have ? num(v.entries) + ' entries · ' + MB(v.size) + ' · ' + built(v.built) : '',
                  kept: v.size, get: 'getdict', drop: 'dropdict', body: {code: v.key}});
+    });
+    // THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language,
+    // the senses, idioms and compound verbs Parseh chooses a meaning from.  A row each; a language may have two
+    (L.own || []).forEach(function (x) {
+      var eg = x.example && x.example.length > 1 ? ' For example \u2068' + x.example[0] + '\u2069: \u2068' + x.example[1] + '\u2069' : '';
+      rows.push({kind: 'own', key: x.key, name: x.what + ' · ' + x.name, lang: L.code, norebuild: !x.older,
+                 'for': 'The senses, idioms, compound verbs and proverbs of ' + L.name + ' words, explained in ' + L.name +
+                        ', with their examples and synonyms: what Parseh chooses a word\u2019s meaning from, beside the dictionary above.' + eg,
+                 have: x.have, older: x.older, olderWhy: x.older ? 'Built by an older Parseh: Get it again.' : '',
+                 credit: lic['own:' + x.key],
+                 facts: x.have ? num(x.entries) + ' entries · ' + num(x.senses) + ' senses · ' + num(x.idioms) + ' idioms and proverbs · ' +
+                                 MB(x.size) + ' · ' + built(x.built) : '',
+                 kept: x.size, get: 'getown', drop: 'dropown', body: {code: L.code, key: x.key}});
     });
     if (L.pack) {
       var p = S.packs[L.pack] || {};
@@ -1221,7 +1256,7 @@ SCRIPT = r"""
       act = may('reading.stop') ? '<button class="plain" type="button" data-stop="' + esc(id) + '">Leave it out</button>' : '';
     } else if (r.have) {
       facts = r.facts;
-      if (r.older && r.kind === 'sounds') note = '<div class="note" data-sounds-older>' + esc(r.olderWhy) + '</div>';
+      if (r.older && (r.kind === 'sounds' || r.kind === 'own')) note = '<div class="note" data-sounds-older>' + esc(r.olderWhy) + '</div>';
       else if (r.older && r.olderWhy === 'rules') note = '<div class="note" data-dict-rules>Built by an older Parseh, which ' +
         'read Wiktionary differently: Rebuild to have this version’s dictionary. The download is taken again; the old ' +
         'one stays until the new one is whole.</div>';
@@ -1421,7 +1456,7 @@ SCRIPT = r"""
   function sizeLabel(r) {
     // a translator's size names it (the review's fault 22: "translation model 60 MB · translation model 539 MB")
     if (r.kind === 'model' && r.provider) return r.name + (r.shared ? ', one download for every pair' : '');
-    if (r.kind === 'sounds') return (r.name || '').split(' \u00b7 ').pop();             // its list's name (KaamelDict)
+    if (r.kind === 'sounds' || r.kind === 'own') return (r.name || '').split(' \u00b7 ').pop();             // its list's name (KaamelDict)
     var what = {dict: 'dictionary', components: 'character components', corpus: 'sentences', model: 'translation model',
                 words: 'word models', freq: 'frequency list'}[r.kind] || String(r.name || r.kind).toLowerCase();
     // a variety's row is named "… · Egyptian Arabic": its size says whose it is

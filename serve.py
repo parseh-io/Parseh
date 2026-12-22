@@ -164,6 +164,7 @@ promptkit = lazymod.module("promptkit") # noqa: E402  the choices a person makes
 promptspage = lazymod.module("promptspage") # noqa: E402  Settings -> Your prompts
 getarasaac = lazymod.module("getarasaac") # noqa: E402  the ARASAAC pictograms: their words and their pictures (§8.40, W9)
 soundlist = lazymod.module("soundlist")  # noqa: E402  a language's list of sounds (a0.8.5: KaamelDict for Persian)
+owndict = lazymod.module("owndict")      # noqa: E402  a language's dictionary in its own language (a0.8.7)
 getfreq = lazymod.module("getfreq")     # noqa: E402  a language's frequency list, the Words door's ranks (a0.8.0)
 latexbatch = lazymod.module("latexbatch") # noqa: E402  the LaTeX drawings of many documents, made in the background (a0.5.6)
 arasaacpage = lazymod.module("arasaacpage") # noqa: E402  Settings -> Pictograms (ARASAAC)
@@ -2307,10 +2308,11 @@ def update_daily():
 #   stopped              True when the person stopped it (not a failure)
 #   queue                the language whose "get everything" it is a step of
 #   waiting              True while it waits its turn in that queue
-READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq", "sounds")
+READING_KINDS = ("dict", "components", "corpus", "model", "synonyms", "speech", "words", "freq", "sounds", "own")
 WORDS_JOBS = {}                 # a word analyzer's own models (lib/getwords.py, TO-DO §5.10)
 FREQ_JOBS = {}                  # a language's frequency list (lib/getfreq.py, a0.8.0: the Words door's ranks)
 SOUNDS_JOBS = {}                # a language's list of sounds, "fa.kaamel" (lib/soundlist.py, a0.8.5)
+OWN_JOBS = {}                   # a language's dictionary in its own language, "fa.wiktionary" (lib/owndict.py, a0.8.7)
 CANCELS = {}                    # (kind, key) -> the Event its Stop button sets
 SPEECH_START_LOCKS = {}         # validated catalogue parts; one start per part
 PLANS = {}                      # (kind, key) -> (when, plan): what it was said to cost
@@ -2328,7 +2330,7 @@ def reading_table(kind):
         return {"": SYN_JOB} if SYN_JOB else {}
     return {"dict": DICT_JOBS, "corpus": CORPUS_JOBS, "model": MT_JOBS,
             "components": DECOMPOSITION_JOBS, "speech": STT_JOBS, "words": WORDS_JOBS,
-            "freq": FREQ_JOBS, "sounds": SOUNDS_JOBS}[kind]
+            "freq": FREQ_JOBS, "sounds": SOUNDS_JOBS, "own": OWN_JOBS}[kind]
 
 
 def reading_job(kind, key):
@@ -2402,6 +2404,12 @@ def reading_check(kind, key):
             return "no such language", 404
         if not x or key != "%s.%s" % (code, x["key"]):
             return "there is no such list of sounds for %s" % languages.LANGS[code].name, 400
+    elif kind == "own":
+        code, x = owndict.declared(key)
+        if code not in languages.LANGS:
+            return "no such language", 404
+        if not x or key != "%s.%s" % (code, x["key"]):
+            return "there is no such dictionary of %s in its own language" % languages.LANGS[code].name, 400
     elif key:
         return "there is one synonym table, not one per language", 400
     return "", 200
@@ -2434,7 +2442,7 @@ def reading_folder(kind):
     return {"dict": lookup.DICT_DIR, "corpus": corpus.CORPUS_DIR, "model": translators.MT_DIR,
             "synonyms": translators.MT_DIR, "components": str(decomposition.DATA_DIR),
             "speech": getstt.STT_DIR, "words": segmenter.pkuseg_home(),
-            "freq": corpus.CORPUS_DIR, "sounds": lookup.DICT_DIR}[kind]
+            "freq": corpus.CORPUS_DIR, "sounds": lookup.DICT_DIR, "own": lookup.DICT_DIR}[kind]
 
 
 disk_free = lambda *a, **k: lookuppage.disk_free(*a, **k)
@@ -2472,6 +2480,10 @@ def reading_named(kind, key):
         return "the %s word models" % languages.get_or_default(key).name
     if kind == "freq":
         return "the %s frequency list" % languages.get_or_default(key).name
+    if kind == "own":
+        code, x = owndict.declared(key)
+        return "%s, %s words explained in %s" % ((x or {}).get("name") or key, languages.get_or_default(code).name,
+                                                 languages.get_or_default(code).name)
     if kind == "sounds":
         code, x = soundlist.declared(key)
         return "%s, the sounds of %s words" % ((x or {}).get("name") or key, languages.get_or_default(code).name)
@@ -2790,6 +2802,10 @@ def queue_steps(code, gloss):
     for x in soundlist.lists(code):
         if not soundlist.installed("%s.%s" % (code, x["key"])):
             steps.append(("sounds", "%s.%s" % (code, x["key"])))
+    # a0.8.7: its dictionaries in its own language (lib/owndict.py), the senses the glossing chooses from
+    for x in owndict.sources(code):
+        if not owndict.installed("%s.%s" % (code, x["key"])):
+            steps.append(("own", "%s.%s" % (code, x["key"])))
     pack = decomposition.PREFERRED.get(code)
     if pack and not decomposition.about(pack):
         steps.append(("components", pack))
@@ -5936,14 +5952,15 @@ class Handler(SimpleHTTPRequestHandler):
                                 ("synonyms", "getsyn", "dropsyn"),
                                 ("speech", "getspeech", "dropspeech"),
                                 ("freq", "getfreq", "dropfreq"),
-                                ("sounds", "getsounds", "dropsounds")):
+                                ("sounds", "getsounds", "dropsounds"),
+                                ("own", "getown", "dropown")):
             if what in (get, drop):
                 if kind == "speech":
                     part = body.get("key")
                     return kind, part if isinstance(part, str) else ""
                 if kind in ("dict", "freq"):
                     return kind, code
-                if kind == "sounds":
+                if kind in ("sounds", "own"):
                     key = body.get("key")
                     return kind, key if isinstance(key, str) else ""
                 if kind == "components":
@@ -6097,6 +6114,8 @@ class Handler(SimpleHTTPRequestHandler):
                 getfreq.remove(key)
             elif kind == "sounds":
                 soundlist.remove(key)
+            elif kind == "own":
+                owndict.remove(key)
             elif kind == "speech":
                 if key == "runtime" and any(j.get("running") for j in STT_JOBS.values()):
                     # a model being fetched may be installing the program

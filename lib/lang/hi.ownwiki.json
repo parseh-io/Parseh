@@ -1,0 +1,56 @@
+{
+  "_comment": "THE HINDI WIKTIONARY, AS lib/wikiparse.py READS IT (a0.8.7). Written from the dump of 2026-12-01: 197,595 articles; 163,706 of them are the Hindi Shabdsagar (हिंदी शब्दसागर, the Nagari Pracharini Sabha's dictionary of 1922-29) pasted in a line per word under === शब्दसागर ===, read by `dictionary_lines`; about 2,500 are written as a Wiktionary page (headings, # senses), read by the headings.",
+  "edition": "hiwiktionary",
+  "script": "[\\u0900-\\u097F\\uA8E0-\\uA8FF]",
+  "redirect": "^\\s*#\\s*(?:पुनर्प्रेषित|redirect)\\s*\\[\\[([^\\]|#]+)",
+  "lang": ["^\\{\\{हिन्दी\\}\\}$", "^हिन्दी$", "^हिंदी$", "^\\{\\{-hi-\\}\\}$"],
+  "_lang_line": "{{-hi-}} written on a line of its own, not as a heading (14,725 pages of the Shabdsagar).",
+  "lang_line": "^\\{\\{-hi-\\}\\}",
+  "pos": [
+    ["^(?:व्यक्तिवाचक|नामवाचक) स[ंङ्]ज्ञा", "propn"],
+    ["^(?:संज्ञा|सङ्ज्ञा|स्थानवाचक संज्ञा)", "noun"],
+    ["^(?:क्रिया विशेषण|क्रिया-विशेषण|क्रियाविशेषण)", "adv"],
+    ["^क्रिया", "verb"],
+    ["^विशेषण", "adj"],
+    ["^सर्वनाम", "pron"],
+    ["^विस्मयादिबोधक", "intj"],
+    ["^(?:अर्थ|प्रकाशितकोशों से अर्थ|प्रकाशित कोशों से अर्थ)$", ""]
+  ],
+  "sections": [
+    ["^शब्दसागर$", "dictline"],
+    ["^(?:अनुवाद|अन्य भाषाओं में|हिंदी-असमिया-अंग्रेज़ी त्रिभाषा कोश|अन्य भारतीय भाषाओं में)", "translations"],
+    ["^(?:उच्चारण|उच्चार)$", "sound"],
+    ["^(?:समानार्थी शब्द|पर्यायवाची|पर्यायवाची शब्द|समान अर्थ वाले शब्द|समानार्थक शब्द|समानार्थ|पर्याय)$", "syn"],
+    ["^(?:विलोम|विरुद्धार्थ)", "ant"],
+    ["^(?:व्युत्पन्न शब्द)$", "derived"],
+    ["^(?:यह भी देखें|यह भी देखिए|अन्य शब्द|संबंधित शब्द|सम्बन्धित शब्द|रूपान्तर|वैकल्पिक रूप|वैकल्पिक नाम)$", "see"],
+    ["^(?:व्युत्पत्ति)$", "etym"],
+    ["^(?:उदाहरण|उदाहरण वाक्य|संदर्भ|सन्दर्भ|लिंग|श्रेणी|रूप|प्रयोग|वंशज)$", "skip"]
+  ],
+  "_dictionary_lines": "A Shabdsagar line: the headword, a homograph number (^१), the part of speech abbreviated, the etymology in brackets, then the senses, numbered after <br><br> (१.), their words separated by । . Inside a sense: उ॰— a quotation (।—its source ।), जैसे,— an example, मुहा॰— idioms (IDIOM = meaning ।), क्रि॰ प्र॰— the verbs the word is used with (—करना ।—होना: compound verbs it names without defining), यौ॰— compounds. दे॰ 'X' sends to X.",
+  "dictionary_lines": {
+    "pos": [
+      ["संज्ञा\\s*पुं॰\\s*,?\\s*स्त्री॰", "noun", []], ["संज्ञा\\s*पुं॰", "noun", ["पुं॰"]], ["संज्ञा\\s*स्त्री॰", "noun", ["स्त्री॰"]],
+      ["(?:संज्ञा|सज्ञा|संज्ञ|स्ज्ञा|संज्ञाा)", "noun", []], ["पुं॰", "noun", ["पुं॰"]], ["स्त्री॰", "noun", ["स्त्री॰"]],
+      ["क्रि॰\\s*स॰", "verb", ["स॰"]], ["क्रि॰\\s*अ॰", "verb", ["अ॰"]], ["क्रि॰\\s*वि॰", "adv", []], ["क्रि॰", "verb", []],
+      ["वि॰", "adj", []], ["सर्व॰", "pron", []], ["अव्य॰", "adv", []], ["प्रत्य॰", "suffix", []], ["उप॰", "prefix", []]
+    ],
+    "sense_number": "(?:<br\\s*/?>\\s*)+[०-९0-9]+\\s*\\.\\s*",
+    "markers": {"quote": "उ॰\\s*—", "such_as": "जैसे\\s*,?\\s*—", "idioms": "(?:मुहा॰|मु॰)\\s*—", "light": "क्रि॰\\s*प्र॰\\s*—",
+                "compounds": "यौ॰\\s*—"},
+    "see": "^(?:दे॰|देखो|देखिए)\\s*['‘\"]([^'’\"]+)['’\"]",
+    "drop": "\\[(?:को॰|को॰ ?\\(?[^\\]]{0,6}\\)?)\\]|\\[[^\\]]{0,30}\\]",
+    "stop": "।",
+    "_headword_mark": "The mark the dictionary puts after a word of old or poetic Hindi (परेवा पु).",
+    "headword_mark": "\\s+(पु)$",
+    "_notes": "A line under a pasted entry that is a note (विशेष—), not the line broken in two.",
+    "notes": ["विशेष", "#", "*", "यह शब्द"]
+  },
+  "sound_marks": "[\\u0900-\\u0903\\u093C\\u094D]",
+  "label": "^\\(\\s*([^()]{1,40}?)\\s*\\)\\s*[:：]?\\s*",
+  "labels": [],
+  "idiom_split": [],
+  "light_verbs": ["करना", "होना", "देना", "लेना", "आना", "जाना", "पड़ना", "लगना", "रखना", "मारना", "खाना"],
+  "headword_in_script": true,
+  "list_seps": "[,;،]|\\s-\\s"
+}

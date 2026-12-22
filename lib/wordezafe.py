@@ -75,6 +75,15 @@ _ZWNJ = "‌"
 # a0.8.5 (the seven points, A4: the parse's ezafe said, as a guess): never between two names; a two-word dictionary
 # entry (سیب زمینی) is kept from it where the line is drawn (wordgen.line_facts "none")
 RULE_NO_EZAFE_IN_A_NAME = True
+# a0.8.7 (the sound lane, turn 3; the yardstick's 600 chunks read word by word, the analyzer level): the parse's ezafe
+# on a TITLE before a name (پروفسور فلیتویک, ملا باجی: profesor flitvik, never profesor-e) and on a DETERMINER or a
+# quantifier the model reads as a noun (همون پول, یه کافی‌شاپ, همگی: hamun pul, never hamun-e) was wrong each time.
+RULE_TITLES_AND_DETERMINERS = True
+TITLES = {"پروفسور", "پرفسور", "دکتر", "مهندس", "ملا", "ملّا", "حاج", "حاجی", "سید", "شیخ", "سرهنگ", "سروان",
+          "ستوان", "سرگرد", "تیمسار", "ژنرال", "کاپیتان", "عمو", "خاله", "دایی", "عمه", "سر", "مادام", "موسیو",
+          "میرزا", "استاد", "خانم", "قربان", "بانو"}
+DETERMINERS = {"این", "آن", "اون", "همین", "همان", "همون", "همچین", "چنین", "چنان", "یه", "یک", "هر", "هیچ",
+               "همگی", "کدام", "کدوم", "فلان", "چه", "چند", "چندین", "خیلی", "بعضی", "برخی"}
 
 
 def takes_parse(code):
@@ -120,7 +129,21 @@ def ezafe_ends(result):
     return sorted(out)
 
 
-def _sentence_ends(text, toks):
+def ezafe_links(result):
+    """{end offset: the part of speech of the word after it that the ezafe links (its modifier's first word)}, by
+    the parse `result`, for every end ezafe_ends gives."""
+    out = {}
+    sentences = {}
+    for t in result.tokens:
+        sentences.setdefault(t.sentence, []).append(t)
+    for toks in sentences.values():
+        links = {}
+        _sentence_ends(result.text, toks, links)
+        out.update(links)
+    return out
+
+
+def _sentence_ends(text, toks, links=None):
     # units: tokens, with ها / های written apart joined to the noun before it
     units = []                                       # [{"toks": [...], "start", "end", "plural"}]
     for t in toks:
@@ -248,6 +271,9 @@ def _sentence_ends(text, toks):
             continue                                 # می تواند, a verb; صد دانشجو, a number
         if own[h] is not None and _rel(own[h].relation) in ("advcl", "advmod"):
             continue                                 # در آخر: in the end, an adverbial phrase
+        if RULE_TITLES_AND_DETERMINERS and (surface(h) in DETERMINERS or (surface(h) in TITLES and h + 1 < n and
+                                                                          upos(h + 1) in ("PROPN", "NOUN", "ADJ"))):
+            continue                                 # پروفسور فلیتویک, همون پول: a title, a determiner
         idiom = any((surface(d), surface(h)) in IDIOMS for d, r, _w in deps[h] if r == "case")
         mods = []
         for d, r, w in deps[h]:
@@ -291,6 +317,8 @@ def _sentence_ends(text, toks):
             if not can_end(prev_end):
                 break
             ends.add(units[prev_end]["end"])
+            if links is not None:
+                links[units[prev_end]["end"]] = "%s:%s" % (upos(lo), _rel(own[lo].relation) if own[lo] is not None else "")
             prev_end = hi
     return ends
 
@@ -298,15 +326,208 @@ def _sentence_ends(text, toks):
 def parsed_ezafe(code, text):
     """[end offsets] of the words that take the ezafe in one sentence, by the installed analyzer's parse, or []
     where it is not installed, refuses, or the language is not Persian."""
+    return sorted(parsed_links(code, text))
+
+
+# a0.8.7 (the sound lane, turn 3): THE PARSE READS THE TEXT BARE.  The model learnt Persian written without its short
+# vowels; a book's sentence written with them (زِندِگی مَرگ اَست, دامبِلدور سَرَش را) parsed as other words and took ezafes
+# no one says (zendegi-ye marg, dāmbledor-e sereš).  The marks are taken off for the parse (and the dictionary's
+# guards), the ends put back where the text has them.
+RULE_PARSE_BARE = True
+_MARKS = "\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0670"
+
+
+def _bare(text):
+    """(text without its short-vowel marks, [index in text of each of its characters])."""
+    keep = [i for i, ch in enumerate(text) if ch not in _MARKS]
+    return "".join(text[i] for i in keep), keep
+
+
+def parsed_links(code, text):
+    """{end offset: what the ezafe links (ezafe_links)} of one sentence by the installed analyzer's parse, the
+    dictionary's guards applied; {} where it is not installed, refuses, or the language is not Persian."""
     if not takes_parse(code) or not (text or "").strip():
-        return []
+        return {}
     import analyzer                                              # noqa: E402
+    bare, keep = _bare(text) if RULE_PARSE_BARE else (text, list(range(len(text))))
     try:
         if not analyzer.available(code, syntax=True):
-            return []
-        res = analyzer.analyze(code, text, syntax=True)
+            return {}
+        res = analyzer.analyze(code, bare, syntax=True)
+    except Exception:                                            # the ezafe is a help, never a fault
+        return {}
+    if not res.ok:
+        return {}
+    try:
+        links = ezafe_links(res)
+    except Exception:
+        return {}
+    out = {}
+    for e in dictionary_guard(code, bare, sorted(links)):
+        if not 0 < e <= len(keep):
+            continue
+        at = keep[e - 1] + 1                                     # after the word's last letter, and its marks
+        while at < len(text) and text[at] in _MARKS:
+            at += 1
+        out[at] = links[e]
+    return out
+
+
+# a0.8.7 (the sound lane, turn 2): GUARDS BY THE DICTIONARY on the parse's ezafe, each from a line the yardstick's
+# reader counted wrong (TODOs/a0.8.7-yardstick, 600 chunks: 45 ezafes added where none is said, with the analyzer).
+# The parse reads a colloquial verb written without its ZWNJ (میخوان, میبرن) or a run-on subtitle's verb as a noun;
+# the dictionary knows better.  No ezafe:
+#   - ON A VERB: a word the dictionary knows only as a verb, or the verb prefix written on (fahmidam-e, mi-xān-e);
+#   - BEFORE A VERB: an ezafe joins a noun to what qualifies it, and a verb never does (kār-e mi-baran,
+#     sandali-ye gozāštid, harf-e na-zanid);
+#   - BEFORE A FUNCTION WORD the line's table names (lib/lang/fa.lookup.json `line.no_ezafe_before`: را, رو, که, و...:
+#     ādam-e ro, mardom-e ro);
+#   - AFTER A CLITIC PRONOUN of the spoken language (ـتون ـشون ـمون: pesar-ešun-e, kallehā-tun-e), where the word
+#     is its noun and the ending (the written ـتان ـشان ـمان too);
+#   - TWICE: on a word that writes it already (ه‌ی, ۀ: darbāre-ye, never darbāreye-ye).
+# Each turns a wrong ezafe into none; none adds one.  A pack built before keeps its table: this is the parse's, read
+# where a pack is assembled and by the glossing (lib/glosssound.py).
+RULE_DICTIONARY_GUARDS = True
+_CLITICS = ("تون", "شون", "مون", "تان", "شان", "مان")
+# the particles no ezafe stands before (a conjunction that opens a clause, اینکه, may: be xāter-e inke)
+_NOT_AFTER = {"را", "رو", "که", "و", "یا", "هم", "نیز", "است", "هست", "بود"}
+_VERB_ON = ("می", "نمی")
+
+
+def dictionary_guard(code, text, ends):
+    """`ends` without the ezafes the dictionary rules out (RULE_DICTIONARY_GUARDS)."""
+    if not RULE_DICTIONARY_GUARDS or not ends:
+        return ends
+    import re                                                    # noqa: E402
+    import wordgen                                               # noqa: E402
+    try:
+        stops = set(wordgen._line_rules(code).get("no_ezafe_before") or ())
+        preps = stops | set(wordgen._line_rules(code).get("ezafe_before") or ()) | {"در"}
+        words = [(m.start(), m.end(), wordgen._plain(m.group(0))) for m in re.finditer(r"[^\s.,،؛;:!?؟«»\"()\[\]]+", text)]
+        by_end = {e: i for i, (_s, e, _w) in enumerate(words)}
+
+        def verb(w):
+            if "error" in (wordgen._facts_of(code, w)[1] or ""):
+                return False                                     # امیدواری: a conjugation table's broken row
+            if wordgen._verbish(code, w):
+                return True
+            for pre in _VERB_ON:                                 # میخوان, میبرن: the prefix written on, no ZWNJ
+                if w.startswith(pre) and len(w) > len(pre) + 1 and not wordgen._facts_of(code, w)[0] \
+                        and wordgen._verbish(code, w[len(pre):], only=False):
+                    return True
+            return False
+
+        def clitic(w):
+            last = w.split("\u200c")[-1]
+            if "\u200c" in w and last in ("م", "ت", "ش") + _CLITICS:
+                return True                                      # همه‌ش, کتاب‌مون: written apart by a ZWNJ
+            if wordgen._facts_of(code, w)[0]:
+                return False                                     # a word of its own (ستون, زیتون...)
+            for c in _CLITICS:
+                base = w[:-len(c)].rstrip("\u200c")
+                if w.endswith(c) and len(base) >= 2 and wordgen._facts_of(code, base)[0]:
+                    return True
+            return False
+
+        def noun_clitic(w):                                      # پایم: pā and -yam, not a verb's form
+            return any(w.endswith(c) and len(w) > len(c) + 1 and "noun" in wordgen._facts_of(code, w[:-len(c)])[0]
+                       for c in ("یم", "یت", "یش", "م", "ت", "ش"))
+
+        out = []
+        for e in ends:
+            i = by_end.get(e)
+            if i is None:
+                out.append(e)
+                continue
+            w = words[i][2]
+            n = words[i + 1][2] if i + 1 < len(words) and text[e:words[i + 1][0]].strip() == "" else None
+            p = words[i - 1][2] if i > 0 and text[words[i - 1][1]:words[i][0]].strip() == "" else None
+            # an infinitive is a noun (āvardan-e lavāzem), and after a preposition a word is no verb (barāye poxt-e
+            # gušt: پخت the dictionary knows only as the verb's stem)
+            head_verb = verb(w) and not w.endswith(("دن", "تن")) and p not in preps
+            if head_verb or w.endswith(("ه\u200cی", "ه\u200cي", "\u06c0")) or clitic(w):
+                continue
+            # an infinitive after it is a noun too (lavāzem-e neveštan), but not a light verb's (tamiz kardan)
+            if n is not None and (n in _NOT_AFTER or (verb(n) and not noun_clitic(n)
+                                                       and not (n.endswith(("دن", "تن")) and not wordgen._light_form(n)))):
+                continue
+            out.append(e)
+        return out
+    except Exception:                                            # the ezafe is a help, never a fault
+        return ends
+
+
+def adjective_ezafe(code, text):
+    """[end offsets] of the nouns before an adjective, by the dictionary alone, for the line drawn with no parse
+    (wordgen.RULE_TRANSLIT_EZAFE_ADJ): a word the dictionary knows as a noun and never as a verb, then a word it knows
+    ONLY as an adjective, with nothing between; the chain goes on through adjectives (xāne-ye bozorg-e qadimi).  No
+    ezafe where the adjective is the last before a copula or a verb (havā sard ast: a predicate), on a function word,
+    a pronoun, a number, a word that ends in the indefinite or a clitic, or one the line's rules decide already."""
+    if not takes_parse(code) or not (text or "").strip():
+        return []
+    import re                                                    # noqa: E402
+    import wordgen                                               # noqa: E402
+    try:
+        R = wordgen._line_rules(code)
+        closed = set(R.get("no_ezafe_before") or ()) | set(R.get("ezafe_before") or ()) | \
+            set(R.get("pronouns") or ()) | set(R.get("demonstratives") or ()) | COPULAS | NUMBER_WORDS | COUNTERS
+        toks = [(m.start(), m.end(), wordgen._plain(m.group(0))) for m in re.finditer(r"[^\s.,،؛;:!?؟«»\"()\[\]]+", text)]
+
+        def pos(w):
+            return wordgen._facts_of(code, w)[0] or frozenset()
+
+        def joined(i):                                           # word i and i+1 with only a space between
+            return i + 1 < len(toks) and text[toks[i][1]:toks[i + 1][0]].strip() == ""
+
+        def adj_only(i):
+            return pos(toks[i][2]) == {"adj"} and toks[i][2] not in closed
+
+        def predicate(i):
+            """Adjective i the last before a copula or a light verb (havā sard ast, dar bāz šod, sard kard): said of
+            the subject or one verb with it; any other verb leaves the ezafe (pesar-e kučak xandid)."""
+            if not joined(i):
+                return False
+            n = toks[i + 1][2]
+            bare = n.replace(_ZWNJ, "")
+            for pre in ("نمی", "می"):
+                if bare.startswith(pre):
+                    bare = bare[len(pre):]
+            return n in COPULAS or bare.startswith(("ماند", "مان", "گشت", "گرد", "است", "هست", "باش", "بود")) or \
+                (wordgen._verbish(code, n, only=False) and wordgen._light_form(n))
+
+        def copula_later(j):
+            """A copula later in the clause (kavir mamlov az mardom ast): the adjective may be its predicate."""
+            k = j
+            while joined(k):
+                k += 1
+                n = toks[k][2]
+                if n in COPULAS or n.endswith(("ست",)) and len(n) > 3 and pos(n[:-2]) & {"adj"}:
+                    return True
+            return False
+
+        out = []
+        for i, (_s, e, w) in enumerate(toks):
+            p = pos(w)
+            if not joined(i) or p != {"noun"} or w in closed or w.isdigit() or w.endswith(("ی", "ي")):
+                continue                                         # a noun only (not xob, hič, yeki, bištar); no -i
+            if indefinite(w) or w.endswith(("\u06c0",)) or w.endswith(("ه\u200cی", "ه\u200cای")) or wordgen._glide(w):
+                continue
+            if any(w.endswith(c) and len(w) > len(c) + 1 and pos(w[:-len(c)].rstrip(_ZWNJ)) for c in ("م", "ت", "ش", "مان", "تان", "شان")) \
+                    and not wordgen._facts_of(code, w)[1].startswith("singular"):
+                continue                                         # a clitic pronoun on it (کتابم): none
+            j = i + 1
+            if not adj_only(j):
+                continue
+            chain = [e]
+            while adj_only(j) and joined(j) and j + 1 < len(toks) and adj_only(j + 1):
+                chain.append(toks[j][1])
+                j += 1
+            if predicate(j) or copula_later(j) or not joined(j):
+                chain.pop()                                      # (the last of its clause: a predicate, its copula
+                                                                 # left out as speech does, havā sard; کار خوب)                                      # the last adjective is said of the subject
+                if not chain:
+                    continue
+            out.extend(chain)
+        return sorted(set(out))
     except Exception:                                            # the ezafe is a help, never a fault
         return []
-    if not res.ok:
-        return []
-    return ezafe_ends(res)
