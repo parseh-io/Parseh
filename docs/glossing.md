@@ -520,8 +520,42 @@ perfect).
 the recipe's `clitics`), nor a Turkish possessive of another person (ödümüz koptu: ödü kopmak). The entry's verb is
 chosen by its stem (برد: بردن, not رفتن); a non-final piece is named as the entry's noun (my), the last as its verb.
 
+**Chunk bounds.** `units(..., bounds=)` and `groups(..., bounds=)` take the chunks' [start, end] where the seam
+has already cut the sentence: no unit and no group crosses one, and a unit that would is read in its words (gioco
+| da tavolo). No unit ever crosses a stop or a comma, the parse's own included, and no group a sentence's end.
+Better still, the chunker asks for the units first and cuts between them.
+
+**The Turkish third person and the object.** After a bare noun the third person is the compound's mark, named
+`compound` (dere kenar-ı, the creek edge); after a genitive it is `its` (hayvan-ın üst-ü); alone "his, her, its".
+A word the dictionary has as itself as an adverb, conjunction, postposition, particle or determiner takes no ending
+(yazın "in summer", gene "again"). With the analyzer, -ı after a consonant is the object only where UDPipe says Acc
+and obj, the third person only where it says an owner's Nom and no obj, and both ways otherwise (Kitabı okudum).
+
+**Persian perfects and the imperative.** A past participle and the بودن after it are one verb group with one name
+on the participle, in the person بودن's ending says: رفته بود the pluperfect, رفته است the perfect, رفته باشد the
+past subjunctive; بودن names nothing. A participle before شدن is `passive`, شدن naming its own tense (نوشته شده
+بود). ب and a present stem with no person's ending is the imperative (بگیر), not the subjunctive the note merges in.
+
+**Italian clitics and contractions.** A verb and its clitics written as one, which the dictionary keeps as «compound
+of the infinitive fare with lo» (of a gerund, of an imperative), is the verb, its clitics its `parts` as written
+(farlo: fare + lo; vederla: vedere + la). A page that only sends the reader on («see c', è») gives way to the verb
+beside it (c'è: esserci). An articled preposition matches its preposition as an entry's last piece only (fino alle:
+fino a; prima del: prima di, by the parse), never inside one (dei nuovi is no di nuovo). A parse lemma the
+dictionary lacks (Arrivo: «arrivere») names no tense.
+
+**What the parse does not join.** With the analyzer, a dictionary match whose pieces the parse links by no joining
+arc (compound, compound:lvc, compound:prt, fixed, flat) is refused when it has a gap or a piece in another shape than
+the entry writes (gözleri bana döndü is no gözü dönmek; با وجود, صورت مسافران). The entry's own shape includes a
+pronoun's clitic (خوابم, اسمشو), a written ezafe, a spoken spelling (بمبارون), a Turkish possessive of another person
+(ödümüz, hoşumuza), the entry's verb in any form, an elided article (l'open), and in Italian an adverb in the gap
+(ha ancora intenzione; the recipe's `adverb_gaps`). An entry written with its slot (منتظر ... بودن) keeps its gap.
+On the yardstick the shelf's units found are unchanged (Persian 56, Turkish 16); the extras the reader judged lose
+8 wrong and no right in Persian, 3 wrong and 1 right in Turkish, and the Italian units 7 wrong and 1 right. What it
+does not reach: the parse itself joins بیچاره کردن, رو گرفتن, دست گرفتن as `compound:lvc`.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
+- `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
 - `endings()` takes an optional `sentence` (and `variety`): a Unit carries spans, not its sentence's text, and an
   ending is read in its sentence (the Turkish parse, the Persian ezafe).
 - A Unit's `checked` says only whether the parse agreed; `sure` is needed besides, for a unit the dictionary's pieces
