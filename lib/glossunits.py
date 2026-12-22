@@ -904,7 +904,9 @@ def _names(code, words, R, L, gram, known=None):
                                                 or "zir on the last letter" in via))
         named = [h for h in hits if (h.get("pos") or "") in NAME_POS]
         # the grammar word plus an ending (هری: هر + ی), not another spelling of it (رو, spoken را)
-        orphan = bool(hits) and not whole and all(
+        # (a word with a joiner or a written ezafe is a grammar word with its ezafe, never a name: همه‌یِ)
+        orphan = bool(hits) and not whole and "\u200c" not in w["word"] and \
+            not w["word"].endswith(("\u0650", "\u0654")) and all(
             lookup._fold(h.get("headword") or "", L) in gram and w["fold"] != lookup._fold(h.get("headword") or "", L)
             and w["fold"].startswith(lookup._fold(h.get("headword") or "", L)) for h in hits)
         propn = any((pw.upos or "") == "PROPN" for pw in w.get("_parse") or ())
@@ -923,13 +925,16 @@ def _names(code, words, R, L, gram, known=None):
         cap_named = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and \
             any((h.get("headword") or "") == w["word"] for h in named)
         sure = (propn and (not same or bool(named))) or (titled and unknown) or cap_named or \
-            bool(named and named[0] is hits[0]) or w["fold"] in known
+            bool(named and named[0] is hits[0] and (cased or len(named) == len(hits))) or w["fold"] in known
+        # (with no capitals a name entry first is a witness only where the dictionary has nothing else: آمد is
+        # آمدن's past before it is Amed)
         # beside a name: a word whole in no dictionary (هری پاتر: پاتر is no پا + تر), or in a cased script a
         # capital inside the sentence that the dictionary has only in lower case (Maria Rossi, il signor Bianchi)
         beside = prev is not None and prev.get("_name") and not prev["_stop"]
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits)
-        if beside and (not whole or inner_cap):
+        # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
+        if beside and ((not whole and (cased or not hits or orphan)) or inner_cap):
             sure = sure or prev["_name"] == "sure"
         elif inner_cap and titled:
             sure = True

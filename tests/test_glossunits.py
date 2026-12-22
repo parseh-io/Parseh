@@ -58,7 +58,10 @@ FA = [(1, "فکر", "noun", "thought", []),
       (33, "کتاب", "noun", "book", []),
       (34, "کاتب", "noun", "scribe", ["کتاب"]),
       (35, "خواندن", "verb", "to read", ["می‌خوانم"]),
-      (36, "برخ", "noun", "share", [])]
+      (36, "برخ", "noun", "share", []),
+      (37, "آمد", "name", "Amed", []),
+      (38, "همه", "det", "all", []),
+      (39, "دست", "noun", "hand", ["دستش"])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -376,6 +379,14 @@ class Names(Base):
 
 
 class NamesInAVowelledSentence(Base):
+    def test_no_word_joins_a_name_where_the_dictionary_has_it(self):
+        self.assertEqual([(u["kind"], u["words"]) for u in glossunits.units("fa", "هری دستش")],
+                         [("name", ["هری"]), ("word", ["دستش"])])
+        self.assertNotIn("name", [u["kind"] for u in glossunits.units("fa", "همه‌ی")])
+
+    def test_a_name_entry_first_is_no_witness_beside_a_verbs_form(self):
+        self.assertEqual([u["kind"] for u in glossunits.units("fa", "آمد")], ["word"])
+
     def test_a_vowelled_verb_beside_a_name_is_no_part_of_it(self):
         us = glossunits.units("fa", "پروفسور دامبلدور آمَد")
         self.assertEqual([(u["kind"], u["words"]) for u in us][1:], [("name", ["دامبلدور"]), ("word", ["آمَد"])])
