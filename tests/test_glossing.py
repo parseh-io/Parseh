@@ -272,12 +272,24 @@ class Chooser(unittest.TestCase):
         ch = [[0, 3], [4, len(s)]]
         asked = []
         with mock.patch.object(G, "_smooth", lambda c, g, en: asked.append(en)), \
+                mock.patch.dict(G.SMOOTH_BY_SOURCE, {}, clear=True), \
                 mock.patch.object(G, "_levels", lambda c, g, v, lv, _o=G._levels: (lambda got: (got[0], got[1] | {"writing"}))(_o(c, g, v, lv))):
             r = G.read_sentence("fa", "en", s, ch, context={"translation": "The lion was in the forest."})
             self.assertEqual([c["evidence"]["en"]["from"] for c in r["chunks"]], ["span", "span"])
             self.assertEqual(asked, [])
             r = G.read_sentence("fa", "en", s, ch, context={"translation": "A cat sleeps in the dark forest."})
             self.assertEqual(asked, ["lion", "in forest"])
+
+    def test_a_persian_phrase_is_never_smoothed(self):
+        # the five-level review: smooth made a Persian source worse at every size, and the gate "every unit sure"
+        # too (fa-en 3 better, 8 worse; fa-it 3 better, 5 worse): it is off for Persian, the job earned or not
+        s = "شیر در جنگل"
+        asked = []
+        with mock.patch.object(G, "_smooth", lambda c, g, en: asked.append(en)), \
+                mock.patch.object(G, "_levels", lambda c, g, v, lv, _o=G._levels: (lambda got: (got[0], got[1] | {"writing"}))(_o(c, g, v, lv))):
+            G.read_sentence("fa", "en", s, [[0, 3], [4, len(s)]], context={"translation": "A cat sleeps in the dark forest."})
+            G.read_sentence("fa", "it", s, [[0, 3], [4, len(s)]], context={"translation": "Un gatto dorme."})
+        self.assertEqual(asked, [])
 
     def test_the_translation_in_its_forms(self):
         # the learner's language's forms count: "lions" names lion, "drank" (listed in en.db or not) is no milk

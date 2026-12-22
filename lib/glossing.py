@@ -529,6 +529,23 @@ def glosslevels_jobs(code, gloss):
         return set()
 
 
+# Where a source's composed phrase is smoothed. "off": never; "sure": only a chunk whose every unit is sure; absent:
+# wherever the job was earned. Persian is off: in the five-level review smooth made it worse at every size (it
+# reorders a wrong composed phrase into another wrong one), and the gate "sure" too (on the chunks it changed fa-en
+# 3 better, 8 worse; fa-it 3 better, 5 worse).
+SMOOTH_BY_SOURCE = {"fa": "off"}
+
+
+def _smooth_allowed(code, words, mine):
+    rule = SMOOTH_BY_SOURCE.get(languages.get_or_default(code).code.split(".")[0])
+    if rule == "off":
+        return False
+    if rule == "sure":
+        return all(not words[i]["evidence"]["weak"] for i in mine if words[i]["unit"]["kind"] != "grammar"
+                   and words[i].get("marker") is None and words[i].get("absorbed") is None)
+    return True
+
+
 def _smooth(code, gloss, en):
     """A composed or part chunk's phrase made natural by the writing model: only an order or the small words may
     change (`glossmodel.same_meaning`), else the phrase stands."""
@@ -1744,8 +1761,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             if got:
                 en, en_from = got, "span"
         smoothed = False
-        if "writing" in use and en and en_from != "span":      # a span is the translation's own words
-            sm = _smooth(code, gloss, en)
+        if "writing" in use and en and en_from != "span" and _smooth_allowed(code, words, mine):
+            sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
             if sm and sm != en:
                 en, smoothed = sm, True
         # the chunk's own punctuation at its end, as an LLM's `en` keeps it

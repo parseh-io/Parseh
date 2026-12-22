@@ -310,7 +310,10 @@ corpus and the dictionary only where it gives none, and records per language the
 The chooser asks only where nothing else decided: `order` where the witnesses leave the first two meanings within a
 tie (it replaces the dictionary's first sense, `usual_first`, as the fallback: never as sure); `pick` there too,
 written as sure only where one other witness names the same meaning; `smooth` on a `composed` or `part` chunk's
-phrase, kept only by `same_meaning`, never on a `span` (the translation's own words).
+phrase, kept only by `same_meaning`, never on a `span` (the translation's own words), and never for a source in
+`glossing.SMOOTH_BY_SOURCE` "off": Persian, the job earned or not (the five-level review: smooth made Persian worse
+at every size, and smoothing only a chunk whose every unit is sure was worse too: fa-en 3 better, 8 worse, fa-it 3
+better, 5 worse on the chunks it changed).
 
 ## Each lane's own section
 
