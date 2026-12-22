@@ -888,6 +888,26 @@ translated wrongly too often.
   ("he/she struck."), its WordChoice marked `evidence.piece_of` with the unit's lemma: no chunk of a sentence is
   left with no `en`.
 
+- **The learner's rules** (`_learner_rules`, after each word's own form and before any borrowing): what composes
+  the phrase in the order the learner's language says it.
+  - An ezafe's name keeps its "of", and the head an "of" follows takes "the" (the book of Parviz; the table of
+    Slytherin), unless a possessive, an indefinite or a determiner already stands there.
+  - A pronoun in an ezafe is the head's possessive (خانه‌ی من: my house).
+  - A Turkish possessive compound (the owner, bare or genitive, then the owned with its own -(s)I) is said with the
+    case first and the owner after: evin kapısına "to the door of the house"; a postposition-like owned word says
+    the owner after it (üstüne: onto the animal). The owner is said inside the owned word's phrase, which no
+    borrowing then takes apart.
+  - A pronoun after a preposition, or marked as the object, in its object form (with us, between me, for them); a
+    Persian خود with its possessive as the reflexive (خودت: yourself).
+  - One possessive over a coordination: پدر و مادرش "his father and mother".
+  - A word nothing reads (no meaning, and no name: not a name by the units, by the translation's spelling, or by a
+    capital) is left out of `en`, and the chunk is weak; never printed in its letters as if it were English.
+  - Inside a verb-final chunk, a time, frequency or question adverb that leads it stays before the verb (now must,
+    why must); a name the translation spells counts as the subject the verb follows.
+
+  Borrowing never takes a verb's part as its person alone ("they" for خارج شدند), and a span that would start on a
+  particle after the verb's subject ("they out of the school") is refused: a chunk with a verb keeps one.
+
 - **The span**: each unit claims the translation's words its links show for its chosen equivalent (else the first
   place the translation names it, else an alternative its links show); a name claims the capitalised word that
   sounds like it. The span runs from the chunk's first claimed word to its last, with the article or possessive just

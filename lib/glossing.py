@@ -959,6 +959,13 @@ def _participle_verb(code, gloss, variety, w, ctx):
 
 
 VERB_FINAL_LEAD = ("and", "but", "or", "so", "then", "if", "when", "while", "because")
+# the adverbs English says before its verb when one leads the chunk (now must, how must, today is): a question word,
+# a time, a frequency
+BEFORE_VERB = {"en": {"now", "then", "how", "why", "where", "when", "today", "yesterday", "tomorrow", "always",
+                      "never", "already", "still", "just", "often", "sometimes", "perhaps", "maybe", "also", "soon",
+                      "once", "again and again", "at once", "suddenly", "finally"},
+               "it": {"ora", "adesso", "allora", "come", "perché", "dove", "quando", "oggi", "ieri", "domani",
+                      "sempre", "mai", "già", "ancora", "spesso", "forse", "anche", "subito"}}
 
 
 def _english_order(code, gloss, order, words, parts):
@@ -990,6 +997,7 @@ def _english_order(code, gloss, order, words, parts):
         return order                    # two verbs in the chunk (انداخت و گفت: threw and said): as they stand
     head = 0
     while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
+                                parts[rest[head]].casefold() in BEFORE_VERB.get(gloss, ()) or
                                 _is_subject(words[rest[head]])):
         head += 1
     if head >= len(rest):
@@ -1121,7 +1129,7 @@ def _is_subject(w):
     import glossphrase
     if w.get("marker") in ("I", "you", "he/she", "we", "they", "he", "she"):
         return True
-    return w["evidence"]["chose"] == "name" or (w.get("deprel") or "").startswith("nsubj")
+    return w["evidence"]["chose"] == "name" or bool(w.get("named")) or (w.get("deprel") or "").startswith("nsubj")
 
 
 def _ordered(mine, words, groups):
@@ -1148,6 +1156,154 @@ def _ordered(mine, words, groups):
             for q in quals:
                 words[q]["of"] = True
             words[head]["ezafe_of"] = True
+    return order
+
+
+POSSESSIVE_KEYS = ("my", "your", "his", "our", "your-pl", "their")
+POSSESSIVE_FORM = {"en": {"I": "my", "me": "my", "you": "your", "he/she": "his/her", "we": "our", "they": "their"}}
+PARTICLES = {"en": {"out", "up", "down", "away", "off", "back", "of", "to", "from", "with", "for", "at", "by"}}
+PREPOSITIONS = {"en": {"on", "onto", "in", "into", "over", "under", "behind", "before", "after", "near", "beside",
+                       "inside", "above", "below", "between", "among", "across", "around", "against", "through"}}
+OBJECT_FORM = {"en": {"I": "me", "he/she": "him/her", "he": "him", "she": "her", "we": "us", "they": "them"}}
+REFLEXIVE = {"en": {"my": "myself", "your": "yourself", "his": "himself/herself", "our": "ourselves",
+                    "your-pl": "yourselves", "their": "themselves"}}
+REFLEXIVE_LEMMA = {"fa": {"خود", "خویش", "خویشتن"}}
+GENITIVE_FIRST = {"tr"}          # yalağın taşı, dere kenarı: the owner first, the owned with its own -(s)I
+DETERMINERS = {"en": {"a", "an", "the", "this", "that", "these", "those", "all", "every", "each", "some", "any", "no",
+                      "one", "two", "three", "my", "your", "his", "her", "its", "our", "their", "his/her", "of",
+                      "other", "another", "same", "that same", "such", "which", "what", "whose", "many", "few"}}
+
+
+def _core_with_the(gloss, w, drop=()):
+    """Word w as _phrase says it, `drop` endings left out, with "the" before its own word (after the endings said
+    before it: to the stone) -- English only; else as said."""
+    w2 = dict(w, endings=[e for e in w["endings"] if e.get("key") not in drop], of=False)
+    said = _phrase(gloss, w2)
+    if gloss != "en":
+        return said
+    core = _phrase(gloss, dict(w2, endings=[e for e in w2["endings"] if e.get("key") not in PREFIX_KEYS]))
+    if not core or not said.endswith(core):
+        return said
+    pre = said[:-len(core)].split()
+    if any(x.casefold() in DETERMINERS["en"] for x in pre) or core.split()[0].casefold() in DETERMINERS["en"]:
+        return said
+    return " ".join(pre + ["the", core])
+
+
+def _poss_word(w):
+    for e in w["endings"]:
+        if e.get("key") in POSSESSIVE_KEYS and e.get("name"):
+            return e["key"], e["name"].split(",")[0].strip()
+    return None, ""
+
+
+def _learner_rules(code, gloss, order, words, said):
+    """What composes the phrase in the learner's order, beyond each word's own form -> the order (said changed in
+    place): a name's "of" in an ezafe (the table of Slytherin); "the" on the head an "of" follows; a possessive
+    compound in the order English says it (yalağın taşına: to the stone of the trough); a pronoun after a
+    preposition or marked as the object in its object form (between me, for them); خودم as myself; one possessive
+    over a coordination (خاله و شوهرخاله‌ش: his aunt and …); and a word nothing reads (no meaning, no name) left out
+    -- marked `unread`, which makes the chunk weak -- never printed in its letters as if it were English."""
+    bc = languages.get_or_default(code).code.split(".")[0]
+    L = languages.get_or_default(code)
+    order = list(order)
+
+    def text(i):
+        return " ".join(words[i]["unit"].get("words") or ()) or words[i]["lemma"]
+
+    def name_like(w):
+        if w["evidence"]["chose"] == "name" or w["unit"]["kind"] == "name" or w.get("named"):
+            return True
+        t = " ".join(w["unit"].get("words") or ())
+        return bool(t) and t[:1].isupper() and t[:1] != t[:1].lower()      # a script with capitals: Kuşpalazı
+    for i in order:                     # a word nothing reads
+        w = words[i]
+        if not w["equivalent"] and w["unit"]["kind"] != "grammar" and w.get("marker") is None and \
+                w.get("absorbed") is None and not name_like(w) and said.get(i):
+            said[i] = ""
+            w["unread"] = True
+    for i in order:                     # a name in an ezafe: "of" as a word with a meaning has it
+        w = words[i]
+        if w.get("of") and said.get(i) and not w["equivalent"] and w["unit"]["kind"] != "grammar" and \
+                gloss in ("en", "it") and not said[i].startswith(("of ", "di ")):
+            said[i] = ("of " if gloss == "en" else "di ") + re.sub(r"['’]s$", "", said[i])
+    seq = [i for i in order if said.get(i)]
+    for n, i in enumerate(seq[1:], 1):  # a pronoun in an ezafe is the head's possessive: چاشت مرا, my lunch
+        h, w = words[seq[n - 1]], words[i]
+        bare = re.sub(r"^(of|di) ", "", said[i])
+        if h.get("ezafe_of") and w.get("of") and bare in POSSESSIVE_FORM.get(gloss, {}) and \
+                (w["upos"] == "PRON" or w["unit"]["kind"] == "grammar" or not w["equivalent"]) and \
+                not _poss_word(h)[0]:
+            said[seq[n - 1]] = POSSESSIVE_FORM[gloss][bare] + " " + said[seq[n - 1]]
+            said[i] = ""
+            h["ezafe_of"] = False
+    if gloss == "en":                   # the head an "of" follows: the table of Slytherin
+        for n, i in enumerate(order):
+            w = words[i]
+            if w.get("ezafe_of") and w["equivalent"] and not _poss_word(w)[0] and \
+                    "indefinite" not in [e.get("key") for e in w["endings"]] and not _verbish(w):
+                prev = [k for k in order[:n] if said.get(k)]
+                if prev and said[prev[-1]].split()[-1].casefold() in DETERMINERS["en"]:
+                    continue
+                said[i] = _core_with_the(gloss, w)
+                w["shaped"] = True
+    if bc in GENITIVE_FIRST and gloss in ("en", "it"):
+        n = 0
+        while n + 1 < len(order):
+            a, b = order[n], order[n + 1]
+            wa, wb = words[a], words[b]
+            ka = [e.get("key") for e in wa["endings"]]
+            kb = [e.get("key") for e in wb["endings"]]
+            # the owned word carries its own -(s)I (taşı-na, kenar-ı-na): without it there is no compound
+            owner = ("of" in ka or wa["upos"] in ("NOUN", "PROPN") and wa["equivalent"] and
+                     not set(ka) & set(PREFIX_KEYS)) and ("its" in kb or "compound" in kb)
+            if owner and said.get(a) and said.get(b) and wb["equivalent"] and not _verbish(wb) and \
+                    wb["unit"]["kind"] != "grammar" and not _verbish(wa):
+                own = re.sub(r"['’]s$", "", re.sub(r"^(of|di) ", "", said[a]))
+                if gloss == "en" and not _poss_word(wa)[0] and not name_like(wa) and \
+                        own.split()[0].casefold() not in DETERMINERS["en"]:
+                    own = "the " + own
+                core = clean(wb["equivalent"])
+                if core.casefold() in PREPOSITIONS.get(gloss, ()):
+                    said[b] = core + " " + own              # üstüne: onto the animal
+                else:
+                    said[b] = _core_with_the(gloss, wb, drop=("its", "compound")) + (
+                        " of " if gloss == "en" else " di ") + own
+                said[a] = ""                # said inside its owned word, so no borrowing takes it apart
+                wb["shaped"] = True
+                n += 2
+                continue
+            n += 1
+    seq = [i for i in order if said.get(i) or words[i].get("unread")]   # a dropped word still stands between
+    for n, i in enumerate(seq):
+        w = words[i]
+        if not said.get(i):
+            continue
+        if gloss in REFLEXIVE and w["lemma"] in REFLEXIVE_LEMMA.get(bc, ()):
+            key, _ = _poss_word(w)
+            if key:
+                said[i] = REFLEXIVE[gloss][key]
+                continue
+        obj = OBJECT_FORM.get(gloss, {})
+        if said[i] in obj and (w["upos"] in ("PRON", "") or w["unit"]["kind"] == "grammar"):
+            prev = words[seq[n - 1]] if n else None
+            nxt = words[seq[n + 1]] if n + 1 < len(seq) else None
+            if (prev is not None and (prev["upos"] == "ADP" or (prev.get("deprel") or "") == "case") and
+                    not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)"):
+                said[i] = obj[said[i]]
+    for n in range(len(seq) - 2):       # one possessive over a coordination: his aunt and uncle
+        a, c, b = seq[n], seq[n + 1], seq[n + 2]
+        if not (said.get(a) and said.get(b) and said.get(c)):
+            continue
+        if words[c]["upos"] != "CCONJ" or words[a]["upos"] not in ("NOUN", "PROPN") or _poss_word(words[a])[0]:
+            continue
+        key, poss = _poss_word(words[b])
+        if not key or (words[b].get("deprel") or "") != "conj" or not words[a]["equivalent"]:
+            continue
+        if said[b].startswith(poss + " "):
+            said[b] = said[b][len(poss) + 1:]
+            if not said[a].split()[0] == poss:
+                said[a] = poss + " " + said[a]
     return order
 
 
@@ -1314,11 +1470,14 @@ JOIN_PARTS = True       # (a) neighbouring borrowed words joined into one part o
 def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all):
     """The chunk's phrase in parts: each word as said, a word the translation says in the translation's words (b),
     neighbouring ones joined (a), nothing said twice -> (parts, changed): changed, a borrowed part changed words."""
-    parts = []
+    parts, lent = [], []
     borrowed = {}
     said_before = dict(said)
     if translation and BORROW:      # a word the translation says takes the translation's own words for it
         for i in order:
+            if not said.get(i) or words[i].get("shaped"):
+                continue                # said by the learner's rules (the table of Slytherin; the stone of the
+                                        # trough, its owner inside it): never taken apart by a borrowing
             got_b = _borrow(gloss, words, i, translation, tspans, tw, claimed_all, said.get(i) or "")
             if got_b:
                 said[i], borrowed[i] = got_b[0], got_b[1]
@@ -1338,16 +1497,18 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
                 _joinable(gloss, borrowed[prev], borrowed[i], translation, tspans, tw, claimed_all, set(mine)):
             parts[-1] = translation[tspans[borrowed[prev][0]][0]:tspans[borrowed[i][1]][1]]
             borrowed[i] = (borrowed[prev][0], borrowed[i][1])
+            lent[-1] = True
             continue
         parts.append(said[i])
+        lent.append(i in borrowed)
     if borrowed:                    # a word a borrowed part already says is not said again beside it
         words_of = [re.findall(r"\w+", x.casefold()) for x in parts]
         keep = []
         for n, x in enumerate(parts):
             mine_w = words_of[n]
-            if mine_w and any(m != n and len(words_of[m]) > len(mine_w) and all(t in words_of[m] for t in mine_w)
-                              for m in range(len(parts))):
-                continue
+            if mine_w and any(m != n and lent[m] and len(words_of[m]) > len(mine_w) and
+                              all(t in words_of[m] for t in mine_w) for m in range(len(parts))):
+                continue                # (never a borrowed "his aunt" beside a composed "his husband of … aunt")
             keep.append(x)
         parts = keep
     changed = any(said_before.get(i, "").casefold() != said.get(i, "").casefold() for i in borrowed)
@@ -1393,6 +1554,8 @@ def _borrow(gloss, words, i, translation, tspans, tw, claimed, said):
             (tw[lo - 1] not in pron or says_subject):
         lo -= 1
     text = translation[tspans[lo][0]:tspans[hi][1]]
+    if all(t.casefold() in pron or t.casefold() in leads for t in re.findall(r"\w+", text)):
+        return None                     # "they" for خارج شدند: the verb would be lost, only its person said
     if not _keeps_said(said, text):
         return None                     # the translation's words drop what the endings said (his, was, not)
     if re.search(r"['’]s$", text) and not re.search(r"['’]s\b|\bof\b", said or ""):
@@ -1564,6 +1727,9 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
     first = composed.split()[0] if composed else ""
     if verbs and first in ("I", "you", "he/she", "we", "they") and tw[lo] not in VERB_LEADS.get(gloss, ()) and \
             any(lo in claimed and v in claimed[lo] for v in verbs):
+        if tw[lo] in PREPOSITIONS.get(gloss, ()) or tw[lo] in PARTICLES.get(gloss, ()):
+            WHY_NO_SPAN["the verb not in the span"] += 1
+            return None                 # خارج شدند: "they out of the school", the verb's own word left behind
         text = first + " " + text
     if j > 0 and text[:1].isupper() and text.split()[0].casefold() in stop and text.split()[0] != "I":
         text = text[:1].lower() + text[1:]
@@ -1736,6 +1902,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     ks = sorted(_claims(gloss, w, tw, tcase))
                     if ks and len(ks) <= 3:
                         said[i] = " ".join(tcase[k] for k in ks)
+                        w["named"] = True
+        order = _learner_rules(code, gloss, order, words, said)
         parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                         claimed_all)
         for i in mine:
@@ -1770,6 +1938,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if tail and en:
             en += tail.group(0).replace("،", ",").replace("؟", "?").replace("؛", ";").replace("»", "”")
         weak = all(words[i]["evidence"]["weak"] for i in mine) if mine else True
+        if any(words[i].get("unread") for i in mine):
+            weak = True                 # a word nothing reads is left out: the phrase is not the whole chunk
         if en_from == "composed" and any(g.get("kind") == "ezafe" and g.get("sure") is False and
                                          any(i in mine for i in g.get("units") or ()) for g in groups):
             weak = True                 # an ezafe group the parse alone gives: never written as sure
@@ -1786,6 +1956,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
+        for k in ("shaped", "named", "unread"):     # the learner's rules' own marks: not the seam's
+            w.pop(k, None)
     return {"words": words, "chunks": out, "level": level, "translation": translation}
 
 

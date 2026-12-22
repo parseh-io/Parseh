@@ -405,6 +405,45 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn(at("او آن را کرد.", "کرد")["equivalent"], ("to do", "to make"))
         self.assertIn(at("او رفت.", "رفت")["equivalent"], ("to go", "to leave"))
 
+    def en(self, code, s, translation=None, levels=("dictionary", "analyzer")):
+        r = G.read_sentence(code, "en", s, context={"translation": translation} if translation else None,
+                            levels=None if translation else list(levels))
+        return r["chunks"][0]
+
+    def test_a_possessive_compound_in_the_learners_order(self):
+        # the ezafe's name keeps its "of" and its head "the" (the book of Parviz, never "book Parviz"); a pronoun in
+        # an ezafe is the head's possessive (my house); Turkish's owner said after what it owns, the case first
+        self.assertEqual(self.en("fa", "کتابِ پرویز")["en"], "the book of Parviz")
+        self.assertEqual(self.en("fa", "خانه‌ی من")["en"], "my house")
+        self.assertEqual(self.en("tr", "evin kapısına")["en"], "to the door of the house")
+        self.assertEqual(self.en("tr", "okul bahçesinde")["en"], "in the garden of the school")
+
+    def test_a_pronoun_in_its_object_form_and_the_reflexive(self):
+        # after a preposition, or marked as the object: with us, from them; خودت yourself, never "self"
+        self.assertIn("with us", self.en("fa", "او با ما آمد.")["en"])
+        self.assertEqual(self.en("fa", "برای شما و از آنها")["en"], "for you and from them")
+        self.assertEqual(self.en("fa", "به خودت")["en"], "to yourself")
+        self.assertTrue(self.en("fa", "او گلبپخ را دید.")["en"].startswith("he/she "))   # a dropped word between
+
+    def test_one_possessive_over_a_coordination(self):
+        # پدر و مادرش: his father and mother, composed or with the translation's words (the borrowed "his
+        # father" is never dropped beside the composed "his mother")
+        self.assertEqual(self.en("fa", "پدر و مادرش")["en"], "his father and mother")
+        self.assertIn("father", self.en("fa", "به پدر و مادرش", "He wrote a letter to his father and mother.")["en"])
+
+    def test_a_word_nothing_reads_is_left_out_and_the_chunk_weak(self):
+        c = self.en("fa", "او گلبپخ را دید.")
+        self.assertEqual(re.findall(r"\b[A-Z]\w+", c["en"]), [])     # never its letters ("Gelbepx") as English
+        self.assertTrue(c["evidence"]["weak"])
+        self.assertIn("Parviz", self.en("fa", "کتابِ پرویز")["en"])     # a name is said
+
+    def test_the_verb_never_lost_and_an_adverb_before_it(self):
+        # a verb whose borrowed words would be only its person (they) keeps its own meaning
+        c = self.en("fa", "از مدرسه خارج شدند.", "Then they came out of the school.")
+        self.assertRegex(c["en"], r"\b(came|exit|exited|left|went)\b")
+        self.assertEqual(self.en("fa", "حالا باید")["en"], "now must")
+        self.assertEqual(self.en("fa", "چرا باید")["en"], "why must")
+
 
     def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
         # گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the
