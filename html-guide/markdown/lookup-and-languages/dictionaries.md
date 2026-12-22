@@ -45,7 +45,8 @@ in the language itself, by the Wiktionary written in it — the Persian
 Wiktionary for Persian, the Turkish one for Turkish, and so for Arabic,
 Italian, Japanese, French, German, Hindi, Spanish, Chinese and Catalan.
 Turkish has a second, **KeNet**, the Turkish WordNet, and Arabic a second,
-**Wikidata's Arabic lexemes**. Each is a row of its own in the language's
+**Wikidata's Arabic lexemes**. English needs nothing more: its dictionary
+is already written in English. Each is a row of its own in the language's
 card on [Reading help](reading-help.md), after the dictionary.
 
 - **What it holds.** Each sense's definition with its labels and examples;
