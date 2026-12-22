@@ -177,7 +177,8 @@ STOP = {"en": set("""a an the of to in on at by for from with without into onto 
 
 # The words that lead a verb: taken into the span of a chunk with a verb, from just before it.
 VERB_LEADS = {"en": set("""i you he she it we they was were is am are had has have will would could can did do does
-    not to been being""".split()), "it": set("io tu lui lei noi voi loro non ha ho hanno è sono era".split())}
+    not to been being don't doesn't didn't can't cannot won't isn't wasn't aren't weren't couldn't wouldn't hasn't
+    haven't hadn't never""".split()), "it": set("io tu lui lei noi voi loro non ha ho hanno è sono era".split())}
 # The words that lead a noun phrase: taken into a chunk's span from just before it.
 LEADS = {"en": set("a an the my your his her its our their this that these those some".split()),
          "it": set("il lo la i gli le un uno una mio mia suo sua questo questa quel quella".split())}
@@ -1119,6 +1120,9 @@ def _second_agrees(gloss, second, text, covered, content_units):
 WHY_NO_SPAN = collections.Counter()     # why a span was refused, by reason: read by the drives, never by a page
 
 
+NEGATION = re.compile(r"(?i)\b(not|no|never|cannot|non|mai|nessun[oa]?)\b|n't\b")
+
+
 def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
     lexicon holds for the chunk's units -> the text, or None (`composed` stands)."""
@@ -1178,6 +1182,9 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
         WHY_NO_SPAN["a unit not in the span"] += 1
         return None                     # a word of the chunk the span does not say
     text = translation[tspans[lo][0]:tspans[hi][1]]
+    if composed and NEGATION.search(composed) and not NEGATION.search(text):
+        WHY_NO_SPAN["a negation not in the span"] += 1
+        return None                     # Non penso: never "think"
     if composed and len(text.split()) * 2 < len(composed.split()):
         WHY_NO_SPAN["much shorter"] += 1
         return None                     # the span says much less than the chunk's words

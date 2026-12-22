@@ -430,6 +430,12 @@ class Phrase(unittest.TestCase):
         self.assertEqual(G._unaccent("dìssi"), "dissi")
         self.assertEqual(G._unaccent("andò"), "andò")
 
+    def test_a_negative_chunk_keeps_its_negation(self):
+        # Non penso, "I don't think": the span is never "think"; "don't" leads a verb's span as "do" does
+        self.assertTrue(G.NEGATION.search("I do not think") and G.NEGATION.search("I don't think"))
+        self.assertFalse(G.NEGATION.search("think"))
+        self.assertIn("don't", G.VERB_LEADS["en"])
+
     def test_the_verb_by_its_feature_bundle(self):
         with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": {
                 ("go", frozenset({"past", "participle"})): "gone", ("sleep", frozenset({"past"})): "slept",
