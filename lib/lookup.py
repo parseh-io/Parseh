@@ -1544,12 +1544,24 @@ def _cutter_words(text, L):
                 if R.get("analyzer") == "sudachipy":
                     jw = words._japanese_words(text, R)
                     raw = [(w[0], all(tuple(m[1][:2]) == ("名詞", "固有名詞") for m in w[3])) for w in jw]
+                    tok, mode = None, None
                     for w in jw:
                         # the word's lemma, by the cutter: its first morpheme's dictionary form where that morpheme
-                        # inflects (言った: 言う; している: する; いた: いる)
+                        # inflects (言った: 言う; している: する; いた: いる), never a one-kana auxiliary's (な: no だ)
                         m = w[3][0] if w[3] else None
-                        if m and m[1][0] in ("動詞", "形容詞", "助動詞") and m[2] and m[2] != w[0]:
+                        if m and m[1][0] in ("動詞", "形容詞", "助動詞") and m[2] and m[2] != w[0] and \
+                                not (m[1][0] == "助動詞" and len(w[0]) == 1):
                             _CUT_LEMMA[w[0]] = m[2]
+                        if m and all("\u3040" <= ch <= "\u309f" for ch in w[0]) and m[1][0] in (
+                                "名詞", "形容詞", "動詞", "助動詞", "副詞"):
+                            # A WORD WRITTEN IN KANA: the cutter's normal spelling of it (ひげ: 髭, よい: 良い, べき:
+                            # べし), so the look-up's kanji homograph read the same (卑下, 宵, 冪) is not taken
+                            if tok is None:
+                                tok, split = words._sudachi()
+                                mode = getattr(split, R.get("split_mode") or "C")
+                            ms = list(tok.tokenize(w[0], mode))
+                            if ms:
+                                _CUT_KANA[w[0]] = ms[0].normalized_form() or ""
                 else:
                     tagged = words.tagger_available(L.code)
                     raw = [(w, tag in ("nr", "ns", "nt", "nz")) for w, tag in words._chinese_words(text, R, tagged)]
@@ -1569,6 +1581,12 @@ _CUTTING = threading.local()
 # the words the cutter tagged as names (ブルック 固有名詞, 海吉拉 nr): read by cut_name()
 _CUT_NAMES = set()
 _CUT_LEMMA = {}       # a word the cutter cut -> its lemma by the cutter (Japanese): read by cut_lemma()
+_CUT_KANA = {}        # a word in kana -> the cutter's normal spelling of it (ひげ: 髭): read by cut_kana()
+
+
+def cut_kana(word):
+    """The cutter's normal spelling of a word written in kana (ひげ: 髭, よい: 良い), or ""."""
+    return _CUT_KANA.get(word, "")
 
 
 def cut_lemma(word):

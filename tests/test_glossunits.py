@@ -1337,6 +1337,14 @@ class Japanese(Base):
         got = glossunits.units("ja", "彼が言った")
         self.assertEqual([u["lemma"] for u in got], ["彼", "が", "言う"])
 
+    @unittest.skipUnless(__import__("segmenter").available("ja"), "SudachiPy is not installed here")
+    def test_a_word_in_kana_is_no_kanji_homograph(self):
+        make_dict(lookup.path_for("ja"), [(1, "宵", "noun", "evening", ["よい"]), (2, "良い", "adj", "good", ["よい"]),
+                                          (3, "天気", "noun", "weather", [])])
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        self.assertEqual([u["lemma"] for u in glossunits.units("ja", "よい天気")], ["良い", "天気"])
+
     def test_longest_match_without_the_cutter(self):
         old = lookup._cutter_words
         lookup._cutter_words = lambda text, L: []

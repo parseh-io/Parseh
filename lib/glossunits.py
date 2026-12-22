@@ -1429,6 +1429,17 @@ def _choose_lemma(code, w, words, R, L, gram, register):
       - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
     hits = w.get("_hits") or []
     low = w["word"].lower()
+    kana = lookup.cut_kana(w["word"]) if not L.spaced else ""
+    if kana and hits:
+        # a word written in kana: the page of the cutter's spelling of it, else the kana page itself, never a kanji
+        # homograph read the same (ひげ: 髭 or ひげ, no 卑下; よい: 良い, no 宵)
+        cut = lookup.cut_lemma(w["word"]) or kana
+        own = next((h for h in hits if (h.get("headword") or "") in (cut, kana)), None) or \
+            next((h for h in hits if (h.get("headword") or "") == w["word"]), None)
+        if own is not None:
+            if own is not hits[0]:
+                _front(w, own, L)
+            return
     cut = lookup.cut_lemma(w["word"]) if not L.spaced else ""
     if cut and cut != w["word"]:
         # THE CUTTER'S LEMMA (Japanese: SudachiPy's dictionary form): a page that is only this form's own (言った
