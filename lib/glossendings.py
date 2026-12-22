@@ -74,8 +74,12 @@ def names(gloss):
     return (NAMES[G.code], G.code) if G.code in NAMES else (NAMES["en"], "en")
 
 
-def _piece(text, key, table):
-    return {"text": text, "key": key, "name": table.get(key, key)}
+def _piece(text, key, table, written=None):
+    """`text` as a gloss writes it (-hā, ler); `written` as the word spells it where that differs (ها)."""
+    out = {"text": text, "key": key, "name": table.get(key, key)}
+    if written is not None:
+        out["written"] = written
+    return out
 
 
 def of_word(code, w, gloss="en", register=None):
@@ -152,7 +156,9 @@ def _persian(L, w, table):
     out = {"pieces": [], "source": ""}
     # the ezafe the group put on this word (glossunits: written, or the parse's)
     if w.get("_ezafe"):
-        out["pieces"].append(_piece("-e", "ezafe", table))
+        raw = w["word"]
+        sign = next((x for x in ("\u200cی", "\u200cي", "\u0650", "\u0654") if raw.endswith(x)), "")
+        out["pieces"].append(_piece("-e", "ezafe", table, written=sign.lstrip("\u200c")))
         out["source"] = "rule"
     if not hits:
         return out if out["pieces"] else {}
@@ -168,7 +174,8 @@ def _persian(L, w, table):
             out["form"] = form
             out["source"] = "dictionary"
         if word.startswith("نمی") or (word.startswith("ن") and not head.startswith("ن")):
-            out["pieces"].append(_piece("ne-" if word.startswith("نمی") else "na-", "negative", table))
+            out["pieces"].append(_piece("ne-" if word.startswith("نمی") else "na-", "negative", table,
+                                         written="نمی" if word.startswith("نمی") else "ن"))
         return out if (out.get("form") or out["pieces"]) else {}
     formal = lookup._fold(spoken.get("as") or w["word"], L)
     if spoken.get("parts") and len(spoken["parts"]) > 1:
@@ -177,7 +184,7 @@ def _persian(L, w, table):
             got = _fa_peel(lookup._fold(part, L))
             for text, keys in got or [(part, ("colloquial",))]:
                 for k in keys:
-                    out["pieces"].append(_piece("-" + text, k, table))
+                    out["pieces"].append(_piece("-" + text, k, table, written=text))
         out["pieces"].append(_piece("", "colloquial", table)) if spoken.get("kind") else None
         out["source"] = "dictionary"
         return out
@@ -188,7 +195,7 @@ def _persian(L, w, table):
         if got:
             for text, keys in got:
                 for k in keys:
-                    out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table))
+                    out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table, written=text))
             out["source"] = "dictionary"
     return out if out["pieces"] else {}
 
@@ -553,3 +560,90 @@ def _italian(L, w, table):
             out["parts"] = [out["base"]] + [p.strip() for p in re.findall(r"-(\w+)", w["_via"])]
             out["source"] = out["source"] or "dictionary"
     return out if (out.get("form") or out["pieces"] or out.get("parts")) else {}
+
+
+# ------------------------------------------------------------------------------------------ the contract
+# docs/glossing.md "What units gives (D)": endings(code, gloss, unit) -> [Ending], each with its span in the
+# sentence's characters.  `feature` is the Universal Dependencies feature the piece stands for, where there is one.
+FEATURE = {"plural": "Number=Plur", "indefinite": "Definite=Ind", "comparative": "Degree=Cmp",
+           "superlative": "Degree=Sup", "object": "Case=Acc", "to": "Case=Dat", "in": "Case=Loc", "from": "Case=Abl",
+           "of": "Case=Gen", "with": "Case=Ins", "without": "Case=Abe", "like": "Case=Equ",
+           "my": "Number[psor]=Sing|Person[psor]=1", "your": "Number[psor]=Sing|Person[psor]=2",
+           "his": "Number[psor]=Sing|Person[psor]=3", "our": "Number[psor]=Plur|Person[psor]=1",
+           "your-pl": "Number[psor]=Plur|Person[psor]=2", "their": "Number[psor]=Plur|Person[psor]=3",
+           "I": "Number=Sing|Person=1", "you": "Number=Sing|Person=2", "he": "Number=Sing|Person=3",
+           "we": "Number=Plur|Person=1", "you-pl": "Number=Plur|Person=2", "they": "Number=Plur|Person=3",
+           "past": "Tense=Past", "reported": "Evident=Nfh", "will": "Tense=Fut", "future": "Tense=Fut",
+           "aorist": "Aspect=Hab", "progressive": "Aspect=Prog", "perfect": "Aspect=Perf", "habitual": "Aspect=Hab",
+           "imperfect": "Tense=Imp", "present": "Tense=Pres", "not": "Polarity=Neg", "negative": "Polarity=Neg",
+           "can": "Mood=Pot", "cannot": "Mood=Pot|Polarity=Neg", "must": "Mood=Nec", "if": "Mood=Cnd",
+           "conditional": "Mood=Cnd", "subjunctive": "Mood=Sub", "imperative": "Mood=Imp", "let": "Mood=Opt",
+           "passive": "Voice=Pass", "causative": "Voice=Cau", "reflexive": "Voice=Rfl", "reciprocal": "Voice=Rcp",
+           "infinitive": "VerbForm=Inf", "participle": "VerbForm=Part", "gerund": "VerbForm=Ger",
+           "verbal noun": "VerbForm=Vnoun", "to-inf": "VerbForm=Inf", "copula": "VerbForm=Fin"}
+_JOINERS = "\u200c\u200d\u0640-'’"
+
+
+def _place(word, pieces, prefixes):
+    """Where each piece stands in the word: [(start, end) | None], prefixes from the front, the rest anchored
+    right to left from the end (an ending is at the end, in the order it is written)."""
+    where = [None] * len(pieces)
+    front = 0
+    for n, p in enumerate(pieces):
+        if p["key"] in prefixes:
+            w = p.get("written", p["text"]).strip("-")
+            if w and word.startswith(w, front):
+                where[n] = (front, front + len(w))
+                front += len(w)
+    end = len(word)
+    for n in range(len(pieces) - 1, -1, -1):
+        p = pieces[n]
+        if p["key"] in prefixes:
+            continue
+        w = p.get("written", p["text"]).strip("-")
+        if not w:
+            continue
+        while end > front and word[end - 1] in _JOINERS:
+            end -= 1
+        if word.endswith(w, front, end) and end - len(w) >= front:
+            where[n] = (end - len(w), end)
+            end -= len(w)
+        else:
+            break               # a piece not found as written: the ones before it are not placed either
+    return where
+
+
+def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
+    """THE ENDINGS OF A UNIT, named in the learner's language (docs/glossing.md).  `unit` is one of
+    glossunits.units(); its sentence is found among the last ones read, or given (`sentence`, or the analysis's
+    text).  -> [Ending], in the order the words stand:
+
+    Ending = {"span", "piece", "name", "feature"} as the contract fixes them, and beside them: "key" (a stable name
+    whatever the learner's language: plural, my, from, past, form, parts ...) and "label" (as a gloss writes it:
+    -hā, ler, where it differs from the piece as spelled).  A piece the word does not spell (a verb's person and
+    tense, the ezafe a reading edition does not write) spans the whole word, with "piece" "".  [] for a grammar
+    word or a word as the dictionary has it."""
+    import glossunits
+    if unit.get("kind") == "grammar":
+        return []
+    out = []
+    for w, at in glossunits._words_at(code, unit, analysis, sentence, variety):
+        got = of_word(glossunits._key_of(code, variety), w, gloss=gloss)
+        if not got:
+            continue
+        word = w["word"]
+        whole = [at, at + len(word)]
+        pieces = got.get("pieces") or []
+        where = _place(word, pieces, ("negative",) if languages.get_or_default(code).code == "fa" else ())
+        for p, loc in zip(pieces, where):
+            e = {"span": [at + loc[0], at + loc[1]] if loc else whole, "piece": word[loc[0]:loc[1]] if loc else "",
+                 "name": p["name"], "feature": FEATURE.get(p["key"], ""), "key": p["key"]}
+            if p["text"] and p["text"].strip("-") != e["piece"]:
+                e["label"] = p["text"]
+            out.append(e)
+        if got.get("form"):
+            out.append({"span": whole, "piece": "", "name": got["form"], "feature": "", "key": "form"})
+        if got.get("parts"):
+            out.append({"span": whole, "piece": word, "name": " + ".join(x for x in got["parts"] if x),
+                        "feature": "", "key": "parts"})
+    return out

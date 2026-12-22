@@ -52,7 +52,7 @@ class Base(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         for cache in (glossunits._ENTRIES, glossunits._LOOKED, glossunits._STRESSED, glossunits._LEMMA_INDEX,
-                      glossunits._PACKS):
+                      glossunits._PACKS, getattr(glossunits, "_READS", {})):
             cache.clear()
         lookup._CONNS.__dict__.clear()
         make_dict(lookup.path_for("fa"), FA)
@@ -146,6 +146,67 @@ class Endings(Base):
         glossunits._LOOKED.clear()
         got = self.read("fa", "می‌کنم")
         self.assertEqual(got["words"][0]["endings"]["form"], "I, present")
+
+
+class Contract(Base):
+    """docs/glossing.md "What units gives (D)": units() covers every word once, in characters; endings() by span."""
+
+    def test_every_word_in_exactly_one_unit_with_spans_in_characters(self):
+        s = "من فکر نمی‌کنم که کتاب ها را"
+        us = glossunits.units("fa", s)
+        pieces = [tuple(p) for u in us for p in u["pieces"]]
+        self.assertEqual(len(pieces), len(set(pieces)))
+        self.assertEqual([s[a:b] for a, b in sorted(pieces)], s.split(" "))
+        by = {tuple(s[a:b] for a, b in u["pieces"]): u for u in us}
+        verb = by[("فکر", "نمی‌کنم")]
+        self.assertEqual((verb["kind"], verb["lemma"], verb["checked"], verb["sure"]),
+                         ("compound-verb", "فکر کردن", "dictionary", False))
+        self.assertEqual(verb["entry"], {"dict": "bilingual", "id": 3, "headword": "فکر کردن"})
+        self.assertEqual(verb["span"], [verb["pieces"][0][0], verb["pieces"][-1][1]])
+        self.assertEqual(by[("کتاب", "ها")]["kind"], "clitic")
+        self.assertEqual(by[("من",)]["kind"], "grammar")
+
+    def test_a_split_verb_and_a_turkish_suffix_chain(self):
+        it = glossunits.units("it", "ho molto bisogno")
+        self.assertEqual([(u["kind"], u["lemma"]) for u in it], [("split-verb", "avere bisogno"), ("word", "molto")])
+        tr = glossunits.units("tr", "evlerimizden çıktık")
+        self.assertEqual(tr[0]["kind"], "suffix-chain")
+
+    def test_the_endings_of_a_unit_stand_at_their_place_in_the_sentence(self):
+        s = "ve evlerimizden çıktık"
+        us = glossunits.units("tr", s)
+        got = glossendings.endings("tr", "en", us[1])
+        self.assertEqual([(s[a:b], e["piece"], e["name"], e["feature"]) for e, (a, b)
+                          in ((e, e["span"]) for e in got)],
+                         [("ler", "ler", "plural", "Number=Plur"),
+                          ("imiz", "imiz", "our", "Number[psor]=Plur|Person[psor]=1"),
+                          ("den", "den", "from", "Case=Abl")])
+        self.assertEqual(glossendings.endings("tr", "en", us[0]), [])          # ve: a grammar word
+        # the same unit with its sentence forgotten: read again from the sentence given
+        glossunits._READS.clear()
+        self.assertEqual(glossendings.endings("tr", "en", us[1], sentence=s), got)
+
+    def test_a_persian_ending_spelled_and_named(self):
+        s = "کتابهایم"
+        got = glossendings.endings("fa", "it", glossunits.units("fa", s)[0])
+        self.assertEqual([(e["piece"], e["name"], e["label"]) for e in got],
+                         [("های", "plurale", "-hā"), ("م", "mio", "-am")])
+        self.assertEqual((got[0]["span"], got[1]["span"]), ([4, 7], [7, 8]))
+
+    def test_the_own_dictionary_adds_its_multiword_entries(self):
+        own = mock.MagicMock()
+        own.available.return_value = True
+        own.multiword.return_value = iter([("o7", "کتاب خواندن", "compound-verb")])
+        with mock.patch.dict(sys.modules, {"owndict": own}):
+            glossunits._ENTRIES.clear()
+            us = glossunits.units("fa", "کتاب خواندن")
+        self.assertEqual([(u["kind"], u["entry"]) for u in us],
+                         [("compound-verb", {"dict": "own", "id": "o7", "headword": "کتاب خواندن"})])
+
+    def test_no_own_dictionary_module_is_no_fault(self):
+        with mock.patch.dict(sys.modules, {"owndict": None}):          # import owndict -> ImportError
+            glossunits._ENTRIES.clear()
+            self.assertTrue(glossunits.units("fa", "من فکر می‌کنم"))
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

@@ -279,6 +279,80 @@ Each lane documents its inside here, under its heading, once it has merged this 
 
 ### D. Units and endings (`units`)
 
+`lib/glossunits.py`, `lib/glossendings.py`, `tests/test_glossunits.py`. Built for Persian, Turkish and Italian; every
+other language runs the same code with a default recipe (the dictionary's entries of several words, adjacent, and
+the parse) and names no ending yet.
+
+**One path, a recipe per language.** `glossunits.RECIPES` says per language how far apart a verb entry's pieces may
+stand with and without a parse, its placeholders (کسی, qualcuno, birini), its endings and prefixes written apart,
+whether it has the ezafe, verb groups, stressed forms (Italian «vàdo»), inflected pieces (Turkish «aklına gelmek»)
+and whether the parse's `fixed` counts.
+
+**Where a unit comes from.** All candidates are pooled, then the best claim their words: the longest first, then
+the parse's light verb, then a form as written, then pieces the parse links, then the smallest gap. Nothing runs
+across a stop or a comma.
+
+1. A run of words that is a written form of an entry of several words (تماس گرفتم): `checked` dictionary, sure.
+2. An entry's pieces found over the sentence's lemmas (the look-up's headwords and the analyzer's), in order, within
+   the recipe's gap (فکر … نمی‌کنم, «ho molto bisogno»). With no parse it is kept with `sure` false; with one, a
+   gapped match the parse does not link is dropped.
+3. The parse's own `compound:lvc` and `compound:prt` (and `fixed` where the recipe says): only a verb on the
+   language's `light_verbs` list (`lib/lang/<key>.chunk.json`), a NOUN, ADJ or ADV the dictionary has as itself,
+   carrying no case. Its lemma is named as a dictionary would (غلتی زد → غلت زدن), with the entry where there is one.
+4. A word said twice (pırıl pırıl), an ending or a verb prefix written apart (کتاب ها, نمی سوزانند): rules.
+
+The entries of several words are read once per language from the bilingual dictionary and from
+`owndict.multiword(code)` (an own entry the bilingual one already has, by the same pieces, is not added twice; no
+module or no file is no fault). A Words pack's `compound` table marks a unit `attested`; it adds none.
+
+**What `units()` answers beyond the contract**, kept beside its keys: `words` (the pieces as written), `sort`
+(read()'s finer kind: compound noun, name, doubled word, pronominal verb, ending written apart), `sure`, `source`
+(dictionary | parse | parse+dictionary | rule), `relation`, `attested`. The contract's kinds are mapped: a compound
+verb whose pieces stand apart is `split-verb`; a set phrase, a compound noun, a name and a fixed expression are
+`phrase`; a doubled word is `idiom`; an ending or prefix written apart, and an Italian verb with its pronouns written
+as one (cantarla), are `clitic`; a Turkish word with endings is `suffix-chain`; a word of the closed lists or the
+never-gloss list is `grammar`. A Unit's `entry` is `{"dict": "bilingual" | "own", ...}`; "pack" is never given (a
+pack adds no unit). `checked` is `parse` for a single word the analyzer read.
+
+**The ezafe group and the verb group are not Units.** Their words are each a unit (a group may hold one: خانه‌ی
+بزرگ پدرش, or a compound verb inside a verb group), so making them Units would break "every word covered once".
+They come from a second function on the same read:
+
+```python
+glossunits.groups(code, sentence, analysis=None, variety=None)
+# -> [{"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}]
+```
+
+The ezafe places come from `wordezafe.ezafe_ends` over the parse and from what is written (a kasra, ۀ, ه‌ی); a written
+one is `sure`, the parse's alone is not. Guards: never across a grammar word, a verb, a greeting or the indefinite.
+
+**Endings.** `glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=None)`. The unit's
+sentence is found among the last 64 read (so units() then endings() costs one read), or given; failing both, each
+piece is read alone. Each Ending carries, beside the contract's keys, `key` (a stable name whatever the learner's
+language: plural, my, from, past, cannot, ezafe, form, parts ...) and `label` (as a gloss writes it, -hā, where that
+differs from the spelling). Names are by template (`glossendings.NAMES`: English and Italian; another learner's
+language gets English and the word answer says `names_in`).
+
+- Persian: the formal form less the headword, peeled slot by slot (plural, degree, indefinite, possessive,
+  copula), the spoken pass's pieces, the ezafe on the group's words, a verb's person and tense from the
+  dictionary's form note, the negative prefix.
+- Turkish: Starlang's parses, the one agreeing with UDPipe's reading chosen; each tag's written shapes cut the word
+  (ev-ler-imiz-den). The inability is one piece (bin-eme-z-di, "cannot"). With no analyzer, the dictionary's lemma
+  and the shapes alone, only where the shortest cuts agree.
+- Italian: UDPipe's multiword tokens (`parts`: cantare + la), a verb's form when it is none of the citation forms,
+  the plural; with no analyzer, the dictionary's form note.
+
+A piece the word does not spell (a verb's person and tense, an unwritten ezafe) spans the whole word with `piece`
+"". `feature` is the Universal Dependencies feature where one fits, else "".
+
+**What I would change in the contract** (lane `core` decides):
+- `endings()` takes an optional `sentence` (and `variety`): a Unit carries spans, not its sentence's text, and an
+  ending is read in its sentence (the Turkish parse, the Persian ezafe).
+- A Unit's `checked` says only whether the parse agreed; `sure` is needed besides, for a unit the dictionary's pieces
+  give over lemmas with nothing to link them. I added it rather than a third value of `checked`.
+- `ezafe` and `phrase` (in the sense of a verb group) as kinds of Unit: they are `groups()` instead (above).
+
+
 ### E. The chooser (`core`)
 
 ### F. The sound line (`sound`)

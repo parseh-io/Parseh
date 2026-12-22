@@ -177,22 +177,49 @@ class _Entries:
         self.open = set()                       # the entries written with «...» between their pieces (دنبال ... بودن)
         self.by_piece = collections.defaultdict(set)
         self.piece_lemmas = {}                  # a piece written inflected (aklına) -> its own lemmas
-        c = lookup._conn(code)
-        if c is None:
-            return
         place = {lookup._fold(p, L) for p in recipe(code)["placeholders"]}
-        for eid, head, pos in c.execute("SELECT id, headword, pos FROM entry WHERE headword LIKE '% %'"):
-            words = [lookup._bare(w, L) for w in head.split()]
-            pieces = tuple(lookup._fold(w, L) for w in words if w)
-            if len(pieces) < 2 or len(pieces) > MAX_PIECES:
-                continue
-            self.entry[eid] = (head, pos or "", pieces)
-            if "..." in head or "…" in head:
-                self.open.add(eid)
-            for p in pieces:
-                if p not in place:
-                    self.by_piece[p].add(eid)
         self.place = place
+        seen = set()
+        c = lookup._conn(code)
+        rows = c.execute("SELECT id, headword, pos FROM entry WHERE headword LIKE '% %'") if c is not None else ()
+        for eid, head, pos in rows:
+            self._add(eid, head, pos or "", seen)
+        # THE LANGUAGE'S OWN DICTIONARY (lane `dict`, docs/glossing.md "What dict gives"): its idioms and compound
+        # verbs, keyed ("own", id); an entry the bilingual one already has, by the same pieces, is not added twice
+        for oid, head, kind in _own_multiword(code):
+            self._add(("own", oid), head, OWN_POS.get(kind or "", "phrase"), seen)
+
+    def _add(self, eid, head, pos, seen):
+        L = self.L
+        words = [lookup._bare(w, L) for w in (head or "").split()]
+        pieces = tuple(lookup._fold(w, L) for w in words if w)
+        if len(pieces) < 2 or len(pieces) > MAX_PIECES or (isinstance(eid, tuple) and pieces in seen):
+            return
+        seen.add(pieces)
+        self.entry[eid] = (head, pos, pieces)
+        if "..." in head or "…" in head:
+            self.open.add(eid)
+        for p in pieces:
+            if p not in self.place:
+                self.by_piece[p].add(eid)
+
+
+# an own dictionary's kind, as the part of speech the bilingual one would write
+OWN_POS = {"compound-verb": "verb", "idiom": "phrase", "proverb": "proverb", "phrase": "phrase", "word": ""}
+
+
+def _own_multiword(code):
+    """owndict.multiword(code), or nothing where lane `dict`'s module or the language's own dictionary is absent."""
+    try:
+        import owndict
+    except ImportError:
+        return ()
+    try:
+        if not owndict.available(code):
+            return ()
+        return list(owndict.multiword(code))
+    except Exception:            # a broken own dictionary is "not installed" (docs/glossing.md)
+        return ()
 
 
 _ENTRIES = {}
@@ -509,7 +536,7 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     return out
 
 
-def read(code, sentence, analysis="auto", register=None, gloss="en", endings=True):
+def read(code, sentence, analysis="auto", register=None, gloss="en", endings=True, _keep=False):
     """The sentence's words, its units and each word's endings.  `analysis`: "auto" (the installed analyzer, if
     any), False (the dictionary alone), or an analyzer.Result already made for this sentence.  `register` is the
     page's ("spoken" for a video's subtitles: lib/lookup.py).  `gloss` the learner's language, for the endings'
@@ -706,6 +733,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         for w in words:
             w["endings"] = glossendings.of_word(code, w, gloss=gloss, register=register)
     for w in words:
+        if _keep:
+            break
         for k in [k for k in w if k.startswith("_")]:
             w.pop(k)
         w.pop("fold", None)
@@ -900,13 +929,17 @@ def _ezafe_groups(code, sentence, words, res):
             how = "parse"
         except Exception:
             ends = set()
+    # what the writing says is surer than the parse, and is kept beside it: خانه‌ی is an ezafe even where the
+    # parse reads its ی as the indefinite
+    written = set()
+    for w in words:
+        raw = sentence[w["at"]:w["at"] + w["len"]]
+        if raw.endswith(KASRA) or raw.endswith("ۀ") or raw.endswith("هٔ") or raw.endswith("ه‌ی") \
+                or raw.endswith("ه‌ي"):
+            written.add(w["at"] + w["len"])
     if not ends:
-        for w in words:
-            raw = sentence[w["at"]:w["at"] + w["len"]]
-            if raw.endswith(KASRA) or raw.endswith("ۀ") or raw.endswith("هٔ") or raw.endswith("ه‌ی") \
-                    or raw.endswith("ه‌ي"):
-                ends.add(w["at"] + w["len"])
-        how = "written" if ends else how
+        how = "written" if written else how
+    ends |= written
     gram = grammar_words(code)
 
     def verbish(w):
@@ -925,7 +958,7 @@ def _ezafe_groups(code, sentence, words, res):
             return False
         import wordezafe
         lemma = (w.get("lemmas") or [None])[0]
-        if how == "parse" and wordezafe.indefinite(w["word"], lemma):
+        if how == "parse" and w["at"] + w["len"] not in written and wordezafe.indefinite(w["word"], lemma):
             return False
         return True
     out = []
@@ -936,9 +969,10 @@ def _ezafe_groups(code, sentence, words, res):
             while j + 1 < len(words) - 1 and can_link(j + 1):
                 j += 1
             pieces = list(range(i, j + 2))
+            seen = all(words[k]["at"] + words[k]["len"] in written for k in pieces[:-1])
             u = _unit("ezafe group", "phrase", pieces, words, head=words[i]["word"],
                       source="parse" if how == "parse" else "rule", check="parse" if how == "parse" else "none",
-                      sure=how == "written",       # the parse's ezafe is a guess (lib/wordezafe.py says so)
+                      sure=seen,                   # the parse's ezafe is a guess (lib/wordezafe.py says so)
                       note="ezafe after: " + ", ".join(words[k]["word"] for k in pieces[:-1]))
             u["ezafe_on"] = pieces[:-1]
             out.append(u)
@@ -986,6 +1020,167 @@ def _verb_groups(code, words, by_id, parsed, gram, taken, units):
                                  head=next((h["headword"] for h in words[k]["_hits"] if h.get("pos") == "verb"), ""),
                                  pos="verb", source="rule", check="none", sure=False))
                 break
+    return out
+
+
+# ------------------------------------------------------------------------------------------ the contract
+# docs/glossing.md "What units gives (D)": units() and groups() here, glossendings.endings() beside.  Spans are
+# [start, end] in characters of the sentence as given (NFC); every word is in exactly one Unit.
+
+# the contract's kind for each of read()'s; `sort` keeps read()'s own, finer one
+KIND = {"compound verb": "compound-verb", "split verb": "split-verb", "pronominal verb": "compound-verb",
+        "idiom": "idiom", "set phrase": "phrase", "compound noun": "phrase", "name": "phrase",
+        "fixed expression": "phrase", "compound": "phrase", "proverb": "proverb", "doubled word": "idiom",
+        "ending written apart": "clitic", "prefix written apart": "clitic"}
+GROUP_KIND = {"ezafe group": "ezafe", "verb group": "verb-group"}
+
+_READS = collections.OrderedDict()      # (key, sentence, level) -> read(..., _keep=True): endings() reads them back
+_READS_MAX = 64
+_READS_LOCK = threading.Lock()
+
+
+def _key_of(code, variety):
+    if variety:
+        L = languages.get_or_default(code)
+        if L.variety_of(variety):
+            return L.code + "." + L.variety_of(variety)["key"]
+    return code
+
+
+def _kept(code, sentence, analysis, variety=None, register=None):
+    """read() with its insides kept, once per sentence and analysis (the last _READS_MAX)."""
+    key = _key_of(code, variety)
+    sentence = unicodedata.normalize("NFC", sentence or "")
+    k = (key, sentence, id(analysis) if analysis is not None else None, register or "")
+    with _READS_LOCK:
+        if k in _READS:
+            _READS.move_to_end(k)
+            return _READS[k]
+    got = read(key, sentence, analysis=analysis if analysis is not None else False, register=register,
+               endings=True, _keep=True)
+    if got is not None:
+        got["_analysis"] = analysis
+        with _READS_LOCK:
+            _READS[k] = got
+            while len(_READS) > _READS_MAX:
+                _READS.popitem(last=False)
+    return got
+
+
+def _entry_of(eid, head):
+    if eid is None:
+        return None
+    if isinstance(eid, tuple):
+        return {"dict": "own", "id": eid[1], "headword": head}
+    return {"dict": "bilingual", "id": eid, "headword": head}
+
+
+def _single_kind(L, w):
+    if w["grammar"] or w["never_gloss"]:
+        return "grammar"
+    e = w.get("endings") or {}
+    if L.code == "tr" and e.get("pieces"):
+        return "suffix-chain"
+    t = w.get("_token")
+    if e.get("parts") and (t is None or any((x.upos or "") == "PRON" for x in t.words[1:])):
+        return "clitic"         # cantarla, dimmelo: a verb and its pronouns written as one
+    return "word"
+
+
+def units(code, sentence, analysis=None, variety=None, register=None):
+    """THE SENTENCE AS UNITS, every word in exactly one (docs/glossing.md "What units gives").  `analysis` is
+    lib/analyzer.py's Result for the sentence, or None: the dictionary alone, less surely (`checked` and `sure`
+    say so).  -> [Unit] in the order of their first piece; [] where the language has no dictionary.
+
+    Unit = {"span", "pieces", "kind", "lemma", "entry", "checked"} as the contract fixes them, and beside them:
+    "words" (the pieces as written), "sort" (the finer kind: compound noun, name, doubled word, ending written
+    apart ...), "sure" (false: the dictionary's pieces found over lemmas with no parse to link them), "source"
+    (dictionary | parse | parse+dictionary | rule), "relation" (the parse's, where it linked them), "attested" (a
+    pack's sentences hold it)."""
+    got = _kept(code, sentence, analysis, variety, register)
+    if not got:
+        return []
+    L = languages.get_or_default(_key_of(code, variety))
+    words, lex = got["words"], got["units"]
+    out = []
+    done = set()
+    for w in words:
+        k = w["unit"]
+        if k is not None:
+            if k in done:
+                continue
+            done.add(k)
+            u = lex[k]
+            pieces = [[words[p]["at"], words[p]["at"] + words[p]["len"]] for p in u["pieces"]]
+            kind = KIND.get(u["kind"], "phrase")
+            if kind == "compound-verb" and u["apart"]:
+                kind = "split-verb"
+            out.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": kind,
+                        "lemma": u["head"], "entry": _entry_of(u["entry"], u["head"]),
+                        "checked": "parse" if u["check"] == "parse" else "dictionary",
+                        "words": list(u["words"]), "sort": u["kind"], "sure": u["sure"], "source": u["source"],
+                        "relation": u["relation"], "attested": u["attested"]})
+            continue
+        hits = w.get("_hits") or []
+        lemma = w["lemmas"][0] if w["lemmas"] else w["word"]
+        hit = next((h for h in hits if h.get("headword") == lemma), None)
+        span = [w["at"], w["at"] + w["len"]]
+        out.append({"span": span, "pieces": [span], "kind": _single_kind(L, w), "lemma": lemma,
+                    "entry": _entry_of(hit.get("entry") if hit else None, lemma),
+                    "checked": "parse" if w.get("_parse") else "dictionary", "words": [w["word"]],
+                    "sort": "word", "sure": bool(hits), "source": "dictionary" if hits else "",
+                    "relation": "", "attested": False})
+    return out
+
+
+def groups(code, sentence, analysis=None, variety=None, register=None):
+    """THE PHRASES above the units, glossed word by word with the order and the endings they give: the Persian
+    ezafe group (خانه‌ی بزرگ پدرش), the verb group of an auxiliary and its participle (شده بود, ha detto).
+    -> [{"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}].
+    A group is never a Unit: its words are each a unit of their own, and a group may hold a unit."""
+    got = _kept(code, sentence, analysis, variety, register)
+    if not got:
+        return []
+    us = units(code, sentence, analysis, variety, register)
+    at = {tuple(p): k for k, u in enumerate(us) for p in u["pieces"]}
+    words = got["words"]
+    out = []
+    for g in got["units"]:
+        if g["layer"] != "phrase":
+            continue
+        pieces = [[words[p]["at"], words[p]["at"] + words[p]["len"]] for p in g["pieces"]]
+        out.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces,
+                    "kind": GROUP_KIND.get(g["kind"], g["kind"]),
+                    "units": sorted({at[tuple(p)] for p in pieces if tuple(p) in at}), "sure": g["sure"],
+                    "source": g["source"]})
+    return out
+
+
+def _words_at(code, unit, analysis=None, sentence=None, variety=None):
+    """The kept words of read() standing at a unit's pieces: from the sentence's read when it is known (given, the
+    analysis's text, or one of the last reads holding these words there), else each piece read alone."""
+    want = [tuple(p) for p in unit.get("pieces") or [unit["span"]]]
+    texts = unit.get("words") or []
+    if sentence is None and analysis is not None:
+        sentence = getattr(analysis, "text", None)
+    reads = []
+    if sentence is not None:
+        got = _kept(code, sentence, analysis, variety)
+        reads = [got] if got else []
+    else:
+        key = _key_of(code, variety)
+        with _READS_LOCK:
+            reads = [r for (k, _s, _a, _r), r in reversed(_READS.items()) if k == key]
+    for r in reads:
+        by = {(w["at"], w["at"] + w["len"]): w for w in r["words"]}
+        if all(p in by for p in want) and (not texts or [by[p]["word"] for p in want] == list(texts)):
+            return [(by[p], p[0]) for p in want]
+    out = []
+    for n, p in enumerate(want):
+        text = texts[n] if n < len(texts) else ""
+        got = _kept(code, text, None, variety) if text else None
+        if got and got["words"]:
+            out.append((got["words"][0], p[0]))
     return out
 
 
