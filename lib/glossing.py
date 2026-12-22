@@ -1078,7 +1078,8 @@ def _romance_verbs(bc, words):
             for x in ("person", "p", "num"):
                 if fa.get(x):
                     f[x] = fa[x]
-            if a["lemma"] in go and infinitive and fa.get("tense") == "present":
+            if a["lemma"] in go and infinitive and fa.get("tense") in ("present", "past"):
+                # va morir: the units name va "3sg present" or, knowing the periphrasis, "3sg past"
                 f["tense"] = "past"
             elif a["lemma"] in perf and not infinitive:
                 f["aspect"] = "perfect"
@@ -1202,6 +1203,7 @@ def _poss_word(w):
     return None, ""
 
 
+ARTICLELESS = {"fa", "tr", "hi", "ja", "zh", "ko"}     # the sources that say no article: English's is added
 NO_ARTICLE = {"something", "anything", "nothing", "everything", "someone", "anyone", "everyone", "nobody",
               "somebody", "anybody", "everybody", "hundred", "thousand", "million", "all", "both", "each", "much",
               "many", "few", "some", "lot", "plenty", "home", "god", "night", "day", "morning", "evening", "today"}
@@ -1275,7 +1277,7 @@ def _learner_rules(code, gloss, order, words, said):
                     continue
                 said[i] = _core_with_the(gloss, w)
                 w["shaped"] = True
-    if gloss == "en":                   # a bare subject or a marked object is a known one: the doctor came, I opened
+    if gloss == "en" and bc in ARTICLELESS:  # a bare subject or a marked object is a known one: the doctor came, I opened
         for n, i in enumerate(order):   # the door, the book (obj.)
             w = words[i]
             nxt = next((words[k] for k in order[n + 1:] if said.get(k) or words[k].get("marker")), None)

@@ -905,7 +905,8 @@ translated wrongly too often.
   - Inside a verb-final chunk, a time, frequency or question adverb that leads it stays before the verb (now must,
     why must); a name the translation spells counts as the subject the verb follows; an infinitive is said after
     the finite verb it completes (okumak istedim: I wanted to read).
-  - A bare subject, or an object marked as one (Turkish -I, Persian را), takes "the" (the doctor came; I opened
+  - In a source with no articles (`ARTICLELESS`), a bare subject, or an object marked as one (Turkish -I, Persian
+    را), takes "the" (the doctor came; I opened
     the door), unless it is a name (a capital counts after the sentence's first word only), has its own possessive,
     indefinite or determiner, or is a word like "something" (`NO_ARTICLE`).
   - he/she, him/her, his/her as the translation says them where it says the one only, and then a possessive

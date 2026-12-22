@@ -447,6 +447,12 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("I wanted to read", self.en("tr", "Kitabı okumak istedim.")["en"])
         self.assertTrue(self.en("tr", "Onu görmek istedik.")["en"].startswith("we wanted to see"))
 
+    def test_the_catalan_past_as_the_units_name_it_now(self):
+        # the merged units name va "3sg past" (the periphrasis known): still one past verb, never "went died"
+        en = self.en("ca", "La nena va trencar el got.")["en"]
+        self.assertIn("broke", en)
+        self.assertNotIn("went", en)
+
     def test_the_article_english_wants(self):
         # a bare subject, or an object marked as one (-I, را), is a known one; a name, a word with its own
         # possessive or determiner, and "something" take none
