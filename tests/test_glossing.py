@@ -375,8 +375,41 @@ class Chooser(unittest.TestCase):
 
 
 
+def _read_caches():
+    """The modules' caches: their dictionaries and sets named _UPPER that are EMPTY when the module is loaded
+    (a table filled at load, like glossing._LATIN, is not one)."""
+    import importlib
+    out = []
+    for name in ("glossunits", "glossendings", "lookup", "glossing"):
+        fresh = importlib.util.find_spec(name)
+        m = importlib.util.module_from_spec(fresh)
+        fresh.loader.exec_module(m)
+        for k, v in vars(m).items():
+            if k.startswith("_") and k[1:2].isupper() and isinstance(v, (dict, set)) and not v:
+                out.append((name, k))
+    return out
+
+
+_CACHES = []
+
+
+def clear_read_caches():
+    import sys
+    if not _CACHES:
+        _CACHES.extend(_read_caches())
+    import importlib
+    for name, k in _CACHES:
+        getattr(importlib.import_module(name), k).clear()
+    sys.modules["lookup"]._CONNS.__dict__.clear()
+
+
 class OnTheInstalledDictionary(unittest.TestCase):
     """choose_at on the Persian dictionary installed in the checkout, as the pages lane drives it."""
+    def setUp(self):
+        # another suite's tests (test_glossunits) read a temporary dictionary and leave what they read in the
+        # modules' caches: this class reads the installed one, so it starts from empty caches
+        clear_read_caches()
+
     def test_how_never_contradicts_the_choice(self):
         # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
         # chosen by nothing but the dictionary says so in a reader's words
