@@ -773,6 +773,41 @@ ending and the look-up's tag: 読んだ past, 食べました polite past, い�
 imperative. Chinese does not inflect: its units only. A Chinese lemma is the dictionary's traditional headword of a
 simplified word (怀疑: 懷疑), as lane `dict` built it.
 
+**Japanese kana and the cutter's lemma** (turn 7). A word written in kana takes the page of the cutter's spelling of
+it, else the kana page, never a kanji homograph read the same (ひげ: 髭 or ひげ, no 卑下); a form that is only its own
+page (言った, している) gives way to the cutter's dictionary form; no one-kana auxiliary is a lemma.
+
+**Persian from the readers** (turn 8). The spoken pass (`lib/spoken*.py`, lane `units` since turn 8) keeps a verb's
+object clitic (نمی‌رسوندمت: رساندن, past continuous, «you» as object), the same formal word read with the fewest rules
+(نمی‌رسوندم is the 1sg, no «me»); an object clitic on any verb, or on a preposition (برات: برای + «you», بهش: «him, her,
+it»), is named as the object. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
+written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
+dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
+endings off (گودیهای: گودی); two words written together that no dictionary has whole are cut into their pieces
+(ازمیان: از | میان, کرم‌خورده: کرم | خورده); a spoken stem behind its preverb is the verb (دراومد: درآمدن).
+
+**Turkish from the readers** (turn 8). The verbal noun -mA and the negative -mA are told apart by what follows: a case
+or a possessive after -mA is the verbal noun (ağla-ma-ya başladım: to crying), a tense, a mood, a participle or -sIn the
+negative (gel-me-di, gel-me-yen, gel-me-sin); the analyzer's NEG+OPT on -mA(y)A is read so. -sIn with no tense before it
+is the third person's imperative «let» (olmasın), with a tense «you» (gelirsin). The genitive after a vowel is one piece
+(dere-nin, zavallı-nın: of), never «your» + «of». The hit leaving the fewest endings is the stem (oyun-dan, not oy-u-ndan;
+çiftlik-te-ki, not çift-lik), at both levels; a noun spelled as the word is no other verb's optative or imperative (dere,
+not der-e; yıl, not yılmak); evimiz is ev's. A participle takes a noun's possessive and case (gid-diğ-i); the copula's
+past, reported and conditional stand on a noun or adjective (sivri-ydi, ev-de-ydi), and the plural before the copula's
+past on a verb (in-miş-ler-di). An adverb spelled as the word (yazın «in summer») comes before the parse's noun with a
+genitive, unless the next word is owned.
+
+**French, Catalan, Arabic, German from the readers** (turn 8). A French verb with no subject in its clause, only ne
+and object pronouns before it, is the imperative its ending allows (Ne touche pas, Regarde: 2sg; -ez 2pl, -ons 1pl), and
+after ne a word is the verb. The Catalan personal article (en, na, la, el) before a person's name is one name unit with
+it (en Joan, la Mary); before a place the dictionary calls a city or a country it stays the preposition (en Girona).
+In a question or an exclamation a Romance noun gives way to an asking word spelled the same (quina: quin «which»). An
+Arabic jussive is read only after its particle (لم، لا، إن): elsewhere تخطط is خطط «plan», never خط; a 1sg imperfective
+comes before a form IV spelled the same (أذهب، أكتب: ذهب، كتب). German werden is named «passive» where its clause holds a
+past participle (wurde gebaut, wird angeboten) and «fut.» where it holds an infinitive (wird kommen), else nothing more
+(wird kalt).
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).

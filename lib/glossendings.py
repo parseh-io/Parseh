@@ -70,8 +70,10 @@ NAMES["en"].update({"should": "should", "past counterfactual": "would have", "co
 NAMES["it"].update({"should": "dovere", "past counterfactual": "condizionale passato", "could": "potere (passato)", "will be able": "potrà", "own": "proprio",
                     "past habitual": "imperfetto abituale", "completed": "compiuto", "having": "dopo aver …",
                     "oblique": "obliquo", "agent": "agente (ने)"})
+NAMES["en"].update({"obj-me": "me", "obj-you": "you (obj.)", "obj-him": "him, her, it", "obj-us": "us", "obj-you-pl": "you (pl., obj.)", "obj-them": "them"})
 NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as",
                     "past progressive": "past progressive", "compound": "compound", "its": "its"})
+NAMES["it"].update({"obj-me": "mi", "obj-you": "ti", "obj-him": "lo, la", "obj-us": "ci", "obj-you-pl": "vi", "obj-them": "li"})
 NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena", "past progressive": "stava …ndo",
                     "compound": "composto", "its": "suo"})
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
@@ -213,6 +215,33 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
     return ", ".join(bits)
 
 
+# AN OBJECT CLITIC ON A VERB (گرفتمش: I took it, نمی‌رسوندمت: I wouldn't bring you): the pronoun it stands for
+FA_OBJECT = {"مان": "obj-us", "تان": "obj-you-pl", "شان": "obj-them", "مون": "obj-us", "تون": "obj-you-pl",
+             "شون": "obj-them", "م": "obj-me", "ت": "obj-you", "ش": "obj-him"}
+FA_CLITIC_SOUND = {"am": "م", "at": "ت", "aš": "ش", "emān": "مان", "etān": "تان", "ešān": "شان", "mān": "مان",
+                   "tān": "تان", "šān": "شان"}
+
+
+def _fa_verb_object(L, w, word, spoken):
+    """(the verb's shape without its object clitic, the clitic or "").  The spoken pass says it in its parts
+    (نمی‌رساندم + ت); the dictionary's affix rules in their route ("the -aš clitic taken off")."""
+    note = ((w.get("_hits") or [{}])[0].get("note") or "")
+    who = next((k for x, y, k in FA_PERSON if x in note and y in note), None)
+    # the person's own ending must be there before it: نمی‌رساند + م is the 1sg, not an object «me»
+    ending = {"I": ("م",), "you": ("ی",), "we": ("یم",), "you-pl": ("ید", "ین"), "they": ("ند", "ن")}.get(who, ("",))
+    parts = spoken.get("parts") or []
+    if len(parts) == 2 and lookup._fold(parts[1], L) in FA_OBJECT:
+        shape = lookup._fold(parts[0], L).replace(ZWNJ, "")
+        if shape.endswith(ending):
+            return shape, lookup._fold(parts[1], L)
+        return word, ""
+    m = re.match(r"the -(\w+) clitic taken off", w.get("_via") or "")
+    obj = FA_CLITIC_SOUND.get(m.group(1)) if m else None
+    if obj and word.endswith(obj) and word[:-len(obj)].endswith(ending):
+        return word[:-len(obj)], obj
+    return word, ""
+
+
 def _persian(L, w, table):
     hits = w.get("_hits") or []
     word = lookup._fold(w["word"], L)
@@ -221,6 +250,8 @@ def _persian(L, w, table):
     if w.get("_ezafe"):
         raw = w["word"]
         sign = next((x for x in ("\u200cی", "\u200cي", "\u0650", "\u0654") if raw.endswith(x)), "")
+        if not sign and raw.endswith("ی") and raw[:-1].endswith(("ا", "و")) and len(raw) > 2:
+            sign = "ی"          # after ا or و the ezafe's glide is written on (صدای, موی)
         out["pieces"].append(_piece("-e", "ezafe", table, written=sign.lstrip("\u200c")))
         out["source"] = "rule"
     if not hits:
@@ -241,8 +272,11 @@ def _persian(L, w, table):
         if w.get("_prog") == "aux":
             return {}           # داشتن of the progressive: the group's verb carries the one name
         prog = w.get("_prog")
-        form = _fa_verb_form(h.get("note"), table, word.replace(ZWNJ, ""), lookup._fold(h.get("headword") or "", L),
+        shape, obj = _fa_verb_object(L, w, word.replace(ZWNJ, ""), spoken)
+        form = _fa_verb_form(h.get("note"), table, shape, lookup._fold(h.get("headword") or "", L),
                              tense=prog if prog in ("progressive", "past progressive") else None)
+        if obj:
+            out["pieces"].append(_piece(FA_SOUND.get(obj, "-" + obj), FA_OBJECT[obj], table, written=obj))
         if spoken:
             form = (form + "; " if form else "") + table["colloquial"]
         if form and lookup._fold(h.get("headword") or "", L) != word:
@@ -253,6 +287,18 @@ def _persian(L, w, table):
                                          written="نمی" if word.startswith("نمی") else "ن"))
         return out if (out.get("form") or out["pieces"]) else {}
     written_ezafe = w["word"].endswith(FA_EZAFE_SIGNS)
+    parts = spoken.get("parts") or []
+    if len(parts) == 2 and lookup._fold(parts[1], L) in FA_OBJECT and (h.get("pos") or "") in ("prep", "pron"):
+        # a preposition or a pronoun with its clitic written straight on (برات: برای + ت, «you»), on any page
+        ob = lookup._fold(parts[1], L)
+        out["pieces"].append(_piece(FA_SOUND.get(ob, "-" + ob), FA_OBJECT[ob], table, written=ob))
+        out["source"] = "dictionary"
+        return out
+    if len(parts) == 2 and lookup._fold(parts[1], L) == "را" and w["fold"].endswith(("و", "رو")):
+        # the object marker said -o (چیو, اینو: چی را), on any page
+        out["pieces"].append(_piece("-o", "object", table, written="رو" if w["fold"].endswith("رو") else "و"))
+        out["source"] = "dictionary"
+        return out
     if w.get("_register", "spoken") != "spoken" and spoken:
         # A WRITTEN PAGE names no spoken ending: اینکه, تخم‌مرغ are no این + که + «coll.»; the word as written
         spoken = {}
@@ -265,6 +311,8 @@ def _persian(L, w, table):
         for part in spoken["parts"][1:]:
             got = _fa_peel(lookup._fold(part, L))
             for text, keys in got or [(part, ("colloquial",))]:
+                if (h.get("pos") or "") == "prep" and text in FA_OBJECT:
+                    keys = (FA_OBJECT[text],)       # بهش: to him
                 for k in keys:
                     out["pieces"].append(_piece("-" + text, k, table, written=text))
         out["pieces"].append(_piece("", "colloquial", table)) if spoken.get("kind") else None
@@ -284,6 +332,8 @@ def _persian(L, w, table):
         if got:
             for text, keys in got:
                 for k in keys:
+                    if (h.get("pos") or "") == "prep" and text in FA_OBJECT:
+                        k = FA_OBJECT[text]         # after a preposition the clitic is its object (ازت: from you)
                     out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table, written=text))
             out["source"] = "dictionary"
     return out if out["pieces"] else {}
@@ -344,6 +394,11 @@ TR_MORPH = {
     "AFTERDOINGSO": ("and then", _alts("ip", "ıp", "up", "üp", "yip", "yıp", "yup", "yüp")),
     "WHILE": ("while", _alts("ken", "yken")),
     "PRESPART": ("who", _alts("en", "an", "yen", "yan")),
+    "IMP3": ("let", _alts("sin", "sın", "sun", "sün")),
+    # the copula's past, reported and if on a word that is not a verb (sivri-ydi, güzel-di, ev-miş)
+    "CPAST": ("past", _alts("ydi", "ydı", "ydu", "ydü", "di", "dı", "du", "dü", "ti", "tı", "tu", "tü")),
+    "CNARR": ("reported", _alts("ymiş", "ymış", "ymuş", "ymüş", "miş", "mış", "muş", "müş")),
+    "CCOND": ("if", _alts("yse", "ysa", "se", "sa")),
     "PASTPART": ("which is", _alts("dik", "dık", "duk", "dük", "tik", "tık", "tuk", "tük", "diğ", "dığ", "duğ",
                                    "düğ", "tiğ", "tığ", "tuğ", "tüğ")),
     "FUTPART": ("will", _alts("ecek", "acak", "yecek", "yacak", "eceğ", "acağ", "yeceğ", "yacağ")),
@@ -506,6 +561,7 @@ def _tr_analyzed(L, word, cands, syntax, table):
     seg = _tr_segment(low, root, _tr_tags(chosen))
     if not seg or len(seg) <= 1:
         return {}
+    seg = _tr_mend(seg, root)
     last = seg[-1][1]
     if last in ("P3SG", "ACC") and syntax is not None:
         # -ı AFTER A CONSONANT, THE THIRD PERSON OR THE OBJECT: where Starlang has both of one root and shape, UDPipe
@@ -531,29 +587,62 @@ def _tr_analyzed(L, word, cands, syntax, table):
     return _tr_answer(word, seg, chosen.lemma or chosen.root, table, "analyzer", how)
 
 
+def _tr_mend(seg, root):
+    """What the analyzer's first parse gets wrong that the shapes settle:
+      - -mA and -(y)A with no person after is the verbal noun and the dative (ağla-ma-ya başladım: began to cry),
+        not the negative and the optative, whose third person is -mAsIn (ağla-ma-sın);
+      - -n and -In after a vowel is the genitive's -nIn (dere-nin, zavallı-nın: of the creek), not «your» and «of»."""
+    tags = [t for _x, t in seg]
+    if len(tags) >= 3 and tags[-2:] == ["NEG", "OPT"]:
+        seg = seg[:-2] + [(seg[-2][0], "INF2"), (seg[-1][0], "DAT")]
+    out = []
+    for x, t in seg:
+        if t == "GEN" and out and out[-1][1] == "P2SG" and out[-1][0] == "n" and len(out) >= 2 and \
+                out[-2][0][-1:] in _V:
+            out[-1] = (out[-1][0] + x, "GEN")
+            continue
+        out.append((x, t))
+    return out
+
+
 TR_AS_ITSELF = ("adv", "conj", "postp", "intj", "particle", "det")
+
+
+def tr_longest_head(L, low):
+    """Where the look-up found nothing: the longest beginning of the word that is a headword with only endings after
+    it (its last letter unvoiced back: kitab -> kitap; a verb's root: oku-ma-yı), as a hit, or None."""
+    c = lookup._conn(L.code)
+    for n in range(len(low) - 1, 1, -1):
+        pre = low[:n]
+        tries = [pre] + ([pre[:-1] + {"b": "p", "d": "t", "c": "ç", "ğ": "k"}[pre[-1]]]
+                         if pre[-1] in "bdcğ" else []) + [pre + "mak", pre + "mek"]
+        row = next((r for r in (c.execute("SELECT headword, pos FROM entry WHERE headword = ? LIMIT 1",
+                                          (t,)).fetchone() for t in tries) if r), None) if c else None
+        if row and _tr_bare(low[len(lookup._fold(row[0], L)):] if low.startswith(lookup._fold(row[0], L))
+                            else low[n:], row[1] == "verb"):
+            return {"headword": row[0], "pos": row[1] or ""}
+    return None
 
 
 def _turkish_cut(L, w, table, word, low):
     t = w.get("_token")
     cands = list(t.candidates) if t is not None else []
+    lemma = lookup._fold(((w.get("lemmas") or [""])[0]) or "", L)
+    root = lemma[:-3] if lemma.endswith(("mek", "mak")) else lemma
+    same = [c for c in cands if lookup._fold(c.root or "", L) == root]
+    if same and len(same) < len(cands):
+        cands = same            # the unit's lemma, which the dictionary chose (oyun, çiftlik), its parse first
     if cands:
         return _tr_analyzed(L, word, cands, (w.get("_parse") or [None])[0], table)
     # no analyzer: the dictionary's lemma, and the shapes of the endings; where the look-up found nothing, the
     # longest beginning of the word that is a headword (its last letter unvoiced back: kitab -> kitap)
     hits = list(w.get("_hits") or [])
     if not hits:
-        c = lookup._conn(L.code)
-        for n in range(len(low) - 1, 1, -1):
-            pre = low[:n]
-            tries = [pre] + ([pre[:-1] + {"b": "p", "d": "t", "c": "ç", "ğ": "k"}[pre[-1]]]
-                             if pre[-1] in "bdcğ" else []) + [pre + "mak", pre + "mek"]    # a verb's root (oku-ma-yı)
-            row = next((r for r in (c.execute("SELECT headword, pos FROM entry WHERE headword = ? LIMIT 1",
-                                              (t,)).fetchone() for t in tries) if r), None) if c else None
-            if row and _tr_bare(low[len(lookup._fold(row[0], L)):] if low.startswith(lookup._fold(row[0], L))
-                                else low[n:], row[1] == "verb"):
-                hits = [{"headword": row[0], "pos": row[1] or ""}]
-                break
+        got = tr_longest_head(L, low)
+        hits = [got] if got else []
+    lem = lookup._fold(((w.get("lemmas") or [""])[0]) or "", L)
+    if any(lookup._fold(h.get("headword") or "", L) == low == lem and h.get("pos") != "verb" for h in hits):
+        hits = [h for h in hits if h.get("pos") != "verb"]  # a noun as written is no other verb's form (dere: no der-e)
     for h in hits[:2]:
         head = lookup._fold(h.get("headword") or "", L)
         root = head[:-3] if (h.get("pos") == "verb" and head.endswith(("mek", "mak"))) else head
@@ -571,13 +660,16 @@ def _turkish_cut(L, w, table, word, low):
 # the noun's and the verb's slots, in order, for a word with no analyzer (the shapes alone)
 # no -ları "their" by the shapes alone: kitap-lar-ı is the commoner reading, and the analyzer names a "their"
 TR_NOUN_SLOTS = (("A3PL",), ("P1SG", "P2SG", "P1PL", "P2PL", "P3SG"),
-                 ("ABL", "LOC", "DAT", "ACC", "GEN", "INS", "EQU"), ("REL",))
+                 ("ABL", "LOC", "DAT", "ACC", "GEN", "INS", "EQU"), ("REL",), ("CPAST", "CNARR", "CCOND"))
 TR_VERB_NOMINAL = 3            # the verb slots a verbal noun may follow: voice, ability, negation
 TR_VERB_SLOTS = (("PASS", "CAUS"), ("ABLE",), ("NEG",), ("PROG1", "FUT", "NARR", "PAST", "AOR", "COND", "NEC"),
-                 ("PAST", "NARR", "COND"), ("A1SG", "A2SG", "A1PL", "A2PL", "A3PL"))
+                 ("A3PL",), ("PAST", "NARR", "COND"), ("A1SG", "A2SG", "A1PL", "A2PL", "A3PL"))
+                # (the plural may stand before the copula's past: in-miş-ler-di)
 # what may follow a verbal noun: the infinitive takes a case (yazmak-tan, okumak-ta); the -ma and -ış nouns a
 # possessive and a case (okuma-sı-nı, geliş-i)
-TR_AFTER_INF = {"INF": (("ABL", "LOC", "DAT", "INS"),), "INF2": TR_NOUN_SLOTS, "INF3": TR_NOUN_SLOTS}
+TR_AFTER_INF = {"INF": (("ABL", "LOC", "DAT", "INS"),), "INF2": TR_NOUN_SLOTS[:-1], "INF3": TR_NOUN_SLOTS[:-1],
+                "PRESPART": TR_NOUN_SLOTS[1:4], "PASTPART": TR_NOUN_SLOTS[1:4]}
+TR_TENSES = ("PROG1", "FUT", "NARR", "PAST", "AOR", "COND", "NEC")
 
 
 def _tr_bare(rest, verb, stem=""):
@@ -646,11 +738,16 @@ def _tr_cuts(rest, verb, stem=""):
             for tag in slots[j]:
                 for shape in TR_MORPH[tag][1]:
                     if shape and s.startswith(shape) and _tr_fits_stem(tag, shape, stem + rest[:len(rest) - len(s)]):
+                        if tag == "A2SG" and shape.startswith("s") and not any(t in TR_TENSES for _x, t in got):
+                            continue    # -sIn «you» follows a tense (gel-ir-sin); with none it is the 3rd's imperative
                         go(s[len(shape):], j + 1, got + [(shape, tag)], slots)
+        if slots is TR_VERB_SLOTS and s in TR_MORPH["IMP3"][1] and not any(t in TR_TENSES for _x, t in got):
+            found.append(got + [(s, "IMP3")])           # gel-me-sin: let him not come
         # A VERB MADE A NOUN after its voice, ability and negation (yaz-mak, oku-ma-yı, gel-iş-i): then a noun's
-        # endings follow, never a tense -- so «okumayı» is no «not» + object, «yazmak» no «not» + «we»
+        # endings follow, never a tense -- so «okumayı» is no «not» + object, «yazmak» no «not» + «we»; and a
+        # participle (gel-me-yen, gel-diğ-i), which takes a noun's possessive and case
         if slots is TR_VERB_SLOTS and k <= TR_VERB_NOMINAL:
-            for tag in ("INF", "INF2", "INF3"):
+            for tag in ("INF", "INF2", "INF3", "PRESPART", "PASTPART"):
                 for shape in TR_MORPH[tag][1]:
                     if s.startswith(shape):
                         go(s[len(shape):], 0, got + [(shape, tag)], TR_AFTER_INF[tag])
@@ -1070,7 +1167,75 @@ CA_PERIPHRASTIC = {"vaig": "1sg", "vas": "2sg", "vares": "2sg", "va": "3sg", "va
                    "vau": "2pl", "vàreu": "2pl", "van": "3pl", "varen": "3pl"}
 
 
+FR_CLITICS = ("ne", "me", "te", "le", "la", "les", "lui", "leur", "nous", "vous", "y", "en", "se")
+FR_SUBJECTS = ("je", "j'", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "ce", "ça", "cela", "qui")
+
+
+def _fr_imperative(L, w, hits, word):
+    """French: a verb with no subject before it in its clause (only ne and object pronouns: Ne touche pas, Regarde,
+    Ne le mangez pas) is the imperative its form allows -- the parse's «3sg pres.» is no reading, French says its
+    subject.  The form's person by its ending: -ons 1pl, -ez 2pl, else 2sg."""
+    if L.code != "fr" or not any((h.get("pos") or "") == "verb" and (
+            "imperative" in (h.get("note") or "") or (word.endswith("e") and "present singular" in (h.get("note") or "")))
+            for h in hits[:3]):
+        return ""               # (the -er verbs' 2sg imperative is their 1sg present, which the dictionary lists alone)
+    if hits and (hits[0].get("pos") or "") != "verb":
+        return ""
+    prev = w.get("_before")
+    if prev is None and w.get("i", 0) > 0:
+        return ""               # after a comma or a stop: a clause's start we cannot see whole
+    while prev is not None:
+        f = lookup._fold(prev.get("word") or "", L)
+        if f in FR_SUBJECTS and (f not in ("nous", "vous") or prev.get("_before") is None):
+            return ""           # (nous, vous: the subject at the clause's start, an object after ne)
+        if f not in FR_CLITICS:
+            return ""
+        prev = prev.get("_before")
+    return "1pl imper." if word.endswith("ons") else "2pl imper." if word.endswith("ez") else "2sg imper."
+
+
 def _italian(L, w, table):
+    out = _italian_word(L, w, table)
+    if L.code == "de" and lookup._fold(out.get("base") or ((w.get("lemmas") or [""])[0]) or "", L) == "werden":
+        what = _de_werden(L, w)
+        form = out.get("form") or ""
+        if what == "passive":
+            out = dict(out or {"pieces": []}, form=(form + " passive").strip(), source=out.get("source") or "rule")
+        elif what == "future" and ("pres." in form or not form):
+            out = dict(out or {"pieces": []}, form=form.replace("pres.", "fut.") if form else "fut.",
+                       source=out.get("source") or "rule")
+    return out
+
+
+def _de_werden(L, w):
+    """GERMAN werden by what its clause holds: a past participle makes it the passive (wurde gebaut, wird
+    angeboten), an infinitive the future (wird kommen); else it is «become» (wird kalt)."""
+    nxt = w.get("_after")
+    seen = 0
+    while nxt is not None and seen < 8:
+        seen += 1
+        parse = nxt.get("_parse") or ()
+        f = next((dict(x.feats or {}) for x in parse if (x.upos or "") in ("VERB", "AUX")), None)
+        if f is not None:
+            if f.get("VerbForm") == "Part":
+                return "passive"
+            if f.get("VerbForm") == "Inf":
+                return "future"
+        hits = nxt.get("_hits") or ()
+        word = lookup._fold(nxt.get("word") or "", L)
+        verbs = [h for h in hits if (h.get("pos") or "") == "verb"]
+        if not parse and verbs:
+            if any("participle" in (h.get("note") or "") and "past" in (h.get("note") or "") for h in verbs):
+                return "passive"
+            if any(lookup._fold(h.get("headword") or "", L) == word for h in verbs) and word.endswith("n"):
+                return "future"
+        if nxt.get("_stop"):
+            break
+        nxt = nxt.get("_after")
+    return ""
+
+
+def _italian_word(L, w, table):
     out = {"pieces": [], "source": ""}
     parse = w.get("_parse") or []
     t = w.get("_token")
@@ -1087,6 +1252,11 @@ def _italian(L, w, table):
             L.code == "ca" and word in CA_PERIPHRASTIC and
             any(dict(x.feats or {}).get("VerbForm") == "Inf" for x in nxt.get("_parse") or ())):
         out["form"] = CA_PERIPHRASTIC[word] + " past"
+        out["source"] = "dictionary"
+        return out
+    imp = _fr_imperative(L, w, hits, word)
+    if imp:
+        out["form"] = imp
         out["source"] = "dictionary"
         return out
     # a contraction or a clitic cluster the analyzer took apart (nel = in + il, cantarla = cantare + la)
