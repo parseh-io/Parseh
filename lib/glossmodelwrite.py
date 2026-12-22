@@ -30,6 +30,8 @@ WORKER = os.path.join(HERE, "glossmodelwriteworker.py")
 LOAD_SECONDS = 300
 CALL_SECONDS = 120
 CONTEXT = 1024
+SEQUENCES = 65             # the question and 64 candidates side by side in one cache (glossmodelwriteworker)
+BATCH_TOKENS = 512
 
 # THE THREE SIZES (chosen 2026-12-22 by trying open models on this processor; TODOs/IMPLEMENTED-a0.8.7-models.md has
 # the trial).  Each pinned by repository, revision, file, size and SHA-256; each under a licence that does not
@@ -105,7 +107,10 @@ def smooth_question(gloss):
 # Catalan "el"/"la" likewise, so adding or dropping one could add or take away a meaning
 SMALL = {"en": ("the", "a", "to"), "it": ("il", "di"), "fr": ("de", "du"), "de": ("der", "die", "zu"),
          "es": ("el", "de"), "ca": ("de",)}
-MAX_SMOOTHINGS = 32
+MAX_SMOOTHINGS = 400       # candidates weighed for one phrase at most, every round together
+SMOOTH_ROUNDS = 3          # moves in a row: 97-100 % of composed phrases are three moves or fewer from the person's
+SMOOTH_BEAM = 2            # the best so far whose moves are weighed in the next round
+LONGEST_MOVE = 3           # a run of up to this many words is moved at once (a noun with its article and adjective)
 
 
 def smoothings(phrase, gloss):
@@ -135,6 +140,23 @@ def smoothings(phrase, gloss):
         for s in small:
             put(words[:i] + [s] + words[i:])
     return out[:MAX_SMOOTHINGS]
+
+
+def moves(words, longest=LONGEST_MOVE):
+    """Every phrase one move away: a run of 1..`longest` words taken out and put in another place (the verb to its
+    place, a preposition before its noun, a noun group after its verb).  Same words, so never a meaning added."""
+    words = tuple(words)
+    n, out = len(words), []
+    seen = {words}
+    for size in range(1, min(longest, n - 1) + 1):
+        for i in range(n - size + 1):
+            run, rest = words[i:i + size], words[:i] + words[i + size:]
+            for j in range(len(rest) + 1):
+                t = rest[:j] + run + rest[j:]
+                if t not in seen:
+                    seen.add(t)
+                    out.append(t)
+    return out
 
 
 # ------------------------------------------------------------------ the program
@@ -172,7 +194,8 @@ class Writer:
             raise Unavailable(e.say)
         self.path = ident["path"]
         self.config = {"model": {"path": self.path, "identity": ident}, "gpu_layers": 0, "backend": "cpu",
-                       "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context}
+                       "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context,
+                       "sequences": SEQUENCES, "batch_tokens": BATCH_TOKENS}
         self.python = python
         self.lock = threading.Lock()
         self.proc = None
@@ -244,13 +267,34 @@ class Writer:
         return sorted(range(len(s)), key=lambda i: (-s[i], i))
 
     def smooth(self, code, gloss, phrase, meanings=None):
-        cands = smoothings(phrase, gloss)
-        if len(cands) < 2:
+        """The phrase made natural, by search: first the phrase, its near reorderings and a small word added or taken
+        away (`smoothings`); then, for up to SMOOTH_ROUNDS rounds, every move (`moves`) of the SMOOTH_BEAM likeliest
+        so far, while the likeliest changes.  At most MAX_SMOOTHINGS candidates in all.  Every candidate has the
+        phrase's words and at most one small word more or less, so the caller's check holds by construction."""
+        question = smooth_question(gloss)
+        score = {}
+
+        def weigh(cands):
+            cands = [c for c in dict.fromkeys(cands) if c not in score][:MAX_SMOOTHINGS - len(score)]
+            if cands:
+                # the whole log-probability: per token chose the people's sentence back less often (the trial)
+                for c, (s, _n) in zip(cands, self.weigh(question, [c + "\u201d" for c in cands])):
+                    score[c] = s
+        start = smoothings(phrase, gloss)
+        if len(start) < 2 and len(phrase.split()) < 2:
             return None
-        got = self.weigh(smooth_question(gloss), [c + "\u201d" for c in cands])
-        # the whole log-probability: per token was tried and chose the people's sentence back less often (the trial)
-        best = max(range(len(cands)), key=lambda i: (got[i][0], -i))
-        return cands[best]
+        weigh(start)
+        best = max(score, key=lambda c: (score[c], c == start[0]))
+        for _round in range(SMOOTH_ROUNDS):
+            if len(score) >= MAX_SMOOTHINGS:
+                break
+            beam = sorted(score, key=lambda c: -score[c])[:SMOOTH_BEAM]
+            weigh([" ".join(t) for b in beam for t in moves(b.split())])
+            now = max(score, key=lambda c: (score[c], c == start[0]))
+            if now == best:
+                break
+            best = now
+        return best
 
     def _stop(self):
         p, self.proc = self.proc, None

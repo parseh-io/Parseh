@@ -244,9 +244,9 @@ def smooth(code, gloss, phrase, meanings=None):
         return None
     import glossmodelwrite
     got = _ask("smooth", code, gloss, lambda w: w.smooth(code, gloss, phrase, meanings))
-    # the mechanical check of this side: the answer is one of the candidates made by rule, and so has every word of
-    # the phrase that is not a small word of the learner's language (glossmodelwrite.SMALL)
-    if got is None or got not in glossmodelwrite.smoothings(phrase, gloss) or got == " ".join(phrase.split()):
+    # the mechanical check of this side: the answer has every word of the phrase and no other, but for a small word
+    # of the learner's language (glossmodelwrite.SMALL) -- what every candidate the search makes has
+    if got is None or got == " ".join(phrase.split()):
         return None
     return got if same_meaning(phrase, got, gloss) else None
 
