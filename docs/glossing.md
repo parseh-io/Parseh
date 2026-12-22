@@ -375,6 +375,23 @@ resolved after the whole dump is read through the lemma page's `{{تصريف|ج�
 senses Wikidata's lexemes hold (`{{معجمية|L…}}`, not fetched) is kept as an entry without senses, so its forms still
 reach it. The article ال is not peeled here (the look-up's job).
 
+**Arabic's second source: Wikidata's lexemes** (`ar.wikidata`, CC0; the owner, 2026-12-22). There is no extract
+per language: the dated dump of every language's lexemes (`wikidatawiki/entities/<date>/wikidata-<date>-lexemes.json.bz2`,
+500 MB) is fetched and read for the lexemes of Arabic (Q13955) -- 210 s and 56 MB of memory on this computer; the
+query service would have needed ~40 paged queries for 1.8 million form rows from a live, undated store. Pinned by date
+and sha256 like a Wiktionary dump; Wikimedia keeps entity dumps a few weeks, so where the date is gone the newest is
+taken, checked against its `wikidata-<date>-sha1sums.txt`. A sense counts only where it is glossed in Arabic; one
+glossed only in English (or Bengali, French ...) is counted apart and not kept. A lexeme with no Arabic sense is no
+entry and its forms are not kept. The vowelled lemma is `pron`; usage examples (P5831) go to the sense they
+demonstrate (P6072); synonyms and antonyms (P5973, P5974) are the lemma of the sense they name. Dump of 2026-12-16:
+85,932 Arabic lexemes, 10,157 with a sense in Arabic (9,588 of them verbs), 21,382 senses in Arabic, 2,134 senses
+glossed only in another language, 285,410 forms of those entries (of 1,821,281 forms in all); it gives senses to
+9,312 of the 9,541 Wiktionary lemmas that had none (by their vowelled headword). Read with the Wiktionary by a reader of 60 common Arabic words (55 the same as the
+round before): the right entry came from the Wiktionary for 24, from both for 6, from Wikidata alone for 2 (الليلة,
+حول), from neither for 28; entry right/partly/wrong 17/15/28 (15/18/27 before). Wikidata's Arabic senses are 94 %
+verbs, while the common words a reader misses are particles and words with a pronoun attached (له, معي, غير, أيضاً),
+which neither source holds as an entry: that, not Wikidata, is where Arabic's own dictionary is short.
+
 **A Hindi page.** Most of the edition is the Hindi Shabdsagar (1920s) pasted a line per word under शब्दसागर: a line
 reader (`dictionary_lines` in the recipe) joins the lines the paste broke, reads the part of speech, numbered senses,
 quotations (old poetry), मुहा॰ idioms with their meanings, the verbs a word is used with as compound verbs, and दे॰ X as
