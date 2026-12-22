@@ -190,6 +190,30 @@ class ComposedPhrases(unittest.TestCase):
         for o in asked:
             self.assertTrue(glossmodel.same_meaning(phrase, o.rstrip("\u201d"), "en"), o)
 
+    def test_a_small_word_is_dropped_only_when_it_is_much_likelier(self):
+        # a shorter phrase is likelier by its length alone: "He has a great attachment this town" beat the person's
+        # "... to this town" (the trial on composed phrases), so a small word changes only past a margin
+        target = "He has a great attachment to this town"
+        w = glossmodelwrite.Writer.__new__(glossmodelwrite.Writer)
+
+        def weigh_by(gain):
+            def weigh(prefix, options):
+                out = []
+                for o in options:
+                    o = o.rstrip("\u201d")
+                    # a stand-in model: the more neighbouring pairs of words the target has, the likelier
+                    pairs = set(zip(target.split(), target.split()[1:]))
+                    s = float(sum(p in pairs for p in zip(o.split(), o.split()[1:])))
+                    if o == target.replace(" to ", " "):
+                        s = gain
+                    out.append((s, 8))
+                return out
+            return weigh
+        w.weigh = weigh_by(len(target.split()) - 1 + glossmodelwrite.SMALL_MARGIN - 0.5)
+        self.assertEqual(w.smooth("ja", "en", "He has a this town to great attachment"), target)
+        w.weigh = weigh_by(len(target.split()) - 1 + glossmodelwrite.SMALL_MARGIN + 0.5)
+        self.assertEqual(w.smooth("ja", "en", "He has a this town to great attachment"), target.replace(" to ", " "))
+
     def test_the_door_keeps_a_reordering_and_refuses_a_new_word(self):
         with mock.patch.object(glossmodel, "_ask", return_value="The chair is made of wood"):
             self.assertEqual(glossmodel.smooth("fa", "en", "The chair of wood made is"), "The chair is made of wood")

@@ -111,6 +111,29 @@ MAX_SMOOTHINGS = 400       # candidates weighed for one phrase at most, every ro
 SMOOTH_ROUNDS = 3          # moves in a row: 97-100 % of composed phrases are three moves or fewer from the person's
 SMOOTH_BEAM = 2            # the best so far whose moves are weighed in the next round
 LONGEST_MOVE = 3           # a run of up to this many words is moved at once (a noun with its article and adjective)
+SMALL_MARGIN = 2.0         # nats by which a small word added or taken away must beat the best order of the phrase's
+                           # own words: a shorter phrase is likelier by its length alone (the trial on composed phrases)
+
+
+def reorderings(words):
+    """The phrase and its near orders: any order of up to four words, else one neighbour swapped."""
+    out = [" ".join(words)]
+    if 2 <= len(words) <= 4:
+        out += [" ".join(p) for p in itertools.permutations(words)]
+    else:
+        for i in range(len(words) - 1):
+            w = list(words)
+            w[i], w[i + 1] = w[i + 1], w[i]
+            out.append(" ".join(w))
+    return list(dict.fromkeys(out))
+
+
+def small_changes(words, gloss):
+    """The phrase with one small word of the learner's language (SMALL) taken away or added."""
+    small = SMALL.get(str(gloss).split(".")[0], ())
+    out = [" ".join(words[:i] + words[i + 1:]) for i, w in enumerate(words) if w.lower() in small]
+    out += [" ".join(words[:i] + [t] + words[i:]) for i in range(len(words) + 1) for t in small]
+    return [t for t in dict.fromkeys(out) if t and t != " ".join(words)]
 
 
 def smoothings(phrase, gloss):
@@ -267,34 +290,50 @@ class Writer:
         return sorted(range(len(s)), key=lambda i: (-s[i], i))
 
     def smooth(self, code, gloss, phrase, meanings=None):
-        """The phrase made natural, by search: first the phrase, its near reorderings and a small word added or taken
-        away (`smoothings`); then, for up to SMOOTH_ROUNDS rounds, every move (`moves`) of the SMOOTH_BEAM likeliest
-        so far, while the likeliest changes.  At most MAX_SMOOTHINGS candidates in all.  Every candidate has the
-        phrase's words and at most one small word more or less, so the caller's check holds by construction."""
+        return self.smooth_detail(code, gloss, phrase)["got"]
+
+    def smooth_detail(self, code, gloss, phrase):
+        """The phrase made natural, by search, in two steps.  First its own words: the near orders (`reorderings`),
+        then for up to SMOOTH_ROUNDS rounds every move (`moves`) of the SMOOTH_BEAM likeliest so far, while the
+        likeliest changes.  Then one small word taken away or added (`small_changes`) to the best order, kept only
+        where it is likelier by SMALL_MARGIN.  At most MAX_SMOOTHINGS candidates in the search; every one has the phrase's
+        words and at most one small word more or less, so the caller's check holds by construction.
+        -> {"got", "order", "score", "small": [(candidate, score)], "weighed": n}"""
         question = smooth_question(gloss)
         score = {}
+        words = phrase.split()
+        if len(words) < 2 and not SMALL.get(str(gloss).split(".")[0]):
+            return {"got": None, "order": phrase, "score": None, "small": [], "weighed": 0}
 
-        def weigh(cands):
-            cands = [c for c in dict.fromkeys(cands) if c not in score][:MAX_SMOOTHINGS - len(score)]
+        def weigh(cands, cap=MAX_SMOOTHINGS):
+            cands = [c for c in dict.fromkeys(cands) if c not in score][:max(0, cap - len(score))]
             if cands:
                 # the whole log-probability: per token chose the people's sentence back less often (the trial)
                 for c, (s, _n) in zip(cands, self.weigh(question, [c + "\u201d" for c in cands])):
                     score[c] = s
-        start = smoothings(phrase, gloss)
-        if len(start) < 2 and len(phrase.split()) < 2:
-            return None
-        weigh(start)
-        best = max(score, key=lambda c: (score[c], c == start[0]))
+            return cands
+        first = " ".join(words)
+        weigh(reorderings(words))
+        likeliest = lambda pool: max(pool, key=lambda c: (score[c], c == first))
+        best = likeliest(score)
         for _round in range(SMOOTH_ROUNDS):
             if len(score) >= MAX_SMOOTHINGS:
                 break
             beam = sorted(score, key=lambda c: -score[c])[:SMOOTH_BEAM]
             weigh([" ".join(t) for b in beam for t in moves(b.split())])
-            now = max(score, key=lambda c: (score[c], c == start[0]))
+            now = likeliest(score)
             if now == best:
                 break
             best = now
-        return best
+        order = best
+        small = [c for c in small_changes(order.split(), gloss) if c not in score]
+        weigh(small, cap=len(score) + len(small))     # past the search's own cap: a few dozen at most
+        small = [(c, score[c]) for c in small if c in score]
+        got = order
+        for c, s in small:
+            if s > score[got] + (SMALL_MARGIN if got == order else 0) and s > score[order] + SMALL_MARGIN:
+                got = c
+        return {"got": got, "order": order, "score": score[order], "small": small, "weighed": len(score)}
 
     def _stop(self):
         p, self.proc = self.proc, None
