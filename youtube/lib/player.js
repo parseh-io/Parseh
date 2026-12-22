@@ -7254,8 +7254,16 @@
   $('#rgowngoon').onclick = function () { ownAct('go-on'); };
   $('#rgownconfirm').onclick = function () { ownAct('confirm'); };
   $('#rgownclose').onclick = function () { ownAct('close'); };
-  // a job left running finds its page again: the header's button says how far it is
-  if (/^https?:$/.test(location.protocol)) ownLoad();
+  // a job left running finds its page again: the header's button says how far it is; a video just added with
+  // "Parseh itself" opens on the panel, on Parseh's way (the add page sends it here with #parseh-gloss)
+  if (/^https?:$/.test(location.protocol)) {
+    ownLoad().then(function () {
+      if (location.hash !== '#parseh-gloss' || !OWN.on || mobileMode()) return;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      rgOpen();
+      ownWay('own', true);
+    });
+  }
   RG.close.onclick = rgShut;
   RG.fill.onclick = rgFill;
   // a box changed or the answer edited after the server asked for a yes: the

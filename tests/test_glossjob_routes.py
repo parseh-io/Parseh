@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 for _p in ("youtube/lib", "lib", "tests"):
     sys.path.insert(0, str(ROOT / _p))
 import texwrite as X              # noqa: E402
+import annwrite                   # noqa: E402
 
 GLOSS = ("kana", "tr", "voc", "en")
 
@@ -174,6 +175,20 @@ class Doors(unittest.TestCase):
         self.assertEqual(rec["chapters"]["ch1"]["by"], "llm")
         self.assertNotIn("%s#0" % units[0]["key"], rec.get("chunks", {}))
         self.assertTrue(glossregion)
+
+    def test_5_whole_asks_for_all_of_it(self):
+        """What adding a video or a book with "Parseh itself" asks: the whole of it, no ends given."""
+        vid = self.made["video"]
+        segs = annwrite.read(self.made["video_dir"])["segments"]
+        st, j = self.ask("/youtube/api/glossjob/start", {"video": vid, "whole": True})
+        self.assertEqual(st, 200, j)
+        j = self.until("/youtube/api/glossjob/state", {"video": vid})
+        self.assertEqual((j["job"]["first"], j["job"]["last"]), (0, len(segs) - 1), j)
+        self.ask("/youtube/api/glossjob/act", {"video": vid, "task": j["job"]["id"], "do": "close"})
+        st, j = self.ask(self.reader + "__glossjob/start", {"whole": True})
+        self.assertEqual(st, 200, j)
+        j = self.until(self.reader + "__glossjob/state", {})
+        self.assertEqual((j["job"]["first"], j["job"]["last"]), (0, len(self.recs) - 1), j)
 
 
 class Device(unittest.TestCase):

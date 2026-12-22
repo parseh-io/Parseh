@@ -8238,6 +8238,12 @@ class Handler(SimpleHTTPRequestHandler):
                                    "job": glossjob.state(surface, where)})
         if what == "start":
             first, last = body.get(first_key), body.get(last_key)
+            if body.get("whole") is True:
+                # the whole book or video: what adding one with "Parseh itself" asks for
+                try:
+                    first, last = glossjob.whole(surface, where)
+                except (OSError, ValueError, texwrite.Refused) as e:
+                    return self.send_json({"ok": False, "error": str(e)}, 400)
             flags, bad = self._region_flags(body, ("regloss", "perfield"))
             if bad:
                 return self.send_json({"ok": False, "error": bad}, 400)

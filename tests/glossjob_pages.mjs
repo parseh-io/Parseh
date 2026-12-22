@@ -3,7 +3,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
-//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|panel runs one part.
+//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add runs one part.
 //
 // "PARSEH ITSELF" AND THE VOCABULARY TOOLS ON THE PAGES (a0.8.7, workstream I; docs/glossing.md "I. The pages").
 // Booted alone, the real serve.main over a temporary tree (tests/glossjob_harness.py --fake: a stand-in seam that
@@ -338,7 +338,53 @@ async function playerPart() {
   }
 }
 
+/* ---------------- c) adding a video with "Parseh itself" ---------------- */
+async function addVideoPart() {
+  const page = await newPage(1280, false);
+  await page.context().route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => {
+    if (route.request().url() === 'https://www.youtube.com/iframe_api')
+      return route.fulfill({contentType: 'text/javascript', body: FAKE_YT});
+    return route.abort();
+  });
+  await page.goto(BASE + '/youtube/add/?src=yt');
+  await page.waitForSelector('#q2 .path[data-by="own"]');
+  assert(/Parseh itself/.test(await page.textContent('#q2 .path[data-by="own"]')), '"Who writes the glosses?" has a third answer: Parseh itself');
+  await page.click('#q2 .path[data-by="own"]');
+  await page.waitForSelector('#step-empty-3:not([hidden])');
+  await page.selectOption('#lang', 'fa');
+  await until(page, async () => /Parseh has/.test(await page.textContent('#ownsay')), 'the step says what is installed');
+  const say = await page.textContent('#ownsay');
+  assert(/^For .* Parseh has/.test(say) && /Settings/.test(say), 'it says what is installed for the language, and where more is: ' + say);
+  assert(/Parseh gloss/.test(await page.textContent('#empty')), 'its button: ' + await page.textContent('#empty'));
+  const id = 'Ab' + String(Date.now()).slice(-9);
+  await page.fill('#url', 'https://www.youtube.com/watch?v=' + id);
+  // a title and a channel typed, so the server does not ask YouTube for them
+  await page.evaluate(() => { for (const [i, v] of [['ov_title', 'A test of Parseh itself'], ['ov_channel', 'Nobody']]) {
+    const el = document.getElementById(i); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); } });
+  await page.fill('#transcript', '0:01\nسلام دنیا\n0:05\nخداحافظ دوست من\n0:09\nمن کتاب را خواندم\n');
+  await page.locator('#q2').scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.getElementById('q2lab').scrollIntoView());
+  await shot(page, 'add-video-1280-light-who');
+  await page.evaluate(() => document.getElementById('step-empty-3').scrollIntoView());
+  await shot(page, 'add-video-1280-light-own-step');
+  await page.click('#empty');
+  await page.waitForURL(/\/youtube\/v\/[^/]+\/$/, {timeout: 60000});
+  assert(true, 'added, the player opened: ' + page.url());
+  await page.waitForSelector('#segs .seg');
+  await page.waitForSelector('#rgownpart:not([hidden])', {timeout: 20000});
+  assert(await page.isVisible('#rgownline'), 'the player opened its panel on Parseh\'s job');
+  await until(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the new video glossed by Parseh', 300000);
+  const line = await page.textContent('#rgownline');
+  assert(/3 of 3|3 captions/.test(line) || /^Done/.test(line), 'the whole video: ' + line);
+  await shot(page, 'add-video-1280-light-player-done');
+  await page.context().close();
+}
+
 try {
+  if (!ONLY || ONLY === 'add') {
+    console.log('c) adding a video');
+    await addVideoPart();
+  }
   if (!ONLY || ONLY === 'video') {
     console.log('b) the player');
     await playerPart();

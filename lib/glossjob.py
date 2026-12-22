@@ -268,6 +268,16 @@ def _drop_side(record):
             pass
 
 
+def whole(surface, where):
+    """(first, last) of a whole book (its chunks, as the reader numbers them) or a whole video (its captions)."""
+    if surface == "book":
+        import texwrite
+        numbered = [c for c in texwrite.book_chapters(where) if c["first"] is not None]
+        return 0, (numbered[-1]["last"] if numbered else 0)
+    import annwrite
+    return 0, max(0, len(annwrite.read(where).get("segments") or []) - 1)
+
+
 def _same(surface, where):
     return "gloss:%s:%s" % (surface, os.path.realpath(where))
 
