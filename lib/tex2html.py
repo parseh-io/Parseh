@@ -9252,8 +9252,15 @@ $('#rgownstop').onclick = () => rgOwnAct('stop');
 $('#rgowngoon').onclick = () => rgOwnAct('go-on');
 $('#rgownconfirm').onclick = () => rgOwnAct('confirm');
 $('#rgownclose').onclick = () => rgOwnAct('close');
-// a job left running finds its page again: the header's button says how far it is
-rgOwnLoad();
+// a job left running finds its page again: the header's button says how far it is; a book just added with
+// "Parseh itself" arrives with #parseh-gloss, and the sheet opens on its job (lib/newbook.py)
+rgOwnLoad().then(() => {
+  if (location.hash !== '#parseh-gloss') return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!RGOWN.on || !$('#rgn') || $('#rgn').offsetParent === null) return;
+  rgOpen(true, null, false);
+  rgWay('own', true);
+});
 // THE ANSWER FROM A FILE (a0.7.3): chosen, or dropped on the box; either is added under what is there
 (function () {
   const ans = $('#rgans'), fill = $('#rgfill');

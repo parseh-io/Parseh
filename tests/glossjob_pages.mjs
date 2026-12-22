@@ -3,7 +3,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
-//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add runs one part.
+//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook runs one part.
 //
 // "PARSEH ITSELF" AND THE VOCABULARY TOOLS ON THE PAGES (a0.8.7, workstream I; docs/glossing.md "I. The pages").
 // Booted alone, the real serve.main over a temporary tree (tests/glossjob_harness.py --fake: a stand-in seam that
@@ -380,7 +380,62 @@ async function addVideoPart() {
   await page.context().close();
 }
 
+/* ---------------- d) adding a book, and text to it, with "Parseh itself" ---------------- */
+async function addBookPart() {
+  const page = await newPage(1280, false);
+  await page.goto(BASE + '/books/add/?path=new');
+  await page.waitForSelector('#lane-new:not([hidden])');
+  await page.selectOption('#lang', 'fa');
+  await until(page, async () => /Parseh has/.test(await page.textContent('#mkownsay')), 'way 1 says what is installed');
+  assert(await page.isVisible('#mkown'), 'beside "Make the draft": ' + await page.textContent('#mkown'));
+  const title = 'کتاب آزمون ' + String(Date.now()).slice(-6);
+  await page.fill('#title', title);
+  await page.fill('#title_latin', 'Ketab-e azmun ' + String(Date.now()).slice(-6));
+  await page.fill('#chtext', 'من کتاب را خواندم. او به خانه رفت.\n\nهوا سرد بود. ما چای نوشیدیم.');
+  await page.evaluate(() => document.getElementById('step-new-3').scrollIntoView());
+  await shot(page, 'add-book-1280-light-make');
+  assert(!(await page.isDisabled('#mkown')), 'with a title and a chapter it can be pressed');
+  await page.click('#mkown');
+  await page.waitForURL(/\/reader\/(#parseh-gloss)?$/, {timeout: 120000})
+    .catch(async e => { throw Error(e.message + ' -- the page said: ' + await page.textContent('#eresult')); });
+  const reader = page.url().replace(/#.*$/, '');
+  assert(true, 'drafted, the reader opened: ' + reader);
+  await page.waitForSelector('#rgownrow:not([hidden])', {timeout: 30000}).catch(async e => {
+    throw Error(e.message + ' -- ' + JSON.stringify(await page.evaluate(() => ({on: typeof RGOWN === 'object' && RGOWN.on,
+      rgn: !!document.querySelector('#rgn'), shown: !!(document.querySelector('#rgn') || {}).offsetParent,
+      hash: location.hash}))) + ' ' + errors.join(' | '));
+  });
+  assert(await page.isVisible('#rgbox'), 'the reader opened its sheet on Parseh\'s job');
+  await until(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the new book glossed by Parseh', 300000);
+  await shot(page, 'add-book-1280-light-reader-done');
+  const book = reader.replace(BASE, '').replace(/\/reader\/$/, '');
+  const st0 = await (await fetch(BASE + book + '/reader/__glossjob/state', {method: 'POST', body: '{}'})).json();
+  assert(st0.job.first === 0 && st0.job.last === st0.whole[1], `the whole book: chunks ${st0.job.first} to ${st0.job.last}`);
+  // way 2: more text onto it, and Parseh glosses just that
+  await page.goto(BASE + '/books/add/?path=extend');
+  await page.waitForSelector('#lane-extend:not([hidden])');
+  await page.selectOption('#addinto', book);
+  await until(page, async () => await page.isVisible('#addown') && /Parseh has/.test(await page.textContent('#addownsay')), 'way 2 says what is installed');
+  await page.fill('#aptext', 'باران آمد. ما در خانه ماندیم.');
+  await page.evaluate(() => document.getElementById('step-add-4').scrollIntoView());
+  await shot(page, 'add-text-1280-light-add');
+  await page.click('#addown');
+  await page.waitForSelector('#ownstarted', {timeout: 60000});
+  assert(true, 'added, and it says Parseh is glossing what was added: ' + await page.textContent('#ownstarted'));
+  await shot(page, 'add-text-1280-light-started');
+  let st;
+  await until(page, async () => { st = await (await fetch(BASE + book + '/reader/__glossjob/state', {method: 'POST', body: '{}'})).json();
+                                  return st.job && st.job.state === 'done'; }, 'the added text glossed');
+  assert(st.job.first === st0.whole[1] + 1 && st.job.last === st.whole[1],
+         `just the text added: chunks ${st.job.first} to ${st.job.last} (the book had 0 to ${st0.whole[1]})`);
+  await page.context().close();
+}
+
 try {
+  if (!ONLY || ONLY === 'addbook') {
+    console.log('d) adding a book');
+    await addBookPart();
+  }
   if (!ONLY || ONLY === 'add') {
     console.log('c) adding a video');
     await addVideoPart();

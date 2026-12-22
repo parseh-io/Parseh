@@ -489,9 +489,12 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   <div class="sbody">
   <div class="row">
     <button type="button" class="wbtn" id="mkempty">Make the draft</button>
+    <!-- a0.8.7, workstream I: the same draft, then Parseh writes its glosses itself, as a job the reader shows -->
+    <button type="button" class="wbtn" id="mkown" hidden>Make it, and have Parseh gloss it</button>
     <span class="stat" id="estat"></span>
   </div>
   <span class="fieldnote whysmall" id="mkwhy"></span>
+  <span class="fieldnote ownsay" id="mkownsay" hidden></span>
   <div id="eresult" aria-live="polite" hidden></div>
   <button type="button" class="hbtn" aria-expanded="false" aria-controls="how-new">how this works</button>
   <div class="hbox" id="how-new" hidden>
@@ -500,7 +503,8 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
     <p><b>Every gloss starts blank</b>, and that is legal: a chunk nobody has glossed yet
       reads, builds and passes the checker as it is (a half-written one is still caught). You
       fill them in in the reader &mdash; a chunk at a time by hand, or a region at a time with
-      an LLM.</p>
+      an LLM or with Parseh itself. <b>Make it, and have Parseh gloss it</b> starts Parseh on the whole
+      chapter as soon as the draft is written; the reader opens on its progress.</p>
     <p><b>For Japanese and Chinese</b> the word line is proposed by the toolbox and left for
       you to correct; every other line is blank.</p>
     <p><b>Sense groups</b> cuts at the edges of phrases &mdash; a preposition with its noun, a
@@ -580,9 +584,11 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   <div class="sbody">
   <div class="row">
     <button type="button" class="wbtn" id="addto">Add it</button>
+    <button type="button" class="wbtn" id="addown" hidden>Add it, and have Parseh gloss it</button>
     <span class="stat" id="addstat"></span>
   </div>
   <span class="fieldnote whysmall" id="addwhy"></span>
+  <span class="fieldnote ownsay" id="addownsay" hidden></span>
   <div id="addresult" aria-live="polite" hidden></div>
   <button type="button" class="hbtn" aria-expanded="false" aria-controls="how-add">how this works</button>
   <div class="hbox" id="how-add" hidden>
@@ -593,7 +599,8 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
       <code>source/src_chN.json</code> is merged.</p>
     <p><b>The new chunks arrive with every gloss blank</b>, as a new book&rsquo;s do, and
       that is legal. You fill them in in the reader &mdash; a chunk at a time by hand, or a
-      region at a time with an LLM.</p>
+      region at a time with an LLM or with Parseh itself. <b>Add it, and have Parseh gloss it</b> starts
+      Parseh on the text just added, and on nothing else.</p>
   </div>
   </div>
 </section>
@@ -891,7 +898,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
       : st === 'finished' ? 'This reopens the making: the text becomes a part, and the agent takes it when you tell it to carry on.' : '';
     $('addwho_me_note').textContent = st === 'making'
       ? 'Only once the making is finished: the agent writes this book from its own files, so blank chunks put in now would be erased by its next batch.'
-      : st === 'finished' ? 'Blank chunks at the end of the book, glossed in the reader a region at a time with an LLM, or by hand.' : '';
+      : st === 'finished' ? 'Blank chunks at the end of the book, glossed in the reader a region at a time with an LLM or with Parseh itself, or by hand.' : '';
     var agent = byAgent();
     $('addauto_row').hidden = $('addauto_note').hidden = !agent;
     // the agent deciding is what a part starts as; the person's own pick stays until the way changes
@@ -899,6 +906,7 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
     if (!agent && $('addwhere_auto').checked) $('addwhere_new').checked = true;
     wasAgent = agent;
     $('ahowrow').hidden = $('ahownote').hidden = agent;
+    if (window.ownAdd) ownAdd();
   }
   var wasAgent = false, lastState = '';
   function render() {
@@ -1059,6 +1067,74 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
       $('addto').title = awhy;
       $('addwhy').textContent = awhy;
     }
+    // Parseh itself: the same gate, and what is installed for the language must allow it
+    if (typeof OWN === 'undefined' || !OWN) return;               // before the line that sets it up
+    $('mkown').disabled = !!why || !OWN.make;
+    $('mkown').title = why || (OWN.make ? '' : 'nothing installed for this language lets Parseh gloss it');
+    if ($('addown')) {
+      $('addown').disabled = !!awhy || !OWN.add;
+      $('addown').title = awhy || (OWN.add ? '' : 'nothing installed for this book\'s language lets Parseh gloss it');
+    }
+  }
+  /* PARSEH ITSELF ON ADDING (a0.8.7, workstream I).  "Make the draft" and "Add it" have a second button beside
+     them: the same door, then the job (lib/glossjob.py) on the whole new book or on just the text added, and the
+     reader opened on its progress.  The line under it says what is installed for the language and where more is.
+     A device in app mode runs none of it, and is never shown the button. */
+  var OWN = {make: false, add: false, asked: {}};
+  function ownLine(el, inst) {
+    el.textContent = (inst.say || '') + ' ';
+    (inst.more || []).forEach(function (m, i) {
+      el.appendChild(document.createTextNode(i ? (i === inst.more.length - 1 ? ' and ' : ', ') : 'More is in Settings \u2192 '));
+      var a = document.createElement('a'); a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = m.label; el.appendChild(a);
+    });
+    if ((inst.more || []).length) el.appendChild(document.createTextNode('.'));
+  }
+  function ownMake() {
+    var q = 'lang=' + encodeURIComponent(val('lang')) + '&gloss=' + encodeURIComponent(val('gloss')) +
+            '&variety=' + encodeURIComponent(val('variety') || '');
+    if (OWN.asked.make === q) return;
+    OWN.asked.make = q;
+    fetch('/__glossjob/installed?' + q, {credentials: 'same-origin'}).then(function (r) { return r.json(); })
+      .then(function (j) {
+        var inst = (j && j.installed) || {};
+        if (OWN.asked.make !== q) return;
+        $('mkown').hidden = $('mkownsay').hidden = !!inst.device;
+        OWN.make = !!inst.can;
+        ownLine($('mkownsay'), inst);
+        gate();
+      }, function () { OWN.asked.make = ''; });
+  }
+  function ownAdd() {
+    var into = val('addinto'), show = !!into && !byAgent();
+    if (!$('addown')) return;
+    if (!show) { $('addown').hidden = $('addownsay').hidden = true; return; }
+    if (OWN.asked.add === into) { $('addown').hidden = $('addownsay').hidden = !!OWN.device; return; }
+    OWN.asked.add = into;
+    fetch(into + '/reader/__glossjob/state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (OWN.asked.add !== into) return;
+        var inst = (j && j.installed) || {device: true};
+        OWN.device = !(j && j.ok);
+        $('addown').hidden = $('addownsay').hidden = OWN.device || byAgent();
+        OWN.add = !!inst.can;
+        ownLine($('addownsay'), inst);
+        gate();
+      }, function () { OWN.asked.add = ''; });
+  }
+  window.ownAdd = ownAdd;
+  // after the door wrote: the job, then the reader on it (#parseh-gloss opens its sheet on Parseh's way)
+  function ownStart(reader, body, res) {
+    return fetch(reader + '__glossjob/start', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                body: JSON.stringify(body)})
+      .then(function (r) { return r.json(); })
+      .then(function (g) {
+        if (g.ok) return true;
+        res.innerHTML += '<div class="note warn" id="ownnote">The text is in, but Parseh did not start: ' +
+          esc(g.error || 'it could not') + '</div>';
+        return false;
+      }, function (e) { res.innerHTML += '<div class="note warn" id="ownnote">' + esc(String(e)) + '</div>'; return false; });
   }
 
   /* ---------------- the answers the doors give ---------------- */
@@ -1113,12 +1189,14 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   // two write the book itself, so what they say back is the endpoint's own
   // sentence -- a title that leaves no ascii for a directory name, a slug
   // already taken, a paragraph LaTeX cannot set -- never "failed".
-  $('mkempty').onclick = function () {
+  $('mkempty').onclick = function () { makeDraft(false); };
+  $('mkown').onclick = function () { makeDraft(true); };
+  function makeDraft(own) {
     var text = val('chtext');
     if (!val('title').trim()) { Parseh.toast('the title comes first', true); $('title').focus(); return; }
     if (!text.trim()) { Parseh.toast('paste the chapter first', true); $('chtext').focus(); return; }
     var res = $('eresult'); res.hidden = true;
-    $('estat').textContent = 'drafting…'; $('mkempty').disabled = true;
+    $('estat').textContent = 'drafting…'; $('mkempty').disabled = $('mkown').disabled = true;
     var act = working('Writing the book ' + val('title').trim());
     fetch(act.url('/books/__empty'), {method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({lang: val('lang'), gloss: val('gloss'), variety: val('variety'),
@@ -1151,11 +1229,18 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
         // where the glossing is actually done; the library page lists it at
         // once, and the PDF waits for the button above or the next build
         // ...unless the cut was not the one asked for: then the page stays to say so (6.11)
-        if ((!j.reader || j.reader.ok) && !j.cut_note) location.href = href;
+        var stay = !((!j.reader || j.reader.ok) && !j.cut_note);
+        if (!own) { if (!stay) location.href = href; return; }
+        return ownStart(href, {whole: true}, res).then(function (ok) {
+          if (!ok) return;
+          if (!stay) location.href = href + '#parseh-gloss';
+          else res.innerHTML += '<div class="note good">Parseh is glossing it: <a href="' + esc(href) +
+            '#parseh-gloss">watch it in the reader &rarr;</a></div>';
+        });
       })
       .catch(function (e) { act.end(false); $('mkempty').disabled = false; $('estat').textContent = '';
         gate(); Parseh.toast(String(e), true); });
-  };
+  }
   // Onto a book that is already here.  It posts to the BOOK's own address --
   // the select carries it -- so no slug travels in a body and the route
   // resolves it exactly as __delete does.
@@ -1179,14 +1264,20 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
         .then(function (o) { if (!o.ok) return o; return go(); });
     return go();
   }
-  if ($('addto')) $('addto').onclick = function () {
-    var text = val('aptext'), into = val('addinto'), file = $('apfile').files[0], agent = byAgent();
+  if ($('addto')) $('addto').onclick = function () { addText(false); };
+  if ($('addown')) $('addown').onclick = function () { addText(true); };
+  function addText(own) {
+    var text = val('aptext'), into = val('addinto'), file = $('apfile').files[0], agent = byAgent() && !own;
     if (!into) { Parseh.toast('there is no book here to add to yet', true); return; }
     if (!text.trim() && !file) { Parseh.toast('paste the text, or choose a file, first', true); $('aptext').focus(); return; }
     var res = $('addresult'); res.hidden = true;
-    $('addstat').textContent = 'adding…'; $('addto').disabled = true;
-    var act = working('Adding text to the book'), reopened = agent && intoState() === 'finished';
-    sendText(into, file, text, agent, act)
+    $('addstat').textContent = 'adding…'; $('addto').disabled = $('addown').disabled = true;
+    var act = working('Adding text to the book'), reopened = agent && intoState() === 'finished', before = null;
+    // Parseh itself glosses just the text added: the last chunk there was, asked before the door writes
+    (own ? fetch(into + '/reader/__glossjob/state', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+             .then(function (r) { return r.json(); }).then(function (s) { before = s && s.whole ? s.whole[1] : null; })
+         : Promise.resolve())
+      .then(function () { return sendText(into, file, text, agent, act); })
       .then(function (j) {
         act.end(!!j.ok);
         $('addto').disabled = false; $('addstat').textContent = ''; res.hidden = false;
@@ -1235,10 +1326,17 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
           res.hidden = true;
         };
         res.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        if (!own) return;
+        // the job on the text just added; the reader is a link away, as above: this way's rhythm stays
+        return ownStart(href, before === null ? {whole: true} : {after: before}, res).then(function (ok) {
+          if (ok) res.querySelector('.note.good').insertAdjacentHTML('beforeend',
+            '<div class="note good" id="ownstarted">Parseh is glossing what was added: <a href="' + esc(href) +
+            '#parseh-gloss">watch it in the reader &rarr;</a></div>');
+        });
       })
       .catch(function (e) { act.end(false); $('addto').disabled = false; $('addstat').textContent = '';
         gate(); Parseh.toast(String(e), true); });
-  };
+  }
 
   /* ---------------- way 3: an agent makes it, here ---------------- */
   // The book's facts as the server takes them.  The half title is set in
@@ -1435,8 +1533,9 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   });
   if ($('addinto')) $('addinto').addEventListener('change', function () { applyInto(); });
   $('lang').addEventListener('change', function () {
-    applyLang(); applyGloss(); save(); ticks(); render(); });
-  $('gloss').addEventListener('change', function () { applyGloss(); save(); render(); });
+    applyLang(); applyGloss(); save(); ticks(); render(); ownMake(); });
+  if ($('variety')) $('variety').addEventListener('change', ownMake);
+  $('gloss').addEventListener('change', function () { applyGloss(); save(); render(); ownMake(); });
   Array.prototype.forEach.call(document.querySelectorAll('.hbtn'), function (b) {
     b.onclick = function () {
       var box = $(b.getAttribute('aria-controls'));
@@ -1453,6 +1552,8 @@ a.wbtn{display:inline-block;text-decoration:none;color:var(--accent-fg)}
   applyInto();
   var want = (location.search.match(/[?&]path=([a-z]+)/) || [])[1] || saved.path || '';
   choose(want, false, false);
+  ownMake();
+  ownAdd();
 })();
 </script>
 </body></html>

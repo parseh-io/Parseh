@@ -8234,8 +8234,12 @@ class Handler(SimpleHTTPRequestHandler):
         """state | start | act for a book or a video found already."""
         if what == "state":
             code, gloss, variety = glossjob.language_of(surface, where)
+            try:
+                whole = list(glossjob.whole(surface, where))
+            except (OSError, ValueError, texwrite.Refused):
+                whole = None
             return self.send_json({"ok": True, "installed": self._glossjob_more(glossjob.installed(code, gloss, variety)),
-                                   "job": glossjob.state(surface, where)})
+                                   "job": glossjob.state(surface, where), "whole": whole})
         if what == "start":
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:
@@ -8244,6 +8248,18 @@ class Handler(SimpleHTTPRequestHandler):
                     first, last = glossjob.whole(surface, where)
                 except (OSError, ValueError, texwrite.Refused) as e:
                     return self.send_json({"ok": False, "error": str(e)}, 400)
+            elif "after" in body:
+                # what was just added: the chunks after the last one there was ("add to a book", Parseh itself)
+                after = body.get("after")
+                if not isinstance(after, int) or isinstance(after, bool) or after < -1:
+                    return self.send_json({"ok": False, "error": "after must be a whole number"}, 400)
+                try:
+                    _first, last = glossjob.whole(surface, where)
+                except (OSError, ValueError, texwrite.Refused) as e:
+                    return self.send_json({"ok": False, "error": str(e)}, 400)
+                first = after + 1
+                if first > last:
+                    return self.send_json({"ok": False, "error": "nothing comes after that: no text was added"}, 400)
             flags, bad = self._region_flags(body, ("regloss", "perfield"))
             if bad:
                 return self.send_json({"ok": False, "error": bad}, 400)

@@ -117,7 +117,7 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None):
     # (tests/mobile_harness.built_reader): a reader built by serve.py's own rebuild in this tree climbs to the
     # checkout by a relative path the tree's pages cannot follow
     import mobile_harness
-    import serve                                                # noqa: F401 -- it sets glossjob.REBUILD first
+    import serve                                                # it sets glossjob.REBUILD first
     import glossjob
 
     def rebuild(book):
@@ -127,6 +127,18 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None):
             return {"ok": False, "error": str(e)[-400:]}
         return {"ok": True, "error": ""}
     glossjob.REBUILD = rebuild
+    # and so is a reader the add page's doors build (a book drafted, text appended)
+    serve.Handler._rebuild_reader = lambda self, book, *a, **k: rebuild(book)
+    # a book the add page makes goes into the tree's shelf, and so does the library page it rewrites
+    import books
+    books.BOOKS_DIR = str(Path(tmp) / "root" / "books")
+    os.makedirs(books.BOOKS_DIR, exist_ok=True)
+    os.environ["PARSEH_BOOKS_DIR"] = books.BOOKS_DIR
+    import draft
+    draft.BOOKS_DIR = books.BOOKS_DIR
+    import newbook                                              # the add page's list of books to add to
+    newbook.ROOT = str(Path(tmp) / "root")
+    newbook.all_books = lambda: books.all_books(books.BOOKS_DIR)
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, True, "tray")
 

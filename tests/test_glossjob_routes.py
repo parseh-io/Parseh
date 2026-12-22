@@ -190,6 +190,26 @@ class Doors(unittest.TestCase):
         j = self.until(self.reader + "__glossjob/state", {})
         self.assertEqual((j["job"]["first"], j["job"]["last"]), (0, len(self.recs) - 1), j)
 
+    def test_6_after_asks_for_what_was_added(self):
+        """What adding text to a book with "Parseh itself" asks: the chunks after the ones there were."""
+        st, j = self.ask(self.reader + "__glossjob/state", {})
+        self.assertEqual(j["whole"], [0, len(self.recs) - 1], j)
+        old = j["whole"][1]
+        st, j = self.ask(self.made["book"] + "/__append", {"text": "من کتاب را خواندم. او به خانه رفت.",
+                                                           "how": "sentence", "chapter": "new"})
+        self.assertEqual(st, 200, j)
+        st, j = self.ask(self.reader + "__glossjob/state", {})
+        new = j["whole"][1]
+        self.assertGreater(new, old, j)
+        st, j = self.ask(self.reader + "__glossjob/start", {"after": old})
+        self.assertEqual(st, 200, j)
+        j = self.until(self.reader + "__glossjob/state", {})
+        self.assertEqual((j["job"]["first"], j["job"]["last"]), (old + 1, new), j)
+        self.assertEqual(j["job"]["state"], "done", j)
+        self.assertGreater(j["job"]["landed"]["filled"], 0, j)
+        st, j = self.ask(self.reader + "__glossjob/start", {"after": new})
+        self.assertEqual(st, 400, "nothing after the last chunk: %r" % j)
+
 
 class Device(unittest.TestCase):
     """A device (the app mode) runs none of it: the doors say so, and the add pages are told nothing is there."""
