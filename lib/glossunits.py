@@ -943,7 +943,7 @@ def _names(code, words, R, L, gram, known=None):
         elif not (sure or orphan or inner_cap):
             continue
         w["_name"] = "sure" if sure else "guess"
-        w["lemmas"] = [w["word"]]
+        w["lemmas"] = [re.split(r"['’]", lookup._bare(w["word"], L))[0] or w["word"]]     # Dadaruh'a: Dadaruh
         w["_hits"] = named
         w["pos"] = "name"
         w["grammar"], w["never_gloss"] = "", False

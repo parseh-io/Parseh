@@ -379,6 +379,10 @@ class Names(Base):
 
 
 class NamesInAVowelledSentence(Base):
+    def test_a_names_lemma_without_its_case(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Ali Bey'e")][:1], ["Ali"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Sayın Dadaruh'a")][1:], ["Dadaruh"])
+
     def test_no_word_joins_a_name_where_the_dictionary_has_it(self):
         self.assertEqual([(u["kind"], u["words"]) for u in glossunits.units("fa", "هری دستش")],
                          [("name", ["هری"]), ("word", ["دستش"])])
