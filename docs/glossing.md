@@ -982,8 +982,8 @@ It is never shown.  **It does not travel with sync**: `lib/syncunits.py` lists i
 (`_DERIVED_TOP`), as a computer's own working evidence; the glosses it describes travel as always, in the text.
 
 **The vocabulary tools.**  `lib/glosspage.choices(code, gloss, sentence, text, at)` finds the chunk in its sentence,
-asks `glossing.choose_at` for each of its words, and gives each unit once: the written form (one unit in several
-pieces joined by " … "), its sound and lemma, the chosen equivalent with its endings, the `how` line, the definition
+asks `glossing.choose_at` for each of its words, and gives each unit once: the written form (pieces side by side
+joined by the sentence's own space, pieces apart by " … "; `unit.pieces` counts them), its sound and lemma, the chosen equivalent with its endings, the `how` line, the definition
 with its explanation, up to six other equivalents, and a ready `voc` line (TeX `\dw{}{}` for a book, the plain text of
 `texparse.voc_text` for a video).  A word for which the chooser has neither an equivalent nor a definition is left
 out.  The doors are `POST <book>/reader/__choose` and `POST /youtube/api/choose` (`{text, sentence}`; the video's
@@ -998,6 +998,18 @@ caches by sentence: on the real Persian set the first word costs 0.6–1.6 s col
 chunk is one request.  A unit over two chunks (گردن … زد over a cut) is the same unit from either chunk, shown
 once with where its other piece is; its vocabulary line and "meaning →" are offered only on the chunk of its first
 piece, where the job writes its meaning (a later piece is glossed in its own form, `piece_of`).
+
+**The Words door.**  A word tapped in a Words sentence (`lib/words.js` `askChose`, after the pack's look-up is
+drawn) asks `POST /words/api/chose` `{text, sentence, at, hidden, closed, card}`; `glosspage.for_word` answers the one
+unit the word at `at` belongs to, with its absolute `pieces`, or `chose: null`: where nothing chose, where a piece
+touches a span the card hides before the answer (`hidden`, `sv.marks`), where the unit is the word the card asks
+(`closed`, or the card's key with a meaning the card's translations already give).  Never a learned equivalent:
+`choose_at`'s word equivalent carries none.  The same `ParsehChoice.block`, headed "What Parseh chose in this
+sentence", first in the cloud.  In the app mode the door answers `{chose: null, device: true}` and the page asks
+nothing; the pack's stored gloss stays the answer on a device.
+
+**Closing a job.**  `glossjob.state` reads the newest job, closed ones included, and answers none when that one was
+closed: an older job, finished and never closed, does not come back when a newer one is closed.
 
 **A device.**  The app runs none of it: the job doors answer 409 there, the add pages and the sheets offer the LLM
 alone, the vocabulary tools show the bare look-up (`data-app` hides the Vocabulary list's button).  What a computer
