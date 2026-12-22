@@ -222,6 +222,10 @@ RULE_TRANSLIT_OWN_FORM = True
 # dictionary entry's own ezafe (پشتِ سر of «پشت سر گذاشتن»), ه‌ی written; the parse's and the ی-glide's said as a GUESS
 # (the word carries "guess" in translit_words, the page draws it lighter)
 RULE_TRANSLIT_EZAFE_RULES = True
+# a0.8.7 (the sound lane): with no parse and no pack's table (ezafe None: the line drawn live on a computer without the
+# analyzer), a noun before a word the dictionary knows only as an adjective takes the ezafe, said as the parse's would
+# be, a guess (lib/wordezafe.py adjective_ezafe: ketāb-e bozorg; never before a copula or a verb, havā sard ast)
+RULE_TRANSLIT_EZAFE_ADJ = True
 # A5 the text the line reads, mended one letter for one (mend_text): ك ي ى ە folded, the verb prefix and an ending
 # written apart joined by a ZWNJ, a word the source split in two joined where sure; the builder stores it so
 # (wordpack mend_texts) and the line mends what it is given
@@ -3473,11 +3477,16 @@ def line_facts(code, text):
                 if W in preps or (not x["w"].endswith("\u0650") and _facts_of(code, W)[2]):
                     nn = words[i + 2] if i + 2 < len(words) and not n["punct"] else None
                     ok = not _verbish(code, n["w"]) and n["p"] not in stops
+                    if ok and RULE_LIGHT_GUARD_LIGHT_ONLY and nn is None and _light_form(n["w"]) \
+                            and _verbish(code, n["w"], only=False):
+                        ok = False                               # بیرون کرد.: a light verb's form ending the clause
+                                                                 # (کرد, not the Kurd; but کنار زنی که: a woman)
                     if ok and W in times_guarded(R) and p is not None and (p["p"] in times or as_itself(p["w"])
                                                                           or "num" in _facts_of(code, p["p"])[0]):
                         ok = False                               # دو سال پیش: ago
-                    if ok and W in light and nn is not None and _verbish(code, nn["w"], only=False):
-                        ok = False                               # سر تکان داد
+                    if ok and W in light and nn is not None and _verbish(code, nn["w"], only=False) \
+                            and _light_verb(nn["w"]):
+                        ok = False                               # سر تکان داد (but زیرِ لب گفت, زیرِ خاک درآمد)
                     if ok:
                         out["sure"].add(x["e"])
                         # said as the preposition it is here (the integration, a0.8.5: his «بین ما» read bin-e, the
@@ -3496,6 +3505,32 @@ def line_facts(code, text):
     except Exception:                                            # a reading is a help, never a fault
         pass
     return out
+
+
+# a0.8.7 (the sound lane): the light guard (سر, زیر before a noun and a verb: سر تکان داد) only where that verb is a
+# LIGHT verb, so the noun and it are one verb and the preposition stands alone; any other verb leaves the ezafe
+# (zir-e lab goft, az zir-e xāk dar-āmad: the yardstick's reader counted both missing)
+RULE_LIGHT_GUARD_LIGHT_ONLY = True
+_LIGHT_STEMS = ("کرد", "کن", "زد", "زن", "داد", "ده", "گرفت", "گیر", "خورد", "خور", "کشید", "کش", "شد", "شو",
+                "انداخت", "انداز", "آورد", "آور", "برد", "بر", "گذاشت", "گذار", "داشت", "دار")
+
+
+def _light_verb(word):
+    """Is `word` a form of a light verb (کرد, زد, داد, گرفت ...), its prefix and person taken off?"""
+    if not RULE_LIGHT_GUARD_LIGHT_ONLY:
+        return True
+    return _light_form(word)
+
+
+def _light_form(word):
+    w = _plain(word).replace(_ZW, "")
+    for pre in ("نمی", "می", "ن", "ب", ""):
+        if w.startswith(pre) and len(w) > len(pre):
+            rest = w[len(pre):]
+            for st in _LIGHT_STEMS:
+                if rest.startswith(st) and len(rest) - len(st) <= 3:
+                    return True
+    return False
 
 
 def times_guarded(R):
@@ -3560,6 +3595,23 @@ def mark_guess(word, why, alts=(), end=""):
     return word
 
 
+# a0.8.7 (the sound lane): a word the dictionary holds in its old form with the glide (پای pāy, جای jāy, سوی suy) is,
+# before another word, the ezafe's glide or the indefinite as any other (pā-ye, a guess, pā-i beside it): never the
+# old form, which no one says before a word («صدای پای او» read sedā-ye pāy u without the parse)
+RULE_GLIDE_OVER_OLD_FORM = True
+
+
+def _old_glide_form(code, w, sound):
+    """Is `sound` the old form of `w` that writes the glide: the word without its ی, sounded, + y (پای: pā + y)?"""
+    if not RULE_GLIDE_OVER_OLD_FORM or not sound or not sound.endswith("y") or not _glide(w):
+        return False
+    base = w[:-1].rstrip(_ZW)
+    pos, pos_base = _facts_of(code, _plain(w))[0], _facts_of(code, _plain(base))[0]
+    if "verb" in pos or "intj" in pos or "noun" not in pos_base:
+        return False                                             # وای "alas", بخوای "you want": no glide
+    return len(base) >= 1 and word_sound(code, base) == sound[:-1]
+
+
 def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=True):
     """(the word's sound with the ezafe where it takes one, why that ezafe is a GUESS or "", [the other readings]) --
     ezafe_sound's, with a0.8.5's rules (the seven points A2-A4): `sure` (line_facts: a preposition, a longer entry's
@@ -3581,8 +3633,8 @@ def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=
         return got, "", []
     if got != sound and got:
         return got, GUESS_EZAFE_PARSE, ([{"sound": sound, "pos": "", "meaning": "without the ezafe"}] if sound else [])
-    if RULE_TRANSLIT_EZAFE_RULES and not sound and before and (_glide(w) or w.endswith("های")) \
-            and not w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ای")):
+    if RULE_TRANSLIT_EZAFE_RULES and (not sound or _old_glide_form(code, w, sound)) and before \
+            and (_glide(w) or w.endswith("های")) and not w.endswith(("ه" + _ZW + "ی", "ه" + _ZW + "ای")):
         got = ezafe_sound(code, w, "", parsed=True, apart=False, _force=True)
         if got:
             base = got[:-3] if got.endswith("-ye") else got
@@ -3618,6 +3670,9 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
         text = mend_text(code, text)                             # one letter for one: every offset stays true
     facts = line_facts(code, text) if is_fa else {"sure": set(), "none": set(), "next": set(), "choice": {}}
     ez = set(ezafe or ()) - facts["none"]                        # a dictionary entry of two words reads as itself
+    if is_fa and ezafe is None and parse is None and RULE_TRANSLIT_EZAFE_ADJ:
+        import wordezafe                                         # noqa: E402
+        ez |= set(wordezafe.adjective_ezafe(code, text)) - facts["none"]   # no parse: a noun and its adjective
     if facts["choice"]:
         choice = dict(choice or {})
         for k, v in facts["choice"].items():                     # the line's own rule decides (تو)
