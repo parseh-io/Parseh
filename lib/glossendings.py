@@ -285,6 +285,18 @@ def _persian(L, w, table):
                                          written="نمی" if word.startswith("نمی") else "ن"))
         return out if (out.get("form") or out["pieces"]) else {}
     written_ezafe = w["word"].endswith(FA_EZAFE_SIGNS)
+    parts = spoken.get("parts") or []
+    if len(parts) == 2 and lookup._fold(parts[1], L) in FA_OBJECT and (h.get("pos") or "") in ("prep", "pron"):
+        # a preposition or a pronoun with its clitic written straight on (برات: برای + ت, «you»), on any page
+        ob = lookup._fold(parts[1], L)
+        out["pieces"].append(_piece(FA_SOUND.get(ob, "-" + ob), FA_OBJECT[ob], table, written=ob))
+        out["source"] = "dictionary"
+        return out
+    if len(parts) == 2 and lookup._fold(parts[1], L) == "را" and w["fold"].endswith(("و", "رو")):
+        # the object marker said -o (چیو, اینو: چی را), on any page
+        out["pieces"].append(_piece("-o", "object", table, written="رو" if w["fold"].endswith("رو") else "و"))
+        out["source"] = "dictionary"
+        return out
     if w.get("_register", "spoken") != "spoken" and spoken:
         # A WRITTEN PAGE names no spoken ending: اینکه, تخم‌مرغ are no این + که + «coll.»; the word as written
         spoken = {}
@@ -297,6 +309,8 @@ def _persian(L, w, table):
         for part in spoken["parts"][1:]:
             got = _fa_peel(lookup._fold(part, L))
             for text, keys in got or [(part, ("colloquial",))]:
+                if (h.get("pos") or "") == "prep" and text in FA_OBJECT:
+                    keys = (FA_OBJECT[text],)       # بهش: to him
                 for k in keys:
                     out["pieces"].append(_piece("-" + text, k, table, written=text))
         out["pieces"].append(_piece("", "colloquial", table)) if spoken.get("kind") else None
@@ -316,6 +330,8 @@ def _persian(L, w, table):
         if got:
             for text, keys in got:
                 for k in keys:
+                    if (h.get("pos") or "") == "prep" and text in FA_OBJECT:
+                        k = FA_OBJECT[text]         # after a preposition the clitic is its object (ازت: from you)
                     out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table, written=text))
             out["source"] = "dictionary"
     return out if out["pieces"] else {}

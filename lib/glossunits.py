@@ -1457,6 +1457,20 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
             w["pos"] = own.get("pos") or w.get("pos")
             return
+    if L.code == "fa" and len(hits) > 1 and (hits[0].get("pos") or "") == "noun":
+        # THE COLLOQUIAL SPELLING OF A GRAMMAR WORD that the dictionary gives beside a noun spelled the same (منو:
+        # مرا, "menu"): the grammar word, unless the noun's company says otherwise (را after it, an ezafe, a
+        # preposition, determiner or number before it)
+        col = next((h for h in hits[1:] if (h.get("pos") or "") in ("pron", "particle", "prep")
+                    and "colloquial" in (h.get("note") or "")
+                    and lookup._fold(h.get("headword") or "", L) != w["fold"]), None)
+        i = w["i"]
+        nxt = words[i + 1]["fold"] if i + 1 < len(words) else ""
+        prv = words[i - 1] if i > 0 else None
+        if col is not None and nxt not in ("را", "رو") and not w.get("_ezafe") and not (
+                prv is not None and gram.get(prv["fold"], {}).get("class") in ("DET", "NUM", "ADP")):
+            _front(w, col, L)
+            return
     part = next((h for h in hits if (h.get("pos") or "") == "verb" and "participle" in (h.get("note") or "")
                  and "past" in (h.get("note") or "") and lookup._fold(h.get("headword") or "", L) != w["fold"]),
                 None) if R.get("literal_grammar") else None
@@ -1537,6 +1551,13 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         return
     if register != "spoken" and len(hits) > 1 and _is_spoken(hits[0]):
         plain = [h for h in hits if not _is_spoken(h)]
+        sp = hits[0].get("spoken") or {}
+        if plain and (hits[0].get("pos") or "") in ("prep", "pron") and len(sp.get("parts") or []) == 2 and \
+                lookup._fold(sp["parts"][1], L) in ("م", "ت", "ش", "مان", "تان", "شان", "مون", "تون", "شون") and \
+                all(lookup._fold(h.get("headword") or "", L) != w["fold"] for h in plain):
+            # A PREPOSITION OR A PRONOUN WITH ITS CLITIC written straight on (برام, برات: برای + م): before a guess
+            # of the written rules that makes another word with an ending of it (بر and a plural ات)
+            plain = []
         if plain:
             # on a written page a spoken reading (برخاست as برخ + ا + ست) comes after a written one (برخاستن)
             _front(w, plain[0], L)
@@ -1579,6 +1600,19 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                    and (h.get("pos") or "") in ("det", "pron", "adj")]
             by_lemma = own or by_lemma
         by_pos = [h for h in hits if (h.get("pos") or "") in want]
+        sp = (hits[0].get("spoken") or {}) if hits else {}
+        if not by_lemma and sp.get("parts") and (
+                lookup._fold(sp["parts"][0], L) == lookup._fold(hits[0].get("headword") or "", L) or
+                ((hits[0].get("pos") or "") in ("prep", "pron") and len(sp["parts"]) == 2 and
+                 lookup._fold(sp["parts"][1], L) in ("م", "ت", "ش", "مان", "تان", "شان", "مون", "تون", "شون"))):
+            # a parse lemma the dictionary has not (ايناهاو) gives no part of speech to choose by over the dictionary's own
+            # word with a clitic on it (ایناهاش: ایناها + ش)
+            by_pos = []
+        head0 = lookup._fold(hits[0].get("headword") or "", L) if hits else ""
+        if sp.get("parts") and (hits[0].get("pos") or "") in want and \
+                any(p and head0.startswith(p) and head0 != p for p in plem):
+            # the parse's lemma only the first letters of the dictionary's spoken reading (بر of برات: برای + ت)
+            by_lemma = [hits[0]]
         pick = (by_lemma or by_pos or [None])[0]
         if pick is not None:
             if pick is not hits[0]:

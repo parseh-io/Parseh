@@ -71,7 +71,12 @@ FA = [(1, "فکر", "noun", "thought", []),
       (45, "بودن", "verb", "to be", ["بود", "بودم", "باشد"]),
       (46, "شدن", "verb", "to become", ["شده"]),
       (47, "نوشتن", "verb", "to write", ["نوشته"]),
-      (48, "گرفتن", "verb", "to take", ["بگیر"])]
+      (48, "گرفتن", "verb", "to take", ["بگیر"]),
+      (49, "منو", "noun", "menu", []),
+      (50, "مرا", "pron", "me", ["منو"]),
+      (51, "برای", "prep", "for", []),
+      (52, "بر", "noun", "side", []),
+      (53, "دیدن", "verb", "to see", ["ببین", "دیدم"])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -929,6 +934,39 @@ class PersianVerbsObject(Base):
         w["word"] = w["fold"] = "نمی‌کشوندم"
         w["_hits"][0]["spoken"] = {"kind": "rule", "as": "نمی‌کشاندم", "parts": ["نمی‌کشاند", "م"]}
         self.assertNotIn("me", [p["name"] for p in glossendings.of_word("fa", w)["pieces"]])
+
+
+class PersianSpokenOnAWrittenPage(Base):
+    """A book's dialogue is written as it is said: منو is مرا where the dictionary spells it so and nothing makes it
+    the noun (no را after it, no preposition or determiner before it); برام is برای + م, never بر and a plural."""
+
+    def setUp(self):
+        super().setUp()
+        db = sqlite3.connect(lookup.path_for("fa"))
+        db.execute("UPDATE form SET note = ? WHERE form = ? AND entry_id = ?", ("Tehrani, colloquial spelling", "منو", 50))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def lemmas(self, s):
+        return [u["lemma"] for u in glossunits.units("fa", s)]
+
+    def test_the_colloquial_spelling_of_a_grammar_word(self):
+        self.assertEqual(self.lemmas("منو ببین")[0], "مرا")
+        self.assertEqual(self.lemmas("این منو")[1], "منو")
+        self.assertEqual(self.lemmas("منو را دیدم")[0], "منو")
+
+    def test_a_preposition_with_its_clitic_written_straight_on(self):
+        self.assertEqual(self.lemmas("برام بگیر")[0], "برای")
+        us = glossunits.units("fa", "برام بگیر")
+        self.assertIn("me", [e["name"] for e in glossendings.endings("fa", "en", us[0], sentence="برام بگیر")])
+
+    def test_the_object_marker_said_o(self):
+        w = {"word": "کتابو", "fold": "کتابو", "_register": None,
+             "_hits": [{"headword": "کتاب", "pos": "noun", "note": "-o is the object marker را",
+                        "spoken": {"kind": "rule", "as": "کتاب را", "parts": ["کتاب", "را"]}}]}
+        self.assertEqual([p["name"] for p in glossendings.of_word("fa", w)["pieces"]], ["object"])
 
 
 class ItalianClitics(Base):

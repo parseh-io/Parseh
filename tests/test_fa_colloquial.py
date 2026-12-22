@@ -961,6 +961,10 @@ class TheRealDictionary(unittest.TestCase):
         for word, formal in (("ترسوندمت", "ترساندن"), ("نمی‌کشوندمش", "کشاندن"), ("پروندمش", "پراندن")):
             with self.subTest(word=word):
                 self.assertEqual(self.head(word), norm(formal), [h["headword"] for h in self.hits(word)])
+        # a word of the dictionary with a clitic straight on its vowel is that word, not a demonstrative glued to a noun made up
+        for word in ("ایناهام", "ایناهاتون"):
+            with self.subTest(word=word):
+                self.assertEqual(self.head(word), norm("ایناها"), [h["headword"] for h in self.hits(word)])
         # the same formal word read with fewer rules is the reading: نمی‌رسوندم is نمی‌رساندم (I), not نمی‌رساند + «me»
         for word in ("نمی‌رسوندم", "نمی‌کشوندم"):
             with self.subTest(word=word):
