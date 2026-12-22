@@ -790,6 +790,8 @@ AR_PRONOUN = {"-hu": ("his-m", "him", "ه"), "-hā": ("her", "her-obj", "ها"),
               "-hunna": ("their", "them", "هن"), "-kum": ("your-pl", "you-pl-obj", "كم"),
               "-ka, -ki": ("your", "you-obj", "ك"), "-ka": ("your", "you-obj", "ك"), "-ki": ("your", "you-obj", "ك"),
               "-nā": ("our", "us", "نا"), "-nī": ("my", "me", "ني"), "-ī": ("my", "me", "ي")}
+AR_OBJECT = {"I": "me", "we": "us", "you": "you-obj", "you-pl": "you-pl-obj", "he-m": "him", "she": "her-obj",
+             "they": "them", "you two": "you two", "they two": "they two"}
 AR_BEFORE_SUBJUNCTIVE = ("أن", "ان", "لن", "كي", "لكي", "حتى")
 AR_BEFORE_JUSSIVE = ("لم", "لما")
 AR_PERSON = (("first-person", "singular", "I"), ("first-person", "plural", "we"),
@@ -815,7 +817,7 @@ def _ar_alts(note):
     return [set(a.split()) for a in (note or "").split(", ") if a.strip()]
 
 
-def _ar_verb(alts, prev, table):
+def _ar_verb(alts, prev, table, word=""):
     """A verb's form, by every reading of its spelling the dictionary gives (an unvowelled verb is often several:
     كتبت I, you, she wrote): the tense of the first reading -- the mood by the word before (أن subjunctive, لم the
     past) -- and every person that reading's tense has, in order."""
@@ -832,7 +834,12 @@ def _ar_verb(alts, prev, table):
         same = [a for a in alts if "non-past" in a or "imperfective" in a]
         mood = "jussive" if prev in AR_BEFORE_JUSSIVE else "subjunctive" if prev in AR_BEFORE_SUBJUNCTIVE else \
             "indicative"
+        nonpast = [a for a in alts if "perfective" not in a and "imperative" not in a]
         same = [a for a in same if mood in a] or same
+        if mood == "indicative" and not any("active" in a for a in same):
+            # the note lists only a passive indicative; the active one is spelled as its subjunctive (يحب)
+            same = [a for a in nonpast if "active" in a and "subjunctive" in a] or \
+                [a for a in nonpast if "active" in a] or same
         tense = {"jussive": "jussive past", "subjunctive": "subjunctive"}.get(mood, "present")
         if mood == "jussive" and prev not in AR_BEFORE_JUSSIVE:
             tense = "subjunctive"
@@ -849,6 +856,9 @@ def _ar_verb(alts, prev, table):
                 if key not in who:
                     who.append(key)
                 break
+    if tense == "past" and word.endswith("ت") and ("I" in who or "you" in who or "she" in who):
+        # unvowelled, -tu, -ta, -ti and -at are one spelling (كتبت: I, you, she wrote)
+        who = ["I", "you", "she"] + [k for k in who if k not in ("I", "you", "she")]
     names_ = [table.get(k, k) for k in who]
     return ", ".join(names_ + [", ".join(table.get(t, t) for t in tense.split(", "))])
 
@@ -896,9 +906,15 @@ def _arabic(L, w, table):
     alts = _ar_alts(h.get("note"))
     if pos == "verb":
         prev = (w.get("_before") or {}).get("fold") or ""
-        form = _ar_verb(alts, lookup._bare(prev, L), table)
+        form = _ar_verb(alts, lookup._bare(prev, L), table, lookup._bare(w["word"], L))
         if form:
             out["form"] = form
+    elif pos in ("prep", "particle", "conj") and alts and not back and lookup._fold(head, L) != lookup._fold(rest, L):
+        # a preposition with its pronoun, which the dictionary lists as a form (عليه: on him)
+        for p, n, key in AR_PERSON:
+            if p in alts[0] and all(x in alts[0] for x in n.split()):
+                back.append((AR_OBJECT.get(key, key), ""))
+                break
     elif pos in ("noun", "adj") and alts and lookup._fold(head, L) != lookup._fold(rest, L):
         first = alts[0]
         if "dual" in first and "construct" not in first:

@@ -205,7 +205,10 @@ AR = [(1, "كتب", "verb", "to write", ["كتبوا", "يكتب", "كتبت"]),
       (7, "كتاب", "noun", "book", ["كتابين"]),
       (8, "لم", "particle", "did not", []),
       (9, "أن", "conj", "that", []),
-      (10, "بيت", "noun", "house", [])]
+      (10, "بيت", "noun", "house", []),
+      (11, "حب", "verb", "to love", ["يحب"]),
+      (12, "على", "prep", "on", ["عليه"]),
+      (13, "وجد", "verb", "to find", ["وجدت"])]
 AR_NOTES = {"كتبوا": "active indicative masculine past perfective plural third-person",
             "يكتب": "non-past, active masculine singular subjunctive third-person, active jussive masculine singular "
                     "third-person, active indicative masculine singular third-person imperfective non-past",
@@ -215,7 +218,11 @@ AR_NOTES = {"كتبوا": "active indicative masculine past perfective plural th
             "يد": "active jussive masculine singular third-person", "الرسالة": "definite singular triptote",
             "السياسة": "definite singular triptote",
             "يذهب": "active indicative masculine singular third-person imperfective non-past",
-            "كتابين": "dual informal oblique"}
+            "كتابين": "dual informal oblique",
+            "يحب": "non-past, active masculine singular subjunctive third-person, imperfective indicative masculine "
+                   "non-past passive singular third-person",
+            "عليه": "masculine singular third-person",
+            "وجدت": "active first-person indicative masculine past perfective singular"}
 
 DE = [(1, "Haus", "noun", "house", ["Häuser"]), (2, "Haus", "name", "a surname", []),
       (3, "CIA", "name", "CIA", ["die"]), (4, "der", "article", "the", ["die", "dem"]),
@@ -1082,6 +1089,12 @@ class Arabic(Base):
         self.assertEqual(self.names("لم يكتب"), [[], ["he, past (لم)"]])
         self.assertEqual(self.names("أن يكتب"), [[], ["he, subjunctive"]])
         self.assertEqual(self.names("يكتب"), [["he, present"]])
+
+    def test_what_the_reader_found(self):
+        # an active present the note lists only as a passive indicative; a preposition with its pronoun; she
+        self.assertEqual(self.names("يحب"), [["he, present"]])
+        self.assertEqual(self.names("عليه"), [["him"]])
+        self.assertEqual(self.names("وجدت"), [["I, you, she, past"]])
 
     def test_every_person_of_the_spelling(self):
         self.assertEqual(self.names("كتبت"), [["I, you, she, past"]])
