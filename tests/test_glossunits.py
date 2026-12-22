@@ -61,7 +61,11 @@ FA = [(1, "فکر", "noun", "thought", []),
       (36, "برخ", "noun", "share", []),
       (37, "آمد", "name", "Amed", []),
       (38, "همه", "det", "all", []),
-      (39, "دست", "noun", "hand", ["دستش"])]
+      (39, "دست", "noun", "hand", ["دستش"]),
+      (40, "خود", "pron", "self", []),
+      (41, "تخم", "noun", "egg", []),
+      (42, "مرغ", "noun", "hen", []),
+      (43, "تخم مرغ", "noun", "egg (hen's)", [])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -376,6 +380,24 @@ class Names(Base):
     def test_a_book_s_recurring_name_is_a_witness(self):
         us = glossunits.units("fa", "هری آمد", names={"هری"})
         self.assertEqual((us[0]["kind"], us[0]["sure"]), ("name", True))
+
+
+class WrittenPage(Base):
+    """What the reader of turn 4 found: a written page names no spoken ending, a word written whole is one word,
+    a grammar word with a possessive clitic is no name."""
+
+    def test_a_word_written_whole_is_one_word(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "تخم‌مرغ")], ["تخم مرغ"])
+
+    def test_no_colloquial_ending_on_a_written_page(self):
+        s = "کتابه"
+        self.assertNotIn("colloquial", [e["key"] for e in glossendings.endings(
+            "fa", "en", glossunits.units("fa", s)[0], sentence=s)])
+        self.assertIn("colloquial", [e["key"] for e in glossendings.endings(
+            "fa", "en", glossunits.units("fa", s, register="spoken")[0], sentence=s)])
+
+    def test_a_grammar_word_with_its_clitic_is_no_name(self):
+        self.assertNotEqual([u["kind"] for u in glossunits.units("fa", "خودش")], ["name"])
 
 
 class EzafeWritten(Base):

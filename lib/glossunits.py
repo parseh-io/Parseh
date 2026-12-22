@@ -652,6 +652,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         w["never_gloss"] = bool(g and g["never_gloss"])
         if res is not None and w["_parse"]:
             w["upos"] = w["_parse"][0].upos or ""
+    for w in words:
+        w["_register"] = register or "written"
     _names(code, words, R, L, gram, names)
     for w in words:
         if not w.get("_name"):
@@ -907,7 +909,9 @@ def _names(code, words, R, L, gram, known=None):
         # the grammar word plus an ending (هری: هر + ی), not another spelling of it (رو, spoken را)
         # (a word with a joiner or a written ezafe is a grammar word with its ezafe, never a name: همه‌یِ)
         orphan = bool(hits) and not whole and "\u200c" not in w["word"] and \
-            not w["word"].endswith(("\u0650", "\u0654")) and all(
+            not w["word"].endswith(("\u0650", "\u0654")) and \
+            not any(w["fold"] == lookup._fold(h.get("headword") or "", L) + cl for h in hits
+                    for cl in R.get("clitics") or ()) and all(
             lookup._fold(h.get("headword") or "", L) in gram and w["fold"] != lookup._fold(h.get("headword") or "", L)
             and w["fold"].startswith(lookup._fold(h.get("headword") or "", L)) for h in hits)
         propn = any((pw.upos or "") == "PROPN" for pw in w.get("_parse") or ())
@@ -1000,6 +1004,15 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [verb] + [x for x in w["lemmas"] if x != verb]
             w["pos"] = "verb"
             return
+    if "written together" in (w.get("_via") or ""):
+        # A WORD WRITTEN WHOLE that the look-up finds only in its pieces (اینکه, تخم‌مرغ): on a written page it is
+        # one word, its lemma the pieces as the dictionary spells them together, else the word as written
+        joined = " ".join(dict.fromkeys(h.get("headword") or "" for h in hits))
+        c = lookup._conn(code)
+        row = c.execute("SELECT headword FROM entry WHERE headword = ? LIMIT 1", (joined,)).fetchone() if c else None
+        w["lemmas"] = [row[0] if row else lookup._bare(w["word"], L)]
+        w["_hits"] = [dict(hits[0], headword=w["lemmas"][0], spoken={}, note="")]
+        return
     if register != "spoken" and len(hits) > 1 and _is_spoken(hits[0]):
         plain = [h for h in hits if not _is_spoken(h)]
         if plain:
@@ -1567,8 +1580,15 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None):
         sentence = getattr(analysis, "text", None)
     reads = []
     if sentence is not None:
-        got = _kept(code, sentence, analysis, variety)
-        reads = [got] if got else []
+        # the read units() made of this sentence, whatever its register and names (the last first), else a new one
+        key = _key_of(code, variety)
+        norm = unicodedata.normalize("NFC", sentence)
+        aid = id(analysis) if analysis is not None else None
+        with _READS_LOCK:
+            reads = [r for (k, s_, a_, _r, _n), r in reversed(_READS.items()) if k == key and s_ == norm and a_ == aid]
+        if not reads:
+            got = _kept(code, sentence, analysis, variety)
+            reads = [got] if got else []
     else:
         key = _key_of(code, variety)
         with _READS_LOCK:

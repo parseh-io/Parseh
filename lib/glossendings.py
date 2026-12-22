@@ -94,6 +94,8 @@ def of_word(code, w, gloss="en", register=None):
     if w.get("_name") and not re.search(r"['’]", w["word"]):
         return {}               # a name has no ending to name (هری is no هر + ی), but İstanbul'da has its own
     table, names_in = names(gloss)
+    if register is not None and "_register" not in w:
+        w = dict(w, _register=register)
     fn = {"fa": _persian, "tr": _turkish, "it": _italian}.get(L.code)
     if fn is None:
         return {}
@@ -227,6 +229,11 @@ def _persian(L, w, table):
                                          written="نمی" if word.startswith("نمی") else "ن"))
         return out if (out.get("form") or out["pieces"]) else {}
     written_ezafe = w["word"].endswith(FA_EZAFE_SIGNS)
+    if w.get("_register", "spoken") != "spoken" and spoken:
+        # A WRITTEN PAGE names no spoken ending: اینکه, تخم‌مرغ are no این + که + «coll.»; the word as written
+        spoken = {}
+        if lookup._fold(w["word"], L) == head or not w["fold"].startswith(head):
+            return out if out["pieces"] else {}
     formal = lookup._fold(spoken.get("as") or w["word"], L) if not written_ezafe else lookup._fold(w["word"], L)
     if spoken.get("parts") and len(spoken["parts"]) > 1 and not written_ezafe:
         # (a written kasra is the ezafe, never the spoken copula -e the spoken pass would read in it: جایِ)
@@ -248,6 +255,8 @@ def _persian(L, w, table):
             out["pieces"].append(_piece("-ye", "ezafe", table, written="ی"))
             out["source"] = "rule"
             got = []
+        if got and w.get("_register", "spoken") != "spoken":
+            got = [(t, k) for t, k in got if "colloquial" not in k]
         if got:
             for text, keys in got:
                 for k in keys:
