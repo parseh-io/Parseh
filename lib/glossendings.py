@@ -106,7 +106,7 @@ def of_word(code, w, gloss="en", register=None):
     # (Catalan, French, Spanish, German: Italian's reading -- the parse's features, else the dictionary's English
     # form note, «first-person imperfect indicative plural»)
     fn = {"fa": _persian, "tr": _turkish, "it": _italian, "hi": _hindi, "ar": _arabic, "ca": _italian,
-          "fr": _italian, "es": _italian, "de": _italian}.get(L.code)
+          "fr": _italian, "es": _italian, "de": _italian, "en": _italian, "ja": _japanese}.get(L.code)
     if fn is None:
         return {}
     out = fn(L, w, table) or {}
@@ -799,12 +799,12 @@ AR_PERSON = (("first-person", "singular", "I"), ("first-person", "plural", "we")
              ("second-person", "singular", "you"), ("third-person", "dual", "they two"),
              ("third-person", "plural", "they"), ("third-person", "feminine singular", "she"),
              ("third-person", "masculine singular", "he-m"))
-NAMES["en"].update({"and": "and", "so": "so, then", "the": "the", "for": "for, to", "on": "on", "in-ar": "in",
+NAMES["en"].update({"not-š": "not (…ش)", "and": "and", "so": "so, then", "the": "the", "for": "for, to", "on": "on", "in-ar": "in",
                     "present-b": "present", "his-m": "his, its", "her": "her", "him": "him", "her-obj": "her",
                     "them": "them", "you-pl-obj": "you (pl.)", "you-obj": "you", "us": "us", "me": "me",
                     "you two": "you two", "they two": "they two", "she": "she", "he-m": "he", "dual": "two (dual)",
                     "jussive past": "past (لم)"})
-NAMES["it"].update({"and": "e", "so": "e poi, quindi", "the": "il, la", "for": "per, a", "on": "su", "in-ar": "in",
+NAMES["it"].update({"not-š": "non (…ش)", "and": "e", "so": "e poi, quindi", "the": "il, la", "for": "per, a", "on": "su", "in-ar": "in",
                     "present-b": "presente", "his-m": "suo", "her": "suo (di lei)", "him": "lo", "her-obj": "la",
                     "them": "li", "you-pl-obj": "vi", "you-obj": "ti", "us": "ci", "me": "mi", "you two": "voi due",
                     "they two": "loro due", "she": "lei", "he-m": "lui", "dual": "due (duale)",
@@ -813,8 +813,10 @@ NAMES["it"].update({"and": "e", "so": "e poi, quindi", "the": "il, la", "for": "
 
 def _ar_alts(note):
     """The form note's readings, each a set of its words («active indicative masculine past perfective singular
-    third-person, ...»)."""
-    return [set(a.split()) for a in (note or "").split(", ") if a.strip()]
+    third-person, ...»); a variety's dictionary heads its note with the variety («Egyptian Arabic; first-person
+    future ...»), which is no reading."""
+    note = re.sub(r"^[^;,]*Arabic;\s*", "", note or "")
+    return [set(a.split()) for a in note.split(", ") if a.strip()]
 
 
 def _ar_verb(alts, prev, table, word=""):
@@ -830,6 +832,11 @@ def _ar_verb(alts, prev, table, word=""):
     elif "imperative" in first:
         same = [a for a in alts if "imperative" in a]
         tense = "imperative"
+    elif "future" in first or ("present" in first and "past" not in first):
+        # a variety's dictionary lists its forms whole, the tense in the note (هقول: first-person future; بيفهم:
+        # indicative present)
+        tense = "future" if "future" in first else "present"
+        same = [a for a in alts if tense in a]
     elif "non-past" in first or "imperfective" in first:
         same = [a for a in alts if "non-past" in a or "imperfective" in a]
         mood = "jussive" if prev in AR_BEFORE_JUSSIVE else "subjunctive" if prev in AR_BEFORE_SUBJUNCTIVE else \
@@ -849,7 +856,8 @@ def _ar_verb(alts, prev, table, word=""):
         tense = tense + ", passive"
     who = []
     for a in same:
-        if "active" not in a and "passive" not in a and "imperative" not in a and tense != "imperative":
+        if "active" not in a and "passive" not in a and "imperative" not in a and \
+                tense not in ("imperative", "future", "present"):
             continue
         for p, n, key in AR_PERSON:
             if p in a and all(x in a for x in n.split()):
@@ -878,6 +886,20 @@ def _arabic(L, w, table):
     out = {"pieces": [], "source": "dictionary", "base": head}
     front, back = [], []
     for step in via.split(", then "):
+        if "-š of a negation" in step:
+            back.append(("not-š", "ش"))     # the negation's -š, at the end (ما…ش): placed from the end
+            continue
+        if "the ما of a negation" in step:
+            front.append(("not", "ما"))
+            continue
+        mark_of = re.search(r"the (present|future)'s (\S+?)-", step)
+        if mark_of:
+            key = "will" if mark_of.group(1) == "future" else "present-b"
+            mark = mark_of.group(2)
+            mark = {"ka": "ك", "ta": "ت", "ġa": "غ"}.get(mark, mark)     # Moroccan's notes name the mark in Latin
+            if not any(k == key for k, _ in front):
+                front.append((key, mark))
+            continue
         for mark, keys in AR_PEELED:
             if mark in step:
                 for key, written in keys:
@@ -926,15 +948,65 @@ def _arabic(L, w, table):
     return out if out["pieces"] or out.get("form") else {}
 
 
+# ------------------------------------------------------------------------------------------ Japanese
+# the look-up's de-inflection tags its found form (kaikki's: past, negative, conjunctive ...); the word's own ending
+# says what a tag alone does not (いなかった: negative and past)
+JA_TAGS = (("causative", "causative"), ("passive", "passive"), ("potential", "can"), ("desiderative", "want"),
+           ("volitional", "let's"), ("imperative", "imperative"), ("conditional", "if"), ("hypothetical", "if"),
+           ("conjunctive", "te"), ("negative", "negative"), ("polite", "polite"), ("formal", "polite"),
+           ("past", "past"))
+JA_ENDINGS = (("ていなかった", ("progressive", "negative", "past")), ("ていた", ("progressive", "past")),
+              ("ている", ("progressive",)), ("てる", ("progressive",)), ("なかった", ("negative", "past")),
+              ("ませんでした", ("polite", "negative", "past")), ("ました", ("polite", "past")),
+              ("ません", ("polite", "negative")), ("ます", ("polite",)), ("たい", ("want",)), ("ない", ("negative",)),
+              ("かった", ("past",)), ("った", ("past",)), ("んだ", ("past",)), ("いた", ("past",)), ("した", ("past",)),
+              ("た", ("past",)), ("て", ("te",)), ("で", ("te",)))
+NAMES["en"].update({"polite": "polite (-masu)", "te": "-te (and, …ing)", "want": "want to", "let's": "let's",
+                    "progressive": "progressive"})
+NAMES["it"].update({"polite": "cortese (-masu)", "te": "-te (e, …ndo)", "want": "volere", "let's": "facciamo"})
+
+
+def _japanese(L, w, table):
+    """A Japanese verb's or adjective's form, by the look-up's de-inflection (its tag) and the word's own ending; a
+    word as the dictionary has it names nothing."""
+    hits = w.get("_hits") or []
+    if not hits:
+        return {}
+    h = hits[0]
+    pos = h.get("pos") or ""
+    head = h.get("headword") or ""
+    word = w["word"]
+    if pos not in ("verb", "adj") or word == head:
+        return {}
+    note = h.get("note") or ""
+    keys = []
+    for ending, ks in JA_ENDINGS:
+        if word.endswith(ending) and not head.endswith(ending):
+            keys = list(ks)
+            break
+    by_ending = bool(keys)
+    for tag, k in JA_TAGS:
+        if by_ending and k not in ("causative", "passive", "can"):
+            continue            # the ending says the rest (してない: not, never the note's «desiderative»)
+        if tag in note and k not in keys and not (k == "te" and keys):
+            keys.append(k)
+    keys = [k for k in keys if not (k == "te" and ("past" in keys or "progressive" in keys))]
+    if not keys:
+        return {}
+    return {"pieces": [], "source": "dictionary", "base": head,
+            "form": ", ".join(table.get(k, k) for k in keys)}
+
+
 # ------------------------------------------------------------------------------------------ Italian
 IT_PERSON = {("1", "Sing"): "1sg", ("2", "Sing"): "2sg", ("3", "Sing"): "3sg", ("1", "Plur"): "1pl",
              ("2", "Plur"): "2pl", ("3", "Plur"): "3pl"}
 IT_NOTE_PERSON = (("first-person", "singular", "1sg"), ("second-person", "singular", "2sg"),
                   ("third-person", "singular", "3sg"), ("first-person", "plural", "1pl"),
                   ("second-person", "plural", "2pl"), ("third-person", "plural", "3pl"))
-IT_NOTE_TENSE = (("historic past", "p.r."), ("past historic", "p.r."), ("imperfect", "imperfect"),
+IT_NOTE_TENSE = (("imperfect subjunctive", "subj. imperfect"), ("imperfect plural subjunctive", "subj. imperfect"),
+                 ("imperfect singular subjunctive", "subj. imperfect"), ("preterite", "p.r."), ("historic past", "p.r."), ("past historic", "p.r."), ("imperfect", "imperfect"),
                  ("future", "fut."), ("conditional", "cond."), ("subjunctive", "subj."), ("imperative", "imper."),
-                 ("gerund", "gerund"), ("present", "pres."))
+                 ("gerund", "gerund"), ("present", "pres."), ("past", "past"))     # (English: «first-person past»)
 
 
 def _it_form_feats(f):
@@ -944,7 +1016,7 @@ def _it_form_feats(f):
     if vf == "Ger":
         return "gerund"
     if vf == "Part":
-        return "" if f.get("Tense") == "Past" else "pres. part."
+        return "pres. part." if f.get("Tense") == "Pres" else ""     # (German's participle has no tense)
     who = IT_PERSON.get((f.get("Person"), f.get("Number")), "")
     mood = f.get("Mood")
     tense = f.get("Tense")
@@ -960,8 +1032,32 @@ def _it_form_feats(f):
 
 
 def _it_form_note(note):
+    """A verb's form by the dictionary's note.  Where the note lists whole readings («first-person indicative present
+    singular, indicative present singular third-person, ...»): the first indicative reading's tense (else the first
+    reading's), with every person that tense has among them -- one spelling is often several (touche: 1sg/3sg
+    pres.); an imperative or a subjunctive only where no indicative reading is listed."""
     note = note or ""
-    who = next((k for a, b, k in IT_NOTE_PERSON if a in note and b in note), "")
+    if "infinitive" in note or ("participle" in note and "past" in note):
+        return ""
+    alts = [a for a in note.split(", ") if len(a.split()) >= 3]
+    if alts:
+        tense_of = lambda a: next((k for t, k in IT_NOTE_TENSE if t in a), "")
+        ind = [a for a in alts if "indicative" in a and tense_of(a)]
+        pick = ind or [a for a in alts if tense_of(a)]
+        if pick:
+            tense = tense_of(pick[0])
+            who = []
+            for a in pick:
+                if tense_of(a) != tense:
+                    continue
+                k = next((k for p, n, k in IT_NOTE_PERSON if p in a.split() and n in a.split()), "")
+                if k and k not in who:
+                    who.append(k)
+            return " ".join(x for x in ("/".join(who), tense) if x)
+    # a flat list of tags («past, first-person, preterite, singular, third-person»: hielt): every person it names
+    tags = set(note.split(", "))
+    who = "/".join(k for a, b, k in IT_NOTE_PERSON if a in tags and b in tags) if len(tags) > 2 else ""
+    who = who or next((k for a, b, k in IT_NOTE_PERSON if a in note and b in note), "")
     what = next((k for a, k in IT_NOTE_TENSE if a in note), "")
     if "participle" in note and "past" in note:
         return ""
@@ -970,12 +1066,29 @@ def _it_form_note(note):
     return " ".join(x for x in (who, what) if x)
 
 
+CA_PERIPHRASTIC = {"vaig": "1sg", "vas": "2sg", "vares": "2sg", "va": "3sg", "vam": "1pl", "vàrem": "1pl",
+                   "vau": "2pl", "vàreu": "2pl", "van": "3pl", "varen": "3pl"}
+
+
 def _italian(L, w, table):
     out = {"pieces": [], "source": ""}
     parse = w.get("_parse") or []
     t = w.get("_token")
     hits = w.get("_hits") or []
     word = lookup._fold(w["word"], L)
+    # Catalan's periphrastic past, at both levels (the parse names va a present): a present of anar before an
+    # infinitive is a past (va dir: he said)
+    nxt = w.get("_after") or {}
+    if L.code == "ca" and word in CA_PERIPHRASTIC and any(
+            "infinitive" in (h.get("note") or "") or ((h.get("pos") or "") == "verb" and
+                                                       lookup._fold(h.get("headword") or "", L) ==
+                                                       lookup._fold(nxt.get("word") or "", L))
+            for h in (nxt.get("_hits") or [])[:3]) or (
+            L.code == "ca" and word in CA_PERIPHRASTIC and
+            any(dict(x.feats or {}).get("VerbForm") == "Inf" for x in nxt.get("_parse") or ())):
+        out["form"] = CA_PERIPHRASTIC[word] + " past"
+        out["source"] = "dictionary"
+        return out
     # a contraction or a clitic cluster the analyzer took apart (nel = in + il, cantarla = cantare + la)
     if t is not None and len(t.words) > 1:
         out["parts"] = [x.lemma or x.surface or "" for x in t.words]
@@ -989,16 +1102,25 @@ def _italian(L, w, table):
             and hits[0].get("note") and lookup._fold(main.lemma or "", L) != lookup._fold(hits[0].get("headword") or "", L):
         main = None             # the parse's lemma is no headword of the dictionary's (Arrivo: «arrivere»,
                                 # imperfect): its tense with it; the dictionary's form note names the form
+    if main is not None and len(parse) > 1 and (main.upos or "") == "AUX" and main is not parse[0]:
+        main = None             # an auxiliary written onto another word (I've, we'd) names nothing of it
     if main is not None:
         f = dict(main.feats or {})
         out["base"] = main.lemma or ""
         if (main.upos or "") in ("VERB", "AUX"):
             form = _it_form_feats(f)
+            if L.code == "en" and form in ("gerund", "pres. part."):
+                form = ""       # English -ing: the participle, unnamed like the others
             # the citation forms the \vb prints need no naming: the infinitive, the 1sg present, the participle
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "analyzer"
-        elif f.get("Number") == "Plur":
+        elif f.get("Number") == "Plur" and not (
+                L.code == "de" and ((main.upos or "") == "ADJ" or any(
+                    lookup._fold(h.get("headword") or "", L) == word and (h.get("pos") or "") in ("noun", "adj")
+                    for h in hits))):
+            # (German: the parse's plural on a noun the dictionary has spelled as written is no witness -- Fenster,
+            # Trottel, Hintern, Futter -- and an adjective's ending names its case as often as its number)
             out["pieces"].append(_piece("", "plural", table))
             out["source"] = "analyzer"
         return out if (out.get("form") or out["pieces"] or out.get("parts")) else {}
@@ -1009,10 +1131,15 @@ def _italian(L, w, table):
         note = h.get("note") or ""
         if (h.get("pos") or "") == "verb" and lookup._fold(out["base"], L) != word:
             form = _it_form_note(note)
+            if L.code == "en" and form in ("gerund", "pres. part."):
+                form = ""
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "dictionary"
-        elif "plural" in note:
+        elif "plural" in note and lookup._fold(out["base"], L) != word and not (
+                (h.get("pos") or "") in ("det", "pron", "article", "adj") and "singular" in note):
+            # (a determiner's or adjective's ending that is also a singular's -- deine, diesen -- names no plural)
+            # (a word as the dictionary has it is no plural: see, whatever its note says)
             out["pieces"].append(_piece("", "plural", table))
             out["source"] = "dictionary"
         if (w.get("_via") or "") and "taken off" in w["_via"]:

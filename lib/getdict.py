@@ -78,7 +78,8 @@ LICENCE = "CC BY-SA 4.0"
 DICT_RULES = 1
 # A RAISE FOR ONE LANGUAGE ONLY, where the change touches nothing of the others (whose dictionaries need no rebuild):
 #   fa 2  the romanization is Iran's (مثل mesl-e), not the classical register's (misl-i), a0.8.7
-DICT_RULES_FOR = {"fa": 2}
+#   zh 2  a simplified spelling leads to the page whose own it is (这 -> 這, not 媸), a0.8.7
+DICT_RULES_FOR = {"fa": 2, "zh": 2}
 
 
 def rules_for(code):
@@ -1505,6 +1506,17 @@ def _convert(c, path, code, limit, say, progress, cancel):
                       _folded([(surface, row[0], note,
                                 got[0] if got else said, heard)], L))
         made += 1
+    # THE SIMPLIFIED SPELLING OF A PAGE'S ALTERNATIVE FORM IS NOT THE PAGE'S.
+    # 媸 lists 這 as an old variant, with its simplified spelling 这 tagged
+    # `alternative Simplified-Chinese`; kept, 这 led to 媸 before 這 (and 吗
+    # to 咩, 没 to 歿: 34 wrong lemmas in 100 sentences, a0.8.7).  Such a row
+    # stays only for a spelling nothing else leads to and that is no
+    # headword: then it is the only way in.
+    gone = c.execute(
+        "DELETE FROM form WHERE note LIKE 'alternative %Chinese%' AND ("
+        "form IN (SELECT form FROM form WHERE note NOT LIKE 'alternative %Chinese%') "
+        "OR form IN (SELECT headword FROM entry))").rowcount
+    made -= max(gone, 0)
     c.executemany("INSERT INTO meta (key, value) VALUES (?,?)", [
         ("lang", L.code), ("language", L.name),
         ("variety", L.variety_name if L.variety else ""),

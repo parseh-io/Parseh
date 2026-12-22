@@ -457,6 +457,20 @@ sense (Italian uomo, volta).
 Rebuild, and no other language's dictionary does. The own dictionaries are new in this version and keep
 OWN_RULES 2: nobody has one built by older rules.
 
+**Chinese (turn 6).** `pron` is Mandarin's Pinyin only: a reading tagged Mandarin and Pinyin with no place of its
+own (Chengdu's Sichuanese is another variety), never another variety's IPA (這隻 was given Hakka's /li̯a³¹ t͡sak̚²/);
+none, and the entry has none. One reading a row: the page's "fǎyǔ，fàyǔ" is two, its tone notes ("zhèi (zhe⁴,
+zhei⁴)") out; `pron` is the first, the page's, and the Entry's `prons` lists every reading in that order, read from the
+file's `pron` table (an entry of one reading has no row there; a file built before the table gives `[pron]`). Rebuilt:
+entries with a reading 65,597 -> 56,241 (6,946 were another variety's IPA, the rest Hakka's, Cantonese's ... only),
+joined readings 2,219 -> 0, tone notes 5,858 -> 0, 5,394 entries with several readings (11,449 rows).
+The bilingual dictionary (lib/getdict.py) wrote a traditional page's ALTERNATIVE forms' simplified spellings as
+the page's (媸 lists 這, so 这 -> 媸; 吗 -> 咩, 没 -> 歿): such a row stays only for a spelling nothing else leads to
+and that is no headword (a copy of a built dict/zh.db: 8,477 rows of 474,974 out, 14,117 kept as the only way in);
+Chinese's getdict rules are raised to 2, so a dict/zh.db built before is offered Rebuild. Where a simplified
+spelling is the own simplified form of several pages (发: 發, 髮), the look-up orders them by entry id; the build has
+no frequency to put the commonest first.
+
 **A Hindi page.** Most of the edition is the Hindi Shabdsagar (1920s) pasted a line per word under शब्दसागर: a line
 reader (`dictionary_lines` in the recipe) joins the lines the paste broke, reads the part of speech, numbered senses,
 quotations (old poetry), मुहा॰ idioms with their meanings, the verbs a word is used with as compound verbs, and दे॰ X as
@@ -712,8 +726,47 @@ plural and dual come from the note. Only a verb spelled as the word goes before 
 jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
-the standard's endings hold for every standard word in them. The dialect's own prefixes are named where the
-variety's look-up rules take them off. Moroccan has no dictionary in this checkout, so nothing is named for it.
+the standard's endings hold for every standard word in them. The variety's look-up rules
+(`lib/lang/ar.<variety>.lookup.json`, this lane's data) take the dialect's own pieces off, and each is named at its
+place: the negation's ما in front and its ش at the end, the present's ب-/بي-/بت-/بن-, the future's ه-/ح- (and their
+two-letter forms), the pronoun's -لي/-له/-لك…. A variety's dictionary lists many forms whole with the tense in its
+note (هقول: Egyptian Arabic; first-person future): the person and tense are read from it (I, fut.; بيفهم: he,
+present). A final ة written ه (حاجه, بسيطه) is put back on a noun or an adjective before the pronoun -hu is tried, so
+a known noun is no "his". Lane `sound` reads a dialect verb from the look-up's peeled stem: the unit's `lemma` (كتب
+for مابيكتبش) and its endings, each with its `span` and its `piece` as written: مابيكتبش is ما [0, 2] not, ش [7, 8]
+not (…ش), and the form "he, present" over the whole word; حيكتب is حي [0, 2] will. Moroccan's dictionary is
+offered by `lib/getdict.py` as for every variety (the reading help's row "Dictionary · Moroccan Arabic": kaikki's extract, 1,930 entries, 2 MB);
+the owner's install has none built, Parseh has the door.
+
+**Catalan, French, Spanish, German, English.** Each has a recipe with its gaps, auxiliaries, articled
+prepositions (del: de, au: à, zum: zu, pel: per), titles and placeholders, and they all take Italian's endings: the
+parse's features where there is a parse, else the dictionary's form note («first-person imperfect indicative
+plural»: 1pl imperfect). A word as the dictionary has it is no plural whatever its note says (see), and an auxiliary
+written onto another word names nothing of it (I've). German writes every noun with a capital, so a capital is no
+name's witness there, and a name entry beside a noun is none either (Haus). A grammar word is never the name the
+dictionary lists first (die: der, not CIA), nor another word's form listed first (eine: ein, not einen); of the
+pronouns that list one form, the word's own (je, los, sie), else the one whose own table writes it (mich: ich). A
+form note that is a flat list of tags names every person it lists (hielt: 1sg/3sg p.r.); a determiner's ending
+shared with a singular (deine) is no plural. Catalan's present of anar before an infinitive is the periphrastic past
+(va dir: 3sg past). These languages read grammar words literally (`literal_grammar`): two grammar words with an
+auxiliary, a placeholder or an article are what the sentence says (I am, be to, something to, de la), a placeholder
+never stands for an article, a preposition, an auxiliary or a verb (you know the, this is called), an idiom a pronoun
+opens is none after an auxiliary or where it does not stand apart (did you see; you know the answer), and an article
+between a phrase's pieces makes it none (a la casa is no a casa). In English a past after its subject is the verb's
+(I saw: see), a capital the dictionary has as a name is one before another word's spelling (Mary: no marry), and with
+the analyzer a possessive is its own word (my, her: no I, she).
+
+**Japanese, Chinese** (the dictionary level only: the analyzer is not asked for an unspaced language, its native
+backend gives no lemma or part of speech). Each run between punctuation is cut into words by the line's own cutter
+where it is installed here (SudachiPy, pkuseg: `lib/words.py`; never one that would fetch its model), else by the
+dictionary's longest match (`lookup._segment(..., cutter=True)`). The cutter's word stays whole where the dictionary
+has it or the cutter tags it a name (ブルック 固有名詞, 海吉拉 nr); a word the dictionary knows only through a rule
+or not at all is cut by longest match where every piece is a word (回|中国, 上|表现, 这|本|教科书). The look-up's own
+cut, for a tap, stays longest match, which is what finds an entry the cutter splits (電話をかける). A Latin word is
+looked up whole, never as its letters (Tim), and a capitalised one no dictionary has is a name. A Japanese verb's or adjective's form comes from its
+ending and the look-up's tag: 読んだ past, 食べました polite past, いなかった progressive, not, past, してない not, 行動しろ
+imperative. Chinese does not inflect: its units only. A Chinese lemma is the dictionary's traditional headword of a
+simplified word (怀疑: 懷疑), as lane `dict` built it.
 
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
