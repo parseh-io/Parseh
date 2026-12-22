@@ -236,7 +236,8 @@ DE_NOTES = {"kratzt": "present singular third-person", "Häuser": "plural, nomin
 ES = [(1, "hablar", "verb", "to speak", ["hablábamos"]), (2, "casa", "noun", "house", ["casas"]),
       (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", []),
       (6, "casar", "verb", "to marry", ["casa"]), (7, "e", "noun", "the letter e", ["es"]),
-      (8, "ser", "verb", "to be", ["es"]), (9, "los", "pron", "them", []), (10, "ustedes", "pron", "you", ["los"])]
+      (8, "ser", "verb", "to be", ["es"]), (9, "los", "pron", "them", []), (10, "ustedes", "pron", "you", ["los"]),
+      (11, "a casa", "phrase", "home", []), (12, "a", "prep", "to", []), (13, "la", "article", "the", [])]
 ES_NOTES = {"los": "accusative plural", "hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural",
             "casa": "indicative present singular third-person", "es": "plural"}
 
@@ -248,8 +249,13 @@ JA_NOTES = {"かかっていなかった": "conjunctive", "読んだ": "past", "
 
 EN = [(1, "snakes", "intj", "(an oath)", []), (2, "snake", "noun", "snake", ["snakes"]),
       (3, "snake", "verb", "to wind", ["snakes"]), (4, "was", "verb", "(archaic)", []),
-      (5, "be", "verb", "to be", ["was"])]
-EN_NOTES = {"snakes": "plural", "was": "first-person past singular"}
+      (5, "be", "verb", "to be", ["was", "am"]), (6, "the", "article", "the", []),
+      (7, "thee", "pron", "you (archaic)", ["the"]), (8, "you see", "intj", "you see", []), (9, "you", "pron", "you", []),
+      (10, "see", "verb", "to see", ["saw"]), (11, "marry", "intj", "(an oath)", ["Mary"]),
+      (12, "Mary", "name", "Mary", []), (13, "I am", "phrase", "I am", []), (14, "I", "pron", "I", []),
+      (15, "saw", "noun", "saw", []), (16, "do", "verb", "to do", ["did"]), (17, "cat", "noun", "cat", [])]
+EN_NOTES = {"snakes": "plural", "was": "first-person past singular", "saw": "past", "the": "alternative spelling",
+            "Mary": "alternative spelling"}
 
 
 class Base(unittest.TestCase):
@@ -1233,6 +1239,17 @@ class OtherLanguages(Base):
                                                                    sentence="was")], ["1sg past"])
         w = {"word": "waiting", "fold": "waiting", "_hits": [{"headword": "wait", "pos": "verb", "note": "gerund"}]}
         self.assertEqual(glossendings.of_word("en", w), {})
+
+    def test_english_from_the_third_reading(self):
+        lemmas = lambda s: [u["lemma"] for u in glossunits.units("en", s)]
+        self.assertEqual(lemmas("the cat"), ["the", "cat"])                         # no thee
+        self.assertEqual(lemmas("I saw"), ["I", "see"])                             # a past after its subject
+        self.assertEqual(glossunits.units("en", "Mary")[0]["kind"], "name")         # no marry
+        self.assertEqual(lemmas("did you see"), ["do", "you", "see"])               # no «you see» in a question
+        self.assertEqual(lemmas("you see, the cat"), ["you see", "the", "cat"])
+        self.assertEqual(lemmas("I am"), ["I", "be"])                               # no «I am»
+        self.assertEqual([u["lemma"] for u in glossunits.units("es", "a la casa")], ["a", "la", "casa"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("es", "a casa")], ["a casa"])
 
     def test_a_headword_as_written_is_no_plural(self):
         w = {"word": "casa", "fold": "casa", "_hits": [{"headword": "casa", "pos": "noun", "note": "plural"}]}

@@ -120,7 +120,7 @@ RECIPES = {
                copulas=("है", "हैं", "हूँ", "हूं", "था", "थे", "थी", "थीं"), verb_first_same=True,
                vectors=("देना", "लेना", "जाना", "डालना", "बैठना", "उठना", "पड़ना", "आना", "रखना")),
     "ar": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), verb_first_same=True),
-    "es": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+    "es": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("haber", "ser", "estar"), contractions={"al": "a", "del": "de"}, adverb_gaps=True,
                verb_first_same=True,
                aux_forms={"ser": ("es", "soy", "eres", "somos", "sois", "son", "era", "eras", "éramos", "eran", "fue",
@@ -129,7 +129,7 @@ RECIPES = {
                placeholders=("alguien", "algo", "alguno", "alguna"),
                titles=("señor", "señora", "señorita", "don", "doña", "doctor", "doctora", "profesor", "profesora",
                        "san", "santa", "tío", "tía", "rey", "reina")),
-    "ca": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+    "ca": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("haver", "ser", "estar"), verb_first_same=True,
                aux_forms={"ser": ("és", "sóc", "ets", "som", "sou", "són", "era", "eres", "érem", "eren", "fou",
                                   "sigui"),
@@ -140,7 +140,7 @@ RECIPES = {
                              "can": "ca"}, adverb_gaps=True, placeholders=("algú", "alguna cosa", "res"),
                titles=("senyor", "senyora", "senyoreta", "en", "na", "doctor", "doctora", "sant", "santa", "rei",
                        "reina")),
-    "fr": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+    "fr": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("avoir", "être"), verb_first_same=True,
                aux_forms={"être": ("suis", "es", "est", "sommes", "êtes", "sont", "était", "étaient", "fut", "soit"),
                           "avoir": ("ai", "as", "a", "avons", "avez", "ont", "avait", "avaient")},
@@ -148,14 +148,14 @@ RECIPES = {
                placeholders=("quelqu'un", "quelque chose", "qqn", "qqch"),
                titles=("monsieur", "madame", "mademoiselle", "docteur", "professeur", "saint", "sainte", "oncle",
                        "tante", "roi", "reine", "m.", "mme")),
-    "en": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+    "en": dict(DEFAULT, literal_grammar=True, subjects=("i", "you", "he", "she", "it", "we", "they"), gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                verb_first_same=True, auxiliaries=("be", "have", "do"),
                aux_forms={"be": ("is", "are", "was", "were", "been", "am", "being"),
                           "have": ("has", "had", "having")},
                placeholders=("someone", "something", "somebody", "one's", "oneself", "sb", "sth"),
                titles=("Mr", "Mr.", "Mrs", "Mrs.", "Ms", "Ms.", "Miss", "Dr", "Dr.", "Professor", "Prof.", "Uncle",
                        "Aunt", "Sir", "Lady", "Lord", "King", "Queen", "Saint", "St.")),
-    "de": dict(DEFAULT, gap=1, gap_parse=4, gap_other=(0, 1), parse_fixed=True, verb_group=True,
+    "de": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=4, gap_other=(0, 1), parse_fixed=True, verb_group=True,
                auxiliaries=("haben", "sein", "werden"), capital_nouns=True, verb_first_same=True,
                aux_forms={"sein": ("bin", "bist", "ist", "sind", "seid", "war", "warst", "waren", "wart"),
                           "haben": ("habe", "hast", "hat", "haben", "habt", "hatte", "hatten"),
@@ -265,6 +265,10 @@ class _Entries:
         self.place = place
         self.gram = grammar_words(code)
         self.aux = {lookup._fold(x, L) for x in recipe(code).get("auxiliaries") or ()}
+        self.aux_all = self.aux | {lookup._fold(f, L) for fs in (recipe(code).get("aux_forms") or {}).values()
+                                   for f in fs}
+        self.literal_grammar = bool(recipe(code).get("literal_grammar"))
+        self.refused = set()                    # the pieces of the entries refused as literal (de la, I am)
         seen = set()
         c = lookup._conn(code)
         rows = c.execute("SELECT id, headword, pos FROM entry WHERE headword LIKE '% %'") if c is not None else ()
@@ -275,6 +279,11 @@ class _Entries:
         for oid, head, kind, pos in _own_multiword(code):
             self._add(("own", oid), head, _own_pos(kind, pos), seen,
                       split=OWN_SPLIT)
+
+    def _article(self, piece):
+        c = lookup._conn(self.L.code)
+        return bool(c and c.execute("SELECT 1 FROM entry e JOIN form f ON f.entry_id = e.id WHERE f.form = ? AND "
+                                    "e.pos = 'article' LIMIT 1", (piece,)).fetchone())
 
     def _add(self, eid, head, pos, seen, split=None):
         L = self.L
@@ -287,6 +296,12 @@ class _Entries:
             return              # an article and a possessive (i suoi) are no unit, from either dictionary
         if isinstance(eid, tuple) and _all_grammar(pieces, gram, self.place | self.aux):
             return              # grammar words side by side are no unit: «non essere», «i suoi», «است که»
+        if self.literal_grammar and len(pieces) == 2 and _all_grammar(pieces, gram, self.place | self.aux_all) and (
+                any(p in self.place or p in self.aux_all for p in pieces) or self._article(pieces[1])):
+            self.refused.add(pieces)
+            return              # nor, in these languages, the bilingual one's grammar words with an auxiliary, a
+                                # placeholder or an article (I am, je suis, be to, something to, de la, a la): what
+                                # the sentence says word by word
         markers = {lookup._fold(x, L) for x in recipe(L.code).get("object_markers") or ()}
         if isinstance(eid, tuple) and (_edge_word(gram.get(pieces[-1])) or _edge_word(gram.get(pieces[0]), True)
                                        or pieces[0] in markers or pieces[-1] in markers):
@@ -636,12 +651,25 @@ def _kind(pos):
     return _KIND_OF_POS.get(pos or "", "idiom")
 
 
+def _literal_pronoun(R, words, first, last):
+    """An idiom a pronoun opens (you see, you know what), in the languages that read grammar words literally
+    (`literal_grammar`), is the sentence's own words where an auxiliary comes before it (did you see, do you know
+    what) or where it does not stand apart, ending the sentence or followed by a comma (you know the answer)."""
+    if not R.get("literal_grammar") or (words[first].get("grammar") or "") != "PRON":
+        return False
+    if first > 0 and (words[first - 1].get("grammar") or "") == "AUX" and not words[first - 1].get("_stop"):
+        return True
+    return not (words[last].get("_stop") or last == len(words) - 1)
+
+
 def _form_runs(code, words, L):
     """Runs of written words that are a FORM of an entry as written (تماس گرفتم of تماس گرفتن, «فکر می‌کنم» of
     فکر کردن, «teşekkür ettim» of teşekkür etmek, «mi alzo» of alzarsi).  -> [(first, last, hit)], longest
     first."""
     c = lookup._conn(code)
     rule = lookup._join_rule(L)
+    R = recipe(code)
+    refused = _entries(code).refused
     out = []
     n = len(words)
     for size in range(min(MAX_RUN, n), 1, -1):
@@ -649,6 +677,9 @@ def _form_runs(code, words, L):
             if any(words[k].get("_stop") for k in range(first, first + size - 1)):
                 continue        # never across a stop or a comma
             run = [words[k]["word"] for k in range(first, first + size)]
+            if tuple(lookup._fold(lookup._bare(x, L), L) for x in run) in refused or \
+                    _literal_pronoun(R, words, first, first + size - 1):
+                continue        # what the entries refuse (de la, something to) is no form of one either
             forms = lookup._run_forms(run, L, rule)
             forms += [f for f in (lookup._unmarked(x, L) for x in list(forms)) if f not in forms]
             hit = None
@@ -769,7 +800,11 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
 
     def fits(piece, k, last):
         if piece in R.get("_place", ()):
-            return True
+            # a placeholder stands for what "someone", "something" can be: never an article, a preposition, an
+            # auxiliary or a verb (you know the, this is called: no «you know something», «this is someone»)
+            return not ((words[k].get("grammar") or "") in ("DET", "ADP", "AUX", "CONJ", "CCONJ", "SCONJ", "PART",
+                                                            "PREF")
+                        or (words[k].get("pos") or "") in ("verb", "article", "prep"))
         if R.get("inflected_pieces") and not last:
             # Turkish: a noun of a verb entry stands with the ending the entry writes (taş koymak is no «taşına
             # koydum»); its own lemma with the same case only through the widening (aklına / aklıma)
@@ -801,6 +836,13 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
         real = [k for k, p in zip(chosen, pieces) if p not in R.get("_place", ())]
         if len(real) < 2:
             continue
+        if not verb and _literal_pronoun(R, words, chosen[0], chosen[-1]):
+            continue
+        if not verb and R.get("literal_grammar") and any(
+                (words[k].get("pos") or "") == "article" or
+                any((h.get("pos") or "") == "article" for h in words[k].get("_hits") or ())
+                for k in range(chosen[0], chosen[-1] + 1) if k not in chosen):
+            continue            # an article between the pieces of a phrase is no phrase of it (a la casa: no a casa)
         biggest = max(gaps[1:]) if len(gaps) > 1 else 0
         linked, rels = _links(list(chosen), words, by_id) if parsed else (None, [])
         if biggest > gap and not (parsed and linked and biggest <= gap_p):
@@ -1260,6 +1302,11 @@ def _names(code, words, R, L, gram, known=None):
         if nouns_capped and named and len(named) < len(hits):
             # (German: a noun is no name because the dictionary also has a surname Haus)
             cap_named, named = False, []
+        # a capital the dictionary has as a name, spelled so, where its first reading is another word's spelling
+        # (Mary: no marry)
+        cap_named = cap_named or (cased and w["word"][:1].isupper() and hits and named and not nouns_capped and
+                                  (hits[0].get("headword") or "").casefold() != w["word"].casefold() and
+                                  any((h.get("headword") or "") == w["word"] for h in named))
         sure = (propn and (not same or bool(named))) or (titled and unknown) or cap_named or \
             bool(named and named[0] is hits[0] and ((cased and not nouns_capped) or len(named) == len(hits))) or \
             w["fold"] in known
@@ -1438,6 +1485,11 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         want = UPOS_POS.get(upos, ())
         by_lemma = [h for h in hits if lookup._fold(h.get("headword") or "", L) in plem
                     and (not want or (h.get("pos") or "") in want)]
+        if any(dict(x.feats or {}).get("Poss") == "Yes" for x in parse):
+            # a possessive is its own word, whatever lemma the parse gives it (my, her: no I, she)
+            own = [h for h in hits if lookup._fold(h.get("headword") or "", L) == w["fold"]
+                   and (h.get("pos") or "") in ("det", "pron", "adj")]
+            by_lemma = own or by_lemma
         by_pos = [h for h in hits if (h.get("pos") or "") in want]
         pick = (by_lemma or by_pos or [None])[0]
         if pick is not None:
@@ -1462,10 +1514,17 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         return
     i = w["i"]
     after_article = i > 0 and gram.get(words[i - 1]["fold"], {}).get("class") in ("DET",)
+    prev = words[i - 1] if i > 0 and not words[i - 1]["_stop"] else None
+    after_subject = prev is not None and (prev.get("pos") == "name" or (
+        gram.get(prev["fold"], {}).get("class") == "PRON" and prev["fold"] in (R.get("subjects") or ())))
     for h in hits[1:]:
         hp = h.get("pos") or ""
         if not h.get("note"):
             continue
+        if hp == "verb" and after_subject and "past" in (h.get("note") or "") and \
+                lookup._fold(h.get("headword") or "", L) != w["fold"]:
+            _front(w, h, L)     # after its subject a past is the verb's (I saw, Tom said: no saw, no said)
+            return
         if hp == "verb" and not after_article and not (
                 R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]
                 and not ("participle" in (h.get("note") or "")
@@ -1487,7 +1546,7 @@ def _choose_lemma(code, w, words, R, L, gram, register):
 
 
 # the dictionary's parts of speech a closed class is
-CLASS_POS = {"PRON": ("pron",), "DET": ("det", "pron"), "CONJ": ("conj",), "CCONJ": ("conj",), "SCONJ": ("conj",),
+CLASS_POS = {"PRON": ("pron",), "DET": ("det", "article", "pron"), "CONJ": ("conj",), "CCONJ": ("conj",), "SCONJ": ("conj",),
              "ADP": ("prep", "postp", "adp"), "NUM": ("num",), "ADV": ("adv",), "AUX": ("verb", "aux"),
              "PART": ("particle",), "INTJ": ("intj",)}
 
@@ -1530,6 +1589,8 @@ def _lemma_of_class(w, cls):
     want = CLASS_POS.get(cls, ())
     hits = w.get("_hits") or []
     best = [h for h in hits if (h.get("pos") or "") in want]
+    # of the class's readings, the word's own first (the: the article, never thee)
+    best.sort(key=lambda h: (h.get("headword") or "").casefold() != (w.get("word") or "").casefold())
     if not best or best[0] is (hits[0] if hits else None):
         return
     w["_hits"] = best + [h for h in hits if h not in best]
