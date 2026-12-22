@@ -717,7 +717,8 @@ language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an e
 chooser fails, and `{choices: [], device: true}` in the app mode.  The pages ask AFTER the bare look-up is drawn and
 add the block above it: the dictionary cloud of books and videos ("what Parseh chose in this sentence", a button "copy
 the vocabulary line"), the chunk editors' sources column ("→ vocabulary" and "meaning →"), and the Vocabulary list
-("what Parseh chose here", on a press, per word).  Where the chooser has nothing, nothing is drawn.  `choose_at`
+("what Parseh chose here", on a press, per word).  Where the chooser has nothing, nothing is drawn; a cloud draws
+it only for a chunk nobody has written a vocabulary line for, whose gloss is otherwise the answer.  `choose_at`
 caches by sentence: on the real Persian set the first word costs 0.6–1.6 s cold, the next ~0.03 s, which is why a
 chunk is one request.
 
