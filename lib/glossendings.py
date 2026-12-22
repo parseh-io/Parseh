@@ -98,6 +98,15 @@ def of_word(code, w, gloss="en", register=None):
     """The endings of one word of glossunits.read (`w` with its look-up `_hits`, `_via` and the parse `_parse`,
     `_token`, before they are cleaned)."""
     L = languages.get_or_default(code)
+    named = _grammar_name(L, w, gloss)
+    tab = lookup.rules(L.code).get("grammar") or {}
+    row = tab.get(w["word"]) or tab.get(((w.get("lemmas") or [""])[0]) or "") or {}
+    if named and row.get("after") in ("te", "verb") and L.code == "ja":
+        # an auxiliary keeps its own endings beside its name (いなかった: -ing; not, past)
+        got = _japanese(L, w, names(gloss)[0]) or {}
+        return dict(got, grammar=named, names_in=names(gloss)[1])
+    if named:
+        return {"grammar": named, "names_in": names(gloss)[1]}
     if w.get("never_gloss"):
         return {}
     if w.get("_name") and not re.search(r"['’]", w["word"]):
@@ -115,6 +124,60 @@ def of_word(code, w, gloss="en", register=None):
     if out:
         out["names_in"] = names_in
     return out
+
+
+def _grammar_name(L, w, gloss):
+    """A GRAMMAR WORD NAMED BY WHAT IT DOES, from the look-up's table (lib/lang/<code>.lookup.json `grammar`):
+    的 «of, 's», 了 «done», は «(topic)», を «(object)»; an auxiliary only where it follows its verb (いる after a
+    て-form: -ing; にくい after a stem: hard to), a measure word only after a number, 在 before a verb «-ing (now)».
+    None where the word is none, or stands where it is another word (给 before no noun is «give»)."""
+    table = lookup.rules(L.code).get("grammar") or {}
+    if not table or w.get("_name"):
+        return None
+    row = table.get(w["word"]) or table.get(w.get("fold") or "")
+    if row is None:
+        lem = ((w.get("lemmas") or [""])[0]) or ""
+        row = table.get(lem) if lem and (table.get(lem) or {}).get("after") in ("te", "verb") else None
+    if row is None:
+        return None
+    prev, nxt = w.get("_before"), w.get("_after")
+
+    def pos(x):
+        """The word's part of speech here: its own, else any its dictionary gives that is not a character's."""
+        x = x or {}
+        if x.get("grammar") == "PRON":
+            return "pron"
+        own = x.get("pos") or ""
+        if own and own != "character":
+            return own
+        got = next((h.get("pos") for h in x.get("_hits") or () if (h.get("pos") or "") not in ("", "character")), "")
+        if not got and x.get("_hits"):
+            # a character dictionary gives no part of speech: its first sense says it (吃 «to eat»: a verb)
+            first = ((x["_hits"][0].get("senses") or [""])[0] or "")
+            first = first if isinstance(first, str) else str(first)
+            got = "verb" if re.match(r"(\(\w+\) )?to \w", first.strip()) else "noun"
+        return got
+    after = row.get("after")
+    if after == "te" and not (prev and re.search(r"[てで]$", prev.get("word") or "")):
+        return None
+    if after == "verb" and not (prev and (pos(prev) in ("verb", "adj") or (prev.get("upos") or "") in ("VERB", "AUX"))
+                                and not re.search(r"[てで]$", prev.get("word") or "")):
+        return None
+    if after == "number" and not (prev and re.search(r"[\d一二三四五六七八九十百千万两几这那每]$", prev.get("word") or "")):
+        return None
+    if row.get("before_noun"):
+        # a coverb before its noun and a verb after it (给他打电话: to him); with no verb after, the verb (给我一本书)
+        later, cur = [], nxt
+        while cur is not None and len(later) < 4:
+            later.append(cur)
+            cur = cur.get("_after")
+        if not (nxt and pos(nxt) in ("noun", "pron", "name", "num") and any(pos(x) == "verb" for x in later[1:])):
+            return None
+    if row.get("only_before_verb") and not (nxt and pos(nxt) == "verb"):
+        return None
+    if row.get("before_verb") and nxt and pos(nxt) == "verb":
+        return row["before_verb"].get(gloss) or row["before_verb"].get("en")
+    return row.get(gloss) or row.get("en")
 
 
 # ------------------------------------------------------------------------------------------ Persian
@@ -1539,6 +1602,8 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
             if p["text"] and p["text"].strip("-") != e["piece"]:
                 e["label"] = p["text"]
             out.append(e)
+        if got.get("grammar"):
+            out.append({"span": whole, "piece": "", "name": got["grammar"], "feature": "", "key": "grammar"})
         if got.get("form"):
             out.append({"span": whole, "piece": "", "name": got["form"], "feature": "", "key": "form"})
         if got.get("parts"):

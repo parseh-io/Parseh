@@ -254,6 +254,11 @@ def grammar_words(code):
         for w in words:
             k = lookup._fold(w, L)
             out.setdefault(k, {"class": cls, "never_gloss": False})
+    for w, row in (lookup.rules(L.code).get("grammar") or {}).items():
+        # the look-up's table of grammar words named by what they do (lib/lang/zh.lookup.json, ja: 的, は)
+        k = lookup._fold(w, L)
+        if not row.get("after") and not row.get("before_noun") and not row.get("only_before_verb"):
+            out.setdefault(k, {"class": row.get("class") or "", "never_gloss": False})["class"] = row.get("class") or ""
     for w in _never_gloss_block(L.code):
         k = lookup._fold(w, L)
         out.setdefault(k, {"class": "", "never_gloss": True})["never_gloss"] = True
@@ -1481,6 +1486,53 @@ def _heard(word, latin):
     return all(x == y or {x, y} in near for x, y in zip(a, b))
 
 
+def _romanised(code, w):
+    """A name's sound in Latin letters: the dictionary's transliteration of it whole, else of each character."""
+    got = w.get("_spell") or ""
+    if not got:
+        bits = []
+        for ch in w["word"]:
+            hs = (_looked_up(code, ch, None).get("hits") or [])
+            bits.append((hs[0].get("translit") or "") if hs else "")
+        got = "".join(bits)
+    return got
+
+
+def _heard_latin(rom, latin):
+    """The translation's name in a romanised name: its consonants in order inside the other's, the first the same
+    or near (Tom in Tāngmǔ, Mary in Mǎlì, John in Yuēhàn)."""
+    a, b = _latin_sound(rom), _latin_sound(latin)
+    if not a or not b:
+        return False
+    near = ({"g", "j"}, {"k", "g"}, {"z", "s"}, {"j", "z"}, {"r", "l"}, {"j", "y"}, {"v", "f"}, {"b", "p"},
+            {"t", "d"}, {"S", "s"}, {"C", "j"}, {"C", "S"})
+    same = lambda x, y: x == y or {x, y} in near
+    if not same(a[0], b[0]):
+        return False
+    k = 0
+    for c in b:
+        while k < len(a) and not same(a[k], c):
+            k += 1
+        if k == len(a):
+            return False
+        k += 1
+    return True
+
+
+def _names_spelled(code, words, latin, L):
+    """A NAME IN CHARACTERS TAKES THE TRANSLATION'S SPELLING (汤姆: Tom, トム: Tom), where the translation's names
+    are given and one sounds as it; each Latin name once, in order."""
+    left = list(latin)
+    for w in words:
+        if not w.get("_name") or re.fullmatch(r"[A-Za-z'’\-]+", w["word"]):
+            continue
+        rom = _romanised(code, w)
+        hit = next((n for n in left if _heard_latin(rom, n)), None)
+        if hit:
+            w["lemmas"] = [hit]
+            left.remove(hit)
+
+
 def _names(code, words, R, L, gram, known=None):
     """WHICH WORDS ARE NAMES (هری, دامبلدور, Maria): marked `_name` "sure" or "guess", their lemma the word itself,
     their look-up's peel dropped.  A word that is whole in no dictionary and peels only to a grammar word plus an
@@ -1491,8 +1543,8 @@ def _names(code, words, R, L, gram, known=None):
     after = {lookup._fold(x, L) for x in R.get("titles_after") or ()}
     # the caller's names: the book's recurring ones in the sentence's script, and the translation's, in Latin
     # letters, heard by their sound where the sentence's script is Arabic (Tom: تام)
-    latin = [x for x in known or () if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")] \
-        if L.code in ("fa", "ar", "ur", "ps") else []
+    known_latin = [x for x in known or () if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")]
+    latin = known_latin if L.code in ("fa", "ar", "ur", "ps") else []
     known = {lookup._fold(x, L) for x in known or () if x not in latin}
     if latin:
         known |= {w["fold"] for w in words if any(_heard(w["fold"], n) for n in latin)}
@@ -1580,9 +1632,12 @@ def _names(code, words, R, L, gram, known=None):
             continue
         w["_name"] = "sure" if sure else "guess"
         w["lemmas"] = [re.split(r"['’]", lookup._bare(w["word"], L))[0] or w["word"]]     # Dadaruh'a: Dadaruh
+        w["_spell"] = " ".join(h.get("translit") or "" for h in hits[:1]).strip()
         w["_hits"] = named
         w["pos"] = "name"
         w["grammar"], w["never_gloss"] = "", False
+    if not L.spaced and known_latin:
+        _names_spelled(code, words, known_latin, L)
 
 
 CLOSED_POS = ("pron", "det", "postp", "prep", "conj", "particle", "article")
@@ -1715,6 +1770,19 @@ def _choose_lemma(code, w, words, R, L, gram, register):
       - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
     hits = w.get("_hits") or []
     low = w["word"].lower()
+    aux = (lookup.rules(L.code).get("grammar") or {}).get(w["word"]) if not L.spaced else None
+    if aux and aux.get("after") in ("te", "verb") and w["i"] > 0:
+        prev = words[w["i"] - 1]
+        verbal = re.search(r"[てで]$", prev["word"]) if aux["after"] == "te" else (
+            (prev.get("pos") or "") in ("verb", "adj") and not re.search(r"[てで]$", prev["word"]))
+        if verbal:
+            # AN AUXILIARY AFTER ITS VERB is itself (暮らし にくい: hard to, no 憎い «hateful»)
+            own = next((h for h in hits if (h.get("headword") or "") == w["word"]), None)
+            w["_hits"] = ([own] if own else [{"headword": w["word"], "pos": "aux", "note": "", "entry": None}]) + \
+                [h for h in hits if h is not own]
+            w["lemmas"] = [w["word"]] + [x for x in w.get("lemmas") or [] if x != w["word"]]
+            w["pos"] = "aux"
+            return
     kana = lookup.cut_kana(w["word"]) if not L.spaced else ""
     if kana and hits:
         # a word written in kana: the page of the cutter's spelling of it, else the kana page itself, never a kanji

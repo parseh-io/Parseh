@@ -1895,3 +1895,61 @@ class TurkishTurn9(Base):
         noun = analyzer.Word(id="s0.w1", token="t0", source="udpipe", lemma="gül", upos="NOUN", relation="nsubj")
         got = glossendings._tr_analyzed(L, "gülme", cands, noun, table)
         self.assertEqual([p["key"] for p in got["pieces"]], ["verbal noun"])
+
+
+class GrammarWordsNamed(Base):
+    """Chinese and Japanese grammar words named by what they do, from the look-up's table (lib/lang/zh.lookup.json,
+    ja.lookup.json `grammar`): 把 «(object)», 在 before a verb «-ing (now)», 给 a coverb only with a verb after its
+    noun; は «(topic)», を «(object)», an auxiliary only after its verb (読んで いる: -ing); a name in characters
+    takes the translation's spelling (汤姆: Tom)."""
+
+    def setUp(self):
+        super().setUp()
+        make_dict(lookup.path_for("zh"), [(1, "他", "character", "he", []), (2, "在", "character", "at; to exist", []),
+                                          (3, "看", "character", "to look", []), (4, "书", "character", "book", []),
+                                          (5, "给", "character", "to give", []), (6, "打电话", "character",
+                                                                                    "to make a phone call", []),
+                                          (7, "我", "character", "I", []), (8, "把", "character", "to hold", []),
+                                          (9, "家", "character", "home", []), (10, "唐", "character", "Tang", []),
+                                          (11, "木", "character", "tree", [])])
+        db = sqlite3.connect(lookup.path_for("zh"))
+        db.execute("UPDATE entry SET translit = 'táng' WHERE id = 10")
+        db.execute("UPDATE entry SET translit = 'mù' WHERE id = 11")
+        db.commit()
+        db.close()
+        db = sqlite3.connect(lookup.path_for("ja"))
+        for eid, head, pos, sense in ((40, "いる", "verb", "to be (animate)"), (41, "猫", "noun", "cat"),
+                                      (42, "が", "particle", "but"), (43, "憎い", "adj", "hateful"),
+                                      (44, "書く", "verb", "to write")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for form, eid, note in (("読んで", 1, "conjunctive"), ("にくい", 43, "kana spelling"), ("書き", 44, "stem")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def named(self, code, s, **kw):
+        return [(u["words"][0], [e["name"] for e in glossendings.endings(code, "en", u, sentence=s)])
+                for u in glossunits.units(code, s, **kw)]
+
+    def test_chinese_grammar_words(self):
+        got = dict(self.named("zh", "我把书"))
+        self.assertEqual(got["把"], ["(object)"])
+        self.assertEqual(dict(self.named("zh", "他在看书"))["在"], ["-ing (now)"])
+        self.assertEqual(dict(self.named("zh", "他在家"))["在"], ["at"])
+        self.assertEqual(dict(self.named("zh", "我给他打电话"))["给"], ["to, for"])
+        self.assertEqual(dict(self.named("zh", "他给我书"))["给"], [])
+
+    def test_japanese_particles_and_an_auxiliary_after_its_verb(self):
+        got = self.named("ja", "猫が本を読んでいる")
+        self.assertIn(("が", ["(subject)"]), got)
+        self.assertIn(("を", ["(object)"]), got)
+        self.assertEqual(got[-1], ("いる", ["-ing, has …"]))
+        us = glossunits.units("ja", "書きにくい")
+        self.assertEqual(us[-1]["lemma"], "にくい")
+
+    def test_a_name_in_characters_takes_the_translations_spelling(self):
+        us = glossunits.units("zh", "唐木看书", names=["Tom"])
+        self.assertIn("Tom", [u["lemma"] for u in us])
