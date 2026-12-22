@@ -473,6 +473,25 @@ A piece the word does not spell (a verb's person and tense, an unwritten ezafe) 
 
 ### E. The chooser (`core`)
 
+`lib/glossing.py` (tests: `tests/test_glossing.py`). `read_sentence(code, gloss, sentence, chunks=None, variety=None,
+context=None, levels=None, earlier=None)` reads one sentence whole, once: the analyzer (`syntax=True`) where its
+level is here, `glossunits.units` and `groups`, `glossendings.endings` with the sentence, and `glosssound.line` with
+the chunks' spans. `gloss_units` calls it per sentence of `glossland.region`'s units; `choose_at` gives one
+WordChoice for a span.
+
+- **Candidates**: every unit that is not a grammar word gets `glosslexicon.senses`; the first three equivalents of
+  each sense are candidates.
+- **The vote**, each witness only at the level that has it (`WEIGHTS`): `unit` 1.5 (the entry the units lane
+  matched), `pos` 1.0 (the analyzer's UPOS against the sense's part of speech, `UPOS`), `neighbours` 1.2 (the
+  sentence's content words among the sense's neighbours in the pack), `translation` 2.5 (the candidate in the
+  sentence's translation, `context["translation"]` or a translator), `earlier` 0.8 (the same lemma's choice earlier
+  in the run), `frequency` 1.5 (the human rung's count, a log), `first` 0.3 (the dictionary's order).
+- **Weak**: no witness beyond `first` and `unit`, or a margin under 0.3 over the next candidate.
+- **Grammar words** take a setting of the language (`MARKERS`: را → "(obj.)", the indefinite ی → nothing), or a
+  candidate of at most two words from rung 1–3; never a definition. **Names** (Unit `sort` "name", or PROPN) are
+  written by their sound, capitalised.
+- A sense whose label is in `STALE` loses to any other.
+
 ### F. The sound line (`sound`)
 
 `lib/glosssound.py` (tests: `tests/test_glosssound.py`). It reads a sentence with the Words door's own line
@@ -514,5 +533,19 @@ glosssound.word_at(code, sentence, at)          # one piece as its sentence read
   `code.variety` (ar.egy).
 
 ### G. The chunk's phrase and the cut (`core`)
+
+A chunk's `en` is composed in the chunk's order from its units' chosen equivalents, `from: "composed"`.
+
+- **Verbs**: the endings' person and tense. A first or second person is always written ("I", "you"); a third only
+  when the parse was made and shows no subject (nsubj, csubj). The past and the third singular come from the
+  learner's language's own dictionary's form table (said, takes); a negative puts "not" (Italian "non") before the verb.
+- **Nouns**: the plural's form (hands), the indefinite "a", the prefix endings in front.
+- **Ezafe groups** (`glossunits.groups`, kind `ezafe`): an adjective qualifier goes before its head (big forest), a
+  noun qualifier after it with "of".
+- **An unknown word** (no equivalent) is written by its sound, capitalised, so a gap shows.
+- The chunk's trailing mark is kept, in the Latin marks (، ؟ ؛ » to , ? ; ").
+- `voc`: `\dw{lemma}{head_sound} meaning` per content unit, with `; \textit{-label} name` per ending; a grammar word
+  gets none.
+- `landable(glossed)` gives the JSON document `glossregion.book_apply` / `video_apply` take, the same as an LLM's.
 
 ### H. The models' door (`models`)

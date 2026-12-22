@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The chooser and the chunk's phrase (lib/glossing.py, docs/glossing.md sections E and G).
+
+    python3 -m unittest discover -s tests -p test_glossing.py
+
+A Persian dictionary of a few words made here: شیر is lion and milk.  Each witness is seen to decide where it alone
+speaks (the words beside it in a pack's human translations; the sentence's translation), the record of evidence says
+what chose and whether it was weak, and the seam's answer has glossland's shape.  No analyzer, no translator, no
+model: the levels are what a temporary tree holds.  Standard library only.
+"""
+import os
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "tests")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import corpus                 # noqa: E402
+import glosslevels            # noqa: E402
+import glosslexicon as LX     # noqa: E402
+import glossing as G          # noqa: E402
+import lookup                 # noqa: E402
+import wordpack               # noqa: E402
+from test_glosslexicon import PACK   # noqa: E402
+
+WORDS = [(1, "شیر", "noun", "lion\nmilk", "shir"), (2, "جنگل", "noun", "forest", "jangal"),
+         (3, "نوشیدن", "verb", "to drink", "nušidan"), (4, "در", "prep", "in", "dar"),
+         (5, "بزرگ", "adj", "big", "bozorg")]
+FORMS = [("شیر", 1, ""), ("جنگل", 2, ""), ("نوشیدن", 3, ""), ("نوشیدم", 3, "past first-person singular"),
+         ("در", 4, ""), ("بزرگ", 5, "")]
+
+
+class Chooser(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        d, cor = os.path.join(td.name, "dict"), os.path.join(td.name, "corpus")
+        os.makedirs(d)
+        os.makedirs(cor)
+        for p in (mock.patch.object(lookup, "DICT_DIR", d), mock.patch.object(corpus, "CORPUS_DIR", cor),
+                  mock.patch.object(wordpack, "CORPUS_DIR", cor),
+                  mock.patch.object(LX, "LEXICON_DIR", os.path.join(td.name, "lexicon")),
+                  mock.patch.dict(glosslevels.PROBES, {"analyzer": lambda code: False,
+                                                       "translator": lambda code, gloss: False,
+                                                       "labse": lambda code: False}),
+                  mock.patch.dict(sys.modules, {"glossmodel": None})):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(LX.close_all)
+        self.addCleanup(LX._EN_CACHE.clear)
+        self.addCleanup(setattr, lookup._CONNS, "map", {})
+        lookup._CONNS.map = {}
+        c = sqlite3.connect(os.path.join(d, "fa.db"))
+        c.executescript(lookup.SCHEMA)
+        c.executemany("INSERT INTO entry (id, headword, pos, sense, translit) VALUES (?, ?, ?, ?, ?)", WORDS)
+        c.executemany("INSERT INTO form (form, entry_id, note) VALUES (?, ?, ?)", FORMS)
+        c.commit()
+        c.close()
+        self.cor = cor
+
+    def pack(self):
+        c = sqlite3.connect(os.path.join(self.cor, "fa-en.words.db"))
+        c.executescript(PACK)
+        c.executemany("INSERT INTO trans VALUES ('شیر', ?, ?, ?, ?, 0)", [("lion", "lion", 3, 0), ("milk", "milk", 3, 1)])
+        c.executemany("INSERT INTO meaning VALUES ('شیر', ?, 1, ?, '', '', 'gloss')", [("lion", 0), ("milk", 1)])
+        c.executemany("INSERT INTO sent (key, trans, src, at, len) VALUES ('شیر', ?, ?, ?, 3)",
+                      [("lion", "شیر جنگل غرید", 0), ("lion", "یک شیر در جنگل", 3),
+                       ("milk", "شیر نوشیدم", 0), ("milk", "کمی شیر نوشیدم", 4)])
+        c.commit()
+        c.close()
+
+    def word(self, r, text):
+        return next(w for w in r["words"] if w["lemma"] == text or w["unit"]["words"] == [text])
+
+    def test_with_nothing_to_tell_the_first_sense_and_weak(self):
+        r = G.read_sentence("fa", "en", "شیر نوشیدم")
+        w = self.word(r, "شیر")
+        self.assertEqual(w["equivalent"], "lion")
+        self.assertTrue(w["evidence"]["weak"], w["evidence"])
+        self.assertEqual(r["level"], ["dictionary"])
+
+    def test_the_words_beside_it_in_human_translations(self):
+        self.pack()
+        for sentence, meant in (("شیر نوشیدم", "milk"), ("شیر در جنگل", "lion")):
+            r = G.read_sentence("fa", "en", sentence)
+            w = self.word(r, "شیر")
+            self.assertEqual(w["equivalent"], meant, sentence)
+            self.assertIn("neighbours", [x["w"] for x in w["evidence"]["witnesses"]])
+            self.assertFalse(w["evidence"]["weak"], w["evidence"])
+        self.assertEqual(r["level"], ["dictionary", "corpus"])
+
+    def test_the_sentences_translation(self):
+        r = G.read_sentence("fa", "en", "شیر بزرگ", context={"translation": "The milk is big."})
+        w = self.word(r, "شیر")
+        self.assertEqual(w["equivalent"], "milk")
+        self.assertIn("translation", [x["w"] for x in w["evidence"]["witnesses"]])
+        self.assertEqual(self.word(G.read_sentence("fa", "en", "شیر بزرگ"), "شیر")["equivalent"], "lion",
+                         "without it, the first sense")
+        self.assertIn("the translation uses it", w["how"])
+
+    def test_the_chunks_phrase_and_vocabulary(self):
+        s = "شیر در جنگل"
+        r = G.read_sentence("fa", "en", s, [[0, 3], [4, len(s)]])
+        first, second = r["chunks"]
+        self.assertEqual(second["en"], "in forest")
+        self.assertEqual(second["voc"], "\\dw{جنگل}{jangal} forest", "a grammar word gets no entry")
+        self.assertEqual(first["evidence"]["en"]["from"], "composed")
+
+    def test_the_seams_answer_lands_as_glossland_takes_it(self):
+        s = "شیر در جنگل"
+        units = [{"key": "ch1:1", "address": {"at": "ch1:1"}, "sentence": s,
+                  "chunks": [{"j": 0, "fa": "شیر", "words": "", "span": [0, 3], "todo": None, "vals": {}},
+                             {"j": 1, "fa": "در جنگل", "words": "", "span": [4, len(s)], "todo": ["en"],
+                              "vals": {}}]}]
+        got = G.gloss_units("fa", "en", units)
+        self.assertEqual(got[0]["chunks"][0], {"j": 0, "fa": "شیر"}, "a chunk not to do carries its text only")
+        self.assertEqual(set(got[0]["chunks"][1]), {"j", "fa", "en", "evidence"}, "per field: only what was asked")
+        self.assertEqual(G.landable(got), [{"at": "ch1:1", "chunks": [{"fa": "شیر"}, {"fa": "در جنگل",
+                                                                                       "en": "in forest"}]}])
+
+    def test_a_vocabulary_tool_asks_one_word(self):
+        w = G.choose_at("fa", "en", "شیر در جنگل", [9, 10])
+        self.assertEqual((w["lemma"], w["equivalent"], w["voc"]), ("جنگل", "forest", "\\dw{جنگل}{jangal} forest"))
+        self.assertIsNone(G.choose_at("fa", "en", "شیر در جنگل", [3, 4]), "a space is no word")
+
+
+if __name__ == "__main__":
+    unittest.main()
