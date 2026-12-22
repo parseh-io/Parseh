@@ -80,7 +80,7 @@ def older(code):
     "index": the index on form(entry_id) that a verb entry's whole table is read through (lib/lookup.py,
     form_entry_ix) is missing: a dictionary built before it reads correctly, only slower, and cannot be given
     one because it is opened read-only.  A rebuild adds it.
-    "rules": built by rules lower than getdict.DICT_RULES (meta `rules`, none written counting as 1): a change
+    "rules": built by rules lower than getdict.rules_for(code) (DICT_RULES or the language's own raise; meta `rules`, none written counting as 1): a change
     that could not be applied when it is read.  A rebuild has this version's dictionary."""
     path = lookup.path_for(code)
     if not os.path.isfile(path):
@@ -104,7 +104,7 @@ def older(code):
         rules = int(got[0]) if got and got[0] not in (None, "") else 1
     except (TypeError, ValueError):
         rules = 1
-    return "rules" if rules < getdict.DICT_RULES else ""
+    return "rules" if rules < getdict.rules_for(code) else ""
 
 
 def dictionaries():

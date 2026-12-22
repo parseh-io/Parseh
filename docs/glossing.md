@@ -402,6 +402,47 @@ resolved after the whole dump is read through the lemma page's `{{تصريف|ج�
 senses Wikidata's lexemes hold (`{{معجمية|L…}}`, not fetched) is kept as an entry without senses, so its forms still
 reach it. The article ال is not peeled here (the look-up's job).
 
+**Arabic's second source: Wikidata's lexemes** (`ar.wikidata`, CC0; the owner, 2026-12-22). There is no extract
+per language: the dated dump of every language's lexemes (`wikidatawiki/entities/<date>/wikidata-<date>-lexemes.json.bz2`,
+500 MB) is fetched and read for the lexemes of Arabic (Q13955) -- 210 s and 56 MB of memory on this computer; the
+query service would have needed ~40 paged queries for 1.8 million form rows from a live, undated store. Pinned by date
+and sha256 like a Wiktionary dump; Wikimedia keeps entity dumps a few weeks, so where the date is gone the newest is
+taken, checked against its `wikidata-<date>-sha1sums.txt`. A sense counts only where it is glossed in Arabic; one
+glossed only in English (or Bengali, French ...) is counted apart and not kept. A lexeme with no Arabic sense is no
+entry and its forms are not kept. The vowelled lemma is `pron`; usage examples (P5831) go to the sense they
+demonstrate (P6072); synonyms and antonyms (P5973, P5974) are the lemma of the sense they name. Dump of 2026-12-16:
+85,932 Arabic lexemes, 10,157 with a sense in Arabic (9,588 of them verbs), 21,382 senses in Arabic, 2,134 senses
+glossed only in another language, 285,410 forms of those entries (of 1,821,281 forms in all); it gives senses to
+9,312 of the 9,541 Wiktionary lemmas that had none (by their vowelled headword). Read with the Wiktionary by a reader of 60 common Arabic words (55 the same as the
+round before): the right entry came from the Wiktionary for 24, from both for 6, from Wikidata alone for 2 (الليلة,
+حول), from neither for 28; entry right/partly/wrong 17/15/28 (15/18/27 before). Wikidata's Arabic senses are 94 %
+verbs, while the common words a reader misses are particles and words with a pronoun attached (له, معي, غير, أيضاً),
+which neither source holds as an entry: that, not Wikidata, is where Arabic's own dictionary is short.
+**Arabic's own dictionary is asked AFTER the look-up's peel** (و ف ب ل ك س ال and the pronoun suffixes), and a
+particle comes from the bilingual dictionary. Asked whole, a word with a pronoun or a particle attached reaches a rare
+verb of the same letters, often one with no sense (أنها -> أَنَهَ, معك -> مَعَكَ, له -> لَهَّ, أمي -> أَمَّى); asked
+by its peeled form it reaches the usual word first (أن, مع, ل, أب, أم, كتاب, بيت, ذهب, منزل). Still short after the
+peel: ب alone reaches nothing, a present like يذهب lists the causative أَذْهَبَ before ذَهَبَ, and غير and أيضًا are
+not particles in either own source (غَيَّرَ and آضَ are what they reach).
+
+**Read again on the files as built (turn 5)**, the same 60 words a language, one reader each: Persian entry 51/5/4 ->
+50/5/5, senses ok/order/junk/thin 35/4/17/4 -> 42/3/7/8 (the etymology essays one editor wrote over many pages,
+as a sense or as an example under one, are out: `not_a_sense` now also matches their phrases -- "در زبان معیار باستان
+... قابل تجزیه", "از دو بخش آر - مان", "زبان‌شناسان", "نگارنده یِ این پیام" -- anywhere, and a dialect's sense
+"در گویش گنابادی یعنی ..." stays; 288 senses and 167 entries made only of them); Italian 38/21/1 -> 39/20/1, senses
+42/12/3/3 -> 40/14/2/4 ("definizione mancante; se vuoi, aggiungila tu", 9,391 placeholders, and Chinese's
+"此詞的含意不確定。", 148, are no senses); Chinese 56/4/0 -> 55/4/1, senses 55/5/0/0 -> 55/4/0/1; Hindi 42/7/11 ->
+43/5/12, senses 42/3/3/12 -> 41/3/3/13 (the printed dictionary's marks out of a gloss -- "^६", "†", a leading
+"वि"/"पुं" -- by the recipe's `gloss_strip`, 1,514 glosses; a gender alone, "पुं ।", no sense by `gloss_drop`, 70).
+What remains is mostly not the parser's: a form the look-up has to reduce first (Hindi करता, होता; Persian برم,
+اینه), a homograph order the page gives (Italian's noun before the verb, Persian سر), a field label on the usual
+sense (Italian uomo, volta).
+
+**Persian's bilingual romanization needs a rebuild**: getdict's rules for Persian alone are raised to 2
+(`DICT_RULES_FOR`, `rules_for(code)`), so a `dict/fa.db` built before says so in Settings -> Reading help with
+Rebuild, and no other language's dictionary does. The own dictionaries are new in this version and keep
+OWN_RULES 2: nobody has one built by older rules.
+
 **A Hindi page.** Most of the edition is the Hindi Shabdsagar (1920s) pasted a line per word under शब्दसागर: a line
 reader (`dictionary_lines` in the recipe) joins the lines the paste broke, reads the part of speech, numbered senses,
 quotations (old poetry), मुहा॰ idioms with their meanings, the verbs a word is used with as compound verbs, and दे॰ X as
@@ -412,6 +453,31 @@ first kanji spelling with the kana as `pron` (水, みず), the kana and the oth
 page that only points at its kana page is left out. A kanji's own page lists every reading; its `pron` is the one its
 first sense names, （て）. Chinese: Mandarin's Pinyin as `pron`; a simplified spelling that only sends to the
 traditional page is a redirect (学习 → 學習).
+
+**The order of an entry's senses** is its page's, in every source, and `n` keeps it. Nothing in any source ranks
+senses by use: Persian's are Moin's order, a homograph to an etymology section in the page's order (سِرّ before سَر);
+Arabic's and Catalan's are the page's; Hindi's the Shabdsagar's; the kaikki editions' the edition's (Turkish's mostly
+the TDK's); KeNet's one synset an entry, in the order of the synsets' ids. What the sources do give is a sense's
+labels -- a field, a dialect, rarity, age -- on 3 % of Persian's senses, 8 % of Arabic's, a quarter of Catalan's and
+of Turkish's, a third to a half of the other kaikki editions', none of Hindi's or KeNet's. `entries(code, word,
+usual_first=True)` (and `entry(..., usual_first=True)`, `usual_first(entry)`) reads them: the plain senses first,
+then those only a field speaks for, then a dialect's, the rare, the old (archaic, obsolete, dated, literary, قدیم),
+each group in the page's order, none dropped; `sense_rank(labels)` says where a sense goes (0 to 4, by its furthest
+label). A label no list names counts as a field: the long tail of every edition is topics in its own language
+(köyler, 職業, Plantas). Of the entries, usual_first moves only the one spelt as the word is written ahead of
+the others of its source (weg before Weg); homographs keep the page's order -- ranking them by their number of senses
+put avere the verb first but 大家 "a noble family" before "everyone", and was dropped.
+
+**What the readers of 60 common words found** (turn 3; the table and each language's faults are in the lane's
+hand-over). The build's faults, mended: a Persian line that names itself an etymology (ریشه‌شناسی) or repeats its
+headword, a grammar note left in an open parenthesis, a second numbered line glued to the first (`.#واژه`) and a
+headword in the page's sign inside a sense (`؛~ خور کردن`) are not senses; an Italian "terza persona ... di piacere"
+the edition gave no form_of is a form row; a sound's markup and placeholders (`^((h muet))`, `[…]`, a lone slash) are
+cleaned; a Turkish compound verb is two words (birlikte hareket etmek is an idiom); an entry that holds the word twice
+is attached once. The faults that are the sources' and stay: Arabic's particles with a pronoun ending meet rare
+verbs (the peel is the look-up's), Hindi's verb forms have no form table, the kaikki editions put a noun before the
+verb a form belongs to (puedes: poder the noun), and Japanese and Chinese pages attach no idioms.
+
 
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208

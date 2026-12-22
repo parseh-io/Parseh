@@ -46,7 +46,7 @@
        "revision": "20261201",
        "sha256": "0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c",
        "size": 18849844,
-       "kept": 32956416,
+       "kept": 32530432,
        "recipe": "fa.ownwiki.json",
        "example": ["دست", "قاعده، روش."],
        "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser", "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
@@ -125,7 +125,18 @@
        "kept": 38236160,
        "recipe": "ar.ownwiki.json",
        "example": ["ذَهَبَ", "سَارَ مُبْتَعِدًا."],
-       "credit": {"by": "Wiktionary contributors (ar.wiktionary.org), read by Parseh's own parser", "home": "https://ar.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "Wiktionary contributors (ar.wiktionary.org), read by Parseh's own parser", "home": "https://ar.wiktionary.org/", "licence": "CC BY-SA 4.0"}},
+      {"key": "wikidata", "name": "Wikidata's Arabic lexemes",
+       "what": "Arabic words explained in Arabic, from Wikidata's lexemes",
+       "format": "wikidata-lexemes",
+       "language": "Q13955",
+       "dump": "wikidatawiki/entities",
+       "revision": "20261216",
+       "sha256": "9b85c3b1ef0569405b42111896dda9831588f7963c2199af0d44221864aef61b",
+       "size": 499979243,
+       "kept": 29949952,
+       "example": ["قَصَلَ", "قَصَلَ الشيءَ: قطعه من وسطه أو أسفلَ منه قطعاً سريعاً"],
+       "credit": {"by": "Wikidata contributors (lexicographical data)", "home": "https://www.wikidata.org/wiki/Wikidata:Lexicographical_data", "licence": "CC0"}}
     ],
     "examples": {
       "dict": ["كتاب", "kitāb", "noun", ["book", "letter, note"]],
@@ -181,7 +192,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/itwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 44213253,
-       "kept": 91774976,
+       "kept": 86331392,
        "example": ["mano", "aiuto, supporto"],
        "credit": {"by": "Wiktionary contributors (it.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/itwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
@@ -542,7 +553,8 @@
        "sha256": "4023b4f815dcae78171c69d26e6f31aae3ba70c98fb2e44919a09e87d673d66c",
        "kept": 43532288,
        "example": ["göz", "Bir bütünü oluşturan bölümlerden her biri"],
-       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0",
+                  "note": "The repository's README puts its data files, kenet.xml by name, under CC BY-SA 4.0, and Parseh follows it; the file's own header says license=\"GPL-3\", as the repository's code is."}}
     ],
     "examples": {
       "dict": ["ev", "", "noun", ["house, home", "household, family"]],
@@ -734,7 +746,7 @@
        "revision": "20261201",
        "sha256": "8948f2ff26ab12bd90821e0d13481fd8dd4b335af9cf9386a0715ba7a04b378d",
        "size": 58318510,
-       "kept": 89726976,
+       "kept": 89698304,
        "recipe": "hi.ownwiki.json",
        "example": ["बहरा", "जो कान से सुन न सके ।"],
        "credit": {"by": "Wiktionary contributors (hi.wiktionary.org), with the Hindi Shabdsagar they pasted in, read by Parseh's own parser", "home": "https://hi.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
@@ -935,7 +947,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/zhwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 230375114,
-       "kept": 49111040,
+       "kept": 49086464,
        "example": ["手", "擅長某種技藝的人"],
        "credit": {"by": "Wiktionary contributors (zh.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/zhwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
