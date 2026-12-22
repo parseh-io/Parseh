@@ -1662,7 +1662,11 @@ the same thing.
   and the server refuses anyway, because deleting a file being written to
   leaves a half-built dictionary that reports itself whole.
 
-- **A dictionary is not a gloss, and the code says so in four places.**
+- **A dictionary is not a gloss, and the code says so in four places.** The rule since a0.8.7
+  (`docs/glossing.md`): a bare look-up or a bare machine translation is never written as a gloss; what
+  Parseh's own glossing tool (`lib/glossing.py`, "Parseh itself") chose for a word in its sentence, from several
+  sources that agree, is — it lands through the same rules as an LLM's answer. A word only the translator
+  supplies serves that one chunk and never enters the lexicon. The panels below stay bare look-ups.
   `lib/lookup.py` reads one SQLite file per language out of `dict/`, built by
   `lib/getdict.py` from Wiktionary's kaikki.org extracts. It ships no data,
   adds no dependency (`sqlite3` is standard library), and a toolbox with no
@@ -3204,8 +3208,9 @@ the same thing.
   cuts a panel that fits on neither side to the larger, never under 96px
   (`PANEL_MIN`).
 
-  **What has not changed**, and none of it is negotiable: it is labelled *a
-  machine's reading of the sentence — not a gloss*, *of the caption* in the
+  **What has not changed**, and none of it is negotiable for the bare reading (a0.8.7's glossing tool may use
+  a translator as one witness among several, and what it chose from sources that agree is written; the reading
+  itself never is): it is labelled *a machine's reading of the sentence — not a gloss*, *of the caption* in the
   player, and plain *a machine's reading* where the chunk turns out to BE the
   whole line — a subparagraph or a caption holding one chunk and nothing else
   — because there the sentence and the chunk are the same string and naming
