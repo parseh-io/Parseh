@@ -908,8 +908,29 @@ glosssound.word_at(code, sentence, at)          # one piece as its sentence read
 - **Beside the line, for books**: a sentence of more than 20 words is read in windows cut at its clause marks
   (`lookup.look_up` reads 24 different words at most); a word the text runs together (بمن) or splits by a mark with
   no space («گفتم:باید») is read again in pieces; the parse's ezafe is not said after a clitic pronoun.
-- `units` is not needed: a unit the dictionary holds is read as itself by the line already. `variety` reads
-  `code.variety` (ar.egy).
+- **Where nothing in the sentence chose** (core's review of the bare text, a0.8.7): a spelling that is a common
+  verb's past stem is that verb (برد bord, کرد kard; the frequency list decides, so مرد stays mard), and the own
+  dictionary's rarer noun does not take a common verb's form; ـاه says its h (eštebāh); a sound in another
+  romanisation (ē ō ī ū, dj) gives way to one in the line's letters; no ezafe on an -an adverb (sābeqan), on a
+  preposition with its clitic (barāyam), after a spoken clitic (pesar-ešun), nor twice (be-surat-e); a word in
+  ZWNJ pieces whose sound lost one is read piece by piece (kerm-xorde); a name is not read from a translation whose
+  vowels cannot be its letters' («Haggard» for هاگرید), and Mc is mak. Arabic: a doubling the analyzer adds to a
+  word the text vowels in part is not said where a sound without it agrees (أُدين udīn). Hindi: the passive's
+  जाना after a perfective participle is j (लिए जातें jāteṁ). Two rules act only while `wordgen.GLOSS_LINE` is set,
+  which this line sets around its reading: تو before a second-person verb is to, and a possessor before a verb that
+  is no light verb keeps its noun's ezafe (be qesmat-e xazandegān raftand). They reach the Words line through this
+  line (below), never wordgen's own reading of it.
+- **The Words line is this line** (the owner, a0.8.7: "Yes, use it"): `wordgen.sentence_reading` takes each word's
+  sound from `glosssound.words_sounds` (`chunk_sounds` of the whole sentence, what the pack stores first: its
+  readings, ezafes, choices and list sounds; the analyzer's where it stores none) and keeps its own frame: a cloze's
+  gap, the studied word read through the card's entry, the spoken line, the popover (the reading it had stays there
+  as another reading). Persian, Arabic and Hindi; Japanese keeps its kana reading, Chinese its pinyin written in citation
+  tones (the tone changes this line says are the Words line's spoken line). `wordgen.RULE_LINE_AS_A_BOOK` off: the line as a0.8.6 drew it. At
+  assembly (`line_gaps` with `NO_LIST`) a word the line reads only by its letters still counts as a gap, so the
+  analyzer reads it and the pack stores that. Packs already built keep what they stored (`PACK_RULES` not raised).
+- `units` is not needed: a unit the dictionary holds is read as itself by the line already; the line reads each
+  word by itself and does not read units' spoken stems (منو, برات: units' and the line's mends are two). `variety`
+  reads `code.variety` (ar.egy).
 
 ### G. The chunk's phrase and the cut (`core`)
 

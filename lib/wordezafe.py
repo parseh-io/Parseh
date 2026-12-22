@@ -47,12 +47,40 @@ The parse is a machine's, and wrong at times: what the builder keeps is its gues
 (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, D).  Persian and its varieties only; Arabic's construct state has no
 linking sound in the line's convention.
 """
+import re
+
 import languages
 
 HEADS = {"NOUN", "PROPN", "ADJ", "PRON"}
 MODIFIERS = {"NOUN", "PROPN", "ADJ", "PRON", "NUM"}
 RELATIONS = {"amod", "nmod", "nmod:poss"}
 PLURAL_APART = {"ها", "های"}                  # the plural written as a word of its own after its noun
+def _gloss_line():
+    """The glosser's line is reading (wordgen.GLOSS_LINE): its rules, never the Words line's."""
+    try:
+        import wordgen                                           # noqa: E402
+        return wordgen.GLOSS_LINE.get()
+    except Exception:
+        return False
+
+
+def _compound_verb(noun, infinitive):
+    """Is «noun infinitive» an entry of the Persian dictionary (راه رفتن, از دست رفتن): a compound verb?"""
+    try:
+        import lookup                                            # noqa: E402
+        c = lookup._conn("fa")
+        return c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (noun + " " + infinitive,)).fetchone() \
+            is not None
+    except Exception:                                            # the ezafe is a help, never a fault
+        return False
+
+
+# a0.8.7 (core's review, the text bare), the glosser's line only (wordgen.GLOSS_LINE): a possessor (nmod:poss) before a
+# verb keeps its noun's ezafe unless the verb is a light verb, whose noun it may be (به قسمت خزندگان رفتند qesmat-e; به پلیس گزارش کرد, no ezafe)
+RULE_POSSESSOR_BEFORE_A_VERB = True
+LIGHT_STEMS = ("کرد", "کن", "شد", "شو", "داد", "ده", "زد", "زن", "گرفت", "گیر", "کشید", "کش", "خورد", "خور", "آورد",
+               "آور", "داشت", "دار", "گذاشت", "گذار", "یافت", "یاب", "افتاد", "افت", "نمود", "نما", "ساخت", "ساز", "بست",
+               "بند", "آمد", "آی")
 COPULAS = {"است", "هست", "هستند", "هستم", "هستی", "هستیم", "هستید", "بود", "بودند", "بودم", "بودی", "بودیم",
            "بودید", "نیست", "نیستند", "نبود", "نبودند", "شد", "شده", "باشد"}
 NOT_MODIFIERS = {"بعد", "قبل", "پیش", "می", "نمی"}     # یک سال بعد: a year later, said without it
@@ -253,6 +281,20 @@ def _sentence_ends(text, toks, links=None):
         return (own[nxt].upos == "VERB" and surface not in COPULAS) or surface in ("می", "نمی") or \
             surface.startswith(("می" + _ZWNJ, "نمی" + _ZWNJ))
 
+    def light_after(u):
+        """Is the verb after `u` a light verb (کرد, شد, زد, می‌دهد ...), whose noun a possessor before it may be?"""
+        nxt = u + 1
+        if nxt >= n:
+            return False
+        w = units[nxt]["toks"][0].surface.replace(_ZWNJ, "")
+        bare = re.sub("^(?:نمی|می|ن|ب)(?=..)", "", w)                  # بکنی, نکرد, می‌کند
+        lemma = own[nxt].lemma if own[nxt] is not None else ""
+        if any(p in LIGHT_STEMS for p in (lemma or "").split("#")) or w.startswith(LIGHT_STEMS) \
+                or bare.startswith(LIGHT_STEMS):
+            return True
+        past = (lemma or "").split("#")[0]
+        return bool(past) and _compound_verb(units[u]["toks"][0].surface, past + "ن")      # راه رفتن
+
     def copula_after(u):
         nxt = u + 1
         if nxt >= n:
@@ -302,7 +344,9 @@ def _sentence_ends(text, toks, links=None):
                 break
             if upos(m) == "ADJ" and hi == m and copula_after(m) and m == mods[-1]:
                 break                                # کتاب خوب است: the book is good
-            if upos(m) in ("NOUN", "ADJ") and hi == m and verb_after(m) and m == mods[-1]:
+            if upos(m) in ("NOUN", "ADJ") and hi == m and verb_after(m) and m == mods[-1] and not (
+                    RULE_POSSESSOR_BEFORE_A_VERB and _gloss_line() and own[m] is not None and _rel(own[m].relation) == "nmod:poss"
+                    and not light_after(m)):
                 break                                # به پلیس گزارش کرد: the noun of a light verb
             if m + 1 < n and surface(m) == surface(m + 1):
                 break                                # دوان دوان: an adverb said twice
