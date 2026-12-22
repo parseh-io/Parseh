@@ -731,6 +731,19 @@ class Phrase(unittest.TestCase):
         modal = words[1]
         self.assertEqual(modal["feats"].get("able"), "cannot")
         self.assertFalse(modal["feats"].get("negative"))
+        # the modal before a verb the units call an auxiliary (può essere): the modal by its lemma
+        words = [w("non", "", upos="ADV", kind="grammar", marker="not"),
+                 w("potere", "to can", ["3sg pres."], upos="AUX", surface="può"),
+                 w("essere", "to be", upos="AUX", surface="essere")]
+        words[1]["aux"], words[2]["aux"] = "potere", "essere"
+        G._verb_groups("it", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertEqual(words[1]["feats"].get("able"), "cannot")
+        # non … mai is "never": the negation is left as it was, for the translation to say
+        words = [w("non", "", upos="ADV", kind="grammar", marker="not"),
+                 w("ascoltare", "to listen to", ["3sg pres."], surface="ascolta"),
+                 w("mai", "", upos="ADV", kind="grammar", marker="ever")]
+        G._verb_groups("it", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertIsNone(words[0].get("absorbed"))
 
     def test_the_catalan_past_and_the_romance_perfect(self):
         w = self._rw

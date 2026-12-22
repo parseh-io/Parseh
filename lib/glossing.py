@@ -902,10 +902,12 @@ def _negation(bc, words):
                 said(words[k]) in after]
         if not (neg or post):
             continue
+        if any(said(words[k]) in glossphrase.NEVER_AFTER.get(bc, ()) for k in range(m + 1, min(len(words), m + 4))):
+            continue                    # non ascolta mai: "never", as before
         for k in neg + post[:1]:
             words[k]["absorbed"] = m
         f = glossphrase.Feats(dict(w.get("feats") or f))
-        if w.get("modal") == "can" or f.get("able") == "can":
+        if w.get("modal") == "can" or f.get("able") == "can" or glossphrase.MODALS.get(bc, {}).get(w["lemma"]) == "can":
             f["able"], f["negative"] = "cannot", False      # non può: cannot, never "does not can"
         else:
             f["negative"] = True

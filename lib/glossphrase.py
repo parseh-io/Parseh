@@ -167,6 +167,8 @@ PROGRESSIVE_AFTER = {"hi": {"रहना"}}
 # French says it on both sides (ne … pas), the spoken language after only (c'est pas)
 NEG_BEFORE = {"it": {"non"}, "ca": {"no"}, "es": {"no"}, "fr": {"ne", "n'", "n’", "n"}}
 NEG_AFTER = {"fr": {"pas", "point"}}
+# A negation that is "never" (non … mai, ne … jamais, no … nunca): left as the words say it, for the translation
+NEVER_AFTER = {"it": {"mai"}, "ca": {"mai", "mai més"}, "es": {"nunca", "jamás"}, "fr": {"jamais"}}
 # Catalan's past: anar in the present + an infinitive (va enviar: sent)
 GO_PAST = {"ca": {"anar"}}
 # The Romance perfect: the auxiliary + a participle, where the units name no ending on the participle (a fait: has done)
