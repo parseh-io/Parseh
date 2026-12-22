@@ -23,7 +23,6 @@ or {} for a word with nothing to name (a grammar word, a word as the dictionary 
 among meanings: that is the chooser's (workstream E).
 """
 import re
-import unicodedata
 
 import languages
 import lookup

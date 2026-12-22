@@ -908,7 +908,6 @@ def _ezafe_groups(code, sentence, words, res):
                 ends.add(w["at"] + w["len"])
         how = "written" if ends else how
     gram = grammar_words(code)
-    L = languages.get_or_default(code)
 
     def verbish(w):
         hits = w.get("_hits") or ()
