@@ -93,6 +93,14 @@ class OnePath(Dict):
         w = next(x for x in r["words"] if x["w"] == "زرتپرت")
         self.assertTrue(w["gap"])
 
+    def test_a_long_sentence_is_read_to_its_end(self):
+        # the look-up reads 24 words at once: a book's sentence of 30 is read in windows at its clause marks
+        s = "، ".join(["من حس کردم"] * 10) + "."
+        r = self.run_(s)
+        self.assertEqual(len(r["words"]), 30)
+        self.assertEqual(sum(1 for w in r["words"] if w["gap"]), 0)
+        self.assertTrue(r["chunks"][0]["tr"].endswith("man hes kardam."))
+
     def test_each_word_says_how_and_how_sure(self):
         r = self.run_("من حس کردم")
         for w in r["words"]:
@@ -105,6 +113,31 @@ class OnePath(Dict):
         r = self.run_("من حس کردم", ["من", "کتاب"])
         self.assertEqual(r["chunks"][1]["tr"], "ketāb")
         self.assertTrue(r["chunks"][1]["alone"])
+
+
+class Panel(Dict):
+    def test_a_word_as_its_sentence_reads_it(self):
+        s = "من حس کردم چیزی بین ما هست."
+        w = G.word_at("fa", s, s.index("بین") + 1, analyzer=False)
+        self.assertEqual((w["w"], w["sound"]), ("بین", "beyn-e"))
+        self.assertIsNone(G.word_at("fa", s, s.index(" "), analyzer=False))
+
+    def test_quotation_marks_stay_out_of_tr(self):
+        r = self.run_("«من حس کردم»")
+        self.assertEqual(r["chunks"][0]["tr"], "man hes kardam")
+
+
+class Contract(Dict):
+    """docs/glossing.md's `glosssound.line`: the sentence's tr, its pieces by span, the chunks' tr asked by span."""
+
+    def test_line(self):
+        s = "من حس کردم چیزی بین ما هست."
+        got = G.line("fa", s, chunks=[[0, 10], [11, len(s)]])
+        self.assertEqual(got["tr"], "man hes kardam čiz-i beyn-e mā hast.")
+        self.assertEqual(got["kana"], "")
+        p = next(x for x in got["pieces"] if x["w"] == "بین")
+        self.assertEqual((p["span"], p["sound"]), ([s.index("بین"), s.index("بین") + 3], "beyn-e"))
+        self.assertEqual([c["tr"] for c in got["chunks"]], ["man hes kardam", "čiz-i beyn-e mā hast."])
 
 
 class Hyphens(Dict):
@@ -144,14 +177,26 @@ class SplitAgain(Dict):
 
 class MoreSources(Dict):
     def test_a_source_fills_a_gap_only(self):
-        self.addCleanup(G.SOURCES.clear)
-        G.register_source("own", lambda code, w: [{"sound": "zartopart", "source": "own"}] if w == "زرتپرت" else
+        self.addCleanup(G.SOURCES.__setitem__, slice(None), list(G.SOURCES))
+        G.register_source("test", lambda code, w: [{"sound": "zartopart", "source": "test"}] if w == "زرتپرت" else
                           [{"sound": "WRONG"}])
         r = self.run_("من زرتپرت")
         self.assertEqual(r["chunks"][0]["tr"], "man zartopart")
-        self.assertEqual(r["words"][1]["source"], "own")
+        self.assertEqual(r["words"][1]["source"], "test")
         self.assertEqual(r["words"][1]["sure"], G.LIKELY)
-        self.assertEqual(r["levels"]["sources"], ["own"])
+        self.assertIn("test", r["levels"]["sources"])
+
+    def test_the_own_dictionary_vowelled(self):
+        # the dict lane's file as it stands: entry(word, folded, pos, sound), the sound the word with its vowels
+        import sqlite3
+        c = sqlite3.connect(os.path.join(self.tmp, "fa.own.wiktionary.db"))
+        c.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, word TEXT, folded TEXT, pos TEXT, sound TEXT)")
+        c.execute("INSERT INTO entry (word, folded, pos, sound) VALUES ('زرتپرت', 'زرتپرت', 'noun', 'زِرتِپِرت')")
+        c.commit()
+        c.close()
+        r = self.run_("من زرتپرت")
+        self.assertEqual(r["chunks"][0]["tr"], "man zertepert")
+        self.assertEqual(r["words"][1]["source"], "the language's own dictionary")
 
 
 class Vowelled(unittest.TestCase):

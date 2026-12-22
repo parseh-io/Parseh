@@ -48,7 +48,7 @@ GAP = "…"
 
 # the closed rules whose sound is sure: Arabic's particles, a name of the hand list, a figure as itself
 _HOW_SURE = {"", "particle", "studied"}
-_HOW_CHOSEN = {"sentence", "analyzer", "common", "standard", "marks"}
+_HOW_CHOSEN = {"sentence", "analyzer", "common", "standard", "marks", "own"}
 _HOW_LIKELY = {"most", "spelling"}
 
 
@@ -73,6 +73,42 @@ def register_source(name, fn):
     SOURCES[:] = [s for s in SOURCES if s[0] != name] + [(name, fn)]
 
 
+RULE_OWN_WITNESS = True
+
+
+def _own_witness(code, item):
+    """A word the line read among several sounds with nothing deciding (the dictionary's first or its weight): where
+    the language's own dictionary writes the word with its vowels and that is one of the sounds, it chooses (how
+    "own"); never against the sentence, the analyzer or a closed rule."""
+    if not (RULE_OWN_WITNESS and item.get("alts")) or (item.get("how") or "") not in ("first", "most", ""):
+        return
+    try:
+        import lookup                                           # noqa: E402
+        bare = lookup._bare(item["w"], languages.get_or_default(code)) or item["w"]
+    except Exception:
+        bare = item["w"]
+    own = {g["sound"] for g in own_dictionary_sounds(code, bare)}
+    if not own:
+        return
+    # the ezafe is the line's to say (written, or the parse's): the witness speaks of the word, never of its ezafe
+    end = re.search(r"-y?e$", item["sound"]) if item.get("guess_end") or item["sound"].endswith(("-e", "-ye")) else None
+    tail = end.group(0) if end else ""
+    stem = item["sound"][:len(item["sound"]) - len(tail)]
+    sounds = list(dict.fromkeys([stem] + [a.get("sound") for a in item["alts"] if a.get("sound")
+                                          and a.get("sound") not in (stem, item["sound"])]))
+    hit = [x for x in sounds if x in own]
+    if len(hit) != 1:
+        return
+    if hit[0] != stem:
+        item["alts"] = [a for a in item["alts"] if a.get("sound") != hit[0]] + [{"sound": item["sound"], "pos": "",
+                                                                                 "meaning": ""}]
+        item["sound"] = hit[0] + (tail if not hit[0].endswith(("e", "i", "a", "o", "u", "ā")) or tail != "-e"
+                                  else "-ye")
+    if not tail:
+        item.update(how="own", said="the language's own dictionary writes its vowels")
+        item.pop("guess", None)
+
+
 def _from_sources(code, word):
     for name, fn in SOURCES:
         try:
@@ -85,6 +121,57 @@ def _from_sources(code, word):
                     "sure": LIKELY if len(sounds) == 1 else GUESS,
                     "alts": [{"sound": s, "pos": "", "meaning": ""} for s in sounds[1:]]}
     return None
+
+
+# THE LANGUAGE'S OWN DICTIONARY'S WRITTEN PRONUNCIATIONS (the `dict` lane's B2: the Persian Wiktionary writes دست as
+# /دَست/; the Arabic one keeps its entries under the vowelled spelling).  As that lane's file stands on 2026-12-22
+# (`dict/<key>.own.<source>.db`): `entry(word, folded, pos, sound, hint, ...)`, `sound` the word WITH its vowels
+# (آدَمیَّت), `hint` a partial one (مُ قِ رّ, not read).  Found by its name in the dictionaries' folder; read only.
+RULE_OWN_DICTIONARY_SOUNDS = True
+_OWN_DBS = {}
+
+
+def own_dictionary_paths(code):
+    """The language's own dictionaries in the dictionaries' folder (lookup.DICT_DIR): [path]."""
+    try:
+        import lookup                                           # noqa: E402
+        key = languages.get_or_default(code).key
+        folder = lookup.DICT_DIR
+        return sorted(os.path.join(folder, f) for f in os.listdir(folder)
+                      if f.startswith(key + ".own.") and f.endswith(".db"))
+    except Exception:
+        return []
+
+
+def own_dictionary_sounds(code, word):
+    """[{"sound", "source"}] of `word` by the language's own dictionaries' vowelled pronunciations (from_vowelled)."""
+    if not RULE_OWN_DICTIONARY_SOUNDS:
+        return []
+    import sqlite3                                              # noqa: E402
+    out = []
+    for path in own_dictionary_paths(code):
+        try:
+            st = os.stat(path)
+            k = (path, st.st_mtime_ns)
+            if k not in _OWN_DBS:
+                c = sqlite3.connect("file:%s?mode=ro" % path, uri=True, check_same_thread=False)
+                cols = {r[1] for r in c.execute("PRAGMA table_info(entry)")}
+                _OWN_DBS[k] = c if {"word", "sound"} <= cols else None
+            c = _OWN_DBS[k]
+            if c is None:
+                continue
+            name = "the language's own dictionary"
+            for (snd,) in c.execute("SELECT DISTINCT sound FROM entry WHERE word = ? AND sound != ''", (word,)):
+                said = from_vowelled(code, snd) if languages.get_or_default(code).code != "fa" else \
+                    fa_vowelled(snd, need_marks=False)
+                if said:
+                    out.append({"sound": said, "source": name})
+        except Exception:                                       # a source is a help, never a fault
+            continue
+    return out
+
+
+register_source("own", own_dictionary_sounds)
 
 
 # THE PERSIAN SCRIPT WITH ITS VOWELS -> the classic letters (docs/lang/fa.md).  The convention of a vowelled Persian
@@ -336,7 +423,7 @@ def _installed(code, which):
     return False
 
 
-def _line_words(code, text, other, english, use_analyzer, pack, _depth=0):
+def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None):
     """The Words line's reading of a whole sentence, word by word: [{"at", "end", "w", "sound", "s", "how", "said",
     "alts", "guess", "from", "gap", "lean"}] and what it was read with."""
     import wordgen                                              # noqa: E402
@@ -348,7 +435,20 @@ def _line_words(code, text, other, english, use_analyzer, pack, _depth=0):
         readings, ezafe = wordgen.pack_readings(pack, text), wordgen.pack_ezafe(pack, text)
         choice, listed = wordgen.pack_choice(pack, text), wordgen.pack_listed(pack, text)
         used["pack"] = True
-    if use_analyzer:
+    if analysis is not None and getattr(analysis, "ok", False) and getattr(analysis, "text", text) == text:
+        try:
+            if key == "fa":
+                import wordezafe                                # noqa: E402
+                parse = parse if choice is not None else wordgen.parse_of(analysis)
+                ezafe = ezafe or set(wordezafe.ezafe_ends(analysis)) or None
+            elif key == "ar" and choice is None:
+                import wordsound                                # noqa: E402
+                choice = {a: dict(c, alts=c.get("alts") or []) for (a, _b), c in
+                          wordsound.analyzer_choices(L.key, text, analysis).items()}
+            used["analyzer"] = True
+        except Exception:                                       # an analysis is a help, never a fault
+            pass
+    elif use_analyzer:
         if key == "fa":
             if choice is None:
                 parse = wordgen.line_parse(code, text)
@@ -394,6 +494,7 @@ def _line_words(code, text, other, english, use_analyzer, pack, _depth=0):
         out = _split_again(code, text, out, other, english, use_analyzer, pack, used)
     for item in out:
         if not item["gap"]:
+            _own_witness(code, item)
             continue
         got = _from_sources(code, item["w"])
         if got:
@@ -498,7 +599,8 @@ def _split_again(code, text, words, other, english, use_analyzer, pack, used):
                     parts[-1] += mark
                     parts.append(" ")
                 elif k:
-                    parts.append("-" if text2[inside[k - 1]["at"]:inside[k - 1]["end"]] in ("ب", "به") else " ")
+                    zw = text[back[inside[k - 1]["end"]]] == "\u200c" if back[inside[k - 1]["end"]] >= 0 else False
+                    parts.append("-" if zw or text2[inside[k - 1]["at"]:inside[k - 1]["end"]] in ("ب", "به") else " ")
                 parts.append("be" if text2[w["at"]:w["end"]] == "ب" else w["sound"])
             joined = re.sub(r" ?- ?", "-", "".join(parts)).replace("  ", " ")
             level = weakest([_level(w) for w in inside if text2[w["at"]:w["end"]] != "ب"] + [LIKELY])
@@ -518,6 +620,9 @@ def _split_again(code, text, words, other, english, use_analyzer, pack, used):
 # (bešenāsam, dastam); `tr` parts what is plainly there.  Only where the pieces prove it: the word is not a headword
 # of its own (شکم is "belly", not šek-am), the piece left reads alone with exactly the sound the ending leaves.
 RULE_FA_HYPHENS = True
+# a word ending in a clitic pronoun takes no ezafe (اطاقم: otāq-am, never otāq-am-e): only the parse's guessed one is
+# taken off, a written one stays (the line's rule is wordezafe's; this guard is the glossing's, proposed for the line)
+RULE_NO_EZAFE_AFTER_CLITIC = True
 _FA_ENDS = [("مان", ("emān", "mān")), ("تان", ("etān", "tān")), ("شان", ("ešān", "šān")),
             ("یم", ("yam",)), ("یت", ("yat",)), ("یش", ("yaš",)),
             ("م", ("am", "m")), ("ت", ("at", "t")), ("ش", ("aš", "š")),
@@ -542,6 +647,15 @@ def _own_headword(code, word):
         if len(_OWN) > 20000:
             _OWN.clear()
     return _OWN.get(k, True)
+
+
+def _noun_like(code, word):
+    try:
+        import lookup                                           # noqa: E402
+        ws = (lookup.look_up(code, word) or {}).get("words") or []
+        return len(ws) == 1 and any((h.get("pos") or "") in ("noun", "adj") for h in ws[0].get("hits") or ())
+    except Exception:
+        return False
 
 
 def _verb_hits(code, word):
@@ -572,7 +686,7 @@ def fa_hyphens(code, word, sound, depth=0, allowed=None):
             base = re.sub("[\u0650\u0654]$", "", word).replace("ۀ", "ه")
             if rest == "ye" and base.endswith("ی") and head[-1:] in "aeiouā" and len(base) > 2:
                 base = base[:-1]                                # کتابهای: the glide's ی is the ezafe's
-            return fa_hyphens(code, base, head, 1, allowed) + "-" + rest
+            return fa_hyphens(code, base, head) + "-" + rest   # the word before its ezafe, as a word
         return sound
     for end, sounds in _FA_ENDS:
         if end not in allowed or not word.endswith(end) or len(word) - len(end) < 2:
@@ -583,6 +697,8 @@ def fa_hyphens(code, word, sound, depth=0, allowed=None):
             base, bs = word[:-len(end)], sound[:-len(es)]
             if _own_headword(code, word) and depth == 0:
                 return sound
+            if end == "ی" and not _noun_like(code, base):
+                continue                                        # هری is Harry, not har-i: -i only on a noun or adjective
             alone = _reads_alone(code, base)
             if alone and alone.replace("-", "") == bs.replace("-", ""):
                 piece = es if not (es[0] in "aeiou" and bs[-1:] in "aeiouā") else es
@@ -599,6 +715,57 @@ def fa_hyphens(code, word, sound, depth=0, allowed=None):
                 if hits and all(not (h.get("headword") or "").startswith(letter) for h in hits):
                     return pre + "-" + sound[len(pre):]
     return sound
+
+
+# A LONG SENTENCE IN WINDOWS.  The dictionary's look-up reads at most 24 words at once (lookup.py: "a chunk is 2-6
+# words; this is a guard"), and a book's sentence runs to 70 (Hedayat): read whole, every word after the 24th was a
+# gap.  So a sentence of more than WINDOW words is read in pieces cut at its clause marks (، , ؛ ; : – — and the
+# like), a piece still too long at its spaces; the ezafe and the line's rules do not reach across a clause mark.
+WINDOW = 20
+_CLAUSE = re.compile(r"[،,؛;:–—\-]\s+|\s+[–—]\s*|[.!?؟]\s+")
+
+
+def _windows(code, text, other, english, use_analyzer, pack, analysis):
+    if len(text.split()) <= WINDOW:
+        return _line_words(code, text, other, english, use_analyzer, pack, analysis=analysis)
+    cuts = [0]
+    for m in _CLAUSE.finditer(text):
+        cuts.append(m.end())
+    cuts.append(len(text))
+    pieces = []
+    for a, b in zip(cuts, cuts[1:]):
+        if a >= b:
+            continue
+        seg = text[a:b]
+        words = list(re.finditer(r"\S+", seg))
+        while len(words) > WINDOW:                              # no clause mark: at a space, WINDOW words a piece
+            cut = words[WINDOW - 1].end()
+            pieces.append((a, a + cut))
+            a += cut
+            seg = text[a:b]
+            words = list(re.finditer(r"\S+", seg))
+        pieces.append((a, b))
+    # pieces short enough are put back together up to WINDOW words, so a clause keeps its neighbours
+    joined = []
+    for a, b in pieces:
+        if joined and len(text[joined[-1][0]:b].split()) <= WINDOW:
+            joined[-1] = (joined[-1][0], b)
+        else:
+            joined.append((a, b))
+    out, used = [], {"analyzer": False}
+    for a, b in joined:
+        seg = text[a:b]
+        lead = len(seg) - len(seg.lstrip())
+        part = seg.strip()
+        if not part:
+            continue
+        got, u = _line_words(code, part, other, english, use_analyzer, pack)
+        used["analyzer"] = used["analyzer"] or u.get("analyzer")
+        for w in got:
+            w["at"] += a + lead
+            w["end"] += a + lead
+        out += got
+    return out, used
 
 
 def _locate(sentence, chunks):
@@ -618,7 +785,10 @@ def _locate(sentence, chunks):
     return spans
 
 
-_LATIN = str.maketrans({"؟": "?", "،": ",", "؛": ";", "«": '"', "»": '"', "٫": ".", "۔": "."})
+# the Latin marks `tr` is written with; quotation marks are left out of it (the text shows them; an opening one would
+# stand before no sound)
+_LATIN = str.maketrans({"؟": "?", "،": ",", "؛": ";", "٫": ".", "۔": ".", "।": ".", "॥": ".", "«": None, "»": None,
+                        '"': None, "“": None, "”": None, "„": None, "‘": None, "’": None})
 
 
 def _chunk_line(text, lo, hi, words, scheme, code, spoken):
@@ -651,7 +821,8 @@ def _chunk_line(text, lo, hi, words, scheme, code, spoken):
     return " ".join(p for p in parts if p), inside
 
 
-def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None):
+def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
+                 analysis=None):
     """Each chunk's sound, from the sentence it stands in.
 
     `code`: the language (a registry code or key, "fa", "ar.egy", "hi", "ja", "zh"); `sentence`: the sentence as the
@@ -660,7 +831,9 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     `translit`); `other`: the sentence's translations in Latin letters, for a name the line reads from them
     (wordnames.other_side); `english`: the sentence's English, a cue for an Arabic verb's person; `analyzer`: None
     uses the language's analyzer where this computer has it, False never; `pack`: an open Words pack whose stored
-    choices, readings and ezafes the line takes first (the line a device draws).
+    choices, readings and ezafes the line takes first (the line a device draws); `analysis`: the analyzer's Result
+    of this very sentence, made by the caller (Persian: its parse and ezafe; Arabic: its choices), used instead of
+    parsing it again.
 
     -> {"code", "scheme", "levels": {"dictionary", "analyzer", "list", "sources"}, "words": [per word: "at", "end",
     "w" (as written), "sound", "s" (spoken, where it differs), "how", "said", "alts", "guess", "source", "sure"],
@@ -684,7 +857,7 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
                           "tr": "", "unread": 0, "sure": SURE, "word_index": []} for c, s in zip(chunks, spans)]
         return res
     try:
-        words, used = _line_words(code, sentence, other, english, use_an, pack)
+        words, used = _windows(code, sentence, other, english, use_an, pack, analysis)
     except Exception:                                           # a reading is a help, never a fault
         words, used = [], {"analyzer": False}
     levels["analyzer"] = bool(used.get("analyzer"))
@@ -698,6 +871,10 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
                 t = fa_hyphens(code, bare, w["sound"])
             except Exception:                                   # a hyphen is a help, never a fault
                 t = w["sound"]
+            if w.get("guess_end") and RULE_NO_EZAFE_AFTER_CLITIC and re.search(
+                    r"-(?:am|at|aš|et|eš|emān|etān|ešān|mān|tān|šān)-y?e$", t):
+                t = re.sub(r"-y?e$", "", t)                     # otāq-am-e: the parse's ezafe after a clitic, never
+                w["no_ezafe"] = True
             if t != w["sound"]:
                 w["tr"] = t                                     # the sound as `tr` writes it (the line keeps its own)
     res["words"] = words
@@ -772,3 +949,51 @@ def _word_layer(L, chunks, spans, sentence, res):
             one["tr"] = ""
         res["chunks"].append(one)
     return res
+
+
+# ---------------------------------------------------------------- one word of a sentence (the dictionary panel)
+
+_SEEN = {}
+
+
+def word_at(code, sentence, at, **kw):
+    """The word of `sentence` that covers offset `at`, as chunk_sounds reads it in that sentence (its sound, how,
+    how sure, its other sounds), or None: what the dictionary panel of a book or a video shows for a tapped word, so
+    the panel, the Words line and the glossing option say one thing.  The sentence's reading is kept for a while."""
+    k = (code, sentence, tuple(sorted((a, str(b)) for a, b in kw.items())))
+    if k not in _SEEN:
+        if len(_SEEN) > 500:
+            _SEEN.clear()
+        _SEEN[k] = chunk_sounds(code, sentence, None, **kw)
+    for w in _SEEN[k]["words"]:
+        if w.get("at") is not None and w["at"] <= at < w["end"]:
+            return w
+    return None
+
+
+# ---------------------------------------------------------------- the contract's seam (docs/glossing.md, F)
+
+def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None, english=None):
+    """docs/glossing.md's `glosssound.line`: the sentence's sound line, {"tr", "kana", "pieces": [{"span", "sound",
+    "how", "alts", "sure", "source", "w"}], "chunks": [...] (chunk_sounds' per chunk, where `chunks` is given: spans
+    [start, end] or texts), "levels"}.  `tr` is the whole sentence's (classic or `scheme` "ipa"); a chunk's `tr` is
+    asked with `chunks`, never cut out of the sentence's string (its hyphens, punctuation and gaps are the chunk's).
+    `analysis`, an analyzer Result of the sentence already made by the caller, is used instead of parsing it again;
+    `variety` reads the sentence as that variety (ar + "egy" -> "ar.egy"); `units` (the units lane's) are not needed:
+    a unit the dictionary holds is read as itself by the line already."""
+    key = code if not variety else "%s.%s" % (languages.get_or_default(code).code, variety)
+    spans = None
+    if chunks is not None:
+        spans = [(c[0], c[1] - c[0]) if isinstance(c, (list, tuple)) else c for c in chunks]
+    got = chunk_sounds(key, sentence, spans, scheme=scheme, other=other, english=english, analysis=analysis)
+    whole = chunk_sounds(key, sentence, None, scheme=scheme, other=other, english=english,
+                         analysis=analysis) if spans else got
+    one = whole["chunks"][0] if whole["chunks"] else {}
+    out = {"tr": one.get("tr", ""), "kana": one.get("kana", ""), "levels": got["levels"],
+           "pieces": [{"span": [w["at"], w["end"]] if w.get("at") is not None else None, "w": w["w"],
+                       "sound": w["sound"], "tr": w.get("tr") or w["sound"], "how": w.get("how", ""),
+                       "alts": w.get("alts") or [], "sure": w["sure"], "source": w["source"]}
+                      for w in got["words"]]}
+    if spans is not None:
+        out["chunks"] = got["chunks"]
+    return out
