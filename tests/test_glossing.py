@@ -520,6 +520,30 @@ class Phrase(unittest.TestCase):
                         lambda: "I couldn't")
         self.assertEqual(claimed, {})       # an auxiliary or a negation is never learned
 
+    def test_a_learned_word_never_reaches_the_lexicon(self):
+        # the owner, on the learned equivalent: "Keep it out". The word the translation and the chunk alone both give is
+        # that chunk's en only: no lexicon row, no sense of the word, nothing a later chunk could take from memory
+        import glosslexicon
+        real = G._learn_claims
+
+        def learn(gloss, words, mine, claimed, tw, tcase, stop, second):
+            real(gloss, words, mine, claimed, tw, tcase, stop, second)
+            for i in mine:
+                if words[i]["lemma"] == "شیر" and "couch" in tw:
+                    k = tw.index("couch")
+                    claimed.setdefault(k, set()).add(i)
+                    words[i].setdefault("learned", []).append(tcase[k])
+        with mock.patch.object(G, "_learn_claims", learn):
+            r = G.read_sentence("fa", "en", "شیر آمد", [[0, 7]], context={"translation": "The couch came."})
+        self.assertTrue(any(w.get("learned") for w in r["words"]) or "learned" in r["chunks"][0]["evidence"]["en"])
+        said = lambda: {e["text"].casefold() for s in glosslexicon.senses("fa", "en", "شیر") for e in s["equivalents"]}
+        self.assertNotIn("couch", said())
+        c = glosslexicon._open("fa", "en")
+        self.assertIsNone(c.execute("SELECT 1 FROM equivalent e JOIN sense s ON e.sense_id = s.id JOIN head h ON "
+                                    "s.head_id = h.id WHERE h.text = 'شیر' AND lower(e.text) = 'couch'").fetchone())
+        r = G.read_sentence("fa", "en", "شیر آمد", [[0, 7]], context={"translation": "It came."})
+        self.assertNotIn("couch", r["chunks"][0]["en"].casefold())    # never reused from memory
+
     def test_the_chunk_translated_alone_agrees(self):
         # (c) a second witness: the chunk alone says the span's content words, every one, and the lexicon agrees with
         # half the chunk at least

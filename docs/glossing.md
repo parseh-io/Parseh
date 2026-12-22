@@ -130,12 +130,15 @@ Evidence = {
   "weak": <bool>,                                  # one source only, or the commonest meaning by default
   "model": {"job", "name", "check"} | absent}      # a writing model's answer, and the check that kept it
 ChunkEvidence = {"v": 1, "level": [...], "words": [<index into words>],
-                 "en": {"from": "alone" | "span" | "part" | "composed", "agree", "model"?},
+                 "en": {"from": "alone" | "span" | "part" | "composed", "agree", "model"?,
+                        "learned"?: [<the translation's words two witnesses gave>], "smoothed"?: true},
                  "tr": {"how": <the sound line's how>}, "weak": <bool>}
 ```
 
 Witness names, fixed: `unit`, `grammar`, `pos`, `government`, `neighbours`, `translation`, `links`, `nearness`,
 `field`, `earlier`, `frequency`, `first`, `model`.
+
+`en.learned`: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
 
 Kept per book and per video in `glossing.json` beside `reading.json` (books) or `annotations.json` (videos):
 `{"v": 1, "chapters" | "captions": {<address>: {"by": "parseh" | "llm" | "hand", "rules": <int>, "level": [...]}},
@@ -499,7 +502,10 @@ verbs, 11,505 written pronunciations.
 
 ### C. The compiled lexicon (`core`)
 
-`lib/glosslexicon.py`, `tests/test_glosslexicon.py`. Built as the contract's schema says; `origin` has one more value,
+`lib/glosslexicon.py`, `tests/test_glosslexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
+`tests/test_glossing.py` `test_a_learned_word_never_reaches_the_lexicon` fails if one reaches a lexicon row.
+
+Built as the contract's schema says; `origin` has one more value,
 `en`: a sense only the English dictionary's tables give (its heading is the definition). `lexicon/` is in
 `.gitignore`, in `lib/updater.py` PERSONAL and `lib/release.py` CONTENT: never shipped, never synced, made again when
 its format or a source changes (`sources_stamp`: the bilingual, English, own and pack files' stamps and `RULES`).
@@ -808,8 +814,7 @@ translated wrongly too often.
 - **Two witnesses** (`en.learned`): a content unit the lexicon gives no word of the translation for may claim the
   translation's word the sentence model links it to where the chunk translated alone says that word too (عصبانیت
   "angrily", sofa "couch"); never a capitalised word inside the sentence (a name: دین is not "Dean"), a grammar
-  word, an auxiliary or a negation. Such a span is written but the chunk is weak; the lexicon does not keep the
-  word (it could, at the lowest rung, `learned` proof; not done: the owner's call).
+  word, an auxiliary or a negation. Such a span is written but the chunk is weak. A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
 - **A part** (`en.from: "part"`): where no span is kept, a word whose chosen equivalent the translation says, which
   it alone claims, takes the translation's own words for it (its tense, number, article: "the letters", "was
   opening"), with the auxiliaries or article just before; never where they drop what its endings said (his, was,
