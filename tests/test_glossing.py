@@ -643,6 +643,26 @@ class Phrase(unittest.TestCase):
         self.assertEqual(G._english_order("fa", "en", [0, 1, 2], words, {0: "threw", 1: "and", 2: "said"}),
                          [0, 1, 2])
 
+    def test_a_hindi_postposition_is_said_before_its_noun(self):
+        # घर पर (house on): "on house"; भारत की (India of): "of India"; never across a verb or another postposition
+        def w(eq, marker=None, upos="", feats=None, kind="word"):
+            return {"equivalent": eq, "marker": marker, "deprel": "", "feats": feats, "upos": upos,
+                    "unit": {"kind": kind}, "evidence": {"chose": "sense"}, "endings": []}
+        words = [w("house", upos="NOUN"), w("on", marker="on", upos="ADP", kind="grammar"),
+                 w("to be", upos="AUX", feats={"tense": "present"})]
+        self.assertEqual(G._postpositions("hi", "en", [0, 1, 2], words, {0: "house", 1: "on", 2: "is"}), [1, 0, 2])
+        words = [w("big", upos="ADJ"), w("house", upos="NOUN"), w("in", marker="in", upos="ADP", kind="grammar")]
+        self.assertEqual(G._postpositions("hi", "en", [0, 1, 2], words, {0: "big", 1: "house", 2: "in"}), [2, 0, 1])
+        self.assertEqual(G._postpositions("fa", "en", [0, 1, 2], words, {0: "big", 1: "house", 2: "in"}), [0, 1, 2])
+
+    def test_hindi_grammar_words_and_its_auxiliary(self):
+        import glossphrase
+        self.assertEqual(glossphrase.grammar("hi", "en", "मेरी", "मैं"), "my")      # never "Mary"
+        self.assertEqual(glossphrase.grammar("hi", "en", "पर", "पर"), "on")
+        self.assertEqual(glossphrase.grammar("hi", "en", "ने", "ने"), "")
+        self.assertIn("होना", glossphrase.AUX["hi"])
+        self.assertEqual(glossphrase.aux_equivalent("hi", "en", "होना"), "to be")
+
     def test_a_name_with_no_sound_is_written_as_it_is(self):
         w = self.w("", [], "PROPN", unit={"kind": "word", "words": ["Tom"]})
         w["evidence"] = {"chose": "name"}

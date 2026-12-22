@@ -142,8 +142,9 @@ def combine(main, aux, code):
 
 
 # -------------------------------------------------------------------- the words a group takes into its verb
-AUX = {"it": {"avere", "essere", "stare"}, "fa": {"بودن", "است", "هست", "باشد"}, "tr": set()}
-COPULA = {"it": {"essere"}, "fa": {"بودن", "است", "هست", "هستن", "استن"}, "tr": set()}
+AUX = {"it": {"avere", "essere", "stare"}, "fa": {"بودن", "است", "هست", "باشد"}, "tr": set(),
+       "hi": {"होना"}}
+COPULA = {"it": {"essere"}, "fa": {"بودن", "است", "هست", "هستن", "استن"}, "tr": set(), "hi": {"होना"}}
 HAVE = {"it": {"avere"}}
 MODALS = {"fa": {"توانستن": "can", "بایستن": "must", "باید": "must", "خواستن": "want"},
           "it": {"potere": "can", "dovere": "must", "volere": "want"}, "tr": {}}
@@ -160,7 +161,9 @@ AUX_FORMS = {"it": {"stato": ("essere", "participle"), "stata": ("essere", "part
                     "era": ("essere", "3sg imperfect"), "eravamo": ("essere", "1pl imperfect"),
                     "erano": ("essere", "3pl imperfect"), "sarà": ("essere", "3sg fut."),
                     "sarebbe": ("essere", "3sg cond."), "fu": ("essere", "3sg p.r."), "ebbe": ("avere", "3sg p.r.")}}
-PROGRESSIVE = {"fa": {"داشتن"}}       # داشت … می‌کرد: داشتن before a continuous verb of the same person
+PROGRESSIVE = {"fa": {"داشتن"}}
+# The languages whose grammar words follow their noun (घर पर, house on): said before it in the learner's language
+POSTPOSITIONAL = {"hi"}       # داشت … می‌کرد: داشتن before a continuous verb of the same person
 VERB_FINAL = {"fa", "tr", "ja", "hi", "ko"}
 
 
@@ -181,6 +184,19 @@ GRAMMAR = {
            "daha": "more", "en": "most", "hiç": "at all", "mı": "", "mi": "", "mu": "", "mü": "", "ki": "that",
            "ya": "or", "veya": "or", "her": "every", "hem": "both", "diye": "saying", "sonra": "then",
            "önce": "before", "şimdi": "now", "artık": "now", "bile": "even", "yine": "again", "gene": "again"},
+    "hi": {"का": "of", "की": "of", "के": "of", "को": "to", "में": "in", "पर": "on", "से": "from", "ने": "",
+           "तक": "until", "लिए": "for", "साथ": "with", "बाद": "after", "पहले": "before", "बिना": "without",
+           "और": "and", "या": "or", "लेकिन": "but", "मगर": "but", "नहीं": "not", "न": "not",
+           "भी": "also", "ही": "", "तो": "", "कि": "that", "अगर": "if", "क्योंकि": "because",
+           "मैं": "I", "तुम": "you", "तू": "you", "आप": "you", "वह": "he/she", "वो": "he/she", "वे": "they",
+           "हम": "we", "यह": "this", "ये": "these", "मुझे": "me", "मुझको": "me", "तुम्हें": "you", "आपको": "you",
+           "उसे": "him/her", "उसको": "him/her", "हमें": "us", "उन्हें": "them", "इसे": "this",
+           "मेरा": "my", "मेरी": "my", "मेरे": "my", "तुम्हारा": "your", "तुम्हारी": "your", "तुम्हारे": "your",
+           "तेरा": "your", "तेरी": "your", "तेरे": "your", "आपका": "your", "आपकी": "your", "आपके": "your",
+           "उसका": "his/her", "उसकी": "his/her", "उसके": "his/her", "हमारा": "our", "हमारी": "our",
+           "हमारे": "our", "उनका": "their", "उनकी": "their", "उनके": "their", "इसका": "its", "इसकी": "its",
+           "इसके": "its", "अपना": "own", "अपनी": "own", "अपने": "own", "कौन": "who", "क्या": "what",
+           "कहाँ": "where", "क्यों": "why", "कैसे": "how", "कब": "when", "जो": "who", "बहुत": "very", "सब": "all"},
     "it": {"il": "the", "lo": "the", "la": "the", "i": "the", "gli": "the", "le": "the", "l'": "the",
            "un": "a", "uno": "a", "una": "a", "un'": "a", "di": "of", "d'": "of", "a": "to", "ad": "to",
            "da": "from", "in": "in", "con": "with", "su": "on", "per": "for", "tra": "between", "fra": "between",

@@ -863,6 +863,33 @@ def _english_order(code, gloss, order, words, parts):
     return rest[:head] + run + rest[head:]
 
 
+def _postpositions(code, gloss, order, words, parts):
+    """Inside a chunk of a postpositional language (glossphrase.POSTPOSITIONAL), each grammar word that follows its
+    noun (घर पर, house on) said before the words it follows: "on house". It takes back the run of words said before
+    it, stopping at a verb, another grammar word or a word that is not a noun's (never across chunks)."""
+    import glossphrase
+    bc = languages.get_or_default(code).code.split(".")[0]
+    if bc not in glossphrase.POSTPOSITIONAL or gloss not in ("en", "it"):
+        return order
+    out = list(order)
+    for i in list(order):
+        w = words[i]
+        if not parts.get(i) or w.get("marker") in (None, "") or w["upos"] not in ("ADP", "") or \
+                w["unit"].get("kind") != "grammar":
+            continue
+        k = out.index(i)
+        start = k
+        while start > 0:
+            x = words[out[start - 1]]
+            if not parts.get(out[start - 1]) or _verbish(x) or x.get("marker") is not None or \
+                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ"):
+                break
+            start -= 1
+        if start < k:
+            out = out[:start] + [i] + out[start:k] + out[k + 1:]
+    return out
+
+
 def _verbish(w):
     import glossphrase
     if w.get("absorbed") is not None or w.get("marker") is not None:
@@ -1070,7 +1097,8 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
             got_b = _borrow(gloss, words, i, translation, tspans, tw, claimed_all, said.get(i) or "")
             if got_b:
                 said[i], borrowed[i] = got_b[0], got_b[1]
-    seq = [i for i in _english_order(code, gloss, order, words, said) if said.get(i)]
+    seq = [i for i in _english_order(code, gloss, _postpositions(code, gloss, order, words, said), words, said)
+           if said.get(i)]
     import glossphrase
     if borrowed and BORROW_ORDER and (len(borrowed) == len(seq) or
                                       languages.get_or_default(code).code.split(".")[0] not in glossphrase.VERB_FINAL):
