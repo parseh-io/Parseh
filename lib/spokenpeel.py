@@ -800,12 +800,19 @@ class Peeler:
     def _stacked(self, cand):
         """Rewrites upon rewrites: what a dictionary of 17,000 headwords will always find something for (نفهمیدم is not نفر + م + ید + هم).
         A broad guess stands alone or with one ending, a spelling by ear alone, a regular sound change with two endings at most."""
-        if "verb" in cand.rules and len(cand.rules) > (1 if cand.weight >= 3 else 2 if cand.weight else 9):
-            return True                       # a verb form a rule only guessed at, with more on it: شوما is not می‌شوم + -ā, nor بشو + م + -ā
+        if "verb" in cand.rules and len(cand.rules) > (1 if cand.weight >= 3 else 2 if cand.weight else 9) and \
+                not (cand.weight >= 3 and cand.rules == ("verb", "vclitic") and not self._redundant(cand)):
+            # a verb form a rule only guessed at, with more on it: شوما is not می‌شوم + -ā, nor بشو + م + -ā; but its object clitic
+            # after the person is the verb's (نمی‌رسوندمت: نمی‌رساندم + ت, the ā of the stem said u)
+            return True
         if "sound" not in cand.rules:
             return False
         others = len([r for r in cand.rules if r != "sound"])
         return others > (0 if cand.weight >= 3 else 1 if cand.weight >= 2 else 2)
+
+    @staticmethod
+    def _redundant(cand):
+        return any((p or {}).get("role") == "redundant" for p in cand.pieces or ())
 
     def homograph(self, lk, c, L, w, ctx, i, direct, own_page):
         """On a page of speech, what a word the dictionary knows ALSO is, when it ends in what speech puts on a word: پاش is پا + ش beside
@@ -868,6 +875,14 @@ class Peeler:
             if (x.kind == "table" and x.bias < 0) or (x.rules == ("clitic",) and x.spoken and x.stem_pos & {"prep", "adv", "pron", "det"}):
                 return 0
             return 1 if self.rules_against(x) == 0.5 else 2
+        # THE SAME FORMAL WORD read two ways is the reading with fewer rules: نمی‌رسوندم is نمی‌رساندم, the 1sg, and not
+        # نمی‌رساند with an object «me» (a clitic is read off a verb only where the verb's own ending is not what it is)
+        fewest = {}
+        for x in spoken:
+            k = (lk._fold(x.formal, L), frozenset(x.entries()))
+            fewest[k] = min(fewest.get(k, 99), len(x.rules))
+        spoken = [x for x in spoken if len(x.rules) <= fewest[(lk._fold(x.formal, L), frozenset(x.entries()))]
+                  or "vclitic" not in x.rules]
         spoken.sort(key=lambda x: (self.cost(x), first_of(x), 0 if x.by_rule else 1, x.bias,
                                    0 if "verb" in x.stem_pos else 1, 0 if x.kind in ("rule", "entry") else 1))
         if with_formal:

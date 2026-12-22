@@ -905,6 +905,32 @@ class PersianPerfects(Base):
         self.assertEqual(self.names("بگیر"), [["you, imperative"]])
 
 
+class PersianVerbsObject(Base):
+    """An object clitic on a Persian verb is named as the object (گرفتمش: I took it), and a verb the spoken pass read
+    takes its tense from the formal form it was read as (نمی‌کشوندمش: نمی‌کشاندم + ش, the past continuous)."""
+
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("fa", "en", u, sentence=s)] for u in glossunits.units("fa", s)]
+
+    def test_an_object_clitic_on_a_verb(self):
+        got = self.names("میگرفتمت")[0]
+        self.assertTrue(any(x.endswith("past continuous") for x in got), got)
+        self.assertIn("you (obj.)", got)
+
+    def test_a_spoken_verb_with_its_object(self):
+        w = {"word": "نمی‌کشوندمش", "fold": "نمی‌کشوندمش", "_register": "spoken",
+             "_hits": [{"headword": "کشاندن", "pos": "verb",
+                        "note": "the negative of می‌کشاندم; the spoken stem کشوند for کشاند; first-person indicative past singular",
+                        "spoken": {"kind": "rule", "as": "نمی‌کشاندمش", "parts": ["نمی‌کشاندم", "ش"]}}]}
+        got = glossendings.of_word("fa", w)
+        self.assertEqual(got.get("form"), "I, past continuous; coll.")
+        self.assertIn("him, her, it", [p["name"] for p in got["pieces"]])
+        # the person's ending the spoken pass wrote as a part is no object
+        w["word"] = w["fold"] = "نمی‌کشوندم"
+        w["_hits"][0]["spoken"] = {"kind": "rule", "as": "نمی‌کشاندم", "parts": ["نمی‌کشاند", "م"]}
+        self.assertNotIn("me", [p["name"] for p in glossendings.of_word("fa", w)["pieces"]])
+
+
 class ItalianClitics(Base):
     """A verb and its clitics written as one word is the verb (farlo: fare + lo), the dictionary's «compound of»
     entry read as what it is; c'è is esserci; a set phrase ending on a preposition takes its contraction (fino alle:

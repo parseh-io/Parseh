@@ -70,8 +70,10 @@ NAMES["en"].update({"should": "should", "past counterfactual": "would have", "co
 NAMES["it"].update({"should": "dovere", "past counterfactual": "condizionale passato", "could": "potere (passato)", "will be able": "potrà", "own": "proprio",
                     "past habitual": "imperfetto abituale", "completed": "compiuto", "having": "dopo aver …",
                     "oblique": "obliquo", "agent": "agente (ने)"})
+NAMES["en"].update({"obj-me": "me", "obj-you": "you (obj.)", "obj-him": "him, her, it", "obj-us": "us", "obj-you-pl": "you (pl., obj.)", "obj-them": "them"})
 NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as",
                     "past progressive": "past progressive", "compound": "compound", "its": "its"})
+NAMES["it"].update({"obj-me": "mi", "obj-you": "ti", "obj-him": "lo, la", "obj-us": "ci", "obj-you-pl": "vi", "obj-them": "li"})
 NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena", "past progressive": "stava …ndo",
                     "compound": "composto", "its": "suo"})
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
@@ -213,6 +215,33 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
     return ", ".join(bits)
 
 
+# AN OBJECT CLITIC ON A VERB (گرفتمش: I took it, نمی‌رسوندمت: I wouldn't bring you): the pronoun it stands for
+FA_OBJECT = {"مان": "obj-us", "تان": "obj-you-pl", "شان": "obj-them", "مون": "obj-us", "تون": "obj-you-pl",
+             "شون": "obj-them", "م": "obj-me", "ت": "obj-you", "ش": "obj-him"}
+FA_CLITIC_SOUND = {"am": "م", "at": "ت", "aš": "ش", "emān": "مان", "etān": "تان", "ešān": "شان", "mān": "مان",
+                   "tān": "تان", "šān": "شان"}
+
+
+def _fa_verb_object(L, w, word, spoken):
+    """(the verb's shape without its object clitic, the clitic or "").  The spoken pass says it in its parts
+    (نمی‌رساندم + ت); the dictionary's affix rules in their route ("the -aš clitic taken off")."""
+    note = ((w.get("_hits") or [{}])[0].get("note") or "")
+    who = next((k for x, y, k in FA_PERSON if x in note and y in note), None)
+    # the person's own ending must be there before it: نمی‌رساند + م is the 1sg, not an object «me»
+    ending = {"I": ("م",), "you": ("ی",), "we": ("یم",), "you-pl": ("ید", "ین"), "they": ("ند", "ن")}.get(who, ("",))
+    parts = spoken.get("parts") or []
+    if len(parts) == 2 and lookup._fold(parts[1], L) in FA_OBJECT:
+        shape = lookup._fold(parts[0], L).replace(ZWNJ, "")
+        if shape.endswith(ending):
+            return shape, lookup._fold(parts[1], L)
+        return word, ""
+    m = re.match(r"the -(\w+) clitic taken off", w.get("_via") or "")
+    obj = FA_CLITIC_SOUND.get(m.group(1)) if m else None
+    if obj and word.endswith(obj) and word[:-len(obj)].endswith(ending):
+        return word[:-len(obj)], obj
+    return word, ""
+
+
 def _persian(L, w, table):
     hits = w.get("_hits") or []
     word = lookup._fold(w["word"], L)
@@ -241,8 +270,11 @@ def _persian(L, w, table):
         if w.get("_prog") == "aux":
             return {}           # داشتن of the progressive: the group's verb carries the one name
         prog = w.get("_prog")
-        form = _fa_verb_form(h.get("note"), table, word.replace(ZWNJ, ""), lookup._fold(h.get("headword") or "", L),
+        shape, obj = _fa_verb_object(L, w, word.replace(ZWNJ, ""), spoken)
+        form = _fa_verb_form(h.get("note"), table, shape, lookup._fold(h.get("headword") or "", L),
                              tense=prog if prog in ("progressive", "past progressive") else None)
+        if obj:
+            out["pieces"].append(_piece(FA_SOUND.get(obj, "-" + obj), FA_OBJECT[obj], table, written=obj))
         if spoken:
             form = (form + "; " if form else "") + table["colloquial"]
         if form and lookup._fold(h.get("headword") or "", L) != word:
