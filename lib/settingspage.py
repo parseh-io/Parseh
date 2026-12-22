@@ -323,6 +323,7 @@ ROUTES = {
     "/lookup/api/dropwords": ("reading.remove",),
     "/lookup/api/getfreq": ("reading.get",),
     "/lookup/api/getsounds": ("reading.get",),
+    "/lookup/api/getown": ("reading.get",),      # a0.8.7, lane dict: the dictionary in its own language
     "/lookup/api/getall": ("reading.get",),
     # removing
     "/lookup/api/dropdict": ("reading.remove",),
@@ -332,6 +333,7 @@ ROUTES = {
     "/lookup/api/dropdecomposition": ("reading.remove",),
     "/lookup/api/dropfreq": ("reading.remove",),
     "/lookup/api/dropsounds": ("reading.remove",),
+    "/lookup/api/dropown": ("reading.remove",),
     "/lookup/api/stop": ("reading.stop",),
     # speech to text (lib/getstt.py, its own door: lib/speechpage.py): how it
     # stands, and looking at the graphics card again, open; getting, removing and
