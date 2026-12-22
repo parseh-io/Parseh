@@ -677,3 +677,50 @@ translated wrongly too often.
 - `landable(glossed)` gives the JSON document `glossregion.book_apply` / `video_apply` take, the same as an LLM's.
 
 ### H. The models' door (`models`)
+
+### I. The pages (`pages`)
+
+The pages call the seam and nothing below it: `glossing.gloss_units`, `glossing.choose_at`, `glosslevels.installed`,
+`glossland.region` / `land`.  Two modules of their own, `lib/glossjob.py` (the job) and `lib/glosspage.py` (the
+vocabulary tools' answer), and one script, `lib/glosspage.js`, shared by the reader and the player.
+
+**Parseh itself, as a job.**  Wherever an external LLM is chosen to write glosses -- the reader's and the player's
+"gloss a stretch" sheet (fill, per field, re-gloss), adding a video, adding a book by hand -- the sheet has a second
+way, *Parseh itself — on this computer*, which says in words what is installed (`glosslevels.installed`) with a link to
+Settings → Reading help and Models, and is offered even when only a dictionary is.  The page asks the server, which
+runs `lib/glossjob.py` as a task (`lib/tasks.py`, kind `gloss`): six sentences glossed, then landed by `glossland.land`
+with the job's mode, so a Stop loses no finished sentence and every sentence lands whole or not at all.  Go on reads the
+region again.  A re-gloss glosses everything first (kept in a side file), lands once without confirm, stops on the
+number glossregion says it would replace, and lands again with confirm on the page's "Replace N glosses".  What it
+writes is not marked differently on the page.
+
+| door | does |
+|---|---|
+| `GET <book>/reader/__glossjob/state`, `GET /youtube/api/glossjob/state?video=` | the newest job (task, progress, offer) and `whole: [first, last]`, the whole book's or video's range |
+| `POST …/__glossjob/start`, `POST /youtube/api/glossjob/start` | `{first, last, mode}` or `{whole: true}` or `{after: N}` (what was added after chunk N); one job per book or video |
+| `POST …/__glossjob/act`, `POST /youtube/api/glossjob/act` | `{task, do}`: `stop`, `go-on`, `confirm`, `close` |
+| `GET /__glossjob/installed?lang&gloss&variety` | `glosslevels.installed` in words, `can`, and `device: true` in the app mode |
+
+**The record.**  Each landing writes `glossing.json` beside `reading.json` / `annotations.json`, under the book's or
+video's own lock: per chapter (a book) or caption (a video) which way and which level wrote it, and per chunk Parseh
+wrote its evidence and words (the newest 400 chunks kept); the LLM's door writes the same record with `"by": "llm"`.
+It is never shown.  **It does not travel with sync**: `lib/syncunits.py` lists it with the derived files
+(`_DERIVED_TOP`), as a computer's own working evidence; the glosses it describes travel as always, in the text.
+
+**The vocabulary tools.**  `lib/glosspage.choices(code, gloss, sentence, text, at)` finds the chunk in its sentence,
+asks `glossing.choose_at` for each of its words, and gives each unit once: the written form (one unit in several
+pieces joined by " … "), its sound and lemma, the chosen equivalent with its endings, the `how` line, the definition
+with its explanation, up to six other equivalents, and a ready `voc` line (TeX `\dw{}{}` for a book, the plain text of
+`texparse.voc_text` for a video).  A word for which the chooser has neither an equivalent nor a definition is left
+out.  The doors are `POST <book>/reader/__choose` and `POST /youtube/api/choose` (`{text, sentence}`; the video's
+language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an empty list -- never an error -- when the
+chooser fails, and `{choices: [], device: true}` in the app mode.  The pages ask AFTER the bare look-up is drawn and
+add the block above it: the dictionary cloud of books and videos ("what Parseh chose in this sentence", a button "copy
+the vocabulary line"), the chunk editors' sources column ("→ vocabulary" and "meaning →"), and the Vocabulary list
+("what Parseh chose here", on a press, per word).  Where the chooser has nothing, nothing is drawn.  `choose_at`
+caches by sentence: on the real Persian set the first word costs 0.6–1.6 s cold, the next ~0.03 s, which is why a
+chunk is one request.
+
+**A device.**  The app runs none of it: the job doors answer 409 there, the add pages and the sheets offer the LLM
+alone, the vocabulary tools show the bare look-up (`data-app` hides the Vocabulary list's button).  What a computer
+wrote shows on the device as any gloss does.
