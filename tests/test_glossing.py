@@ -495,6 +495,27 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.en("tr", "Sonra Ayşe geldi.")["en"], "then Ayşe came.")
         self.assertEqual(self.en("tr", "Annem rafları aradı.")["en"].split()[:2], ["my", "mother"])
 
+    def test_the_writers_forms_on_the_installed_dictionaries(self):
+        # units name the group on its participle (شده بود: he, she, pluperfect) and the progressive's verb
+        self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"], "we had written the letter (obj.).")
+        self.assertRegex(self.en("fa", "داره شروع می‌شه.")["en"], r"\bis (beginning|starting)\b")
+        self.assertRegex(self.en("fa", "هوا تاریک شده بود.")["en"], r"\bhad become\b")
+        it = lambda code, s: G.read_sentence(code, "it", s, levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertIn("era diventato", it("fa", "هوا تاریک شده بود."))
+        self.assertIn("sta cominciando", it("fa", "فیلم داره شروع می‌شه."))
+        self.assertIn("aveva letto", it("fa", "او کتاب را خوانده بود."))     # the pack's «legge»: leggere's form
+        self.assertIn("giocavano", it("fa", "بچه‌ها داشتند بازی می‌کردند."))
+        # Turkish: the optative's let, the conditional's if (once after eğer), the copula of a noun or adjective
+        self.assertEqual(self.en("tr", "Bakayım.")["en"], "let me look.")
+        self.assertEqual(self.en("tr", "Gidelim.")["en"], "let's go.")
+        self.assertEqual(self.en("tr", "Eğer söylersem kızar.")["en"], "if I say get hot.")
+        self.assertEqual(self.en("tr", "Ben çok yorgundum.")["en"], "I was very tired.")
+        self.assertEqual(self.en("tr", "O bir doktordu.")["en"], "that was a doctor.")
+        self.assertIn("apparently ill", self.en("tr", "Adam hastaymış.")["en"])
+        self.assertIn("if in", self.en("tr", "Ali evdeyse gel.")["en"])
+        self.assertIn("ero estremamente stanco", it("tr", "Ben çok yorgundum."))
+        self.assertEqual(self.en("tr", "Gelmişti.")["en"], "had come.")
+
     def test_he_or_she_as_the_translation_says(self):
         # neither Persian nor Turkish says which: the translation's one, where it says one only
         self.assertEqual(G._third_person("he/she saw him/her.", "She saw him at last.", False), "he/she saw him/her.")
@@ -528,6 +549,60 @@ class OnTheInstalledDictionary(unittest.TestCase):
         piece = [w for w in r["words"] if w["evidence"].get("piece_of")]
         self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
         self.assertTrue(second["voc"])
+
+class WritersForms(unittest.TestCase):
+    """Every form name the units give is read by the writer (glossphrase), and said in English and Italian."""
+    def names(self):
+        import glossendings as E
+        import glossphrase as P
+        out = []
+        persons = {"en": ["I", "you", "he, she", "we", "you (pl.)", "they"],
+                   "it": ["io", "tu", "lui, lei", "noi", "voi", "loro"]}
+        for g, table in E.NAMES.items():
+            forms = [v for k, v in table.items() if k not in P.NOT_A_FORM]
+            out += forms
+            for p in persons.get(g, ()):
+                out += ["%s, %s" % (p, v) for v in forms] + ["%s, %s; %s" % (p, v, table.get("colloquial", "coll."))
+                                                            for v in forms]
+        whos = [k for _a, _b, k in E.IT_NOTE_PERSON]
+        whats = sorted({k for _t, k in E.IT_NOTE_TENSE} | set(E.IT_FORM.values()))
+        out += whats + ["pres. part.", "gerund"]
+        out += ["%s %s" % (who, what) for who in whos for what in whats]
+        out += ["%s/%s %s" % (a, b, what) for a in whos[:3] for b in whos[:3] if a < b for what in whats]
+        out += ["%s past" % v for v in set(E.CA_PERIPHRASTIC.values())]
+        out += ["passive", "fut.", "3sg pres. passive", "3sg fut.", "2sg imper.", "1pl imper.", "2pl imper."]
+        return out
+
+    def test_every_form_name_units_give_is_read_by_the_writer(self):
+        import glossendings as E
+        import glossphrase as P
+        for g, table in E.NAMES.items():
+            for k, v in table.items():
+                if k in P.NOT_A_FORM:
+                    continue
+                self.assertTrue(P._read(k) is not None or not P.unread(v), "%s: %r (%r) is unknown to the writer: "
+                                "read it in glossphrase or say it is no form (NOT_A_FORM)" % (g, k, v))
+        missing = sorted({(n, tuple(P.unread(n))) for n in self.names() if P.unread(n)})
+        self.assertEqual(missing, [])
+
+    def test_the_writers_forms_in_english(self):
+        import glossphrase as P
+
+        def say(name, base, gloss="en"):
+            return P.verb(gloss, base, P.features([{"key": "form", "name": name}]), True, G._form)
+        self.assertEqual(say("he, she, pluperfect", "go"), "he/she had gone")
+        self.assertEqual(say("we, past progressive", "write"), "we were writing")
+        self.assertEqual(say("should", "go"), "should go")
+        self.assertEqual(say("could", "swim"), "could swim")
+        self.assertEqual(say("would have", "arrive"), "would have arrived")
+        self.assertEqual(say("having …", "take"), "having taken")
+        self.assertEqual(say("let's, imperative", "go"), "let's go")
+        self.assertEqual(say("make …, if", "go"), "if make go")
+        self.assertEqual(say("-te (and, …ing)", "run"), "running")
+        self.assertEqual(say("I, want to", "eat"), "I want to eat")
+        self.assertEqual(say("3sg pres. passive", "build"), "he/she is built")
+        self.assertEqual(say("lui, lei, trapassato", "go"), "he/she had gone")      # the Italian names, read back
+
 
 class Phrase(unittest.TestCase):
     """A unit's part of `en` from its equivalent and its endings (section G), as the Turkish endings give them."""

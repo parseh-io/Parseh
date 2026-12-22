@@ -704,6 +704,10 @@ def _phrase(gloss, w):
         return re.sub(r"^to ", "", eq) if gloss == "en" else eq
     core = re.sub(r"^to ", "", eq) if gloss == "en" else eq
     before = []
+    if _own_copula(w, eq):
+        f = glossphrase.features(w["endings"])
+        if f.get("tense") or f.get("evidence") or f.get("clause"):
+            return _copula(gloss, w, core, f, keys, names)      # küçüktü: was small; evdeyse: if at home
     if verb:
         f = w.get("feats")
         if f is None:
@@ -724,6 +728,46 @@ def _phrase(gloss, w):
     if w.get("of") and gloss in ("en", "it"):
         before.insert(0, "of" if gloss == "en" else "di")
     return " ".join(before + [core]).strip()
+
+
+def _own_copula(w, eq):
+    """A word that is no verb carrying the copula's endings itself: Turkish (the keys past, reported, if on a
+    piece are Turkish's; a Turkish verb's lemma ends in -mak/-mek, whatever the parse calls the word); its equivalent
+    is no "to …"."""
+    lemma = (w.get("lemma") or "").casefold()
+    return bool(w["endings"]) and not w.get("aux") and w.get("feats") is None and w["unit"]["kind"] in (
+        "suffix-chain", "word") and not eq.lower().startswith("to ") and \
+        lemma[-3:] not in ("mak", "mek") and any(e.get("key") in TR_COPULA_KEYS for e in w["endings"]) and \
+        " " not in lemma
+
+
+TR_COPULA_KEYS = {"past", "reported", "if"}
+
+
+def _copula(gloss, w, core, f, keys, names):
+    """A noun's or an adjective's own copula (Turkish küçüktü, doktordu, hastaymış, evdeyse): "be" in the form its
+    endings name, then the word with the endings said before it -- was small, was apparently ill, if at home."""
+    import glossphrase
+    pre = [n.split(",")[0].strip() for k, n in reversed(list(zip(keys, names))) if k in PREFIX_KEYS and k != "if" and n]
+    rest = " ".join(pre + [core])
+    say = bool(f.get("person")) and not w.get("has_subject")
+    iff = f.get("clause") == "if"
+    g = glossphrase.Feats({k: v for k, v in f.items() if k not in ("clause", "evidence")})
+    if gloss == "it" and g.get("tense") == "past":
+        g["tense"] = "imperfect"        # a state: era piccolo, never fu
+    if f.get("evidence") == "reported" and gloss in ("en", "it"):
+        g["tense"] = g.get("tense") or "present"
+        be = glossphrase.verb(gloss, "be" if gloss == "en" else "essere", g, say, _form)
+        out = be + (" apparently " if gloss == "en" else " a quanto pare ") + rest
+    elif g.get("tense") or g.get("person"):
+        out = glossphrase.verb(gloss, "be" if gloss == "en" else "essere", g, say, _form) + " " + rest
+    else:
+        out = rest
+    if iff:
+        out = ("if " if gloss == "en" else "se ") + out
+    if out.endswith(" " + rest) and out != rest:
+        w["copula_be"] = out[:-len(rest) - 1]      # what is said before the word: _learner_rules puts its
+    return out                                      # modifiers after it (was very small, was a doctor)
 
 
 def _verb_groups(code, gloss, variety, words, groups, ctx):
@@ -1257,6 +1301,20 @@ def _learner_rules(code, gloss, order, words, said):
         if w.get("of") and said.get(i) and not w["equivalent"] and w["unit"]["kind"] != "grammar" and \
                 gloss in ("en", "it") and not said[i].startswith(("of ", "di ")):
             said[i] = ("of " if gloss == "en" else "di ") + re.sub(r"['’]s$", "", said[i])
+    for i in order:                     # a word's own copula: what modifies the word after "be" (çok küçüktü:
+        be = words[i].get("copula_be")  # was very small; bir doktordu: was a doctor)
+        if not be or not said.get(i, "").startswith(be + " "):
+            continue
+        mods, j = [], i - 1
+        while j >= 0 and said.get(j) and words[j]["upos"] in ("ADV", "DET", "NUM", "ADJ") and \
+                (words[j]["upos"] == "ADV" or words[j].get("deprel") in ("advmod", "det", "amod", "nummod", None)) and \
+                (words[j]["upos"] != "NUM" or words[j]["lemma"] == "bir"):
+            mods.insert(0, j)
+            j -= 1
+        if mods:
+            said[i] = be + " " + " ".join(said[k] for k in mods) + said[i][len(be):]
+            for k in mods:
+                said[k] = ""
     seq = [i for i in order if said.get(i)]
     for n, i in enumerate(seq[1:], 1):  # a pronoun in an ezafe is the head's possessive: چاشت مرا, my lunch
         h, w = words[seq[n - 1]], words[i]
@@ -1960,6 +2018,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 vocs.append(v)
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
         en = " ".join(parts)
+        en = re.sub(r"\b(if|se) (?=\1\b)", "", en)     # eğer söylersem: "if" once, from the word or the verb
         if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
@@ -2005,7 +2064,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
-        for k in ("shaped", "named", "unread"):     # the learner's rules' own marks: not the seam's
+        for k in ("shaped", "named", "unread", "copula_be"):     # the learner's rules' own marks: not the seam's
             w.pop(k, None)
     return {"words": words, "chunks": out, "level": level, "translation": translation}
 

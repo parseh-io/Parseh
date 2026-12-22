@@ -944,6 +944,20 @@ translated wrongly too often.
   ("he/she struck."), its WordChoice marked `evidence.piece_of` with the unit's lemma: no chunk of a sentence is
   left with no `en`.
 
+- **The writer's forms** (`glossphrase.features`, `verb`): every form name the units give reads into the
+  feature bundle the templates say -- pluperfect (شده بود: had become, era diventato), the progressive after its
+  colloquial mark (داره شروع می‌شه: is beginning, sta cominciando), Hindi's should, could, would have and having …,
+  Japanese -te, let's, if, want to and the causative (make …), Turkish's optative (bakayım: let me look; gidelim:
+  let's go) and its conditional (söylersem: if I say, "if" once after eğer). A name's pieces are split at commas
+  and semicolons, never inside brackets; an Italian name is read back through its English, piece by piece where it
+  has several (passato, riferito); a name that says nothing to the verb on purpose (coll., polite, a bracketed
+  source particle, two persons at once) is `SILENT`; the endings the composition says itself are `NOT_A_FORM`.
+  A test walks every name of `glossendings.NAMES`, the note tables, the persons with each form and the
+  periphrastic past, and fails on a name the writer neither reads nor lists. Turkish's own copula on a noun or an
+  adjective (küçüktü, doktordu, hastaymış, evdeyse) is "be" in its form with the word's modifiers after it: was
+  very small, was a doctor, was apparently ill, if at home; in Italian a state's past is the imperfect (era).
+  An Italian equivalent the pack gives conjugated (legge, gioca) is read back to its infinitive by the Italian
+  dictionary's form table where it names one verb only.
 - **The learner's rules** (`_learner_rules`, after each word's own form and before any borrowing): what composes
   the phrase in the order the learner's language says it.
   - An ezafe's name keeps its "of", and the head an "of" follows takes "the" (the book of Parviz; the table of
