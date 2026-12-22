@@ -238,12 +238,23 @@ class OwnDict(Dict):
         # docs/glossing.md B: owndict.entries(code, word) -> [Entry], `pron` as the edition writes it
         fake = mock.MagicMock()
         fake.available.return_value = True
-        fake.entries.side_effect = lambda code, w: [{"id": 1, "source": "fa.wiktionary", "headword": w,
-                                                     "pron": "/زِرتِپِرت/"}] if w == "زرتپرت" else []
+        fake.entries.side_effect = lambda code, w, via_forms=True: [{"id": 1, "source": "fa.wiktionary", "headword": w,
+                                                                     "pron": "/زِرتِپِرت/", "via": ""}] \
+            if w == "زرتپرت" else []
         with mock.patch.dict(sys.modules, {"owndict": fake}):
             r = self.run_("من زرتپرت")
         self.assertEqual(r["chunks"][0]["tr"], "man zertepert")
         self.assertEqual(r["words"][1]["source"], "fa.wiktionary")
+
+    def test_a_written_forms_lemma_is_not_its_sound(self):
+        # owndict.entries via="form": the lemma's pron (dast) is never the form's (دستم)
+        fake = mock.MagicMock()
+        fake.available.return_value = True
+        fake.entries.side_effect = lambda code, w, via_forms=True: [
+            {"id": 2, "source": "fa.wiktionary", "headword": "زرت", "pron": "/زِرت/", "via": "form", "of": "زرت"}] \
+            if via_forms else []
+        with mock.patch.dict(sys.modules, {"owndict": fake}):
+            self.assertEqual(G.own_dictionary_sounds("fa", "زرتپرت"), [])
 
 
 class Vowelled(unittest.TestCase):
