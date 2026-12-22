@@ -131,6 +131,15 @@ cannot go on from where it was*, `getanalysis.STOPPED`), and what was finished b
 only; a computer keeps them with this analyzer, by design (S1). In the app the row counts the word model alone (35 MB): the APK never carries the
 part-of-speech model, so it is not one of the app's (`lib/segmenter.py` `computer_only`) and Get never asks for it.
 
+**The Arabic vocaliser (a0.8.7).** `rawi` is an item of its own, on a row of its own under Arabic (*vowels*):
+rawi-ensemble by TigreGotico (Apache-2.0), two files fetched from `huggingface.co/TigreGotico/rawi-ensemble` at one
+revision into `models/rawi-ensemble/`, each checked by its size and sha256 (`analysispins.VOCALISER`), with a
+`LICENSE.txt` beside them; its program is onnxruntime with numpy (`lib/analysis-rawi-requirements.txt`, the same
+pins and hashes as the speech program's, so Python 3.12 only, like it), 140 MB, run by `lib/vocaliser_rawi.py` in
+the analyzers' program (`{"op": "vowel"}`). *Remove* takes its folder and the packages no other analyzer's
+requirements name. Its vowels are one witness of the Arabic line of sounds (`docs/glossing.md`, F), chosen on three
+samples read by a reader: Tatoeba (not worse), encyclopedia prose and a story (about a fifth fewer wrong words).
+
 LINDAT's old `/xmlui/bitstream/handle/...` addresses now answer an HTML page with status 200, which
 is why models are pinned by bitstream id, size and hash; the size and the hash catch that page.
 

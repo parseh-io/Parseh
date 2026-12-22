@@ -54,13 +54,38 @@ UDPIPE_MODELS = {
                  "195f5646d96663c788d66ea29bb26862b17457aa7a8d95bf3d852d75522a5fed"),
 }
 
+# THE ARABIC VOCALISER (a0.8.7): rawi-ensemble, TigreGotico's stitched diacritiser (rawi-v2 decides where a mark goes,
+# rawi-v3 which), int8, run by onnxruntime in the analyzers' program (lib/vocaliser_rawi.py).  Its vowels are ONE
+# witness of the Arabic line (lib/glosssound.py RULE_AR_DIACRITISER).  Fetched from its publisher's repository at
+# one revision; each file checked by its size and sha256 (measured 2026-12-22; the same bytes as text2tashkeel
+# 0.1.0 bundles).  Apache-2.0: it may be fetched, kept and used freely, with this credit.
+VOCALISER = {
+    "name": "rawi-ensemble",
+    "repo": "TigreGotico/rawi-ensemble",
+    "revision": "de3fca3a2f24cf7315a955ba09f73def025209d8",
+    "licence": "Apache-2.0",
+    "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "credit": "rawi-ensemble by TigreGotico (rawi-v2 and rawi-v3, stitched into one ONNX graph)",
+    "page": "https://huggingface.co/TigreGotico/rawi-ensemble",
+    "folder": "rawi-ensemble",
+    "files": {"rawi_ensemble.int8.onnx": (4942235, "429333d9825ca70d2482885547a61a41fdcd6f67d7b96bb09e852fdcf3bd266c"),
+              "vocab.json": (3334, "5a8972bc1c5985092973d543d8b04f4c9317b2d11625c242420baf69bb4bf037")},
+}
+VOCALISER_HOST = "https://huggingface.co/%s/resolve/%s/%s"
+
+
+def vocaliser_url(name):
+    return VOCALISER_HOST % (VOCALISER["repo"], VOCALISER["revision"], name)
+
+
 # the dist-info folder pip leaves when a package is whole: how `status` knows
 # without importing anything.  Each name as pip writes it, in lower case.
 PACKAGES = {
     "udpipe": ("ufal_udpipe-%s.dist-info" % UDPIPE_VERSION,),
     "farahidi": ("farahidi-%s.dist-info" % FARAHIDI_VERSION,),
     "starlang": ("nlptoolkit_morphologicalanalysis_cy-%s.dist-info" % STARLANG_VERSION,),
+    "rawi": ("onnxruntime-1.30.0.dist-info",),      # 1.23.2 on an Intel Mac: lib/getanalysis.py vocaliser_here
 }
 
 # what each costs on the disk, measured in a fresh environment on Linux x86-64
-PROGRAM_MB = {"udpipe": 3, "farahidi": 12, "starlang": 75}
+PROGRAM_MB = {"udpipe": 3, "farahidi": 12, "starlang": 75, "rawi": 145}     # rawi: onnxruntime and numpy 140, its files 5

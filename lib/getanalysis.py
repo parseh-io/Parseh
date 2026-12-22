@@ -90,6 +90,8 @@ def _site_packages():
 
 def package_here(which):
     """Did pip finish installing this program?  It writes the dist-info last."""
+    if which == "rawi":
+        return vocaliser_here()
     names = pins.PACKAGES[which]
     for site in _site_packages():
         if all(os.path.isdir(os.path.join(site, n)) for n in names):
@@ -113,7 +115,53 @@ def model_here(code):
         return False
 
 
-ITEMS = tuple(["farahidi", "starlang"] + ["udpipe:%s" % c for c in pins.UDPIPE_MODELS])
+ITEMS = tuple(["farahidi", "starlang", "rawi"] + ["udpipe:%s" % c for c in pins.UDPIPE_MODELS])
+
+# THE ARABIC VOCALISER (a0.8.7): rawi-ensemble's files in models/rawi-ensemble/, run by onnxruntime in the
+# analyzers' program.  onnxruntime is pinned as the speech program pins it (lib/analysis-rawi-requirements.txt), and
+# an Intel Mac takes the older one, as there
+ONNXRUNTIME_INTEL_MAC = "1.23.2"
+
+
+def vocaliser_dir():
+    return os.path.join(models_dir(), pins.VOCALISER["folder"])
+
+
+def _onnxruntime_here():
+    for site in _site_packages():
+        for version in ("1.30.0", ONNXRUNTIME_INTEL_MAC):
+            if os.path.isdir(os.path.join(site, "onnxruntime-%s.dist-info" % version)):
+                return True
+    return False
+
+
+def vocaliser_files_here():
+    """Every file at its pinned size: its hash was checked before it was moved here."""
+    for name, (size, _sha) in pins.VOCALISER["files"].items():
+        try:
+            if os.path.getsize(os.path.join(vocaliser_dir(), name)) != size:
+                return False
+        except OSError:
+            return False
+    return True
+
+
+def vocaliser_here():
+    """Its program and its files: the line may ask it."""
+    return _onnxruntime_here() and vocaliser_files_here()
+
+
+def vowel(code, text):
+    """The Arabic text with the vocaliser's vowels -> str, NFC; analyzer.BackendError if it cannot say."""
+    if str(code) != "ar":
+        raise analyzer.BackendError("the vocaliser reads Arabic only")
+    if not vocaliser_here():
+        raise analyzer.BackendError("the Arabic vocaliser is not here: Settings \u2192 Linguistic analysis")
+    answer = WORKER_PROGRAM.ask({"op": "vowel", "text": text}, seconds=60)
+    got = answer.get("text")
+    if not isinstance(got, str):
+        raise analyzer.BackendError("an answer that could not be read")
+    return got
 
 
 def check_items(items):
@@ -312,7 +360,10 @@ def status():
                              "licence": "GPL-3.0-or-later", "mb": pins.PROGRAM_MB["farahidi"]},
                 "starlang": {"have": package_here("starlang"), "version": pins.STARLANG_VERSION,
                              "licence": "GPL-3.0", "mb": pins.PROGRAM_MB["starlang"],
-                             "compiler": compiler()}},
+                             "compiler": compiler()},
+                "rawi": {"have": vocaliser_here(), "version": pins.VOCALISER["revision"][:7],
+                         "licence": pins.VOCALISER["licence"], "mb": pins.PROGRAM_MB["rawi"],
+                         "loaded": "ar" in WORKER_PROGRAM.loaded.get("rawi", ())}},
             "models": models, "job": job(), "cannot": cannot_run()}
 
 
@@ -457,6 +508,10 @@ def build(items, say=print):
         elif item == "starlang":
             if not package_here("starlang"):
                 _build_starlang(say)
+        elif item == "rawi":
+            if not _onnxruntime_here():
+                _pip_install("rawi", say)
+            _get_vocaliser(say)
         else:
             _get_model(item.split(":", 1)[1], say)
         with _JOB_LOCK:
@@ -553,6 +608,31 @@ def _get_model(code, say):
         raise AnalysisError("The %s model could not be fetched: %s" % (pin["treebank"], e))
 
 
+def _get_vocaliser(say):
+    """Each of rawi-ensemble's files from its publisher, checked by its pin, and its licence beside them."""
+    v = pins.VOCALISER
+    os.makedirs(vocaliser_dir(), exist_ok=True)
+    say("Fetching the Arabic vocaliser")
+    for name, (size, sha) in v["files"].items():
+        dest = os.path.join(vocaliser_dir(), name)
+        try:
+            if os.path.getsize(dest) == size:
+                continue
+        except OSError:
+            pass
+        try:
+            download.fetch(pins.vocaliser_url(name), dest, cancel=_cancel, sha256=sha, size=size, limit=size + 1,
+                           headers={"User-Agent": project.agent(version.VERSION)})
+        except download.Mismatch:
+            raise AnalysisError("The Arabic vocaliser's %s arrived different from the one Parseh knows; nothing "
+                                "was kept." % name)
+        except OSError as e:
+            raise AnalysisError("The Arabic vocaliser could not be fetched: %s" % e)
+    with open(os.path.join(vocaliser_dir(), "LICENSE.txt"), "w", encoding="utf-8") as f:
+        f.write("%s\nLicence: %s, %s\nSource: %s, revision %s\n"
+                % (v["credit"], v["licence"], v["licence_url"], v["page"], v["revision"]))
+
+
 def write_licence():
     """Whose work the models are, beside them."""
     if not os.path.isdir(models_dir()):
@@ -571,6 +651,15 @@ def remove(what):
     stop_worker()
     if what == "all":
         shutil.rmtree(FOLDER, ignore_errors=True)
+    elif what == "rawi":
+        shutil.rmtree(vocaliser_dir(), ignore_errors=True)
+        if os.path.isfile(python()):
+            os.makedirs(tmp_dir(), exist_ok=True)
+            _cancel.clear()
+            try:
+                _run_pip(["uninstall", "-y"] + _only_its_own("rawi"), print)
+            finally:
+                shutil.rmtree(tmp_dir(), ignore_errors=True)
     elif what.startswith("udpipe:"):
         try:
             os.unlink(model_path(what.split(":", 1)[1]))
@@ -586,6 +675,20 @@ def remove(what):
             shutil.rmtree(tmp_dir(), ignore_errors=True)
     analyzer.clear_cache()
     return True
+
+
+def _only_its_own(which):
+    """The packages of `which`'s requirements that no other analyzer's requirements name: what Remove may take."""
+    def names(path):
+        try:
+            return set(_pinned_lines(path))
+        except OSError:
+            return set()
+    others = set()
+    for other in ("udpipe", "farahidi", "starlang", "starlang-build"):
+        if other != which:
+            others |= names(_requirements(other))
+    return sorted(names(_requirements(which)) - others)
 
 
 # THE PIN OF A MODEL NOBODY HAS PINNED YET: for a developer adding a language

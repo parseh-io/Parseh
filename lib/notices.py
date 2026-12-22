@@ -422,6 +422,7 @@ def credits():
     import analysispins
     out["analysis"] = (esc(analysispins.MODEL_CREDIT),
                        licence_link(analysispins.MODEL_LICENCE) + " &mdash; the UDPipe models: free for non-commercial use")
+    out["vocaliser"] = (esc(analysispins.VOCALISER["credit"]), licence_link(analysispins.VOCALISER["licence"]))
     import sentmodelpins
     out["sentmodel"] = (esc(sentmodelpins.MODEL_CREDIT), licence_link(sentmodelpins.MODEL_LICENCE))
     for name, lic, _url in sentmodelpins.PROGRAM_LICENCES:
@@ -554,6 +555,16 @@ def fetched():
         "Turkish morphological analysis (GPL-3.0) by Olcay Taner Y&#305;ld&#305;z. A note of whose the "
         "models are is written beside them, in <code>analysis/models/LICENSE-MODELS.txt</code>.",
         *who["analysis"]))
+    import analysispins
+    out.append(work(
+        "The optional Arabic vocaliser: rawi-ensemble",
+        "In <code>analysis/models/rawi-ensemble/</code>, when you ask for it under <a href=\"/settings/analysis/\">"
+        "Linguistic analysis</a>, in Settings: the model&rsquo;s two files at one pinned revision, fetched from "
+        "<a href=\"%s\" rel=\"noopener\" target=\"_blank\">%s</a>, and run by onnxruntime (MIT, Microsoft), "
+        "installed with it in <code>analysis/runtime/</code>. Its vowels are one witness of the Arabic line of "
+        "sounds. A note of whose it is is written beside it, in <code>LICENSE.txt</code>. Never synced."
+        % (esc(analysispins.VOCALISER["page"]), esc(analysispins.VOCALISER["page"].split("//", 1)[1])),
+        *who["vocaliser"]))
     out.append(work(
         "The optional sentence model: LaBSE",
         "In <code>sentmodel/models/</code>, when you ask for it under <a href=\"/settings/sentence-model/\">Sentence "

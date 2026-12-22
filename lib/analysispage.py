@@ -57,6 +57,12 @@ def _items(st):
             rows.append({"item": "farahidi", "name": name, "part": "word forms", "mb": f["mb"], "have": f["have"],
                          "code": code, "note": "Farahidi " + f["version"] + ", " + f["licence"] +
                          ". Half a gigabyte of memory while it is working."})
+        if code == "ar":                            # a0.8.7: the Arabic vocaliser, one witness of the line of sounds
+            v = st["programs"]["rawi"]
+            rows.append({"item": "rawi", "name": name, "part": "vowels", "mb": v["mb"], "have": v["have"],
+                         "loaded": v.get("loaded", False), "code": code,
+                         "note": "rawi-ensemble by TigreGotico, " + v["licence"] + ". It writes the vowels a text "
+                         "leaves out, and the line of sounds takes them as one witness: Modern Standard Arabic only."})
         if morph == "starlang":
             t = st["programs"]["starlang"]
             rows.append({"item": "starlang", "name": name, "part": "word forms", "mb": t["mb"], "have": t["have"],
