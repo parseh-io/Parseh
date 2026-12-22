@@ -64,6 +64,8 @@ NAMES = {
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
            "habitual": "abituale", "past continuous": "imperfetto", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
 }
+NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as"})
+NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena"})
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
 IT_FORM = {"Pres": "pres.", "Imp": "imperfect", "Fut": "fut.", "Past": "p.r."}
 
@@ -254,7 +256,8 @@ TR_MORPH = {
     "P3SG": ("his", _alts("i", "ı", "u", "ü", "si", "sı", "su", "sü")),
     "P1PL": ("our", _alts("imiz", "ımız", "umuz", "ümüz", "miz", "mız", "muz", "müz")),
     "P2PL": ("your-pl", _alts("iniz", "ınız", "unuz", "ünüz", "niz", "nız", "nuz", "nüz")),
-    "P3PL": ("their", _alts("leri", "ları", "i", "ı")),
+    "P3PL": ("their", _alts("leri", "ları")),
+    "P3SG|ACC": ("his or object", ()),
     "ACC": ("object", _alts("i", "ı", "u", "ü", "yi", "yı", "yu", "yü", "ni", "nı", "nu", "nü")),
     "DAT": ("to", _alts("e", "a", "ye", "ya", "ne", "na")),
     "LOC": ("in", _alts("de", "da", "te", "ta", "nde", "nda")),
@@ -382,7 +385,11 @@ def _tr_choose(cands, syntax_word):
         cf = dict(c.feats or {})
         same = sum(1 for k in _AGREE if k in feats and cf.get(k) == feats[k])
         diff = sum(1 for k in _AGREE if k in feats and k in cf and cf[k] != feats[k])
-        return ((c.upos or "") == up, (c.root or "").lower() == lemma, same - diff, -c.rank)
+        nominal = {"NOUN", "ADJ", "PROPN", "PRON"}
+        kin = (c.upos or "") == up or ((c.upos or "") in nominal and up in nominal)
+        # the features before the root: UDPipe's lemma of an unknown word is a guess (taşı for taşına), its case
+        # and possessive are what it read
+        return ((c.upos or "") == up, kin, same - diff, (c.root or "").lower() == lemma, -c.rank)
     best = max(cands, key=score)
     return best, "udpipe"
 
@@ -428,7 +435,7 @@ def _turkish(L, w, table):
         for n in range(len(low) - 1, 1, -1):
             pre = low[:n]
             tries = [pre] + ([pre[:-1] + {"b": "p", "d": "t", "c": "ç", "ğ": "k"}[pre[-1]]]
-                             if pre[-1] in "bdcğ" else [])
+                             if pre[-1] in "bdcğ" else []) + [pre + "mak", pre + "mek"]    # a verb's root (oku-ma-yı)
             row = next((r for r in (c.execute("SELECT headword, pos FROM entry WHERE headword = ? LIMIT 1",
                                               (t,)).fetchone() for t in tries) if r), None) if c else None
             if row and _tr_bare(low[len(lookup._fold(row[0], L)):] if low.startswith(lookup._fold(row[0], L))
@@ -450,19 +457,52 @@ def _turkish(L, w, table):
 
 
 # the noun's and the verb's slots, in order, for a word with no analyzer (the shapes alone)
-TR_NOUN_SLOTS = (("A3PL",), ("P1SG", "P2SG", "P1PL", "P2PL", "P3PL", "P3SG"),
+# no -ları "their" by the shapes alone: kitap-lar-ı is the commoner reading, and the analyzer names a "their"
+TR_NOUN_SLOTS = (("A3PL",), ("P1SG", "P2SG", "P1PL", "P2PL", "P3SG"),
                  ("ABL", "LOC", "DAT", "ACC", "GEN", "INS", "EQU"), ("REL",))
+TR_VERB_NOMINAL = 3            # the verb slots a verbal noun may follow: voice, ability, negation
 TR_VERB_SLOTS = (("PASS", "CAUS"), ("ABLE",), ("NEG",), ("PROG1", "FUT", "NARR", "PAST", "AOR", "COND", "NEC"),
                  ("PAST", "NARR", "COND"), ("A1SG", "A2SG", "A1PL", "A2PL", "A3PL"))
+# what may follow a verbal noun: the infinitive takes a case (yazmak-tan, okumak-ta); the -ma and -ış nouns a
+# possessive and a case (okuma-sı-nı, geliş-i)
+TR_AFTER_INF = {"INF": (("ABL", "LOC", "DAT", "INS"),), "INF2": TR_NOUN_SLOTS, "INF3": TR_NOUN_SLOTS}
 
 
 def _tr_bare(rest, verb, stem=""):
     """A word's endings with no parse, by the slots alone: the cut with the fewest pieces, or None where two cuts
     of that size disagree (the analyzer is the one to ask then)."""
     best = _tr_cuts(rest, verb, stem)
+    if not best:
+        return None
+    if len({tuple(t for _s, t in f) for f in best}) > 1:
+        best = _tr_settle(best)
     if not best or len({tuple(t for _s, t in f) for f in best}) > 1:
         return None
     return best[0]
+
+
+# what the slots cannot tell apart, settled by what the text is likelier to hold
+_PERSON2 = {"P2SG": "P3SG", "P2PL": "P3SG"}
+
+
+def _tr_settle(cuts):
+    """Shortest cuts that disagree: the third person before the second (taş-ı-na before taş-ın-a: «to his stone»
+    is the commoner reading of taşına), and the -ı that is his or the object, one piece named both ways
+    (kitap-lar-ı: their books, his books or the books as object)."""
+    tagsets = [tuple(t for _s, t in c) for c in cuts]
+    third = [c for c, t in zip(cuts, tagsets) if not any(x in _PERSON2 for x in t)]
+    if third and len(third) < len(cuts):
+        cuts = third
+        tagsets = [tuple(t for _s, t in c) for c in cuts]
+    if len(set(tagsets)) > 1 and all(len(t) == len(tagsets[0]) for t in tagsets):
+        diff = [k for k in range(len(tagsets[0])) if len({t[k] for t in tagsets}) > 1]
+        shapes = {tuple(sh for sh, _t in c) for c in cuts}
+        if len(diff) == 1 and len(shapes) == 1 and {t[diff[0]] for t in tagsets} <= {"ACC", "P3SG"}:
+            k = diff[0]
+            c = list(cuts[0])
+            c[k] = (c[k][0], "P3SG|ACC")
+            return [c]
+    return cuts
 
 
 def _tr_fits_stem(tag, shape, before):
@@ -484,10 +524,9 @@ def _tr_fits_stem(tag, shape, before):
 def _tr_cuts(rest, verb, stem=""):
     """Every cut of `rest` into endings with the fewest pieces, by the slots alone ([] where there is none); `stem`
     what stands before `rest`, for the voice suffixes' shapes."""
-    slots = TR_VERB_SLOTS if verb else TR_NOUN_SLOTS
     found = []
 
-    def go(s, k, got):
+    def go(s, k, got, slots):
         if not s:
             found.append(list(got))
             return
@@ -495,8 +534,15 @@ def _tr_cuts(rest, verb, stem=""):
             for tag in slots[j]:
                 for shape in TR_MORPH[tag][1]:
                     if shape and s.startswith(shape) and _tr_fits_stem(tag, shape, stem + rest[:len(rest) - len(s)]):
-                        go(s[len(shape):], j + 1, got + [(shape, tag)])
-    go(rest, 0, [])
+                        go(s[len(shape):], j + 1, got + [(shape, tag)], slots)
+        # A VERB MADE A NOUN after its voice, ability and negation (yaz-mak, oku-ma-yı, gel-iş-i): then a noun's
+        # endings follow, never a tense -- so «okumayı» is no «not» + object, «yazmak» no «not» + «we»
+        if slots is TR_VERB_SLOTS and k <= TR_VERB_NOMINAL:
+            for tag in ("INF", "INF2", "INF3"):
+                for shape in TR_MORPH[tag][1]:
+                    if s.startswith(shape):
+                        go(s[len(shape):], 0, got + [(shape, tag)], TR_AFTER_INF[tag])
+    go(rest, 0, [], TR_VERB_SLOTS if verb else TR_NOUN_SLOTS)
     if not found:
         return []
     least = min(len(f) for f in found)
@@ -680,6 +726,10 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
     tense, the ezafe a reading edition does not write) spans the whole word, with "piece" "".  A grammar word's
     ending is named too (ona: o + to); [] for a never-gloss word or a word as the dictionary has it."""
     import glossunits
+    if unit.get("sort") == "as soon as":
+        table, _n = names(gloss)
+        return [{"span": list(unit["span"]), "piece": "", "name": table["as soon as"], "feature": "",
+                 "key": "as soon as"}]
     out = []
     for w, at in glossunits._words_at(code, unit, analysis, sentence, variety):
         got = of_word(glossunits._key_of(code, variety), w, gloss=gloss)

@@ -67,6 +67,11 @@ TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (10, "etmek", "verb", "to do", ["ettim"]),
       (11, "teşekkür", "noun", "thanks", []),
       (12, "teşekkür etmek", "verb", "to thank", []),
+      (13, "yazmak", "verb", "to write", []),
+      (14, "okumak", "verb", "to read", []),
+      (15, "kitap", "noun", "book", []),
+      (16, "dalmak", "verb", "to dive", []),
+      (17, "taş", "noun", "stone", []),
       (2, "gelmek", "verb", "to come", ["geldi"]),
       (3, "aklına gelmek", "verb", "to occur to", []),
       (4, "ev", "noun", "house", []),
@@ -385,6 +390,25 @@ class Lemmas(Base):
 
     def test_a_persian_participle_the_dictionary_does_not_list(self):
         self.assertEqual(self.lemmas("fa", "برخاسته"), ["برخاستن"])
+
+
+class TurkishEndings(Base):
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("tr", "en", u, sentence=s)] for u in glossunits.units("tr", s)]
+
+    def test_the_infinitive_and_the_verbal_noun_are_no_negative(self):
+        self.assertEqual(self.names("yazmak okumayı"), [["to …"], ["…ing", "object"]])
+
+    def test_lari_is_a_plural_and_the_i_named_both_ways(self):
+        self.assertEqual(self.names("kitapları"), [["plural", "his, or object"]])
+
+    def test_the_third_person_before_the_second(self):
+        self.assertEqual(self.names("taşına"), [["his, her", "to"]])
+
+    def test_ar_maz_is_one_construction(self):
+        us = glossunits.units("tr", "dalar dalmaz")
+        self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("idiom", "dalmak")])
+        self.assertEqual(self.names("dalar dalmaz"), [["as soon as"]])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

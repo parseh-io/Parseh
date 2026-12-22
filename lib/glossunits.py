@@ -104,7 +104,8 @@ RECIPES = {
                placeholders=("birini", "birine", "birinin", "birinden", "biriyle", "bir şey", "bir şeyi",
                              "bir şeye", "bir şeyden", "kimseyi", "kimseye", "bir yere", "bir yeri"),
                verb_group=True, inflected_pieces=True, auxiliaries=("olmak", "imek", "değil"),
-               titles=("profesör", "doktor", "dr", "sayın"), titles_after=("bey", "hanım", "efendi", "paşa", "ağa")),
+               titles=("profesör", "doktor", "dr", "sayın"), titles_after=("bey", "hanım", "efendi", "paşa", "ağa"),
+               ar_maz=True),
     "it": dict(DEFAULT, gap=2, gap_parse=3, gap_other=(0, 1), parse_fixed=True,
                placeholders=("qualcuno", "qualcosa", "qualche", "qlcu", "qlco", "qualcun", "qualcuna"),
                verb_group=True, stressed_forms=True, auxiliaries=("essere", "avere", "stare"),
@@ -797,6 +798,23 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             claim(_unit("doubled word", "lexical", [i - 1, i], words, head=prev["word"] + " " + w["word"],
                         source="rule", sure=True))
 
+    # 4b. TURKISH -AR … -MAZ: the aorist and its negative of one verb, side by side, are one construction (dalar
+    # dalmaz, «as soon as he dived»), named as one
+    if R.get("ar_maz"):
+        for w in words[1:]:
+            i = w["i"]
+            prev = words[i - 1]
+            f, g = prev["fold"], w["fold"]
+            if g.endswith(("maz", "mez")) and len(g) > 4 and not prev["_stop"] and i not in taken \
+                    and i - 1 not in taken:
+                stem = g[:-3]
+                if f.startswith(stem) and f[len(stem):] in ("ar", "er", "ır", "ir", "ur", "ür", "r"):
+                    head = next((h.get("headword") for h in (w.get("_hits") or prev.get("_hits") or [])
+                                 if h.get("pos") == "verb"), "") or stem + ("mak" if stem[-1:] in "aıou" or
+                                                                         any(c in "aıou" for c in stem) else "mek")
+                    claim(_unit("as soon as", "lexical", [i - 1, i], words, head=head, pos="verb", source="rule",
+                                sure=True, note="-ar … -maz"))
+
     # 5. THE LANGUAGE'S RULES: an ending or a prefix written apart (layer word)
     if R["apart"] or R["prefix_apart"]:
         for w in words:
@@ -1311,7 +1329,7 @@ def _verb_groups(code, words, by_id, parsed, gram, taken, units):
 KIND = {"compound verb": "compound-verb", "split verb": "split-verb", "pronominal verb": "compound-verb",
         "idiom": "idiom", "set phrase": "phrase", "compound noun": "phrase", "name": "name",
         "fixed expression": "phrase", "compound": "phrase", "proverb": "proverb", "doubled word": "idiom",
-        "ending written apart": "clitic", "prefix written apart": "clitic"}
+        "ending written apart": "clitic", "prefix written apart": "clitic", "as soon as": "idiom"}
 GROUP_KIND = {"ezafe group": "ezafe", "verb group": "verb-group"}
 
 _READS = collections.OrderedDict()      # (key, sentence, level) -> read(..., _keep=True): endings() reads them back
