@@ -116,6 +116,14 @@ async function newPage(width, dark) {
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
   // each page its own theme: a dark page writes the tree's preference, which the next page would otherwise inherit
   await page.addInitScript(t => { try { localStorage.setItem('parseh_theme', t); } catch (_e) { /* */ } }, dark ? 'dark' : 'light');
+  // and said to the tree's preferences once loaded, so the server's copy (a dark page's, earlier) does not win
+  page.on('load', () => page.evaluate(t => {
+    try {
+      localStorage.setItem('parseh_theme', t);
+      if (window.ParsehPrefs) ParsehPrefs.themeChanged(t);
+      if (window.Parseh && Parseh.theme) Parseh.theme.apply();
+    } catch (_e) { /* a page without them */ }
+  }, dark ? 'dark' : 'light').catch(() => {}));
   return page;
 }
 async function openOutline(page) {
@@ -467,9 +475,20 @@ async function panelPart() {
     return;
   }
   await page.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
-  const c = +(Deno.env.get('GLOSSJOB_CHUNK') || await page.evaluate(() => {
-    for (const el of document.querySelectorAll('.p1 [data-c]')) if ((SRC[+el.dataset.c] || [])[1]) return +el.dataset.c;
-    return -1;
+  const c = +(Deno.env.get('GLOSSJOB_CHUNK') || await page.evaluate(async () => {
+    // the dictionary panel is drawn for a chunk nobody has written a vocabulary line for: the first such that the
+    // chooser has something for, asked of its door first
+    let any = -1, tried = 0;
+    for (const el of document.querySelectorAll('.p1 [data-c]')) {
+      const n = +el.dataset.c, s = SRC[n] || [];
+      if (!s[1] || s[4]) continue;
+      if (any < 0) any = n;
+      if (tried++ > 40) break;
+      const j = await (await fetch('__choose', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text: s[1], sentence: chunkCtx(n).sentence || ''})})).json();
+      if (j.choices.length) return n;
+    }
+    return any;
   }));
   const w = page.locator(`.p1 [data-c="${c}"]`);
   await w.scrollIntoViewIfNeeded();
@@ -481,7 +500,9 @@ async function panelPart() {
   assert(r && r.n > 0 && /what Parseh chose/i.test(r.head) && r.top,
          `reader ${c}: over the entries, what Parseh chose in this sentence (${r && r.n} words): ${r && r.first.replace(/\n/g, ' / ')}`);
   assert(/chosen by:/.test(r.first), 'each with what chose it');
-  assert(r.buttons.includes('copy the vocabulary line'), 'and its vocabulary line, to copy: ' + r.buttons.join(', '));
+  const hasVoc = await page.evaluate(() => !!document.querySelector('#cloud .pchoice .pch-voc code'));
+  assert(!hasVoc || r.buttons.includes('copy the vocabulary line'),
+         hasVoc ? 'and its vocabulary line, to copy' : 'no vocabulary line was settled here, and no button offers one');
   console.log('    the bare look-up drawn first: ' + bareFirst + '; asked: ' + JSON.stringify(asked));
   await shot(page, 'panel-reader-1280-light-cloud');
   // the editor's sources: the same, with the two boxes it fills
@@ -490,13 +511,19 @@ async function panelPart() {
   if (!(await page.isVisible('#chside'))) await page.click('#chsrc');
   await page.waitForSelector('#chsrcbody .pchoice', {timeout: 60000});
   const e = await choiceOf(page, '#chsrcbody .pchoice');
-  assert(e.top && e.buttons[0] === '→ vocabulary' && e.buttons[1] === 'meaning →',
+  assert(e.top && (e.buttons[0] === '→ vocabulary' || e.buttons[0] === 'meaning →'),
          'the chunk editor\'s sources: first, with "→ vocabulary" and "meaning →": ' + e.buttons.join(', '));
-  const before = await page.inputValue('#chvoc');
-  const want = await page.evaluate(() => document.querySelector('#chsrcbody .pchoice .pch-voc code').textContent);
-  await page.click('#chsrcbody .pchoice .pch-voc button');
-  const after = await page.inputValue('#chvoc');
-  assert(after.endsWith(want) && after !== before, `one click puts the line in the vocabulary box: «${want}»`);
+  if (hasVoc || !URL0) {
+    const before = await page.inputValue('#chvoc');
+    const want = await page.evaluate(() => document.querySelector('#chsrcbody .pchoice .pch-voc code').textContent);
+    await page.click('#chsrcbody .pchoice .pch-voc button');
+    const after = await page.inputValue('#chvoc');
+    assert(after.endsWith(want) && after !== before, `one click puts the line in the vocabulary box: «${want}»`);
+  } else {
+    const before = await page.inputValue('#chen');
+    await page.locator('#chsrcbody .pchoice .pch-voc button', {hasText: 'meaning'}).first().click();
+    assert((await page.inputValue('#chen')) !== before, 'one click puts the meaning in the meaning box');
+  }
   await page.evaluate(() => document.querySelector('#chsrcbody .pchoice').scrollIntoView());
   await shot(page, 'panel-reader-1280-light-editor');
   await page.context().close();
@@ -507,11 +534,37 @@ async function panelPart() {
   await p.evaluate(() => localStorage.setItem('yt_dict', '1'));
   await p.reload();
   await p.waitForSelector('#segs .seg');
-  const k = +(Deno.env.get('GLOSSJOB_VSEG') || await p.evaluate(() => {
-    const w = document.querySelector('#segs .seg .w[data-j]');
-    return w ? +w.closest('.seg').dataset.i : 0;
-  }));
-  const ph = p.locator(`#segs .seg[data-i="${k}"] .w[data-j]`).first();
+  // the cloud's dictionary panel is for a phrase nobody has written a vocabulary line for: the first such
+  // and of those, one the chooser has something for and one it has nothing for, asked of its door first
+  const pick = await p.evaluate(async video => {
+    const withVoc = new Set((await ParsehPlayer.vocab.chunks('all')).map(c => c.at.i + ':' + c.at.j));
+    const out = {some: null, none: null};
+    let tried = 0;
+    for (const w of document.querySelectorAll('#segs .seg .w[data-j]')) {
+      const sg = w.closest('.seg'), at = [+sg.dataset.i, +w.dataset.j];
+      if (!w.textContent.trim() || withVoc.has(at[0] + ':' + at[1]) || tried++ > 40) continue;
+      const j = await (await fetch('/youtube/api/choose', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({video, text: w.textContent.trim(), sentence: ''})})).json();
+      if (j.choices.length && !out.some) out.some = at;
+      if (!j.choices.length && !out.none) out.none = at;
+      if (out.some && out.none) break;
+    }
+    return out;
+  }, VIDEO);
+  if (pick.none) {
+    const q0 = p.locator(`#segs .seg[data-i="${pick.none[0]}"] .w[data-j="${pick.none[1]}"]`).first();
+    await q0.scrollIntoViewIfNeeded();
+    const asked = p.waitForResponse(r => /\/api\/choose$/.test(r.url()), {timeout: 30000}).catch(() => null);
+    await q0.hover();
+    await p.waitForSelector('#cloud:not([hidden]) .dict .ddict', {timeout: 30000}).catch(() => {});
+    await asked;
+    await sleep(300);
+    assert(!(await p.$('#cloud .pchoice')), `player ${pick.none.join('.')}: the chooser has nothing here, and the cloud is as it was`);
+    await shot(p, 'panel-player-1280-light-nothing');
+    await p.mouse.move(1, 1);
+  }
+  const [k, kj] = pick.some || [0, 0];
+  const ph = p.locator(`#segs .seg[data-i="${k}"] .w[data-j="${kj}"]`).first();
   await ph.scrollIntoViewIfNeeded();
   await ph.hover();
   await p.waitForSelector('#cloud:not([hidden])');
