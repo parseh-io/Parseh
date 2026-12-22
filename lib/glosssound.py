@@ -1412,6 +1412,123 @@ def _spoken_object(code, words):
             w.pop("tr", None)
 
 
+# A VARIETY'S VERB (a0.8.7, turn 5): Egyptian's مقدرش, هيلاقيك, بيهتمش were read by their letters (mqdrš): the
+# variety's dictionary lacks the negated (ma-...-š), future (ha-) and present (bi-) forms.  The affixes are peeled
+# and the stem looked up as a page in the variety does it (its dictionary first, then the standard one, lane `units`);
+# the affixes keep their own sounds.  Per variety: Egyptian ha- (ه), Levantine ḥa- (ح), Moroccan ġa- (غ) for the
+# future; bi- (ب) in Egyptian and Levantine, ka- / ta- (ك ت) in Moroccan for the present; ma-...-š in all but the Gulf.
+RULE_DIALECT_VERBS = True
+RULE_EGYPTIAN_G = True
+_DIALECT_SAID = "a verb of the variety: its affixes peeled, its stem looked up"
+_DIALECT = {
+    "egy": {"neg": True, "fut": {"ه": "ha"}, "pres": {"ب": "bi"}},
+    "lev": {"neg": True, "fut": {"ح": "ḥa"}, "pres": {"ب": "bi"}},
+    "mor": {"neg": True, "fut": {"غ": "ġa"}, "pres": {"ك": "ka", "ت": "ta"}},
+    "gulf": {"neg": False, "fut": {}, "pres": {}},
+}
+_IMPERFECT = "يتنأا"
+
+
+def _variety_stem(code, stem):
+    """The sound of `stem` as a page in the variety looks it up: the form's own sound where the dictionary lists the
+    form (يلاقيك yilāʾīk), else a verb headword's; "" where nothing has it."""
+    try:
+        import lookup                                           # noqa: E402
+        base, var = str(code).split(".", 1)
+        got = lookup.look_up(base, stem, variety=var) or {}
+    except Exception:
+        return ""
+    hits = [h for x in got.get("words") or () for h in x.get("hits") or ()]
+    for h in hits:
+        if h.get("of_form"):
+            return h["of_form"]
+    for h in hits:
+        if (h.get("pos") or "") == "verb" and h.get("translit") and _AR_MARKS.sub("", h.get("headword") or "") == stem:
+            return h["translit"]
+    return ""
+
+
+_CLITICS = (("هم", "hum"), ("كم", "kum"), ("ها", "ha"), ("ني", "ni"), ("نا", "na"), ("لي", "li"), ("لو", "lu"),
+            ("له", "lu"), ("ك", "k"), ("ه", "h"))
+
+
+def _with_clitic(code, x, look):
+    """`x`'s sound with an attached object pronoun the dictionaries do not write (هيلاقيك: yilāʾī + -k)."""
+    snd = look(x)
+    for c, said in _CLITICS:
+        if x.endswith(c) and len(x) > len(c) + 2:
+            if snd and re.search(said + "$", snd.replace("-", "")):
+                return snd
+            core = look(x[:-len(c)])
+            if core:
+                return core + "-" + (said if core[-1:] in "aiuāīū" or said in ("hum", "kum", "ha", "ni", "na",
+                                                                                  "li", "lu") else
+                                     ("a" + said if said == "k" else "u" + said))
+    return snd
+
+
+def dialect_reading(code, word, english=None, _depth=0):
+    """A variety's verb read through its peeled stem: ma-ʾdar-š (مقدرش), ha-yilāʾī-k (هيلاقيك), bi-yištaġal; "" where
+    no affix peels to a stem the dictionaries hold.  The English, where given, says whether it is "I" (أ unwritten)."""
+    var = str(code).split(".", 1)[1] if "." in str(code) else ""
+    rules = _DIALECT.get(var)
+    w = _AR_MARKS.sub("", re.sub(r"^[^\u0621-\u064a]+|[^\u0621-\u064a]+$", "", word or ""))
+    if not rules or len(w) < 3 or _depth > 2:
+        return ""
+    first = bool(english and re.search(r"\bI\b|\bI'", english))
+
+    def look(x):
+        return _variety_stem(code, x)
+
+    def as_i(x):
+        snd = _with_clitic(code, "أ" + x, look)                 # the "I" of an imperfect, its alif unwritten
+        return snd[1:] if snd.startswith("a") else ""
+
+    prefixes = set(rules["fut"]) | set(rules["pres"])
+
+    def stem(x, person_a=True):
+        if x[:1] in prefixes and len(x) >= 4:
+            snd = dialect_reading(code, x, english, _depth + 1)  # بيهتم inside ما بيهتمّش: bi- first
+            if snd:
+                return snd
+        if person_a and first and x[:1] not in _IMPERFECT:
+            snd = as_i(x)
+            if snd:
+                return snd
+        snd = _with_clitic(code, x, look) or dialect_reading(code, x, english, _depth + 1)
+        if not snd and person_a and x[:1] not in _IMPERFECT:
+            snd = as_i(x)
+        return snd
+    if rules["neg"] and w.endswith("ش") and len(w) >= 4:
+        if w.startswith("م"):
+            inner = w[1:-1]
+            inner = inner[1:] if inner.startswith("ا") else inner
+            snd = stem(inner)
+            if snd:
+                return "ma-%s-š" % snd
+        x = w[:-1]
+        if x[:1] in "يتن" or (x[:1] in prefixes and x[1:2] in _IMPERFECT):
+            snd = stem(x, person_a=False)                       # ما بيهتمّش: the ما written apart
+            if snd:
+                return "%s-š" % snd
+    for pre, said in rules["fut"].items():
+        if w.startswith(pre) and len(w) >= 4:
+            snd = stem(w[1:], person_a=False) if w[1] in _IMPERFECT else as_i(w[1:])   # هشوفهم: ha-šūf-hum
+            if snd:
+                return "%s-%s" % (said, snd)
+    for pre, said in rules["pres"].items():
+        if w.startswith(pre) and len(w) >= 4:
+            if w[1] in "يتن":
+                snd = stem(w[1:], person_a=False)
+                if snd:
+                    return "%s-%s" % (said, snd)
+            elif not w[1] == "ا" and first:
+                snd = as_i(w[1:]) or ""                        # بهزر "I was kidding": ba-hazzar (never بشويش)
+                if snd:
+                    return "%sa-%s" % (said[:-1], snd)
+    return ""
+
+
 def _other_text(other):
     """`other` as the line reads it: one string (wordnames.other_side's, the translations joined).  A list or tuple of
     them is joined (a0.8.7: a list gave an empty `tr` and no error); what is no text is dropped."""
@@ -1490,10 +1607,17 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
             _mend_by_list(code, w)
         if L.code == "ar" and RULE_AR_TEXT_VOWELS and _AR_MARKS.search(w.get("w") or ""):
             _ar_text_witness(w)
+        if w.get("gap") and RULE_DIALECT_VERBS and "." in str(code):
+            snd = dialect_reading(code, w["w"], english)
+            if snd:
+                w.update(sound=snd, gap=False, how="dialect", said=_DIALECT_SAID, alts=[])
+                w.pop("guess", None)
         if w.get("gap") and RULE_LETTERS_FOR_A_GAP:
             snd = letters_reading(code, w["w"], other)
             if snd:
                 w.update(sound=snd, gap=False, how="letters", guess=GUESS_LETTERS, alts=[])
+        if RULE_EGYPTIAN_G and str(code).endswith(".egy") and w.get("sound"):
+            w["sound"] = w["sound"].replace("j", "g")           # ج is g on an Egyptian page (ʿāgib, never ʿājib)
         w["source"] = _source(w)
         w["sure"] = _level(w)
         if L.code == "fa" and not w["gap"] and w["source"] not in ("name",):

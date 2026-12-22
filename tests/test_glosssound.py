@@ -431,6 +431,34 @@ class SpokenObject(unittest.TestCase):
                              "man-o")
 
 
+class DialectVerbs(unittest.TestCase):
+    """a0.8.7: a variety's verb is read through its peeled stem, the affixes in their own sounds."""
+
+    STEMS = {"يلاقي": "yilāʾī", "أقدر": "aʾdar", "قدر": "ʾidir", "يهتم": "yihtamm", "أشوف": "ašūf"}
+
+    def read(self, w, english=None, code="ar.egy"):
+        with mock.patch.object(G, "_variety_stem", lambda code, x: self.STEMS.get(x, "")):
+            return G.dialect_reading(code, w, english)
+
+    def test_the_affixes(self):
+        self.assertEqual(self.read("هيلاقيك"), "ha-yilāʾī-k")                    # future, an object pronoun
+        self.assertEqual(self.read("مقدرش", "I can't live that kind of life."), "ma-ʾdar-š")    # "I"
+        self.assertEqual(self.read("مقدرش", "He couldn't."), "ma-ʾidir-š")
+        self.assertEqual(self.read("بيهتمّش"), "bi-yihtamm-š")                    # ما written apart
+        self.assertEqual(self.read("هشوفهم", "I'll meet with them."), "ha-šūf-hum")
+
+    def test_what_peels_to_nothing_is_left(self):
+        self.assertEqual(self.read("بشويش", "Tom walks slowly."), "")
+        self.assertEqual(self.read("هيلاقيك", code="ar"), "")                    # standard Arabic: no peel
+
+    def test_g_on_an_egyptian_page(self):
+        with mock.patch.object(G, "_windows", lambda *a, **k: ([{"at": 0, "end": 4, "w": "عاجب",
+                                                                 "sound": "ʿājib", "gap": False}], {})), \
+                mock.patch.object(G, "_installed", lambda *a: False):
+            self.assertEqual(G.chunk_sounds("ar.egy", "عاجب")["chunks"][0]["tr"], "ʿāgib")
+            self.assertEqual(G.chunk_sounds("ar", "عاجب")["chunks"][0]["tr"], "ʿājib")
+
+
 class ArabicTextVowels(unittest.TestCase):
     """a0.8.7: the vowels an Arabic text writes (or a diacritiser wrote) are the line's first witness."""
 
