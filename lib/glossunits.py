@@ -1479,6 +1479,42 @@ UPOS_POS = {"VERB": ("verb",), "AUX": ("verb", "aux"), "NOUN": ("noun",), "ADJ":
 PLAIN_POS = ("noun", "adj", "intj", "name", "adv")
 
 
+def _tr_lower(x):
+    return x[:1].replace("I", "ı").replace("İ", "i").lower() + x[1:].lower()
+
+
+def _tr_longest(w, hits, L):
+    """The hit whose word leaves the fewest endings after it, where that is fewer than the first hit's (oyun-dan: one
+    ending, before oy-u-ndan: two; çiftlik-te-ki before çift-lik-te-ki); None where the first hit is as good: yazı-nın
+    and yazın-ın are one ending each, and the dictionary's order stands."""
+    import glossendings
+
+    def cost(h):
+        head = lookup._fold(h.get("headword") or "", L)
+        verb = (h.get("pos") or "") == "verb"
+        root = head[:-3] if verb and head.endswith(("mek", "mak")) else head
+        if " " in root or len(root) < 2 or root == low:
+            return None
+        for stem in glossendings._tr_stems(root):
+            if low.startswith(stem) and len(low) > len(stem):
+                got = glossendings._tr_bare(low[len(stem):], verb, stem)
+                if got:
+                    return len(got)
+        return None
+    low = _tr_lower(w["fold"])
+    if w.get("grammar") or any(_tr_lower(lookup._fold(h.get("headword") or "", L)) == low for h in hits[:MAX_HITS]):
+        return None             # the word's own page (Dere: no der-e), a grammar word (ona: o + na)
+    first = cost(hits[0])
+    if first is None:
+        return None
+    scored = [(cost(h), k, h) for k, h in enumerate(hits[:MAX_HITS])]
+    scored = [x for x in scored if x[0] is not None]
+    if not scored:
+        return None
+    best = min(scored, key=lambda x: (x[0], x[1]))
+    return best[2] if first is None or best[0] < first else None
+
+
 def _front(w, h, L):
     """Put hit `h` first, and its headword first among the lemmas."""
     hits = w.get("_hits") or []
@@ -1690,6 +1726,23 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [row[0]] + [x for x in w["lemmas"] if x != row[0]]
             w["pos"] = "verb"
             return
+    if L.code == "tr" and hits:
+        longer = _tr_longest(w, hits, L)
+        if longer is not None:
+            # THE DICTIONARY'S LONGER WORD the rest of the word is endings of (oyun-dan, no oy-u-ndan; çiftlik-te-ki,
+            # no çift), before a shorter one or the parse's
+            if longer is not hits[0]:
+                _front(w, longer, L)
+            return
+        own = next((h for h in hits if (h.get("pos") or "") == "adv" and lookup._fold(h.get("headword") or "", L) == w["fold"]), None)
+        if own is not None and own is not hits[0] and w.get("_parse"):
+            # an adverb spelled as the word (yazın «in summer», kışın) before the parse's noun with a genitive
+            # (yazın «of literature»), unless the next word is owned
+            nxt = words[w["i"] + 1] if w["i"] + 1 < len(words) else None
+            owned = nxt is not None and any(dict(x.feats or {}).get("Person[psor]") for x in nxt.get("_parse") or ())
+            if not owned:
+                _front(w, own, L)
+                return
     parse = w.get("_parse") or []
     if parse:
         plem = {lookup._fold(x, L) for x in _parse_lemmas(code, w)}
@@ -1721,6 +1774,14 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             if pick is not hits[0]:
                 _front(w, pick, L)
             return
+        if not hits and L.code == "tr":
+            # (and in Turkish only a lemma the word begins with, the dictionary's longest: sivriydi is no «i»,
+            # çiftlikteki no çift)
+            import glossendings
+            longest = glossendings.tr_longest_head(L, w["fold"])
+            w["lemmas"] = ([longest["headword"]] if longest else []) + [
+                x for x in w["lemmas"] if len(x) >= 2 and w["fold"].startswith(lookup._fold(x, L)[:2])
+                and not (longest and len(x) < len(longest["headword"]))]
         if not hits and want:
             # a parse lemma alone is kept only where the dictionary has it with the parse's part of speech
             c = lookup._conn(code)
@@ -1750,6 +1811,10 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 lookup._fold(h.get("headword") or "", L) != w["fold"]:
             _front(w, h, L)     # after its subject a past is the verb's (I saw, Tom said: no saw, no said)
             return
+        if hp == "verb" and L.code == "tr" and not re.search(
+                r"\b(past|present|future|aorist|progressive|participle|conditional|necessitative|infinitive)\b",
+                h.get("note") or ""):
+            continue            # (Turkish: a noun is no other verb's wish or order -- dere is no der-e, kasa no kas-a)
         if hp == "verb" and not after_article and not (
                 R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
@@ -1757,8 +1822,9 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             return
         note = h.get("note") or ""
         if (hp == (first.get("pos") or "") or (first.get("pos") or "") in ("intj", "name")) and hp in ("noun", "adj") \
-                and R.get("plural_beats") and \
+                and (R.get("plural_beats") or (L.code == "tr" and "possessive" in note)) and \
                 ("plural" in note or "-person" in note):
+            # (Turkish: evimiz is ev's, «our house», before a page of its own)
             # (Italian: mani is mano's; never Persian, where کتاب is a word before it is کاتب's broken plural)
             _front(w, h, L)
             return

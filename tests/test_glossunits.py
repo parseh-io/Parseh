@@ -160,7 +160,14 @@ TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (31, "göz", "noun", "eye", ["gözü", "gözleri"]),
       (32, "dönmek", "verb", "to turn", ["döndü"]),
       (33, "gözü dönmek", "verb", "to see red", []),
-      (34, "ben", "pron", "I", ["bana"])]
+      (34, "ben", "pron", "I", ["bana"]),
+      (35, "kitaplık", "noun", "bookcase", []),
+      (36, "kırmızı", "adj", "red", []),
+      (37, "kapı", "noun", "door", []),
+      (38, "kasa", "noun", "safe", []),
+      (39, "kasmak", "verb", "to tighten", ["kasa"]),
+      (40, "ad", "noun", "name", ["adından"]),
+      (41, "adın", "noun", "-", ["adından"])]
 
 HI = [(1, "करना", "verb", "to do", ["करता", "करते", "किया", "करके", "करेगा"]),
       (2, "होना", "verb", "to be", ["हुई", "हो"]),
@@ -810,6 +817,63 @@ class Progressive(Base):
 
     def test_a_persian_word_before_a_broken_plural_reading(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("fa", "کتاب")], ["کتاب"])
+
+
+class TurkishFromTheReview(Base):
+    """core's readers on real Turkish: the verbal noun -mA is no negative (ağlamaya başladım), the genitive after a
+    vowel is no «your» + «of», the dictionary's longer word is the stem (çiftlik-te-ki, no çift), a participle is
+    named, the copula's past on an adjective (sivriydi), the negative imperative's -sın is «let», not «you»."""
+
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("tr", "en", u, sentence=s)] for u in glossunits.units("tr", s)]
+
+    def analyzed(self, word, parse, root):
+        from analyzer_starlang import candidate
+        L = glossunits.languages.get_or_default("tr")
+        table, _n = glossendings.names("en")
+        got = glossendings._tr_analyzed(L, word, [candidate(0, root, parse, "VERB" if "VERB" in parse else "NOUN")], None, table)
+        return [p["name"] for p in got.get("pieces") or ()]
+
+    def test_the_verbal_noun_before_a_case_is_no_negative(self):
+        self.assertEqual(self.analyzed("okumaya", "oku+VERB+NEG+OPT+A3SG", "oku"), ["…ing", "to"])
+        self.assertEqual(self.analyzed("yazmaya", "yaz+VERB+NEG+OPT+A3SG", "yaz"), ["…ing", "to"])
+
+    def test_the_genitive_after_a_vowel(self):
+        self.assertEqual(self.analyzed("kapının", "kapı+NOUN+A3SG+P2SG+GEN", "kapı"), ["of"])
+
+    def test_the_hit_with_fewer_endings_is_the_stem(self):
+        # oyundan: oy-u-ndan before oyun-dan, the look-up's order; here ad-ı-ndan before adın-dan, the fewer endings
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "adından", analysis=False)], ["adın"])
+
+    def test_the_dictionarys_longer_word_is_the_stem(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "kitaplıktaki kitap")][0], "kitaplık")
+
+    def test_a_participle_and_the_copulas_past(self):
+        self.assertEqual(self.names("gelmeyen"), [["not", "who"]])
+        self.assertEqual(self.names("kırmızıydı"), [["past"]])
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "kırmızıydı")], ["kırmızı"])
+
+    def test_the_negative_imperatives_third_person(self):
+        self.assertEqual(self.names("gelmesin"), [["not", "let"]])
+
+    def test_the_adverb_spelled_as_the_word_before_the_parses_noun(self):
+        # yazın «in summer» before yazın «literature» + of, which the parse read; unless the next word is owned
+        L = glossunits.languages.get_or_default("tr")
+        hits = [{"headword": "yazın", "pos": "noun", "note": "genitive"}, {"headword": "yazın", "pos": "adv", "note": ""}]
+        ud = analyzer.Word(id="s0.w1", token="t0", source="udpipe", lemma="yazın", upos="NOUN", feats={"Case": "Gen"})
+        w = {"word": "yazın", "fold": "yazın", "i": 0, "_hits": list(hits), "_parse": [ud], "lemmas": ["yazın"],
+             "_stop": False, "grammar": False}
+        nxt = {"word": "gitti", "fold": "gitti", "i": 1, "_parse": [], "_stop": False}
+        glossunits._choose_lemma("tr", w, [w, nxt], glossunits.RECIPES["tr"], L, {}, None)
+        self.assertEqual(w["_hits"][0]["pos"], "adv")
+
+    def test_a_noun_before_another_verbs_optative(self):
+        # «Dere kenarına» read the creek as dermek's optative: a noun spelled as the word is no wish of another verb
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("tr"))
+        db.execute("UPDATE form SET note = 'optative plural second-person' WHERE form = 'kasa' AND entry_id = 39")
+        db.commit()
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "kasa açık", analysis=False)][0], "kasa")
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

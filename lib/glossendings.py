@@ -394,6 +394,11 @@ TR_MORPH = {
     "AFTERDOINGSO": ("and then", _alts("ip", "ıp", "up", "üp", "yip", "yıp", "yup", "yüp")),
     "WHILE": ("while", _alts("ken", "yken")),
     "PRESPART": ("who", _alts("en", "an", "yen", "yan")),
+    "IMP3": ("let", _alts("sin", "sın", "sun", "sün")),
+    # the copula's past, reported and if on a word that is not a verb (sivri-ydi, güzel-di, ev-miş)
+    "CPAST": ("past", _alts("ydi", "ydı", "ydu", "ydü", "di", "dı", "du", "dü", "ti", "tı", "tu", "tü")),
+    "CNARR": ("reported", _alts("ymiş", "ymış", "ymuş", "ymüş", "miş", "mış", "muş", "müş")),
+    "CCOND": ("if", _alts("yse", "ysa", "se", "sa")),
     "PASTPART": ("which is", _alts("dik", "dık", "duk", "dük", "tik", "tık", "tuk", "tük", "diğ", "dığ", "duğ",
                                    "düğ", "tiğ", "tığ", "tuğ", "tüğ")),
     "FUTPART": ("will", _alts("ecek", "acak", "yecek", "yacak", "eceğ", "acağ", "yeceğ", "yacağ")),
@@ -556,6 +561,7 @@ def _tr_analyzed(L, word, cands, syntax, table):
     seg = _tr_segment(low, root, _tr_tags(chosen))
     if not seg or len(seg) <= 1:
         return {}
+    seg = _tr_mend(seg, root)
     last = seg[-1][1]
     if last in ("P3SG", "ACC") and syntax is not None:
         # -ı AFTER A CONSONANT, THE THIRD PERSON OR THE OBJECT: where Starlang has both of one root and shape, UDPipe
@@ -581,29 +587,62 @@ def _tr_analyzed(L, word, cands, syntax, table):
     return _tr_answer(word, seg, chosen.lemma or chosen.root, table, "analyzer", how)
 
 
+def _tr_mend(seg, root):
+    """What the analyzer's first parse gets wrong that the shapes settle:
+      - -mA and -(y)A with no person after is the verbal noun and the dative (ağla-ma-ya başladım: began to cry),
+        not the negative and the optative, whose third person is -mAsIn (ağla-ma-sın);
+      - -n and -In after a vowel is the genitive's -nIn (dere-nin, zavallı-nın: of the creek), not «your» and «of»."""
+    tags = [t for _x, t in seg]
+    if len(tags) >= 3 and tags[-2:] == ["NEG", "OPT"]:
+        seg = seg[:-2] + [(seg[-2][0], "INF2"), (seg[-1][0], "DAT")]
+    out = []
+    for x, t in seg:
+        if t == "GEN" and out and out[-1][1] == "P2SG" and out[-1][0] == "n" and len(out) >= 2 and \
+                out[-2][0][-1:] in _V:
+            out[-1] = (out[-1][0] + x, "GEN")
+            continue
+        out.append((x, t))
+    return out
+
+
 TR_AS_ITSELF = ("adv", "conj", "postp", "intj", "particle", "det")
+
+
+def tr_longest_head(L, low):
+    """Where the look-up found nothing: the longest beginning of the word that is a headword with only endings after
+    it (its last letter unvoiced back: kitab -> kitap; a verb's root: oku-ma-yı), as a hit, or None."""
+    c = lookup._conn(L.code)
+    for n in range(len(low) - 1, 1, -1):
+        pre = low[:n]
+        tries = [pre] + ([pre[:-1] + {"b": "p", "d": "t", "c": "ç", "ğ": "k"}[pre[-1]]]
+                         if pre[-1] in "bdcğ" else []) + [pre + "mak", pre + "mek"]
+        row = next((r for r in (c.execute("SELECT headword, pos FROM entry WHERE headword = ? LIMIT 1",
+                                          (t,)).fetchone() for t in tries) if r), None) if c else None
+        if row and _tr_bare(low[len(lookup._fold(row[0], L)):] if low.startswith(lookup._fold(row[0], L))
+                            else low[n:], row[1] == "verb"):
+            return {"headword": row[0], "pos": row[1] or ""}
+    return None
 
 
 def _turkish_cut(L, w, table, word, low):
     t = w.get("_token")
     cands = list(t.candidates) if t is not None else []
+    lemma = lookup._fold(((w.get("lemmas") or [""])[0]) or "", L)
+    root = lemma[:-3] if lemma.endswith(("mek", "mak")) else lemma
+    same = [c for c in cands if lookup._fold(c.root or "", L) == root]
+    if same and len(same) < len(cands):
+        cands = same            # the unit's lemma, which the dictionary chose (oyun, çiftlik), its parse first
     if cands:
         return _tr_analyzed(L, word, cands, (w.get("_parse") or [None])[0], table)
     # no analyzer: the dictionary's lemma, and the shapes of the endings; where the look-up found nothing, the
     # longest beginning of the word that is a headword (its last letter unvoiced back: kitab -> kitap)
     hits = list(w.get("_hits") or [])
     if not hits:
-        c = lookup._conn(L.code)
-        for n in range(len(low) - 1, 1, -1):
-            pre = low[:n]
-            tries = [pre] + ([pre[:-1] + {"b": "p", "d": "t", "c": "ç", "ğ": "k"}[pre[-1]]]
-                             if pre[-1] in "bdcğ" else []) + [pre + "mak", pre + "mek"]    # a verb's root (oku-ma-yı)
-            row = next((r for r in (c.execute("SELECT headword, pos FROM entry WHERE headword = ? LIMIT 1",
-                                              (t,)).fetchone() for t in tries) if r), None) if c else None
-            if row and _tr_bare(low[len(lookup._fold(row[0], L)):] if low.startswith(lookup._fold(row[0], L))
-                                else low[n:], row[1] == "verb"):
-                hits = [{"headword": row[0], "pos": row[1] or ""}]
-                break
+        got = tr_longest_head(L, low)
+        hits = [got] if got else []
+    lem = lookup._fold(((w.get("lemmas") or [""])[0]) or "", L)
+    if any(lookup._fold(h.get("headword") or "", L) == low == lem and h.get("pos") != "verb" for h in hits):
+        hits = [h for h in hits if h.get("pos") != "verb"]  # a noun as written is no other verb's form (dere: no der-e)
     for h in hits[:2]:
         head = lookup._fold(h.get("headword") or "", L)
         root = head[:-3] if (h.get("pos") == "verb" and head.endswith(("mek", "mak"))) else head
@@ -621,13 +660,16 @@ def _turkish_cut(L, w, table, word, low):
 # the noun's and the verb's slots, in order, for a word with no analyzer (the shapes alone)
 # no -ları "their" by the shapes alone: kitap-lar-ı is the commoner reading, and the analyzer names a "their"
 TR_NOUN_SLOTS = (("A3PL",), ("P1SG", "P2SG", "P1PL", "P2PL", "P3SG"),
-                 ("ABL", "LOC", "DAT", "ACC", "GEN", "INS", "EQU"), ("REL",))
+                 ("ABL", "LOC", "DAT", "ACC", "GEN", "INS", "EQU"), ("REL",), ("CPAST", "CNARR", "CCOND"))
 TR_VERB_NOMINAL = 3            # the verb slots a verbal noun may follow: voice, ability, negation
 TR_VERB_SLOTS = (("PASS", "CAUS"), ("ABLE",), ("NEG",), ("PROG1", "FUT", "NARR", "PAST", "AOR", "COND", "NEC"),
-                 ("PAST", "NARR", "COND"), ("A1SG", "A2SG", "A1PL", "A2PL", "A3PL"))
+                 ("A3PL",), ("PAST", "NARR", "COND"), ("A1SG", "A2SG", "A1PL", "A2PL", "A3PL"))
+                # (the plural may stand before the copula's past: in-miş-ler-di)
 # what may follow a verbal noun: the infinitive takes a case (yazmak-tan, okumak-ta); the -ma and -ış nouns a
 # possessive and a case (okuma-sı-nı, geliş-i)
-TR_AFTER_INF = {"INF": (("ABL", "LOC", "DAT", "INS"),), "INF2": TR_NOUN_SLOTS, "INF3": TR_NOUN_SLOTS}
+TR_AFTER_INF = {"INF": (("ABL", "LOC", "DAT", "INS"),), "INF2": TR_NOUN_SLOTS[:-1], "INF3": TR_NOUN_SLOTS[:-1],
+                "PRESPART": TR_NOUN_SLOTS[1:4], "PASTPART": TR_NOUN_SLOTS[1:4]}
+TR_TENSES = ("PROG1", "FUT", "NARR", "PAST", "AOR", "COND", "NEC")
 
 
 def _tr_bare(rest, verb, stem=""):
@@ -696,11 +738,16 @@ def _tr_cuts(rest, verb, stem=""):
             for tag in slots[j]:
                 for shape in TR_MORPH[tag][1]:
                     if shape and s.startswith(shape) and _tr_fits_stem(tag, shape, stem + rest[:len(rest) - len(s)]):
+                        if tag == "A2SG" and shape.startswith("s") and not any(t in TR_TENSES for _x, t in got):
+                            continue    # -sIn «you» follows a tense (gel-ir-sin); with none it is the 3rd's imperative
                         go(s[len(shape):], j + 1, got + [(shape, tag)], slots)
+        if slots is TR_VERB_SLOTS and s in TR_MORPH["IMP3"][1] and not any(t in TR_TENSES for _x, t in got):
+            found.append(got + [(s, "IMP3")])           # gel-me-sin: let him not come
         # A VERB MADE A NOUN after its voice, ability and negation (yaz-mak, oku-ma-yı, gel-iş-i): then a noun's
-        # endings follow, never a tense -- so «okumayı» is no «not» + object, «yazmak» no «not» + «we»
+        # endings follow, never a tense -- so «okumayı» is no «not» + object, «yazmak» no «not» + «we»; and a
+        # participle (gel-me-yen, gel-diğ-i), which takes a noun's possessive and case
         if slots is TR_VERB_SLOTS and k <= TR_VERB_NOMINAL:
-            for tag in ("INF", "INF2", "INF3"):
+            for tag in ("INF", "INF2", "INF3", "PRESPART", "PASTPART"):
                 for shape in TR_MORPH[tag][1]:
                     if s.startswith(shape):
                         go(s[len(shape):], 0, got + [(shape, tag)], TR_AFTER_INF[tag])
