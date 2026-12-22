@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Glosses written by Parseh itself, as a job (lib/glossjob.py, docs/glossing.md "I. The pages").
+
+    python3 -m unittest discover -s tests -p test_glossjob.py
+
+On a scratch copy of the Persian and Italian fixture editions and the Persian fixture video, with a stand-in for the
+seam (glossing.gloss_units) so that no dictionary need be installed: the job lands what it glosses through
+glossland.land (so through glossregion's rules), says how far it is, stops after the sentence it is on and goes on
+from there, writes each sentence whole or not at all, asks before a re-gloss replaces anything and writes only once
+that is confirmed, and keeps glossing.json (which way and which level wrote each chapter or caption, and each chunk's
+evidence).  The LLM's door writes the same record with "by": "llm".  Standard library only.
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"), os.path.join(ROOT, "tests")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import glossing                   # noqa: E402
+import glossjob                   # noqa: E402
+import glossland                  # noqa: E402
+import tasks                      # noqa: E402
+import texwrite as X              # noqa: E402
+import test_glossregion as T      # noqa: E402
+
+FA = os.path.join(T.FIX, "books", "persian", "mini-fa")
+FA_VIDEO = os.path.join(T.FIX, "videos", "persian", "fA6bK2mQ8sT")
+
+
+class FakeSeam(object):
+    """glossing.gloss_units as the contract has it, answering a made-up gloss for every chunk to do.  `gate`, when
+    set, is waited on before each sentence, so a test can hold the job in the middle of a batch."""
+
+    def __init__(self):
+        self.calls = []
+        self.gate = None
+        self.seen = threading.Event()
+
+    def __call__(self, code, gloss, units, variety=None, context=None, say=None, cancel=None, levels=None):
+        out = []
+        self.calls.append([u["key"] for u in units])
+        for n, u in enumerate(units):
+            if cancel is not None and cancel():
+                break
+            if self.gate is not None:
+                self.seen.set()
+                self.gate.wait(10)
+                if cancel is not None and cancel():
+                    break
+            chunks = []
+            for c in u["chunks"]:
+                d = {"j": c["j"], "fa": c["fa"]}
+                if c["todo"]:
+                    d.update(tr="t-%s-%d" % (u["key"], c["j"]), voc="", en="e-%s-%d" % (u["key"], c["j"]),
+                             evidence={"v": 1, "level": ["dictionary"], "words": [0], "en": {"from": "composed"},
+                                       "weak": True})
+                chunks.append(d)
+            out.append({"key": u["key"], "address": u["address"], "chunks": chunks,
+                        "words": [{"span": [0, 1], "lemma": "x", "voc": "\\dw{x}{x} x", "how": "the first sense"}]})
+            if say is not None:
+                say(n + 1, len(units))
+        return out
+
+
+def wait_for(tid, states=("done", "stopped", "failed"), timeout=30):
+    end = time.time() + timeout
+    while time.time() < end:
+        t = tasks.get(tid)
+        if t and t.get("state") in states:
+            return t
+        time.sleep(0.02)
+    raise AssertionError("the job did not end: %r" % tasks.get(tid))
+
+
+class GlossJob(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.td = td.name
+        old = (tasks.STORE, glossing.gloss_units, glossjob.installed, glossjob.REBUILD, glossjob.BATCH)
+        tasks.STORE = os.path.join(self.td, "tasks")
+        self.seam = FakeSeam()
+        glossing.gloss_units = self.seam
+        glossjob.installed = lambda code, gloss, variety=None: {"can": True, "say": "dictionaries"}
+        self.rebuilt = []
+        glossjob.REBUILD = lambda d: self.rebuilt.append(d) or {"ok": True}
+        glossjob.BATCH = 2
+
+        def back():
+            tasks.STORE, glossing.gloss_units, glossjob.installed, glossjob.REBUILD, glossjob.BATCH = old
+        self.addCleanup(back)
+
+    def book(self, src=FA):
+        d = os.path.join(self.td, "b%d" % len(os.listdir(self.td)), os.path.basename(src))
+        shutil.copytree(src, d, ignore=shutil.ignore_patterns("reader", "*.pdf", "*.aux", "*.log", "*.toc"))
+        return d
+
+    def blank_all(self, d):
+        """Every gloss of ch1.tex deleted -> (first, last) of the book's chunks."""
+        p = os.path.join(d, "ch1.tex")
+        recs = X.read_chunks(p)
+        for k, r in enumerate(recs):
+            if r["macro"] == "chp":
+                continue
+            X.edit_chunk(p, k, {f: "" for f in T.GLOSS if f in r["fields"]})
+        return 0, len(recs) - 1
+
+    def todo(self, d, first, last):
+        return sum(1 for u in glossland.region("book", d, first, last) for c in u["chunks"] if c["todo"])
+
+    # ------------------------------------------------------------------------------------------------ fill
+    def test_a_book_is_filled_through_the_landing_rules_and_recorded(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        units = glossland.region("book", d, first, last)
+        self.assertGreater(len(units), 2)
+        tid = glossjob.start("book", d, first, last, "fill")
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "done", t)
+        self.assertEqual(t["total"], len(units))
+        self.assertEqual(t["done"], len(units))
+        self.assertEqual(self.todo(d, first, last), 0, "every chunk is glossed")
+        # written as the LLM's answer is: the chunk sheet's own fields, in the .tex
+        u0 = glossland.region("book", d, first, last, "regloss")[0]
+        self.assertEqual(u0["chunks"][0]["vals"]["en"], "e-%s-0" % u0["key"])
+        self.assertTrue(self.rebuilt, "the reader is built again after a landing")
+        self.assertEqual(t["landed"]["filled"], sum(len(u["chunks"]) for u in units))
+        # in batches: a landing every glossjob.BATCH sentences
+        self.assertTrue(all(len(c) <= 2 for c in self.seam.calls), self.seam.calls)
+        rec = glossjob.read_record(d)
+        self.assertEqual(rec["v"], 1)
+        self.assertEqual(rec["chapters"]["ch1"]["by"], "parseh")
+        self.assertIn("level", rec["chapters"]["ch1"])
+        addr = "%s#0" % u0["key"]
+        self.assertEqual(rec["chunks"][addr]["fa"], u0["chunks"][0]["fa"])
+        self.assertEqual(rec["chunks"][addr]["evidence"]["v"], 1)
+        self.assertNotIn("voc", rec["chunks"][addr]["words"][0], "words are kept without voc")
+        # the page's view
+        v = glossjob.state("book", d)
+        self.assertEqual(v["id"], tid)
+        self.assertEqual(v["offers"], ["close"])
+        self.assertTrue(v["chunks"], "the written chunks' records, for the page to repaint")
+
+    def test_nothing_to_do_is_said(self):
+        d = self.book()
+        tid = glossjob.start("book", d, 0, 3, "fill")
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "done")
+        self.assertIn("Nothing", t["line"])
+        self.assertFalse(os.path.exists(os.path.join(d, "glossing.json")))
+
+    # ------------------------------------------------------------------------------------------------ stop, go on
+    def test_stopped_in_a_batch_lands_whole_sentences_and_goes_on(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        units = glossland.region("book", d, first, last)
+        n = len(units)
+        self.seam.gate = threading.Event()
+        tid = glossjob.start("book", d, first, last, "fill")
+        # the first sentence goes, the job is held on the second, and Stop is pressed there
+        self.seam.gate.set()
+        while tasks.get(tid)["done"] < 1:
+            time.sleep(0.01)
+        self.seam.gate.clear()
+        self.seam.seen.clear()
+        self.assertTrue(self.seam.seen.wait(10))
+        st, ans = glossjob.act(tid, "stop")
+        self.assertEqual((st, ans["ok"]), (200, True))
+        self.seam.gate.set()
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "stopped", t)
+        self.assertEqual(glossjob.view(t)["offers"], ["go-on", "close"])
+        # whole or not at all: each sentence is either glossed in full, or untouched
+        now = glossland.region("book", d, first, last)
+        whole = [u for u in now if not any(c["todo"] for c in u["chunks"])]
+        none = [u for u in now if all(c["todo"] for c in u["chunks"])]
+        self.assertEqual(len(whole) + len(none), n, "no sentence half written")
+        self.assertGreaterEqual(len(whole), 1)
+        self.assertLess(len(whole), n)
+        # Go on does the rest, and only the rest
+        self.seam.gate = None
+        calls = len(self.seam.calls)
+        st, ans = glossjob.act(tid, "go-on")
+        self.assertEqual(st, 200, ans)
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "done", t)
+        self.assertEqual(self.todo(d, first, last), 0)
+        again = [k for c in self.seam.calls[calls:] for k in c]
+        self.assertFalse(set(again) & {u["key"] for u in whole}, "a landed sentence is not glossed again")
+        self.assertEqual(t["total"], n, "the count is the job's as it started")
+
+    def test_one_job_at_a_time_on_a_book(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        self.seam.gate = threading.Event()
+        tid = glossjob.start("book", d, first, last, "fill")
+        self.assertTrue(self.seam.seen.wait(10))
+        with self.assertRaises(glossjob.Refused):
+            glossjob.start("book", d, first, last, "fill")
+        glossjob.act(tid, "stop")
+        self.seam.gate.set()
+        wait_for(tid)
+
+    # ------------------------------------------------------------------------------------------------ re-gloss
+    def test_a_regloss_asks_first_and_writes_only_once_confirmed(self):
+        d = self.book()
+        before = T.snap(d)
+        tid = glossjob.start("book", d, 0, 5, "regloss")
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "stopped", t)
+        self.assertEqual(t["offer"], "confirm")
+        self.assertGreater(t["replace"], 0)
+        self.assertIn("would be replaced", t["line"])
+        self.assertEqual(T.snap(d), before, "nothing written before the confirmation")
+        self.assertEqual(glossjob.view(t)["offers"], ["confirm", "close"])
+        calls = len(self.seam.calls)
+        st, ans = glossjob.act(tid, "confirm")
+        self.assertEqual(st, 200, ans)
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "done", t)
+        self.assertEqual(len(self.seam.calls), calls, "what was glossed before the question is what is written")
+        self.assertEqual(t["landed"]["replaced"], t.get("landed")["replaced"])
+        self.assertGreater(t["landed"]["replaced"], 0)
+        u0 = glossland.region("book", d, 0, 5, "regloss")[0]
+        self.assertEqual(u0["chunks"][0]["vals"]["en"], "e-%s-0" % u0["key"])
+
+    def test_confirm_is_refused_when_nothing_waits(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        tid = glossjob.start("book", d, first, last, "fill")
+        wait_for(tid)
+        st, ans = glossjob.act(tid, "confirm")
+        self.assertEqual(st, 409, ans)
+
+    # ------------------------------------------------------------------------------------------------ a video
+    def test_a_video(self):
+        d = os.path.join(self.td, "v", os.path.basename(FA_VIDEO))
+        shutil.copytree(FA_VIDEO, d)
+        import annwrite
+        ann = annwrite.read(d)
+        segs = ann["segments"]
+        units = glossland.region("video", d, 0, len(segs) - 1)
+        self.assertTrue(units)
+        for u in units[:2]:
+            for c in u["chunks"]:
+                annwrite.edit_chunk(d, u["i"] if "i" in u else u["address"]["i"], c["j"],
+                                    {f: "" for f in T.GLOSS})
+        tid = glossjob.start("video", d, 0, len(segs) - 1, "fill")
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "done", t)
+        self.assertEqual(t["total"], 2)
+        now = glossland.region("video", d, 0, len(segs) - 1)
+        self.assertFalse(any(c["todo"] for u in now for c in u["chunks"]))
+        rec = glossjob.read_record(d)
+        self.assertEqual(rec["captions"][str(units[0]["key"])]["by"], "parseh")
+        self.assertTrue(glossjob.state("video", d)["segments"], "the captions written, for the player to redraw")
+        self.assertFalse(self.rebuilt, "a video has no reader to build")
+
+    # ------------------------------------------------------------------------------------------------ the record
+    def test_the_llm_door_records_its_way_and_takes_parsehs_evidence_away(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        wait_for(glossjob.start("book", d, first, last, "fill"))
+        before = glossland.region("book", d, first, last, "regloss")
+        k = before[0]["key"]
+        rec = glossjob.read_record(d)
+        self.assertIn("%s#0" % k, rec["chunks"])
+        # the LLM re-glosses the first sentence
+        doc = [dict(before[0]["address"], chunks=[{"fa": c["fa"], "tr": "llm", "en": "llm"} for c in
+                                                   before[0]["chunks"]])]
+        glossland.land("book", d, first, last, doc, mode="regloss", confirm=True)
+        after = glossland.region("book", d, first, last, "regloss")
+        glossjob.record_llm("book", d, before, after)
+        rec = glossjob.read_record(d)
+        self.assertEqual(rec["chapters"]["ch1"]["by"], "llm")
+        self.assertEqual(rec["chapters"]["ch1"]["ways"]["parseh"] > 0, True)
+        self.assertNotIn("%s#0" % k, rec["chunks"], "the chunk is the LLM's now")
+        self.assertIn("%s#0" % before[1]["key"], rec["chunks"])
+
+
+if __name__ == "__main__":
+    unittest.main()
