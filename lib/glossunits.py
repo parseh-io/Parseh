@@ -170,6 +170,10 @@ RECIPES = {
                titles=("Herr", "Herrn", "Frau", "Fräulein", "Doktor", "Dr.", "Professor", "Prof.", "Onkel", "Tante",
                        "König", "Königin", "Sankt", "St.")),
     "tr": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), parse_fixed=True,
+               # a personal or demonstrative pronoun with -(y)lA, «with» (onunla: o, no on + your + with)
+               with_pronoun={"onunla": "o", "bununla": "bu", "şununla": "şu", "benimle": "ben", "seninle": "sen",
+                             "bizimle": "biz", "sizinle": "siz", "onlarla": "onlar", "bunlarla": "bunlar",
+                             "şunlarla": "şunlar", "kiminle": "kim", "neyle": "ne"},
                placeholders=("birini", "birine", "birinin", "birinden", "biriyle", "bir şey", "bir şeyi",
                              "bir şeye", "bir şeyden", "kimseyi", "kimseye", "bir yere", "bir yeri"),
                verb_group=True, inflected_pieces=True, auxiliaries=("olmak", "imek", "değil"),
@@ -1062,6 +1066,11 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             w["upos"] = w["_parse"][0].upos or ""
     for w in words:
         w["_register"] = register or "written"
+        pron = (R.get("with_pronoun") or {}).get(w["fold"].lower())
+        if pron:
+            w["_hits"] = [{"headword": pron, "pos": "pron", "note": "instrumental", "entry": None, "with": True}]
+            w["lemmas"] = [pron]
+            w["pos"] = "pron"
         got = (R.get("possessives") or {}).get(w["fold"])
         if got:
             # a possessive pronoun (मेरी, तुम्हारे): its pronoun, the person named as its ending
@@ -1603,7 +1612,8 @@ def _tr_longest(w, hits, L):
             if low.startswith(stem) and len(low) > len(stem):
                 got = glossendings._tr_bare(low[len(stem):], verb, stem)
                 if got:
-                    return len(got)
+                    # (a converb is one piece and a verb's: gel-meden «without coming» before gelme-den)
+                    return len(got) - (0.5 if verb and got[-1][1] == "WITHOUTHAVINGDONESO" else 0)
         return None
     low = _tr_lower(w["fold"])
     if w.get("grammar") or any(_tr_lower(lookup._fold(h.get("headword") or "", L)) == low for h in hits[:MAX_HITS]):
@@ -1897,6 +1907,14 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             if longer is not hits[0]:
                 _front(w, longer, L)
             return
+        post = next((h for h in hits if (h.get("pos") or "") == "postp" and
+                     lookup._fold(h.get("headword") or "", L) == w["fold"]), None)
+        if post is not None:
+            # a postposition spelled as the word (hakkında «about», yüzünden «because of»): itself, never the
+            # parse's noun with its endings (hak-kı-nda)
+            if post is not hits[0]:
+                _front(w, post, L)
+            return
         own = next((h for h in hits if (h.get("pos") or "") == "adv" and lookup._fold(h.get("headword") or "", L) == w["fold"]), None)
         if own is not None and own is not hits[0] and w.get("_parse"):
             # an adverb spelled as the word (yazın «in summer», kışın) before the parse's noun with a genitive
@@ -1906,6 +1924,13 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             if not owned:
                 _front(w, own, L)
                 return
+    if L.code == "tr" and hits and w.get("_parse") and (hits[0].get("pos") or "") in ("noun", "adj") and \
+            lookup._fold(hits[0].get("headword") or "", L) == w["fold"] and \
+            "nominative singular" in (hits[0].get("note") or ""):
+        ud = {lookup._fold(pw.lemma or "", L) for pw in w["_parse"]}
+        ud |= {x + y for x in ud for y in ("mak", "mek")}
+        if not any(lookup._fold(h.get("headword") or "", L) in ud for h in hits[1:]):
+            return              # the parse's lemma names no other reading (Yardım: UDPipe's «y»): the word as written
     parse = w.get("_parse") or []
     if parse:
         plem = {lookup._fold(x, L) for x in _parse_lemmas(code, w)}
@@ -1981,6 +2006,11 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 lookup._fold(h.get("headword") or "", L) != w["fold"]:
             _front(w, h, L)     # after its subject a past is the verb's (I saw, Tom said: no saw, no said)
             return
+        if hp == "verb" and L.code == "tr" and "nominative singular" in (first.get("note") or "") and \
+                not w["_stop"] and i + 1 < len(words):
+            continue            # (Turkish: a noun the dictionary gives as its own nominative is no verb's form
+                                # before its clause's end, where the verb stands: Yardım istedi, «help», no yar-dı-m
+                                # «I split»; kapıdan çıktı stays çıkmak's past)
         if hp == "verb" and L.code == "tr" and not re.search(
                 r"\b(past|present|future|aorist|progressive|participle|conditional|necessitative|infinitive)\b",
                 h.get("note") or ""):
@@ -1993,9 +2023,11 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         note = h.get("note") or ""
         note = h.get("note") or ""
         if (hp == (first.get("pos") or "") or (first.get("pos") or "") in ("intj", "name")) and hp in ("noun", "adj") \
-                and (R.get("plural_beats") or (L.code == "tr" and "possessive" in note)) and \
+                and (R.get("plural_beats") or (L.code == "tr" and "possessive" in note and
+                                               "nominative singular" not in (first.get("note") or ""))) and \
                 ("plural" in note or "-person" in note):
-            # (Turkish: evimiz is ev's, «our house», before a page of its own)
+            # (Turkish: evimiz is ev's, «our house», before a page of its own; never before a word the dictionary
+            # gives as its own nominative singular: sorun «problem», kalem «pen», no soru + «your», kale + «my»)
             # (Italian: mani is mano's; never Persian, where کتاب is a word before it is کاتب's broken plural)
             _front(w, h, L)
             return

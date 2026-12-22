@@ -1818,3 +1818,80 @@ class PersianLemmasTurn9More(Base):
             us = glossunits.units("fa", "پام رفت", analysis=_fa_parse("پام رفت", [("NOUN", "پام", "nsubj", 1),
                                                                                   ("VERB", "رفت#رو", "root", None)]))
         self.assertNotEqual(us[0]["kind"], "name")
+
+
+class TurkishTurn9(Base):
+    """From the readers of turn 8: a noun the dictionary gives as its own nominative is no possessive of a shorter
+    word (boyun: neck, no boy + «your») and no verb's form before its clause's end (Sandık geldi: the chest; Öyle
+    sandık: we thought); a compound verb's noun is the entry's own (kelam etmek: no kela + «my»); a vowel root
+    before -Iyor (bekle: bekl-iyor); -mAdAn «without» one piece; -DIk alone the past's «we»; a pronoun with -lA
+    (bununla: bu + with); a postposition spelled as the word (yüzünden); -In before a case in a sentence with no
+    «you» the third person's; -mA where the parse has a noun the verbal noun."""
+
+    def setUp(self):
+        super().setUp()
+        db = sqlite3.connect(lookup.path_for("tr"))
+        for eid, head, pos, sense in ((200, "boyun", "noun", "neck"), (201, "boy", "noun", "height"),
+                                      (202, "sandık", "noun", "chest"), (203, "sanmak", "verb", "to suppose"),
+                                      (204, "gelmek", "verb", "to come"), (205, "kelam", "noun", "word"),
+                                      (206, "kela", "noun", "baldness"), (207, "kelam etmek", "verb", "to speak"),
+                                      (208, "etmek", "verb", "to do"), (209, "beklemek", "verb", "to wait"),
+                                      (210, "gülmek", "verb", "to laugh"), (211, "bu", "det", "this"),
+                                      (212, "yüzünden", "postp", "because of"), (213, "yüz", "noun", "face"),
+                                      (214, "öyle", "adv", "so")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for form, eid, note in (("boyun", 201, "nominative possessed-single possessive second-person"),
+                                ("sandık", 203, "past plural first-person"), ("geldi", 204, "past third-person singular"),
+                                ("kelam", 206, "first-person nominative possessed-single"),
+                                ("etti", 208, "past third-person singular"),
+                                ("bekliyoruz", 209, "continuative plural first-person"),
+                                ("gülmeden", 210, ""), ("güldük", 210, "past plural first-person"),
+                                ("yüzünden", 213, "ablative possessed third-person")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.execute("UPDATE form SET note = 'nominative singular' WHERE form IN ('boyun', 'sandık', 'kelam') AND "
+                   "entry_id IN (200, 202, 205)")
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def ends(self, s):
+        return [(u["lemma"], [e["name"] for e in glossendings.endings("tr", "en", u, sentence=s)])
+                for u in glossunits.units("tr", s)]
+
+    def test_a_nominative_noun_is_no_possessive_and_no_verb_before_the_end(self):
+        self.assertEqual(self.ends("boyun ağrıyor")[0], ("boyun", []))
+        self.assertEqual(self.ends("Sandık geldi")[0][0], "sandık")
+        self.assertEqual(self.ends("öyle sandık")[-1][0], "sanmak")
+
+    def test_the_noun_of_a_compound_verb_is_the_entrys(self):
+        self.assertEqual(self.ends("kelam etti"), [("kelam etmek", ["past"])])
+
+    def test_a_vowel_root_before_the_progressive(self):
+        self.assertEqual(self.ends("bekliyoruz")[0][1], ["-ing", "we"])
+
+    def test_without_is_one_piece_and_dik_alone_is_the_past(self):
+        self.assertEqual(self.ends("gülmeden")[0][1], ["without"])
+        self.assertEqual(self.ends("güldük")[0][1], ["past", "we"])
+
+    def test_a_pronoun_with_la_and_a_postposition_as_written(self):
+        self.assertEqual(self.ends("bununla"), [("bu", ["with"])])
+        self.assertEqual(self.ends("bu yüzünden")[-1], ("yüzünden", []))
+
+    def test_n_before_a_case_with_no_you_is_the_third_person(self):
+        table, _n = glossendings.names("en")
+        out = {"pieces": [glossendings._piece("-ın", "your", table), glossendings._piece("-da", "in", table)]}
+        alone = {"word": "altında", "fold": "altında", "_before": {"word": "su", "fold": "su"}}
+        self.assertEqual([p["key"] for p in glossendings._tr_no_you(alone, out, table)["pieces"]], ["his", "in"])
+        you = {"word": "altında", "fold": "altında", "_before": {"word": "sen", "fold": "sen"}}
+        self.assertEqual([p["key"] for p in glossendings._tr_no_you(you, out, table)["pieces"]], ["your", "in"])
+
+    def test_ma_where_the_parse_has_a_noun_is_the_verbal_noun(self):
+        from analyzer_starlang import candidate
+        L = glossunits.languages.get_or_default("tr")
+        table, _n = glossendings.names("en")
+        cands = [candidate(0, "gül", "gül+VERB+NEG+IMP+A2SG", "VERB")]
+        noun = analyzer.Word(id="s0.w1", token="t0", source="udpipe", lemma="gül", upos="NOUN", relation="nsubj")
+        got = glossendings._tr_analyzed(L, "gülme", cands, noun, table)
+        self.assertEqual([p["key"] for p in got["pieces"]], ["verbal noun"])
