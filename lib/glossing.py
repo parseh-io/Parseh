@@ -1140,8 +1140,9 @@ def _name_like(said, word, strict=False):
     if not (a and b):
         return False
     if strict:
-        return a == b or (min(len(a), len(b)) >= 3 and a[0] == b[0] and
-                          difflib.SequenceMatcher(None, a, b).ratio() >= 0.75)
+        same = lambda x, y: x == y or (min(len(x), len(y)) >= 3 and x[0] == y[0] and
+                                       difflib.SequenceMatcher(None, x, y).ratio() >= 0.75)
+        return same(a, b) or same(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
     near = lambda x, y: x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.6
     return near(a, b) or near(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
 
