@@ -354,8 +354,10 @@ def own_dict_credits():
     for code in owndict.languages_with():
         for x in owndict.fetched(code):
             cr = x.get("credit") or {}
+            # a note beside the credit: KeNet's two licence statements, both shown
             out["own:%s.%s" % (code, x["key"])] = (
-                "%s, by %s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", ""))),
+                "%s, by %s%s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", "")),
+                                 (" (%s)" % esc(cr["note"])) if cr.get("note") else ""),
                 licence_link(cr.get("licence", "")))
     return out
 
@@ -376,6 +378,13 @@ def own_dict_works(who):
                          "publishes), and read by Parseh&rsquo;s own parser"
                          % (esc(x.get("revision", "")), esc(owndict._dump_url(x, x.get("revision", ""))),
                             esc(x.get("sha256", ""))))
+            elif x.get("format") == "wikidata-lexemes":
+                where = ("Wikidata&rsquo;s dump of its lexemes of %s, <code>%s</code> (every language&rsquo;s; only "
+                         "the lexemes of this one are read, and of them only the senses glossed in it), checked "
+                         "against its sha256 <code>%s</code> (where that dump is no longer served, the newest one, "
+                         "checked against the SHA-1 Wikimedia publishes)"
+                         % (esc(x.get("revision", "")), esc(owndict._dump_url(x, x.get("revision", ""))),
+                            esc(x.get("sha256", ""))))
             elif x.get("format") == "wordnet-lmf":
                 where = ("<code>%s</code> (the repository&rsquo;s data files are under CC BY-SA 4.0, its code under "
                          "GPL-3.0; only the data is fetched), checked against its sha256 <code>%s</code>"
@@ -385,8 +394,9 @@ def own_dict_works(who):
             what = ("%s words explained in %s, in <code>dict/</code>, fetched when you ask for it on "
                     "<a href=\"/settings/reading-help/\">Reading help</a>: the senses, idioms, compound verbs and "
                     "proverbs Parseh chooses a word&rsquo;s meaning from, with their examples and synonyms. "
-                    "Its translations into other languages are not read. Fetched from %s."
-                    % (name, name, where))
+                    "Its translations into other languages are not read. Fetched from %s.%s"
+                    % (name, name, where,
+                       (" " + esc((x.get("credit") or {})["note"])) if (x.get("credit") or {}).get("note") else ""))
             out.append(work("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a dictionary"), what, *who[key]))
     return out
 

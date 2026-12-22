@@ -154,6 +154,8 @@ try {
                 ['tr.kenet', 'KeNet, the Turkish WordNet', /a sense to each group of synonyms/, /göz/, /Bakay/],
                 ['it.wiktionary', 'Italian Wiktionary', /Italian words explained in Italian/, /mano/, W],
                 ['ar.wiktionary', 'Arabic Wiktionary', /Arabic words explained in Arabic/, /ذَهَبَ/, W],
+                ['ar.wikidata', "Wikidata's Arabic lexemes", /Arabic words explained in Arabic, from Wikidata.s lexemes/, /قَصَلَ/,
+                 /Wikidata contributors/, /CC0/],
                 ['hi.wiktionary', 'Hindi Wiktionary', /Hindi words explained in Hindi/, /बहरा/, W],
                 ['ca.wiktionary', 'Catalan Wiktionary', /Catalan words explained in Catalan/, /mà/, W],
                 ['fr.wiktionary', 'French Wiktionary', /French words explained in French/, /main/, W],
@@ -170,7 +172,7 @@ try {
     watch(page, `reading-help-${vw}-${theme}`);
     await page.goto(`${B}/settings/reading-help/`);
     await page.evaluate(t => window.Parseh && Parseh.theme && Parseh.theme.set(t), theme);
-    for (const [key, name, what, eg, by] of ROWS) {
+    for (const [key, name, what, eg, by, lic = /CC BY-SA 4\.0/] of ROWS) {
       const code = key.split('.')[0];
       const have = counts[key] != null;
       if (!have) continue;
@@ -182,7 +184,7 @@ try {
       console.log('  RAW the row: ' + t);
       assert(what.test(t) && t.includes(name), `${key} ${vw} ${theme}: the row names the source and what it is`);
       assert(eg.test(t) && !/</.test(t), `${key} ${vw} ${theme}: its example in words`);
-      assert(/CC BY-SA 4\.0/.test(t) && by.test(t), `${key} ${vw} ${theme}: its credit`);
+      assert(lic.test(t) && by.test(t), `${key} ${vw} ${theme}: its credit`);
       assert(/Installed/.test(t) && /entries/.test(t) && /senses/.test(t), `${key} ${vw} ${theme}: here, with what it holds`);
       const box = await row.boundingBox();
       assert(box && box.x >= -0.5 && box.x + box.width <= vw + 0.5, `${key} ${vw} ${theme}: inside the screen`);

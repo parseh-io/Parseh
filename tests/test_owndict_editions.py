@@ -134,14 +134,26 @@ HI_BAZAR = """==हिन्दी==
 {{-trans-}}
 *{{en}}:[[market]]
 """
+HI_NAAM = HI_SAGAR % (
+    "नाम संज्ञा पुं॰ [सं॰ नामन्] <br><br>१. वह शब्द जिससे किसी वस्तु या व्यक्ति का बोध हो । <br><br>२. पुं । "
+    "<br><br>३. कल्ला ^६ † कलाई । <br><br>४. स्त्री । नारी ।")
+HI_KEVAL = HI_SAGAR % "केवल वि॰ [सं॰] <br><br>१. एकमात्र । अकेला । <br><br>२. वि सिर्फ । मात्र ।"
 HI_PAGES = [("फिटकार", HI_FITKAR), ("गश्त", HI_GASHT), ("घुमघु", HI_GHUMGHU), ("परेवा", HI_PAREVA),
-            ("बाज़ार", HI_BAZAR), ("market", "==English==\n# a place")]
+            ("बाज़ार", HI_BAZAR), ("market", "==English==\n# a place"), ("नाम", HI_NAAM), ("केवल", HI_KEVAL)]
 
 
 class Hindi(Own):
     def setUp(self):
         super().setUp()
         owndict.build("hi.wiktionary", src=self.write("hi.xml.bz2", dump(HI_PAGES)), say=lambda *a: None)
+
+    def test_a_grammar_mark_is_no_sense_and_no_part_of_one(self):
+        # the readers of 60 common words (turn 5): "पुं ।" alone is the gender, not a sense; "वि सिर्फ" starts with
+        # the part of speech; "^६" and "†" are the printed dictionary's marks. "स्त्री ।" in full is a sense (woman)
+        self.assertEqual([s["definition"] for s in owndict.entries("hi", "नाम")[0]["senses"]],
+                         ["वह शब्द जिससे किसी वस्तु या व्यक्ति का बोध हो ।", "कल्ला कलाई ।", "स्त्री । नारी ।"])
+        self.assertEqual([s["definition"] for s in owndict.entries("hi", "केवल")[0]["senses"]],
+                         ["एकमात्र । अकेला ।", "सिर्फ । मात्र ।"])
 
     def test_a_shabdsagar_line_senses_quotations_and_examples(self):
         e = [x for x in owndict.entries("hi", "फिटकार") if x["kind"] == "word"][0]
@@ -376,6 +388,43 @@ FA_TASE = """==فارسی==
 """
 
 
+TR_BOY = [
+    {"word": "boy", "lang_code": "tr", "pos": "noun", "senses": [
+        {"glosses": ["eski bir ölçü"], "tags": ["obsolete"]},
+        {"glosses": ["ortak bir atadan türeyen topluluk"], "topics": ["anthropology"]},
+        {"glosses": ["bir şeyin tabanı ile en yüksek noktası arasındaki uzaklık"]},
+        {"glosses": ["az kullanılan bir anlam"], "tags": ["rare"]},
+        {"glosses": ["bir ağızda"], "tags": ["dialectal"]},
+        {"glosses": ["mecazen bir anlam"], "tags": ["figuratively"]}]}]
+
+
+class UsualFirst(Own):
+    """The senses in the page's order by default; asked usual_first, the plain senses first and those only a
+    field, a dialect, rarity or age speak for after them -- none dropped, each keeping its page number n."""
+
+    def test_order_by_the_labels_none_dropped(self):
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(TR_BOY)), say=lambda *a: None)
+        page = owndict.entries("tr", "boy")[0]["senses"]
+        self.assertEqual([s["n"] for s in page], [0, 1, 2, 3, 4, 5])
+        usual = owndict.entries("tr", "boy", usual_first=True)[0]["senses"]
+        self.assertEqual([s["n"] for s in usual], [2, 5, 1, 4, 3, 0])
+        eid = owndict.entries("tr", "boy")[0]["id"]
+        self.assertEqual([s["n"] for s in owndict.entry("tr", eid, usual_first=True)["senses"]], [2, 5, 1, 4, 3, 0])
+        self.assertEqual([s["n"] for s in owndict.usual_first(owndict.entry("tr", eid))["senses"]],
+                         [2, 5, 1, 4, 3, 0])
+
+    def test_the_rank_of_labels_in_each_language(self):
+        r = owndict.sense_rank
+        self.assertEqual([r([]), r(["figuratively"]), r(["transitive", "colloquial"])], [0, 0, 0])
+        self.assertEqual([r(["medicine"]), r(["پزشکی"]), r(["köyler"]), r(["anatomia"])], [1, 1, 1, 1])
+        self.assertEqual([r(["dialectal"]), r(["Cantonese"]), r(["عراقية"]), r(["valencià"])], [2, 2, 2, 2])
+        self.assertEqual([r(["rare"]), r(["کمیاب"])], [3, 3])
+        self.assertEqual([r(["archaic"]), r(["outdated"]), r(["قدیم"]), r(["قديم"]), r(["antic"]),
+                          r(["literary"]), r(["medicine", "obsolete"])], [4, 4, 4, 4, 4, 4, 4])
+        # a field beside an ordinary register is still the field's
+        self.assertEqual(r(["colloquial", "medicine"]), 1)
+
+
 class Persian(Own):
     def setUp(self):
         super().setUp()
@@ -452,6 +501,304 @@ class KeNet(Own):
         self.assertEqual(owndict.entries("tr", "(özel isim)"), [])
         self.assertEqual(owndict.sources("tr")[1]["yield"]["synsets"], 6)
         self.assertIn("own:tr.kenet", notices.credits())
+        # its two licence statements, both shown: the README's (followed) and the file's own header
+        whose, lic = notices.own_dict_credits()["own:tr.kenet"]
+        self.assertIn("CC BY-SA 4.0", lic)
+        self.assertIn('license=&quot;GPL-3&quot;', whose)
+        works = [w for w in notices.own_dict_works(notices.own_dict_credits()) if "KeNet" in str(w)]
+        self.assertTrue(works and 'own header says license=&quot;GPL-3&quot;' in str(works[0]), works)
+
+
+# ---- turn 3: what the readers of 60 common words a language found that is the build's
+FA_POUL = """==فارسی==
+===اسم===
+'''پول'''
+#شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.
+# آن چه که معیار ارزش مادی است.
+# ریشه‌شناسی واژه «پول» در زبان فارسی، به‌ویژه در پیوند با زبان‌های ایرانی باستان، از مباحث مورد اختلاف است.
+"""
+FA_SAL = """==فارسی==
+===اسم===
+'''سال'''
+#واحد اندازه‌گیری [[زمان]] معادل سیصدوشصت‌و‌پنج [[شبانه روز]].
+#:سال به [[زبان معیار باستان]] به دو معنی بوده که در ساختار جمله تفهیم می‌شده.
+#:ریشه واژه یِ " سال" در زبانِ اوستایی به " سَرِذَ/سَرِد" برمی گردد.
+#:سالِ گذشته به سفر رفتیم.
+"""
+FA_MAHI = """==فارسی==
+===اسم===
+#جانوری که در آب زندگی می‌کند.
+#ماهی ممکن است در زبان معیار باستان به صورت ما - هَی قابل تجزیه باشد.
+#دِیْ: در گویش گنابادی یعنی آبزی.
+"""
+FA_CHIZ = """==فارسی==
+===اسم===
+#شی ء.
+#خواسته، دارایی. ؛~ خور کردن کسی مخفیانه دارو به کسی خوراندن.
+#ریشه‌یابی واژه «چیز» را در اوستایی، پهلوی، فارسی باستان و سانسکریت ارائه کنیم.
+"""
+FA_ADAM = """==فارسی==
+===اسم===
+#نخستین انسان در روایات مذهبی، ابوالبشر.#واژه آدم در سنسکریت با پنج واژه آمده است.
+#: انسان.
+"""
+FA_SHODAM = """==فارسی==
+===فعل===
+'''شدُم'''
+#شدم
+"""
+FA_SHAYAD = """==فارسی==
+===قید===
+#ممکن است، احتمال دارد.
+#(ادات احتمال.
+"""
+IT_READ3 = [
+    {"word": "piace", "lang_code": "it", "pos": "verb", "senses": [
+        {"glosses": ["terza persona singolare dell'indicativo presente di piacere"]}]},
+    {"word": "piacere", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["sensazione gradevole"]}]},
+    {"word": "piacere", "lang_code": "it", "pos": "verb", "senses": [
+        {"glosses": ["essere gradito"]}, {"glosses": ["andare a genio"]}, {"glosses": ["attrarre"]}],
+     "sounds": [{"ipa": "/pja'tʃere"}]},
+    {"word": "po", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["un fiume"]}], "sounds": [{"ipa": "/,pɔ/"}]},
+    {"word": "sempre", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["in ogni tempo"]}],
+     "sounds": [{"ipa": "^((h muet)) /ˈsɛmpre/"}]},
+    {"word": "nun", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["ora"]}], "sounds": [{"ipa": "[…]"}]},
+    {"word": "Weg", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["strada"]}]},
+    {"word": "weg", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["via"]}]},
+    {"word": "grande", "lang_code": "it", "pos": "adj", "senses": [
+        {"glosses": ["definizione mancante; se vuoi, aggiungila tu"]}, {"glosses": ["di dimensioni notevoli"]}]},
+    {"word": "penso", "lang_code": "it", "pos": "noun", "senses": [
+        {"glosses": ["definizione mancante; se vuoi, aggiungila tu"]}]},
+    {"word": "non è sempre che sempre", "lang_code": "it", "pos": "phrase", "senses": [{"glosses": ["un modo di dire"]}]}]
+TR_READ3 = [
+    {"word": "yardım etmek", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["destek olmak"]}]},
+    {"word": "birlikte hareket etmek", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["beraber davranmak"]}]},
+    {"word": "anadan yeni doğmuş gibi olmak", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["dertsiz olmak"]}]}]
+
+
+class ReadThree(Own):
+    def test_persian_lines_the_page_writes_as_senses_that_are_not(self):
+        owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump([
+            ("پول", FA_POUL), ("چیز", FA_CHIZ), ("شدم", FA_SHODAM), ("شاید", FA_SHAYAD), ("آدم", FA_ADAM), ("سال", FA_SAL), ("ماهی", FA_MAHI)])),
+                      say=lambda *a: None)
+        # a second numbered line glued to the first (".#واژه ..."): the sense ends where it starts
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "آدم")[0]["senses"]][:1],
+                         ["نخستین انسان در روایات مذهبی، ابوالبشر."])
+        # a "sense" that names itself an etymology (ریشه‌شناسی, ریشه‌یابی) is an essay, not a sense
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "پول")[0]["senses"]],
+                         ["شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.", "آن چه که معیار ارزش مادی است."])
+        # the page's etymology essays, written as a sense or as an example ("... در زبان معیار باستان ...",
+        # "ریشه واژه یِ ..."), are neither; a sense in a dialect is a sense, and a real example stays
+        s = owndict.entries("fa", "سال")[0]["senses"]
+        self.assertEqual([(x["definition"][:9], x["examples"]) for x in s], [("واحد اندا", ["سالِ گذشته به سفر رفتیم."])])
+        self.assertEqual([x["definition"] for x in owndict.entries("fa", "ماهی")[0]["senses"]],
+                         ["جانوری که در آب زندگی می‌کند.", "دِیْ: در گویش گنابادی یعنی آبزی."])
+        # "؛~ …" in a sense: another headword in the page's sign, not this sense's words
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "چیز")[0]["senses"]],
+                         ["شی ء.", "خواسته، دارایی."])
+        # a sense that is its own headword defines nothing
+        self.assertEqual(owndict.entries("fa", "شدم"), [])
+        # a parenthesis left open, a grammar note: not a sense
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "شاید")[0]["senses"]],
+                         ["ممکن است، احتمال دارد."])
+
+    def test_kaikki_editions(self):
+        owndict.build("it.wiktionary", src=self.write("it.jsonl.gz", kaikki(IT_READ3)), say=lambda *a: None)
+        # Italian's "terza persona ... di piacere" without its form_of: a form of piacere, not a sense of its own
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("it", "piace")],
+                         [("piacere", "form"), ("piacere", "form")])
+        # pronunciations: placeholders and markup out, a slash missing put back
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "po")], ["/pɔ/"])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "sempre", via_forms=False)], ["/ˈsɛmpre/"])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "nun")], [""])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "piacere") if x["pos"] == "verb"], ["/pja'tʃere/"])
+        # the edition's placeholder for a sense not written yet is no sense; an entry of placeholders only is none
+        self.assertEqual([s["definition"] for s in owndict.entries("it", "grande")[0]["senses"]],
+                         ["di dimensioni notevoli"])
+        self.assertEqual(owndict.entries("it", "penso", via_forms=False), [])
+        # an entry that holds the word twice is attached once
+        self.assertEqual([u["headword"] for u in owndict.units("it", "sempre")], ["non è sempre che sempre"])
+        # usual_first: the spelling as written first, then the page's order
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "weg", usual_first=True)], ["adv", "noun"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "Weg", usual_first=True)], ["noun", "adv"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere", usual_first=True)], ["noun", "verb"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere")], ["noun", "verb"])   # the page's
+
+    def test_a_turkish_compound_verb_is_two_words(self):
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(TR_READ3)), say=lambda *a: None)
+        self.assertEqual([owndict.entries("tr", w)[0]["kind"] for w in
+                          ("yardım etmek", "birlikte hareket etmek", "anadan yeni doğmuş gibi olmak")],
+                         ["compound-verb", "idiom", "idiom"])
+
+
+# ---- Wikidata's lexemes as Arabic's second source (the owner, 2026-12-22: "allow fetching of wikidata word data")
+def _lex(lid, lemma, cat, senses=(), forms=(), lang="Q13955", claims=None):
+    return {"type": "lexeme", "id": lid, "lemmas": {"ar": {"language": "ar", "value": lemma}},
+            "lexicalCategory": cat, "language": lang, "claims": claims or {},
+            "forms": [{"id": "%s-F%d" % (lid, i + 1), "representations": {"ar": {"language": "ar", "value": f}},
+                       "grammaticalFeatures": feats, "claims": {}} for i, (f, feats) in enumerate(forms)],
+            "senses": [{"id": "%s-S%d" % (lid, i + 1), "glosses": g, "claims": c} for i, (g, c) in enumerate(senses)]}
+
+
+def _gl(**kw):
+    return {k: {"language": k, "value": v} for k, v in kw.items()}
+
+
+WD_LEXEMES = [
+    _lex("L1491400", "قَصَلَ", "Q24905",
+         senses=[(_gl(ar="قَطَعَ الشيءَ من أصله.", en="to cut off"), {})],
+         forms=[("يَقْصِلُ", ["Q192613", "Q110786"]), ("قَصَلَ", [])],
+         claims={"P5831": [{"mainsnak": {"datavalue": {"value": {"text": "قَصَلَ الزرعَ.", "language": "ar"}}},
+                            "qualifiers": {"P6072": [{"datavalue": {"value": {"entity-type": "sense",
+                                                                              "id": "L1491400-S1"}}}]}}]}),
+    _lex("L2", "جَزَّ", "Q24905",
+         senses=[(_gl(ar="قَطَعَ."), {"P5973": [{"mainsnak": {"datavalue": {"value": {"entity-type": "sense",
+                                                                                     "id": "L1491400-S1"}}}}]})]),
+    _lex("L3", "كِتَاب", "Q1084", senses=[(_gl(en="book"), {})], forms=[("كُتُب", ["Q146786"])]),
+    _lex("L4", "book", "Q1084", senses=[(_gl(en="a written work"), {})], lang="Q1860"),
+    _lex("L5", "لِمَاذَا", "Q36224", forms=[("لماذا", [])])]
+
+
+def wd_dump(lexemes):
+    import bz2
+    body = "[\n" + ",\n".join(json.dumps(x, ensure_ascii=False) for x in lexemes) + "\n]\n"
+    return bz2.compress(body.encode("utf-8"))
+
+
+class ArabicWikidata(Own):
+    def setUp(self):
+        super().setUp()
+        owndict.build("ar.wikidata", src=self.write("wd.json.bz2", wd_dump(WD_LEXEMES)), say=lambda *a: None)
+
+    def test_lexemes_of_arabic_with_their_arabic_glosses(self):
+        self.assertEqual([x["id"] for x in owndict.sources("ar")], ["ar.wiktionary", "ar.wikidata"])
+        e = owndict.entries("ar", "قصل")
+        self.assertEqual([(x["source"], x["headword"], x["pron"], x["pos"]) for x in e],
+                         [("ar.wikidata", "قَصَلَ", "قَصَلَ", "verb")])
+        s = e[0]["senses"][0]
+        self.assertEqual((s["definition"], s["examples"]), ("قَطَعَ الشيءَ من أصله.", ["قَصَلَ الزرعَ."]))
+        # a form reaches its lemma; a synonym named by its sense is that sense's lemma
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("ar", "يقصل")], [("قَصَلَ", "form")])
+        self.assertEqual(owndict.entries("ar", "جز")[0]["senses"][0]["synonyms"], ["قَصَلَ"])
+        # a sense glossed only in English is no sense of Arabic's own dictionary; a lexeme of another language and
+        # one with no sense are not entries
+        self.assertEqual(owndict.entries("ar", "كتاب"), [])
+        self.assertEqual(owndict.entries("ar", "كتب"), [])
+        self.assertEqual(owndict.entries("ar", "book"), [])
+        self.assertEqual(owndict.entries("ar", "لماذا"), [])
+        y = owndict.sources("ar")[1]["yield"]
+        self.assertEqual((y["lexemes"], y["with_senses"], y["senses_in_arabic"], y["senses_in_other_languages_only"],
+                          y["forms_of_entries"], y["forms_all"]), (4, 2, 2, 1, 1, 4))
+
+    def test_credited_cc0_with_its_dated_dump(self):
+        whose, lic = notices.own_dict_credits()["own:ar.wikidata"]
+        self.assertIn("Wikidata", whose)
+        self.assertIn("CC0", lic)
+        works = [str(w) for w in notices.own_dict_works(notices.own_dict_credits()) if "lexeme" in str(w)]
+        self.assertTrue(works and "wikidata-20261216-lexemes.json.bz2" in works[0] and "SHA-1" in works[0], works)
+
+
+ZH_SOUNDS = [
+    {"word": "這隻", "lang_code": "zh", "pos": "pron", "senses": [{"glosses": ["這個"]}],
+     "sounds": [{"zh_pron": "liá-chak", "tags": ["Hakka", "Sixian", "Phak-fa-su"]},
+                {"ipa": "/li̯a³¹ t͡sak̚²/", "tags": ["Hakka", "Sixian"]}]},
+    {"word": "法語", "lang_code": "zh", "pos": "noun", "senses": [{"glosses": ["法國的語言"]}],
+     "sounds": [{"zh_pron": "fǎyǔ，fàyǔ", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]},
+                {"zh_pron": "faat³ jyu⁵", "tags": ["Cantonese", "Jyutping"]}]},
+    {"word": "這", "lang_code": "zh", "pos": "pron", "senses": [{"glosses": ["指較近的人或事物"]}],
+     "sounds": [{"zh_pron": "ze⁴", "tags": ["Mandarin", "Chengdu", "Sichuanese", "Pinyin"]},
+                {"zh_pron": "zhè", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]},
+                {"zh_pron": "zhèi (zhe⁴, zhei⁴)", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]}]},
+    {"word": "嗎", "lang_code": "zh", "pos": "particle", "senses": [{"glosses": ["疑問語氣詞"]}],
+     "sounds": [{"zh_pron": "ma (ma⁵／ma⁰)", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]}]}]
+
+
+class ChineseSounds(Own):
+    """Lane sound (turn 6): Chinese `pron` is Mandarin's Pinyin only -- never another variety's (這隻's Hakka IPA)
+    -- and one reading a row: several as several (`prons`), the page's first first; `pron` is that first."""
+
+    def test_mandarin_pinyin_only_one_reading_a_row(self):
+        owndict.build("zh.wiktionary", src=self.write("zh.jsonl.gz", kaikki(ZH_SOUNDS)), say=lambda *a: None)
+        got = {w: [(e["pron"], e["prons"]) for e in owndict.entries("zh", w, via_forms=False)]
+               for w in ("這隻", "法語", "這", "嗎")}
+        self.assertEqual(got, {"這隻": [("", [])], "法語": [("fǎyǔ", ["fǎyǔ", "fàyǔ"])],
+                               "這": [("zhè", ["zhè", "zhèi"])], "嗎": [("ma", ["ma"])]})
+        c = sqlite3.connect(owndict.path_for("zh.wiktionary"))
+        self.assertFalse(c.execute("SELECT 1 FROM entry WHERE sound LIKE '%，%' OR sound LIKE '%(%'").fetchone())
+
+
+class ChineseSimplified(unittest.TestCase):
+    """The bilingual dictionary (lib/getdict.py): a traditional page lists the simplified spelling of its ALTERNATIVE
+    forms (媸 lists 這, an old variant, and so 这) -- lane units found 这 -> 媸, 吗 -> 咩, 没 -> 歿 (34 wrong lemmas in
+    100 sentences). Such a row is written only for a spelling nothing else leads: 这 reaches 這, the page whose own
+    simplified form it is."""
+
+    def test_a_simplified_spelling_reaches_its_own_traditional_character(self):
+        import getdict, lookup, tempfile, shutil
+        from unittest.mock import patch
+        def alt(word, simp):
+            return {"word": word, "pos": "character", "lang_code": "zh", "senses": [{"glosses": ["x"]}],
+                    "forms": [{"form": simp, "tags": ["alternative", "Simplified-Chinese"]}]}
+        def own(word, simp, gloss):
+            return {"word": word, "pos": "character", "lang_code": "zh", "senses": [{"glosses": [gloss]}],
+                    "forms": [{"form": simp, "tags": ["Simplified-Chinese"]}]}
+        recs = [alt("媸", "这"), alt("咩", "吗"), alt("歿", "没"), alt("氼", "没"), alt("嚟", "来"),
+                own("這", "这", "this"), own("嗎", "吗", "question particle"), own("沒", "没", "not have"),
+                alt("𤆍", "𬉼")]
+        tmp = tempfile.mkdtemp(prefix="zh-simp-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        src, db = os.path.join(tmp, "zh.jsonl"), os.path.join(tmp, "zh.db")
+        with open(src, "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        getdict.convert(src, "zh", db, say=lambda *a: None)
+        c = sqlite3.connect(db)
+        def leads(w):
+            return sorted(h for (h,) in c.execute(
+                "SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ?", (w,)))
+        self.assertEqual((leads("这"), leads("吗"), leads("没")), (["這"], ["嗎"], ["沒"]))
+        # where nothing else leads the spelling, its alternative row stays: it is the only way in
+        self.assertEqual(leads("𬉼"), ["𤆍"])
+        self.assertEqual(getdict.rules_for("zh"), 2)       # a dict/zh.db built before is offered a rebuild
+
+
+class PersianRomanization(unittest.TestCase):
+    """The bilingual dictionary (lib/getdict.py): a Persian page's head gives its romanization twice, the classical
+    register first and Iran's second (مثل: misl-i / mesl-e); the build keeps Iran's, the register Parseh reads."""
+
+    def test_iran_s_romanization_over_the_classical(self):
+        import getdict
+        prep = {"word": "مثل", "lang_code": "fa", "pos": "prep",
+                "forms": [{"form": "misl-i", "tags": ["romanization"]}, {"form": "mesl-e", "tags": ["romanization"]},
+                          {"form": "мисли", "tags": ["Cyrillic", "Tajik"]}],
+                "head_templates": [{"name": "head", "args": {"1": "fa", "tr": "misl-i /mesl-e"}}]}
+        self.assertEqual(getdict._translit(prep), "mesl-e")
+        self.assertEqual(getdict._translit({"lang_code": "fa", "head_templates": [
+            {"name": "head", "args": {"1": "fa", "tr": "misl-i /mesl-e"}}]}), "mesl-e")
+
+    def test_a_persian_dictionary_built_before_it_is_offered_a_rebuild_and_no_other(self):
+        # the romanization is written at the build: a user's dict/fa.db made by a0.8.6 says so in Settings
+        # (Rebuild), and only Persian's -- the other ten were built by the same rules as now
+        import getdict, lookup, lookuppage, tempfile, shutil
+        from unittest.mock import patch
+        from test_wordpack import make_dict
+        self.assertEqual((getdict.rules_for("fa"), getdict.rules_for("zh"), getdict.rules_for("it")), (2, 2, 1))
+        tmp = tempfile.mkdtemp(prefix="fa-rules-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with patch.object(lookup, "DICT_DIR", tmp):
+            for code in ("fa", "it"):
+                make_dict(lookup.path_for(code), [(1, "x", "noun", "y", [])], meta={"rules": "1"})
+            self.assertEqual((lookuppage.older("fa"), lookuppage.older("it")), ("rules", ""))
+            make_dict(lookup.path_for("fa"), [(1, "x", "noun", "y", [])], meta={"rules": "2"})
+            self.assertEqual(lookuppage.older("fa"), "")
+        with open(getdict.__file__, encoding="utf-8") as f:
+            self.assertIn('("rules", str(rules_for(L.code)))', f.read())
+        one = {"lang_code": "fa", "forms": [{"form": "masal", "tags": ["romanization"]}]}
+        self.assertEqual(getdict._translit(one), "masal")
+        # another language's first romanization stays its own
+        self.assertEqual(getdict._translit({"lang_code": "hi", "forms": [{"form": "gayā", "tags": ["romanization"]},
+                                                                      {"form": "gaya", "tags": ["romanization"]}]}),
+                         "gayā")
 
 
 class English(Own):

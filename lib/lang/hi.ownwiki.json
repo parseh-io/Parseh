@@ -52,5 +52,9 @@
   "idiom_split": [],
   "light_verbs": ["करना", "होना", "देना", "लेना", "आना", "जाना", "पड़ना", "लगना", "रखना", "मारना", "खाना"],
   "headword_in_script": true,
-  "list_seps": "[,;،]|\\s-\\s"
+  "list_seps": "[,;،]|\\s-\\s",
+  "_gloss_strip": "The printed dictionary's marks in a gloss: a superscript number (^६, a homograph's or a sense's), the dagger of a regional or old word (†, †३,), and a part of speech the line put before the gloss (वि सिर्फ, पुं लश्कर; स्त्री॰ abbreviated only: स्त्री in full is a word). Turn 5, the readers of 60 common words.",
+  "gloss_strip": "\\s*\\^[०-९0-9]+|†\\s*[०-९0-9]*,?|^\\s*(?:पुं|वि|स्त्री॰|अव्य॰|क्रि॰\\s*[सअ]॰)\\s+(?=\\S)(?![।])",
+  "_gloss_drop": "A gloss that is a grammar mark alone once the marks are out: the gender or the part of speech (पुं ।, स्त्री॰ ।, वि॰ ।). Turn 5.",
+  "gloss_drop": "^\\s*(?:पुं|वि|स्त्री॰|अव्य॰|प्रत्य॰|क्रि॰\\s*[सअ]॰)\\s*॰?\\s*।?\\s*$"
 }

@@ -253,7 +253,7 @@ class C_Dictionary(Built):
         self.assertEqual(getdict.DICT_RULES, 1)
         with open(getdict.__file__, encoding="utf-8") as f:
             src = f.read()
-        self.assertIn('("rules", str(DICT_RULES))', src)
+        self.assertIn('("rules", str(rules_for(L.code)))', src)   # DICT_RULES, or the language's own raise (fa 2)
 
     def test_a_pack_built_before_the_dictionary_was_rebuilt_is_behind(self):
         self.corpus("it", "en", [("Il forno è caldo adesso.", "The oven is hot now.")] + FILLER_IT, solos=[])

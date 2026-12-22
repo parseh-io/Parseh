@@ -76,6 +76,15 @@ LICENCE = "CC BY-SA 4.0"
 # -> Reading help, with Rebuild (lib/lookuppage.py older), and a rebuilt one makes its pair's pack behind through
 # the pack's `dict_built` stamp.  docs/words.md "Downloads made by an older Parseh".
 DICT_RULES = 1
+# A RAISE FOR ONE LANGUAGE ONLY, where the change touches nothing of the others (whose dictionaries need no rebuild):
+#   fa 2  the romanization is Iran's (مثل mesl-e), not the classical register's (misl-i), a0.8.7
+#   zh 2  a simplified spelling leads to the page whose own it is (这 -> 這, not 媸), a0.8.7
+DICT_RULES_FOR = {"fa": 2, "zh": 2}
+
+
+def rules_for(code):
+    """The rules a dictionary of `code` is built by now: DICT_RULES, or its own raise."""
+    return max(DICT_RULES, DICT_RULES_FOR.get(code, 0))
 URL = "https://kaikki.org/dictionary/%s/kaikki.org-dictionary-%s.jsonl"
 
 # WHAT A DICTIONARY COSTS, MEASURED: (the extract's download, the built
@@ -649,18 +658,27 @@ def _translit(o):
     v = _pinyin(o)
     if v:
         return v
+    # PERSIAN'S HEAD GIVES TWO, the classical register's first and Iran's second (مثل: `misl-i /mesl-e`, the
+    # forms `misl-i`, `mesl-e`): the first was kept, and a word the source gives no sound came out classical
+    # (a0.8.7).  Iran's is the register Parseh reads Persian in (`_said`), so a Persian page keeps its last.
+    persian = o.get("lang_code") == "fa"
+    got = []
     for f in o.get("forms") or []:
         tags = set(f.get("tags") or [])
         if tags & {"romanization", "transliteration", "romanisation"}:
             v = (f.get("form") or "").strip()
             if v and v != "-" and v not in NOT_A_ROMAN:
-                return v
+                got.append(v)
+    if got:
+        return got[-1] if persian else got[0]
     for h in o.get("head_templates") or []:
         if str(h.get("name") or "").startswith("ja-"):
             m = re.search(r"•\s*\(([^()]+)\)", str(h.get("expansion") or ""))
             v = m.group(1).strip() if m else ""
         else:
             v = str((h.get("args") or {}).get("tr") or "").strip()
+            if persian and "/" in v:
+                v = v.rsplit("/", 1)[-1].strip()
         if v and v != "-":
             return v
     return ""
@@ -1488,11 +1506,22 @@ def _convert(c, path, code, limit, say, progress, cancel):
                       _folded([(surface, row[0], note,
                                 got[0] if got else said, heard)], L))
         made += 1
+    # THE SIMPLIFIED SPELLING OF A PAGE'S ALTERNATIVE FORM IS NOT THE PAGE'S.
+    # 媸 lists 這 as an old variant, with its simplified spelling 这 tagged
+    # `alternative Simplified-Chinese`; kept, 这 led to 媸 before 這 (and 吗
+    # to 咩, 没 to 歿: 34 wrong lemmas in 100 sentences, a0.8.7).  Such a row
+    # stays only for a spelling nothing else leads to and that is no
+    # headword: then it is the only way in.
+    gone = c.execute(
+        "DELETE FROM form WHERE note LIKE 'alternative %Chinese%' AND ("
+        "form IN (SELECT form FROM form WHERE note NOT LIKE 'alternative %Chinese%') "
+        "OR form IN (SELECT headword FROM entry))").rowcount
+    made -= max(gone, 0)
     c.executemany("INSERT INTO meta (key, value) VALUES (?,?)", [
         ("lang", L.code), ("language", L.name),
         ("variety", L.variety_name if L.variety else ""),
         ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)),
-        ("built", time.strftime("%Y-%m-%d")), ("rules", str(DICT_RULES)),
+        ("built", time.strftime("%Y-%m-%d")), ("rules", str(rules_for(L.code))),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
         ("translations", str(translations)),
     ])
