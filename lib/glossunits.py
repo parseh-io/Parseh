@@ -441,9 +441,13 @@ def _looked_up(code, word, register):
     V = languages.get_or_default(code)
     base, var = (V.code, V.variety) if getattr(V, "variety", None) else (code, None)
 
+    whole = None
+    if not languages.get_or_default(code).spaced and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9'’\-]*", word or ""):
+        whole = [{"word": word}]        # a Latin word in an unspaced sentence is looked up whole (Tim: no T)
+
     def look(text):
-        return lookup.look_up(base, text, register=register, variety=var) if var else \
-            lookup.look_up(code, text, register=register)
+        return lookup.look_up(base, text, pieces=whole, register=register, variety=var) if var else \
+            lookup.look_up(code, text, pieces=whole, register=register)
     res = look(word) or {}
     if not any(w.get("hits") for w in res.get("words") or ()) and "\u0902" in word and \
             languages.get_or_default(code).code == "hi":
@@ -1281,6 +1285,8 @@ def _names(code, words, R, L, gram, known=None):
         # मेरी before केन is "my", not Mary)
         propn = any((pw.upos or "") == "PROPN" for pw in w.get("_parse") or ()) and \
             not any((h.get("pos") or "") in CLOSED_POS for h in hits)
+        if not L.spaced and not hits and re.fullmatch(r"[A-Z][a-z][A-Za-z'’\-]*", w["word"]):
+            propn = True        # a capitalised Latin word no dictionary has, in an unspaced sentence (Tim, Tatoeba)
         if not L.spaced and lookup.cut_name(w["word"]) and not any((h.get("pos") or "") in CLOSED_POS for h in hits):
             propn = True        # the line's cutter tagged it a name (ブルック 固有名詞, 海吉拉 nr)
         if w["fold"] in (R.get("possessives") or {}):

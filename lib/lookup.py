@@ -2227,6 +2227,8 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
     # So the fallback is allowed only when the language can EXPLAIN at least
     # one piece of it -- when some sub-piece resolved through an affix rule
     # rather than by being, coincidentally, a string somebody indexed.
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9'’\-]*", w):
+        return mine             # a Latin word in an unspaced text is a word, never its letters (Tim: no T, i, m)
     parts = _greedy(c, w, L)
     if len(parts) <= 1:
         return mine

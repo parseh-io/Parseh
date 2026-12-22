@@ -244,7 +244,7 @@ ES_NOTES = {"los": "accusative plural", "hablábamos": "first-person imperfect i
 JA = [(1, "読む", "verb", "to read", ["読んだ"]), (2, "本", "noun", "book", []), (3, "昨日", "noun", "yesterday", []),
       (4, "を", "particle", "(object)", []), (5, "する", "verb", "to do", ["してない"]),
       (6, "食べる", "verb", "to eat", ["食べました"]), (7, "鍵", "noun", "key", []), (8, "は", "particle", "(topic)", []),
-      (9, "墓", "noun", "grave", ["はか"]), (10, "掛かる", "verb", "to hang", ["かかっていなかった", "かって"])]
+      (9, "墓", "noun", "grave", ["はか"]), (11, "T", "noun", "the letter T", []), (10, "掛かる", "verb", "to hang", ["かかっていなかった", "かって"])]
 JA_NOTES = {"かかっていなかった": "conjunctive", "読んだ": "past", "してない": "contraction desiderative negative", "食べました": "polite"}
 
 EN = [(1, "snakes", "intj", "(an oath)", []), (2, "snake", "noun", "snake", ["snakes"]),
@@ -1283,6 +1283,8 @@ class Japanese(Base):
 
     def test_latin_letters_and_figures_are_one_word(self):
         self.assertEqual([u["words"][0] for u in glossunits.units("ja", "Tomは250本")][:3], ["Tom", "は", "250"])
+        self.assertEqual(glossunits.units("ja", "Tomは本")[0]["lemma"], "Tom")       # no T
+        self.assertEqual(glossunits.units("ja", "Tomは本")[0]["kind"], "name")
 
     def test_a_verbs_form(self):
         names = lambda s: [[e["name"] for e in glossendings.endings("ja", "en", u, sentence=s)]
