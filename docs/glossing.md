@@ -199,6 +199,8 @@ owndict.multiword(code)            # -> iterator of (id, headword, kind): every 
 
 ```python
 Entry = {"id", "source", "headword", "pron",      # pron: the pronunciation as the edition writes it (/دَست/), '' if none
+         "prons": ["..."],                        # every reading in the page's order, pron first (Chinese: each
+                                                  # Mandarin Pinyin reading, 这 zhè, zhèi); [pron] or [] elsewhere
          "pos", "kind",                           # word | idiom | compound-verb | proverb | phrase
          "under": <id> | None,                    # the entry an idiom or compound is listed under
          "senses": [Sense]}
