@@ -43,7 +43,7 @@
        "what": "Persian words explained in Persian",
        "format": "wikimedia-dump", "dump": "fawiktionary", "revision": "20261201",
        "sha256": "0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c",
-       "size": 18849844, "kept": 0, "recipe": "fa.ownwiki.json",
+       "size": 18849844, "kept": 32821248, "recipe": "fa.ownwiki.json",
        "example": ["دست", "قاعده، روش."],
        "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser",
                   "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
@@ -163,8 +163,8 @@
       {"key": "wiktionary", "name": "Italian Wiktionary",
        "what": "Italian words explained in Italian",
        "format": "kaikki-native", "url": "https://kaikki.org/itwiktionary/raw-wiktextract-data.jsonl.gz",
-       "size": 44213253, "kept": 0,
-       "example": ["casa", "edificio adibito ad abitazione"],
+       "size": 44213253, "kept": 99368960,
+       "example": ["mano", "aiuto, supporto"],
        "credit": {"by": "Wiktionary contributors (it.wiktionary.org), extracted by kaikki.org (wiktextract)",
                   "home": "https://kaikki.org/itwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
@@ -481,7 +481,7 @@
       {"key": "wiktionary", "name": "Turkish Wiktionary",
        "what": "Turkish words explained in Turkish",
        "format": "kaikki-native", "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
-       "size": 48659581, "kept": 0,
+       "size": 48659581, "kept": 66240512,
        "example": ["göz", "suyun topraktan kaynadığı yer."],
        "credit": {"by": "Wiktionary contributors (tr.wiktionary.org), extracted by kaikki.org (wiktextract)",
                   "home": "https://kaikki.org/trwiktionary/", "licence": "CC BY-SA 4.0"}}
