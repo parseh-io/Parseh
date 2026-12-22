@@ -207,11 +207,24 @@ def earn(path, rec, say, writer=None):
             if qs:
                 plan.extend((code, gloss, q) for q in qs)
                 break
+    # smoothing: per learner's language, phrases COMPOSED in another language's order (glossmodelearn.
+    # composed_items) where a sentence model can link the words, else the mild damage (two words swapped, a small
+    # word dropped or added)
     smooth_glosses = sorted({g for _c, g in pairs if g in glossmodelwrite.SMALL})
     for gloss in smooth_glosses:
-        code = next(c for c, g in pairs if g == gloss)
-        for q in glossmodelearn.items(code, gloss, "smooth", QUESTIONS["smooth"]):
-            plan.append((code, gloss, q))
+        codes = sorted({c for c, g in pairs if g == gloss and c != gloss})
+        qs = []
+        for code in codes:
+            try:
+                with glossmodel.sentence(code) as s:
+                    qs = [(code, q) for q in glossmodelearn.composed_items(code, gloss, QUESTIONS["smooth"], s)]
+            except Exception:
+                qs = []
+            if qs:
+                break
+        if not qs and codes:
+            qs = [(codes[0], q) for q in glossmodelearn.items(codes[0], gloss, "smooth", QUESTIONS["smooth"])]
+        plan.extend((code, gloss, q) for code, q in qs)
     own = writer is None
     w = writer or glossmodelwrite.Writer(path)
     try:
@@ -228,8 +241,8 @@ def earn(path, rec, say, writer=None):
                 times["pick"].append(time.monotonic() - t)
             else:
                 got = w.smooth(code, gloss, q["phrase"])
-                rows.setdefault(("smooth", gloss), []).append(
-                    {"answer": q["answer"], "got": [o["equivalent"] for o in q["options"]].index(got)})
+                want = q.get("answer_text") or q["options"][q["answer"]]["equivalent"]
+                rows.setdefault(("smooth", gloss), []).append({"answer": 0, "got": 0 if got == want else 1})
                 times["smooth"].append(time.monotonic() - t)
     finally:
         if own:

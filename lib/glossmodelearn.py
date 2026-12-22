@@ -220,6 +220,87 @@ def smooth_items(code, gloss, n, seed=SEED, limit_rows=50000):
     return out
 
 
+# ------------------------------------------------------------------ composed phrases (a0.8.7, second turn)
+#
+# What smoothing is really given is a phrase COMPOSED by Parseh: the learner's words in the order of the language
+# read ("creek to his edge descended", "a week my mother before").  The question is made the same way from a corpus
+# row: the human translation's words are put in the source sentence's order by the word links of a sentence model,
+# and the translation as the person wrote it is the answer.
+
+_WORD = re.compile(r"[^\W\d_][\w'\u2019\u200c-]*", re.U)
+_RUN = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]+|[\u3040-\u309f]+|[\u30a0-\u30ff\u30fc]+|[^\W\d_]+", re.U)
+
+
+def word_spans(text):
+    """[start, end] of each word: by spaces where the language writes them, else by runs of one script (kanji,
+    hiragana, katakana), the only cut that needs no analyzer."""
+    if " " in text.strip():
+        return [[m.start(), m.end()] for m in _WORD.finditer(text)]
+    return [[m.start(), m.end()] for m in _RUN.finditer(text)]
+
+
+def compose(n_words, links):
+    """The order of a translation's `n_words` words in the source's order: [index].  `links` [(source, word, s)].
+    A word linked to nothing goes with the next linked word (an article or a preposition before its noun), and at
+    the end with the one before it."""
+    where = {}
+    for i, j, _s in links:
+        where.setdefault(int(j), []).append(int(i))
+    keys = [sum(where[j]) / len(where[j]) if j in where else None for j in range(n_words)]
+    if all(k is None for k in keys):
+        return list(range(n_words))
+    nxt = None
+    for j in range(n_words - 1, -1, -1):
+        if keys[j] is None:
+            keys[j] = nxt
+        else:
+            nxt = keys[j]
+    prev = None
+    for j in range(n_words):
+        if keys[j] is None:
+            keys[j] = prev
+        prev = keys[j]
+    return sorted(range(n_words), key=lambda j: (keys[j], j))
+
+
+def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=3, longest=8):
+    """Smoothing questions from composed phrases: [{"job": "smooth", "phrase", "answer_text", "damage": "composed",
+    "sentence"}].  `scorer` is an open sentence model (glossmodel.sentence); without one there are none."""
+    got = _corpus(code, gloss)
+    if got is None or scorer is None:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 2)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    rows, tries, seen = [], 0, set()
+    while len(rows) < n * 4 and tries < limit_rows:
+        tries += 1
+        row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+        if not row or not row[0] or not row[1] or row[1] in seen:
+            continue
+        src, tr = row[0].strip(), row[1].strip()
+        a_sp, b_sp = word_spans(src), word_spans(tr)
+        if not shortest <= len(b_sp) <= longest or not 2 <= len(a_sp) <= 3 * longest:
+            continue
+        seen.add(row[1])
+        rows.append((src, tr, a_sp, b_sp))
+    out = []
+    for k in range(0, len(rows), 32):
+        part = rows[k:k + 32]
+        links = scorer.links([{"a": s, "b": t, "a_spans": [[x] for x in a], "b_spans": [[x] for x in b]}
+                              for s, t, a, b in part])
+        for (src, tr, a_sp, b_sp), ln in zip(part, links):
+            words = [tr[x:y] for x, y in b_sp]
+            order = compose(len(words), ln)
+            if order == list(range(len(words))):
+                continue
+            out.append({"job": "smooth", "sentence": src, "span": None, "damage": "composed",
+                        "phrase": " ".join(words[j] for j in order), "answer_text": " ".join(words)})
+            if len(out) >= n:
+                return out
+    return out
+
+
 def items(code, gloss, job, n):
     """The questions of one job for one language: the lexicon's where it has them, else this module's."""
     try:
