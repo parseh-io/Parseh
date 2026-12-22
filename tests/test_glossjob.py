@@ -269,6 +269,17 @@ class GlossJob(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(d, "glossing.json")))
 
     # ------------------------------------------------------------------------------------------------ stop, go on
+    def test_closing_a_job_brings_back_no_older_one(self):
+        # seen on the real book (a0.8.7, K2's pictures): a job done and never closed, then a newer one closed -- the
+        # sheet showed the older one's "Done" again, under the next stretch's estimate
+        d = self.book()
+        wait_for(glossjob.start("book", d, 0, 3, "fill"))
+        tid = glossjob.start("book", d, 0, 3, "fill")
+        wait_for(tid)
+        self.assertEqual(glossjob.state("book", d)["id"], tid)
+        glossjob.act(tid, "close")
+        self.assertIsNone(glossjob.state("book", d), "a closed job leaves the sheet empty")
+
     def test_stopped_in_a_batch_lands_whole_sentences_and_goes_on(self):
         d = self.book()
         first, last = self.blank_all(d)

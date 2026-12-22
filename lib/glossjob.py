@@ -609,15 +609,14 @@ tasks.canceller(KIND, _drop_side)
 
 # ------------------------------------------------------------------------------------------------ for the pages
 def state(surface, where):
-    """The newest gloss job of this book or video that the page should show, or None."""
+    """The newest gloss job of this book or video, or None once it was closed: closing a job never brings back an
+    older one under it (a job started after another finished and was never closed left that one waiting there)."""
     same = _same(surface, where)
     best = None
     for t in tasks.find(same=same):
-        if t.get("dismissed"):
-            continue
         if best is None or (t.get("at_again") or t.get("at") or 0) > (best.get("at_again") or best.get("at") or 0):
             best = t
-    if best is None:
+    if best is None or best.get("dismissed"):
         return None
     live = tasks.get(best["id"]) or best
     return view(live)
