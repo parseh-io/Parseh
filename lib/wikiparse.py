@@ -49,6 +49,7 @@ class Recipe:
         self.script = re.compile(d.get("script") or r"\w")
         self.redirect = re.compile(d["redirect"], re.I)
         self.lang = [re.compile(x) for x in d["lang"]]
+        self.lang_line = re.compile(d["lang_line"]) if d.get("lang_line") else None
         self.pos = [(re.compile(p[0]), p[1], p[2] if len(p) > 2 else "", p[3] if len(p) > 3 else "")
                     for p in d.get("pos") or ()]
         self.sections = [(re.compile(p[0]), p[1]) for p in d.get("sections") or ()]
@@ -79,6 +80,7 @@ class Recipe:
         self.sound_templates = list(d.get("sound_templates") or ())
         self.headword_in_script = bool(d.get("headword_in_script"))
         self.see_also = re.compile(d["see_also"]) if d.get("see_also") else None
+        self.dict_lines = DictLines(d["dictionary_lines"]) if d.get("dictionary_lines") else None
         self.gov = re.compile(d["gov"]) if d.get("gov") else None
         self.page_forms = list(d.get("page_forms") or ())
         self.lemma_keys = list(d.get("lemma_keys") or ())
@@ -341,6 +343,140 @@ def _keys(text, rules):
     return out
 
 
+class DictLines:
+    """The rules of an old printed dictionary pasted in a line per word (the Hindi Shabdsagar):
+       HEADWORD [^n] POS [etymology] <br><br>१. sense । synonym । उ॰—quotation ।—source । मुहा॰—IDIOM = meaning ।
+    from the recipe's `dictionary_lines`."""
+
+    def __init__(self, d):
+        self.pos = [(re.compile(p[0]), p[1], list(p[2]) if len(p) > 2 else []) for p in d["pos"]]
+        alt = "|".join("(?:%s)" % p[0] for p in d["pos"])
+        self.head = re.compile(r"^\s*(?:''')?(?P<w>[^\[\]<>=]{1,60}?)(?:''')?\s*(?:\^\s*[०-९0-9]+)?\s*[†*‡]*\s*"
+                               r"(?P<pos>%s)" % alt)
+        self.number = re.compile(d["sense_number"])
+        self.markers = {k: re.compile(v) for k, v in d["markers"].items()}
+        self.split = re.compile("(" + "|".join(d["markers"].values()) + ")")
+        self.see = re.compile(d["see"]) if d.get("see") else None
+        self.drop = re.compile(d["drop"]) if d.get("drop") else None
+        self.stop = d.get("stop") or "।"
+        self.notes = tuple(d.get("notes") or ("#", "*"))
+        self.mark = re.compile(d["headword_mark"]) if d.get("headword_mark") else None
+
+    def match(self, line):
+        """The head of a line that starts an entry (a headword of at most four words, then its part of speech)."""
+        m = self.head.match(line)
+        if m and len(m.group("w").split()) <= 4 and self.stop not in m.group("w"):
+            return m
+        return None
+
+
+def _clean_dl(t, dl):
+    t = plain(t.replace("<br>", " "))
+    if dl.drop is not None:
+        t = dl.drop.sub("", t)
+    return re.sub(r"\s+", " ", t).strip(" ।—-,;")
+
+
+def _dict_line(line, rx, dl, page):
+    """One pasted dictionary line -> ([entry], [(word, target)] redirects), or None where it is not one."""
+    m = dl.match(line)
+    if not m:
+        return None
+    word = plain(m.group("w")).strip(" ,")
+    pos, labels = "", []
+    for r, p_, labs in dl.pos:
+        if r.fullmatch(m.group("pos").strip()):
+            pos, labels = p_, list(labs)
+            break
+    if dl.mark is not None:
+        mk = dl.mark.search(word)
+        if mk:
+            # the dictionary's mark of an old or poetic word (परेवा पु): a label, not part of the word
+            labels.append(mk.group(1))
+            word = word[:mk.start()].strip()
+    if not word or not rx.script.search(word):
+        return None
+    rest = line[m.end():]
+    rest = re.sub(r"^\s*(?:\[[^\[\]]*\]\s*)+", "", rest)              # the etymology, the forms: [सं॰ वधिर]
+    pieces = [x for x in dl.number.split(rest)]
+    senses, idioms, related, redirects = [], [], [], []
+    for piece in pieces:
+        bits = dl.split.split(piece)
+        gloss, examples = _clean_dl(bits[0], dl), []
+        for i in range(1, len(bits) - 1, 2):
+            mark = next(k for k, r in dl.markers.items() if r.fullmatch(bits[i]))
+            text = bits[i + 1]
+            if mark == "quote":
+                q = re.match(r"(.*?)\s*।?\s*—\s*([^।]{0,80}?)\s*।\s*(.*)$", text, re.S)
+                t, ref = (q.group(1), q.group(2)) if q else (text, "")
+                t = _clean_dl(t, dl)
+                if t:
+                    examples.append({"text": t + " ।", "ref": _clean_dl(ref, dl)})
+            elif mark == "such_as":
+                t, _sep, after = text.partition(dl.stop)
+                t = _clean_dl(t, dl)
+                if t:
+                    examples.append({"text": t + " ।", "ref": ""})
+                if not gloss:
+                    gloss = _clean_dl(after, dl)
+            elif mark == "idioms":
+                cur = None
+                for tok in text.split(dl.stop):
+                    if "=" in tok:
+                        left, _e, right = tok.partition("=")
+                        left = _clean_dl(left, dl)
+                        names = [x.strip() for x in re.split(r"\s*,?\s+या\s+|\s*,\s*", left) if x.strip()]
+                        # गश्त मारना या लगाना: a one-word alternative replaces the first one's last word
+                        names = [n if n is names[0] or len(n.split()) > 1 or len(names[0].split()) < 2
+                                 else " ".join(names[0].split()[:-1] + [n]) for n in names]
+                        cur = {"names": names, "gloss": [_clean_dl(right, dl)]}
+                        idioms.append(cur)
+                    elif cur is not None and _clean_dl(tok, dl):
+                        cur["gloss"].append(_clean_dl(tok, dl))
+            elif mark == "light":
+                for v in re.split(r"\s*।\s*—?\s*|\s*,\s*", plain(text)):
+                    v = v.strip(" —-")
+                    if v and len(v.split()) <= 2 and rx.script.search(v):
+                        related.append(("compound-verb", word + " " + v))
+            elif mark == "compounds":
+                for v in re.split(r"\s*[।,]\s*", plain(text)):
+                    v = v.strip(" —-")
+                    if v and len(v.split()) <= 4 and rx.script.search(v):
+                        related.append(("derived", v))
+        if dl.see is not None:
+            sm = dl.see.match(gloss)
+            if sm:
+                related.append(("see", sm.group(1).strip()))
+                if len(pieces) == 1 and not examples:
+                    redirects.append((word, sm.group(1).strip()))
+                    continue
+        if gloss and re.fullmatch(r"(?:\S+॰\s*[,।]?\s*){1,3}", gloss):
+            gloss = ""                   # फ़ा॰: an etymology the brackets did not hold, not a sense
+        if gloss:
+            senses.append({"gloss": gloss.rstrip(" ।") + " ।", "labels": [], "examples": examples})
+    out = []
+    head = {"word": word, "pos": pos, "kind": _kind(word, pos, "", rx), "sound": "", "hint": "", "labels": labels, "page": page,
+            "senses": senses, "related": related}
+    if senses:
+        out.append(head)
+    for idm in idioms:
+        meaning = " । ".join(x for x in idm["gloss"] if x)
+        for name in idm["names"]:
+            if meaning and name != word and rx.script.search(name):
+                out.append({"word": name, "pos": "", "kind": "idiom", "sound": "", "hint": "", "labels": [],
+                            "page": page, "senses": [{"gloss": meaning + " ।", "labels": [], "examples": []}],
+                            "related": []})
+                head["related"].append(("idiom", name))
+    for rel, w in related:
+        if rel == "compound-verb":
+            # the verbs the word is used with: a compound verb the dictionary names but does not define
+            out.append({"word": w, "pos": "verb", "kind": "compound-verb", "sound": "", "hint": "", "labels": [],
+                        "page": page, "senses": [], "related": [], "lemma_only": True})
+    if not senses:
+        out = [e for e in out if e is not head]
+    return out, redirects
+
+
 def parse_page(title, text, rx):
     """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood."""
     pg = Page()
@@ -362,6 +498,10 @@ def parse_page(title, text, rx):
                 continue
             if inside and n <= level and not what:
                 inside = False
+        elif rx.lang_line is not None and not inside and rx.lang_line.match(line.strip()):
+            # a template line, not a heading, that opens the language ({{-hi-}})
+            inside, level = True, 1
+            continue
         if inside:
             part.append(line)
     if not part:
@@ -399,6 +539,7 @@ def parse_page(title, text, rx):
     field = []
     idioms = []
     last_idiom = None
+    records = []                         # the pasted dictionary's lines, a line or two per word
 
     def new(word, pos="", kind="", labels=()):
         nonlocal cur
@@ -433,6 +574,15 @@ def parse_page(title, text, rx):
             if sub in ("syn", "ant", "derived", "see", "translations", "skip"):
                 section = sub
                 continue
+        if section == "dictline" and rx.dict_lines is not None:
+            if not s.startswith(("[[", "{{", "=")):
+                if rx.dict_lines.match(s):
+                    records.append(s)
+                elif records and not s.startswith(rx.dict_lines.notes):
+                    records[-1] += " " + s           # a line the paste broke in two
+                elif not s.startswith(rx.dict_lines.notes):
+                    pg.unread = getattr(pg, "unread", 0) + 1
+            continue
         if section in ("translations", "skip", "other"):
             continue
         ab = rx.abbreviation(s)
@@ -566,6 +716,13 @@ def parse_page(title, text, rx):
                                "gov": gm.group(1).strip() if gm else ""})
     if cur.senses or cur.related:
         entries.append(cur)
+    for rec in records:
+        got_dl = _dict_line(rec, rx, rx.dict_lines, title)
+        if got_dl is None:
+            pg.unread = getattr(pg, "unread", 0) + 1
+            continue
+        pg.dict_entries = getattr(pg, "dict_entries", []) + got_dl[0]
+        pg.redirects = getattr(pg, "redirects", []) + got_dl[1]
     # an idiom is an entry of its own, with its meaning as its sense, and its parent names it (`related`)
     kept = [e for e in entries if e.senses]
     if not kept and pg.keys and rx.d.get("lemma_without_senses"):
@@ -582,7 +739,7 @@ def parse_page(title, text, rx):
     for idiom, _m, _l, _x, prov in idioms:
         if head is not None:
             head.related.append((kind_of(idiom, prov), idiom))
-    out = [e.out(rx) for e in kept]
+    out = [e.out(rx) for e in kept] + getattr(pg, "dict_entries", [])
     for idiom, meaning, labels, ex, prov in idioms:
         out.append({"word": idiom, "pos": "", "kind": kind_of(idiom, prov), "sound": "", "hint": "", "labels": [],
                     "page": title, "senses": [{"gloss": meaning, "labels": labels, "examples": ex}], "related": []})
@@ -597,6 +754,9 @@ def parse_page(title, text, rx):
             return pg
     pg.entries = out
     pg.outcome = "understood" if out else "no_definition"
+    if not out and getattr(pg, "redirects", None):
+        pg.outcome = "redirect"
+        pg.target = pg.redirects[0][1]
     if out and all(not e["senses"] for e in out):
         pg.outcome = "lemma_only"
     pg.part = part
@@ -662,9 +822,12 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                 if meter is not None and count["pages"] % 1000 == 0:
                     meter.at(min(raw.tell(), size or raw.tell()))
                 pg = parse_page(title, text, rx)
-                count[pg.outcome] += 1
+                count[pg.outcome] = count.get(pg.outcome, 0) + 1
+                for f, target in getattr(pg, "redirects", ()):
+                    w.redirect(f, target)                       # a pasted line that only says "see X"
                 if pg.outcome == "redirect":
-                    w.redirect(title, pg.target)
+                    if not getattr(pg, "redirects", None):
+                        w.redirect(title, pg.target)
                     continue
                 if pg.outcome == "form":
                     keyed.extend((title, k) for k in pg.keyed)

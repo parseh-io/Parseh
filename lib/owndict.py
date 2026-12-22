@@ -481,13 +481,15 @@ TAGS = {
     # Arabic (ar.wiktionary)
     "متعد": "transitive", "لازم": "intransitive", "قديم": "archaic", "كناية": "figurative", "عامية": "colloquial",
     "مهجور": "obsolete",
+    # Hindi (hi.wiktionary, the Shabdsagar's abbreviations)
+    "पुं॰": "masculine", "स्त्री॰": "feminine", "स॰": "transitive", "अ॰": "intransitive", "पु": "archaic",
     # kaikki's English words of the other editions
     "figuratively": "figurative", "metaphoric": "figurative", "metaphorically": "figurative",
     "informal": "colloquial", "familiar": "colloquial", "slang": "slang", "dialectal": "dialectal",
     "obsolete": "obsolete", "archaic": "archaic", "dated": "dated", "literary": "literary", "poetic": "poetic",
     "rare": "rare", "humorous": "humorous", "vulgar": "vulgar", "derogatory": "derogatory", "formal": "formal",
     "colloquial": "colloquial", "idiomatic": "idiomatic", "regional": "regional",
-    "transitive": "transitive", "intransitive": "intransitive",
+    "transitive": "transitive", "intransitive": "intransitive", "masculine": "masculine", "feminine": "feminine",
 }
 _UNDER_RELS = ("idiom", "proverb", "compound-verb")
 

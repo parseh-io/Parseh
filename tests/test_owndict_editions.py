@@ -114,5 +114,66 @@ class Arabic(Own):
         self.assertNotIn("digitized", text)
 
 
+HI_SAGAR = "= {{हिन्दी}} =\n\n== प्रकाशितकोशों से अर्थ ==\n\n=== शब्दसागर ===\n%s\n\n[[श्रेणी: हिन्दी-प्रकाशितकोशों से अर्थ-शब्दसागर]]"
+HI_FITKAR = HI_SAGAR % (
+    "फिटकार संज्ञा पुं॰ [हिं॰ फिट + कार] <br><br>१. धिक्कार । लानत । उ॰—काफिरों को सदा फिटकार मुबारक होए ।—भारतेंदु "
+    "ग्रं॰, भा॰ १, पृ॰ ५४२ । क्रि॰ प्र॰—खाना ।—देना । मुहा॰—मुँह पर फिटकार बरसना = फिट्टा मुँह होना । चेहरा फीका या उतरा "
+    "हुआ होना । <br><br>२. शाप । कोसना । बददुआ । मुहा॰—फिटकार लगना = शाप लगना । <br><br>३. हलकी मिलावट । बास । भावना । "
+    "जैसे,—इसमें केवड़े की फिटकार है ।")
+HI_GASHT = HI_SAGAR % (
+    "गश्त संज्ञा पुं॰ फ़ा॰ [ वि॰ गश्ती] <br><br>१. टहलना । घूमना । फिरना । मुहा॰—गश्त मारना या लगाना = चक्कर देना ।"
+    "\nचारों ओर फिरना । <br><br>२. पुलिस आदि के कर्मचारियों का पहरे के लिये घूमना ।\n\n"
+    "गश्त सलामी संज्ञा स्त्री॰ [फ़ा॰ गश्ती + अ॰ सलाम] वह भेंट या नजर जो पहले दौरे पर गए हुए हाकिमों को मिला करती थी ।")
+HI_GHUMGHU = HI_SAGAR % "घुमघु † संज्ञा स्त्री॰[हिं॰] दे॰ 'घुमड़' ।"
+HI_PAREVA = "{{-hi-}}\n\n=== शब्दसागर ===\nपरेवा पु संज्ञा पुं॰ [सं॰ पारावत] परेवा । पक्षी ।"
+HI_BAZAR = """==हिन्दी==
+===संज्ञा===
+# वह स्थान जहाँ विभिन्न प्रकार की चीज़ें बिकती हों।
+{{-trans-}}
+*{{en}}:[[market]]
+"""
+HI_PAGES = [("फिटकार", HI_FITKAR), ("गश्त", HI_GASHT), ("घुमघु", HI_GHUMGHU), ("परेवा", HI_PAREVA),
+            ("बाज़ार", HI_BAZAR), ("market", "==English==\n# a place")]
+
+
+class Hindi(Own):
+    def setUp(self):
+        super().setUp()
+        owndict.build("hi.wiktionary", src=self.write("hi.xml.bz2", dump(HI_PAGES)), say=lambda *a: None)
+
+    def test_a_shabdsagar_line_senses_quotations_and_examples(self):
+        e = [x for x in owndict.entries("hi", "फिटकार") if x["kind"] == "word"][0]
+        self.assertEqual((e["pos"], e["labels"]), ("noun", ["पुं॰", "masculine"]))
+        self.assertEqual([s["definition"] for s in e["senses"]],
+                         ["धिक्कार । लानत ।", "शाप । कोसना । बददुआ ।", "हलकी मिलावट । बास । भावना ।"])
+        self.assertEqual(e["senses"][0]["cited"], [{"text": "काफिरों को सदा फिटकार मुबारक होए ।",
+                                                    "ref": "भारतेंदु ग्रं॰, भा॰ १, पृ॰ ५४२", "trans": ""}])
+        self.assertEqual(e["senses"][2]["examples"], ["इसमें केवड़े की फिटकार है ।"])
+
+    def test_idioms_their_meanings_and_the_verbs_a_word_is_used_with(self):
+        e = owndict.entries("hi", "मुँह पर फिटकार बरसना")
+        self.assertEqual([(x["kind"], x["senses"][0]["definition"]) for x in e],
+                         [("idiom", "फिट्टा मुँह होना । चेहरा फीका या उतरा हुआ होना ।")])
+        self.assertEqual(owndict.entry("hi", e[0]["under"])["headword"], "फिटकार")
+        self.assertEqual([(x["kind"], x["senses"]) for x in owndict.entries("hi", "फिटकार देना")],
+                         [("compound-verb", [])])
+        # "गश्त मारना या लगाना": the second is गश्त लगाना; a line the paste broke goes on with the first
+        self.assertEqual([x["senses"][0]["definition"] for x in owndict.entries("hi", "गश्त लगाना")],
+                         ["चक्कर देना । चारों ओर फिरना ।"])
+        g = [x for x in owndict.entries("hi", "गश्त") if x["kind"] == "word"][0]
+        self.assertEqual(len(g["senses"]), 2)                 # फ़ा॰ alone is the etymology, not a sense
+        self.assertEqual([x["kind"] for x in owndict.entries("hi", "गश्त सलामी")], ["phrase"])
+
+    def test_see_another_word_a_mark_and_the_modern_pages(self):
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("hi", "घुमघु")], [])
+        c = sqlite3.connect(owndict.path_for("hi.wiktionary"))
+        self.assertIn(("घुमघु", "घुमड़"), c.execute("SELECT page, target FROM redirect").fetchall())
+        p = owndict.entries("hi", "परेवा")
+        self.assertEqual((p[0]["headword"], p[0]["labels"]), ("परेवा", ["पुं॰", "पु", "masculine", "archaic"]))
+        self.assertEqual(owndict.entries("hi", "बाज़ार")[0]["senses"][0]["definition"],
+                         "वह स्थान जहाँ विभिन्न प्रकार की चीज़ें बिकती हों।")
+        self.assertEqual(owndict.entries("hi", "market"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

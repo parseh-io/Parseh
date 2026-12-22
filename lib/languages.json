@@ -681,6 +681,19 @@
       "भाग"
     ],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Hindi Wiktionary",
+       "what": "Hindi words explained in Hindi, most of them from the Hindi Shabdsagar",
+       "format": "wikimedia-dump",
+       "dump": "hiwiktionary",
+       "revision": "20261201",
+       "sha256": "8948f2ff26ab12bd90821e0d13481fd8dd4b335af9cf9386a0715ba7a04b378d",
+       "size": 58318510,
+       "kept": 89726976,
+       "recipe": "hi.ownwiki.json",
+       "example": ["बहरा", "जो कान से सुन न सके ।"],
+       "credit": {"by": "Wiktionary contributors (hi.wiktionary.org), with the Hindi Shabdsagar they pasted in, read by Parseh's own parser", "home": "https://hi.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["घर", "ghar", "noun", ["house, home", "household"]],
       "corpus": ["यह मेरा <m>घर</m> है।", "This is my <m>house</m>."],
