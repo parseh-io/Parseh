@@ -85,7 +85,15 @@ class OnePath(Dict):
         r = self.run_("من حس کردم چیزی بین ما هست.", ["من حس کردم چیزی بین", "ما هست."])
         self.assertEqual(r["chunks"][0]["tr"], "man hes kardam čiz-i beyn-e")
 
+    def test_a_gap_is_read_by_its_letters_as_a_guess(self):
+        r = self.run_("من زرتپرت هست", ["من زرتپرت", "هست"])
+        self.assertEqual(r["chunks"][0]["tr"], "man zrtprt")
+        self.assertEqual((r["chunks"][0]["unread"], r["chunks"][0]["sure"]), (0, G.GUESS))
+
     def test_a_gap_is_counted_and_shown(self):
+        # with no letters' reading (the rule off), a gap is "…" and counted
+        self.addCleanup(setattr, G, "RULE_LETTERS_FOR_A_GAP", G.RULE_LETTERS_FOR_A_GAP)
+        G.RULE_LETTERS_FOR_A_GAP = False
         r = self.run_("من زرتپرت هست", ["من زرتپرت", "هست"])
         self.assertEqual(r["chunks"][0]["tr"], "man " + G.GAP)
         self.assertEqual((r["chunks"][0]["unread"], r["chunks"][0]["sure"]), (1, G.NONE))
@@ -183,6 +191,8 @@ class SplitAgain(Dict):
         old = G.RULE_SPLIT_AGAIN
         self.addCleanup(setattr, G, "RULE_SPLIT_AGAIN", old)
         G.RULE_SPLIT_AGAIN = False
+        self.addCleanup(setattr, G, "RULE_LETTERS_FOR_A_GAP", G.RULE_LETTERS_FOR_A_GAP)
+        G.RULE_LETTERS_FOR_A_GAP = False
         self.assertEqual(self.run_("بمن")["chunks"][0]["tr"], G.GAP)
 
 
@@ -297,6 +307,8 @@ class Danda(Dict):
     def test_off(self):
         self.addCleanup(setattr, G, "RULE_DANDA_AS_STOP", G.RULE_DANDA_AS_STOP)
         G.RULE_DANDA_AS_STOP = False
+        self.addCleanup(setattr, G, "RULE_LETTERS_FOR_A_GAP", G.RULE_LETTERS_FOR_A_GAP)
+        G.RULE_LETTERS_FOR_A_GAP = False                             # the gap itself, not its letters' guess
         dictionary(lookup.path_for("hi"), [("यह", "yah", "pron", "this", "", []), ("है", "hai", "verb", "is", "", []),
                                            ("मेरी", "merī", "pron", "my", "", [])])
         r = G.chunk_sounds("hi", "यह है। यह मेरी है।", ["यह है। यह मेरी है।"])
@@ -325,3 +337,41 @@ class OtherLanguages(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LettersForAGap(unittest.TestCase):
+    """a0.8.7: a word no source has is read by its letters, a guess, never "…"."""
+
+    def test_a_name_with_no_source(self):
+        self.assertEqual(G.letters_reading("fa", "اسلیترین"), "aslitrin")
+        it = {"w": "اسلیترین", "sound": "", "gap": True}
+        self.assertEqual(G._level(dict(it, sound="aslitrin", gap=False, how="letters", guess=G.GUESS_LETTERS)),
+                         G.GUESS)
+
+    def test_nothing_for_a_word_with_no_letters(self):
+        self.assertEqual(G.letters_reading("fa", "۱۲۳"), "")
+
+
+class TextVowelsFirst(unittest.TestCase):
+    """a0.8.7: where the text writes its vowels, they are the first witness."""
+
+    def test_they_read_a_word_no_source_has(self):
+        it = {"w": "اِسلیتَرین", "sound": "", "gap": True}
+        G._text_witness(it)
+        self.assertEqual((it["sound"], it["gap"], it["source"]), ("eslitarin", False, "text"))
+        self.assertEqual(G._level(it), G.LIKELY)
+
+    def test_they_choose_among_the_lines_sounds(self):
+        it = {"w": "چَپ", "sound": "čup", "how": "first", "alts": [{"sound": "čap", "pos": "adj"}]}
+        G._text_witness(it)
+        self.assertEqual((it["sound"], it["how"]), ("čap", "text"))
+
+    def test_the_lines_ezafe_is_kept(self):
+        it = {"w": "دَستِ", "sound": "dost-e", "how": "first", "alts": [{"sound": "dast", "pos": "noun"}]}
+        G._text_witness(it)
+        self.assertEqual(it["sound"], "dast-e")
+
+    def test_never_against_a_closed_rule(self):
+        it = {"w": "چَپ", "sound": "čup", "how": "particle", "alts": [{"sound": "čap", "pos": "adj"}]}
+        G._text_witness(it)
+        self.assertEqual(it["sound"], "čup")
