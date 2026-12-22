@@ -162,6 +162,7 @@ AUX_FORMS = {"it": {"stato": ("essere", "participle"), "stata": ("essere", "part
                     "erano": ("essere", "3pl imperfect"), "sarà": ("essere", "3sg fut."),
                     "sarebbe": ("essere", "3sg cond."), "fu": ("essere", "3sg p.r."), "ebbe": ("avere", "3sg p.r.")}}
 PROGRESSIVE = {"fa": {"داشتن"}}
+PROGRESSIVE_AFTER = {"hi": {"रहना"}}   # खा रहा हूँ: after a verb the units call progressive, it says nothing
 # The languages whose grammar words follow their noun (घर पर, house on): said before it in the learner's language
 POSTPOSITIONAL = {"hi"}       # داشت … می‌کرد: داشتن before a continuous verb of the same person
 VERB_FINAL = {"fa", "tr", "ja", "hi", "ko"}

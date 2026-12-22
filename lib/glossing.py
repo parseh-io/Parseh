@@ -748,6 +748,14 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
                 words[m]["feats"] = fm
                 w["absorbed"] = m
                 break
+    for k, w in enumerate(words):       # खा रहा हूँ: रहना after a progressive verb is that progressive
+        if w.get("absorbed") is not None or w["lemma"] not in glossphrase.PROGRESSIVE_AFTER.get(bc, ()):
+            continue
+        for m in range(k - 1, max(-1, k - 3), -1):
+            if words[m].get("absorbed") is None and \
+                    glossphrase.features(words[m]["endings"]).get("aspect") == "progressive":
+                w["absorbed"] = m
+                break
     # a subject the sentence says before the verb is not said again by the verb (من … رفتم: "I went", not "I I went")
     pron = {"I", "you", "he/she", "we", "they", "he", "she"}
     for m, w in enumerate(words):

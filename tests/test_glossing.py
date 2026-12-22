@@ -677,6 +677,20 @@ class Phrase(unittest.TestCase):
         self.assertEqual(G._english_order("fa", "en", [0, 1, 2], words, {0: "threw", 1: "and", 2: "said"}),
                          [0, 1, 2])
 
+    def test_the_hindi_progressive_says_rahna_nothing(self):
+        # खा रहा हूँ: the units name the progressive on खाना itself; रहा after it is that progressive, never "stay"
+        def w(lemma, eq, endings=()):
+            return {"lemma": lemma, "equivalent": eq, "upos": "VERB", "span": [0, 1], "alts": [], "marker": None,
+                    "endings": [{"name": n, "piece": "", "key": "", "feature": "", "span": [0, 0]} for n in endings],
+                    "unit": {"kind": "word", "span": [0, 1], "words": [lemma]},
+                    "evidence": {"chose": "sense", "witnesses": [], "weak": False}}
+        words = [w("खाना", "to eat", ["progressive"]), w("रहना", "to stay"), w("होना", "to be", ["1sg pres."])]
+        G._verb_groups("hi", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertEqual(words[1].get("absorbed"), 0)
+        words = [w("यहाँ", "here"), w("रहना", "to live", ["present"])]      # रहते हैं: to live, said
+        G._verb_groups("hi", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        self.assertIsNone(words[1].get("absorbed"))
+
     def test_a_hindi_postposition_is_said_before_its_noun(self):
         # घर पर (house on): "on house"; भारत की (India of): "of India"; never across a verb or another postposition
         def w(eq, marker=None, upos="", feats=None, kind="word"):
