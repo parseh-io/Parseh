@@ -106,7 +106,7 @@ def of_word(code, w, gloss="en", register=None):
     # (Catalan, French, Spanish, German: Italian's reading -- the parse's features, else the dictionary's English
     # form note, «first-person imperfect indicative plural»)
     fn = {"fa": _persian, "tr": _turkish, "it": _italian, "hi": _hindi, "ar": _arabic, "ca": _italian,
-          "fr": _italian, "es": _italian, "de": _italian}.get(L.code)
+          "fr": _italian, "es": _italian, "de": _italian, "en": _italian, "ja": _japanese}.get(L.code)
     if fn is None:
         return {}
     out = fn(L, w, table) or {}
@@ -924,6 +924,55 @@ def _arabic(L, w, table):
     out["pieces"] = [_piece("", k, table, written=wr) for k, wr in front] + \
         [_piece("", k, table, written=wr) for k, wr in back]
     return out if out["pieces"] or out.get("form") else {}
+
+
+# ------------------------------------------------------------------------------------------ Japanese
+# the look-up's de-inflection tags its found form (kaikki's: past, negative, conjunctive ...); the word's own ending
+# says what a tag alone does not (いなかった: negative and past)
+JA_TAGS = (("causative", "causative"), ("passive", "passive"), ("potential", "can"), ("desiderative", "want"),
+           ("volitional", "let's"), ("imperative", "imperative"), ("conditional", "if"), ("hypothetical", "if"),
+           ("conjunctive", "te"), ("negative", "negative"), ("polite", "polite"), ("formal", "polite"),
+           ("past", "past"))
+JA_ENDINGS = (("ていなかった", ("progressive", "negative", "past")), ("ていた", ("progressive", "past")),
+              ("ている", ("progressive",)), ("てる", ("progressive",)), ("なかった", ("negative", "past")),
+              ("ませんでした", ("polite", "negative", "past")), ("ました", ("polite", "past")),
+              ("ません", ("polite", "negative")), ("ます", ("polite",)), ("たい", ("want",)), ("ない", ("negative",)),
+              ("かった", ("past",)), ("った", ("past",)), ("んだ", ("past",)), ("いた", ("past",)), ("した", ("past",)),
+              ("た", ("past",)), ("て", ("te",)), ("で", ("te",)))
+NAMES["en"].update({"polite": "polite (-masu)", "te": "-te (and, …ing)", "want": "want to", "let's": "let's",
+                    "progressive": "progressive"})
+NAMES["it"].update({"polite": "cortese (-masu)", "te": "-te (e, …ndo)", "want": "volere", "let's": "facciamo"})
+
+
+def _japanese(L, w, table):
+    """A Japanese verb's or adjective's form, by the look-up's de-inflection (its tag) and the word's own ending; a
+    word as the dictionary has it names nothing."""
+    hits = w.get("_hits") or []
+    if not hits:
+        return {}
+    h = hits[0]
+    pos = h.get("pos") or ""
+    head = h.get("headword") or ""
+    word = w["word"]
+    if pos not in ("verb", "adj") or word == head:
+        return {}
+    note = h.get("note") or ""
+    keys = []
+    for ending, ks in JA_ENDINGS:
+        if word.endswith(ending) and not head.endswith(ending):
+            keys = list(ks)
+            break
+    by_ending = bool(keys)
+    for tag, k in JA_TAGS:
+        if by_ending and k not in ("causative", "passive", "can"):
+            continue            # the ending says the rest (してない: not, never the note's «desiderative»)
+        if tag in note and k not in keys and not (k == "te" and keys):
+            keys.append(k)
+    keys = [k for k in keys if not (k == "te" and ("past" in keys or "progressive" in keys))]
+    if not keys:
+        return {}
+    return {"pieces": [], "source": "dictionary", "base": head,
+            "form": ", ".join(table.get(k, k) for k in keys)}
 
 
 # ------------------------------------------------------------------------------------------ Italian

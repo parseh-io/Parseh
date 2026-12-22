@@ -233,6 +233,11 @@ ES = [(1, "hablar", "verb", "to speak", ["hablábamos"]), (2, "casa", "noun", "h
       (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", [])]
 ES_NOTES = {"hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural"}
 
+JA = [(1, "読む", "verb", "to read", ["読んだ"]), (2, "本", "noun", "book", []), (3, "昨日", "noun", "yesterday", []),
+      (4, "を", "particle", "(object)", []), (5, "する", "verb", "to do", ["してない"]),
+      (6, "食べる", "verb", "to eat", ["食べました"])]
+JA_NOTES = {"読んだ": "past", "してない": "contraction desiderative negative", "食べました": "polite"}
+
 
 class Base(unittest.TestCase):
     def setUp(self):
@@ -254,7 +259,8 @@ class Base(unittest.TestCase):
         make_dict(lookup.path_for("de"), DE)
         make_dict(lookup.path_for("es"), ES)
         import sqlite3
-        for code, notes in (("de", DE_NOTES), ("es", ES_NOTES)):
+        make_dict(lookup.path_for("ja"), JA)
+        for code, notes in (("de", DE_NOTES), ("es", ES_NOTES), ("ja", JA_NOTES)):
             db = sqlite3.connect(lookup.path_for(code))
             for form, note in notes.items():
                 db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
@@ -1144,6 +1150,23 @@ class OtherLanguages(Base):
 
     def test_a_phrase_ending_on_a_preposition_takes_its_contraction(self):
         self.assertIn("al lado de", [u["lemma"] for u in glossunits.units("es", "al lado del río")])
+
+
+
+class Japanese(Base):
+    """Japanese (step 5): the sentence cut into words as the look-up cuts it (no spaces to go by), a verb's form by
+    its ending and the look-up's tag."""
+
+    def test_the_words_of_an_unspaced_sentence(self):
+        self.assertEqual([u["words"] for u in glossunits.units("ja", "昨日本を読んだ。")],
+                         [["昨日"], ["本"], ["を"], ["読んだ"]])
+
+    def test_a_verbs_form(self):
+        names = lambda s: [[e["name"] for e in glossendings.endings("ja", "en", u, sentence=s)]
+                           for u in glossunits.units("ja", s)]
+        self.assertEqual(names("読んだ"), [["past"]])
+        self.assertEqual(names("食べました"), [["polite (-masu), past"]])
+        self.assertEqual(names("してない"), [["not"]])
 
 
 if __name__ == "__main__":

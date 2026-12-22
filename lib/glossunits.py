@@ -534,7 +534,21 @@ def _links(pieces, words, by_id):
 def _words_of(code, sentence):
     L = languages.get_or_default(code)
     out = []
-    for i, (w, at, n) in enumerate(lookup._spans(sentence, L)[:MAX_WORDS]):
+    spans = lookup._spans(sentence, L)
+    if not L.spaced:
+        # AN UNSPACED LANGUAGE (Japanese, Chinese): each run between punctuation cut into words as the look-up cuts
+        # it, by the dictionary (彼 は ラジオ を 聴く の が 好きだ), each word at its own place
+        c = lookup._conn(code)
+        spans = []
+        for m in re.finditer(r"\w+", sentence):
+            at = m.start()
+            for piece in (lookup._segment(c, m.group(), L) if c else [m.group()]):
+                k = sentence.find(piece, at)
+                if k < 0:
+                    continue
+                spans.append((piece, k, len(piece)))
+                at = k + len(piece)
+    for i, (w, at, n) in enumerate(spans[:MAX_WORDS]):
         out.append({"i": i, "at": at, "len": n, "word": w, "fold": lookup._fold(w, L)})
     return out
 
