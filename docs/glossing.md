@@ -567,8 +567,70 @@ perfect).
 the recipe's `clitics`), nor a Turkish possessive of another person (ödümüz koptu: ödü kopmak). The entry's verb is
 chosen by its stem (برد: بردن, not رفتن); a non-final piece is named as the entry's noun (my), the last as its verb.
 
+**Chunk bounds.** `units(..., bounds=)` and `groups(..., bounds=)` take the chunks' [start, end] where the seam
+has already cut the sentence: no unit and no group crosses one, and a unit that would is read in its words (gioco
+| da tavolo). No unit ever crosses a stop or a comma, the parse's own included, and no group a sentence's end.
+Better still, the chunker asks for the units first and cuts between them.
+
+**The Turkish third person and the object.** After a bare noun the third person is the compound's mark, named
+`compound` (dere kenar-ı, the creek edge); after a genitive it is `its` (hayvan-ın üst-ü); alone "his, her, its".
+A word the dictionary has as itself as an adverb, conjunction, postposition, particle or determiner takes no ending
+(yazın "in summer", gene "again"). With the analyzer, -ı after a consonant is the object only where UDPipe says Acc
+and obj, the third person only where it says an owner's Nom and no obj, and both ways otherwise (Kitabı okudum).
+
+**Persian perfects and the imperative.** A past participle and the بودن after it are one verb group with one name
+on the participle, in the person بودن's ending says: رفته بود the pluperfect, رفته است the perfect, رفته باشد the
+past subjunctive; بودن names nothing. A participle before شدن is `passive`, شدن naming its own tense (نوشته شده
+بود). ب and a present stem with no person's ending is the imperative (بگیر), not the subjunctive the note merges in.
+
+**Italian clitics and contractions.** A verb and its clitics written as one, which the dictionary keeps as «compound
+of the infinitive fare with lo» (of a gerund, of an imperative), is the verb, its clitics its `parts` as written
+(farlo: fare + lo; vederla: vedere + la). A page that only sends the reader on («see c', è») gives way to the verb
+beside it (c'è: esserci). An articled preposition matches its preposition as an entry's last piece only (fino alle:
+fino a; prima del: prima di, by the parse), never inside one (dei nuovi is no di nuovo). A parse lemma the
+dictionary lacks (Arrivo: «arrivere») names no tense.
+
+**What the parse does not join.** With the analyzer, a dictionary match whose pieces the parse links by no joining
+arc (compound, compound:lvc, compound:prt, fixed, flat) is refused when it has a gap or a piece in another shape than
+the entry writes (gözleri bana döndü is no gözü dönmek; با وجود, صورت مسافران). The entry's own shape includes a
+pronoun's clitic (خوابم, اسمشو), a written ezafe, a spoken spelling (بمبارون), a Turkish possessive of another person
+(ödümüz, hoşumuza), the entry's verb in any form, an elided article (l'open), and in Italian an adverb in the gap
+(ha ancora intenzione; the recipe's `adverb_gaps`). An entry written with its slot (منتظر ... بودن) keeps its gap.
+On the yardstick the shelf's units found are unchanged (Persian 56, Turkish 16); the extras the reader judged lose
+8 wrong and no right in Persian, 3 wrong and 1 right in Turkish, and the Italian units 7 wrong and 1 right. What it
+does not reach: the parse itself joins بیچاره کردن, رو گرفتن, دست گرفتن as `compound:lvc`.
+
+**Hindi** (recipe `hi`). A participle and the auxiliaries after it are one verb group, its tense named once on
+the verb and nothing on the auxiliaries: करता है present, करता था past habitual, किया है perfect, किया था
+pluperfect, बसे हुए हैं perfect, जा रहा है progressive, जा रहा था past progressive, कर चुका है completed, जा सकता
+है can (सकता था could), पहुँचा होता would have, ले कर having …. A verb alone is named by the dictionary's form note
+(किया past, करता habitual, करके having …, करेगा future, पढ़ो imperative unless कि or अगर stands before it,
+चाहिए should). A bare stem and a vector verb after it (देना, लेना, जाना, डालना, बैठना, उठना, पड़ना, आना, रखना) are
+one compound verb, the stem's verb (जला दी: जलाना). A noun and the copula is no compound verb (धर्म है is no धर्म
+होना). The possessives the dictionary lists under no pronoun (मेरी, तुम्हारे, उसके, अपनी) are their pronoun with
+the person named (my, your, his, own); a pronoun's agent (तुमने), dative (मुझे: to) and instrumental (उससे: from)
+are named; a noun's plural, and the oblique singular a masculine -ा noun or adjective is spelled in before a
+postposition (बच्चे को, अगले हफ़्ते). A compound postposition (के लिए, के बारे में) names nothing. The anusvara is
+read as the candrabindu the dictionary writes (जाएंगे: जाएँगे). A word the dictionary has as a closed word is no
+name, whatever the parse says (मेरी केन: my + Ken).
+
+**Arabic** (recipe `ar`; the varieties use the same code). The look-up's own peeling names the pieces: و and, ف
+so, ب with, ل for, ك like, س will, ال the (also where the look-up found the definite form whole), لل for + the
+(li- before the article, its alif dropped, looked up again as ال…), and in the varieties ع on, ف in, ب- the present,
+ح- will, ما…ش not; the pronoun after a noun or a preposition is its possessor (يدها her), after a verb its object
+(سرقها her). A verb's tense comes from the form note, and its person is every person that tense's readings give,
+because an unvowelled verb is often several (كتبت: I, you, she, past). The mood comes from the word before: after لم
+the jussive is the past (لم يكتب: past (لم)), after أن, لن, كي the subjunctive, otherwise the present. A noun's
+plural and dual come from the note. Only a verb spelled as the word goes before a noun spelled so (يد is no ودى's
+jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
+**The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
+variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
+the standard's endings hold for every standard word in them. The dialect's own prefixes are named where the
+variety's look-up rules take them off. Moroccan has no dictionary in this checkout, so nothing is named for it.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
+- `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
 - `endings()` takes an optional `sentence` (and `variety`): a Unit carries spans, not its sentence's text, and an
   ending is read in its sentence (the Turkish parse, the Persian ezafe).
 - A Unit's `checked` says only whether the parse agreed; `sure` is needed besides, for a unit the dictionary's pieces
