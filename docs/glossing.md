@@ -654,7 +654,8 @@ translated wrongly too often.
   and a span that starts at its verb says the verb's subject ("they learn"). It is KEPT ONLY WHERE every content
   word in it is claimed by this chunk, no word in it by another chunk, EVERY content unit of the chunk is in it, and
   it has at least half as many words as the composed phrase, and it says a negation where the chunk does
-  (Non penso is never "think"). Where a unit or a word of the span is not explained,
+  (Non penso is never "think") and every verb of the chunk, the second witness or not ("Doktor geldi." is never
+  "The doctor's"). Where a unit or a word of the span is not explained,
   the chunk translated alone (cached like the sentence) is a second witness: where it says the span's content words,
   every one and no other, and the lexicon agrees with half the chunk's content units at least, the span is kept.
 - **A part** (`en.from: "part"`): where no span is kept, a word whose chosen equivalent the translation says, which
@@ -662,7 +663,9 @@ translated wrongly too often.
   opening"), with the auxiliaries or article just before; never where they drop what its endings said (his, was,
   not, the person). The borrowed words stand in the translation's order in the slots they hold; two that the
   translation says together, with only this chunk's grammar words between, are one part; a word a part already says
-  is not said again. `part` only where a borrowed word changed the words.
+  is not said again; in a verb-final language the translation's order is taken only where every word was borrowed,
+  and a borrowed word never takes a genitive "'s" its endings do not say. `part` only where a borrowed word changed
+  the words.
 - **A learner's Italian** is matched by every form its own dictionary lists (dire: disse, detto, dìssi with the
   stress marks off), so an Italian translation confirms the lexicon as an English one does; a word a source gives
   as a note ("unhamzated form of الآن") is never a meaning. An idiom whose entry's words the translation does not

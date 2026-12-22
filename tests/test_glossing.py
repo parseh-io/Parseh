@@ -347,6 +347,14 @@ class Phrase(unittest.TestCase):
         # what the endings said stays: "his letter" never becomes "the letters"
         self.assertIsNone(G._borrow("en", words, 1, t, ts, tw, claimed, "his letter"))
 
+    def test_a_borrowed_word_takes_no_genitive_its_endings_do_not_say(self):
+        # Doktor geldi., "The doctor's here.": doktor never becomes "The doctor's"
+        t = "The doctor's here."
+        ts, tw = self._tw(t)
+        noun = {"equivalent": "doctor", "unit": {"kind": "word"}, "evidence": {"chose": "sense"}, "endings": [],
+                "upos": "NOUN", "feats": None}
+        self.assertIsNone(G._borrow("en", [noun], 0, t, ts, tw, {1: {0}}, "doctor"))
+
     def test_two_borrowed_words_said_together_are_one_part(self):
         # (a) the translation says them together, nothing of another chunk between
         t = "He went to the kitchen."
@@ -371,6 +379,38 @@ class Phrase(unittest.TestCase):
                                               [t[a:b].casefold() for a, b in ts], {})
         self.assertEqual(parts, ["went to Istanbul again"])
         self.assertTrue(changed)
+
+    def test_a_verb_final_chunk_keeps_its_order_when_some_words_are_composed(self):
+        # Annemin bir hafta önce: "my mother" and "a week" borrowed, "before" composed -> never "a week my mother
+        # before"; the composed order stands
+        import glosstranslate
+        t = "I knew a week ago that my mother had died."
+        w = lambda eq, up: {"equivalent": eq, "unit": {"kind": "word", "words": []}, "evidence": {"chose": "sense",
+                            "weak": False}, "endings": [], "upos": up, "feats": None, "lemma": eq, "said": "",
+                            "span": [0, 1], "marker": None, "sense": None, "alts": []}
+        words = [w("mother", "NOUN"), w("week", "NOUN"), w("before", "ADV")]
+        got = {0: ("my mother", (7, 8)), 1: ("a week", (2, 3))}
+        with mock.patch.object(G, "_borrow", lambda gloss, ws, i, *a: got.get(i)), \
+                mock.patch.object(G, "_joinable", lambda *a: False):
+            ts = glosstranslate.words(t)
+            parts, _changed = G._compose_parts("tr", "en", [0, 1, 2], words, [0, 1, 2],
+                                               {0: "of my mother", 1: "one week", 2: "before"}, t, ts,
+                                               [t[a:b].casefold() for a, b in ts], {})
+        self.assertEqual(parts, ["my mother", "a week", "before"])
+
+    def test_a_span_never_loses_the_chunks_verb(self):
+        # Doktor geldi., "The doctor's here.": the verb's unit is not in the span -> no span
+        import glosstranslate
+        t = "The doctor's here."
+        ts = glosstranslate.words(t)
+        tw = [t[a:b].casefold() for a, b in ts]
+        words = [{"equivalent": "doctor", "unit": {"kind": "word"}, "evidence": {"chose": "sense"}, "alts": [],
+                  "marker": None, "absorbed": None, "upos": "NOUN", "endings": [], "feats": None},
+                 {"equivalent": "to come", "unit": {"kind": "word"}, "evidence": {"chose": "sense"}, "alts": [],
+                  "marker": None, "absorbed": None, "upos": "VERB", "endings": [], "feats": {"tense": "past"}}]
+        with mock.patch.object(G, "_second_agrees", lambda *a: True):
+            got = G._span_en("en", words, [0, 1], None, 0, t, ts, tw, composed="doctor came.")
+        self.assertIsNone(got)
 
     def test_the_chunk_translated_alone_agrees(self):
         # (c) a second witness: the chunk alone says the span's content words, every one, and the lexicon agrees with

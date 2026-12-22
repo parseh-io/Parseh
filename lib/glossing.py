@@ -996,7 +996,11 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
             if got_b:
                 said[i], borrowed[i] = got_b[0], got_b[1]
     seq = [i for i in _english_order(code, gloss, order, words, said) if said.get(i)]
-    if borrowed and BORROW_ORDER:   # the borrowed words in the translation's order, in the slots they hold
+    import glossphrase
+    if borrowed and BORROW_ORDER and (len(borrowed) == len(seq) or
+                                      languages.get_or_default(code).code.split(".")[0] not in glossphrase.VERB_FINAL):
+        # the borrowed words in the translation's order, in the slots they hold; a verb-final chunk with words
+        # still composed keeps its composed order (never "a week my mother before")
         slots = [n for n, i in enumerate(seq) if i in borrowed]
         for n, i in zip(slots, sorted((i for i in seq if i in borrowed), key=lambda i: borrowed[i][0])):
             seq[n] = i
@@ -1063,6 +1067,8 @@ def _borrow(gloss, words, i, translation, tspans, tw, claimed, said):
     text = translation[tspans[lo][0]:tspans[hi][1]]
     if not _keeps_said(said, text):
         return None                     # the translation's words drop what the endings said (his, was, not)
+    if re.search(r"['’]s$", text) and not re.search(r"['’]s\b|\bof\b", said or ""):
+        return None                     # "The doctor's" (doctor is): a genitive the word's endings do not say
     if lo == 0 and text.split()[0].casefold() in _stop(gloss) and text.split()[0] != "I":
         text = text[:1].lower() + text[1:]      # the sentence's capital, not the word's
     return text, (lo, hi)
@@ -1181,6 +1187,9 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
                                                            covered, content_units):
         WHY_NO_SPAN["a unit not in the span"] += 1
         return None                     # a word of the chunk the span does not say
+    if any(v not in covered for v in verbs if v in content_units):
+        WHY_NO_SPAN["the verb not in the span"] += 1
+        return None                     # Doktor geldi.: never "The doctor's" (a span never loses the chunk's verb)
     text = translation[tspans[lo][0]:tspans[hi][1]]
     if composed and NEGATION.search(composed) and not NEGATION.search(text):
         WHY_NO_SPAN["a negation not in the span"] += 1
