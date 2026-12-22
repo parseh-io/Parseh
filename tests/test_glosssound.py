@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""a0.8.7, the local glossing brief's workstream F: lib/glosssound.py, a chunk's sound from the Words line.
+
+The line reads the WHOLE sentence and the chunks are cut out of it (an ezafe whose qualifier is in the next chunk is
+still said); a gap is "…" and counted; `tr` takes the hyphens of docs/lang/fa.md; the IPA scheme; a word the source
+ran together read again in pieces; one more source of sounds for a gap; Japanese through lib/fill_words.py's way.
+The dictionary is made by lookup.create and INSERTs (as tests/test_words_line_ezafe.py); no real data, no network."""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import words_fixture as F                                      # noqa: E402,F401  (puts lib/ on the path)
+import lookup                                                  # noqa: E402
+import wordgen                                                 # noqa: E402
+import glosssound as G                                         # noqa: E402
+
+# (headword, translit, pos, sense, ipa, [(form, note, roman)])
+FA = [
+    ("من", "man", "pron", "I", "", []),
+    ("حس", "hes", "noun", "feeling", "", []),
+    ("کردن", "kardan", "verb", "to do", "", [("کردم", "past first-person singular", "kardam")]),
+    ("چیز", "čiz", "noun", "thing", "", []),
+    ("بین", "bayn", "noun", "separation", "[bejn]", []),
+    ("بین", "bayn", "prep", "between", "[bejn]", []),
+    ("ما", "mā", "pron", "we", "", []),
+    ("بودن", "budan", "verb", "to be", "", [("هست", "present", "hast")]),
+    ("دست", "dast", "noun", "hand", "", []),
+    ("کتاب", "ketāb", "noun", "book", "", []),
+    ("خوب", "xub", "adj", "good", "", []),
+    ("رفتن", "raftan", "verb", "to go", "", [("رفتم", "past first-person singular", "raftam")]),
+    ("شکم", "šekam", "noun", "belly", "", []),
+    ("به", "be", "prep", "to", "", []),
+]
+
+
+def dictionary(path, entries):
+    c = lookup.create(path)
+    for i, (head, tr, pos, sense, ipa, forms) in enumerate(entries, 1):
+        c.execute("INSERT INTO entry (id, headword, translit, pos, sense, ipa) VALUES (?,?,?,?,?,?)",
+                  (i, head, tr, pos, sense, ipa))
+        c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (head, i, "", ""))
+        for form, note, roman in forms:
+            c.execute("INSERT INTO form (form, entry_id, note, roman) VALUES (?,?,?,?)", (form, i, note, roman))
+    c.commit()
+    c.close()
+
+
+class Dict(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="glosssound-", dir=os.environ.get("TMPDIR"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for mod, name, value in ((lookup, "DICT_DIR", self.tmp),):
+            p = mock.patch.object(mod, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(lookup._CONNS.__dict__.clear)
+        lookup._CONNS.__dict__.clear()
+        G._OWN.clear()
+        dictionary(lookup.path_for("fa"), FA)
+        ranks = {"من": 10, "به": 5, "کتاب": 300, "دست": 200}
+        p = mock.patch.object(wordgen, "headword_rank", lambda code, w: ranks.get(w, 0))
+        p.start()
+        self.addCleanup(p.stop)
+
+    def run_(self, sentence, chunks=None, **kw):
+        return G.chunk_sounds("fa", sentence, chunks, analyzer=False, **kw)
+
+
+class OnePath(Dict):
+    def test_the_line_cut_at_the_chunks(self):
+        s = "من حس کردم چیزی بین ما هست."
+        said = wordgen.sentence_reading("fa", s)
+        r = self.run_(s, ["من حس کردم", "چیزی بین ما هست."])
+        # every word's sound is the line's; `tr` adds the hyphens of docs/lang/fa.md (the indefinite -i)
+        self.assertEqual([w["sound"] for w in r["words"]],
+                         [w["t"].rstrip(".") for w in said["translit_words"] if not w.get("p")])
+        self.assertEqual([c["tr"] for c in r["chunks"]], ["man hes kardam", "čiz-i beyn-e mā hast."])
+
+    def test_the_ezafe_across_a_seam(self):
+        # the qualifier of بین is in the next chunk: the sentence is read whole, so the ezafe is still said
+        r = self.run_("من حس کردم چیزی بین ما هست.", ["من حس کردم چیزی بین", "ما هست."])
+        self.assertEqual(r["chunks"][0]["tr"], "man hes kardam čiz-i beyn-e")
+
+    def test_a_gap_is_counted_and_shown(self):
+        r = self.run_("من زرتپرت هست", ["من زرتپرت", "هست"])
+        self.assertEqual(r["chunks"][0]["tr"], "man " + G.GAP)
+        self.assertEqual((r["chunks"][0]["unread"], r["chunks"][0]["sure"]), (1, G.NONE))
+        self.assertEqual(r["chunks"][1]["unread"], 0)
+        w = next(x for x in r["words"] if x["w"] == "زرتپرت")
+        self.assertTrue(w["gap"])
+
+    def test_each_word_says_how_and_how_sure(self):
+        r = self.run_("من حس کردم")
+        for w in r["words"]:
+            self.assertIn(w["sure"], (G.SURE, G.CHOSEN, G.LIKELY, G.GUESS))
+            self.assertIn("source", w)
+        self.assertEqual(r["levels"]["dictionary"], True)
+        self.assertEqual(r["levels"]["analyzer"], False)
+
+    def test_a_chunk_not_in_the_sentence_is_read_alone(self):
+        r = self.run_("من حس کردم", ["من", "کتاب"])
+        self.assertEqual(r["chunks"][1]["tr"], "ketāb")
+        self.assertTrue(r["chunks"][1]["alone"])
+
+
+class Hyphens(Dict):
+    def test_clitic_and_plural(self):
+        self.assertEqual(G.fa_hyphens("fa", "دستم", "dastam"), "dast-am")
+        self.assertEqual(G.fa_hyphens("fa", "کتابها", "ketābhā"), "ketāb-hā")
+
+    def test_a_headword_of_its_own_and_a_verb_keep_their_ending(self):
+        self.assertEqual(G.fa_hyphens("fa", "شکم", "šekam"), "šekam")
+        self.assertEqual(G.fa_hyphens("fa", "رفتم", "raftam"), "raftam")
+
+    def test_the_ezafe_and_the_word_before_it(self):
+        self.assertEqual(G.fa_hyphens("fa", "کتابهای", "ketābhā-ye"), "ketāb-hā-ye")
+
+    def test_tr_has_them_and_the_line_keeps_its_own(self):
+        r = self.run_("دستم خوب")
+        self.assertEqual(r["chunks"][0]["tr"], "dast-am xub")
+        self.assertEqual(r["words"][0]["sound"], "dastam")
+
+
+class SplitAgain(Dict):
+    def test_a_preposition_written_on(self):
+        r = self.run_("بمن")
+        self.assertEqual(r["chunks"][0]["tr"], "be-man")
+        self.assertEqual(r["words"][0]["source"], "split")
+
+    def test_a_mark_with_no_space_after_it(self):
+        r = self.run_("رفتم:کتاب")
+        self.assertEqual(r["chunks"][0]["tr"], "raftam: ketāb")
+
+    def test_off(self):
+        old = G.RULE_SPLIT_AGAIN
+        self.addCleanup(setattr, G, "RULE_SPLIT_AGAIN", old)
+        G.RULE_SPLIT_AGAIN = False
+        self.assertEqual(self.run_("بمن")["chunks"][0]["tr"], G.GAP)
+
+
+class MoreSources(Dict):
+    def test_a_source_fills_a_gap_only(self):
+        self.addCleanup(G.SOURCES.clear)
+        G.register_source("own", lambda code, w: [{"sound": "zartopart", "source": "own"}] if w == "زرتپرت" else
+                          [{"sound": "WRONG"}])
+        r = self.run_("من زرتپرت")
+        self.assertEqual(r["chunks"][0]["tr"], "man zartopart")
+        self.assertEqual(r["words"][1]["source"], "own")
+        self.assertEqual(r["words"][1]["sure"], G.LIKELY)
+        self.assertEqual(r["levels"]["sources"], ["own"])
+
+
+class Vowelled(unittest.TestCase):
+    def test_persian(self):
+        for w, s in (("دَست", "dast"), ("خانِه", "xāne"), ("جِلَو", "jelow"), ("پِیدا", "peydā"), ("بِینِ", "beyn-e"),
+                     ("تَولید", "towlid"), ("مُعَلِّم", "mo'allem"), ("نِمی‌خواهَد", "nemi-xāhad")):
+            self.assertEqual(G.fa_vowelled(w), s, w)
+        self.assertEqual(G.fa_vowelled("دست"), "")
+        self.assertEqual(G.fa_vowelled("آب", need_marks=False), "āb")
+
+    def test_arabic(self):
+        self.assertEqual(G.from_vowelled("ar", "كِتَابٌ"), "kitāb")
+
+
+class Ipa(unittest.TestCase):
+    def test_persian(self):
+        self.assertEqual(G.to_ipa("fa", "čiz digar-i"), "tʃiz diɡæɾ-i")
+        self.assertEqual(G.to_ipa("fa", "nemi-xāhid"), "nemi-xɒːhid")
+
+    def test_arabic(self):
+        # docs/lang/ar.md's own examples
+        self.assertEqual(G.to_ipa("ar", "ḏahaba ṭ-ṭullābu"), "ðahaba tˤːulːaːbu")
+        self.assertEqual(G.to_ipa("ar", "ilā l-maktabati"), "ʔilaː l-maktabati")
+        self.assertEqual(G.to_ipa("ar", "baʿda d-darsi"), "baʕda dːarsi")
+        self.assertEqual(G.to_ipa("ar", "aš-šams"), "ʃːams")
+
+    def test_a_gap_stays(self):
+        self.assertEqual(G.to_ipa("fa", G.GAP), G.GAP)
+
+
+class OtherLanguages(unittest.TestCase):
+    def test_latin_script_has_no_tr(self):
+        r = G.chunk_sounds("it", "Io vado a casa", ["Io vado", "a casa"])
+        self.assertEqual([c["tr"] for c in r["chunks"]], ["", ""])
+
+    def test_japanese_as_fill_words(self):
+        import words as wordcut
+        with mock.patch.object(wordcut, "available", lambda code: True), \
+                mock.patch.object(wordcut, "line", lambda text, code, said="": "私(わたし) は 行く(いく)"):
+            r = G.chunk_sounds("ja", "私は行く", ["私は行く"])
+        c = r["chunks"][0]
+        self.assertEqual((c["kana"], c["words"], c["unread"]), ("わたしはいく", "私(わたし) は 行く(いく)", 0))
+
+    def test_japanese_without_its_cutter(self):
+        import words as wordcut
+        with mock.patch.object(wordcut, "available", lambda code: False):
+            r = G.chunk_sounds("ja", "私は行く", ["私は行く"])
+        self.assertEqual((r["chunks"][0]["kana"], r["chunks"][0]["unread"]), ("", 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
