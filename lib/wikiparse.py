@@ -73,6 +73,10 @@ class Recipe:
         # A SENSE LINE THAT SAYS IT IS SOMETHING ELSE (turn 3): `not_a_sense`, its first words (fa: ریشه‌شناسی,
         # "etymology": an essay the page wrote as a numbered line)
         self.not_a_sense = re.compile(d["not_a_sense"]) if d.get("not_a_sense") else None
+        # A GLOSS AS THE PRINTED DICTIONARY LEFT IT (turn 5): `gloss_strip`, its marks taken out of every gloss
+        # (hi: "^६", "†", a leading "वि"); `gloss_drop`, what is then no sense at all (hi: "पुं ।", the gender alone)
+        self.gloss_strip = re.compile(d["gloss_strip"]) if d.get("gloss_strip") else None
+        self.gloss_drop = re.compile(d["gloss_drop"]) if d.get("gloss_drop") else None
         q = d.get("quotation") or {}
         self.verse = re.compile(q["verse"]) if q.get("verse") else None
         self.example_prefix = re.compile(q["example_prefix"]) if q.get("example_prefix") else None
@@ -881,6 +885,18 @@ def parse_page(title, text, rx):
             continue
         pg.dict_entries = getattr(pg, "dict_entries", []) + got_dl[0]
         pg.redirects = getattr(pg, "redirects", []) + got_dl[1]
+    if rx.not_a_sense is not None:
+        # what says it is something else, wherever the page wrote it: a sense, or an example under one (Persian's
+        # etymology essays, "#:سال به زبان معیار باستان ..."), counted with the lines read as not a sense
+        for e in entries:
+            for sn in e.senses:
+                ex = [x for x in sn["examples"]
+                      if not rx.not_a_sense.search(x["text"] if isinstance(x, dict) else x)]
+                pg.lines_read["not_a_sense"] = pg.lines_read.get("not_a_sense", 0) + len(sn["examples"]) - len(ex)
+                sn["examples"] = ex
+            left = [sn for sn in e.senses if not rx.not_a_sense.search(sn["gloss"])]
+            pg.lines_read["not_a_sense"] = pg.lines_read.get("not_a_sense", 0) + len(e.senses) - len(left)
+            e.senses = left
     # an idiom is an entry of its own, with its meaning as its sense, and its parent names it (`related`)
     kept = [e for e in entries if e.senses]
     if not kept and pg.keys and rx.d.get("lemma_without_senses"):
@@ -948,6 +964,26 @@ def own_text(gloss, rx):
     return sum(1 for ch in letters if rx.script.match(ch)) * 2 >= len(letters)
 
 
+def _clean_glosses(e, rx, own):
+    """The recipe's `gloss_strip` and `gloss_drop` on every sense of an entry, as it is written; counted."""
+    if rx.gloss_strip is None and rx.gloss_drop is None:
+        return
+    left = []
+    for sn in e.get("senses") or ():
+        g = sn["gloss"]
+        if rx.gloss_strip is not None and rx.gloss_strip.search(g):
+            g = re.sub(r"\s+", " ", rx.gloss_strip.sub(" ", g))
+            g = re.sub(r"(?:\s*।){2,}", " ।", g).strip()
+        if not g.strip(" ।.") or (rx.gloss_drop is not None and rx.gloss_drop.match(g)):
+            own["senses_read_as_grammar_marks"] = own.get("senses_read_as_grammar_marks", 0) + 1
+            continue
+        if g != sn["gloss"]:
+            own["glosses_cleaned_of_marks"] = own.get("glosses_cleaned_of_marks", 0) + 1
+            sn["gloss"] = g
+        left.append(sn)
+    e["senses"] = left
+
+
 def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
     """Every page of the dump through the recipe into the Writer `w`; -> the yield: pages read, each outcome
     counted, how many entries are words of the language defined in it, and a sample of the pages not read."""
@@ -1012,6 +1048,7 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                 for f, lemma, tags in pg.forms:
                     w.form(f, lemma, tags)
                 for e in pg.entries:
+                    _clean_glosses(e, rx, own)
                     if w.add(e) is None:
                         continue
                     if rx.script.search(e["word"]):

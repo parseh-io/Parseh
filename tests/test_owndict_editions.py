@@ -134,14 +134,26 @@ HI_BAZAR = """==हिन्दी==
 {{-trans-}}
 *{{en}}:[[market]]
 """
+HI_NAAM = HI_SAGAR % (
+    "नाम संज्ञा पुं॰ [सं॰ नामन्] <br><br>१. वह शब्द जिससे किसी वस्तु या व्यक्ति का बोध हो । <br><br>२. पुं । "
+    "<br><br>३. कल्ला ^६ † कलाई । <br><br>४. स्त्री । नारी ।")
+HI_KEVAL = HI_SAGAR % "केवल वि॰ [सं॰] <br><br>१. एकमात्र । अकेला । <br><br>२. वि सिर्फ । मात्र ।"
 HI_PAGES = [("फिटकार", HI_FITKAR), ("गश्त", HI_GASHT), ("घुमघु", HI_GHUMGHU), ("परेवा", HI_PAREVA),
-            ("बाज़ार", HI_BAZAR), ("market", "==English==\n# a place")]
+            ("बाज़ार", HI_BAZAR), ("market", "==English==\n# a place"), ("नाम", HI_NAAM), ("केवल", HI_KEVAL)]
 
 
 class Hindi(Own):
     def setUp(self):
         super().setUp()
         owndict.build("hi.wiktionary", src=self.write("hi.xml.bz2", dump(HI_PAGES)), say=lambda *a: None)
+
+    def test_a_grammar_mark_is_no_sense_and_no_part_of_one(self):
+        # the readers of 60 common words (turn 5): "पुं ।" alone is the gender, not a sense; "वि सिर्फ" starts with
+        # the part of speech; "^६" and "†" are the printed dictionary's marks. "स्त्री ।" in full is a sense (woman)
+        self.assertEqual([s["definition"] for s in owndict.entries("hi", "नाम")[0]["senses"]],
+                         ["वह शब्द जिससे किसी वस्तु या व्यक्ति का बोध हो ।", "कल्ला कलाई ।", "स्त्री । नारी ।"])
+        self.assertEqual([s["definition"] for s in owndict.entries("hi", "केवल")[0]["senses"]],
+                         ["एकमात्र । अकेला ।", "सिर्फ । मात्र ।"])
 
     def test_a_shabdsagar_line_senses_quotations_and_examples(self):
         e = [x for x in owndict.entries("hi", "फिटकार") if x["kind"] == "word"][0]
@@ -505,6 +517,20 @@ FA_POUL = """==فارسی==
 # آن چه که معیار ارزش مادی است.
 # ریشه‌شناسی واژه «پول» در زبان فارسی، به‌ویژه در پیوند با زبان‌های ایرانی باستان، از مباحث مورد اختلاف است.
 """
+FA_SAL = """==فارسی==
+===اسم===
+'''سال'''
+#واحد اندازه‌گیری [[زمان]] معادل سیصدوشصت‌و‌پنج [[شبانه روز]].
+#:سال به [[زبان معیار باستان]] به دو معنی بوده که در ساختار جمله تفهیم می‌شده.
+#:ریشه واژه یِ " سال" در زبانِ اوستایی به " سَرِذَ/سَرِد" برمی گردد.
+#:سالِ گذشته به سفر رفتیم.
+"""
+FA_MAHI = """==فارسی==
+===اسم===
+#جانوری که در آب زندگی می‌کند.
+#ماهی ممکن است در زبان معیار باستان به صورت ما - هَی قابل تجزیه باشد.
+#دِیْ: در گویش گنابادی یعنی آبزی.
+"""
 FA_CHIZ = """==فارسی==
 ===اسم===
 #شی ء.
@@ -539,6 +565,10 @@ IT_READ3 = [
     {"word": "nun", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["ora"]}], "sounds": [{"ipa": "[…]"}]},
     {"word": "Weg", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["strada"]}]},
     {"word": "weg", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["via"]}]},
+    {"word": "grande", "lang_code": "it", "pos": "adj", "senses": [
+        {"glosses": ["definizione mancante; se vuoi, aggiungila tu"]}, {"glosses": ["di dimensioni notevoli"]}]},
+    {"word": "penso", "lang_code": "it", "pos": "noun", "senses": [
+        {"glosses": ["definizione mancante; se vuoi, aggiungila tu"]}]},
     {"word": "non è sempre che sempre", "lang_code": "it", "pos": "phrase", "senses": [{"glosses": ["un modo di dire"]}]}]
 TR_READ3 = [
     {"word": "yardım etmek", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["destek olmak"]}]},
@@ -549,7 +579,7 @@ TR_READ3 = [
 class ReadThree(Own):
     def test_persian_lines_the_page_writes_as_senses_that_are_not(self):
         owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump([
-            ("پول", FA_POUL), ("چیز", FA_CHIZ), ("شدم", FA_SHODAM), ("شاید", FA_SHAYAD), ("آدم", FA_ADAM)])),
+            ("پول", FA_POUL), ("چیز", FA_CHIZ), ("شدم", FA_SHODAM), ("شاید", FA_SHAYAD), ("آدم", FA_ADAM), ("سال", FA_SAL), ("ماهی", FA_MAHI)])),
                       say=lambda *a: None)
         # a second numbered line glued to the first (".#واژه ..."): the sense ends where it starts
         self.assertEqual([s["definition"] for s in owndict.entries("fa", "آدم")[0]["senses"]][:1],
@@ -557,6 +587,12 @@ class ReadThree(Own):
         # a "sense" that names itself an etymology (ریشه‌شناسی, ریشه‌یابی) is an essay, not a sense
         self.assertEqual([s["definition"] for s in owndict.entries("fa", "پول")[0]["senses"]],
                          ["شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.", "آن چه که معیار ارزش مادی است."])
+        # the page's etymology essays, written as a sense or as an example ("... در زبان معیار باستان ...",
+        # "ریشه واژه یِ ..."), are neither; a sense in a dialect is a sense, and a real example stays
+        s = owndict.entries("fa", "سال")[0]["senses"]
+        self.assertEqual([(x["definition"][:9], x["examples"]) for x in s], [("واحد اندا", ["سالِ گذشته به سفر رفتیم."])])
+        self.assertEqual([x["definition"] for x in owndict.entries("fa", "ماهی")[0]["senses"]],
+                         ["جانوری که در آب زندگی می‌کند.", "دِیْ: در گویش گنابادی یعنی آبزی."])
         # "؛~ …" in a sense: another headword in the page's sign, not this sense's words
         self.assertEqual([s["definition"] for s in owndict.entries("fa", "چیز")[0]["senses"]],
                          ["شی ء.", "خواسته، دارایی."])
@@ -576,6 +612,10 @@ class ReadThree(Own):
         self.assertEqual([x["pron"] for x in owndict.entries("it", "sempre", via_forms=False)], ["/ˈsɛmpre/"])
         self.assertEqual([x["pron"] for x in owndict.entries("it", "nun")], [""])
         self.assertEqual([x["pron"] for x in owndict.entries("it", "piacere") if x["pos"] == "verb"], ["/pja'tʃere/"])
+        # the edition's placeholder for a sense not written yet is no sense; an entry of placeholders only is none
+        self.assertEqual([s["definition"] for s in owndict.entries("it", "grande")[0]["senses"]],
+                         ["di dimensioni notevoli"])
+        self.assertEqual(owndict.entries("it", "penso", via_forms=False), [])
         # an entry that holds the word twice is attached once
         self.assertEqual([u["headword"] for u in owndict.units("it", "sempre")], ["non è sempre che sempre"])
         # usual_first: the spelling as written first, then the page's order
@@ -671,6 +711,24 @@ class PersianRomanization(unittest.TestCase):
         self.assertEqual(getdict._translit(prep), "mesl-e")
         self.assertEqual(getdict._translit({"lang_code": "fa", "head_templates": [
             {"name": "head", "args": {"1": "fa", "tr": "misl-i /mesl-e"}}]}), "mesl-e")
+
+    def test_a_persian_dictionary_built_before_it_is_offered_a_rebuild_and_no_other(self):
+        # the romanization is written at the build: a user's dict/fa.db made by a0.8.6 says so in Settings
+        # (Rebuild), and only Persian's -- the other ten were built by the same rules as now
+        import getdict, lookup, lookuppage, tempfile, shutil
+        from unittest.mock import patch
+        from test_wordpack import make_dict
+        self.assertEqual((getdict.rules_for("fa"), getdict.rules_for("it")), (2, 1))
+        tmp = tempfile.mkdtemp(prefix="fa-rules-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with patch.object(lookup, "DICT_DIR", tmp):
+            for code in ("fa", "it"):
+                make_dict(lookup.path_for(code), [(1, "x", "noun", "y", [])], meta={"rules": "1"})
+            self.assertEqual((lookuppage.older("fa"), lookuppage.older("it")), ("rules", ""))
+            make_dict(lookup.path_for("fa"), [(1, "x", "noun", "y", [])], meta={"rules": "2"})
+            self.assertEqual(lookuppage.older("fa"), "")
+        with open(getdict.__file__, encoding="utf-8") as f:
+            self.assertIn('("rules", str(rules_for(L.code)))', f.read())
         one = {"lang_code": "fa", "forms": [{"form": "masal", "tags": ["romanization"]}]}
         self.assertEqual(getdict._translit(one), "masal")
         # another language's first romanization stays its own

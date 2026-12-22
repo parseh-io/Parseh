@@ -46,7 +46,7 @@
        "revision": "20261201",
        "sha256": "0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c",
        "size": 18849844,
-       "kept": 32956416,
+       "kept": 32530432,
        "recipe": "fa.ownwiki.json",
        "example": ["دست", "قاعده، روش."],
        "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser", "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
@@ -192,7 +192,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/itwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 44213253,
-       "kept": 91774976,
+       "kept": 86331392,
        "example": ["mano", "aiuto, supporto"],
        "credit": {"by": "Wiktionary contributors (it.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/itwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
@@ -746,7 +746,7 @@
        "revision": "20261201",
        "sha256": "8948f2ff26ab12bd90821e0d13481fd8dd4b335af9cf9386a0715ba7a04b378d",
        "size": 58318510,
-       "kept": 89726976,
+       "kept": 89698304,
        "recipe": "hi.ownwiki.json",
        "example": ["बहरा", "जो कान से सुन न सके ।"],
        "credit": {"by": "Wiktionary contributors (hi.wiktionary.org), with the Hindi Shabdsagar they pasted in, read by Parseh's own parser", "home": "https://hi.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
@@ -947,7 +947,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/zhwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 230375114,
-       "kept": 49111040,
+       "kept": 49086464,
        "example": ["手", "擅長某種技藝的人"],
        "credit": {"by": "Wiktionary contributors (zh.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/zhwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],

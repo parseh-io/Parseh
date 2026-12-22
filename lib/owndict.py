@@ -384,8 +384,15 @@ def _clean_pron(p):
 _NOT_A_GLOSS = re.compile(r"\([^()]*\)|\b(?:f|m|sing|pl|inv|s|agg|sost|n)\b\.?", re.I)
 
 
+# an edition's placeholder for a sense nobody has written yet (the readers of 60 common words, turn 5): Italian
+# "definizione mancante; se vuoi, aggiungila tu" (9,391 senses), Chinese "此詞的含意不確定。" (148)
+_PLACEHOLDER = re.compile(r"^\s*(?:definizione mancante\b|此詞的含意不確定)")
+
+
 def _no_gloss(gloss, word):
-    """Is `gloss` the headword and shorthand only, no definition?"""
+    """Is `gloss` the headword and shorthand only, or a placeholder, no definition?"""
+    if _PLACEHOLDER.match(gloss):
+        return True
     rest = re.sub(r"[\s.,;:]+", " ", _NOT_A_GLOSS.sub(" ", gloss)).strip()
     return not rest or rest.casefold() == word.casefold()
 

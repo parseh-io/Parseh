@@ -391,6 +391,30 @@ round before): the right entry came from the Wiktionary for 24, from both for 6,
 حول), from neither for 28; entry right/partly/wrong 17/15/28 (15/18/27 before). Wikidata's Arabic senses are 94 %
 verbs, while the common words a reader misses are particles and words with a pronoun attached (له, معي, غير, أيضاً),
 which neither source holds as an entry: that, not Wikidata, is where Arabic's own dictionary is short.
+**Arabic's own dictionary is asked AFTER the look-up's peel** (و ف ب ل ك س ال and the pronoun suffixes), and a
+particle comes from the bilingual dictionary. Asked whole, a word with a pronoun or a particle attached reaches a rare
+verb of the same letters, often one with no sense (أنها -> أَنَهَ, معك -> مَعَكَ, له -> لَهَّ, أمي -> أَمَّى); asked
+by its peeled form it reaches the usual word first (أن, مع, ل, أب, أم, كتاب, بيت, ذهب, منزل). Still short after the
+peel: ب alone reaches nothing, a present like يذهب lists the causative أَذْهَبَ before ذَهَبَ, and غير and أيضًا are
+not particles in either own source (غَيَّرَ and آضَ are what they reach).
+
+**Read again on the files as built (turn 5)**, the same 60 words a language, one reader each: Persian entry 51/5/4 ->
+50/5/5, senses ok/order/junk/thin 35/4/17/4 -> 42/3/7/8 (the etymology essays one editor wrote over many pages,
+as a sense or as an example under one, are out: `not_a_sense` now also matches their phrases -- "در زبان معیار باستان
+... قابل تجزیه", "از دو بخش آر - مان", "زبان‌شناسان", "نگارنده یِ این پیام" -- anywhere, and a dialect's sense
+"در گویش گنابادی یعنی ..." stays; 288 senses and 167 entries made only of them); Italian 38/21/1 -> 39/20/1, senses
+42/12/3/3 -> 40/14/2/4 ("definizione mancante; se vuoi, aggiungila tu", 9,391 placeholders, and Chinese's
+"此詞的含意不確定。", 148, are no senses); Chinese 56/4/0 -> 55/4/1, senses 55/5/0/0 -> 55/4/0/1; Hindi 42/7/11 ->
+43/5/12, senses 42/3/3/12 -> 41/3/3/13 (the printed dictionary's marks out of a gloss -- "^६", "†", a leading
+"वि"/"पुं" -- by the recipe's `gloss_strip`, 1,514 glosses; a gender alone, "पुं ।", no sense by `gloss_drop`, 70).
+What remains is mostly not the parser's: a form the look-up has to reduce first (Hindi करता, होता; Persian برم,
+اینه), a homograph order the page gives (Italian's noun before the verb, Persian سر), a field label on the usual
+sense (Italian uomo, volta).
+
+**Persian's bilingual romanization needs a rebuild**: getdict's rules for Persian alone are raised to 2
+(`DICT_RULES_FOR`, `rules_for(code)`), so a `dict/fa.db` built before says so in Settings -> Reading help with
+Rebuild, and no other language's dictionary does. The own dictionaries are new in this version and keep
+OWN_RULES 2: nobody has one built by older rules.
 
 **A Hindi page.** Most of the edition is the Hindi Shabdsagar (1920s) pasted a line per word under शब्दसागर: a line
 reader (`dictionary_lines` in the recipe) joins the lines the paste broke, reads the part of speech, numbered senses,

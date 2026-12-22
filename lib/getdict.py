@@ -76,6 +76,14 @@ LICENCE = "CC BY-SA 4.0"
 # -> Reading help, with Rebuild (lib/lookuppage.py older), and a rebuilt one makes its pair's pack behind through
 # the pack's `dict_built` stamp.  docs/words.md "Downloads made by an older Parseh".
 DICT_RULES = 1
+# A RAISE FOR ONE LANGUAGE ONLY, where the change touches nothing of the others (whose dictionaries need no rebuild):
+#   fa 2  the romanization is Iran's (مثل mesl-e), not the classical register's (misl-i), a0.8.7
+DICT_RULES_FOR = {"fa": 2}
+
+
+def rules_for(code):
+    """The rules a dictionary of `code` is built by now: DICT_RULES, or its own raise."""
+    return max(DICT_RULES, DICT_RULES_FOR.get(code, 0))
 URL = "https://kaikki.org/dictionary/%s/kaikki.org-dictionary-%s.jsonl"
 
 # WHAT A DICTIONARY COSTS, MEASURED: (the extract's download, the built
@@ -1501,7 +1509,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
         ("lang", L.code), ("language", L.name),
         ("variety", L.variety_name if L.variety else ""),
         ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)),
-        ("built", time.strftime("%Y-%m-%d")), ("rules", str(DICT_RULES)),
+        ("built", time.strftime("%Y-%m-%d")), ("rules", str(rules_for(L.code))),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
         ("translations", str(translations)),
     ])
