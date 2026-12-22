@@ -82,6 +82,11 @@ def _own_witness(code, item):
     "own"); never against the sentence, the analyzer or a closed rule."""
     if not (RULE_OWN_WITNESS and item.get("alts")) or (item.get("how") or "") not in ("first", "most", ""):
         return
+    # read on the shelf (a0.8.7): a verb's person (کنید kanid, of کندن) and a word with its ezafe (پای pāy-ye) went
+    # wrong; the witness speaks only of a word that is no verb and carries no ezafe
+    if item.get("guess_end") or re.search(r"-y?e$", item["sound"]) or (item.get("pos") or "") == "verb" or any(
+            (a.get("pos") or "") == "verb" for a in item["alts"]):
+        return
     try:
         import lookup                                           # noqa: E402
         bare = lookup._bare(item["w"], languages.get_or_default(code)) or item["w"]

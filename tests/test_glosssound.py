@@ -202,6 +202,29 @@ class MoreSources(Dict):
         self.assertEqual(r["words"][1]["source"], "the language's own dictionary")
 
 
+class OwnWitness(unittest.TestCase):
+    """The own dictionary's vowels choose among a word's sounds only for a word that is no verb and has no ezafe (read
+    on the shelf: کنید was made kanid, پای pāy-ye)."""
+
+    def witness(self, item, own):
+        with mock.patch.object(G, "own_dictionary_sounds", lambda code, w: [{"sound": x, "source": "own"} for x in own]):
+            G._own_witness("fa", item)
+        return item
+
+    def test_it_chooses(self):
+        it = self.witness({"w": "چپ", "sound": "čup", "how": "first", "alts": [{"sound": "čap", "pos": "adj"}]},
+                          ["čap"])
+        self.assertEqual((it["sound"], it["how"]), ("čap", "own"))
+
+    def test_never_a_verb_nor_the_ezafe(self):
+        it = self.witness({"w": "کنید", "sound": "konid", "how": "first", "pos": "verb",
+                           "alts": [{"sound": "kanid", "pos": "verb"}]}, ["kanid"])
+        self.assertEqual(it["sound"], "konid")
+        it = self.witness({"w": "پای", "sound": "pā-ye", "how": "first", "guess_end": "-ye",
+                           "alts": [{"sound": "pāy", "pos": "noun"}]}, ["pāy"])
+        self.assertEqual(it["sound"], "pā-ye")
+
+
 class Vowelled(unittest.TestCase):
     def test_persian(self):
         for w, s in (("دَست", "dast"), ("خانِه", "xāne"), ("جِلَو", "jelow"), ("پِیدا", "peydā"), ("بِینِ", "beyn-e"),
