@@ -8,6 +8,7 @@ of the brief's section 4, which must work alone.  The analyzer's level is driven
 test holds the Turkish parse chosen by UDPipe's reading, on records made by hand.
 """
 import os
+import sqlite3
 import shutil
 import sys
 import tempfile
@@ -1309,6 +1310,32 @@ class Japanese(Base):
                              [["昨日"], ["本"], ["を"], ["読んだ"]])
         finally:
             lookup._cutter_words = old
+
+
+class SpellingOfSeveralPages(Base):
+    """A simplified spelling of several traditional pages (发: 發, 髮): the commoner first -- by the frequency list
+    where one is installed, else by how much each page says -- never by entry id."""
+
+    def setUp(self):
+        super().setUp()
+        make_dict(lookup.path_for("zh"), [(1, "髮", "noun", "hair", ["发"]),
+                                          (2, "發", "verb", "to send\nto issue\nto develop\nto feel", ["发"]),
+                                          (3, "后", "noun", "queen", []), (4, "後", "noun", "behind", ["后"])])
+        db = sqlite3.connect(lookup.path_for("zh"))
+        db.execute("UPDATE form SET note = 'Simplified-Chinese' WHERE form IN ('发', '后') AND entry_id IN (1, 2, 4)")
+        db.commit()
+        db.close()
+        import corpus
+        p = mock.patch.object(corpus, "CORPUS_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def heads(self, w):
+        return [h["headword"] for h in lookup.look_up("zh", w)["words"][0]["hits"]]
+
+    def test_by_what_each_page_says_without_a_list(self):
+        self.assertEqual(self.heads("发")[:2], ["發", "髮"])
+
 
 if __name__ == "__main__":
     unittest.main()

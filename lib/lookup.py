@@ -922,6 +922,42 @@ def _other_lect(tags, lect):
     return any(t in names or (ends and t.endswith(ends)) for t in have)
 
 
+_FREQ = {}
+
+
+def _freq_ranks(code):
+    """{word: rank} from the language's frequency list (corpus/<key>.freq.txt, lib/getfreq.py), {} where none is
+    installed; read once per file and change."""
+    try:
+        import getfreq
+        path = getfreq.path_for(code)
+        st = os.stat(path)
+    except (OSError, ImportError):
+        return {}
+    k = (path, st.st_mtime, st.st_size)
+    if k not in _FREQ:
+        ranks = {}
+        with open(path, encoding="utf-8") as f:
+            for n, line in enumerate(f):
+                w = line.strip().split(" ")[0] if line.strip() else ""
+                if w and w not in ranks:
+                    ranks[w] = n
+        _FREQ.clear()
+        _FREQ[k] = ranks
+    return _FREQ[k]
+
+
+def _zh_twin_of(code):
+    """Chinese's list is simplified: a traditional headword is ranked by its simplified twin (lib/words.py)."""
+    if languages.get_or_default(code).code != "zh":
+        return None
+    try:
+        import words
+        return lambda h: words.zh_twin(h)
+    except Exception:
+        return None
+
+
 def _hits_for(c, form, prefer=()):
     """Every entry that names this form, best first, once each.
 
@@ -1034,7 +1070,29 @@ def _hits_for(c, form, prefer=()):
              for i in ids}
     # inside a tier, an entry spelt as the word before one that is the word
     # in another spelling: 周末 is its own entry, and 週末's Simplified one
-    ranked = sorted(ids, key=lambda i: (tiers[i], ents[i]["headword"] != form, i))
+    # A SPELLING OF SEVERAL PAGES (发: 發 and 髮, through the language's `spelled` rows): the commoner page first, by
+    # the language's frequency list where one is installed, then by how much its own page says (發 has a page of
+    # senses, 髮 one: a simplified list cannot tell the two, which are both 发 in it), the entry id last
+    spelt_rows = [n for n in (R.get("spelled") or ()) if n]
+    other = {}
+    if spelt_rows and len(ids) > 1:
+        other = {r[0] for r in c.execute(
+            "SELECT DISTINCT entry_id FROM form WHERE form = ? AND note IN (%s)" % ",".join("?" * len(spelt_rows)),
+            [form] + spelt_rows)} & {i for i in ids if (ents[i]["headword"] or "") != form}
+    if len(other) > 1:
+        freq = _freq_ranks(code)
+        twin = _zh_twin_of(code)
+        size = {r[0]: len((r[1] or "").split("\n")) for r in c.execute(
+            "SELECT id, sense FROM entry WHERE id IN (%s)" % ",".join("?" * len(other)), list(other))}
+
+        def common(i):
+            h = ents[i]["headword"] or ""
+            r = min(freq.get(h, 10 ** 9), freq.get(twin(h), 10 ** 9) if twin else 10 ** 9)
+            return (r, -size.get(i, 0))
+        order = {i: common(i) for i in other}
+    else:
+        order = {}
+    ranked = sorted(ids, key=lambda i: (tiers[i], ents[i]["headword"] != form, order.get(i, (0, 0)), i))
     chosen = ranked[:MAX_HITS]
     # ONE PLACE FOR THE VERB IT IS A FORM OF, in a language with spaces, when
     # the word is itself four entries and none of them a verb: `left` is two
