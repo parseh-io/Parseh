@@ -376,11 +376,19 @@ def _looked_up(code, word, register):
         if key in _LOOKED:
             _LOOKED.move_to_end(key)
             return _LOOKED[key]
-    res = lookup.look_up(code, word, register=register) or {}
+    # a variety (ar.egy) is looked up as the look-up does it for a page in it: its dictionary first, then the
+    # standard language's (الجهاز is in the standard one only)
+    V = languages.get_or_default(code)
+    base, var = (V.code, V.variety) if getattr(V, "variety", None) else (code, None)
+
+    def look(text):
+        return lookup.look_up(base, text, register=register, variety=var) if var else \
+            lookup.look_up(code, text, register=register)
+    res = look(word) or {}
     if not any(w.get("hits") for w in res.get("words") or ()) and "\u0902" in word and \
             languages.get_or_default(code).code == "hi":
         # Hindi's anusvara where the dictionary writes the candrabindu (जाएंगे, पकाएं: जाएँगे, पकाएँ)
-        alt = lookup.look_up(code, word.replace("\u0902", "\u0901"), register=register) or {}
+        alt = look(word.replace("\u0902", "\u0901")) or {}
         if any(w.get("hits") for w in alt.get("words") or ()):
             for w in alt["words"]:
                 w["word"] = word
@@ -388,7 +396,7 @@ def _looked_up(code, word, register):
     if not any(w.get("hits") for w in res.get("words") or ()) and word.startswith("لل") and len(word) > 4 and \
             languages.get_or_default(code).code == "ar":
         # li- before the article, its alif dropped (للسياسة: ل + السياسة)
-        alt = lookup.look_up(code, "ال" + word[2:], register=register) or {}
+        alt = look("ال" + word[2:]) or {}
         if any(w.get("hits") for w in alt.get("words") or ()):
             for w in alt["words"]:
                 w["word"] = word
@@ -399,7 +407,7 @@ def _looked_up(code, word, register):
         low = word[:1].lower() + word[1:]
         if languages.get_or_default(code).code == "tr":
             low = word[:1].replace("I", "ı").replace("İ", "i").lower() + word[1:]
-        res = lookup.look_up(code, low, register=register) or res
+        res = look(low) or res
         word = low if res.get("words") else word
     got = None
     for w in res.get("words") or ():

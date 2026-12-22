@@ -877,6 +877,11 @@ def _arabic(L, w, table):
             back.append((obj if pos in ("verb", "prep") else own, written))
         if "plural -āt" in step or "plural -īn" in step:
             back.insert(0, ("plural", ""))
+    if pos != "verb":
+        # a verb's prefix on a noun is the preposition spelled so (بشكل: with, never the present's ب-)
+        front = [("with", "ب") if k == "present-b" and lookup._bare(w["word"], L).startswith("ب") else (k, wr)
+                 for k, wr in front if k not in ("will",) and not (k == "present-b" and
+                                                                   not lookup._bare(w["word"], L).startswith("ب"))]
     bare = lookup._bare(w["word"], L)
     rest = bare
     for key, written in front:

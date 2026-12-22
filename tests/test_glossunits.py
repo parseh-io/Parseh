@@ -235,6 +235,7 @@ class Base(unittest.TestCase):
         make_dict(lookup.path_for("tr"), TR)
         make_dict(lookup.path_for("hi"), HI)
         make_dict(lookup.path_for("ar"), AR)
+        make_dict(lookup.path_for("ar.egy"), [(1, "عايز", "adj", "wanting", [])])
         import sqlite3
         db = sqlite3.connect(lookup.path_for("ar"))
         for form, note in AR_NOTES.items():
@@ -1070,6 +1071,16 @@ class Arabic(Base):
     def test_will_and_the_dual(self):
         self.assertEqual(self.names("سيذهب"), [["will", "he, present"]])
         self.assertEqual(self.names("كتابين"), [["two (dual)"]])
+
+    def test_a_variety_finds_the_standard_words_too(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("ar", "عايز الرسالة", variety="egy")],
+                         ["عايز", "رسالة"])
+
+    def test_a_verbs_prefix_on_a_noun_is_the_preposition(self):
+        w = {"word": "بشكل", "fold": "بشكل", "_hits": [{"headword": "شكل", "pos": "noun", "note": ""}],
+             "_via": "the present's ب- taken off a verb: بكتب is أكتب"}
+        got = glossendings.of_word("ar", w)
+        self.assertEqual([p["key"] for p in got["pieces"]], ["with"])
 
     def test_a_noun_spelled_as_the_word_is_not_another_verbs_form(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("ar", "يد")], ["يد"])
