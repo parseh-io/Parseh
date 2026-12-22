@@ -79,6 +79,9 @@ class Recipe:
         self.title_sound = bool(d.get("vowelled_title_is_sound"))
         self.sound_templates = list(d.get("sound_templates") or ())
         self.headword_in_script = bool(d.get("headword_in_script"))
+        self.section_templates = dict(d.get("section_templates") or {})
+        self.idiom_bullets = bool(d.get("idiom_bullets"))
+        self.idiom_needs_head = d.get("idiom_needs_head", True)
         self.see_also = re.compile(d["see_also"]) if d.get("see_also") else None
         self.dict_lines = DictLines(d["dictionary_lines"]) if d.get("dictionary_lines") else None
         self.gov = re.compile(d["gov"]) if d.get("gov") else None
@@ -273,7 +276,8 @@ def _idiom(text, head, rx):
         if not m:
             continue
         left, right = text[:m.start()].strip(" .،:："), text[m.end():].strip()
-        if left and right and len(left.split()) <= rx.idiom_max and _fold(head) in _fold(left) and left != head:
+        if left and right and len(left.split()) <= rx.idiom_max and left != head and \
+                (not rx.idiom_needs_head or _fold(head) in _fold(left)):
             return left, right, n == 0
         return None
     if rx.comma_max:
@@ -314,16 +318,23 @@ def templates_of(line, rx):
         rule = rx.templates.get(name)
         if rule is None:
             return m.group(0)
-        arg = pos[0] if pos else ""
+        n = int(rule.get("arg") or 1)                    # which argument names the word ({{forma-p|ca|X}}: 2)
+        arg = pos[n - 1] if len(pos) >= n else ""
         if rule.get("label"):
             got["labels"].append(rule["label"])
+        if rule.get("labels_from"):
+            # {{marca|ca|anatomia|esport}}: the labels are the arguments from the n-th on
+            got["labels"].extend(x for x in pos[int(rule["labels_from"]) - 1:] if x)
         if "form" in rule and arg:
             got["forms"].append((arg, list(rule["form"])))
         if rule.get("pos"):
             got["pos"] = got["pos"] or rule["pos"]
         if rule.get("see") and arg:
             got["see"].append((rule["see"], arg))
-        return rule.get("text", "").replace("{1}", arg).replace("{label}", rule.get("label", ""))
+        text = rule.get("text", "")
+        for i, a in enumerate(pos, 1):
+            text = text.replace("{%d}" % i, a)
+        return re.sub(r"\{\d\}", "", text).replace("{label}", rule.get("label", ""))
     for _ in range(2):
         line2 = _INNER.sub(one, line)
         if line2 == line:
@@ -569,6 +580,13 @@ def parse_page(title, text, rx):
             else:
                 section = what or "other"
             continue
+        if rx.section_templates:
+            st = re.match(r"^\{\{(-[^{}|]+-)\}\}\s*(.*)$", s)
+            if st and st.group(1) in rx.section_templates:
+                section = rx.section_templates[st.group(1)]
+                if not st.group(2):
+                    continue
+                s = st.group(2)
         if s.startswith(";") and section not in ("translations",):
             sub = rx.heading(heading_text(plain(s[1:])).strip(" :"))[0]
             if sub in ("syn", "ant", "derived", "see", "translations", "skip"):
@@ -660,6 +678,23 @@ def parse_page(title, text, rx):
                 for w in _words_of(s, rx):
                     if rx.script.search(w):
                         pg.forms.append((w, cur.word, ["plural"]))
+            continue
+        if section in ("idioms", "proverbs") and rx.idiom_bullets and s.startswith("*") and not s.startswith("*:"):
+            raw_b, _g = templates_of(s.lstrip("* "), rx)
+            body_b = plain(raw_b)
+            got_b = _idiom(body_b, title, rx) if body_b else None
+            if got_b:
+                idiom, meaning, fig = got_b
+                if rx.d.get("idiom_lower_first") and idiom[:1].isupper() and not idiom[1:2].isupper():
+                    idiom = idiom[0].lower() + idiom[1:]          # "Posar la mà a sobre" is posar la mà a sobre
+                meaning, labels = _label_of(meaning, rx)
+                last_idiom = (idiom, meaning, labels, [], section == "proverbs")
+                idioms.append(last_idiom)
+            elif body_b:
+                # a link to the idiom's own page ([[fer el llit]]): named, defined on its page
+                for w_ in _words_of(s, rx):
+                    if len(w_.split()) > 1:
+                        cur.related.append(("proverb" if section == "proverbs" else "idiom", w_))
             continue
         if not s.startswith("#"):
             continue
@@ -754,6 +789,8 @@ def parse_page(title, text, rx):
             return pg
     pg.entries = out
     pg.outcome = "understood" if out else "no_definition"
+    if not out and pg.forms:
+        pg.outcome = "form"                  # a page that only says whose form it is: form rows, no entry
     if not out and getattr(pg, "redirects", None):
         pg.outcome = "redirect"
         pg.target = pg.redirects[0][1]
@@ -829,7 +866,7 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                     if not getattr(pg, "redirects", None):
                         w.redirect(title, pg.target)
                     continue
-                if pg.outcome == "form":
+                if pg.outcome == "form" and getattr(pg, "keyed", None):
                     keyed.extend((title, k) for k in pg.keyed)
                     continue
                 if pg.entries:

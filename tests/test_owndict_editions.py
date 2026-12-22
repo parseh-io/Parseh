@@ -175,5 +175,89 @@ class Hindi(Own):
         self.assertEqual(owndict.entries("hi", "market"), [])
 
 
+CA_MA = """{{vegeu|ma|MA|mä}}
+
+== {{-ca-}} ==
+{{ca-pron
+|f-centr=LL-Q7026 (cat)-Unjoanqualsevol-mà.wav
+}}
+=== Nom ===
+{{ca-nom|f}}
+
+# {{marca|ca|anatomia}} Part final del [[braç]], dividida en [[dits]].
+# En alguns mamífers destinats a ser cuinats, part final de qualsevol de les quatre potes.
+#: ''Aquesta mà de porc és exquisida.''
+# {{marca|ca|petanca|botxes}} [[jugada]]
+
+{{-sin-}}
+* [[extremitat]], [[grapa]]
+
+{{-comp-}}
+* [[picar]] de mans = [[aplaudir]]
+* Posar la mà a sobre = [[pegar]]
+* [[mà de morter]]
+
+{{-trad-}}
+{{t-inici|Part final del braç}}
+* {{en}}: {{trad|en|hand}}
+{{t-final}}
+
+=== Miscel·lània ===
+* {{anagrames|ca|am}}
+"""
+CA_FER = """== {{-ca-}} ==
+=== Verb ===
+{{ca-verb|t-p-i-m|id=1}}
+
+# [[formar]], [[construir]]
+#: {{ex-us|ca|Faré un vaixell.}}
+# {{marca|ca|impersonal}} Expressar el temps transcorregut.
+#: {{ex-us|ca|Fa tres dies, demà farà dos anys…}}
+"""
+CA_FEIEN = """== {{-ca-}} ==
+=== Verb ===
+{{ca-verb-forma}}
+
+# {{ca-forma-conj|fer|6|imperf|ind}}
+"""
+CA_MANS = """== {{-ca-}} ==
+=== Nom ===
+{{ca-nom-forma|fp}}
+
+# {{forma-p|ca|mà}}
+"""
+CA_PAGES = [("mà", CA_MA), ("fer", CA_FER), ("feien", CA_FEIEN), ("mans", CA_MANS),
+            ("hand", "== {{-en-}} ==\n=== Noun ===\n# mà")]
+
+
+class Catalan(Own):
+    def setUp(self):
+        super().setUp()
+        owndict.build("ca.wiktionary", src=self.write("ca.xml.bz2", dump(CA_PAGES)), say=lambda *a: None)
+
+    def test_senses_labels_examples_and_forms(self):
+        e = owndict.entries("ca", "mà")[0]
+        self.assertEqual([(s["definition"], s["labels"]) for s in e["senses"]],
+                         [("Part final del braç, dividida en dits.", ["anatomia"]),
+                          ("En alguns mamífers destinats a ser cuinats, part final de qualsevol de les quatre potes.", []),
+                          ("jugada", ["petanca", "botxes"])])
+        self.assertEqual(e["senses"][1]["examples"], ["Aquesta mà de porc és exquisida."])
+        self.assertEqual(e["senses"][0]["synonyms"], ["extremitat", "grapa"])
+        f = owndict.entries("ca", "feien")
+        self.assertEqual([(x["headword"], x["via"]) for x in f], [("fer", "form")])
+        self.assertEqual(f[0]["senses"][0]["examples"], ["Faré un vaixell."])
+        self.assertEqual([x["headword"] for x in owndict.entries("ca", "mans")], ["mà"])
+
+    def test_set_phrases_with_their_meanings_and_the_yield(self):
+        self.assertEqual([(x["kind"], x["senses"][0]["definition"]) for x in owndict.entries("ca", "posar la mà a sobre")],
+                         [("idiom", "pegar")])
+        head = owndict.entries("ca", "mà")[0]
+        self.assertIn(("idiom", "mà de morter"), head["related"])      # a link to its own page, not defined here
+        y = owndict.sources("ca")[0]["yield"]
+        self.assertEqual({k: y[k] for k in ("pages", "understood", "form", "not_language")},
+                         {"pages": 5, "understood": 2, "form": 2, "not_language": 1})
+        self.assertEqual(owndict.entries("ca", "hand"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

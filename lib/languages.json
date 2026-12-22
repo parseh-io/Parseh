@@ -967,6 +967,19 @@
       "morphology": "udpipe",
       "syntax": "udpipe"
     },
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Catalan Wiktionary",
+       "what": "Catalan words explained in Catalan",
+       "format": "wikimedia-dump",
+       "dump": "cawiktionary",
+       "revision": "20261201",
+       "sha256": "84624e595c1afdfca86ad8ba4aa44ee5f8768e3cd99c1c265e9dbb13b9473f10",
+       "size": 52435952,
+       "kept": 51572736,
+       "recipe": "ca.ownwiki.json",
+       "example": ["mà", "Part final del braç, dividida en dits."],
+       "credit": {"by": "Wiktionary contributors (ca.wiktionary.org), read by Parseh's own parser", "home": "https://ca.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["gat", "", "noun", ["cat", "jack (for lifting a car)"]],
       "corpus": ["El <m>gat</m> dorm al sofà.", "The <m>cat</m> is sleeping on the sofa."],
