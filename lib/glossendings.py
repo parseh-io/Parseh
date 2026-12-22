@@ -1066,6 +1066,8 @@ def _italian(L, w, table):
         out["base"] = main.lemma or ""
         if (main.upos or "") in ("VERB", "AUX"):
             form = _it_form_feats(f)
+            if L.code == "en" and form in ("gerund", "pres. part."):
+                form = ""       # English -ing: the participle, unnamed like the others
             # the citation forms the \vb prints need no naming: the infinitive, the 1sg present, the participle
             if form and form != "1sg pres.":
                 out["form"] = form
@@ -1081,6 +1083,8 @@ def _italian(L, w, table):
         note = h.get("note") or ""
         if (h.get("pos") or "") == "verb" and lookup._fold(out["base"], L) != word:
             form = _it_form_note(note)
+            if L.code == "en" and form in ("gerund", "pres. part."):
+                form = ""
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "dictionary"

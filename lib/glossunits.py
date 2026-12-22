@@ -146,6 +146,13 @@ RECIPES = {
                placeholders=("quelqu'un", "quelque chose", "qqn", "qqch"),
                titles=("monsieur", "madame", "mademoiselle", "docteur", "professeur", "saint", "sainte", "oncle",
                        "tante", "roi", "reine", "m.", "mme")),
+    "en": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+               verb_first_same=True, auxiliaries=("be", "have", "do"),
+               aux_forms={"be": ("is", "are", "was", "were", "been", "am", "being"),
+                          "have": ("has", "had", "having")},
+               placeholders=("someone", "something", "somebody", "one's", "oneself", "sb", "sth"),
+               titles=("Mr", "Mr.", "Mrs", "Mrs.", "Ms", "Ms.", "Miss", "Dr", "Dr.", "Professor", "Prof.", "Uncle",
+                       "Aunt", "Sir", "Lady", "Lord", "King", "Queen", "Saint", "St.")),
     "de": dict(DEFAULT, gap=1, gap_parse=4, gap_other=(0, 1), parse_fixed=True, verb_group=True,
                auxiliaries=("haben", "sein", "werden"), capital_nouns=True, verb_first_same=True,
                aux_forms={"sein": ("bin", "bist", "ist", "sind", "seid", "war", "warst", "waren", "wart"),
@@ -552,9 +559,12 @@ def _words_of(code, sentence):
         # it, by the dictionary (彼 は ラジオ を 聴く の が 好きだ), each word at its own place
         c = lookup._conn(code)
         spans = []
-        for m in re.finditer(r"\w+", sentence):
+        for m in re.finditer(r"[A-Za-z0-9][A-Za-z0-9'’\-]*|[^\W\dA-Za-z_]+", sentence):
             at = m.start()
-            for piece in (lookup._segment(c, m.group(), L) if c else [m.group()]):
+            if m.group()[:1].isascii():
+                spans.append((m.group(), at, len(m.group())))   # Latin letters and figures: one word (Tim, 250)
+                continue
+            for piece in _cut_unspaced(c, m.group(), L) if c else [m.group()]:
                 k = sentence.find(piece, at)
                 if k < 0:
                     continue
@@ -562,6 +572,36 @@ def _words_of(code, sentence):
                 at = k + len(piece)
     for i, (w, at, n) in enumerate(spans[:MAX_WORDS]):
         out.append({"i": i, "at": at, "len": n, "word": w, "fold": lookup._fold(w, L)})
+    return out
+
+
+JA_PARTICLES = "はがをにでとものへや"
+
+
+def _is_kana(ch):
+    return "\u3040" <= ch <= "\u309f"
+
+
+def _cut_unspaced(c, run, L):
+    """The look-up's cut of a run, mended where it takes a particle with the first kana of the next word (車に鍵|はか|
+    かって: the particle は, then かかって...): a piece of kana that begins with a particle, after a word that does not
+    end in kana, is cut again from the particle on when the word after the particle then reaches further."""
+    pieces = lookup._segment(c, run, L)
+    if L.code != "ja":
+        return pieces
+    out, at = [], 0
+    while pieces:
+        p = pieces.pop(0)
+        if out and len(p) >= 2 and p[0] in JA_PARTICLES and all(_is_kana(x) for x in p) and \
+                not _is_kana(out[-1][-1]):
+            again = lookup._segment(c, run[at + 1:], L)
+            if again and len(again[0]) > len(p) - 1:
+                out.append(p[0])
+                at += 1
+                pieces = again
+                continue
+        out.append(p)
+        at += len(p)
     return out
 
 
@@ -1406,7 +1446,8 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             _front(w, h, L)
             return
         note = h.get("note") or ""
-        if hp == (first.get("pos") or "") and hp in ("noun", "adj") and R.get("plural_beats") and \
+        if (hp == (first.get("pos") or "") or (first.get("pos") or "") in ("intj", "name")) and hp in ("noun", "adj") \
+                and R.get("plural_beats") and \
                 ("plural" in note or "-person" in note):
             # (Italian: mani is mano's; never Persian, where کتاب is a word before it is کاتب's broken plural)
             _front(w, h, L)

@@ -238,8 +238,14 @@ ES_NOTES = {"hablábamos": "first-person imperfect indicative plural", "casas": 
 
 JA = [(1, "読む", "verb", "to read", ["読んだ"]), (2, "本", "noun", "book", []), (3, "昨日", "noun", "yesterday", []),
       (4, "を", "particle", "(object)", []), (5, "する", "verb", "to do", ["してない"]),
-      (6, "食べる", "verb", "to eat", ["食べました"])]
-JA_NOTES = {"読んだ": "past", "してない": "contraction desiderative negative", "食べました": "polite"}
+      (6, "食べる", "verb", "to eat", ["食べました"]), (7, "鍵", "noun", "key", []), (8, "は", "particle", "(topic)", []),
+      (9, "墓", "noun", "grave", ["はか"]), (10, "掛かる", "verb", "to hang", ["かかっていなかった", "かって"])]
+JA_NOTES = {"かかっていなかった": "conjunctive", "読んだ": "past", "してない": "contraction desiderative negative", "食べました": "polite"}
+
+EN = [(1, "snakes", "intj", "(an oath)", []), (2, "snake", "noun", "snake", ["snakes"]),
+      (3, "snake", "verb", "to wind", ["snakes"]), (4, "was", "verb", "(archaic)", []),
+      (5, "be", "verb", "to be", ["was"])]
+EN_NOTES = {"snakes": "plural", "was": "first-person past singular"}
 
 
 class Base(unittest.TestCase):
@@ -263,7 +269,8 @@ class Base(unittest.TestCase):
         make_dict(lookup.path_for("es"), ES)
         import sqlite3
         make_dict(lookup.path_for("ja"), JA)
-        for code, notes in (("de", DE_NOTES), ("es", ES_NOTES), ("ja", JA_NOTES)):
+        make_dict(lookup.path_for("en"), EN)
+        for code, notes in (("de", DE_NOTES), ("es", ES_NOTES), ("ja", JA_NOTES), ("en", EN_NOTES)):
             db = sqlite3.connect(lookup.path_for(code))
             for form, note in notes.items():
                 db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
@@ -1163,6 +1170,12 @@ class OtherLanguages(Base):
         self.assertEqual(glossendings.of_word("ca", w)["form"], "3sg pres.")
         self.assertEqual([u["lemma"] for u in glossunits.units("es", "es")], ["ser"])
 
+    def test_english_from_the_reader(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("en", "snakes")], ["snake"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("en", "was")], ["be"])
+        w = {"word": "waiting", "fold": "waiting", "_hits": [{"headword": "wait", "pos": "verb", "note": "gerund"}]}
+        self.assertEqual(glossendings.of_word("en", w), {})
+
     def test_a_headword_as_written_is_no_plural(self):
         w = {"word": "casa", "fold": "casa", "_hits": [{"headword": "casa", "pos": "noun", "note": "plural"}]}
         self.assertEqual(glossendings.of_word("es", w), {})
@@ -1188,6 +1201,13 @@ class Japanese(Base):
     def test_the_words_of_an_unspaced_sentence(self):
         self.assertEqual([u["words"] for u in glossunits.units("ja", "昨日本を読んだ。")],
                          [["昨日"], ["本"], ["を"], ["読んだ"]])
+
+    def test_a_particle_is_not_glued_to_the_next_word(self):
+        self.assertEqual([u["words"] for u in glossunits.units("ja", "鍵はかかっていなかった")],
+                         [["鍵"], ["は"], ["かかっていなかった"]])
+
+    def test_latin_letters_and_figures_are_one_word(self):
+        self.assertEqual([u["words"][0] for u in glossunits.units("ja", "Tomは250本")][:3], ["Tom", "は", "250"])
 
     def test_a_verbs_form(self):
         names = lambda s: [[e["name"] for e in glossendings.endings("ja", "en", u, sentence=s)]
