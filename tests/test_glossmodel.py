@@ -267,6 +267,35 @@ class EarningComposed(unittest.TestCase):
         self.assertTrue(rec["earned_smooth"]["en"]["ok"], rec["earned_smooth"])
         self.assertEqual(rec["earned_smooth"]["en"]["n"], 25)
 
+    def test_a_phrase_with_a_wrong_word_must_be_left_as_it_is_per_source(self):
+        # the review of real glosses: smoothing a Persian phrase that was wrong into another wrong one harms
+        import contextlib
+        import glossmodelwriteget
+        right = {"job": "smooth", "phrase": "The chair of wood made is", "answer_text": "The chair is made of wood"}
+        wrong = {"job": "smooth", "phrase": "The seat of wood made is", "keep": True}
+
+        class Writer(object):
+            def smooth(self, code, gloss, phrase, meanings=None):
+                if phrase == right["phrase"]:
+                    return right["answer_text"]
+                return "The seat is made of wood" if code == "fa" else phrase
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("fa", "en"), ("tr", "en")]), \
+                mock.patch.object(glossmodelearn, "items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "composed_items", return_value=[dict(right) for _ in range(25)]), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[dict(wrong) for _ in range(25)]), \
+                mock.patch.object(glossmodel, "sentence", return_value=contextlib.nullcontext("scorer")):
+            rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+            glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
+        en = rec["earned_smooth"]["en"]
+        self.assertFalse(en["sources"]["fa"]["ok"], en)
+        self.assertIn("wrong word", en["sources"]["fa"]["why"])
+        self.assertTrue(en["sources"]["tr"]["ok"], en)
+        self.assertTrue(en["ok"])
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as f:
+            rec.update(path=f.name)
+            self.assertNotIn("smooth", glossmodel.earned_jobs("fa", "en", record=rec))
+            self.assertIn("smooth", glossmodel.earned_jobs("tr", "en", record=rec))
+
 
 class Questions(unittest.TestCase):
     def test_a_pick_is_asked_only_against_english(self):
@@ -324,6 +353,39 @@ class Door(unittest.TestCase):
             self.assertFalse(st["have"]["medium"])
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
         self.assertIn("'Go on: '", page)
+
+    def test_the_small_size_is_recommended_and_the_others_say_they_were_not_better(self):
+        S = glossmodelwrite.SIZES
+        self.assertEqual([k for k, v in S.items() if v.get("recommended")], ["small"])
+        self.assertIn("as good as medium and large", S["small"]["note"])
+        for k in ("medium", "large"):
+            self.assertIn("not better", S[k]["note"])
+            self.assertIn("slower", S[k]["note"])
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("data-wm-recommended", page)
+        self.assertIn("data-wm-measured", page)
+
+    def test_each_size_keeps_what_it_took_on_this_computer(self):
+        import glossmodelwriteget
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(glossmodelwriteget, "FOLDER", d):
+            glossmodelwriteget._keep_measured("medium", {"pick": 0.5, "smooth": 4.0})
+            glossmodelwriteget._keep_measured("own", {"pick": 0.1})
+            st = glossmodelwriteget.status()
+        self.assertEqual(set(st["measured"]), {"medium"})
+        m = st["measured"]["medium"]
+        self.assertEqual(m["sentence"], round(0.5 * glossmodelwriteget.ASKED_PER_SENTENCE, 1))
+        self.assertEqual(m["phrase"], 4.0)
+
+    def test_the_page_says_smoothing_per_source(self):
+        import glossmodelwriteget
+        import sentmodelpage
+        rec = {"earned_smooth": {"en": {"ok": True, "sources": {"fa": {"ok": False, "why": "x"},
+                                                                 "tr": {"ok": True, "why": "y"}}}}}
+        with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}):
+            got = sentmodelpage._writing()["smooth_list"]
+        self.assertEqual([(x["code"], x["source"], x["from"], x["ok"]) for x in got],
+                         [("en", "fa", "Persian", False), ("en", "tr", "Turkish", True)])
+        self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
 
 
 if __name__ == "__main__":

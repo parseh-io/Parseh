@@ -80,7 +80,9 @@ def earned_jobs(code, gloss=None, record=None):
     jobs = [j for j in ("pick", "order") if (got.get(j) or {}).get("ok")]
     smooth = rec.get("earned_smooth") or {}
     if gloss is not None:
-        if (smooth.get(_base(gloss)) or {}).get("ok"):
+        g = smooth.get(_base(gloss)) or {}
+        # earned per source where it was asked so (a0.8.7, turn 4): a Persian phrase put in English is its own case
+        if (g.get("sources") or {}).get(_base(code), g if "sources" not in g else {}).get("ok"):
             jobs.append("smooth")
     elif any((v or {}).get("ok") for v in smooth.values()):
         jobs.append("smooth")

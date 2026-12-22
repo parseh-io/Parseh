@@ -44,8 +44,9 @@ SIZES = {
         "licence": "Apache-2.0", "licence_url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/main/LICENSE",
         "credit": "Qwen3 0.6B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), in the GGUF "
                   "file its authors publish, 8 bits, under the Apache License 2.0, from Hugging Face",
-        "note": "The quickest: a third of a second a question here. Good at choosing a meaning; it ranks them a little "
-                "less well.",
+        "recommended": True,
+        "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
+                "language, at about half and a quarter of their time.",
     },
     "medium": {
         "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
@@ -54,7 +55,8 @@ SIZES = {
         "licence": "Apache-2.0", "licence_url": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
         "credit": "Qwen3 1.7B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), made a GGUF "
                   "file of 6 bits by Unsloth, under the Apache License 2.0, from Hugging Face",
-        "note": "Twice the time of the small one, and better at putting meanings in order.",
+        "note": "It was not better than small in Parseh's own review of real glosses, only slower: about twice its "
+                "time.",
     },
     "large": {
         "name": "Phi-4-mini", "repo": "unsloth/Phi-4-mini-instruct-GGUF",
@@ -64,7 +66,8 @@ SIZES = {
         "licence": "MIT", "licence_url": "https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE",
         "credit": "Phi-4-mini-instruct by Microsoft (\u201cCopyright (c) Microsoft Corporation\u201d), made a GGUF "
                   "file of 4 bits by Unsloth, under the MIT License, from Hugging Face",
-        "note": "The best at Persian of those tried, and about four times the time of the small one.",
+        "note": "It was not better than small in Parseh's own review of real glosses, only slower: about four times "
+                "its time.",
     },
 }
 
@@ -312,7 +315,7 @@ class Writer:
         words and at most one small word more or less, so the caller's check holds by construction.
         -> {"got", "order", "score", "small": [(candidate, score)], "weighed": n}"""
         question = smooth_question(gloss)
-        score = {}
+        score, tokens = {}, {}
         words = phrase.split()
         if len(words) < 2 and not SMALL.get(str(gloss).split(".")[0]):
             return {"got": None, "order": phrase, "score": None, "small": [], "weighed": 0}
@@ -321,8 +324,8 @@ class Writer:
             cands = [c for c in dict.fromkeys(cands) if c not in score][:max(0, cap - len(score))]
             if cands:
                 # the whole log-probability: per token chose the people's sentence back less often (the trial)
-                for c, (s, _n) in zip(cands, self.weigh(question, [c + "\u201d" for c in cands])):
-                    score[c] = s
+                for c, (s, n) in zip(cands, self.weigh(question, [c + "\u201d" for c in cands])):
+                    score[c], tokens[c] = s, n
             return cands
         first = " ".join(words)
         weigh(reorderings(words))
@@ -345,7 +348,9 @@ class Writer:
         for c, s in small:
             if s > score[got] + (SMALL_MARGIN if got == order else 0) and s > score[order] + SMALL_MARGIN:
                 got = c
-        return {"got": got, "order": order, "score": score[order], "small": small, "weighed": len(score)}
+        return {"got": got, "order": order, "score": score[order], "small": small, "weighed": len(score),
+                "tokens": tokens[got], "got_score": score[got], "first_score": score[first],
+                "first_tokens": tokens[first]}
 
     def _stop(self):
         p, self.proc = self.proc, None
