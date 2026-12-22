@@ -284,13 +284,24 @@ Wiktionary), and each is fetched, updated and removed on its own row of Settings
 `<code>.<source>` (`fa.wiktionary`); an entry's id is `<code>.<source>:<row>` (`fa.wiktionary:1234`), valid while
 that file is installed (a rebuilt file numbers its rows anew; nothing outside the glossing's own run keeps one).
 
-A source is declared in `lib/languages.json` (`own_dicts`, a list per language) in one of two forms:
+A source is declared in `lib/languages.json` (`own_dicts`, a list per language) in one of three forms:
 
-- **kaikki-native.** A ready extract of a non-English Wiktionary by kaikki.org (Turkish, Italian). Rebuilt there
-  weekly, so not pinned; the digest of what came is written in the file.
-- **wikimedia-dump.** An edition kaikki does not extract (Persian; Hindi, Arabic, Catalan next). The edition's
-  dated dump, pinned by size and SHA-256, read by `lib/wikiparse.py` with the edition's recipe; where Wikimedia no
-  longer serves that date, the newest finished dump, checked by the SHA-1 Wikimedia publishes.
+- **kaikki-native.** A ready extract of a non-English Wiktionary by kaikki.org (Turkish, Italian, French, German,
+  Spanish, Japanese, Chinese). Rebuilt there weekly, so not pinned; the digest of what came is written in the file.
+- **wikimedia-dump.** An edition kaikki does not extract (Persian, Arabic, Hindi, Catalan). The edition's dated
+  dump, pinned by size and SHA-256, read by `lib/wikiparse.py` with the edition's recipe; where Wikimedia no longer
+  serves that date, the newest finished dump, checked by the SHA-1 Wikimedia publishes.
+- **wordnet-lmf.** A wordnet in the Global WordNet Association's LMF (KeNet, Turkish's second source), pinned to a
+  commit by size and SHA-256: each lemma an entry, each of its senses its synset's definition and examples, the
+  synset's other members its synonyms, an antonym synset's members its antonyms; a lemma in parentheses ("(özel
+  isim)") is a class, not a word, and is left out.
+
+**English** declares none: its dictionary (`dict/en.db`, the English Wiktionary's English entries) already is English
+explained in English, so it is read in place as English's source `en.bilingual` (`format: "bilingual"`): no row and
+no download of its own (`owndict.fetched(code)` leaves it out; `installed` says yes), its senses' tags as labels, its
+examples by sense; it has no synonyms by sense and no idioms listed under a word, and `units` finds nothing in it
+(`multiword` lists its entries of several words). The Arabic varieties declare none and fall back to standard
+Arabic.
 
 **The tables.**
 
@@ -300,12 +311,14 @@ meta     key, value: name, source, licence, url, revision, sha256, built, rules 
 entry    id, word, folded, pos (UD's word: noun verb adj ...), kind (word | phrase | idiom | proverb |
          compound-verb), sound (the written pronunciation), hint (a partial vowel hint, Moin's "مُ تَ بِ"),
          labels (JSON: a field, a register), page
-sense    id, entry_id, n (the page's order), gloss, labels (JSON, the edition's words)
+sense    id, entry_id, n (the page's order), gloss, labels (JSON, the edition's words), gov (rules 2: the
+         preposition a verb governs, as the page writes it: "يتعدى بعلى")
 example  sense_id, n, text, ref (who wrote it), trans (a translation, where the edition gives one)
 related  entry_id, sense_id (NULL: the entry's), rel (syn | ant | idiom | proverb | compound-verb | derived | see),
          word, folded
 part     folded, entry_id, n          every word of an entry that is not a single word
-form     form, folded, lemma, tags    an inflected form the edition lists ("a form of X" is never a sense)
+form     form, folded, lemma, tags    an inflected form the edition lists ("a form of X" is never a sense); one
+                                       row per form and lemma, its readings' tags united
 redirect page, folded, target         a page that only sends to another (فکر کردن -> فکرکردن)
 ```
 
@@ -329,8 +342,9 @@ Entry: `headword` is `entry.word`; `pron` is `entry.sound` ('' where the page wr
 whose page lists this idiom, proverb or compound verb (from `related`), `None` for a word or where no page lists
 it. Sense: `definition` is `sense.gloss`; `labels` are the edition's words followed by the bilingual dictionary's
 tags they mean (`owndict.TAGS`: عامیانه and گفتگو → colloquial, کنایه and مجاز → figurative, قدیم → archaic;
-kaikki's figuratively and metaphoric → figurative, informal → colloquial); `gov` is '' (no edition of this
-turn writes government apart; Arabic's يتعدى بـ will fill it); `examples` are the example texts, at most three,
+kaikki's figuratively and metaphoric → figurative, informal → colloquial; Arabic's متعد, لازم, قديم, كناية,
+عامية, مهجور; Hindi's पुं॰, स्त्री॰, स॰, अ॰, पु); `gov` is what Arabic's senses write apart ("يتعدى بالباء", "لا
+يتعدى"), '' elsewhere; `examples` are the example texts, at most three,
 `synonyms` the sense's own. Extras the shapes do not name: on an Entry `hint`, `labels` (the entry's own: an
 Academy field), `page`, `related` `[(rel, word)]`, `source_name`, `via`; on a Sense `antonyms` and `cited`
 (`[{"text", "ref", "trans"}]`).
@@ -344,16 +358,38 @@ part-of-speech heading starts an entry, a second bold headword on the page its o
 دست); numbered lines are senses, a leading "(X):" or a known word a label; `#:` lines the sense's examples (three
 kept, 240 characters each); the idiom and proverb sections split at the edition's markers ("X: meaning", "X =
 meaning") into entries of their own with their own senses, listed under the page's word; a two-word entry ending in
-one of the recipe's light verbs is a compound verb; Moin's pages, whose senses sit under the etymology heading with
+one of the recipe's light verbs is a compound verb, and so is a line of a part-of-speech section that writes the
+page's word with a light verb and its meaning ("#قال گذاشتن: …", "#[[قال کردن]] …"): its own entry under the page's
+word, not a sense; a listed `*[[باران آمدن]]` is named under باران as a compound verb. Moin's pages, whose senses sit under the etymology heading with
 his abbreviations (اِ, ص, مص, حر اض), are read by the recipe's abbreviation table. The pronunciation is kept only
-where its letters, vowel signs taken away, are the headword's; otherwise it is a `hint`. A line the parser cannot
-split is counted (`example_lines_not_split`) and sampled in the yield, never kept.
+where its letters, vowel signs taken away, are the headword's; otherwise it is a `hint`. An examples-section line with no idiom marker is read only where its own form says what it is: `~` stands for the
+headword (مثل ~ که … کنایه از: …), a verse of two halves of like length or a line beginning مثال: is a quotation (the
+poet in brackets its `ref`), kept only on a page of one entry of one sense, and short words between commas (میل،
+رغبت.) are a sense defined by synonyms. A line the parser still cannot place is counted (`example_lines_not_split`)
+and sampled in the yield, never kept.
 
-**The yield** is in `meta.yield` and on the Settings row: for the Persian dump of 2026-12-01, 157,355 pages,
-76,214 understood, 83,754 entries (83,192 Persian words defined in Persian), 103,684 senses, 290 idioms and
-13 proverbs with their own definitions, 2,716 compound verbs, 11,505 written pronunciations. Turkish (kaikki):
-193,879 entries, 241,734 senses, 5,525 idioms and proverbs, 7,178 compound verbs. Italian: 75,275 entries,
-106,236 senses, 4,997 idioms.
+**An Arabic page.** Entries sit under the vowelled spelling and most pages are vowelled inflected forms. The fold
+drops the vowel signs, so a bare word of running text (ذهب) meets every vowelled entry it can be (ذَهَب, ذَهَبَ, ذَهَّبَ),
+each with its vowelled headword as `pron`. A form page names its lemma by root and pattern (`{{صيغة فعل|جذر=…|وزن=…}}`),
+resolved after the whole dump is read through the lemma page's `{{تصريف|جذر=…|وزن=…}}`: يكتبون → كَتَبَ. A lemma whose
+senses Wikidata's lexemes hold (`{{معجمية|L…}}`, not fetched) is kept as an entry without senses, so its forms still
+reach it. The article ال is not peeled here (the look-up's job).
+
+**A Hindi page.** Most of the edition is the Hindi Shabdsagar (1920s) pasted a line per word under शब्दसागर: a line
+reader (`dictionary_lines` in the recipe) joins the lines the paste broke, reads the part of speech, numbered senses,
+quotations (old poetry), मुहा॰ idioms with their meanings, the verbs a word is used with as compound verbs, and दे॰ X as
+a redirect. It gives no pronunciation; its senses are mostly lists of synonyms.
+
+**A Japanese record** (kaikki) is defined on its kana page and lists its kanji spellings: the entry is put under the
+first kanji spelling with the kana as `pron` (水, みず), the kana and the other spellings are form rows, and a kanji
+page that only points at its kana page is left out. A kanji's own page lists every reading; its `pron` is the one its
+first sense names, （て）. Chinese: Mandarin's Pinyin as `pron`; a simplified spelling that only sends to the
+traditional page is a redirect (学习 → 學習).
+
+**The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
+each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208
+understood, 83,759 entries, 103,716 senses, 312 idioms and 13 proverbs with their own definitions, 2,724 compound
+verbs, 11,505 written pronunciations.
 
 **Rules.** `OWN_RULES` is written to `meta.rules`; a file of lower rules says so on its row, with Get it again.
 
