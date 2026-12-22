@@ -236,6 +236,20 @@ class Chooser(unittest.TestCase):
         self.assertEqual([c["en"] for c in r["chunks"]], ["lion", "in forest"], "a word nothing explains: composed")
         self.assertEqual([c["evidence"]["en"]["from"] for c in r["chunks"]], ["composed", "composed"])
 
+    def test_a_span_is_never_smoothed(self):
+        # the writing model's smooth is asked only of a chunk that stays composed (or part): a span is the
+        # translation's own words and costs no question
+        s = "شیر در جنگل"
+        ch = [[0, 3], [4, len(s)]]
+        asked = []
+        with mock.patch.object(G, "_smooth", lambda c, g, en: asked.append(en)), \
+                mock.patch.object(G, "_levels", lambda c, g, v, lv, _o=G._levels: (lambda got: (got[0], got[1] | {"writing"}))(_o(c, g, v, lv))):
+            r = G.read_sentence("fa", "en", s, ch, context={"translation": "The lion was in the forest."})
+            self.assertEqual([c["evidence"]["en"]["from"] for c in r["chunks"]], ["span", "span"])
+            self.assertEqual(asked, [])
+            r = G.read_sentence("fa", "en", s, ch, context={"translation": "A cat sleeps in the dark forest."})
+            self.assertEqual(asked, ["lion", "in forest"])
+
     def test_the_translation_in_its_forms(self):
         # the learner's language's forms count: "lions" names lion, "drank" (listed in en.db or not) is no milk
         r = G.read_sentence("fa", "en", "شیر بزرگ", context={"translation": "The lions are big."})

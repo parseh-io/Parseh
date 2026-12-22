@@ -417,6 +417,9 @@ def _ask_writing(code, gloss, sentence, u, best, cands, strong):
     first comes first, with the witness `model`. Alone it is an order, never sure; with one other witness for the
     same meaning it is that witness agreed."""
     import time
+    jobs = glosslevels_jobs(code, gloss) & {"order", "pick"}
+    if not jobs:
+        return best, cands
     import glossmodel
     opts, seen = [], set()
     for c in cands:
@@ -432,7 +435,6 @@ def _ask_writing(code, gloss, sentence, u, best, cands, strong):
         return best, cands
     options = [{"equivalent": clean(c["eq"]["text"]), "definition": (c["sense"].get("definition") or "")[:200]}
                for c in opts]
-    jobs = (glosslevels_jobs(code, gloss))
     t0 = time.monotonic()
     first = None
     if "order" in jobs:
@@ -452,8 +454,8 @@ def _ask_writing(code, gloss, sentence, u, best, cands, strong):
 
 def glosslevels_jobs(code, gloss):
     """The writing model's earned jobs for this language (and smoothing for this learner's language)."""
-    import glossmodel
     try:
+        import glossmodel
         return set(glossmodel.earned_jobs(code, gloss))
     except Exception:                   # noqa: BLE001  no model: nothing to ask
         return set()
@@ -1472,11 +1474,6 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
-        smoothed = False
-        if "writing" in use and en:
-            sm = _smooth(code, gloss, en)
-            if sm and sm != en:
-                en, smoothed = sm, True
         if translation:
             def second(chunk=sentence[s:e]):
                 import glosstranslate
@@ -1488,6 +1485,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                            second if "translator" in use else None)
             if got:
                 en, en_from = got, "span"
+        smoothed = False
+        if "writing" in use and en and en_from != "span":      # a span is the translation's own words
+            sm = _smooth(code, gloss, en)
+            if sm and sm != en:
+                en, smoothed = sm, True
         # the chunk's own punctuation at its end, as an LLM's `en` keeps it
         tail = re.search(r"[.!?:;،؟؛…»”\"]+$", sentence[s:e].strip())
         if tail and en:
@@ -1505,7 +1507,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         **({"learned": [x for i in mine for x in words[i].get("learned") or ()]}
                                            if en_from == "span" and any(words[i].get("learned") for i in mine)
                                            else {}),
-                                        **({"smoothed": True} if smoothed and en_from != "span" else {})},
+                                        **({"smoothed": True} if smoothed else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
