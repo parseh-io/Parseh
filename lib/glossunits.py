@@ -2257,8 +2257,8 @@ def _entry_of(eid, head):
 def _single_kind(L, w):
     if w.get("_name"):
         return "name"
-    if w["grammar"] or w["never_gloss"]:
-        return "grammar"
+    if w["grammar"] or w["never_gloss"] or w.get("_perf") == ("aux", None) or w.get("_prog") == "aux":
+        return "grammar"        # (the auxiliary of a Persian perfect or progressive: its verb carries the one name)
     e = w.get("endings") or {}
     if L.code == "tr" and e.get("pieces"):
         return "suffix-chain"

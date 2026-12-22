@@ -250,6 +250,8 @@ def _persian(L, w, table):
     if w.get("_ezafe"):
         raw = w["word"]
         sign = next((x for x in ("\u200cی", "\u200cي", "\u0650", "\u0654") if raw.endswith(x)), "")
+        if not sign and raw.endswith("ی") and raw[:-1].endswith(("ا", "و")) and len(raw) > 2:
+            sign = "ی"          # after ا or و the ezafe's glide is written on (صدای, موی)
         out["pieces"].append(_piece("-e", "ezafe", table, written=sign.lstrip("\u200c")))
         out["source"] = "rule"
     if not hits:

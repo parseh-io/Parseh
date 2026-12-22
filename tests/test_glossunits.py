@@ -744,6 +744,13 @@ class WrittenKasra(Base):
         got = glossendings.endings("fa", "en", glossunits.units("fa", s)[0], sentence=s)
         self.assertEqual([e["key"] for e in got], ["indefinite"])
 
+    def test_the_parses_ezafe_after_a_vowel_shows_its_glide(self):
+        # the ezafe the parse put on موی, دانشجوی: the ی the word writes is the ezafe's
+        for word, head in (("موی", "مو"), ("دانشجوی", "دانشجو")):
+            w = {"word": word, "fold": word, "_ezafe": True, "_hits": [{"headword": head, "pos": "noun"}]}
+            got = glossendings.of_word("fa", w)["pieces"]
+            self.assertEqual([(p["key"], p.get("written")) for p in got], [("ezafe", "ی")])
+
     def test_a_vowelled_word_finds_its_headword(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("fa", "خالیِ جا")], ["خالی", "جا"])
 
@@ -905,6 +912,12 @@ class PersianPerfects(Base):
 
     def test_a_participle_before_shodan_is_the_passive(self):
         self.assertEqual(self.names("نوشته شده بود"), [["passive"], ["he, she, pluperfect"], []])
+
+    def test_the_auxiliary_written_apart_is_grammar(self):
+        # the perfect's ending written as a word of its own (نوشته اند, رفته ایم): the participle's, glossed as nothing
+        for s in ("نوشته اند", "رفته ایم", "رفته بودم"):
+            with self.subTest(s=s):
+                self.assertEqual([u["kind"] for u in glossunits.units("fa", s)], ["word", "grammar"])
 
     def test_the_imperative_is_no_subjunctive(self):
         self.assertEqual(self.names("بگیر"), [["you, imperative"]])
