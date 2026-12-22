@@ -947,7 +947,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/zhwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 230375114,
-       "kept": 49086464,
+       "kept": 49025024,
        "example": ["手", "擅長某種技藝的人"],
        "credit": {"by": "Wiktionary contributors (zh.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/zhwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],

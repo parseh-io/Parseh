@@ -416,6 +416,20 @@ sense (Italian uomo, volta).
 Rebuild, and no other language's dictionary does. The own dictionaries are new in this version and keep
 OWN_RULES 2: nobody has one built by older rules.
 
+**Chinese (turn 6).** `pron` is Mandarin's Pinyin only: a reading tagged Mandarin and Pinyin with no place of its
+own (Chengdu's Sichuanese is another variety), never another variety's IPA (這隻 was given Hakka's /li̯a³¹ t͡sak̚²/);
+none, and the entry has none. One reading a row: the page's "fǎyǔ，fàyǔ" is two, its tone notes ("zhèi (zhe⁴,
+zhei⁴)") out; `pron` is the first, the page's, and the Entry's `prons` lists every reading in that order, read from the
+file's `pron` table (an entry of one reading has no row there; a file built before the table gives `[pron]`). Rebuilt:
+entries with a reading 65,597 -> 56,241 (6,946 were another variety's IPA, the rest Hakka's, Cantonese's ... only),
+joined readings 2,219 -> 0, tone notes 5,858 -> 0, 5,394 entries with several readings (11,449 rows).
+The bilingual dictionary (lib/getdict.py) wrote a traditional page's ALTERNATIVE forms' simplified spellings as
+the page's (媸 lists 這, so 这 -> 媸; 吗 -> 咩, 没 -> 歿): such a row stays only for a spelling nothing else leads to
+and that is no headword (a copy of a built dict/zh.db: 8,477 rows of 474,974 out, 14,117 kept as the only way in);
+Chinese's getdict rules are raised to 2, so a dict/zh.db built before is offered Rebuild. Where a simplified
+spelling is the own simplified form of several pages (发: 發, 髮), the look-up orders them by entry id; the build has
+no frequency to put the commonest first.
+
 **A Hindi page.** Most of the edition is the Hindi Shabdsagar (1920s) pasted a line per word under शब्दसागर: a line
 reader (`dictionary_lines` in the recipe) joins the lines the paste broke, reads the part of speech, numbered senses,
 quotations (old poetry), मुहा॰ idioms with their meanings, the verbs a word is used with as compound verbs, and दे॰ X as

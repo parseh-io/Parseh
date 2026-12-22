@@ -236,6 +236,7 @@ CREATE TABLE related (entry_id INTEGER NOT NULL, sense_id INTEGER, rel TEXT NOT 
 CREATE TABLE part (folded TEXT NOT NULL, entry_id INTEGER NOT NULL, n INTEGER NOT NULL);
 CREATE TABLE form (form TEXT NOT NULL, folded TEXT NOT NULL, lemma TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE redirect (page TEXT NOT NULL, folded TEXT NOT NULL, target TEXT NOT NULL);
+CREATE TABLE pron (entry_id INTEGER NOT NULL, n INTEGER NOT NULL, pron TEXT NOT NULL);
 """
 INDEXES = """
 CREATE INDEX entry_folded ON entry (folded);
@@ -280,6 +281,10 @@ class Writer:
         self.count["entries"] += 1
         if not e.get("senses"):
             self.count["lemmas_without_senses"] = self.count.get("lemmas_without_senses", 0) + 1
+        if len(e.get("prons") or ()) > 1:
+            # every reading, one a row, the page's first first (`sound` holds that first)
+            self.c.executemany("INSERT INTO pron VALUES (?,?,?)", [(eid, n, p) for n, p in enumerate(e["prons"])])
+            self.count["readings"] = self.count.get("readings", 0) + len(e["prons"])
         if e.get("sound"):
             self.count["sounds"] += 1
         elif e.get("hint"):
@@ -358,6 +363,7 @@ _KAIKKI_POS = {"noun": "noun", "verb": "verb", "adj": "adj", "adv": "adv", "name
 # entry's own `forms` (no record of their own, as other editions give): they become form rows.
 _KAIKKI_READING = {"ja": ("form", "transliteration"), "zh": ("zh_pron", "Pinyin")}
 _KAIKKI_ENTRY_FORMS = {"ja"}
+_ZH_STANDARD = {"Mandarin", "Standard-Chinese", "Pinyin", "Hanyu-Pinyin"}
 _FORM_SKIP = {"transliteration", "romanization", "kanji", "table-tags", "inflection-template", "class", "canonical"}
 _FORM_TAGS = {"form-of", "alt-of", "misspelling"}
 # A GLOSS THAT ONLY POINTS AT A SYNONYM ("oda kelimesinin eş anlamlısı": a synonym of oda) is kept as the sense, and
@@ -492,14 +498,28 @@ def _kaikki_entry(o, code):
             if y.get("word"):
                 related.append((rel, y["word"]))
     sound = ""
-    if reading and reading[0] == "form":
+    prons = []
+    if code == "zh":
+        # MANDARIN'S PINYIN ONLY, ONE READING A ROW (lane sound, turn 6): a reading tagged Mandarin and Pinyin with no
+        # place of its own (Chengdu, Dongan ... are other varieties), split where the page joins two ("fǎyǔ，fàyǔ"),
+        # its tone notes out ("zhèi (zhe⁴, zhei⁴)"); none, and the entry has none -- never another variety's IPA
+        # (這隻 /li̯a³¹ t͡sak̚²/ is Hakka)
+        for x in o.get("sounds") or ():
+            t = set(x.get("tags") or ())
+            if x.get("zh_pron") and {"Mandarin", "Pinyin"} <= t and t <= _ZH_STANDARD:
+                for r in re.split(r"\s*[，,]\s*", re.sub(r"\s*\([^()]*\)", "", x["zh_pron"])):
+                    if r.strip() and r.strip() not in prons:
+                        prons.append(r.strip())
+        sound = prons[0] if prons else ""
+        reading = None
+    elif reading and reading[0] == "form":
         sound = next((f["form"] for f in o.get("forms") or () if reading[1] in (f.get("tags") or ())
                       and f.get("form")), "")
     elif reading:
         sound = next((x[reading[0]] for x in o.get("sounds") or () if x.get(reading[0])
                       and reading[1] in (x.get("tags") or ())), "")
     for x in o.get("sounds") or ():
-        if sound:
+        if sound or code == "zh":
             break
         if x.get("ipa"):
             sound = x["ipa"]
@@ -512,7 +532,7 @@ def _kaikki_entry(o, code):
         if word is None:
             return None, forms
     return {"word": word, "pos": _KAIKKI_POS.get(o.get("pos") or "", o.get("pos") or ""),
-            "kind": _kaikki_kind(o, word, code), "sound": sound, "labels": _uniq(list(o.get("tags") or [])),
+            "kind": _kaikki_kind(o, word, code), "sound": sound, "prons": prons, "labels": _uniq(list(o.get("tags") or [])),
             "page": word, "senses": senses, "related": related}, forms
 
 
@@ -863,8 +883,13 @@ def _entry(c, row, code, x):
                        "synonyms": [w for r, w in rel if r == "syn"], "antonyms": [w for r, w in rel if r == "ant"]})
     related = [(r, w) for r, w in c.execute(
         "SELECT rel, word FROM related WHERE entry_id = ? AND sense_id IS NULL", (eid,))]
+    try:
+        prons = [p for (p,) in c.execute("SELECT pron FROM pron WHERE entry_id = ? ORDER BY n", (eid,))]
+    except sqlite3.OperationalError:            # a file built before the table: its one reading
+        prons = []
+    prons = prons or ([sound] if sound else [])
     return {"id": _id(code, x, eid), "source": "%s.%s" % (code, x["key"]), "source_name": x.get("name") or x["key"],
-            "headword": word, "pron": sound, "hint": hint, "pos": pos, "kind": kind,
+            "headword": word, "pron": sound, "prons": prons, "hint": hint, "pos": pos, "kind": kind,
             "under": _under(c, code, x, eid, folded, kind), "labels": tags(json.loads(labels)), "page": page,
             "senses": senses, "related": related}
 
@@ -1102,7 +1127,8 @@ def _bi_entry(c, row, code, x):
         senses.append({"n": n, "definition": g.strip(), "labels": tags(labs), "gov": "",
                        "examples": [y["text"] for y in cited], "cited": cited, "synonyms": [], "antonyms": []})
     return {"id": _id(code, x, eid), "source": "%s.%s" % (code, x["key"]), "source_name": x["name"],
-            "headword": head, "pron": ipa or reading or "", "hint": "", "pos": pos, "kind": _bi_kind(head, pos),
+            "headword": head, "pron": ipa or reading or "", "prons": [ipa or reading] if (ipa or reading) else [],
+            "hint": "", "pos": pos, "kind": _bi_kind(head, pos),
             "under": None, "labels": [], "page": head, "senses": senses, "related": []}
 
 

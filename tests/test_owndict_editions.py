@@ -698,6 +698,70 @@ class ArabicWikidata(Own):
         self.assertTrue(works and "wikidata-20261216-lexemes.json.bz2" in works[0] and "SHA-1" in works[0], works)
 
 
+ZH_SOUNDS = [
+    {"word": "這隻", "lang_code": "zh", "pos": "pron", "senses": [{"glosses": ["這個"]}],
+     "sounds": [{"zh_pron": "liá-chak", "tags": ["Hakka", "Sixian", "Phak-fa-su"]},
+                {"ipa": "/li̯a³¹ t͡sak̚²/", "tags": ["Hakka", "Sixian"]}]},
+    {"word": "法語", "lang_code": "zh", "pos": "noun", "senses": [{"glosses": ["法國的語言"]}],
+     "sounds": [{"zh_pron": "fǎyǔ，fàyǔ", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]},
+                {"zh_pron": "faat³ jyu⁵", "tags": ["Cantonese", "Jyutping"]}]},
+    {"word": "這", "lang_code": "zh", "pos": "pron", "senses": [{"glosses": ["指較近的人或事物"]}],
+     "sounds": [{"zh_pron": "ze⁴", "tags": ["Mandarin", "Chengdu", "Sichuanese", "Pinyin"]},
+                {"zh_pron": "zhè", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]},
+                {"zh_pron": "zhèi (zhe⁴, zhei⁴)", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]}]},
+    {"word": "嗎", "lang_code": "zh", "pos": "particle", "senses": [{"glosses": ["疑問語氣詞"]}],
+     "sounds": [{"zh_pron": "ma (ma⁵／ma⁰)", "tags": ["Mandarin", "Standard-Chinese", "Pinyin"]}]}]
+
+
+class ChineseSounds(Own):
+    """Lane sound (turn 6): Chinese `pron` is Mandarin's Pinyin only -- never another variety's (這隻's Hakka IPA)
+    -- and one reading a row: several as several (`prons`), the page's first first; `pron` is that first."""
+
+    def test_mandarin_pinyin_only_one_reading_a_row(self):
+        owndict.build("zh.wiktionary", src=self.write("zh.jsonl.gz", kaikki(ZH_SOUNDS)), say=lambda *a: None)
+        got = {w: [(e["pron"], e["prons"]) for e in owndict.entries("zh", w, via_forms=False)]
+               for w in ("這隻", "法語", "這", "嗎")}
+        self.assertEqual(got, {"這隻": [("", [])], "法語": [("fǎyǔ", ["fǎyǔ", "fàyǔ"])],
+                               "這": [("zhè", ["zhè", "zhèi"])], "嗎": [("ma", ["ma"])]})
+        c = sqlite3.connect(owndict.path_for("zh.wiktionary"))
+        self.assertFalse(c.execute("SELECT 1 FROM entry WHERE sound LIKE '%，%' OR sound LIKE '%(%'").fetchone())
+
+
+class ChineseSimplified(unittest.TestCase):
+    """The bilingual dictionary (lib/getdict.py): a traditional page lists the simplified spelling of its ALTERNATIVE
+    forms (媸 lists 這, an old variant, and so 这) -- lane units found 这 -> 媸, 吗 -> 咩, 没 -> 歿 (34 wrong lemmas in
+    100 sentences). Such a row is written only for a spelling nothing else leads: 这 reaches 這, the page whose own
+    simplified form it is."""
+
+    def test_a_simplified_spelling_reaches_its_own_traditional_character(self):
+        import getdict, lookup, tempfile, shutil
+        from unittest.mock import patch
+        def alt(word, simp):
+            return {"word": word, "pos": "character", "lang_code": "zh", "senses": [{"glosses": ["x"]}],
+                    "forms": [{"form": simp, "tags": ["alternative", "Simplified-Chinese"]}]}
+        def own(word, simp, gloss):
+            return {"word": word, "pos": "character", "lang_code": "zh", "senses": [{"glosses": [gloss]}],
+                    "forms": [{"form": simp, "tags": ["Simplified-Chinese"]}]}
+        recs = [alt("媸", "这"), alt("咩", "吗"), alt("歿", "没"), alt("氼", "没"), alt("嚟", "来"),
+                own("這", "这", "this"), own("嗎", "吗", "question particle"), own("沒", "没", "not have"),
+                alt("𤆍", "𬉼")]
+        tmp = tempfile.mkdtemp(prefix="zh-simp-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        src, db = os.path.join(tmp, "zh.jsonl"), os.path.join(tmp, "zh.db")
+        with open(src, "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        getdict.convert(src, "zh", db, say=lambda *a: None)
+        c = sqlite3.connect(db)
+        def leads(w):
+            return sorted(h for (h,) in c.execute(
+                "SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ?", (w,)))
+        self.assertEqual((leads("这"), leads("吗"), leads("没")), (["這"], ["嗎"], ["沒"]))
+        # where nothing else leads the spelling, its alternative row stays: it is the only way in
+        self.assertEqual(leads("𬉼"), ["𤆍"])
+        self.assertEqual(getdict.rules_for("zh"), 2)       # a dict/zh.db built before is offered a rebuild
+
+
 class PersianRomanization(unittest.TestCase):
     """The bilingual dictionary (lib/getdict.py): a Persian page's head gives its romanization twice, the classical
     register first and Iran's second (مثل: misl-i / mesl-e); the build keeps Iran's, the register Parseh reads."""
@@ -718,7 +782,7 @@ class PersianRomanization(unittest.TestCase):
         import getdict, lookup, lookuppage, tempfile, shutil
         from unittest.mock import patch
         from test_wordpack import make_dict
-        self.assertEqual((getdict.rules_for("fa"), getdict.rules_for("it")), (2, 1))
+        self.assertEqual((getdict.rules_for("fa"), getdict.rules_for("zh"), getdict.rules_for("it")), (2, 2, 1))
         tmp = tempfile.mkdtemp(prefix="fa-rules-")
         self.addCleanup(shutil.rmtree, tmp, True)
         with patch.object(lookup, "DICT_DIR", tmp):
