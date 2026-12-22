@@ -795,7 +795,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     k = 0
     while k < len(words):
         j = k
-        while j + 1 < len(words) and words[j].get("_name") and words[j + 1].get("_name") and not words[j]["_stop"]:
+        while j + 1 < len(words) and words[j].get("_name") and words[j + 1].get("_name") and not words[j]["_stop"] \
+                and not re.search(r"['’]", words[j]["word"]):       # Hasan'la Dadaruh: two names, joined by -la
             j += 1
         if j > k and all(p not in taken for p in range(k, j + 1)):
             claim(_unit("name", "lexical", list(range(k, j + 1)), words,
@@ -1296,6 +1297,9 @@ def _ezafe_groups(code, sentence, words, res):
         if raw.endswith(KASRA) or raw.endswith("ۀ") or raw.endswith("هٔ") or raw.endswith("ه‌ی") \
                 or raw.endswith("ه‌ي"):
             written.add(w["at"] + w["len"])
+        elif re.search("[\u064e-\u0652]", raw):
+            # a word the writer vowelled with no kasra at its end takes no ezafe, whatever the parse guesses
+            ends.discard(w["at"] + w["len"])
     if not ends:
         how = "written" if written else how
     ends |= written
@@ -1311,6 +1315,8 @@ def _ezafe_groups(code, sentence, words, res):
         w, nxt = words[k], words[k + 1]
         if w.get("_stop") or w["at"] + w["len"] not in ends:
             return False
+        if w["at"] + w["len"] in written and not gram.get(w["fold"]):
+            return True         # the writer wrote the ezafe: what follows is held by it (صورتِ لاغرِ ورزیده, جلویِ در)
         if gram.get(w["fold"]) or gram.get(nxt["fold"]) and gram[nxt["fold"]]["class"] not in ("PRON", "DET", "NUM"):
             return False
         if verbish(w) or verbish(nxt) or any(h.get("pos") == "intj" for h in (w.get("_hits") or ())[:1]):

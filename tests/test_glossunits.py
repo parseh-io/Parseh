@@ -378,7 +378,29 @@ class Names(Base):
         self.assertEqual((us[0]["kind"], us[0]["sure"]), ("name", True))
 
 
+class EzafeWritten(Base):
+    def test_a_group_ending_on_a_written_kasra_takes_the_next_word(self):
+        self.assertEqual([g["span"] for g in glossunits.groups("fa", "جایِ خالی")], [[0, 9]])
+        self.assertEqual([g["span"] for g in glossunits.groups("fa", "جایِ آن")], [[0, 7]])
+
+    def test_a_vowelled_word_without_a_kasra_takes_no_ezafe(self):
+        import wordezafe
+        from unittest import mock
+
+        def groups(s):
+            words = glossunits.read("fa", s, analysis=False, _keep=True)["words"]
+            ends = [w["at"] + w["len"] for w in words]
+            with mock.patch.object(wordezafe, "ezafe_ends", lambda res: ends):     # a parse that links them all
+                return glossunits._ezafe_groups("fa", s, words, object())
+        self.assertEqual(len(groups("جا خالی")), 1)
+        self.assertEqual(groups("جَا خالی"), [])
+
+
 class NamesInAVowelledSentence(Base):
+    def test_two_names_joined_by_a_case_are_two(self):
+        self.assertEqual([u["words"] for u in glossunits.units("tr", "Sayın Ali'yle Veli")][1:],
+                         [["Ali'yle"], ["Veli"]])
+
     def test_a_names_lemma_without_its_case(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Ali Bey'e")][:1], ["Ali"])
         self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Sayın Dadaruh'a")][1:], ["Dadaruh"])
