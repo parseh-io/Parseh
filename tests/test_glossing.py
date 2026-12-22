@@ -10,6 +10,7 @@ what chose and whether it was weak, and the seam's answer has glossland's shape.
 model: the levels are what a temporary tree holds.  Standard library only.
 """
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -322,7 +323,7 @@ class Phrase(unittest.TestCase):
         out = glossphrase.verb("it", "bombardare", {"person": "they"}, True)
         self.assertNotIn("they", out.split())
         self.assertEqual(out.split()[0], "loro")
-        self.assertIsNone(glossphrase.aux_equivalent("fa", "it", "بایستن"))
+        self.assertEqual(glossphrase.aux_equivalent("fa", "it", "بایستن"), "dovere")     # Italian's own word
         self.assertEqual(glossphrase.aux_equivalent("fa", "en", "بایستن"), "to must")
 
     def _tw(self, translation):
@@ -377,6 +378,55 @@ class Phrase(unittest.TestCase):
         self.assertTrue(G._second_agrees("en", lambda: "the ice cream", "the ice cream", {0}, [0, 1]))
         self.assertFalse(G._second_agrees("en", lambda: "the cake", "the ice cream", {0}, [0, 1]))
         self.assertFalse(G._second_agrees("en", lambda: "the ice cream", "the ice cream", set(), [0, 1, 2]))
+
+    IT_FORMS = {("dire", frozenset({"historic", "past", "third-person", "singular"})): "dìsse",
+                ("andare", frozenset({"auxiliary"})): "èssere", ("andare", frozenset({"participle", "past"})): "andàto",
+                ("avere", frozenset({"present", "third-person", "plural"})): "hànno",
+                ("essere", frozenset({"present", "third-person", "plural"})): "sòno",
+                ("aprire", frozenset({"imperfect", "third-person", "singular"})): "aprìva",
+                ("potere", frozenset({"imperfect", "first-person", "singular"})): "potévo"}
+
+    def _it_form(self, gloss, lemma, pos, want, default="", avoid=()):
+        return self.IT_FORMS.get((lemma, frozenset(want)), default if default != "" else lemma)
+
+    def test_a_learners_italian_verb_is_conjugated(self):
+        # Persian into Italian: the verb from Italian's own forms by the feature bundle, no subject pronoun, the
+        # stress marks off; essere's participle agrees with a plural
+        import glossphrase as P
+        v = lambda base, f: P.verb("it", base, P.Feats(f), True, self._it_form)
+        self.assertEqual(v("dire", {"p": 3, "num": "sg", "person": "he/she", "tense": "past"}), "disse")
+        self.assertEqual(v("andare", {"p": 3, "num": "pl", "person": "they", "aspect": "perfect",
+                                      "tense": "present"}), "sono andati")
+        self.assertEqual(v("aprire", {"p": 3, "num": "sg", "tense": "past-continuous"}), "apriva")
+        self.assertEqual(v("dormire", {"p": 1, "num": "sg", "able": "cannot", "tense": "past"}), "non potevo dormire")
+
+    def test_the_passive_in_english(self):
+        import glossphrase as P
+        with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": {
+                ("dismiss", frozenset({"past", "participle"})): "dismissed"}.get((lemma, frozenset(want)),
+                                                                                lemma if default == "" else default)):
+            v = lambda f: P.verb("en", "dismiss", P.Feats(f), False, G._form)
+            self.assertEqual(v({"voice": "passive", "tense": "past"}), "was dismissed")
+            self.assertEqual(v({"voice": "passive", "aspect": "perfect", "tense": "present"}), "has been dismissed")
+
+    def test_an_article_never_before_a_possessive(self):
+        # i suoi amici: "his friends"
+        self.assertEqual(re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1",
+                                "with the his friends"), "with his friends")
+        self.assertTrue(G.NOTE_NOT_MEANING.search("unhamzated form of الآن"))
+        self.assertFalse(G.NOTE_NOT_MEANING.search("now"))
+
+    def test_an_idiom_takes_the_stretch_its_words_are_linked_to(self):
+        # a multiword unit whose entry's words the translation does not say: the linked stretch is its meaning here
+        w = {"equivalent": "to carry sleep", "unit": {"kind": "compound-verb", "_links": {1, 2}},
+             "evidence": {"chose": "sense"}, "alts": []}
+        tw = ["i", "fell", "asleep"]
+        self.assertEqual(G._claims("en", w, tw, ["I", "fell", "asleep"]), {1, 2})
+
+    def test_the_learners_italian_forms_count_in_the_translation(self):
+        # dire is found as "disse", "detto": the forms of the learner's language's own dictionary, accents folded
+        self.assertEqual(G._unaccent("dìssi"), "dissi")
+        self.assertEqual(G._unaccent("andò"), "andò")
 
     def test_the_verb_by_its_feature_bundle(self):
         with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": {

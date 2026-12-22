@@ -662,20 +662,28 @@ translated wrongly too often.
   not, the person). The borrowed words stand in the translation's order in the slots they hold; two that the
   translation says together, with only this chunk's grammar words between, are one part; a word a part already says
   is not said again. `part` only where a borrowed word changed the words.
+- **A learner's Italian** is matched by every form its own dictionary lists (dire: disse, detto, dìssi with the
+  stress marks off), so an Italian translation confirms the lexicon as an English one does; a word a source gives
+  as a note ("unhamzated form of الآن") is never a meaning. An idiom whose entry's words the translation does not
+  say claims the stretch the sentence model links its words to (at most four words).
 - **Names** are matched to the translation's capitalised word by their sound, or by their letters where there is no
   sound (فلیتویک ~ Flitwick), and written as the translation spells them, in a composed phrase too.
   A bare machine translation is never written.
 
 - **Verbs** (`lib/glossphrase.py`): the endings' names and keys read into one feature bundle (person, tense, aspect,
   mood, negative, ability, evidence), a verb group's auxiliary added (`combine`: Persian participle + بودن, Italian
-  avere / essere + participle), and the bundle said by template: past perfect "had gone", progressive "was opening",
+  avere / essere + participle; essere + the participle of a verb whose own auxiliary is avere is a passive, "was
+  dismissed", "has been written"), and the bundle said by template: past perfect "had gone", progressive "was opening",
   habitual "would say", ability "could not sleep", future "will do", negative "did not / do not", present perfect
   "has finished". The verb's forms come from the learner's language's own dictionary's form table (dialectal,
   nonstandard, archaic forms left out), the regular endings where it lists none. An auxiliary or a modal is taken
   into its verb (`glossunits.groups()`'s verb groups; where there are none, the auxiliary or modal and the verb just
   after it, and Persian's داشت … می‌کرد by its own rule) and never glossed as a word. A first or second person is
   written, a third where the parse shows no subject, and never when the sentence says its subject before the verb.
-  Only English has templates; Italian as a learner's language keeps the base form ("non" for a negative).
+  Italian as a learner's language is conjugated from its own dictionary's forms by the same bundle (disse, apriva,
+  sono andati, aveva detto, stanno bombardando, non potevo dormire), with no subject pronoun, since Italian says the
+  person in the verb; another learner's language keeps the base form. "The" or "a" never stands before a possessive
+  ("his friends").
 - **Grammar words** from a closed list per language (`glossphrase.GRAMMAR`: را "(obj.)", در "in", senza "without",
   il "the", the indefinite ی nothing), never the dictionary's first short equivalent.
 - **The part of speech alone** chooses only among the dictionary's first two senses.

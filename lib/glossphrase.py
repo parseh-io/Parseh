@@ -148,7 +148,9 @@ HAVE = {"it": {"avere"}}
 MODALS = {"fa": {"توانستن": "can", "بایستن": "must", "باید": "must", "خواستن": "want"},
           "it": {"potere": "can", "dovere": "must", "volere": "want"}, "tr": {}}
 # The auxiliaries as written, where the units give the word as its own lemma (ha, era): -> (lemma, the ending's name)
-AUX_FORMS = {"it": {"ho": ("avere", "1sg pres."), "hai": ("avere", "2sg pres."), "ha": ("avere", "3sg pres."),
+AUX_FORMS = {"it": {"stato": ("essere", "participle"), "stata": ("essere", "participle"),
+                    "stati": ("essere", "participle"), "state": ("essere", "participle"),
+                    "ho": ("avere", "1sg pres."), "hai": ("avere", "2sg pres."), "ha": ("avere", "3sg pres."),
                     "abbiamo": ("avere", "1pl pres."), "avete": ("avere", "2pl pres."), "hanno": ("avere", "3pl pres."),
                     "avevo": ("avere", "1sg imperfect"), "aveva": ("avere", "3sg imperfect"),
                     "avevano": ("avere", "3pl imperfect"), "avrà": ("avere", "3sg fut."),
@@ -261,15 +263,106 @@ NOT = {"it": "non"}
 
 
 def aux_equivalent(base_code, gloss, lemma):
-    """An auxiliary's or modal's word in the learner's language, or None to keep the dictionary's: English only."""
+    """An auxiliary's or modal's word in the learner's language (English, Italian), or None to keep the
+    dictionary's."""
+    if gloss == "it":
+        return ("essere" if lemma in COPULA.get(base_code, ()) else "avere" if lemma in HAVE.get(base_code, ()) else
+                IT_WORD.get(MODALS.get(base_code, {}).get(lemma, "be"), "essere"))
     if gloss != "en":
         return None
     return ("to be" if lemma in COPULA.get(base_code, ()) else "to have" if lemma in HAVE.get(base_code, ()) else
             "to " + MODALS.get(base_code, {}).get(lemma, "be"))
 
 
+IT_WORD = {"can": "potere", "must": "dovere", "want": "volere", "be": "essere"}
+
+
+IT_PERSON = {1: "first-person", 2: "second-person", 3: "third-person"}
+IT_MODAL = {"can": "potere", "cannot": "potere", "must": "dovere"}
+
+
+def _plain(word):
+    """An Italian form as written: the dictionary's stress marks off, a last accented vowel kept (dìssi: dissi)."""
+    import unicodedata
+    if not word:
+        return word
+    body = "".join(ch for ch in unicodedata.normalize("NFD", word[:-1]) if not unicodedata.combining(ch))
+    return unicodedata.normalize("NFC", body + word[-1])
+
+
+def _verb_it(base, f, form):
+    """A learner's Italian: the verb conjugated from the dictionary's own forms by the feature bundle (disse, apriva,
+    è andato, aveva detto, non poteva dormire), no subject pronoun (Italian says the person in the verb)."""
+    words = base.split()
+    head, rest = words[0], words[1:]
+    p, num = f.get("p") or 3, "plural" if f.get("num") == "pl" else "singular"
+    who = {IT_PERSON[p], num}
+
+    def fin(lemma, tense):                  # a finite form of lemma, or None
+        tags = {"present": {"present"}, "past": {"historic", "past"}, "imperfect": {"imperfect"},
+                "future": {"future"}, "conditional": {"conditional"}, "subjunctive": {"present", "subjunctive"},
+                "imperative": {"imperative"}}[tense]
+        avoid = () if tense == "subjunctive" else ("subjunctive", "imperative") if tense != "imperative" else ()
+        got = form("it", lemma, "verb", tags | who, default=None, avoid=avoid)
+        if got is None and tense == "imperative":
+            got = form("it", lemma, "verb", tags | {"second-person", num}, default=None)
+        return _plain(got) if got else None
+
+    def part(lemma):
+        got = form("it", lemma, "verb", {"participle", "past"}, default=None)
+        return _plain(got) if got else None
+
+    def aux(lemma):
+        got = form("it", lemma, "verb", {"auxiliary"}, default=None)
+        return "essere" if got and _plain(got).startswith("ess") else "avere"
+    tense, aspect, mood, fm = f.get("tense"), f.get("aspect"), f.get("mood"), f.get("form")
+    if fm == "infinitive" or f.get("modal") == "want":
+        out = head
+    elif fm == "gerund":
+        out = _plain(form("it", head, "verb", {"gerund"}, default=None) or head)
+    elif f.get("able") or f.get("modal") in IT_MODAL:
+        modal = IT_MODAL.get(f.get("able") or f.get("modal"), "potere")
+        t = "imperfect" if tense in ("past", "past-continuous", "imperfect") else \
+            "future" if tense == "future" else "conditional" if mood == "conditional" else "present"
+        m = fin(modal, t)
+        out = (m + " " + head) if m else None
+    elif mood == "imperative":
+        out = fin(head, "imperative")
+    elif mood == "conditional":
+        out = fin(head, "conditional")
+    elif mood == "subjunctive":
+        out = fin(head, "subjunctive")
+    elif aspect == "perfect" or tense == "past-perfect" or f.get("evidence") == "reported":
+        a, pp = aux(head), part(head)
+        if pp and a == "essere" and num == "plural" and pp.endswith("o"):
+            pp = pp[:-1] + "i"          # sono andati: the participle agrees with a plural subject
+        t = "imperfect" if tense in ("past", "past-perfect", "imperfect", "past-continuous") or \
+            f.get("evidence") == "reported" else "future" if tense == "future" else "present"
+        av = fin(a, t)
+        out = (av + " " + pp) if av and pp else None
+    elif tense in ("past-continuous", "imperfect") or (aspect in ("progressive", "habitual") and tense == "past"):
+        out = fin(head, "imperfect")
+    elif aspect == "progressive" and tense != "past":
+        st, g = fin("stare", "present"), form("it", head, "verb", {"gerund"}, default=None)
+        out = (st + " " + _plain(g)) if st and g else fin(head, "present")
+    elif tense == "past":
+        out = fin(head, "past")
+    elif tense == "future":
+        out = fin(head, "future")
+    elif tense == "present" or f.get("person"):
+        out = fin(head, "present")
+    else:
+        out = head
+    out = out or head
+    if f.get("negative") or f.get("able") == "cannot":
+        out = "non " + out
+    return " ".join([out] + rest)
+
+
 def verb(gloss, base, f, say_subject, form=None):
     """The verb said in the learner's language by its feature bundle: 'had gone down', 'could not sleep'."""
+    if gloss == "it" and form is not None:
+        return _verb_it(base, f, form)
     if gloss != "en":
         out = base
         if f.get("negative") or f.get("able") == "cannot":
@@ -290,6 +383,21 @@ def verb(gloss, base, f, say_subject, form=None):
         words = ("not to " if neg else "to ") + base
     elif mood == "imperative":
         words = ("do not " if neg else "") + base
+    elif f.get("voice") == "passive":   # was dismissed, has been sent, will be done, can be seen
+        n = " not" if neg else ""
+        pp = F("pp")
+        if f.get("able"):
+            words = ("could" if past else "can") + (" not" if f.get("able") == "cannot" or neg else "") + " be " + pp
+        elif tense == "future":
+            words = "will" + n + " be " + pp
+        elif aspect == "perfect" and past:
+            words = "had" + n + " been " + pp
+        elif aspect == "perfect":
+            words = _has(f) + n + " been " + pp
+        elif aspect == "progressive":
+            words = _be("past" if past else "present", f) + n + " being " + pp
+        else:
+            words = _be("past" if past else "present", f) + n + " " + pp
     elif f.get("able"):
         can = f.get("able") == "cannot" or neg
         if past or aspect == "habitual" and tense == "past":

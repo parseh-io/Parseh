@@ -138,10 +138,10 @@ def _fold(code, s):
 _FORMS = {}
 
 
-def _form(gloss, lemma, pos, want, default=""):
+def _form(gloss, lemma, pos, want, default="", avoid=()):
     """`lemma` in the form `want` (a set of the dictionary's form tags: {"past"}, {"plural"}, {"present", "third-person",
     "singular"}) by the learner's language's own dictionary, or the lemma where it lists none."""
-    key = (gloss, lemma, pos, frozenset(want))
+    key = (gloss, lemma, pos, frozenset(want), frozenset(avoid))
     if key in _FORMS:
         got = _FORMS[key]
         return got if got is not None else (lemma if default == "" else default)
@@ -153,8 +153,8 @@ def _form(gloss, lemma, pos, want, default=""):
                          " AND (? = '' OR e.pos = ?) ORDER BY f.rowid", (lemma, pos, pos)).fetchall()
         for form, note in rows:
             tags = set(re.split(r"[\s,]+", note or ""))
-            if want <= tags and not tags & {"archaic", "obsolete", "participle", "dialectal", "nonstandard",
-                                            "rare", "colloquial"} - want:
+            if want <= tags and not tags & ({"archaic", "obsolete", "participle", "dialectal", "nonstandard",
+                                             "rare", "colloquial", "common", "formal"} | set(avoid)) - want:
                 out = form
                 break
     if len(_FORMS) > 20000:
@@ -209,15 +209,35 @@ def _variants(gloss, word):
         out |= {word + "s", word + "es", word + "ed", word + "d", base + "ing", word + "ing"}
         if word.endswith("y"):
             out |= {word[:-1] + "ies", word[:-1] + "ied"}
+    else:                           # another learner's language: every form its own dictionary lists (dìssi, détto)
+        import lookup
+        c = lookup._conn(gloss)
+        if c is not None:
+            for (form,) in c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE "
+                                     "e.headword = ? AND f.note NOT LIKE '%auxiliary%' LIMIT 400", (word,)):
+                if form and " " not in form:
+                    out.add(_unaccent(form.casefold()))
+    out = {_unaccent(x) for x in out} if gloss != "en" else out
     if len(_VARS) > 50000:
         _VARS.clear()
     _VARS[key] = out
     return out
 
 
+def _unaccent(word):
+    """A word with its stress marks off, a last accented vowel kept (dìssi: dissi; andò stays andò)."""
+    import unicodedata
+    if not word:
+        return word
+    body = "".join(ch for ch in unicodedata.normalize("NFD", word[:-1]) if not unicodedata.combining(ch))
+    return unicodedata.normalize("NFC", body + word[-1])
+
+
 def _same(gloss, a, b):
     """Is the translation's word `b` a form of the candidate's content word `a`?"""
     a, b = a.casefold(), b.casefold()
+    if gloss != "en":
+        a, b = _unaccent(a), _unaccent(b)
     if a == b or b in _variants(gloss, a):
         return True
     n = min(len(a), len(b))       # a form the lists lack: one letter of the shorter changed, three at most added
@@ -246,6 +266,10 @@ def _found(gloss, text, tw, among=None):
 
 
 # --------------------------------------------------------------------- choosing one unit
+NOTE_NOT_MEANING = re.compile(r"\b(form|spelling|variant|misspelling|abbreviation|contraction|romanization|"
+                              r"transliteration) of\b|\b(forma|grafia|variante) di\b", re.I)
+
+
 def _candidates(code, gloss, variety, u):
     import glosslexicon
     kind = u["kind"] if u["kind"] in glosslexicon.KINDS else None
@@ -255,6 +279,8 @@ def _candidates(code, gloss, variety, u):
     out = []
     for s in ss:
         for e in s["equivalents"][:3]:
+            if NOTE_NOT_MEANING.search(e.get("text") or ""):
+                continue                # "unhamzated form of الآن": a source's note, never a meaning
             out.append({"sense": s, "eq": e})
     return out
 
@@ -524,13 +550,34 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         aux = [i for i in idx if words[i].get("aux") and words[i]["aux"] not in modals]
         mod = [i for i in idx if words[i].get("aux") in modals]
         main = [i for i in idx if i not in aux and i not in mod]
+        main = [i for i in main if verbish(i) or bc == "it" and _is_participle(code, words[i]) or
+                words[i]["upos"] in ("VERB", "AUX")]      # è stata qui: the parse's head is a predicate, no verb
+        if not main and bc == "it":                       # the last auxiliary is the verb: stata, "been"
+            been = [i for i in aux if clean(" ".join(words[i]["unit"].get("words") or ())).casefold() in
+                    ("stato", "stata", "stati", "state")]
+            if been:
+                main, aux = [been[-1]], [i for i in aux if i != been[-1]]
+                words[been[-1]]["aux"] = None
+                words[been[-1]]["endings"] = [e for e in words[been[-1]]["endings"] if e.get("key") != "form"] + [
+                    {"key": "form", "name": "perfect", "piece": "", "span": words[been[-1]]["span"]}]
         if main:
             pairs.append((main[-1], aux, mod))
             taken |= set(idx)
     # where the groups name none (no analyzer): an auxiliary or a modal and the verb just after it -- an Italian
     # participle (the dictionary's form table says so), a Persian subjunctive or a participle before بودن
+    been = ("stato", "stata", "stati", "state")
     for k, w in enumerate(words):
         if k in taken or not w.get("aux"):
+            continue
+        if bc == "it" and w["aux"] == "essere" and k + 1 < len(words) and k + 1 not in taken and \
+                clean(" ".join(words[k + 1]["unit"].get("words") or ())).casefold() in been and not (
+                k + 2 < len(words) and _is_participle(code, words[k + 2])):
+            b = words[k + 1]                # è stata qui: stata is the verb, "has been"
+            b["aux"] = None
+            b["endings"] = [e for e in b["endings"] if e.get("key") != "form"] + [
+                {"key": "form", "name": "perfect", "piece": "", "span": b["span"]}]
+            pairs.append((k + 1, [k], []))
+            taken |= {k, k + 1}
             continue
         for m in list(range(k + 1, min(len(words), k + 3))) + ([k - 1] if bc == "fa" and k else []):
             if m in taken or words[m].get("aux") or words[m].get("marker") is not None:
@@ -550,7 +597,27 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
             _participle_verb(code, gloss, variety, w, ctx)
         f = glossphrase.features(w["endings"])
         for a in aux:
-            f = glossphrase.combine(f, glossphrase.features(words[a]["endings"]), bc)
+            fa = glossphrase.features(words[a]["endings"])
+            if bc == "it" and any(clean(" ".join(words[x]["unit"].get("words") or ())).casefold() in
+                                  ("stato", "stata", "stati", "state") for x in aux) and words[a].get("aux") == "essere":
+                f.setdefault("aspect", "perfect")     # è stata scritta: essere, stato and the participle
+            if bc == "it" and words[a].get("aux") == "essere" and _own_aux(code, w["lemma"]) == "avere":
+                # fu licenziato: essere and the participle of a verb whose own auxiliary is avere is a passive
+                perfect = any(clean(" ".join(words[x]["unit"].get("words") or ())).casefold() in
+                              ("stato", "stata", "stati", "state") for x in aux)
+                if clean(" ".join(words[a]["unit"].get("words") or ())).casefold() in ("stato", "stata", "stati",
+                                                                                       "state"):
+                    words[a]["absorbed"] = m
+                    continue
+                f = glossphrase.Feats({k: v for k, v in f.items() if k not in ("aspect", "form", "tense")})
+                f.update(voice="passive", tense=fa.get("tense") or "present")
+                if perfect:
+                    f["aspect"] = "perfect"
+                for x in ("person", "p", "num"):
+                    if fa.get(x) and not f.get(x):
+                        f[x] = fa[x]
+            else:
+                f = glossphrase.combine(f, fa, bc)
             words[a]["absorbed"] = m
             w["has_subject"] = w.get("has_subject") or words[a].get("has_subject")
             w["parsed"] = w.get("parsed") or words[a].get("parsed")
@@ -588,6 +655,12 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         fa = glossphrase.features(w["endings"])
         for m in range(k + 1, min(len(words), k + 6)):
             fm = glossphrase.features(words[m]["endings"])
+            if fm.get("aspect") == "progressive" and words[m].get("absorbed") is None and fa.get("person") in (
+                    fm.get("person"), None):       # units name the progressive on the verb itself: داشتن is nothing
+                fm.setdefault("tense", "past" if fa.get("tense") == "past" and not fm.get("person") else "present")
+                words[m]["feats"] = fm
+                w["absorbed"] = m
+                break
             if fm.get("person") and fa.get("person") in (fm.get("person"), None) and (
                     fm.get("tense") == "past-continuous" or fm.get("aspect") == "perfect" and fa.get("tense") ==
                     "past" or fm.get("tense") == "present"):
@@ -611,13 +684,45 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
     return words
 
 
+def _participle_of(c, word):
+    """The Italian verb a past participle is a form of (finito: finire; andata: andare; scritta: scrivere), by the
+    form table, its masculine singular (the table writes andàto, scritto), or the regular endings checked against
+    the dictionary's verbs -> the verb or ''."""
+    word = word.casefold()
+    cands = [word]
+    if word[-1:] in ("a", "i", "e"):
+        cands.append(word[:-1] + "o")
+    for x in cands:
+        row = c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
+                        "f.note LIKE '%participle%' AND f.note LIKE '%past%' AND e.pos = 'verb' LIMIT 1",
+                        (x,)).fetchone()
+        if row:
+            return row[0]
+    m = re.match(r"(.+)(at|ut|it)[oaie]$", word)
+    if m:
+        verb = m.group(1) + {"at": "are", "ut": "ere", "it": "ire"}[m.group(2)]
+        if c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1", (verb,)).fetchone():
+            return verb
+    return ""
+
+
 def _is_participle(code, w):
     import lookup
     c = lookup._conn(code)
     word = (" ".join(w["unit"].get("words") or ()) or w["lemma"]).casefold()
-    return bool(c is not None and c.execute(
-        "SELECT 1 FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND f.note LIKE '%participle%' "
-        "AND f.note LIKE '%past%' AND e.pos = 'verb' LIMIT 1", (word,)).fetchone())
+    return bool(c is not None and _participle_of(c, word))
+
+
+def _own_aux(code, lemma):
+    """An Italian verb's own auxiliary by its dictionary (andare: essere, licenziare: avere), or ''."""
+    import lookup
+    c = lookup._conn(code)
+    if c is None:
+        return ""
+    rows = c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND "
+                     "e.pos = 'verb' AND f.note LIKE '%auxiliary%'", (lemma,)).fetchall()
+    got = {"essere" if _unaccent(r[0]).startswith("ess") else "avere" for r in rows}
+    return "avere" if got == {"avere"} else "essere" if "essere" in got else ""     # iniziare takes both: essere
 
 
 def _is_infinitive(w):
@@ -632,12 +737,11 @@ def _participle_verb(code, gloss, variety, w, ctx):
     c = lookup._conn(code)
     if c is None:
         return
-    word = " ".join(w["unit"].get("words") or ()) or w["lemma"]
-    row = c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
-                    "f.note LIKE '%participle%' AND f.note LIKE '%past%' AND e.pos = 'verb' LIMIT 1", (word.casefold(),)).fetchone()
-    if not row:
+    word = (" ".join(w["unit"].get("words") or ()) or w["lemma"]).casefold()
+    verb = _participle_of(c, word)
+    if not verb:
         return
-    u = dict(w["unit"], lemma=row[0], kind="word", entry=None)
+    u = dict(w["unit"], lemma=verb, kind="word", entry=None)
     v, _end = _choose(code, gloss, variety, u, ctx)
     if v["equivalent"]:
         for k in ("lemma", "equivalent", "sense", "alts", "how", "evidence"):
@@ -860,8 +964,18 @@ def _claims(gloss, w, tw, tcase):
             if hit:
                 return set(hit)
     if w["equivalent"]:
-        return set(_found(gloss, w["equivalent"], tw))
+        got = set(_found(gloss, w["equivalent"], tw))
+        if got:
+            return got
+    if w["unit"]["kind"] in IDIOM_KINDS and linked and max(linked) - min(linked) <= 3:
+        # an idiom no entry's words name (خوابم برد): the stretch of the translation the sentence model links its
+        # words to is its meaning here
+        w["idiom_span"] = True
+        return set(range(min(linked), max(linked) + 1))
     return set()
+
+
+IDIOM_KINDS = ("idiom", "compound-verb", "split-verb", "phrase", "proverb")
 
 
 BORROW = True           # (b) a word the translation says, in the translation's words
@@ -1195,6 +1309,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 vocs.append(v)
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
         en = " ".join(parts)
+        if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
+            en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
         if translation:
             def second(chunk=sentence[s:e]):
