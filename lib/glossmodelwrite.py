@@ -45,7 +45,7 @@ SIZES = {
         "credit": "Qwen3 0.6B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), in the GGUF "
                   "file its authors publish, 8 bits, under the Apache License 2.0, from Hugging Face",
         "recommended": True,
-        "note": "Recommended. In Parseh's own review of real glosses it was as good as medium and large in every "
+        "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
                 "language, at about half and a quarter of their time.",
     },
     "medium": {
