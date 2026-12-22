@@ -412,6 +412,8 @@ def _level(item):
     alts = item.get("alts") or ()
     if how == "text":
         return LIKELY if item.get("source") == "text" else CHOSEN   # a word the text alone writes; a choice it made
+    if how == "vocaliser":
+        return CHOSEN if alts else LIKELY                       # a choice among the line's; a word it alone read
     if item.get("source") and item["source"] not in ("dictionary", "rule", "analyzer", "name", "letters", "text"):
         return LIKELY                                           # a list's, a split word's, a source of SOURCES
     if how in _HOW_SURE and not alts:
@@ -429,7 +431,7 @@ def _source(item):
     if item.get("from"):
         return "list"
     how = item.get("how") or ""
-    if how == "analyzer":
+    if how in ("analyzer", "vocaliser"):
         return "analyzer"
     if how == "name" or item.get("pos") == "name":
         return "name"
@@ -929,6 +931,226 @@ def _chunk_line(text, lo, hi, words, scheme, code, spoken):
 RULE_TEXT_VOWELS_FIRST = True
 _FA_MARKS = re.compile("[\u064e\u064f\u0650]")
 
+# ARABIC'S WRITTEN VOWELS (a0.8.7, turn 5): the line read a vowelled word as if bare (تَجَاهُلٌ tajāhala, نَطَحُوا by
+# its letters).  Where the text writes a word's vowels, they choose among the line's sounds the one they spell; where
+# the word is vowelled whole and none is spelt, its own reading replaces the line's (wordsound.vowelled_ar, said in
+# pause as the line says a word, with ة as -a, an attached pronoun's -hu kept, a verb's final vowel kept where the
+# line had it).  A diacritiser's text (the analyzer level's) is such a text.
+RULE_AR_TEXT_VOWELS = True
+_AR_MARKS = re.compile("[\u064b-\u0652]")
+_AR_LETTER = re.compile("[\u0621-\u064a\u0671]")
+
+
+def _ar_key(x):
+    import wordsound                                            # noqa: E402
+    x = wordsound.ar_pausal(re.sub(r"[-\s]", "", x or ""))
+    x = re.sub(r"at$", "a", x)
+    x = re.sub(r"^([wfbk])ā?a?l", r"\1al", x)                 # وَالوَلَد: wa-l-walad, never wāl-
+    x = re.sub(r"^a(?=l|(.)\1)", "", x)                        # the article's a after a vowel (ilā l-madrasa)
+    return re.sub(r"(?<=[^aiuāīū])[aiu]$", "", x)
+
+
+def _ar_whole(word):
+    """Every consonant of `word` carries its mark (the last letter may go without; ا ى آ never need one, nor a و ي
+    after the damma or kasra that makes it a long vowel): a word vowelled whole."""
+    units = re.findall("([\u0621-\u064a\u0671])([\u064b-\u0652]*)", word)
+    if not units:
+        return False
+    for k, (ch, marks) in enumerate(units):
+        if marks or k == len(units) - 1 or ch in "اىآٱ":
+            continue
+        if ch in "وي" and k and re.search("[\u064f\u0650]$", units[k - 1][1]):
+            continue
+        return False
+    return True
+
+
+def _ar_in_pause(word, sound):
+    """A vowelled word's sound as the line says a bare one, in pause, by the word's own last mark: a tanwīn -un -in
+    goes (tāmmun tāmm; -an stays, kaʾsan), ة is -a (madrasa) or -āh after ā (ḥayāh), a written case kasra goes, and a
+    damma on a word with the article; a verb's -a and -u stay, an attached pronoun's -hu -hi stays (yadihi)."""
+    marks = re.findall("[\u064b-\u0650]", re.sub(".*[\u0621-\u064a\u0671]", "", word))   # a vowel, never ّ ْ
+    last = marks[-1] if marks else ""
+    bare = _AR_MARKS.sub("", word).replace("\u0640", "")
+    s = sound
+    if last == "\u064c" or (last == "\u064d" and not re.search("ا.\u064d$", word.replace("\u0651", ""))):
+        s = re.sub(r"[ui]n$", "", s)                            # غَالٍ ġālin, a defective noun: its -in stays
+    if bare.endswith("ة"):
+        s = re.sub(r"āt[aiu]?n?$", "āh", s)                     # حياة ḥayāh, as the line says it bare
+        s = re.sub(r"(?<!ā)at[aiu]?n?$", "a", s)
+        return s
+    pronoun = (bare.endswith("ه") and re.search(r"h[ui]$", s)) or bare.endswith("ك")     # -hu -hi, -ka -ki
+    person = re.search("\u0652\u062a[\u064e\u064f\u0650]$", word)     # كَتَبْتِ katabti, أَحْضَرْتُ: the verb's
+    if last == "\u0650" and not pronoun and not person:
+        s = re.sub(r"(?<=[^aiuāīū\-])i$", "", s)
+    if last == "\u064f" and not pronoun and re.match("(و|ف|ب|ل|ك)?ال", bare):
+        s = re.sub(r"(?<=[^aiuāīū\-])u$", "", s)
+    return s
+
+
+# A DIACRITISER AS ONE WITNESS (a0.8.7, turn 6; the analyzer level's optional vocaliser): its vowels choose among the
+# line's own sounds and supply a word the line has none for.  Never a verb's person, voice or mood (two verb readings:
+# the line's rules and the translation decide), never a name, nor a particle's rule; the text's written vowels first.
+RULE_AR_DIACRITISER = True
+_DIACRITISER_CODES = ("ar",)                                    # MSA only: a variety's vowels are not the standard's
+
+
+def _vowelled_spans(sentence, voc):
+    """A function (at, end) -> the diacritised text's piece over the sentence's [at, end), or None where the two do
+    not have the same letters."""
+    bare = _AR_MARKS.sub("", sentence or "").replace("\u0670", "")
+    vi = [i for i, ch in enumerate(voc or "") if not _AR_MARKS.match(ch) and ch != "\u0670"]
+    if "".join(voc[i] for i in vi) != bare:
+        return None
+    to, k = [], 0
+    for ch in sentence:
+        to.append(vi[k] if k < len(vi) else len(voc))
+        if not (_AR_MARKS.match(ch) or ch == "\u0670"):
+            k += 1
+    to.append(len(voc))
+
+    def piece(at, end):
+        a, b = to[min(at, len(to) - 1)], to[min(end, len(to) - 1)]
+        while b < len(voc) and (_AR_MARKS.match(voc[b]) or voc[b] == "\u0670"):
+            b += 1
+        return voc[a:b]
+    return piece
+
+
+def _ar_verb(item, sound):
+    if sound == item.get("sound"):
+        return "a verb" in (item.get("said") or "") or (item.get("pos") or "") == "verb" or (
+            item.get("alts") and all((a.get("pos") or "") == "verb" for a in item["alts"]))
+    return any((a.get("pos") or "") == "verb" for a in item.get("alts") or () if a.get("sound") == sound)
+
+
+def _ar_diacritiser_witness(item, vowelled):
+    """The diacritiser's vowels for this word as one witness, in place (RULE_AR_DIACRITISER)."""
+    if not vowelled or not _AR_MARKS.search(vowelled):
+        return
+    if item.get("how") in ("name", "particle", "text") or item.get("source") in ("name", "rule"):
+        return
+    if item.get("gap") or item.get("how") == "letters":
+        if _ar_whole(vowelled):
+            it = dict(item, w=vowelled, gap=True, sound="", alts=[])
+            _ar_text_witness(it)
+            if it.get("sound"):
+                item.update(sound=it["sound"], gap=False, how="vocaliser", said=_VOCALISER_SAID, alts=[])
+                item.pop("guess", None)
+        return
+    import wordsound                                            # noqa: E402
+    try:
+        want = _ar_key(wordsound.vowelled_ar(re.sub(r"^[^\u0621-\u0652\u0671]+|[^\u0621-\u0652\u0671]+$", "",
+                                                    vowelled)))
+    except Exception:
+        return
+    if not want or _ar_key(item["sound"]) == want:
+        return
+    for a in item.get("alts") or ():
+        if a.get("sound") and _ar_key(a["sound"]) == want:
+            if _ar_verb(item, item["sound"]) and _ar_verb(item, a["sound"]):
+                return                                          # a verb's person, voice, mood: the line's
+            old = item["sound"]
+            item["alts"] = [x for x in item["alts"] if x is not a] + [{"sound": old, "pos": "", "meaning": ""}]
+            item.update(sound=_ar_in_pause(vowelled, a["sound"]), how="vocaliser", said=_VOCALISER_SAID)
+            item.pop("guess", None)
+            return
+
+
+_VOCALISER_SAID = "chosen by the vocaliser's vowels"
+_MARK_CARRIED = re.compile("[\u064b-\u0652\u0670]")
+_LETTER_CARRIED = re.compile("[\u0621-\u064a\u0671]")
+_SEATS = str.maketrans("أإآٱىة", "ااااية")
+_VOCALISED = {}                                                 # sentence -> its vowelled text, while the vocaliser is here
+
+
+def _carry_marks(sentence, voc):
+    """The sentence's own letters with the vowelled text's marks: letters matched in order (hamza seats, ى and ة
+    folded), what the vowelled text dropped or added skipped; a letter with no match gets no mark, the dagger alif
+    none.  With no vowelled text, the sentence."""
+    if not voc:
+        return sentence
+    orig = _MARK_CARRIED.sub("", unicodedata.normalize("NFC", sentence))
+    voc = unicodedata.normalize("NFC", voc)
+    vl = [(i, c) for i, c in enumerate(voc) if _LETTER_CARRIED.match(c)]
+    out, k = [], 0
+    for ch in orig:
+        out.append(ch)
+        if not _LETTER_CARRIED.match(ch):
+            continue
+        for t in range(k, min(k + 4, len(vl))):
+            if vl[t][1].translate(_SEATS) == ch.translate(_SEATS):
+                j = vl[t][0] + 1
+                while j < len(voc) and _MARK_CARRIED.match(voc[j]):
+                    if voc[j] != "\u0670":
+                        out.append(voc[j])
+                    j += 1
+                k = t + 1
+                break
+    return "".join(out)
+
+
+def _vocalise(code, sentence):
+    """The sentence with the optional vocaliser's vowels carried onto its letters, or None (not here, not Arabic, any
+    fault: the line is then today's).  The folder is looked at first, so that nothing is imported without it."""
+    if str(code) not in _DIACRITISER_CODES or not sentence or not _LETTER_CARRIED.search(sentence):
+        return None
+    try:
+        ga = sys.modules.get("getanalysis")
+        folder = getattr(ga, "FOLDER", None) or os.path.join(os.path.dirname(HERE), "analysis")
+        if not os.path.isdir(os.path.join(folder, "models", "rawi-ensemble")):
+            return None
+        import getanalysis                                      # noqa: E402
+        if not getanalysis.vocaliser_here():
+            return None
+        if sentence not in _VOCALISED:
+            if len(_VOCALISED) > 512:
+                _VOCALISED.clear()
+            _VOCALISED[sentence] = _carry_marks(sentence, getanalysis.vowel("ar", sentence))
+        return _VOCALISED[sentence]
+    except Exception:                                           # a witness is a help, never a fault
+        return None
+
+
+def _ar_text_witness(item):
+    """The text's written Arabic vowels over the line's, in place (RULE_AR_TEXT_VOWELS)."""
+    import wordsound                                            # noqa: E402
+    word = re.sub(r"^[^\u0621-\u0652\u0671]+|[^\u0621-\u0652\u0671]+$", "", item.get("w") or "")
+    if not word:
+        return
+    try:
+        full = wordsound.vowelled_ar(word)
+    except Exception:
+        return
+    if not full:
+        return
+    whole = _ar_whole(word)
+    want = _ar_key(full)
+    sound = item.get("sound") or ""
+    if sound and not item.get("gap") and _ar_key(sound) == want:
+        paused = _ar_in_pause(word, sound)
+        if paused != sound:
+            item["sound"] = paused
+        return
+    for a in item.get("alts") or ():
+        if a.get("sound") and _ar_key(a["sound"]) == want:
+            item["alts"] = [x for x in item["alts"] if x is not a] + ([{"sound": sound, "pos": "", "meaning": ""}]
+                                                                      if sound else [])
+            item.update(sound=_ar_in_pause(word, a["sound"]), how="text", said="the text writes its vowels", gap=False)
+            item.pop("guess", None)
+            return
+    if not whole:
+        return
+    said = full
+    for a, b in (("iyy", "ī"), ("uww", "ū")):
+        said = said[:-len(a)] + b if said.endswith(a) else said
+    said = re.sub(r"^([wf])ā(?=l)", r"\1a-", _ar_in_pause(word, said))   # وَال wa-l-, as the line writes it
+    if sound and not item.get("gap"):
+        item["alts"] = [x for x in (item.get("alts") or []) if x.get("sound") != said] + [
+            {"sound": sound, "pos": "", "meaning": ""}]
+    item.update(sound=said, how="text", said="the text writes its vowels", gap=False, source="text")
+    item.pop("guess", None)
+
 
 def _text_witness(item):
     """`item` (a word of the line) as its own written vowels say it, in place."""
@@ -1316,23 +1538,153 @@ def _spoken_object(code, words):
             w.pop("tr", None)
 
 
+# A VARIETY'S VERB (a0.8.7, turn 5): Egyptian's مقدرش, هيلاقيك, بيهتمش were read by their letters (mqdrš): the
+# variety's dictionary lacks the negated (ma-...-š), future (ha-) and present (bi-) forms.  The affixes are peeled
+# and the stem looked up as a page in the variety does it (its dictionary first, then the standard one, lane `units`);
+# the affixes keep their own sounds.  Per variety: Egyptian ha- (ه), Levantine ḥa- (ح), Moroccan ġa- (غ) for the
+# future; bi- (ب) in Egyptian and Levantine, ka- / ta- (ك ت) in Moroccan for the present; ma-...-š in all but the Gulf.
+RULE_DIALECT_VERBS = True
+RULE_EGYPTIAN_G = True
+_DIALECT_SAID = "a verb of the variety: its affixes peeled, its stem looked up"
+_DIALECT = {
+    "egy": {"neg": True, "fut": {"ه": "ha"}, "pres": {"ب": "bi"}},
+    "lev": {"neg": True, "fut": {"ح": "ḥa"}, "pres": {"ب": "bi"}},
+    "mor": {"neg": True, "fut": {"غ": "ġa"}, "pres": {"ك": "ka", "ت": "ta"}},
+    "gulf": {"neg": False, "fut": {}, "pres": {}},
+}
+_IMPERFECT = "يتنأا"
+
+
+def _variety_stem(code, stem):
+    """The sound of `stem` as a page in the variety looks it up: the form's own sound where the dictionary lists the
+    form (يلاقيك yilāʾīk), else a verb headword's; "" where nothing has it."""
+    try:
+        import lookup                                           # noqa: E402
+        base, var = str(code).split(".", 1)
+        got = lookup.look_up(base, stem, variety=var) or {}
+    except Exception:
+        return ""
+    hits = [h for x in got.get("words") or () for h in x.get("hits") or ()]
+    for h in hits:
+        if h.get("of_form"):
+            return h["of_form"]
+    for h in hits:
+        if (h.get("pos") or "") == "verb" and h.get("translit") and _AR_MARKS.sub("", h.get("headword") or "") == stem:
+            return h["translit"]
+    return ""
+
+
+_CLITICS = (("هم", "hum"), ("كم", "kum"), ("ها", "ha"), ("ني", "ni"), ("نا", "na"), ("لي", "li"), ("لو", "lu"),
+            ("له", "lu"), ("ك", "k"), ("ه", "h"))
+
+
+def _with_clitic(code, x, look):
+    """`x`'s sound with an attached object pronoun the dictionaries do not write (هيلاقيك: yilāʾī + -k)."""
+    snd = look(x)
+    for c, said in _CLITICS:
+        if x.endswith(c) and len(x) > len(c) + 2:
+            if snd and re.search(said + "$", snd.replace("-", "")):
+                return snd
+            core = look(x[:-len(c)])
+            if core:
+                return core + "-" + (said if core[-1:] in "aiuāīū" or said in ("hum", "kum", "ha", "ni", "na",
+                                                                                  "li", "lu") else
+                                     ("a" + said if said == "k" else "u" + said))
+    return snd
+
+
+def dialect_reading(code, word, english=None, _depth=0):
+    """A variety's verb read through its peeled stem: ma-ʾdar-š (مقدرش), ha-yilāʾī-k (هيلاقيك), bi-yištaġal; "" where
+    no affix peels to a stem the dictionaries hold.  The English, where given, says whether it is "I" (أ unwritten)."""
+    var = str(code).split(".", 1)[1] if "." in str(code) else ""
+    rules = _DIALECT.get(var)
+    w = _AR_MARKS.sub("", re.sub(r"^[^\u0621-\u064a]+|[^\u0621-\u064a]+$", "", word or ""))
+    if not rules or len(w) < 3 or _depth > 2:
+        return ""
+    first = bool(english and re.search(r"\bI\b|\bI'", english))
+
+    def look(x):
+        return _variety_stem(code, x)
+
+    def as_i(x):
+        snd = _with_clitic(code, "أ" + x, look)                 # the "I" of an imperfect, its alif unwritten
+        return snd[1:] if snd.startswith("a") else ""
+
+    prefixes = set(rules["fut"]) | set(rules["pres"])
+
+    def stem(x, person_a=True):
+        if x[:1] in prefixes and len(x) >= 4:
+            snd = dialect_reading(code, x, english, _depth + 1)  # بيهتم inside ما بيهتمّش: bi- first
+            if snd:
+                return snd
+        if person_a and first and x[:1] not in _IMPERFECT:
+            snd = as_i(x)
+            if snd:
+                return snd
+        snd = _with_clitic(code, x, look) or dialect_reading(code, x, english, _depth + 1)
+        if not snd and person_a and x[:1] not in _IMPERFECT:
+            snd = as_i(x)
+        return snd
+    if rules["neg"] and w.endswith("ش") and len(w) >= 4:
+        if w.startswith("م"):
+            inner = w[1:-1]
+            inner = inner[1:] if inner.startswith("ا") else inner
+            snd = stem(inner)
+            if snd:
+                return "ma-%s-š" % snd
+        x = w[:-1]
+        if x[:1] in "يتن" or (x[:1] in prefixes and x[1:2] in _IMPERFECT):
+            snd = stem(x, person_a=False)                       # ما بيهتمّش: the ما written apart
+            if snd:
+                return "%s-š" % snd
+    for pre, said in rules["fut"].items():
+        if w.startswith(pre) and len(w) >= 4:
+            snd = stem(w[1:], person_a=False) if w[1] in _IMPERFECT else as_i(w[1:])   # هشوفهم: ha-šūf-hum
+            if snd:
+                return "%s-%s" % (said, snd)
+    for pre, said in rules["pres"].items():
+        if w.startswith(pre) and len(w) >= 4:
+            if w[1] in "يتن":
+                snd = stem(w[1:], person_a=False)
+                if snd:
+                    return "%s-%s" % (said, snd)
+            elif not w[1] == "ا" and first:
+                snd = as_i(w[1:]) or ""                        # بهزر "I was kidding": ba-hazzar (never بشويش)
+                if snd:
+                    return "%sa-%s" % (said[:-1], snd)
+    return ""
+
+
+def _other_text(other):
+    """`other` as the line reads it: one string (wordnames.other_side's, the translations joined).  A list or tuple of
+    them is joined (a0.8.7: a list gave an empty `tr` and no error); what is no text is dropped."""
+    if isinstance(other, str):
+        return other or None
+    if isinstance(other, (list, tuple)):
+        return " ".join(x for x in other if isinstance(x, str) and x.strip()) or None
+    return None
+
+
 def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
-                 analysis=None, names=None, register=None):
+                 analysis=None, names=None, register=None, diacritised=None):
     """Each chunk's sound, from the sentence it stands in.
 
     `code`: the language (a registry code or key, "fa", "ar.egy", "hi", "ja", "zh"); `sentence`: the sentence as the
     text has it; `chunks`: its chunks in order, each its text (a substring of the sentence) or (start, length) --
     None reads the sentence as one chunk; `scheme`: "" (the classic transliteration) or "ipa" (the book's or video's
     `translit`); `other`: the sentence's translations in Latin letters, for a name the line reads from them
-    (wordnames.other_side); `english`: the sentence's English, a cue for an Arabic verb's person; `analyzer`: None
+    (wordnames.other_side; one string, or a list of them, joined); `english`: the sentence's English, a cue for an Arabic verb's person; `analyzer`: None
     uses the language's analyzer where this computer has it, False never; `pack`: an open Words pack whose stored
     choices, readings and ezafes the line takes first (the line a device draws); `analysis`: the analyzer's Result
     of this very sentence, made by the caller (Persian: its parse and ezafe; Arabic: its choices), used instead of
     parsing it again; `names`: {a word as the sentence writes it: the name as the sentence's translation spells it}
     ({"اسلیترین": "Slytherin"}), the first witness of a name's sound where its consonants agree; `register`: the
-    page's, "spoken" for a video's subtitles (the object marker said ro, منو man-o), as units is given it.
+    page's, "spoken" for a video's subtitles (the object marker said ro, منو man-o), as units is given it;
+    `diacritised`: the sentence with an Arabic diacritiser's vowels, one witness of the line (RULE_AR_DIACRITISER) --
+    None asks the analyzer level's optional vocaliser where this computer has it (never with `analyzer` False, never
+    for a variety), False never.
 
-    -> {"code", "scheme", "levels": {"dictionary", "analyzer", "list", "sources"}, "words": [per word: "at", "end",
+    -> {"code", "scheme", "levels": {"dictionary", "analyzer", "vocaliser", "list", "sources"}, "words": [per word: "at", "end",
     "w" (as written), "sound", "s" (spoken, where it differs), "how", "said", "alts", "guess", "source", "sure"],
     "chunks": [per chunk: "text", "at", "end", "tr", "tr_spoken" (where the spoken line differs), "kana" (Japanese),
     "words" (Japanese, Chinese: the word line), "unread" (words with no sound), "sure", "word_index" ([i] of
@@ -1342,7 +1694,7 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     chunks = [sentence] if chunks is None else list(chunks)
     spans = _locate(sentence, chunks)
     use_an = analyzer is not False and _installed(code, "analyzer")
-    levels = {"dictionary": _installed(code, "dictionary"), "analyzer": False,
+    levels = {"dictionary": _installed(code, "dictionary"), "analyzer": False, "vocaliser": False,
               "list": _installed(code, "list") if L.code == "fa" else False,
               "sources": [n for n, _f in SOURCES]}
     res = {"code": L.code if "." not in str(code) else str(code), "scheme": scheme, "levels": levels,
@@ -1353,14 +1705,26 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
         res["chunks"] = [{"text": _chunk_text(sentence, c, s), "at": s[0] if s else None, "end": s[1] if s else None,
                           "tr": "", "unread": 0, "sure": SURE, "word_index": []} for c, s in zip(chunks, spans)]
         return res
+    other = _other_text(other)
+    stops = [sp[1] for sp in spans[:-1] if sp]
     try:
-        words, used = _windows(code, sentence, other, english, use_an, pack, analysis,
-                               stops=[sp[1] for sp in spans[:-1] if sp])
+        words, used = _windows(code, sentence, other, english, use_an, pack, analysis, stops=stops)
     except Exception:                                           # a reading is a help, never a fault
         words, used = [], {"analyzer": False}
+        if other is not None:                                   # a name read from the translation: never the line
+            try:
+                words, used = _windows(code, sentence, None, english, use_an, pack, analysis, stops=stops)
+            except Exception:
+                pass
     levels["analyzer"] = bool(used.get("analyzer"))
     if L.code == "fa" and register == "spoken" and RULE_SPOKEN_OBJECT:
         _spoken_object(code, words)
+    if diacritised is None and analyzer is not False and RULE_AR_DIACRITISER and str(code) in _DIACRITISER_CODES:
+        diacritised = _vocalise(code, sentence)                 # the analyzer level's optional vocaliser
+    voc_of = _vowelled_spans(sentence, diacritised) if diacritised and str(code) in _DIACRITISER_CODES else None
+    if voc_of is None:
+        diacritised = None
+    levels["vocaliser"] = bool(voc_of) and RULE_AR_DIACRITISER
     for w in words:
         lat = _name_of(names, w.get("w") or "")
         if lat and (w.get("gap") or w.get("how") in ("name", "letters") or w.get("pos") == "name"):
@@ -1376,10 +1740,21 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
             _mend_by_text(w)
         elif L.code == "fa" and not w.get("gap"):
             _mend_by_list(code, w)
+        if L.code == "ar" and RULE_AR_TEXT_VOWELS and _AR_MARKS.search(w.get("w") or ""):
+            _ar_text_witness(w)
+        elif diacritised and str(code) in _DIACRITISER_CODES and RULE_AR_DIACRITISER and w.get("at") is not None:
+            _ar_diacritiser_witness(w, voc_of(w["at"], w["end"]))
+        if w.get("gap") and RULE_DIALECT_VERBS and "." in str(code):
+            snd = dialect_reading(code, w["w"], english)
+            if snd:
+                w.update(sound=snd, gap=False, how="dialect", said=_DIALECT_SAID, alts=[])
+                w.pop("guess", None)
         if w.get("gap") and RULE_LETTERS_FOR_A_GAP:
             snd = letters_reading(code, w["w"], other)
             if snd:
                 w.update(sound=snd, gap=False, how="letters", guess=GUESS_LETTERS, alts=[])
+        if RULE_EGYPTIAN_G and str(code).endswith(".egy") and w.get("sound"):
+            w["sound"] = w["sound"].replace("j", "g")           # ج is g on an Egyptian page (ʿāgib, never ʿājib)
         w["source"] = _source(w)
         w["sure"] = _level(w)
         if L.code == "fa" and not w["gap"] and w["source"] not in ("name",):
@@ -1492,7 +1867,7 @@ def word_at(code, sentence, at, **kw):
 # ---------------------------------------------------------------- the contract's seam (docs/glossing.md, F)
 
 def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None, english=None,
-         names=None, register=None):
+         names=None, register=None, diacritised=None):
     """docs/glossing.md's `glosssound.line`: the sentence's sound line, {"tr", "kana", "pieces": [{"span", "sound",
     "how", "alts", "sure", "source", "w"}], "chunks": [...] (chunk_sounds' per chunk, where `chunks` is given: spans
     [start, end] or texts), "levels"}.  `tr` is the whole sentence's (classic or `scheme` "ipa"); a chunk's `tr` is
@@ -1505,9 +1880,10 @@ def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, s
     if chunks is not None:
         spans = [(c[0], c[1] - c[0]) if isinstance(c, (list, tuple)) else c for c in chunks]
     got = chunk_sounds(key, sentence, spans, scheme=scheme, other=other, english=english, analysis=analysis,
-                       names=names, register=register)
+                       names=names, register=register, diacritised=diacritised)
     whole = chunk_sounds(key, sentence, None, scheme=scheme, other=other, english=english,
-                         analysis=analysis, names=names, register=register) if spans else got
+                         analysis=analysis, names=names, register=register,
+                         diacritised=diacritised) if spans else got
     one = whole["chunks"][0] if whole["chunks"] else {}
     out = {"tr": one.get("tr", ""), "kana": one.get("kana", ""), "levels": got["levels"],
            "pieces": [{"span": [w["at"], w["end"]] if w.get("at") is not None else None, "w": w["w"],
