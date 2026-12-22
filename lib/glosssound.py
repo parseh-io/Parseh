@@ -1316,6 +1316,16 @@ def _spoken_object(code, words):
             w.pop("tr", None)
 
 
+def _other_text(other):
+    """`other` as the line reads it: one string (wordnames.other_side's, the translations joined).  A list or tuple of
+    them is joined (a0.8.7: a list gave an empty `tr` and no error); what is no text is dropped."""
+    if isinstance(other, str):
+        return other or None
+    if isinstance(other, (list, tuple)):
+        return " ".join(x for x in other if isinstance(x, str) and x.strip()) or None
+    return None
+
+
 def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
                  analysis=None, names=None, register=None):
     """Each chunk's sound, from the sentence it stands in.
@@ -1324,7 +1334,7 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     text has it; `chunks`: its chunks in order, each its text (a substring of the sentence) or (start, length) --
     None reads the sentence as one chunk; `scheme`: "" (the classic transliteration) or "ipa" (the book's or video's
     `translit`); `other`: the sentence's translations in Latin letters, for a name the line reads from them
-    (wordnames.other_side); `english`: the sentence's English, a cue for an Arabic verb's person; `analyzer`: None
+    (wordnames.other_side; one string, or a list of them, joined); `english`: the sentence's English, a cue for an Arabic verb's person; `analyzer`: None
     uses the language's analyzer where this computer has it, False never; `pack`: an open Words pack whose stored
     choices, readings and ezafes the line takes first (the line a device draws); `analysis`: the analyzer's Result
     of this very sentence, made by the caller (Persian: its parse and ezafe; Arabic: its choices), used instead of
@@ -1353,11 +1363,17 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
         res["chunks"] = [{"text": _chunk_text(sentence, c, s), "at": s[0] if s else None, "end": s[1] if s else None,
                           "tr": "", "unread": 0, "sure": SURE, "word_index": []} for c, s in zip(chunks, spans)]
         return res
+    other = _other_text(other)
+    stops = [sp[1] for sp in spans[:-1] if sp]
     try:
-        words, used = _windows(code, sentence, other, english, use_an, pack, analysis,
-                               stops=[sp[1] for sp in spans[:-1] if sp])
+        words, used = _windows(code, sentence, other, english, use_an, pack, analysis, stops=stops)
     except Exception:                                           # a reading is a help, never a fault
         words, used = [], {"analyzer": False}
+        if other is not None:                                   # a name read from the translation: never the line
+            try:
+                words, used = _windows(code, sentence, None, english, use_an, pack, analysis, stops=stops)
+            except Exception:
+                pass
     levels["analyzer"] = bool(used.get("analyzer"))
     if L.code == "fa" and register == "spoken" and RULE_SPOKEN_OBJECT:
         _spoken_object(code, words)

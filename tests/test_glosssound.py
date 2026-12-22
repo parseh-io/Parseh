@@ -431,6 +431,35 @@ class SpokenObject(unittest.TestCase):
                              "man-o")
 
 
+class OtherSide(unittest.TestCase):
+    """`other` (a0.8.7, found by `core`): the sentence's translations in Latin letters, for a name read from them.  A
+    list of them gave an empty `tr` and no error: wordnames read it as a string, the line's fault was swallowed."""
+
+    def seen(self, other, fail_with_other=False):
+        got = []
+
+        def windows(code, text, other, *a, **k):
+            got.append(other)
+            if other is not None and fail_with_other:
+                raise TypeError("a name's guess broke")
+            return [{"at": 0, "end": 3, "w": "دست", "sound": "dast", "gap": False}], {"analyzer": False}
+        with mock.patch.object(G, "_windows", windows), mock.patch.object(G, "_installed", lambda *a: False):
+            r = G.chunk_sounds("fa", "دست", other=other)
+        return got, r["chunks"][0]["tr"]
+
+    def test_a_list_is_joined(self):
+        got, tr = self.seen(["Harry went.", "Harry ging."])
+        self.assertEqual(got[0], "Harry went. Harry ging.")
+        self.assertEqual(tr, "dast")
+
+    def test_what_is_no_text_is_dropped(self):
+        self.assertEqual(self.seen({"x": 1})[0][0], None)
+
+    def test_a_fault_of_the_name_costs_the_name_only(self):
+        got, tr = self.seen("Harry went.", fail_with_other=True)
+        self.assertEqual((got, tr), (["Harry went.", None], "dast"))
+
+
 class VowelsMended(unittest.TestCase):
     """a0.8.7, turn 4: the vowels, by cause (the written text, the list's Tehrani vowels, the classical ezafe)."""
 

@@ -431,7 +431,8 @@ verbs, 11,505 written pronunciations.
 thing; what only `tr` needs is added beside the line, not in it.
 
 ```python
-glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="")
+glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None,
+                english=None, names=None, register=None)
 # -> {"tr", "kana", "levels",
 #     "pieces": [{"span", "w", "sound", "tr", "how", "alts", "sure", "source"}],
 #     "chunks": [{"text", "at", "end", "tr", "tr_spoken"?, "kana"?, "words"?, "unread", "sure", "word_index"}]}
@@ -439,6 +440,13 @@ glosssound.chunk_sounds(code, sentence, chunks, scheme="", other=None, english=N
                         analysis=None)          # the same, chunks as texts or (start, length)
 glosssound.word_at(code, sentence, at)          # one piece as its sentence reads it: the dictionary panel's
 ```
+
+- **`other`, `english`, `names`, `register`.** `other` holds the sentence's translations in Latin letters
+  (`wordnames.other_side`: one string, or a list of strings, which is joined). The line reads a name from them
+  (هاگوارتز hāgvārtz from Hogwarts), and something that is not text is dropped. A fault in that guess costs the
+  name, never the line: the sentence is read again without it. `english` is the English, a cue for an Arabic
+  verb's person. `names` maps a name to the Latin spelling the page gives it. `register` "spoken" reads a video's
+  spoken objects (منو man-o).
 
 - **A chunk's `tr` is asked with `chunks`, not cut out of the sentence's string.** The sentence is read whole (an
   ezafe whose qualifier is in the next chunk is still said), then each chunk's `tr` is written from its own pieces:
