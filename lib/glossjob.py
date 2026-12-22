@@ -110,10 +110,10 @@ def installed(code, gloss, variety=None):
         if n == "dictionary":
             both = [w for w, k in (("bilingual", "bilingual"), ("the language's own", "own")) if d.get(k)]
             have.append("dictionaries (%s)" % " and ".join(both) if both else "dictionaries")
-        elif n == "sentence" and isinstance(j.get("sentence"), dict) and j["sentence"].get("name"):
-            have.append("a sentence model (%s)" % j["sentence"]["name"])
-        elif n == "writing" and isinstance(j.get("writing"), dict) and j["writing"].get("name"):
-            have.append("a writing model (%s)" % j["writing"]["name"])
+        elif n == "sentence" and isinstance(j.get("sentence"), dict):
+            have.append(_sentence_words(j["sentence"]))
+        elif n == "writing" and isinstance(j.get("writing"), dict):
+            have.append(_writing_words(j["writing"], code, gloss))
         else:
             have.append(_LEVEL_WORDS.get(n, n))
     missing = [_LEVEL_WORDS[n] for n in LEVELS_ORDER if n not in names]
@@ -132,11 +132,136 @@ def installed(code, gloss, variety=None):
             "pair": pair, "json": j}
 
 
+SIZE_WORDS = {"small": "small", "medium": "medium", "large": "large", "own": "a file of your own"}
+
+
+def _sentence_words(m):
+    """The sentence model by its kind and name: the light one, or LaBSE."""
+    name = m.get("name") or ""
+    kind = "a light sentence model" if m.get("kind") == "light" else "a sentence model"
+    return "%s (%s)" % (kind, name) if name else kind
+
+
+def _writing_words(m, code, gloss):
+    """The writing model with its size, and where it is not asked: it is asked only the questions it earned here
+    for this language (glosslevels.earned), and none at all when it earned none."""
+    import languages
+    bits = [b for b in (m.get("name"), SIZE_WORDS.get(m.get("size") or "", m.get("size"))) if b]
+    out = "a writing model (%s)" % ", ".join(bits) if bits else "a writing model"
+    jobs = list(m.get("jobs") or ())
+    if not jobs:
+        return out + ", which is not asked for %s: it earned none of its questions here" \
+            % languages.get_or_default(code).name
+    if "smooth" in jobs and gloss not in (m.get("glosses") or ()):
+        jobs = [x for x in jobs if x != "smooth"]
+    words = {"pick": "picking a meaning", "order": "ordering the meanings", "smooth": "smoothing the phrase"}
+    return out + ", asked for %s" % _join(words[x] for x in jobs if x in words) if jobs else \
+        out + ", which is not asked for %s: it earned none of its questions here" % languages.get_or_default(code).name
+
+
 def _join(xs):
     xs = list(xs)
     if len(xs) <= 1:
         return "".join(xs)
     return ", ".join(xs[:-1]) + " and " + xs[-1]
+
+
+# ------------------------------------------------------------------------------------------------ how long it takes
+# HOW LONG A STRETCH TAKES ON THIS COMPUTER is measured, never a constant: what is installed changes it tenfold (a
+# writing model adds seconds a sentence).  The pace is seconds per word of the chunks to write, taken from the
+# stretch's own first sentences (estimate) and from every batch a job glosses; it is kept per language and per what
+# is installed, so the next stretch's estimate starts from the newest measure and a job's time left from its own.
+_PACE = {}                      # signature -> {"s_per_word", "at"}
+PACE_FRESH = 3600               # a measure older than this is taken again
+PROBE_BUDGET = 8.0              # seconds the estimate goes on timing sentences after the first
+PROBE_MOST = 3                  # sentences it times at most
+
+
+def _signature(code, gloss, variety):
+    import glosslevels
+    try:
+        got = glosslevels.installed(code, gloss, variety)
+    except Exception:                   # noqa: BLE001 -- a pace kept by language alone, then
+        return "|".join([code, gloss, variety or ""])
+    w = got.writing or {}
+    return "|".join([code, gloss, variety or "", ",".join(got.names()), (got.sentence or {}).get("kind") or "",
+                     "%s:%s:%s" % (w.get("name") or "", w.get("size") or "", ",".join(w.get("jobs") or ()))])
+
+
+def _words(units):
+    """The words a job writes for these units: those of the chunks to do."""
+    return sum(len((c.get("fa") or "").split()) for u in units for c in u["chunks"] if c.get("todo"))
+
+
+def _pace_note(sig, seconds, words):
+    if words > 0 and seconds > 0:
+        _PACE[sig] = {"s_per_word": seconds / words, "at": time.time()}
+
+
+def pace(sig):
+    got = _PACE.get(sig)
+    if got and time.time() - got["at"] < PACE_FRESH:
+        return got["s_per_word"]
+    return None
+
+
+def duration(seconds):
+    """A time to wait, as a person says it: never a precise promise."""
+    s = max(0, int(round(seconds)))
+    if s < 45:
+        return "less than a minute"
+    if s < 90:
+        return "about a minute"
+    if s < 3300:
+        return "about %d minutes" % int(round(s / 60.0))
+    h, m = divmod(int(round(s / 60.0)), 60)
+    m = int(m / 10.0 + 0.5) * 10
+    if m == 60:
+        h, m = h + 1, 0
+    return "about %d hour%s" % (h, "" if h == 1 else "s") + (" %d minutes" % m if m else "")
+
+
+def estimate(surface, where, first, last, mode="fill", cancel=None):
+    """How long gloss this stretch would take here, before it starts -> {"sentences", "words", "seconds", "timed",
+    "basis": "measured" (its own first sentences, glossed now and written nowhere) | "earlier" (the newest measure
+    for this language with what is installed), "say"}.  Nothing is written."""
+    import glossing
+    import glossland
+    if mode not in MODES:
+        raise Refused("no mode %r (the modes: %s)" % (mode, ", ".join(MODES)))
+    code, gloss, variety = language_of(surface, where)
+    if not installed(code, gloss, variety)["can"]:
+        raise Refused(installed(code, gloss, variety)["say"])
+    todo = [u for u in glossland.region(surface, where, first, last, mode) if any(c["todo"] for c in u["chunks"])]
+    words = _words(todo)
+    out = {"sentences": len(todo), "words": words, "timed": 0}
+    if not todo:
+        return dict(out, seconds=0, basis="none", say="Nothing in this stretch needs glossing.")
+    sig = _signature(code, gloss, variety)
+    rate, basis = pace(sig), "earlier"
+    if rate is None:
+        basis, times = "measured", []
+        context = {"surface": surface, "dir": where}
+        began = time.time()
+        for u in todo[:PROBE_MOST]:
+            if times and (time.time() - began > PROBE_BUDGET or (cancel and cancel())):
+                break
+            t0 = time.time()
+            glossing.gloss_units(code, gloss, [u], variety=variety, context=context)
+            times.append((time.time() - t0, _words([u])))
+        # the first sentence also warms the dictionaries up: with more than one, the others say the pace
+        use = times[1:] if len(times) > 1 else times
+        rate = sum(x for x, _ in use) / max(1, sum(w for _, w in use))
+        _PACE[sig] = {"s_per_word": rate, "at": time.time()}
+        out["timed"] = len(times)
+    seconds = rate * words
+    n = len(todo)
+    noun = "sentence" if surface == "book" else "caption"
+    say = "%s for %d %s%s on this computer, with what is installed" % (
+        duration(seconds).capitalize(), n, noun, "" if n == 1 else "s")
+    say += (" (timed on its first %s%s)." % (noun, "" if out["timed"] == 1 else "s")) if basis == "measured" \
+        else " (as the last stretch went)."
+    return dict(out, seconds=round(seconds, 1), basis=basis, say=say)
 
 
 # ------------------------------------------------------------------------------------------------ the record
@@ -340,12 +465,18 @@ def _work(t):
         return {"line": "Nothing here needs glossing", "empty": True}
 
     regloss = mode == "regloss"
+    sig = _signature(code, gloss, variety)
+    now = pace(sig)
+    t.update(left_words=_words(left), pace=now or t.record.get("pace"),
+             pace_from="earlier" if now else t.record.get("pace_from"),
+             ran_s=0.0, ran_words=0)
     i = 0
     while i < len(left):
         if t.cancelled():
             break
         batch = left[i:i + BATCH]
         said = [done]
+        t0 = time.time()
 
         def say(n, _total, base=done):
             said[0] = base + n
@@ -359,6 +490,15 @@ def _work(t):
             _land(t, surface, where, a, mode, finished, level, confirm=False)
             _side_add(t.id, [{"key": str(g["key"])} for g in finished])
         done += len(finished)
+        # the job's own pace, for its time left: what this run took a word, landing included
+        got = {str(g["key"]) for g in finished}
+        ran_s = (t.record.get("ran_s") or 0.0) + (time.time() - t0)
+        ran_w = (t.record.get("ran_words") or 0) + _words([u for u in batch if str(u["key"]) in got])
+        if ran_w:
+            _pace_note(sig, ran_s, ran_w)
+        t.update(ran_s=ran_s, ran_words=ran_w, pace=(ran_s / ran_w) if ran_w else t.record.get("pace"),
+                 pace_from="this job" if ran_w else t.record.get("pace_from"),
+                 left_words=_words(left[i + len(batch):]))
         t("Glossing", done=done, total=total)
         i += len(batch)
         if len(finished) < len(batch):
@@ -498,6 +638,11 @@ def view(t):
     out = {k: t.get(k) for k in ("id", "state", "line", "label", "done", "total", "landed", "lists", "seq",
                                  "replace", "fill", "offer", "level", "reader_error", "resumed", "error")}
     out["offers"] = offers
+    # time left, from the job's own pace (or the newest measure before its first batch is done)
+    p, lw = t.get("pace"), t.get("left_words")
+    out["left_s"] = round(p * lw, 1) if st in tasks.LIVE and p and isinstance(lw, int) else None
+    out["left_say"] = duration(out["left_s"]) + " left" if out["left_s"] is not None else ""
+    out["pace_from"] = t.get("pace_from") if out["left_s"] is not None else None
     out["mode"] = (t.get("resume") or {}).get("mode")
     out["first"] = (t.get("resume") or {}).get("first")
     out["last"] = (t.get("resume") or {}).get("last")

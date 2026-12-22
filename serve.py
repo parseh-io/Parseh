@@ -8220,16 +8220,31 @@ class Handler(SimpleHTTPRequestHandler):
 
     @staticmethod
     def _glossjob_more(got):
-        """Where to get more for the option's sentence: Settings' own doors for the reading help and the models,
-        as settingspage.DOORS names them (the models' door once its lane is in)."""
+        """Where to get more for the option's sentence: Settings' own doors (settingspage.DOORS), each named with
+        the levels behind it that are not installed here -- Reading help (dictionaries, translated sentences, a
+        translator), Linguistic analysis (the word analyzer), Models (a light sentence model, a writing model in
+        three sizes)."""
+        behind = (("/settings/reading-help/", ("dictionary", "corpus", "translator")),
+                  ("/settings/analysis/", ("analyzer",)),
+                  ("/settings/sentence-model/", ("sentence", "writing")))
+        words = {"dictionary": "dictionaries", "corpus": "translated sentences", "translator": "a translator",
+                 "analyzer": "the word analyzer", "sentence": "a light sentence model",
+                 "writing": "a writing model in three sizes"}
         try:
             import settingspage
-            more = [{"href": d[0], "label": d[1]} for d in settingspage.DOORS
-                    if "reading-help" in d[0] or "model" in d[0]]
+            label = {d[0]: d[1] for d in settingspage.DOORS}
         except Exception:                                        # noqa: BLE001
-            more = []
+            label = {}
+        have = set(got.get("levels") or ())
+        more = []
+        for href, levels in behind:
+            if href not in label and href != "/settings/reading-help/":
+                continue
+            lack = [words[n] for n in levels if n not in have]
+            more.append({"href": href, "label": label.get(href, "Reading help"), "lack": lack})
         got = dict(got)
-        got["more"] = more or [{"href": "/settings/reading-help/", "label": "Reading help"}]
+        # the doors with something to add first; a door with all of it installed is still named, last
+        got["more"] = [m for m in more if m["lack"]] + [m for m in more if not m["lack"]]
         return got
 
     def _choose(self, code, gloss, variety, surface, body=None):
@@ -8277,7 +8292,7 @@ class Handler(SimpleHTTPRequestHandler):
                 whole = None
             return self.send_json({"ok": True, "installed": self._glossjob_more(glossjob.installed(code, gloss, variety)),
                                    "job": glossjob.state(surface, where), "whole": whole})
-        if what == "start":
+        if what in ("start", "estimate"):
             first, last = body.get(first_key), body.get(last_key)
             if body.get("whole") is True:
                 # the whole book or video: what adding one with "Parseh itself" asks for
@@ -8301,6 +8316,22 @@ class Handler(SimpleHTTPRequestHandler):
             if bad:
                 return self.send_json({"ok": False, "error": bad}, 400)
             mode = "regloss" if flags.get("regloss") else "perfield" if flags.get("perfield") else "fill"
+            if what == "estimate":
+                # how long it would take here, timed on the stretch's own first sentences; nothing is written
+                for name, v in (("first", first), ("last", last)):
+                    if not isinstance(v, int) or isinstance(v, bool) or v < 0:
+                        return self.send_json({"ok": False, "error": "%s must be a whole number" % name}, 400)
+                if glossjob.state(surface, where) and (glossjob.state(surface, where).get("state")
+                                                       in ("running", "waiting")):
+                    return self.send_json({"ok": False, "busy": True,
+                                           "error": "Parseh is glossing here already: its bar says the time left"},
+                                          409)
+                try:
+                    return self.send_json(dict(glossjob.estimate(surface, where, first, last, mode), ok=True))
+                except (glossjob.Refused, glossregion.Refused) as e:
+                    return self.send_json({"ok": False, "error": str(e)}, 400)
+                except glossregion.NotFound as e:
+                    return self.send_json({"ok": False, "error": str(e)}, 404)
             if surface == "book" and making.is_making(where):
                 return self._making_locked()
             try:

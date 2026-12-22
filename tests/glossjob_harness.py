@@ -12,7 +12,7 @@ its reader there, and a video (default the Persian fixture video) under <tmp>/ro
 copies are read only from where they came.
 
 `serve` is tests/cardkit_harness.py's serve_it (every store in the tree) with, for the levels of reading help:
-  --data <dir>   a folder holding dict/, corpus/, analysis/, mt/, sentmodel/ (lane core's cache): each is LINKED into
+  --data <dir>   a folder holding dict/, corpus/, analysis/, mt/, sentmodel/, glossmodel/, stt/ (lane core's cache): each is LINKED into
                  the tree (read only by everything here), so the seam has what a real install has;
   --dict-only    with --data: the dictionaries alone, and an empty analysis/, corpus/, mt/, sentmodel/;
   --fake         no data at all: glossing.gloss_units is a stand-in (tests/test_glossjob.py's FakeSeam) that writes
@@ -94,6 +94,18 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None):
                     if dst.is_dir() and not dst.is_symlink() and not any(dst.iterdir()):
                         dst.rmdir()
                     _link((data / name).resolve(), dst)
+            # the models' door (lane core's glossmodel/, and the speech program the light model runs in), read
+            # through links: a drive at every level shows them in the option's sentence
+            if (data / "glossmodel").is_dir():
+                import glossmodel
+                import glossmodelsent
+                _link((data / "glossmodel").resolve(), tmp / "glossmodel")
+                glossmodel.FOLDER = glossmodelsent.FOLDER = str(tmp / "glossmodel")
+                glossmodel.WRITING = os.path.join(glossmodel.FOLDER, "writing.json")
+            if (data / "stt").is_dir():
+                import getstt
+                _link((data / "stt").resolve(), tmp / "stt")
+                getstt.STT_DIR = str(tmp / "stt")
     if fake is not None:
         import glossing
         import glossjob

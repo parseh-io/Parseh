@@ -6811,7 +6811,7 @@
     if (none || rgBusy)
       rgRow.disable(none ? 'click a caption first: the stretch starts there' : 'working on it');
     else rgRow.enable('copy the prompt for ' + rgWords() + ', to paste into an LLM');
-    if (typeof ownDraw === 'function') ownDraw();
+    if (typeof ownDraw === 'function') { ownDraw(); ownEstimate(); }
     if (!none) {
       RG.fill.title = rgArmed ? 'press again to replace them'
         : "write the LLM's answer into " + rgWords() + ': only what the server lets through ' +
@@ -7185,6 +7185,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#rgpanel .rg-llm'), function (el) { el.hidden = own; });
     Array.prototype.forEach.call(document.querySelectorAll('#rgpanel .rg-own'), function (el) { el.hidden = !own; });
     ownDraw();
+    ownEstimate();
   }
   function ownSay(inst) {
     var box = $('#rgownsay');
@@ -7196,8 +7197,40 @@
       var a = document.createElement('a');
       a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.label;
       box.appendChild(a);
+      // what that door has that is not installed here
+      if (m.lack && m.lack.length) box.appendChild(document.createTextNode(' (' + ownJoin(m.lack) + ')'));
     });
     box.appendChild(document.createTextNode('.'));
+  }
+  function ownJoin(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  // HOW LONG IT WOULD TAKE, before it starts: the server times the stretch's first captions on this computer with
+  // what is installed (or takes the newest measure) and writes nothing; asked a moment after the stretch or the
+  // boxes change, and an answer for a stretch no longer picked is not shown
+  function ownEstimate() {
+    if (!OWN) return;
+    var el = $('#rgownest');
+    if (!el) return;
+    var r = rgRange();
+    var key = r ? [r[0], r[1], !!RG.regloss.checked, !!RG.perfield.checked].join(':') : '';
+    if (!OWN.on || OWN.way !== 'own' || !OWN.can || ownLive(OWN.job) || !r) {
+      clearTimeout(OWN.estT); OWN.estSeq = (OWN.estSeq || 0) + 1;
+      el.textContent = ''; OWN.estKey = ''; return;
+    }
+    if (key === OWN.estKey) return;              // drawn again for something else: the same stretch, the same answer
+    clearTimeout(OWN.estT);
+    var seq = OWN.estSeq = (OWN.estSeq || 0) + 1;
+    OWN.estKey = key;
+    el.textContent = '';
+    OWN.estT = setTimeout(function () {
+      if (seq !== OWN.estSeq) return;
+      el.textContent = 'Timing the first captions on this computer…';
+      ownAsk('estimate', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
+        .then(function (j) {
+          if (seq !== OWN.estSeq) return;
+          el.textContent = j && j.ok ? j.say : '';
+          if (!(j && j.ok)) OWN.estKey = '';
+        });
+    }, 700);
   }
   function ownLoad() {
     return ownAsk('state').then(function (j) {
@@ -7258,7 +7291,7 @@
     var line = '';
     if (job) {
       var far = (job.done || 0) + ' of ' + plural(job.total || 0, 'caption');
-      line = live ? 'Glossing — ' + far
+      line = live ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '')
         : job.state === 'stopped' && !conf ? 'Stopped after ' + far + ': what is written stays; go on when you want'
         : job.state === 'done' ? 'Done' : job.line || '';
       var L = job.landed || {};
@@ -7278,6 +7311,7 @@
       .then(function (j) {
         if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; ownDraw(); return; }
         ownTake(j.job);
+        ownEstimate();
       });
   }
   function ownAct(what) {

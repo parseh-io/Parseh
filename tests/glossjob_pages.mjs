@@ -180,6 +180,8 @@ async function readerPart() {
            'its notes in its own words: nothing sent, no prompt, no answer: ' + w.match(LLM_WORDS));
   }
   assert(await page.locator('#rgownsay a[href="/settings/reading-help/"]').count() === 1, 'a link to Settings → Reading help');
+  assert(await page.locator('#rgownsay a[href="/settings/sentence-model/"]').count() === 1, 'and one to Settings → Models');
+  assert(!/quality|better|best|accura/i.test(say), 'no promise of quality in the option\'s sentence');
   // the stretch, in the outline: the first sentence clicked, the last shift-clicked
   const ch = await openOutline(page);
   const ss = ch.locator('li.ol-s');
@@ -188,9 +190,22 @@ async function readerPart() {
   await ss.nth(0).locator(':scope > .olr').click();
   await ss.nth(upto).locator(':scope > .olr').click({modifiers: ['Shift']});
   assert(!(await page.isDisabled('#rgowngo')), 'a stretch picked: "gloss with Parseh" can be pressed');
+  await until(page, async () => /on this computer, with what is installed/.test(await page.textContent('#rgownest')),
+              'how long it would take, before it starts', 120000);
+  {
+    const est = await page.textContent('#rgownest');
+    assert(/^(About|Less than) .* for \d+ sentences? on this computer/.test(est) && !/quality|better|best|accura/i.test(est),
+           'before it starts, how long it would take here: ' + est);
+  }
   await shot(page, 'reader-1280-light-sheet-parseh');
   await page.click('#rgowngo');
   await until(page, async () => { const j = await jobOf(page); return j && j.done >= 1; }, 'the first sentence glossed');
+  await until(page, async () => / left$/m.test((await page.textContent('#rgownline')).split('\n')[0]) ||
+              ((await jobOf(page)) || {}).state !== 'running', 'the time left on the line');
+  if (((await jobOf(page)) || {}).state === 'running')
+    assert(/^Glossing — \d+ of \d+ sentences? · .* left$/.test((await page.textContent('#rgownline')).split('\n')[0]),
+           'the bar says the time left: ' + (await page.textContent('#rgownline')).split('\n')[0]);
+  assert(!(await page.textContent('#rgownest')), 'a job under way: no estimate beside its bar');
   assert(await page.isVisible('#rgownbar') && await page.isVisible('#rgownstop'), 'the bar, and "stop"');
   assert(/·\s*\d+\/\d+/.test(await page.textContent('#rgnjob')), 'the header\'s button counts: ' + await page.textContent('#rgnjob'));
   await shot(page, 'reader-1280-light-progress');
@@ -346,6 +361,11 @@ async function playerPart() {
     console.log('    the slots:', await page.textContent('#rgfrom'), '/', await page.textContent('#rgto'), '| title:', await page.getAttribute('#rgowngo', 'title'));
   }
   assert(!(await page.isDisabled('#rgowngo')), `captions ${vfrom} to ${vto} picked: "gloss with Parseh" can be pressed`);
+  await until(page, async () => /on this computer, with what is installed|^Nothing/.test(await page.textContent('#rgownest')),
+              'how long it would take, before it starts (the line: ' + await page.textContent('#rgownest') + ')', 30000);
+  assert(/ for \d+ captions? on this computer/.test(await page.textContent('#rgownest')),
+         'before it starts, how long it would take here: ' + await page.textContent('#rgownest'));
+  assert(await page.locator('#rgownsay a[href="/settings/sentence-model/"]').count() === 1, 'a link to Settings → Models');
   const stretch = () => page.evaluate(([a, b]) => [...document.querySelectorAll('#segs .seg')]
     .filter(el => +el.dataset.i >= a && +el.dataset.i <= b).map(el => el.innerText).join(' / '), [vfrom, vto]);
   const before = await stretch();

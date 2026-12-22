@@ -92,11 +92,31 @@ class Doors(unittest.TestCase):
             time.sleep(0.1)
         raise AssertionError("the job did not end: %r" % j)
 
+    def test_0_how_long_before_it_starts(self):
+        last = len(self.recs) - 1
+        st, j = self.ask(self.reader + "__glossjob/estimate", {"first": 0, "last": last})
+        self.assertEqual(st, 200, j)
+        self.assertGreater(j["sentences"], 0)
+        self.assertGreater(j["seconds"], 0)
+        self.assertIn(j["basis"], ("measured", "earlier"))
+        self.assertIn("on this computer", j["say"])
+        st, j2 = self.ask(self.reader + "__glossjob/state", {})
+        self.assertIsNone(j2["job"], "an estimate starts no job")
+        recs = X.read_chunks(os.path.join(self.made["book_dir"], "ch1.tex"))
+        self.assertFalse(any(r["en"] for r in recs if r["macro"] != "chp"), "and writes nothing")
+        st, j = self.ask(self.reader + "__glossjob/estimate", {"first": "x", "last": 2})
+        self.assertEqual(st, 400, j)
+
     def test_1_installed_for_a_page_before_a_book(self):
         st, j = self.ask("/__glossjob/installed?lang=fa&gloss=en")
         self.assertEqual(st, 200, j)
         self.assertTrue(j["installed"]["can"])
         self.assertIn("dictionaries", j["installed"]["say"])
+        # Settings' doors, each with what it has that is not installed here: the models' among them
+        more = {m["href"]: m for m in j["installed"]["more"]}
+        self.assertIn("/settings/sentence-model/", more)
+        self.assertIn("/settings/reading-help/", more)
+        self.assertTrue(all(isinstance(m["lack"], list) for m in more.values()))
         st, _j = self.ask("/__glossjob/installed", {})
         self.assertEqual(st, 405)
 

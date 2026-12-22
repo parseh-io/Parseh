@@ -184,6 +184,82 @@ class GlossJob(unittest.TestCase):
         held = [x for x in t["lists"]["dropped"] if x.get("at") == bad["key"] or bad["key"] in str(x.get("where"))]
         self.assertTrue(held and "whole" in held[0]["why"], t["lists"]["dropped"])
 
+    # ------------------------------------------------------------------------------------------------ how long
+    def test_the_estimate_times_its_first_sentences_and_writes_nothing(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        glossjob._PACE.clear()
+        real = self.seam
+
+        def slow(code, gloss, us, **kw):
+            time.sleep(0.05 * len(us))
+            return real(code, gloss, us, **kw)
+        glossing.gloss_units = slow
+        before = self.todo(d, first, last)
+        e = glossjob.estimate("book", d, first, last, "fill")
+        self.assertEqual(e["basis"], "measured")
+        self.assertTrue(1 <= e["timed"] <= glossjob.PROBE_MOST, e)
+        self.assertEqual(e["sentences"], len([u for u in glossland.region("book", d, first, last)
+                                              if any(c["todo"] for c in u["chunks"])]))
+        self.assertGreater(e["seconds"], 0)
+        self.assertIn("on this computer, with what is installed", e["say"])
+        self.assertIn("timed on its first sentence", e["say"])
+        self.assertEqual(self.todo(d, first, last), before, "an estimate writes nothing")
+        self.assertFalse(os.path.exists(os.path.join(d, "glossing.json")))
+        # the next stretch starts from that measure: nothing glossed again
+        n = len(real.calls)
+        again = glossjob.estimate("book", d, first, last, "fill")
+        self.assertEqual(again["basis"], "earlier")
+        self.assertEqual(len(real.calls), n)
+        self.assertIn("as the last stretch went", again["say"])
+
+    def test_a_running_job_says_its_time_left_from_its_own_pace(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        glossjob._PACE.clear()
+        real, hold = self.seam, threading.Event()
+
+        def second_waits(code, gloss, us, **kw):
+            if len(real.calls) >= 1:
+                hold.wait(10)
+            time.sleep(0.02)
+            return real(code, gloss, us, **kw)
+        glossing.gloss_units = second_waits
+        self.addCleanup(hold.set)
+        tid = glossjob.start("book", d, first, last, "fill")
+        end = time.time() + 10
+        while time.time() < end and not (tasks.get(tid) or {}).get("ran_words"):
+            time.sleep(0.02)
+        v = glossjob.state("book", d)
+        self.assertEqual(v["state"], "running", v)
+        self.assertEqual(v["pace_from"], "this job")
+        self.assertGreater(v["left_s"], 0)
+        self.assertTrue(v["left_say"].endswith(" left"), v["left_say"])
+        hold.set()
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "done")
+        self.assertIsNone(glossjob.view(t)["left_s"], "a finished job has no time left")
+
+    def test_a_time_is_said_as_a_person_says_it(self):
+        self.assertEqual(glossjob.duration(20), "less than a minute")
+        self.assertEqual(glossjob.duration(70), "about a minute")
+        self.assertEqual(glossjob.duration(600), "about 10 minutes")
+        self.assertEqual(glossjob.duration(3600 + 25 * 60), "about 1 hour 30 minutes")
+        self.assertEqual(glossjob.duration(2 * 3600), "about 2 hours")
+
+    def test_the_models_in_words(self):
+        self.assertEqual(glossjob._sentence_words({"name": "multilingual MPNet", "kind": "light"}),
+                         "a light sentence model (multilingual MPNet)")
+        self.assertEqual(glossjob._sentence_words({"name": "LaBSE", "kind": "labse"}), "a sentence model (LaBSE)")
+        w = {"name": "Qwen3 0.6B", "size": "small", "jobs": [], "glosses": []}
+        self.assertEqual(glossjob._writing_words(w, "fa", "en"), "a writing model (Qwen3 0.6B, small), which is not "
+                         "asked for Persian: it earned none of its questions here")
+        w = {"name": "Phi-4-mini", "size": "large", "jobs": ["pick", "smooth"], "glosses": ["it"]}
+        self.assertEqual(glossjob._writing_words(w, "es", "en"),
+                         "a writing model (Phi-4-mini, large), asked for picking a meaning")
+        self.assertEqual(glossjob._writing_words(w, "es", "it"),
+                         "a writing model (Phi-4-mini, large), asked for picking a meaning and smoothing the phrase")
+
     def test_nothing_to_do_is_said(self):
         d = self.book()
         tid = glossjob.start("book", d, 0, 3, "fill")

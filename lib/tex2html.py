@@ -1853,6 +1853,7 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
 #rgbox #rgownbar{width:100%;height:8px;margin:6px 0 2px;accent-color:var(--accent)}
 #rgbox #rgownbar[hidden],#rgbox #rgownline:empty{display:none}
 #rgbox #rgownline{white-space:pre-line}
+#rgbox #rgownest:empty,#rgbox #rgownest[hidden]{display:none}
 #rgbox #rgownconfirm{background:var(--danger);border-color:var(--danger);color:var(--danger-fg);white-space:normal}
 #rgbox .nrow button[hidden]{display:none}
 #rgn .rgnjob{font-size:11px;color:var(--accent);margin-inline-start:4px}
@@ -8859,6 +8860,7 @@ function rgState() {
   if (p) rgRow.enable(); else rgRow.disable('pick a stretch of the book first');
   $('#rgfill').disabled = !p;
   rgOwnDraw();
+  rgOwnEstimate();
   // a confirmation is for what was counted, and that has just changed
   rgDisarm();
   // and so is a prompt made for the stretch and the boxes as they were
@@ -9164,6 +9166,7 @@ function rgWay(w, keep) {
   for (const el of document.querySelectorAll('#rgbox .rg-llm')) el.hidden = own;
   for (const el of document.querySelectorAll('#rgbox .rg-own')) el.hidden = !own;
   rgOwnDraw();
+  rgOwnEstimate();
 }
 // what is installed for the book's language, in the server's words, and where to get more
 function rgOwnSay(inst) {
@@ -9176,8 +9179,30 @@ function rgOwnSay(inst) {
     const a = document.createElement('a');
     a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.label;
     box.appendChild(a);
+    // what that door has that is not installed here
+    if (m.lack && m.lack.length) box.appendChild(document.createTextNode(' (' + rgJoin(m.lack) + ')'));
   });
   box.appendChild(document.createTextNode('.'));
+}
+const rgJoin = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1];
+// HOW LONG IT WOULD TAKE, before it starts: the server times the stretch's first sentences on this computer with
+// what is installed (or takes the newest measure), writes nothing, and says it in words; asked a moment after the
+// stretch or the boxes change, and an answer for a stretch no longer picked is not shown
+async function rgOwnEstimate() {
+  clearTimeout(RGOWN.estT);
+  const el = $('#rgownest');
+  if (!el) return;
+  const seq = RGOWN.estSeq = (RGOWN.estSeq || 0) + 1;
+  el.textContent = '';
+  if (!RGOWN.on || RGOWN.way !== 'own' || !RGOWN.can || rgOwnLive(RGOWN.job) || !(rgPicker && rgPicker.get())) return;
+  RGOWN.estT = setTimeout(async () => {
+    const range = await rgRange();
+    if (!range || seq !== RGOWN.estSeq) return;
+    el.textContent = 'Timing the first sentences on this computer…';
+    const j = await rgOwnPost('estimate', Object.assign(range, rgFlags()));
+    if (seq !== RGOWN.estSeq) return;
+    el.textContent = j && j.ok ? j.say : (j && j.busy ? '' : '');
+  }, 700);
 }
 async function rgOwnLoad() {
   if (!/^https?:$/.test(location.protocol)) return;
@@ -9240,7 +9265,7 @@ function rgOwnDraw() {
   if (job) {
     const L = job.landed || {};
     const far = (job.done || 0) + ' of ' + rgN(job.total || 0, 'sentence', 'sentences');
-    line = live ? 'Glossing — ' + far
+    line = live ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '')
       : job.state === 'stopped' && !conf ? 'Stopped after ' + far + ': what is written stays; go on when you want'
       : job.state === 'done' ? 'Done' : job.line || '';
     if (L.filled || L.completed || L.replaced)
@@ -9266,6 +9291,7 @@ async function rgOwnGo() {
   const j = await rgOwnPost('start', Object.assign(range, rgFlags()));
   if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; rgOwnDraw(); return; }
   rgOwnTake(j.job);
+  rgOwnEstimate();
 }
 async function rgOwnAct(what) {
   if (!RGOWN.job) return;
@@ -11151,6 +11177,7 @@ def chunk_editor(dir_attrs):
   <div class="arow" id="rgownrow" hidden><span class="alab">Parseh</span>
     <div class="actl">
       <div id="rgownsay" class="nstate"></div>
+      <div id="rgownest" class="nstate" role="status" aria-live="polite"></div>
       <div class="nrow">
         <button type="button" id="rgowngo" class="primary" disabled>gloss with Parseh</button>
         <button type="button" id="rgownstop" hidden title="stop after the sentence it is on: what is written stays">stop</button>
