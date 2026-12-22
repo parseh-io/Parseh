@@ -67,3 +67,21 @@ class SpokenForms(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VarietyMarbutaH(unittest.TestCase):
+    """A variety writes ة as ه: حاجه is ḥāga where the variety's own dictionary has حاجة, never ḥājj-hu."""
+
+    def test_the_variety_spelling(self):
+        import sqlite3
+        import wordarabic
+        import lookup
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE entry (headword TEXT, translit TEXT, pos TEXT)")
+        con.execute("INSERT INTO entry VALUES ('حاجة', 'ḥāga', 'noun')")
+        wordarabic._MARBUTA.clear()
+        self.addCleanup(wordarabic._MARBUTA.clear)
+        with mock.patch.object(lookup, "_conn", lambda code: con):
+            self.assertEqual(wordarabic._marbuta_h("ar.egy", "حاجه", "ḥājj-hu", "egy")[0], "ḥāga")
+            self.assertIsNone(wordarabic._marbuta_h("ar.egy", "بيته", "bayt-hu", "egy"))    # no بيتة: his house
+            self.assertIsNone(wordarabic._marbuta_h("ar.egy", "حاجه", "ḥāga", "egy"))       # not read as -hu
