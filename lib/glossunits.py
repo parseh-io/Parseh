@@ -1401,6 +1401,22 @@ def _is_spoken(h):
     return bool(h.get("spoken")) or (h.get("note") or "").startswith("spoken")
 
 
+def _aux_before(w, words, R, L, gram):
+    """Does an auxiliary stand before this word, grammar words between (n'ai pas vu, ha già scritto, hat es gesehen)?"""
+    aux = {lookup._fold(x, L) for x in R.get("auxiliaries") or ()}
+    forms = {lookup._fold(f, L) for fs in (R.get("aux_forms") or {}).values() for f in fs}
+    i = w["i"]
+    for k in range(i - 1, max(-1, i - 4), -1):
+        p = words[k]
+        if p.get("_stop"):
+            return False
+        if p["fold"] in forms or any(lookup._fold(h.get("headword") or "", L) in aux for h in p.get("_hits") or ()):
+            return True
+        if p["fold"] not in gram:
+            return False
+    return False
+
+
 def _choose_lemma(code, w, words, R, L, gram, register):
     """WHICH OF THE LOOK-UP'S HITS IS THIS WORD HERE.  The look-up puts the entry the word IS first (lib/lookup.py
     _hits_for), which is right for the panel and wrong for a gloss where the same spelling is a form of a commoner
@@ -1430,6 +1446,14 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
             w["pos"] = own.get("pos") or w.get("pos")
             return
+    part = next((h for h in hits if (h.get("pos") or "") == "verb" and "participle" in (h.get("note") or "")
+                 and "past" in (h.get("note") or "") and lookup._fold(h.get("headword") or "", L) != w["fold"]),
+                None) if R.get("literal_grammar") else None
+    if part is not None and part is not hits[0] and _aux_before(w, words, R, L, gram):
+        # A PARTICIPLE AFTER ITS AUXILIARY is the verb's (ai vu: voir, ha escrito: escribir, ist geschrieben,
+        # està cansat); with none before it, an adjective or noun the dictionary has spelled as it stays (un fait)
+        _front(w, part, L)
+        return
     if hits and w["fold"] in gram and (hits[0].get("pos") or "") not in CLOSED_POS + ("prep", "adv", "num"):
         # A GRAMMAR WORD is its closed class's word, never another word's form the dictionary lists first (eine:
         # ein, not einen; meinen: mein); of several pronouns that list the same form, the one whose own table
@@ -1579,10 +1603,7 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             _front(w, h, L)     # after its subject a past is the verb's (I saw, Tom said: no saw, no said)
             return
         if hp == "verb" and not after_article and not (
-                R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]
-                and not ("participle" in (h.get("note") or "")
-                         and all((x.get("pos") or "") == "adj" for x in hits
-                                 if lookup._fold(x.get("headword") or "", L) == w["fold"]))):
+                R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
             _front(w, h, L)
             return

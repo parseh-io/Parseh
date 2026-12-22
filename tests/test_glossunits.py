@@ -238,8 +238,10 @@ ES = [(1, "hablar", "verb", "to speak", ["hablábamos"]), (2, "casa", "noun", "h
       (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", []),
       (6, "casar", "verb", "to marry", ["casa"]), (7, "e", "noun", "the letter e", ["es"]),
       (8, "ser", "verb", "to be", ["es"]), (9, "los", "pron", "them", []), (10, "ustedes", "pron", "you", ["los"]),
-      (11, "a casa", "phrase", "home", []), (12, "a", "prep", "to", []), (13, "la", "article", "the", [])]
-ES_NOTES = {"los": "accusative plural", "hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural",
+      (11, "a casa", "phrase", "home", []), (12, "a", "prep", "to", []), (13, "la", "article", "the", []),
+      (14, "escrito", "adj", "written", []), (15, "escribir", "verb", "to write", ["escrito"]),
+      (16, "haber", "verb", "to have", ["he"]), (17, "un", "article", "a", [])]
+ES_NOTES = {"escrito": "participle past", "los": "accusative plural", "hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural",
             "casa": "indicative present singular third-person", "es": "plural"}
 
 JA = [(1, "読む", "verb", "to read", ["読んだ"]), (2, "本", "noun", "book", []), (3, "昨日", "noun", "yesterday", []),
@@ -1218,7 +1220,8 @@ class OtherLanguages(Base):
         self.assertEqual([u["lemma"] for u in glossunits.units("es", "es")], ["ser"])
 
     def test_the_second_reading(self):
-        self.assertEqual([u["lemma"] for u in glossunits.units("de", "gebaut")], ["bauen"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("de", "ist gebaut")][-1], "bauen")
+        self.assertEqual([u["lemma"] for u in glossunits.units("de", "gebaut")], ["gebaut"])   # no auxiliary
         self.assertEqual([u["lemma"] for u in glossunits.units("de", "eine")], ["ein"])
         self.assertEqual([u["lemma"] for u in glossunits.units("de", "mich")], ["ich"])
         self.assertEqual([u["lemma"] for u in glossunits.units("es", "los")], ["los"])
@@ -1243,6 +1246,10 @@ class OtherLanguages(Base):
                                                                    sentence="was")], ["1sg past"])
         w = {"word": "waiting", "fold": "waiting", "_hits": [{"headword": "wait", "pos": "verb", "note": "gerund"}]}
         self.assertEqual(glossendings.of_word("en", w), {})
+
+    def test_a_participle_after_its_auxiliary(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("es", "he escrito")], ["haber", "escribir"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("es", "un escrito")], ["un", "escrito"])
 
     def test_an_elided_word_is_its_own(self):
         words = [w["word"] for w in glossunits._words_of("fr", "Je n'ai pas l'homme qu'il jusqu'à")]
