@@ -36,7 +36,11 @@ FA = [(1, "فکر", "noun", "thought", []),
       (11, "نبودن", "verb", "not to be", ["نیستن"]),
       (12, "ها", "noun", "(plural)", []),
       (13, "هر", "det", "every", []),
-      (14, "آمدن", "verb", "to come", ["آمد"])]
+      (14, "آمدن", "verb", "to come", ["آمد"]),
+      (15, "نشست", "noun", "session", []),
+      (16, "نشستن", "verb", "to sit", ["نشست"]),
+      (17, "برخاستن", "verb", "to rise", []),
+      (18, "این", "det", "this", [])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -49,7 +53,14 @@ IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (10, "di nuovo", "adv", "again", []),
       (11, "amico", "noun", "friend", ["amici"]),
       (12, "roma", "noun", "Romani woman", []),
-      (13, "Roma", "name", "Rome", [])]
+      (13, "Roma", "name", "Rome", []),
+      (14, "finito", "adj", "finite", []),
+      (15, "finire", "verb", "to finish", ["finito"]),
+      (16, "mani", "noun", "manes", []),
+      (17, "mano", "noun", "hand", ["mani"]),
+      (18, "porta", "noun", "door", []),
+      (19, "portare", "verb", "to carry", ["porta"]),
+      (20, "la", "article", "the", [])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (8, "on", "num", "ten", ["ona"]),
       (9, "o", "pron", "he, she, it", ["ona"]),
@@ -336,6 +347,44 @@ class Names(Base):
     def test_a_book_s_recurring_name_is_a_witness(self):
         us = glossunits.units("fa", "هری آمد", names={"هری"})
         self.assertEqual((us[0]["kind"], us[0]["sure"]), ("name", True))
+
+
+class Lemmas(Base):
+    """Which hit is the word here: the look-up puts the entry the word IS first, right for the panel and wrong for a
+    gloss where the spelling is a form of a commoner word."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        for code, notes in (("fa", {("نشست", 16): "third-person singular past"}),
+                            ("it", {("finito", 15): "participle, past", ("mani", 17): "plural, feminine",
+                                    ("porta", 19): "third-person singular present"})):
+            db = sqlite3.connect(lookup.path_for(code))
+            for (form, eid), note in notes.items():
+                db.execute("UPDATE form SET note = ? WHERE form = ? AND entry_id = ?", (note, form, eid))
+            db.commit()
+            db.close()
+        lookup._CONNS.__dict__.clear()
+
+    def lemmas(self, code, s):
+        return [u["lemma"] for u in glossunits.units(code, s)]
+
+    def test_a_verb_form_beats_a_noun_spelled_as_the_word(self):
+        self.assertEqual(self.lemmas("fa", "نشست"), ["نشستن"])
+        self.assertEqual(self.lemmas("it", "finito"), ["finire"])
+
+    def test_not_after_an_article(self):
+        self.assertEqual(self.lemmas("fa", "این نشست"), ["این", "نشست"])
+        self.assertEqual(self.lemmas("it", "la porta"), ["la", "porta"])
+
+    def test_a_nouns_plural_beats_a_headword_spelled_as_the_plural(self):
+        self.assertEqual(self.lemmas("it", "mani"), ["mano"])
+
+    def test_an_auxiliary_takes_its_verb(self):
+        self.assertEqual(self.lemmas("it", "ha visto"), ["avere", "visto"])
+
+    def test_a_persian_participle_the_dictionary_does_not_list(self):
+        self.assertEqual(self.lemmas("fa", "برخاسته"), ["برخاستن"])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

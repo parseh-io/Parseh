@@ -97,7 +97,7 @@ RECIPES = {
                apart=("ها", "های", "هایی", "هایم", "هایت", "هایش", "هایمان", "هایتان", "هایشان", "ای", "ام", "ات",
                       "اش", "تر", "ترین", "شان", "مان", "تان", "ست", "اند", "ایم", "اید"),
                prefix_apart=("می", "نمی"), verb_group=True, ezafe=True, lvc_strict=True,
-               object_markers=("را", "رو"), auxiliaries=("بودن", "است", "هست", "نیست"),
+               object_markers=("را", "رو"), auxiliaries=("بودن", "است", "هست", "نیست"), participle=("ه", "ن"),
                titles=("پروفسور", "آقای", "آقا", "خانم", "دکتر", "استاد", "عمو", "خاله", "دایی", "عمه", "مادام",
                        "مستر", "میس", "لرد", "شاهزاده", "ملکه", "پادشاه")),
     "tr": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), parse_fixed=True,
@@ -108,6 +108,12 @@ RECIPES = {
     "it": dict(DEFAULT, gap=2, gap_parse=3, gap_other=(0, 1), parse_fixed=True,
                placeholders=("qualcuno", "qualcosa", "qualche", "qlcu", "qlco", "qualcun", "qualcuna"),
                verb_group=True, stressed_forms=True, auxiliaries=("essere", "avere", "stare"),
+               aux_forms={"avere": ("ho", "hai", "ha", "abbiamo", "avete", "hanno", "avevo", "avevi", "aveva",
+                                    "avevamo", "avevate", "avevano", "ebbi", "ebbe", "ebbero", "avrò", "avrai", "avrà",
+                                    "avremo", "avrete", "avranno", "abbia", "abbiano", "avessi", "avesse", "avessero"),
+                          "essere": ("sono", "sei", "è", "siamo", "siete", "ero", "eri", "era", "eravamo", "eravate",
+                                     "erano", "fui", "fu", "furono", "sarò", "sarai", "sarà", "saremo", "sarete",
+                                     "saranno", "sia", "siano", "fossi", "fosse", "fossero")},
                titles=("signor", "signore", "signora", "signorina", "dottor", "dottore", "dottoressa", "professor",
                        "professore", "professoressa", "zio", "zia", "papa", "re", "regina", "principe", "san")),
 }
@@ -636,6 +642,9 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         if res is not None and w["_parse"]:
             w["upos"] = w["_parse"][0].upos or ""
     _names(code, words, R, L, gram, names)
+    for w in words:
+        if not w.get("_name"):
+            _choose_lemma(code, w, words, R, L, gram, register)
     if R.get("inflected_pieces"):
         _widen_inflected(code, ents, keys, words, L)
     units = []
@@ -896,6 +905,101 @@ def _names(code, words, R, L, gram, known=None):
         w["_hits"] = named
         w["pos"] = "name"
         w["grammar"], w["never_gloss"] = "", False
+
+
+UPOS_POS = {"VERB": ("verb",), "AUX": ("verb", "aux"), "NOUN": ("noun",), "ADJ": ("adj",), "ADV": ("adv",),
+            "PROPN": NAME_POS, "PRON": ("pron",), "DET": ("det", "article", "pron"), "ADP": ("prep", "postp"),
+            "NUM": ("num",), "CCONJ": ("conj",), "SCONJ": ("conj",), "INTJ": ("intj",)}
+PLAIN_POS = ("noun", "adj", "intj", "name", "adv")
+
+
+def _front(w, h, L):
+    """Put hit `h` first, and its headword first among the lemmas."""
+    hits = w.get("_hits") or []
+    w["_hits"] = [h] + [x for x in hits if x is not h]
+    head = h.get("headword") or ""
+    if head:
+        w["lemmas"] = [head] + [x for x in w["lemmas"] if x != head]
+    w["pos"] = h.get("pos") or ""
+
+
+def _choose_lemma(code, w, words, R, L, gram, register):
+    """WHICH OF THE LOOK-UP'S HITS IS THIS WORD HERE.  The look-up puts the entry the word IS first (lib/lookup.py
+    _hits_for), which is right for the panel and wrong for a gloss where the same spelling is a form of a commoner
+    word: نشست is the past of نشستن before it is "session", finito the participle of finire, mani the hands.
+      - with the analyzer: its lemma, or else its part of speech, overrules the order (a parse lemma never stands
+        alone where the dictionary has no headword of its part of speech: برخاسته is no برن, Bern);
+      - without: a verb form the dictionary knows comes before a noun, adjective or interjection spelled as the
+        word (not after an article: la porta), and a noun's own form (mani: mano; evimiz: ev) before a headword
+        spelled as the form; on a spoken page a spoken reading of a grammar word before a noun (منو: من + را);
+      - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
+    hits = w.get("_hits") or []
+    low = w["word"].lower()
+    for verb, forms in (R.get("aux_forms") or {}).items():
+        if low in forms and not any(h.get("headword") == verb for h in hits):
+            h = {"headword": verb, "pos": "verb", "note": "auxiliary", "entry": None}
+            w["_hits"] = [h] + hits
+            w["lemmas"] = [verb] + [x for x in w["lemmas"] if x != verb]
+            w["pos"] = "verb"
+            return
+    part = R.get("participle")
+    if not hits and part and w["fold"].endswith(part[0]) and len(w["fold"]) > len(part[0]) + 1:
+        # a past participle the dictionary does not list (برخاسته): its verb, where the dictionary has that verb
+        c = lookup._conn(code)
+        verb = w["fold"][:-len(part[0])] + part[1]
+        row = c.execute("SELECT headword, id FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1",
+                        (verb,)).fetchone() if c else None
+        if row:
+            h = {"headword": row[0], "pos": "verb", "note": "past participle", "entry": row[1]}
+            w["_hits"] = [h]
+            w["lemmas"] = [row[0]] + [x for x in w["lemmas"] if x != row[0]]
+            w["pos"] = "verb"
+            return
+    parse = w.get("_parse") or []
+    if parse:
+        plem = {lookup._fold(x, L) for x in _parse_lemmas(code, w)}
+        upos = parse[0].upos or ""
+        want = UPOS_POS.get(upos, ())
+        by_lemma = [h for h in hits if lookup._fold(h.get("headword") or "", L) in plem
+                    and (not want or (h.get("pos") or "") in want)]
+        by_pos = [h for h in hits if (h.get("pos") or "") in want]
+        pick = (by_lemma or by_pos or [None])[0]
+        if pick is not None:
+            if pick is not hits[0]:
+                _front(w, pick, L)
+            return
+        if not hits and want:
+            # a parse lemma alone is kept only where the dictionary has it with the parse's part of speech
+            c = lookup._conn(code)
+            keep = []
+            for x in w["lemmas"]:
+                row = c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos IN (%s) LIMIT 1" %
+                                ",".join("?" * len(want)), (x,) + tuple(want)).fetchone() if c else None
+                if row:
+                    keep.append(x)
+            w["lemmas"] = keep
+        return
+    if len(hits) < 2:
+        return
+    first = hits[0]
+    if lookup._fold(first.get("headword") or "", L) != w["fold"] or (first.get("pos") or "") not in PLAIN_POS:
+        return
+    i = w["i"]
+    after_article = i > 0 and gram.get(words[i - 1]["fold"], {}).get("class") in ("DET",)
+    for h in hits[1:]:
+        hp = h.get("pos") or ""
+        if not h.get("note"):
+            continue
+        if hp == "verb" and not after_article:
+            _front(w, h, L)
+            return
+        note = h.get("note") or ""
+        if hp == (first.get("pos") or "") and hp in ("noun", "adj") and ("plural" in note or "-person" in note):
+            _front(w, h, L)
+            return
+        if register == "spoken" and h.get("spoken") and lookup._fold(h.get("headword") or "", L) in gram:
+            _front(w, h, L)
+            return
 
 
 # the dictionary's parts of speech a closed class is
@@ -1301,7 +1405,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                         "relation": u["relation"], "attested": u["attested"]})
             continue
         hits = w.get("_hits") or []
-        lemma = w["lemmas"][0] if w["lemmas"] else w["word"]
+        lemma = w["lemmas"][0] if w["lemmas"] else ((w.get("endings") or {}).get("base") or w["word"])
         hit = next((h for h in hits if h.get("headword") == lemma), None)
         span = [w["at"], w["at"] + w["len"]]
         out.append({"span": span, "pieces": [span], "kind": _single_kind(L, w), "lemma": lemma,
