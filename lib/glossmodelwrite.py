@@ -121,8 +121,10 @@ MAX_SMOOTHINGS = 400       # candidates weighed for one phrase at most, every ro
 SMOOTH_ROUNDS = 3          # moves in a row: 97-100 % of composed phrases are three moves or fewer from the person's
 SMOOTH_BEAM = 2            # the best so far whose moves are weighed in the next round
 LONGEST_MOVE = 3           # a run of up to this many words is moved at once (a noun with its article and adjective)
-SMALL_MARGIN = 2.0         # nats by which a small word added or taken away must beat the best order of the phrase's
-                           # own words: a shorter phrase is likelier by its length alone (the trial on composed phrases)
+SMALL_MARGIN = 4.0         # nats by which a small word added or taken away must beat the best order of the phrase's
+                           # own words: a shorter phrase is likelier by its length alone.  Composed phrases never need
+                           # one, and from 4 on they come back as often as with none (the margin swept on the small
+                           # model); an article really missing is still put back
 
 
 def reorderings(words):
