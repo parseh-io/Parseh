@@ -138,6 +138,46 @@ class Chooser(unittest.TestCase):
         self.assertEqual(r["words"][0]["evidence"]["split"], s)
         self.assertTrue(r["chunks"][0]["en"].endswith("big"), r["chunks"][0]["en"])
 
+    def test_the_part_of_the_translation_that_answers_a_chunk(self):
+        # a translation is a witness: the part of it a chunk's words claim is the chunk's en (from "span") only where
+        # every content word in it is one the lexicon holds for the chunk; else the composed phrase stands
+        s = "شیر در جنگل"
+        ch = [[0, 3], [4, len(s)]]
+        r = G.read_sentence("fa", "en", s, ch, context={"translation": "The lion was in the forest."})
+        self.assertEqual([c["en"] for c in r["chunks"]], ["The lion", "in the forest"])
+        self.assertEqual([c["evidence"]["en"]["from"] for c in r["chunks"]], ["span", "span"])
+        r = G.read_sentence("fa", "en", s, ch, context={"translation": "A cat sleeps in the dark forest."})
+        self.assertEqual([c["en"] for c in r["chunks"]], ["lion", "in forest"], "a word nothing explains: composed")
+        self.assertEqual([c["evidence"]["en"]["from"] for c in r["chunks"]], ["composed", "composed"])
+
+    def test_the_translation_in_its_forms(self):
+        # the learner's language's forms count: "lions" names lion, "drank" (listed in en.db or not) is no milk
+        r = G.read_sentence("fa", "en", "شیر بزرگ", context={"translation": "The lions are big."})
+        self.assertEqual(self.word(r, "شیر")["equivalent"], "lion")
+        self.assertIn("translation", [x["w"] for x in self.word(r, "شیر")["evidence"]["witnesses"]])
+
+    def test_the_sentence_models_links(self):
+        # both meanings stand in the translation; the sentence model links شیر to "milk": the links decide
+        fake = os.path.join(self.cor, "fake_sentmodel.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write("def status():\n    return {'installed': True, 'pin': 'x'}\n"
+                    "def knows(code):\n    return True\n"
+                    "class M:\n"
+                    "    def links(self, items, layer):\n"
+                    "        return [[[0, 4, 0.9]] for _ in items]\n"
+                    "    def close(self):\n        pass\n"
+                    "def open(say=None, cancel=None):\n    return M()\n")
+        import glosstranslate
+        with mock.patch.dict(os.environ, {"PARSEH_SENTMODEL_FAKE": fake}), \
+                mock.patch.dict(glosslevels.PROBES, {"labse": lambda code: True}), \
+                mock.patch.object(glosstranslate, "path_for", lambda c, g: os.path.join(self.cor, "t.mt.db")):
+            self.addCleanup(glosstranslate.close_all)
+            r = G.read_sentence("fa", "en", "شیر نوشیدم", context={"translation": "The lion and the milk."})
+            self.assertIn("sentence", r["level"])
+            w = self.word(r, "شیر")
+        self.assertEqual(w["equivalent"], "milk")
+        self.assertIn("links", [x["w"] for x in w["evidence"]["witnesses"]])
+
     def test_the_seams_answer_lands_as_glossland_takes_it(self):
         s = "شیر در جنگل"
         units = [{"key": "ch1:1", "address": {"at": "ch1:1"}, "sentence": s,

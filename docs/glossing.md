@@ -511,6 +511,13 @@ WordChoice for a span.
   candidate of at most two words from rung 1–3; never a definition. **Names** (Unit `sort` "name", or PROPN) are
   written by their sound, capitalised.
 - A sense whose label is in `STALE` loses to any other.
+- **The translator and the sentence model** (`lib/glosstranslate.py`). Only a translator that runs on the computer is
+  asked (NLLB, quickmt: `runs: "server"`); each sentence once, kept in `lexicon/<key>-<gloss>.mt.db` with the
+  sentence model's links. `translation` 2.5: every content word of the candidate is in the translation, in any of the
+  learner's language's forms (its dictionary's form table, the regular endings, one letter changed at the end of a
+  word of five or more); `links` 2.0: the sentence model (`glossmodel.sentence` when the models lane's module is
+  there, else LaBSE through `lib/sentmodel.py`, layer 4) links the unit to one of those words. A candidate that names
+  more of the translation's words gets 0.3 a word more ("ice cream" over "ice").
 
 ### F. The sound line (`sound`)
 
@@ -554,7 +561,17 @@ glosssound.word_at(code, sentence, at)          # one piece as its sentence read
 
 ### G. The chunk's phrase and the cut (`core`)
 
-A chunk's `en` is composed in the chunk's order from its units' chosen equivalents, `from: "composed"`.
+A chunk's `en` is the part of the sentence's translation its units claim (`from: "span"`) where there is a
+translation and that part agrees; else it is composed in the chunk's order from its units' chosen equivalents
+(`from: "composed"`). `alone` (the chunk translated by itself) is not used: a chunk out of its sentence is
+translated wrongly too often.
+
+- **The span**: each unit claims the translation's words its links show for its chosen equivalent (else the first
+  place the translation names it, else an alternative its links show); a name claims the capitalised word that
+  sounds like it. The span runs from the chunk's first claimed word to its last, with the article or possessive just
+  before it and the chunk's grammar word's own word (در → "in") pulled in. It is KEPT ONLY WHERE every content word in
+  it is claimed by this chunk, no word in it by another chunk, and half the chunk's content units at least are in it.
+  A bare machine translation is never written.
 
 - **Verbs**: the endings' person and tense. A first or second person is always written ("I", "you"); a third only
   when the parse was made and shows no subject (nsubj, csubj). The past and the third singular come from the
