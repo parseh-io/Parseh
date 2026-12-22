@@ -167,13 +167,24 @@ async function device() {
 
 async function remove() {
   console.log('# remove');
-  const h = await startHarness([KEEP].concat(STT ? ['--stt', STT] : []));
+  const h = await startHarness([KEEP].concat(STT ? ['--stt', STT] : [], LLAMA ? ['--llama', LLAMA] : []));
   const url = `http://127.0.0.1:${h.info.port}`;
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   const page = await context.newPage();
   try {
     await page.goto(url + '/settings/sentence-model/');
     await page.waitForSelector('[data-lm-state="installed"]');
+    if (await page.$('[data-wm-state="installed"]')) {
+      const file = JSON.parse(await Deno.readTextFile(KEEP + '/glossmodel/writing.json')).path;
+      await page.click('#wm-ask');
+      has(await text(page, '[data-wm]'), 'Remove it?', 'the writing model\'s Remove asks first');
+      await page.click('#wm-remove');
+      await until(async () => !(await page.$('[data-wm-state="installed"]')), 'the writing model is gone from the page');
+      let there = true;
+      try { await Deno.stat(file); } catch (_) { there = false; }
+      assert(!there, 'and its file from the disk');
+      await shot(page, 'f-writing-removed-1280-light');
+    }
     await page.click('#lm-ask');
     has(await text(page, '[data-lm] .ask'), 'Remove the light sentence model?', 'Remove asks first');
     await page.click('#lm-keep');
