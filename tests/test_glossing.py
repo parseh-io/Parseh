@@ -218,6 +218,13 @@ class Chooser(unittest.TestCase):
         cand = [{"eq": {"text": "stale"}, "witnesses": []}]
         self.assertFalse(G._spelt_as_name("بیات", {"words": ["بیات"], "kind": "word"}, cand, "Harry watched TV."))
 
+    def test_a_name_claims_the_translations_word_most_like_it(self):
+        # مشنگ said mašang, the translation "Many of the best were from Ming families": Ming, not "Many Ming"
+        w = {"unit": {"_links": set(), "kind": "word", "words": ["مشنگ"]}, "evidence": {"chose": "name"},
+             "equivalent": "", "said": "mašang"}
+        tcase = ["Many", "of", "the", "best", "were", "from", "Ming", "families"]
+        self.assertEqual(G._claims("en", w, [t.casefold() for t in tcase], tcase), {6})
+
     @staticmethod
     def _strong(choose):
         def chosen(*a, **k):

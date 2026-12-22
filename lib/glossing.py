@@ -1153,8 +1153,11 @@ def _claims(gloss, w, tw, tcase):
     if w["evidence"]["chose"] == "name" or (not w["equivalent"] and w["unit"]["kind"] != "grammar"):
         said = w.get("said") or ""
         surface = " ".join(w["unit"].get("words") or ())
-        return {k for k, t in enumerate(tcase) if t[:1].isupper() and (
+        got = {k for k, t in enumerate(tcase) if t[:1].isupper() and (
             t.casefold() == surface.casefold() or _name_like(said or surface, t))}
+        close = {k for k in got if tcase[k].casefold() == surface.casefold() or
+                 _name_like(said or surface, tcase[k], strict=True)}
+        return close or got             # several like it: the ones spelt alike (mašang: Ming, not Many)
     if w["equivalent"]:
         if linked:
             hit = _found(gloss, w["equivalent"], tw, linked)
