@@ -422,6 +422,215 @@ verbs, 11,505 written pronunciations.
 
 ### D. Units and endings (`units`)
 
+`lib/glossunits.py`, `lib/glossendings.py`, `tests/test_glossunits.py`. Built for Persian, Turkish and Italian; every
+other language runs the same code with a default recipe (the dictionary's entries of several words, adjacent, and
+the parse) and names no ending yet.
+
+**One path, a recipe per language.** `glossunits.RECIPES` says per language how far apart a verb entry's pieces may
+stand with and without a parse, its placeholders (کسی, qualcuno, birini), its endings and prefixes written apart,
+whether it has the ezafe, verb groups, stressed forms (Italian «vàdo»), inflected pieces (Turkish «aklına gelmek»)
+and whether the parse's `fixed` counts.
+
+**Where a unit comes from.** All candidates are pooled, then the best claim their words: the longest first, then
+the parse's light verb, then a form as written, then pieces the parse links, then the smallest gap. Nothing runs
+across a stop or a comma.
+
+1. A run of words that is a written form of an entry of several words (تماس گرفتم): `checked` dictionary, sure.
+2. An entry's pieces found over the sentence's lemmas (the look-up's headwords and the analyzer's), in order, within
+   the recipe's gap (فکر … نمی‌کنم, «ho molto bisogno»). With no parse it is kept with `sure` false; with one, a
+   gapped match the parse does not link is dropped.
+3. The parse's own `compound:lvc` and `compound:prt` (and `fixed` where the recipe says): only a verb on the
+   language's `light_verbs` list (`lib/lang/<key>.chunk.json`), a NOUN, ADJ or ADV the dictionary has as itself,
+   carrying no case. Its lemma is named as a dictionary would (غلتی زد → غلت زدن), with the entry where there is one.
+4. A word said twice (pırıl pırıl), an ending or a verb prefix written apart (کتاب ها, نمی سوزانند): rules.
+
+**Guards, each from what a reader found wrong** (turn 3):
+- A closed-list word (`lib/lang/<key>.chunk.json`) takes its class's reading first (ona: o, not on), and matches
+  an entry only as itself, never through a headword it shares a spelling with (dei is no di, no dio).
+- No unit from an article and a possessive (i suoi). No unit from an own entry made only of grammar words and the
+  recipe's `auxiliaries` (non essere, است که), or with a grammar word at its end or a conjunction, a particle or
+  the object marker (the recipe's `object_markers`: را, رو) at its start (آدم رو, آید و, رو داشتن). The bilingual
+  dictionary's own set phrases of grammar words stand (به سوی, با هم, bir daha).
+- Persian (`lvc_strict`): a verb entry whose pieces stand apart is dropped where the parse makes the noun the
+  verb's subject, object or complement (غول … کرد is no گوش کردن); the parse's light verb takes no grammar word and
+  no noun with an ending on it (خانه‌ام کردم); the object marker opens no unit; ها after a verb is the spoken
+  emphasis, not a plural written apart.
+- Of two entries equal in every respect, the bilingual one is kept (it has a meaning in the learner's language),
+  the same on every run.
+
+The entries of several words are read once per language from the bilingual dictionary and from
+`owndict.multiword(code)` (an own entry the bilingual one already has, by the same pieces, is not added twice; no
+module or no file is no fault). A Words pack's `compound` table marks a unit `attested`; it adds none.
+
+**What `units()` answers beyond the contract**, kept beside its keys: `words` (the pieces as written), `sort`
+(read()'s finer kind: compound noun, name, doubled word, pronominal verb, ending written apart), `sure`, `source`
+(dictionary | parse | parse+dictionary | rule), `relation`, `attested`. The contract's kinds are mapped: a compound
+verb whose pieces stand apart is `split-verb`; a set phrase, a compound noun, a name and a fixed expression are
+`phrase`; a doubled word is `idiom`; an ending or prefix written apart, and an Italian verb with its pronouns written
+as one (cantarla), are `clitic`; a Turkish word with endings is `suffix-chain`; a word of the closed lists or the
+never-gloss list is `grammar`. A Unit's `entry` is `{"dict": "bilingual" | "own", ...}`; "pack" is never given (a
+pack adds no unit). `checked` is `parse` for a single word the analyzer read.
+
+**The ezafe group and the verb group are not Units.** Their words are each a unit (a group may hold one: خانه‌ی
+بزرگ پدرش, or a compound verb inside a verb group), so making them Units would break "every word covered once".
+They come from a second function on the same read:
+
+```python
+glossunits.groups(code, sentence, analysis=None, variety=None)
+# -> [{"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}]
+```
+
+The ezafe places come from `wordezafe.ezafe_ends` over the parse and from what is written (a kasra, ۀ, ه‌ی); a written
+one is `sure`, the parse's alone is not. Guards: never across a grammar word, a verb, a greeting or the indefinite.
+
+A sentence's words are looked up one by one (`lookup.look_up`); a caller that reads a sentence whole through the
+look-up passes `whole=True` (`lib/lookup.py`): every word in order, a word written twice twice, no guard on the
+number of words. Without it a chunk is read as the panel shows it, each word once and at most `CHUNK_WORDS`.
+
+**Endings.** `glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=None)`. The unit's
+sentence is found among the last 64 read (so units() then endings() costs one read), or given; failing both, each
+piece is read alone. Each Ending carries, beside the contract's keys, `key` (a stable name whatever the learner's
+language: plural, my, from, past, cannot, ezafe, form, parts ...) and `label` (as a gloss writes it, -hā, where that
+differs from the spelling). Names are by template (`glossendings.NAMES`: English and Italian; another learner's
+language gets English and the word answer says `names_in`).
+
+- Persian: the formal form less the headword, peeled slot by slot (plural, degree, indefinite, possessive,
+  copula), the spoken pass's pieces, the ezafe on the group's words, the negative prefix, a verb's person from the
+  dictionary's form note and its tense by its shape (می + the present stem: present; می + the past stem: past
+  continuous; the past stem + ه + ام: perfect; the past stem + a person: past; ب: subjunctive), the note only where
+  the shape cannot tell (می‌خواند), because a note merges every reading of one spelling.
+- Turkish: Starlang's parses, the one agreeing with UDPipe's reading chosen; each tag's written shapes cut the word
+  (ev-ler-imiz-den). The inability is one piece (bin-eme-z-di, "cannot"). With no analyzer, the dictionary's lemma
+  and the shapes alone, only where the shortest cuts agree.
+- Italian: UDPipe's multiword tokens (`parts`: cantare + la), a verb's form when it is none of the citation forms,
+  the plural; with no analyzer, the dictionary's form note.
+
+A piece the word does not spell (a verb's person and tense, an unwritten ezafe) spans the whole word with `piece`
+"". `feature` is the Universal Dependencies feature where one fits, else "".
+
+**Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
+lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
+(İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).
+The witnesses: a word whole in no dictionary that peels only to a grammar word and an ending (هری is no هر + ی);
+the analyzer's proper noun; a title before or after it (the recipe's `titles`, `titles_after`: پروفسور, signor,
+Bey); in a cased script a capital inside the sentence the dictionary has as a name (Roma); a name entry first,
+where there are no capitals only if the dictionary has nothing else for the word (آمد is آمدن's). `sure` when a
+title, the parse, a known name or a name entry says so; a guess otherwise. Never a name: a word with a joiner or a
+written ezafe (همه‌ی), a grammar word and its clitic (خودش); where there are no capitals no word the dictionary
+has joins a name, and a guessed name takes only an unmarked neighbour.
+
+**Which hit is the lemma.** The look-up puts the entry the word is first, right for the panel and wrong for a
+gloss. With the analyzer, its lemma, else its part of speech, chooses among the hits (a parse lemma alone stands
+only where the dictionary has it with the parse's part of speech: برخاسته is no برن). Without it: a verb's form
+before a noun, adjective or interjection spelled as the word (نشست: نشستن; finito: finire), not after an article
+(این نشست, la porta); in Italian a noun's plural before a headword spelled so (mani: mano); an auxiliary takes its
+verb (the recipe's `aux_forms`: ha, era); a Persian participle or past stem the dictionary does not list takes its
+verb (برخاسته, برخاست: برخاستن); on a written page a spoken reading comes after a written one, and a word written
+whole that the look-up finds only in pieces is one word (اینکه; تخم‌مرغ: تخم مرغ); on a spoken page منو is من + را.
+
+**Turkish endings, by the shapes.** After voice, ability and negation a verb may become a noun (yaz-mak "to …",
+oku-ma-yı "…ing" + object), and a noun's endings follow, never a tense. -ları is plural + an -ı named "his, or
+object" (the shapes cannot tell; the analyzer names a "their"); of two cuts the third person comes before the
+second (taş-ı-na). The parse is chosen by its features before UDPipe's lemma, which for an unknown word is a
+guess. -ar … -maz of one verb is one Unit of sort `as soon as` (kind idiom) with that one name.
+
+**Persian, as written.** A written kasra is the ezafe and nothing else (never the spoken copula); a group ending
+on a written kasra takes the next word whatever it is; a vowelled word with no kasra takes none from the parse;
+a lone ی after ا or و is the ezafe's glide (جای, the indefinite being جایی). A written page names no spoken ending.
+The progressive (داشتن before a می- verb, up to two words apart) is one verb group with one name on the verb,
+progressive or past progressive, داشتن naming nothing. A form note is read word by word (imperfect holds no
+perfect).
+
+**A clitic inside an entry.** A pronoun clitic on a non-final piece does not hide the entry (خوابم برد: خواب بردن;
+the recipe's `clitics`), nor a Turkish possessive of another person (ödümüz koptu: ödü kopmak). The entry's verb is
+chosen by its stem (برد: بردن, not رفتن); a non-final piece is named as the entry's noun (my), the last as its verb.
+
+**Chunk bounds.** `units(..., bounds=)` and `groups(..., bounds=)` take the chunks' [start, end] where the seam
+has already cut the sentence: no unit and no group crosses one, and a unit that would is read in its words (gioco
+| da tavolo). No unit ever crosses a stop or a comma, the parse's own included, and no group a sentence's end.
+Better still, the chunker asks for the units first and cuts between them.
+
+**The Turkish third person and the object.** After a bare noun the third person is the compound's mark, named
+`compound` (dere kenar-ı, the creek edge); after a genitive it is `its` (hayvan-ın üst-ü); alone "his, her, its".
+A word the dictionary has as itself as an adverb, conjunction, postposition, particle or determiner takes no ending
+(yazın "in summer", gene "again"). With the analyzer, -ı after a consonant is the object only where UDPipe says Acc
+and obj, the third person only where it says an owner's Nom and no obj, and both ways otherwise (Kitabı okudum).
+
+**Persian perfects and the imperative.** A past participle and the بودن after it are one verb group with one name
+on the participle, in the person بودن's ending says: رفته بود the pluperfect, رفته است the perfect, رفته باشد the
+past subjunctive; بودن names nothing. A participle before شدن is `passive`, شدن naming its own tense (نوشته شده
+بود). ب and a present stem with no person's ending is the imperative (بگیر), not the subjunctive the note merges in.
+
+**Italian clitics and contractions.** A verb and its clitics written as one, which the dictionary keeps as «compound
+of the infinitive fare with lo» (of a gerund, of an imperative), is the verb, its clitics its `parts` as written
+(farlo: fare + lo; vederla: vedere + la). A page that only sends the reader on («see c', è») gives way to the verb
+beside it (c'è: esserci). An articled preposition matches its preposition as an entry's last piece only (fino alle:
+fino a; prima del: prima di, by the parse), never inside one (dei nuovi is no di nuovo). A parse lemma the
+dictionary lacks (Arrivo: «arrivere») names no tense.
+
+**What the parse does not join.** With the analyzer, a dictionary match whose pieces the parse links by no joining
+arc (compound, compound:lvc, compound:prt, fixed, flat) is refused when it has a gap or a piece in another shape than
+the entry writes (gözleri bana döndü is no gözü dönmek; با وجود, صورت مسافران). The entry's own shape includes a
+pronoun's clitic (خوابم, اسمشو), a written ezafe, a spoken spelling (بمبارون), a Turkish possessive of another person
+(ödümüz, hoşumuza), the entry's verb in any form, an elided article (l'open), and in Italian an adverb in the gap
+(ha ancora intenzione; the recipe's `adverb_gaps`). An entry written with its slot (منتظر ... بودن) keeps its gap.
+On the yardstick the shelf's units found are unchanged (Persian 56, Turkish 16); the extras the reader judged lose
+8 wrong and no right in Persian, 3 wrong and 1 right in Turkish, and the Italian units 7 wrong and 1 right. What it
+does not reach: the parse itself joins بیچاره کردن, رو گرفتن, دست گرفتن as `compound:lvc`.
+
+**Hindi** (recipe `hi`). A participle and the auxiliaries after it are one verb group, its tense named once on
+the verb and nothing on the auxiliaries: करता है present, करता था past habitual, किया है perfect, किया था
+pluperfect, बसे हुए हैं perfect, जा रहा है progressive, जा रहा था past progressive, कर चुका है completed, जा सकता
+है can (सकता था could), पहुँचा होता would have, ले कर having …. A verb alone is named by the dictionary's form note
+(किया past, करता habitual, करके having …, करेगा future, पढ़ो imperative unless कि or अगर stands before it,
+चाहिए should). A bare stem and a vector verb after it (देना, लेना, जाना, डालना, बैठना, उठना, पड़ना, आना, रखना) are
+one compound verb, the stem's verb (जला दी: जलाना). A noun and the copula is no compound verb (धर्म है is no धर्म
+होना). The possessives the dictionary lists under no pronoun (मेरी, तुम्हारे, उसके, अपनी) are their pronoun with
+the person named (my, your, his, own); a pronoun's agent (तुमने), dative (मुझे: to) and instrumental (उससे: from)
+are named; a noun's plural, and the oblique singular a masculine -ा noun or adjective is spelled in before a
+postposition (बच्चे को, अगले हफ़्ते). A compound postposition (के लिए, के बारे में) names nothing. The anusvara is
+read as the candrabindu the dictionary writes (जाएंगे: जाएँगे). A word the dictionary has as a closed word is no
+name, whatever the parse says (मेरी केन: my + Ken).
+
+**Arabic** (recipe `ar`; the varieties use the same code). The look-up's own peeling names the pieces: و and, ف
+so, ب with, ل for, ك like, س will, ال the (also where the look-up found the definite form whole), لل for + the
+(li- before the article, its alif dropped, looked up again as ال…), and in the varieties ع on, ف in, ب- the present,
+ح- will, ما…ش not; the pronoun after a noun or a preposition is its possessor (يدها her), after a verb its object
+(سرقها her). A verb's tense comes from the form note, and its person is every person that tense's readings give,
+because an unvowelled verb is often several (كتبت: I, you, she, past). The mood comes from the word before: after لم
+the jussive is the past (لم يكتب: past (لم)), after أن, لن, كي the subjunctive, otherwise the present. A noun's
+plural and dual come from the note. Only a verb spelled as the word goes before a noun spelled so (يد is no ودى's
+jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
+**The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
+variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
+the standard's endings hold for every standard word in them. The dialect's own prefixes are named where the
+variety's look-up rules take them off. Moroccan has no dictionary in this checkout, so nothing is named for it.
+
+**Catalan, French, Spanish, German, English.** Each has a recipe with its gaps, auxiliaries, articled
+prepositions (del: de, au: à, zum: zu, pel: per), titles and placeholders, and they all take Italian's endings: the
+parse's features where there is a parse, else the dictionary's form note («first-person imperfect indicative
+plural»: 1pl imperfect). A word as the dictionary has it is no plural whatever its note says (see), and an auxiliary
+written onto another word names nothing of it (I've). German writes every noun with a capital, so a capital is no
+name's witness there, and a name entry beside a noun is none either (Haus). A grammar word is never the name the
+dictionary lists first (die: der, not CIA).
+
+**Japanese, Chinese** (the dictionary level only: the analyzer is not asked for an unspaced language, its native
+backend gives no lemma or part of speech). Each run between punctuation is cut into words as the look-up cuts it, by
+the dictionary (昨日 本 を 読んだ), each word at its own place. A Japanese verb's or adjective's form comes from its
+ending and the look-up's tag: 読んだ past, 食べました polite past, いなかった progressive, not, past, してない not, 行動しろ
+imperative. Chinese does not inflect: its units only. A Chinese lemma is the dictionary's traditional headword of a
+simplified word (怀疑: 懷疑), as lane `dict` built it.
+
+**What I would change in the contract** (lane `core` decides):
+- Kind `name` and `units(..., names=)` (turn 4, above).
+- `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
+- `endings()` takes an optional `sentence` (and `variety`): a Unit carries spans, not its sentence's text, and an
+  ending is read in its sentence (the Turkish parse, the Persian ezafe).
+- A Unit's `checked` says only whether the parse agreed; `sure` is needed besides, for a unit the dictionary's pieces
+  give over lemmas with nothing to link them. I added it rather than a third value of `checked`.
+- `ezafe` and `phrase` (in the sense of a verb group) as kinds of Unit: they are `groups()` instead (above).
+
+
 ### E. The chooser (`core`)
 
 ### F. The sound line (`sound`)
