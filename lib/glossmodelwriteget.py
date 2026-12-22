@@ -198,10 +198,15 @@ def earn(path, rec, say, writer=None):
     import glossmodelearn
     pairs = _pairs_here()
     plan = []
-    for code, gloss in pairs:
-        if gloss == "en" and code != "en":      # the only questions there are (glossmodelearn.pick_items)
-            for q in glossmodelearn.items(code, gloss, "pick", QUESTIONS["pick"]):
-                plan.append((code, gloss, q))
+    # pick and order: per language, against ONE learner's language (English first), the first that has questions --
+    # the lexicon's (glosslexicon.earning_items) where it has some, else the corpus's, which exist against English only
+    # (glossmodelearn.pick_items); what is earned is kept per language (docs/glossing.md "The models (H)")
+    for code in sorted({c for c, _g in pairs}):
+        for gloss in sorted({g for c, g in pairs if c == code and g != code}, key=lambda g: (g != "en", g)):
+            qs = glossmodelearn.items(code, gloss, "pick", QUESTIONS["pick"])
+            if qs:
+                plan.extend((code, gloss, q) for q in qs)
+                break
     smooth_glosses = sorted({g for _c, g in pairs if g in glossmodelwrite.SMALL})
     for gloss in smooth_glosses:
         code = next(c for c, g in pairs if g == gloss)
