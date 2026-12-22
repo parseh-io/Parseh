@@ -904,9 +904,12 @@ def _negation(bc, words):
             continue
         for k in neg + post[:1]:
             words[k]["absorbed"] = m
-        f = dict(w.get("feats") or f)
-        f["negative"] = True
-        w["feats"] = glossphrase.Feats(f) if hasattr(glossphrase, "Feats") else f
+        f = glossphrase.Feats(dict(w.get("feats") or f))
+        if w.get("modal") == "can" or f.get("able") == "can":
+            f["able"], f["negative"] = "cannot", False      # non può: cannot, never "does not can"
+        else:
+            f["negative"] = True
+        w["feats"] = f
 
 
 def _romance_verbs(bc, words):

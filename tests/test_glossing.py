@@ -720,6 +720,18 @@ class Phrase(unittest.TestCase):
         self.assertEqual(glossphrase.grammar("fr", "en", "pas", "pas"), "not")
         self.assertEqual(glossphrase.grammar("fr", "en", "ne", "ne"), "")
 
+    def test_a_negated_modal_can_is_cannot(self):
+        # Mary non può essere: "cannot be", never "does not can be"
+        w = self._rw
+        words = [w("non", "", upos="ADV", kind="grammar", marker="not"),
+                 w("potere", "to be able", ["3sg pres."], upos="AUX", surface="può"),
+                 w("essere", "to be", surface="essere")]
+        words[1]["aux"] = "potere"
+        G._verb_groups("it", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
+        modal = words[1]
+        self.assertEqual(modal["feats"].get("able"), "cannot")
+        self.assertFalse(modal["feats"].get("negative"))
+
     def test_the_catalan_past_and_the_romance_perfect(self):
         w = self._rw
         words = [w("anar", "to go", ["3sg pres."], surface="va"), w("enviar", "to send", surface="enviar")]
