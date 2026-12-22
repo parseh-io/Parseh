@@ -30,9 +30,12 @@ from test_glosslexicon import PACK   # noqa: E402
 
 WORDS = [(1, "شیر", "noun", "lion\nmilk", "shir"), (2, "جنگل", "noun", "forest", "jangal"),
          (3, "نوشیدن", "verb", "to drink", "nušidan"), (4, "در", "prep", "in", "dar"),
-         (5, "بزرگ", "adj", "big", "bozorg"), (6, "جا", "noun", "place", "jā")]
+         (5, "بزرگ", "adj", "big", "bozorg"), (6, "جا", "noun", "place", "jā"), (7, "با", "prep", "bah!\nwith", "bā"),
+         (8, "بودن", "verb", "to exist\nto be", "budan"), (9, "راه", "noun", "path\nway", "rāh"),
+         (10, "راه", "adj", "contiguous", "rāh")]
 FORMS = [("شیر", 1, ""), ("جنگل", 2, ""), ("نوشیدن", 3, ""), ("نوشیدم", 3, "past first-person singular"),
-         ("در", 4, ""), ("بزرگ", 5, ""), ("جا", 6, ""), ("جای", 6, "")]
+         ("در", 4, ""), ("بزرگ", 5, ""), ("جا", 6, ""), ("جای", 6, ""), ("با", 7, ""), ("بودن", 8, ""),
+         ("بود", 8, "past third-person singular"), ("راه", 9, ""), ("راه", 10, "")]
 
 
 class Chooser(unittest.TestCase):
@@ -178,6 +181,43 @@ class Chooser(unittest.TestCase):
         self.assertEqual(w["equivalent"], "milk")
         self.assertIn("links", [x["w"] for x in w["evidence"]["witnesses"]])
 
+    def test_a_grammar_word_from_the_closed_list(self):
+        # با: the dictionary's first short equivalent is "bah!"; the closed list of Persian's grammar words says "with"
+        r = G.read_sentence("fa", "en", "با شیر")
+        self.assertEqual(r["chunks"][0]["en"], "with lion")
+
+    def test_the_copula_is_a_verb_not_a_word(self):
+        # بود is "was" by its endings, never the dictionary's "to exist" nor "being"
+        r = G.read_sentence("fa", "en", "شیر بزرگ بود")
+        self.assertIn("was", r["chunks"][0]["en"].split())
+        self.assertNotIn("exist", r["chunks"][0]["en"])
+
+    def test_the_part_of_speech_alone_keeps_the_dictionarys_order(self):
+        # the analyzer says ADJ and nothing else speaks: a late adjective sense (راه "contiguous") does not win over
+        # the dictionary's first senses (path)
+        with mock.patch.object(G, "_upos_at", lambda analysis, span: "ADJ"):
+            r = G.read_sentence("fa", "en", "راه")
+        self.assertEqual(self.word(r, "راه")["equivalent"], "path")
+
+    def test_an_auxiliary_is_taken_into_its_verb(self):
+        # a verb group (the participle and بودن): one verb said by template, the auxiliary glossed as nothing
+        import glossunits
+        s = "نوشیده بود"
+        units = [{"span": [0, 6], "pieces": [[0, 6]], "kind": "word", "lemma": "نوشیدن", "entry": None,
+                  "words": ["نوشیده"], "sort": "", "sure": True},
+                 {"span": [7, 10], "pieces": [[7, 10]], "kind": "grammar", "lemma": "بودن", "entry": None,
+                  "words": ["بود"], "sort": "", "sure": True}]
+        ends = {"نوشیدن": [{"key": "form", "name": "he, she, perfect"}], "بودن": [{"key": "form", "name": "past"}]}
+        import glossendings
+        with mock.patch.object(glossunits, "units", lambda *a, **k: [dict(u) for u in units]), \
+                mock.patch.object(glossunits, "groups", lambda *a, **k: [{"kind": "verb-group", "units": [0, 1]}]), \
+                mock.patch.object(glossendings, "endings", lambda code, gloss, u, **k: ends.get(u["lemma"], [])), \
+                mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": {
+                    ("drink", frozenset({"past", "participle"})): "drunk"}.get((lemma, frozenset(want)),
+                                                                               lemma if default == "" else default)):
+            r = G.read_sentence("fa", "en", s)
+        self.assertEqual(r["chunks"][0]["en"], "had drunk")
+
     def test_the_seams_answer_lands_as_glossland_takes_it(self):
         s = "شیر در جنگل"
         units = [{"key": "ch1:1", "address": {"at": "ch1:1"}, "sentence": s,
@@ -211,8 +251,54 @@ class Phrase(unittest.TestCase):
     def test_a_past_named_inside_the_form(self):
         # Italian's endings name the passato remoto inside the form ("3sg p.r."): trovò is found, not find
         w = self.w("to find", [("form", "3sg p.r.")], "VERB")
-        with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want: "found" if "past" in want else lemma):
+        with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": "found" if "past" in want else (
+                lemma if default == "" else default)):
             self.assertEqual(G._phrase("en", w), "found")
+
+    def test_the_verb_by_its_feature_bundle(self):
+        with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": {
+                ("go", frozenset({"past", "participle"})): "gone", ("sleep", frozenset({"past"})): "slept",
+                ("open", frozenset({"present", "participle"})): "opening"}.get(
+                    (lemma, frozenset(want)), lemma if default == "" else default)):
+            said = lambda eq, e: G._phrase("en", self.w(eq, e, "VERB", parsed=True))
+            self.assertEqual(said("to go down", [("reported", "past, reported"), ("plural", "plural"),
+                                                 ("past", "past")]), "they had gone down")      # inmişlerdi
+            self.assertEqual(said("to sleep", [("cannot", "cannot"), ("past", "past"), ("I", "I")]),
+                             "I could not sleep")                                               # uyuyamadım
+            self.assertEqual(said("to remove", [("cannot", "cannot"), ("aorist", "aorist"), ("past", "past"),
+                                                ("I", "I")]), "I could not remove")             # çıkaramazdım
+            self.assertEqual(said("to say", [("aorist", "aorist"), ("past", "past")]), "would say")  # derdi
+            self.assertEqual(said("to do", [("will", "will"), ("I", "I")]), "I will do")        # yapacağım
+            self.assertEqual(said("to open", [("form", "he, she, past continuous")]), "he/she was opening")
+            self.assertEqual(said("to think", [("negative", "not"), ("form", "I, present")]), "I do not think")
+
+    def test_italian_compound_tenses(self):
+        # the auxiliary's tense makes the tense of avere / essere + participle: ha finito, aveva finito, avrà finito
+        import glossphrase as P
+        form = lambda gloss, lemma, pos, want, default="": "finished" if "past" in want else (
+            lemma if default == "" else default)
+        for aux, said in (("3sg pres.", "has finished"), ("3sg imperfect", "had finished"),
+                          ("3sg fut.", "will have finished"), ("1sg pres.", "have finished")):
+            f = P.combine(P.features([]), P.features([{"key": "form", "name": aux}]), "it")
+            self.assertEqual(P.verb("en", "finish", f, False, form), said, aux)
+
+    def test_a_name_with_no_sound_is_written_as_it_is(self):
+        w = self.w("", [], "PROPN", unit={"kind": "word", "words": ["Tom"]})
+        w["evidence"] = {"chose": "name"}
+        self.assertEqual(G._phrase("en", w), "Tom")
+
+    def test_the_verb_after_its_subject_in_a_verb_final_language(self):
+        # inside one chunk only, where the parse names the subject: "Ali to school went" -> "Ali went to school"
+        def w(eq, marker=None, deprel="", feats=None, kind="word"):
+            return {"equivalent": eq, "marker": marker, "deprel": deprel, "feats": feats, "upos": "",
+                    "unit": {"kind": kind}, "evidence": {"chose": "sense"}, "endings": []}
+        words = [w("Ali", deprel="nsubj"), w("to", marker="to", kind="grammar"), w("school", deprel="obl"),
+                 w("to go", deprel="root", feats={"tense": "past"})]
+        parts = {0: "Ali", 1: "to", 2: "school", 3: "went"}
+        self.assertEqual(G._english_order("fa", "en", [0, 1, 2, 3], words, parts), [0, 3, 1, 2])
+        for x in words:
+            x["deprel"] = ""
+        self.assertEqual(G._english_order("fa", "en", [0, 1, 2, 3], words, parts), [0, 1, 2, 3], "no parse")
 
     def test_a_person_ending_of_its_own_says_the_subject(self):
         self.assertEqual(G._phrase("en", self.w("to put", [("past", "past"), ("I", "I")], "VERB")), "I put")

@@ -573,13 +573,26 @@ translated wrongly too often.
   it is claimed by this chunk, no word in it by another chunk, and half the chunk's content units at least are in it.
   A bare machine translation is never written.
 
-- **Verbs**: the endings' person and tense. A first or second person is always written ("I", "you"); a third only
-  when the parse was made and shows no subject (nsubj, csubj). The past and the third singular come from the
-  learner's language's own dictionary's form table (said, takes); a negative puts "not" (Italian "non") before the verb.
+- **Verbs** (`lib/glossphrase.py`): the endings' names and keys read into one feature bundle (person, tense, aspect,
+  mood, negative, ability, evidence), a verb group's auxiliary added (`combine`: Persian participle + بودن, Italian
+  avere / essere + participle), and the bundle said by template: past perfect "had gone", progressive "was opening",
+  habitual "would say", ability "could not sleep", future "will do", negative "did not / do not", present perfect
+  "has finished". The verb's forms come from the learner's language's own dictionary's form table (dialectal,
+  nonstandard, archaic forms left out), the regular endings where it lists none. An auxiliary or a modal is taken
+  into its verb (`glossunits.groups()`'s verb groups; where there are none, the auxiliary or modal and the verb just
+  after it, and Persian's داشت … می‌کرد by its own rule) and never glossed as a word. A first or second person is
+  written, a third where the parse shows no subject, and never when the sentence says its subject before the verb.
+  Only English has templates; Italian as a learner's language keeps the base form ("non" for a negative).
+- **Grammar words** from a closed list per language (`glossphrase.GRAMMAR`: را "(obj.)", در "in", senza "without",
+  il "the", the indefinite ی nothing), never the dictionary's first short equivalent.
+- **The part of speech alone** chooses only among the dictionary's first two senses.
+- **Order inside a chunk** of a verb-final language (Persian, Turkish, Japanese, Hindi): the verbs at its end said
+  after its subject and leading conjunction, where the parse says which word is the subject; never across chunks.
 - **Nouns**: the plural's form (hands), the indefinite "a", the prefix endings in front.
 - **Ezafe groups** (`glossunits.groups`, kind `ezafe`): an adjective qualifier goes before its head (big forest), a
   noun qualifier after it with "of".
-- **An unknown word** (no equivalent) is written by its sound, capitalised, so a gap shows.
+- **An unknown word** (no equivalent) is written by its sound, capitalised, so a gap shows; a name or a word with no
+  sound either, as it is written.
 - The chunk's trailing mark is kept, in the Latin marks (، ؟ ؛ » to , ? ; ").
 - `voc`: `\dw{lemma}{head_sound} meaning` per content unit, with `; \textit{-label} name` per ending; a grammar word
   gets none.
