@@ -499,7 +499,9 @@ class Danda(Dict):
         dictionary(lookup.path_for("hi"), [("यह", "yah", "pron", "this", "", []), ("है", "hai", "verb", "is", "", []),
                                            ("मेरी", "merī", "pron", "my", "", [])])
         r = G.chunk_sounds("hi", "यह है। यह मेरी है।", ["यह है। यह मेरी है।"])
-        self.assertIn(G.GAP, r["chunks"][0]["tr"])                   # the look-up's own reading, as it stands
+        # a0.8.7: the look-up reads the sentence whole (units' look_up(whole=True), passed by wordgen.sentence_tokens):
+        # the है written twice is read twice even with the stop rule off, where it was a gap
+        self.assertEqual(r["chunks"][0]["tr"], "yah hai. yah merī hai.")
 
 
 class OtherLanguages(unittest.TestCase):

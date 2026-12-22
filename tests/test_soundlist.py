@@ -214,6 +214,8 @@ class Line(Listed):
         self.assertIn("deh", [a["sound"] for a in w["alts"]])
 
     def test_counted_as_read(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         self.assertEqual(wordgen.line_gaps("fa", "حیفا در اتومبیل")[0], [])
         self.assertEqual(wordgen.line_gaps("fa", "حیفا در اتومبیل", listed=wordgen.NO_LIST)[0], [(0, 4), (8, 15)])
 
@@ -297,6 +299,8 @@ class Pack(Listed):
         return c
 
     def test_the_pack_without_the_list_here(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         text = "حیفا در اتومبیل"
         c = self.pack([(wordgen.sentence_hash(text), 0, 4, "hayfā", "[]", 0, "kaamel", "KaamelDict", "")])
         soundlist.remove("fa.kaamel")
@@ -314,6 +318,8 @@ class Pack(Listed):
         self.assertEqual(said["translit_words"][-1].get("guess"), wordgen.GUESS_LIST_STEM)
 
     def test_a_pack_that_read_nothing_asks_no_list_here(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         text = "حیفا در اتومبیل"
         c = self.pack([])
         said = wordgen.sentence_reading("fa", text, None, None, None, listed=wordgen.pack_listed(c, text))
@@ -327,6 +333,8 @@ class BuildCount(Listed):
     read at the build is in `listed`, never a gap row too."""
 
     def test_the_page_counts_what_the_card_shows(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         import types
         import wordjobs
         import wordpack

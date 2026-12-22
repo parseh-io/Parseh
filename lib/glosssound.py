@@ -164,8 +164,14 @@ def _past_stem_first(code, item):
         sounds = [a.get("sound") for a in item["alts"]]
         if not own or own == item["sound"] or own not in sounds:
             return
-        item["alts"] = [a for a in item["alts"] if a.get("sound") != own] + [
-            {"sound": item["sound"], "pos": item.get("pos") or "", "meaning": ""}]
+        was = {"sound": item["sound"], "pos": item.get("pos") or "", "meaning": ""}
+        for h2 in _verb_hits(code, w):                          # the reading given way, with its meaning (رفتن)
+            if re.split(r"\s*,\s*", (h2.get("translit") or "").strip())[0] == item["sound"]:
+                m = h2.get("senses") or h2.get("sense") or ""
+                was.update(pos=h2.get("pos") or was["pos"], meaning=m[0] if isinstance(m, (list, tuple)) and m else
+                           (m if isinstance(m, str) else ""))
+                break
+        item["alts"] = [a for a in item["alts"] if a.get("sound") != own] + [was]
         item.update(sound=own, how="common", pos="verb", said="the past of a common verb")
         item.pop("guess", None)
         return
@@ -221,7 +227,7 @@ def _fa_no_ezafe(item):
     snd = item.get("sound") or ""
     if not RULE_FA_NO_EZAFE or not snd:
         return
-    w = re.sub("[\u064b-\u0652\u0670\u200c]", "", item.get("w") or "").strip("«»\"'.,،:؛!?؟()")
+    w = re.sub("[\u064b-\u0655\u0670\u200c]", "", item.get("w") or "").strip("«»\"'.,،:؛!?؟()")   # خانهٔ: ه
     m = re.match(r"^(.*?)(-y?e)$", snd)
     if m and w.endswith("ا") and m.group(1).endswith("an"):
         item["sound"] = m.group(1)                              # sābeqan: the Arabic adverb's -an
@@ -681,25 +687,30 @@ def _guard_parse_ezafe(text, ezafe, links, stops):
     return out
 
 
-def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None, stops=()):
+def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None, stops=(), given=None):
     """The Words line's reading of a whole sentence, word by word: [{"at", "end", "w", "sound", "s", "how", "said",
     "alts", "guess", "from", "gap", "lean"}] and what it was read with.  Read with wordgen.GLOSS_LINE set: the rules
     the glosser's line has and the Words line has not (a0.8.7: تو before a second person, a possessor before a verb)."""
     import wordgen                                              # noqa: E402
     token = wordgen.GLOSS_LINE.set(True)
     try:
-        return _line_words_read(code, text, other, english, use_analyzer, pack, _depth, analysis, stops)
+        return _line_words_read(code, text, other, english, use_analyzer, pack, _depth, analysis, stops, given)
     finally:
         wordgen.GLOSS_LINE.reset(token)
 
 
-def _line_words_read(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None, stops=()):
+def _line_words_read(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None, stops=(), given=None):
     import wordgen                                              # noqa: E402
     L = languages.get_or_default(code)
     key = L.code
     readings = ezafe = choice = parse = listed = None
     used = {"analyzer": False, "pack": False}
-    if pack is not None:
+    if given is not None:
+        # the Words line (words_sounds): what the pack stores, read by the caller from it, first
+        readings, ezafe, choice, parse, listed = (given.get(k) for k in ("readings", "ezafe", "choice", "parse",
+                                                                        "listed"))
+        used["pack"] = any(v for v in (readings, ezafe, choice, listed))
+    elif pack is not None:
         readings, ezafe = wordgen.pack_readings(pack, text), wordgen.pack_ezafe(pack, text)
         choice, listed = wordgen.pack_choice(pack, text), wordgen.pack_listed(pack, text)
         used["pack"] = True
@@ -1016,9 +1027,10 @@ WINDOW = 20
 _CLAUSE = re.compile(r"[،,؛;:–—\-]\s+|\s+[–—]\s*|[.!?؟]\s+")
 
 
-def _windows(code, text, other, english, use_analyzer, pack, analysis, stops=()):
-    if len(text.split()) <= WINDOW:
-        return _line_words(code, text, other, english, use_analyzer, pack, analysis=analysis, stops=stops)
+def _windows(code, text, other, english, use_analyzer, pack, analysis, stops=(), given=None):
+    if len(text.split()) <= WINDOW or given is not None:      # the Words line: read whole (look_up's `whole`)
+        return _line_words(code, text, other, english, use_analyzer, pack, analysis=analysis, stops=stops,
+                           given=given)
     cuts = [0]
     for m in _CLAUSE.finditer(text):
         cuts.append(m.end())
@@ -1940,7 +1952,7 @@ def _other_text(other):
 
 
 def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
-                 analysis=None, names=None, register=None, diacritised=None):
+                 analysis=None, names=None, register=None, diacritised=None, given=None):
     """Each chunk's sound, from the sentence it stands in.
 
     `code`: the language (a registry code or key, "fa", "ar.egy", "hi", "ja", "zh"); `sentence`: the sentence as the
@@ -1982,12 +1994,13 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     other = _other_text(other)
     stops = [sp[1] for sp in spans[:-1] if sp]
     try:
-        words, used = _windows(code, sentence, other, english, use_an, pack, analysis, stops=stops)
+        words, used = _windows(code, sentence, other, english, use_an, pack, analysis, stops=stops, given=given)
     except Exception:                                           # a reading is a help, never a fault
         words, used = [], {"analyzer": False}
         if other is not None:                                   # a name read from the translation: never the line
             try:
-                words, used = _windows(code, sentence, None, english, use_an, pack, analysis, stops=stops)
+                words, used = _windows(code, sentence, None, english, use_an, pack, analysis, stops=stops,
+                                       given=given)
             except Exception:
                 pass
     levels["analyzer"] = bool(used.get("analyzer"))
@@ -2066,6 +2079,28 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
             one["tr_spoken"] = sp
         res["chunks"].append(one)
     return res
+
+
+def words_sounds(code, text, readings=None, ezafe=None, choice=None, parse=None, listed=None, english=None,
+                 other=None):
+    """THE WORDS LINE, READ AS A BOOK'S (a0.8.7; the owner, asked whether the Words door's line should use the line
+    built for books and videos: "Yes, use it"): {(at, end): word} of chunk_sounds' words of the sentence `text` --
+    "sound", "s", "how", "said", "alts", "guess", "gap" --, what a pack stores of it (`readings`, `ezafe`, `choice`,
+    `listed`, wordgen.pack_*) and the parse the caller made taken first, the analyzer's where the pack stores none.
+    wordgen._sentence_reading draws its line with these sounds: the gap of a cloze, the studied word, the spoken
+    form and the popover stay its own.  {} for a language the line reads otherwise (Latin letters, Japanese, Chinese)
+    and on any fault."""
+    L = languages.get_or_default(code)
+    # Japanese and Chinese keep the Words line's own: its kana, and its pinyin written in citation tones with the tone
+    # changes in the spoken line (wǒ bù qù, said bú) -- the glosser's pinyin says the changes, which is that spoken line
+    if L.words or L.script == "latin" or not text:
+        return {}
+    given = {"readings": readings, "ezafe": ezafe, "choice": choice, "parse": parse, "listed": listed}
+    try:
+        res = chunk_sounds(code, text, None, other=other, english=english, given=given)
+    except Exception:                                          # a reading is a help, never a fault
+        return {}
+    return {(w["at"], w["end"]): w for w in res.get("words") or () if w.get("at") is not None}
 
 
 def _chunk_text(sentence, c, span):

@@ -890,6 +890,8 @@ class OtherLanguages(unittest.TestCase):
                                                           set(), "s")["markdown"])
 
     def test_the_sentence_line_of_a_dictionary_that_answers_a_word_once(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         # lookup answers each word once: a word met again reads as before, and a repeated word in the blank
         # is a gap all the same (measured on the owner's Persian corpus: که and ما came out in Persian script)
         old = wordgen.sentence_tokens

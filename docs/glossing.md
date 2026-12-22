@@ -693,9 +693,18 @@ glosssound.word_at(code, sentence, at)          # one piece as its sentence read
   ZWNJ pieces whose sound lost one is read piece by piece (kerm-xorde); a name is not read from a translation whose
   vowels cannot be its letters' («Haggard» for هاگرید), and Mc is mak. Arabic: a doubling the analyzer adds to a
   word the text vowels in part is not said where a sound without it agrees (أُدين udīn). Hindi: the passive's
-  जाना after a perfective participle is j (लिए जातें jāteṁ). Two rules are the glosser's line only, never the Words
-  line's, while `wordgen.GLOSS_LINE` is set: تو before a second-person verb is to, and a possessor before a verb
-  that is no light verb keeps its noun's ezafe (be qesmat-e xazandegān raftand).
+  जाना after a perfective participle is j (लिए जातें jāteṁ). Two rules act only while `wordgen.GLOSS_LINE` is set,
+  which this line sets around its reading: تو before a second-person verb is to, and a possessor before a verb that
+  is no light verb keeps its noun's ezafe (be qesmat-e xazandegān raftand). They reach the Words line through this
+  line (below), never wordgen's own reading of it.
+- **The Words line is this line** (the owner, a0.8.7: "Yes, use it"): `wordgen.sentence_reading` takes each word's
+  sound from `glosssound.words_sounds` (`chunk_sounds` of the whole sentence, what the pack stores first: its
+  readings, ezafes, choices and list sounds; the analyzer's where it stores none) and keeps its own frame: a cloze's
+  gap, the studied word read through the card's entry, the spoken line, the popover (the reading it had stays there
+  as another reading). Persian, Arabic and Hindi; Japanese keeps its kana reading, Chinese its pinyin written in citation
+  tones (the tone changes this line says are the Words line's spoken line). `wordgen.RULE_LINE_AS_A_BOOK` off: the line as a0.8.6 drew it. At
+  assembly (`line_gaps` with `NO_LIST`) a word the line reads only by its letters still counts as a gap, so the
+  analyzer reads it and the pack stores that. Packs already built keep what they stored (`PACK_RULES` not raised).
 - `units` is not needed: a unit the dictionary holds is read as itself by the line already; the line reads each
   word by itself and does not read units' spoken stems (منو, برات: units' and the line's mends are two). `variety`
   reads `code.variety` (ar.egy).

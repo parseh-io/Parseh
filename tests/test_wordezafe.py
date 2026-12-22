@@ -99,6 +99,8 @@ class Line(Dict):
     def test_a_kasra_writes_the_ezafe(self):
         self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb-e xub rā")
         self.assertEqual(self.line("خانه" + KASRA + " من"), "xāne-ye man")                # -ye after a vowel
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (with the rule off)
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_ADJ", False)       # a0.8.7: else the noun before its adjective
         self.assertEqual(self.line("کتاب" + KASRA + " خوب را"), "ketāb xub rā")
@@ -106,10 +108,14 @@ class Line(Dict):
     def test_heh_with_the_ezafe_written_on_it(self):
         self.assertEqual(self.line("خانۀ بزرگ"), "xāne-ye bozorg")                         # ۀ, one letter
         self.assertEqual(self.line("خانهٔ بزرگ"), "xāne-ye bozorg")                   # ه + the hamza above
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (with the rule off)
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
         self.assertEqual(self.line("خانۀ بزرگ را"), "… bozorg rā")
 
     def test_the_glide_is_an_ezafe_only_where_the_parse_says_so(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         # a0.8.4's rule, a0.8.5's rules off (a0.8.5 guesses the glide where another word follows:
         # tests/test_words_line_ezafe.py YeEndings)
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_RULES", False)
@@ -136,6 +142,8 @@ class Line(Dict):
         self.assertEqual(self.line(text, None, self.ends(text, "کتاب" + KASRA)), "ketāb-e xub rā")
 
     def test_a_gap_word_stays_a_gap(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         # زرد is not in the dictionary: its ezafe, written or parsed, is never `…-e`
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_ADJ", False)       # a0.8.7: ketāb-e xub by the dictionary
         text = "زرد" + KASRA + " کتاب خوب را"
@@ -170,6 +178,8 @@ class Line(Dict):
     def test_a_kasra_on_the_glide(self):
         # جایِ: the kasra written on the glide ی is the ezafe, sure: jā-ye, not the form's jây with -e
         self.assertEqual(self.line("به جای" + KASRA + " آن"), "be jā-ye ān")
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (with the rule off)
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_WRITTEN", False)
         self.assertEqual(self.line("به جای" + KASRA + " آن"), "be jāy ān")
 
@@ -223,6 +233,8 @@ class Off(Dict):
         self.constant(wordgen, "RULE_TRANSLIT_EZAFE_RULES", False)
 
     def test_b_is_off_in_the_line_and_the_pack_keeps_the_table(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_WRITTEN)
         self.assertTrue(wordgen.RULE_TRANSLIT_EZAFE_PARSED)                 # the builder still fills `ezafe`
         text = "صدای مرد را"
