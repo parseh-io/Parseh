@@ -5151,6 +5151,9 @@ function dictFill(box, j) {
 function choiceInto(box, j) {
   if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !j || !j.text) return;
   const n = cloudC;
+  // a chunk somebody has written a vocabulary line for has its gloss over the entry already (a phone's sheet):
+  // what Parseh would choose is for the chunks nobody has glossed
+  if (n >= 0 && SRC[n] && SRC[n][4]) return;
   ParsehChoice.ask('__choose', {text: j.text, sentence: j.sentence || ''}).then(cs => {
     if (!cs.length || !box.isConnected || cloudC !== n || box.querySelector(':scope > .pchoice')) return;
     const b = ParsehChoice.block(cs, {head: 'what Parseh chose in this sentence', headClass: 'dhead',

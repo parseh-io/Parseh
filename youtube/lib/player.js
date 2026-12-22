@@ -1390,6 +1390,9 @@
      say; where it has nothing (no word settled, a device) the cloud is as it was.  The book reader's choiceInto. */
   function choiceInto(box, j, ch, sg) {
     if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !ch) return;
+    // a phrase somebody has written a vocabulary line for has its gloss over the entry already (a phone's
+    // sheet): what Parseh would choose is for the phrases nobody has glossed
+    if (ch.voc) return;
     var text = dictText(ch);
     if (!text) return;
     ParsehChoice.ask('/youtube/api/choose', {video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
