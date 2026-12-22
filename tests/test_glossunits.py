@@ -65,7 +65,12 @@ FA = [(1, "فکر", "noun", "thought", []),
       (40, "خود", "pron", "self", []),
       (41, "تخم", "noun", "egg", []),
       (42, "مرغ", "noun", "hen", []),
-      (43, "تخم مرغ", "noun", "egg (hen's)", [])]
+      (43, "تخم مرغ", "noun", "egg (hen's)", []),
+      (44, "رفتن", "verb", "to go", ["رفته"]),
+      (45, "بودن", "verb", "to be", ["بود", "بودم", "باشد"]),
+      (46, "شدن", "verb", "to become", ["شده"]),
+      (47, "نوشتن", "verb", "to write", ["نوشته"]),
+      (48, "گرفتن", "verb", "to take", ["بگیر"])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -95,7 +100,19 @@ IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (27, "da", "prep", "from", []),
       (28, "portare a casa", "verb", "to take home", []),
       (29, "casa", "noun", "house", []),
-      (30, "a", "prep", "to", [])]
+      (30, "a", "prep", "to", []),
+      (31, "farlo", "verb", "compound of the infinitive fare with lo", []),
+      (32, "fare", "verb", "to do", []),
+      (33, "vederla", "verb", "compound of the infinitive vedere with la", []),
+      (34, "vedere", "verb", "to see", []),
+      (35, "c'è", "verb", "Used other than figuratively or idiomatically: see c', è.", []),
+      (36, "esserci", "verb", "to be there", ["c'è"]),
+      (37, "fino a", "prep", "up to", []),
+      (38, "fino", "prep", "until", []),
+      (39, "otto", "num", "eight", []),
+      (40, "andandomene", "verb", "compound of andando, the gerund of andare, with me (the conjunctive variant "
+                                  "of mi) and ne", []),
+      (41, "andare", "verb", "to go", ["andando"])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (8, "on", "num", "ten", ["ona"]),
       (9, "o", "pron", "he, she, it", ["ona"]),
@@ -137,7 +154,7 @@ class Base(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         for cache in (glossunits._ENTRIES, glossunits._LOOKED, glossunits._STRESSED, glossunits._LEMMA_INDEX,
-                      glossunits._PACKS, getattr(glossunits, "_READS", {})):
+                      glossunits._PACKS, getattr(glossunits, "_READS", {}), glossunits._COMPOUND_OF):
             cache.clear()
         lookup._CONNS.__dict__.clear()
         make_dict(lookup.path_for("fa"), FA)
@@ -695,6 +712,89 @@ class TurkishObjectOrHis(unittest.TestCase):
 
     def test_an_owner_named_by_the_parse_is_the_third_person(self):
         self.assertEqual(self.names({"Case": "Nom", "Person[psor]": "3"}, "nsubj"), ["his, her, its"])
+
+
+class PersianPerfects(Base):
+    """A participle and the بودن after it are one verb group with one name, on the participle: رفته بود is the
+    pluperfect (core's run named رفته "perfect" and بود "past"); an imperative is named so, not subjunctive."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("fa"))
+        for form, eid, note in (("رفته", 44, "participle past, indicative perfect present singular third-person"),
+                                ("شده", 46, "participle past, indicative perfect present singular third-person"),
+                                ("نوشته", 47, "participle past, indicative perfect present singular third-person"),
+                                ("بود", 45, "past stem, past, stem"), ("بودم", 45, "indicative, past, singular"),
+                                ("باشد", 45, "error-unrecognized-form"),
+                                ("بگیر", 48, "imperative second-person singular")):
+            db.execute("UPDATE form SET note = ? WHERE form = ? AND entry_id = ?", (note, form, eid))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("fa", "en", u, sentence=s)] for u in glossunits.units("fa", s)]
+
+    def test_the_pluperfect_is_named_once_with_the_auxiliarys_person(self):
+        self.assertEqual(self.names("رفته بود"), [["he, she, pluperfect"], []])
+        self.assertEqual(self.names("رفته بودم"), [["I, pluperfect"], []])
+        self.assertEqual([g["kind"] for g in glossunits.groups("fa", "رفته بود")], ["verb-group"])
+
+    def test_the_perfect_and_the_past_subjunctive(self):
+        self.assertEqual(self.names("رفته است"), [["he, she, perfect"], []])
+        self.assertEqual(self.names("رفته باشد"), [["he, she, past subjunctive"], []])
+
+    def test_a_participle_before_shodan_is_the_passive(self):
+        self.assertEqual(self.names("نوشته شده بود"), [["passive"], ["he, she, pluperfect"], []])
+
+    def test_the_imperative_is_no_subjunctive(self):
+        self.assertEqual(self.names("بگیر"), [["you, imperative"]])
+
+
+class ItalianClitics(Base):
+    """A verb and its clitics written as one word is the verb (farlo: fare + lo), the dictionary's «compound of»
+    entry read as what it is; c'è is esserci; a set phrase ending on a preposition takes its contraction (fino alle:
+    fino a)."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("it"))
+        db.execute("UPDATE form SET note = ? WHERE form = ? AND entry_id = ?",
+                   ("indicative, present, singular, third-person", "c'è", 36))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+
+    def test_an_infinitive_with_its_clitic_is_the_verb(self):
+        for s, lemma, parts in (("farlo", "fare", "fare + lo"), ("vederla", "vedere", "vedere + la"),
+                                ("andandomene", "andare", "andare + me + ne")):
+            us = glossunits.units("it", s)
+            self.assertEqual([u["lemma"] for u in us], [lemma])
+            names = [e["name"] for e in glossendings.endings("it", "en", us[0], sentence=s)]
+            self.assertIn(parts, names)
+
+    def test_c_e_is_esserci(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("it", "c'è")], ["esserci"])
+
+    def test_a_phrase_ending_on_a_preposition_takes_its_contraction(self):
+        us = glossunits.units("it", "fino alle otto")
+        self.assertEqual([(u["lemma"], u["words"]) for u in us][0], ("fino a", ["fino", "alle"]))
+
+    def test_but_a_contraction_inside_a_phrase_is_no_preposition(self):
+        self.assertNotIn("di nuovo", [u["lemma"] for u in glossunits.units("it", "dei nuovi amici")])
+
+
+class ItalianParseOfANonWord(unittest.TestCase):
+    def test_a_parse_lemma_the_dictionary_lacks_names_no_tense(self):
+        # UDPipe: «Arrivo» is «arrivere», imperfect; the dictionary: arrivare, 1sg present (no name: a citation form)
+        w = {"word": "Arrivo", "fold": "arrivo", "_via": "",
+             "_hits": [{"headword": "arrivare", "pos": "verb", "note": "first-person, indicative, present, singular"}],
+             "_parse": [analyzer.Word(id="s0.w1", token="t0", source="udpipe", lemma="arrivere", upos="VERB",
+                                      feats={"Mood": "Ind", "Number": "Sing", "Person": "1", "Tense": "Imp",
+                                             "VerbForm": "Fin"})]}
+        self.assertEqual(glossendings.of_word("it", w).get("form"), None)
 
 
 if __name__ == "__main__":

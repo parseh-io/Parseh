@@ -91,6 +91,12 @@ DEFAULT = {"gap": 0, "gap_parse": 2, "gap_other": (0, 0), "placeholders": (), "a
 #                   they are also matched with every accent off
 #   inflected_pieces  a piece written inflected in the headword (Turkish «aklına gelmek») matches a word of the same
 #                   lemma and the same case ending (aklıma), never another case (evlerimizden is no «eve»)
+# AN ARTICLED PREPOSITION and its preposition: a set phrase ending on the preposition takes it (fino alle: fino a)
+_IT_CONTRACTIONS = {p + a: base for base, p in (("di", "de"), ("a", "a"), ("da", "da"), ("in", "ne"), ("su", "su"))
+                    for a in ("l", "llo", "lla", "ll", "i", "gli", "lle")}
+_IT_CONTRACTIONS.update({"col": "con", "coi": "con", "dei": "di", "ai": "a", "dai": "da", "nei": "in", "sui": "su",
+                         "degli": "di", "agli": "a", "dagli": "da", "negli": "in", "sugli": "su"})
+
 RECIPES = {
     "fa": dict(DEFAULT, gap=0, gap_parse=5, gap_other=(0, 1),
                placeholders=("کسی", "چیزی", "کسیرا", "جایی", "فلان"),
@@ -118,7 +124,8 @@ RECIPES = {
                                      "erano", "fui", "fu", "furono", "sarò", "sarai", "sarà", "saremo", "sarete",
                                      "saranno", "sia", "siano", "fossi", "fosse", "fossero")},
                titles=("signor", "signore", "signora", "signorina", "dottor", "dottore", "dottoressa", "professor",
-                       "professore", "professoressa", "zio", "zia", "papa", "re", "regina", "principe", "san")),
+                       "professore", "professoressa", "zio", "zia", "papa", "re", "regina", "principe", "san"),
+               contractions=_IT_CONTRACTIONS),
 }
 
 # what the parse says about two pieces it links: a relation that MAKES them one thing, beside one that only links
@@ -650,8 +657,12 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             _lemma_of_class(w, g0["class"])
         if g0 and g0["class"] not in EDGE_OK:
             # a grammar word is matched as itself, never through another headword it shares a spelling with:
-            # «dei» is no di (di nuovo) and no dio (Dio cane), «ne» no in
+            # «dei» is no di (di nuovo) and no dio (Dio cane), «ne» no in; an articled preposition is its
+            # preposition too, but only as an entry's last piece (fino alle: fino a), below
             ks = {w["fold"]}
+            prep = (R.get("contractions") or {}).get(w["fold"])
+            if prep:
+                ks.add(prep)
         else:
             ks = {w["fold"]} | {lookup._fold(x, L) for x in w["lemmas"]}
             # A PRONOUN CLITIC ON A PIECE (خوابم برد: خواب بردن, «my sleep took»): the word without it, where an
@@ -769,6 +780,9 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                                 # «غول … کرد» is no گوش کردن, «صورت … کرده» no صورت کردن
             if words[chosen[0]]["fold"] in markers:
                 continue        # the object marker opens no unit (رو … بگیره is تصمیم … گرفتن's)
+            if any(words[p]["fold"] in (R.get("contractions") or {}) and p != chosen[-1] and
+                   words[p]["fold"] not in {lookup._fold(x, L) for x in _pieces} for p in chosen):
+                continue        # an articled preposition inside an entry is no preposition: «dei nuovi» no di nuovo
             check = ("parse" if linked else "split") if parsed and linked is not None else "none"
             lvc = "compound:lvc" in rels
             u = _unit(_kind(pos), "lexical", chosen, words, head=head, entry=eid, pos=pos, source="dictionary",
@@ -1049,6 +1063,27 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [verb] + [x for x in w["lemmas"] if x != verb]
             w["pos"] = "verb"
             return
+    got = _compound_of(code, hits[0]) if hits else None
+    if got and got[0] == "see":
+        # «Used other than figuratively: see c', è»: the word is the form of the verb beside it (c'è: esserci)
+        other = next((h for h in hits[1:] if (h.get("pos") or "") == (hits[0].get("pos") or "") and h.get("note")),
+                     None)
+        if other is not None:
+            _front(w, other, L)
+            return
+    elif got:
+        # A VERB AND ITS CLITICS WRITTEN AS ONE (farlo, vederla, andandomene), which the dictionary keeps as «compound
+        # of the infinitive fare with lo»: the verb, and the clitics as its parts
+        _kind, verb, form, clitics = got
+        c = lookup._conn(code)
+        row = c.execute("SELECT headword, id FROM entry WHERE headword = ? LIMIT 1", (verb,)).fetchone() if c else None
+        if row:
+            h = {"headword": row[0], "pos": hits[0].get("pos") or "", "note": form, "entry": row[1]}
+            w["_hits"] = [h] + hits
+            w["lemmas"] = [row[0]] + [x for x in w["lemmas"] if x != row[0]]
+            w["pos"] = h["pos"]
+            w["_clitics"] = clitics
+            return
     if "written together" in (w.get("_via") or ""):
         # A WORD WRITTEN WHOLE that the look-up finds only in its pieces (اینکه, تخم‌مرغ): on a written page it is
         # one word, its lemma the pieces as the dictionary spells them together, else the word as written
@@ -1142,6 +1177,38 @@ def _choose_lemma(code, w, words, R, L, gram, register):
 CLASS_POS = {"PRON": ("pron",), "DET": ("det", "pron"), "CONJ": ("conj",), "CCONJ": ("conj",), "SCONJ": ("conj",),
              "ADP": ("prep", "postp", "adp"), "NUM": ("num",), "ADV": ("adv",), "AUX": ("verb", "aux"),
              "PART": ("particle",), "INTJ": ("intj",)}
+
+
+COMPOUND_OF = re.compile(r"^(?:Used other than figuratively or idiomatically: )?compound of (?:the (?:infinitive|gerund) )?"
+                         r"([^\s,]+)(?:, the (.+?) of ([^\s,]+),)? with (.+?)\.?$")
+SEE_OTHER = re.compile(r"^Used other than figuratively or idiomatically: see ")
+_COMPOUND_OF = {}
+
+
+def _compound_of(code, hit):
+    """What the dictionary's first sense of a hit says it is made of: ("compound", verb, form, [clitics]) for «compound
+    of the infinitive fare with lo» (form: infinitive, gerund, the imperative's person), ("see", ...) for a page that
+    only sends the reader to its pieces, or None."""
+    eid = hit.get("entry")
+    if eid is None or isinstance(eid, tuple):
+        return None
+    k = (code, eid)
+    if k not in _COMPOUND_OF:
+        c = lookup._conn(code)
+        row = c.execute("SELECT sense FROM entry WHERE id = ?", (eid,)).fetchone() if c else None
+        first = ((row[0] if row else "") or "").split("\n")[0].strip()
+        m = COMPOUND_OF.match(first)
+        if m:
+            base, form, verb, rest = m.groups()
+            rest = re.sub(r"\s*\([^)]*\)", "", rest)
+            clitics = [x.strip() for x in re.split(r",\s*|\s+and\s+", rest) if x.strip()]
+            _COMPOUND_OF[k] = ("compound", verb or base, form or ("infinitive" if "infinitive" in first else ""),
+                               clitics)
+        elif SEE_OTHER.match(first):
+            _COMPOUND_OF[k] = ("see", None, None, None)
+        else:
+            _COMPOUND_OF[k] = None
+    return _COMPOUND_OF[k]
 
 
 def _lemma_of_class(w, cls):
@@ -1285,6 +1352,8 @@ def _parse_head(code, words, pieces, by_id):
             pick = next((x for x in lem if fold.startswith(lookup._fold(x, languages.get_or_default(code)))
                          and glossendings._fa_peel(fold[len(lookup._fold(x, languages.get_or_default(code))):])),
                         None) if languages.get_or_default(code).code == "fa" else None
+        if pick is None and w["fold"] in (recipe(code).get("contractions") or {}):
+            pick = recipe(code)["contractions"][w["fold"]]      # prima del: prima di, the article off
         out[k] = pick or w["word"]
     head = " ".join(out)
     eid = None
@@ -1408,6 +1477,60 @@ def _ezafe_groups(code, sentence, words, res):
 FA_HAVE = {"دار": "progressive", "داشت": "past progressive", "دا": "progressive"}     # دارم, داشتم, داره (spoken)
 
 
+# THE PERSIAN PERFECTS: بودن after a past participle, by its stem, and the person its ending says
+FA_BE_PERSON = {"": "he", "م": "I", "ی": "you", "یم": "we", "ید": "you-pl", "ند": "they"}
+FA_BE_AUX = (("بود", "pluperfect", FA_BE_PERSON), ("باش", "past subjunctive", dict(FA_BE_PERSON, **{"": None, "د": "he"})))
+FA_COPULA = {"است": "he", "ام": "I", "ای": "you", "ایم": "we", "اید": "you-pl", "اند": "they", "ست": "he"}
+
+
+def _fa_participle(w):
+    """A Persian past participle: the word is a verb's past stem and ه (رفته of رفتن, شده of شدن), by its hits."""
+    f = w["fold"].replace("\u200c", "")
+    if not f.endswith("ه") or f.startswith("می") or len(f) < 3:
+        return None
+    for h in w.get("_hits") or ():
+        head = (h.get("headword") or "").split()[-1:] or [""]
+        if (h.get("pos") or "") == "verb" and head[0].endswith("ن") and \
+                (f[:-1] == head[0][:-1] or (f.startswith("ن") and f[1:-1] == head[0][:-1])):
+            return h.get("headword")
+    return None
+
+
+def _perfect(code, words):
+    """THE PERSIAN PERFECTS: a past participle and the بودن after it are one verb group with one name, on the
+    participle, in the person بودن's ending says: رفته بود the pluperfect, رفته است the perfect, رفته باشد the past
+    subjunctive; بودن names nothing.  A participle before a form of شدن is the passive (نوشته شده بود)."""
+    if languages.get_or_default(code).code != "fa":
+        return []
+    out = []
+    for w in words:
+        head = _fa_participle(w)
+        if head is None or w.get("_perf"):
+            continue
+        i = w["i"]
+        k = i + 1
+        if k >= len(words) or w["_stop"]:
+            continue
+        g = words[k]["fold"].replace("\u200c", "")
+        if any((h.get("headword") or "") == "شدن" for h in words[k].get("_hits") or ()) and head != "شدن":
+            w["_perf"] = ("passive", None)
+            continue        # شدن's own form names the tense: شده بود, below
+        tense = who = None
+        for stem, t, person in FA_BE_AUX:
+            if g.startswith(stem) and person.get(g[len(stem):]):
+                tense, who = t, person[g[len(stem):]]
+                break
+        if tense is None and g in FA_COPULA:
+            tense, who = "perfect", FA_COPULA[g]
+        if tense is None:
+            continue
+        w["_perf"] = (tense, who)
+        words[k]["_perf"] = ("aux", None)
+        out.append(_unit("verb group", "phrase", [i, k], words, head=head, pos="verb", source="rule",
+                         check="none", sure=True, note=tense))
+    return out
+
+
 def _progressive(code, words, gram):
     """THE PERSIAN PROGRESSIVE: داشتن in the present or the past before a می- verb of the same person, a word or
     two apart (دارم کتاب می‌خوانم, داشت می‌رفت, داره شروع می‌شه), is one verb group with one name: the verb's,
@@ -1445,6 +1568,7 @@ def _verb_groups(code, words, by_id, parsed, gram, taken, units):
     out = []
     L = languages.get_or_default(code)
     out.extend(_progressive(code, words, gram))
+    out.extend(_perfect(code, words))
     if parsed:
         groups = collections.defaultdict(set)
         for w in words:

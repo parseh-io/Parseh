@@ -47,7 +47,7 @@ NAMES = {
            "conditional", "imperfect": "imperfect", "future": "fut.", "remote past": "p.r.", "gerund": "gerund",
            "infinitive": "infinitive", "participle": "participle", "feminine": "feminine", "diminutive":
            "diminutive", "adverb": "-ly", "progressive": "progressive", "perfect": "perfect", "habitual":
-           "habitual", "past continuous": "past continuous", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
+           "habitual", "past continuous": "past continuous", "pluperfect": "pluperfect", "past subjunctive": "past subjunctive", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
     "it": {"plural": "plurale", "indefinite": "un, uno", "ezafe": "di (ezafe)", "comparative": "più",
            "superlative": "il più", "copula": "è", "object": "oggetto", "to": "a", "in": "in", "from": "da",
            "of": "di", "with": "con", "without": "senza", "like": "come", "ness": "-ità", "one who": "chi",
@@ -62,7 +62,7 @@ NAMES = {
            "condizionale", "imperfect": "imperfetto", "future": "fut.", "remote past": "p.r.", "gerund":
            "gerundio", "infinitive": "infinito", "participle": "participio", "feminine": "femminile",
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
-           "habitual": "abituale", "past continuous": "imperfetto", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
+           "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
 }
 NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as",
                     "past progressive": "past progressive", "compound": "compound", "its": "its"})
@@ -194,6 +194,12 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
         said = set(re.findall(r"[\w-]+", note))
         tense = next((k for a, k in FA_TENSE_NOTE if a in said), None)
+    if tense == "subjunctive" and "imperative" in note and word and head:
+        # THE IMPERATIVE: ب and the present stem with no person's ending (بگیر, بخوان); the dictionary's note
+        # merges it with the subjunctive, the shape tells them apart
+        w = word[1:] if word.startswith("ب") else word
+        if not w.endswith(("م", "ی", "د", "یم", "ید", "ند")) or "subjunctive" not in note:
+            tense = "imperative"
     bits = [table.get(x, x) for x in (who, tense) if x]
     return ", ".join(bits)
 
@@ -214,6 +220,14 @@ def _persian(L, w, table):
     head = lookup._fold(h.get("headword") or "", L)
     out["base"] = h.get("headword") or ""
     spoken = h.get("spoken") or {}
+    perf = w.get("_perf")
+    if perf and perf[0] == "aux":
+        return {}               # بودن after a participle: the participle carries the group's one name
+    if perf:
+        out["base"] = next((x.get("headword") for x in hits if (x.get("pos") or "") == "verb"), out.get("base"))
+        out["form"] = ", ".join(table.get(x, x) for x in (perf[1], perf[0]) if x)
+        out["source"] = "rule"
+        return out
     if (h.get("pos") or "") == "verb":
         if w.get("_prog") == "aux":
             return {}           # داشتن of the progressive: the group's verb carries the one name
@@ -719,7 +733,15 @@ def _italian(L, w, table):
     if t is not None and len(t.words) > 1:
         out["parts"] = [x.lemma or x.surface or "" for x in t.words]
         out["source"] = "analyzer"
+    if w.get("_clitics"):
+        # the dictionary's «compound of the infinitive vedere with la»: the clitics as written, never their lemmas
+        out["parts"] = [(hits[0].get("headword") if hits else "") or ""] + list(w["_clitics"])
+        out["source"] = "dictionary"
     main = next((x for x in parse if (x.upos or "") in ("VERB", "AUX", "NOUN", "ADJ")), None)
+    if main is not None and hits and (main.upos or "") in ("VERB", "AUX") and (hits[0].get("pos") or "") == "verb" \
+            and hits[0].get("note") and lookup._fold(main.lemma or "", L) != lookup._fold(hits[0].get("headword") or "", L):
+        main = None             # the parse's lemma is no headword of the dictionary's (Arrivo: «arrivere»,
+                                # imperfect): its tense with it; the dictionary's form note names the form
     if main is not None:
         f = dict(main.feats or {})
         out["base"] = main.lemma or ""
