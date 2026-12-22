@@ -27,9 +27,10 @@ URL = "https://huggingface.co/%(repo)s/resolve/%(revision)s/%(file)s"
 QUESTIONS = {"pick": 40, "smooth": 30}
 DISK_MARGIN = 300 * 1000 * 1000
 KIND = "glossmodel-writing"
-# how many words of a page of a book are asked about at most: a page of about 250 words holds this many with two or
-# more senses in the dictionary, measured on the owner's Persian shelf (TODOs/IMPLEMENTED-a0.8.7-models.md)
-ASKED_PER_PAGE = 60
+# how many questions a page of a book asks at most: one per word with two or more meanings in the dictionary.  On
+# pages of 250 words of the owner's shelf there were 178 (a Persian novel) and 164 (an English one); the page time
+# the door shows is this many times one question measured on this computer
+ASKED_PER_PAGE = 170
 
 
 class ModelError(ValueError):

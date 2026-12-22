@@ -71,10 +71,9 @@ def smooth_question(gloss):
 
 
 # the small words a smoothing may add or take away, per learner's language: they carry no meaning of their own
-SMALL = {"en": ("the", "a", "of", "to", "is"), "it": ("il", "la", "di", "a", "un"),
-         "fr": ("le", "la", "de", "à", "un"), "de": ("der", "die", "das", "zu", "ein"),
-         "es": ("el", "la", "de", "a", "un")}
-MAX_SMOOTHINGS = 48
+SMALL = {"en": ("the", "a", "to"), "it": ("il", "la", "di"), "fr": ("le", "la", "de"), "de": ("der", "die", "zu"),
+         "es": ("el", "la", "de"), "ca": ("el", "la", "de")}
+MAX_SMOOTHINGS = 32
 
 
 def smoothings(phrase, gloss):

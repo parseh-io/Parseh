@@ -411,7 +411,7 @@ SCRIPT = r"""
       }).join('') + '</div>';
       h += '<div class="go-row"><label for="wm-path">Or a GGUF file of your own on this computer</label>' +
            '<input id="wm-path" type="text" placeholder="/path/to/model.gguf" spellcheck="false" style="flex:1 1 16rem">' +
-           '<button class="plain" type="button" id="wm-own"' + (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>Try it</button></div>';
+           '<button class="plain" type="button" id="wm-own"' + (st.may['glossmodel.own'] && W.runtime ? '' : ' disabled') + '>Try it</button></div>';
     }
     return h + '</section>';
   }

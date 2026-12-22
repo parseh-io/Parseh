@@ -46,7 +46,48 @@ URL = "https://huggingface.co/%(repo)s/resolve/%(revision)s/%(file)s"
 # THE MODEL (chosen 2026-12-22 by trying the open multilingual ones on Persian and Turkish:
 # TODOs/IMPLEMENTED-a0.8.7-models.md has the trial).  Filled by the trial; `files` maps the name it is kept under to
 # (the file in the repository, size, SHA-256).
-PIN = {}
+PIN = {
+    "id": "mpnet-4328cf26390c",
+    "name": "multilingual MPNet",
+    "repo": "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+    "revision": "4328cf26390c98c5e3c738b4460a05b95f4911f5",
+    "files": {
+        "published.onnx": ("onnx/model_quint8_avx2.onnx", 278802503,
+                           "82f6b58b509e6f87a3c181fd08a94376499faa6c344eea0b36214d47d3943e61"),
+        "tokenizer.json": ("tokenizer.json", 9081518,
+                           "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8"),
+    },
+    # the sentence vector: the mean of the last layer's tokens (the model's own pooling, sentence-transformers'
+    # 1_Pooling/config.json: pooling_mode_mean_tokens); no text before a sentence
+    "pool": "mean", "prefix": "", "passage": "",
+    "layers": 12,
+    # words are linked at the 5th layer: on 600 fa-en pairs of the owner's corpus, 84.7 % of the Persian words whose
+    # dictionary meaning stands in the translation were linked to it (LaBSE's best, its 5th layer, 86.1 %; this
+    # model's last layer about 80 %), and 91 % of LaBSE's own links at its 4th layer were the same
+    "link_layer": 5,
+    "link_output": "/encoder/layer.4/output/LayerNorm/Add_1_output_0",
+    "made_size": 278802561,
+    "made_sha256": "15f6990a72d5b9f2708b47268a8b43ef05d4358ca9157ca418e9ee64aacc3696",
+    "licence": "Apache-2.0",
+    "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "credit": ("paraphrase-multilingual-mpnet-base-v2 by the sentence-transformers project (Nils Reimers and Iryna "
+               "Gurevych, \u201cMaking Monolingual Sentence Embeddings Multilingual using Knowledge Distillation\u201d, "
+               "2020), its own ONNX export quantised to 8 bits, under the Apache License 2.0, from Hugging Face"),
+    "page": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
+    # the languages it was trained on (its model card), as Parseh's codes
+    "languages": ("ar", "bg", "ca", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi", "fr", "gl", "gu", "he", "hi",
+                  "hr", "hu", "hy", "id", "it", "ja", "ka", "ko", "ku", "lt", "lv", "mk", "mn", "mr", "ms", "my", "nb",
+                  "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sq", "sr", "sv", "th", "tr", "uk", "ur", "vi", "zh"),
+    # measured 2026-12-22 on an i9-12900K, 8 threads, through this program (TODOs/IMPLEMENTED-a0.8.7-models.md)
+    "measured": {
+        "memory": "About 700 MB while it is used; nothing at any other time.",
+        "page": "About 6 seconds on the computer it was measured on (8 threads of an i9-12900K): each sentence of "
+                "a page of 250 words weighed against every meaning of its words, and its words linked.",
+        "gain": "Which meaning a sentence is nearest to, among a word's senses and their examples; which word of a "
+                "translation answers which; the chunk's phrase ranked. Without it, these witnesses are not asked "
+                "and the others decide.",
+    },
+}
 
 
 class ModelError(ValueError):
@@ -284,6 +325,8 @@ def _task(t):
     try:
         build(say)
         _note(state="done", now="")
+        # only on success: a stopped or broken fetch keeps its .part, and the next Install goes on from there
+        shutil.rmtree(tmp_dir(), ignore_errors=True)
     except download.Cancelled:
         _note(state="stopped", now="")
         import tasks
@@ -291,8 +334,6 @@ def _task(t):
     except (ModelError, OSError, ValueError, SystemExit) as e:
         _note(state="failed", now="", error=str(e)[:400])
         raise RuntimeError(str(e)[:400])
-    finally:
-        shutil.rmtree(tmp_dir(), ignore_errors=True)
     return {"line": "Done"}
 
 

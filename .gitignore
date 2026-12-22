@@ -262,6 +262,10 @@ analysis/
 # somebody else's work, fetched on request for the Words packs.
 sentmodel/
 
+# The optional models of Parseh's own glossing (lib/glossmodel*.py, a0.8.7): the light sentence model, the writing
+# model's sizes and what each earned here; somebody else's work, fetched on request.
+glossmodel/
+
 # Optional, locally installed character component packs (licences stored in each pack).
 components/*.db
 components/.build-*/
