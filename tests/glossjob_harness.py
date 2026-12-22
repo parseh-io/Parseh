@@ -113,6 +113,20 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None):
         glossjob.installed = lambda code, gloss, variety=None: {
             "can": True, "levels": ["dictionary"], "have": "dictionaries (bilingual)", "missing": "",
             "say": "For a stand-in Parseh has dictionaries (bilingual).", "pair": "?", "json": {}}
+    # the reader built again after a landing, with its climb to lib/ written as the hub's own path
+    # (tests/mobile_harness.built_reader): a reader built by serve.py's own rebuild in this tree climbs to the
+    # checkout by a relative path the tree's pages cannot follow
+    import mobile_harness
+    import serve                                                # noqa: F401 -- it sets glossjob.REBUILD first
+    import glossjob
+
+    def rebuild(book):
+        try:
+            mobile_harness.built_reader(Path(book))
+        except SystemExit as e:
+            return {"ok": False, "error": str(e)[-400:]}
+        return {"ok": True, "error": ""}
+    glossjob.REBUILD = rebuild
     import cardkit_harness
     cardkit_harness.serve_it(tmp, port, True, "tray")
 

@@ -41,6 +41,7 @@ class FakeSeam(object):
 
     def __init__(self):
         self.calls = []
+        self.times = {}
         self.gate = None
         self.seen = threading.Event()
 
@@ -56,10 +57,15 @@ class FakeSeam(object):
                 if cancel is not None and cancel():
                     break
             chunks = []
+            # a sentence glossed a second time gets a second version, so a re-gloss has something to replace
+            again = self.times.get(u["key"], 0)
+            self.times[u["key"]] = again + 1
+            mark = "" if not again else "#%d" % (again + 1)
             for c in u["chunks"]:
                 d = {"j": c["j"], "fa": c["fa"]}
                 if c["todo"]:
-                    d.update(tr="t-%s-%d" % (u["key"], c["j"]), voc="", en="e-%s-%d" % (u["key"], c["j"]),
+                    d.update(tr="t-%s-%d%s" % (u["key"], c["j"], mark), voc="",
+                             en="e-%s-%d%s" % (u["key"], c["j"], mark),
                              evidence={"v": 1, "level": ["dictionary"], "words": [0], "en": {"from": "composed"},
                                        "weak": True})
                 chunks.append(d)

@@ -1839,6 +1839,19 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
 #rgbox #rgsum.bad{color:var(--danger)}
 #rgbox #rgsum .rgnote{display:block;color:var(--dim);font-size:12px}
 #rgoutrow[hidden],#rgreprow[hidden]{display:none}
+/* WHO GLOSSES (a0.8.7, workstream I): an LLM through a prompt, or Parseh itself as a job on the computer.  The rows
+   of the way not chosen are hidden; the stretch and the two boxes are the same for both. */
+#rgbox .arow[hidden]{display:none}
+#rgbox .atarget button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#rgbox #rgownsay{color:var(--ink)}
+#rgbox #rgownsay a{color:var(--accent)}
+#rgbox #rgownbar{width:100%;height:8px;margin:6px 0 2px;accent-color:var(--accent)}
+#rgbox #rgownbar[hidden],#rgbox #rgownline:empty{display:none}
+#rgbox #rgownline{white-space:pre-line}
+#rgbox #rgownconfirm{background:var(--danger);border-color:var(--danger);color:var(--danger-fg);white-space:normal}
+#rgbox .nrow button[hidden]{display:none}
+#rgn .rgnjob{font-size:11px;color:var(--accent);margin-inline-start:4px}
+#rgn .rgnjob:empty{display:none}
 #rgoutrow{margin-top:6px}
 /* the report: the three counts, then a list for each thing that did not go
    in as asked, each folded to its heading once it is long */
@@ -8818,6 +8831,7 @@ function rgState() {
   const p = rgPicker && rgPicker.get();
   if (p) rgRow.enable(); else rgRow.disable('pick a stretch of the book first');
   $('#rgfill').disabled = !p;
+  rgOwnDraw();
   // a confirmation is for what was counted, and that has just changed
   rgDisarm();
   // and so is a prompt made for the stretch and the boxes as they were
@@ -9071,6 +9085,7 @@ function rgOpen(on, at, playing) {
     else if (had) pk.set(had.lo, had.hi);
     else if (cur >= 0 && cur < SUBS.length) pk.set(cur, cur);
     rgState();
+    rgOwnLoad();
     pk.focus();
   } else {
     rgDisarm();
@@ -9088,6 +9103,157 @@ $('#rgfill').onclick = () => rgFill();
 $('#rgregloss').addEventListener('change', rgState);
 $('#rgperfield').addEventListener('change', rgState);
 $('#rgans').addEventListener('input', rgDisarm);
+/* PARSEH ITSELF (a0.8.7, workstream I; lib/glossjob.py, docs/glossing.md "I. The pages").  The second way to have a
+   stretch glossed, beside the LLM: the same stretch and the same two boxes, sent to <reader>/__glossjob/start, where
+   a JOB on the computer glosses it a few sentences at a time and lands each batch through the LLM's own rules
+   (glossregion), so what is written, kept, dropped and confirmed is decided there.  The page draws the job's state:
+   one sentence, a bar, and a button per meaning -- stop, go on, replace N glosses (a re-gloss asks first), close
+   the job.  The job outlives the sheet and the page: the header's button carries its count, and opening the page
+   again finds it.  A chunk the job wrote is painted where it stands as the LLM's fill paints one (chTake,
+   repaintChunks).  On a device (the app mode) the server answers that it runs none of it, and the way is not
+   offered: the sheet is the LLM's alone, as before. */
+var RGOWN = {way: 'llm', on: false, can: false, job: null, timer: null, painted: {}, seen: false};
+try { if (localStorage.getItem('parseh.glossway') === 'own') RGOWN.way = 'own'; } catch (e) {}
+async function rgOwnPost(what, body) {
+  try {
+    const r = await fetch('__glossjob/' + what, {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})});
+    return await r.json();
+  } catch (err) {
+    return {ok: false, error: 'the server did not answer (' + (err.message || err) + ')', gone: true};
+  }
+}
+function rgWay(w, keep) {
+  RGOWN.way = w === 'own' && RGOWN.on ? 'own' : 'llm';
+  if (!keep) try { localStorage.setItem('parseh.glossway', RGOWN.way); } catch (e) {}
+  const own = RGOWN.way === 'own';
+  for (const [id, on] of [['#rgwayllm', !own], ['#rgwayown', own]]) {
+    $(id).classList.toggle('on', on);
+    $(id).setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  $('#rgllmlead').hidden = own; $('#rgpromptrow').hidden = own; $('#rgansrow').hidden = own;
+  $('#rgownlead').hidden = !own; $('#rgownrow').hidden = !own; $('#rgwhennote').hidden = own;
+  rgOwnDraw();
+}
+// what is installed for the book's language, in the server's words, and where to get more
+function rgOwnSay(inst) {
+  const box = $('#rgownsay');
+  box.textContent = (inst.say || '') + ' ';
+  const more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
+  box.appendChild(document.createTextNode('More is in Settings → '));
+  more.forEach((m, i) => {
+    if (i) box.appendChild(document.createTextNode(i === more.length - 1 ? ' and ' : ', '));
+    const a = document.createElement('a');
+    a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.label;
+    box.appendChild(a);
+  });
+  box.appendChild(document.createTextNode('.'));
+}
+async function rgOwnLoad() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const j = await rgOwnPost('state');
+  if (!j || !j.ok) {
+    // a device, a page opened from a file, an older server: the LLM's way alone
+    RGOWN.on = false;
+    $('#rgwayrow').hidden = true;
+    rgWay('llm', true);
+    return;
+  }
+  RGOWN.on = true;
+  $('#rgwayrow').hidden = false;
+  RGOWN.can = !!(j.installed && j.installed.can);
+  rgOwnSay(j.installed || {});
+  rgWay(RGOWN.way, true);
+  rgOwnTake(j.job);
+}
+async function rgOwnPoll() {
+  const j = await rgOwnPost('state');
+  if (j && j.ok) rgOwnTake(j.job);
+  else RGOWN.timer = setTimeout(rgOwnPoll, 3000);
+}
+function rgOwnLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
+function rgOwnTake(job) {
+  RGOWN.job = job || null;
+  // the chunks written since the page last looked, painted where they stand (none at the first look: the page
+  // was built after them)
+  const ns = [];
+  for (const [k, rec] of Object.entries((job && job.chunks) || {})) {
+    const key = JSON.stringify(rec);
+    if (RGOWN.painted[k] === key) continue;
+    RGOWN.painted[k] = key;
+    const n = +k;
+    if (RGOWN.seen && Number.isInteger(n) && n >= 0) { chTake(n, rec, true); ns.push(n); }
+  }
+  RGOWN.seen = true;
+  if (ns.length) repaintChunks(ns);
+  rgOwnDraw();
+  clearTimeout(RGOWN.timer);
+  if (rgOwnLive(job)) RGOWN.timer = setTimeout(rgOwnPoll, 1000);
+}
+function rgOwnDraw() {
+  if (!$('#rgownrow')) return;
+  const job = RGOWN.job, live = rgOwnLive(job), offers = (job && job.offers) || [];
+  const picked = !!(rgPicker && rgPicker.get());
+  $('#rgowngo').disabled = !picked || !RGOWN.can || live;
+  $('#rgowngo').title = !RGOWN.can ? 'nothing is installed for this language to gloss with'
+    : live ? 'Parseh is glossing already: stop it first' : picked ? '' : 'pick a stretch of the book first';
+  $('#rgownstop').hidden = !live;
+  $('#rgowngoon').hidden = !offers.includes('go-on');
+  const conf = offers.includes('confirm');
+  $('#rgownconfirm').hidden = !conf;
+  if (conf) $('#rgownconfirm').textContent = 'replace ' + (job.replace === 1 ? '1 gloss' : (job.replace || 0) + ' glosses');
+  $('#rgownclose').hidden = !offers.includes('close');
+  const bar = $('#rgownbar');
+  bar.hidden = !job || !job.total;
+  if (job && job.total) { bar.max = job.total; bar.value = job.done || 0; }
+  let line = '';
+  if (job) {
+    const L = job.landed || {};
+    const far = (job.done || 0) + ' of ' + rgN(job.total || 0, 'sentence', 'sentences');
+    line = live ? 'Glossing — ' + far
+      : job.state === 'stopped' && !conf ? 'Stopped after ' + far + ': what is written stays; go on when you want'
+      : job.line || '';
+    if (L.filled || L.completed || L.replaced)
+      line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
+        (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');
+    if (job.state === 'stopped' && conf) line += '\nnothing has been written yet: press “' + $('#rgownconfirm').textContent + '” to write them';
+    if (job.reader_error) line += '\nthe chunks are written, but the reader would not rebuild: ' + job.reader_error;
+  }
+  $('#rgownline').textContent = line;
+  $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : '';
+  const lists = (job && job.lists) || {};
+  if (job && !live && RGOWN.way === 'own' && ['kept', 'dropped', 'notes'].some(k => (lists[k] || []).length)) {
+    const box = rgSay('What did not go in as asked:', job.state === 'failed');
+    rgList(box, lists.kept, 'kept — glossed already, left as it is');
+    rgList(box, lists.dropped, 'dropped — not written');
+    rgList(box, lists.notes, 'notes');
+  }
+}
+async function rgOwnGo() {
+  const range = await rgRange();
+  if (!range) return;
+  $('#rgowngo').disabled = true;
+  const j = await rgOwnPost('start', Object.assign(range, rgFlags()));
+  if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; rgOwnDraw(); return; }
+  rgOwnTake(j.job);
+}
+async function rgOwnAct(what) {
+  if (!RGOWN.job) return;
+  const j = await rgOwnPost('act', {task: RGOWN.job.id, do: what});
+  if (!j.ok) { $('#rgownline').textContent = j.error || 'refused'; return; }
+  if (what === 'close') $('#rgreprow').hidden = true;
+  rgOwnTake(j.job);
+  if (!rgOwnLive(j.job)) setTimeout(rgOwnPoll, 600);
+}
+$('#rgwayllm').onclick = () => rgWay('llm');
+$('#rgwayown').onclick = () => rgWay('own');
+$('#rgowngo').onclick = () => rgOwnGo();
+$('#rgownstop').onclick = () => rgOwnAct('stop');
+$('#rgowngoon').onclick = () => rgOwnAct('go-on');
+$('#rgownconfirm').onclick = () => rgOwnAct('confirm');
+$('#rgownclose').onclick = () => rgOwnAct('close');
+// a job left running finds its page again: the header's button says how far it is
+rgOwnLoad();
 // THE ANSWER FROM A FILE (a0.7.3): chosen, or dropped on the box; either is added under what is there
 (function () {
   const ans = $('#rgans'), fill = $('#rgfill');
@@ -10827,7 +10993,7 @@ def chunk_editor(dir_attrs):
     </div></div>
   <div class="arow" id="chrgnrow"><span class="alab">an LLM</span>
     <div class="actl">
-      <button type="button" id="chrgn">gloss around here with an LLM&hellip;</button>
+      <button type="button" id="chrgn">gloss around here&hellip;</button>
       <div class="anote">The sheet that copies a prompt for a chatbot and fills the
         chunks in from its answer, opened on this chunk's sentence &mdash; stretch it
         there to take more. What somebody has glossed already is left as it is
@@ -10870,11 +11036,22 @@ def chunk_editor(dir_attrs):
 </form>
 <div id="rgback" hidden></div>
 <form id="rgbox" lang="en" dir="ltr" hidden autocomplete="off">
-  <div class="ahead">gloss a stretch with an LLM<span class="sp"></span>
+  <div class="ahead">gloss a stretch<span class="sp"></span>
     <button type="button" id="rgcancel" title="close (Esc)">&#10005;</button></div>
-  <div class="nstate">Pick a stretch of the book, copy the prompt into a chatbot, and
+  <div class="arow" id="rgwayrow" hidden><span class="alab">who glosses</span>
+    <div class="actl atarget" role="group" aria-label="who writes the glosses">
+      <button type="button" id="rgwayllm" class="on" aria-pressed="true"
+        title="copy a prompt into a chatbot and paste its answer back">an LLM</button>
+      <button type="button" id="rgwayown" aria-pressed="false"
+        title="Parseh writes the glosses itself, on this computer, from what is installed for the language">Parseh itself</button>
+    </div></div>
+  <div class="nstate" id="rgllmlead">Pick a stretch of the book, copy the prompt into a chatbot, and
     paste its answer back here: the chunks it glosses are written into the book the
     way the chunk sheet writes one.</div>
+  <div class="nstate" id="rgownlead" hidden>Pick a stretch of the book and press
+    <b>gloss with Parseh</b>: Parseh writes the glosses itself, on this computer, and
+    they go into the book the way an LLM's answer does. It goes on if you close this
+    sheet or the page; you can stop it and go on later.</div>
   <div class="arow"><span class="alab">stretch</span>
     <div class="actl">
       <div id="rgpick"></div>
@@ -10892,11 +11069,11 @@ def chunk_editor(dir_attrs):
       <label class="achk"><input type="checkbox" id="rgperfield">
         also fill the empty boxes of partly glossed chunks</label>
       <div class="anote">otherwise a chunk with any gloss is left exactly as it is</div>
-      <div class="anote">What these say when you press <b>fill from the answer</b> is
+      <div class="anote" id="rgwhennote">What these say when you press <b>fill from the answer</b> is
         what decides, and it is decided from the files as they are then: a gloss
         written since the prompt was copied is kept like any other.</div>
     </div></div>
-  <div class="arow"><span class="alab">prompt</span>
+  <div class="arow" id="rgpromptrow"><span class="alab">prompt</span>
     <div class="actl">
       <!-- copy the prompt, its size, what to do next, and the prompt itself to
            copy by hand where the clipboard is refused: drawn by lib/llmrow.js
@@ -10904,7 +11081,7 @@ def chunk_editor(dir_attrs):
       <div id="rgrow"></div>
       <div id="rgsum" class="nstate" role="status" aria-live="polite"></div>
     </div></div>
-  <div class="arow"><label class="alab" for="rgans">the LLM's answer</label>
+  <div class="arow" id="rgansrow"><label class="alab" for="rgans">the LLM's answer</label>
     <div class="actl">
       <textarea id="rgans" rows="7" spellcheck="false"
         placeholder="paste the chatbot's whole reply here &mdash; if it answered in several messages, paste them all, one under the other"></textarea>
@@ -10915,6 +11092,23 @@ def chunk_editor(dir_attrs):
         half glossed, whose text does not match the page, or that it divides
         differently is left out and listed. Every chunk written can be corrected,
         or its gloss deleted, in its own sheet afterwards.</div>
+    </div></div>
+  <div class="arow" id="rgownrow" hidden><span class="alab">Parseh</span>
+    <div class="actl">
+      <div id="rgownsay" class="nstate"></div>
+      <div class="nrow">
+        <button type="button" id="rgowngo" class="primary" disabled>gloss with Parseh</button>
+        <button type="button" id="rgownstop" hidden title="stop after the sentence it is on: what is written stays">stop</button>
+        <button type="button" id="rgowngoon" hidden title="go on from where it stopped">go on</button>
+        <button type="button" id="rgownconfirm" hidden></button>
+        <button type="button" id="rgownclose" hidden title="put this job away; what it wrote stays in the book">close the job</button>
+      </div>
+      <progress id="rgownbar" max="1" value="0" hidden></progress>
+      <div id="rgownline" class="nstate" role="status" aria-live="polite"></div>
+      <div class="anote">Only whole sentences are written, by the same rules as an LLM's
+        answer: a chunk glossed already is kept unless you tick re-gloss, and a re-gloss
+        asks before it replaces anything. Every chunk written can be corrected in its own
+        sheet afterwards.</div>
     </div></div>
   <div class="arow" id="rgreprow" hidden><span class="alab">result</span>
     <div class="actl"><div id="rgreport" role="status" aria-live="polite"></div></div></div>
@@ -11070,7 +11264,7 @@ def page(body, times, subs, audio_rel, meta, tocpanel, src, narr=(), paras=(),
   <button id="typo" title="text size and margins">Aa</button>
   <button id="narr" title="the recordings of this book: add one, align one, or take one off">narration</button>
   <button id="fold" title="fold a run of paragraphs away: the text is not shown, and the narration skips it">fold</button>
-  <button id="rgn" title="copy a prompt that has an LLM gloss a stretch of the book, and fill in its answer">gloss with an LLM</button>
+  <button id="rgn" title="have an LLM, or Parseh itself, gloss a stretch of the book">gloss a stretch<span class="rgnjob" id="rgnjob"></span></button>
   <button id="editmode" title="edit the subparagraph timings">edit times</button>
   <button id="editbyear" title="move where each subparagraph starts, by ear, over a picture of the sound">edit times by ear</button>
   <button id="savetimes" style="display:none">save times</button>

@@ -8201,6 +8201,20 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:                                        # noqa: BLE001 -- the glosses are written all the same
             traceback.print_exc()
 
+    @staticmethod
+    def _glossjob_more(got):
+        """Where to get more for the option's sentence: Settings' own doors for the reading help and the models,
+        as settingspage.DOORS names them (the models' door once its lane is in)."""
+        try:
+            import settingspage
+            more = [{"href": d[0], "label": d[1]} for d in settingspage.DOORS
+                    if "reading-help" in d[0] or "model" in d[0]]
+        except Exception:                                        # noqa: BLE001
+            more = []
+        got = dict(got)
+        got["more"] = more or [{"href": "/settings/reading-help/", "label": "Reading help"}]
+        return got
+
     def _glossjob_on_device(self):
         """A device runs none of it (the brief's 2.6): it shows what a computer made."""
         return self.send_json({"ok": False, "device": True, "error": "glossing by Parseh runs on a computer: "
@@ -8211,7 +8225,7 @@ class Handler(SimpleHTTPRequestHandler):
         if appmode.on():
             return self.send_json({"ok": True, "installed": {"can": False, "device": True, "say": ""}})
         try:
-            got = glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None)
+            got = self._glossjob_more(glossjob.installed(q("lang") or "fa", q("gloss") or "en", q("variety") or None))
         except (KeyError, ValueError) as e:
             return self.send_json({"ok": False, "error": str(e)}, 400)
         return self.send_json({"ok": True, "installed": got})
@@ -8220,7 +8234,7 @@ class Handler(SimpleHTTPRequestHandler):
         """state | start | act for a book or a video found already."""
         if what == "state":
             code, gloss, variety = glossjob.language_of(surface, where)
-            return self.send_json({"ok": True, "installed": glossjob.installed(code, gloss, variety),
+            return self.send_json({"ok": True, "installed": self._glossjob_more(glossjob.installed(code, gloss, variety)),
                                    "job": glossjob.state(surface, where)})
         if what == "start":
             first, last = body.get(first_key), body.get(last_key)
