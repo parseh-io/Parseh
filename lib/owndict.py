@@ -26,12 +26,12 @@ built from one of two forms:
 WHAT A FILE HOLDS (the tables; docs/glossing.md says what the glossing reads of them):
   meta     key/value: name, source, licence, url, revision, sha256, built, rules, and the yield counts
   entry    id, word (as written), folded (lib: _fold), pos (UD's word, lower case: noun verb adj adv propn ...),
-           kind (word | phrase | idiom | proverb | compound), sound (the written pronunciation, '' where none),
+           kind (word | phrase | idiom | proverb | compound-verb), sound (the written pronunciation, '' where none),
            hint (a partial vowel hint the page gives instead, '' where none), labels (JSON list, the entry's own:
            a field, a register), page (the page it came from)
   sense    id, entry_id, n (the page's order, from 0), gloss (the definition, plain text), labels (JSON list)
   example  sense_id, n, text, ref (who wrote it, '' where nobody is named), trans ('' : a translation, where given)
-  related  entry_id, sense_id (NULL: the entry's, no one sense), rel (syn | ant | idiom | proverb | compound |
+  related  entry_id, sense_id (NULL: the entry's, no one sense), rel (syn | ant | idiom | proverb | compound-verb |
            derived | see), word, folded
   part     folded, entry_id, n -- each word of an entry that is more than one word (its kind is not `word`):
            every unit a word belongs to, found from the word
@@ -61,8 +61,8 @@ import download                                                # noqa: E402
 import languages                                               # noqa: E402
 
 OWN_RULES = 1
-KINDS = ("word", "phrase", "idiom", "proverb", "compound")
-RELS = ("syn", "ant", "idiom", "proverb", "compound", "derived", "see")
+KINDS = ("word", "phrase", "idiom", "proverb", "compound-verb")
+RELS = ("syn", "ant", "idiom", "proverb", "compound-verb", "derived", "see")
 EXAMPLES_PER_SENSE = 3
 EXAMPLE_MAX = 240
 GLOSS_MAX = 600
@@ -91,23 +91,46 @@ def _registry():
     return _DECLARED["map"]
 
 
-def sources(code):
-    """The dictionaries in its own language `code` can have, as declared ([] for a language with none yet)."""
+def _declared(code):
     return list(_registry().get(code) or [])
+
+
+def sources(code):
+    """The dictionaries in its own language `code` can have, as declared ([] for a language with none yet), each
+    with the contract's {"id" ("fa.wiktionary"), "name", "licence", "url", "pages", "entries", "yield"} -- pages,
+    entries and yield those of the installed file (0, 0, {} where it is not here) -- beside what lib/languages.json
+    declares of it ("key", "format", "revision", "credit", ...)."""
+    out = []
+    for x in _declared(code):
+        y = dict(x, id="%s.%s" % (code, x["key"]), licence=(x.get("credit") or {}).get("licence", ""),
+                 url=x.get("url") or (x.get("credit") or {}).get("home", ""), pages=0, entries=0)
+        y["yield"] = {}
+        c = _conn(path_for(y["id"]))
+        if c is not None:
+            meta = dict(c.execute("SELECT key, value FROM meta"))
+            try:
+                y["yield"] = json.loads(meta.get("yield") or "{}")
+            except ValueError:
+                pass
+            y["entries"] = int(meta.get("entries") or 0)
+            y["pages"] = int(y["yield"].get("pages") or y["yield"].get("of_language") or 0)
+            y["url"] = meta.get("url") or y["url"]
+        out.append(y)
+    return out
 
 
 def declared(key):
     """(the language's code, its source) for a page key "fa.wiktionary" -- or "fa", its first source -- or
     (code, None)."""
     code, _, name = (key or "").partition(".")
-    for x in sources(code):
+    for x in _declared(code):
         if not name or x["key"] == name:
             return code, x
     return code, None
 
 
 def languages_with():
-    return sorted(c for c in languages.LANGS if sources(c))
+    return sorted(c for c in languages.LANGS if _declared(c))
 
 
 def _dict_dir():
@@ -131,7 +154,7 @@ def installed(key):
 
 
 def installed_sources(code):
-    return [x for x in sources(code) if installed("%s.%s" % (code, x["key"]))]
+    return [x for x in _declared(code) if installed("%s.%s" % (code, x["key"]))]
 
 
 # ---------------------------------------------------------------- folding
@@ -225,7 +248,7 @@ class Writer:
             self.count["sounds"] += 1
         elif e.get("hint"):
             self.count["hints"] += 1
-        plural = {"idiom": "idioms", "proverb": "proverbs", "compound": "compounds", "phrase": "phrases"}
+        plural = {"idiom": "idioms", "proverb": "proverbs", "compound-verb": "compounds", "phrase": "phrases"}
         if kind in plural:
             self.count[plural[kind]] += 1
         if kind != "word":
@@ -319,7 +342,7 @@ def _kaikki_kind(o, word):
         if pos == "phrase":
             return "idiom"
         if pos == "verb":
-            return "compound"
+            return "compound-verb"
         return "phrase"
     return "word"
 
@@ -442,69 +465,153 @@ def _conn(path):
     return c
 
 
-def _entry(c, row, source):
-    eid, word, _f, pos, kind, sound, hint, labels, page = row
+# The bilingual dictionary's tags (lib/lookup.py reads them: `obsolete`, `archaic`, `figurative`, ...) for the
+# labels an edition writes in its own words, or in English words of its own (kaikki's Italian `figuratively`, its
+# Turkish `metaphoric`).  A sense keeps its own labels and gains the tag beside them.
+TAGS = {
+    # Persian (fa.wiktionary)
+    "عامیانه": "colloquial", "گفتگو": "colloquial", "گفتاری": "colloquial", "محاوره": "colloquial",
+    "کنایه": "figurative", "مجاز": "figurative", "مجازی": "figurative", "استعاره": "figurative",
+    "قدیم": "archaic", "قدیمی": "archaic", "کهن": "archaic", "کهن‌واژه": "archaic", "منسوخ": "obsolete",
+    "ادبی": "literary", "شاعرانه": "poetic", "طنز": "humorous", "رکیک": "vulgar", "زشت": "vulgar",
+    "گویشی": "dialectal", "لهجه": "dialectal", "نادر": "rare", "کم‌کاربرد": "rare", "رسمی": "formal",
+    # kaikki's English words of the other editions
+    "figuratively": "figurative", "metaphoric": "figurative", "metaphorically": "figurative",
+    "informal": "colloquial", "familiar": "colloquial", "slang": "slang", "dialectal": "dialectal",
+    "obsolete": "obsolete", "archaic": "archaic", "dated": "dated", "literary": "literary", "poetic": "poetic",
+    "rare": "rare", "humorous": "humorous", "vulgar": "vulgar", "derogatory": "derogatory", "formal": "formal",
+    "colloquial": "colloquial", "idiomatic": "idiomatic", "regional": "regional",
+}
+_UNDER_RELS = ("idiom", "proverb", "compound-verb")
+
+
+def tags(labels):
+    """An edition's labels with the bilingual dictionary's tags they mean added after them (once each)."""
+    out = list(labels)
+    for x in labels:
+        t = TAGS.get(x)
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def _id(code, x, rowid):
+    return "%s.%s:%d" % (code, x["key"], rowid)
+
+
+def _under(c, code, x, eid, folded, kind):
+    if kind == "word":
+        return None
+    for (pid,) in c.execute("SELECT entry_id FROM related WHERE folded = ? AND sense_id IS NULL AND rel IN (%s) "
+                            "AND entry_id != ? ORDER BY entry_id LIMIT 1" % ",".join("?" * len(_UNDER_RELS)),
+                            (folded,) + _UNDER_RELS + (eid,)):
+        return _id(code, x, pid)
+    return None
+
+
+_COLS = "id, word, folded, pos, kind, sound, hint, labels, page"
+
+
+def _entry(c, row, code, x):
+    """One row of `entry` as the contract's Entry (docs/glossing.md, "What `dict` gives"), with this file's extras:
+    hint, labels (the entry's own), page, related [(rel, word)], source_name; per sense antonyms and `cited`
+    (the examples with who wrote them and a translation where given)."""
+    eid, word, folded, pos, kind, sound, hint, labels, page = row
     senses = []
     for sid, n, gloss, sl in c.execute("SELECT id, n, gloss, labels FROM sense WHERE entry_id = ? ORDER BY n", (eid,)):
-        senses.append({"n": n, "gloss": gloss, "labels": json.loads(sl),
-                       "examples": [{"text": t, "ref": r, "trans": tr} for t, r, tr in c.execute(
-                           "SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n", (sid,))],
-                       "syn": [w for (w,) in c.execute(
-                           "SELECT word FROM related WHERE sense_id = ? AND rel = 'syn'", (sid,))],
-                       "ant": [w for (w,) in c.execute(
-                           "SELECT word FROM related WHERE sense_id = ? AND rel = 'ant'", (sid,))],
-                       "id": sid})
+        cited = [{"text": t, "ref": r, "trans": tr} for t, r, tr in c.execute(
+            "SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n", (sid,))]
+        rel = c.execute("SELECT rel, word FROM related WHERE sense_id = ?", (sid,)).fetchall()
+        senses.append({"n": n, "definition": gloss, "labels": tags(json.loads(sl)), "gov": "",
+                       "examples": [y["text"] for y in cited], "cited": cited,
+                       "synonyms": [w for r, w in rel if r == "syn"], "antonyms": [w for r, w in rel if r == "ant"]})
     related = [(r, w) for r, w in c.execute(
         "SELECT rel, word FROM related WHERE entry_id = ? AND sense_id IS NULL", (eid,))]
-    return {"word": word, "pos": pos, "kind": kind, "sound": sound, "hint": hint, "labels": json.loads(labels),
-            "page": page, "senses": senses, "related": related, "source": source, "id": eid}
+    return {"id": _id(code, x, eid), "source": "%s.%s" % (code, x["key"]), "source_name": x.get("name") or x["key"],
+            "headword": word, "pron": sound, "hint": hint, "pos": pos, "kind": kind,
+            "under": _under(c, code, x, eid, folded, kind), "labels": tags(json.loads(labels)), "page": page,
+            "senses": senses, "related": related}
+
+
+def _open(code):
+    """[(source, connection)] of every installed source of `code`, in the order declared."""
+    out = []
+    for x in _declared(code):
+        c = _conn(path_for("%s.%s" % (code, x["key"])))
+        if c is not None:
+            out.append((x, c))
+    return out
+
+
+def available(code):
+    """Can the language's own dictionary be read: one of its sources installed.  A variety's key ("ar-eg") is
+    asked as itself (lib/glosslevels.py asks the base language after it)."""
+    return bool(_open(code))
 
 
 def entries(code, word, *, via_forms=True):
-    """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [entry], each as _entry gives it, with its `source`
-    ({"key", "name"}) and `via` ("" : the word itself; "redirect" : the page it is sent to; "form" : the lemma whose
-    form it is, `of` naming the lemma).  Every installed source, in the order declared; [] where none is here."""
+    """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
+    of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
+    ("" : the word itself; "redirect"; "form", with `of` naming the lemma and `tags` the form's).  Every installed
+    source, in the order declared; [] where none is here."""
     out = []
     f = fold(word, code)
     if not f:
         return out
-    for x in sources(code):
-        c = _conn(path_for("%s.%s" % (code, x["key"])))
-        if c is None:
-            continue
-        src = {"key": x["key"], "name": x.get("name") or x["key"]}
-        cols = "id, word, folded, pos, kind, sound, hint, labels, page"
-        rows = c.execute("SELECT %s FROM entry WHERE folded = ? ORDER BY id" % cols, (f,)).fetchall()
-        got = [dict(_entry(c, r, src), via="") for r in rows]
+    for x, c in _open(code):
+        rows = c.execute("SELECT %s FROM entry WHERE folded = ? ORDER BY id" % _COLS, (f,)).fetchall()
+        got = [dict(_entry(c, r, code, x), via="") for r in rows]
         if not got:
             for (t,) in c.execute("SELECT target FROM redirect WHERE folded = ?", (f,)).fetchall():
-                for r in c.execute("SELECT %s FROM entry WHERE folded = ? ORDER BY id" % cols, (fold(t, code),)):
-                    got.append(dict(_entry(c, r, src), via="redirect", of=t))
+                for r in c.execute("SELECT %s FROM entry WHERE folded = ? ORDER BY id" % _COLS, (fold(t, code),)):
+                    got.append(dict(_entry(c, r, code, x), via="redirect", of=t))
         if via_forms:
             seen = {g["id"] for g in got}
-            for lemma, tags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
-                for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % cols, (lemma,)):
-                    if r[0] not in seen:
-                        seen.add(r[0])
-                        got.append(dict(_entry(c, r, src), via="form", of=lemma, tags=json.loads(tags)))
+            for lemma, ftags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
+                for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % _COLS, (lemma,)):
+                    e = _entry(c, r, code, x)
+                    if e["id"] not in seen:
+                        seen.add(e["id"])
+                        got.append(dict(e, via="form", of=lemma, tags=json.loads(ftags)))
         out.extend(got)
     return out
 
 
+def entry(code, eid):
+    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None."""
+    src, _, row = (eid or "").rpartition(":")
+    c_, _, key = src.partition(".")
+    if not row.isdigit() or c_ not in (code, code.split("-")[0]):
+        return None
+    for x, c in _open(c_):
+        if x["key"] == key:
+            r = c.execute("SELECT %s FROM entry WHERE id = ?" % _COLS, (int(row),)).fetchone()
+            return dict(_entry(c, r, c_, x), via="") if r else None
+    return None
+
+
+def multiword(code):
+    """Every entry of more than one word, in every installed source: an iterator of (id, headword, kind) -- the
+    units lane matches these over a sentence (`units` finds them from one of their words instead)."""
+    for x, c in _open(code):
+        for eid, word, kind in c.execute("SELECT DISTINCT e.id, e.word, e.kind FROM entry e JOIN part p "
+                                         "ON p.entry_id = e.id WHERE p.n = 1 ORDER BY e.id"):
+            yield _id(code, x, eid), word, kind
+
+
 def units(code, word):
-    """Every entry of more than one word that holds `word` (folded), in every installed source: [{"word", "kind",
-    "pos", "n" (where the word stands in it), "source", "id"}].  The units lane matches these over a sentence."""
+    """Every entry of more than one word that holds `word` (folded), in every installed source: [{"id", "headword",
+    "kind", "pos", "n" (where the word stands in it), "source"}]."""
     out = []
     f = fold(word, code)
-    for x in sources(code):
-        c = _conn(path_for("%s.%s" % (code, x["key"])))
-        if c is None or not f:
-            continue
+    if not f:
+        return out
+    for x, c in _open(code):
         for eid, n, w, kind, pos in c.execute(
                 "SELECT e.id, p.n, e.word, e.kind, e.pos FROM part p JOIN entry e ON e.id = p.entry_id "
                 "WHERE p.folded = ? ORDER BY e.id", (f,)):
-            out.append({"word": w, "kind": kind, "pos": pos, "n": n, "id": eid,
-                        "source": {"key": x["key"], "name": x.get("name") or x["key"]}})
+            out.append({"id": _id(code, x, eid), "headword": w, "kind": kind, "pos": pos, "n": n,
+                        "source": "%s.%s" % (code, x["key"])})
     return out
 
 

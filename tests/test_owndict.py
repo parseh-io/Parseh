@@ -151,40 +151,45 @@ class Persian(Own):
         self.db = owndict.path_for("fa.wiktionary")
 
     def test_senses_labels_and_the_written_sound(self):
-        e = [x for x in owndict.entries("fa", "دست") if x["word"] == "دست"][0]
-        self.assertEqual([s["gloss"] for s in e["senses"]],
+        e = [x for x in owndict.entries("fa", "دست") if x["headword"] == "دست"][0]
+        self.assertEqual([s["definition"] for s in e["senses"]],
                          ["بخش انتهایی هر یک از دو عضو طرفین بالاتنه انسان پایین‌تر از مچ، شامل کف، و پنج انگشت.",
                           "دسته، جناح، لشکر.", "قاعده، روش."])
         self.assertEqual(e["senses"][0]["labels"], ["جانوری"])
-        self.assertEqual((e["pos"], e["kind"], e["sound"]), ("noun", "word", "دَست"))
+        self.assertEqual((e["pos"], e["kind"], e["pron"], e["under"]), ("noun", "word", "دَست", None))
+        self.assertEqual(owndict.entry("fa", e["id"])["headword"], "دست")
 
     def test_a_second_headword_on_the_page_is_its_own_entry(self):
         e = owndict.entries("fa", "دست" + ZW + "افشاندن")
-        self.assertEqual([(x["word"], x["pos"], x["senses"][0]["gloss"]) for x in e],
+        self.assertEqual([(x["headword"], x["pos"], x["senses"][0]["definition"]) for x in e],
                          [("دست" + ZW + "افشاندن", "verb", "رقص و پایکوبی کردن.")])
 
     def test_idioms_with_their_own_definitions(self):
         e = owndict.entries("fa", "دست از پا درازتر")
-        self.assertEqual([(x["kind"], x["senses"][0]["gloss"], x["senses"][0]["labels"]) for x in e],
-                         [("idiom", "بی نصیب، ناموفق، ناکام.", ["کنایه"])])
-        head = [x for x in owndict.entries("fa", "دست") if x["word"] == "دست"][0]
+        self.assertEqual([(x["kind"], x["senses"][0]["definition"], x["senses"][0]["labels"]) for x in e],
+                         [("idiom", "بی نصیب، ناموفق، ناکام.", ["کنایه", "figurative"])])
+        head = [x for x in owndict.entries("fa", "دست") if x["headword"] == "دست"][0]
         self.assertEqual(head["related"], [("idiom", "دست پا چلفتی"), ("idiom", "دست از پا درازتر")])
-        self.assertEqual(sorted(u["word"] for u in owndict.units("fa", "دست")),
+        self.assertEqual(sorted(u["headword"] for u in owndict.units("fa", "دست")),
                          ["دست از پا درازتر", "دست پا چلفتی"])
+        self.assertEqual(e[0]["under"], head["id"])
+        self.assertEqual(sorted((w, k) for _i, w, k in owndict.multiword("fa")),
+                         [("دست از پا درازتر", "idiom"), ("دست پا چلفتی", "idiom"), ("فکر کردن", "compound-verb"),
+                          ("ناپدیدی فام‌تنی", "phrase")])
         # a line whose idiom has no marker is not split and not kept
         self.assertEqual(owndict.entries("fa", "دست" + ZW + "داشتن"), [])
 
     def test_a_compound_verb_its_sound_by_its_words_and_the_redirect(self):
         for asked in ("فکر کردن", "فکرکردن", "فکر" + ZW + "کردن"):
             e = owndict.entries("fa", asked)
-            self.assertEqual([(x["word"], x["kind"], x["pos"], x["sound"]) for x in e],
-                             [("فکر کردن", "compound", "verb", "فِکر کردَن")], asked)
+            self.assertEqual([(x["headword"], x["kind"], x["pos"], x["pron"]) for x in e],
+                             [("فکر کردن", "compound-verb", "verb", "فِکر کردَن")], asked)
         c = sqlite3.connect(self.db)
         self.assertEqual(c.execute("SELECT page, target FROM redirect").fetchall(), [("فکر کردن", "فکرکردن")])
 
     def test_moin_page_and_academy_term(self):
         e = owndict.entries("fa", "معار")
-        self.assertEqual([(x["pos"], x["hint"], x["senses"][0]["gloss"]) for x in e],
+        self.assertEqual([(x["pos"], x["hint"], x["senses"][0]["definition"]) for x in e],
                          [("adj", "مُ تَ بِ", "عاریت گرفته شده.")])
         e = owndict.entries("fa", "ناپدیدی فام‌تنی")
         self.assertEqual(e[0]["labels"], ["زیست‌شناسی-ژن‌شناسی و زیست‌فنّاوری"])
@@ -209,6 +214,11 @@ class Persian(Own):
         self.assertEqual(owndict.entries("fa", "خرچ"), [])
 
     def test_about_older_and_remove(self):
+        self.assertTrue(owndict.available("fa"))
+        self.assertFalse(owndict.available("tr"))
+        src = owndict.sources("fa")[0]
+        self.assertEqual((src["id"], src["licence"], src["entries"], src["pages"]),
+                         ("fa.wiktionary", "CC BY-SA 4.0", 7, 8))
         a = owndict.about("fa.wiktionary")
         self.assertTrue(a["have"])
         self.assertFalse(a["older"])
@@ -218,6 +228,7 @@ class Persian(Own):
         self.assertTrue(owndict.remove("fa.wiktionary"))
         self.assertFalse(owndict.installed("fa.wiktionary"))
         self.assertEqual(owndict.entries("fa", "دست"), [])
+        self.assertFalse(owndict.available("fa"))
 
 
 class Turkish(Own):
@@ -229,20 +240,20 @@ class Turkish(Own):
 
     def test_senses_synonyms_by_sense_and_a_form(self):
         e = owndict.entries("tr", "gözü")
-        self.assertEqual([(x["word"], x["via"], x["sound"]) for x in e], [("göz", "form", "/ɟœz/")])
+        self.assertEqual([(x["headword"], x["via"], x["pron"]) for x in e], [("göz", "form", "/ɟœz/")])
         s = e[0]["senses"]
-        self.assertEqual([x["gloss"] for x in s],
+        self.assertEqual([x["definition"] for x in s],
                          ["Görme organı.", "oda kelimesinin eş anlamlısı", "suyun topraktan kaynadığı yer."])
-        self.assertEqual((s[0]["syn"], s[0]["labels"], s[0]["examples"][0]["text"]),
+        self.assertEqual((s[0]["synonyms"], s[0]["labels"], s[0]["examples"][0]),
                          (["basar"], ["organlar"], "Gözü iki numara miyop."))
-        self.assertEqual(s[1]["syn"], ["oda"])
+        self.assertEqual(s[1]["synonyms"], ["oda"])
         self.assertEqual(s[2]["labels"], ["geography"])
         self.assertEqual(sorted(e[0]["related"]), [("idiom", "göz atmak"), ("proverb", "göz görmeyince gönül katlanır")])
 
     def test_idiom_entry_redirect_and_what_is_left_out(self):
-        self.assertEqual([(x["kind"], x["senses"][0]["gloss"]) for x in owndict.entries("tr", "göz atmak")],
+        self.assertEqual([(x["kind"], x["senses"][0]["definition"]) for x in owndict.entries("tr", "göz atmak")],
                          [("idiom", "kısaca bakmak")])
-        self.assertEqual([u["word"] for u in owndict.units("tr", "göz")], ["göz atmak"])
+        self.assertEqual([u["headword"] for u in owndict.units("tr", "göz")], ["göz atmak"])
         self.assertEqual(owndict.entries("tr", "kelebek"), [])            # the headword and shorthand only
         self.assertEqual(owndict.entries("tr", "hand"), [])               # another language's entry
         c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
@@ -257,13 +268,13 @@ class Fetch(Own):
         fake = dict(x, base="file://" + self.tmp, dump="w")
         os.makedirs(os.path.join(self.tmp, "w", "20261201"))
         shutil.copy(src, os.path.join(self.tmp, "w", "20261201", "w-20261201-pages-articles.xml.bz2"))
-        with mock.patch.object(owndict, "sources", lambda c: [fake] if c == "fa" else []):
+        with mock.patch.object(owndict, "_declared", lambda c: [fake] if c == "fa" else []):
             with self.assertRaises(SystemExit) as e:
                 owndict.build("fa.wiktionary", say=lambda *a: None)
             self.assertIn("is not the file Parseh knows", str(e.exception))
             self.assertFalse(owndict.installed("fa.wiktionary"))
             right = dict(fake, sha256=__import__("download").digest(src), size=os.path.getsize(src))
-            with mock.patch.object(owndict, "sources", lambda c: [right] if c == "fa" else []):
+            with mock.patch.object(owndict, "_declared", lambda c: [right] if c == "fa" else []):
                 owndict.build("fa.wiktionary", say=lambda *a: None)
                 self.assertTrue(owndict.installed("fa.wiktionary"))
                 self.assertFalse(os.path.exists(owndict._download("fa.wiktionary")))

@@ -192,13 +192,13 @@ def _kind(word, pos, given, rx):
     ws = word.split()
     if len(ws) > 1:
         # a light verb with the word it carries (پافشاری کردن, دست زدن); a longer run ending in one is a phrase
-        return "compound" if ws[-1] in rx.light and len(ws) <= 3 else "phrase"
+        return "compound-verb" if ws[-1] in rx.light and len(ws) <= 3 else "phrase"
     if pos == "verb":
         for lv in rx.light:
             if word.endswith("\u200c" + lv):
-                return "compound"
+                return "compound-verb"
             if word.endswith(lv) and len(word) - len(lv) >= rx.joined_min:
-                return "compound"
+                return "compound-verb"
     return "word"
 
 
@@ -437,15 +437,16 @@ def parse_page(title, text, rx):
     # an idiom is an entry of its own, with its meaning as its sense, and its parent names it (`related`)
     kept = [e for e in entries if e.senses]
     head = next((e for e in kept if _fold(e.word) == _fold(title)), kept[0] if kept else None)
+    def kind_of(idiom, prov):
+        two = idiom.split()
+        return "proverb" if prov else "compound-verb" if len(two) == 2 and two[-1] in rx.light else "idiom"
     for idiom, _m, _l, _x, prov in idioms:
         if head is not None:
-            head.related.append(("proverb" if prov else "idiom", idiom))
+            head.related.append((kind_of(idiom, prov), idiom))
     out = [e.out(rx) for e in kept]
     for idiom, meaning, labels, ex, prov in idioms:
-        two = idiom.split()
-        out.append({"word": idiom, "pos": "", "kind": "proverb" if prov else "compound"
-                    if len(two) == 2 and two[-1] in rx.light else "idiom", "sound": "", "hint": "", "labels": [], "page": title,
-                    "senses": [{"gloss": meaning, "labels": labels, "examples": ex}], "related": []})
+        out.append({"word": idiom, "pos": "", "kind": kind_of(idiom, prov), "sound": "", "hint": "", "labels": [],
+                    "page": title, "senses": [{"gloss": meaning, "labels": labels, "examples": ex}], "related": []})
     pg.entries = out
     pg.outcome = "understood" if out else "no_definition"
     pg.part = part
@@ -530,7 +531,7 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                             own["defined_in_language"] += 1
                     own["senses"] += len(e["senses"])
                     own["idioms"] += e["kind"] in ("idiom", "proverb")
-                    own["compounds"] += e["kind"] == "compound"
+                    own["compounds"] += e["kind"] == "compound-verb"
                     own["sounds"] += bool(e["sound"])
                     own["hints"] += bool(e["hint"]) and not e["sound"]
     finally:
