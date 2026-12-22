@@ -6773,6 +6773,7 @@
     if (none || rgBusy)
       rgRow.disable(none ? 'click a caption first: the stretch starts there' : 'working on it');
     else rgRow.enable('copy the prompt for ' + rgWords() + ', to paste into an LLM');
+    if (typeof ownDraw === 'function') ownDraw();
     if (!none) {
       RG.fill.title = rgArmed ? 'press again to replace them'
         : "write the LLM's answer into " + rgWords() + ': only what the server lets through ' +
@@ -7112,7 +7113,149 @@
     });
     box.appendChild(ul);
   }
-  RG.btn.onclick = function () { if (rgOn) rgShut(); else rgOpen(); };
+  RG.btn.onclick = function () { if (rgOn) rgShut(); else { rgOpen(); ownLoad(); } };
+  /* PARSEH ITSELF (a0.8.7, workstream I; lib/glossjob.py, docs/glossing.md "I. The pages").  The panel's second way:
+     the stretch picked and the two boxes go to /youtube/api/glossjob/start, where a JOB on the computer glosses
+     the captions a few at a time and lands each batch through glossregion's rules -- so written, kept, dropped and
+     the question before a re-gloss are decided there, as for an LLM's answer.  The panel draws the job: one line,
+     a bar, and a button per meaning (stop, go on, replace N glosses, close the job).  It outlives the panel and
+     the page: the header's button counts, and the page opened again finds it.  The captions the job wrote are
+     drawn again in place (rgRedraw), as an LLM's are.  On a device (the app mode) the server says it runs none of
+     it, and the panel is the LLM's alone. */
+  var OWN = {way: 'llm', on: false, can: false, job: null, timer: 0, seen: {}, first: true};
+  try { if (localStorage.getItem('parseh.glossway') === 'own') OWN.way = 'own'; } catch (e) {}
+  function ownAsk(what, body) {
+    body = body || {};
+    body.video = CFG.id;
+    return pAsk('/youtube/api/glossjob/' + what, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'the server answered ' + r.status }; });
+    }, function (e) { return { ok: false, error: rgWhy(e, what !== 'state'), gone: true }; });
+  }
+  function ownWay(w, keep) {
+    OWN.way = w === 'own' && OWN.on ? 'own' : 'llm';
+    if (!keep) try { localStorage.setItem('parseh.glossway', OWN.way); } catch (e) {}
+    var own = OWN.way === 'own';
+    [['#rgwayllm', !own], ['#rgwayown', own]].forEach(function (p) {
+      $(p[0]).classList.toggle('on', p[1]);
+      $(p[0]).setAttribute('aria-pressed', p[1] ? 'true' : 'false');
+    });
+    $('#rgllmpart').hidden = own;
+    $('#rgownpart').hidden = !own;
+    ownDraw();
+  }
+  function ownSay(inst) {
+    var box = $('#rgownsay');
+    box.textContent = (inst.say || '') + ' ';
+    var more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
+    box.appendChild(document.createTextNode('More is in Settings → '));
+    more.forEach(function (m, i) {
+      if (i) box.appendChild(document.createTextNode(i === more.length - 1 ? ' and ' : ', '));
+      var a = document.createElement('a');
+      a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.label;
+      box.appendChild(a);
+    });
+    box.appendChild(document.createTextNode('.'));
+  }
+  function ownLoad() {
+    return ownAsk('state').then(function (j) {
+      if (!j || !j.ok) {
+        OWN.on = false;
+        $('#rgwayrow').hidden = true;
+        ownWay('llm', true);
+        return;
+      }
+      OWN.on = true;
+      $('#rgwayrow').hidden = false;
+      OWN.can = !!(j.installed && j.installed.can);
+      ownSay(j.installed || {});
+      ownWay(OWN.way, true);
+      ownTake(j.job);
+    });
+  }
+  function ownPoll() {
+    ownAsk('state').then(function (j) {
+      if (j && j.ok) ownTake(j.job);
+      else OWN.timer = setTimeout(ownPoll, 3000);
+    });
+  }
+  function ownLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
+  function ownTake(job) {
+    OWN.job = job || null;
+    // the captions written since the page last looked, drawn again in place (none at the first look: the page
+    // was read after them)
+    var fresh = {}, any = false;
+    Object.keys((job && job.segments) || {}).forEach(function (k) {
+      var key = JSON.stringify(job.segments[k]);
+      if (OWN.seen[k] === key) return;
+      OWN.seen[k] = key;
+      if (!OWN.first) { fresh[k] = job.segments[k]; any = true; }
+    });
+    OWN.first = false;
+    if (any) rgRedraw(fresh);
+    ownDraw();
+    clearTimeout(OWN.timer);
+    if (ownLive(job)) OWN.timer = setTimeout(ownPoll, 1000);
+  }
+  function ownDraw() {
+    if (!OWN || !$('#rgownpart')) return;
+    var job = OWN.job, live = ownLive(job), offers = (job && job.offers) || [];
+    var picked = rgFrom !== null;
+    $('#rgowngo').disabled = !picked || !OWN.can || live;
+    $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
+      : live ? 'Parseh is glossing already: stop it first' : picked ? '' : 'click a caption first: the stretch starts there';
+    $('#rgownstop').hidden = !live;
+    $('#rgowngoon').hidden = offers.indexOf('go-on') < 0;
+    var conf = offers.indexOf('confirm') >= 0;
+    $('#rgownconfirm').hidden = !conf;
+    if (conf) $('#rgownconfirm').textContent = 'replace ' + plural(+job.replace || 0, 'gloss', 'glosses');
+    $('#rgownclose').hidden = offers.indexOf('close') < 0;
+    var bar = $('#rgownbar');
+    bar.hidden = !job || !job.total;
+    if (job && job.total) { bar.max = job.total; bar.value = job.done || 0; }
+    var line = '';
+    if (job) {
+      var far = (job.done || 0) + ' of ' + plural(job.total || 0, 'caption');
+      line = live ? 'Glossing — ' + far
+        : job.state === 'stopped' && !conf ? 'Stopped after ' + far + ': what is written stays; go on when you want'
+        : job.state === 'done' ? 'Done' : job.line || '';
+      var L = job.landed || {};
+      if (L.filled || L.completed || L.replaced)
+        line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
+          (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');
+      if (conf) line += '\nnothing has been written yet: press “' + $('#rgownconfirm').textContent + '” to write them';
+    }
+    $('#rgownline').textContent = line;
+    $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : '';
+  }
+  function ownGo() {
+    var r = rgRange();
+    if (!r) return;
+    $('#rgowngo').disabled = true;
+    ownAsk('start', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
+      .then(function (j) {
+        if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; ownDraw(); return; }
+        ownTake(j.job);
+      });
+  }
+  function ownAct(what) {
+    if (!OWN.job) return;
+    ownAsk('act', { task: OWN.job.id, do: what }).then(function (j) {
+      if (!j.ok) { $('#rgownline').textContent = j.error || 'refused'; return; }
+      ownTake(j.job);
+      if (!ownLive(j.job)) setTimeout(ownPoll, 600);
+    });
+  }
+  $('#rgwayllm').onclick = function () { ownWay('llm'); };
+  $('#rgwayown').onclick = function () { ownWay('own'); };
+  $('#rgowngo').onclick = ownGo;
+  $('#rgownstop').onclick = function () { ownAct('stop'); };
+  $('#rgowngoon').onclick = function () { ownAct('go-on'); };
+  $('#rgownconfirm').onclick = function () { ownAct('confirm'); };
+  $('#rgownclose').onclick = function () { ownAct('close'); };
+  // a job left running finds its page again: the header's button says how far it is
+  if (/^https?:$/.test(location.protocol)) ownLoad();
   RG.close.onclick = rgShut;
   RG.fill.onclick = rgFill;
   // a box changed or the answer edited after the server asked for a yes: the

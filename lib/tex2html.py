@@ -9212,7 +9212,7 @@ function rgOwnDraw() {
     const far = (job.done || 0) + ' of ' + rgN(job.total || 0, 'sentence', 'sentences');
     line = live ? 'Glossing — ' + far
       : job.state === 'stopped' && !conf ? 'Stopped after ' + far + ': what is written stays; go on when you want'
-      : job.line || '';
+      : job.state === 'done' ? 'Done' : job.line || '';
     if (L.filled || L.completed || L.replaced)
       line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
         (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');

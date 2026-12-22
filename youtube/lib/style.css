@@ -1081,6 +1081,21 @@ body.sbs #vid iframe,body.sbs #vid video,body.sbs.nopin #vid iframe,body.sbs.nop
   box-shadow:0 12px 40px rgba(0,0,0,.3);padding:12px 16px 12px;
   font-size:13.5px;color:var(--ink)}
 #rgpanel[hidden]{display:none}
+/* who glosses (a0.8.7): an LLM or Parseh itself; the part of the way not chosen is hidden */
+#rgpanel .rgway{align-items:center;margin:0 0 10px}
+#rgpanel .rgway[hidden],#rgpanel #rgllmpart[hidden],#rgpanel #rgownpart[hidden]{display:none}
+#rgpanel .rgway .rgslab{margin-inline-end:4px}
+#rgpanel .rgway button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#rgpanel #rgowngo{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#rgpanel #rgownconfirm{background:var(--danger);border-color:var(--danger);color:var(--danger-fg);white-space:normal}
+#rgpanel .rgact button[hidden]{display:none}
+#rgpanel #rgownsay{margin:10px 0 0;color:var(--ink)}
+#rgpanel #rgownsay a{color:var(--accent)}
+#rgpanel #rgownbar{display:block;width:100%;height:8px;margin:8px 0 2px;accent-color:var(--accent)}
+#rgpanel #rgownbar[hidden]{display:none}
+#rgpanel #rgownline{white-space:pre-line;font-size:12.5px;color:var(--ink)}
+#rgn .rgnjob{font-size:11px;margin-inline-start:4px}
+#rgn .rgnjob:empty{display:none}
 #rgpanel:focus{outline:none}
 #rgpanel .ahead{margin-bottom:6px}
 #rgpanel button{font:inherit;font-size:13px;padding:5px 10px;

@@ -103,10 +103,11 @@
        reading) and the M key.  Not on a phone, which writes nothing -->
   <button id="reflow" aria-pressed="false"
     title="move text: move words from one line to the line before or after it, so that lines end where sentences do — click a word, then choose where a line ends or begins (the M key; also the ⚙ page's Move text between lines)">move text</button>
-  <!-- a run of captions glossed by an LLM: the panel below (#rgpanel) makes
-       the prompt and puts the answer back, through lib/glossregion.py -->
+  <!-- a run of captions glossed by an LLM, or by Parseh itself (a0.8.7): the panel below (#rgpanel) makes
+       the prompt and puts the answer back, through lib/glossregion.py, or starts Parseh's own job
+       (lib/glossjob.py), which lands through the same rules -->
   <button id="rgn" aria-expanded="false" aria-controls="rgpanel"
-    title="copy a prompt that has an LLM gloss a stretch of the video, and fill in its answer">gloss with an LLM</button>
+    title="have an LLM, or Parseh itself, gloss a stretch of the video">gloss a stretch<span class="rgnjob" id="rgnjob"></span></button>
   <span class="sp"></span>
   <span id="pos"></span>
   <!-- keep in view / keep video / beside the text / the reading alone are on the page AND in the gear
@@ -235,11 +236,18 @@
      against the file as it stands when the answer is pasted
      (lib/glossregion.py), and the report says what it kept and dropped. -->
 <aside id="rgpanel" hidden aria-labelledby="rghead">
-  <div class="ahead"><span id="rghead">gloss a stretch with an LLM</span><span class="sp"></span>
+  <div class="ahead"><span id="rghead">gloss a stretch</span><span class="sp"></span>
     <button type="button" id="rgclose" title="close (Esc)">&#10005;</button></div>
   <div class="anote rghint">Click a caption for <b>from</b>, then another for
     <b>to</b>; a third click starts again. While this is open a click on a
     caption picks it instead of playing it.</div>
+  <div class="rgway atarget" id="rgwayrow" role="group" aria-label="who writes the glosses" hidden>
+    <span class="rgslab">who glosses</span>
+    <button type="button" id="rgwayllm" class="on" aria-pressed="true"
+      title="copy a prompt into a chatbot and paste its answer back">an LLM</button>
+    <button type="button" id="rgwayown" aria-pressed="false"
+      title="Parseh writes the glosses itself, on this computer, from what is installed for the language">Parseh itself</button>
+  </div>
   <div class="rgslots">
     <div class="rgslot"><span class="rgslab">from</span><span id="rgfrom" class="rgval">click a caption</span></div>
     <div class="rgslot"><span class="rgslab">to</span><span id="rgto" class="rgval">click a caption</span></div>
@@ -252,6 +260,7 @@
        by hand where the clipboard is refused: drawn by lib/llmrow.js, which
        player.js mounts here (the ids of its parts are the ones this panel
        had: #rgcopy, #rgpromptrow, #rgprompt) -->
+  <div id="rgllmpart">
   <div id="rgrow"></div>
   <div id="rgsum" role="status"></div>
   <label class="rglab" for="rgans">the LLM's answer</label>
@@ -259,6 +268,24 @@
     placeholder="paste the LLM's reply here, as it came — several messages one under the other"></textarea>
   <div class="rgact">
     <button type="button" id="rgfill">fill from the answer</button>
+  </div>
+  </div>
+  <!-- PARSEH ITSELF (a0.8.7, workstream I): the stretch and the two boxes above, sent to a job on the computer
+       that glosses it and lands it by the LLM's own rules; what is installed for the language, and where to get
+       more; the job's bar, and a button per meaning -->
+  <div id="rgownpart" hidden>
+    <div id="rgownsay" class="anote"></div>
+    <div class="rgact">
+      <button type="button" id="rgowngo" disabled>gloss with Parseh</button>
+      <button type="button" id="rgownstop" hidden title="stop after the caption it is on: what is written stays">stop</button>
+      <button type="button" id="rgowngoon" hidden title="go on from where it stopped">go on</button>
+      <button type="button" id="rgownconfirm" hidden></button>
+      <button type="button" id="rgownclose" hidden title="put this job away; what it wrote stays in the video">close the job</button>
+    </div>
+    <progress id="rgownbar" max="1" value="0" hidden></progress>
+    <div id="rgownline" role="status" aria-live="polite"></div>
+    <div class="anote">Parseh writes the glosses on this computer and they go in by the same rules as an LLM's
+      answer; it goes on if you close this panel or the page, and you can stop it and go on later.</div>
   </div>
   <div id="rgreport" role="status"></div>
 </aside>

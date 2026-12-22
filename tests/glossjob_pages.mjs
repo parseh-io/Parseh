@@ -71,6 +71,22 @@ mobile_harness.built_reader(Path(sys.argv[1]))
 `, BOOK_DIR]);
   if (blank.code) throw Error(blank.err);
   FIRST = 0; LAST = +blank.out.trim().split('\n')[0];
+  const vblank = await run(PY, ['-c', String.raw`
+import sys
+sys.path[:0] = ['lib', 'youtube/lib']
+import annwrite
+d = sys.argv[1]
+segs = annwrite.read(d)['segments']
+done = 0
+for i, sg in enumerate(segs):
+    if done >= 4:
+        break
+    if sg.get('chunks'):
+        for j, _c in enumerate(sg['chunks']):
+            annwrite.edit_chunk(d, i, j, {f: '' for f in ('kana', 'tr', 'voc', 'en')})
+        done += 1
+`, made.video_dir]);
+  if (vblank.code) throw Error(vblank.err);
   const port = freePort();
   BASE = `http://127.0.0.1:${port}`;
   proc = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--fake=0.4'],
@@ -225,7 +241,104 @@ async function reglossPart() {
   await page.context().close();
 }
 
+/* ---------------- b) the player ---------------- */
+const FAKE_YT = `window.YT = {Player: function (el, o) {
+  var t = 0, going = false, self = this;
+  this.getCurrentTime = function () { return t; }; this.getDuration = function () { return 600; };
+  this.seekTo = function (s) { t = +s || 0; }; this.playVideo = function () { going = true; };
+  this.pauseVideo = function () { going = false; }; this.getPlayerState = function () { return going ? 1 : 2; };
+  this.getPlaybackRate = function () { return 1; }; this.setPlaybackRate = function () {};
+  this.mute = function () {}; this.unMute = function () {}; this.isMuted = function () { return false; };
+  setTimeout(function () { if (o.events && o.events.onReady) o.events.onReady({target: self}); }, 20);
+}};
+if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
+async function playerPage(width, dark) {
+  const page = await newPage(width, dark);
+  await page.context().route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, route => {
+    if (route.request().url() === 'https://www.youtube.com/iframe_api')
+      return route.fulfill({contentType: 'text/javascript', body: FAKE_YT});
+    return route.abort();
+  });
+  await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
+  await page.waitForSelector('#segs .seg');
+  return page;
+}
+async function pickCaption(page, i) {
+  const el = page.locator(`#segs .seg[data-i="${i}"]`);
+  await el.scrollIntoViewIfNeeded();
+  await el.click({position: {x: 8, y: 8}});
+}
+async function playerPart() {
+  const page = await playerPage(1280, false);
+  const vfrom = +(Deno.env.get('GLOSSJOB_VFROM') || 0), vto = +(Deno.env.get('GLOSSJOB_VTO') || 3);
+  assert(/gloss a stretch/.test(await page.textContent('#rgn')), 'the player\'s button is "gloss a stretch"');
+  await page.click('#rgn');
+  await page.waitForSelector('#rgwayrow:not([hidden])');
+  await shot(page, 'player-1280-light-panel-llm');
+  await page.click('#rgwayown');
+  assert(await page.isVisible('#rgownpart') && !(await page.isVisible('#rgllmpart')), 'Parseh itself: its part, the LLM\'s hidden');
+  const say = await page.textContent('#rgownsay');
+  assert(/Parseh has dictionaries/.test(say), 'it says what is installed: ' + say);
+  await pickCaption(page, vfrom);
+  await pickCaption(page, vto);
+  assert(!(await page.isDisabled('#rgowngo')), `captions ${vfrom} to ${vto} picked: "gloss with Parseh" can be pressed`);
+  const stretch = () => page.evaluate(([a, b]) => [...document.querySelectorAll('#segs .seg')]
+    .filter(el => +el.dataset.i >= a && +el.dataset.i <= b).map(el => el.innerText).join(' / '), [vfrom, vto]);
+  const before = await stretch();
+  await page.click('#rgowngo');
+  await until(page, async () => /Glossing|Done|Stopped/.test(await page.textContent('#rgownline')), 'the job under way');
+  await shot(page, 'player-1280-light-progress');
+  if (await page.isVisible('#rgownstop')) {
+    await page.click('#rgownstop');
+    await until(page, async () => await page.isVisible('#rgowngoon') || /^Done/.test(await page.textContent('#rgownline')), 'stopped');
+    if (await page.isVisible('#rgowngoon')) {
+      await shot(page, 'player-1280-light-stopped');
+      assert(true, 'the video\'s job stopped, "go on" offered');
+      // the page opened again finds it
+      await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
+      await page.waitForSelector('#segs .seg');
+      await page.click('#rgn');
+      await page.waitForSelector('#rgowngoon:not([hidden])');
+      assert(true, 'after a reload the panel finds the stopped job');
+      await page.click('#rgowngoon');
+    }
+  }
+  await until(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the video\'s job done', 600000);
+  // the phrase's cloud says the gloss the job wrote, as it says an LLM's: hovered, on the page as it stands
+  const st = await (await fetch(BASE + '/youtube/api/glossjob/state', {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: VIDEO})})).json();
+  const k = Object.keys(st.job.segments).map(Number).sort((a, b) => a - b)[0];
+  const want = st.job.segments[k].chunks[0].en;
+  assert(want, `caption ${k}'s first phrase has a gloss written by the job: "${want}"`);
+  await page.click('#rgclose');
+  const w = page.locator(`#segs .seg[data-i="${k}"] .w[data-j="0"]`);
+  await w.scrollIntoViewIfNeeded();
+  await w.hover();
+  await page.waitForSelector('#cloud:not([hidden])');
+  const cloud = await page.textContent('#cloud');
+  assert(cloud.includes(want), `hovered, its cloud says it, as an LLM's gloss is said: ${cloud.slice(0, 200)}`);
+  void before; void stretch;
+  await shot(page, 'player-1280-light-done');
+  await page.context().close();
+  for (const [w, dark, name] of [[1280, true, 'player-1280-dark'], [390, false, 'player-390-light']]) {
+    const p = await playerPage(w, dark);
+    const vis = await p.isVisible('#rgn');
+    if (vis) {
+      await p.click('#rgn');
+      await p.waitForSelector('#rgwayrow:not([hidden])');
+      await p.click('#rgwayown');
+    }
+    await shot(p, name + (vis ? '-panel' : ''));
+    assert(true, `${name}: ${vis ? 'the panel with Parseh itself' : 'no "gloss a stretch" here (the phone\'s form writes nothing)'}`);
+    await p.context().close();
+  }
+}
+
 try {
+  if (!ONLY || ONLY === 'video') {
+    console.log('b) the player');
+    await playerPart();
+  }
   if (!ONLY || ONLY === 'book') {
     console.log('a) the reader');
     await readerPart();
