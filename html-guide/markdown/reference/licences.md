@@ -179,7 +179,7 @@ for redistribution and modification under the same terms as its source materials
 Wiktionary, Zaya, the Jame` glossary and three G2P projects. It holds sounds only, no meanings; a Words pack built
 with it carries the sounds it gave to the words of its sentences, each said to be KaamelDict's.
 
-**The sentence model**, fetched only if you ask on [Settings → Sentence model](../words/sentence-model.md), keeps
+**The sentence model**, fetched only if you ask on [Settings → Models](../words/sentence-model.md), keeps
 its own licences and is no part of Parseh: **LaBSE** (Fangxiaoyu Feng, Yinfei Yang, Daniel Cer, Naveen Arivazhagan and
 Wei Wang, *Language-agnostic BERT Sentence Embedding*, Google, 2020), as
 [sentence-transformers](https://huggingface.co/sentence-transformers/LaBSE) converted it for PyTorch (**Apache 2.0**);

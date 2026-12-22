@@ -135,7 +135,7 @@ assembly of that batch would erase it. So while a book is being made:
   everything that writes it — the boxes cannot be typed in, and save, delete
   gloss, cut, join, the source mark and the LLM row are not there — and
   offers **ask about this chunk** (below);
-- **book info** and **gloss with an LLM** are greyed, each with its reason;
+- **book info** and **gloss a stretch** are greyed, each with its reason;
 - the passes, the glosses' clouds, the dictionary, the narration and the
   builds work exactly as in any book;
 - and the server refuses the doors that write a chapter — an edit, a cut or a

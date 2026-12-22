@@ -1,0 +1,129 @@
+---
+title: Glossing a stretch with Parseh itself
+linkTitle: Glossing with Parseh itself
+weight: 12
+description: Parseh writes the glosses itself, on this computer — what it uses at each level installed, how long a stretch will take, the job and its Stop, Go on and re-gloss, and what it writes.
+---
+
+Beside the LLM there is a second way to have a stretch glossed: **Parseh
+itself**, on this computer, with no chatbot and nothing sent anywhere. It
+reads each sentence with what is installed for the language — the
+dictionaries, the word analyzer, sentences people translated, a translator,
+the models — chooses a meaning for each word and unit *in that sentence*,
+and writes the chunk's fields as an LLM's answer would: the transliteration,
+the vocabulary line and the meaning.
+
+**What it writes is a first draft**, made from dictionaries and rules. It is
+less good than a good LLM's glosses. It is at its best for a first reading of
+a text nobody has glossed yet, and as a start for correcting by hand. Every chunk it writes can be corrected in
+its own sheet afterwards ([Writing a chunk](doc:Writing a chunk)).
+
+## What it uses
+
+It works with whatever is installed for the language, and each thing added
+lets it do more. Each one is a download of its own in Settings, and none is
+needed but a dictionary:
+
+- **The dictionaries.** The bilingual dictionary and the language's own
+  dictionary (its words explained in its own language) give the meanings,
+  the idioms, the compound verbs and the set phrases they list, and the
+  grammar words. With nothing else, a word with one meaning, an idiom the
+  dictionaries list or a compound verb is already right; a word of several
+  meanings gets the commonest one. [Reading help](../lookup-and-languages/reading-help.md),
+  [The dictionary in the language's own words](../lookup-and-languages/dictionaries.md#the-dictionary-in-the-languages-own-words).
+- **The word analyzer.** It says what each word is in its sentence — its
+  lemma, its endings, a verb split in two — so the endings are named and a
+  unit is checked against the sentence. [Linguistic analysis](../lookup-and-languages/linguistic-analysis.md).
+- **Sentences people translated** (a corpus, or a Words practice pack).
+  They show which meaning people chose beside which words, and which
+  meaning is the commonest. [Translated sentences](../lookup-and-languages/translated-sentences.md).
+- **A translator.** The meaning the sentence's translation uses is one more
+  witness, and it helps write the chunk's phrase. [Translation models](../lookup-and-languages/translation-model.md).
+- **A sentence model.** It weighs a sentence against each meaning's
+  definition and examples, and finds which word of the translation answers
+  which. [Models](../lookup-and-languages/models.md).
+- **A writing model**, small, medium or large. It breaks a tie between two
+  meanings, or makes a phrase read naturally, but only the jobs it has shown,
+  on this computer, that it does well for the language. [Models](../lookup-and-languages/models.md).
+
+Where the sources agree it takes that meaning; where only one speaks, the
+meaning is still written and the vocabulary line is left empty. A meaning
+nothing chose is never invented. The sheet says, for the book's language,
+what this computer has, and links to the Settings pages that hold the rest.
+
+## The sheet
+
+**gloss a stretch**, in the reader's header (or **gloss around here…** in a
+chunk's sheet), opens the sheet; its first row, **who glosses**, chooses
+**an LLM** or **Parseh itself**, and the choice is kept. The stretch is
+picked as for an LLM ([Picking the stretch](glossing-with-an-llm.md#picking-the-stretch)),
+and the two checkboxes mean the same
+([The two checkboxes](glossing-with-an-llm.md#the-two-checkboxes)): with
+neither ticked it fills only the chunks nobody has glossed.
+
+![The sheet gloss a stretch on Parseh itself: a stretch of 16 subparagraphs picked, re-gloss ticked, the sentence that says what Parseh has for Persian → English with links to Reading help, Linguistic analysis and Models, and the estimate “About a minute for 16 sentences on this computer”](shots/glossing-parseh-sheet.png)
+
+**How long, before it starts.** Once a stretch is picked, the sheet says
+about how long it will take on this computer with what is installed —
+*About 3 minutes for 42 sentences on this computer, with what is installed*.
+It finds out by glossing the stretch's first sentences and writing nothing,
+so the first time it takes a few seconds (*Timing the first sentences on
+this computer…*), and the next stretch is said at once, from how the last
+one went. A writing model makes it much slower; the time is this computer's
+own, never a fixed figure.
+
+## The job
+
+**gloss with Parseh** starts it. It runs as a job on the computer: you can
+close the sheet, read on, or close the page, and it goes on — the header's
+**gloss a stretch** shows how far it is. The sheet's line says it in
+sentences, with the time left from its own pace:
+
+![The sheet's last row during the job: gloss with Parseh greyed, stop, a bar, and “Glossing — 4 of 16 sentences · about a minute left”](shots/glossing-parseh-progress.png)
+
+- **Stop.** It stops after the sentence it is on; what it has written stays.
+- **Go on.** It takes up the stretch where it stopped. A job cut short
+  because Parseh stopped — the computer turned off, say — goes on by itself
+  when Parseh starts again.
+- **close the job.** It puts the finished or stopped job away; what it wrote
+  stays in the book.
+
+![A stopped job: go on and close the job beside gloss with Parseh, and “Stopped after 6 of 16 sentences”](shots/glossing-parseh-stopped.png)
+
+**Whole sentences, by the same rules as an LLM's answer.** It writes a
+sentence whole or not at all, each chunk as it is cut now (it neither cuts
+nor joins). A chunk somebody glossed is kept unless you tick **re-gloss**; a
+sentence with a chunk it could not finish is held back whole and listed,
+never written with a chunk left out.
+
+**A re-gloss asks first.** With **re-gloss what is already glossed** ticked,
+it glosses the whole stretch first and writes nothing; then it says how many
+glosses it would replace, and **Replace N glosses** writes them. Stopped
+before that, nothing has been replaced.
+
+**What it writes is not marked differently.** Its glosses are glosses like
+any others, in the same fields. The book keeps, out of sight, which way and
+which level wrote each chapter.
+
+## When a book is added
+
+On **Add a book**, after the text, **Make it, and have Parseh gloss it**
+makes the draft and starts Parseh on its chapter at once; the reader opens
+on its progress ([Adding a book](adding.md)). A video has the same choice
+when it is added ([Glossing captions with Parseh itself](../videos/glossing-with-parseh.md)).
+
+## In the app
+
+Parseh itself runs on a computer. The app never runs it: there the sheet
+and the add pages offer the LLM alone, and what the computer wrote arrives
+on the device by sync, like every gloss.
+
+## What Parseh chose, while you read
+
+The same choice is shown where you look a word up, before anything is
+written: the reader's dictionary cloud, the chunk sheet's sources column
+and the Vocabulary list say **what Parseh chose in this sentence** — the
+unit (a compound verb whole, even across two chunks), the meaning with its
+endings named, what chose it, the language's own definition and the other
+meanings — with the vocabulary line ready to take
+([Reading unglossed chunks](unglossed.md#what-parseh-chose-in-this-sentence)).

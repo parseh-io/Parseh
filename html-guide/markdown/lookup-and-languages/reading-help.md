@@ -77,11 +77,12 @@ that are known — with **Open** to see the whole card.
 model runs in (it comes with the first model), the English synonyms, and
 CJKVI-IDS, the component pack both Japanese and Chinese fall back on.
 
-Each language can have up to six things, and each is installed on its own:
+Each language can have up to seven things, and each is installed on its own:
 
 | Row | What it gives you | What it costs, and where it is kept |
 |---|---|---|
 | **Dictionary**, one per language | every word of the chunk looked up: headword, how it is said, part of speech, senses, and how the word on the page was reached from it | a download of 30 MB for a small language to over a gigabyte for a large one; `dict/<code>.db` |
+| **Its own dictionary**, one or two per language (since a0.8.7) | the language's words explained in the language itself — definitions, idioms, compound verbs, examples — for Parseh's own glossing and its **what Parseh chose** ([The dictionary in the language's own words](dictionaries.md#the-dictionary-in-the-languages-own-words)) | from about 20 MB to several hundred built; `dict/<code>.own.<source>.db` |
 | **Character components**, Japanese (KanjiVG) and Chinese (Make Me a Hanzi) | a character taken apart, as a tree | KanjiVG about 24 MB, the others about 3 MB each; `components/<pack>.db` |
 | **Sentences people translated**, one per pair of languages | a real sentence and a person's translation of it, chosen because it shares the chunk's rare words | from a few megabytes (Persian–English) to 180 MB (Italian–English); `corpus/<code>-<gloss>.db` |
 | **Translation models**, one row per translator this computer has, under the pair picked | the whole sentence read by a machine, with the chunk's share of it marked | each translator says its own size, where it runs and the memory it needs; the first translator's models are 20 to 55 MB a pair, plus a 5 MB engine once, in `mt/<code>-<gloss>/` and `mt/engine/`; every other translator keeps its files in `mt/<its name>/` |
@@ -102,6 +103,20 @@ to offer its **dictionary** switch.
 and the English synonyms when they are there
 ([The sentences and the practice pack](../words/practice-pack.md)). One
 download serves the reader and the door alike.
+
+**Parseh's own glossing uses them too, and does more with each.** With
+a dictionary alone, [Parseh itself](../books/glossing-with-parseh.md)
+glosses a word of one meaning, an idiom the dictionaries list and a
+compound verb rightly, and gives a word of several meanings its commonest.
+The language's own dictionary and the analyzer ([Linguistic
+analysis](linguistic-analysis.md)) let it name the endings and check a unit
+against the sentence; sentences people translated, or a Words pack, show
+which meaning people chose beside which words; a translator adds the
+meaning the sentence's translation uses; the [models](models.md) weigh a
+sentence against each meaning, and, if you install one, a writing model
+breaks a tie or makes a phrase natural. The sheet that starts it says what
+this computer has for the language, and how long a stretch will take with
+it.
 
 Each has a page of its own in this guide:
 [Dictionaries](dictionaries.md),

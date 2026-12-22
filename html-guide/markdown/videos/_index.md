@@ -44,7 +44,7 @@ the videos have no mobile version of their own yet.
    who writes the glosses — an LLM whose answer the page checks, or you,
    in the player.
 4. **Write it**: the ✎ in any gloss cloud opens the phrase's fields;
-   **gloss with an LLM** has a chatbot gloss a run of captions;
+   **gloss a stretch** has a chatbot gloss a run of captions;
    **the timings** moves where a caption starts; **move text** moves words
    between two lines, so that lines end where sentences do; a **+** between
    two lines holds a note of your own.

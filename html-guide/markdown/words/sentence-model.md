@@ -1,7 +1,7 @@
 ---
 title: The sentence model
 weight: 11
-description: LaBSE, optional, on your computer — when it is installed, a practice pack leaves out sentences joined through a third language that do not mean the same, draws faithful translations first, and finds which word translates which. Installed and removed from Settings → Sentence model.
+description: LaBSE, optional, on your computer — when it is installed, a practice pack leaves out sentences joined through a third language that do not mean the same, draws faithful translations first, and finds which word translates which. Installed and removed from Settings → Models.
 ---
 
 A practice pack is made from sentence pairs: a sentence of the language you learn and its
@@ -18,7 +18,7 @@ part of Parseh either.
 
 ## Installing it
 
-Everything is on **Settings → Sentence model**, on the computer Parseh runs on.
+Everything is on **Settings → Models**, on the computer Parseh runs on.
 
 - **Install.** The button says how much it fetches. It fetches PyTorch (the version for the
   processor, with no graphics-card software) and the Hugging Face `transformers` library into an
@@ -33,7 +33,7 @@ Everything is on **Settings → Sentence model**, on the computer Parseh runs on
 - **Remove…** asks first, then takes the whole `sentmodel/` folder away. Packs already built
   keep what the model gave them, and it can be installed again at any time.
 
-![Settings → Sentence model, installed](shots/sentence-model-installed.png){width=80 align=center}
+![Settings → Models, its LaBSE card, installed](shots/sentence-model-installed.png){width=80 align=center}
 
 ## On a pair's page {#on-a-pairs-page}
 
@@ -41,7 +41,7 @@ Once it is installed, the practice pack's card on a pair's page has one more tic
 the sentence model**, on to begin with. It counts for the next build of that pair, on this
 computer: **Build it again** after changing it. Under the tick, a line says whether the pack
 here was built with the model or without it. Without the model installed, the card has one line
-saying it exists, with a link to Settings → Sentence model.
+saying it exists, with a link to Settings → Models.
 
 What a build with it does differently:
 

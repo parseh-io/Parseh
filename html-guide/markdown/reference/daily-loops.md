@@ -120,9 +120,9 @@ the map.
 
 ## Glossing with an LLM
 
-1. In a book's reader, **gloss with an LLM** in the header (or **gloss
-   around here with an LLM…** in a chunk's sheet); in a video's player,
-   **gloss with an LLM** in the bar, then a click on the first caption and
+1. In a book's reader, **gloss a stretch** in the header (or **gloss
+   around here…** in a chunk's sheet), on **an LLM**; in a video's player,
+   **gloss a stretch** in the bar, then a click on the first caption and
    one on the last.
 2. Pick the stretch, and **copy the prompt**. Paste it into any chatbot.
 3. Paste its whole reply into **the LLM's answer** and press **fill from

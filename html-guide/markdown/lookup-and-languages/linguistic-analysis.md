@@ -20,6 +20,7 @@ result. You choose what it is used for, one thing at a time.
 | Arabic | Farahidi: every reading of a word, and the lemma its sentence chooses | about 12 MB, and half a gigabyte of memory while it works |
 | Turkish | Starlang: every reading of a word, without choosing | about 75 MB with what compiling it takes; compiled when installed, so it needs a C compiler |
 | Arabic, Turkish | UDPipe as well, for the structure of the sentence | a model of 20 or 8 MB |
+| Arabic · vowels | rawi-ensemble, a vocaliser: the short vowels a text leaves out | about 140 MB of program and a 5 MB model; it needs Python 3.12, as the speech program does |
 
 Japanese and Chinese keep the analyzers they have: nothing here changes them. A language
 you added yourself has none of this, and goes on as before.
@@ -62,6 +63,16 @@ Each is off until you change it, and each can be set by itself. The page says in
   device. It also chooses, by the sentence, which word a written form is and the person of a verb
   (since a0.8.5), and on this computer it does so for a line the pack did not keep too. Build the pack
   again after installing it.
+
+- **The transliteration line: the vowels an Arabic text leaves out.** Arabic is mostly written
+  without its short vowels, and the line under a chunk had to guess them from the dictionary.
+  Installed, **Arabic · vowels** (rawi-ensemble, by TigreGotico, Apache 2.0) reads the whole
+  sentence and gives the vowels it leaves out; the vowels a text does write always come first.
+  The line of a book, a video and a Words sentence on this computer uses it; nothing needs
+  switching on. It is not used for a dialect.
+- **Parseh's own glossing.** The analyzer is one of the things
+  [Parseh itself](../books/glossing-with-parseh.md) reads a sentence with: the lemma and the
+  endings of each word, a verb split in two, so the endings are named in the vocabulary line.
 
 A book being made in place by an agent can ask too: while the gloss prompts' choice is on, the book's
 instructions tell the agent about a helper that reads a sentence and writes nothing.

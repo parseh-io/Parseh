@@ -226,7 +226,7 @@ language may have, read only where they exist: `lib/lang/<code>.lookup.json`
 language's name, labels and verb forms filled in. It is **instructions to an
 annotator** — and the annotator is usually a model: the video prompt, the
 new-book prompt and the prompt that has an LLM gloss a stretch of a book or
-a video (**gloss with an LLM**) take it in when that language is chosen, each
+a video (**gloss a stretch**) take it in when that language is chosen, each
 the sections it needs — a stretch, whose chunks are already cut, has no use
 for **Chunking**, and the studio's prompts take only the transliteration, the
 reading and the note on writing the script. What only a book is told, or only

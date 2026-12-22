@@ -292,7 +292,7 @@ sentence. That is why **the marked words â†’ meaning** and **the whole caption â
 meaning** only start the box: they put in a share of a fluent sentence, and it
 is yours to cut down to what this phrase's words say and to bring into line
 with the vocabulary line. It is also why **Ask LLM** asks for a translation
-and stays so, while **gloss with an LLM** asks a chatbot for glosses
+and stays so, while **gloss a stretch** asks a chatbot for glosses
 ([What the meaning says](glossing-with-an-llm.md#what-the-meaning-says)).
 
 ## The refusals

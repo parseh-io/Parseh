@@ -96,6 +96,14 @@ is built already, so the card offers **rebuild**
 if the reader could not be built — then the page stays where it is, and
 says why under the answer.
 
+**Make it, and have Parseh gloss it**, beside it on a computer, makes the
+same draft and starts Parseh itself on the chapter at once, and the reader
+opens on the job's progress. Over the buttons, a line says what Parseh has
+for the book's language on this computer, with links to the Settings pages
+that hold the rest. What it writes is a first draft from dictionaries and
+rules, for correcting by hand: see
+[Glossing a stretch with Parseh itself](doc:Glossing a stretch with Parseh itself).
+
 What it writes is `book.json`, `main.tex`, `ch1.tex`, and the source files
 the fidelity checks read (`source/paras/ch1_p00.txt` and so on, and
 `source/src_ch1.json`). For Japanese and Chinese the toolbox also proposes
@@ -275,9 +283,12 @@ time or many at once:
 - a chunk at a time, in the reader's chunk sheet
   ([Writing a chunk](doc:Writing a chunk)), filling one box at a time if
   you like: a meaning typed before its transliteration is saved;
-- a stretch at a time, by an LLM, from the reader's **gloss with an LLM**
+- a stretch at a time, by an LLM, from the reader's **gloss a stretch**
   ([Glossing a stretch with an LLM](doc:Glossing a stretch with an LLM)),
-  which fills only the chunks nobody has glossed.
+  which fills only the chunks nobody has glossed;
+- a stretch at a time, by Parseh itself, on this computer, from the same
+  sheet ([Glossing a stretch with Parseh itself](doc:Glossing a stretch with Parseh itself)),
+  by the same rules.
 
 What the book's checker makes of it: a chunk with **nothing** written in it
 is counted, once per paragraph — *3 of 12 chunks have no gloss yet* — and
