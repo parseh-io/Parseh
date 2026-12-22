@@ -384,7 +384,8 @@ class Phrase(unittest.TestCase):
                 ("avere", frozenset({"present", "third-person", "plural"})): "hànno",
                 ("essere", frozenset({"present", "third-person", "plural"})): "sòno",
                 ("aprire", frozenset({"imperfect", "third-person", "singular"})): "aprìva",
-                ("potere", frozenset({"imperfect", "first-person", "singular"})): "potévo"}
+                ("potere", frozenset({"imperfect", "first-person", "singular"})): "potévo",
+                ("essere", frozenset({"historic", "past", "third-person", "singular"})): "fù"}
 
     def _it_form(self, gloss, lemma, pos, want, default="", avoid=()):
         return self.IT_FORMS.get((lemma, frozenset(want)), default if default != "" else lemma)
@@ -399,6 +400,7 @@ class Phrase(unittest.TestCase):
                                       "tense": "present"}), "sono andati")
         self.assertEqual(v("aprire", {"p": 3, "num": "sg", "tense": "past-continuous"}), "apriva")
         self.assertEqual(v("dormire", {"p": 1, "num": "sg", "able": "cannot", "tense": "past"}), "non potevo dormire")
+        self.assertEqual(v("essere", {"p": 3, "num": "sg", "tense": "past"}), "fu")     # a stress mark Italian does not write
 
     def test_the_passive_in_english(self):
         import glossphrase as P

@@ -287,7 +287,13 @@ def _plain(word):
     if not word:
         return word
     body = "".join(ch for ch in unicodedata.normalize("NFD", word[:-1]) if not unicodedata.combining(ch))
-    return unicodedata.normalize("NFC", body + word[-1])
+    out = unicodedata.normalize("NFC", body + word[-1])
+    if out not in IT_KEEP_ACCENT and len(re.findall(r"[aeiouàèéìòù]+", out)) == 1:
+        out = "".join(ch for ch in unicodedata.normalize("NFD", out) if not unicodedata.combining(ch))   # fù: fu
+    return out
+
+
+IT_KEEP_ACCENT = {"può", "più", "già", "giù", "ciò", "è", "dà", "là", "lì", "né", "sé", "sì", "tè", "dì"}
 
 
 def _verb_it(base, f, form):
