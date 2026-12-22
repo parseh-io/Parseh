@@ -51,7 +51,11 @@ MIN_QUESTIONS = 20
 
 
 def _words(s):
-    return [(m.group(0), m.start(), m.end()) for m in WORD.finditer(s or "")]
+    """(word, start, end): by spaces, or by runs of one script where the language writes none (word_spans)."""
+    s = s or ""
+    if s.strip() and " " not in s.strip():
+        return [(s[a:b], a, b) for a, b in word_spans(s)]
+    return [(m.group(0), m.start(), m.end()) for m in WORD.finditer(s)]
 
 
 def _ro(path):

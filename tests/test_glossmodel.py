@@ -173,6 +173,24 @@ class ComposedPhrases(unittest.TestCase):
         self.assertEqual(len(glossmodelearn.word_spans("私は日曜日には学校に行かない。")), 8)   # 私 は 日曜日 には 学校 に 行 かない
         self.assertEqual(glossmodelearn.word_spans("Io non capisco"), [[0, 2], [3, 6], [7, 14]])
 
+    def test_every_learners_language_has_its_small_words_or_says_why_not(self):
+        import json
+        langs = json.load(open(os.path.join(ROOT, "lib", "languages.json")))["_shipped"]
+        for code in langs:
+            self.assertTrue(code in glossmodelwrite.SMALL or code in glossmodelwrite.NO_SMOOTHING, code)
+        for code, why in glossmodelwrite.NO_SMOOTHING.items():
+            self.assertNotIn(code, glossmodelwrite.SMALL)
+            self.assertTrue(why.strip(), code)
+        # a smoothing in a language that writes no spaces would put spaces between its words
+        self.assertIn("ja", glossmodelwrite.NO_SMOOTHING)
+        self.assertIn("zh", glossmodelwrite.NO_SMOOTHING)
+
+    def test_a_question_in_japanese_finds_its_words(self):
+        # pick questions are made from a sentence's words: a language without spaces had none
+        words = [w for w, _a, _b in glossmodelearn._words("私は日曜日には学校に行かない。")]
+        self.assertEqual(words, ["私", "は", "日曜日", "には", "学校", "に", "行", "かない"])
+        self.assertEqual([w for w, _a, _b in glossmodelearn._words("Io non capisco")], ["Io", "non", "capisco"])
+
     def test_the_search_finds_an_order_two_moves_away(self):
         target = "The chair is made of wood"
         phrase = "The chair of wood made is"

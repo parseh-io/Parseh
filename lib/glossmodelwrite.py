@@ -105,8 +105,18 @@ def smooth_question(gloss):
 # the small words a smoothing may add or take away, per learner's language: they carry no meaning of their own.  Never
 # a word that is also a pronoun: Italian "la" in "Tom la seguirà" is "her", French "le"/"la", Spanish "la" and
 # Catalan "el"/"la" likewise, so adding or dropping one could add or take away a meaning
+# Persian را marks the object; Turkish "bir" is the article "a"; Hindi को and ने mark a case,
+# Arabic أن is "that" before a verb, like English "to".  Arabic's article is a part of its word, not a word.
 SMALL = {"en": ("the", "a", "to"), "it": ("il", "di"), "fr": ("de", "du"), "de": ("der", "die", "zu"),
-         "es": ("el", "de"), "ca": ("de",)}
+         "es": ("el", "de"), "ca": ("de",), "fa": ("\u0631\u0627",), "tr": ("bir",),
+         "hi": ("\u0915\u094b", "\u0928\u0947"), "ar": ("\u0623\u0646",)}
+# the learner's languages smoothing is never asked for, and why
+NO_SMOOTHING = {
+    "ja": "Japanese writes no spaces: a phrase's words are not known to the job, and a candidate would put spaces "
+          "between them.",
+    "zh": "Chinese writes no spaces: a phrase's words are not known to the job, and a candidate would put spaces "
+          "between them.",
+}
 MAX_SMOOTHINGS = 400       # candidates weighed for one phrase at most, every round together
 SMOOTH_ROUNDS = 3          # moves in a row: 97-100 % of composed phrases are three moves or fewer from the person's
 SMOOTH_BEAM = 2            # the best so far whose moves are weighed in the next round
