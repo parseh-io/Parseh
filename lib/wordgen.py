@@ -2533,6 +2533,8 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
         snd = own_sound(w, h, code)
         if L.code == "hi":
             snd = hi_said(w, h, snd)
+        if L.code == "fa" and snd and h.get("of_form"):
+            snd = wordsound.fa_modern(word, snd, h.get("said") or "", h.get("headword") or "")   # šunīda: šenide
         if snd and not any(L.has_script(ch) for ch in snd):
             cands.append({"sound": snd, "entry": h.get("entry"), "pos": h.get("pos") or "",
                           "meaning": h.get("senses") or "", "headword": h.get("headword") or "", "own": True,
