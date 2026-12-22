@@ -36,7 +36,7 @@ import languages                                                # noqa: E402
 
 # The witnesses of the chooser, by the names the record of evidence keeps (docs/glossing.md "The record").
 WITNESSES = ("unit", "grammar", "pos", "government", "neighbours", "translation", "links", "nearness", "field",
-             "earlier", "frequency", "first", "model")
+             "earlier", "frequency", "first", "model", "written")
 # What a choice names: a lexicon sense or unit, a grammar word, a template (an ending), the translation's word alone,
 # or the first sense where nothing settled it.
 CHOSE = ("sense", "unit", "grammar", "template", "translation", "first")
@@ -57,7 +57,7 @@ UPOS = {"NOUN": ("noun",), "PROPN": ("name", "propn", "noun"), "VERB": ("verb",)
 MARKERS = {"fa": {"را": "(obj.)", "رو": "(obj.)", "ای": "", "ی": ""}, "tr": {}, "it": {}}
 STALE = ("obsolete", "archaic", "dated", "historical", "rare", "قدیم")
 WEIGHTS = {"unit": 1.5, "pos": 1.0, "neighbours": 1.2, "translation": 2.5, "links": 2.0, "earlier": 0.8, "frequency": 1.5,
-           "first": 0.3}
+           "first": 0.3, "written": 1.6}
 
 
 # --------------------------------------------------------------------- the levels used
@@ -138,10 +138,10 @@ def _fold(code, s):
 _FORMS = {}
 
 
-def _form(gloss, lemma, pos, want, default=""):
+def _form(gloss, lemma, pos, want, default="", avoid=()):
     """`lemma` in the form `want` (a set of the dictionary's form tags: {"past"}, {"plural"}, {"present", "third-person",
     "singular"}) by the learner's language's own dictionary, or the lemma where it lists none."""
-    key = (gloss, lemma, pos, frozenset(want))
+    key = (gloss, lemma, pos, frozenset(want), frozenset(avoid))
     if key in _FORMS:
         got = _FORMS[key]
         return got if got is not None else (lemma if default == "" else default)
@@ -153,8 +153,8 @@ def _form(gloss, lemma, pos, want, default=""):
                          " AND (? = '' OR e.pos = ?) ORDER BY f.rowid", (lemma, pos, pos)).fetchall()
         for form, note in rows:
             tags = set(re.split(r"[\s,]+", note or ""))
-            if want <= tags and not tags & {"archaic", "obsolete", "participle", "dialectal", "nonstandard",
-                                            "rare", "colloquial"} - want:
+            if want <= tags and not tags & ({"archaic", "obsolete", "participle", "dialectal", "nonstandard",
+                                             "rare", "colloquial", "common", "formal"} | set(avoid)) - want:
                 out = form
                 break
     if len(_FORMS) > 20000:
@@ -177,7 +177,8 @@ STOP = {"en": set("""a an the of to in on at by for from with without into onto 
 
 # The words that lead a verb: taken into the span of a chunk with a verb, from just before it.
 VERB_LEADS = {"en": set("""i you he she it we they was were is am are had has have will would could can did do does
-    not to been being""".split()), "it": set("io tu lui lei noi voi loro non ha ho hanno è sono era".split())}
+    not to been being don't doesn't didn't can't cannot won't isn't wasn't aren't weren't couldn't wouldn't hasn't
+    haven't hadn't never""".split()), "it": set("io tu lui lei noi voi loro non ha ho hanno è sono era".split())}
 # The words that lead a noun phrase: taken into a chunk's span from just before it.
 LEADS = {"en": set("a an the my your his her its our their this that these those some".split()),
          "it": set("il lo la i gli le un uno una mio mia suo sua questo questa quel quella".split())}
@@ -209,15 +210,35 @@ def _variants(gloss, word):
         out |= {word + "s", word + "es", word + "ed", word + "d", base + "ing", word + "ing"}
         if word.endswith("y"):
             out |= {word[:-1] + "ies", word[:-1] + "ied"}
+    else:                           # another learner's language: every form its own dictionary lists (dìssi, détto)
+        import lookup
+        c = lookup._conn(gloss)
+        if c is not None:
+            for (form,) in c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE "
+                                     "e.headword = ? AND f.note NOT LIKE '%auxiliary%' LIMIT 400", (word,)):
+                if form and " " not in form:
+                    out.add(_unaccent(form.casefold()))
+    out = {_unaccent(x) for x in out} if gloss != "en" else out
     if len(_VARS) > 50000:
         _VARS.clear()
     _VARS[key] = out
     return out
 
 
+def _unaccent(word):
+    """A word with its stress marks off, a last accented vowel kept (dìssi: dissi; andò stays andò)."""
+    import unicodedata
+    if not word:
+        return word
+    body = "".join(ch for ch in unicodedata.normalize("NFD", word[:-1]) if not unicodedata.combining(ch))
+    return unicodedata.normalize("NFC", body + word[-1])
+
+
 def _same(gloss, a, b):
     """Is the translation's word `b` a form of the candidate's content word `a`?"""
     a, b = a.casefold(), b.casefold()
+    if gloss != "en":
+        a, b = _unaccent(a), _unaccent(b)
     if a == b or b in _variants(gloss, a):
         return True
     n = min(len(a), len(b))       # a form the lists lack: one letter of the shorter changed, three at most added
@@ -246,6 +267,10 @@ def _found(gloss, text, tw, among=None):
 
 
 # --------------------------------------------------------------------- choosing one unit
+NOTE_NOT_MEANING = re.compile(r"\b(form|spelling|variant|misspelling|abbreviation|contraction|romanization|"
+                              r"transliteration) of\b|\b(forma|grafia|variante) di\b", re.I)
+
+
 def _candidates(code, gloss, variety, u):
     import glosslexicon
     kind = u["kind"] if u["kind"] in glosslexicon.KINDS else None
@@ -255,8 +280,67 @@ def _candidates(code, gloss, variety, u):
     out = []
     for s in ss:
         for e in s["equivalents"][:3]:
+            if NOTE_NOT_MEANING.search(e.get("text") or ""):
+                continue                # "unhamzated form of الآن": a source's note, never a meaning
             out.append({"sense": s, "eq": e})
+    for c in _written_candidates(code, gloss, variety, u, out):
+        out.append(c)
     return out
+
+
+_FREQ = {}
+
+
+def _rank(code, word):
+    """The word's place in the language's installed frequency list (1 the commonest), or None."""
+    if code not in _FREQ:
+        _FREQ[code] = {}
+        try:
+            import getfreq
+            with open(getfreq.path_for(code), encoding="utf-8") as f:
+                for n, line in enumerate(f, 1):
+                    _FREQ[code].setdefault(line.strip().split(" ")[0], n)
+        except Exception:               # noqa: BLE001  no list: no rank
+            pass
+    return _FREQ[code].get(word)
+
+
+# A verb's forms that say it is alive: its past stem with the personal endings (Persian)
+LIVING_FORMS = {"fa": ("م", "ی", "یم", "ید", "ند")}
+
+
+def _living_verb(code, lemma):
+    """Is the verb `lemma` said often enough that its bare form is the verb (کرد, بود), by the installed frequency
+    list: two of its personal forms among the 20,000 commonest words?"""
+    ends = LIVING_FORMS.get(code)
+    if not ends or not lemma.endswith("ن"):
+        return False
+    stem = lemma[:-1]
+    return sum(1 for e in ends if (_rank(code, stem + e) or 10 ** 9) <= 20000) >= 2
+
+
+def _written_candidates(code, gloss, variety, u, lemma_cands):
+    """The word as written, where the dictionary has it as a headword of its own that the peeled lemma's meanings are
+    not (چای "tea" beside the peel چا, درود the greeting beside درودن "to reap"): its meanings join the
+    candidates, marked `written`; never where the verb is a living one (کرد: did, never Kurd)."""
+    import glosslexicon
+    words = u.get("words") or []
+    if len(words) != 1 or u["kind"] != "word" or _fold_any(words[0]) == _fold_any(u["lemma"]):
+        return []
+    base = languages.get_or_default(code).code.split(".")[0]
+    if _living_verb(base, u["lemma"]):
+        return []
+    ss = [s for s in glosslexicon.senses(code, gloss, words[0], variety=variety) if s["origin"] in ("bilingual", "own")]
+    eqs = [e for s in ss for e in s["equivalents"][:3] if e.get("text") and not NOTE_NOT_MEANING.search(e["text"])]
+    if not eqs:
+        return []
+    mine = {clean(c["eq"]["text"]).casefold() for c in lemma_cands if c["eq"]["text"]}
+    if mine & {clean(e["text"]).casefold() for e in eqs}:
+        return []                       # the dictionary lists the form as the lemma's own (رفت: to go)
+    usual = max(ss, key=lambda s: (s["share"], -s["n"])) if any(s["share"] for s in ss) else ss[0]
+    return [{"sense": s, "eq": e, "written": words[0], "usual": s is usual and k == 0}
+            for s in ss for k, e in enumerate(s["equivalents"][:3])
+            if e.get("text") and not NOTE_NOT_MEANING.search(e["text"])]
 
 
 def _fold_any(s):
@@ -295,6 +379,12 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
                 hit = _found(use_gloss, e["text"], translation, linked) if linked else []
             if hit:
                 w.append(("links", WEIGHTS["links"] + 0.3 * (len(hit) - 1), e["text"]))
+        if c.get("usual"):
+            w.append(("written", WEIGHTS["written"], "the word as written: %s" % c["written"]))
+        if c.get("written"):
+            w = [x for x in w if x[0] != "unit"]
+        elif any(x.get("written") for x in cands) and w and w[0][0] == "unit":
+            w = w[1:]                   # the unit's entry is the peel's: no witness where the word is a headword
         if earlier.get(u["lemma"]) == e["text"]:
             w.append(("earlier", WEIGHTS["earlier"], e["text"]))
         human = sum(p["count"] for p in e["proof"] if p["kind"] == "human")
@@ -336,6 +426,7 @@ def _choose(code, gloss, variety, u, ctx):
             w = _word(u, None, [], "grammar", endings, upos)
             w["aux"] = u["lemma"]
             w["equivalent"] = glossphrase.aux_equivalent(base_code, gloss, u["lemma"])
+            w["how"] = "an auxiliary"
             w["has_subject"] = _has_subject(analysis, u["span"])
             w["parsed"] = analysis is not None
             return w, endings
@@ -359,6 +450,8 @@ def _choose(code, gloss, variety, u, ctx):
     _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)
     cands.sort(key=lambda c: -c["score"])
     best = cands[0]
+    if _spelt_as_name(surface, u, cands, ctx.get("translation") or ""):
+        return _word(u, None, [], "name", endings, upos), endings
     strong = {x[0] for x in best["witnesses"] if x[1] > 0} - {"pos", "first"}
     if not strong and best["sense"]["n"] > 1:
         # the analyzer's part of speech alone does not carry a late sense over the dictionary's order (yol: path,
@@ -367,6 +460,10 @@ def _choose(code, gloss, variety, u, ctx):
         if early:
             best = early[0]
             cands = [best] + [c for c in cands if c is not best]
+    if "writing" in use:
+        best, cands = _ask_writing(code, gloss, sentence, u, best, cands, strong)
+    if best.get("written"):
+        u = dict(u, lemma=best["written"], entry=None)
     chose = "grammar" if u["kind"] == "grammar" else ("unit" if u["kind"] != "word" else "sense")
     if not best["witnesses"]:
         chose = "first" if chose == "sense" else chose
@@ -375,6 +472,79 @@ def _choose(code, gloss, variety, u, ctx):
     w["has_subject"] = u_subj
     w["parsed"] = analysis is not None
     return w, endings
+
+
+MODEL_ASKED = collections.Counter()     # the writing model's questions and their seconds, per job (for the drives)
+MODEL_SECONDS = collections.Counter()
+MODEL_TIE = 0.3                         # the witnesses decide where the best meaning leads the next by this much
+
+
+def _ask_writing(code, gloss, sentence, u, best, cands, strong):
+    """Where nothing else decided (no witness but the part of speech and the dictionary's order, or the first two
+    meanings within MODEL_TIE), the writing model orders the meanings (or picks, where only that was earned): its
+    first comes first, with the witness `model`. Alone it is an order, never sure; with one other witness for the
+    same meaning it is that witness agreed."""
+    import time
+    jobs = glosslevels_jobs(code, gloss) & {"order", "pick"}
+    if not jobs:
+        return best, cands
+    import glossmodel
+    opts, seen = [], set()
+    for c in cands:
+        k = clean(c["eq"]["text"]).casefold()
+        if k and k not in seen:
+            seen.add(k)
+            opts.append(c)
+        if len(opts) >= 6:
+            break
+    if len(opts) < 2:
+        return best, cands
+    if strong and best["score"] - opts[1]["score"] >= MODEL_TIE:
+        return best, cands
+    options = [{"equivalent": clean(c["eq"]["text"]), "definition": (c["sense"].get("definition") or "")[:200]}
+               for c in opts]
+    t0 = time.monotonic()
+    first = None
+    if "order" in jobs:
+        got = glossmodel.order(code, gloss, sentence, list(u["span"]), options)
+        MODEL_ASKED["order"] += 1
+        first = got[0] if got else None
+    elif "pick" in jobs:
+        first = glossmodel.pick(code, gloss, sentence, list(u["span"]), options)
+        MODEL_ASKED["pick"] += 1
+    MODEL_SECONDS["order" if "order" in jobs else "pick"] += time.monotonic() - t0
+    if first is None:
+        return best, cands
+    chosen = opts[first]
+    chosen["witnesses"] = list(chosen["witnesses"]) + [("model", 0.01, "writing model's order")]
+    return chosen, [chosen] + [c for c in cands if c is not chosen]
+
+
+def glosslevels_jobs(code, gloss):
+    """The writing model's earned jobs for this language (and smoothing for this learner's language)."""
+    try:
+        import glossmodel
+        return set(glossmodel.earned_jobs(code, gloss))
+    except Exception:                   # noqa: BLE001  no model: nothing to ask
+        return set()
+
+
+def _smooth(code, gloss, en):
+    """A composed or part chunk's phrase made natural by the writing model: only an order or the small words may
+    change (`glossmodel.same_meaning`), else the phrase stands."""
+    import time
+    import glossmodel
+    m = re.match(r"^(.*?)([.!?:;,”\"…]*)$", en.strip(), re.S)
+    body, tail = m.group(1), m.group(2)
+    if len(body.split()) < 2 or "smooth" not in glosslevels_jobs(code, gloss):
+        return None
+    t0 = time.monotonic()
+    got = glossmodel.smooth(code, gloss, body)
+    MODEL_ASKED["smooth"] += 1
+    MODEL_SECONDS["smooth"] += time.monotonic() - t0
+    if not got or not glossmodel.same_meaning(body, got, gloss):
+        return None
+    return got + tail
 
 
 def _split(code, gloss, variety, u, ctx):
@@ -397,6 +567,35 @@ def _split(code, gloss, variety, u, ctx):
             w["evidence"]["split"] = u["lemma"]
             out.append(w)
     return out if any(w["equivalent"] or w.get("marker") is not None for w in out) else []
+
+
+def _pieces_elsewhere(code, gloss, variety, words, spans, ctx):
+    """A unit whose pieces lie in two chunks (گردن … زد over a cut): its meaning stays on the chunk of its first piece,
+    and each piece in another chunk is read there as its own word in its own form ("struck"), as an LLM writes it, so
+    no chunk of the sentence is left with no en -> the piece words, each marked `piece_of` the unit's lemma."""
+    import glossunits
+    sentence = ctx["sentence"]
+
+    def chunk_of(x):
+        return next((j for j, (s, e) in enumerate(spans) if s <= x < e), None)
+    out = []
+    for w in words:
+        own = chunk_of(w["span"][0])
+        for a, b in w["unit"].get("pieces") or ():
+            if chunk_of(a) in (None, own):
+                continue
+            try:
+                got = glossunits.units(code, sentence[a:b], variety=variety) or []
+            except Exception:           # noqa: BLE001
+                got = []
+            for v in got:
+                v = dict(v, span=[v["span"][0] + a, v["span"][1] + a],
+                         pieces=[[x + a, y + a] for x, y in (v.get("pieces") or [v["span"]])])
+                pw, _end = _choose(code, gloss, variety, v, ctx)
+                pw["evidence"]["piece_of"] = w["lemma"]
+                pw["deprel"] = w.get("deprel")
+                out.append(pw)
+    return out
 
 
 def _word(u, best, cands, chose, endings, upos):
@@ -422,25 +621,32 @@ def _word(u, best, cands, chose, endings, upos):
                        "source": sense["origin"]} if sense else None),
             "equivalent": best["eq"]["text"] if best else "",
             "explanation": "", "alts": alts, "endings": endings, "sound": "", "voc": "",
-            "how": _how(chose, wit, best),
+            "how": _how(chose, wit, best, cands),
             "evidence": {"v": EVIDENCE_V, "chose": ("sense:%s" % sense["id"]) if sense and chose in ("sense", "unit")
                          else chose, "witnesses": wit, "agree": len(kinds - {"first"}) + (len(proofs) > 1),
-                         "weak": (not (kinds - {"first", "unit"})) or margin < 0.3,
+                         "weak": (not (kinds - {"first", "unit", "model"})) or (margin < 0.3 and "model" not in kinds),
                          "margin": round(margin, 3), "trust": best["eq"]["trust"] if best else None,
                          "proofs": sorted(proofs)}}
 
 
-def _how(chose, wit, best):
+def _how(chose, wit, best, cands=()):
+    """Why the word reads as it does, in a reader's words; never against the choice."""
     if chose == "name":
         return "a name"
+    if chose == "grammar" and not best:
+        return "a grammar word"
     if chose == "none" or not best:
         return "nothing in the dictionaries"
     said = {"unit": "the unit's own entry", "pos": "its part of speech", "neighbours": "the words beside it",
             "translation": "the translation uses it", "links": "the sentence model links it to the translation",
             "earlier": "chosen earlier in this text",
-            "frequency": "the commonest in human translations"}
+            "frequency": "the commonest in human translations", "written": "the dictionary's usual meaning",
+            "model": "the writing model's order"}
     parts = [said[w["w"]] for w in sorted(wit, key=lambda w: -w["weight"]) if w["w"] in said]
-    return "; ".join(parts) if parts else "the dictionary's first sense"
+    if parts:
+        return "; ".join(dict.fromkeys(parts))
+    only = {clean(c["eq"]["text"]).casefold() for c in cands if c["eq"]["text"]}
+    return "its only meaning" if len(only) <= 1 else "the dictionary's usual meaning"
 
 
 # --------------------------------------------------------------------- composing a chunk
@@ -524,17 +730,41 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         aux = [i for i in idx if words[i].get("aux") and words[i]["aux"] not in modals]
         mod = [i for i in idx if words[i].get("aux") in modals]
         main = [i for i in idx if i not in aux and i not in mod]
+        main = [i for i in main if verbish(i) or bc == "it" and _is_participle(code, words[i]) or
+                words[i]["upos"] in ("VERB", "AUX")]      # è stata qui: the parse's head is a predicate, no verb
+        if not main and bc == "it":                       # the last auxiliary is the verb: stata, "been"
+            been = [i for i in aux if clean(" ".join(words[i]["unit"].get("words") or ())).casefold() in
+                    ("stato", "stata", "stati", "state")]
+            if been:
+                main, aux = [been[-1]], [i for i in aux if i != been[-1]]
+                words[been[-1]]["aux"] = None
+                words[been[-1]]["endings"] = [e for e in words[been[-1]]["endings"] if e.get("key") != "form"] + [
+                    {"key": "form", "name": "perfect", "piece": "", "span": words[been[-1]]["span"]}]
         if main:
             pairs.append((main[-1], aux, mod))
             taken |= set(idx)
     # where the groups name none (no analyzer): an auxiliary or a modal and the verb just after it -- an Italian
     # participle (the dictionary's form table says so), a Persian subjunctive or a participle before بودن
+    been = ("stato", "stata", "stati", "state")
     for k, w in enumerate(words):
         if k in taken or not w.get("aux"):
             continue
+        if bc == "it" and w["aux"] == "essere" and k + 1 < len(words) and k + 1 not in taken and \
+                clean(" ".join(words[k + 1]["unit"].get("words") or ())).casefold() in been and not (
+                k + 2 < len(words) and _is_participle(code, words[k + 2])):
+            b = words[k + 1]                # è stata qui: stata is the verb, "has been"
+            b["aux"] = None
+            b["endings"] = [e for e in b["endings"] if e.get("key") != "form"] + [
+                {"key": "form", "name": "perfect", "piece": "", "span": b["span"]}]
+            pairs.append((k + 1, [k], []))
+            taken |= {k, k + 1}
+            continue
         for m in list(range(k + 1, min(len(words), k + 3))) + ([k - 1] if bc == "fa" and k else []):
-            if m in taken or words[m].get("aux") or words[m].get("marker") is not None:
+            if m in taken or words[m].get("marker") is not None:
                 continue
+            if words[m].get("aux") and not (bc == "it" and w["aux"] in modals and m > k and
+                                             _is_infinitive(words[m])):
+                continue                # può essere: an auxiliary's infinitive after a modal is the verb
             fm = glossphrase.features(words[m]["endings"])
             ok = (bc == "it" and w["aux"] not in modals and _is_participle(code, words[m])) or \
                  (w["aux"] in modals and m > k and (fm.get("mood") == "subjunctive" or fm.get("form") == "infinitive"
@@ -550,7 +780,27 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
             _participle_verb(code, gloss, variety, w, ctx)
         f = glossphrase.features(w["endings"])
         for a in aux:
-            f = glossphrase.combine(f, glossphrase.features(words[a]["endings"]), bc)
+            fa = glossphrase.features(words[a]["endings"])
+            if bc == "it" and any(clean(" ".join(words[x]["unit"].get("words") or ())).casefold() in
+                                  ("stato", "stata", "stati", "state") for x in aux) and words[a].get("aux") == "essere":
+                f.setdefault("aspect", "perfect")     # è stata scritta: essere, stato and the participle
+            if bc == "it" and words[a].get("aux") == "essere" and _own_aux(code, w["lemma"]) == "avere":
+                # fu licenziato: essere and the participle of a verb whose own auxiliary is avere is a passive
+                perfect = any(clean(" ".join(words[x]["unit"].get("words") or ())).casefold() in
+                              ("stato", "stata", "stati", "state") for x in aux)
+                if clean(" ".join(words[a]["unit"].get("words") or ())).casefold() in ("stato", "stata", "stati",
+                                                                                       "state"):
+                    words[a]["absorbed"] = m
+                    continue
+                f = glossphrase.Feats({k: v for k, v in f.items() if k not in ("aspect", "form", "tense")})
+                f.update(voice="passive", tense=fa.get("tense") or "present")
+                if perfect:
+                    f["aspect"] = "perfect"
+                for x in ("person", "p", "num"):
+                    if fa.get(x) and not f.get(x):
+                        f[x] = fa[x]
+            else:
+                f = glossphrase.combine(f, fa, bc)
             words[a]["absorbed"] = m
             w["has_subject"] = w.get("has_subject") or words[a].get("has_subject")
             w["parsed"] = w.get("parsed") or words[a].get("parsed")
@@ -588,6 +838,12 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         fa = glossphrase.features(w["endings"])
         for m in range(k + 1, min(len(words), k + 6)):
             fm = glossphrase.features(words[m]["endings"])
+            if fm.get("aspect") == "progressive" and words[m].get("absorbed") is None and fa.get("person") in (
+                    fm.get("person"), None):       # units name the progressive on the verb itself: داشتن is nothing
+                fm.setdefault("tense", "past" if fa.get("tense") == "past" and not fm.get("person") else "present")
+                words[m]["feats"] = fm
+                w["absorbed"] = m
+                break
             if fm.get("person") and fa.get("person") in (fm.get("person"), None) and (
                     fm.get("tense") == "past-continuous" or fm.get("aspect") == "perfect" and fa.get("tense") ==
                     "past" or fm.get("tense") == "present"):
@@ -597,6 +853,16 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
                 words[m]["feats"] = fm
                 w["absorbed"] = m
                 break
+    for k, w in enumerate(words):       # खा रहा हूँ: रहना after a progressive verb is that progressive
+        if w.get("absorbed") is not None or w["lemma"] not in glossphrase.PROGRESSIVE_AFTER.get(bc, ()):
+            continue
+        for m in range(k - 1, max(-1, k - 3), -1):
+            if words[m].get("absorbed") is None and \
+                    glossphrase.features(words[m]["endings"]).get("aspect") == "progressive":
+                w["absorbed"] = m
+                break
+    _romance_verbs(bc, words)
+    _negation(bc, words)
     # a subject the sentence says before the verb is not said again by the verb (من … رفتم: "I went", not "I I went")
     pron = {"I", "you", "he/she", "we", "they", "he", "she"}
     for m, w in enumerate(words):
@@ -611,13 +877,45 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
     return words
 
 
+def _participle_of(c, word):
+    """The Italian verb a past participle is a form of (finito: finire; andata: andare; scritta: scrivere), by the
+    form table, its masculine singular (the table writes andàto, scritto), or the regular endings checked against
+    the dictionary's verbs -> the verb or ''."""
+    word = word.casefold()
+    cands = [word]
+    if word[-1:] in ("a", "i", "e"):
+        cands.append(word[:-1] + "o")
+    for x in cands:
+        row = c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
+                        "f.note LIKE '%participle%' AND f.note LIKE '%past%' AND e.pos = 'verb' LIMIT 1",
+                        (x,)).fetchone()
+        if row:
+            return row[0]
+    m = re.match(r"(.+)(at|ut|it)[oaie]$", word)
+    if m:
+        verb = m.group(1) + {"at": "are", "ut": "ere", "it": "ire"}[m.group(2)]
+        if c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1", (verb,)).fetchone():
+            return verb
+    return ""
+
+
 def _is_participle(code, w):
     import lookup
     c = lookup._conn(code)
     word = (" ".join(w["unit"].get("words") or ()) or w["lemma"]).casefold()
-    return bool(c is not None and c.execute(
-        "SELECT 1 FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND f.note LIKE '%participle%' "
-        "AND f.note LIKE '%past%' AND e.pos = 'verb' LIMIT 1", (word,)).fetchone())
+    return bool(c is not None and _participle_of(c, word))
+
+
+def _own_aux(code, lemma):
+    """An Italian verb's own auxiliary by its dictionary (andare: essere, licenziare: avere), or ''."""
+    import lookup
+    c = lookup._conn(code)
+    if c is None:
+        return ""
+    rows = c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND "
+                     "e.pos = 'verb' AND f.note LIKE '%auxiliary%'", (lemma,)).fetchall()
+    got = {"essere" if _unaccent(r[0]).startswith("ess") else "avere" for r in rows}
+    return "avere" if got == {"avere"} else "essere" if "essere" in got else ""     # iniziare takes both: essere
 
 
 def _is_infinitive(w):
@@ -632,12 +930,11 @@ def _participle_verb(code, gloss, variety, w, ctx):
     c = lookup._conn(code)
     if c is None:
         return
-    word = " ".join(w["unit"].get("words") or ()) or w["lemma"]
-    row = c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
-                    "f.note LIKE '%participle%' AND f.note LIKE '%past%' AND e.pos = 'verb' LIMIT 1", (word.casefold(),)).fetchone()
-    if not row:
+    word = (" ".join(w["unit"].get("words") or ()) or w["lemma"]).casefold()
+    verb = _participle_of(c, word)
+    if not verb:
         return
-    u = dict(w["unit"], lemma=row[0], kind="word", entry=None)
+    u = dict(w["unit"], lemma=verb, kind="word", entry=None)
     v, _end = _choose(code, gloss, variety, u, ctx)
     if v["equivalent"]:
         for k in ("lemma", "equivalent", "sense", "alts", "how", "evidence"):
@@ -681,6 +978,115 @@ def _english_order(code, gloss, order, words, parts):
     if head >= len(rest):
         return order
     return rest[:head] + run + rest[head:]
+
+
+def _negation(bc, words):
+    """Ne touche pas, no és, non paga: the negation's words beside a finite verb make it negative and say nothing
+    (glossphrase.NEG_BEFORE / NEG_AFTER); a clitic may stand between (ne le touche pas)."""
+    import glossphrase
+    before, after = glossphrase.NEG_BEFORE.get(bc, set()), glossphrase.NEG_AFTER.get(bc, set())
+    if not (before or after):
+        return
+
+    def said(x):
+        ws = (x["unit"].get("words") or [x["lemma"]])
+        return ws[0].casefold() if len(ws) == 1 else ""
+    for m, w in enumerate(words):
+        if w.get("absorbed") is not None or w.get("marker") is not None or not _verbish(w):
+            continue
+        f = glossphrase.features(w["endings"])
+        if not (w["equivalent"] or "").startswith("to ") and not w.get("aux"):
+            continue                    # "it is" (c'est): no verb's form to make negative
+        if not (f.get("person") or f.get("tense") or w.get("aux")) and said(w) in ("", w["lemma"].casefold()):
+            continue                    # an infinitive (no tenir res): its negation stays a word
+        between = lambda k: all(words[x]["unit"].get("kind") == "grammar" or words[x]["upos"] == "PRON" or
+                                words[x].get("absorbed") == m for x in range(k + 1, m))
+        neg = [k for k in range(max(0, m - 4), m) if words[k].get("absorbed") is None and
+               said(words[k]) in before | after and between(k)]       # n'a pas fait: both before the participle
+        post = [k for k in range(m + 1, min(len(words), m + 3)) if words[k].get("absorbed") is None and
+                said(words[k]) in after]
+        if not (neg or post):
+            continue
+        if any(said(words[k]) in glossphrase.NEVER_AFTER.get(bc, ()) for k in range(m + 1, min(len(words), m + 4))):
+            continue                    # non ascolta mai: "never", as before
+        for k in neg + post[:1]:
+            words[k]["absorbed"] = m
+        f = glossphrase.Feats(dict(w.get("feats") or f))
+        if w.get("modal") == "can" or f.get("able") == "can" or glossphrase.MODALS.get(bc, {}).get(w["lemma"]) == "can":
+            f["able"], f["negative"] = "cannot", False      # non può: cannot, never "does not can"
+        else:
+            f["negative"] = True
+        w["feats"] = f
+
+
+def _romance_verbs(bc, words):
+    """Catalan's va enviar (sent) and the Romance perfect a fait (has done), where the units name no ending on the
+    infinitive or the participle: the auxiliary's person and tense go to the main verb, the auxiliary says nothing."""
+    import glossphrase
+    go, perf = glossphrase.GO_PAST.get(bc, set()), glossphrase.PERFECT_AUX.get(bc, set())
+    if not (go or perf):
+        return
+
+    def said(x):
+        ws = (x["unit"].get("words") or [x["lemma"]])
+        return ws[0].casefold() if len(ws) == 1 else ""
+    for k, a in enumerate(words):
+        if a.get("absorbed") is not None or a["lemma"] not in go | perf:
+            continue
+        fa = glossphrase.features(a["endings"])
+        if not fa.get("person") and not fa.get("tense"):
+            continue
+        for m in range(k + 1, min(len(words), k + 3)):
+            v = words[m]
+            if v.get("absorbed") is not None or not (v["equivalent"] or "").startswith("to ") or \
+                    glossphrase.features(v["endings"]).get("person"):
+                if v["upos"] in ("ADV", "PRON") or v["unit"].get("kind") == "grammar":
+                    continue            # a clitic or an adverb between (n'a pas fait, li va dir)
+                break
+            infinitive = said(v) == v["lemma"].casefold()
+            f = glossphrase.Feats(dict(glossphrase.features(v["endings"])))
+            for x in ("person", "p", "num"):
+                if fa.get(x):
+                    f[x] = fa[x]
+            if a["lemma"] in go and infinitive and fa.get("tense") == "present":
+                f["tense"] = "past"
+            elif a["lemma"] in perf and not infinitive:
+                f["aspect"] = "perfect"
+                f["tense"] = "past" if fa.get("tense") in ("past", "imperfect") else "present"
+            else:
+                break
+            if fa.get("negative"):
+                f["negative"] = True
+            v["feats"] = f
+            a["absorbed"] = m
+            break
+
+
+def _postpositions(code, gloss, order, words, parts):
+    """Inside a chunk of a postpositional language (glossphrase.POSTPOSITIONAL), each grammar word that follows its
+    noun (घर पर, house on) said before the words it follows: "on house". It takes back the run of words said before
+    it, stopping at a verb, another grammar word or a word that is not a noun's (never across chunks)."""
+    import glossphrase
+    bc = languages.get_or_default(code).code.split(".")[0]
+    if bc not in glossphrase.POSTPOSITIONAL or gloss not in ("en", "it"):
+        return order
+    out = list(order)
+    for i in list(order):
+        w = words[i]
+        if not parts.get(i) or w.get("marker") in (None, "") or w["upos"] not in ("ADP", "") or \
+                w["unit"].get("kind") != "grammar":
+            continue
+        k = out.index(i)
+        start = k
+        while start > 0:
+            x = words[out[start - 1]]
+            if not parts.get(out[start - 1]) or _verbish(x) or x.get("marker") is not None or \
+                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ"):
+                break
+            start -= 1
+        if start < k:
+            out = out[:start] + [i] + out[start:k] + out[k + 1:]
+    return out
 
 
 def _verbish(w):
@@ -782,7 +1188,8 @@ def read_sentence(code, gloss, sentence, chunks=None, variety=None, context=None
     sentence, to_bare, to_text = _bare(code, text)
     if chunks:
         chunks = [[to_bare[s], to_bare[e]] for s, e in chunks]
-    r = _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
+    r = _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
+                   written=(text, to_bare, to_text) if sentence != text else None)
     if sentence != text:
         for w in r["words"]:
             w["span"] = [to_text[w["span"][0]], to_text[w["span"][1]]]       # the marks after its last letter too
@@ -812,17 +1219,19 @@ _LATIN = str.maketrans({"ا": "a", "آ": "a", "ب": "b", "پ": "p", "ت": "t", "
                         "خ": "x", "د": "d", "ذ": "z", "ر": "r", "ز": "z", "ژ": "ž", "س": "s", "ش": "š", "ص": "s",
                         "ض": "z", "ط": "t", "ظ": "z", "ع": "", "غ": "g", "ف": "f", "ق": "g", "ک": "k", "ك": "k",
                         "گ": "g", "ل": "l", "م": "m", "ن": "n", "و": "v", "ه": "h", "ی": "i", "ي": "i", "ئ": "i",
-                        "ء": "", "ة": "e", "\u200c": ""})
+                        "ء": "", "ة": "e", "ى": "a", "أ": "a", "إ": "i", "\u200c": ""})
 
 
-def _name_like(said, word):
+def _name_like(said, word, strict=False):
     """Is the translation's word the name said `said` (hari ~ Harry, tom ~ Tom)?  Letters folded, vowels and doubled
-    letters left out, the skeletons near."""
+    letters left out, the skeletons near.  `strict`, where the name would overrule a dictionary's word: the skeletons
+    the same, or of three letters at least, the same first letter and nearer (حضور is no Harry, بیات no TV)."""
     import difflib
     import unicodedata
 
     def skel(x):
-        x = unicodedata.normalize("NFKD", x.casefold())
+        x = x.casefold().replace("š", "sh").replace("č", "ch").replace("ž", "zh")   # the letters' marks kept
+        x = unicodedata.normalize("NFKD", x)
         x = "".join(ch for ch in x if ch.isalpha() and not unicodedata.combining(ch))
         x = x.replace("sh", "š").replace("ch", "č").replace("kh", "x").replace("w", "v").replace("y", "i")
         x = re.sub(r"(.)\1+", r"\1", x)
@@ -832,6 +1241,10 @@ def _name_like(said, word):
     a, b = skel(said), skel(word)
     if not (a and b):
         return False
+    if strict:
+        same = lambda x, y: x == y or (min(len(x), len(y)) >= 3 and x[0] == y[0] and
+                                       difflib.SequenceMatcher(None, x, y).ratio() >= 0.75)
+        return same(a, b) or same(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
     near = lambda x, y: x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.6
     return near(a, b) or near(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
 
@@ -843,8 +1256,11 @@ def _claims(gloss, w, tw, tcase):
     if w["evidence"]["chose"] == "name" or (not w["equivalent"] and w["unit"]["kind"] != "grammar"):
         said = w.get("said") or ""
         surface = " ".join(w["unit"].get("words") or ())
-        return {k for k, t in enumerate(tcase) if t[:1].isupper() and (
+        got = {k for k, t in enumerate(tcase) if t[:1].isupper() and (
             t.casefold() == surface.casefold() or _name_like(said or surface, t))}
+        close = {k for k in got if tcase[k].casefold() == surface.casefold() or
+                 _name_like(said or surface, tcase[k], strict=True)}
+        return close or got             # several like it: the ones spelt alike (mašang: Ming, not Many)
     if w["equivalent"]:
         if linked:
             hit = _found(gloss, w["equivalent"], tw, linked)
@@ -859,11 +1275,203 @@ def _claims(gloss, w, tw, tcase):
             if hit:
                 return set(hit)
     if w["equivalent"]:
-        return set(_found(gloss, w["equivalent"], tw))
+        got = set(_found(gloss, w["equivalent"], tw))
+        if got:
+            return got
+    if w["unit"]["kind"] in IDIOM_KINDS and linked and max(linked) - min(linked) <= 3:
+        # an idiom no entry's words name (خوابم برد): the stretch of the translation the sentence model links its
+        # words to is its meaning here
+        w["idiom_span"] = True
+        return set(range(min(linked), max(linked) + 1))
     return set()
 
 
-def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed=""):
+IDIOM_KINDS = ("idiom", "compound-verb", "split-verb", "phrase", "proverb")
+
+
+BORROW = True           # (b) a word the translation says, in the translation's words
+BORROW_ORDER = True     # the borrowed words in the translation's order
+JOIN_PARTS = True       # (a) neighbouring borrowed words joined into one part of the translation
+
+
+def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all):
+    """The chunk's phrase in parts: each word as said, a word the translation says in the translation's words (b),
+    neighbouring ones joined (a), nothing said twice -> (parts, changed): changed, a borrowed part changed words."""
+    parts = []
+    borrowed = {}
+    said_before = dict(said)
+    if translation and BORROW:      # a word the translation says takes the translation's own words for it
+        for i in order:
+            got_b = _borrow(gloss, words, i, translation, tspans, tw, claimed_all, said.get(i) or "")
+            if got_b:
+                said[i], borrowed[i] = got_b[0], got_b[1]
+    seq = [i for i in _english_order(code, gloss, _postpositions(code, gloss, order, words, said), words, said)
+           if said.get(i)]
+    import glossphrase
+    if borrowed and BORROW_ORDER and (len(borrowed) == len(seq) or
+                                      languages.get_or_default(code).code.split(".")[0] not in glossphrase.VERB_FINAL):
+        # the borrowed words in the translation's order, in the slots they hold; a verb-final chunk with words
+        # still composed keeps its composed order (never "a week my mother before")
+        slots = [n for n, i in enumerate(seq) if i in borrowed]
+        for n, i in zip(slots, sorted((i for i in seq if i in borrowed), key=lambda i: borrowed[i][0])):
+            seq[n] = i
+    for n, i in enumerate(seq):
+        prev = seq[n - 1] if n else None
+        if JOIN_PARTS and prev in borrowed and i in borrowed and parts and \
+                _joinable(gloss, borrowed[prev], borrowed[i], translation, tspans, tw, claimed_all, set(mine)):
+            parts[-1] = translation[tspans[borrowed[prev][0]][0]:tspans[borrowed[i][1]][1]]
+            borrowed[i] = (borrowed[prev][0], borrowed[i][1])
+            continue
+        parts.append(said[i])
+    if borrowed:                    # a word a borrowed part already says is not said again beside it
+        words_of = [re.findall(r"\w+", x.casefold()) for x in parts]
+        keep = []
+        for n, x in enumerate(parts):
+            mine_w = words_of[n]
+            if mine_w and any(m != n and len(words_of[m]) > len(mine_w) and all(t in words_of[m] for t in mine_w)
+                              for m in range(len(parts))):
+                continue
+            keep.append(x)
+        parts = keep
+    changed = any(said_before.get(i, "").casefold() != said.get(i, "").casefold() for i in borrowed)
+    return parts, changed
+
+
+def _claimed_all(gloss, words, translation, tspans, tw):
+    """{translation word index: {word indexes that claim it}} for the whole sentence."""
+    tcase = [translation[a:b] for a, b in tspans]
+    claimed = {}
+    for i, w in enumerate(words):
+        if w["unit"]["kind"] == "grammar" or w.get("marker") is not None or w.get("absorbed") is not None:
+            continue
+        for k in _claims(gloss, w, tw, tcase):
+            claimed.setdefault(k, set()).add(i)
+    return claimed
+
+
+def _borrow(gloss, words, i, translation, tspans, tw, claimed, said):
+    """The translation's own words for word i (its tense, number, article: "walked away", "the letters"), where the
+    word claims them alone, they stand together, and the lexicon's sense is what they say -> (text, (lo, hi)) or
+    None.  The auxiliaries and the article just before go with them; a pronoun only where the word says its
+    subject."""
+    w = words[i]
+    if w["unit"]["kind"] == "grammar" or w.get("marker") is not None or w.get("absorbed") is not None or \
+            not w["equivalent"]:
+        return None
+    ks = sorted(k for k, who in claimed.items() if i in who)
+    if not ks or ks[-1] - ks[0] > 2 or any(claimed[k] != {i} for k in ks):
+        return None
+    if any(k not in ks and claimed.get(k) for k in range(ks[0], ks[-1] + 1)):
+        return None
+    lo, hi = ks[0], ks[-1]
+
+    def joined(k):
+        return not translation[tspans[k][1]:tspans[k + 1][0]].strip()
+    verb = _verbish(w)
+    pron = {"i", "you", "he", "she", "it", "we", "they", "io", "tu", "lui", "lei", "noi", "voi", "loro"}
+    says_subject = said.split()[:1] and said.split()[0] in ("I", "you", "he/she", "we", "they", "io", "tu", "lui/lei",
+                                                           "noi", "voi", "loro")
+    leads = VERB_LEADS.get(gloss, set()) if verb else LEADS.get(gloss, set())
+    while lo > 0 and lo - 1 not in claimed and joined(lo - 1) and tw[lo - 1] in leads and hi - lo < 5 and \
+            (tw[lo - 1] not in pron or says_subject):
+        lo -= 1
+    text = translation[tspans[lo][0]:tspans[hi][1]]
+    if not _keeps_said(said, text):
+        return None                     # the translation's words drop what the endings said (his, was, not)
+    if re.search(r"['’]s$", text) and not re.search(r"['’]s\b|\bof\b", said or ""):
+        return None                     # "The doctor's" (doctor is): a genitive the word's endings do not say
+    if lo == 0 and text.split()[0].casefold() in _stop(gloss) and text.split()[0] != "I":
+        text = text[:1].lower() + text[1:]      # the sentence's capital, not the word's
+    return text, (lo, hi)
+
+
+# The grammar words a composed phrase says that borrowed words must say too: a person's possessive (his and her
+# are one: the Persian -aš is either), a tense's auxiliary, a negation.
+KEEP = {"en": {"my": "my", "your": "your", "his": "3", "her": "3", "its": "3", "his/her": "3", "our": "our",
+               "their": "their", "not": "not", "no": "not", "n't": "not", "was": "past", "were": "past",
+               "had": "had", "will": "will", "would": "would", "could": "could", "i": "I", "we": "we",
+               "they": "they", "he/she": "3s", "he": "3s", "she": "3s"},
+        "it": {"mio": "mio", "mia": "mio", "tuo": "tuo", "tua": "tuo", "suo": "3", "sua": "3", "nostro": "nostro",
+               "loro": "loro", "non": "non"}}
+
+
+def _keeps_said(said, text):
+    want = {KEEP["en"].get(x) or KEEP["it"].get(x) for x in said.casefold().replace("n't", " not").split()} - {None}
+    have = {KEEP["en"].get(x) or KEEP["it"].get(x) for x in text.casefold().replace("n't", " not").split()} - {None}
+    return want <= have
+
+
+def _joinable(gloss, a, b, translation, tspans, tw, claimed, mine):
+    """Two borrowed parts of one chunk that the translation says together, with only grammar words of this chunk
+    or nothing between them."""
+    if b[0] <= a[1]:
+        return False
+    stop = _stop(gloss)
+    for k in range(a[1] + 1, b[0]):
+        who = claimed.get(k)
+        if who and not who <= mine or not who and tw[k] not in stop:
+            return False
+    return not re.search(r"[.,;:!?]", translation[tspans[a[1]][1]:tspans[b[0]][0]]) and b[0] - a[1] <= 3
+
+
+SECOND = True           # (c) the chunk translated alone, a second witness for a span
+
+
+def _second_agrees(gloss, second, text, covered, content_units):
+    """The chunk translated alone says what the span says (the same content words, every one), and the lexicon
+    agrees with half the chunk's content units at least: the two translations agree, the span counts as agreed."""
+    if not SECOND or second is None or not content_units or len(covered) * 2 < len(content_units):
+        return False
+    alone = second()
+    if not alone:
+        return False
+    a, b = _content(gloss, alone), _content(gloss, text)
+    if not a or not b:
+        return False
+    ok = all(any(_same(gloss, x, y) for y in b) for x in a) and all(any(_same(gloss, y, x) for x in a) for y in b)
+    if ok:
+        WHY_NO_SPAN["(kept: the chunk alone agrees)"] += 1
+    return ok
+
+
+WHY_NO_SPAN = collections.Counter()     # why a span was refused, by reason: read by the drives, never by a page
+
+
+NEGATION = re.compile(r"(?i)\b(not|no|never|cannot|non|mai|nessun[oa]?)\b|n't\b")
+
+
+LEARN = True            # two witnesses: the translation's linked word that the chunk translated alone says too
+
+
+def _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second):
+    """A content unit of the chunk the lexicon gives no word of the translation: the translation's word the sentence
+    model links it to, where the chunk translated alone says that word too, is claimed by it (two witnesses agree,
+    عصبانیت "angrily", همه چیز "everything" shared by its two units); never a name (a capital inside the sentence),
+    never a grammar word; marked on the word as learned, the lowest rung of trust."""
+    mine_set = set(mine)
+    alone = None
+    for i in mine:
+        w = words[i]
+        if w["unit"]["kind"] == "grammar" or w.get("absorbed") is not None or w.get("marker") is not None:
+            continue
+        if any(i in who for who in claimed.values()) or w["evidence"].get("chose") == "name":
+            continue
+        free = [k for k in sorted(w["unit"].get("_links") or ()) if k < len(tw) and tw[k] not in stop
+                and not (claimed.get(k, set()) - mine_set) and not (k > 0 and tcase[k][:1].isupper())
+                and re.search(r"[^\W\d_]", tw[k]) and tw[k] not in VERB_LEADS.get(gloss, ())
+                and not NEGATION.search(tw[k])]
+        if not free:
+            continue
+        if alone is None:
+            alone = [x.casefold() for x in re.findall(r"[^\W_]+(?:['’][^\W_]+)?", second() or "")]
+        got = [k for k in free if any(_same(gloss, tw[k], a) or _same(gloss, a, tw[k]) for a in alone)]
+        if got:
+            for k in got:
+                claimed.setdefault(k, set()).add(i)
+            w.setdefault("learned", []).extend(tcase[k] for k in got)
+
+
+def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None, taken=None):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
     lexicon holds for the chunk's units -> the text, or None (`composed` stands)."""
     stop = _stop(gloss)
@@ -875,8 +1483,11 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="")
         for k in _claims(gloss, w, tw, tcase):
             claimed.setdefault(k, set()).add(i)
     mine_set = set(mine)
+    if LEARN and second is not None:
+        _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second)
     ks = sorted(k for k, who in claimed.items() if who & mine_set)
     if not ks:
+        WHY_NO_SPAN["nothing of the chunk found"] += 1
         return None
     lo, hi = ks[0], ks[-1]
     # the articles and possessives just before the span go with it, where no other chunk claims them
@@ -908,14 +1519,29 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="")
     covered = {i for k in range(lo, hi + 1) for i in claimed.get(k, ()) if i in mine_set}
     for k in range(lo, hi + 1):
         who = claimed.get(k)
-        if who and not who & mine_set:
+        if (who and not who & mine_set) or (taken and k in taken):
+            # a word of another chunk's inside this span, or one an earlier chunk's span already says ("hand" in
+            # يدها and in يد): the cut does not match
+            WHY_NO_SPAN["another chunk's word inside"] += 1
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
+            if _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]], covered, content_units):
+                break
+            WHY_NO_SPAN["a word nothing explains"] += 1
             return None                 # a content word nothing of this chunk explains
-    if set(content_units) - covered:
+    if set(content_units) - covered and not _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]],
+                                                           covered, content_units):
+        WHY_NO_SPAN["a unit not in the span"] += 1
         return None                     # a word of the chunk the span does not say
+    if any(v not in covered for v in verbs if v in content_units):
+        WHY_NO_SPAN["the verb not in the span"] += 1
+        return None                     # Doktor geldi.: never "The doctor's" (a span never loses the chunk's verb)
     text = translation[tspans[lo][0]:tspans[hi][1]]
+    if composed and NEGATION.search(composed) and not NEGATION.search(text):
+        WHY_NO_SPAN["a negation not in the span"] += 1
+        return None                     # Non penso: never "think"
     if composed and len(text.split()) * 2 < len(composed.split()):
+        WHY_NO_SPAN["much shorter"] += 1
         return None                     # the span says much less than the chunk's words
     # a span that starts at its verb says the verb's subject where the chunk's phrase does ("they learn")
     first = composed.split()[0] if composed else ""
@@ -924,29 +1550,123 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="")
         text = first + " " + text
     if j > 0 and text[:1].isupper() and text.split()[0].casefold() in stop and text.split()[0] != "I":
         text = text[:1].lower() + text[1:]
+    if taken is not None:
+        taken.update(range(lo, hi + 1))
     return text
 
 
-def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier):
+def _on_written(analysis, to_text, text):
+    """The analysis of the bare sentence, its tokens moved onto the sentence as written."""
+    import dataclasses
+    if analysis is None:
+        return None
+    toks = tuple(dataclasses.replace(t, start=to_text[t.start], end=to_text[t.end], sentence=text)
+                 for t in analysis.tokens)
+    return dataclasses.replace(analysis, text=text, tokens=toks)
+
+
+def _to_bare_spans(x, to_bare):
+    """A unit's, group's or sound piece's spans moved from the written sentence onto the bare one."""
+    x = dict(x)
+    if x.get("span"):
+        x["span"] = [to_bare[x["span"][0]], to_bare[x["span"][1]]]
+    if x.get("pieces") and isinstance(x["pieces"][0], (list, tuple)):
+        x["pieces"] = [[to_bare[a], to_bare[b]] for a, b in x["pieces"]]
+    return x
+
+
+def _spelt_as_name(surface, u, cands, translation):
+    """A one-word unit the translation spells as a name (سامي: "Sami", whose dictionary says "Semitic"): its letters
+    like exactly one capitalised word of the translation, that word none of its meanings, and no meaning of it
+    witnessed by the translation or the links. Two witnesses: the spelling and the silence of every meaning."""
+    if not translation or len((u.get("words") or [surface])) != 1 or u.get("kind") not in ("word", None):
+        return False
+    caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
+    hits = [c for c in caps if _name_like(surface, c, strict=True)]
+    if len(hits) != 1:
+        return False
+    if any(x[0] in ("translation", "links") and x[1] > 0 for c in cands for x in c["witnesses"]):
+        return False
+    hit = hits[0].casefold()
+    return not any(hit in clean(c["eq"]["text"]).casefold().split() for c in cands)
+
+
+def _names_spelt(text, us, translation, to_text=None):
+    """{a name as the text writes it: the translation's spelling} for the sound line (هری: Harry): a name unit, or a
+    word no dictionary has, whose letters are like exactly one capitalised word of the translation."""
+    if not translation:
+        return {}
+    caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
+    out = {}
+    for u in us:
+        if not (u.get("kind") == "name" or (u.get("kind") == "word" and u.get("entry") is None
+                                             and u.get("sure") is False)):
+            continue
+        s, e = u["span"]
+        if to_text is not None:
+            s, e = to_text[s], to_text[e]
+        word = text[s:e].strip()
+        hits = [c for c in caps if _name_like(word, c)]
+        if word and len(hits) == 1:
+            out[word] = hits[0]
+    return out
+
+
+def _bounds_on(bounds, to_text):
+    """The chunks' spans on the bare sentence moved onto the sentence as written."""
+    return None if bounds is None else [(to_text[s], to_text[e]) for s, e in bounds]
+
+
+def _units_as_written(code, sentence, analysis, variety, written, names, register=None, bounds=None):
+    """units, groups and the sound line read the sentence AS WRITTEN (a reading edition's kasra is the ezafe), their
+    spans given back on the bare sentence the rest reads."""
+    import glossunits
+    if written is None:
+        return glossunits.units(code, sentence, analysis=analysis, variety=variety, names=names,
+                                register=register, bounds=bounds) or [], None
+    text, to_bare, to_text = written
+    wa = _on_written(analysis, to_text, text)
+    us = glossunits.units(code, text, analysis=wa, variety=variety, names=names, register=register,
+                          bounds=_bounds_on(bounds, to_text)) or []
+    return [_to_bare_spans(u, to_bare) for u in us], wa
+
+
+def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier, written=None):
     import glossunits
     import glosssound
     context = context or {}
     got, use = _levels(code, gloss, variety, levels)
     analysis = _analysis(code, sentence, use)
-    us = glossunits.units(code, sentence, analysis=analysis, variety=variety) or []
+    names = sorted((context.get("names") or ()))
+    register = context.get("register") or ("spoken" if context.get("surface") == "video" else None)
+    bounds = [(s, e) for s, e in chunks] if chunks else None    # units and groups never cross the page's cut
+    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
     spans = chunks or [[0, len(sentence)]]
-    try:
-        line = glosssound.line(code, sentence, units=us, analysis=analysis, variety=variety,
-                               chunks=[[s, e] for s, e in spans])
-    except Exception:                   # noqa: BLE001  no sound line: tr stays empty, and the landing says so
-        line = {"chunks": [{} for _ in spans], "pieces": []}
     translation = (context.get("translation") or {}).get(sentence, "") if isinstance(
         context.get("translation"), dict) else (context.get("translation") or "")
     if not translation and "translator" in use:
         import glosstranslate
         translation = glosstranslate.translate(code, gloss, [sentence])[0]
+    try:
+        text, to_text = (sentence, None) if written is None else (written[0], written[2])
+        spelt = _names_spelt(text, us, translation, to_text)
+        english = translation if translation and gloss == "en" else None
+        if written is None:
+            line = glosssound.line(code, sentence, units=us, analysis=analysis, variety=variety,
+                                   chunks=[[s, e] for s, e in spans], names=spelt or None, register=register,
+                                   english=english)
+        else:
+            text, to_bare, to_text = written
+            wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None,
+                                   register=register, bounds=_bounds_on(bounds, to_text)) or []
+            line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
+                                   chunks=[[to_text[s], to_text[e]] for s, e in spans], names=spelt or None,
+                                   register=register, english=english)
+            line = dict(line, pieces=[_to_bare_spans(p, to_bare) for p in line.get("pieces") or ()])
+    except Exception:                   # noqa: BLE001  no sound line: tr stays empty, and the landing says so
+        line = {"chunks": [{} for _ in spans], "pieces": []}
     tspans = _tspans(translation)
-    tw = [translation[a:b].casefold() for a, b in tspans]
+    tw = [re.sub(r"['’]s$", "", translation[a:b].casefold()) for a, b in tspans]   # Sami's names Sami
     linked = _model_links(code, gloss, sentence, us, translation, tspans) if translation and "sentence" in use else {}
     for i, u in enumerate(us):
         u["_links"] = linked.get(i, set())
@@ -966,7 +1686,13 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
                 if p.get("span") and w["span"][0] <= p["span"][0] < w["span"][1]]
         w["said"] = re.sub(r"-(e|ye|i)$", "", " ".join(x for x in said if x and x != "…"))
     try:
-        groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety) or []
+        if written is None:
+            groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety, register=register,
+                                       names=names or None, bounds=bounds) or []
+        else:
+            groups = [_to_bare_spans(g, written[1]) for g in
+                      glossunits.groups(code, written[0], analysis=wa, variety=variety, register=register,
+                                        names=names or None, bounds=_bounds_on(bounds, written[2])) or []]
     except Exception:                   # noqa: BLE001
         groups = []
     groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])
@@ -974,8 +1700,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
     for w in words:
         w["deprel"] = _deprel_at(analysis, w["span"])
     _verb_groups(code, gloss, variety, words, groups, ctx)
+    if spans:
+        words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
     level = [n for n in got.names() if n in use]
-    out = []
+    claimed_all = _claimed_all(gloss, words, translation, tspans, tw) if translation else {}
+    out, taken = [], set()               # the translation's words a chunk's span already says
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
@@ -990,9 +1719,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
                     ks = sorted(_claims(gloss, w, tw, tcase))
                     if ks and len(ks) <= 3:
                         said[i] = " ".join(tcase[k] for k in ks)
-        for i in _english_order(code, gloss, order, words, said):
-            if said.get(i):
-                parts.append(said[i])
+        parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
+                                        claimed_all)
         for i in mine:
             w = words[i]
             snd = _head_sound(code, w["lemma"]) if languages.get_or_default(code).require_tr else ""
@@ -1001,24 +1729,74 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
                 vocs.append(v)
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
         en = " ".join(parts)
-        en_from = "composed"
+        if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
+            en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
+        en_from = "part" if changed else "composed"
         if translation:
-            got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en)
+            def second(chunk=sentence[s:e]):
+                import glosstranslate
+                try:
+                    return glosstranslate.translate(code, gloss, [chunk.strip()])[0]
+                except Exception:       # noqa: BLE001  no second witness
+                    return ""
+            got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
+                           second if "translator" in use else None, taken)
             if got:
                 en, en_from = got, "span"
+        smoothed = False
+        if "writing" in use and en and en_from != "span":      # a span is the translation's own words
+            sm = _smooth(code, gloss, en)
+            if sm and sm != en:
+                en, smoothed = sm, True
         # the chunk's own punctuation at its end, as an LLM's `en` keeps it
         tail = re.search(r"[.!?:;،؟؛…»”\"]+$", sentence[s:e].strip())
         if tail and en:
             en += tail.group(0).replace("،", ",").replace("؟", "?").replace("؛", ";").replace("»", "”")
         weak = all(words[i]["evidence"]["weak"] for i in mine) if mine else True
+        if en_from == "composed" and any(g.get("kind") == "ezafe" and g.get("sure") is False and
+                                         any(i in mine for i in g.get("units") or ()) for g in groups):
+            weak = True                 # an ezafe group the parse alone gives: never written as sure
+        if en_from == "span" and any(words[i].get("learned") for i in mine):
+            weak = True                 # a span resting on a word two witnesses gave and no dictionary: not sure
         out.append({"tr": lc.get("tr") or "", "kana": lc.get("kana") or "", "en": en, "voc": "; ".join(vocs),
                     "evidence": {"v": EVIDENCE_V, "rules": RULES, "level": level, "words": mine,
                                  "en": {"from": en_from, "agree": sum(1 for i in mine
-                                                                         if not words[i]["evidence"]["weak"])},
+                                                                         if not words[i]["evidence"]["weak"]),
+                                        **({"learned": [x for i in mine for x in words[i].get("learned") or ()]}
+                                           if en_from == "span" and any(words[i].get("learned") for i in mine)
+                                           else {}),
+                                        **({"smoothed": True} if smoothed else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
     return {"words": words, "chunks": out, "level": level, "translation": translation}
+
+
+def _repeated_names(code, variety, units):
+    """The names a book or a video repeats that no dictionary has: a word units guess is a name (no entry, or a
+    capital inside the sentence) in two sentences of the region at least.  Given back to units as `names=`, which
+    makes the guess sure everywhere the word stands, the first time too."""
+    import glossunits
+    L = languages.get_or_default(code)
+    seen = {}
+    for u in units:
+        try:
+            got = glossunits.units(code, u["sentence"], variety=variety,
+                                   bounds=[tuple(c["span"]) for c in u.get("chunks") or ()] or None) or []
+        except Exception:               # noqa: BLE001  a sentence units cannot read names nothing
+            continue
+        for x in got:
+            if x.get("kind") == "name" or x.get("sort") == "name" or (
+                    x.get("kind") == "word" and not x.get("entry") and not x.get("sure")):    # in no dictionary
+                for word in x.get("words") or ():
+                    k = lookup_fold(word, L)
+                    seen.setdefault(k, [word, set()])[1].add(u["key"])
+    return sorted(w for w, keys in seen.values() if len(keys) >= 2)
+
+
+def lookup_fold(word, L):
+    import lookup
+    return lookup._fold(word, L)
 
 
 def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel=None, levels=None):
@@ -1034,6 +1812,8 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
         import glosstranslate           # every sentence to do translated in one go, kept for read_sentence
         glosstranslate.translate(code, gloss, [_bare(code, u["sentence"])[0] for u in units
                                                if any(c["todo"] for c in u["chunks"])], cancel=cancel)
+    if not (context or {}).get("names"):
+        context = dict(context or {}, names=_repeated_names(code, variety, units))
     for n, u in enumerate(units):
         if cancel is not None and cancel():
             break

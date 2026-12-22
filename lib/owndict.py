@@ -22,6 +22,11 @@ built from one of two forms:
                     (lib/lang/<code>.ownwiki.json).  PINNED: the dated dump, its size and its SHA-256; where Wikimedia
                     no longer serves that date, the newest finished dump is taken, checked against the SHA-1 Wikimedia
                     publishes for it, and its date written in the file.
+  "wikidata-lexemes" Wikidata's lexemes (Arabic's second source): the dated dump of every language's lexemes
+                    (wikidatawiki/entities/<date>/wikidata-<date>-lexemes.json.bz2, 500 MB), read for the lexemes of
+                    the language's item (`language`, Arabic Q13955); pinned and falling back as a Wikimedia dump,
+                    against wikidata-<date>-sha1sums.txt.  No per-language extract exists; the query service would
+                    need ~40 paged queries for 1.8 million form rows from a live, undated store.
 
 WHAT A FILE HOLDS (the tables; docs/glossing.md says what the glossing reads of them):
   meta     key/value: name, source, licence, url, revision, sha256, built, rules, and the yield counts
@@ -171,7 +176,7 @@ def path_for(key):
 
 def _download(key):
     code, x = declared(key)
-    ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml"}.get((x or {}).get("format"), ".jsonl.gz")
+    ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml", "wikidata-lexemes": ".json.bz2"}.get((x or {}).get("format"), ".jsonl.gz")
     return os.path.join(_dict_dir(), "%s.own.%s%s" % (code, (x or {}).get("key", ""), ext))
 
 
@@ -358,13 +363,36 @@ _FORM_TAGS = {"form-of", "alt-of", "misspelling"}
 # A GLOSS THAT ONLY POINTS AT A SYNONYM ("oda kelimesinin eş anlamlısı": a synonym of oda) is kept as the sense, and
 # the word it names is that sense's synonym too
 _SYN_OF = {"tr": re.compile(r"^(.+?) kelimesinin eş anlamlısı\.?$")}
+# a form named in its gloss where the edition left out form_of (888 Italian senses): a form row, not a sense
+_FORM_GLOSS = {"it": re.compile(r"^(?:prima|seconda|terza) persona (?:singolare|plurale) .*? di ([^\s,;.]+)\s*\.?$")}
+
+
+def _clean_pron(p):
+    """A pronunciation as an edition writes it, its markup and placeholders out: `^((h muet)) \\ɔm\\` -> `\\ɔm\\`,
+    `[…]` -> "", `/,pɔ/` -> `/pɔ/`, `/pja'tʃere` -> `/pja'tʃere/` (turn 3: the readers' malformed sounds)."""
+    p = re.sub(r"\^\(\([^()]*\)\)\s*", "", (p or "").strip())
+    if re.fullmatch(r"[\[\(/\\]?\s*(?:…|\.\.\.|-|\?)?\s*[\]\)/\\]?", p):
+        return ""
+    p = re.sub(r"^([/\[\\])\s*[,，]\s*", r"\1", p)
+    p = re.sub(r"^([/\[\\])\s+|\s+([/\]\\])$", lambda m: m.group(1) or m.group(2), p)
+    for a in "/\\":
+        if p.count(a) == 1:
+            p = a + p if p.endswith(a) else p + a
+    return p
 # grammar shorthand a page leaves beside the headword where its definition should be (it: "casa ( approfondimento)
 # f sing")
 _NOT_A_GLOSS = re.compile(r"\([^()]*\)|\b(?:f|m|sing|pl|inv|s|agg|sost|n)\b\.?", re.I)
 
 
+# an edition's placeholder for a sense nobody has written yet (the readers of 60 common words, turn 5): Italian
+# "definizione mancante; se vuoi, aggiungila tu" (9,391 senses), Chinese "此詞的含意不確定。" (148)
+_PLACEHOLDER = re.compile(r"^\s*(?:definizione mancante\b|此詞的含意不確定)")
+
+
 def _no_gloss(gloss, word):
-    """Is `gloss` the headword and shorthand only, no definition?"""
+    """Is `gloss` the headword and shorthand only, or a placeholder, no definition?"""
+    if _PLACEHOLDER.match(gloss):
+        return True
     rest = re.sub(r"[\s.,;:]+", " ", _NOT_A_GLOSS.sub(" ", gloss)).strip()
     return not rest or rest.casefold() == word.casefold()
 
@@ -390,7 +418,7 @@ def _kaikki_kind(o, word, code=""):
         if pos == "verb":
             # a light verb with its word (yardım etmek); any other verb of several words is a verbal idiom
             # (demander la lune, göz atmak)
-            return "compound-verb" if word.split()[-1] in _LIGHT.get(code, ()) else "idiom"
+            return "compound-verb" if _compound(word.split(), code) else "idiom"
         return "phrase"
     return "word"
 
@@ -411,6 +439,10 @@ def _kaikki_entry(o, code):
             continue
         gloss = re.sub(r"\s+", " ", gl[-1]).strip()
         if _no_gloss(gloss, word):
+            continue
+        fm = _FORM_GLOSS.get(code) and _FORM_GLOSS[code].match(gloss)
+        if fm and fm.group(1) != word:
+            forms.append((word, fm.group(1), []))
             continue
         labels = [t for t in tags if t not in _FORM_TAGS] + list(s.get("raw_tags") or []) + list(s.get("topics") or [])
         ex = []
@@ -474,6 +506,7 @@ def _kaikki_entry(o, code):
             break
     for s in senses:
         s.pop("index", None)
+    sound = _clean_pron(sound)
     if code == "ja":
         word, sound, forms = _ja_spelling(o, word, sound, senses, forms)
         if word is None:
@@ -558,6 +591,13 @@ _WN_POS = {"n": "noun", "v": "verb", "a": "adj", "s": "adj", "r": "adv", "i": "i
 _LIGHT = {"tr": ("etmek", "olmak", "yapmak", "kılmak", "eylemek", "edilmek", "olunmak", "buyurmak")}
 
 
+def _compound(ws, code):
+    """A compound verb is ONE word with its light verb (yardım etmek); a light verb at the end of a longer verb
+    makes it an idiom (anadan yeni doğmuş gibi olmak), and a compound verb inside one (birlikte hareket etmek) is
+    hareket's (turn 3: the reader of 60 Turkish words)."""
+    return len(ws) == 2 and ws[-1] in _LIGHT.get(code, ())
+
+
 def read_wordnet(path, code, w, meter=None, size=None):
     """A wordnet in the Global WordNet Association's LMF (KeNet): each lemma an entry, each of its senses the
     definition of its synset, the synset's examples, its other members as the sense's synonyms, the members of an
@@ -611,10 +651,119 @@ def read_wordnet(path, code, w, meter=None, size=None):
         ws = word.split()
         kind = "word"
         if len(ws) > 1:
-            kind = ("compound-verb" if ws[-1] in light else "idiom") if pos == "v" else "phrase"
+            kind = ("compound-verb" if _compound(ws, code) else "idiom") if pos == "v" else "phrase"
         w.add({"word": word, "pos": _WN_POS.get(pos, pos), "kind": kind, "sound": "", "hint": "", "labels": [],
                "page": word, "senses": senses, "related": []})
     return {"lemmas": len(lemmas), "synsets": len(synsets), "lemmas_without_definition": no_def}
+
+
+# ---------------------------------------------------------------- Wikidata's lexemes (Arabic's second source)
+
+# a lexeme's lexical category (a Wikidata item) -> a part of speech as the other sources write it
+_WD_POS = {"Q1084": "noun", "Q24905": "verb", "Q34698": "adj", "Q380057": "adv", "Q4833830": "prep",
+           "Q36484": "conj", "Q36224": "pron", "Q83034": "intj", "Q63116": "num", "Q147276": "name",
+           "Q184943": "particle", "Q576271": "det", "Q187931": "phrase", "Q184511": "phrase", "Q35102": "proverb",
+           "Q1153504": "adj", "Q10401562": "name", "Q9788": "character", "Q62155": "prefix", "Q102047": "suffix"}
+# a form's grammatical features (items) -> the tags the other sources give a form row
+_WD_FEATURES = {"Q110786": "singular", "Q146786": "plural", "Q110022": "dual", "Q499327": "masculine",
+                "Q1775415": "feminine", "Q192613": "present", "Q1240211": "past", "Q22716": "imperative",
+                "Q21714344": "first-person", "Q51929049": "second-person", "Q51929074": "third-person",
+                "Q131105": "nominative", "Q146233": "genitive", "Q146078": "accusative", "Q53997851": "definite",
+                "Q53997857": "indefinite", "Q682111": "subjunctive", "Q12230930": "jussive", "Q1317831": "passive",
+                "Q1317831x": "active", "Q179230": "infinitive", "Q1350145": "verbal noun", "Q814722": "participle"}
+
+
+def _wd_value(d, code):
+    """The text of a lemma, representation or gloss in `code` (ar, or a variant of it: ar-x-...), or ""."""
+    if not d:
+        return ""
+    v = d.get(code) or next((x for k, x in d.items() if k.split("-")[0] == code), None)
+    return ((v or {}).get("value") or "").strip()
+
+
+def read_lexemes(path, code, qid, w, meter=None, size=None):
+    """Every lexeme of the language `qid` (Arabic: Q13955) in Wikidata's lexeme dump into the Writer `w`.  A sense
+    counts only where it is glossed in the language itself: one glossed only in English (or Bengali, French ...) is
+    no sense of a dictionary in its own language and is counted apart.  A lexeme with no such sense is no entry, and
+    its forms are not kept (they would lead to nothing in this file).  Usage examples (P5831) go to the sense they
+    demonstrate (P6072); synonyms and antonyms (P5973, P5974) name another sense, read as that sense's lemma."""
+    import bz2
+    seen = {"lexemes": 0, "with_senses": 0, "senses_in_arabic": 0, "senses_in_other_languages_only": 0,
+            "forms_of_entries": 0, "forms_all": 0}
+    needle = ('"language":"%s"' % qid).encode()
+    lemma_of, pending = {}, []
+    with open(path, "rb") as raw:
+        fh = bz2.open(raw, "rb")
+        n = 0
+        for line in fh:
+            n += 1
+            if meter is not None and n % 5000 == 0:
+                meter.at(min(raw.tell(), size or raw.tell()))
+            if needle not in line.replace(b'": "', b'":"'):
+                continue
+            try:
+                o = json.loads(line.rstrip(b",\n\r "))
+            except ValueError:
+                continue
+            if o.get("type") != "lexeme" or o.get("language") != qid:
+                continue
+            lemma = _wd_value(o.get("lemmas"), code)
+            if not lemma:
+                continue
+            seen["lexemes"] += 1
+            forms = [(_wd_value(f.get("representations"), code), f.get("grammaticalFeatures") or [])
+                     for f in o.get("forms") or ()]
+            seen["forms_all"] += sum(1 for f, _t in forms if f)
+            examples = {}
+            for cl in (o.get("claims") or {}).get("P5831") or ():
+                v = ((cl.get("mainsnak") or {}).get("datavalue") or {}).get("value") or {}
+                if not v.get("text") or (v.get("language") or code).split("-")[0] != code:
+                    continue
+                for q in (cl.get("qualifiers") or {}).get("P6072") or ():
+                    sid = (((q.get("datavalue") or {}).get("value")) or {}).get("id")
+                    if sid:
+                        examples.setdefault(sid, []).append({"text": v["text"].strip(), "ref": "", "trans": ""})
+            senses = []
+            for s in o.get("senses") or ():
+                g = _wd_value(s.get("glosses"), code)
+                if not g:
+                    if s.get("glosses"):
+                        seen["senses_in_other_languages_only"] += 1
+                    continue
+                lemma_of[s.get("id")] = lemma
+                rel = {}
+                for prop, key in (("P5973", "syn"), ("P5974", "ant")):
+                    for cl in (s.get("claims") or {}).get(prop) or ():
+                        t = (((cl.get("mainsnak") or {}).get("datavalue") or {}).get("value") or {}).get("id")
+                        if t:
+                            rel.setdefault(key, []).append(t)
+                senses.append({"gloss": re.sub(r"\s+", " ", g), "labels": [], "syn": [], "ant": [],
+                               "examples": examples.get(s.get("id"), []), "_rel": rel})
+            if not senses:
+                continue
+            seen["with_senses"] += 1
+            seen["senses_in_arabic"] += len(senses)
+            pos = _WD_POS.get(o.get("lexicalCategory") or "", "")
+            kind = "proverb" if pos == "proverb" else ("phrase" if " " in lemma else "word")
+            if kind == "phrase" and o.get("lexicalCategory") == "Q184511":
+                kind = "idiom"
+            for f, feats in forms:
+                if f and f != lemma:
+                    w.form(f, lemma, [_WD_FEATURES[q] for q in feats if q in _WD_FEATURES])
+                    seen["forms_of_entries"] += 1
+            pending.append({"word": lemma, "pos": "" if pos == "proverb" else pos, "kind": kind,
+                            "sound": lemma if _VOWEL_SIGNS.search(lemma) else "", "hint": "", "labels": [],
+                            "page": o.get("id") or "", "senses": senses, "related": []})
+    # a synonym names a sense of another lexeme: its lemma, once every lexeme is read
+    for e in pending:
+        for s in e["senses"]:
+            for key, ids in s.pop("_rel").items():
+                s[key].extend(lemma_of[i] for i in ids if i in lemma_of and lemma_of[i] != e["word"])
+        w.add(e)
+    return seen
+
+
+_VOWEL_SIGNS = re.compile("[\u064b-\u0652\u0670]")
 
 
 # ---------------------------------------------------------------- reading it
@@ -736,11 +885,115 @@ def available(code):
     return bool(_open(code))
 
 
-def entries(code, word, *, via_forms=True):
+# ---- THE ORDER OF AN ENTRY'S SENSES (a0.8.7, turn 3).  Every source keeps its page's order (n); nothing in any of
+# them ranks senses by use.  What some of them do say is a sense's LABEL: a field (medicine), a dialect (Cantonese),
+# rarity, age.  usual_first reads those, and only those: the plain senses first, then the ones only a field speaks for,
+# then a dialect's, the rare, the old -- each group in the page's order, none dropped.  A sense's rank is that of its
+# furthest label; a label no list names is a FIELD (the long tail of every edition is topics in its own language:
+# köyler, 職業, Plantas), unless it is one of the grammar and register words below.
+PLAIN, FIELD, DIALECT, RARE, OLD = 0, 1, 2, 3, 4
+_RANK_OLD = {
+    "archaic", "obsolete", "outdated", "dated", "historical", "historic", "literary", "classical", "classical-chinese",
+    "poetic", "archaism", "ancient", "uso letterario", "letterario", "antico", "arcaico", "obsoleto", "veraltet",
+    "veraltend", "gehoben", "anticuado", "desusado", "antic", "arcaic", "arcaisme", "obsolet", "desusat", "històric",
+    "literari", "eskimiş", "eski", "قدیم", "قدیمی", "کهن", "منسوخ", "ادبی", "شعر", "قديم", "مهجور", "古語", "文語",
+    "古風", "文言", "在標準漢語中已棄用", "僅見於歷史詞典", "古", "書面語"}
+_RANK_RARE = {"rare", "rarely", "uncommon", "nonce-word", "très rare", "extrêmement rare", "raro", "selten",
+              "poco usado", "rar", "nadir", "کمیاب", "نادر", "稀", "罕用"}
+_RANK_DIALECT = {
+    "dialectal", "dialect", "regional", "régionalisme", "dialetto", "dialettale", "toscano", "regionalismo",
+    # Spanish, German, French, Italian, Turkish: a country's or a region's word
+    "argentina", "chile", "mexico", "venezuela", "colombia", "uruguay", "honduras", "peru", "bolivia", "cuba",
+    "el-salvador", "nicaragua", "ecuador", "america", "guatemala", "costa-rica", "paraguay", "puerto-rico",
+    "dominican-republic", "panama", "andalusia", "aragon", "chiloé", "lunfardo", "spain", "rural",
+    "austrian german", "swiss standard german", "north german", "south-german", "bavarian", "germany",
+    "québec", "canada", "suisse", "belgique", "france", "louisiane", "afrique",
+    # Catalan's dialects
+    "valencià", "mallorquí", "alguerès", "central", "septentrional", "menorquí", "nord-occidental", "balear",
+    "tortosí", "eivissenc", "occidental", "tarragoní", "pallarès", "andorra", "andorrà", "penedesenc", "gironí",
+    "valencià septentrional", "rossellonès", "ribagorçà",
+    # Chinese: a topolect's or a place's
+    "cantonese", "min-nan", "hakka", "taiwanese", "hokkien", "teochew", "min-dong", "wu", "puxian-min", "xiang",
+    "min-bei", "jin", "gan", "shanghai", "singapore", "taiwan", "mainland-china", "southwestern-mandarin", "huizhou",
+    "香港", "澳門", "馬來西亞", "區域用語",
+    # Arabic's, Persian's
+    "عراقية", "مصرية", "شامية", "خليجية", "مغربية", "تونسية", "جزائرية", "سودانية", "يمنية", "عامية",
+    "گویش", "محلی"}
+_RANK_PLAIN = {
+    "figuratively", "figurative", "figurat", "figuradament", "metaphoric", "metonymically", "broadly", "especially",
+    "especialment", "per extensió", "per antonomasia", "延伸", "literally", "analogy", "ellipsis", "idiomatic",
+    "colloquial", "familiar", "familiare", "informal", "casual", "formal", "slang", "argot", "vulgar", "derogatory",
+    "pejorative", "despectiu", "offensive", "impolite", "humorous", "jocular", "scherzoso", "par plaisanterie",
+    "ironic", "ironico", "euphemistic", "emotional verstärkend", "popolare", "col·loquial", "umgangssprachlich,",
+    "honorific", "尊敬語", "謙譲語", "neologism", "neologisme", "anglicism", "anglicisme", "forestierismo",
+    "castellanisme", "castellanisme no normatiu", "abbreviation", "short-form", "onomatopoeic", "ideophonic",
+    "transitive", "intransitive", "reflexive", "pronominal", "impersonal", "auxiliary", "auxiliary verb",
+    "transitiu", "intransitiu", "partitiu", "noun", "adjective", "adj+nom", "attributive", "countable",
+    "uncountable", "plural", "singular", "plural-only", "plural-normally", "no-plural", "masculine", "feminine",
+    "invariable", "només singular", "masculí singular", "genitive", "dative", "accusative", "nominative", "present",
+    "indicative", "usually", "general", "auch", "sonst", "meist singular", "plural selten", "hilfsverb haben",
+    "valor ordinal", "ordinal", "cardinal", "i", "_", "mandarin", "flowery", "internet", "grammar",
+    "کنایه", "مجاز", "گفتگو", "عامیانه", "گفتاری", "محاوره", "جمع", "دستور زبان",
+    "متعد", "لازم", "حديث", "مجاز", "كناية", "مذكر", "مؤنث", "لا مفرد"}
+
+
+def _label_rank(label):
+    k = (label or "").strip().lower()
+    if not k:
+        return PLAIN
+    for rank, words in ((OLD, _RANK_OLD), (RARE, _RANK_RARE), (DIALECT, _RANK_DIALECT), (PLAIN, _RANK_PLAIN)):
+        if k in words:
+            return rank
+    # Chinese: a topolect named as such (廈門話, 閩語, 粵語方言) or "mainly used in ..." (主要用於臺灣)
+    if k.endswith(("話", "語", "方言")) and k not in ("ことわざ",) or k.startswith("主要用於"):
+        return DIALECT
+    return FIELD
+
+
+def sense_rank(labels):
+    """A sense's place in usual_first by its labels: PLAIN 0, FIELD 1, DIALECT 2, RARE 3, OLD 4 (its furthest)."""
+    return max((_label_rank(x) for x in labels or ()), default=PLAIN)
+
+
+def usual_first(entry):
+    """`entry` (an Entry) with its senses re-ordered: plain ones first, then those only a field, a dialect, rarity
+    or age speak for, each group in the page's order; every sense kept, its `n` its place on the page."""
+    if not entry:
+        return entry
+    senses = sorted(entry.get("senses") or [], key=lambda s: (sense_rank(s.get("labels")), s.get("n", 0)))
+    return dict(entry, senses=senses)
+
+
+_usual_first = usual_first
+
+
+def _usual_order(es, word):
+    """usual_first's order of the entries themselves.  Each source and each way of being found (itself, a redirect,
+    a form) stays where it is; inside one, the entry spelt as the word is written comes first (weg before Weg), then
+    the page's order.  Homographs are not re-ranked by their number of senses: the readers of 60 words a language
+    (turn 3) found it put avere the verb before the noun but 大家 "a noble family" before "everyone" and आज "vulture"
+    before "today" -- the page's order is the better guess where it differs."""
+    groups = []
+    for i, e in enumerate(es):
+        g = (e.get("source"), e.get("via"))
+        if not groups or groups[-1][0] != g:
+            groups.append((g, []))
+        groups[-1][1].append((i, e))
+    out = []
+    for _g, xs in groups:
+        xs.sort(key=lambda ie: (ie[1].get("headword") != word, ie[0]))
+        out.extend(e for _i, e in xs)
+    return out
+
+
+def entries(code, word, *, via_forms=True, usual_first=False):
     """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
     of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
     ("" : the word itself; "redirect"; "form", with `of` naming the lemma and `tags` the form's).  Every installed
-    source, in the order declared; [] where none is here."""
+    source, in the order declared; [] where none is here.  usual_first: each entry's senses as usual_first gives
+    them (plain senses first; archaic, rare, dialect and field-only ones after, none dropped)."""
+    if usual_first:
+        return _usual_order([_usual_first(e) for e in entries(code, word, via_forms=via_forms)], word)
     out = []
     f = fold(word, code)
     if not f:
@@ -767,8 +1020,10 @@ def entries(code, word, *, via_forms=True):
     return out
 
 
-def entry(code, eid):
-    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None."""
+def entry(code, eid, *, usual_first=False):
+    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None; usual_first as in entries."""
+    if usual_first:
+        return _usual_first(entry(code, eid))
     src, _, row = (eid or "").rpartition(":")
     c_, _, key = src.partition(".")
     if not row.isdigit() or c_ not in (code, code.split("-")[0]):
@@ -809,6 +1064,8 @@ def units(code, word):
         for eid, n, w, kind, pos in c.execute(
                 "SELECT e.id, p.n, e.word, e.kind, e.pos FROM part p JOIN entry e ON e.id = p.entry_id "
                 "WHERE p.folded = ? ORDER BY e.id", (f,)):
+            if any(u["id"] == _id(code, x, eid) for u in out):
+                continue                 # señor ... señor: the entry once, where the word first stands
             out.append({"id": _id(code, x, eid), "headword": w, "kind": kind, "pos": pos, "n": n,
                         "source": "%s.%s" % (code, x["key"])})
     return out
@@ -908,6 +1165,8 @@ def _agent():
 
 def _dump_url(x, rev):
     base = x.get("base") or "https://dumps.wikimedia.org"
+    if x.get("format") == "wikidata-lexemes":
+        return "%s/%s/%s/wikidata-%s-lexemes.json.bz2" % (base, x["dump"], rev, rev)
     return "%s/%s/%s/%s-%s-pages-articles.xml.bz2" % (base, x["dump"], rev, x["dump"], rev)
 
 
@@ -920,6 +1179,21 @@ def _newest_dump(x, timeout=60):
         with urllib.request.urlopen(urllib.request.Request("%s/%s/" % (base, x["dump"]), headers=hdr),
                                     timeout=timeout) as r:
             dates = sorted(set(re.findall(r'href="(\d{8})/"', r.read().decode("utf-8", "replace"))), reverse=True)
+        if x.get("format") == "wikidata-lexemes":
+            # Wikidata's entity dumps: a folder a dump, its SHA-1s in wikidata-<date>-sha1sums.txt
+            for d in dates[:8]:
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(
+                            "%s/%s/%s/wikidata-%s-sha1sums.txt" % (base, x["dump"], d, d), headers=hdr),
+                            timeout=timeout) as r:
+                        sums = r.read().decode("utf-8", "replace")
+                except urllib.error.HTTPError:
+                    continue
+                m = re.search(r"^([0-9a-f]{40})\s+wikidata-%s-lexemes\.json\.bz2\s*$" % d, sums, re.M)
+                if m:
+                    url = _dump_url(x, d)
+                    return d, url, download.probe(url, headers=hdr), m.group(1)
+            return None
         for d in dates[:6]:
             with urllib.request.urlopen(urllib.request.Request(
                     "%s/%s/%s/dumpstatus.json" % (base, x["dump"], d), headers=hdr), timeout=timeout) as r:
@@ -979,7 +1253,7 @@ def _fetch(key, x, say, progress, cancel, timeout):
             raise SystemExit("could not download %s (%s). What came is kept: the next try carries on from there."
                              % (name, e))
 
-    if x.get("format") == "wikimedia-dump":
+    if x.get("format") in ("wikimedia-dump", "wikidata-lexemes"):
         rev = x.get("revision") or ""
         if os.path.isfile(dest):
             return rev, _dump_url(x, rev), download.digest(dest)
@@ -1028,7 +1302,7 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
         path = _download(key)
     else:
         rev = x.get("revision") or ""
-        url = _dump_url(x, rev) if x.get("format") == "wikimedia-dump" else x.get("url") or ""
+        url = _dump_url(x, rev) if x.get("format") in ("wikimedia-dump", "wikidata-lexemes") else x.get("url") or ""
         path, sha = src, download.digest(src)
     target = os.path.abspath(out) if out else path_for(key)
     part = target + ".part"
@@ -1043,6 +1317,8 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
             yld = {"records": seen["records"], "of_language": seen["of_language"]}
         elif x.get("format") == "wordnet-lmf":
             yld = read_wordnet(path, code, w, meter=meter, size=size)
+        elif x.get("format") == "wikidata-lexemes":
+            yld = read_lexemes(path, code, x["language"], w, meter=meter, size=size)
         elif x.get("format") == "wikimedia-dump":
             import wikiparse
             yld = wikiparse.read_dump(path, code, x.get("recipe") or "%s.ownwiki.json" % code, w, meter=meter,

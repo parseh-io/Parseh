@@ -41,13 +41,13 @@ NAMES = {
            "let": "let", "to-inf": "to …", "verbal noun": "…ing", "when": "when", "by": "by …ing",
            "and then": "and then", "while": "while", "who": "who", "passive": "passive", "causative": "make …",
            "reflexive": "oneself", "reciprocal": "each other", "is (cop.)": "is", "become": "become",
-           "my": "my", "your": "your", "his": "his, her", "our": "our", "your-pl": "your (pl.)", "their": "their",
+           "my": "my", "your": "your", "his": "his, her, its", "our": "our", "your-pl": "your (pl.)", "their": "their",
            "I": "I", "you": "you", "he": "he, she", "we": "we", "you-pl": "you (pl.)", "they": "they",
            "present": "present", "subjunctive": "subjunctive", "imperative": "imperative", "conditional":
            "conditional", "imperfect": "imperfect", "future": "fut.", "remote past": "p.r.", "gerund": "gerund",
            "infinitive": "infinitive", "participle": "participle", "feminine": "feminine", "diminutive":
            "diminutive", "adverb": "-ly", "progressive": "progressive", "perfect": "perfect", "habitual":
-           "habitual", "past continuous": "past continuous", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
+           "habitual", "past continuous": "past continuous", "pluperfect": "pluperfect", "past subjunctive": "past subjunctive", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
     "it": {"plural": "plurale", "indefinite": "un, uno", "ezafe": "di (ezafe)", "comparative": "più",
            "superlative": "il più", "copula": "è", "object": "oggetto", "to": "a", "in": "in", "from": "da",
            "of": "di", "with": "con", "without": "senza", "like": "come", "ness": "-ità", "one who": "chi",
@@ -62,11 +62,18 @@ NAMES = {
            "condizionale", "imperfect": "imperfetto", "future": "fut.", "remote past": "p.r.", "gerund":
            "gerundio", "infinitive": "infinito", "participle": "participio", "feminine": "femminile",
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
-           "habitual": "abituale", "past continuous": "imperfetto", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
+           "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
 }
+NAMES["en"].update({"should": "should", "past counterfactual": "would have", "could": "could", "will be able": "will be able", "own": "own",
+                    "past habitual": "past habitual", "completed": "completed", "having": "having …",
+                    "oblique": "oblique", "agent": "agent (ने)"})
+NAMES["it"].update({"should": "dovere", "past counterfactual": "condizionale passato", "could": "potere (passato)", "will be able": "potrà", "own": "proprio",
+                    "past habitual": "imperfetto abituale", "completed": "compiuto", "having": "dopo aver …",
+                    "oblique": "obliquo", "agent": "agente (ने)"})
 NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as",
-                    "past progressive": "past progressive"})
-NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena", "past progressive": "stava …ndo"})
+                    "past progressive": "past progressive", "compound": "compound", "its": "its"})
+NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena", "past progressive": "stava …ndo",
+                    "compound": "composto", "its": "suo"})
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
 IT_FORM = {"Pres": "pres.", "Imp": "imperfect", "Fut": "fut.", "Past": "p.r."}
 
@@ -96,7 +103,10 @@ def of_word(code, w, gloss="en", register=None):
     table, names_in = names(gloss)
     if register is not None and "_register" not in w:
         w = dict(w, _register=register)
-    fn = {"fa": _persian, "tr": _turkish, "it": _italian}.get(L.code)
+    # (Catalan, French, Spanish, German: Italian's reading -- the parse's features, else the dictionary's English
+    # form note, «first-person imperfect indicative plural»)
+    fn = {"fa": _persian, "tr": _turkish, "it": _italian, "hi": _hindi, "ar": _arabic, "ca": _italian,
+          "fr": _italian, "es": _italian, "de": _italian}.get(L.code)
     if fn is None:
         return {}
     out = fn(L, w, table) or {}
@@ -193,6 +203,12 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
         said = set(re.findall(r"[\w-]+", note))
         tense = next((k for a, k in FA_TENSE_NOTE if a in said), None)
+    if tense == "subjunctive" and "imperative" in note and word and head:
+        # THE IMPERATIVE: ب and the present stem with no person's ending (بگیر, بخوان); the dictionary's note
+        # merges it with the subjunctive, the shape tells them apart
+        w = word[1:] if word.startswith("ب") else word
+        if not w.endswith(("م", "ی", "د", "یم", "ید", "ند")) or "subjunctive" not in note:
+            tense = "imperative"
     bits = [table.get(x, x) for x in (who, tense) if x]
     return ", ".join(bits)
 
@@ -213,6 +229,14 @@ def _persian(L, w, table):
     head = lookup._fold(h.get("headword") or "", L)
     out["base"] = h.get("headword") or ""
     spoken = h.get("spoken") or {}
+    perf = w.get("_perf")
+    if perf and perf[0] == "aux":
+        return {}               # بودن after a participle: the participle carries the group's one name
+    if perf:
+        out["base"] = next((x.get("headword") for x in hits if (x.get("pos") or "") == "verb"), out.get("base"))
+        out["form"] = ", ".join(table.get(x, x) for x in (perf[1], perf[0]) if x)
+        out["source"] = "rule"
+        return out
     if (h.get("pos") or "") == "verb":
         if w.get("_prog") == "aux":
             return {}           # داشتن of the progressive: the group's verb carries the one name
@@ -444,14 +468,77 @@ def _turkish(L, w, table):
         return {"base": head, "segmentation": head + mark + "-".join(texts),
                 "pieces": [_piece(x, TR_MORPH[t][0], table) for x, (_s, t) in zip(texts, got)], "source": "rule",
                 "chosen_by": "rule"}
+    first = (w.get("_hits") or [None])[0]
+    if first and first.get("pos") in TR_AS_ITSELF and lookup._fold(first.get("headword") or "", L) == low:
+        return {}               # the dictionary's word as written, one that takes no ending: yazın "in summer" is
+                                # no yaz + -ın, gene "again" no gen + -e
+    return _tr_beside(w, _turkish_cut(L, w, table, word, low), table)
+
+
+def _tr_beside(w, out, table):
+    """THE THIRD PERSON BY ITS NEIGHBOUR: after a bare noun it is the compound's mark (dere kenar-ı, the creek
+    edge: no one's), after a genitive the thing owned (hayvan-ın üst-ü, its top); alone, his, her or its."""
+    prev = w.get("_before")
+    if not out or not prev:
+        return out
+    pieces = out.get("pieces") or []
+    k = next((n for n, p in enumerate(pieces) if p["key"] == "his"), None)
+    if k is None or any(p["key"] in ("my", "your", "our", "your-pl", "their") for p in pieces):
+        return out
+    before = (prev.get("endings") or {}).get("pieces") or []
+    if before and before[-1]["key"] == "of":
+        key = "its"
+    elif not before and not prev.get("grammar") and (prev.get("upos") in ("NOUN", "PROPN") or (
+            not prev.get("upos") and (prev.get("_hits") or [{}])[0].get("pos") in ("noun", "name"))):
+        key = "compound"
+    else:
+        return out
+    pieces = list(pieces)
+    pieces[k] = _piece(pieces[k]["text"], key, table, pieces[k].get("written"))
+    return dict(out, pieces=pieces)
+
+
+def _tr_analyzed(L, word, cands, syntax, table):
+    """The endings by the analyzer: Starlang's parse UDPipe's reading agrees with (_tr_choose)."""
+    low = lookup._fold(word, L)
+    chosen, how = _tr_choose(cands, syntax)
+    root = lookup._fold(chosen.root or "", L)
+    seg = _tr_segment(low, root, _tr_tags(chosen))
+    if not seg or len(seg) <= 1:
+        return {}
+    last = seg[-1][1]
+    if last in ("P3SG", "ACC") and syntax is not None:
+        # -ı AFTER A CONSONANT, THE THIRD PERSON OR THE OBJECT: where Starlang has both of one root and shape, UDPipe
+        # chooses only when its case and its relation agree (obj and Acc: the object; an owner's Nom with no obj:
+        # the third person); «Kitabı okudum», obj but Nom, is named both ways
+        other = "ACC" if last == "P3SG" else "P3SG"
+        for c in cands:
+            if c is chosen or lookup._fold(c.root or "", L) != root:
+                continue
+            s2 = _tr_segment(low, root, _tr_tags(c))
+            if s2 and [x for x, _t in s2] == [x for x, _t in seg] and s2[-1][1] == other and \
+                    [t for _x, t in s2[:-1]] == [t for _x, t in seg[:-1]]:
+                feats = dict(syntax.feats or {})
+                case, rel = feats.get("Case"), (syntax.relation or "").split(":")[0]
+                if case == "Acc" and rel == "obj":
+                    want = "ACC"
+                elif case == "Nom" and rel != "obj" and feats.get("Person[psor]"):
+                    want = "P3SG"
+                else:
+                    want = "P3SG|ACC"
+                seg = seg[:-1] + [(seg[-1][0], want)]
+                break
+    return _tr_answer(word, seg, chosen.lemma or chosen.root, table, "analyzer", how)
+
+
+TR_AS_ITSELF = ("adv", "conj", "postp", "intj", "particle", "det")
+
+
+def _turkish_cut(L, w, table, word, low):
     t = w.get("_token")
     cands = list(t.candidates) if t is not None else []
-    chosen, how = _tr_choose(cands, (w.get("_parse") or [None])[0] if cands else None)
-    if chosen is not None:
-        seg = _tr_segment(low, lookup._fold(chosen.root or "", L), _tr_tags(chosen))
-        if seg and len(seg) > 1:
-            return _tr_answer(word, seg, chosen.lemma or chosen.root, table, "analyzer", how)
-        return {}
+    if cands:
+        return _tr_analyzed(L, word, cands, (w.get("_parse") or [None])[0], table)
     # no analyzer: the dictionary's lemma, and the shapes of the endings; where the look-up found nothing, the
     # longest beginning of the word that is a headword (its last letter unvoiced back: kitab -> kitap)
     hits = list(w.get("_hits") or [])
@@ -601,6 +688,244 @@ def _tr_answer(word, seg, base, table, source, how):
             "chosen_by": how}
 
 
+# ------------------------------------------------------------------------------------------ Hindi
+HI_POSSESSOR = {"मैं": "my", "तू": "your", "तुम": "your", "आप": "your", "वह": "his", "यह": "his", "वो": "his",
+                "ये": "his", "हम": "our", "वे": "their"}
+HI_BEFORE_SUBJUNCTIVE = ("कि", "अगर", "ताकि", "जो", "चाहे", "शायद")
+HI_POSTPOSITIONS = ("में", "से", "को", "का", "के", "की", "पर", "तक", "ने", "लिए", "बिना", "साथ", "बाद", "पास")
+HI_COPULA = ("है", "हैं", "हूँ", "हूं", "हो", "था", "थे", "थी", "थीं")
+HI_VERB_NOTE = (("conjunctive", "having"), ("perfective", "past"), ("habitual", "habitual"), ("future", "future"),
+                ("imperative", "imperative"), ("subjunctive", "subjunctive"))
+
+
+def _hindi(L, w, table):
+    """A Hindi word's endings, by the dictionary's form note (and the parse where there is one): a verb group's one
+    name on its verb (glossunits._hindi_tenses) and nothing on its auxiliaries; a verb alone by its form (किया past,
+    करता habitual, करके having …, करेगा future); a noun's plural and oblique; a pronoun's possessive (मेरा my) and
+    agent (तुमने)."""
+    hv = w.get("_hv")
+    if hv == "aux":
+        return {}
+    hits = w.get("_hits") or []
+    if not hits:
+        return {}
+    h = hits[0]
+    head = h.get("headword") or ""
+    out = {"pieces": [], "source": "dictionary", "base": head}
+    if h.get("possessor"):
+        return dict(out, pieces=[_piece("", h["possessor"], table)])     # मेरी: my (glossunits' recipe)
+    pos = h.get("pos") or ""
+    if w["fold"] == "चाहिए":
+        return dict(out, form=table.get("should", "should"))     # चाहिए: should, never चाहना's imperative
+    if hv and pos == "verb":
+        out["form"] = table.get(hv, hv)
+        out["source"] = "rule"
+        return out
+    if w["fold"] in ("है", "हैं", "हूँ", "हूं", "था", "थे", "थी", "थीं"):
+        return {}               # the copula alone: is, am, are, was (its own word in the gloss)
+    if lookup._fold(head, L) == w["fold"]:
+        return {}               # the word as the dictionary has it: nothing to name
+    note = h.get("note") or ""
+    first = note.split(",")[0]
+    if pos == "verb" and (w.get("_stem") or first.strip() == "stem" or
+                          (head.endswith("ना") and w["fold"] == lookup._fold(head, L)[:-2])):
+        return {}               # a bare stem (जा of जा रहा, हो of हो गया, जला of जला दी): its group names it
+    if pos == "verb":
+        if hv:
+            out["form"] = table.get(hv, hv)
+            out["source"] = "rule"
+            return out
+        key = next((k for a, k in HI_VERB_NOTE if a in first), None) or \
+            next((k for a, k in HI_VERB_NOTE if a in note), None)
+        if key == "future" and not w["fold"].endswith(("गा", "गे", "गी", "गीं")):
+            key = "subjunctive" if "subjunctive" in note else None
+        prev = lookup._fold((w.get("_before") or {}).get("word") or "", L)
+        if key == "subjunctive" and w["fold"].endswith(("ओ", "ो")) and prev not in HI_BEFORE_SUBJUNCTIVE:
+            key = "imperative"  # पढ़ो, बताओ: the तुम imperative, spelled as its subjunctive
+        if key:
+            out["form"] = table.get(key, key)
+            return out
+        return {}
+    if pos == "pron":
+        if "genitive" in note and head in HI_POSSESSOR:
+            out["pieces"].append(_piece("", HI_POSSESSOR[head], table))
+        elif "ergative" in note:
+            out["pieces"].append(_piece("", "agent", table))
+        elif "dative" in note or "accusative" in note:
+            out["pieces"].append(_piece("", "to", table))
+        elif "instrumental" in note:
+            out["pieces"].append(_piece("", "from", table))
+        return out if out["pieces"] else {}
+    if pos in ("noun", "adj"):
+        nxt = lookup._fold((w.get("_after") or {}).get("word") or "", L)
+        if "plural" in first and w["fold"].endswith("े") and head.endswith("ा") and (
+                nxt in HI_POSTPOSITIONS or (pos == "adj" and nxt not in HI_COPULA)):
+            # बच्चे को, अगले हफ़्ते: the oblique singular, spelled as the plural (an adjective agrees with the oblique
+            # noun after it)
+            out["pieces"].append(_piece("", "oblique", table))
+            return out
+        if "plural" in first:
+            out["pieces"].append(_piece("", "plural", table))
+        if "oblique" in first:
+            out["pieces"].append(_piece("", "oblique", table))
+        return out if out["pieces"] else {}
+    return {}
+
+
+# ------------------------------------------------------------------------------------------ Arabic
+# WHAT THE LOOK-UP TOOK OFF (lib/lang/ar*.lookup.json's notes, in `_via`): the pieces before the word, as written
+AR_FRONT = ("and", "so", "with", "for", "like", "will", "the", "on", "in-ar", "not", "present-b")
+AR_PEELED = (("wa- with the article", (("and", "و"), ("the", "ال"))),
+             ("li- with the article", (("for", "ل"), ("the", "ل"))),
+             ("bi- with the article", (("with", "ب"), ("the", "ال"))),
+             ("conjunction wa-", (("and", "و"),)), ("conjunction fa-", (("so", "ف"),)),
+             ("preposition bi-", (("with", "ب"),)), ("preposition li-", (("for", "ل"),)),
+             ("preposition ka-", (("like", "ك"),)), ("future sa-", (("will", "س"),)),
+             ("the article al-", (("the", "ال"),)), ("(على ال-)", (("on", "ع"), ("the", "ال"))),
+             ("(على)", (("on", "ع"),)), ("(في ال-)", (("in-ar", "ف"), ("the", "ال"))), ("(في)", (("in-ar", "ف"),)),
+             ("the future's", (("will", ""),)), ("the present's", (("present-b", ""),)),
+             ("ما +", (("not", "ما"), ("present-b", ""))), ("of a negation", (("not", ""),)))
+# the pronoun taken off the end: (on a noun, on a verb or a preposition)
+AR_PRONOUN = {"-hu": ("his-m", "him", "ه"), "-hā": ("her", "her-obj", "ها"), "-hum": ("their", "them", "هم"),
+              "-hunna": ("their", "them", "هن"), "-kum": ("your-pl", "you-pl-obj", "كم"),
+              "-ka, -ki": ("your", "you-obj", "ك"), "-ka": ("your", "you-obj", "ك"), "-ki": ("your", "you-obj", "ك"),
+              "-nā": ("our", "us", "نا"), "-nī": ("my", "me", "ني"), "-ī": ("my", "me", "ي")}
+AR_OBJECT = {"I": "me", "we": "us", "you": "you-obj", "you-pl": "you-pl-obj", "he-m": "him", "she": "her-obj",
+             "they": "them", "you two": "you two", "they two": "they two"}
+AR_BEFORE_SUBJUNCTIVE = ("أن", "ان", "لن", "كي", "لكي", "حتى")
+AR_BEFORE_JUSSIVE = ("لم", "لما")
+AR_PERSON = (("first-person", "singular", "I"), ("first-person", "plural", "we"),
+             ("second-person", "dual", "you two"), ("second-person", "plural", "you-pl"),
+             ("second-person", "singular", "you"), ("third-person", "dual", "they two"),
+             ("third-person", "plural", "they"), ("third-person", "feminine singular", "she"),
+             ("third-person", "masculine singular", "he-m"))
+NAMES["en"].update({"and": "and", "so": "so, then", "the": "the", "for": "for, to", "on": "on", "in-ar": "in",
+                    "present-b": "present", "his-m": "his, its", "her": "her", "him": "him", "her-obj": "her",
+                    "them": "them", "you-pl-obj": "you (pl.)", "you-obj": "you", "us": "us", "me": "me",
+                    "you two": "you two", "they two": "they two", "she": "she", "he-m": "he", "dual": "two (dual)",
+                    "jussive past": "past (لم)"})
+NAMES["it"].update({"and": "e", "so": "e poi, quindi", "the": "il, la", "for": "per, a", "on": "su", "in-ar": "in",
+                    "present-b": "presente", "his-m": "suo", "her": "suo (di lei)", "him": "lo", "her-obj": "la",
+                    "them": "li", "you-pl-obj": "vi", "you-obj": "ti", "us": "ci", "me": "mi", "you two": "voi due",
+                    "they two": "loro due", "she": "lei", "he-m": "lui", "dual": "due (duale)",
+                    "jussive past": "passato (لم)"})
+
+
+def _ar_alts(note):
+    """The form note's readings, each a set of its words («active indicative masculine past perfective singular
+    third-person, ...»)."""
+    return [set(a.split()) for a in (note or "").split(", ") if a.strip()]
+
+
+def _ar_verb(alts, prev, table, word=""):
+    """A verb's form, by every reading of its spelling the dictionary gives (an unvowelled verb is often several:
+    كتبت I, you, she wrote): the tense of the first reading -- the mood by the word before (أن subjunctive, لم the
+    past) -- and every person that reading's tense has, in order."""
+    if not alts:
+        return None
+    first = alts[0]
+    if "perfective" in first and "past" in first:
+        same = [a for a in alts if "perfective" in a and "past" in a]
+        tense = "past"
+    elif "imperative" in first:
+        same = [a for a in alts if "imperative" in a]
+        tense = "imperative"
+    elif "non-past" in first or "imperfective" in first:
+        same = [a for a in alts if "non-past" in a or "imperfective" in a]
+        mood = "jussive" if prev in AR_BEFORE_JUSSIVE else "subjunctive" if prev in AR_BEFORE_SUBJUNCTIVE else \
+            "indicative"
+        nonpast = [a for a in alts if "perfective" not in a and "imperative" not in a]
+        same = [a for a in same if mood in a] or same
+        if mood == "indicative" and not any("active" in a for a in same):
+            # the note lists only a passive indicative; the active one is spelled as its subjunctive (يحب)
+            same = [a for a in nonpast if "active" in a and "subjunctive" in a] or \
+                [a for a in nonpast if "active" in a] or same
+        tense = {"jussive": "jussive past", "subjunctive": "subjunctive"}.get(mood, "present")
+        if mood == "jussive" and prev not in AR_BEFORE_JUSSIVE:
+            tense = "subjunctive"
+    else:
+        return None
+    if all("passive" in a for a in same):
+        tense = tense + ", passive"
+    who = []
+    for a in same:
+        if "active" not in a and "passive" not in a and "imperative" not in a and tense != "imperative":
+            continue
+        for p, n, key in AR_PERSON:
+            if p in a and all(x in a for x in n.split()):
+                if key not in who:
+                    who.append(key)
+                break
+    if tense == "past" and word.endswith("ت") and ("I" in who or "you" in who or "she" in who):
+        # unvowelled, -tu, -ta, -ti and -at are one spelling (كتبت: I, you, she wrote)
+        who = ["I", "you", "she"] + [k for k in who if k not in ("I", "you", "she")]
+    names_ = [table.get(k, k) for k in who]
+    return ", ".join(names_ + [", ".join(table.get(t, t) for t in tense.split(", "))])
+
+
+def _arabic(L, w, table):
+    """An Arabic word's endings (standard and the varieties alike, by what the look-up took off, `_via`, and the
+    dictionary's form note): the pieces before it (و and, ف so, ب with, ل for, ك like, س will, ال the; a variety's
+    ع on, ف in, ب- present, ح- will, ما…ش not), the pronoun after it (his on a noun, him on a verb), a noun's plural
+    or dual, a verb's tense and its person (every person its unvowelled spelling can be)."""
+    hits = w.get("_hits") or []
+    if not hits:
+        return {}
+    h = hits[0]
+    head = h.get("headword") or ""
+    pos = h.get("pos") or ""
+    via = w.get("_via") or ""
+    out = {"pieces": [], "source": "dictionary", "base": head}
+    front, back = [], []
+    for step in via.split(", then "):
+        for mark, keys in AR_PEELED:
+            if mark in step:
+                for key, written in keys:
+                    if not any(k == key for k, _ in front):
+                        front.append((key, written))
+                break
+        m = re.search(r"the pronoun (-[^ ]+(?:, -[^ ]+)?) taken off", step)
+        if m and m.group(1) in AR_PRONOUN:
+            own, obj, written = AR_PRONOUN[m.group(1)]
+            back.append((obj if pos in ("verb", "prep") else own, written))
+        if "plural -āt" in step or "plural -īn" in step:
+            back.insert(0, ("plural", ""))
+    if pos != "verb":
+        # a verb's prefix on a noun is the preposition spelled so (بشكل: with, never the present's ب-)
+        front = [("with", "ب") if k == "present-b" and lookup._bare(w["word"], L).startswith("ب") else (k, wr)
+                 for k, wr in front if k not in ("will",) and not (k == "present-b" and
+                                                                   not lookup._bare(w["word"], L).startswith("ب"))]
+    bare = lookup._bare(w["word"], L)
+    rest = bare
+    for key, written in front:
+        if written and rest.startswith(written) and key != "the":
+            rest = rest[len(written):]
+    if not any(k == "the" for k, _ in front) and rest.startswith("ال") and not head.startswith("ال") \
+            and len(rest) > 3:
+        front.append(("the", "ال"))
+    alts = _ar_alts(h.get("note"))
+    if pos == "verb":
+        prev = (w.get("_before") or {}).get("fold") or ""
+        form = _ar_verb(alts, lookup._bare(prev, L), table, lookup._bare(w["word"], L))
+        if form:
+            out["form"] = form
+    elif pos in ("prep", "particle", "conj") and alts and not back and lookup._fold(head, L) != lookup._fold(rest, L):
+        # a preposition with its pronoun, which the dictionary lists as a form (عليه: on him)
+        for p, n, key in AR_PERSON:
+            if p in alts[0] and all(x in alts[0] for x in n.split()):
+                back.append((AR_OBJECT.get(key, key), ""))
+                break
+    elif pos in ("noun", "adj") and alts and lookup._fold(head, L) != lookup._fold(rest, L):
+        first = alts[0]
+        if "dual" in first and "construct" not in first:
+            back.insert(0, ("dual", ""))
+        elif "plural" in first and not any(k == "plural" for k, _ in back):
+            back.insert(0, ("plural", ""))
+    out["pieces"] = [_piece("", k, table, written=wr) for k, wr in front] + \
+        [_piece("", k, table, written=wr) for k, wr in back]
+    return out if out["pieces"] or out.get("form") else {}
+
+
 # ------------------------------------------------------------------------------------------ Italian
 IT_PERSON = {("1", "Sing"): "1sg", ("2", "Sing"): "2sg", ("3", "Sing"): "3sg", ("1", "Plur"): "1pl",
              ("2", "Plur"): "2pl", ("3", "Plur"): "3pl"}
@@ -655,7 +980,15 @@ def _italian(L, w, table):
     if t is not None and len(t.words) > 1:
         out["parts"] = [x.lemma or x.surface or "" for x in t.words]
         out["source"] = "analyzer"
+    if w.get("_clitics"):
+        # the dictionary's «compound of the infinitive vedere with la»: the clitics as written, never their lemmas
+        out["parts"] = [(hits[0].get("headword") if hits else "") or ""] + list(w["_clitics"])
+        out["source"] = "dictionary"
     main = next((x for x in parse if (x.upos or "") in ("VERB", "AUX", "NOUN", "ADJ")), None)
+    if main is not None and hits and (main.upos or "") in ("VERB", "AUX") and (hits[0].get("pos") or "") == "verb" \
+            and hits[0].get("note") and lookup._fold(main.lemma or "", L) != lookup._fold(hits[0].get("headword") or "", L):
+        main = None             # the parse's lemma is no headword of the dictionary's (Arrivo: «arrivere»,
+                                # imperfect): its tense with it; the dictionary's form note names the form
     if main is not None:
         f = dict(main.feats or {})
         out["base"] = main.lemma or ""
@@ -760,6 +1093,8 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
     heads = (unit.get("lemma") or "").split()
     verbal = len(at_words) > 1 and len(heads) == len(at_words) and \
         (unit.get("kind") in ("compound-verb", "idiom") or (unit.get("entry") or {}).get("pos") == "verb")
+    if languages.get_or_default(code).code == "hi" and unit.get("kind") == "phrase" and unit.get("pos") != "verb":
+        return []           # के लिए, के बारे में: a compound postposition, its pieces named by nothing
     for n, (w, at) in enumerate(at_words):
         if verbal and n < len(at_words) - 1:
             # A NON-FINAL PIECE OF A VERB ENTRY is the entry's noun, never a verb's form: خوابم in خوابم برد is
@@ -781,7 +1116,7 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
         word = w["word"]
         whole = [at, at + len(word)]
         pieces = got.get("pieces") or []
-        where = _place(word, pieces, ("negative",) if languages.get_or_default(code).code == "fa" else ())
+        where = _place(word, pieces, {"fa": ("negative",), "ar": AR_FRONT}.get(languages.get_or_default(code).code, ()))
         for p, loc in zip(pieces, where):
             e = {"span": [at + loc[0], at + loc[1]] if loc else whole, "piece": word[loc[0]:loc[1]] if loc else "",
                  "name": p["name"], "feature": FEATURE.get(p["key"], ""), "key": p["key"]}

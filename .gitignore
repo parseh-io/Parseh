@@ -262,6 +262,10 @@ analysis/
 # somebody else's work, fetched on request for the Words packs.
 sentmodel/
 
+# The optional models of Parseh's own glossing (lib/glossmodel*.py, a0.8.7): the light sentence model, the writing
+# model's sizes and what each earned here; somebody else's work, fetched on request.
+glossmodel/
+
 # The compiled lexicon (lib/glosslexicon.py, a0.8.7): made on this computer from the dictionaries, corpora and
 # packs it has, a word the first time a book or a video needs it; never synced, never shipped.
 lexicon/

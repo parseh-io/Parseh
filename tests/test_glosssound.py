@@ -87,7 +87,7 @@ class OnePath(Dict):
 
     def test_a_gap_is_read_by_its_letters_as_a_guess(self):
         r = self.run_("من زرتپرت هست", ["من زرتپرت", "هست"])
-        self.assertEqual(r["chunks"][0]["tr"], "man zrtprt")
+        self.assertEqual(r["chunks"][0]["tr"], "man zertepret")   # turn 3: a short e between
         self.assertEqual((r["chunks"][0]["unread"], r["chunks"][0]["sure"]), (0, G.GUESS))
 
     def test_a_gap_is_counted_and_shown(self):
@@ -224,10 +224,18 @@ class OwnWitness(unittest.TestCase):
     """The own dictionary's vowels choose among a word's sounds only for a word that is no verb and has no ezafe (read
     on the shelf: کنید was made kanid, پای pāy-ye)."""
 
-    def witness(self, item, own):
+    def witness(self, item, own, code="fa"):
         with mock.patch.object(G, "own_dictionary_sounds", lambda code, w: [{"sound": x, "source": "own"} for x in own]):
-            G._own_witness("fa", item)
+            G._own_witness(code, item)
         return item
+
+    def test_arabic_in_pause(self):
+        # a0.8.7: شاهد, the own dictionary says the verb in pause (šāhad): it is found, so the noun does not win alone
+        it = self.witness({"w": "شاهد", "sound": "šāhada", "how": "first", "alts": [{"sound": "šāhid"}]},
+                          ["šāhid", "šāhad"], "ar")
+        self.assertEqual(it["sound"], "šāhada")
+        it = self.witness({"w": "بنى", "sound": "binā", "how": "first", "alts": [{"sound": "banā"}]}, ["banā"], "ar")
+        self.assertEqual(it["sound"], "banā")
 
     def test_it_chooses(self):
         it = self.witness({"w": "چپ", "sound": "čup", "how": "first", "alts": [{"sound": "čap", "pos": "adj"}]},
@@ -343,13 +351,140 @@ class LettersForAGap(unittest.TestCase):
     """a0.8.7: a word no source has is read by its letters, a guess, never "…"."""
 
     def test_a_name_with_no_source(self):
-        self.assertEqual(G.letters_reading("fa", "اسلیترین"), "aslitrin")
+        self.assertEqual(G.letters_reading("fa", "اسلیترین"), "eslitrin")   # turn 3: اس at the start is es
         it = {"w": "اسلیترین", "sound": "", "gap": True}
         self.assertEqual(G._level(dict(it, sound="aslitrin", gap=False, how="letters", guess=G.GUESS_LETTERS)),
                          G.GUESS)
 
     def test_nothing_for_a_word_with_no_letters(self):
         self.assertEqual(G.letters_reading("fa", "۱۲۳"), "")
+
+
+class NameLetters(unittest.TestCase):
+    """a0.8.7, turn 3: a foreign name in Persian letters read by the language's syllable, still a guess."""
+
+    def test_the_plural_peeled_first(self):
+        self.assertEqual(G.letters_reading("fa", "دورسلی\u200cها"), "dursli-hā")
+
+    def test_alef_with_vav_or_yeh_writes_the_vowel(self):
+        self.assertEqual(G.letters_reading("fa", "ایناهاش"), "ināhāš")
+        self.assertEqual(G.letters_reading("fa", "اولیواندر"), "ulyvānder")     # and never three at the end
+
+    def test_no_two_consonants_at_the_start(self):
+        self.assertEqual(G.letters_reading("fa", "سزای"), "sezāy")
+        self.assertEqual(G.letters_reading("fa", "خرشید"), "xeršid")
+        self.assertEqual(G.letters_reading("fa", "استودیو"), "estudyu")
+
+    def test_the_translation_s_spelling(self):
+        self.assertEqual(G.name_from_translation("fa", "اسلیترین", "Slytherin"), "esliterin")
+        self.assertEqual(G.name_from_translation("fa", "دورسلی‌ها", "Dursley"), "dursli-hā")
+        self.assertEqual(G.name_from_translation("fa", "کتاب", "Slytherin"), "")    # the consonants disagree
+
+    def test_names_given_to_the_line(self):
+        self.assertEqual(G._name_of({"اسلیترین": "Slytherin"}, "«اسلیترین،"), "Slytherin")
+        with mock.patch.object(G, "_windows", lambda *a, **k: (
+                [{"at": 0, "end": 8, "w": "اسلیترین", "sound": "aslitrin", "gap": False, "how": "letters",
+                  "guess": G.GUESS_LETTERS}], {"analyzer": False})):
+            got = G.chunk_sounds("fa", "اسلیترین", None, names={"اسلیترین": "Slytherin"}, analyzer=False)
+        w = got["words"][0]
+        self.assertEqual((w["sound"], w["how"], w["source"], w["sure"]), ("esliterin", "name", "name", G.CHOSEN))
+
+    def test_the_written_vowels_and_the_name(self):
+        self.assertEqual(G._name_vowels("mak-gunagāl", "mkgonagāl"), "mak-gonagāl")
+        self.assertEqual(G._name_vowels("hermivn", "hermyun"), "hermyun")       # the consonants differ
+
+    def test_off(self):
+        self.addCleanup(setattr, G, "RULE_NAME_LETTERS", G.RULE_NAME_LETTERS)
+        G.RULE_NAME_LETTERS = False
+        self.assertEqual(G.letters_reading("fa", "سزای"), "szāy")
+
+
+class SpokenObject(unittest.TestCase):
+    """a0.8.7, turn 3: on a spoken page the object marker is said ro / -o."""
+
+    def words(self, *pairs):
+        out, at = [], 0
+        for w, snd in pairs:
+            out.append({"at": at, "end": at + len(w), "w": w, "sound": snd, "gap": False, "how": "first"})
+            at += len(w) + 1
+        return out
+
+    def test_ro_after_a_word(self):
+        ws = self.words(("حرکت", "harakat"), ("رو", "row"))
+        G._spoken_object("fa", ws)
+        self.assertEqual(ws[1]["sound"], "ro")
+
+    def test_not_after_a_preposition(self):
+        ws = self.words(("از", "az"), ("رو", "ru"))
+        G._spoken_object("fa", ws)
+        self.assertEqual(ws[1]["sound"], "ru")
+
+    def test_mano(self):
+        ws = self.words(("منو", "menu"), ("ببخش", "bebaxš"))
+        G._spoken_object("fa", ws)
+        self.assertEqual((ws[0]["sound"], ws[0]["alts"][0]["sound"]), ("man-o", "menu"))
+
+    def test_a_written_page_keeps_the_dictionary(self):
+        with mock.patch.object(G, "_windows", lambda *a, **k: (self.words(("منو", "menu")), {"analyzer": False})):
+            self.assertEqual(G.chunk_sounds("fa", "منو", None, analyzer=False)["chunks"][0]["tr"], "menu")
+            self.assertEqual(G.chunk_sounds("fa", "منو", None, analyzer=False, register="spoken")["chunks"][0]["tr"],
+                             "man-o")
+
+
+class VowelsMended(unittest.TestCase):
+    """a0.8.7, turn 4: the vowels, by cause (the written text, the list's Tehrani vowels, the classical ezafe)."""
+
+    def test_mend_vowels(self):
+        self.assertEqual(G.mend_vowels("čašm", "češm"), "češm")
+        self.assertEqual(G.mend_vowels("mi-kašidam", "mi-kešidam"), "mi-kešidam")      # the hyphen kept
+        self.assertEqual(G.mend_vowels("nazar-at", "nazaret"), "nazar-et")
+        self.assertEqual(G.mend_vowels("mi-afta", "mi-ofte"), "mi-ofte")              # a run's last vowel
+        self.assertEqual(G.mend_vowels("xod-aš", "xudaš"), "xod-aš")                  # a long vowel never taken
+        self.assertEqual(G.mend_vowels("dastgā", "dastgāh"), "dastgā")                # the consonants differ
+
+    def test_the_text_wins(self):
+        for w, snd, want in (("چِشم", "čašm", "češm"), ("نَدِه", "na-dah", "na-de"), ("بِهتَرِه", "behtar-e", "behtar-e"),
+                             ("دارِه", "dāra", "dāre")):
+            it = {"w": w, "sound": snd}
+            G._mend_by_text(it)
+            self.assertEqual(it["sound"], want, w)
+
+    def test_the_list_s_vowels(self):
+        listed = {"sound": "kešid", "alts": [], "several": False, "stem": "", "source": {"name": "KaamelDict"}}
+        with mock.patch("soundlist.listed", lambda code, word, *a, **k: listed):
+            it = {"w": "کشید", "sound": "košid", "how": "most"}
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "kešid")
+            it = {"w": "کشید", "sound": "košid", "how": "particle"}                    # a rule's choice: never
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "košid")
+        listed = {"sound": "dostān", "alts": [], "several": False, "stem": "", "source": {}}
+        with mock.patch("soundlist.listed", lambda code, word, *a, **k: listed):
+            it = {"w": "دوستان", "sound": "dustān", "how": ""}                         # و written: u is long
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "dustān")
+        listed = {"sound": "mikani", "alts": [], "several": False, "stem": "", "source": {}}
+        with mock.patch("soundlist.listed", lambda code, word, *a, **k: listed):
+            it = {"w": "می‌کنی", "sound": "mi-koni", "how": ""}                         # never o for a, nor the end
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "mi-koni")
+
+    def test_the_classical_ezafe(self):
+        it = {"w": "مثل", "sound": "misl-i-ye"}
+        G._classical_ezafe(it)
+        self.assertEqual(it["sound"], "mesl-e")
+        it = {"w": "کتابی", "sound": "ketāb-i"}                                       # the word writes its ی
+        G._classical_ezafe(it)
+        self.assertEqual(it["sound"], "ketāb-i")
+
+    def test_off(self):
+        for r in ("RULE_TEXT_VOWELS_MEND", "RULE_LIST_VOWELS_MEND", "RULE_CLASSICAL_EZAFE"):
+            self.addCleanup(setattr, G, r, getattr(G, r))
+            setattr(G, r, False)
+        it = {"w": "چِشم", "sound": "čašm"}
+        G._mend_by_text(it)
+        G._classical_ezafe(it)
+        self.assertEqual(it["sound"], "čašm")
 
 
 class TextVowelsFirst(unittest.TestCase):

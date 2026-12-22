@@ -908,7 +908,7 @@ class Served(unittest.TestCase):
         log, made = [], []
         plan = download.plan(download=1000, measured=True, kept=500)
         mods = {name: fake_downloader(name, plan, steps=5, log=log)
-                for name in ("getdict", "getdecomposition", "getcorpus", "getmt")}
+                for name in ("getdict", "owndict", "getdecomposition", "getcorpus", "getmt")}
         # the stand-in dictionary is "there" once its step has run: Japanese's
         # sentences are refused until it is
         mods["getdict"] = fake_downloader("getdict", plan, steps=5, log=log,
@@ -917,9 +917,10 @@ class Served(unittest.TestCase):
             status, _, got = self.ask("POST", "/lookup/api/plan", {"all": "ja", "gloss": "en"})
             self.assertEqual(status, 200)
             self.assertEqual([s["kind"] for s in got["steps"]],
-                             ["dict", "components", "corpus", "model"],
-                             "the dictionary first: Japanese's sentences are cut into words with it")
-            self.assertEqual(got["download"], 4000)
+                             ["dict", "own", "components", "corpus", "model"],
+                             "the dictionary first: Japanese's sentences are cut into words with it; "
+                             "then its dictionary in its own language (a0.8.7)")
+            self.assertEqual(got["download"], 5000)
             status, _, got = self.ask("POST", "/lookup/api/getall", {"code": "ja", "gloss": "en"})
             self.assertEqual((status, got["ok"]), (200, True), got)
             entry = [e for e in self.serve.activity_now()["running"]
@@ -927,7 +928,7 @@ class Served(unittest.TestCase):
             self.assertEqual([e["label"] for e in entry], ["Getting everything for Japanese"])
             self.wait(lambda: not self.serve.QUEUE_WORKER["running"], "the queue", 20)
         starts = [x for x in log if x[0] == "start"]
-        self.assertEqual([x[1] for x in starts], ["getdict", "getdecomposition", "getcorpus", "getmt"])
+        self.assertEqual([x[1] for x in starts], ["getdict", "owndict", "getdecomposition", "getcorpus", "getmt"])
         # ONE AT A TIME: each step started after the one before it ended
         ends = [x for x in log if x[0] == "end"]
         for before, after in zip(ends, starts[1:]):
