@@ -352,7 +352,7 @@ def own_dict_credits():
     import owndict
     out = {}
     for code in owndict.languages_with():
-        for x in owndict.sources(code):
+        for x in owndict.fetched(code):
             cr = x.get("credit") or {}
             out["own:%s.%s" % (code, x["key"])] = (
                 "%s, by %s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", ""))),
@@ -368,7 +368,7 @@ def own_dict_works(who):
     out = []
     for code in owndict.languages_with():
         name = esc(languages.get_or_default(code).name)
-        for x in owndict.sources(code):
+        for x in owndict.fetched(code):
             key = "own:%s.%s" % (code, x["key"])
             if x.get("format") == "wikimedia-dump":
                 where = ("the Wikimedia dump of %s, <code>%s</code>, checked against its sha256 <code>%s</code> "
@@ -376,6 +376,10 @@ def own_dict_works(who):
                          "publishes), and read by Parseh&rsquo;s own parser"
                          % (esc(x.get("revision", "")), esc(owndict._dump_url(x, x.get("revision", ""))),
                             esc(x.get("sha256", ""))))
+            elif x.get("format") == "wordnet-lmf":
+                where = ("<code>%s</code> (the repository&rsquo;s data files are under CC BY-SA 4.0, its code under "
+                         "GPL-3.0; only the data is fetched), checked against its sha256 <code>%s</code>"
+                         % (esc(x.get("url", "")), esc(x.get("sha256", ""))))
             else:
                 where = "<code>%s</code>, rebuilt by kaikki.org every week" % esc(x.get("url", ""))
             what = ("%s words explained in %s, in <code>dict/</code>, fetched when you ask for it on "

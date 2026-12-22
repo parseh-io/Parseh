@@ -457,7 +457,7 @@ def sizes():
             out["sounds:%s.%s" % (code, x["key"])] = known_plan("sounds", "%s.%s" % (code, x["key"]))
     import owndict
     for code in owndict.languages_with():
-        for x in owndict.sources(code):
+        for x in owndict.fetched(code):
             out["own:%s.%s" % (code, x["key"])] = known_plan("own", "%s.%s" % (code, x["key"]))
     out["synonyms:"] = known_plan("synonyms", "")
     # speech to text's three parts: the plan says what a model costs WITH the program
@@ -506,7 +506,7 @@ def own_dicts(code):
     its state, how much it holds, an example of what it adds, and whose work it is."""
     import owndict
     out = []
-    for x in owndict.sources(code):
+    for x in owndict.fetched(code):
         key = "%s.%s" % (code, x["key"])
         a = owndict.about(key)
         cr = x.get("credit") or {}

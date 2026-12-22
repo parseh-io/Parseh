@@ -29,7 +29,8 @@ WHAT A FILE HOLDS (the tables; docs/glossing.md says what the glossing reads of 
            kind (word | phrase | idiom | proverb | compound-verb), sound (the written pronunciation, '' where none),
            hint (a partial vowel hint the page gives instead, '' where none), labels (JSON list, the entry's own:
            a field, a register), page (the page it came from)
-  sense    id, entry_id, n (the page's order, from 0), gloss (the definition, plain text), labels (JSON list)
+  sense    id, entry_id, n (the page's order, from 0), gloss (the definition, plain text), labels (JSON list),
+           gov (what it governs, where the edition says: Arabic's "يتعدى بالباء"; '' elsewhere)
   example  sense_id, n, text, ref (who wrote it, '' where nobody is named), trans ('' : a translation, where given)
   related  entry_id, sense_id (NULL: the entry's, no one sense), rel (syn | ant | idiom | proverb | compound-verb |
            derived | see), word, folded
@@ -60,7 +61,7 @@ sys.path.insert(0, HERE)
 import download                                                # noqa: E402
 import languages                                               # noqa: E402
 
-OWN_RULES = 1
+OWN_RULES = 2
 KINDS = ("word", "phrase", "idiom", "proverb", "compound-verb")
 RELS = ("syn", "ant", "idiom", "proverb", "compound-verb", "derived", "see")
 EXAMPLES_PER_SENSE = 3
@@ -95,18 +96,41 @@ def _declared(code):
     return list(_registry().get(code) or [])
 
 
+# ENGLISH'S OWN DICTIONARY IS ITS BILINGUAL ONE.  Parseh's dictionary of English (dict/en.db, lib/getdict.py) is the
+# English Wiktionary's English entries: English words explained in English.  For a learner of English it already is
+# the dictionary in its own language, so there is nothing more to fetch: it is read here, in place and read-only, as
+# English's source "bilingual".  It has no row of its own on Settings > Reading help (the dictionary's row fetches
+# it) and no credit of its own (the dictionary's).  installed() says yes for it: no step of its own to queue.
+_BILINGUAL_OWN = {"en": {"key": "bilingual", "name": "English Wiktionary", "format": "bilingual",
+                         "what": "English words explained in English: Parseh's dictionary of English itself",
+                         "credit": {"by": "Wiktionary contributors, extracted by kaikki.org (wiktextract)",
+                                    "home": "https://kaikki.org/dictionary/English/", "licence": "CC BY-SA 4.0"}}}
+
+
+def _all(code):
+    """Every source of `code`: those it declares, then the bilingual dictionary where it is the language's own."""
+    return _declared(code) + ([_BILINGUAL_OWN[code]] if code in _BILINGUAL_OWN else [])
+
+
+def fetched(code):
+    """The sources of `code` that are fetched on their own row (all but the bilingual dictionary read as its own)."""
+    return [x for x in sources(code) if x.get("format") != "bilingual"]
+
+
 def sources(code):
     """The dictionaries in its own language `code` can have, as declared ([] for a language with none yet), each
     with the contract's {"id" ("fa.wiktionary"), "name", "licence", "url", "pages", "entries", "yield"} -- pages,
     entries and yield those of the installed file (0, 0, {} where it is not here) -- beside what lib/languages.json
     declares of it ("key", "format", "revision", "credit", ...)."""
     out = []
-    for x in _declared(code):
+    for x in _all(code):
         y = dict(x, id="%s.%s" % (code, x["key"]), licence=(x.get("credit") or {}).get("licence", ""),
                  url=x.get("url") or (x.get("credit") or {}).get("home", ""), pages=0, entries=0)
         y["yield"] = {}
         c = _conn(path_for(y["id"]))
-        if c is not None:
+        if c is not None and x.get("format") == "bilingual":
+            y["entries"] = y["pages"] = int(dict(c.execute("SELECT key, value FROM meta")).get("entries") or 0)
+        elif c is not None:
             meta = dict(c.execute("SELECT key, value FROM meta"))
             try:
                 y["yield"] = json.loads(meta.get("yield") or "{}")
@@ -123,7 +147,7 @@ def declared(key):
     """(the language's code, its source) for a page key "fa.wiktionary" -- or "fa", its first source -- or
     (code, None)."""
     code, _, name = (key or "").partition(".")
-    for x in _declared(code):
+    for x in _all(code):
         if not name or x["key"] == name:
             return code, x
     return code, None
@@ -140,21 +164,25 @@ def _dict_dir():
 
 def path_for(key):
     code, x = declared(key)
+    if (x or {}).get("format") == "bilingual":
+        return os.path.join(_dict_dir(), "%s.db" % code)
     return os.path.join(_dict_dir(), "%s.own.%s.db" % (code, (x or {}).get("key", "")))
 
 
 def _download(key):
     code, x = declared(key)
-    ext = ".xml.bz2" if (x or {}).get("format") == "wikimedia-dump" else ".jsonl.gz"
+    ext = {"wikimedia-dump": ".xml.bz2", "wordnet-lmf": ".xml"}.get((x or {}).get("format"), ".jsonl.gz")
     return os.path.join(_dict_dir(), "%s.own.%s%s" % (code, (x or {}).get("key", ""), ext))
 
 
 def installed(key):
+    if (declared(key)[1] or {}).get("format") == "bilingual":
+        return True                      # fetched as the dictionary, on its row: nothing of its own to get
     return os.path.isfile(path_for(key))
 
 
 def installed_sources(code):
-    return [x for x in _declared(code) if installed("%s.%s" % (code, x["key"]))]
+    return [x for x in _all(code) if os.path.isfile(path_for("%s.%s" % (code, x["key"])))]
 
 
 # ---------------------------------------------------------------- folding
@@ -195,7 +223,7 @@ CREATE TABLE entry (id INTEGER PRIMARY KEY, word TEXT NOT NULL, folded TEXT NOT 
                     kind TEXT NOT NULL DEFAULT 'word', sound TEXT NOT NULL DEFAULT '', hint TEXT NOT NULL DEFAULT '',
                     labels TEXT NOT NULL DEFAULT '[]', page TEXT NOT NULL DEFAULT '');
 CREATE TABLE sense (id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL, n INTEGER NOT NULL, gloss TEXT NOT NULL,
-                    labels TEXT NOT NULL DEFAULT '[]');
+                    labels TEXT NOT NULL DEFAULT '[]', gov TEXT NOT NULL DEFAULT '');
 CREATE TABLE example (sense_id INTEGER NOT NULL, n INTEGER NOT NULL, text TEXT NOT NULL,
                       ref TEXT NOT NULL DEFAULT '', trans TEXT NOT NULL DEFAULT '');
 CREATE TABLE related (entry_id INTEGER NOT NULL, sense_id INTEGER, rel TEXT NOT NULL, word TEXT NOT NULL,
@@ -228,6 +256,7 @@ class Writer:
         self.c.execute("PRAGMA journal_mode=OFF")
         self.c.execute("PRAGMA synchronous=OFF")
         self.c.executescript(SCHEMA)
+        self.c.execute("CREATE TABLE form_raw (form TEXT, folded TEXT, lemma TEXT, tag TEXT)")   # in the file: /tmp may be small
         self.next_entry = 1
         self.next_sense = 1
         self.count = {"entries": 0, "senses": 0, "examples": 0, "idioms": 0, "proverbs": 0, "compounds": 0,
@@ -235,7 +264,7 @@ class Writer:
 
     def add(self, e):
         f = fold(e["word"], self.code)
-        if not f or not e.get("senses"):
+        if not f or not (e.get("senses") or e.get("lemma_only")):
             return None
         eid = self.next_entry
         self.next_entry += 1
@@ -244,6 +273,8 @@ class Writer:
                        (eid, e["word"], f, e.get("pos") or "", kind, e.get("sound") or "", e.get("hint") or "",
                         json.dumps(list(e.get("labels") or []), ensure_ascii=False), e.get("page") or ""))
         self.count["entries"] += 1
+        if not e.get("senses"):
+            self.count["lemmas_without_senses"] = self.count.get("lemmas_without_senses", 0) + 1
         if e.get("sound"):
             self.count["sounds"] += 1
         elif e.get("hint"):
@@ -257,9 +288,9 @@ class Writer:
         for n, s in enumerate(e["senses"]):
             sid = self.next_sense
             self.next_sense += 1
-            self.c.execute("INSERT INTO sense VALUES (?,?,?,?,?)",
+            self.c.execute("INSERT INTO sense VALUES (?,?,?,?,?,?)",
                            (sid, eid, n, s["gloss"][:GLOSS_MAX],
-                            json.dumps(list(s.get("labels") or []), ensure_ascii=False)))
+                            json.dumps(list(s.get("labels") or []), ensure_ascii=False), s.get("gov") or ""))
             self.count["senses"] += 1
             for k, x in enumerate((s.get("examples") or [])[:EXAMPLES_PER_SENSE]):
                 self.c.execute("INSERT INTO example VALUES (?,?,?,?,?)",
@@ -281,10 +312,12 @@ class Writer:
             self.count["synonyms"] += 1
 
     def form(self, form, lemma, tags=()):
+        # a row per tag, merged at close into one row per form and lemma: German lists lieben as a form of lieb
+        # under eleven readings (3.0 million rows, 0.8 million pairs)
         if form and lemma and form != lemma:
-            self.c.execute("INSERT INTO form VALUES (?,?,?,?)",
-                           (form, fold(form, self.code), lemma, json.dumps(list(tags), ensure_ascii=False)))
-            self.count["forms"] += 1
+            f = fold(form, self.code)
+            for t in (list(tags) or [""]):
+                self.c.execute("INSERT INTO form_raw VALUES (?,?,?,?)", (form, f, lemma, t))
 
     def redirect(self, page, target):
         if page and target and page != target:
@@ -292,6 +325,10 @@ class Writer:
             self.count["redirects"] += 1
 
     def close(self, meta):
+        self.c.execute("INSERT INTO form SELECT form, folded, lemma, json_group_array(tag) FILTER (WHERE tag != '') "
+                       "FROM (SELECT DISTINCT form, folded, lemma, tag FROM form_raw) GROUP BY folded, lemma, form")
+        self.c.execute("DROP TABLE form_raw")
+        self.count["forms"] = self.c.execute("SELECT COUNT(*) FROM form").fetchone()[0]
         self.c.executescript(INDEXES)
         for k, v in dict(meta, **{k: str(v) for k, v in self.count.items()}).items():
             self.c.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, str(v)))
@@ -307,7 +344,16 @@ _KAIKKI_POS = {"noun": "noun", "verb": "verb", "adj": "adj", "adv": "adv", "name
                "num": "num", "intj": "intj", "conj": "cconj", "prep": "adp", "postp": "adp", "article": "det",
                "det": "det", "particle": "part", "suffix": "suffix", "prefix": "prefix", "affix": "affix",
                "abbrev": "abbrev", "phrase": "phrase", "proverb": "phrase", "adv_phrase": "adv",
-               "prep_phrase": "adp", "symbol": "sym", "character": "sym", "idiom": "phrase"}
+               "prep_phrase": "adp", "symbol": "sym", "character": "sym", "idiom": "phrase", "adj_noun": "adj",
+               "adnominal": "det", "counter": "noun", "classifier": "noun", "participle": "verb",
+               "contraction": "adp", "onomatopoeia": "intj", "typographic variant": "",
+               "unknown": ""}                 # zh: a page headed only "釋義" (meaning) names no part of speech
+# WHAT AN EDITION WRITES ITS OWN WAY.  The pronunciation a learner reads: the kana of a Japanese word (a form tagged
+# `transliteration`), Mandarin's Pinyin for a Chinese one; IPA elsewhere.  Japanese lists its conjugations in the
+# entry's own `forms` (no record of their own, as other editions give): they become form rows.
+_KAIKKI_READING = {"ja": ("form", "transliteration"), "zh": ("zh_pron", "Pinyin")}
+_KAIKKI_ENTRY_FORMS = {"ja"}
+_FORM_SKIP = {"transliteration", "romanization", "kanji", "table-tags", "inflection-template", "class", "canonical"}
 _FORM_TAGS = {"form-of", "alt-of", "misspelling"}
 # A GLOSS THAT ONLY POINTS AT A SYNONYM ("oda kelimesinin eş anlamlısı": a synonym of oda) is kept as the sense, and
 # the word it names is that sense's synonym too
@@ -332,7 +378,7 @@ def _clean_word(w):
     return w
 
 
-def _kaikki_kind(o, word):
+def _kaikki_kind(o, word, code=""):
     pos = o.get("pos") or ""
     if pos == "proverb":
         return "proverb"
@@ -342,7 +388,9 @@ def _kaikki_kind(o, word):
         if pos == "phrase":
             return "idiom"
         if pos == "verb":
-            return "compound-verb"
+            # a light verb with its word (yardım etmek); any other verb of several words is a verbal idiom
+            # (demander la lune, göz atmak)
+            return "compound-verb" if word.split()[-1] in _LIGHT.get(code, ()) else "idiom"
         return "phrase"
     return "word"
 
@@ -376,34 +424,91 @@ def _kaikki_entry(o, code):
         if m:
             syn.append(m.group(1))
         senses.append({"gloss": gloss, "labels": _uniq(labels), "examples": ex, "syn": [y for y in syn if y],
-                       "ant": [y for y in (_clean_word(z.get("word")) for z in s.get("antonyms") or ()) if y]})
+                       "ant": [y for y in (_clean_word(z.get("word")) for z in s.get("antonyms") or ()) if y],
+                       "index": str(s.get("sense_index") or "")})
+    reading = _KAIKKI_READING.get(code)
+    if code in _KAIKKI_ENTRY_FORMS or (reading and reading[0] == "form"):
+        for f in o.get("forms") or ():
+            ft = set(f.get("tags") or ())
+            fw = (f.get("form") or "").strip()
+            if not fw or fw == word or " " in fw and " " not in word:
+                continue
+            if reading and reading[0] == "form" and reading[1] in ft:
+                forms.append((fw, word, ["reading"]))           # ほご, the reading of 保護, finds 保護
+            elif code in _KAIKKI_ENTRY_FORMS and not ft & _FORM_SKIP and ft:
+                forms.append((fw, word, sorted(ft)))
     if not senses:
         return None, forms
-    # entry-level synonyms name the sense they belong to by its gloss
+    # entry-level synonyms name the sense they belong to by its gloss, or by its number (sense_index)
     by_gloss = {s["gloss"]: s for s in senses}
+    by_gloss.update({"#" + s["index"]: s for s in senses if s["index"]})
     related = []
     for rel, key in (("syn", "synonyms"), ("ant", "antonyms")):
         for y in o.get(key) or ():
             w = _clean_word(y.get("word"))
             if not w:
                 continue
-            s = by_gloss.get(re.sub(r"\s+", " ", (y.get("sense") or "")).strip())
+            s = by_gloss.get(re.sub(r"\s+", " ", (y.get("sense") or "")).strip()) or \
+                by_gloss.get("#" + str(y.get("sense_index") or "").split(",")[0].strip())
             if s is not None:
                 s[rel].append(w)
             else:
                 related.append((rel, w))
-    for rel, key in (("idiom", "idioms"), ("proverb", "proverbs"), ("derived", "derived"), ("see", "related")):
+    for rel, key in (("idiom", "idioms"), ("idiom", "expressions"), ("idiom", "phrases"), ("proverb", "proverbs"),
+                     ("derived", "derived"), ("see", "related")):
         for y in o.get(key) or ():
             if y.get("word"):
                 related.append((rel, y["word"]))
     sound = ""
+    if reading and reading[0] == "form":
+        sound = next((f["form"] for f in o.get("forms") or () if reading[1] in (f.get("tags") or ())
+                      and f.get("form")), "")
+    elif reading:
+        sound = next((x[reading[0]] for x in o.get("sounds") or () if x.get(reading[0])
+                      and reading[1] in (x.get("tags") or ())), "")
     for x in o.get("sounds") or ():
+        if sound:
+            break
         if x.get("ipa"):
             sound = x["ipa"]
             break
+    for s in senses:
+        s.pop("index", None)
+    if code == "ja":
+        word, sound, forms = _ja_spelling(o, word, sound, senses, forms)
+        if word is None:
+            return None, forms
     return {"word": word, "pos": _KAIKKI_POS.get(o.get("pos") or "", o.get("pos") or ""),
-            "kind": _kaikki_kind(o, word), "sound": sound, "labels": _uniq(list(o.get("tags") or [])),
+            "kind": _kaikki_kind(o, word, code), "sound": sound, "labels": _uniq(list(o.get("tags") or [])),
             "page": word, "senses": senses, "related": related}, forms
+
+
+_KANA = re.compile(r"^[\u3040-\u30ff\u30fc\u30fb]+$")
+_JA_ON = {"go-on", "kan-on", "kan-yo-on", "to-on", "so-on"}
+# a kanji page that only points at the kana page defining the word: 食べる "たべるの漢字表記。"
+_JA_POINTER = re.compile(r"^[\u3040-\u30ff\u30fc]+の(?:漢字)?表記。?$")
+
+
+def _ja_spelling(o, word, sound, senses, forms):
+    """THE JAPANESE EDITION DEFINES A WORD ON ITS KANA PAGE (みず, たべる) and lists the spellings a reader meets as
+    forms tagged `kanji` (水; 食べる).  The entry is put under its first kanji spelling with the kana as its sound:
+    水 then finds water, not every みず (needle's eye 針孔, 瑞), and みず finds all three.  A kanji page that only
+    points at the kana page is left out (the kana page's entry is under that spelling already).  A kanji's own
+    page lists every on and kun reading: its sound is the reading its first sense names, （て）, or none.
+    -> (headword or None, sound, forms)"""
+    if senses and all(_JA_POINTER.match(x["gloss"]) for x in senses):
+        return None, sound, forms
+    kanji = [f["form"].strip() for f in o.get("forms") or () if "kanji" in (f.get("tags") or ()) and f.get("form")]
+    if kanji and _KANA.match(word):
+        head = kanji[0]
+        forms = [(fw if fw != head else word, head, t) for fw, _l, t in forms]
+        forms += [(word, head, ["reading"])] + [(k, head, ["kanji"]) for k in kanji[1:]]
+        return head, word, forms
+    readings = [f for f in o.get("forms") or () if "transliteration" in (f.get("tags") or ())]
+    if len(readings) > 1 and any(set(f.get("tags") or ()) & (_JA_ON | {"kun"}) for f in readings):
+        named = re.match(r"^[（(]([\u3040-\u30ff]+)[）)]", senses[0]["gloss"]) if senses else None
+        sound = named.group(1) if named and any(f.get("form") == named.group(1) for f in readings) else ""
+    return word, sound, forms
 
 
 def _uniq(xs):
@@ -432,6 +537,11 @@ def read_kaikki(path, code, w, meter=None, size=None):
                     continue
                 if o.get("lang_code") != code:
                     continue
+                if o.get("pos") == "soft-redirect":
+                    # a spelling that only sends to another (Chinese 教会 -> 教會)
+                    for t in o.get("redirects") or ():
+                        w.redirect(o.get("word") or "", t)
+                    continue
                 seen["of_language"] += 1
                 e, forms = _kaikki_entry(o, code)
                 for f, lemma, tags in forms:
@@ -439,6 +549,72 @@ def read_kaikki(path, code, w, meter=None, size=None):
                 if e is not None:
                     w.add(e)
     return seen
+
+
+# ---------------------------------------------------------------- a wordnet (KeNet), in WN-LMF
+
+_WN_POS = {"n": "noun", "v": "verb", "a": "adj", "s": "adj", "r": "adv", "i": "intj", "c": "cconj", "p": "adp"}
+# the verbs a Turkish compound verb is made with (göz atmak is an idiom; yardım etmek a compound verb)
+_LIGHT = {"tr": ("etmek", "olmak", "yapmak", "kılmak", "eylemek", "edilmek", "olunmak", "buyurmak")}
+
+
+def read_wordnet(path, code, w, meter=None, size=None):
+    """A wordnet in the Global WordNet Association's LMF (KeNet): each lemma an entry, each of its senses the
+    definition of its synset, the synset's examples, its other members as the sense's synonyms, the members of an
+    antonym synset as its antonyms.  A lemma in parentheses ("(özel isim)") stands for a class, not a word: left
+    out.  -> {"lemmas", "synsets", "lemmas_without_definition"}"""
+    import xml.etree.ElementTree as ET
+    lemmas, synsets = [], {}
+    raw = open(path, "rb")
+    try:
+        for _ev, el in ET.iterparse(raw, events=("end",)):
+            tag = el.tag.rsplit("}", 1)[-1]
+            if tag == "LexicalEntry":
+                lem = el.find("{*}Lemma") if el.find("{*}Lemma") is not None else el.find("Lemma")
+                if lem is not None:
+                    lemmas.append((lem.get("writtenForm") or "", lem.get("partOfSpeech") or "",
+                                   [x.get("synset") for x in el if x.tag.rsplit("}", 1)[-1] == "Sense"]))
+                el.clear()
+            elif tag == "Synset":
+                kids = [(k.tag.rsplit("}", 1)[-1], k) for k in el]
+                synsets[el.get("id")] = {
+                    "def": next((re.sub(r"\s+", " ", k.text or "").strip() for t, k in kids if t == "Definition"), ""),
+                    "ex": [re.sub(r"\s+", " ", k.text or "").strip() for t, k in kids if t == "Example" and k.text],
+                    "ant": [k.get("target") for t, k in kids if t == "SynsetRelation" and k.get("relType") == "antonym"],
+                    "members": []}
+                el.clear()
+            if meter is not None and len(lemmas) % 5000 == 0:
+                meter.at(min(raw.tell(), size or raw.tell()))
+    finally:
+        raw.close()
+    for word, _pos, sids in lemmas:
+        for sid in sids:
+            if sid in synsets:
+                synsets[sid]["members"].append(word)
+    light = _LIGHT.get(code, ())
+    no_def = 0
+    for word, pos, sids in lemmas:
+        word = word.strip()
+        if not word or word.startswith("("):
+            continue
+        senses = []
+        for sid in sids:
+            ss = synsets.get(sid)
+            if not ss or not ss["def"]:
+                continue
+            ant = [m for t in ss["ant"] for m in synsets.get(t, {}).get("members", ())]
+            senses.append({"gloss": ss["def"], "labels": [], "syn": [m for m in ss["members"] if m != word],
+                           "ant": ant, "examples": [{"text": t, "ref": ""} for t in ss["ex"]]})
+        if not senses:
+            no_def += 1
+            continue
+        ws = word.split()
+        kind = "word"
+        if len(ws) > 1:
+            kind = ("compound-verb" if ws[-1] in light else "idiom") if pos == "v" else "phrase"
+        w.add({"word": word, "pos": _WN_POS.get(pos, pos), "kind": kind, "sound": "", "hint": "", "labels": [],
+               "page": word, "senses": senses, "related": []})
+    return {"lemmas": len(lemmas), "synsets": len(synsets), "lemmas_without_definition": no_def}
 
 
 # ---------------------------------------------------------------- reading it
@@ -475,12 +651,19 @@ TAGS = {
     "قدیم": "archaic", "قدیمی": "archaic", "کهن": "archaic", "کهن‌واژه": "archaic", "منسوخ": "obsolete",
     "ادبی": "literary", "شاعرانه": "poetic", "طنز": "humorous", "رکیک": "vulgar", "زشت": "vulgar",
     "گویشی": "dialectal", "لهجه": "dialectal", "نادر": "rare", "کم‌کاربرد": "rare", "رسمی": "formal",
+    # Arabic (ar.wiktionary)
+    "متعد": "transitive", "لازم": "intransitive", "قديم": "archaic", "كناية": "figurative", "عامية": "colloquial",
+    "مهجور": "obsolete",
+    # Hindi (hi.wiktionary, the Shabdsagar's abbreviations)
+    "पुं॰": "masculine", "स्त्री॰": "feminine", "स॰": "transitive", "अ॰": "intransitive", "पु": "archaic",
     # kaikki's English words of the other editions
     "figuratively": "figurative", "metaphoric": "figurative", "metaphorically": "figurative",
     "informal": "colloquial", "familiar": "colloquial", "slang": "slang", "dialectal": "dialectal",
     "obsolete": "obsolete", "archaic": "archaic", "dated": "dated", "literary": "literary", "poetic": "poetic",
     "rare": "rare", "humorous": "humorous", "vulgar": "vulgar", "derogatory": "derogatory", "formal": "formal",
     "colloquial": "colloquial", "idiomatic": "idiomatic", "regional": "regional",
+    "transitive": "transitive", "intransitive": "intransitive", "masculine": "masculine", "feminine": "feminine",
+    "outdated": "dated", "pejorative": "derogatory", "offensive": "derogatory", "neologism": "neologism",
 }
 _UNDER_RELS = ("idiom", "proverb", "compound-verb")
 
@@ -518,11 +701,15 @@ def _entry(c, row, code, x):
     (the examples with who wrote them and a translation where given)."""
     eid, word, folded, pos, kind, sound, hint, labels, page = row
     senses = []
-    for sid, n, gloss, sl in c.execute("SELECT id, n, gloss, labels FROM sense WHERE entry_id = ? ORDER BY n", (eid,)):
+    try:
+        rows = c.execute("SELECT id, n, gloss, labels, gov FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
+    except sqlite3.OperationalError:            # a file of rules 1 has no `gov`: its row says Get it again
+        rows = c.execute("SELECT id, n, gloss, labels, '' FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
+    for sid, n, gloss, sl, gov in rows:
         cited = [{"text": t, "ref": r, "trans": tr} for t, r, tr in c.execute(
             "SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n", (sid,))]
         rel = c.execute("SELECT rel, word FROM related WHERE sense_id = ?", (sid,)).fetchall()
-        senses.append({"n": n, "definition": gloss, "labels": tags(json.loads(sl)), "gov": "",
+        senses.append({"n": n, "definition": gloss, "labels": tags(json.loads(sl)), "gov": gov,
                        "examples": [y["text"] for y in cited], "cited": cited,
                        "synonyms": [w for r, w in rel if r == "syn"], "antonyms": [w for r, w in rel if r == "ant"]})
     related = [(r, w) for r, w in c.execute(
@@ -536,7 +723,7 @@ def _entry(c, row, code, x):
 def _open(code):
     """[(source, connection)] of every installed source of `code`, in the order declared."""
     out = []
-    for x in _declared(code):
+    for x in _all(code):
         c = _conn(path_for("%s.%s" % (code, x["key"])))
         if c is not None:
             out.append((x, c))
@@ -559,6 +746,9 @@ def entries(code, word, *, via_forms=True):
     if not f:
         return out
     for x, c in _open(code):
+        if x.get("format") == "bilingual":
+            out.extend(_bi_entries(c, code, x, word, via_forms))
+            continue
         rows = c.execute("SELECT %s FROM entry WHERE folded = ? ORDER BY id" % _COLS, (f,)).fetchall()
         got = [dict(_entry(c, r, code, x), via="") for r in rows]
         if not got:
@@ -584,6 +774,9 @@ def entry(code, eid):
     if not row.isdigit() or c_ not in (code, code.split("-")[0]):
         return None
     for x, c in _open(c_):
+        if x["key"] == key and x.get("format") == "bilingual":
+            r = c.execute("SELECT %s FROM entry WHERE id = ?" % _BI_COLS, (int(row),)).fetchone()
+            return dict(_bi_entry(c, r, c_, x), via="") if r else None
         if x["key"] == key:
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _COLS, (int(row),)).fetchone()
             return dict(_entry(c, r, c_, x), via="") if r else None
@@ -594,6 +787,10 @@ def multiword(code):
     """Every entry of more than one word, in every installed source: an iterator of (id, headword, kind) -- the
     units lane matches these over a sentence (`units` finds them from one of their words instead)."""
     for x, c in _open(code):
+        if x.get("format") == "bilingual":
+            for eid, word, pos in c.execute("SELECT id, headword, pos FROM entry WHERE headword LIKE '% %' ORDER BY id"):
+                yield _id(code, x, eid), word, _bi_kind(word, pos)
+            continue
         for eid, word, kind in c.execute("SELECT DISTINCT e.id, e.word, e.kind FROM entry e JOIN part p "
                                          "ON p.entry_id = e.id WHERE p.n = 1 ORDER BY e.id"):
             yield _id(code, x, eid), word, kind
@@ -607,12 +804,69 @@ def units(code, word):
     if not f:
         return out
     for x, c in _open(code):
+        if x.get("format") == "bilingual":
+            continue                     # no index of words in the dictionary's file: multiword() lists them
         for eid, n, w, kind, pos in c.execute(
                 "SELECT e.id, p.n, e.word, e.kind, e.pos FROM part p JOIN entry e ON e.id = p.entry_id "
                 "WHERE p.folded = ? ORDER BY e.id", (f,)):
             out.append({"id": _id(code, x, eid), "headword": w, "kind": kind, "pos": pos, "n": n,
                         "source": "%s.%s" % (code, x["key"])})
     return out
+
+
+# ---------------------------------------------------------------- the bilingual dictionary read as the own
+
+_BI_COLS = "id, headword, ipa, reading, pos, sense, sense_tags"
+
+
+def _bi_kind(word, pos):
+    if pos in ("proverb",):
+        return "proverb"
+    if pos in ("idiom",):
+        return "idiom"
+    return "phrase" if " " in word.strip() else "word"
+
+
+def _bi_entry(c, row, code, x):
+    """A row of the dictionary's file (lib/getdict.py's tables) as an Entry: its senses a line each, their tags
+    the labels, its examples by sense; it holds no synonyms by sense and no idioms listed under a word."""
+    eid, head, ipa, reading, pos, sense, stags = row
+    lines, tags_ = (sense or "").split("\n"), (stags or "").split("\n")
+    ex = {}
+    for n, text, ref, trans in c.execute("SELECT sense, text, ref, trans FROM example WHERE entry_id = ? "
+                                         "ORDER BY rowid", (eid,)):
+        ex.setdefault(n, []).append({"text": text, "ref": ref, "trans": trans})
+    senses = []
+    for n, g in enumerate(lines):
+        if not g.strip():
+            continue
+        cited = ex.get(n, [])[:EXAMPLES_PER_SENSE]
+        labs = [t.strip() for t in (tags_[n] if n < len(tags_) else "").split(",") if t.strip()]
+        senses.append({"n": n, "definition": g.strip(), "labels": tags(labs), "gov": "",
+                       "examples": [y["text"] for y in cited], "cited": cited, "synonyms": [], "antonyms": []})
+    return {"id": _id(code, x, eid), "source": "%s.%s" % (code, x["key"]), "source_name": x["name"],
+            "headword": head, "pron": ipa or reading or "", "hint": "", "pos": pos, "kind": _bi_kind(head, pos),
+            "under": None, "labels": [], "page": head, "senses": senses, "related": []}
+
+
+def _bi_entries(c, code, x, word, via_forms):
+    w = unicodedata.normalize("NFC", word or "").strip()
+    asked = list(dict.fromkeys([w, w.lower(), w[:1].upper() + w[1:].lower()]))
+    got, seen = [], set()
+    for r in c.execute("SELECT %s FROM entry WHERE headword IN (%s) ORDER BY id" % (_BI_COLS, ",".join("?" * len(asked))),
+                       asked):
+        seen.add(r[0])
+        got.append(dict(_bi_entry(c, r, code, x), via=""))
+    if via_forms:
+        for eid, note in c.execute("SELECT entry_id, note FROM form WHERE form IN (%s)" % ",".join("?" * len(asked)),
+                                   asked).fetchall():
+            if eid in seen:
+                continue
+            seen.add(eid)
+            r = c.execute("SELECT %s FROM entry WHERE id = ?" % _BI_COLS, (eid,)).fetchone()
+            if r:
+                got.append(dict(_bi_entry(c, r, code, x), via="form", of=r[1], tags=[note] if note else []))
+    return got
 
 
 # ---------------------------------------------------------------- the download (lib/download.py's interface)
@@ -753,7 +1007,8 @@ def _fetch(key, x, say, progress, cancel, timeout):
     url = x["url"]
     if not os.path.isfile(dest):
         try:
-            get(url, int(x.get("size") or 0) or None)
+            # pinned where a digest is declared (KeNet at a commit); kaikki's weekly extract is not
+            get(url, int(x.get("size") or 0) or None, x.get("sha256"))
         except urllib.error.HTTPError as e:
             raise SystemExit("could not download %s (%s)" % (name, e))
     return x.get("revision") or "", url, download.digest(dest)
@@ -786,6 +1041,8 @@ def build(key, say=print, progress=None, cancel=None, *, src=None, out=None, kee
         if x.get("format") == "kaikki-native":
             seen = read_kaikki(path, code, w, meter=meter, size=size)
             yld = {"records": seen["records"], "of_language": seen["of_language"]}
+        elif x.get("format") == "wordnet-lmf":
+            yld = read_wordnet(path, code, w, meter=meter, size=size)
         elif x.get("format") == "wikimedia-dump":
             import wikiparse
             yld = wikiparse.read_dump(path, code, x.get("recipe") or "%s.ownwiki.json" % code, w, meter=meter,

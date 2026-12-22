@@ -295,10 +295,13 @@ class Declared(unittest.TestCase):
     def test_first_group_declared_credited_and_on_the_page(self):
         import notices
         import lookuppage
-        self.assertEqual(owndict.languages_with(), ["fa", "it", "tr"])
+        have = owndict.languages_with()
+        self.assertTrue({"fa", "it", "tr", "ar"} <= set(have), have)
         who = notices.credits()
-        for k in ("own:fa.wiktionary", "own:tr.wiktionary", "own:it.wiktionary"):
-            self.assertIn("CC BY-SA 4.0", who[k][1])
+        for code in have:
+            for x in owndict.sources(code):
+                self.assertIn(x["licence"], who["own:" + x["id"]][1])
+                self.assertTrue(x["size"] and x["kept"] and x["example"] and x["what"], x["id"])
         self.assertEqual(lookuppage.MODULES["own"], "owndict")
         self.assertIn("own:fa.wiktionary", lookuppage.sizes())
         self.assertEqual(lookuppage.own_dicts("fa")[0]["key"], "fa.wiktionary")
