@@ -1326,6 +1326,20 @@ def _choose_lemma(code, w, words, R, L, gram, register):
       - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
     hits = w.get("_hits") or []
     low = w["word"].lower()
+    if hits and w["fold"] in gram and (hits[0].get("pos") or "") not in CLOSED_POS + ("prep", "adv", "num"):
+        # A GRAMMAR WORD is its closed class's word, never another word's form the dictionary lists first (eine:
+        # ein, not einen; meinen: mein); of several pronouns that list the same form, the one whose own table
+        # writes it (its note is the longer: mich is ich's, not er's)
+        closed = [h for h in hits if (h.get("pos") or "") in CLOSED_POS]
+        if closed:
+            _front(w, closed[0], L)
+            hits = w["_hits"]
+    prons = [h for h in hits if (h.get("pos") or "") == "pron"]
+    if w["fold"] in gram and len({h.get("headword") for h in prons}) > 1 and hits and hits[0] is prons[0]:
+        best = max(prons, key=lambda h: len(h.get("note") or ""))
+        if best is not hits[0]:
+            _front(w, best, L)
+            hits = w["_hits"]
     if hits and w["fold"] in gram and (hits[0].get("pos") or "") in NAME_POS:
         # a grammar word is never the name the dictionary lists first (die: no CIA)
         other = next((h for h in hits if (h.get("pos") or "") not in NAME_POS), None)
@@ -1441,7 +1455,8 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         if not h.get("note"):
             continue
         if hp == "verb" and not after_article and not (
-                R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]):
+                R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]
+                and "participle" not in (h.get("note") or "")):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
             _front(w, h, L)
             return

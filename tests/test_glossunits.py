@@ -227,8 +227,12 @@ AR_NOTES = {"كتبوا": "active indicative masculine past perfective plural th
 DE = [(1, "Haus", "noun", "house", ["Häuser"]), (2, "Haus", "name", "a surname", []),
       (3, "CIA", "name", "CIA", ["die"]), (4, "der", "article", "the", ["die", "dem"]),
       (5, "kratzen", "verb", "to scratch", ["kratzt"]), (6, "Maria", "name", "Maria", []),
-      (7, "zu Hause", "adv", "at home", []), (8, "zu", "prep", "to", ["zum"])]
-DE_NOTES = {"kratzt": "present singular third-person", "Häuser": "plural, nominative", "die": "canonical feminine"}
+      (7, "zu Hause", "adv", "at home", []), (8, "zu", "prep", "to", ["zum"]),
+      (9, "gebaut", "adj", "built", []), (10, "bauen", "verb", "to build", ["gebaut"]),
+      (11, "einen", "verb", "to unite", ["eine"]), (12, "ein", "article", "a", ["eine"]),
+      (13, "er", "pron", "he", ["mich"]), (14, "ich", "pron", "I", ["mich"])]
+DE_NOTES = {"kratzt": "present singular third-person", "Häuser": "plural, nominative", "die": "canonical feminine",
+            "gebaut": "participle past", "eine": "first-person indicative present singular"}
 ES = [(1, "hablar", "verb", "to speak", ["hablábamos"]), (2, "casa", "noun", "house", ["casas"]),
       (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", []),
       (6, "casar", "verb", "to marry", ["casa"]), (7, "e", "noun", "the letter e", ["es"]),
@@ -270,6 +274,12 @@ class Base(unittest.TestCase):
         import sqlite3
         make_dict(lookup.path_for("ja"), JA)
         make_dict(lookup.path_for("en"), EN)
+        db = sqlite3.connect(lookup.path_for("de"))
+        db.execute("UPDATE form SET note = 'accusative first-person singular' WHERE form = 'mich' AND entry_id = 13")
+        db.execute("UPDATE form SET note = 'accusative first-person singular, accusative, pronoun' "
+                   "WHERE form = 'mich' AND entry_id = 14")
+        db.commit()
+        db.close()
         for code, notes in (("de", DE_NOTES), ("es", ES_NOTES), ("ja", JA_NOTES), ("en", EN_NOTES)):
             db = sqlite3.connect(lookup.path_for(code))
             for form, note in notes.items():
@@ -1169,6 +1179,15 @@ class OtherLanguages(Base):
              "imperative second-person singular, indicative present singular third-person"}]}
         self.assertEqual(glossendings.of_word("ca", w)["form"], "3sg pres.")
         self.assertEqual([u["lemma"] for u in glossunits.units("es", "es")], ["ser"])
+
+    def test_the_second_reading(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("de", "gebaut")], ["bauen"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("de", "eine")], ["ein"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("de", "mich")], ["ich"])
+        for word, note, form in (("volví", "first-person preterite singular", "1sg p.r."),
+                                 ("tuvieran", "imperfect plural subjunctive third-person", "3pl subj. imperfect")):
+            w = {"word": word, "fold": word, "_hits": [{"headword": "x", "pos": "verb", "note": note}]}
+            self.assertEqual(glossendings.of_word("es", w)["form"], form)
 
     def test_english_from_the_reader(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("en", "snakes")], ["snake"])

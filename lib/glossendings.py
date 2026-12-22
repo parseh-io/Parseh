@@ -981,7 +981,8 @@ IT_PERSON = {("1", "Sing"): "1sg", ("2", "Sing"): "2sg", ("3", "Sing"): "3sg", (
 IT_NOTE_PERSON = (("first-person", "singular", "1sg"), ("second-person", "singular", "2sg"),
                   ("third-person", "singular", "3sg"), ("first-person", "plural", "1pl"),
                   ("second-person", "plural", "2pl"), ("third-person", "plural", "3pl"))
-IT_NOTE_TENSE = (("historic past", "p.r."), ("past historic", "p.r."), ("imperfect", "imperfect"),
+IT_NOTE_TENSE = (("imperfect subjunctive", "subj. imperfect"), ("imperfect plural subjunctive", "subj. imperfect"),
+                 ("imperfect singular subjunctive", "subj. imperfect"), ("preterite", "p.r."), ("historic past", "p.r."), ("past historic", "p.r."), ("imperfect", "imperfect"),
                  ("future", "fut."), ("conditional", "cond."), ("subjunctive", "subj."), ("imperative", "imper."),
                  ("gerund", "gerund"), ("present", "pres."), ("past", "past"))     # (English: «first-person past»)
 
