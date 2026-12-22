@@ -254,24 +254,27 @@ def earn(path, rec, say, writer=None):
             if qs:
                 plan.extend((code, gloss, q) for q in qs)
                 break
-    # smoothing: per learner's language, phrases COMPOSED in another language's order (glossmodelearn.
-    # composed_items) where a sentence model can link the words, else the mild damage (two words swapped, a small
-    # word dropped or added)
+    # smoothing: per SOURCE and learner's language (a Persian phrase put in English is not a Turkish one), phrases
+    # COMPOSED in the source's order (glossmodelearn.composed_items), which must come back as the person wrote them,
+    # and composed phrases with ONE WRONG WORD (wrong_word_items), which must be left as they are: the review of
+    # real glosses found that smoothing a wrong phrase into another wrong one harms.  Without a sentence model to
+    # link the words, the mild damage (two words swapped, a small word dropped or added), per learner's language.
     smooth_glosses = sorted({g for _c, g in pairs if g in glossmodelwrite.SMALL})
     for gloss in smooth_glosses:
         codes = sorted({c for c, g in pairs if g == gloss and c != gloss})
-        qs = []
+        some = False
         for code in codes:
             try:
                 with glossmodel.sentence(code) as s:
-                    qs = [(code, q) for q in glossmodelearn.composed_items(code, gloss, QUESTIONS["smooth"], s)]
+                    qs = glossmodelearn.composed_items(code, gloss, QUESTIONS["smooth"], s)
+                    if qs:
+                        qs += glossmodelearn.wrong_word_items(code, gloss, QUESTIONS["smooth"], s)
             except Exception:
                 qs = []
-            if qs:
-                break
-        if not qs and codes:
-            qs = [(codes[0], q) for q in glossmodelearn.items(codes[0], gloss, "smooth", QUESTIONS["smooth"])]
-        plan.extend((code, gloss, q) for code, q in qs)
+            plan.extend((code, gloss, dict(q, source=code)) for q in qs)
+            some = some or bool(qs)
+        if not some and codes:
+            plan.extend((codes[0], gloss, q) for q in glossmodelearn.items(codes[0], gloss, "smooth", QUESTIONS["smooth"]))
     own = writer is None
     w = writer or glossmodelwrite.Writer(path)
     try:
@@ -288,8 +291,13 @@ def earn(path, rec, say, writer=None):
                 times["pick"].append(time.monotonic() - t)
             else:
                 got = w.smooth(code, gloss, q["phrase"])
-                want = q.get("answer_text") or q["options"][q["answer"]]["equivalent"]
-                rows.setdefault(("smooth", gloss), []).append({"answer": 0, "got": 0 if got == want else 1})
+                key = (gloss, q.get("source"))
+                if q.get("keep"):
+                    kept = got is None or " ".join(got.split()) == " ".join(q["phrase"].split())
+                    rows.setdefault(("keep", key), []).append({"answer": 0, "got": 0 if kept else 1})
+                else:
+                    want = q.get("answer_text") or q["options"][q["answer"]]["equivalent"]
+                    rows.setdefault(("smooth", key), []).append({"answer": 0, "got": 0 if got == want else 1})
                 times["smooth"].append(time.monotonic() - t)
     finally:
         if own:
@@ -299,9 +307,22 @@ def earn(path, rec, say, writer=None):
             for j in ("pick", "order"):
                 ok, why = glossmodelearn.passed(j, rs)
                 rec["earned"].setdefault(key, {})[j] = {"ok": ok, "why": why, "n": len(rs), "against": rs[0]["gloss"]}
-        else:
+        elif job == "smooth":
+            gloss, source = key
             ok, why = glossmodelearn.passed("smooth", rs)
-            rec["earned_smooth"][key] = {"ok": ok, "why": why, "n": len(rs)}
+            keep = rows.get(("keep", key))
+            if keep is not None:
+                ok_k, why_k = glossmodelearn.passed("keep", keep)
+                ok, why = ok and ok_k, why + "; " + why_k
+            one = {"ok": ok, "why": why, "n": len(rs) + len(keep or [])}
+            got = rec["earned_smooth"].setdefault(gloss, {"ok": False, "why": "", "n": 0})
+            if source is None:
+                got.update(one)
+            else:
+                got.setdefault("sources", {})[source] = one
+                got["ok"] = any(v["ok"] for v in got["sources"].values())
+                got["n"] = sum(v["n"] for v in got["sources"].values())
+                got["why"] = "; ".join("from %s: %s" % (c, v["why"]) for c, v in sorted(got["sources"].items()))
     rec["seconds"] = {j: round(sum(v) / len(v), 2) for j, v in times.items() if v}
     say("Done", len(plan), len(plan))
     return rec

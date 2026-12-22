@@ -96,8 +96,12 @@ def _writing():
     st["earned_list"] = [{"code": c, "name": names.get(c, c), "jobs": v,
                           "against": names.get((v.get("pick") or {}).get("against") or "", "")}
                          for c, v in sorted((rec.get("earned") or {}).items())]
-    st["smooth_list"] = [{"code": c, "name": names.get(c, c), "job": v}
-                         for c, v in sorted((rec.get("earned_smooth") or {}).items())]
+    # smoothing, per source where it was asked so: "Phrases in English, from Persian"
+    st["smooth_list"] = []
+    for c, v in sorted((rec.get("earned_smooth") or {}).items()):
+        for src, one in sorted((v.get("sources") or {None: v}).items(), key=lambda x: x[0] or ""):
+            st["smooth_list"].append({"code": c, "name": names.get(c, c), "ok": bool(one.get("ok")),
+                                      "source": src or "", "from": names.get(src, src) if src else ""})
     return st
 
 
@@ -395,8 +399,8 @@ SCRIPT = r"""
            (rec.earning ? ': the questions were not finished.' : '') + '</p>';
       var rows = (W.earned_list || []).map(function (x) { return '<dt>' + esc(x.name) + (x.against ? ', meanings in ' + esc(x.against) : '') +
         '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) + '</dd>'; });
-      rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + '</dt><dd data-wm-smooth="' + esc(x.code) + '">' +
-        (x.job.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
+      rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + (x.from ? ', from ' + esc(x.from) : '') +
+        '</dt><dd data-wm-smooth="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' + (x.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +

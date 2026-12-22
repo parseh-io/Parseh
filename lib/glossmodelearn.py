@@ -305,6 +305,84 @@ def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=
     return out
 
 
+def _equivalents(code, gloss, word, cache):
+    """A source word's equivalents in the learner's language, one a sense: from the lexicon where a Words pack is here,
+    else (meanings in English only) from the dictionary.  -> [text]"""
+    if (code, word) in cache:
+        return cache[code, word]
+    out = []
+    try:
+        import glosslexicon
+        if glosslexicon._pack_path(code, gloss):
+            out = [x["equivalents"][0]["text"] for x in glosslexicon.senses(code, gloss, word) if x["equivalents"]]
+    except Exception:
+        out = []
+    if not out and gloss == "en":
+        d = cache.get("_dict")
+        if d is None:
+            d = cache["_dict"] = _dictionary(code) or False
+        if d:
+            out = [_equivalent(x) for x in _senses(d, word, cache.setdefault("_senses", {}))]
+    out = [e for e in dict.fromkeys(e.strip() for e in out) if e and 1 <= len(e.split()) <= 2]
+    cache[code, word] = out
+    return out
+
+
+def wrong_word_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=3, longest=8):
+    """Smoothing questions whose phrase has ONE WRONG WORD, as a real gloss often has: a composed phrase
+    (composed_items) where a word is put in place of another sense of the source word it is linked to.  No order of
+    it is right, so the answer is to keep it as it is (or say nothing): a smoothing that makes it read better makes a
+    wrong phrase look right.  -> [{"job": "smooth", "phrase", "keep": True, "damage": "wrong word", "sentence"}]"""
+    got = _corpus(code, gloss)
+    if got is None or scorer is None:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 3)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    out, tries, seen, cache = [], 0, set(), {}
+    while len(out) < n and tries < limit_rows:
+        tries += 1
+        rows = []
+        while len(rows) < 32 and tries < limit_rows:
+            tries += 1
+            row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+            if not row or not row[0] or not row[1] or row[1] in seen:
+                continue
+            src, tr = row[0].strip(), row[1].strip()
+            a_sp, b_sp = word_spans(src), word_spans(tr)
+            if shortest <= len(b_sp) <= longest and 2 <= len(a_sp) <= 3 * longest:
+                seen.add(row[1])
+                rows.append((src, tr, a_sp, b_sp))
+        if not rows:
+            break
+        links = scorer.links([{"a": s, "b": t, "a_spans": [[x] for x in a], "b_spans": [[x] for x in b]}
+                              for s, t, a, b in rows])
+        for (src, tr, a_sp, b_sp), ln in zip(rows, links):
+            words = [tr[x:y] for x, y in b_sp]
+            folded = {w.casefold() for w in words}
+            order = compose(len(words), ln)
+            swap = None
+            for i, j, _s in sorted(ln, key=lambda x: -x[2]):
+                w = words[int(j)]
+                eqs = _equivalents(code, gloss, src[a_sp[int(i)][0]:a_sp[int(i)][1]], cache)
+                if len(eqs) < 2 or not any(e.casefold() == w.casefold() for e in eqs):
+                    continue
+                wrong = [e for e in eqs if e.casefold() != w.casefold() and not set(e.casefold().split()) & folded]
+                if wrong:
+                    swap = (int(j), rng.choice(wrong))
+                    break
+            if swap is None:
+                continue
+            put = list(words)
+            put[swap[0]] = swap[1]
+            out.append({"job": "smooth", "sentence": src, "span": None, "damage": "wrong word", "keep": True,
+                        "phrase": " ".join(put[k] for k in order), "right_text": " ".join(words),
+                        "wrong": [words[swap[0]], swap[1]]})
+            if len(out) >= n:
+                return out
+    return out
+
+
 def items(code, gloss, job, n):
     """The questions of one job for one language: the lexicon's where it has them, else this module's."""
     try:
@@ -342,4 +420,7 @@ def passed(job, results):
     if job == "smooth":
         ok = acc >= SMOOTH_FLOOR
         return ok, "%d of %d people's sentences chosen back (%.0f %%)" % (right, n, 100 * acc)
+    if job == "keep":
+        ok = acc >= SMOOTH_FLOOR
+        return ok, "%d of %d phrases with a wrong word left as they were (%.0f %%)" % (right, n, 100 * acc)
     return False, "no such job"
