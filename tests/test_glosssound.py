@@ -224,10 +224,18 @@ class OwnWitness(unittest.TestCase):
     """The own dictionary's vowels choose among a word's sounds only for a word that is no verb and has no ezafe (read
     on the shelf: کنید was made kanid, پای pāy-ye)."""
 
-    def witness(self, item, own):
+    def witness(self, item, own, code="fa"):
         with mock.patch.object(G, "own_dictionary_sounds", lambda code, w: [{"sound": x, "source": "own"} for x in own]):
-            G._own_witness("fa", item)
+            G._own_witness(code, item)
         return item
+
+    def test_arabic_in_pause(self):
+        # a0.8.7: شاهد, the own dictionary says the verb in pause (šāhad): it is found, so the noun does not win alone
+        it = self.witness({"w": "شاهد", "sound": "šāhada", "how": "first", "alts": [{"sound": "šāhid"}]},
+                          ["šāhid", "šāhad"], "ar")
+        self.assertEqual(it["sound"], "šāhada")
+        it = self.witness({"w": "بنى", "sound": "binā", "how": "first", "alts": [{"sound": "banā"}]}, ["banā"], "ar")
+        self.assertEqual(it["sound"], "banā")
 
     def test_it_chooses(self):
         it = self.witness({"w": "چپ", "sound": "čup", "how": "first", "alts": [{"sound": "čap", "pos": "adj"}]},

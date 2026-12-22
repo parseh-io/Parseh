@@ -101,7 +101,14 @@ def _own_witness(code, item):
     stem = item["sound"][:len(item["sound"]) - len(tail)]
     sounds = list(dict.fromkeys([stem] + [a.get("sound") for a in item["alts"] if a.get("sound")
                                           and a.get("sound") not in (stem, item["sound"])]))
-    hit = [x for x in sounds if x in own]
+    if languages.get_or_default(code).code == "ar":
+        # the own dictionary's sound is said in pause (شَاهَدَ šāhad): a final short vowel is no difference, or the
+        # verb šāhada would not be found and the noun šāhid would win alone (read on Tatoeba, a0.8.7)
+        key = lambda x: re.sub(r"[aiu]$", "", x)                # noqa: E731
+        own = {key(x) for x in own}
+    else:
+        key = lambda x: x                                       # noqa: E731
+    hit = [x for x in sounds if key(x) in own]
     if len(hit) != 1:
         return
     if hit[0] != stem:
