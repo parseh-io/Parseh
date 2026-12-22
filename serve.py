@@ -5120,7 +5120,7 @@ class Handler(SimpleHTTPRequestHandler):
                                      or "/__reading/" in path
                                      or "/__struct/" in path or "/__clip/" in path
                                      or "/__lookup" in path or "/__words/" in path
-                                     or "/__glossjob/" in path
+                                     or "/__glossjob/" in path or path.endswith("/__choose")
                                      or path.endswith("/__variety")):
                 return self._books_post(path)
             if method == "GET" and path.rstrip("/").endswith("/__offline"):
@@ -6393,6 +6393,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(variety_answer(meta.get("language") or "", got))
             if sub == "/api/language":
                 return self._video_language("change")
+            if sub == "/api/choose":
+                body = self._json_body()
+                d = self._video_dir(body.get("video") or "")
+                if not d:
+                    return self.send_json({"ok": False, "error": "no such video"}, 404)
+                with io.open(os.path.join(d, "video.json"), encoding="utf-8") as f:
+                    meta = json.load(f)
+                return self._choose(meta.get("language") or "", meta.get("gloss") or "en", meta.get("variety") or None,
+                                    "video", body)
             if sub == "/api/lookup":
                 body = self._json_body()
                 d = self._video_dir(body.get("video") or "")
@@ -7030,6 +7039,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(self._variety_changed(book, b, body, got))
         if "/__glossjob/" in p:
             return self._glossjob_book(p.rsplit("/", 1)[1])
+        if p.endswith("__choose"):
+            book = self._book_dir()
+            if not book:
+                return self.send_json({"ok": False, "error": "no book here"}, 404)
+            b = booklib.Book(book)
+            return self._choose(b.lang.code, b.gloss_lang.code, b.variety, "book")
         if p.endswith("__lookup"):
             book = self._book_dir()
             if not book:
@@ -8214,6 +8229,26 @@ class Handler(SimpleHTTPRequestHandler):
         got = dict(got)
         got["more"] = more or [{"href": "/settings/reading-help/", "label": "Reading help"}]
         return got
+
+    def _choose(self, code, gloss, variety, surface, body=None):
+        """What Parseh itself chose for the words of one chunk in its sentence (lib/glosspage.py): the vocabulary
+        tools' second answer, asked after the bare look-up.  A device in app mode reads nothing here and answers an
+        empty list, so its panel stays the bare look-up."""
+        if appmode.on():
+            return self.send_json({"ok": True, "choices": [], "device": True})
+        if body is None:
+            try:
+                body = self._json_body()
+            except Exception:                                    # noqa: BLE001
+                return self.send_json({"ok": False, "error": "the request will not read"}, 400)
+        if not isinstance(body, dict) or not isinstance(body.get("text"), str):
+            return self.send_json({"ok": False, "error": "text is the chunk's own text"}, 400)
+        import glosspage
+        try:
+            return self.send_json(glosspage.answer(code, gloss, body, variety, surface))
+        except Exception as e:                                   # noqa: BLE001 -- the panel keeps its bare look-up
+            sys.stderr.write("choose: %s: %s\n" % (type(e).__name__, e))
+            return self.send_json({"ok": True, "choices": [], "error": str(e)[:200]})
 
     def _glossjob_on_device(self):
         """A device runs none of it (the brief's 2.6): it shows what a computer made."""

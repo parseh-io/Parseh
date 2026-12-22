@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""lib/glosspage.py: what Parseh chose for the words of one chunk, in its sentence (a0.8.7, workstream I, B).
+
+The seam is a stand-in here (glossing.choose_at answers by the word under the span), so what is tested is the page's
+side: the chunk found in its sentence, each word asked once, a unit of several pieces given once, a word nothing
+settled left out, a video's line as plain text.  The real chooser is driven in tests/glossjob_pages.mjs."""
+import os
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for _p in ("youtube/lib", "lib", "tests"):
+    sys.path.insert(0, str(ROOT / _p))
+
+import glossing        # noqa: E402
+import glosspage       # noqa: E402
+
+EQ = {"من": "I", "کتاب": "book", "خواندم": "I read", "خانه": "house", "را": "", "برداشت": "picked up"}
+SOUND = {"کتاب": "ketāb", "خواندم": "xāndam", "برداشت": "bardāšt"}
+
+
+def fake_choose(code, gloss, sentence, span, variety=None, context=None, levels=None):
+    """The word under span[0], or a phrasal unit `بر … داشت` when the sentence has `بر` and `داشت` apart."""
+    fake_choose.calls.append((sentence, tuple(span)))
+    s = span[0]
+    if not sentence[s].isalnum():
+        return None
+    a = s
+    while a > 0 and sentence[a - 1].isalnum():
+        a -= 1
+    b = s
+    while b < len(sentence) and sentence[b].isalnum():
+        b += 1
+    word = sentence[a:b]
+    pieces = [[a, b]]
+    if word in ("بر", "داشت") and "بر " in sentence and "داشت" in sentence:
+        x, y = sentence.index("بر "), sentence.index("داشت")
+        pieces, word = [[x, x + 2], [y, y + 4]], "برداشت"
+    eq = EQ.get(word, "")
+    return {"span": [a, b], "unit": {"pieces": pieces, "kind": "word" if len(pieces) == 1 else "phrasal",
+                                     "lemma": word},
+            "lemma": word, "sense": {"id": 1, "definition": eq, "source": "bilingual"} if eq else None,
+            "equivalent": eq, "explanation": "", "alts": [{"equivalent": "volume", "sense": 2, "votes": 1}] if word == "کتاب" else [],
+            "endings": [{"name": "I, past"}] if word == "خواندم" else [], "sound": SOUND.get(word, ""),
+            "voc": ("\\dw{%s}{%s} %s" % (word, SOUND.get(word, ""), eq)) if eq else "",
+            "how": "a stand-in", "evidence": {}}
+
+
+class Choices(unittest.TestCase):
+    def setUp(self):
+        self.was = glossing.choose_at
+        fake_choose.calls = []
+        glossing.choose_at = fake_choose
+
+    def tearDown(self):
+        glossing.choose_at = self.was
+
+    def test_the_chunk_in_its_sentence(self):
+        sentence = "من کتاب را خواندم."
+        got = glosspage.choices("fa", "en", sentence, "کتاب را خواندم", at=3)
+        self.assertEqual([c["written"] for c in got], ["کتاب", "خواندم"], "را, which nothing settled, is left out")
+        self.assertEqual(got[0]["span"], [0, 4], "spans are the chunk's own")
+        self.assertEqual(got[0]["alts"], ["volume"])
+        self.assertEqual(got[1]["endings"], ["I, past"])
+        self.assertEqual(got[0]["voc"], "\\dw{کتاب}{ketāb} book")
+        # every call asked of the whole sentence, never of the chunk alone
+        self.assertTrue(all(c[0] == sentence for c in fake_choose.calls))
+        # the words before the chunk are not asked about
+        self.assertTrue(all(c[1][0] >= 3 for c in fake_choose.calls))
+
+    def test_a_wrong_place_is_found_again(self):
+        got = glosspage.choices("fa", "en", "من کتاب را خواندم.", "کتاب", at=99)
+        self.assertEqual([c["written"] for c in got], ["کتاب"])
+
+    def test_a_chunk_not_in_its_sentence_is_read_alone(self):
+        got = glosspage.choices("fa", "en", "من به خانه رفتم.", "کتاب را خواندم")
+        self.assertEqual([c["written"] for c in got], ["کتاب", "خواندم"])
+        self.assertEqual(fake_choose.calls[0][0], "کتاب را خواندم")
+
+    def test_a_unit_of_several_pieces_once(self):
+        got = glosspage.choices("fa", "en", "او کتاب را بر داشت.", "کتاب را بر داشت")
+        self.assertEqual([c["written"] for c in got], ["کتاب", "بر … داشت"])
+        self.assertTrue(got[1]["unit"]["several"])
+
+    def test_nothing_known_draws_nothing(self):
+        self.assertEqual(glosspage.choices("fa", "en", "را را.", "را را"), [])
+        self.assertEqual(glosspage.choices("fa", "en", "", ""), [])
+        self.assertEqual(glosspage.choices("fa", "en", "x " * 2000, "x"), [], "a pasted page is not read for a panel")
+
+    def test_a_video_has_its_line_as_plain_text(self):
+        got = glosspage.choices("fa", "en", "من کتاب را خواندم.", "کتاب", surface="video")
+        self.assertEqual(got[0]["voc"], "کتاب ketāb book")
+
+    def test_the_answer(self):
+        a = glosspage.answer("fa", "en", {"text": "کتاب", "sentence": "من کتاب را خواندم.", "at": 3})
+        self.assertTrue(a["ok"])
+        self.assertEqual(len(a["choices"]), 1)
+        self.assertIsInstance(a["ms"], int)
+
+
+if __name__ == "__main__":
+    os.chdir(str(ROOT))
+    unittest.main()

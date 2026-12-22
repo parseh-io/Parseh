@@ -210,6 +210,30 @@ class Doors(unittest.TestCase):
         st, j = self.ask(self.reader + "__glossjob/start", {"after": new})
         self.assertEqual(st, 400, "nothing after the last chunk: %r" % j)
 
+    def test_7_parseh_chooses_for_the_panel(self):
+        """The vocabulary tools' second answer: what Parseh chose for the words of one chunk in its sentence."""
+        recs = X.read_chunks(os.path.join(self.made["book_dir"], "ch1.tex"))
+        n = next(k for k, r in enumerate(recs) if r["macro"] != "chp" and r["fa"].strip())
+        text = recs[n]["fa"]
+        st, j = self.ask(self.reader + "__choose", {"text": text, "sentence": "و " + text + " .", "at": 2})
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j["choices"], j)
+        first = j["choices"][0]
+        self.assertEqual(first["span"][0], 0, first)
+        for k in ("written", "unit", "equivalent", "how", "definition", "alts", "voc"):
+            self.assertIn(k, first)
+        self.assertTrue(first["voc"].startswith("\\dw{"), first)
+        st, j = self.ask(self.reader + "__choose", {"sentence": "x"})
+        self.assertEqual(st, 400, j)
+        segs = annwrite.read(self.made["video_dir"])["segments"]
+        fa = next(c["fa"] for sg in segs for c in (sg.get("chunks") or []) if c.get("fa", "").strip())
+        st, j = self.ask("/youtube/api/choose", {"video": self.made["video"], "text": fa, "sentence": fa})
+        self.assertEqual(st, 200, j)
+        self.assertTrue(j["choices"], j)
+        self.assertFalse(j["choices"][0]["voc"].startswith("\\"), "a video's line is plain text: %r" % j["choices"][0])
+        st, j = self.ask("/youtube/api/choose", {"video": "nope", "text": fa})
+        self.assertEqual(st, 404)
+
 
 class Device(unittest.TestCase):
     """A device (the app mode) runs none of it: the doors say so, and the add pages are told nothing is there."""
@@ -227,9 +251,11 @@ class Device(unittest.TestCase):
             h._glossjob_book("start")
             h._glossjob_video("state")
             h._glossjob_installed()
+            h._choose("fa", "en", None, "book", {"text": "کتاب"})
         finally:
             appmode.on = was
-        self.assertEqual([s for s, _o in said], [409, 409, 200])
+        self.assertEqual([s for s, _o in said], [409, 409, 200, 200])
+        self.assertEqual((said[3][1]["choices"], said[3][1]["device"]), ([], True), "the panel keeps its bare look-up")
         self.assertTrue(said[0][1]["device"])
         self.assertFalse(said[2][1]["installed"]["can"])
         self.assertTrue(said[2][1]["installed"]["device"])

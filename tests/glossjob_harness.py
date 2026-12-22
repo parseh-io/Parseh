@@ -110,6 +110,24 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None):
                 kw["say"] = slow
                 return test_glossjob.FakeSeam.__call__(self, *a, **kw)
         glossing.gloss_units = Slow()
+
+        def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=None):
+            """A stand-in chooser: the word under the span, its "meaning" the word in brackets."""
+            s = span[0]
+            if s >= len(sentence) or not sentence[s].isalnum():
+                return None
+            a, b = s, s
+            while a > 0 and sentence[a - 1].isalnum():
+                a -= 1
+            while b < len(sentence) and sentence[b].isalnum():
+                b += 1
+            word = sentence[a:b]
+            return {"span": [a, b], "unit": {"pieces": [[a, b]], "kind": "word", "lemma": word}, "lemma": word,
+                    "sense": {"id": 1, "definition": "the word " + word, "source": "a stand-in"},
+                    "equivalent": "[" + word + "]", "explanation": "", "alts": [{"equivalent": "(" + word + ")"}],
+                    "endings": [], "sound": "", "voc": "\\dw{%s}{} [%s]" % (word, word), "how": "a stand-in chose it",
+                    "evidence": {}}
+        glossing.choose_at = choose_at
         glossjob.installed = lambda code, gloss, variety=None: {
             "can": True, "levels": ["dictionary"], "have": "dictionaries (bilingual)", "missing": "",
             "say": "For a stand-in Parseh has dictionaries (bilingual).", "pair": "?", "json": {}}

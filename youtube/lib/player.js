@@ -8911,10 +8911,12 @@
                                        '“Whole video” lists them all.' : '';
     return mobileNow()
       ? 'This video has no vocabulary lines yet, so there is no list of its words. They come with its glosses, ' +
-        'which are made on the computer: “gloss with an LLM” in the video’s header there, or “✎ edit” in a ' +
+        'which are made on the computer: “gloss a stretch” in the video’s header there (an LLM or Parseh itself writes ' +
+        'them), or “✎ edit” in a ' +
         'phrase’s cloud, where its vocabulary is one of the fields.'
       : 'This video has no vocabulary lines yet, so there is no list of its words. They come with its glosses: ' +
-        '“gloss with an LLM” in the header glosses a stretch of the video, vocabulary and all; or point at a ' +
+        '“gloss a stretch” in the header has an LLM or Parseh itself gloss a stretch of the video, vocabulary and all; ' +
+        'or point at a ' +
         'phrase and choose “✎ edit” in its cloud, where its vocabulary is one of the fields.';
   }
   function vocabGo(at) {
