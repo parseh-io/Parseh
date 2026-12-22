@@ -510,11 +510,54 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.en("tr", "Gidelim.")["en"], "let's go.")
         self.assertEqual(self.en("tr", "Eğer söylersem kızar.")["en"], "if I say get hot.")
         self.assertEqual(self.en("tr", "Ben çok yorgundum.")["en"], "I was very tired.")
-        self.assertEqual(self.en("tr", "O bir doktordu.")["en"], "that was a doctor.")
+        self.assertEqual(self.en("tr", "O bir doktordu.")["en"], "he/she was a doctor.")
         self.assertIn("apparently ill", self.en("tr", "Adam hastaymış.")["en"])
         self.assertIn("if in", self.en("tr", "Ali evdeyse gel.")["en"])
         self.assertIn("ero estremamente stanco", it("tr", "Ben çok yorgundum."))
         self.assertEqual(self.en("tr", "Gelmişti.")["en"], "had come.")
+
+    def chunks(self, code, s, spans, translation):
+        r = G.read_sentence(code, "en", s, spans, context={"translation": translation})
+        return [(c["en"], c["evidence"]["en"]["from"]) for c in r["chunks"]]
+
+    def test_a_span_takes_the_small_word_its_chunk_carries(self):
+        # onu (him, its object ending), او را (him): the translation's pronoun just after the span goes with it
+        self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                     "While opening the door, I saw him.")[1], ("I saw him.", "span"))
+        self.assertEqual(self.chunks("fa", "وقتی او را دیدم خندیدم.", [[0, 15], [16, 23]],
+                                     "When I saw him, I laughed.")[0], ("When I saw him", "span"))
+
+    def test_a_converb_says_its_subordinator(self):
+        self.assertEqual(self.en("tr", "Kapıyı sormadan açtı.")["en"], "opened the door without asking.")
+        self.assertIn("while sleeping", self.en("tr", "Kediyi uyurken gördüm.")["en"])
+        got = G.read_sentence("tr", "en", "Annem uyurken ben geldim.", [[0, 13], [14, 25]],
+                              levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertTrue(got.startswith("while my mother"), got)
+        self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                     "While opening the door, I saw him.")[0][0], "while opening the door")
+
+    def test_a_turkish_pronoun_in_its_case_after_its_verb(self):
+        self.assertEqual(self.en("tr", "O geldi.")["en"], "he/she came.")
+        self.assertEqual(self.en("tr", "Onu gördüm.")["en"], "I saw him/her.")
+        self.assertEqual(self.en("tr", "Ona verdim.")["en"], "I gave to him/her.")
+        self.assertEqual(self.en("tr", "Ali onu gördü.")["en"], "Ali saw him/her.")
+
+    def test_a_part_never_loses_a_word_to_a_borrowing(self):
+        # the borrowed words say a split word once (کرم‌خورده: worm-eaten, never "he has eaten … worm-eaten"); a
+        # borrowed article stands alone (never "this these"); a borrowing of small words only never stands for a
+        # word with a meaning (kuzu gibi "obediently", never "like")
+        self.assertEqual(self.chunks("fa", "سه سیب کرم‌خورده", None, "three worm-eaten apples")[0][0],
+                         "three worm-eaten apples")
+        self.assertNotIn("this these", self.chunks("fa", "روی این صندلی‌های قرمز", None, "on these red chairs")[0][0])
+        got = self.chunks("tr", "Çocuk kuzu gibi oturdu.", [[0, 15], [16, 23]], "The child sat like a lamb.")[0][0]
+        self.assertIn("obediently", got)
+
+    def test_the_verb_first_where_the_chunk_has_no_subject(self):
+        # the object before the rest (filling grass into the feeders); a converb is no second verb
+        got = G.read_sentence("tr", "en", "Kutulara kitap koymak zor.", [[0, 20], [21, 25]],
+                              levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertTrue(got.startswith("to put book"), got)
+        self.assertEqual(self.chunks("tr", "Ayşe'yi gülerken gördük.", None, "We saw Ayşe laughing.")[0][0][:6].casefold(), "we saw")
 
     def test_he_or_she_as_the_translation_says(self):
         # neither Persian nor Turkish says which: the translation's one, where it says one only

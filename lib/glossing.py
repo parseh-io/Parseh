@@ -432,6 +432,8 @@ def _choose(code, gloss, variety, u, ctx):
             return w, endings
     function = u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART")
     mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"]) if function else None
+    if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and upos == "PRON" and gloss == "en":
+        mark = "he/she"                 # o, onu, ona: the pronoun (him/her as the object), never "that"
     if mark is None and u["kind"] == "grammar":
         mark = MARKERS.get(base_code, {}).get(u["lemma"])
     if mark is not None:
@@ -716,6 +718,15 @@ def _phrase(gloss, w):
         say = bool(f.get("person")) and not w.get("has_subject") and (f.get("p") in (1, 2) or w.get("parsed"))
         if w.get("modal_base") and w.get("modal") == "want":
             return glossphrase.verb(gloss, core, f, say, _form) + " to " + w["modal_base"]
+        sub = next(((e.get("key"), (e.get("name") or "").split(",")[0].split("…")[0].strip()) for e in w["endings"]
+                    if e.get("key") in SUBORDINATORS), None)
+        if sub and gloss in ("en", "it") and sub[1]:     # uyurken: while sleeping; sarsarak: by shaking
+            g = glossphrase.Feats(f)
+            if sub[0] != "as soon as":
+                for k in ("person", "p", "num", "tense", "aspect", "mood", "evidence"):
+                    g.pop(k, None)
+                g["form"] = "gerund"
+            return sub[1] + " " + glossphrase.verb(gloss, base, g, False, _form)
         return " ".join(before + [glossphrase.verb(gloss, base, f, say, _form)]).strip()
     if "plural" in keys and gloss == "en" and " " not in core:
         core = _form("en", core, "noun", {"plural"})
@@ -931,8 +942,10 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
             continue
         for k in range(m):
             x = words[k]
-            if x.get("marker") in pron or x["evidence"]["chose"] == "name" and x.get("deprel", "").startswith(
-                    "nsubj") or (x.get("deprel") or "").startswith("nsubj"):
+            objectish = (x.get("deprel") or "").split(":")[0] in ("obj", "iobj", "obl") or \
+                any(e.get("key") in TR_CASE_KEYS for e in x["endings"])
+            if x.get("marker") in pron and not objectish or x["evidence"]["chose"] == "name" and x.get(
+                    "deprel", "").startswith("nsubj") or (x.get("deprel") or "").startswith("nsubj"):
                 w["has_subject"] = True
                 break
     return words
@@ -1032,6 +1045,8 @@ def _english_order(code, gloss, order, words, parts):
     run = [last]                        # the verbs said together at the end
     for i in reversed(said[:-1]):
         x = words[i]
+        if _converb(x):
+            break                       # ağlarken gördük: "while crying" is no part of "we saw"
         if x.get("feats") is not None or x.get("aux") or (x["equivalent"] or "").startswith("to "):
             run.insert(0, i)
         else:
@@ -1042,7 +1057,7 @@ def _english_order(code, gloss, order, words, parts):
     if inf and any(person(k) for k in run[run.index(inf[-1]) + 1:]):
         run = [i for i in run if i not in inf] + inf      # çıkarmak istedim: "I wanted to remove"
     rest = [i for i in said if i not in run]
-    if any(_verbish(words[i]) for i in rest):
+    if any(_verbish(words[i]) and not _converb(words[i]) for i in rest):
         return order                    # two verbs in the chunk (انداخت و گفت: threw and said): as they stand
     head = 0
     while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
@@ -1051,7 +1066,58 @@ def _english_order(code, gloss, order, words, parts):
         head += 1
     if head >= len(rest):
         return order
-    return rest[:head] + run + rest[head:]
+    tail = rest[head:]                  # after the verb, its object first (filling grass into the feeders)
+    tail = sorted(tail, key=lambda i: 0 if words[i].get("deprel") in ("obj", "iobj") and
+                  not _converb(words[i]) else 1)
+    return rest[:head] + run + tail
+
+
+EDGE_WORDS = True
+# the small words of the learner's language an ending's key carries (the endings' own names say the rest)
+CARRY_KEYS = {"en": {"to": {"to", "into", "onto", "toward", "towards"}, "in": {"in", "at", "on", "inside", "into"},
+                     "in-ar": {"in", "at"}, "from": {"from", "out", "than", "since"}, "with": {"with", "by"},
+                     "his or object": {"his", "her", "its", "him", "it"}, "which is": {"which", "that", "who", "whom"},
+                     "who": {"who", "that", "which"}, "while": {"while", "as", "when"}, "when": {"when", "as"},
+                     "obj-me": {"me"}, "obj-him": {"him", "her", "it"}, "obj-us": {"us"}, "obj-them": {"them"},
+                     "obj-you": {"you"}, "obj-you-pl": {"you"}, "if": {"if"}, "and then": {"and", "then"}}}
+GRAMMAR_CARRY = {"en": {"که": {"that", "which", "who", "whom", "when"}, "ki": {"that"}, "कि": {"that"},
+                        "و": {"and"}, "ve": {"and"}, "را": set()}}
+
+
+def _carries(gloss, words, idxs):
+    """The small words of the learner's language the words `idxs` carry: their endings' names and keys, their
+    grammar words' meanings, the object forms of their pronouns."""
+    out = set()
+    keys = CARRY_KEYS.get(gloss, {})
+    small = _stop(gloss) | PREPOSITIONS.get(gloss, set()) | SMALL_WORDS.get(gloss, set())
+    for i in idxs:
+        w = words[i]
+        if w.get("absorbed") is not None:
+            continue
+        for e in w.get("endings") or ():
+            out |= keys.get(e.get("key") or "", set())
+            out |= {t for t in re.findall(r"\w+", (e.get("name") or "").casefold()) if t in small}
+        if w["unit"]["kind"] == "grammar":
+            txt = " ".join(w["unit"].get("words") or ()) or w.get("lemma") or ""
+            out |= GRAMMAR_CARRY.get(gloss, {}).get(txt, set())
+            out |= {t for t in re.findall(r"\w+", clean(w["equivalent"] or "").casefold()) if t in small}
+            o = OBJECT_FORM.get(gloss, {}).get(clean(w["equivalent"] or w.get("marker") or ""))
+            if w.get("upos") == "PRON" and o and ((w.get("deprel") or "").split(":")[0] in ("obj", "iobj", "obl") or
+                                                  any(e.get("key") in TR_CASE_KEYS for e in w.get("endings") or ())):
+                out |= set(o.casefold().split("/")) | {"it"}     # onu: him, her, it
+    return out
+
+
+SMALL_WORDS = {"en": {"like", "as", "of", "to", "for", "from", "by", "at", "with", "about", "than", "a", "an", "the"},
+               "it": {"come", "di", "a", "da", "per", "con", "su", "il", "la", "lo", "un", "una"}}
+SUB_WORDS = {"en": ("while", "by", "without", "when", "as soon as"), "it": ("mentre", "senza", "quando", "appena")}
+SUBORDINATORS = ("while", "by", "without", "when", "as soon as")     # a converb's ending said before the verb
+CONVERB_KEYS = {"while", "by", "and then", "when", "as soon as", "without", "which is", "who", "if"}
+
+
+def _converb(w):
+    """A verb a subordinator ends (ağlarken "while crying", büyüyüp "and then grows"): no second main verb."""
+    return any(e.get("key") in CONVERB_KEYS for e in w["endings"])
 
 
 def _negation(bc, words):
@@ -1177,6 +1243,9 @@ def _verbish(w):
 
 def _is_subject(w):
     import glossphrase
+    if (w.get("deprel") or "").split(":")[0] in ("obj", "iobj", "obl", "nmod") or \
+            any(e.get("key") in ("object", "his or object") for e in w["endings"]):
+        return False                    # Dadaruh'u, onu: what the parse or its ending makes the object
     if w.get("marker") in ("I", "you", "he/she", "we", "they", "he", "she"):
         return True
     return w["evidence"]["chose"] == "name" or bool(w.get("named")) or (w.get("deprel") or "").startswith("nsubj")
@@ -1214,6 +1283,7 @@ POSSESSIVE_FORM = {"en": {"I": "my", "me": "my", "you": "your", "he/she": "his/h
 PARTICLES = {"en": {"out", "up", "down", "away", "off", "back", "of", "to", "from", "with", "for", "at", "by"}}
 PREPOSITIONS = {"en": {"on", "onto", "in", "into", "over", "under", "behind", "before", "after", "near", "beside",
                        "inside", "above", "below", "between", "among", "across", "around", "against", "through"}}
+TR_CASE_KEYS = {"object", "to", "from", "in", "with"}     # a pronoun's own case (onu, ona, ondan, onda, onunla)
 OBJECT_FORM = {"en": {"I": "me", "he/she": "him/her", "he": "him", "she": "her", "we": "us", "they": "them"}}
 REFLEXIVE = {"en": {"my": "myself", "your": "yourself", "his": "himself/herself", "our": "ourselves",
                     "your-pl": "yourselves", "their": "themselves"}}
@@ -1392,9 +1462,13 @@ def _learner_rules(code, gloss, order, words, said):
         if said[i] in obj and (w["upos"] in ("PRON", "") or w["unit"]["kind"] == "grammar"):
             prev = words[seq[n - 1]] if n else None
             nxt = words[seq[n + 1]] if n + 1 < len(seq) else None
+            case = [e.get("name", "").split(",")[0].strip() for e in w["endings"] if e.get("key") in TR_CASE_KEYS]
             if (prev is not None and (prev["upos"] == "ADP" or (prev.get("deprel") or "") == "case") and
-                    not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)"):
+                    not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)") or case:
                 said[i] = obj[said[i]]
+                pre = [c for c in case if c and c != "object"]
+                if pre:
+                    said[i] = pre[0] + " " + said[i]       # ona: to him/her; onu: him/her
     for n in range(len(seq) - 2):       # one possessive over a coordination: his aunt and uncle
         a, c, b = seq[n], seq[n + 1], seq[n + 2]
         if not (said.get(a) and said.get(b) and said.get(c)):
@@ -1585,6 +1659,10 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
             got_b = _borrow(gloss, words, i, translation, tspans, tw, claimed_all, said.get(i) or "")
             if got_b:
                 said[i], borrowed[i] = got_b[0], got_b[1]
+                sub = next((x for x in SUB_WORDS.get(gloss, ()) if (said_before.get(i) or "").startswith(x + " ")),
+                           None)
+                if sub and not said[i].casefold().startswith(sub):
+                    said[i] = sub + " " + said[i]       # uyurken: "while" + the translation's "was sleeping"
     seq = [i for i in _english_order(code, gloss, _postpositions(code, gloss, order, words, said), words, said)
            if said.get(i)]
     import glossphrase
@@ -1595,16 +1673,29 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
         slots = [n for n, i in enumerate(seq) if i in borrowed]
         for n, i in zip(slots, sorted((i for i in seq if i in borrowed), key=lambda i: borrowed[i][0])):
             seq[n] = i
+    idx = []
     for n, i in enumerate(seq):
         prev = seq[n - 1] if n else None
         if JOIN_PARTS and prev in borrowed and i in borrowed and parts and \
                 _joinable(gloss, borrowed[prev], borrowed[i], translation, tspans, tw, claimed_all, set(mine)):
-            parts[-1] = translation[tspans[borrowed[prev][0]][0]:tspans[borrowed[i][1]][1]]
+            joined_text = translation[tspans[borrowed[prev][0]][0]:tspans[borrowed[i][1]][1]]
+            sub = next((x for x in SUB_WORDS.get(gloss, ()) if (parts[-1] + " " + said[i]).casefold().startswith(x + " ")
+                        or said[i].casefold().startswith(x + " ")), None)
+            if sub and not joined_text.casefold().startswith(sub):
+                joined_text = sub + " " + joined_text           # açarken: "while" + "opening the door"
+            parts[-1] = joined_text
             borrowed[i] = (borrowed[prev][0], borrowed[i][1])
             lent[-1] = True
             continue
         parts.append(said[i])
         lent.append(i in borrowed)
+        idx.append(i)
+    if len(idx) == len(parts) and len(parts) > 1:   # the subordinator before its converb's subject, where the
+        sub = next((x for x in SUB_WORDS.get(gloss, ()) if parts[-1].startswith(x + " ")), None)   # chunk is that
+        if sub and all(not _verbish(words[i]) and (_is_subject(words[i]) or words[i]["unit"]["kind"] == "name")
+                       for i in idx[:-1]):                                      # clause: while Dadaruh was asleep
+            parts[0] = sub + " " + parts[0]
+            parts[-1] = parts[-1][len(sub) + 1:]
     if borrowed:                    # a word a borrowed part already says is not said again beside it
         words_of = [re.findall(r"\w+", x.casefold()) for x in parts]
         keep = []
@@ -1613,6 +1704,16 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
             if mine_w and any(m != n and lent[m] and len(words_of[m]) > len(mine_w) and
                               all(t in words_of[m] for t in mine_w) for m in range(len(parts))):
                 continue                # (never a borrowed "his aunt" beside a composed "his husband of … aunt")
+            content = [t for t in mine_w if t not in _stop(gloss) and len(t) >= 3]
+            if not lent[n] and content and all(any(u.startswith(t) or t.startswith(u) and len(u) >= 3
+                                                   for m in range(len(parts)) if lent[m] for u in words_of[m])
+                                               for t in content):
+                continue                # "he has eaten" beside a borrowed "worm-eaten teeth" (کرم‌خورده, split
+                                        # by the units): what the translation's words say once
+            dets = DETERMINERS.get(gloss, set())
+            if not lent[n] and len(mine_w) == 1 and mine_w[0] in dets and n + 1 < len(parts) and lent[n + 1] and \
+                    words_of[n + 1][:1] and words_of[n + 1][0] in dets:
+                continue                # "this" beside a borrowed "these shiny": the translation's own article
             keep.append(x)
         parts = keep
     changed = any(said_before.get(i, "").casefold() != said.get(i, "").casefold() for i in borrowed)
@@ -1660,6 +1761,11 @@ def _borrow(gloss, words, i, translation, tspans, tw, claimed, said):
     text = translation[tspans[lo][0]:tspans[hi][1]]
     if all(t.casefold() in pron or t.casefold() in leads for t in re.findall(r"\w+", text)):
         return None                     # "they" for خارج شدند: the verb would be lost, only its person said
+    small = _stop(gloss) | PREPOSITIONS.get(gloss, set()) | leads | SMALL_WORDS.get(gloss, set())
+    if all(t.casefold() in small for t in re.findall(r"\w+", text)) and \
+            any(t.casefold() not in small for t in re.findall(r"\w+", said or "")):
+        return None                     # "like" for saat gibi (like clockwork), "to" for tımar etmek: the
+                                        # translation's small words never stand for a word that has a meaning
     if not _keeps_said(said, text):
         return None                     # the translation's words drop what the endings said (his, was, not)
     if re.search(r"['’]s$", text) and not re.search(r"['’]s\b|\bof\b", said or ""):
@@ -1792,6 +1898,24 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
             if first and tw[k] == first[0] and all(joined(x) for x in range(k, lo)):
                 lo = k
                 break
+    # a small word beside the span the chunk's own words carry (a case, a clitic, a subordinator, که) goes with it,
+    # where no neighbouring chunk carries it too and no word claims it: "while Dadaruh was asleep", "saw it"
+    if EDGE_WORDS:
+        own = _carries(gloss, words, mine)
+        near = set()
+        for jj in (j - 1, j + 1):
+            if spans and 0 <= jj < len(spans):
+                near |= _carries(gloss, words, [i for i, w in enumerate(words) if i not in mine_set and
+                                                spans[jj][0] <= w["span"][0] < spans[jj][1]])
+        own -= near
+        n = 0
+        while own and lo > 0 and n < 2 and tw[lo - 1] in own and lo - 1 not in claimed and joined(lo - 1) and \
+                not (taken and lo - 1 in taken):
+            lo, n = lo - 1, n + 1
+        n = 0
+        while own and hi + 1 < len(tw) and n < 2 and tw[hi + 1] in own and hi + 1 not in claimed and joined(hi) \
+                and not (taken and hi + 1 in taken):
+            hi, n = hi + 1, n + 1
     # a verb's pronoun and auxiliary just before the span go with it ("they learn", "I was talking")
     verbs = [i for i in mine if _verbish(words[i])]
     if verbs:

@@ -958,6 +958,21 @@ translated wrongly too often.
   very small, was a doctor, was apparently ill, if at home; in Italian a state's past is the imperfect (era).
   An Italian equivalent the pack gives conjugated (legge, gioca) is read back to its infinitive by the Italian
   dictionary's form table where it names one verb only.
+- **Where a span ends** (`_span_en`, `_carries`): a small word of the translation just before or after the span
+  goes with it where the chunk's own words carry it (an ending's key or name: -ken while, -A to, -DA in, -(y)I and
+  او را him/her/it; a grammar word's meaning: که that/which/who) and no neighbouring chunk carries it too and no word
+  claims it -- "I saw him", "When I saw him", "while Dadaruh was asleep". At most two words each side.
+- **A part never loses a word** (`_compose_parts`, `_borrow`): the translation's small words alone never stand for a
+  word that has a meaning (kuzu gibi: obediently, never "like"); a composed part whose content words a borrowed part
+  already says is not said again (کرم‌خورده split by the units: "worm-eaten teeth", never "he has eaten … worm-eaten
+  teeth"); a lone article beside a borrowed part that brings its own is dropped (never "this these"); a converb's
+  subordinator is kept through a borrowing and a join (açarken: while opening the door) and goes before the
+  converb's subject where the chunk is that clause (while Dadaruh was asleep). Inside a verb-final chunk with no
+  subject the verb goes first, its object before the rest (filling grass into the feeders), a converb no second
+  verb; a name the parse or its ending makes the object is never the subject (we saw Dadaruh crying).
+- **A converb says its subordinator** (`_phrase`): -ken while …ing, -madan without …ing, -arak by …ing, -ince
+  when …ing, gelir gelmez as soon as. Turkish o as a pronoun is he/she, in its case where its ending says one (onu
+  him/her, ona to him/her) and after its verb; an object pronoun is never the verb's subject.
 - **The learner's rules** (`_learner_rules`, after each word's own form and before any borrowing): what composes
   the phrase in the order the learner's language says it.
   - An ezafe's name keeps its "of", and the head an "of" follows takes "the" (the book of Parviz; the table of
