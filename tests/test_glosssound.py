@@ -171,6 +171,14 @@ class SplitAgain(Dict):
         r = self.run_("رفتم:کتاب")
         self.assertEqual(r["chunks"][0]["tr"], "raftam: ketāb")
 
+    def test_a_phrase_with_no_sound_is_cut_at_its_spaces(self):
+        # the real dictionary's phrase entries (دوست دارم, یه ذره on the shelf) have no transliteration: the line takes
+        # the words as one and leaves them unread; the cut is at each space (this fixture does not join a phrase:
+        # driven on the shelf copy, دوست دارم -> dust dāram)
+        self.assertEqual(G._cuts("fa", "دوست دارم"), [5])
+        self.assertEqual(G._cuts("fa", "خیلی خیلی خوب"), [5, 10])
+        self.assertEqual(G._cuts("fa", "کتاب"), [])
+
     def test_off(self):
         old = G.RULE_SPLIT_AGAIN
         self.addCleanup(setattr, G, "RULE_SPLIT_AGAIN", old)

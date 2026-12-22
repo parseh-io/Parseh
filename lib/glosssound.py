@@ -564,6 +564,8 @@ def _cuts(code, word):
         return [lead + m for m in marks]
     if "\u200c" in bare:
         return [lead + i + 1 for i, ch in enumerate(bare) if ch == "\u200c" and i + 1 < len(bare)]
+    if " " in bare:                                             # a phrase the line took whole and has no sound for
+        return [lead + i + 1 for i, ch in enumerate(bare) if ch == " " and i + 1 < len(bare)]   # (دوست دارم, یه ذره)
     found = []
     for i in range(1, len(bare)):
         a, b = bare[:i], bare[i:]
@@ -598,6 +600,11 @@ def _split_again(code, text, words, other, english, use_analyzer, pack, used):
         back += list(range(prev, c))
         if text[c - 1] == "\u200c":
             new[-1] = piece[:-1] + " "                         # the ZWNJ itself becomes the space
+            new.append("| ")                                   # (and a bar, or the phrase joins again: دوست‌دارم)
+            back += [-1, -1]
+        elif text[c - 1] == " ":                               # a space the phrase spans: a bar keeps the words apart
+            new.append("| ")                                   # (two spaces still join it; a bar reads both alone)
+            back += [-1, -1]
         else:
             new.append(" ")
             back.append(-1)
@@ -617,7 +624,7 @@ def _split_again(code, text, words, other, english, use_analyzer, pack, used):
             parts = []
             for k, w in enumerate(inside):
                 between = text2[inside[k - 1]["end"]:w["at"]] if k else ""
-                mark = "".join(ch for ch in between if not ch.isspace()).translate(_LATIN)
+                mark = "".join(ch for ch in between if not ch.isspace() and ch != "|").translate(_LATIN)
                 if k and mark:
                     parts[-1] += mark
                     parts.append(" ")
