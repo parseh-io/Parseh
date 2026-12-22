@@ -21,6 +21,8 @@ PERSONS = {"I": ("I", 1, "sg"), "you": ("you", 2, "sg"), "he, she": ("he/she", 3
            "we": ("we", 1, "pl"), "you (pl.)": ("you", 2, "pl"), "you-pl": ("you", 2, "pl"),
            "they": ("they", 3, "pl"), "1sg": ("I", 1, "sg"), "2sg": ("you", 2, "sg"), "3sg": ("he/she", 3, "sg"),
            "1pl": ("we", 1, "pl"), "2pl": ("you", 2, "pl"), "3pl": ("they", 3, "pl"),
+           "io": ("I", 1, "sg"), "tu": ("you", 2, "sg"), "lui": ("he/she", 3, "sg"), "lei": ("he/she", 3, "sg"),
+           "noi": ("we", 1, "pl"), "voi": ("you", 2, "pl"),
            "io": ("I", 1, "sg"), "tu": ("you", 2, "sg"), "lui, lei": ("he/she", 3, "sg"), "noi": ("we", 1, "pl"),
            "voi": ("you", 2, "pl"), "loro": ("they", 3, "pl")}
 # a word of an ending's name -> (feature, value)
@@ -52,7 +54,32 @@ class Feats(dict):
         return self.get(k)
 
 
+_ALIEN = None
+
+
+def _alien():
+    """The endings' names in a learner's language other than English, read back to their English keys
+    ("loro, passato" → they, past), from the endings' own table."""
+    global _ALIEN
+    if _ALIEN is None:
+        _ALIEN = {}
+        try:
+            import glossendings
+            names = glossendings.NAMES
+        except (ImportError, AttributeError):
+            names = {}
+        persons = {"I", "you", "he", "we", "you-pl", "they"}
+        for g, tab in names.items():
+            if g == "en":
+                continue
+            for k, v in sorted(tab.items(), key=lambda kv: kv[0] in persons):    # a person wins (loro: they)
+                if v not in TOKENS and v not in PERSONS:
+                    _ALIEN[v] = names.get("en", {}).get(k, k)
+    return _ALIEN
+
+
 def _bits(endings):
+    alien = _alien()
     for e in endings or ():
         key, name = e.get("key") or "", e.get("name") or ""
         if key and key != "form":
@@ -60,9 +87,13 @@ def _bits(endings):
         if name:
             if name in TOKENS or name in PERSONS:
                 yield name
+            if name in alien:
+                yield alien[name]
             for b in re.split(r"\s*,\s*", name):
                 b = b.strip()
                 yield b
+                if b in alien:
+                    yield alien[b]
                 for x in b.split():
                     yield x
 
@@ -223,13 +254,30 @@ def _forms(form, base):
     return lambda want: one(want) + tail
 
 
+# The subject pronouns of a learner's language other than English, by the English ones the endings give.
+SUBJECTS = {"it": {"I": "io", "you": "tu", "he/she": "lui/lei", "he": "lui", "she": "lei", "it": "esso", "we": "noi",
+                   "they": "loro"}}
+NOT = {"it": "non"}
+
+
+def aux_equivalent(base_code, gloss, lemma):
+    """An auxiliary's or modal's word in the learner's language, or None to keep the dictionary's: English only."""
+    if gloss != "en":
+        return None
+    return ("to be" if lemma in COPULA.get(base_code, ()) else "to have" if lemma in HAVE.get(base_code, ()) else
+            "to " + MODALS.get(base_code, {}).get(lemma, "be"))
+
+
 def verb(gloss, base, f, say_subject, form=None):
     """The verb said in the learner's language by its feature bundle: 'had gone down', 'could not sleep'."""
     if gloss != "en":
         out = base
         if f.get("negative") or f.get("able") == "cannot":
-            out = ("non " if gloss == "it" else "not ") + out
-        return ((f.get("person") + " ") if say_subject and f.get("person") else "") + out
+            if gloss not in NOT:
+                return out              # no English "not" in another language: the dictionary's word as it is
+            out = NOT[gloss] + " " + out
+        who = SUBJECTS.get(gloss, {}).get(f.get("person") or "") if say_subject else None
+        return (who + " " + out) if who else out
     F = _forms(form, base)
     neg = bool(f.get("negative"))
     tense, aspect, mood = f.get("tense"), f.get("aspect"), f.get("mood")

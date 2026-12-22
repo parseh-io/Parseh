@@ -255,6 +255,16 @@ class Phrase(unittest.TestCase):
                 lemma if default == "" else default)):
             self.assertEqual(G._phrase("en", w), "found")
 
+    def test_no_english_in_another_learners_language(self):
+        # Persian into Italian: the subject is said in Italian and a modal keeps the dictionary's word (never "to must",
+        # "they avere")
+        import glossphrase
+        out = glossphrase.verb("it", "bombardare", {"person": "they"}, True)
+        self.assertNotIn("they", out.split())
+        self.assertEqual(out.split()[0], "loro")
+        self.assertIsNone(glossphrase.aux_equivalent("fa", "it", "بایستن"))
+        self.assertEqual(glossphrase.aux_equivalent("fa", "en", "بایستن"), "to must")
+
     def test_the_verb_by_its_feature_bundle(self):
         with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": {
                 ("go", frozenset({"past", "participle"})): "gone", ("sleep", frozenset({"past"})): "slept",

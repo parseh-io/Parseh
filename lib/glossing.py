@@ -330,13 +330,12 @@ def _choose(code, gloss, variety, u, ctx):
         if not any(e.get("key") == "form" for e in endings):
             endings = list(endings) + [{"span": list(u["span"]), "piece": "", "name": form_aux[1], "feature": "",
                                         "key": "form"}]
-    if u["lemma"] in glossphrase.AUX.get(base_code, ()) or u["lemma"] in glossphrase.MODALS.get(base_code, {}):
+    if (u["lemma"] in glossphrase.AUX.get(base_code, ()) or u["lemma"] in glossphrase.MODALS.get(base_code, {})) and \
+            glossphrase.aux_equivalent(base_code, gloss, u["lemma"]):
         if u["kind"] in ("grammar", "word"):        # a verb of its own: said by its endings, or taken into its group
             w = _word(u, None, [], "grammar", endings, upos)
             w["aux"] = u["lemma"]
-            w["equivalent"] = ("to be" if u["lemma"] in glossphrase.COPULA.get(base_code, ()) else
-                               "to have" if u["lemma"] in glossphrase.HAVE.get(base_code, ()) else
-                               "to " + glossphrase.MODALS.get(base_code, {}).get(u["lemma"], "be"))
+            w["equivalent"] = glossphrase.aux_equivalent(base_code, gloss, u["lemma"])
             w["has_subject"] = _has_subject(analysis, u["span"])
             w["parsed"] = analysis is not None
             return w, endings
@@ -589,11 +588,12 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         fa = glossphrase.features(w["endings"])
         for m in range(k + 1, min(len(words), k + 6)):
             fm = glossphrase.features(words[m]["endings"])
-            if fm.get("person") == fa.get("person") and fm.get("person") and (
+            if fm.get("person") and fa.get("person") in (fm.get("person"), None) and (
                     fm.get("tense") == "past-continuous" or fm.get("aspect") == "perfect" and fa.get("tense") ==
-                    "past" or fm.get("tense") == "present" and fa.get("tense") == "present"):
+                    "past" or fm.get("tense") == "present"):
                 fm["aspect"] = "progressive"
-                fm["tense"] = "past" if fa.get("tense") == "past" else "present"
+                # the main verb's tense decides (دارن … می‌کنن: present, whatever the endings say of دارن)
+                fm["tense"] = "present" if fm.get("tense") == "present" else "past"
                 words[m]["feats"] = fm
                 w["absorbed"] = m
                 break
