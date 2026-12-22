@@ -54,9 +54,9 @@ def name_of(code):
 
 
 def pick_question(code, gloss, sentence, span, options):
-    """(prefix, [option text]) -- the question every pick and order is asked as, and the same question without
-    the sentence (`base`), by which each option's own likelihood is taken away (an option is not chosen for being a
-    common word)."""
+    """(prefix, base, [option text]) -- the question every pick and order is asked as, and the same question
+    without the sentence (`base`), which the trial used to weigh each option's likelihood of its own (PMI); the
+    Writer no longer asks it."""
     word = sentence[span[0]:span[1]]
     lang, glang = name_of(code), name_of(gloss)
     prefix = ("%s sentence: %s\nIn this sentence, the %s word \u201c%s\u201d means, in %s: \u201c"
@@ -193,10 +193,11 @@ class Writer:
     # the three questions -------------------------------------------------
 
     def _pick_scores(self, code, gloss, sentence, span, options):
-        prefix, base, texts = pick_question(code, gloss, sentence, span, options)
-        with_s = self.weigh(prefix, texts)
-        without = self.weigh(base, texts)
-        return [a - b for (a, _n), (b, _m) in zip(with_s, without)]
+        # each meaning's whole log-probability after the sentence.  Taking away its likelihood without the sentence
+        # (`base`, PMI) was tried and lost on every model and pair (TODOs/IMPLEMENTED-a0.8.7-models.md): 0.50-0.60
+        # right against 0.65-0.77, at twice the cost
+        prefix, _base, texts = pick_question(code, gloss, sentence, span, options)
+        return [a for a, _n in self.weigh(prefix, texts)]
 
     def pick(self, code, gloss, sentence, span, options):
         if len(options) < 2:
@@ -215,8 +216,8 @@ class Writer:
         if len(cands) < 2:
             return None
         got = self.weigh(smooth_question(gloss), [c + "\u201d" for c in cands])
-        # per token, so that a candidate is not chosen for being shorter
-        best = max(range(len(cands)), key=lambda i: (got[i][0] / max(got[i][1], 1), -i))
+        # the whole log-probability: per token was tried and chose the people's sentence back less often (the trial)
+        best = max(range(len(cands)), key=lambda i: (got[i][0], -i))
         return cands[best]
 
     def _stop(self):
