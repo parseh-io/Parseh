@@ -29,12 +29,23 @@ FA = [(1, "فکر", "noun", "thought", []),
       (4, "کتاب", "noun", "book", []),
       (5, "را", "particle", "(object)", []),
       (6, "من", "pron", "I", []),
-      (7, "گرفتن", "verb", "to take", ["گرفتم", "میگرفتم", "گرفته‌ام"])]
+      (7, "گرفتن", "verb", "to take", ["گرفتم", "میگرفتم", "گرفته‌ام"]),
+      (8, "آدم", "noun", "person", []),
+      (9, "داشتن", "verb", "to have", ["دارن"]),
+      (10, "رو داشتن", "verb", "to have the nerve", []),
+      (11, "نبودن", "verb", "not to be", ["نیستن"]),
+      (12, "ها", "noun", "(plural)", [])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
       (4, "molto", "adv", "very", []),
-      (5, "andarsene", "verb", "to go away", ["me ne vàdo"])]
+      (5, "andarsene", "verb", "to go away", ["me ne vàdo"]),
+      (6, "essere", "verb", "to be", ["sono"]),
+      (7, "i suoi", "noun", "one's family", []),
+      (8, "di", "prep", "of", ["dei"]),
+      (9, "nuovo", "adj", "new", ["nuovi"]),
+      (10, "di nuovo", "adv", "again", []),
+      (11, "amico", "noun", "friend", ["amici"])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (8, "on", "num", "ten", ["ona"]),
       (9, "o", "pron", "he, she, it", ["ona"]),
@@ -256,6 +267,46 @@ class FaultsFoundDriving(Base):
         self.assertEqual([u["lemma"] for u in us], ["teşekkür etmek"])
         got = glossendings.endings("tr", "en", us[0], sentence=s)
         self.assertEqual([(e["piece"], e["name"]) for e in got], [("ti", "past"), ("m", "I")])
+
+
+class GuardsFromTheReaders(Base):
+    """What the turn-3 readers found wrong, each as its kind (the parse's own guards are driven, not tested here)."""
+
+    def own(self, code, entries):
+        own = mock.MagicMock()
+        own.available.return_value = True
+        own.multiword.side_effect = lambda c: iter([(i, h, k) for i, h, k in entries])
+        own._open.return_value = []
+        p = mock.patch.dict(sys.modules, {"owndict": own})
+        p.start()
+        self.addCleanup(p.stop)
+        glossunits._ENTRIES.clear()
+
+    def multi(self, code, s):
+        return [(u["lemma"], u["words"]) for u in glossunits.units(code, s) if len(u["pieces"]) > 1]
+
+    def test_an_own_entry_of_a_grammar_word_and_an_auxiliary_is_no_unit(self):
+        self.own("it", [("it.w:1", "non essere", "idiom")])
+        self.assertEqual(self.multi("it", "io non sono"), [])
+
+    def test_an_own_entry_ending_in_the_object_marker_or_a_conjunction_is_no_unit(self):
+        self.own("fa", [("fa.w:1", "آدم رو", "phrase"), ("fa.w:2", "آدم و", "phrase")])
+        self.assertEqual(self.multi("fa", "آدم رو دیدم"), [])
+        self.assertEqual(self.multi("fa", "آدم و کتاب"), [])
+
+    def test_an_article_and_a_possessive_are_no_unit(self):
+        self.assertEqual(self.multi("it", "i suoi amici"), [])
+
+    def test_a_grammar_word_is_matched_as_itself_only(self):
+        self.assertEqual(self.multi("it", "dei nuovi amici"), [])          # dei is no di: no «di nuovo»
+        self.assertEqual(self.multi("it", "di nuovo"), [("di nuovo", ["di", "nuovo"])])
+
+    def test_the_object_marker_opens_no_unit(self):
+        self.assertEqual(self.multi("fa", "رو دارن"), [])
+
+    def test_ha_after_a_verb_is_no_plural_written_apart(self):
+        self.assertEqual(self.multi("fa", "نیستن ها"), [])
+        self.assertEqual(self.multi("fa", "کتاب ها"), [("کتاب", ["کتاب", "ها"])])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):
