@@ -230,8 +230,11 @@ DE = [(1, "Haus", "noun", "house", ["Häuser"]), (2, "Haus", "name", "a surname"
       (7, "zu Hause", "adv", "at home", []), (8, "zu", "prep", "to", ["zum"])]
 DE_NOTES = {"kratzt": "present singular third-person", "Häuser": "plural, nominative", "die": "canonical feminine"}
 ES = [(1, "hablar", "verb", "to speak", ["hablábamos"]), (2, "casa", "noun", "house", ["casas"]),
-      (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", [])]
-ES_NOTES = {"hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural"}
+      (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", []),
+      (6, "casar", "verb", "to marry", ["casa"]), (7, "e", "noun", "the letter e", ["es"]),
+      (8, "ser", "verb", "to be", ["es"])]
+ES_NOTES = {"hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural",
+            "casa": "indicative present singular third-person", "es": "plural"}
 
 JA = [(1, "読む", "verb", "to read", ["読んだ"]), (2, "本", "noun", "book", []), (3, "昨日", "noun", "yesterday", []),
       (4, "を", "particle", "(object)", []), (5, "する", "verb", "to do", ["してない"]),
@@ -1147,6 +1150,18 @@ class OtherLanguages(Base):
         self.assertEqual(self.names("de", "Häuser"), [["plural"]])
         self.assertEqual(self.names("es", "hablábamos"), [["1pl imperfect"]])
         self.assertEqual(self.names("es", "casas"), [["plural"]])
+
+    def test_what_the_reader_found(self):
+        # a noun spelled as the word before another headword's verb form; the first indicative reading, every
+        # person of it; an auxiliary takes its verb
+        self.assertEqual([u["lemma"] for u in glossunits.units("es", "casa")], ["casa"])
+        w = {"word": "tenía", "fold": "tenía", "_hits": [{"headword": "tener", "pos": "verb", "note":
+             "first-person imperfect indicative singular, imperfect indicative singular third-person"}]}
+        self.assertEqual(glossendings.of_word("es", w)["form"], "1sg/3sg imperfect")
+        w = {"word": "dubta", "fold": "dubta", "_hits": [{"headword": "dubtar", "pos": "verb", "note":
+             "imperative second-person singular, indicative present singular third-person"}]}
+        self.assertEqual(glossendings.of_word("ca", w)["form"], "3sg pres.")
+        self.assertEqual([u["lemma"] for u in glossunits.units("es", "es")], ["ser"])
 
     def test_a_headword_as_written_is_no_plural(self):
         w = {"word": "casa", "fold": "casa", "_hits": [{"headword": "casa", "pos": "noun", "note": "plural"}]}

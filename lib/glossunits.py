@@ -122,23 +122,35 @@ RECIPES = {
     "ar": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), verb_first_same=True),
     "es": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("haber", "ser", "estar"), contractions={"al": "a", "del": "de"}, adverb_gaps=True,
+               verb_first_same=True,
+               aux_forms={"ser": ("es", "soy", "eres", "somos", "sois", "son", "era", "eras", "éramos", "eran", "fue",
+                                  "fueron", "sea", "sean"),
+                          "haber": ("he", "has", "ha", "hemos", "habéis", "han", "había", "habían", "hay")},
                placeholders=("alguien", "algo", "alguno", "alguna"),
                titles=("señor", "señora", "señorita", "don", "doña", "doctor", "doctora", "profesor", "profesora",
                        "san", "santa", "tío", "tía", "rey", "reina")),
     "ca": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
-               auxiliaries=("haver", "ser", "estar"),
+               auxiliaries=("haver", "ser", "estar"), verb_first_same=True,
+               aux_forms={"ser": ("és", "sóc", "ets", "som", "sou", "són", "era", "eres", "érem", "eren", "fou",
+                                  "sigui"),
+                          "haver": ("he", "has", "ha", "hem", "heu", "han", "havia", "havien")},
                contractions={"al": "a", "als": "a", "del": "de", "dels": "de", "pel": "per", "pels": "per",
                              "can": "ca"}, adverb_gaps=True, placeholders=("algú", "alguna cosa", "res"),
                titles=("senyor", "senyora", "senyoreta", "en", "na", "doctor", "doctora", "sant", "santa", "rei",
                        "reina")),
     "fr": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
-               auxiliaries=("avoir", "être"),
+               auxiliaries=("avoir", "être"), verb_first_same=True,
+               aux_forms={"être": ("suis", "es", "est", "sommes", "êtes", "sont", "était", "étaient", "fut", "soit"),
+                          "avoir": ("ai", "as", "a", "avons", "avez", "ont", "avait", "avaient")},
                contractions={"au": "à", "aux": "à", "du": "de", "des": "de"}, adverb_gaps=True,
                placeholders=("quelqu'un", "quelque chose", "qqn", "qqch"),
                titles=("monsieur", "madame", "mademoiselle", "docteur", "professeur", "saint", "sainte", "oncle",
                        "tante", "roi", "reine", "m.", "mme")),
     "de": dict(DEFAULT, gap=1, gap_parse=4, gap_other=(0, 1), parse_fixed=True, verb_group=True,
-               auxiliaries=("haben", "sein", "werden"), capital_nouns=True,
+               auxiliaries=("haben", "sein", "werden"), capital_nouns=True, verb_first_same=True,
+               aux_forms={"sein": ("bin", "bist", "ist", "sind", "seid", "war", "warst", "waren", "wart"),
+                          "haben": ("habe", "hast", "hat", "haben", "habt", "hatte", "hatten"),
+                          "werden": ("werde", "wirst", "wird", "werden", "werdet", "wurde", "wurden")},
                contractions={"am": "an", "ans": "an", "im": "in", "ins": "in", "zum": "zu", "zur": "zu",
                              "vom": "von", "beim": "bei", "aufs": "auf", "fürs": "für"},
                placeholders=("jemand", "jemanden", "jemandem", "etwas", "jmdn.", "jmdm.", "etw."),
@@ -1281,7 +1293,12 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             _front(w, other, L)
             hits = w["_hits"]
     for verb, forms in (R.get("aux_forms") or {}).items():
-        if low in forms and not any(h.get("headword") == verb for h in hits):
+        own = next((h for h in hits if h.get("headword") == verb), None)
+        if low in forms and own is not None:
+            if own is not hits[0]:
+                _front(w, own, L)       # es: ser's, never the letter e's plural
+            return
+        if low in forms and own is None:
             h = {"headword": verb, "pos": "verb", "note": "auxiliary", "entry": None}
             w["_hits"] = [h] + hits
             w["lemmas"] = [verb] + [x for x in w["lemmas"] if x != verb]

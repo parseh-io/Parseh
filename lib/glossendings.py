@@ -993,7 +993,7 @@ def _it_form_feats(f):
     if vf == "Ger":
         return "gerund"
     if vf == "Part":
-        return "" if f.get("Tense") == "Past" else "pres. part."
+        return "pres. part." if f.get("Tense") == "Pres" else ""     # (German's participle has no tense)
     who = IT_PERSON.get((f.get("Person"), f.get("Number")), "")
     mood = f.get("Mood")
     tense = f.get("Tense")
@@ -1009,7 +1009,28 @@ def _it_form_feats(f):
 
 
 def _it_form_note(note):
+    """A verb's form by the dictionary's note.  Where the note lists whole readings («first-person indicative present
+    singular, indicative present singular third-person, ...»): the first indicative reading's tense (else the first
+    reading's), with every person that tense has among them -- one spelling is often several (touche: 1sg/3sg
+    pres.); an imperative or a subjunctive only where no indicative reading is listed."""
     note = note or ""
+    if "infinitive" in note or ("participle" in note and "past" in note):
+        return ""
+    alts = [a for a in note.split(", ") if len(a.split()) >= 3]
+    if alts:
+        tense_of = lambda a: next((k for t, k in IT_NOTE_TENSE if t in a), "")
+        ind = [a for a in alts if "indicative" in a and tense_of(a)]
+        pick = ind or [a for a in alts if tense_of(a)]
+        if pick:
+            tense = tense_of(pick[0])
+            who = []
+            for a in pick:
+                if tense_of(a) != tense:
+                    continue
+                k = next((k for p, n, k in IT_NOTE_PERSON if p in a.split() and n in a.split()), "")
+                if k and k not in who:
+                    who.append(k)
+            return " ".join(x for x in ("/".join(who), tense) if x)
     who = next((k for a, b, k in IT_NOTE_PERSON if a in note and b in note), "")
     what = next((k for a, k in IT_NOTE_TENSE if a in note), "")
     if "participle" in note and "past" in note:
