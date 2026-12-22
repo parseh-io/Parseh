@@ -412,6 +412,29 @@ class Phrase(unittest.TestCase):
             got = G._span_en("en", words, [0, 1], None, 0, t, ts, tw, composed="doctor came.")
         self.assertIsNone(got)
 
+    def test_two_witnesses_give_a_word_the_lexicon_lacks(self):
+        # عصبانیت "anger" in the lexicon, the translation "angrily", linked by the sentence model, and the chunk alone
+        # says "angrily" too: the unit claims it, marked learned; a name the links point to (Dean) is never learned
+        t = "He shouted angrily at Dean."
+        ts, tw = self._tw(t)
+        tcase = [t[a:b] for a, b in ts]
+        unit = lambda links: {"equivalent": "anger", "unit": {"kind": "word", "_links": links},
+                              "evidence": {"chose": "sense"}, "marker": None, "absorbed": None}
+        words = [unit({2}), unit({4})]
+        claimed = {}
+        G._learn_claims("en", words, [0, 1], claimed, tw, tcase, G._stop("en"), lambda: "Angrily, at Dean")
+        self.assertEqual(claimed, {2: {0}})
+        self.assertEqual(words[0]["learned"], ["angrily"])
+        claimed = {}
+        G._learn_claims("en", [unit({2})], [0], claimed, tw, tcase, G._stop("en"), lambda: "he shouted")
+        self.assertEqual(claimed, {})       # the chunk alone does not say it: one witness is not enough
+        t2 = "I couldn't."
+        ts2, tw2 = self._tw(t2)
+        claimed = {}
+        G._learn_claims("en", [unit({1})], [0], claimed, tw2, [t2[a:b] for a, b in ts2], G._stop("en"),
+                        lambda: "I couldn't")
+        self.assertEqual(claimed, {})       # an auxiliary or a negation is never learned
+
     def test_the_chunk_translated_alone_agrees(self):
         # (c) a second witness: the chunk alone says the span's content words, every one, and the lexicon agrees with
         # half the chunk at least

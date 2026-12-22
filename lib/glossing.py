@@ -1129,6 +1129,37 @@ WHY_NO_SPAN = collections.Counter()     # why a span was refused, by reason: rea
 NEGATION = re.compile(r"(?i)\b(not|no|never|cannot|non|mai|nessun[oa]?)\b|n't\b")
 
 
+LEARN = True            # two witnesses: the translation's linked word that the chunk translated alone says too
+
+
+def _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second):
+    """A content unit of the chunk the lexicon gives no word of the translation: the translation's word the sentence
+    model links it to, where the chunk translated alone says that word too, is claimed by it (two witnesses agree,
+    عصبانیت "angrily", همه چیز "everything" shared by its two units); never a name (a capital inside the sentence),
+    never a grammar word; marked on the word as learned, the lowest rung of trust."""
+    mine_set = set(mine)
+    alone = None
+    for i in mine:
+        w = words[i]
+        if w["unit"]["kind"] == "grammar" or w.get("absorbed") is not None or w.get("marker") is not None:
+            continue
+        if any(i in who for who in claimed.values()) or w["evidence"].get("chose") == "name":
+            continue
+        free = [k for k in sorted(w["unit"].get("_links") or ()) if k < len(tw) and tw[k] not in stop
+                and not (claimed.get(k, set()) - mine_set) and not (k > 0 and tcase[k][:1].isupper())
+                and re.search(r"[^\W\d_]", tw[k]) and tw[k] not in VERB_LEADS.get(gloss, ())
+                and not NEGATION.search(tw[k])]
+        if not free:
+            continue
+        if alone is None:
+            alone = [x.casefold() for x in re.findall(r"[^\W_]+(?:['’][^\W_]+)?", second() or "")]
+        got = [k for k in free if any(_same(gloss, tw[k], a) or _same(gloss, a, tw[k]) for a in alone)]
+        if got:
+            for k in got:
+                claimed.setdefault(k, set()).add(i)
+            w.setdefault("learned", []).extend(tcase[k] for k in got)
+
+
 def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
     lexicon holds for the chunk's units -> the text, or None (`composed` stands)."""
@@ -1141,6 +1172,8 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
         for k in _claims(gloss, w, tw, tcase):
             claimed.setdefault(k, set()).add(i)
     mine_set = set(mine)
+    if LEARN and second is not None:
+        _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second)
     ks = sorted(k for k, who in claimed.items() if who & mine_set)
     if not ks:
         WHY_NO_SPAN["nothing of the chunk found"] += 1
@@ -1347,10 +1380,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if en_from == "composed" and any(g.get("kind") == "ezafe" and g.get("sure") is False and
                                          any(i in mine for i in g.get("units") or ()) for g in groups):
             weak = True                 # an ezafe group the parse alone gives: never written as sure
+        if en_from == "span" and any(words[i].get("learned") for i in mine):
+            weak = True                 # a span resting on a word two witnesses gave and no dictionary: not sure
         out.append({"tr": lc.get("tr") or "", "kana": lc.get("kana") or "", "en": en, "voc": "; ".join(vocs),
                     "evidence": {"v": EVIDENCE_V, "rules": RULES, "level": level, "words": mine,
                                  "en": {"from": en_from, "agree": sum(1 for i in mine
-                                                                         if not words[i]["evidence"]["weak"])},
+                                                                         if not words[i]["evidence"]["weak"]),
+                                        **({"learned": [x for i in mine for x in words[i].get("learned") or ()]}
+                                           if en_from == "span" and any(words[i].get("learned") for i in mine)
+                                           else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}

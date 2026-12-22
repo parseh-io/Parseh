@@ -658,6 +658,11 @@ translated wrongly too often.
   "The doctor's"). Where a unit or a word of the span is not explained,
   the chunk translated alone (cached like the sentence) is a second witness: where it says the span's content words,
   every one and no other, and the lexicon agrees with half the chunk's content units at least, the span is kept.
+- **Two witnesses** (`en.learned`): a content unit the lexicon gives no word of the translation for may claim the
+  translation's word the sentence model links it to where the chunk translated alone says that word too (عصبانیت
+  "angrily", sofa "couch"); never a capitalised word inside the sentence (a name: دین is not "Dean"), a grammar
+  word, an auxiliary or a negation. Such a span is written but the chunk is weak; the lexicon does not keep the
+  word (it could, at the lowest rung, `learned` proof; not done: the owner's call).
 - **A part** (`en.from: "part"`): where no span is kept, a word whose chosen equivalent the translation says, which
   it alone claims, takes the translation's own words for it (its tense, number, article: "the letters", "was
   opening"), with the auxiliaries or article just before; never where they drop what its endings said (his, was,
