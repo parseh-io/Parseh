@@ -34,7 +34,9 @@ FA = [(1, "فکر", "noun", "thought", []),
       (9, "داشتن", "verb", "to have", ["دارن"]),
       (10, "رو داشتن", "verb", "to have the nerve", []),
       (11, "نبودن", "verb", "not to be", ["نیستن"]),
-      (12, "ها", "noun", "(plural)", [])]
+      (12, "ها", "noun", "(plural)", []),
+      (13, "هر", "det", "every", []),
+      (14, "آمدن", "verb", "to come", ["آمد"])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -45,7 +47,9 @@ IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (8, "di", "prep", "of", ["dei"]),
       (9, "nuovo", "adj", "new", ["nuovi"]),
       (10, "di nuovo", "adv", "again", []),
-      (11, "amico", "noun", "friend", ["amici"])]
+      (11, "amico", "noun", "friend", ["amici"]),
+      (12, "roma", "noun", "Romani woman", []),
+      (13, "Roma", "name", "Rome", [])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (8, "on", "num", "ten", ["ona"]),
       (9, "o", "pron", "he, she, it", ["ona"]),
@@ -307,6 +311,31 @@ class GuardsFromTheReaders(Base):
     def test_ha_after_a_verb_is_no_plural_written_apart(self):
         self.assertEqual(self.multi("fa", "نیستن ها"), [])
         self.assertEqual(self.multi("fa", "کتاب ها"), [("کتاب", ["کتاب", "ها"])])
+
+
+class Names(Base):
+    """A name is a unit of its own kind, written as a name: never a grammar word with an ending (هری is no هر + ی)."""
+
+    def kinds(self, code, s):
+        return [(u["kind"], u["words"], u["sure"]) for u in glossunits.units(code, s)]
+
+    def test_a_word_that_peels_only_to_a_grammar_word_is_a_name(self):
+        s = "هری آمد"
+        us = glossunits.units("fa", s)
+        self.assertEqual((us[0]["kind"], us[0]["lemma"], us[0]["sure"]), ("name", "هری", False))
+        self.assertEqual(glossendings.endings("fa", "en", us[0], sentence=s), [])
+
+    def test_a_title_makes_the_name_sure_and_names_beside_each_other_are_one(self):
+        self.assertIn(("name", ["دامبلدور"], True), self.kinds("fa", "پروفسور دامبلدور آمد"))
+        self.assertIn(("name", ["هری", "دامبلدور"], False), self.kinds("fa", "هری دامبلدور آمد"))
+
+    def test_a_capital_inside_the_sentence_takes_its_name_entry(self):
+        self.assertIn(("name", ["Roma"], True), self.kinds("it", "vado a Roma"))
+        self.assertNotIn("name", [k for k, _w, _s in self.kinds("it", "Roma")])        # the first word: no witness
+
+    def test_a_book_s_recurring_name_is_a_witness(self):
+        us = glossunits.units("fa", "هری آمد", names={"هری"})
+        self.assertEqual((us[0]["kind"], us[0]["sure"]), ("name", True))
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

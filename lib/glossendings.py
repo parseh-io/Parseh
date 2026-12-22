@@ -88,6 +88,8 @@ def of_word(code, w, gloss="en", register=None):
     L = languages.get_or_default(code)
     if w.get("never_gloss"):
         return {}
+    if w.get("_name") and not re.search(r"['’]", w["word"]):
+        return {}               # a name has no ending to name (هری is no هر + ی), but İstanbul'da has its own
     table, names_in = names(gloss)
     fn = {"fa": _persian, "tr": _turkish, "it": _italian}.get(L.code)
     if fn is None:
