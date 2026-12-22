@@ -1141,6 +1141,11 @@ body.hovermode .p1 .w:hover,body.hovermode .p1 .w.hot{background:var(--card);
    it, a rule to the gap between two.  Tokens only, so the three themes
    follow without a rule of their own. */
 #cloud .dict>.ddict,#cloud .dict>.dmt,#cloud .dict>.dpairs{margin:0;padding:4px 0 6px}
+/* a0.8.7: what Parseh chose in this sentence, over the dictionary's entries (lib/glosspage.js) */
+#cloud .dict>.pchoice{margin:0;padding:4px 0 6px}
+#cloud .dict>.pchoice+*{margin-top:8px;padding-top:10px;border-top:2px solid var(--faint)}
+#cloud .dict .pchoice .pch-voc button{color:var(--dim)}
+#chsrcbody .pchoice{margin-bottom:8px}
 #cloud .dict>*+.dmt,#cloud .dict>*+.dpairs{margin-top:8px;padding-top:10px;
   border-top:2px solid var(--faint)}
 #cloud .dict .dhead{font-size:11px;letter-spacing:.07em;font-weight:600;
@@ -5136,6 +5141,25 @@ function dictFill(box, j) {
       : 'nothing here has anything to say about this chunk';
     box.appendChild(n);
   }
+  choiceInto(box, j);
+}
+
+/* ---------- what Parseh chose in this sentence (a0.8.7, lib/glosspage.js) ------------------------------------
+   Asked AFTER the bare look-up is drawn, never in its place: the chooser reads the whole sentence (a few tenths of
+   a second the first time), and the entries are there meanwhile.  Drawn over them, where it has something to say;
+   where it has nothing -- no word settled, a device, a page opened from a file -- the panel is as it was. */
+function choiceInto(box, j) {
+  if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !j || !j.text) return;
+  const n = cloudC;
+  ParsehChoice.ask('__choose', {text: j.text, sentence: j.sentence || ''}).then(cs => {
+    if (!cs.length || !box.isConnected || cloudC !== n || box.querySelector(':scope > .pchoice')) return;
+    const b = ParsehChoice.block(cs, {head: 'what Parseh chose in this sentence', headClass: 'dhead',
+                                      lang: LANG.code, dir: LANG.dir, copy: true, kind: 'book'});
+    if (!b) return;
+    for (const x of box.querySelectorAll(':scope > .dnone')) x.remove();
+    box.insertBefore(b, box.firstChild);
+    if (typeof refitCloud === 'function') refitCloud(box);
+  });
 }
 
 /* ---------- sentences somebody has already translated ---------------------
@@ -9898,6 +9922,18 @@ function sideFill(n) {
   const look = pAsk('__lookup', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                   body: JSON.stringify(withLine({text: text, sentence: ctx.sentence}, line))})
     .then(r => r.json());
+  // WHAT PARSEH CHOSE IN THIS SENTENCE (a0.8.7, lib/glosspage.js): asked once the look-up is in, put first, with
+  // the two boxes it can fill; nothing at all where it has nothing to say
+  look.then(() => {
+    if (!live() || !window.ParsehChoice || !/^https?:$/.test(location.protocol)) return;
+    return ParsehChoice.ask('__choose', {text: text, sentence: ctx.sentence || ''}).then(cs => {
+      if (!live()) return;
+      const b = ParsehChoice.block(cs, {head: 'what Parseh chose in this sentence', headTag: 'h4', headClass: '',
+                                        lang: LANG.code, dir: LANG.dir, kind: 'book',
+                                        put: {voc: t => put(CH.voc, t, '; '), en: t => put(CH.en, t)}});
+      if (b) body.insertBefore(b, body.firstChild);
+    });
+  }).catch(() => {});
   look.then(j => {
       if (!live()) return;
       dict.textContent = '';
@@ -11215,6 +11251,7 @@ def page(body, times, subs, audio_rel, meta, tocpanel, src, narr=(), paras=(),
 <script src="__LIB__/mt.js"></script>
 <link rel="stylesheet" href="__LIB__/decomposition.css">
 <script src="__LIB__/decomposition.js"></script>
+<script src="__LIB__/glosspage.js" defer></script>
 <link rel="stylesheet" href="__LIB__/cardkit.css">
 <script src="__LIB__/cardkit.js"></script>
 <link rel="stylesheet" href="__LIB__/timeline.css">

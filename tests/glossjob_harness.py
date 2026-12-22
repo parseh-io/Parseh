@@ -108,7 +108,13 @@ def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None):
                     if say:
                         say(n, total)
                 kw["say"] = slow
-                return test_glossjob.FakeSeam.__call__(self, *a, **kw)
+                got = test_glossjob.FakeSeam.__call__(self, *a, **kw)
+                # a vocabulary line for each chunk it glossed, so the Vocabulary list has words to list
+                for u in got or []:
+                    for c in u.get("chunks") or []:
+                        if c.get("en") and not c.get("voc") and (c.get("fa") or "").split():
+                            c["voc"] = "\\dw{%s}{} %s" % (c["fa"].split()[0].strip(".,!?،؟«»"), c["en"].replace("#", ""))
+                return got
         glossing.gloss_units = Slow()
 
         def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=None):

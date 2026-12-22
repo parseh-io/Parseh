@@ -134,6 +134,9 @@ SHARED = (
     # a vocabulary line in the books' macros, drawn by the first and written
     # with the buttons of the second, on the player's page and in every reader
     "/lib/vocline.js", "/lib/vocbuttons.js",
+    # what Parseh chose in this sentence (a0.8.7): deferred in every reader and the player, kept so a page opened
+    # offline asks the network for nothing it would wait on
+    "/lib/glosspage.js",
     # what a reader's own script calls into as it starts: without these the
     # page opens offline and throws before it is drawn
     "/lib/decomposition.js", "/lib/decomposition.css",

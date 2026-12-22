@@ -682,6 +682,8 @@ STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"
 # a video's language: the question before it is filed and the change afterwards (a0.7.3, P2), on the add pages
 # and the player, the computer's and a device's
 STATIC_FILES |= {"/lib/vidlang.js"}
+# what Parseh chose in this sentence, drawn by the vocabulary tools (lib/glosspage.js, a0.8.7)
+STATIC_FILES |= {"/lib/glosspage.js"}
 # a YouTube video played in a YouTube tab beside the player, linked by the Parseh link extension (a0.8.3):
 # the player's YT.Player-shaped stand-in, and the player's side of the link
 STATIC_FILES |= {"/lib/ytbridge.js", "/youtube/lib/ytlink.js"}

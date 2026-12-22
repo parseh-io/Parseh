@@ -345,6 +345,11 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
    Existing tokens only, so every theme follows without a rule of its own. */
 #cloud .dict .dhead{font-size:11px;font-weight:600;letter-spacing:.07em;
   text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+/* a0.8.7: what Parseh chose in this caption, over the dictionary's entries (lib/glosspage.js) */
+#cloud .dict>.pchoice{margin:0;padding:4px 0 6px}
+#cloud .dict>.pchoice+*{margin-top:6px;padding-top:10px;border-top:2px solid var(--faint)}
+#cloud .dict .pchoice .pch-voc button{color:var(--dim)}
+#cloud .esrcbody .pchoice{margin-bottom:8px;font-size:12px}
 #cloud .dict>.ddict,#cloud .dict>.dmt,#cloud .dict>.dpairs{margin:0;
   padding:0 0 6px}
 #cloud .dict>*+.dmt,#cloud .dict>*+.dpairs{margin-top:6px;padding-top:10px;

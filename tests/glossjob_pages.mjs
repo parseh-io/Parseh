@@ -3,7 +3,7 @@ import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/glossjob_pages.mjs
 //      GLOSSJOB_URL=http://127.0.0.1:<port> GLOSSJOB_BOOK=/books/<lang>/<slug> GLOSSJOB_VIDEO=<id>
 //      GLOSSJOB_FIRST=<n> GLOSSJOB_LAST=<n> GLOSSJOB_SHOTS=<dir> drive a server already running (a real install)
-//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook runs one part.
+//      instead of the stand-in one this script boots.  GLOSSJOB_ONLY=book|video|add|addbook|panel|vocab runs one part.
 //
 // "PARSEH ITSELF" AND THE VOCABULARY TOOLS ON THE PAGES (a0.8.7, workstream I; docs/glossing.md "I. The pages").
 // Booted alone, the real serve.main over a temporary tree (tests/glossjob_harness.py --fake: a stand-in seam that
@@ -89,7 +89,13 @@ for i, sg in enumerate(segs):
   if (vblank.code) throw Error(vblank.err);
   const port = freePort();
   BASE = `http://127.0.0.1:${port}`;
-  proc = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--fake=0.4'],
+  // the dictionaries of this checkout (dict/*.db), where it has them, so the readers' dictionary panels open: what
+  // Parseh chose (e) is drawn there; the chooser itself stays the stand-in.  GLOSSJOB_DATA names another folder.
+  const DATA = Deno.env.get('GLOSSJOB_DATA') || root;
+  let withDict = false;
+  try { withDict = [...Deno.readDirSync(DATA + '/dict')].some(f => f.name.endsWith('.db')); } catch (_e) { /* none */ }
+  proc = new Deno.Command(PY, {args: ['tests/glossjob_harness.py', 'serve', TMP, String(port), '--fake=0.4',
+                                      ...(withDict ? ['--data', DATA, '--dict-only'] : [])],
                                 cwd: root, stdout: 'piped', stderr: 'piped'}).spawn();
   const sink = [];
   (async () => { for await (const c of proc.stderr.pipeThrough(new TextDecoderStream())) sink.push(c); })();
@@ -108,7 +114,8 @@ async function newPage(width, dark) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
-  if (dark) await page.addInitScript(() => { try { localStorage.setItem('parseh_theme', 'dark'); } catch (_e) { /* */ } });
+  // each page its own theme: a dark page writes the tree's preference, which the next page would otherwise inherit
+  await page.addInitScript(t => { try { localStorage.setItem('parseh_theme', t); } catch (_e) { /* */ } }, dark ? 'dark' : 'light');
   return page;
 }
 async function openOutline(page) {
@@ -129,7 +136,9 @@ async function until(page, fn, what, ms = 120000) {
     if (await fn()) return;
     await sleep(250);
   }
-  throw Error('FAIL: waited for ' + what);
+  throw Error('FAIL: waited for ' + what + (page && page.evaluate ? ' -- the job: ' +
+    JSON.stringify(await page.evaluate(() => typeof RGOWN === 'object' && RGOWN.job || (typeof OWN === 'object' && OWN.job) || null)
+      .catch(() => null)).slice(0, 1200) : ''));
 }
 
 /* ---------------- a) the reader ---------------- */
@@ -431,7 +440,155 @@ async function addBookPart() {
   await page.context().close();
 }
 
+/* ---------------- e) the vocabulary tools: what Parseh chose in this sentence ---------------- */
+const choiceOf = (page, sel) => page.evaluate(sel => {
+  const b = document.querySelector(sel);
+  if (!b) return null;
+  return {head: (b.querySelector('.dhead, h4') || {}).textContent || '', n: b.querySelectorAll('.pch').length,
+          first: (b.querySelector('.pch') || {}).innerText || '',
+          buttons: [...b.querySelectorAll('.pch-voc button')].slice(0, 3).map(x => x.textContent),
+          top: b.parentNode.firstElementChild === b};
+}, sel);
+async function panelPart() {
+  // the reader's cloud
+  const page = await newPage(1280, false);
+  const asked = [];
+  page.on('requestfinished', async r => {
+    if (/__lookup$|__choose$|\/api\/lookup$|\/api\/choose$/.test(r.url())) {
+      const t = r.timing();
+      asked.push([r.url().split('/').pop(), Math.round(t.responseEnd - t.requestStart)]);
+    }
+  });
+  await page.goto(BASE + BOOK + '/reader/');
+  if (!(await page.waitForFunction(() => typeof DICT === 'object' && DICT.ready && DICT.words, null, {timeout: 30000})
+          .then(() => true, () => false))) {
+    console.log('  skipped: no dictionary here, so no dictionary panel to draw in (GLOSSJOB_DATA names a folder with dict/)');
+    await page.context().close();
+    return;
+  }
+  await page.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
+  const c = +(Deno.env.get('GLOSSJOB_CHUNK') || await page.evaluate(() => {
+    for (const el of document.querySelectorAll('.p1 [data-c]')) if ((SRC[+el.dataset.c] || [])[1]) return +el.dataset.c;
+    return -1;
+  }));
+  const w = page.locator(`.p1 [data-c="${c}"]`);
+  await w.scrollIntoViewIfNeeded();
+  await w.hover();
+  await page.waitForSelector('#cloud:not([hidden]) .dict > *', {timeout: 30000});
+  const bareFirst = await page.evaluate(() => !document.querySelector('#cloud .pchoice'));
+  await page.waitForSelector('#cloud .pchoice', {timeout: 60000});
+  const r = await choiceOf(page, '#cloud .dict > .pchoice');
+  assert(r && r.n > 0 && /what Parseh chose/i.test(r.head) && r.top,
+         `reader ${c}: over the entries, what Parseh chose in this sentence (${r && r.n} words): ${r && r.first.replace(/\n/g, ' / ')}`);
+  assert(/chosen by:/.test(r.first), 'each with what chose it');
+  assert(r.buttons.includes('copy the vocabulary line'), 'and its vocabulary line, to copy: ' + r.buttons.join(', '));
+  console.log('    the bare look-up drawn first: ' + bareFirst + '; asked: ' + JSON.stringify(asked));
+  await shot(page, 'panel-reader-1280-light-cloud');
+  // the editor's sources: the same, with the two boxes it fills
+  await page.click('#cloud .mkedit');
+  await page.waitForSelector('#chbox:not([hidden])');
+  if (!(await page.isVisible('#chside'))) await page.click('#chsrc');
+  await page.waitForSelector('#chsrcbody .pchoice', {timeout: 60000});
+  const e = await choiceOf(page, '#chsrcbody .pchoice');
+  assert(e.top && e.buttons[0] === '→ vocabulary' && e.buttons[1] === 'meaning →',
+         'the chunk editor\'s sources: first, with "→ vocabulary" and "meaning →": ' + e.buttons.join(', '));
+  const before = await page.inputValue('#chvoc');
+  const want = await page.evaluate(() => document.querySelector('#chsrcbody .pchoice .pch-voc code').textContent);
+  await page.click('#chsrcbody .pchoice .pch-voc button');
+  const after = await page.inputValue('#chvoc');
+  assert(after.endsWith(want) && after !== before, `one click puts the line in the vocabulary box: «${want}»`);
+  await page.evaluate(() => document.querySelector('#chsrcbody .pchoice').scrollIntoView());
+  await shot(page, 'panel-reader-1280-light-editor');
+  await page.context().close();
+
+  // the player's cloud and its edit column
+  const p = await playerPage(1280, false);
+  // the player's dictionary switch on (its header's "dictionary"), as a reader turns it on
+  await p.evaluate(() => localStorage.setItem('yt_dict', '1'));
+  await p.reload();
+  await p.waitForSelector('#segs .seg');
+  const k = +(Deno.env.get('GLOSSJOB_VSEG') || await p.evaluate(() => {
+    const w = document.querySelector('#segs .seg .w[data-j]');
+    return w ? +w.closest('.seg').dataset.i : 0;
+  }));
+  const ph = p.locator(`#segs .seg[data-i="${k}"] .w[data-j]`).first();
+  await ph.scrollIntoViewIfNeeded();
+  await ph.hover();
+  await p.waitForSelector('#cloud:not([hidden])');
+  await p.waitForSelector('#cloud .pchoice', {timeout: 20000}).catch(async e => {
+    throw Error(e.message + ' -- the cloud: ' + (await p.evaluate(() => document.querySelector('#cloud').innerHTML)).slice(0, 1500) +
+                ' -- ' + errors.join(' | '));
+  });
+  const v = await choiceOf(p, '#cloud .dict > .pchoice');
+  assert(v && v.n > 0 && /what Parseh chose/i.test(v.head) && v.top, `player ${k}: the cloud says it too: ${v && v.first.replace(/\n/g, ' / ')}`);
+  await shot(p, 'panel-player-1280-light-cloud');
+  await p.click('#cloud .mkedit');
+  await p.waitForSelector('#cloud .eside', {state: 'attached'});
+  if (await p.evaluate(() => document.querySelector('#cloud .eside').hidden)) await p.click('#cloud .esrc');
+  await p.waitForSelector('#cloud .esrcbody .pchoice', {timeout: 60000});
+  const ve = await choiceOf(p, '#cloud .esrcbody .pchoice');
+  assert(ve.top && ve.buttons[0] === '→ vocabulary', 'the edit column: first, with "→ vocabulary"');
+  const vline = await p.evaluate(() => document.querySelector('#cloud .esrcbody .pchoice .pch-voc code').textContent);
+  assert(!/^\\/.test(vline), 'a video\'s line is plain text: ' + vline);
+  await shot(p, 'panel-player-1280-light-editor');
+  await p.context().close();
+  // dark, and a phone's width: the cloud with it
+  for (const [wd, dark, name] of [[390, false, 'panel-reader-390-light'], [1280, true, 'panel-reader-1280-dark']]) {
+    const q = await newPage(wd, dark);
+    await q.goto(BASE + BOOK + '/reader/');
+    await q.waitForFunction(() => typeof DICT === 'object' && DICT.ready, null, {timeout: 30000});
+    await q.evaluate(() => { setHover(true); dictSwitch(DICT, dictBtn, 'dict', true); });
+    const x = q.locator(`.p1 [data-c="${c}"]`);
+    await x.scrollIntoViewIfNeeded();
+    if (wd < 600) await x.click(); else await x.hover();
+    const got = await q.waitForSelector('#cloud .pchoice, .m-dsheet .pchoice', {timeout: 60000}).then(() => true, () => false);
+    await shot(q, name);
+    assert(got, `${name}: what Parseh chose is drawn`);
+    await q.context().close();
+  }
+}
+
+/* ---------------- f) the Vocabulary list: what Parseh chose for a word, on a press ---------------- */
+async function vocabListCheck(page, open, name) {
+  await page.evaluate(open);
+  if (!(await page.waitForSelector('.vocab-wrap:not([hidden]) .vr', {timeout: 6000}).then(() => true, () => false))) {
+    // a chapter with no line yet: the whole book or video
+    const scopes = page.locator('.vocab-wrap .vocab-scope button', {hasText: /Whole/});
+    if (await scopes.count()) await scopes.first().click();
+    await page.waitForSelector('.vocab-wrap:not([hidden]) .vr', {timeout: 30000}).catch(async e => {
+      throw Error(e.message + ' -- the list: ' + (await page.evaluate(() => (document.querySelector('.vocab-wrap') || {}).innerHTML || 'no .vocab-wrap')).slice(0, 1500) + ' ' + errors.join(' | '));
+    });
+  }
+  const b = page.locator('.vocab-wrap .vr .vr-pch').first();
+  assert(await b.count() === 1 && /what Parseh chose here/.test(await b.textContent()), `${name}: each word has "what Parseh chose here"`);
+  await b.click();
+  await page.waitForSelector('.vocab-wrap .vr .vr-pchoice, .vocab-wrap .vr .vr-pchnone', {timeout: 60000});
+  const said = await page.evaluate(() => {
+    const x = document.querySelector('.vocab-wrap .vr .vr-pchoice, .vocab-wrap .vr .vr-pchnone');
+    return {kind: x.className, text: x.innerText, row: x.closest('.vr').querySelector('.vr-go').innerText};
+  });
+  assert(true, `${name}: pressed, for «${said.row.replace(/\n/g, ' ')}» it says: ${said.text.replace(/\n/g, ' / ').slice(0, 200)}`);
+  await shot(page, name);
+  return said;
+}
+async function vocabPart() {
+  const page = await newPage(1280, false);
+  await page.goto(BASE + BOOK + '/reader/');
+  await page.waitForFunction(() => window.ParsehVocabReader && ParsehVocabReader.panel, null, {timeout: 30000});
+  const r = await vocabListCheck(page, () => ParsehVocabReader.panel.open(), 'vocab-reader-1280-light');
+  if (!URL0) assert(/vr-pchoice/.test(r.kind), 'the stand-in chooser has something for it: drawn under the word');
+  await page.context().close();
+  const p = await playerPage(1280, false);
+  await p.waitForFunction(() => window.ParsehPlayer && ParsehPlayer.vocab, null, {timeout: 30000});
+  await vocabListCheck(p, () => ParsehPlayer.vocab.panel().open(), 'vocab-player-1280-light');
+  await p.context().close();
+}
+
 try {
+  if (!ONLY || ONLY === 'panel') {
+    console.log('e) the vocabulary tools');
+    await panelPart();
+  }
   if (!ONLY || ONLY === 'addbook') {
     console.log('d) adding a book');
     await addBookPart();
@@ -449,6 +606,10 @@ try {
     await readerPart();
     console.log("a') a re-gloss");
     await reglossPart();
+  }
+  if (!ONLY || ONLY === 'book' || ONLY === 'vocab') {
+    console.log('f) the Vocabulary list');
+    await vocabPart();
   }
   const bad = errors.filter(e => !/favicon|__offline|sw\.js/.test(e));
   assert(!bad.length, 'no page threw or logged an error' + (bad.length ? ': ' + bad.join(' | ') : ''));

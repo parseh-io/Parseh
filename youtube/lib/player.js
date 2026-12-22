@@ -1382,6 +1382,27 @@
       box.innerHTML = '<div class="dnone">' + (DICT.words
         ? 'the dictionary has nothing for these words'
         : 'nothing here has anything to say about this phrase') + '</div>';
+    choiceInto(box, j, ch, sg);
+  }
+
+  /* ---------- what Parseh chose in this caption (a0.8.7, lib/glosspage.js) ----------------------------------
+     Asked AFTER the bare look-up is drawn, never in its place, and drawn over it where the chooser has something to
+     say; where it has nothing (no word settled, a device) the cloud is as it was.  The book reader's choiceInto. */
+  function choiceInto(box, j, ch, sg) {
+    if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !ch) return;
+    var text = dictText(ch);
+    if (!text) return;
+    ParsehChoice.ask('/youtube/api/choose', {video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
+      .then(function (cs) {
+        if (!cs.length || !box.isConnected || box.querySelector(':scope > .pchoice')) return;
+        if (cloudCtx && cloudCtx.ch && cloudCtx.ch !== ch) return;
+        var b = ParsehChoice.block(cs, {head: 'what Parseh chose in this caption', headClass: 'dhead',
+                                        lang: L.code, dir: L.dir, copy: true, kind: 'video'});
+        if (!b) return;
+        Array.prototype.forEach.call(box.querySelectorAll(':scope > .dnone'), function (x) { x.remove(); });
+        box.insertBefore(b, box.firstChild);
+        settleCloud();
+      });
   }
 
   /* ---------- a machine's reading, of the CAPTION ------------------------
@@ -2655,6 +2676,20 @@
       body: JSON.stringify(withLine({ video: CFG.id, text: text,
                              sentence: (sg && sg.text) || '' }, at.ch))
     }).then(function (r) { return r.json(); });
+    // WHAT PARSEH CHOSE IN THIS CAPTION (a0.8.7, lib/glosspage.js): asked once the look-up is in, put first, with
+    // the two boxes it can fill; nothing at all where it has nothing to say
+    look.then(function () {
+      if (gen !== srcGen || !window.ParsehChoice || !/^https?:$/.test(location.protocol)) return;
+      return ParsehChoice.ask('/youtube/api/choose', {video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
+        .then(function (cs) {
+          if (gen !== srcGen) return;
+          var b = ParsehChoice.block(cs, {head: 'what Parseh chose in this caption', headTag: 'h4', headClass: '',
+                                          lang: L.code, dir: L.dir, kind: 'video',
+                                          put: {voc: function (t) { srcPut('voc', t, VOC_JOIN); },
+                                                en: function (t) { srcPut('en', t); }}});
+          if (b) body.insertBefore(b, body.firstChild);
+        });
+    }).catch(function () {});
     look.then(function (j) {
       if (gen !== srcGen) return;
       dict.textContent = '';
@@ -8947,6 +8982,13 @@
       scope: function () { return 'all'; },
       chunks: vocabChunks, goTo: vocabGo,
       card: { can: function () { return !mobileNow(); }, open: vocabSheet },
+      // a0.8.7: what Parseh chose for a word where it first comes, in its caption (lib/glosspage.js)
+      choose: /^https?:$/.test(location.protocol) ? function (at) {
+        var sg = segs[at.i] || {}, ch = (sg.chunks || [])[at.j] || {};
+        return window.ParsehChoice
+          ? ParsehChoice.ask('/youtube/api/choose', { video: CFG.id, text: ch.fa || '', sentence: sg.text || '' })
+          : Promise.resolve([]);
+      } : null,
       none: vocabNone,
       // a0.8.5: the sounds of the words whose line gives none, from the player's look-up (serve.py _lookup_answer)
       sounds: function (words, signal) {
