@@ -443,6 +443,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertRegex(c["en"], r"\b(came|exit|exited|left|went)\b")
         self.assertEqual(self.en("fa", "حالا باید")["en"], "now must")
         self.assertEqual(self.en("fa", "چرا باید")["en"], "why must")
+        # an infinitive said after the finite verb it completes: "I wanted to read", never "to read I wanted"
+        self.assertIn("I wanted to read", self.en("tr", "Kitabı okumak istedim.")["en"])
+        self.assertTrue(self.en("tr", "Onu görmek istedik.")["en"].startswith("we wanted to see"))
+
+    def test_the_article_english_wants(self):
+        # a bare subject, or an object marked as one (-I, را), is a known one; a name, a word with its own
+        # possessive or determiner, and "something" take none
+        self.assertEqual(self.en("tr", "Doktor geldi.")["en"], "the doctor came.")
+        self.assertEqual(self.en("tr", "Kapıyı açtım.")["en"], "I opened the door.")
+        self.assertEqual(self.en("fa", "پسر آمد.")["en"], "the boy came.")
+        self.assertEqual(self.en("tr", "Sonra Ayşe geldi.")["en"], "then Ayşe came.")
+        self.assertEqual(self.en("tr", "Annem rafları aradı.")["en"].split()[:2], ["my", "mother"])
+
+    def test_he_or_she_as_the_translation_says(self):
+        # neither Persian nor Turkish says which: the translation's one, where it says one only
+        self.assertEqual(G._third_person("he/she saw him/her.", "She saw him at last.", False), "he/she saw him/her.")
+        self.assertEqual(G._third_person("he/she came.", "She came home.", False), "she came.")
+        self.assertEqual(G._third_person("his book (obj.)", "She read her book.", True), "her book (obj.)")
+        self.assertEqual(G._third_person("his book (obj.)", "She read his book.", True), "his book (obj.)")
 
 
     def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):

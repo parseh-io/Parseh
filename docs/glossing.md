@@ -903,7 +903,13 @@ translated wrongly too often.
   - A word nothing reads (no meaning, and no name: not a name by the units, by the translation's spelling, or by a
     capital) is left out of `en`, and the chunk is weak; never printed in its letters as if it were English.
   - Inside a verb-final chunk, a time, frequency or question adverb that leads it stays before the verb (now must,
-    why must); a name the translation spells counts as the subject the verb follows.
+    why must); a name the translation spells counts as the subject the verb follows; an infinitive is said after
+    the finite verb it completes (okumak istedim: I wanted to read).
+  - A bare subject, or an object marked as one (Turkish -I, Persian را), takes "the" (the doctor came; I opened
+    the door), unless it is a name (a capital counts after the sentence's first word only), has its own possessive,
+    indefinite or determiner, or is a word like "something" (`NO_ARTICLE`).
+  - he/she, him/her, his/her as the translation says them where it says the one only, and then a possessive
+    clitic's "his" too (`_third_person`; never on a span, which is the translation's own words).
 
   Borrowing never takes a verb's part as its person alone ("they" for خارج شدند), and a span that would start on a
   particle after the verb's subject ("they out of the school") is refused: a chunk with a verb keeps one.

@@ -992,6 +992,11 @@ def _english_order(code, gloss, order, words, parts):
             run.insert(0, i)
         else:
             break
+    def person(k):
+        return (words[k].get("feats") or glossphrase.features(words[k]["endings"])).get("person")
+    inf = [i for i in run[:-1] if parts[i].startswith("to ") and not person(i)]
+    if inf and any(person(k) for k in run[run.index(inf[-1]) + 1:]):
+        run = [i for i in run if i not in inf] + inf      # çıkarmak istedim: "I wanted to remove"
     rest = [i for i in said if i not in run]
     if any(_verbish(words[i]) for i in rest):
         return order                    # two verbs in the chunk (انداخت و گفت: threw and said): as they stand
@@ -1197,6 +1202,27 @@ def _poss_word(w):
     return None, ""
 
 
+NO_ARTICLE = {"something", "anything", "nothing", "everything", "someone", "anyone", "everyone", "nobody",
+              "somebody", "anybody", "everybody", "hundred", "thousand", "million", "all", "both", "each", "much",
+              "many", "few", "some", "lot", "plenty", "home", "god", "night", "day", "morning", "evening", "today"}
+MASCULINE = {"he", "him", "his", "himself"}
+FEMININE = {"she", "her", "hers", "herself"}
+
+
+def _third_person(en, translation, clitic):
+    """he/she, him/her, his/her as the translation says them, where it says the one only (Persian and Turkish say
+    neither); a possessive clitic's "his" too ("-aš" is his or her)."""
+    t = set(re.findall(r"[a-z]+", translation.casefold()))
+    m, f = bool(t & MASCULINE), bool(t & FEMININE)
+    if m == f:
+        return en
+    pick = 0 if m else 1
+    en = re.sub(r"\b(he/she|him/her|his/her|himself/herself)\b", lambda x: x.group(1).split("/")[pick], en)
+    if clitic and f:
+        en = re.sub(r"\bhis\b", "her", en)
+    return en
+
+
 def _learner_rules(code, gloss, order, words, said):
     """What composes the phrase in the learner's order, beyond each word's own form -> the order (said changed in
     place): a name's "of" in an ezafe (the table of Slytherin); "the" on the head an "of" follows; a possessive
@@ -1215,7 +1241,9 @@ def _learner_rules(code, gloss, order, words, said):
         if w["evidence"]["chose"] == "name" or w["unit"]["kind"] == "name" or w.get("named"):
             return True
         t = " ".join(w["unit"].get("words") or ())
-        return bool(t) and t[:1].isupper() and t[:1] != t[:1].lower()      # a script with capitals: Kuşpalazı
+        first = w is words[0] or w is next((x for x in words if x["unit"]["kind"] != "grammar"), None)
+        return bool(t) and not first and t[:1].isupper() and t[:1] != t[:1].lower()  # a capital: Kuşpalazı, not
+                                                                                     # the sentence's first word
     for i in order:                     # a word nothing reads
         w = words[i]
         if not w["equivalent"] and w["unit"]["kind"] != "grammar" and w.get("marker") is None and \
@@ -1247,6 +1275,22 @@ def _learner_rules(code, gloss, order, words, said):
                     continue
                 said[i] = _core_with_the(gloss, w)
                 w["shaped"] = True
+    if gloss == "en":                   # a bare subject or a marked object is a known one: the doctor came, I opened
+        for n, i in enumerate(order):   # the door, the book (obj.)
+            w = words[i]
+            nxt = next((words[k] for k in order[n + 1:] if said.get(k) or words[k].get("marker")), None)
+            marked = "object" in [e.get("key") for e in w["endings"]] or (nxt is not None and
+                                                                          nxt.get("marker") == "(obj.)")
+            if w["upos"] != "NOUN" or not w["equivalent"] or name_like(w) or _verbish(w) or w.get("shaped") or \
+                    clean(w["equivalent"]).split()[0].casefold() in NO_ARTICLE or \
+                    not ((w.get("deprel") or "").startswith("nsubj") or marked) or \
+                    set(e.get("key") for e in w["endings"]) & {"indefinite", "ezafe", "of", *POSSESSIVE_KEYS}:
+                continue
+            prev = [k for k in order[:n] if said.get(k)]
+            if prev and (words[prev[-1]]["upos"] in ("ADJ", "NUM", "DET") or
+                         said[prev[-1]].split()[-1].casefold() in DETERMINERS["en"]):
+                continue
+            said[i] = _core_with_the(gloss, w)
     if bc in GENITIVE_FIRST and gloss in ("en", "it"):
         n = 0
         while n + 1 < len(order):
@@ -1928,6 +1972,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                            second if "translator" in use else None, taken)
             if got:
                 en, en_from = got, "span"
+        if gloss == "en" and translation and en_from != "span":
+            en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
+                                                    for i in mine))
         smoothed = False
         if "writing" in use and en and en_from != "span" and _smooth_allowed(code, words, mine):
             sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
