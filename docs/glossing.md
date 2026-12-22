@@ -371,6 +371,30 @@ split is counted (`example_lines_not_split`) and sampled in the yield, never kep
 
 ### C. The compiled lexicon (`core`)
 
+`lib/glosslexicon.py`, `tests/test_glosslexicon.py`. Built as the contract's schema says; `origin` has one more value,
+`en`: a sense only the English dictionary's tables give (its heading is the definition). `lexicon/` is in
+`.gitignore`, in `lib/updater.py` PERSONAL and `lib/release.py` CONTENT: never shipped, never synced, made again when
+its format or a source changes (`sources_stamp`: the bilingual, English, own and pack files' stamps and `RULES`).
+
+How each rung is read, for one headword (a word, or a unit's lemma):
+
+1. **human**: a Words pack of the pair (`corpus/<key>-<gloss>.words.db`): each `trans` row with sentences (`n > 0`),
+   by its `shown` text, put with the bilingual sense its `meaning` row names (entry, line), else the sense already
+   holding it (or its lemma in the learner's dictionary: mani → mano), else a `pack` sense. `seen` is its sentences;
+   `neighbour` counts the content words within three of the word in those sentences (grammar words left out). A
+   corpus with no pack gives no human rung yet: the Words builder's alignment is what makes the pack.
+2. **en-tables**: `dict/en.db` `translation` rows of the language whose `folded` is the headword's: the English
+   headword (learner en), or the learner's words in the same English entry and line (another learner).
+3. **bilingual**: each line of the bilingual entry, its first items (`short_items`: no parentheses, no "e.g.", no
+   line that says "form of", "plural of"); for a learner whose language is not English, each item through
+   `dict/en.db`'s tables into that language, the table whose heading shares most words with the line.
+4. **definition**: an own sense's synonyms, or a definition that is a short list of words (دسته، جناح، لشکر), each
+   looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
+   equivalent another rung gives is `matched`: it carries that rung's proofs too.
+
+5 (round trip) and 6 (a writing model) are left for the translator's and the models' levels; 7 (`explanation`) for
+the translator. A word is compiled in about 10 ms once the files are open (fa-it `دست`, 12 senses: 0.18 s cold).
+
 ### D. Units and endings (`units`)
 
 `lib/glossunits.py`, `lib/glossendings.py`, `tests/test_glossunits.py`. Built for Persian, Turkish and Italian; every

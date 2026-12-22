@@ -50,5 +50,148 @@ class Schema(unittest.TestCase):
                          ["human", "en-tables", "bilingual", "definition", "roundtrip", "model"])
 
 
+
+# --- compiling, on small dictionaries made here --------------------------------------------------------------------
+import json                   # noqa: E402
+import time                   # noqa: E402
+from unittest import mock     # noqa: E402
+import corpus                 # noqa: E402
+import lookup                 # noqa: E402
+import owndict                # noqa: E402
+import wordpack               # noqa: E402
+
+PACK = """
+CREATE TABLE trans (key TEXT, trans TEXT, shown TEXT, n INTEGER, dict_sense INTEGER, split INTEGER DEFAULT 0);
+CREATE TABLE meaning (key TEXT, trans TEXT, entry INTEGER, line INTEGER, via TEXT DEFAULT '', unit TEXT DEFAULT '',
+                      kind TEXT DEFAULT '');
+CREATE TABLE sent (id INTEGER PRIMARY KEY, key TEXT, trans TEXT, src TEXT, at INTEGER, len INTEGER);
+"""
+
+
+class Compile(unittest.TestCase):
+    """شیر is lion, faucet and milk; the sources that say so, each rung of the order of trust."""
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.d = os.path.join(td.name, "dict")
+        self.cor = os.path.join(td.name, "corpus")
+        os.makedirs(self.d)
+        os.makedirs(self.cor)
+        for p in (mock.patch.object(lookup, "DICT_DIR", self.d), mock.patch.object(corpus, "CORPUS_DIR", self.cor),
+                  mock.patch.object(wordpack, "CORPUS_DIR", self.cor),
+                  mock.patch.object(LX, "LEXICON_DIR", os.path.join(td.name, "lexicon"))):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(LX.close_all)
+        self.addCleanup(LX._EN_CACHE.clear)
+        self.bilingual()
+        self.english()
+
+    def db(self, name, schema):
+        c = sqlite3.connect(os.path.join(self.d if not name.endswith(".words.db") else self.cor, name))
+        c.executescript(schema)
+        return c
+
+    def bilingual(self, milk="milk"):
+        p = os.path.join(self.d, "fa.db")
+        if os.path.exists(p):
+            os.unlink(p)
+        c = self.db("fa.db", lookup.SCHEMA)
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (1, 'شیر', 'noun', ?, '\n\n')",
+                  ("lion\nfaucet, tap\n" + milk,))
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (2, 'دسته', 'noun', 'handle', '')")
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (3, 'الان', 'adv', "
+                  "'unhamzated form of الآن', '')")
+        c.executemany("INSERT INTO form (form, entry_id) VALUES (?, ?)", [("شیر", 1), ("دسته", 2), ("الان", 3)])
+        c.commit()
+        c.close()
+
+    def english(self):
+        c = self.db("en.db", lookup.SCHEMA)
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (10, 'lion', 'noun', 'big cat')")
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (11, 'milk', 'noun', 'white liquid')")
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (12, 'handle', 'noun', 'part held')")
+        rows = [(10, 0, 0, "big cat", "fa", "شیر", "شیر"), (10, 0, 0, "big cat", "it", "leone", "leone"),
+                (11, 0, 0, "white liquid", "fa", "شیر", "شیر"), (11, 0, 0, "white liquid", "it", "latte", "latte"),
+                (12, 0, 0, "part held", "it", "manico", "manico")]
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+        c.commit()
+        c.close()
+
+    def pack(self):
+        c = self.db("fa-en.words.db", PACK)
+        c.execute("INSERT INTO trans VALUES ('شیر', 'lion', 'lion', 15, 0, 0)")
+        c.execute("INSERT INTO meaning VALUES ('شیر', 'lion', 1, 0, '', '', 'gloss')")
+        c.executemany("INSERT INTO sent (key, trans, src, at, len) VALUES ('شیر', 'lion', ?, ?, 3)",
+                      [("شیر جنگل غرید", 0), ("آن شیر جنگل", 3)])
+        c.commit()
+        c.close()
+
+    def own(self):
+        c = self.db("fa.own.wiktionary.db", owndict.SCHEMA)
+        c.execute("INSERT INTO entry (id, word, folded, pos, kind) VALUES (1, 'شیر', 'شیر', 'noun', 'word')")
+        c.execute("INSERT INTO sense (id, entry_id, n, gloss) VALUES (1, 1, 0, 'جانوری درنده از تیره گربه‌سانان')")
+        c.execute("INSERT INTO sense (id, entry_id, n, gloss) VALUES (2, 1, 1, 'دسته.')")
+        c.commit()
+        c.close()
+
+    def by(self, ss, origin, line):
+        return next(s for s in ss if s["origin"] == origin and s["line"] == line)
+
+    def eq(self, s):
+        return [(e["text"], e["trust"], sorted({p["kind"] for p in e["proof"]})) for e in s["equivalents"]]
+
+    def test_the_bilingual_senses_and_the_english_tables(self):
+        ss = LX.senses("fa", "en", "شیر")
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("lion", 2, ["bilingual", "en-tables"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 1)), [("faucet", 3, ["bilingual"]), ("tap", 3, ["bilingual"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("milk", 2, ["bilingual", "en-tables"])])
+
+    def test_a_learner_of_italian_through_the_english_senses(self):
+        ss = LX.senses("fa", "it", "شیر")
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("leone", 2, ["bilingual", "en-tables"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("latte", 2, ["bilingual", "en-tables"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 1)), [], "no English table says faucet in Italian")
+
+    def test_human_translations_come_first_with_their_neighbours(self):
+        self.pack()
+        ss = LX.senses("fa", "en", "شیر")
+        lion = self.by(ss, "bilingual", 0)
+        self.assertEqual(self.eq(lion), [("lion", 1, ["bilingual", "en-tables", "human"])])
+        self.assertEqual((lion["seen"], lion["share"]), (15, 1.0))
+        self.assertEqual(lion["neighbours"], {"جنگل": 2, "غرید": 1})
+
+    def test_the_own_dictionary_senses_by_their_definitions_words(self):
+        self.own()
+        ss = LX.senses("fa", "en", "شیر")
+        own = [s for s in ss if s["origin"] == "own"]
+        self.assertEqual([s["definition"] for s in own], ["جانوری درنده از تیره گربه‌سانان", "دسته."])
+        self.assertEqual(self.eq(own[0]), [], "a definition in sentences gives no equivalent")
+        self.assertEqual(self.eq(own[1]), [("handle", 4, ["definition"])])
+        ss = LX.senses("fa", "it", "شیر")
+        self.assertEqual(self.eq([s for s in ss if s["origin"] == "own"][1]), [("manico", 4, ["definition"])])
+
+    def test_a_form_of_another_word_is_no_meaning(self):
+        self.assertEqual([self.eq(s) for s in LX.senses("fa", "en", "الان")], [[]])
+
+    def test_compiled_again_when_a_source_changes(self):
+        self.assertEqual(self.by(LX.senses("fa", "en", "شیر"), "bilingual", 2)["definition"], "milk")
+        self.assertEqual(LX.compile_words("fa", "en", ["شیر"]), 0, "kept: nothing changed")
+        time.sleep(0.01)
+        self.bilingual(milk="milk, dairy")
+        lookup._CONNS.map = {}
+        self.assertEqual(LX.compile_words("fa", "en", ["شیر"]), 1)
+        self.assertEqual(self.eq(self.by(LX.senses("fa", "en", "شیر"), "bilingual", 2)),
+                         [("milk", 2, ["bilingual", "en-tables"]), ("dairy", 3, ["bilingual"])])
+
+    def test_the_short_items_of_a_line(self):
+        self.assertEqual(LX.short_items("hand (side; part, camp; direction)"), ["hand"])
+        self.assertEqual(LX.short_items("to grab, to grip; to take, to get"), ["to grab", "to grip", "to take"])
+        self.assertEqual(LX.short_items("e.g. seat, bench"), ["seat", "bench"])
+        self.assertEqual(LX.short_items("plural of کتاب"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

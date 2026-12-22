@@ -7,10 +7,22 @@ synced.  A word (or a unit) is compiled the first time a book, a video or a pack
 the language's own dictionary and of the bilingual one, its equivalents in the learner's language, each with every
 source that gave it (`proof`), in the brief's order of trust.
 
-a0.8.7 turn A: the schema and the signatures.  The compiling is built after the `dict` lane's own dictionaries.
+THE ORDER OF TRUST, as built: 1 human translations (a Words pack's meanings earned from sentences, with their counts;
+the sentences beside each meaning give `neighbour`), 2 the English dictionary's translation tables read backwards
+(keyed by English sense; for a learner whose language is not English the same English sense's row in that language),
+3 the bilingual dictionary's own senses (English; for another learner through the English tables), 4 through the
+words of the own dictionary's definition (its synonyms, or a definition that is a list of them), depth one; an own
+sense whose words give an equivalent another source gives is `matched` to it (the proofs of both are kept).  5
+(round trip) and 6 (a writing model) need a translator or a model and are added by those levels; 7 (`explanation`)
+by a translator.  A corpus without a pack gives no human rung yet (the Words builder's alignment makes the pack).
 """
+import collections
 import os
+import re
+import sqlite3
 import sys
+import threading
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -28,7 +40,7 @@ RULES = 1
 TRUST = {"human": 1, "en-tables": 2, "bilingual": 3, "definition": 4, "roundtrip": 5, "model": 6}
 # Trust 7 is the translator's rendering of a definition: an `explanation`, never an equivalent.
 KINDS = ("word", "idiom", "compound-verb", "split-verb", "phrase", "proverb")
-ORIGINS = ("own", "bilingual", "pack")
+ORIGINS = ("own", "bilingual", "en", "pack")
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -95,6 +107,9 @@ CREATE INDEX neighbour_ix ON neighbour(folded);
 """
 
 
+
+
+# ------------------------------------------------------------------ where, and the sources
 def path_for(code, gloss):
     """lexicon/<key>-<gloss>.db: a variety (ar.egy) has its own, as its dictionary does."""
     L = languages.get_or_default(code)
@@ -102,20 +117,443 @@ def path_for(code, gloss):
     return os.path.join(LEXICON_DIR, "%s-%s.db" % (L.key, G.code))
 
 
-def compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None):
-    """Compile these words and units (headwords) that are not compiled under the present sources and RULES.
-    `say(done, total)` reports progress; `cancel()` true stops between two words, keeping those done.  -> how many
-    were compiled."""
-    raise NotImplementedError("workstream C, after the dict lane")
+def _stamp(path):
+    try:
+        st = os.stat(path)
+        return "%d:%d" % (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return ""
 
 
-def senses(code, gloss, text, variety=None):
+def _pack_path(code, gloss):
+    import wordpack
+    p = wordpack.path_for(code, gloss)
+    return p if os.path.isfile(p) else None
+
+
+def sources_stamp(code, gloss):
+    """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
+    made, an own dictionary added) or under other RULES is compiled again when next asked."""
+    import lookup
+    parts = ["rules=%d" % RULES, "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
+    try:
+        import owndict
+        for x in owndict.installed_sources(languages.get_or_default(code).code):
+            k = "%s.%s" % (languages.get_or_default(code).code, x["key"])
+            parts.append("own:%s=%s" % (k, _stamp(owndict.path_for(k))))
+    except ImportError:
+        pass
+    pk = _pack_path(code, gloss)
+    parts.append("pack=" + (_stamp(pk) if pk else ""))
+    return ";".join(parts)
+
+
+# ------------------------------------------------------------------ the store
+_LOCK = threading.RLock()
+_CONNS = {}
+
+
+def _open(code, gloss):
+    """The lexicon's file, made where it is not there: one connection per file, used under _LOCK."""
+    path = path_for(code, gloss)
+    with _LOCK:
+        c = _CONNS.get(path)
+        if c is not None and os.path.isfile(path):
+            return c
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        new = not os.path.isfile(path)
+        c = sqlite3.connect(path, check_same_thread=False)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA synchronous = OFF")       # a cache of the sources: a file lost is compiled again
+        if new:
+            c.executescript(SCHEMA)
+            c.executemany("INSERT INTO meta VALUES (?, ?)",
+                          [("format", str(LEXICON_FORMAT)), ("language", languages.get_or_default(code).key),
+                           ("gloss", languages.gloss_or_default(gloss).code)])
+            c.commit()
+        elif (c.execute("SELECT value FROM meta WHERE key = 'format'").fetchone() or ["0"])[0] != str(LEXICON_FORMAT):
+            c.close()                   # another shape: made again, it is only a cache of the sources
+            os.unlink(path)
+            return _open(code, gloss)
+        _CONNS[path] = c
+        return c
+
+
+def close_all():
+    with _LOCK:
+        for c in _CONNS.values():
+            c.close()
+        _CONNS.clear()
+
+
+# ------------------------------------------------------------------ reading the sources
+_PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
+_FORM_OF = re.compile(r"\b(form|spelling|plural|singular|variant|participle|stem|abbreviation|contraction|"
+                      r"romanization|transliteration) of\b", re.I)
+_STALE = ("obsolete", "archaic", "dated", "historical", "rare")
+
+
+def short_items(line, n=3):
+    """The first equivalents an English (or learner's language) dictionary line gives: "hand (side; part, camp)" ->
+    ["hand"]; "to grab, to grip" -> ["to grab", "to grip"].  A line that is a sentence of explanation gives none."""
+    t = _PAREN.sub("", line or "").strip()
+    if _FORM_OF.search(t):
+        return []                       # "plural of X", "unhamzated form of Y": a form, not a meaning
+    out = []
+    for part in re.split(r"[;,]", t):
+        p = re.sub(r"^(e\.g\.|i\.e\.|esp\.|usually|often)\s+", "", part.strip()).strip(".:").strip()
+        if not p or len(p.split()) > 4 or any(ch in p for ch in "=\"“”"):
+            continue
+        if p.lower() not in [o.lower() for o in out]:
+            out.append(p)
+        if len(out) >= n:
+            break
+    return out
+
+
+def _bare_verb(text):
+    return text[3:] if text.lower().startswith("to ") else text
+
+
+_EN_CACHE = {}
+
+
+def _en_rows(word, lang):
+    """English entries headed `word` -> their translation rows into `lang`: [(entry, line, heading, word)]."""
+    key = (word, lang)
+    if key in _EN_CACHE:
+        return _EN_CACHE[key]
+    import lookup
+    c = lookup._conn("en")
+    out = []
+    if c is not None:
+        try:
+            for (eid,) in c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY id", (word,)).fetchall():
+                out += [tuple(r) for r in c.execute(
+                    "SELECT entry_id, line, sense, word FROM translation WHERE entry_id = ? AND lang = ? "
+                    "ORDER BY rowid", (eid, lang))]
+        except sqlite3.Error:
+            out = []
+    if len(_EN_CACHE) > 50000:
+        _EN_CACHE.clear()
+    _EN_CACHE[key] = out
+    return out
+
+
+def _pivot(item, gloss, hint=""):
+    """An English equivalent -> the learner's words for it, by the English dictionary's translation tables: the rows
+    under the sense whose heading shares most words with `hint` (the line it came from), else the first table."""
+    if gloss == "en":
+        return [item]
+    rows = _en_rows(_bare_verb(item), gloss) or _en_rows(item, gloss)
+    if not rows:
+        return []
+    hw = set(re.findall(r"\w+", (hint or "").lower())) - {item.lower()}
+    by = collections.OrderedDict()
+    for e, line, heading, w in rows:
+        by.setdefault((e, line, heading), []).append(w)
+    best = max(by, key=lambda k: (len(hw & set(re.findall(r"\w+", (k[2] or "").lower()))), -list(by).index(k)))
+    return by[best][:2]
+
+
+def _bilingual_entries(code, text):
+    """[(entry id, headword, pos, [(line, tags)])] for the headword `text`, else for the entries `text` is a listed
+    form of."""
+    import lookup
+    c = lookup._conn(code)
+    if c is None:
+        return []
+    rows = c.execute("SELECT id, headword, pos, sense, sense_tags FROM entry WHERE headword = ? ORDER BY id",
+                     (text,)).fetchall()
+    if not rows:
+        ids = [h["entry"] for h in lookup.headwords(code, text)][:4]
+        rows = [c.execute("SELECT id, headword, pos, sense, sense_tags FROM entry WHERE id = ?", (i,)).fetchone()
+                for i in ids]
+    out = []
+    for r in rows:
+        if r is None:
+            continue
+        lines = (r["sense"] or "").split("\n")
+        tags = (r["sense_tags"] or "").split("\n")
+        out.append((r["id"], r["headword"], r["pos"] or "", [(ln, tags[i] if i < len(tags) else "")
+                                                             for i, ln in enumerate(lines)]))
+    return out
+
+
+def _lemmas_in(lang, word):
+    """The headwords a word of the learner's language is a form of (mani -> mano), by that language's dictionary."""
+    import lookup
+    try:
+        return [h["headword"] for h in lookup.headwords(lang, word) if h["headword"] != word][:3]
+    except Exception:                   # noqa: BLE001  no dictionary of that language: no lemma
+        return []
+
+
+# ------------------------------------------------------------------ compiling one word
+class _Word(object):
+    """One word's senses and equivalents while it is compiled."""
+
+    def __init__(self):
+        self.senses = []                # dicts, in the order they are found
+
+    def sense(self, origin, entry="", line=-1, **kw):
+        for s in self.senses:
+            if s["origin"] == origin and s["entry"] == str(entry) and s["line"] == line and origin != "pack":
+                return s
+        s = dict(origin=origin, entry=str(entry), line=line, pos="", definition="", labels="", gov="", seen=0,
+                 examples=[], synonyms=[], eq=collections.OrderedDict())
+        s.update(kw)
+        self.senses.append(s)
+        return s
+
+    @staticmethod
+    def give(s, text, kind, ref="", count=1, score=None):
+        text = (text or "").strip()
+        if not text:
+            return
+        k = _bare_verb(text).casefold()
+        e = s["eq"].setdefault(k, {"text": text, "proof": []})
+        e["proof"].append((kind, ref, count, score))
+
+    def find(self, text):
+        """The senses already holding this equivalent."""
+        k = _bare_verb((text or "").strip()).casefold()
+        return [s for s in self.senses if k in s["eq"]]
+
+
+def _compile(code, gloss, text):
+    L = languages.get_or_default(code)
+    G = languages.gloss_or_default(gloss).code
+    w = _Word()
+    pos_of = {}
+    # 3. the bilingual dictionary's own senses (in English: the learner's words through the English tables)
+    for eid, head, pos, lines in _bilingual_entries(code, text):
+        pos_of.setdefault("bi", pos)
+        for i, (ln, tags) in enumerate(lines):
+            if not ln.strip():
+                continue
+            s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
+            for item in short_items(ln):
+                for eq in _pivot(item, G, ln):
+                    w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
+    # 2. the English dictionary's translation tables read backwards, keyed by English sense
+    import lookup
+    en = lookup._conn("en")
+    if en is not None and L.code != "en":
+        try:
+            rows = en.execute("SELECT t.entry_id, t.line, t.sense, e.headword, e.pos FROM translation t "
+                              "JOIN entry e ON e.id = t.entry_id WHERE t.lang = ? AND t.folded = ? "
+                              "ORDER BY t.rowid LIMIT 60", (L.code, lookup._fold(text, L))).fetchall()
+        except sqlite3.Error:
+            rows = []
+        for eid, line, heading, ehead, epos in rows:
+            eqs = [ehead] if G == "en" else [r[3] for r in _en_rows(ehead, G) if (r[0], r[1]) == (eid, line)][:2]
+            ref = "en:%d:%d %s" % (eid, line, ehead)
+            for eq in eqs:
+                held = w.find(eq) or [x for x in w.senses if x["origin"] == "bilingual"
+                                      and ehead.casefold() in [_bare_verb(i).casefold() for i in short_items(x["definition"])]]
+                target = held[0] if held else w.sense("en", eid, line, pos=epos or "", definition=heading or ehead)
+                w.give(target, eq, "en-tables", ref)
+    # 1. human translations: the pack's meanings earned from sentences
+    pk = _pack_path(code, gloss)
+    if pk:
+        import glossunits
+        gram = glossunits.grammar_words(L.code)
+        try:
+            p = sqlite3.connect("file:%s?mode=ro" % pk, uri=True)
+            meaning = {(r[0]): (r[1], r[2]) for r in p.execute(
+                "SELECT trans, entry, line FROM meaning WHERE key = ?", (text,))}
+            for trans, shown, n in p.execute("SELECT trans, shown, n FROM trans WHERE key = ? AND n > 0",
+                                             (text,)).fetchall():
+                ent, line = meaning.get(trans, (-1, -1))
+                shown = shown or trans
+                held = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(ent)
+                        and x["line"] == line] or w.find(shown) or [
+                    x for lem in _lemmas_in(G, shown) for x in w.find(lem)]
+                s = held[0] if held else w.sense("pack", "", -1, definition=shown)
+                w.give(s, shown, "human", "pack:%s" % os.path.basename(pk), n)
+                s["seen"] += n
+                # which meaning beside which neighbour
+                nb = collections.Counter()
+                for src, at, ln in p.execute("SELECT src, at, len FROM sent WHERE key = ? AND trans = ? LIMIT 200",
+                                             (text, trans)):
+                    toks = [lookup._fold(t, L) for t in re.findall(r"\w+", src[:at])[-3:] +
+                            re.findall(r"\w+", src[at + ln:])[:3]]
+                    nb.update(t for t in toks if len(t) > 1 and t not in gram)
+                s.setdefault("neighbours", collections.Counter()).update(nb)
+            p.close()
+        except sqlite3.Error:
+            pass
+    # the language's own dictionary: its senses, and their equivalents through the definition's words (depth one)
+    try:
+        import owndict
+        own = owndict.entries(L.code, text, via_forms=False) if owndict.available(L.code) else []
+    except ImportError:
+        own = []
+    for e in own:
+        for sn in e.get("senses") or ():
+            s = w.sense("own", e["id"], sn["n"], pos=e.get("pos") or "", definition=sn.get("definition") or "",
+                        labels=",".join(sn.get("labels") or ()), gov=sn.get("gov") or "",
+                        examples=list(sn.get("examples") or ())[:3], synonyms=list(sn.get("synonyms") or ())[:8],
+                        headword=e.get("headword") or text, kind=e.get("kind") or "word")
+            words = list(s["synonyms"])
+            d = re.sub(r"[.。]$", "", s["definition"].strip())
+            pieces = [x.strip() for x in re.split(r"[،,؛;]", d) if x.strip()]
+            if pieces and all(len(x.split()) <= 2 for x in pieces):
+                words += pieces             # a definition that is a list of synonyms
+            for syn in words[:8]:
+                if syn == text:
+                    continue
+                for _eid, _h, _p, lines in _bilingual_entries(code, syn)[:1]:
+                    live = [ln for ln, tg in lines if ln.strip() and not any(t in tg for t in _STALE)]
+                    for item in short_items(live[0] if live else "", 2):
+                        for eq in _pivot(item, G, live[0]):
+                            w.give(s, eq, "definition", "syn:%s" % syn)
+    # matched: an own sense whose definition's words give an equivalent another source gives agrees with it
+    for s in w.senses:
+        if s["origin"] != "own":
+            continue
+        for k in list(s["eq"]):
+            for o in w.senses:
+                if o is not s and o["origin"] != "own" and k in o["eq"]:
+                    for pr in o["eq"][k]["proof"]:
+                        s["eq"][k]["proof"].append((pr[0], "matched " + (pr[1] or ""), pr[2], pr[3]))
+                    break
+    return w
+
+
+def _write(c, code, gloss, text, kind, w, stamp):
+    L = languages.get_or_default(code)
+    import owndict
+    folded = owndict.fold(text, L.code)
+    parts = " ".join(owndict.fold_words(text, L.code)) if len(text.split()) > 1 else ""
+    old = c.execute("SELECT id FROM head WHERE folded = ? AND text = ?", (folded, text)).fetchone()
+    if old:
+        hid = old[0]
+        sids = [r[0] for r in c.execute("SELECT id FROM sense WHERE head_id = ?", (hid,))]
+        for t in ("example", "synonym", "explanation", "neighbour"):
+            c.executemany("DELETE FROM %s WHERE sense_id = ?" % t, [(x,) for x in sids])
+        eids = [r[0] for s in sids for r in c.execute("SELECT id FROM equivalent WHERE sense_id = ?", (s,))]
+        c.executemany("DELETE FROM proof WHERE equivalent_id = ?", [(x,) for x in eids])
+        c.executemany("DELETE FROM equivalent WHERE sense_id = ?", [(x,) for x in sids])
+        c.execute("DELETE FROM sense WHERE head_id = ?", (hid,))
+        c.execute("UPDATE head SET kind = ?, parts = ?, compiled = ? WHERE id = ?", (kind, parts, stamp, hid))
+    else:
+        pos = next((s["pos"] for s in w.senses if s["pos"]), "")
+        hid = c.execute("INSERT INTO head (text, folded, kind, pos, parts, compiled) VALUES (?, ?, ?, ?, ?, ?)",
+                        (text, folded, kind, pos, parts, stamp)).lastrowid
+    total = sum(s["seen"] for s in w.senses) or 0
+    for n, s in enumerate(w.senses):
+        sid = c.execute("INSERT INTO sense (head_id, n, origin, entry, line, pos, definition, labels, gov, seen, share)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (hid, n, s["origin"], s["entry"], s["line"], s["pos"], s["definition"], s["labels"],
+                         s["gov"], s["seen"], (s["seen"] / total) if total else 0.0)).lastrowid
+        c.executemany("INSERT INTO example VALUES (?, ?, '')", [(sid, x) for x in s["examples"]])
+        c.executemany("INSERT INTO synonym VALUES (?, ?)", [(sid, x) for x in s["synonyms"]])
+        c.executemany("INSERT INTO neighbour VALUES (?, ?, ?)",
+                      [(sid, f, k) for f, k in (s.get("neighbours") or collections.Counter()).most_common(40)])
+        ranked = sorted(s["eq"].values(), key=lambda e: (min(TRUST[p[0]] for p in e["proof"]),
+                                                         -len({p[0] for p in e["proof"]}),
+                                                         -sum(p[2] for p in e["proof"])))
+        for r, e in enumerate(ranked):
+            eid = c.execute("INSERT INTO equivalent (sense_id, text, rank, trust, agree) VALUES (?, ?, ?, ?, ?)",
+                            (sid, e["text"], r, min(TRUST[p[0]] for p in e["proof"]),
+                             len({p[0] for p in e["proof"]}))).lastrowid
+            c.executemany("INSERT INTO proof VALUES (?, ?, ?, ?, ?)", [(eid,) + tuple(p) for p in e["proof"]])
+    return hid
+
+
+# ------------------------------------------------------------------ the doors
+def compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None, force=False):
+    """Compile these words and units (headwords, or (headword, kind) pairs) that are not compiled under the present
+    sources and RULES.  `say(done, total)` reports progress; `cancel()` true stops between two words, keeping those
+    done.  -> how many were compiled."""
+    key = "%s.%s" % (code, variety) if variety else code
+    c = _open(key, gloss)
+    stamp = sources_stamp(key, gloss)
+    items = []
+    for x in lemmas:
+        t, k = (x if isinstance(x, tuple) else (x, None))
+        t = unicodedata.normalize("NFC", (t or "").strip())
+        if t and (t, k) not in items:
+            items.append((t, k))
+    done = 0
+    for i, (t, k) in enumerate(items):
+        if cancel is not None and cancel():
+            break
+        with _LOCK:
+            row = c.execute("SELECT compiled, kind FROM head WHERE text = ?", (t,)).fetchone()
+            if row and row[0] == stamp and not force:
+                continue
+        w = _compile(key, gloss, t)
+        kind = k or (row[1] if row else None) or next(
+            (s.get("kind") for s in w.senses if s.get("kind") and s["origin"] == "own"),
+            "word" if len(t.split()) == 1 else "phrase")
+        with _LOCK:
+            _write(c, key, gloss, t, kind if kind in KINDS else "phrase", w, stamp)
+            c.commit()
+        done += 1
+        if say is not None:
+            say(i + 1, len(items))
+    return done
+
+
+def _sense_dict(c, r):
+    s = dict(r)
+    sid = s["id"]
+    s["examples"] = [x[0] for x in c.execute("SELECT text FROM example WHERE sense_id = ?", (sid,))]
+    s["synonyms"] = [x[0] for x in c.execute("SELECT word FROM synonym WHERE sense_id = ?", (sid,))]
+    s["explanation"] = [dict(x) for x in c.execute("SELECT text, provider FROM explanation WHERE sense_id = ?", (sid,))]
+    s["neighbours"] = {x[0]: x[1] for x in c.execute("SELECT folded, count FROM neighbour WHERE sense_id = ?", (sid,))}
+    s["equivalents"] = []
+    for e in c.execute("SELECT * FROM equivalent WHERE sense_id = ? ORDER BY rank", (sid,)).fetchall():
+        e = dict(e)
+        e["proof"] = [dict(p) for p in c.execute("SELECT kind, ref, count, score FROM proof WHERE equivalent_id = ?",
+                                                 (e["id"],))]
+        s["equivalents"].append(e)
+    return s
+
+
+def senses(code, gloss, text, variety=None, kind=None):
     """Every sense of a word or unit, compiling it first if needed.  -> [Sense]: a `sense` row as a dict with
-    "examples", "synonyms", "equivalents" (each with its "proof" rows) and "explanation"."""
-    raise NotImplementedError("workstream C, after the dict lane")
+    "examples", "synonyms", "neighbours", "equivalents" (each with its "proof" rows) and "explanation"."""
+    key = "%s.%s" % (code, variety) if variety else code
+    text = unicodedata.normalize("NFC", (text or "").strip())
+    if not text:
+        return []
+    compile_words(code, gloss, [(text, kind)], variety=variety)
+    c = _open(key, gloss)
+    with _LOCK:
+        h = c.execute("SELECT id FROM head WHERE text = ?", (text,)).fetchone()
+        if not h:
+            return []
+        return [_sense_dict(c, r) for r in c.execute("SELECT * FROM sense WHERE head_id = ? ORDER BY n", (h[0],))]
 
 
 def earning_items(code, gloss, n):
-    """Up to `n` questions whose answer the lexicon knows (a sentence whose human translation leaves no doubt), for
-    the models' earning: [{"job": "pick", "sentence", "span", "options", "answer"}, ...]."""
-    raise NotImplementedError("workstream C, after the dict lane")
+    """Up to `n` questions whose answer the lexicon knows: a pack sentence whose human translation used exactly one of
+    a word's equivalents, and that equivalent is held by one sense only.  -> [{"job": "pick", "sentence", "span",
+    "options", "answer"}]."""
+    pk = _pack_path(code, gloss)
+    if not pk:
+        return []
+    out = []
+    p = sqlite3.connect("file:%s?mode=ro" % pk, uri=True)
+    try:
+        for key, trans, src, at, ln in p.execute("SELECT key, trans, src, at, len FROM sent WHERE trans != '' "
+                                                 "ORDER BY id LIMIT ?", (n * 20,)):
+            ss = senses(code, gloss, key)
+            options = []
+            for s in ss:
+                if s["equivalents"]:
+                    options.append({"equivalent": s["equivalents"][0]["text"], "definition": s["definition"]})
+            texts = [o["equivalent"].casefold() for o in options]
+            if len(options) < 2 or texts.count(trans.casefold()) != 1:
+                continue
+            out.append({"job": "pick", "sentence": src, "span": [at, at + ln], "options": options,
+                        "answer": texts.index(trans.casefold())})
+            if len(out) >= n:
+                break
+    finally:
+        p.close()
+    return out
