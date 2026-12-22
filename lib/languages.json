@@ -41,12 +41,15 @@
     "own_dicts": [
       {"key": "wiktionary", "name": "Persian Wiktionary",
        "what": "Persian words explained in Persian",
-       "format": "wikimedia-dump", "dump": "fawiktionary", "revision": "20261201",
+       "format": "wikimedia-dump",
+       "dump": "fawiktionary",
+       "revision": "20261201",
        "sha256": "0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c",
-       "size": 18849844, "kept": 32821248, "recipe": "fa.ownwiki.json",
+       "size": 18849844,
+       "kept": 32927744,
+       "recipe": "fa.ownwiki.json",
        "example": ["دست", "قاعده، روش."],
-       "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser",
-                  "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser", "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
     ],
     "examples": {
       "dict": ["شیر", "šir", "noun", ["milk", "lion", "tap, faucet"]],
@@ -175,11 +178,12 @@
     "own_dicts": [
       {"key": "wiktionary", "name": "Italian Wiktionary",
        "what": "Italian words explained in Italian",
-       "format": "kaikki-native", "url": "https://kaikki.org/itwiktionary/raw-wiktextract-data.jsonl.gz",
-       "size": 44213253, "kept": 99368960,
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/itwiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 44213253,
+       "kept": 91774976,
        "example": ["mano", "aiuto, supporto"],
-       "credit": {"by": "Wiktionary contributors (it.wiktionary.org), extracted by kaikki.org (wiktextract)",
-                  "home": "https://kaikki.org/itwiktionary/", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "Wiktionary contributors (it.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/itwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
     "examples": {
       "dict": ["casa", "", "noun", ["house", "home"]],
@@ -226,6 +230,16 @@
     "chapter_words": ["章", "第"],
     "compounds": "parts",
     "analysis": {"morphology": "native", "syntax": null},
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Japanese Wiktionary",
+       "what": "Japanese words explained in Japanese",
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/jawiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 66669002,
+       "kept": 89645056,
+       "example": ["手", "（て）筆跡。"],
+       "credit": {"by": "Wiktionary contributors (ja.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/jawiktionary/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["家", "いえ", "noun", ["house", "home, family"]],
       "corpus": ["<m>猫</m>が好きです。", "I like <m>cats</m>."],
@@ -314,6 +328,16 @@
       "chapitre"
     ],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
+    "own_dicts": [
+      {"key": "wiktionary", "name": "French Wiktionary",
+       "what": "French words explained in French",
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/frwiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 755477046,
+       "kept": 489472000,
+       "example": ["main", "Habileté manuelle."],
+       "credit": {"by": "Wiktionary contributors (fr.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/frwiktionary/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["livre", "", "noun", ["book (masculine)", "pound (feminine)"]],
       "corpus": ["J’ai lu ce <m>livre</m>.", "I read this <m>book</m>."],
@@ -404,6 +428,16 @@
     "compounds": "parts",
     "noun_capitals": true,
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
+    "own_dicts": [
+      {"key": "wiktionary", "name": "German Wiktionary",
+       "what": "German words explained in German",
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/dewiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 313595390,
+       "kept": 281153536,
+       "example": ["Hand", "Greiforgan bei Menschen und Affen"],
+       "credit": {"by": "Wiktionary contributors (de.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/dewiktionary/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["Bank", "", "noun", ["bench", "bank"]],
       "corpus": ["Die <m>Bank</m> ist geschlossen.", "The <m>bank</m> is closed."],
@@ -493,11 +527,22 @@
     "own_dicts": [
       {"key": "wiktionary", "name": "Turkish Wiktionary",
        "what": "Turkish words explained in Turkish",
-       "format": "kaikki-native", "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
-       "size": 48659581, "kept": 66240512,
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 48659581,
+       "kept": 64819200,
        "example": ["göz", "suyun topraktan kaynadığı yer."],
-       "credit": {"by": "Wiktionary contributors (tr.wiktionary.org), extracted by kaikki.org (wiktextract)",
-                  "home": "https://kaikki.org/trwiktionary/", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "Wiktionary contributors (tr.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/trwiktionary/", "licence": "CC BY-SA 4.0"}},
+      {"key": "kenet", "name": "KeNet, the Turkish WordNet",
+       "what": "Turkish words explained in Turkish, a sense to each group of synonyms, with their opposites",
+       "format": "wordnet-lmf",
+       "url": "https://raw.githubusercontent.com/StarlangSoftware/TurkishWordNet/dc81677a1527cb72f9eb1c9e2f62c64c5eda722d/kenet.xml",
+       "revision": "dc81677a",
+       "size": 53785634,
+       "sha256": "4023b4f815dcae78171c69d26e6f31aae3ba70c98fb2e44919a09e87d673d66c",
+       "kept": 43532288,
+       "example": ["göz", "Bir bütünü oluşturan bölümlerden her biri"],
+       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0"}}
     ],
     "examples": {
       "dict": ["ev", "", "noun", ["house, home", "household, family"]],
@@ -773,6 +818,16 @@
     "duration_units": ["segundo", "segundos", "minuto", "minutos", "hora", "horas"],
     "chapter_words": ["capítulo"],
     "analysis": {"morphology": "udpipe", "syntax": "udpipe"},
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Spanish Wiktionary",
+       "what": "Spanish words explained in Spanish",
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/eswiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 103768356,
+       "kept": 112037888,
+       "example": ["mano", "Pie delantero de los cuadrúpedos."],
+       "credit": {"by": "Wiktionary contributors (es.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/eswiktionary/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["banco", "", "noun", ["bank", "bench"]],
       "corpus": ["El <m>banco</m> está cerrado.", "The <m>bank</m> is closed."],
@@ -874,6 +929,16 @@
     "chapter_words": ["第", "章", "回"],
     "compounds": "parts",
     "analysis": {"morphology": "native", "syntax": null},
+    "own_dicts": [
+      {"key": "wiktionary", "name": "Chinese Wiktionary",
+       "what": "Chinese words explained in Chinese",
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/zhwiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 230375114,
+       "kept": 49111040,
+       "example": ["手", "擅長某種技藝的人"],
+       "credit": {"by": "Wiktionary contributors (zh.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/zhwiktionary/", "licence": "CC BY-SA 4.0"}}
+    ],
     "examples": {
       "dict": ["书", "shū", "noun", ["book", "letter, document"]],
       "corpus": ["我在看<m>书</m>。", "I am reading a <m>book</m>."],

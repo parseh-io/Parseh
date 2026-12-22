@@ -2,6 +2,7 @@
 """a0.8.7, the local-glossing brief B, second turn: the editions after Persian, Turkish and Italian, each read by
 its recipe (lib/lang/<code>.ownwiki.json) or from kaikki's extract.  The pages are as the editions write them,
 copied from the dumps of 2026-12-01 and cut short."""
+import gzip
 import json
 import os
 import sqlite3
@@ -11,7 +12,8 @@ import unittest
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
-import owndict                                                 # noqa: E402
+import owndict
+import notices                                                 # noqa: E402
 from test_owndict import Own, dump                             # noqa: E402
 
 AR_KATABA = """== {{اللغة|عربية}} ==
@@ -257,6 +259,163 @@ class Catalan(Own):
         self.assertEqual({k: y[k] for k in ("pages", "understood", "form", "not_language")},
                          {"pages": 5, "understood": 2, "form": 2, "not_language": 1})
         self.assertEqual(owndict.entries("ca", "hand"), [])
+
+
+def kaikki(records):
+    return gzip.compress("\n".join(json.dumps(o, ensure_ascii=False) for o in records).encode("utf-8"))
+
+
+JA = [
+    {"word": "保護", "lang_code": "ja", "pos": "noun", "senses": [{"glosses": ["危険などから守ること。"],
+     "examples": [{"text": "自然を保護する。"}]}], "forms": [{"form": "ほご", "tags": ["transliteration"]}]},
+    {"word": "かわかす", "lang_code": "ja", "pos": "verb", "senses": [{"glosses": ["濡れたものの水分をとる、乾燥させる。"]}],
+     "forms": [{"form": "かわかさない", "tags": ["negative", "imperfective"]}, {"form": "kawakasu", "tags": ["romanization"]}],
+     "synonyms": [{"word": "ほす"}]},
+    {"word": "常用", "lang_code": "ja", "pos": "verb", "senses": [{"tags": ["no-gloss"]}]},
+    {"word": "おもむろに", "lang_code": "ja", "pos": "adv", "senses": [{"glosses": ["ゆっくりと動作を始めるさま。"]}]},
+    {"word": "みず", "lang_code": "ja", "pos": "noun", "senses": [{"glosses": ["水素と酸素の化合物。"]}],
+     "forms": [{"form": "水", "tags": ["kanji"]}, {"form": "みづ"}]},
+    {"word": "みず", "lang_code": "ja", "pos": "noun", "senses": [{"glosses": ["縫い針の糸を通す穴。"]}],
+     "forms": [{"form": "針孔", "tags": ["kanji"]}, {"form": "針眼", "tags": ["kanji"]}]},
+    {"word": "食べる", "lang_code": "ja", "pos": "character", "senses": [{"glosses": ["たべるの漢字表記。"]}],
+     "forms": [{"form": "たべる", "tags": ["transliteration"]}]},
+    {"word": "手", "lang_code": "ja", "pos": "noun", "senses": [{"glosses": ["（て）人体の一部分で、肩から先の部分。"]}],
+     "forms": [{"form": "シュ", "tags": ["transliteration", "go-on"]}, {"form": "て", "tags": ["transliteration", "kun"]}]},
+    {"word": "hand", "lang_code": "en", "pos": "noun", "senses": [{"glosses": ["手"]}]}]
+ZH = [
+    {"word": "教會", "lang_code": "zh", "pos": "noun", "senses": [{"glosses": ["基督教的組織"], "tags": ["Christian"]}],
+     "sounds": [{"zh_pron": "jiàohuì", "tags": ["Mandarin", "Pinyin"]}, {"zh_pron": "gaau³ wui⁶", "tags": ["Cantonese", "Jyutping"]}]},
+    {"word": "教会", "lang_code": "zh", "pos": "soft-redirect", "senses": [{"tags": ["no-gloss"]}], "redirects": ["教會"]},
+    {"word": "雝", "lang_code": "zh", "pos": "unknown", "senses": [{"tags": ["no-gloss"]}]}]
+ES = [
+    {"word": "afloramiento", "lang_code": "es", "pos": "noun", "senses": [
+        {"glosses": ["Acción o efecto de aflorar."], "sense_index": "1"},
+        {"glosses": ["Espacio donde aparece de forma visible un yacimiento de minerales."], "sense_index": "2",
+         "tags": ["outdated"]}],
+     "sounds": [{"ipa": "[afloɾaˈmjẽn̪t̪o]"}],
+     "synonyms": [{"word": "afloración", "sense_index": "1"}], "related": [{"word": "surgencia", "sense_index": "2"}]}]
+
+
+class Kaikki(Own):
+    def test_japanese_the_reading_as_pron_and_a_form_the_entry_lists(self):
+        owndict.build("ja.wiktionary", src=self.write("ja.jsonl.gz", kaikki(JA)), say=lambda *a: None)
+        e = owndict.entries("ja", "保護")
+        self.assertEqual([(x["pron"], x["senses"][0]["examples"]) for x in e], [("ほご", ["自然を保護する。"])])
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("ja", "ほご")], [("保護", "form")])
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("ja", "かわかさない")], [("かわかす", "form")])
+        self.assertEqual(owndict.entries("ja", "kawakasu"), [])
+        self.assertEqual(owndict.entries("ja", "常用"), [])                 # no gloss, no entry
+        # the kana page's entry under its kanji spelling, the kana its sound
+        self.assertEqual([(x["headword"], x["pron"], x["via"]) for x in owndict.entries("ja", "水")],
+                         [("水", "みず", "")])
+        self.assertEqual(sorted(x["headword"] for x in owndict.entries("ja", "みず")), ["水", "針孔"])
+        self.assertEqual([x["headword"] for x in owndict.entries("ja", "針眼")], ["針孔"])
+        self.assertEqual(owndict.entries("ja", "食べる"), [])                # only a pointer to たべる
+        self.assertEqual([x["pron"] for x in owndict.entries("ja", "手")], ["て"])     # the reading it names
+        self.assertEqual(owndict.entries("ja", "hand"), [])
+
+    def test_chinese_pinyin_and_a_simplified_spelling_sent_to_its_entry(self):
+        owndict.build("zh.wiktionary", src=self.write("zh.jsonl.gz", kaikki(ZH)), say=lambda *a: None)
+        e = owndict.entries("zh", "教会")
+        self.assertEqual([(x["headword"], x["pron"], x["via"]) for x in e], [("教會", "jiàohuì", "redirect")])
+
+    def test_german_one_form_row_per_form_and_lemma_with_its_readings_united(self):
+        de = [{"word": "lieb", "lang_code": "de", "pos": "adj", "senses": [{"glosses": ["von Zuneigung erfüllt"]}]}] + [
+            {"word": "lieben", "lang_code": "de", "pos": "adj", "senses": [
+                {"glosses": ["x"], "tags": ["form-of", c, "singular"], "form_of": [{"word": "lieb"}]}]}
+            for c in ("genitive", "accusative", "dative")]
+        owndict.build("de.wiktionary", src=self.write("de.jsonl.gz", kaikki(de)), say=lambda *a: None)
+        c = sqlite3.connect(owndict.path_for("de.wiktionary"))
+        rows = c.execute("SELECT form, lemma, tags FROM form").fetchall()
+        self.assertEqual([(f, l, sorted(json.loads(t))) for f, l, t in rows],
+                         [("lieben", "lieb", ["accusative", "dative", "genitive", "singular"])])
+        self.assertEqual(c.execute("SELECT name FROM sqlite_master WHERE name = 'form_raw'").fetchall(), [])
+
+    def test_spanish_a_synonym_by_its_sense_number(self):
+        owndict.build("es.wiktionary", src=self.write("es.jsonl.gz", kaikki(ES)), say=lambda *a: None)
+        s = owndict.entries("es", "afloramiento")[0]["senses"]
+        self.assertEqual((s[0]["synonyms"], s[1]["labels"]), (["afloración"], ["outdated", "dated"]))
+
+
+KENET = """<?xml version="1.0" encoding="UTF-8"?>
+<LexicalResource xmlns:dc="https://globalwordnet.github.io/schemas/dc/">
+  <Lexicon id="kenet" label="Turkish WordNet KeNet" language="tr">
+    <LexicalEntry id="e1"><Lemma writtenForm="(özel isim)" partOfSpeech="n"/><Sense id="s0" synset="S0"/></LexicalEntry>
+    <LexicalEntry id="e2"><Lemma writtenForm="su" partOfSpeech="n"/><Sense id="s1" synset="S1"/></LexicalEntry>
+    <LexicalEntry id="e3"><Lemma writtenForm="sıcak" partOfSpeech="a"/><Sense id="s2" synset="S2"/></LexicalEntry>
+    <LexicalEntry id="e4"><Lemma writtenForm="ılık" partOfSpeech="a"/><Sense id="s2b" synset="S2"/></LexicalEntry>
+    <LexicalEntry id="e5"><Lemma writtenForm="soğuk" partOfSpeech="a"/><Sense id="s3" synset="S3"/></LexicalEntry>
+    <LexicalEntry id="e6"><Lemma writtenForm="yardım etmek" partOfSpeech="v"/><Sense id="s4" synset="S4"/></LexicalEntry>
+    <LexicalEntry id="e7"><Lemma writtenForm="göz atmak" partOfSpeech="v"/><Sense id="s5" synset="S5"/></LexicalEntry>
+    <Synset id="S0" partOfSpeech="n" members="e1"><Definition>Bir özel isim</Definition></Synset>
+    <Synset id="S1" partOfSpeech="n" members="e2"><Definition>Renksiz, kokusuz bir sıvı.</Definition>
+      <Example>Su renksiz bir maddedir.</Example></Synset>
+    <Synset id="S2" partOfSpeech="a" members="e3 e4"><Definition>Isısı yüksek olan.</Definition>
+      <SynsetRelation relType="antonym" target="S3"/></Synset>
+    <Synset id="S3" partOfSpeech="a" members="e5"><Definition>Isısı düşük olan.</Definition></Synset>
+    <Synset id="S4" partOfSpeech="v" members="e6"><Definition>Destek olmak.</Definition></Synset>
+    <Synset id="S5" partOfSpeech="v" members="e7"><Definition>Kısaca bakmak.</Definition></Synset>
+  </Lexicon>
+</LexicalResource>"""
+
+
+class KeNet(Own):
+    def test_a_wordnet_read_as_turkish_second_source(self):
+        owndict.build("tr.kenet", src=self.write("kenet.xml", KENET.encode("utf-8")), say=lambda *a: None)
+        self.assertEqual([x["id"] for x in owndict.sources("tr")], ["tr.wiktionary", "tr.kenet"])
+        e = owndict.entries("tr", "sıcak")
+        self.assertEqual([(x["source"], x["pos"], x["senses"][0]["definition"], x["senses"][0]["synonyms"],
+                           x["senses"][0]["antonyms"]) for x in e],
+                         [("tr.kenet", "adj", "Isısı yüksek olan.", ["ılık"], ["soğuk"])])
+        self.assertEqual(owndict.entries("tr", "su")[0]["senses"][0]["examples"], ["Su renksiz bir maddedir."])
+        self.assertEqual([(x["headword"], x["kind"]) for x in owndict.entries("tr", "yardım etmek")],
+                         [("yardım etmek", "compound-verb")])
+        self.assertEqual(owndict.entries("tr", "göz atmak")[0]["kind"], "idiom")
+        self.assertEqual(owndict.entries("tr", "(özel isim)"), [])
+        self.assertEqual(owndict.sources("tr")[1]["yield"]["synsets"], 6)
+        self.assertIn("own:tr.kenet", notices.credits())
+
+
+class English(Own):
+    """English's own dictionary is its bilingual one (dict/en.db): read in place, nothing fetched for it."""
+
+    def setUp(self):
+        super().setUp()
+        c = sqlite3.connect(os.path.join(self.tmp, "dict", "en.db"))
+        c.executescript("""
+            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT NOT NULL, translit TEXT NOT NULL DEFAULT '',
+                ipa TEXT NOT NULL DEFAULT '', reading TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '',
+                sense TEXT NOT NULL DEFAULT '', sense_tags TEXT NOT NULL DEFAULT '', head TEXT NOT NULL DEFAULT '');
+            CREATE TABLE form (form TEXT NOT NULL, entry_id INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
+                roman TEXT NOT NULL DEFAULT '', ipa TEXT NOT NULL DEFAULT '');
+            CREATE TABLE example (entry_id INTEGER NOT NULL, sense INTEGER NOT NULL, text TEXT NOT NULL,
+                trans TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '');
+            INSERT INTO meta VALUES ('entries', '2');
+            INSERT INTO entry (id, headword, ipa, pos, sense, sense_tags) VALUES
+                (1, 'hand', '/hænd/', 'noun', 'The part of the arm below the wrist.
+A worker.', '
+figuratively'),
+                (2, 'give up', '', 'verb', 'To stop trying.', 'idiomatic');
+            INSERT INTO form VALUES ('hands', 1, 'plural', '', '');
+            INSERT INTO example VALUES (1, 1, 'All hands on deck.', '', '');
+        """)
+        c.commit()
+        c.close()
+
+    def test_read_in_place_with_the_contracts_shapes(self):
+        self.assertTrue(owndict.available("en"))
+        e = owndict.entries("en", "Hands")
+        self.assertEqual([(x["headword"], x["pron"], x["via"], x["source"]) for x in e],
+                         [("hand", "/hænd/", "form", "en.bilingual")])
+        s = e[0]["senses"]
+        self.assertEqual([(x["definition"], x["labels"], x["examples"]) for x in s],
+                         [("The part of the arm below the wrist.", [], []),
+                          ("A worker.", ["figuratively", "figurative"], ["All hands on deck."])])
+        self.assertEqual(list(owndict.multiword("en")), [("en.bilingual:2", "give up", "phrase")])
+        self.assertEqual(owndict.entry("en", "en.bilingual:1")["headword"], "hand")
+        self.assertEqual(owndict.fetched("en"), [])                     # no row, no download of its own
+        self.assertTrue(owndict.installed("en.bilingual"))
 
 
 if __name__ == "__main__":
