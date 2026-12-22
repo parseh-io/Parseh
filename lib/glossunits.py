@@ -1623,12 +1623,18 @@ def _names(code, words, R, L, gram, known=None):
             and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
         plain = "\u200c" not in w["word"] and not w["word"].endswith(("\u0650", "\u0654"))
+        if w["fold"] in titles or re.split(r"['’]", w["fold"])[0] in titles | after:
+            continue            # a title is none (Sayın, Bey'e)
         if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
                        or inner_cap):
             sure = sure or prev["_name"] == "sure"
         elif inner_cap and titled:
             sure = True
-        elif not (sure or orphan or inner_cap):
+        elif not (sure or orphan or inner_cap or (cased and not nouns_capped and not hits and len(w["word"]) > 1
+                                                    and w["word"][:1].isupper())
+                  or (L.code == "tr" and re.fullmatch(r"[A-ZÇĞİÖŞÜ][^\s'’]*['’][a-zçğıöşü]+", w["word"]))):
+            # (a capital no dictionary has at all, even opening the sentence: Tom, Taro; a guess; Turkish writes a
+            # name's endings after an apostrophe: Tom'un, Avustralya'da)
             continue
         w["_name"] = "sure" if sure else "guess"
         w["lemmas"] = [re.split(r"['’]", lookup._bare(w["word"], L))[0] or w["word"]]     # Dadaruh'a: Dadaruh

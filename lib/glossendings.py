@@ -175,6 +175,9 @@ def _grammar_name(L, w, gloss):
             return None
     if row.get("only_before_verb") and not (nxt and pos(nxt) == "verb"):
         return None
+    if row.get("after_verb") and prev and (pos(prev) in ("verb", "adj") or (prev.get("upos") or "") in ("VERB", "AUX")):
+        # (と after a verb quotes or sets a condition: 言うと, と思う; の after a verb makes a noun: 聴くのが)
+        return row["after_verb"].get(gloss) or row["after_verb"].get("en")
     if row.get("before_verb") and nxt and pos(nxt) == "verb":
         return row["before_verb"].get(gloss) or row["before_verb"].get("en")
     return row.get(gloss) or row.get("en")

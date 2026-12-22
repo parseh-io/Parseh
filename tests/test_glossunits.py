@@ -1953,3 +1953,23 @@ class GrammarWordsNamed(Base):
     def test_a_name_in_characters_takes_the_translations_spelling(self):
         us = glossunits.units("zh", "唐木看书", names=["Tom"])
         self.assertIn("Tom", [u["lemma"] for u in us])
+
+    def test_to_and_no_after_a_verb_and_a_traditional_character(self):
+        verb = {"word": "書く", "fold": "書く", "pos": "verb", "_hits": [{"headword": "書く", "pos": "verb"}]}
+        noun = {"word": "猫", "fold": "猫", "pos": "noun", "_hits": [{"headword": "猫", "pos": "noun"}]}
+        to = lambda before: glossendings.of_word("ja", {"word": "と", "fold": "と", "_before": before}).get("grammar")
+        self.assertEqual(to(verb), "that (quoting); when, if")
+        self.assertEqual(to(noun), "and, with")
+        self.assertEqual(dict(self.named("zh", "我把書"))["把"], ["(object)"])
+        self.assertEqual(dict(self.named("zh", "他嗎"))["嗎"], ["? (yes or no)"])
+
+
+class TurkishNamesNoDictionaryHas(Base):
+    """A capital no dictionary has at all is a name even opening the sentence (Kemal gitti), and Turkish writes a
+    name's endings after an apostrophe (Kemal'in: a name, never a suffix chain); a title is none (Sayın, Bey'e)."""
+
+    def test_a_capital_no_dictionary_has(self):
+        us = glossunits.units("tr", "Kemal'in kitabı")
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("name", "Kemal"))
+        us = glossunits.units("tr", "Kemal kitap")
+        self.assertEqual(us[0]["kind"], "name")

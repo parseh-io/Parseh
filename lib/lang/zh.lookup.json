@@ -73,6 +73,22 @@
     "张": {"class": "CLF", "en": "(measure: flat thing)", "it": "(classificatore: piatto)", "after": "number"},
     "件": {"class": "CLF", "en": "(measure: item)", "it": "(classificatore: cosa)", "after": "number"},
     "位": {"class": "CLF", "en": "(measure: person, polite)", "it": "(classificatore: persona)", "after": "number"},
-    "次": {"class": "CLF", "en": "(times)", "it": "(volte)", "after": "number"}
+    "次": {"class": "CLF", "en": "(times)", "it": "(volte)", "after": "number"},
+    "對": {"class": "ADP", "en": "to, towards", "it": "verso, a", "before_noun": true},
+    "沒": {"class": "PART", "en": "not (did not)", "it": "non (non ha)"},
+    "從": {"class": "ADP", "en": "from", "it": "da"},
+    "還": {"class": "ADV", "en": "still, also", "it": "ancora, anche"},
+    "與": {"class": "CONJ", "en": "and, with", "it": "e, con"},
+    "嗎": {"class": "PART", "en": "? (yes or no)", "it": "? (sì o no)"},
+    "過": {"class": "PART", "en": "ever (done before)", "it": "già (fatto prima)", "after": "verb"},
+    "給": {"class": "ADP", "en": "to, for", "it": "a, per", "before_noun": true},
+    "們": {"class": "PART", "en": "(plural)", "it": "(plurale)"},
+    "個": {"class": "CLF", "en": "(measure: one)", "it": "(classificatore)"},
+    "張": {"class": "CLF", "en": "(measure: flat thing)", "it": "(classificatore: piatto)", "after": "number"},
+    "隻": {"class": "CLF", "en": "(measure: animal)", "it": "(classificatore: animale)", "after": "number"},
+    "將": {"class": "ADV", "en": "will", "it": "(futuro)"},
+    "雖然": {"class": "CONJ", "en": "although", "it": "sebbene"},
+    "因為": {"class": "CONJ", "en": "because", "it": "perché"},
+    "沒有": {"class": "AUX", "en": "did not, have not", "it": "non (non ha)", "only_before_verb": true}
   }
 }
