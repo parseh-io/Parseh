@@ -41,7 +41,7 @@ NAMES = {
            "let": "let", "to-inf": "to …", "verbal noun": "…ing", "when": "when", "by": "by …ing",
            "and then": "and then", "while": "while", "who": "who", "passive": "passive", "causative": "make …",
            "reflexive": "oneself", "reciprocal": "each other", "is (cop.)": "is", "become": "become",
-           "my": "my", "your": "your", "his": "his, her", "our": "our", "your-pl": "your (pl.)", "their": "their",
+           "my": "my", "your": "your", "his": "his, her, its", "our": "our", "your-pl": "your (pl.)", "their": "their",
            "I": "I", "you": "you", "he": "he, she", "we": "we", "you-pl": "you (pl.)", "they": "they",
            "present": "present", "subjunctive": "subjunctive", "imperative": "imperative", "conditional":
            "conditional", "imperfect": "imperfect", "future": "fut.", "remote past": "p.r.", "gerund": "gerund",
@@ -65,8 +65,9 @@ NAMES = {
            "habitual": "abituale", "past continuous": "imperfetto", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
 }
 NAMES["en"].update({"his or object": "his, or object", "as soon as": "as soon as",
-                    "past progressive": "past progressive"})
-NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena", "past progressive": "stava …ndo"})
+                    "past progressive": "past progressive", "compound": "compound", "its": "its"})
+NAMES["it"].update({"his or object": "suo, o oggetto", "as soon as": "appena", "past progressive": "stava …ndo",
+                    "compound": "composto", "its": "suo"})
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
 IT_FORM = {"Pres": "pres.", "Imp": "imperfect", "Fut": "fut.", "Past": "p.r."}
 
@@ -444,14 +445,77 @@ def _turkish(L, w, table):
         return {"base": head, "segmentation": head + mark + "-".join(texts),
                 "pieces": [_piece(x, TR_MORPH[t][0], table) for x, (_s, t) in zip(texts, got)], "source": "rule",
                 "chosen_by": "rule"}
+    first = (w.get("_hits") or [None])[0]
+    if first and first.get("pos") in TR_AS_ITSELF and lookup._fold(first.get("headword") or "", L) == low:
+        return {}               # the dictionary's word as written, one that takes no ending: yazın "in summer" is
+                                # no yaz + -ın, gene "again" no gen + -e
+    return _tr_beside(w, _turkish_cut(L, w, table, word, low), table)
+
+
+def _tr_beside(w, out, table):
+    """THE THIRD PERSON BY ITS NEIGHBOUR: after a bare noun it is the compound's mark (dere kenar-ı, the creek
+    edge: no one's), after a genitive the thing owned (hayvan-ın üst-ü, its top); alone, his, her or its."""
+    prev = w.get("_before")
+    if not out or not prev:
+        return out
+    pieces = out.get("pieces") or []
+    k = next((n for n, p in enumerate(pieces) if p["key"] == "his"), None)
+    if k is None or any(p["key"] in ("my", "your", "our", "your-pl", "their") for p in pieces):
+        return out
+    before = (prev.get("endings") or {}).get("pieces") or []
+    if before and before[-1]["key"] == "of":
+        key = "its"
+    elif not before and not prev.get("grammar") and (prev.get("upos") in ("NOUN", "PROPN") or (
+            not prev.get("upos") and (prev.get("_hits") or [{}])[0].get("pos") in ("noun", "name"))):
+        key = "compound"
+    else:
+        return out
+    pieces = list(pieces)
+    pieces[k] = _piece(pieces[k]["text"], key, table, pieces[k].get("written"))
+    return dict(out, pieces=pieces)
+
+
+def _tr_analyzed(L, word, cands, syntax, table):
+    """The endings by the analyzer: Starlang's parse UDPipe's reading agrees with (_tr_choose)."""
+    low = lookup._fold(word, L)
+    chosen, how = _tr_choose(cands, syntax)
+    root = lookup._fold(chosen.root or "", L)
+    seg = _tr_segment(low, root, _tr_tags(chosen))
+    if not seg or len(seg) <= 1:
+        return {}
+    last = seg[-1][1]
+    if last in ("P3SG", "ACC") and syntax is not None:
+        # -ı AFTER A CONSONANT, THE THIRD PERSON OR THE OBJECT: where Starlang has both of one root and shape, UDPipe
+        # chooses only when its case and its relation agree (obj and Acc: the object; an owner's Nom with no obj:
+        # the third person); «Kitabı okudum», obj but Nom, is named both ways
+        other = "ACC" if last == "P3SG" else "P3SG"
+        for c in cands:
+            if c is chosen or lookup._fold(c.root or "", L) != root:
+                continue
+            s2 = _tr_segment(low, root, _tr_tags(c))
+            if s2 and [x for x, _t in s2] == [x for x, _t in seg] and s2[-1][1] == other and \
+                    [t for _x, t in s2[:-1]] == [t for _x, t in seg[:-1]]:
+                feats = dict(syntax.feats or {})
+                case, rel = feats.get("Case"), (syntax.relation or "").split(":")[0]
+                if case == "Acc" and rel == "obj":
+                    want = "ACC"
+                elif case == "Nom" and rel != "obj" and feats.get("Person[psor]"):
+                    want = "P3SG"
+                else:
+                    want = "P3SG|ACC"
+                seg = seg[:-1] + [(seg[-1][0], want)]
+                break
+    return _tr_answer(word, seg, chosen.lemma or chosen.root, table, "analyzer", how)
+
+
+TR_AS_ITSELF = ("adv", "conj", "postp", "intj", "particle", "det")
+
+
+def _turkish_cut(L, w, table, word, low):
     t = w.get("_token")
     cands = list(t.candidates) if t is not None else []
-    chosen, how = _tr_choose(cands, (w.get("_parse") or [None])[0] if cands else None)
-    if chosen is not None:
-        seg = _tr_segment(low, lookup._fold(chosen.root or "", L), _tr_tags(chosen))
-        if seg and len(seg) > 1:
-            return _tr_answer(word, seg, chosen.lemma or chosen.root, table, "analyzer", how)
-        return {}
+    if cands:
+        return _tr_analyzed(L, word, cands, (w.get("_parse") or [None])[0], table)
     # no analyzer: the dictionary's lemma, and the shapes of the endings; where the look-up found nothing, the
     # longest beginning of the word that is a headword (its last letter unvoiced back: kitab -> kitap)
     hits = list(w.get("_hits") or [])

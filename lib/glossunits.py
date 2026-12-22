@@ -610,11 +610,13 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     return out
 
 
-def read(code, sentence, analysis="auto", register=None, gloss="en", endings=True, _keep=False, names=None):
+def read(code, sentence, analysis="auto", register=None, gloss="en", endings=True, _keep=False, names=None,
+         bounds=None):
     """The sentence's words, its units and each word's endings.  `analysis`: "auto" (the installed analyzer, if
     any), False (the dictionary alone), or an analyzer.Result already made for this sentence.  `register` is the
     page's ("spoken" for a video's subtitles: lib/lookup.py).  `gloss` the learner's language, for the endings'
-    names (lib/glossendings.py).  Returns None where the language has no dictionary."""
+    names (lib/glossendings.py).  `bounds`: the chunks' [start, end] in the sentence, where the seam has cut it
+    already: no unit and no group crosses one.  Returns None where the language has no dictionary."""
     if not lookup.available(code):
         return None
     L = languages.get_or_default(code)
@@ -630,6 +632,14 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     for w in words:
         tail = sentence[w["at"] + w["len"]:w["at"] + w["len"] + 2]
         w["_stop"] = bool(re.match(r"\s*[.!?…;:,،؛؟»«\"“”()]", tail))
+        w["_cut"] = bool(re.match(r"\s*[.!?…;؛؟]", tail))     # a sentence's end: no group across it either
+    # A CHUNK'S BOUND given by the seam: a stop no unit and no group crosses («gioco | da tavolo» is two units when
+    # the chunks cut there; the cut is the chunker's to choose, and the units keep to it)
+    edges = sorted({int(e) for b in bounds or () for e in b})
+    for k, w in enumerate(words[:-1]):
+        end, nxt = w["at"] + w["len"], words[k + 1]["at"]
+        if any(end <= e <= nxt for e in edges):
+            w["_stop"] = w["_cut"] = True
     keys = []
     for w in words:
         lem = _lemmas(code, w, register)
@@ -677,6 +687,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         for p in u["pieces"]:
             if p in taken:
                 return False
+        if any(words[k]["_stop"] for k in range(u["pieces"][0], u["pieces"][-1])):
+            return False        # never across a stop, a comma or a chunk's bound (the parse's own units included)
         units.append(u)
         for p in u["pieces"]:
             taken[p] = len(units) - 1
@@ -876,13 +888,19 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                                 note=w["word"]))
 
     # 6. PHRASES: the ezafe group, the verb group
+    def whole(g):
+        return not any(words[k]["_cut"] for k in range(g["pieces"][0], g["pieces"][-1]))
+
     if R["ezafe"]:
         for g in _ezafe_groups(code, sentence, words, res):
-            units.append(g)
+            if whole(g):
+                units.append(g)
     if R["verb_group"]:
         have = set()
         for g in verb_groups + _verb_groups(code, words, by_id, parsed, gram, taken, units):
             key = tuple(g["pieces"])
+            if not whole(g):
+                continue
             if key in have or any(set(g["pieces"]) <= set(x["pieces"]) for x in units if x["layer"] == "phrase"
                                   and x["kind"] == "verb group"):
                 continue
@@ -897,6 +915,9 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     if endings:
         import glossendings
         for w in words:
+            i = w["i"]
+            if i > 0 and not words[i - 1]["_stop"]:
+                w["_before"] = words[i - 1]     # the word before, its endings named: the Turkish third person's
             w["endings"] = glossendings.of_word(code, w, gloss=gloss, register=register)
     for w in words:
         if _keep:
@@ -1482,18 +1503,18 @@ def _key_of(code, variety):
     return code
 
 
-def _kept(code, sentence, analysis, variety=None, register=None, names=None):
+def _kept(code, sentence, analysis, variety=None, register=None, names=None, bounds=None):
     """read() with its insides kept, once per sentence and analysis (the last _READS_MAX)."""
     key = _key_of(code, variety)
     sentence = unicodedata.normalize("NFC", sentence or "")
     k = (key, sentence, id(analysis) if analysis is not None else None, register or "",
-         tuple(sorted(names)) if names else ())
+         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()))
     with _READS_LOCK:
         if k in _READS:
             _READS.move_to_end(k)
             return _READS[k]
     got = read(key, sentence, analysis=analysis if analysis is not None else False, register=register,
-               endings=True, _keep=True, names=names)
+               endings=True, _keep=True, names=names, bounds=bounds)
     if got is not None:
         got["_analysis"] = analysis
         with _READS_LOCK:
@@ -1525,7 +1546,7 @@ def _single_kind(L, w):
     return "word"
 
 
-def units(code, sentence, analysis=None, variety=None, register=None, names=None):
+def units(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None):
     """THE SENTENCE AS UNITS, every word in exactly one (docs/glossing.md "What units gives").  `analysis` is
     lib/analyzer.py's Result for the sentence, or None: the dictionary alone, less surely (`checked` and `sure`
     say so).  -> [Unit] in the order of their first piece; [] where the language has no dictionary.
@@ -1534,8 +1555,9 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
     "words" (the pieces as written), "sort" (the finer kind: compound noun, name, doubled word, ending written
     apart ...), "sure" (false: the dictionary's pieces found over lemmas with no parse to link them), "source"
     (dictionary | parse | parse+dictionary | rule), "relation" (the parse's, where it linked them), "attested" (a
-    pack's sentences hold it)."""
-    got = _kept(code, sentence, analysis, variety, register, names)
+    pack's sentences hold it).  `bounds`: the chunks' [start, end], where the seam has cut the sentence already: no
+    unit crosses one (a unit that would is read in its words); a unit never crosses a stop either."""
+    got = _kept(code, sentence, analysis, variety, register, names, bounds)
     if not got:
         return []
     L = languages.get_or_default(_key_of(code, variety))
@@ -1572,15 +1594,15 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
     return out
 
 
-def groups(code, sentence, analysis=None, variety=None, register=None):
+def groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None):
     """THE PHRASES above the units, glossed word by word with the order and the endings they give: the Persian
     ezafe group (خانه‌ی بزرگ پدرش), the verb group of an auxiliary and its participle (شده بود, ha detto).
     -> [{"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}].
     A group is never a Unit: its words are each a unit of their own, and a group may hold a unit."""
-    got = _kept(code, sentence, analysis, variety, register)
+    got = _kept(code, sentence, analysis, variety, register, names, bounds)
     if not got:
         return []
-    us = units(code, sentence, analysis, variety, register)
+    us = units(code, sentence, analysis, variety, register, names, bounds)
     at = {tuple(p): k for k, u in enumerate(us) for p in u["pieces"]}
     words = got["words"]
     out = []
@@ -1609,14 +1631,14 @@ def _words_at(code, unit, analysis=None, sentence=None, variety=None):
         norm = unicodedata.normalize("NFC", sentence)
         aid = id(analysis) if analysis is not None else None
         with _READS_LOCK:
-            reads = [r for (k, s_, a_, _r, _n), r in reversed(_READS.items()) if k == key and s_ == norm and a_ == aid]
+            reads = [r for (k, s_, a_, *_rest), r in reversed(_READS.items()) if k == key and s_ == norm and a_ == aid]
         if not reads:
             got = _kept(code, sentence, analysis, variety)
             reads = [got] if got else []
     else:
         key = _key_of(code, variety)
         with _READS_LOCK:
-            reads = [r for (k, _s, _a, _r, _n), r in reversed(_READS.items()) if k == key]
+            reads = [r for (k, *_rest), r in reversed(_READS.items()) if k == key]
     for r in reads:
         by = {(w["at"], w["at"] + w["len"]): w for w in r["words"]}
         if all(p in by for p in want) and (not texts or [by[p]["word"] for p in want] == list(texts)):

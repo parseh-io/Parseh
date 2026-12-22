@@ -88,7 +88,14 @@ IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (20, "la", "article", "the", []),
       (21, "starsi", "verb", "to stay (oneself)", ["mi sto"]),
       (22, "stancare", "verb", "to tire", ["stancando"]),
-      (23, "stancarsi", "verb", "to get tired", [])]
+      (23, "stancarsi", "verb", "to get tired", []),
+      (24, "gioco", "noun", "game", []),
+      (25, "tavolo", "noun", "table", []),
+      (26, "gioco da tavolo", "noun", "board game", []),
+      (27, "da", "prep", "from", []),
+      (28, "portare a casa", "verb", "to take home", []),
+      (29, "casa", "noun", "house", []),
+      (30, "a", "prep", "to", [])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (8, "on", "num", "ten", ["ona"]),
       (9, "o", "pron", "he, she, it", ["ona"]),
@@ -108,7 +115,17 @@ TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (4, "ev", "noun", "house", []),
       (5, "çıkmak", "verb", "to go out", ["çıktık"]),
       (6, "eve çıkmak", "verb", "to move in", []),
-      (7, "pırıl", "adj", "shining", [])]
+      (7, "pırıl", "adj", "shining", []),
+      (21, "dere", "noun", "creek", []),
+      (22, "kenar", "noun", "edge", []),
+      (23, "inmek", "verb", "to descend", ["indiler"]),
+      (24, "hayvan", "noun", "animal", []),
+      (25, "üst", "noun", "top", []),
+      (26, "yazın", "adv", "in summer", []),
+      (27, "yaz", "noun", "summer", ["yazın"]),
+      (28, "gene", "adv", "again", []),
+      (29, "gen", "noun", "gene", ["gene"]),
+      (30, "gitmek", "verb", "to go", ["gitti"])]
 
 
 class Base(unittest.TestCase):
@@ -514,7 +531,18 @@ class TurkishEndings(Base):
         self.assertEqual(self.names("kitapları"), [["plural", "his, or object"]])
 
     def test_the_third_person_before_the_second(self):
-        self.assertEqual(self.names("taşına"), [["his, her", "to"]])
+        self.assertEqual(self.names("taşına"), [["his, her, its", "to"]])
+
+    def test_after_a_bare_noun_the_third_person_joins_a_compound(self):
+        # core's run: «dere kenarına» named -ı "his": it is the compound's mark (the creek edge), no one's
+        self.assertEqual(self.names("dere kenarına"), [[], ["compound", "to"]])
+
+    def test_after_a_genitive_the_third_person_is_its(self):
+        self.assertEqual(self.names("hayvanın üstüne"), [["of"], ["its", "to"]])
+
+    def test_a_word_the_dictionary_has_as_an_adverb_takes_no_ending(self):
+        # yazın is "in summer", not yaz + -ın "your" or "of"; gene "again", not gen + -e "to"
+        self.assertEqual(self.names("yazın gene gitti"), [[], [], ["past"]])
 
     def test_ar_maz_is_one_construction(self):
         us = glossunits.units("tr", "dalar dalmaz")
@@ -607,6 +635,66 @@ class TurkishParseChosenByUDPipe(unittest.TestCase):
         self.assertEqual(glossendings._tr_segment("arkadaşlarımla", "arkadaş",
                                                   ["NOUN", "A3PL", "P1SG", "INS"]),
                          [("arkadaş", "ROOT"), ("lar", "A3PL"), ("ım", "P1SG"), ("la", "INS")])
+
+
+
+class Bounds(Base):
+    """A unit never crosses a chunk's bound when the seam gives the chunks (core's turn 3: «gioco | da tavolo» left
+    the second chunk empty), nor a full stop."""
+    S = "Tom ha giocato ad un gioco da tavolo con i suoi amici."
+
+    def test_no_unit_crosses_a_bound_given(self):
+        a = self.S.index("gioco")
+        b = self.S.index("da tavolo")
+        bounds = [[0, b - 1], [b, len(self.S)]]
+        us = glossunits.units("it", self.S, bounds=bounds)
+        for u in us:
+            self.assertFalse(u["span"][0] < b <= u["span"][1] and u["span"][0] < b - 1,
+                             "%r crosses the bound at %d" % (u, b))
+        gs = glossunits.groups("it", self.S, bounds=bounds)
+        for g in gs:
+            self.assertFalse(g["span"][0] < b < g["span"][1], g)
+        self.assertIn("gioco", [u["lemma"] for u in us if u["span"][0] == a])
+
+    def test_without_bounds_the_unit_is_whole(self):
+        us = glossunits.units("it", self.S)
+        self.assertIn("gioco da tavolo", [u["lemma"] for u in us])
+
+    def test_a_unit_inside_one_chunk_stays(self):
+        b = self.S.index("con")
+        us = glossunits.units("it", self.S, bounds=[[0, b - 1], [b, len(self.S)]])
+        self.assertIn("gioco da tavolo", [u["lemma"] for u in us])
+
+    def test_no_unit_crosses_a_full_stop(self):
+        s = "Lo potrebbe portare. A casa?"
+        us = glossunits.units("it", s)
+        self.assertNotIn("portare a casa", [u["lemma"] for u in us])
+
+
+class TurkishObjectOrHis(unittest.TestCase):
+    """-ı after a consonant is the third person or the object: the analyzer's two readings, chosen by UDPipe's case
+    and relation where they agree, named both ways where they do not (core's run: «Kitabı okudum» named "his")."""
+    def cands(self):
+        from analyzer_starlang import candidate
+        return [candidate(0, "kitap", "kitap+NOUN+A3SG+P3SG+NOM", "NOUN"),
+                candidate(1, "kitap", "kitap+NOUN+A3SG+PNON+ACC", "NOUN")]
+
+    def names(self, feats, relation):
+        L = glossunits.languages.get_or_default("tr")
+        ud = analyzer.Word(id="s0.w1", token="t0", source="udpipe", lemma="kitap", upos="NOUN", feats=feats,
+                           relation=relation)
+        table, _n = glossendings.names("en")
+        got = glossendings._tr_analyzed(L, "kitabı", self.cands(), ud, table)
+        return [p["name"] for p in got["pieces"]]
+
+    def test_an_object_read_nominative_is_named_both_ways(self):
+        self.assertEqual(self.names({"Case": "Nom", "Person[psor]": "3"}, "obj"), ["his, or object"])
+
+    def test_an_object_in_the_accusative_is_the_object(self):
+        self.assertEqual(self.names({"Case": "Acc"}, "obj"), ["object"])
+
+    def test_an_owner_named_by_the_parse_is_the_third_person(self):
+        self.assertEqual(self.names({"Case": "Nom", "Person[psor]": "3"}, "nsubj"), ["his, her, its"])
 
 
 if __name__ == "__main__":
