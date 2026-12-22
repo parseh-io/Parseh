@@ -186,12 +186,13 @@ class _Entries:
             self._add(eid, head, pos or "", seen)
         # THE LANGUAGE'S OWN DICTIONARY (lane `dict`, docs/glossing.md "What dict gives"): its idioms and compound
         # verbs, keyed ("own", id); an entry the bilingual one already has, by the same pieces, is not added twice
-        for oid, head, kind in _own_multiword(code):
-            self._add(("own", oid), head, OWN_POS.get(kind or "", "phrase"), seen)
+        for oid, head, kind, pos in _own_multiword(code):
+            self._add(("own", oid), head, OWN_POS.get(kind or "") or OWN_PHRASE_POS.get(pos or "", "phrase"), seen,
+                      split=OWN_SPLIT)
 
-    def _add(self, eid, head, pos, seen):
+    def _add(self, eid, head, pos, seen, split=None):
         L = self.L
-        words = [lookup._bare(w, L) for w in (head or "").split()]
+        words = [lookup._bare(w, L) for w in (split.split(head or "") if split else (head or "").split())]
         pieces = tuple(lookup._fold(w, L) for w in words if w)
         if len(pieces) < 2 or len(pieces) > MAX_PIECES or (isinstance(eid, tuple) and pieces in seen):
             return
@@ -204,12 +205,18 @@ class _Entries:
                 self.by_piece[p].add(eid)
 
 
-# an own dictionary's kind, as the part of speech the bilingual one would write
-OWN_POS = {"compound-verb": "verb", "idiom": "phrase", "proverb": "proverb", "phrase": "phrase", "word": ""}
+# an own dictionary's kind, as the part of speech the bilingual one would write; a `phrase` by its own part of speech
+OWN_POS = {"compound-verb": "verb", "idiom": "phrase", "proverb": "proverb"}
+OWN_PHRASE_POS = {"noun": "noun", "propn": "name", "name": "name", "adv": "adv", "adj": "adj", "verb": "verb",
+                  "adp": "prep", "prep": "prep", "conj": "conj", "cconj": "conj", "sconj": "conj", "intj": "intj",
+                  "pron": "pron", "det": "det", "num": "num"}
+# an own headword's pieces: a Persian compound verb may be written with a joiner (فکر‌کردن), as the file's parts are
+OWN_SPLIT = re.compile(r"[\s\u200c]+")
 
 
 def _own_multiword(code):
-    """owndict.multiword(code), or nothing where lane `dict`'s module or the language's own dictionary is absent."""
+    """owndict.multiword(code) with each entry's part of speech: [(id, headword, kind, pos)], or nothing where lane
+    `dict`'s module or the language's own dictionary is absent."""
     try:
         import owndict
     except ImportError:
@@ -217,7 +224,12 @@ def _own_multiword(code):
     try:
         if not owndict.available(code):
             return ()
-        return list(owndict.multiword(code))
+        pos = {}
+        for x, c in owndict._open(code):            # the part of speech, which multiword() does not carry
+            for eid, p in c.execute("SELECT e.id, e.pos FROM entry e JOIN part p ON p.entry_id = e.id "
+                                    "WHERE p.n = 1"):
+                pos[owndict._id(code, x, eid)] = p
+        return [(eid, head, kind, pos.get(eid, "")) for eid, head, kind in owndict.multiword(code)]
     except Exception:            # a broken own dictionary is "not installed" (docs/glossing.md)
         return ()
 
