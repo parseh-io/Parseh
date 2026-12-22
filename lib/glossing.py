@@ -386,6 +386,8 @@ def _choose(code, gloss, variety, u, ctx):
     _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)
     cands.sort(key=lambda c: -c["score"])
     best = cands[0]
+    if _spelt_as_name(surface, u, cands, ctx.get("translation") or ""):
+        return _word(u, None, [], "name", endings, upos), endings
     strong = {x[0] for x in best["witnesses"] if x[1] > 0} - {"pos", "first"}
     if not strong and best["sense"]["n"] > 1:
         # the analyzer's part of speech alone does not carry a late sense over the dictionary's order (yol: path,
@@ -1030,7 +1032,8 @@ def _name_like(said, word):
     import unicodedata
 
     def skel(x):
-        x = unicodedata.normalize("NFKD", x.casefold())
+        x = x.casefold().replace("š", "sh").replace("č", "ch").replace("ž", "zh")   # the letters' marks kept
+        x = unicodedata.normalize("NFKD", x)
         x = "".join(ch for ch in x if ch.isalpha() and not unicodedata.combining(ch))
         x = x.replace("sh", "š").replace("ch", "č").replace("kh", "x").replace("w", "v").replace("y", "i")
         x = re.sub(r"(.)\1+", r"\1", x)
@@ -1263,7 +1266,7 @@ def _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second):
             w.setdefault("learned", []).extend(tcase[k] for k in got)
 
 
-def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None):
+def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None, taken=None):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
     lexicon holds for the chunk's units -> the text, or None (`composed` stands)."""
     stop = _stop(gloss)
@@ -1311,7 +1314,9 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
     covered = {i for k in range(lo, hi + 1) for i in claimed.get(k, ()) if i in mine_set}
     for k in range(lo, hi + 1):
         who = claimed.get(k)
-        if who and not who & mine_set:
+        if (who and not who & mine_set) or (taken and k in taken):
+            # a word of another chunk's inside this span, or one an earlier chunk's span already says ("hand" in
+            # يدها and in يد): the cut does not match
             WHY_NO_SPAN["another chunk's word inside"] += 1
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
@@ -1340,6 +1345,8 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
         text = first + " " + text
     if j > 0 and text[:1].isupper() and text.split()[0].casefold() in stop and text.split()[0] != "I":
         text = text[:1].lower() + text[1:]
+    if taken is not None:
+        taken.update(range(lo, hi + 1))
     return text
 
 
@@ -1361,6 +1368,22 @@ def _to_bare_spans(x, to_bare):
     if x.get("pieces") and isinstance(x["pieces"][0], (list, tuple)):
         x["pieces"] = [[to_bare[a], to_bare[b]] for a, b in x["pieces"]]
     return x
+
+
+def _spelt_as_name(surface, u, cands, translation):
+    """A one-word unit the translation spells as a name (سامي: "Sami", whose dictionary says "Semitic"): its letters
+    like exactly one capitalised word of the translation, that word none of its meanings, and no meaning of it
+    witnessed by the translation or the links. Two witnesses: the spelling and the silence of every meaning."""
+    if not translation or len((u.get("words") or [surface])) != 1 or u.get("kind") not in ("word", None):
+        return False
+    caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
+    hits = [c for c in caps if _name_like(surface, c)]
+    if len(hits) != 1:
+        return False
+    if any(x[0] in ("translation", "links") and x[1] > 0 for c in cands for x in c["witnesses"]):
+        return False
+    hit = hits[0].casefold()
+    return not any(hit in clean(c["eq"]["text"]).casefold().split() for c in cands)
 
 
 def _names_spelt(text, us, translation, to_text=None):
@@ -1438,7 +1461,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     except Exception:                   # noqa: BLE001  no sound line: tr stays empty, and the landing says so
         line = {"chunks": [{} for _ in spans], "pieces": []}
     tspans = _tspans(translation)
-    tw = [translation[a:b].casefold() for a, b in tspans]
+    tw = [re.sub(r"['’]s$", "", translation[a:b].casefold()) for a, b in tspans]   # Sami's names Sami
     linked = _model_links(code, gloss, sentence, us, translation, tspans) if translation and "sentence" in use else {}
     for i, u in enumerate(us):
         u["_links"] = linked.get(i, set())
@@ -1474,7 +1497,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     _verb_groups(code, gloss, variety, words, groups, ctx)
     level = [n for n in got.names() if n in use]
     claimed_all = _claimed_all(gloss, words, translation, tspans, tw) if translation else {}
-    out = []
+    out, taken = [], set()               # the translation's words a chunk's span already says
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
@@ -1510,7 +1533,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 except Exception:       # noqa: BLE001  no second witness
                     return ""
             got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
-                           second if "translator" in use else None)
+                           second if "translator" in use else None, taken)
             if got:
                 en, en_from = got, "span"
         smoothed = False

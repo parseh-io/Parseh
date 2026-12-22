@@ -198,6 +198,20 @@ class Chooser(unittest.TestCase):
         self.assertFalse(weak(True))
         self.assertTrue(weak(False))
 
+    def test_a_genitive_in_the_translation_still_witnesses_the_word(self):
+        # "Sami's birthday": the translation's "Sami's" names Sami (the dictionary's own meaning), not "Semitic"
+        r = G.read_sentence("fa", "en", "شیر بزرگ", context={"translation": "The lion's cage is big."})
+        self.assertEqual(self.word(r, "شیر")["equivalent"], "lion")
+        self.assertIn("translation", [x["w"] for x in self.word(r, "شیر")["evidence"]["witnesses"]])
+
+    def test_a_word_the_translation_spells_as_a_name_is_a_name(self):
+        # سامي has an entry ("Semitic"); the translation says "Sami" and none of its meanings: a name, said as spelt
+        r = G.read_sentence("fa", "en", "شیر آمد", [[0, 3], [4, 7]], context={"translation": "Shir came."})
+        self.assertEqual(self.word(r, "شیر")["evidence"]["chose"], "name")
+        self.assertEqual(r["chunks"][0]["en"], "Shir")
+        r = G.read_sentence("fa", "en", "شیر آمد", [[0, 3], [4, 7]], context={"translation": "The lion came."})
+        self.assertEqual(self.word(r, "شیر")["equivalent"], "lion")
+
     @staticmethod
     def _strong(choose):
         def chosen(*a, **k):
@@ -447,6 +461,26 @@ class Phrase(unittest.TestCase):
         with mock.patch.object(G, "_second_agrees", lambda *a: True):
             got = G._span_en("en", words, [0, 1], None, 0, t, ts, tw, composed="doctor came.")
         self.assertIsNone(got)
+
+    def test_two_chunks_never_say_the_same_words_of_the_translation(self):
+        # وضعت ليلى يدها / على يد سامي, "Layla put her hand on Sami's.": both chunks hold "hand"; the first chunk's
+        # span says it, so the second's may not say "her hand" again
+        import glosstranslate
+        t = "Layla put her hand on Sami's."
+        ts = glosstranslate.words(t)
+        tw = [re.sub(r"['’]s$", "", t[a:b].casefold()) for a, b in ts]
+
+        def w(eq, upos, feats=None):
+            return {"equivalent": eq, "unit": {"kind": "word"}, "evidence": {"chose": "sense"}, "alts": [],
+                    "marker": None, "absorbed": None, "upos": upos, "endings": [], "feats": feats}
+        words = [w("to put", "VERB", {"tense": "past"}), w("Layla", "PROPN"), w("hand", "NOUN"),
+                 {**w("on", "ADP"), "unit": {"kind": "grammar"}, "marker": "on"}, w("hand", "NOUN"), w("Sami", "PROPN")]
+        taken = set()
+        with mock.patch.object(G, "_second_agrees", lambda *a: True):
+            first = G._span_en("en", words, [0, 1, 2], None, 0, t, ts, tw, composed="Layla put hand", taken=taken)
+            second = G._span_en("en", words, [3, 4, 5], None, 1, t, ts, tw, composed="on hand Sami", taken=taken)
+        self.assertEqual(first, "Layla put her hand")
+        self.assertIsNone(second)
 
     def test_two_witnesses_give_a_word_the_lexicon_lacks(self):
         # عصبانیت "anger" in the lexicon, the translation "angrily", linked by the sentence model, and the chunk alone
