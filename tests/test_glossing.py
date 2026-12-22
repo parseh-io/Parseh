@@ -211,6 +211,12 @@ class Chooser(unittest.TestCase):
         self.assertEqual(r["chunks"][0]["en"], "Shir")
         r = G.read_sentence("fa", "en", "شیر آمد", [[0, 3], [4, 7]], context={"translation": "The lion came."})
         self.assertEqual(self.word(r, "شیر")["equivalent"], "lion")
+        # a word only roughly like a name of the translation keeps its meaning: حضور is no Harry, بیات no TV
+        cand = [{"eq": {"text": "presence"}, "witnesses": []}]
+        self.assertFalse(G._spelt_as_name("حضور", {"words": ["حضور"], "kind": "word"}, cand,
+                                          "They forgot about Dudley and Harry."))
+        cand = [{"eq": {"text": "stale"}, "witnesses": []}]
+        self.assertFalse(G._spelt_as_name("بیات", {"words": ["بیات"], "kind": "word"}, cand, "Harry watched TV."))
 
     @staticmethod
     def _strong(choose):

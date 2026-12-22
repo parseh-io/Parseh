@@ -1112,9 +1112,10 @@ _LATIN = str.maketrans({"ا": "a", "آ": "a", "ب": "b", "پ": "p", "ت": "t", "
                         "ء": "", "ة": "e", "\u200c": ""})
 
 
-def _name_like(said, word):
+def _name_like(said, word, strict=False):
     """Is the translation's word the name said `said` (hari ~ Harry, tom ~ Tom)?  Letters folded, vowels and doubled
-    letters left out, the skeletons near."""
+    letters left out, the skeletons near.  `strict`, where the name would overrule a dictionary's word: the skeletons
+    the same, or of three letters at least, the same first letter and nearer (حضور is no Harry, بیات no TV)."""
     import difflib
     import unicodedata
 
@@ -1130,6 +1131,9 @@ def _name_like(said, word):
     a, b = skel(said), skel(word)
     if not (a and b):
         return False
+    if strict:
+        return a == b or (min(len(a), len(b)) >= 3 and a[0] == b[0] and
+                          difflib.SequenceMatcher(None, a, b).ratio() >= 0.75)
     near = lambda x, y: x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.6
     return near(a, b) or near(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
 
@@ -1464,7 +1468,7 @@ def _spelt_as_name(surface, u, cands, translation):
     if not translation or len((u.get("words") or [surface])) != 1 or u.get("kind") not in ("word", None):
         return False
     caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
-    hits = [c for c in caps if _name_like(surface, c)]
+    hits = [c for c in caps if _name_like(surface, c, strict=True)]
     if len(hits) != 1:
         return False
     if any(x[0] in ("translation", "links") and x[1] > 0 for c in cands for x in c["witnesses"]):
