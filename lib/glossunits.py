@@ -125,7 +125,7 @@ RECIPES = {
                                      "saranno", "sia", "siano", "fossi", "fosse", "fossero")},
                titles=("signor", "signore", "signora", "signorina", "dottor", "dottore", "dottoressa", "professor",
                        "professore", "professoressa", "zio", "zia", "papa", "re", "regina", "principe", "san"),
-               contractions=_IT_CONTRACTIONS),
+               contractions=_IT_CONTRACTIONS, adverb_gaps=True),
 }
 
 # what the parse says about two pieces it links: a relation that MAKES them one thing, beside one that only links
@@ -563,6 +563,68 @@ def _stressed(code, L):
 OPEN_GAP = 6                 # an entry written «دنبال ... بودن» says something stands between: up to this many words
 
 
+_VERBS = {}
+
+
+def _a_verb(code, head):
+    """Is `head` a verb the dictionary has (stata's essere, by the parse's lemma)."""
+    k = (code, head)
+    if k not in _VERBS:
+        c = lookup._conn(code)
+        _VERBS[k] = bool(c and c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1",
+                                         (head,)).fetchone())
+    return _VERBS[k]
+
+
+def _same_piece(L, R, w, piece):
+    """Is word `w` the entry's piece as the entry writes it, but for what an idiom takes in any person: a pronoun's
+    clitic (خوابم برد: خواب بردن; اسمشو: اسم + ش + و) or a written ezafe in Persian, a possessive of another person
+    in Turkish (ödümüz koptu: ödü kopmak), never another number or case (gözleri: no gözü)."""
+    f = w["fold"].replace("\u200c", "")
+    piece = piece.replace("\u200c", "")
+    if f == piece:
+        return True
+    f = f.rstrip("\u0650")
+    if f == piece:
+        return True
+    m = re.match(r"^\w{1,4}['’](.+)$", f)
+    if m and m.group(1) == piece:
+        return True             # an elided article on it (l'open of open source)
+    for cl in R.get("clitics") or ():
+        for tail in (cl, cl + "و", cl + "رو"):
+            if f.endswith(tail) and f[:-len(tail)] in (piece, piece + "ه") and len(f) > len(tail):
+                return True
+    if any(lookup._fold((h.get("spoken") or {}).get("as") or "", L).replace("\u200c", "") == piece
+           and not (h.get("spoken") or {}).get("parts") for h in w.get("_hits") or ()):
+        return True             # the piece in its spoken spelling (بمبارون: بمباران), no ending on it
+    if L.code == "tr":
+        return _tr_same_shape(w, f, piece, L)
+    return False
+
+
+def _tr_same_shape(w, f, piece, L):
+    import glossendings
+
+    def sig(cut):
+        tags = [t for _s, t in cut]
+        return ("A3PL" in tags, any(t.startswith("P") and t[1:2].isdigit() for t in tags),
+                next((t for t in tags if t in ("ABL", "LOC", "DAT", "ACC", "GEN", "INS", "EQU")), None))
+    roots = [lookup._fold(x, L) for x in w.get("lemmas") or ()]
+    n = 0
+    while n < min(len(f), len(piece)) and f[n] == piece[n]:
+        n += 1
+    roots += [f[:k] for k in range(n, max(1, n - 2), -1)]
+    for root in roots:
+        for stem in glossendings._tr_stems(root):
+            if not (f.startswith(stem) and piece.startswith(stem)):
+                continue
+            a = glossendings._tr_cuts(f[len(stem):], False, stem)
+            b = glossendings._tr_cuts(piece[len(stem):], False, stem)
+            if a and b and {sig(x) for x in a} & {sig(x) for x in b}:
+                return True
+    return False
+
+
 def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     """The entry's pieces over the sentence's words, in order: [(pieces, gaps, linked, rels)] -- each piece a word
     whose folded spelling or one of whose lemmas is the piece; a placeholder any one word."""
@@ -761,6 +823,32 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                   note=hit.get("note") or "")
         pool.append(((len(pieces), lvc, 2, 1, 0, pos == "verb", head in packs), u))
 
+    def adverbs_between(chosen):
+        # (Italian: an adverb or a negation inside a verb's idiom leaves it whole: ha ancora intenzione, non stanno
+        # più insieme; the recipe's `adverb_gaps`)
+        if not R.get("adverb_gaps") or not parsed:
+            return False
+        gap = [k for k in range(chosen[0], chosen[-1] + 1) if k not in chosen]
+        return bool(gap) and all((words[k].get("upos") or "") in ("ADV",) for k in gap)
+
+    def open_unjoined(chosen, pieces, pos, biggest):
+        # (an entry written with its slot, منتظر ... بودن, has its gap: only its pieces' shapes are asked)
+        if biggest > 0:
+            return False
+        place = R.get("_place", ())
+        for k, p in zip(chosen, pieces):
+            if p in place:
+                continue
+            fp = lookup._fold(p, L)
+            if any((h.get("pos") or "") == "verb" and lookup._fold(h.get("headword") or "", L) == fp
+                   for h in words[k].get("_hits") or ()) or (fp in {lookup._fold(x, L) for x in words[k]["lemmas"]}
+                                                             and _a_verb(code, p)):
+                continue        # the entry's verb, in whatever form (abbiamo of avere bisogno di, attım; è of the
+                                # own dictionary's «essere in grado», a phrase)
+            if not _same_piece(L, R, words[k], fp):
+                return False
+        return True
+
     # 2. AN ENTRY'S PIECES OVER THE LEMMAS, in order, with the recipe's gaps
     cands = set()
     for ks in keys:
@@ -780,6 +868,11 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                                 # «غول … کرد» is no گوش کردن, «صورت … کرده» no صورت کردن
             if words[chosen[0]]["fold"] in markers:
                 continue        # the object marker opens no unit (رو … بگیره is تصمیم … گرفتن's)
+            if parsed and R.get("refuse_unjoined", True) and not set(rels) & set(JOINING) and not open_unjoined(
+                    chosen, _pieces, pos, 0 if eid in ents.open or adverbs_between(chosen) else biggest):
+                continue        # THE PARSE DOES NOT JOIN THEM: a match with a gap, or with a piece inflected
+                                # otherwise than the entry writes it, is refused («gözleri bana döndü» is no gözü
+                                # dönmek); side by side and as the entry writes them, it stands
             if any(words[p]["fold"] in (R.get("contractions") or {}) and p != chosen[-1] and
                    words[p]["fold"] not in {lookup._fold(x, L) for x in _pieces} for p in chosen):
                 continue        # an articled preposition inside an entry is no preposition: «dei nuovi» no di nuovo

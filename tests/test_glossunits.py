@@ -142,7 +142,11 @@ TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (27, "yaz", "noun", "summer", ["yazın"]),
       (28, "gene", "adv", "again", []),
       (29, "gen", "noun", "gene", ["gene"]),
-      (30, "gitmek", "verb", "to go", ["gitti"])]
+      (30, "gitmek", "verb", "to go", ["gitti"]),
+      (31, "göz", "noun", "eye", ["gözü", "gözleri"]),
+      (32, "dönmek", "verb", "to turn", ["döndü"]),
+      (33, "gözü dönmek", "verb", "to see red", []),
+      (34, "ben", "pron", "I", ["bana"])]
 
 
 class Base(unittest.TestCase):
@@ -795,6 +799,55 @@ class ItalianParseOfANonWord(unittest.TestCase):
                                       feats={"Mood": "Ind", "Number": "Sing", "Person": "1", "Tense": "Imp",
                                              "VerbForm": "Fin"})]}
         self.assertEqual(glossendings.of_word("it", w).get("form"), None)
+
+
+def parsed(code, sentence, rows):
+    """A parse made by hand: rows (word, lemma, upos, head row or None, relation), the words in order."""
+    toks, at = [], 0
+    for n, (word, lemma, upos, head, rel) in enumerate(rows):
+        a = sentence.index(word, at)
+        at = a + len(word)
+        w = analyzer.Word(id="s0.w%d" % n, token="t%d" % n, source="udpipe", lemma=lemma, upos=upos,
+                          head=("s0.w%d" % head) if head is not None else None, relation=rel, start=a, end=at,
+                          surface=word)
+        toks.append(analyzer.Token(id="t%d" % n, start=a, end=at, surface=word, sentence="s0", words=(w,)))
+    return analyzer.Result(language=code, text=sentence, outcome=analyzer.OK, backend="hand",
+                           sentences=(("s0", 0, len(sentence)),), tokens=tuple(toks))
+
+
+class UnjoinedRefused(Base):
+    """With the analyzer, a match its parse does not join (no compound, light verb or fixed arc between the pieces)
+    is refused when it has a gap or a piece in another shape than the entry's (core's turn 3: «gözleri bana döndü»
+    is no gözü dönmek); a pronoun's clitic or a possessive of another person is the entry's own shape."""
+
+    def lemmas(self, code, s, rows):
+        return [u["lemma"] for u in glossunits.units(code, s, analysis=parsed(code, s, rows))]
+
+    def test_another_number_and_a_gap_are_refused(self):
+        s = "gözleri bana döndü"
+        rows = [("gözleri", "göz", "NOUN", 2, "nsubj"), ("bana", "ben", "PRON", 2, "obl"),
+                ("döndü", "dön", "VERB", None, "root")]
+        self.assertNotIn("gözü dönmek", self.lemmas("tr", s, rows))
+
+    def test_the_entrys_own_shape_side_by_side_stands(self):
+        s = "gözü döndü"
+        rows = [("gözü", "göz", "NOUN", 1, "nsubj"), ("döndü", "dön", "VERB", None, "root")]
+        self.assertIn("gözü dönmek", self.lemmas("tr", s, rows))
+
+    def test_a_possessive_of_another_person_is_the_same_shape(self):
+        L = glossunits.languages.get_or_default("tr")
+        R = glossunits.recipe("tr")
+        self.assertTrue(glossunits._same_piece(L, R, {"fold": "ödümüz", "lemmas": ["öd"]}, "ödü"))
+        self.assertTrue(glossunits._same_piece(L, R, {"fold": "hoşumuza", "lemmas": []}, "hoşuna"))
+        self.assertFalse(glossunits._same_piece(L, R, {"fold": "gözleri", "lemmas": ["göz"]}, "gözü"))
+        self.assertFalse(glossunits._same_piece(L, R, {"fold": "önüne", "lemmas": ["ön"]}, "öne"))
+
+    def test_a_persian_clitic_is_the_same_shape(self):
+        L = glossunits.languages.get_or_default("fa")
+        R = glossunits.recipe("fa")
+        for word, piece in (("خوابم", "خواب"), ("اسمشو", "اسم"), ("صدام", "صدا")):
+            self.assertTrue(glossunits._same_piece(L, R, {"fold": word, "lemmas": [], "_hits": []}, piece), word)
+        self.assertFalse(glossunits._same_piece(L, R, {"fold": "مسافران", "lemmas": [], "_hits": []}, "مسافر"))
 
 
 if __name__ == "__main__":
