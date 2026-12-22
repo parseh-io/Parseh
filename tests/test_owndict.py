@@ -272,6 +272,15 @@ class Fetch(Own):
                 self.assertEqual((meta["revision"], meta["licence"]), ("20261201", "CC BY-SA 4.0"))
 
 
+class Fold(unittest.TestCase):
+    def test_vowel_signs_joiners_and_turkish_capitals(self):
+        self.assertEqual(owndict.fold("صِدایِ", "fa"), owndict.fold("صدای", "fa"))
+        self.assertEqual(owndict.fold("فکر" + ZW + "کردن", "fa"), owndict.fold("فکر کردن", "fa"))
+        self.assertEqual(owndict.fold("İyi", "tr"), "iyi")
+        self.assertEqual(owndict.fold("Işık", "tr"), "ışık")
+        self.assertNotEqual(owndict.fold("città", "it"), owndict.fold("citta", "it"))   # an accent is a letter
+
+
 class Declared(unittest.TestCase):
     def test_first_group_declared_credited_and_on_the_page(self):
         import notices

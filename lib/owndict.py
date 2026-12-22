@@ -150,9 +150,12 @@ def fold(word, code=""):
     L = languages.LANGS.get(code)
     if L is not None and getattr(L, "_strip_re", None) is not None:
         w = L._strip_re.sub("", w)
-    else:
-        w = "".join(ch for ch in w if not unicodedata.category(ch).startswith("M")) \
-            if code in ("fa", "ar", "hi") else w
+    if L is not None and getattr(L, "script", "") == "arabic":
+        # the vowel signs, written or not (صِدایِ is صدای), and the hamza above and the superscript alef
+        w = "".join(ch for ch in w if not unicodedata.category(ch).startswith("M"))
+    if code in ("tr", "az"):
+        # Turkish's own capitals: İ is i, I is ı (Python's casefold makes İ an i with a dot above)
+        w = w.replace("İ", "i").replace("I", "ı")
     return w.casefold()
 
 
