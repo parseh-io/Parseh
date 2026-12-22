@@ -991,6 +991,151 @@ def _name_vowels(written, named):
     return out
 
 
+# a0.8.7 (the sound lane, turn 4; the coordinator: "THE VOWELS are now the largest class", 58 of the 85 wrong at the
+# analyzer level).  By cause, from the fourth reading's verdicts:
+#   - THE TEXT WRITES THE VOWEL AND THE LINE SAYS ANOTHER (about 35): چِشم čašm, کِشید košid, قَطار qetār, دارِه dāra,
+#     نَدِه na-dah, نَظَرِت nazar-at.  The witness only chose among the line's sounds; where the wrong one was the only
+#     one, it said nothing.  Now a short vowel the text writes after a consonant replaces the line's short vowel there
+#     (the consonants must be the same, a long vowel is never touched, the line's hyphens and ezafe kept):
+#     RULE_TEXT_VOWELS_MEND.  The text wins: it is this sentence's own witness, and the glosser's where it is a video.
+#   - THE BILINGUAL DICTIONARY'S CLASSICAL ROMANISATION where the text is bare (about 15): Wiktionary's translit keeps
+#     the classical vowels (čašm, kašidan, dānistan; fa_modern makes ī ū e o, never a e), and the own dictionary's
+#     pron is Wiktionary's too (čašm, namād).  KaamelDict is a Tehrani G2P dictionary made for speech (kešid,
+#     mikešidam, midānest, poz, qalti): where it has the word with ONE sound, or with several none of which is the
+#     line's, and that sound has the line's consonants, its short vowels replace the line's (RULE_LIST_VOWELS_MEND).
+#     It never replaces a sound a rule, the analyzer's parse of a function word, the text or a name chose, nor a
+#     sound made from a stem and an ending (its `stem`).
+#   - THE CLASSICAL EZAFE IN A PREPOSITION'S ENTRY: مثل is "misl-i" (the ezafe written into the headword's translit),
+#     and the line added its own: misl-i-ye.  A "-i" the word does not write (no ی at its end) is the ezafe:
+#     mesl-e (RULE_CLASSICAL_EZAFE).
+#   - A SPOKEN VOWEL (dāra, na-dah, šah for داره نده شه): where the text writes it (دارِه), the first rule mends it; a
+#     bare شه is also "shah", and stays.
+RULE_TEXT_VOWELS_MEND = True
+RULE_LIST_VOWELS_MEND = True
+RULE_CLASSICAL_EZAFE = True
+_SHORT = "aeo"
+
+
+def mend_vowels(sound, witness, *, fill=True, last=True, classical=True, never=()):
+    """`sound` with the short vowels `witness` says after the same consonants, its own hyphens kept; `sound` as it is
+    where the consonants differ.  A short vowel replaces a short one, or the classical i / u of a romanisation (the
+    line's scheme has no short i or u: a written kasra or damma, or a list's e / o, is said e / o), or fills a slot the
+    line left empty; in a run of two (mi-afta, the prefix's i and the stem's a) only the last is compared.  A weaker
+    witness (a list of sounds) is held back: `fill` False fills no empty slot, `last` False changes no vowel after the
+    last consonant's, `classical` False never takes i / u for e / o, `never` names pairs (old, new) refused."""
+    _la, a = _slots(sound)
+    _lb, b = _slots(witness)
+    if not a or [c for c, _ in a] != [c for c, _ in b]:
+        return sound
+    ok = lambda v, w: w in _SHORT and v != w and (v, w) not in never and (                         # noqa: E731
+        v in _SHORT or (classical and (v, w) in (("i", "e"), ("u", "o"))))
+    change = {}
+    for k, ((_c, v), (_c2, w)) in enumerate(zip(a, b)):
+        if not last and k >= len(a) - 2:
+            continue                                            # the last syllable: an ending, a copula, a clitic
+        if len(w) == 1 and w in _SHORT and v == "" and fill:
+            change[k] = (None, w)
+        elif len(w) == 1 and len(v) == 1 and ok(v, w):
+            change[k] = (0, w)
+        elif len(v) == len(w) >= 2 and v[:-1] == w[:-1] and ok(v[-1], w[-1]):
+            change[k] = (len(v) - 1, w[-1])
+    if not change:
+        return sound
+    out, k, seen = [], -1, 0
+    for ch in sound:
+        if ch == "-":
+            out.append(ch)
+        elif ch in _TR_VOWELS:
+            at, w = change.get(k, (-1, ""))
+            out.append(w if k >= 0 and at == seen else ch)
+            seen += 1
+        else:
+            k += 1
+            seen = 0
+            out.append(ch)
+            if change.get(k, (0, ""))[0] is None:
+                out.append(change[k][1])
+    return "".join(out)
+
+
+def _tail(sound):
+    m = re.search(r"-y?e$", sound or "")
+    return (sound[:m.start()], m.group(0)) if m else (sound, "")
+
+
+def _mend_by_text(item):
+    """The text's written short vowels over the line's (RULE_TEXT_VOWELS_MEND), in place."""
+    if not RULE_TEXT_VOWELS_MEND or item.get("gap") or not item.get("sound"):
+        return
+    said = fa_vowelled(item["w"])
+    if not said:
+        return
+    stem, tail = item["sound"], ""                             # whole: a final -e may be the word's (behtar-e)
+    new = mend_vowels(stem, said)
+    if new == stem and stem.endswith("ah") and said.endswith("e"):
+        new = mend_vowels(stem[:-1], said)                      # نَدِه na-dah: the ه is the vowel the text writes
+        new = stem if new == stem[:-1] else new
+    if new != stem:
+        old = item["sound"]
+        item["sound"] = new + tail
+        item["alts"] = [a for a in (item.get("alts") or []) if a.get("sound") != item["sound"]] + \
+            [{"sound": old, "pos": "", "meaning": ""}]
+        item.update(how="text", said="the text writes its vowels")
+        item.pop("guess", None)
+
+
+def _mend_by_list(code, item):
+    """KaamelDict's short vowels over the bilingual dictionary's classical ones (RULE_LIST_VOWELS_MEND), in place."""
+    if not RULE_LIST_VOWELS_MEND or not item.get("sound") or item.get("source") or item.get("from"):
+        return
+    if (item.get("how") or "") not in ("", "first", "most", "own", "analyzer", "sentence") or item.get("pos") in (
+            "particle", "prep", "pron", "conj"):
+        return
+    try:
+        import soundlist                                        # noqa: E402
+        plain = re.sub("[\u064b-\u065f\u0670\u0640]", "", item["w"]).strip("«»\"'()[].,،؛;:!?؟")
+        got = soundlist.listed(code, plain)
+    except Exception:                                           # a list is a help, never a fault
+        return
+    if not got or got.get("stem"):
+        return
+    sounds = [got.get("sound") or ""] + [a.get("sound") or "" for a in got.get("alts") or ()]
+    stem, tail = _tail(item["sound"])
+    flat = stem.replace("-", "")
+    if flat in sounds:
+        return
+    same = [x for x in sounds if x and [c for c, _ in _slots(x)[1]] == [c for c, _ in _slots(stem)[1]]]
+    if len(same) != 1:
+        return
+    plain_w = plain.replace("\u200c", "")
+    classical = stem.count("i") > plain_w.count("ی") + plain_w.count("ي") or \
+        stem.count("u") > plain_w.count("و")                    # an i / u the word does not write: classical
+    new = mend_vowels(stem, same[0], fill=False, last=False, classical=classical, never=(("o", "a"),))
+    if new != stem:
+        old = item["sound"]
+        item["sound"] = new + tail
+        item["alts"] = [a for a in (item.get("alts") or []) if a.get("sound") != item["sound"]] + \
+            [{"sound": old, "pos": "", "meaning": ""}]
+        item["said"] = "the vowels of %s" % ((got.get("source") or {}).get("name") or "a list of sounds")
+
+
+def _classical_ezafe(item):
+    """misl-i-ye -> mesl-e: a "-i" the word does not write is the classical ezafe (RULE_CLASSICAL_EZAFE), in place."""
+    if not RULE_CLASSICAL_EZAFE:
+        return
+    m = re.fullmatch(r"(.+)-i(-y?e)?", item.get("sound") or "")
+    plain = re.sub("[\u064b-\u065f\u0670\u0640\u200c]", "", item.get("w") or "").strip("«»\"'()[].,،؛;:!?؟")
+    if not m or plain.endswith(("ی", "ي", "ئ")) or not plain:
+        return
+    try:
+        import wordsound                                        # noqa: E402
+        base = wordsound.fa_modern(plain, m.group(1))
+    except Exception:
+        base = m.group(1)
+    base = base.replace("i", "e").replace("u", "o")             # the romanisation's short i / u (misl, ...)
+    item["sound"] = base + "-e"
+
+
 # a0.8.7 (the sound lane, turn 2; the coordinator, from `core`'s first end-to-end run): A WORD NO SOURCE HAS A SOUND FOR
 # IS READ BY ITS LETTERS, never "…".  «پروفسور فلیتویک» gave "porofosor-e …", «میز اسلیترین» "miz-e …": a name with no
 # English to align with, no dictionary entry, no list.  Its letters' plain reading by the language's rule
@@ -1217,8 +1362,13 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
                 w.update(sound=snd, gap=False, how="name", said="the translation writes the name \u201c%s\u201d" % lat,
                          alts=[], source="name")
                 w.pop("guess", None)
+        if L.code == "fa" and not w.get("gap"):
+            _classical_ezafe(w)
         if L.code == "fa" and RULE_TEXT_VOWELS_FIRST and _FA_MARKS.search(w.get("w") or ""):
             _text_witness(w)
+            _mend_by_text(w)
+        elif L.code == "fa" and not w.get("gap"):
+            _mend_by_list(code, w)
         if w.get("gap") and RULE_LETTERS_FOR_A_GAP:
             snd = letters_reading(code, w["w"], other)
             if snd:

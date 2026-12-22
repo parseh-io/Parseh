@@ -423,6 +423,62 @@ class SpokenObject(unittest.TestCase):
                              "man-o")
 
 
+class VowelsMended(unittest.TestCase):
+    """a0.8.7, turn 4: the vowels, by cause (the written text, the list's Tehrani vowels, the classical ezafe)."""
+
+    def test_mend_vowels(self):
+        self.assertEqual(G.mend_vowels("čašm", "češm"), "češm")
+        self.assertEqual(G.mend_vowels("mi-kašidam", "mi-kešidam"), "mi-kešidam")      # the hyphen kept
+        self.assertEqual(G.mend_vowels("nazar-at", "nazaret"), "nazar-et")
+        self.assertEqual(G.mend_vowels("mi-afta", "mi-ofte"), "mi-ofte")              # a run's last vowel
+        self.assertEqual(G.mend_vowels("xod-aš", "xudaš"), "xod-aš")                  # a long vowel never taken
+        self.assertEqual(G.mend_vowels("dastgā", "dastgāh"), "dastgā")                # the consonants differ
+
+    def test_the_text_wins(self):
+        for w, snd, want in (("چِشم", "čašm", "češm"), ("نَدِه", "na-dah", "na-de"), ("بِهتَرِه", "behtar-e", "behtar-e"),
+                             ("دارِه", "dāra", "dāre")):
+            it = {"w": w, "sound": snd}
+            G._mend_by_text(it)
+            self.assertEqual(it["sound"], want, w)
+
+    def test_the_list_s_vowels(self):
+        listed = {"sound": "kešid", "alts": [], "several": False, "stem": "", "source": {"name": "KaamelDict"}}
+        with mock.patch("soundlist.listed", lambda code, word, *a, **k: listed):
+            it = {"w": "کشید", "sound": "košid", "how": "most"}
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "kešid")
+            it = {"w": "کشید", "sound": "košid", "how": "particle"}                    # a rule's choice: never
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "košid")
+        listed = {"sound": "dostān", "alts": [], "several": False, "stem": "", "source": {}}
+        with mock.patch("soundlist.listed", lambda code, word, *a, **k: listed):
+            it = {"w": "دوستان", "sound": "dustān", "how": ""}                         # و written: u is long
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "dustān")
+        listed = {"sound": "mikani", "alts": [], "several": False, "stem": "", "source": {}}
+        with mock.patch("soundlist.listed", lambda code, word, *a, **k: listed):
+            it = {"w": "می‌کنی", "sound": "mi-koni", "how": ""}                         # never o for a, nor the end
+            G._mend_by_list("fa", it)
+            self.assertEqual(it["sound"], "mi-koni")
+
+    def test_the_classical_ezafe(self):
+        it = {"w": "مثل", "sound": "misl-i-ye"}
+        G._classical_ezafe(it)
+        self.assertEqual(it["sound"], "mesl-e")
+        it = {"w": "کتابی", "sound": "ketāb-i"}                                       # the word writes its ی
+        G._classical_ezafe(it)
+        self.assertEqual(it["sound"], "ketāb-i")
+
+    def test_off(self):
+        for r in ("RULE_TEXT_VOWELS_MEND", "RULE_LIST_VOWELS_MEND", "RULE_CLASSICAL_EZAFE"):
+            self.addCleanup(setattr, G, r, getattr(G, r))
+            setattr(G, r, False)
+        it = {"w": "چِشم", "sound": "čašm"}
+        G._mend_by_text(it)
+        G._classical_ezafe(it)
+        self.assertEqual(it["sound"], "čašm")
+
+
 class TextVowelsFirst(unittest.TestCase):
     """a0.8.7: where the text writes its vowels, they are the first witness."""
 
