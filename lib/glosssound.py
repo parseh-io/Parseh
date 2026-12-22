@@ -1130,8 +1130,41 @@ def _name_of(names, word):
     return ""
 
 
+# a0.8.7 (the sound lane, turn 3; the coordinator, with lane `units`): ON A SPOKEN PAGE (a video's subtitles,
+# register "spoken", as units is given it) THE OBJECT MARKER IS SAID ro / -o.  رو after a word read row ("go!") and منو
+# "menu": units reads منو as من + را there, and the line says what units reads: رو after a word that is no preposition
+# is ro; a pronoun or a demonstrative with the spoken -و (منو, اینو, اونو, همینو) is the word and -o (man-o).  A
+# written page keeps the dictionary's reading.
+RULE_SPOKEN_OBJECT = True
+_SPOKEN_OBJECT = {"منو": "man-o", "تورو": "to-ro", "اونو": "un-o", "اینو": "in-o", "همینو": "hamin-o",
+                  "همونو": "hamun-o", "اونارو": "unā-ro", "اینارو": "inā-ro", "مارو": "mā-ro", "شمارو": "šomā-ro",
+                  "اونجارو": "unjā-ro", "اینجارو": "injā-ro", "چیو": "či-ro", "کیو": "ki-ro", "همه‌رو": "hame-ro",
+                  "همشو": "hama-š-o", "خودمو": "xod-am-o", "خودتو": "xod-et-o", "خودشو": "xod-eš-o"}
+_RO_NOT_AFTER = {"به", "از", "در", "تا", "با", "بر", "و", "که", "یا", "را", "رو", "این", "اون", "آن"}
+
+
+def _spoken_object(code, words):
+    """The line's words of a spoken page with the object marker said as spoken (in place)."""
+    plain = lambda x: re.sub("[\u064b-\u065f\u0670\u0640]", "", x or "").strip("«»\"'()[].,،؛;:!?؟")  # noqa: E731
+    for i, w in enumerate(words):
+        pw = plain(w.get("w"))
+        snd = ""
+        if pw == "رو" and i > 0 and plain(words[i - 1].get("w")) not in _RO_NOT_AFTER \
+                and not words[i - 1].get("gap"):
+            snd = "ro"
+        elif pw in _SPOKEN_OBJECT or pw.replace("\u200c", "") in _SPOKEN_OBJECT:
+            snd = _SPOKEN_OBJECT.get(pw) or _SPOKEN_OBJECT[pw.replace("\u200c", "")]
+        if snd and snd != w.get("sound"):
+            old = w.get("sound")
+            w.update(sound=snd, gap=False, how="sentence", said="spoken: the object marker", source="rule",
+                     alts=[{"sound": old, "pos": "", "meaning": ""}] if old else [])
+            w.pop("guess", None)
+            w.pop("s", None)
+            w.pop("tr", None)
+
+
 def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
-                 analysis=None, names=None):
+                 analysis=None, names=None, register=None):
     """Each chunk's sound, from the sentence it stands in.
 
     `code`: the language (a registry code or key, "fa", "ar.egy", "hi", "ja", "zh"); `sentence`: the sentence as the
@@ -1143,7 +1176,8 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     choices, readings and ezafes the line takes first (the line a device draws); `analysis`: the analyzer's Result
     of this very sentence, made by the caller (Persian: its parse and ezafe; Arabic: its choices), used instead of
     parsing it again; `names`: {a word as the sentence writes it: the name as the sentence's translation spells it}
-    ({"اسلیترین": "Slytherin"}), the first witness of a name's sound where its consonants agree.
+    ({"اسلیترین": "Slytherin"}), the first witness of a name's sound where its consonants agree; `register`: the
+    page's, "spoken" for a video's subtitles (the object marker said ro, منو man-o), as units is given it.
 
     -> {"code", "scheme", "levels": {"dictionary", "analyzer", "list", "sources"}, "words": [per word: "at", "end",
     "w" (as written), "sound", "s" (spoken, where it differs), "how", "said", "alts", "guess", "source", "sure"],
@@ -1172,6 +1206,8 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     except Exception:                                           # a reading is a help, never a fault
         words, used = [], {"analyzer": False}
     levels["analyzer"] = bool(used.get("analyzer"))
+    if L.code == "fa" and register == "spoken" and RULE_SPOKEN_OBJECT:
+        _spoken_object(code, words)
     for w in words:
         lat = _name_of(names, w.get("w") or "")
         if lat and (w.get("gap") or w.get("how") in ("name", "letters") or w.get("pos") == "name"):
@@ -1298,7 +1334,7 @@ def word_at(code, sentence, at, **kw):
 # ---------------------------------------------------------------- the contract's seam (docs/glossing.md, F)
 
 def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None, english=None,
-         names=None):
+         names=None, register=None):
     """docs/glossing.md's `glosssound.line`: the sentence's sound line, {"tr", "kana", "pieces": [{"span", "sound",
     "how", "alts", "sure", "source", "w"}], "chunks": [...] (chunk_sounds' per chunk, where `chunks` is given: spans
     [start, end] or texts), "levels"}.  `tr` is the whole sentence's (classic or `scheme` "ipa"); a chunk's `tr` is
@@ -1311,9 +1347,9 @@ def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, s
     if chunks is not None:
         spans = [(c[0], c[1] - c[0]) if isinstance(c, (list, tuple)) else c for c in chunks]
     got = chunk_sounds(key, sentence, spans, scheme=scheme, other=other, english=english, analysis=analysis,
-                       names=names)
+                       names=names, register=register)
     whole = chunk_sounds(key, sentence, None, scheme=scheme, other=other, english=english,
-                         analysis=analysis, names=names) if spans else got
+                         analysis=analysis, names=names, register=register) if spans else got
     one = whole["chunks"][0] if whole["chunks"] else {}
     out = {"tr": one.get("tr", ""), "kana": one.get("kana", ""), "levels": got["levels"],
            "pieces": [{"span": [w["at"], w["end"]] if w.get("at") is not None else None, "w": w["w"],

@@ -391,6 +391,38 @@ class NameLetters(unittest.TestCase):
         self.assertEqual(G.letters_reading("fa", "سزای"), "szāy")
 
 
+class SpokenObject(unittest.TestCase):
+    """a0.8.7, turn 3: on a spoken page the object marker is said ro / -o."""
+
+    def words(self, *pairs):
+        out, at = [], 0
+        for w, snd in pairs:
+            out.append({"at": at, "end": at + len(w), "w": w, "sound": snd, "gap": False, "how": "first"})
+            at += len(w) + 1
+        return out
+
+    def test_ro_after_a_word(self):
+        ws = self.words(("حرکت", "harakat"), ("رو", "row"))
+        G._spoken_object("fa", ws)
+        self.assertEqual(ws[1]["sound"], "ro")
+
+    def test_not_after_a_preposition(self):
+        ws = self.words(("از", "az"), ("رو", "ru"))
+        G._spoken_object("fa", ws)
+        self.assertEqual(ws[1]["sound"], "ru")
+
+    def test_mano(self):
+        ws = self.words(("منو", "menu"), ("ببخش", "bebaxš"))
+        G._spoken_object("fa", ws)
+        self.assertEqual((ws[0]["sound"], ws[0]["alts"][0]["sound"]), ("man-o", "menu"))
+
+    def test_a_written_page_keeps_the_dictionary(self):
+        with mock.patch.object(G, "_windows", lambda *a, **k: (self.words(("منو", "menu")), {"analyzer": False})):
+            self.assertEqual(G.chunk_sounds("fa", "منو", None, analyzer=False)["chunks"][0]["tr"], "menu")
+            self.assertEqual(G.chunk_sounds("fa", "منو", None, analyzer=False, register="spoken")["chunks"][0]["tr"],
+                             "man-o")
+
+
 class TextVowelsFirst(unittest.TestCase):
     """a0.8.7: where the text writes its vowels, they are the first witness."""
 
