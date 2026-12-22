@@ -273,7 +273,11 @@ chunks' spans as `chunks` and takes `chunks[j]["tr"]` (and `kana`). `tr` of the 
 earned; the caller always has a path without.
 
 ```python
-glossmodel.installed(code)        # -> {"sentence": {"name", "kind", ...} | None, "writing": {"name", "size", "jobs"} | None}
+glossmodel.installed(code, gloss=None)
+                                  # -> {"sentence": {"name", "kind", ...} | None,
+                                  #     "writing": {"name", "size", "jobs", "glosses"} | None}
+                                  #    smoothing is earned per learner's language: with `gloss`, "smooth" is in
+                                  #    `jobs` only where it was earned for that gloss; `glosses` lists those
 glossmodel.sentence(code)         # -> an open sentence model (a context manager) or None:
     .score(pairs)                 #    [(a, b)] -> [float], as sentmodel.Scorer.score
     .links(items, layer=None)     #    as sentmodel.Scorer.links: word links of a sentence pair
@@ -293,8 +297,15 @@ glossmodel.smooth(code, gloss, phrase, meanings)            # -> the phrase made
 answer is KEPT ONLY WHEN A MECHANICAL CHECK AGREES, and the check is the caller's (core): a pick must be one of the
 options and agree with at least one other witness; an order is kept as a tie-break only; a smoothed phrase must keep
 every meaning of `meanings` and add no word of meaning (the content words of the result are those of the input or
-their listed forms). The earning on install asks `glosslexicon.earning_items` and records per language the jobs
-passed; `jobs` in `installed` is that record.
+their listed forms); `glossmodel.same_meaning(phrase, smoothed, gloss)` is that check (only order and the
+language's small words may differ). The earning on install asks `glosslexicon.earning_items` FIRST, and the
+corpus and the dictionary only where it gives none, and records per language the jobs passed; `jobs` in
+`installed` is that record.
+
+The chooser asks only where nothing else decided: `order` where the witnesses leave the first two meanings within a
+tie (it replaces the dictionary's first sense, `usual_first`, as the fallback: never as sure); `pick` there too,
+written as sure only where one other witness names the same meaning; `smooth` on a `composed` or `part` chunk's
+phrase, kept only by `same_meaning`, never on a `span` (the translation's own words).
 
 ## Each lane's own section
 
