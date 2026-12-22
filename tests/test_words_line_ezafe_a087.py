@@ -153,5 +153,82 @@ class Prepositions(Dict):
         self.assertEqual(self.line("سراغ من آمد"), "sorāq-e man āmad")
 
 
+# turn 3: the parse's ezafe once the text gives its vowels (titles, determiners, the bare parse, the chunk's end)
+def _parse(rows):
+    import analyzer_udpipe                                         # noqa: E402
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    from test_wordezafe import conllu                              # noqa: E402
+    c, text = conllu(rows)
+    return analyzer_udpipe.from_conllu(c, "fa", text, True)
+
+
+class TitlesAndDeterminers(unittest.TestCase):
+    def test_a_title_before_a_name(self):
+        res = _parse([("پروفسور", "NOUN", 0, "root"), ("فلیتویک", "PROPN", 1, "nmod:poss")])
+        self.assertEqual(wordezafe.ezafe_ends(res), [])
+
+    def test_a_determiner(self):
+        res = _parse([("همون", "NOUN", 0, "root"), ("پول", "NOUN", 1, "nmod:poss")])
+        self.assertEqual(wordezafe.ezafe_ends(res), [])
+
+    def test_an_ordinary_noun_keeps_it_and_says_what_it_links(self):
+        res = _parse([("کتاب", "NOUN", 0, "root"), ("بزرگ", "ADJ", 1, "amod")])
+        self.assertEqual(wordezafe.ezafe_ends(res), [4])
+        self.assertEqual(wordezafe.ezafe_links(res), {4: "ADJ:amod"})
+
+    def test_off(self):
+        self.addCleanup(setattr, wordezafe, "RULE_TITLES_AND_DETERMINERS", wordezafe.RULE_TITLES_AND_DETERMINERS)
+        wordezafe.RULE_TITLES_AND_DETERMINERS = False
+        res = _parse([("همون", "NOUN", 0, "root"), ("پول", "NOUN", 1, "nmod:poss")])
+        self.assertEqual(wordezafe.ezafe_ends(res), [4])
+
+
+class ParseBare(unittest.TestCase):
+    def test_the_marks_are_off_for_the_parse_and_the_ends_put_back(self):
+        seen = []
+        parsed = _parse([("کتاب", "NOUN", 0, "root"), ("بزرگ", "ADJ", 1, "amod")])    # before the fake stands in
+
+        class Fake:
+            @staticmethod
+            def available(code, syntax=False):
+                return True
+
+            @staticmethod
+            def analyze(code, text, syntax=False):
+                seen.append(text)
+                return parsed
+
+        with mock.patch.dict(sys.modules, {"analyzer": Fake}), mock.patch.object(wordezafe, "dictionary_guard",
+                                                                                lambda c, t, e: e):
+            got = wordezafe.parsed_links("fa", "کِتاب بزرگ")
+        self.assertEqual(seen, ["کتاب بزرگ"])
+        self.assertEqual(got, {5: "ADJ:amod"})                     # after کِتاب, its kasra on the ک counted
+
+
+class ChunkEndAndMarks(unittest.TestCase):
+    def guard(self, text, ends, links=None, stops=()):
+        import glosssound                                          # noqa: E402
+        return sorted(glosssound._guard_parse_ezafe(text, set(ends), links or {}, stops))
+
+    def test_not_on_a_chunk_s_last_word(self):
+        text = "سلام دوستان"                                         # salām | dustān: two chunks
+        self.assertEqual(self.guard(text, [4], {4: "NOUN:nmod:poss"}, [4]), [])
+        self.assertEqual(self.guard(text, [4], {4: "NOUN:nmod:poss"}), [4])
+
+    def test_an_adjective_in_the_next_chunk_keeps_it(self):
+        self.assertEqual(self.guard("کتاب بزرگ", [4], {4: "ADJ:amod"}, [4]), [4])
+
+    def test_a_word_that_writes_its_vowels_and_no_kasra(self):
+        self.assertEqual(self.guard("زِندِگی مرگ", [7], {7: "NOUN:nmod"}), [])
+        self.assertEqual(self.guard("رُتبِه خوبی", [6], {6: "ADJ:amod"}), [6])   # ه: its kasra is not written
+
+    def test_off(self):
+        import glosssound                                          # noqa: E402
+        for r in ("RULE_PARSE_EZAFE_CHUNK_END", "RULE_PARSE_EZAFE_MARKED"):
+            self.addCleanup(setattr, glosssound, r, getattr(glosssound, r))
+            setattr(glosssound, r, False)
+        self.assertEqual(self.guard("زِندِگی مرگ", [7], {7: "NOUN:nmod"}, [7]), [7])
+
+
 if __name__ == "__main__":
     unittest.main()

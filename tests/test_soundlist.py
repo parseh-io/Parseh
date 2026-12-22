@@ -53,6 +53,18 @@ class Listed(T.Dict):
         self.addCleanup(soundlist._CONNS.__dict__.clear)
 
 
+class NotJoined(unittest.TestCase):
+    """a0.8.7: KaamelDict writes چشم's two readings as one tuple (CeSmCaSm): the joined sound is left out."""
+
+    def test_two_sounds_run_together(self):
+        rows = [("چشم", 0, "češmčašm", "NOUN", 50.0, 0), ("چشم", 1, "čašm", "", None, 0), ("چشم", 2, "češm", "", None, 0),
+                ("فوج‌فوج", 0, "fojfoj", "", None, 0), ("فوج‌فوج", 1, "foj", "", None, 0)]
+        self.assertEqual([r[2] for r in soundlist._not_joined(rows)], ["čašm", "češm", "fojfoj", "foj"])
+
+    def test_the_stored_form_is_rebuilt(self):
+        self.assertGreaterEqual(soundlist.LIST_RULES, 2)
+
+
 class Declared(unittest.TestCase):
     """A3: a kind, declared in the registry: Persian has a list, pinned and credited; no other language has one."""
 

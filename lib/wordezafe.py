@@ -75,6 +75,15 @@ _ZWNJ = "‌"
 # a0.8.5 (the seven points, A4: the parse's ezafe said, as a guess): never between two names; a two-word dictionary
 # entry (سیب زمینی) is kept from it where the line is drawn (wordgen.line_facts "none")
 RULE_NO_EZAFE_IN_A_NAME = True
+# a0.8.7 (the sound lane, turn 3; the yardstick's 600 chunks read word by word, the analyzer level): the parse's ezafe
+# on a TITLE before a name (پروفسور فلیتویک, ملا باجی: profesor flitvik, never profesor-e) and on a DETERMINER or a
+# quantifier the model reads as a noun (همون پول, یه کافی‌شاپ, همگی: hamun pul, never hamun-e) was wrong each time.
+RULE_TITLES_AND_DETERMINERS = True
+TITLES = {"پروفسور", "پرفسور", "دکتر", "مهندس", "ملا", "ملّا", "حاج", "حاجی", "سید", "شیخ", "سرهنگ", "سروان",
+          "ستوان", "سرگرد", "تیمسار", "ژنرال", "کاپیتان", "عمو", "خاله", "دایی", "عمه", "سر", "مادام", "موسیو",
+          "میرزا", "استاد", "خانم", "قربان", "بانو"}
+DETERMINERS = {"این", "آن", "اون", "همین", "همان", "همون", "همچین", "چنین", "چنان", "یه", "یک", "هر", "هیچ",
+               "همگی", "کدام", "کدوم", "فلان", "چه", "چند", "چندین", "خیلی", "بعضی", "برخی"}
 
 
 def takes_parse(code):
@@ -120,7 +129,21 @@ def ezafe_ends(result):
     return sorted(out)
 
 
-def _sentence_ends(text, toks):
+def ezafe_links(result):
+    """{end offset: the part of speech of the word after it that the ezafe links (its modifier's first word)}, by
+    the parse `result`, for every end ezafe_ends gives."""
+    out = {}
+    sentences = {}
+    for t in result.tokens:
+        sentences.setdefault(t.sentence, []).append(t)
+    for toks in sentences.values():
+        links = {}
+        _sentence_ends(result.text, toks, links)
+        out.update(links)
+    return out
+
+
+def _sentence_ends(text, toks, links=None):
     # units: tokens, with ها / های written apart joined to the noun before it
     units = []                                       # [{"toks": [...], "start", "end", "plural"}]
     for t in toks:
@@ -248,6 +271,9 @@ def _sentence_ends(text, toks):
             continue                                 # می تواند, a verb; صد دانشجو, a number
         if own[h] is not None and _rel(own[h].relation) in ("advcl", "advmod"):
             continue                                 # در آخر: in the end, an adverbial phrase
+        if RULE_TITLES_AND_DETERMINERS and (surface(h) in DETERMINERS or (surface(h) in TITLES and h + 1 < n and
+                                                                          upos(h + 1) in ("PROPN", "NOUN", "ADJ"))):
+            continue                                 # پروفسور فلیتویک, همون پول: a title, a determiner
         idiom = any((surface(d), surface(h)) in IDIOMS for d, r, _w in deps[h] if r == "case")
         mods = []
         for d, r, w in deps[h]:
@@ -291,6 +317,8 @@ def _sentence_ends(text, toks):
             if not can_end(prev_end):
                 break
             ends.add(units[prev_end]["end"])
+            if links is not None:
+                links[units[prev_end]["end"]] = "%s:%s" % (upos(lo), _rel(own[lo].relation) if own[lo] is not None else "")
             prev_end = hi
     return ends
 
@@ -298,18 +326,51 @@ def _sentence_ends(text, toks):
 def parsed_ezafe(code, text):
     """[end offsets] of the words that take the ezafe in one sentence, by the installed analyzer's parse, or []
     where it is not installed, refuses, or the language is not Persian."""
+    return sorted(parsed_links(code, text))
+
+
+# a0.8.7 (the sound lane, turn 3): THE PARSE READS THE TEXT BARE.  The model learnt Persian written without its short
+# vowels; a book's sentence written with them (زِندِگی مَرگ اَست, دامبِلدور سَرَش را) parsed as other words and took ezafes
+# no one says (zendegi-ye marg, dāmbledor-e sereš).  The marks are taken off for the parse (and the dictionary's
+# guards), the ends put back where the text has them.
+RULE_PARSE_BARE = True
+_MARKS = "\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0670"
+
+
+def _bare(text):
+    """(text without its short-vowel marks, [index in text of each of its characters])."""
+    keep = [i for i, ch in enumerate(text) if ch not in _MARKS]
+    return "".join(text[i] for i in keep), keep
+
+
+def parsed_links(code, text):
+    """{end offset: what the ezafe links (ezafe_links)} of one sentence by the installed analyzer's parse, the
+    dictionary's guards applied; {} where it is not installed, refuses, or the language is not Persian."""
     if not takes_parse(code) or not (text or "").strip():
-        return []
+        return {}
     import analyzer                                              # noqa: E402
+    bare, keep = _bare(text) if RULE_PARSE_BARE else (text, list(range(len(text))))
     try:
         if not analyzer.available(code, syntax=True):
-            return []
-        res = analyzer.analyze(code, text, syntax=True)
+            return {}
+        res = analyzer.analyze(code, bare, syntax=True)
     except Exception:                                            # the ezafe is a help, never a fault
-        return []
+        return {}
     if not res.ok:
-        return []
-    return dictionary_guard(code, text, ezafe_ends(res))
+        return {}
+    try:
+        links = ezafe_links(res)
+    except Exception:
+        return {}
+    out = {}
+    for e in dictionary_guard(code, bare, sorted(links)):
+        if not 0 < e <= len(keep):
+            continue
+        at = keep[e - 1] + 1                                     # after the word's last letter, and its marks
+        while at < len(text) and text[at] in _MARKS:
+            at += 1
+        out[at] = links[e]
+    return out
 
 
 # a0.8.7 (the sound lane, turn 2): GUARDS BY THE DICTIONARY on the parse's ezafe, each from a line the yardstick's

@@ -34,8 +34,9 @@ sys.path.insert(0, HERE)
 import download                                                # noqa: E402
 import languages                                               # noqa: E402
 
-# a0.8.5: the bump of the stored file's own form; a file of a lower one is rebuilt by Get
-LIST_RULES = 1
+# a0.8.5: the bump of the stored file's own form; a file of a lower one is rebuilt by Get.  2 (a0.8.7, the sound
+# lane): a sound the source writes as two of the word's own sounds run together (چشم: CeSmCaSm, češmčašm) is left out
+LIST_RULES = 2
 # the reason the line gives when a spelling has more than one sound in the list (wordgen.mark_guess)
 GUESS_SEVERAL = "this spelling has more than one sound"
 _ZW = "\u200c"
@@ -129,7 +130,16 @@ def rows_of(text, x):
             except (TypeError, ValueError):
                 pr = None
             out.append((word, i, s, p, pr, 1 if same else 0))
-    return out
+    return _not_joined(out)
+
+
+def _not_joined(rows):
+    """`rows` without a sound that is two DIFFERENT other sounds of the same word written one after the other
+    (češmčašm; fojfoj, one sound said twice, stays)."""
+    by = {}
+    for r in rows:
+        by.setdefault(r[0], set()).add(r[2])
+    return [r for r in rows if not any(r[2] == a + b for a in by[r[0]] for b in by[r[0]] if a != b and r[2] not in (a, b))]
 
 
 # ---------------------------------------------------------------- reading it
