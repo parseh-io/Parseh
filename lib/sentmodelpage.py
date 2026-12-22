@@ -416,7 +416,8 @@ SCRIPT = r"""
             '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +
           (rec.path && rec.size === k ? '<br><span class="state" data-wm-inuse="' + k + '">✓ In use</span></div>' :
           '<br><button class="go" type="button" data-wm-get="' + k + '"' +
-          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : 'Install: ' + size(z.size)) + '</button></div>');
+          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : W.part && W.part[k] ? 'Go on: ' + size(W.part[k]) + ' of ' + size(z.size) + ' fetched' :
+           'Install: ' + size(z.size)) + '</button></div>');
       }).join('') + '</div>';
       h += '<div class="go-row"><label for="wm-path">Or a GGUF file of your own on this computer</label>' +
            '<input id="wm-path" type="text" placeholder="/path/to/model.gguf" spellcheck="false" style="flex:1 1 16rem">' +

@@ -46,6 +46,8 @@ class Weigher:
         self.C = self.b.C
         self.np = self.b.np
         self.layers = self.C.llama_model_n_layer(self.b.model)
+        self.sequences = int(config.get("sequences", 1))
+        self.batch_tokens = int(config.get("batch_tokens", 128))
 
     def _eval_all(self, tokens, every=True):
         """Evaluate tokens after the current position -> the logits after each of them (after the last only, where
@@ -97,6 +99,75 @@ class Weigher:
             b.position = n
         return bool(ok)
 
+    def _side_by_side(self, shared, first, rests):
+        """Every option's tokens after the shared prefix, weighed side by side: a group of options are sequences
+        that each copy the prefix's cache (llama_memory_seq_cp), and a token the options of the group share at the
+        same place (they begin alike) is evaluated ONCE, for all of them (a prefix tree; one token, several
+        sequences).  -> [[sum, tokens]], or None where the model cannot (a recurrent or hybrid one)."""
+        b, C, np = self.b, self.C, self.np
+        seqs = self.sequences - 1
+        if seqs < 1 or C.llama_model_is_recurrent(b.model) or C.llama_model_is_hybrid(b.model):
+            return None
+        mem = C.llama_get_memory(b.ctx)
+        room = min(self.batch_tokens, b.context_tokens - shared - 1)
+        out = [None] * len(rests)
+        k = 0
+        while k < len(rests):
+            # a group: as many options as there are sequences, and nodes of the tree that fit in one batch
+            group, nodes = [], {}
+            while k < len(rests) and len(group) < seqs:
+                toks = tuple(rests[k][:-1])
+                new = sum(1 for d in range(len(toks)) if toks[:d + 1] not in nodes)
+                if group and len(nodes) + new > room:
+                    break
+                if not group and new > room:
+                    raise ValueError("an option is longer than the model's context")
+                s = len(group) + 1
+                for d in range(len(toks)):
+                    nodes.setdefault(toks[:d + 1], []).append(s)
+                group.append(k)
+                k += 1
+            order = list(nodes)                 # insertion order: a node's parent always comes before it
+            batch = C.llama_batch_init(max(1, len(order)), 0, max(1, len(group)))
+            try:
+                for s in range(1, len(group) + 1):
+                    C.llama_memory_seq_cp(mem, 0, s, -1, -1)
+                row = {}
+                for n, key in enumerate(order):
+                    batch.token[n] = key[-1]
+                    batch.pos[n] = shared + len(key) - 1
+                    batch.n_seq_id[n] = len(nodes[key])
+                    for m, s in enumerate(nodes[key]):
+                        batch.seq_id[n][m] = s
+                    batch.logits[n] = True
+                    row[key] = n
+                if order:
+                    batch.n_tokens = len(order)
+                    if C.llama_decode(b.ctx, batch) != 0:
+                        raise ValueError("llama.cpp could not evaluate the options")
+                    C.llama_synchronize(b.ctx)
+                norm = {}                       # each node's log-probabilities, once
+
+                def logp_after(key, token):
+                    if key not in norm:
+                        lg = np.ctypeslib.as_array(C.llama_get_logits_ith(b.ctx, row[key]),
+                                                   shape=(b.vocab_size,)).astype(np.float64)
+                        peak = float(lg.max())
+                        norm[key] = (lg, peak + math.log(float(np.exp(lg - peak).sum())))
+                    lg, z = norm[key]
+                    return float(lg[token]) - z
+                for i in group:
+                    rest = rests[i]
+                    total = self._logp(first, rest[0])
+                    for d in range(1, len(rest)):
+                        total += logp_after(tuple(rest[:d]), rest[d])
+                    out[i] = [round(total, 4), len(rest)]
+            finally:
+                C.llama_batch_free(batch)
+                for s in range(1, len(group) + 1):
+                    C.llama_memory_seq_rm(mem, s, -1, -1)
+        return out
+
     def score(self, prefix, options):
         b = self.b
         head = b.tokenize(prefix)
@@ -108,6 +179,10 @@ class Weigher:
             raise ValueError("the question has no text before its options")
         self._reset()
         first = self._eval_all(head[:shared], False)[-1]
+        if len(streams) > 1 and all(len(x) > shared for x in streams):
+            got = self._side_by_side(shared, first, [x[shared:] for x in streams])
+            if got is not None:
+                return got
         out = []
         can_rewind = True
         for s in streams:
