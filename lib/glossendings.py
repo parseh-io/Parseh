@@ -1102,7 +1102,12 @@ def _italian(L, w, table):
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "analyzer"
-        elif f.get("Number") == "Plur":
+        elif f.get("Number") == "Plur" and not (
+                L.code == "de" and ((main.upos or "") == "ADJ" or any(
+                    lookup._fold(h.get("headword") or "", L) == word and (h.get("pos") or "") in ("noun", "adj")
+                    for h in hits))):
+            # (German: the parse's plural on a noun the dictionary has spelled as written is no witness -- Fenster,
+            # Trottel, Hintern, Futter -- and an adjective's ending names its case as often as its number)
             out["pieces"].append(_piece("", "plural", table))
             out["source"] = "analyzer"
         return out if (out.get("form") or out["pieces"] or out.get("parts")) else {}

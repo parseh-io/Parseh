@@ -1247,6 +1247,13 @@ class OtherLanguages(Base):
         w = {"word": "waiting", "fold": "waiting", "_hits": [{"headword": "wait", "pos": "verb", "note": "gerund"}]}
         self.assertEqual(glossendings.of_word("en", w), {})
 
+    def test_germans_parse_plural_on_a_headword(self):
+        class P:
+            upos, lemma, feats = "NOUN", "Hinter", {"Number": "Plur", "Case": "Dat"}
+        w = {"word": "Haus", "fold": "haus", "_parse": [P()], "_token": None,
+             "_hits": [{"headword": "Haus", "pos": "noun", "note": ""}]}
+        self.assertEqual(glossendings.of_word("de", w), {})
+
     def test_a_participle_after_its_auxiliary(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("es", "he escrito")], ["haber", "escribir"])
         self.assertEqual([u["lemma"] for u in glossunits.units("es", "un escrito")], ["un", "escrito"])
