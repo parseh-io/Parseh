@@ -1,0 +1,288 @@
+# Glossing made by Parseh itself: the contract
+
+a0.8.7. Parseh writes glosses for books and videos on the computer, with no LLM anywhere: each language's own
+dictionary as the inventory of senses and idioms, a compiled lexicon of equivalents, a chooser that lets several
+witnesses vote, every model optional. This file fixes the NAMES and SHAPES where the parts meet. Each part's inside
+is its own lane's, documented in the section given to it at the end.
+
+Two products, one tool:
+
+- **The vocabulary tools informed.** The dictionary panel, the sources sidebar and the Vocabulary list show what the
+  tool chose for this word in this sentence, as those tools show things, with what chose it in a line.
+- **"Parseh itself" as a way to have glosses written**, beside the external LLM: same fields (`kana`, `tr`, `voc`,
+  `en`), same landing rules, not marked differently on the page.
+
+The rule (it replaces the one in `lib/lookup.py`, `lib/mt.js` and `docs/languages.md`, workstream K): a bare look-up
+or a bare machine translation is never written as a gloss; what this tool chose, from sources that agree, is.
+
+Shared conventions:
+
+- **Offsets.** Every span is `[start, end]` in characters (Python `str` indices) of the sentence text as the seam
+  receives it, NFC. Parts never exchange tokens: they exchange spans, and each part tokenises as it likes.
+- **Codes.** `code` is a language code (`fa`), `gloss` the learner's language (`en`, `it`), `variety` a variety's
+  key (`egy`) or `None`. A file stem is the language's `key` (`ar.egy`), as `lib/lookup.py` names its files.
+- **Nothing raises for "not installed".** A part that lacks its data answers empty (`[]`, `None`), and the caller
+  goes on with the levels it has. An exception is a bug or a broken file, and the caller treats it as "not
+  installed" with the reason kept.
+- **No part needs a model.** A part that uses one asks `glosslevels` first and has a path without it.
+
+## The levels: what is installed
+
+`lib/glosslevels.py` (built, `tests/test_glosslevels.py`). It loads nothing and costs about 3 ms, so it can be asked
+per sentence.
+
+```python
+got = glosslevels.installed(code, gloss, variety=None)   # -> Installed
+got.has("translator")      # one of LEVELS
+got.names()                # the levels here, in the table's order
+got.earned("pick")         # may the writing model be asked this job here
+got.as_json()              # {"language", "gloss", "variety", "dictionary": {"bilingual", "own"}, "analyzer",
+                           #  "corpus": {"corpus", "pack"}, "translator", "sentence", "writing", "installed", "notes"}
+```
+
+| Level | True when | Asked of |
+|---|---|---|
+| `dictionary` | the bilingual dictionary or the language's own one can be read (a variety: its own file, else the standard language's) | `lookup.available`, `owndict.available` |
+| `analyzer` | an analyzer reads the language; never for a variety (`notes` says why) | `analyzer.available` |
+| `corpus` | the pair's corpus or its Words pack is there | `corpus.available`, `wordpack.available` |
+| `translator` | a translator language → learner's language is installed | `translators.available` |
+| `sentence` | a sentence model knows the language: `{"name", "kind": "light" \| "labse", ...}` | `glossmodel.installed`, else LaBSE's `sentmodel.status` |
+| `writing` | a writing model is configured: `{"name", "size", "jobs": [...]}`, `jobs` those it earned for this language | `glossmodel.installed` |
+
+The levels are separate downloads: they add up but do not depend on one another. Which of a level's witnesses run is
+the chooser's business; what Settings says each level adds is the `models` lane's page.
+
+## The seam: gloss these chunks
+
+`lib/glossing.py` (signatures now, built in E and G by `core`). The pages and the glossing option call it and
+nothing below it.
+
+```python
+glossing.gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel=None)   # the glossing option
+glossing.choose_at(code, gloss, sentence, span, variety=None, context=None)                  # a vocabulary tool
+```
+
+`units` is what `glossland.region` gives (below): sentences with their chunks, each chunk's span and `todo`.
+`context` is `{"surface": "book" | "video", "dir": <the folder>, "field": [label, ...], "translation": {sentence
+key: text}}`, every key optional; the earlier glosses of the same book or video are read from its record by the
+seam itself.
+
+`gloss_units` → one entry per unit, in order:
+
+```python
+{"key", "address",
+ "chunks": [{"j", "fa", "kana", "tr", "voc", "en", "evidence": ChunkEvidence}],   # every chunk of the sentence
+ "words": [WordChoice, ...]}                                                       # every word and unit chosen
+```
+
+A chunk not to do comes back with its `fa` only. A chunk to do comes back complete (`en` always, `tr` where the
+language requires it, `kana` where it has a reading): the owner's rule is that the glossing option writes every
+chunk, and where only one source speaks (the commonest meaning, or the translation's word alone) it still writes
+`en` and leaves `voc` empty.
+
+`choose_at` → one `WordChoice` for the word or unit at `span` in `sentence`, the same chooser on one sentence.
+
+```python
+WordChoice = {
+  "span": [s, e],                    # the word as the page has it
+  "unit": Unit | None,               # the unit it belongs to (units lane)
+  "lemma": "...",
+  "sense": {"id", "definition", "labels", "source"} | None,   # the lexicon's sense chosen, in the language
+  "equivalent": "...",               # in the learner's language; "" where nothing settled one
+  "explanation": "...",              # the translator's rendering of the definition, for the panel only
+  "alts": [{"equivalent", "sense", "votes"}],
+  "endings": [Ending],               # units lane
+  "sound": "...",                    # sound lane, the word's part of the line
+  "voc": "\\dw{...}{...} ...",       # the ready vocabulary line, as the sources sidebar inserts it today
+  "how": "...",                      # one line in words: what chose it ("the translation uses it; 3 sentences of the corpus")
+  "evidence": Evidence}
+```
+
+## Landing
+
+`lib/glossland.py` (built, `tests/test_glossland.py`: every fixture book and video, byte for byte).
+
+```python
+units  = glossland.region(surface, where, first, last, mode="fill")      # surface "book" | "video"; mode fill | perfield | regloss
+report = glossland.land(surface, where, first, last, glossed, mode="fill", confirm=False, marks=None)
+```
+
+A unit: `{"key", "address": {"at": "ch1:1.2"} | {"i": 7, "start": 12.5}, "sentence", "chunks": [{"j", "fa",
+"words", "span", "todo", "vals"}]}`. `sentence` is the chunks' `fa` joined by the language's word separator, so a
+chunk's `span` is exact. `todo` is `lib/glossregion.py`'s own: `True`, a list of blank fields (per field), or `None`.
+
+`land` turns the seam's answer into the very document an LLM's answer is and calls `glossregion.book_apply` or
+`video_apply` with the same mode: written, kept, dropped, half glossed, confirmed for a re-gloss are decided there and
+only there. A chunk of Parseh's answer carries `fa` and the four fields, nothing else. `glossregion.py` is not
+changed; `glossland` reads its `_book_units`, `_video_units` and `_todo`.
+
+## The record of evidence (E)
+
+Each written gloss keeps, out of sight, which sources agreed on it, so a later level can do again only what was weak.
+
+```python
+Evidence = {
+  "v": 1,
+  "level": ["dictionary", "corpus", ...],          # Installed.names() when it was chosen
+  "chose": "sense:<id>" | "unit:<id>" | "grammar" | "template" | "translation" | "first",
+  "witnesses": [{"w": <witness>, "for": <alt index>, "weight": <float>, "ref": "<where, in words or an id>"}],
+  "agree": <int>,                                  # independent witnesses on the choice
+  "weak": <bool>,                                  # one source only, or the commonest meaning by default
+  "model": {"job", "name", "check"} | absent}      # a writing model's answer, and the check that kept it
+ChunkEvidence = {"v": 1, "level": [...], "words": [<index into words>],
+                 "en": {"from": "alone" | "span" | "composed", "agree", "model"?},
+                 "tr": {"how": <the sound line's how>}, "weak": <bool>}
+```
+
+Witness names, fixed: `unit`, `grammar`, `pos`, `government`, `neighbours`, `translation`, `links`, `nearness`,
+`field`, `earlier`, `frequency`, `first`, `model`.
+
+Kept per book and per video in `glossing.json` beside `reading.json` (books) or `annotations.json` (videos):
+`{"v": 1, "chapters" | "captions": {<address>: {"by": "parseh" | "llm" | "hand", "rules": <int>, "level": [...]}},
+"chunks": {"<address>#<j>": {"fa": "...", "evidence": ChunkEvidence, "words": [WordChoice without voc]}}}`. A chunk
+whose `fa` no longer matches is stale and ignored. Whether sync carries the file with the book is lane I's, with
+`lib/syncunits.py`.
+
+## The compiled lexicon (C)
+
+`lib/glosslexicon.py` (schema and signatures now, built by `core` after `dict`). One SQLite file per language and
+learner's language, `lexicon/<key>-<gloss>.db`, made on the computer, never synced, a word compiled the first time a
+book, a video or a pack needs it. `LEXICON_FORMAT` is raised when a reader before would read it wrong; `rules` in
+`meta` when compiling changes, so a word compiled before is compiled again when next asked.
+
+```sql
+meta   (key PRIMARY KEY, value)            -- format, rules, sources: {"<source id>": "<stamp>"}
+head   (id, text, folded, kind, pos, parts, compiled)
+       -- a word or a unit; kind word | idiom | compound-verb | split-verb | phrase | proverb;
+       -- parts: the unit's folded lemmas joined by one space; compiled: the sources stamp it was made with
+sense  (id, head_id, n, origin, entry, line, pos, definition, labels, gov, seen, share)
+       -- origin own | bilingual | pack; entry/line: where in that dictionary; labels comma-joined;
+       -- gov: what it governs (obj:, with-, aux:, the Arabic preposition); seen: corpus sentences put with it
+example(sense_id, text, trans)            -- in the language; trans '' where none
+synonym(sense_id, word)
+equivalent(id, sense_id, text, rank, trust, agree)
+       -- trust: the best source behind it, 1 human translations ... 6 a writing model (the brief's C order)
+proof  (equivalent_id, kind, ref, count, score)
+       -- kind human | en-tables | bilingual | definition | roundtrip | model; one row per source that gave it
+explanation(sense_id, text, provider)     -- trust 7: the translator's rendering of the definition, never the gloss
+neighbour(sense_id, folded, count)        -- which meaning beside which neighbour, from the aligned corpora
+```
+
+```python
+glosslexicon.path_for(code, gloss)                     # lexicon/<key>-<gloss>.db
+glosslexicon.compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None)   # -> how many compiled
+glosslexicon.senses(code, gloss, text, variety=None)   # -> [Sense] of a word or unit, compiling it if needed
+glosslexicon.earning_items(code, gloss, n)             # -> questions with known answers, for the models' earning
+```
+
+A `Sense` is a `sense` row with its `examples`, `synonyms`, and `equivalents` (each with its `proof` rows).
+
+## What `dict` gives (B)
+
+The language's own dictionary, read through one module (proposed name `lib/owndict.py`; the tables and the file
+names are `dict`'s, `dict/<key>.own.db` proposed). What the lexicon and the units need to read:
+
+```python
+owndict.available(code)            # can it be read (code may be a variety's key)
+owndict.sources(code)              # [{"id", "name", "licence", "url", "pages", "entries", "yield"}]: more than one per language allowed (KeNet)
+owndict.entries(code, word)        # -> [Entry] whose headword, redirect or written form folds to `word`
+owndict.entry(code, id)            # -> Entry
+owndict.multiword(code)            # -> iterator of (id, headword, kind): every entry of more than one word
+```
+
+```python
+Entry = {"id", "source", "headword", "pron",      # pron: the pronunciation as the edition writes it (/دَست/), '' if none
+         "pos", "kind",                           # word | idiom | compound-verb | proverb | phrase
+         "under": <id> | None,                    # the entry an idiom or compound is listed under
+         "senses": [Sense]}
+Sense = {"n", "definition", "labels": [...],      # labels in the edition's words ("عامیانه") and, mapped, in the
+                                                  # bilingual dictionary's tags ("colloquial", "figurative")
+         "gov": "...",                            # what it governs, where the edition says ("يتعدى بالباء")
+         "examples": ["..."], "synonyms": ["..."]}
+```
+
+The translations lists of an edition are not read (B2). The yield per edition goes on the Settings page.
+
+## What `units` gives (D)
+
+`lib/glossunits*.py`, `lib/glossendings*.py`.
+
+```python
+glossunits.units(code, sentence, analysis=None, variety=None)    # -> [Unit], every word of the sentence covered once
+glossendings.endings(code, gloss, unit, analysis=None)           # -> [Ending]
+```
+
+```python
+Unit   = {"span": [s, e],                        # from its first piece to its last
+          "pieces": [[s, e], ...],                # a split verb or an ending written apart has several
+          "kind": "word" | "idiom" | "compound-verb" | "split-verb" | "ezafe" | "clitic" | "suffix-chain"
+                  | "phrase" | "proverb" | "grammar",
+          "lemma": "...",                         # the headword it is looked up by
+          "entry": {"dict": "own" | "bilingual" | "pack", "id", "headword"} | None,
+          "checked": "parse" | "dictionary"}      # parse: the analyzer agreed (relation compound:lvc, ...)
+Ending = {"span": [s, e], "piece": "...", "name": "...",     # name in the learner's language, by template
+          "feature": "Number=Plur" | ...}
+```
+
+`analysis` is `lib/analyzer.py`'s `Result` for the sentence, or `None` (no analyzer). `grammar` is a word of the
+closed lists (never glossed, function words). The cut (`lib/chunker.py`) asks `units` so it never cuts inside one
+(G).
+
+## What `sound` gives (F)
+
+`lib/glosssound*.py`: one function for a line's sounds, the same for the Words line, the panel and the option.
+
+```python
+glosssound.line(code, sentence, units=None, analysis=None, variety=None)
+# -> {"tr": "...", "kana": "...", "pieces": [{"span", "sound", "how", "alts"}]}
+```
+
+`tr` is what the chunk's `tr` would hold for the whole sentence, `kana` where the language has a reading ('' else);
+the seam cuts both by span. `how` is `wordsound.choose`'s.
+
+## The models (H)
+
+`lib/glossmodel*.py`, the `models` lane's. Every call answers `None` when no model is there or the job was not
+earned; the caller always has a path without.
+
+```python
+glossmodel.installed(code)        # -> {"sentence": {"name", "kind", ...} | None, "writing": {"name", "size", "jobs"} | None}
+glossmodel.sentence(code)         # -> an open sentence model (a context manager) or None:
+    .score(pairs)                 #    [(a, b)] -> [float], as sentmodel.Scorer.score
+    .links(items, layer=None)     #    as sentmodel.Scorer.links: word links of a sentence pair
+    .near(text, others)           #    -> [float]: nearness of a sentence to texts in the SAME language
+                                  #       (a sense's definition and examples)
+```
+
+The only three questions a writing model is ever asked:
+
+```python
+glossmodel.pick(code, gloss, sentence, span, options)       # -> an index into options, or None
+glossmodel.order(code, gloss, sentence, span, options)      # -> a permutation of the indices, or None
+glossmodel.smooth(code, gloss, phrase, meanings)            # -> the phrase made natural, or None
+```
+
+`options` are the chooser's candidates in words (`{"equivalent", "definition"}`), never an open question. An
+answer is KEPT ONLY WHEN A MECHANICAL CHECK AGREES, and the check is the caller's (core): a pick must be one of the
+options and agree with at least one other witness; an order is kept as a tie-break only; a smoothed phrase must keep
+every meaning of `meanings` and add no word of meaning (the content words of the result are those of the input or
+their listed forms). The earning on install asks `glosslexicon.earning_items` and records per language the jobs
+passed; `jobs` in `installed` is that record.
+
+## Each lane's own section
+
+Each lane documents its inside here, under its heading, once it has merged this contract.
+
+### B. The languages' own dictionaries (`dict`)
+
+### C. The compiled lexicon (`core`)
+
+### D. Units and endings (`units`)
+
+### E. The chooser (`core`)
+
+### F. The sound line (`sound`)
+
+### G. The chunk's phrase and the cut (`core`)
+
+### H. The models' door (`models`)
