@@ -51,6 +51,7 @@ German", not "through deu".  A Tatoeba author `None` is one the corpus did not k
 (a pivot table built before the middle's author was), '' one Tatoeba names nobody for.  The
 returned "origin" is what the ⓘ sheet says; "footnotes" says it in one line.
 """
+import contextvars
 import difflib
 import json
 import os
@@ -3701,9 +3702,23 @@ def _tu_choice(code, words, i, p, n, closed, demo):
         pos, notes, _ez = _facts_of(code, x["p"])
         if "verb" in pos or _verbish(code, x["w"]):
             verbs += 1
-            if "second-person singular" in notes:
+            if "second-person singular" in notes or (RULE_TU_SECOND_PERSON and GLOSS_LINE.get()
+                                                             and _second_person(x["w"])):
                 return to
     return tu if verbs else to
+
+
+# a0.8.7 (core's review): «تو اشتباه می‌کنی» was tu, the dictionary writing no person on می‌کنی; a verb with the
+# prefix می / نمی ending in -ی is the second person singular by its own ending
+RULE_TU_SECOND_PERSON = True
+# the glosser's line only (lib/glosssound.py sets it while it reads): the Words line, and so a pack's, stays as it was
+# until the owner decides the Words door changes (a0.8.7)
+GLOSS_LINE = contextvars.ContextVar("parseh_gloss_line", default=False)
+
+
+def _second_person(word):
+    w = _plain(word).replace(_ZW, "")
+    return w.startswith(("می", "نمی")) and len(w) > 4 and w.endswith("ی")
 
 
 GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"

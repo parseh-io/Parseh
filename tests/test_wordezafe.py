@@ -280,6 +280,31 @@ class Rule(unittest.TestCase):
                                   ("رایج", "ADJ", 8, "amod"), ("هستند", "AUX", 2, "cop")]),
                          "مرغ های مینا هندی و مرغ های·e نوروزی رایج هستند")
 
+    def test_a_possessor_before_a_verb_that_is_no_light_verb(self):
+        # a0.8.7 (core's review, the text bare): the light verb's noun (به پلیس گزارش کرد) took the ezafe off every
+        # possessor before a verb -- به قسمت خزندگان رفتند, در نگاه آن استاد دیده بود.  A possessor keeps it where
+        # the verb is no light verb; before one (کرد, شد, زد ...) the noun is still the verb's.  The glosser's line
+        # only (wordgen.GLOSS_LINE): the Words line, and a pack's, keep their reading
+        import wordgen
+        self.assertEqual(self.ez([("به", "ADP", 2, "case"), ("قسمت", "NOUN", 4, "obl"),
+                                  ("خزندگان", "NOUN", 2, "nmod:poss"), ("رفتند", "VERB", 0, "root")]),
+                         "به قسمت خزندگان رفتند")
+        token = wordgen.GLOSS_LINE.set(True)
+        self.addCleanup(wordgen.GLOSS_LINE.reset, token)
+        self.assertEqual(self.ez([("به", "ADP", 2, "case"), ("قسمت", "NOUN", 4, "obl"),
+                                  ("خزندگان", "NOUN", 2, "nmod:poss"), ("رفتند", "VERB", 0, "root")]),
+                         "به قسمت·e خزندگان رفتند")
+        self.assertEqual(self.ez([("در", "ADP", 2, "case"), ("نگاه", "NOUN", 5, "obl"), ("آن", "DET", 4, "det"),
+                                  ("استاد", "NOUN", 2, "nmod:poss"), ("دیده", "VERB", 0, "root")]),
+                         "در نگاه·e آن استاد دیده")
+        self.assertEqual(self.ez([("به", "ADP", 2, "case"), ("پلیس", "NOUN", 4, "obl"),
+                                  ("گزارش", "NOUN", 2, "nmod:poss"), ("کرد", "VERB", 0, "root")]), "به پلیس گزارش کرد")
+        self.assertEqual(self.ez([("به", "ADP", 2, "case"), ("پلیس", "NOUN", 4, "obl"),
+                                  ("گزارش", "NOUN", 2, "nmod:poss"), ("می" + ZW + "دهد", "VERB", 0, "root")]),
+                         "به پلیس گزارش می" + ZW + "دهد")
+        self.assertEqual(self.ez([("پول", "NOUN", 3, "obj"), ("درآوردن", "NOUN", 1, "nmod:poss"),
+                                  ("بکنی", "VERB", 0, "root")]), "پول درآوردن بکنی")    # بکنی: کردن behind its ب
+
     def test_no_ezafe_where_none_is_said(self):
         # a name (flat), a light verb's noun, a prepositional phrase, the indefinite, a superlative, a comma
         self.assertEqual(self.ez([("علی", "NOUN", 4, "nsubj"), ("رضایی", "NOUN", 1, "flat"),
