@@ -406,6 +406,7 @@ def remove():
     if in_use():
         raise ModelError("The light sentence model is in use now. Remove it once that is done.")
     stop_worker()
+    shutil.rmtree(tmp_dir(), ignore_errors=True)     # a stopped Install's .part goes too
     shutil.rmtree(os.path.join(FOLDER, "sentence"), ignore_errors=True)
     if os.path.exists(os.path.join(FOLDER, "sentence")):
         raise ModelError("Some of %s could not be removed: a program may still hold a file in it." % FOLDER)

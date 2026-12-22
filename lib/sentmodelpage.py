@@ -278,7 +278,7 @@ SCRIPT = r"""
     return h + '</dl>';
   }
   function credit() {
-    return '<p class="credit">' + esc(st.credit) + ', under <a href="' + esc(st.licence_url) + '" rel="noopener" target="_blank">' +
+    return '<p class="credit" data-sm-credit>' + esc(st.credit) + ', under <a href="' + esc(st.licence_url) + '" rel="noopener" target="_blank">' +
       esc(st.licence) + '</a>, from <a href="' + esc(st.model_page) + '" rel="noopener" target="_blank">Hugging Face</a>; it runs on ' +
       st.programs.map(function (p) { return esc(p.name) + ' (<a href="' + esc(p.url) + '" rel="noopener" target="_blank">' + esc(p.licence) + '</a>)'; }).join(' and ') +
       '. None of them is part of Parseh, and a Words pack carries the scores and links they gave, no part of the model.</p>';
