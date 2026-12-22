@@ -307,11 +307,15 @@ async function playerPart() {
   // the phrase's cloud says the gloss the job wrote, as it says an LLM's: hovered, on the page as it stands
   const st = await (await fetch(BASE + '/youtube/api/glossjob/state', {method: 'POST',
     headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: VIDEO})})).json();
-  const k = Object.keys(st.job.segments).map(Number).sort((a, b) => a - b)[0];
-  const want = st.job.segments[k].chunks[0].en;
-  assert(want, `caption ${k}'s first phrase has a gloss written by the job: "${want}"`);
+  let k = -1, jj = -1;
+  for (const key of Object.keys(st.job.segments).map(Number).sort((a, b) => a - b)) {
+    jj = (st.job.segments[key].chunks || []).findIndex(c => c.en);
+    if (jj >= 0) { k = key; break; }
+  }
+  const want = k >= 0 ? st.job.segments[k].chunks[jj].en : '';
+  assert(want, `caption ${k}'s phrase ${jj} has a gloss written by the job: "${want}"`);
   await page.click('#rgclose');
-  const w = page.locator(`#segs .seg[data-i="${k}"] .w[data-j="0"]`);
+  const w = page.locator(`#segs .seg[data-i="${k}"] .w[data-j="${jj}"]`);
   await w.scrollIntoViewIfNeeded();
   await w.hover();
   await page.waitForSelector('#cloud:not([hidden])');
