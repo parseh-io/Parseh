@@ -160,17 +160,23 @@ def own_dictionary_sounds(code, word):
     except Exception:
         owndict = None
     if owndict is not None:
+        # the module first; where it reads nothing (no source installed, a file of another shape, no entry of the
+        # word itself), the files below.  Only the word's OWN entry: a written form's `pron` is its lemma's
+        # (owndict.entries via="form"), and دستم is not dast.
         try:
             if owndict.available(code):
-                for e in owndict.entries(code, word) or ():
+                for e in owndict.entries(code, word, via_forms=False) or ():
+                    if e.get("via"):
+                        continue
                     pron = (e.get("pron") or "").strip().strip("/[]").strip()
                     said = fa_vowelled(pron, need_marks=False) if languages.get_or_default(code).code == "fa" \
                         else from_vowelled(code, pron)
                     if said:
                         out.append({"sound": said, "source": e.get("source") or "the language's own dictionary"})
-                return list({x["sound"]: x for x in out}.values())
+                if out:
+                    return list({x["sound"]: x for x in out}.values())
         except Exception:                                       # a source is a help, never a fault
-            return []
+            out = []
     import sqlite3                                              # noqa: E402
     for path in own_dictionary_paths(code):
         try:
@@ -397,7 +403,9 @@ def _level(item):
         return GUESS
     how = item.get("how") or ""
     alts = item.get("alts") or ()
-    if item.get("source") and item["source"] not in ("dictionary", "rule", "analyzer", "name", "letters"):
+    if how == "text":
+        return LIKELY if item.get("source") == "text" else CHOSEN   # a word the text alone writes; a choice it made
+    if item.get("source") and item["source"] not in ("dictionary", "rule", "analyzer", "name", "letters", "text"):
         return LIKELY                                           # a list's, a split word's, a source of SOURCES
     if how in _HOW_SURE and not alts:
         return SURE
@@ -560,7 +568,12 @@ def _reads_alone(code, w):
         toks = wordgen.sentence_tokens(code, w)
     except Exception:
         return ""
-    return toks[0][3] if len(toks) == 1 and toks[0][3] and toks[0][1] - toks[0][0] == len(w) else ""
+    if not (len(toks) == 1 and toks[0][3] and toks[0][1] - toks[0][0] == len(w)):
+        return ""
+    info = toks[0][4] if len(toks[0]) > 4 else None
+    if isinstance(info, dict) and info.get("spoken_form"):
+        return ""                                               # a spoken form's rule-made sound proves no stem
+    return toks[0][3]                                           # (خیالا: xiyāl-ā, so خیالات is never xiyāl-ā-t)
 
 
 def _cuts(code, word):
@@ -863,6 +876,73 @@ def _chunk_line(text, lo, hi, words, scheme, code, spoken):
     return " ".join(p for p in parts if p), inside
 
 
+# a0.8.7 (the sound lane, turn 2; the coordinator, from `core`'s first end-to-end run): WHERE THE TEXT WRITES ITS
+# VOWELS, THEY ARE THE FIRST WITNESS.  A book's sentence written with its short vowels (سَرِ میزِ اِسلیتَرین) was read as
+# if bare: the line's choice among a word's sounds, a word no source has.  Its written vowels now (1) read a word the
+# line could not (eslitarin, before any letters' guess), and (2) choose among the line's sounds the one they spell
+# (fa_vowelled, exact, the ezafe kept the line's); never against a closed rule, the analyzer or the sentence's cues.
+RULE_TEXT_VOWELS_FIRST = True
+_FA_MARKS = re.compile("[\u064e\u064f\u0650]")
+
+
+def _text_witness(item):
+    """`item` (a word of the line) as its own written vowels say it, in place."""
+    said = fa_vowelled(item["w"]).replace("-", "")
+    if not said:
+        return
+    if item.get("gap") or not item.get("sound"):
+        item.update(sound=fa_vowelled(item["w"]), gap=False, how="text", said="the text writes its vowels", alts=[],
+                    source="text")
+        item.pop("guess", None)
+        return
+    how = item.get("how") or ""
+    if how not in ("first", "most", "", "own") or not item.get("alts"):
+        return
+    end = re.search(r"-y?e$", item["sound"])
+    tail = end.group(0) if end else ""
+    stem = item["sound"][:len(item["sound"]) - len(tail)]
+    flat = lambda x: (x or "").replace("-", "")                  # noqa: E731
+    said_stem = re.sub(r"y?e$", "", said) if tail else said
+    sounds = list(dict.fromkeys([stem] + [a.get("sound") for a in item["alts"] if a.get("sound")]))
+    hit = [x for x in sounds if flat(x) in (said, said_stem)]
+    if len(hit) != 1:
+        return
+    if hit[0] != stem:
+        item["alts"] = [a for a in item["alts"] if a.get("sound") != hit[0]] + [{"sound": item["sound"], "pos": "",
+                                                                                 "meaning": ""}]
+        item["sound"] = hit[0] + tail
+    item.update(how="text", said="the text writes its vowels")
+    item.pop("guess", None)
+
+
+# a0.8.7 (the sound lane, turn 2; the coordinator, from `core`'s first end-to-end run): A WORD NO SOURCE HAS A SOUND FOR
+# IS READ BY ITS LETTERS, never "…".  «پروفسور فلیتویک» gave "porofosor-e …", «میز اسلیترین» "miz-e …": a name with no
+# English to align with, no dictionary entry, no list.  Its letters' plain reading by the language's rule
+# (wordnames.letters_sound: the long vowels the script writes, no short vowel it does not; Hindi's by
+# translit.hi_letters), marked a GUESS, so the glossing option and the panel say it is not sure.
+RULE_LETTERS_FOR_A_GAP = True
+GUESS_LETTERS = "read by its letters alone: no source has this word"
+
+
+def letters_reading(code, word):
+    """The plain reading of `word`'s letters by the language's rule, or ""."""
+    try:
+        import lookup                                           # noqa: E402
+        import wordnames                                        # noqa: E402
+        L = languages.get_or_default(code)
+        bare = re.sub("[\u064b-\u065f\u0670\u200c\u0640]", "", lookup._bare(word, L) or word)
+        if not bare or not any(unicodedata.category(ch)[0] == "L" for ch in bare):
+            return ""
+        if L.code == "hi":
+            import translit                                     # noqa: E402
+            return translit.hi_letters(bare) or ""
+        if wordnames._code(L.code):
+            return wordnames.letters_sound(L.code, wordnames.plain(bare)) or ""
+    except Exception:                                           # a reading is a help, never a fault
+        pass
+    return ""
+
+
 def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
                  analysis=None):
     """Each chunk's sound, from the sentence it stands in.
@@ -904,6 +984,12 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
         words, used = [], {"analyzer": False}
     levels["analyzer"] = bool(used.get("analyzer"))
     for w in words:
+        if L.code == "fa" and RULE_TEXT_VOWELS_FIRST and _FA_MARKS.search(w.get("w") or ""):
+            _text_witness(w)
+        if w.get("gap") and RULE_LETTERS_FOR_A_GAP:
+            snd = letters_reading(code, w["w"])
+            if snd:
+                w.update(sound=snd, gap=False, how="letters", guess=GUESS_LETTERS, alts=[])
         w["source"] = _source(w)
         w["sure"] = _level(w)
         if L.code == "fa" and not w["gap"] and w["source"] not in ("name",):
