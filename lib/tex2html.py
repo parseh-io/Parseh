@@ -9267,7 +9267,9 @@ function rgOwnDraw() {
     const L = job.landed || {};
     const far = (job.done || 0) + ' of ' + rgN(job.total || 0, 'sentence', 'sentences');
     line = live ? (job.total ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '') : 'Starting…')
-      : job.state === 'stopped' && !conf ? 'Stopped after ' + far + ': what is written stays; go on when you want'
+      : job.state === 'stopped' && !conf ? 'Stopped after ' + far + (job.mode === 'regloss'
+        ? ': nothing is replaced until you confirm, at the end; go on when you want'
+        : ': what is written stays; go on when you want')
       : job.state === 'done' ? 'Done — the last stretch, ' + far : job.line || '';
     if (L.filled || L.completed || L.replaced)
       line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
