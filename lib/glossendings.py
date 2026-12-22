@@ -813,8 +813,10 @@ NAMES["it"].update({"and": "e", "so": "e poi, quindi", "the": "il, la", "for": "
 
 def _ar_alts(note):
     """The form note's readings, each a set of its words («active indicative masculine past perfective singular
-    third-person, ...»)."""
-    return [set(a.split()) for a in (note or "").split(", ") if a.strip()]
+    third-person, ...»); a variety's dictionary heads its note with the variety («Egyptian Arabic; first-person
+    future ...»), which is no reading."""
+    note = re.sub(r"^[^;,]*Arabic;\s*", "", note or "")
+    return [set(a.split()) for a in note.split(", ") if a.strip()]
 
 
 def _ar_verb(alts, prev, table, word=""):
@@ -830,6 +832,11 @@ def _ar_verb(alts, prev, table, word=""):
     elif "imperative" in first:
         same = [a for a in alts if "imperative" in a]
         tense = "imperative"
+    elif "future" in first or ("present" in first and "past" not in first):
+        # a variety's dictionary lists its forms whole, the tense in the note (هقول: first-person future; بيفهم:
+        # indicative present)
+        tense = "future" if "future" in first else "present"
+        same = [a for a in alts if tense in a]
     elif "non-past" in first or "imperfective" in first:
         same = [a for a in alts if "non-past" in a or "imperfective" in a]
         mood = "jussive" if prev in AR_BEFORE_JUSSIVE else "subjunctive" if prev in AR_BEFORE_SUBJUNCTIVE else \
@@ -849,7 +856,8 @@ def _ar_verb(alts, prev, table, word=""):
         tense = tense + ", passive"
     who = []
     for a in same:
-        if "active" not in a and "passive" not in a and "imperative" not in a and tense != "imperative":
+        if "active" not in a and "passive" not in a and "imperative" not in a and \
+                tense not in ("imperative", "future", "present"):
             continue
         for p, n, key in AR_PERSON:
             if p in a and all(x in a for x in n.split()):

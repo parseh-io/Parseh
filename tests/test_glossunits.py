@@ -286,7 +286,8 @@ class Base(unittest.TestCase):
                 db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
             db.commit()
             db.close()
-        make_dict(lookup.path_for("ar.egy"), [(1, "عايز", "adj", "wanting", [])])
+        make_dict(lookup.path_for("ar.egy"), [(1, "عايز", "adj", "wanting", []), (2, "حاجة", "noun", "thing", []),
+                                             (3, "حاج", "noun", "pilgrim", [])])
         import sqlite3
         db = sqlite3.connect(lookup.path_for("ar"))
         for form, note in AR_NOTES.items():
@@ -1132,6 +1133,19 @@ class Arabic(Base):
     def test_a_variety_finds_the_standard_words_too(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("ar", "عايز الرسالة", variety="egy")],
                          ["عايز", "رسالة"])
+
+    def test_a_varietys_forms_listed_whole(self):
+        for note, form in (("Egyptian Arabic; first-person future masculine singular", "I, fut."),
+                           ("Egyptian Arabic; indicative masculine present singular third-person", "he, present")):
+            w = {"word": "هقول", "fold": "هقول", "_via": "as written",
+                 "_hits": [{"headword": "قال", "pos": "verb", "note": note}]}
+            self.assertEqual(glossendings.of_word("ar.egy", w)["form"], form)
+
+    def test_a_varietys_ta_marbuta_written_ha(self):
+        us = glossunits.units("ar", "حاجه", variety="egy")
+        self.assertEqual(us[0]["lemma"], "حاجة")
+        self.assertEqual([e["name"] for e in glossendings.endings("ar", "en", us[0], sentence="حاجه", variety="egy")],
+                         [])
 
     def test_a_verbs_prefix_on_a_noun_is_the_preposition(self):
         w = {"word": "بشكل", "fold": "بشكل", "_hits": [{"headword": "شكل", "pos": "noun", "note": ""}],

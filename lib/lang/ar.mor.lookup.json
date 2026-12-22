@@ -4,6 +4,16 @@
   "_verb": "`verb`: a prefix that only a verb takes (the present's and the future's marks of two letters, alone or after the negation's ما), so lib/chunker.py reads a word it takes off, leaving a verb one of the dictionaries has, as a verb where the word as written is in neither dictionary. The one-letter marks (ب, ح, ه), the first person's ن and من are left out: a preposition or a noun begins with them as often. Lookup itself does not read the key.",
   "affixes": [
     {
+      "suffix": "ه",
+      "add": "ة",
+      "min_stem_length": 2,
+      "pos": [
+        "noun",
+        "adj"
+      ],
+      "note": "a final ة written ه, put back (حاجه is حاجة, بسيطه بسيطة): the spoken spelling of the tā' marbūṭa, tried before the pronoun -hu"
+    },
+    {
       "prefix": "كي",
       "note": "the present's ka- taken off: كيكتب is يكتب",
       "min_stem_length": 3,
