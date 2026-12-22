@@ -948,6 +948,21 @@ def _ar_key(x):
     return re.sub(r"(?<=[^aiuāīū])[aiu]$", "", x)
 
 
+def _ar_whole(word):
+    """Every consonant of `word` carries its mark (the last letter may go without; ا ى آ never need one, nor a و ي
+    after the damma or kasra that makes it a long vowel): a word vowelled whole."""
+    units = re.findall("([\u0621-\u064a\u0671])([\u064b-\u0652]*)", word)
+    if not units:
+        return False
+    for k, (ch, marks) in enumerate(units):
+        if marks or k == len(units) - 1 or ch in "اىآٱ":
+            continue
+        if ch in "وي" and k and re.search("[\u064f\u0650]$", units[k - 1][1]):
+            continue
+        return False
+    return True
+
+
 def _ar_in_pause(word, sound):
     """A vowelled word's sound as the line says a bare one, in pause, by the word's own last mark: a tanwīn -un -in
     goes (tāmmun tāmm; -an stays, kaʾsan), ة is -a (madrasa) or -āh after ā (ḥayāh), a written case kasra goes, and a
@@ -956,13 +971,13 @@ def _ar_in_pause(word, sound):
     last = marks[-1] if marks else ""
     bare = _AR_MARKS.sub("", word).replace("\u0640", "")
     s = sound
-    if last in ("\u064c", "\u064d"):
-        s = re.sub(r"[ui]n$", "", s)
+    if last == "\u064c" or (last == "\u064d" and not re.search("ا.\u064d$", word.replace("\u0651", ""))):
+        s = re.sub(r"[ui]n$", "", s)                            # غَالٍ ġālin, a defective noun: its -in stays
     if bare.endswith("ة"):
         s = re.sub(r"āt[aiu]?n?$", "āh", s)                     # حياة ḥayāh, as the line says it bare
         s = re.sub(r"(?<!ā)at[aiu]?n?$", "a", s)
         return s
-    pronoun = bare.endswith("ه") and re.search(r"h[ui]$", s)
+    pronoun = (bare.endswith("ه") and re.search(r"h[ui]$", s)) or bare.endswith("ك")     # -hu -hi, -ka -ki
     person = re.search("\u0652\u062a[\u064e\u064f\u0650]$", word)     # كَتَبْتِ katabti, أَحْضَرْتُ: the verb's
     if last == "\u0650" and not pronoun and not person:
         s = re.sub(r"(?<=[^aiuāīū\-])i$", "", s)
@@ -983,8 +998,7 @@ def _ar_text_witness(item):
         return
     if not full:
         return
-    letters = len(_AR_LETTER.findall(word)) - len(re.findall("[اويىآ]", word))
-    whole = len(_AR_MARKS.findall(word)) >= max(1, letters - 1)  # a mark on every consonant, the last may go
+    whole = _ar_whole(word)
     want = _ar_key(full)
     sound = item.get("sound") or ""
     if sound and not item.get("gap") and _ar_key(sound) == want:
