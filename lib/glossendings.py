@@ -175,8 +175,8 @@ def _fa_tense_by_shape(word, head):
         return None
     past = head[:-1]                                   # گرفتن -> گرفت, کردن -> کرد
     w = word
-    if w.startswith("ن") and not head.startswith("ن"):
-        w = w[1:]                                      # the negative: the tense is the rest's
+    if (w.startswith("ن") and not head.startswith("ن")) or (w.startswith("نمی") and not head.startswith("نمی")):
+        w = w[1:]                                      # the negative: the tense is the rest's (نمی‌نویسم too)
     if w.startswith("می"):
         if w[2:] == past and past.endswith("د"):
             return None                                # می‌خواند: he reads, or he was reading (خوان + د)
@@ -200,6 +200,11 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
     who = next((k for a, b, k in FA_PERSON if a in note and b in note), None)
     if tense is None:
         tense = _fa_tense_by_shape(word, head) if word else None
+        if tense == "past" and head.endswith("ن"):
+            # the past's person is its ending, whatever else the note merges in (نوشید: he drank, never «you»)
+            w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
+            rest = w[len(head) - 1:] if w.startswith(head[:-1]) else None
+            who = {"": "he", "م": "I", "ی": "you", "یم": "we", "ید": "you-pl", "ند": "they"}.get(rest, who)
     if tense is None:
         # by the note, word by word («imperfect» holds no «perfect»): the plainest reading first, a reading the
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
@@ -211,6 +216,19 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         w = word[1:] if word.startswith("ب") else word
         if not w.endswith(("م", "ی", "د", "یم", "ید", "ند")) or "subjunctive" not in note:
             tense = "imperative"
+    if who is None and word and head and tense in ("present", "past continuous") and \
+            (word[1:] if word.startswith("ن") else word).startswith("می"):
+        # THE PERSON THE ENDING SPELLS, where the note names none (توانم: I)
+        w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
+        w2 = w[2:] if w.startswith("می") else w
+        stem_end = w2[len(head) - 1:] if tense in ("past", "past continuous") and w2.startswith(head[:-1]) else None
+        for end, k in (("یم", "we"), ("ید", "you-pl"), ("ند", "they"), ("م", "I"), ("ی", "you"), ("د", "he")):
+            if (stem_end if stem_end is not None else w).endswith(end) and len(w) > len(end) + 1:
+                who = k
+                break
+        else:
+            if tense in ("past", "past continuous") and stem_end == "":
+                who = "he"
     bits = [table.get(x, x) for x in (who, tense) if x]
     return ", ".join(bits)
 
@@ -240,6 +258,19 @@ def _fa_verb_object(L, w, word, spoken):
     if obj and word.endswith(obj) and word[:-len(obj)].endswith(ending):
         return word[:-len(obj)], obj
     return word, ""
+
+
+FA_PREPOSITIONS = ("با", "از", "به", "در", "بی", "برای", "بدون", "تا", "پس از", "بر")
+
+
+def _fa_noun_place(L, w):
+    prev, nxt = w.get("_before"), w.get("_after")
+    if nxt is not None and lookup._fold(nxt.get("word") or "", L) == "را":
+        return True
+    if prev is None:
+        return True
+    return lookup._fold(prev.get("word") or "", L) in FA_PREPOSITIONS or \
+        ((prev.get("_hits") or [{}])[0].get("pos") or "") == "prep"
 
 
 def _persian(L, w, table):
@@ -327,6 +358,11 @@ def _persian(L, w, table):
             out["pieces"].append(_piece("-ye", "ezafe", table, written="ی"))
             out["source"] = "rule"
             got = []
+        elif got == [("ی", ("indefinite",))] and (h.get("pos") or "") == "adj" and _fa_noun_place(L, w):
+            # THE ی THAT MAKES A NOUN OF AN ADJECTIVE (با خوشحالی: with happiness, شادمانی: joy): where only a noun
+            # stands (after a preposition, before را, opening the sentence); after a noun it is the indefinite
+            # (مرد خوشحالی: a happy man)
+            got = [("ی", ("ness",))]
         if got and w.get("_register", "spoken") != "spoken":
             got = [(t, k) for t, k in got if "colloquial" not in k]
         if got:
@@ -1392,7 +1428,23 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
         (unit.get("kind") in ("compound-verb", "idiom") or (unit.get("entry") or {}).get("pos") == "verb")
     if languages.get_or_default(code).code == "hi" and unit.get("kind") == "phrase" and unit.get("pos") != "verb":
         return []           # के लिए, के बारे में: a compound postposition, its pieces named by nothing
+    # MI OR NAMI WRITTEN APART FROM ITS VERB (می داند, نمی توانم): the prefix is the verb's, which takes its tense
+    # from the two together (the present, never the subjunctive داند says alone); نمی names «not», nothing else
+    # (in a compound verb too: صدق می کند)
+    fa = languages.get_or_default(code).code == "fa"
+    prefixes = {n for n, (w, _a) in enumerate(at_words[:-1]) if fa and w["fold"] in ("می", "نمی")}
     for n, (w, at) in enumerate(at_words):
+        if n in prefixes:
+            if w["fold"].startswith("ن"):
+                table, _n = names(gloss)
+                out.append({"span": [at, at + len(w["word"])], "piece": w["word"], "name": table["negative"],
+                            "feature": FEATURE.get("negative", ""), "key": "negative"})
+            continue
+        own_word = None
+        if n - 1 in prefixes:
+            pre = at_words[n - 1][0]["fold"]
+            own_word = w["word"]
+            w = dict(w, word=pre + ZWNJ + w["word"], fold=pre + ZWNJ + w["fold"])
         if verbal and n < len(at_words) - 1:
             # A NON-FINAL PIECE OF A VERB ENTRY is the entry's noun, never a verb's form: خوابم in خوابم برد is
             # خواب + my («my sleep took»), not «that I sleep»
@@ -1411,6 +1463,9 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
         if not got:
             continue
         word = w["word"]
+        if own_word is not None:
+            word = own_word
+            got = dict(got, pieces=[p for p in got.get("pieces") or [] if p["key"] != "negative"])
         whole = [at, at + len(word)]
         pieces = got.get("pieces") or []
         where = _place(word, pieces, {"fa": ("negative",), "ar": AR_FRONT}.get(languages.get_or_default(code).code, ()))

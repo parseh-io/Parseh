@@ -764,6 +764,11 @@ def _lemmas(code, w, register):
     got = _looked_up(code, w["word"], register)
     hits = got.get("hits") or []
     lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+    if any((h.get("pos") or "") == "character" for h in hits):
+        # A LETTER OF THE ALPHABET IS NO STEM: تام is no ت + ام; the letter is the word only where it stands alone
+        hits = [h for h in hits if (h.get("pos") or "") != "character"
+                or lookup._fold(h.get("headword") or "", languages.get_or_default(code)) == w["fold"]]
+        lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     w["_hits"] = hits[:MAX_HITS]
     w["_via"] = got.get("via") or ""
     w["pos"] = hits[0].get("pos", "") if hits else ""
@@ -1212,6 +1217,10 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         light = _light_verbs(L)
         for w in words:
             for pw in w["_parse"]:
+                if L.code == "fa" and pw.relation in ("fixed", "compound") and pw.head in by_id:
+                    u = _fa_noun_pair_verb(code, words, w["i"], by_id[pw.head][0], light, L, gram)
+                    if u is not None:
+                        pool.append(((3, True, 1, 1, 0, True, False), u))
                 if pw.relation not in ("compound:lvc", "compound:prt") and not (
                         pw.relation == "fixed" and R.get("parse_fixed")):
                     continue
@@ -1243,6 +1252,9 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                         continue        # ... nor by the shape of its ending, where the parse says nothing
                 kind = JOINING.get(pw.relation, "compound")
                 head, eid = _parse_head(code, words, pieces, by_id)
+                if pw.relation == "compound:lvc" and eid is None and L.code == "fa" and \
+                        not _fa_light_partner(code, head):
+                    continue            # the parse's light verb no dictionary knows with that noun (گل داشتن)
                 u = _unit(kind, "lexical", pieces, words, head=head, entry=eid,
                           pos="verb" if pw.relation != "fixed" else "", source="parse" if eid is None else
                           "parse+dictionary", check="parse", relation=pw.relation, sure=eid is not None,
@@ -1350,6 +1362,10 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         return not any(words[k]["_cut"] for k in range(g["pieces"][0], g["pieces"][-1]))
 
     if R["ezafe"]:
+        for u in units:
+            if u["kind"] in ("compound verb", "split verb"):
+                for p in u["pieces"][:-1]:
+                    words[p]["_lv_noun"] = True     # a light verb's noun: no ezafe holds it (تدریج | نقل مکان کند)
         for g in _ezafe_groups(code, sentence, words, res):
             if whole(g):
                 units.append(g)
@@ -1407,6 +1423,55 @@ def _a_place(w, L):
     return False
 
 
+# A NAME OF THE TRANSLATION HEARD IN THE SENTENCE (Tom: تام, Mary: ماری): the consonants each spells, in order
+_AR_SOUND = {"ب": "b", "پ": "p", "ت": "t", "ط": "t", "ث": "s", "س": "s", "ص": "s", "ج": "j", "چ": "C", "ح": "h",
+             "ه": "h", "خ": "x", "د": "d", "ذ": "z", "ز": "z", "ض": "z", "ظ": "z", "ر": "r", "ژ": "j", "ش": "S",
+             "غ": "k", "ق": "k", "ف": "f", "ک": "k", "ك": "k", "گ": "g", "ل": "l", "م": "m", "ن": "n", "و": "v",
+             "ی": "y", "ي": "y", "ى": "y"}
+_LATIN_PAIRS = (("sch", "S"), ("sh", "S"), ("ch", "C"), ("kh", "x"), ("gh", "k"), ("th", "t"), ("ph", "f"),
+                ("ck", "k"), ("qu", "kv"), ("x", "ks"), ("w", "v"), ("q", "k"), ("dj", "j"))
+
+
+def _latin_sound(name):
+    s = unicodedata.normalize("NFKD", name.casefold())
+    s = "".join(c for c in s if c.isalpha() and c.isascii())
+    for a, b in _LATIN_PAIRS:
+        s = s.replace(a, b)
+    out = []
+    for i, c in enumerate(s):
+        nxt = s[i + 1] if i + 1 < len(s) else ""
+        if c in "aeiou" or (c == "y" and i) or (c == "h" and i):
+            continue
+        if c == "c":
+            c = "s" if nxt in ("e", "i", "y") else "k"
+        if out and out[-1] == c:
+            continue        # Tommy: one m
+        out.append(c)
+    return out
+
+
+def _script_sound(word):
+    out = []
+    for i, c in enumerate(word):
+        if c in ("و", "ی", "ي", "ى") and i:
+            continue        # a long vowel inside the word
+        if c == "ه" and i == len(word) - 1 and i:
+            continue        # the silent final ه
+        if c in _AR_SOUND:
+            out.append(_AR_SOUND[c])
+    return out
+
+
+def _heard(word, latin):
+    """The word in an Arabic script sounds as the Latin name: the same consonants in the same order (a written
+    doubled letter stays two: تمام is no Tom); g and j, k and g (George: جرج) are near enough."""
+    a, b = _script_sound(word), _latin_sound(latin)
+    if not a or len(a) != len(b):
+        return False
+    near = ({"g", "j"}, {"k", "g"}, {"z", "s"}, {"j", "z"})
+    return all(x == y or {x, y} in near for x, y in zip(a, b))
+
+
 def _names(code, words, R, L, gram, known=None):
     """WHICH WORDS ARE NAMES (هری, دامبلدور, Maria): marked `_name` "sure" or "guess", their lemma the word itself,
     their look-up's peel dropped.  A word that is whole in no dictionary and peels only to a grammar word plus an
@@ -1415,7 +1480,13 @@ def _names(code, words, R, L, gram, known=None):
     Ali Bey), the dictionary's own name entry, the caller's `known` (a word recurring as a name through the book)."""
     titles = {lookup._fold(x, L) for x in R.get("titles") or ()}
     after = {lookup._fold(x, L) for x in R.get("titles_after") or ()}
-    known = {lookup._fold(x, L) for x in known or ()}
+    # the caller's names: the book's recurring ones in the sentence's script, and the translation's, in Latin
+    # letters, heard by their sound where the sentence's script is Arabic (Tom: تام)
+    latin = [x for x in known or () if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")] \
+        if L.code in ("fa", "ar", "ur", "ps") else []
+    known = {lookup._fold(x, L) for x in known or () if x not in latin}
+    if latin:
+        known |= {w["fold"] for w in words if any(_heard(w["fold"], n) for n in latin)}
     cased = L.code not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
     nouns_capped = bool(R.get("capital_nouns"))     # German: every noun has its capital, no name's witness
     for i, w in enumerate(words):
@@ -1434,6 +1505,19 @@ def _names(code, words, R, L, gram, known=None):
                     for cl in R.get("clitics") or ()) and all(
             lookup._fold(h.get("headword") or "", L) in gram and w["fold"] != lookup._fold(h.get("headword") or "", L)
             and w["fold"].startswith(lookup._fold(h.get("headword") or "", L)) for h in hits)
+        # A WORD THE PARSE KEEPS WHOLE that the dictionary reads only as spoken Persian, on a written page (تام:
+        # the parse's noun تام, the look-up's spoken تا + م «my fold»): a name, a guess, where it stands as a
+        # subject, an object or a name's part and the spoken pass's stem is a conjunction, which takes no clitic
+        # (پام stays پا + م, «my foot»)
+        stems = {lookup._fold(((h.get("spoken") or {}).get("parts") or [""])[0], L) for h in hits}
+        if L.code == "fa" and not whole and via.startswith("by reading it as spoken") and \
+                w.get("_register", "written") != "spoken" and \
+                any(gram.get(x, {}).get("class") in ("CONJ", "CCONJ", "SCONJ") for x in stems) and (any(
+                (pw.lemma or "") == w["word"] and (pw.upos or "") in ("NOUN", "PROPN") and
+                (pw.relation or "") in ("nsubj", "nsubj:pass", "obj", "flat", "conj")
+                for pw in w.get("_parse") or ()) or (
+                not w.get("_parse") and (i == 0 or words[i - 1]["_stop"] or words[i - 1]["fold"] == "و"))):
+            orphan = True       # (with no parse: where a subject stands, opening the sentence or after و)
         # (the parse's PROPN on a word the dictionary has as a pronoun or another closed word is the parse's slip:
         # मेरी before केन is "my", not Mary)
         propn = any((pw.upos or "") == "PROPN" for pw in w.get("_parse") or ()) and \
@@ -1665,6 +1749,23 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 prv is not None and gram.get(prv["fold"], {}).get("class") in ("DET", "NUM", "ADP")):
             _front(w, col, L)
             return
+    if L.code == "fa" and hits and len(w["fold"]) >= 3 and w["fold"].endswith("ی") and \
+            lookup._fold(hits[0].get("headword") or "", L) == w["fold"] and (hits[0].get("pos") or "") == "noun":
+        # AN ADJECTIVE AND THE INDEFINITE AFTER A NOUN (فکر خوبی: a good thought), not the noun the two make
+        # (خوبی, goodness): the noun before it, with nothing between, holds it
+        i = w["i"]
+        prv = words[i - 1] if i > 0 and not words[i - 1]["_stop"] else None
+        if prv is not None and not prv["grammar"] and (prv.get("pos") or "") == "noun" and \
+                not prv["fold"].endswith("ی"):
+            got = _looked_up(code, w["word"][:-1], register)
+            adj = next((h for h in got.get("hits") or () if (h.get("pos") or "") == "adj" and
+                        lookup._fold(h.get("headword") or "", L) == w["fold"][:-1]), None)
+            if adj is not None:
+                adj = dict(adj, note="")
+                w["_hits"] = [adj] + hits
+                w["lemmas"] = [adj["headword"]] + [x for x in w.get("lemmas") or [] if x != adj["headword"]]
+                w["pos"] = "adj"
+                return
     part = next((h for h in hits if (h.get("pos") or "") == "verb" and "participle" in (h.get("note") or "")
                  and "past" in (h.get("note") or "") and lookup._fold(h.get("headword") or "", L) != w["fold"]),
                 None) if R.get("literal_grammar") else None
@@ -1863,12 +1964,16 @@ def _choose_lemma(code, w, words, R, L, gram, register):
     i = w["i"]
     after_article = i > 0 and gram.get(words[i - 1]["fold"], {}).get("class") in ("DET",)
     prev = words[i - 1] if i > 0 and not words[i - 1]["_stop"] else None
+    if L.code == "fa" and prev is not None and gram.get(prev["fold"], {}).get("class") == "ADP":
+        after_article = True    # (Persian: after a preposition a noun, never a verb: به شکست is no شکستن)
     after_subject = prev is not None and (prev.get("pos") == "name" or (
         gram.get(prev["fold"], {}).get("class") == "PRON" and prev["fold"] in (R.get("subjects") or ())))
     for h in hits[1:]:
         hp = h.get("pos") or ""
         if not h.get("note"):
             continue
+        if hp == "verb" and L.code == "fa" and re.fullmatch(r"(present|past) stem", h.get("note") or ""):
+            continue            # (a bare stem is no word of its own: نام is the noun, not نامیدن's present stem)
         if hp == "verb" and prev is not None and prev["fold"] in (R.get("verb_after") or ()):
             _front(w, h, L)     # after ne a verb (Ne touche pas: toucher, never la touche)
             return
@@ -2114,6 +2219,51 @@ def _a_word_of(w, L):
     return False
 
 
+def _fa_has_entry(code, head):
+    c = lookup._conn(code)
+    if c is None:
+        return False
+    for h in {head, head.replace("\u200c", " "), head.replace("\u200c", "")}:
+        if c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (h,)).fetchone():
+            return True
+    return False
+
+
+def _fa_light_partner(code, head):
+    """A LIGHT VERB'S NOUN THE PARSE FOUND, believed (docs/glossing.md D): with کردن, the commonest light verb,
+    any noun the dictionary has; with شدن, a noun the dictionary has with کردن (درست شدن beside درست کردن); with
+    any other light verb, only where the dictionary has the two together (it did not: گل داشتن, شکست شدن)."""
+    bits = (head or "").rsplit(" ", 1)
+    if len(bits) != 2:
+        return True
+    noun, verb = bits
+    if verb == "کردن":
+        return True
+    if verb == "شدن":
+        return _fa_has_entry(code, noun + " کردن")
+    return False
+
+
+def _fa_noun_pair_verb(code, words, i, j, light, L, gram):
+    """TWO NOUNS THE PARSE MAKES ONE (fixed, compound) AND THE LIGHT VERB AFTER THEM: one compound verb (ثبت نام
+    کرد: ثبت‌نام کردن, «to register»), where کردن or شدن follows the pair at once."""
+    a, b = sorted((i, j))
+    if b != a + 1 or b + 1 >= len(words):
+        return None
+    v = words[b + 1]
+    if any(words[k]["_stop"] for k in (a, b)) or any(gram.get(words[k]["fold"]) for k in (a, b)):
+        return None
+    if not (_a_word_of(words[a], L) and _a_word_of(words[b], L)):
+        return None
+    verb = next((h.get("headword") for h in v.get("_hits") or () if (h.get("pos") or "") == "verb"
+                 and (h.get("headword") or "") in ("کردن", "شدن")), None)
+    if verb is None:
+        return None
+    head = words[a]["word"] + "\u200c" + words[b]["word"] + " " + verb
+    return _unit("compound verb", "lexical", [a, b, b + 1], words, head=head, pos="verb", source="parse",
+                 check="parse", relation="compound:lvc", sure=_fa_has_entry(code, head))
+
+
 def _light_verbs(L):
     """The language's light verbs, as lib/lang/<key>.chunk.json writes them for the chunker (`light_verbs`)."""
     if L.key not in _LIGHT:
@@ -2180,7 +2330,31 @@ def _ezafe_groups(code, sentence, words, res):
         lemma = (w.get("lemmas") or [None])[0]
         if how == "parse" and w["at"] + w["len"] not in written and wordezafe.indefinite(w["word"], lemma):
             return False
+        if how == "parse" and nxt.get("_lv_noun"):
+            return False        # the noun of a compound verb is the verb's, never another noun's modifier
+        if how == "parse" and not _held_by(k, k + 1):
+            return False        # THE PARSE'S EZAFE, BELIEVED only where the word after hangs from this one
         return True
+
+    at_of = {pw.id: w["i"] for w in words for pw in w.get("_parse") or ()}
+
+    def _held_by(k, m):
+        """Does word m hang from word k in the parse, at once or through the words of its own phrase (عکس یک گربه:
+        یک hangs from گربه, گربه from عکس)?  A word the parse says nothing of is believed."""
+        pws = words[m].get("_parse") or ()
+        if not pws:
+            return True
+        cur = m
+        for _ in range(4):
+            pw = next(iter(words[cur].get("_parse") or ()), None)
+            if pw is None or pw.head is None or pw.head not in at_of:
+                return False
+            cur = at_of[pw.head]
+            if k - 3 <= cur <= k:
+                return True     # this word, or one before it in the same chain (خانه‌ی بزرگ پدرش)
+            if cur < k - 3:
+                return False
+        return False
     out = []
     i = 0
     while i < len(words) - 1:
