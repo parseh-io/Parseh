@@ -738,6 +738,9 @@ class Phrase(unittest.TestCase):
         words[1]["aux"], words[2]["aux"] = "potere", "essere"
         G._verb_groups("it", "en", "", words, [], {"analysis": None, "sentence": "", "use": set()})
         self.assertEqual(words[1]["feats"].get("able"), "cannot")
+        r = G.read_sentence("it", "en", "Mary non può essere qui.", [[0, 23]], levels=["dictionary"])
+        self.assertIn("cannot be", r["chunks"][0]["en"])
+        self.assertNotIn("can is", r["chunks"][0]["en"])
         # non … mai is "never": the negation is left as it was, for the translation to say
         words = [w("non", "", upos="ADV", kind="grammar", marker="not"),
                  w("ascoltare", "to listen to", ["3sg pres."], surface="ascolta"),

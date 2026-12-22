@@ -658,8 +658,11 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
             taken |= {k, k + 1}
             continue
         for m in list(range(k + 1, min(len(words), k + 3))) + ([k - 1] if bc == "fa" and k else []):
-            if m in taken or words[m].get("aux") or words[m].get("marker") is not None:
+            if m in taken or words[m].get("marker") is not None:
                 continue
+            if words[m].get("aux") and not (bc == "it" and w["aux"] in modals and m > k and
+                                             _is_infinitive(words[m])):
+                continue                # può essere: an auxiliary's infinitive after a modal is the verb
             fm = glossphrase.features(words[m]["endings"])
             ok = (bc == "it" and w["aux"] not in modals and _is_participle(code, words[m])) or \
                  (w["aux"] in modals and m > k and (fm.get("mood") == "subjunctive" or fm.get("form") == "infinitive"
