@@ -63,7 +63,7 @@ NAMES = {
            "condizionale", "imperfect": "imperfetto", "future": "fut.", "remote past": "p.r.", "gerund":
            "gerundio", "infinitive": "infinito", "participle": "participio", "feminine": "femminile",
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
-           "habitual": "abituale", "negative": "non", "emphatic": "enfatico", "colloquial": "coll."},
+           "habitual": "abituale", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
 }
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
 IT_FORM = {"Pres": "pres.", "Imp": "imperfect", "Fut": "fut.", "Past": "p.r."}
@@ -217,7 +217,7 @@ TR_MORPH = {
     "ABL": ("from", _alts("den", "dan", "ten", "tan", "nden", "ndan")),
     "GEN": ("of", _alts("in", "ın", "un", "ün", "nin", "nın", "nun", "nün", "im", "ım")),
     "INS": ("with", _alts("le", "la", "yle", "yla")), "EQU": ("like", _alts("ce", "ca", "ça", "çe")),
-    "NEG": ("not", _alts("me", "ma", "mi", "mı", "mu", "mü", "mez", "maz", "m")),
+    "NEG": ("not", _alts("me", "ma", "mi", "mı", "mu", "mü", "m")),
     "PAST": ("past", _alts("di", "dı", "du", "dü", "ti", "tı", "tu", "tü", "ydi", "ydı", "ydu", "ydü")),
     "NARR": ("reported", _alts("miş", "mış", "muş", "müş", "ymiş", "ymış", "ymuş", "ymüş")),
     "FUT": ("will", _alts("ecek", "acak", "yecek", "yacak", "eceğ", "acağ", "yeceğ", "yacağ")),
@@ -456,6 +456,15 @@ def _tr_answer(word, seg, base, table, source, how):
             pieces.append(_piece(real, TR_MORPH[tag][0], table))
     if pos != len(word):
         return {}
+    # the inability is one piece, as the editions write it: bin-eme-z-di, uyu-yama-dı-m (ABLE's e + NEG's me)
+    tags = [t for _x, t in seg]
+    k = 1
+    while k + 1 < len(tags):
+        if tags[k] == "ABLE" and tags[k + 1] == "NEG" and len(out_seg[k]) <= 2:
+            out_seg[k:k + 2] = [out_seg[k] + out_seg[k + 1]]
+            tags[k:k + 2] = ["CANNOT"]
+            pieces[k - 1:k + 1] = [_piece(out_seg[k], "cannot", table)]
+        k += 1
     return {"base": base or seg[0][0], "segmentation": "-".join(out_seg), "pieces": pieces, "source": source,
             "chosen_by": how}
 

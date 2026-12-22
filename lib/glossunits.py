@@ -652,6 +652,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
 
     pool.sort(key=lambda x: x[0], reverse=True)
     for _score, u in pool:
+        if u["kind"] == "name" and L.code not in ("fa", "ar", "hi", "ja", "zh") and not all(w[:1].isupper() for w in u["words"]):
+            continue            # a name stands with its capitals: «della vita» is no Di Vita
         claim(u)
 
     # 4. A WORD SAID TWICE (pırıl pırıl, şaşkın şaşkın, رفته رفته, piano piano): one thing, never two
@@ -905,20 +907,43 @@ def _ezafe_groups(code, sentence, words, res):
                     or raw.endswith("ه‌ي"):
                 ends.add(w["at"] + w["len"])
         how = "written" if ends else how
+    gram = grammar_words(code)
+    L = languages.get_or_default(code)
+
+    def verbish(w):
+        hits = w.get("_hits") or ()
+        return (w.get("upos") in ("VERB", "AUX")) or (hits and all(h.get("pos") == "verb" for h in hits))
+
+    def can_link(k):
+        """May word k take the ezafe onto word k + 1?  Not a grammar word or a greeting (سلام دوستان), not a verb,
+        not before a verb (ناهار بخوای), not the indefinite (دختری احمق: lib/wordezafe.py indefinite)."""
+        w, nxt = words[k], words[k + 1]
+        if w.get("_stop") or w["at"] + w["len"] not in ends:
+            return False
+        if gram.get(w["fold"]) or gram.get(nxt["fold"]) and gram[nxt["fold"]]["class"] not in ("PRON", "DET", "NUM"):
+            return False
+        if verbish(w) or verbish(nxt) or any(h.get("pos") == "intj" for h in (w.get("_hits") or ())[:1]):
+            return False
+        import wordezafe
+        lemma = (w.get("lemmas") or [None])[0]
+        if how == "parse" and wordezafe.indefinite(w["word"], lemma):
+            return False
+        return True
     out = []
     i = 0
-    while i < len(words):
-        if words[i]["at"] + words[i]["len"] in ends and i + 1 < len(words) and not words[i].get("_stop"):
+    while i < len(words) - 1:
+        if can_link(i):
             j = i
-            while j + 1 < len(words) and words[j]["at"] + words[j]["len"] in ends and not words[j].get("_stop"):
+            while j + 1 < len(words) - 1 and can_link(j + 1):
                 j += 1
-            pieces = list(range(i, j + 1))
-            u = _unit("ezafe group", "phrase", pieces, words, head=words[i]["word"], source="parse" if how == "parse"
-                      else "rule", check="parse" if how == "parse" else "none", sure=how != "parse" or True,
+            pieces = list(range(i, j + 2))
+            u = _unit("ezafe group", "phrase", pieces, words, head=words[i]["word"],
+                      source="parse" if how == "parse" else "rule", check="parse" if how == "parse" else "none",
+                      sure=how == "written",       # the parse's ezafe is a guess (lib/wordezafe.py says so)
                       note="ezafe after: " + ", ".join(words[k]["word"] for k in pieces[:-1]))
             u["ezafe_on"] = pieces[:-1]
             out.append(u)
-            i = j + 1
+            i = j + 2
         else:
             i += 1
     return out
