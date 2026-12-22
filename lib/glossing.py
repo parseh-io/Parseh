@@ -294,6 +294,7 @@ def _how(chose, wit, best):
 # --------------------------------------------------------------------- composing a chunk
 PREFIX_KEYS = ("my", "your", "his", "our", "your-pl", "their", "to", "in", "from", "of", "with", "without", "like",
                "by", "when", "while", "if")
+PERSON_KEYS = ("I", "you", "he", "we", "you-pl", "they")
 SUBJECTS = {"I", "you", "he, she", "we", "you (pl.)", "they", "io", "tu", "lui, lei", "noi", "voi", "loro"}
 
 
@@ -329,6 +330,8 @@ def _phrase(gloss, w):
         subj = next((b for b in bits if b in SUBJECTS or ", ".join(bits[:2]) in SUBJECTS), "")
         if ", ".join(bits[:2]) in SUBJECTS:
             subj = ", ".join(bits[:2])
+        if not subj:                    # a person ending of its own (Turkish: koy-du-m), not inside a "form"
+            subj = next((n for k, n in zip(keys, names) if k in PERSON_KEYS and n in SUBJECTS), "")
         past = any(b in ("past", "p.r.", "passato", "perfect", "perfetto", "imperfect") for b in bits) or \
             "past" in keys
         if gloss == "en" and " " not in core:
@@ -349,7 +352,8 @@ def _phrase(gloss, w):
             core = _form("en", core, "noun", {"plural"})
         if "indefinite" in keys:
             before.append("a" if gloss == "en" else "un")
-    for k, n in zip(keys, names):
+    # the endings nearest the stem are said nearest the word: kenar-ı-na "to his edge", not "his to edge"
+    for k, n in reversed(list(zip(keys, names))):
         if k in PREFIX_KEYS and n:
             before.append(n.split(",")[0].strip())
     if w.get("of") and gloss in ("en", "it"):
@@ -413,9 +417,40 @@ def _head_sound(code, lemma):
 
 
 # --------------------------------------------------------------------- the seam
+def _bare(code, sentence):
+    """The sentence with the vowelled pass's marks taken off (a book's fa may carry them: every reader reads the bare
+    form) -> (bare, to_bare, to_text): to_bare[i] is the bare offset of the text's offset i, to_text[k] the text's
+    offset of the bare offset k; both reach one past the end."""
+    L = languages.get_or_default(code)
+    keep = [i for i, ch in enumerate(sentence) if L.strip(ch)]
+    if len(keep) == len(sentence):
+        ident = list(range(len(sentence) + 1))
+        return sentence, ident, ident
+    to_bare, k = [], 0
+    for i in range(len(sentence) + 1):
+        to_bare.append(k)
+        if k < len(keep) and keep[k] == i:
+            k += 1
+    return "".join(sentence[i] for i in keep), to_bare, keep + [len(sentence)]
+
+
 def read_sentence(code, gloss, sentence, chunks=None, variety=None, context=None, levels=None, earlier=None):
     """One sentence glossed: -> {"words": [WordChoice], "chunks": [{"tr", "kana", "en", "voc", "evidence"}] for
-    each chunk span given, "level": [...]}.  `chunks` is [[start, end], ...] (the whole sentence where None)."""
+    each chunk span given, "level": [...]}.  `chunks` is [[start, end], ...] (the whole sentence where None).  A
+    vowelled sentence is read bare; the words' spans are given back in the sentence as it came."""
+    text = sentence
+    sentence, to_bare, to_text = _bare(code, text)
+    if chunks:
+        chunks = [[to_bare[s], to_bare[e]] for s, e in chunks]
+    r = _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier)
+    if sentence != text:
+        for w in r["words"]:
+            w["span"] = [to_text[w["span"][0]], to_text[w["span"][1]]]       # the marks after its last letter too
+            w["unit"] = dict(w["unit"], pieces=[[to_text[a], to_text[b]] for a, b in w["unit"].get("pieces") or ()])
+    return r
+
+
+def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier):
     import glossunits
     import glosssound
     context = context or {}

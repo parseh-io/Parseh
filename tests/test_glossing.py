@@ -30,9 +30,9 @@ from test_glosslexicon import PACK   # noqa: E402
 
 WORDS = [(1, "شیر", "noun", "lion\nmilk", "shir"), (2, "جنگل", "noun", "forest", "jangal"),
          (3, "نوشیدن", "verb", "to drink", "nušidan"), (4, "در", "prep", "in", "dar"),
-         (5, "بزرگ", "adj", "big", "bozorg")]
+         (5, "بزرگ", "adj", "big", "bozorg"), (6, "جا", "noun", "place", "jā")]
 FORMS = [("شیر", 1, ""), ("جنگل", 2, ""), ("نوشیدن", 3, ""), ("نوشیدم", 3, "past first-person singular"),
-         ("در", 4, ""), ("بزرگ", 5, "")]
+         ("در", 4, ""), ("بزرگ", 5, ""), ("جا", 6, ""), ("جای", 6, "")]
 
 
 class Chooser(unittest.TestCase):
@@ -111,6 +111,15 @@ class Chooser(unittest.TestCase):
         self.assertEqual(second["voc"], "\\dw{جنگل}{jangal} forest", "a grammar word gets no entry")
         self.assertEqual(first["evidence"]["en"]["from"], "composed")
 
+    def test_a_vowelled_sentence_is_read_bare(self):
+        # a book's fa may carry the vowelled pass's marks (جایِ بزرگ): the readers read the bare form, so the kasra
+        # of the ezafe is not taken for an ending, and the words' spans come back in the sentence as it was given
+        s = "جایِ بزرگ"
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]])
+        place = self.word(r, "جا")
+        self.assertEqual(s[place["span"][0]:place["span"][1]], "جایِ")
+        self.assertEqual(r["chunks"][0]["voc"], G.read_sentence("fa", "en", "جای بزرگ")["chunks"][0]["voc"])
+
     def test_the_seams_answer_lands_as_glossland_takes_it(self):
         s = "شیر در جنگل"
         units = [{"key": "ch1:1", "address": {"at": "ch1:1"}, "sentence": s,
@@ -127,6 +136,24 @@ class Chooser(unittest.TestCase):
         w = G.choose_at("fa", "en", "شیر در جنگل", [9, 10])
         self.assertEqual((w["lemma"], w["equivalent"], w["voc"]), ("جنگل", "forest", "\\dw{جنگل}{jangal} forest"))
         self.assertIsNone(G.choose_at("fa", "en", "شیر در جنگل", [3, 4]), "a space is no word")
+
+
+
+class Phrase(unittest.TestCase):
+    """A unit's part of `en` from its equivalent and its endings (section G), as the Turkish endings give them."""
+    def w(self, eq, endings, upos="NOUN", **kw):
+        d = {"equivalent": eq, "unit": {"kind": "suffix-chain"}, "endings": [{"key": k, "name": n} for k, n in endings],
+             "sense": None, "upos": upos, "has_subject": False, "parsed": False}
+        d.update(kw)
+        return d
+
+    def test_the_endings_nearest_the_stem_are_said_nearest_the_word(self):
+        self.assertEqual(G._phrase("en", self.w("edge", [("his", "his, her"), ("to", "to")])), "to his edge")
+
+    def test_a_person_ending_of_its_own_says_the_subject(self):
+        self.assertEqual(G._phrase("en", self.w("to put", [("past", "past"), ("I", "I")], "VERB")), "I put")
+        self.assertEqual(G._phrase("en", self.w("to put", [("past", "past"), ("I", "I")], "VERB", has_subject=True)),
+                         "put", "a sentence that says its subject does not get it twice")
 
 
 if __name__ == "__main__":
