@@ -929,6 +929,88 @@ def _chunk_line(text, lo, hi, words, scheme, code, spoken):
 RULE_TEXT_VOWELS_FIRST = True
 _FA_MARKS = re.compile("[\u064e\u064f\u0650]")
 
+# ARABIC'S WRITTEN VOWELS (a0.8.7, turn 5): the line read a vowelled word as if bare (تَجَاهُلٌ tajāhala, نَطَحُوا by
+# its letters).  Where the text writes a word's vowels, they choose among the line's sounds the one they spell; where
+# the word is vowelled whole and none is spelt, its own reading replaces the line's (wordsound.vowelled_ar, said in
+# pause as the line says a word, with ة as -a, an attached pronoun's -hu kept, a verb's final vowel kept where the
+# line had it).  A diacritiser's text (the analyzer level's) is such a text.
+RULE_AR_TEXT_VOWELS = True
+_AR_MARKS = re.compile("[\u064b-\u0652]")
+_AR_LETTER = re.compile("[\u0621-\u064a\u0671]")
+
+
+def _ar_key(x):
+    import wordsound                                            # noqa: E402
+    x = wordsound.ar_pausal(re.sub(r"[-\s]", "", x or ""))
+    x = re.sub(r"at$", "a", x)
+    x = re.sub(r"^([wfbk])ā?a?l", r"\1al", x)                 # وَالوَلَد: wa-l-walad, never wāl-
+    x = re.sub(r"^a(?=l|(.)\1)", "", x)                        # the article's a after a vowel (ilā l-madrasa)
+    return re.sub(r"(?<=[^aiuāīū])[aiu]$", "", x)
+
+
+def _ar_in_pause(word, sound):
+    """A vowelled word's sound as the line says a bare one, in pause, by the word's own last mark: a tanwīn -un -in
+    goes (tāmmun tāmm; -an stays, kaʾsan), ة is -a (madrasa) or -āh after ā (ḥayāh), a written case kasra goes, and a
+    damma on a word with the article; a verb's -a and -u stay, an attached pronoun's -hu -hi stays (yadihi)."""
+    marks = re.findall("[\u064b-\u0650]", re.sub(".*[\u0621-\u064a\u0671]", "", word))   # a vowel, never ّ ْ
+    last = marks[-1] if marks else ""
+    bare = _AR_MARKS.sub("", word).replace("\u0640", "")
+    s = sound
+    if last in ("\u064c", "\u064d"):
+        s = re.sub(r"[ui]n$", "", s)
+    if bare.endswith("ة"):
+        s = re.sub(r"āt[aiu]?n?$", "āh", s)                     # حياة ḥayāh, as the line says it bare
+        s = re.sub(r"(?<!ā)at[aiu]?n?$", "a", s)
+        return s
+    pronoun = bare.endswith("ه") and re.search(r"h[ui]$", s)
+    person = re.search("\u0652\u062a[\u064e\u064f\u0650]$", word)     # كَتَبْتِ katabti, أَحْضَرْتُ: the verb's
+    if last == "\u0650" and not pronoun and not person:
+        s = re.sub(r"(?<=[^aiuāīū\-])i$", "", s)
+    if last == "\u064f" and not pronoun and re.match("(و|ف|ب|ل|ك)?ال", bare):
+        s = re.sub(r"(?<=[^aiuāīū\-])u$", "", s)
+    return s
+
+
+def _ar_text_witness(item):
+    """The text's written Arabic vowels over the line's, in place (RULE_AR_TEXT_VOWELS)."""
+    import wordsound                                            # noqa: E402
+    word = re.sub(r"^[^\u0621-\u0652\u0671]+|[^\u0621-\u0652\u0671]+$", "", item.get("w") or "")
+    if not word:
+        return
+    try:
+        full = wordsound.vowelled_ar(word)
+    except Exception:
+        return
+    if not full:
+        return
+    letters = len(_AR_LETTER.findall(word)) - len(re.findall("[اويىآ]", word))
+    whole = len(_AR_MARKS.findall(word)) >= max(1, letters - 1)  # a mark on every consonant, the last may go
+    want = _ar_key(full)
+    sound = item.get("sound") or ""
+    if sound and not item.get("gap") and _ar_key(sound) == want:
+        paused = _ar_in_pause(word, sound)
+        if paused != sound:
+            item["sound"] = paused
+        return
+    for a in item.get("alts") or ():
+        if a.get("sound") and _ar_key(a["sound"]) == want:
+            item["alts"] = [x for x in item["alts"] if x is not a] + ([{"sound": sound, "pos": "", "meaning": ""}]
+                                                                      if sound else [])
+            item.update(sound=_ar_in_pause(word, a["sound"]), how="text", said="the text writes its vowels", gap=False)
+            item.pop("guess", None)
+            return
+    if not whole:
+        return
+    said = full
+    for a, b in (("iyy", "ī"), ("uww", "ū")):
+        said = said[:-len(a)] + b if said.endswith(a) else said
+    said = re.sub(r"^([wf])ā(?=l)", r"\1a-", _ar_in_pause(word, said))   # وَال wa-l-, as the line writes it
+    if sound and not item.get("gap"):
+        item["alts"] = [x for x in (item.get("alts") or []) if x.get("sound") != said] + [
+            {"sound": sound, "pos": "", "meaning": ""}]
+    item.update(sound=said, how="text", said="the text writes its vowels", gap=False, source="text")
+    item.pop("guess", None)
+
 
 def _text_witness(item):
     """`item` (a word of the line) as its own written vowels say it, in place."""
@@ -1392,6 +1474,8 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
             _mend_by_text(w)
         elif L.code == "fa" and not w.get("gap"):
             _mend_by_list(code, w)
+        if L.code == "ar" and RULE_AR_TEXT_VOWELS and _AR_MARKS.search(w.get("w") or ""):
+            _ar_text_witness(w)
         if w.get("gap") and RULE_LETTERS_FOR_A_GAP:
             snd = letters_reading(code, w["w"], other)
             if snd:

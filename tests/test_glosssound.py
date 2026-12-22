@@ -431,6 +431,44 @@ class SpokenObject(unittest.TestCase):
                              "man-o")
 
 
+class ArabicTextVowels(unittest.TestCase):
+    """a0.8.7: the vowels an Arabic text writes (or a diacritiser wrote) are the line's first witness."""
+
+    def item(self, w, sound, alts=(), gap=False):
+        it = {"w": w, "sound": sound, "gap": gap, "alts": [{"sound": a} for a in alts]}
+        G._ar_text_witness(it)
+        return it
+
+    def test_they_choose_among_the_line_s_sounds(self):
+        self.assertEqual(self.item("تَجَاهُلٌ", "tajāhala", ["tajāhul"])["sound"], "tajāhul")
+
+    def test_a_word_vowelled_whole_is_read_by_its_vowels(self):
+        it = self.item("نَطَحُوا", "", gap=True)
+        self.assertEqual((it["sound"], it["gap"], it["how"]), ("naṭaḥū", False, "text"))
+        self.assertEqual(self.item("أَحْضَرْتُ", "aḥḍarat")["sound"], "aḥḍartu")
+
+    def test_said_in_pause_as_the_line_says_it(self):
+        self.assertEqual(self.item("تَامٌّ", "tāmmun")["sound"], "tāmm")
+        self.assertEqual(self.item("حَيَاةُ", "ḥayātu")["sound"], "ḥayāh")
+        self.assertEqual(self.item("المَدْرَسَةِ", "al-madrasati")["sound"], "al-madrasa")
+        self.assertEqual(self.item("مِنَ", "min")["sound"], "min")                   # no tanwīn: never m
+        self.assertEqual(self.item("كَأْسًا", "kaʾsan")["sound"], "kaʾsan")
+        self.assertEqual(self.item("يَكْتُبُ", "yaktubu")["sound"], "yaktubu")         # a verb's -u
+        self.assertEqual(self.item("يَدِهِ", "yadha")["sound"], "yadihi")              # the pronoun said
+
+    def test_a_partly_vowelled_word_only_chooses(self):
+        it = self.item("كتَب", "kutub")                                             # one mark: nothing
+        self.assertEqual(it["sound"], "kutub")
+
+    def test_off(self):
+        self.addCleanup(setattr, G, "RULE_AR_TEXT_VOWELS", G.RULE_AR_TEXT_VOWELS)
+        G.RULE_AR_TEXT_VOWELS = False
+        with mock.patch.object(G, "_windows", lambda *a, **k: ([{"at": 0, "end": 8, "w": "تَجَاهُلٌ",
+                                                                 "sound": "tajāhala", "gap": False}], {})), \
+                mock.patch.object(G, "_installed", lambda *a: False):
+            self.assertEqual(G.chunk_sounds("ar", "تَجَاهُلٌ")["chunks"][0]["tr"], "tajāhala")
+
+
 class OtherSide(unittest.TestCase):
     """`other` (a0.8.7, found by `core`): the sentence's translations in Latin letters, for a name read from them.  A
     list of them gave an empty `tr` and no error: wordnames read it as a string, the line's fault was swallowed."""
