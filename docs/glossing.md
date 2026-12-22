@@ -396,7 +396,20 @@ usual_first=True)` (and `entry(..., usual_first=True)`, `usual_first(entry)`) re
 then those only a field speaks for, then a dialect's, the rare, the old (archaic, obsolete, dated, literary, قدیم),
 each group in the page's order, none dropped; `sense_rank(labels)` says where a sense goes (0 to 4, by its furthest
 label). A label no list names counts as a field: the long tail of every edition is topics in its own language
-(köyler, 職業, Plantas). Entries of one headword are not re-ordered.
+(köyler, 職業, Plantas). Of the entries, usual_first moves only the one spelt as the word is written ahead of
+the others of its source (weg before Weg); homographs keep the page's order -- ranking them by their number of senses
+put avere the verb first but 大家 "a noble family" before "everyone", and was dropped.
+
+**What the readers of 60 common words found** (turn 3; the table and each language's faults are in the lane's
+hand-over). The build's faults, mended: a Persian line that names itself an etymology (ریشه‌شناسی) or repeats its
+headword, a grammar note left in an open parenthesis, a second numbered line glued to the first (`.#واژه`) and a
+headword in the page's sign inside a sense (`؛~ خور کردن`) are not senses; an Italian "terza persona ... di piacere"
+the edition gave no form_of is a form row; a sound's markup and placeholders (`^((h muet))`, `[…]`, a lone slash) are
+cleaned; a Turkish compound verb is two words (birlikte hareket etmek is an idiom); an entry that holds the word twice
+is attached once. The faults that are the sources' and stay: Arabic's particles with a pronoun ending meet rare
+verbs (the peel is the look-up's), Hindi's verb forms have no form table, the kaikki editions put a noun before the
+verb a form belongs to (puedes: poder the noun), and Japanese and Chinese pages attach no idioms.
+
 
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208

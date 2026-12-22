@@ -511,6 +511,11 @@ FA_CHIZ = """==فارسی==
 #خواسته، دارایی. ؛~ خور کردن کسی مخفیانه دارو به کسی خوراندن.
 #ریشه‌یابی واژه «چیز» را در اوستایی، پهلوی، فارسی باستان و سانسکریت ارائه کنیم.
 """
+FA_ADAM = """==فارسی==
+===اسم===
+#نخستین انسان در روایات مذهبی، ابوالبشر.#واژه آدم در سنسکریت با پنج واژه آمده است.
+#: انسان.
+"""
 FA_SHODAM = """==فارسی==
 ===فعل===
 '''شدُم'''
@@ -544,7 +549,11 @@ TR_READ3 = [
 class ReadThree(Own):
     def test_persian_lines_the_page_writes_as_senses_that_are_not(self):
         owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump([
-            ("پول", FA_POUL), ("چیز", FA_CHIZ), ("شدم", FA_SHODAM), ("شاید", FA_SHAYAD)])), say=lambda *a: None)
+            ("پول", FA_POUL), ("چیز", FA_CHIZ), ("شدم", FA_SHODAM), ("شاید", FA_SHAYAD), ("آدم", FA_ADAM)])),
+                      say=lambda *a: None)
+        # a second numbered line glued to the first (".#واژه ..."): the sense ends where it starts
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "آدم")[0]["senses"]][:1],
+                         ["نخستین انسان در روایات مذهبی، ابوالبشر."])
         # a "sense" that names itself an etymology (ریشه‌شناسی, ریشه‌یابی) is an essay, not a sense
         self.assertEqual([s["definition"] for s in owndict.entries("fa", "پول")[0]["senses"]],
                          ["شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.", "آن چه که معیار ارزش مادی است."])
@@ -569,10 +578,10 @@ class ReadThree(Own):
         self.assertEqual([x["pron"] for x in owndict.entries("it", "piacere") if x["pos"] == "verb"], ["/pja'tʃere/"])
         # an entry that holds the word twice is attached once
         self.assertEqual([u["headword"] for u in owndict.units("it", "sempre")], ["non è sempre che sempre"])
-        # usual_first: the spelling as written first, then the entry with more plain senses
+        # usual_first: the spelling as written first, then the page's order
         self.assertEqual([x["pos"] for x in owndict.entries("it", "weg", usual_first=True)], ["adv", "noun"])
         self.assertEqual([x["pos"] for x in owndict.entries("it", "Weg", usual_first=True)], ["noun", "adv"])
-        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere", usual_first=True)], ["verb", "noun"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere", usual_first=True)], ["noun", "verb"])
         self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere")], ["noun", "verb"])   # the page's
 
     def test_a_turkish_compound_verb_is_two_words(self):

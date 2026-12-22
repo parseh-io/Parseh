@@ -849,8 +849,9 @@ _usual_first = usual_first
 def _usual_order(es, word):
     """usual_first's order of the entries themselves.  Each source and each way of being found (itself, a redirect,
     a form) stays where it is; inside one, the entry spelt as the word is written comes first (weg before Weg), then
-    the one with more plain senses (avere the verb before avere the noun), the page's order last.  Nothing in a source
-    says which homograph is commoner: the number of its plain senses is the nearest thing it writes."""
+    the page's order.  Homographs are not re-ranked by their number of senses: the readers of 60 words a language
+    (turn 3) found it put avere the verb before the noun but 大家 "a noble family" before "everyone" and आज "vulture"
+    before "today" -- the page's order is the better guess where it differs."""
     groups = []
     for i, e in enumerate(es):
         g = (e.get("source"), e.get("via"))
@@ -859,9 +860,7 @@ def _usual_order(es, word):
         groups[-1][1].append((i, e))
     out = []
     for _g, xs in groups:
-        xs.sort(key=lambda ie: (ie[1].get("headword") != word,
-                                -sum(1 for s in ie[1].get("senses") or () if sense_rank(s.get("labels")) == PLAIN),
-                                ie[0]))
+        xs.sort(key=lambda ie: (ie[1].get("headword") != word, ie[0]))
         out.extend(e for _i, e in xs)
     return out
 

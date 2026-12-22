@@ -833,6 +833,13 @@ def parse_page(title, text, rx):
                 else:
                     ex.append({"text": body, "ref": ""})
             continue
+        # ".#واژه ...": a second numbered line the page glued to the end of this one; this sense ends there and the
+        # glued line is not read (which sense or note it is, its lost line break no longer says)
+        glued = re.split(r"(?<=[.!?؟])\s*#(?![#:*])", body, maxsplit=1)
+        if len(glued) == 2:
+            body = glued[0]
+            pg.unread = getattr(pg, "unread", 0) + 1
+            pg.unread_lines = getattr(pg, "unread_lines", []) + [glued[1]]
         if rx.not_a_sense is not None and rx.not_a_sense.search(body):
             pg.lines_read["not_a_sense"] = pg.lines_read.get("not_a_sense", 0) + 1
             continue
@@ -850,7 +857,7 @@ def parse_page(title, text, rx):
             if not body:
                 continue
         gloss, labels = _label_of(body, rx)
-        gloss = re.sub(r"(?:\s*[.。]){2,}\s*$", ".", gloss.lstrip("،,.؛; ")).strip()
+        gloss = re.sub(r"(?:\s*[.。]){2,}\s*$", ".", gloss.lstrip("،,.؛;:： ")).strip()
         # a sense that is its headword defines nothing (شدم: شدم); a parenthesis left open is a grammar note
         # ("(ادات احتمال.")
         if gloss and (_fold(gloss.strip(" .")) == _fold(title) or
