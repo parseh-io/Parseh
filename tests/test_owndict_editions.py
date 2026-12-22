@@ -337,6 +337,74 @@ class Kaikki(Own):
         self.assertEqual((s[0]["synonyms"], s[1]["labels"]), (["afloración"], ["outdated", "dated"]))
 
 
+# PERSIAN: what an examples section's line with no idiom marker, and a compound verb under its noun, say by their form
+FA_GHAL = """==فارسی==
+===اسم===
+'''قال'''
+#گفتگو، سخن.
+#قال گذاشتن: بیهوده منتظر گذاشتن.
+چک‌دادن: چک‌کشیدن.
+#[[قال کردن]] کسی را فریفتن.
+#سبزی خوردن هر یک از سبزی‌هایی که خام خورده می‌شود.
+====واژه‌های مشتق شده====
+*[[قال زدن]]
+*[[قال‌وقیل]]
+====مثال‌ها====
+#مثل ~ که از وسط نصف کرده باشند کنایه از: عیناً شبیه کسی.
+#(عامیانه): موفق. ؛ ~ بچه کنایه از آن که با وجود جوانی بسیار شجاع است.
+#بیگانه، بعید، دور.
+#تو با من نسازی که از صحبت من -- ملالت فزاید شما را و تاسه. (انوری)
+"""
+FA_TASE = """==فارسی==
+===اسم===
+'''تاسه'''
+#اندوه و دلتنگی.
+====مثال‌ها====
+#تو با من نسازی که از صحبت من -- ملالت فزاید شما را و تاسه. (انوری)
+#مثال: محمد را تاسه مکه میباشد.
+#دست‌داشتن دخالت داشتن.
+"""
+
+
+class Persian(Own):
+    def setUp(self):
+        super().setUp()
+        owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump([("قال", FA_GHAL), ("تاسه", FA_TASE)])),
+                      say=lambda *a: None)
+
+    def test_a_compound_verb_under_its_noun_is_its_own_entry(self):
+        head = owndict.entries("fa", "قال")[0]
+        self.assertEqual([s["definition"] for s in head["senses"]][:1], ["گفتگو، سخن."])
+        self.assertNotIn("قال گذاشتن: بیهوده منتظر گذاشتن.", [s["definition"] for s in head["senses"]])
+        for w, meaning in (("قال گذاشتن", "بیهوده منتظر گذاشتن."), ("قال کردن", "کسی را فریفتن.")):
+            e = owndict.entries("fa", w)
+            self.assertEqual([(x["kind"], x["senses"][0]["definition"], x["under"]) for x in e],
+                             [("compound-verb", meaning, head["id"])], w)
+        self.assertEqual(owndict.entries("fa", "چک‌دادن"), [])             # another word's compound: not this page's
+        self.assertIn(("compound-verb", "قال زدن"), head["related"])       # named, defined on its own page
+        self.assertIn(("derived", "قال‌وقیل"), head["related"])
+        self.assertEqual(owndict.entries("fa", "سبزی خوردن"), [])          # no separator: not decided
+
+    def test_example_lines_read_by_their_form(self):
+        head = owndict.entries("fa", "قال")[0]
+        self.assertEqual([x["kind"] for x in owndict.entries("fa", "مثل قال که از وسط نصف کرده باشند")], ["idiom"])
+        self.assertEqual([x["senses"][0]["definition"] for x in owndict.entries("fa", "قال بچه")],
+                         ["آن که با وجود جوانی بسیار شجاع است."])
+        syn = [s for s in head["senses"] if s["definition"] == "بیگانه، بعید، دور"]
+        self.assertEqual([s["synonyms"] for s in syn], [["بیگانه", "بعید", "دور"]])
+        # a verse on a page of several senses: which sense it shows is not written, not kept
+        self.assertFalse(any(s["examples"] for s in head["senses"]))
+        tase = owndict.entries("fa", "تاسه")[0]
+        self.assertEqual([(s["definition"], s["cited"]) for s in tase["senses"]],
+                         [("اندوه و دلتنگی.", [
+                             {"text": "تو با من نسازی که از صحبت من / ملالت فزاید شما را و تاسه", "ref": "انوری",
+                              "trans": ""},
+                             {"text": "محمد را تاسه مکه میباشد.", "ref": "", "trans": ""}])])
+        y = owndict.sources("fa")[0]["yield"]
+        self.assertEqual((y["example_lines_not_split"], y["example_lines_read_as_quotations"],
+                          y["example_lines_read_as_senses"], y["example_lines_read_as_compound_verbs"]), (2, 2, 1, 2))
+
+
 KENET = """<?xml version="1.0" encoding="UTF-8"?>
 <LexicalResource xmlns:dc="https://globalwordnet.github.io/schemas/dc/">
   <Lexicon id="kenet" label="Turkish WordNet KeNet" language="tr">

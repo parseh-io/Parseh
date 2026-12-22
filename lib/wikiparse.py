@@ -65,6 +65,16 @@ class Recipe:
         self.idiom_split = [re.compile(x) for x in d.get("idiom_split") or ()]
         self.idiom_max = int(d.get("idiom_max_words") or 8)
         self.comma_max = int(d.get("comma_split_max_words") or 0)
+        # A LINE OF AN EXAMPLES SECTION THE PAGE'S OWN FORM DECIDES (fa): `headword_sign` (~) stands for the
+        # headword; `quotation` {"verse", "example_prefix", "ref"} -- a verse of two halves or a line that says it is
+        # an example, the poet or book in brackets its reference; `synonym_list_max_words` -- short words between
+        # commas ("میل، رغبت.") are a definition by synonyms
+        self.head_sign = d.get("headword_sign") or ""
+        q = d.get("quotation") or {}
+        self.verse = re.compile(q["verse"]) if q.get("verse") else None
+        self.example_prefix = re.compile(q["example_prefix"]) if q.get("example_prefix") else None
+        self.quote_ref = re.compile(q["ref"]) if q.get("ref") else None
+        self.syn_list_max = int(d.get("synonym_list_max_words") or 0)
         self.light = list(d.get("light_verbs") or ())
         self.joined_min = int(d.get("joined_light_verb_min") or 3)
         self.seps = re.compile(d.get("list_seps") or r"[,;]")
@@ -157,6 +167,7 @@ class Page:
         self.outcome = ""
         self.forms = []
         self.keys = []
+        self.lines_read = {}           # examples-section lines read by their form: {"quotations", "senses"}
 
 
 def _skeleton(s, rx):
@@ -221,6 +232,33 @@ def _kind(word, pos, given, rx):
     return "word"
 
 
+def _compound_of(word, title, rx):
+    """Is `word` the page's word with a light verb (قال گذاشتن, چک‌دادن on the page قال, چک)?"""
+    if not rx.light or not title or " " in title.strip():
+        return False
+    w = (word or "").strip()
+    if not w.startswith(title):
+        return False
+    rest = w[len(title):]
+    return bool(rest) and rest[0] in " \u200c" and rest[1:].strip() in rx.light
+
+
+# a line of a part-of-speech section that is a compound verb with its meaning: "#قال گذاشتن: ...", "چک‌دادن: ...",
+# "#[[شیر کردن]] ..." -- the light verb's word is the page's word, the meaning follows a colon or the link
+_CV_LINE = re.compile(r"^[#*]*\s*(?:\[\[([^\]|]+)(?:\|[^\]]*)?\]\]\s*[:：]?|([^:：\[\]]{2,40}?)\s*[:：])\s*(.+)$")
+
+
+def _cv_line(s, title, rx):
+    m = _CV_LINE.match(s)
+    if not m:
+        return None
+    word = plain(m.group(1) or m.group(2) or "").strip(" '")
+    meaning = plain(m.group(3)).strip()
+    if not _compound_of(word, title, rx) or len(re.sub(r"[\W_]+", "", meaning)) < 2:
+        return None
+    return word, meaning
+
+
 def _words_of(line, rx):
     t = plain(line.lstrip("*#: "))
     t = re.sub(r"\s*\([^()]*\)\s*\.?\s*$", "", t)                # (للمعنى الأول): which sense, not a word
@@ -267,6 +305,32 @@ def _label_of(gloss, rx):
 
 def _fold(s):
     return re.sub(r"[\s\u200c\u064b-\u0652]", "", s)
+
+
+def _example_line(text, rx):
+    """What an examples-section line with no idiom marker is, where its own form says: ("quotations", {"text",
+    "ref"}) -- a verse of two halves of like length, or a line that says it is an example; ("senses", [synonyms]) --
+    short words between commas; or None."""
+    t = text.strip()
+    if rx.syn_list_max and "،" in t and not re.search(r"[:;()؛]", t):
+        parts = [p for p in re.split(r"\s*،\s*", t.strip(" .")) if p]
+        if len(parts) > 1 and all(len(p.split()) <= rx.syn_list_max for p in parts):
+            return "senses", parts
+    ref = ""
+    body = t
+    if rx.quote_ref:
+        m = rx.quote_ref.search(t)
+        if m:
+            ref, body = m.group(1).strip(), t[:m.start()].strip()
+    if rx.example_prefix and rx.example_prefix.match(body):
+        return "quotations", {"text": rx.example_prefix.sub("", body).strip(), "ref": ref}
+    if rx.verse:
+        m = rx.verse.match(body)
+        if m:
+            a, b = [x.strip() for x in re.split(r"\s*-{2,}\s*", body, maxsplit=1)]
+            if a and b and 0.5 <= len(a) / len(b) <= 2 and len(a.split()) <= 15 and len(b.split()) <= 15:
+                return "quotations", {"text": "%s / %s" % (a, b.rstrip(" .")), "ref": ref}
+    return None
 
 
 def _idiom(text, head, rx):
@@ -670,6 +734,8 @@ def parse_page(title, text, rx):
                     if rx.script.search(w):
                         if rel in ("syn", "ant") and cur.senses:
                             cur.senses[0].setdefault(rel, []).append(w)
+                        elif _compound_of(w, title, rx):
+                            cur.related.append(("compound-verb", w))      # *[[باران آمدن]] on باران
                         else:
                             cur.related.append((rel, w))
             continue
@@ -696,6 +762,14 @@ def parse_page(title, text, rx):
                     if len(w_.split()) > 1:
                         cur.related.append(("proverb" if section == "proverbs" else "idiom", w_))
             continue
+        if section == "pos" and not s.startswith(("#:", "#*", "##")) and rx.light:
+            cv = _cv_line(s, title, rx)
+            if cv:
+                # a compound verb written under its noun's entry, with its meaning: its own entry, not a sense
+                meaning, labels = _label_of(cv[1], rx)
+                idioms.append((cv[0], meaning, labels, [], False))
+                pg.lines_read["compound_verbs"] = pg.lines_read.get("compound_verbs", 0) + 1
+                continue
         if not s.startswith("#"):
             continue
         marker = re.match(r"#+[:*]*", s).group(0)
@@ -714,6 +788,12 @@ def parse_page(title, text, rx):
                     last_idiom[3].append({"text": body, "ref": ""})
                 continue
             got = _idiom(body, title, rx)
+            if not got and rx.head_sign and rx.head_sign in body:
+                for seg in re.split(r"\s*؛\s*", body):          # "(عامیانه): موفق. ؛ ~ بچه کنایه از ...": its own part
+                    if rx.head_sign in seg:
+                        got = _idiom(seg.replace(rx.head_sign, title).strip(), title, rx)
+                        if got:
+                            break
             if got:
                 idiom, meaning, fig = got
                 meaning, labels = _label_of(meaning, rx)
@@ -722,10 +802,21 @@ def parse_page(title, text, rx):
                 last_idiom = (idiom, meaning, labels, [], section == "proverbs")
                 idioms.append(last_idiom)
             else:
-                # a line with no marker ("دست‌داشتن دخالت داشتن."): where the idiom ends is not written; not kept
                 last_idiom = None
-                pg.unread = getattr(pg, "unread", 0) + 1
-                pg.unread_lines = getattr(pg, "unread_lines", []) + [body]
+                how = _example_line(body, rx)
+                if how and how[0] == "senses":
+                    cur.senses.append({"gloss": body.strip(" ."), "labels": [], "examples": [], "gov": "",
+                                       "syn": how[1]})
+                    pg.lines_read[how[0]] = pg.lines_read.get(how[0], 0) + 1
+                elif how and not entries and len(cur.senses) == 1:
+                    # a quotation of a page with one entry of one sense: that sense's
+                    cur.senses[0]["examples"].append(how[1])
+                    pg.lines_read[how[0]] = pg.lines_read.get(how[0], 0) + 1
+                else:
+                    # a line with no marker ("دست‌داشتن دخالت داشتن."): where the idiom ends is not written; a
+                    # quotation of a word of several senses: which sense it shows is not written. Not kept.
+                    pg.unread = getattr(pg, "unread", 0) + 1
+                    pg.unread_lines = getattr(pg, "unread_lines", []) + [body]
             continue
         if section == "etym" and rx.etym_defs:
             section = "pos"
@@ -770,7 +861,8 @@ def parse_page(title, text, rx):
     head = next((e for e in kept if _fold(e.word) == _fold(title)), kept[0] if kept else None)
     def kind_of(idiom, prov):
         two = idiom.split()
-        return "proverb" if prov else "compound-verb" if len(two) == 2 and two[-1] in rx.light else "idiom"
+        return "proverb" if prov else "compound-verb" if (len(two) == 2 and two[-1] in rx.light) or \
+            _compound_of(idiom, title, rx) else "idiom"
     for idiom, _m, _l, _x, prov in idioms:
         if head is not None:
             head.related.append((kind_of(idiom, prov), idiom))
@@ -881,6 +973,8 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                     elif rng.random() < SAMPLES / seen_unread:
                         unread[rng.randrange(SAMPLES)] = {"page": title, "text": snippet}
                 own["example_lines_not_split"] += getattr(pg, "unread", 0)
+                for k, v in pg.lines_read.items():
+                    own["example_lines_read_as_" + k] = own.get("example_lines_read_as_" + k, 0) + v
                 for h in getattr(pg, "unknown", ()):
                     unknown[h] = unknown.get(h, 0) + 1
                 for f, lemma, tags in pg.forms:

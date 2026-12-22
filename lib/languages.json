@@ -46,7 +46,7 @@
        "revision": "20261201",
        "sha256": "0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c",
        "size": 18849844,
-       "kept": 32927744,
+       "kept": 32956416,
        "recipe": "fa.ownwiki.json",
        "example": ["دست", "قاعده، روش."],
        "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser", "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
