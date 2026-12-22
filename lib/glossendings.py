@@ -47,7 +47,7 @@ NAMES = {
            "conditional", "imperfect": "imperfect", "future": "fut.", "remote past": "p.r.", "gerund": "gerund",
            "infinitive": "infinitive", "participle": "participle", "feminine": "feminine", "diminutive":
            "diminutive", "adverb": "-ly", "progressive": "progressive", "perfect": "perfect", "habitual":
-           "habitual", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
+           "habitual", "past continuous": "past continuous", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
     "it": {"plural": "plurale", "indefinite": "un, uno", "ezafe": "di (ezafe)", "comparative": "più",
            "superlative": "il più", "copula": "è", "object": "oggetto", "to": "a", "in": "in", "from": "da",
            "of": "di", "with": "con", "without": "senza", "like": "come", "ness": "-ità", "one who": "chi",
@@ -62,7 +62,7 @@ NAMES = {
            "condizionale", "imperfect": "imperfetto", "future": "fut.", "remote past": "p.r.", "gerund":
            "gerundio", "infinitive": "infinito", "participle": "participio", "feminine": "femminile",
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
-           "habitual": "abituale", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
+           "habitual": "abituale", "past continuous": "imperfetto", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
 }
 # THE SHORT LABELS of an Italian verb's form, which docs/lang/it.md writes the same in every gloss language
 IT_FORM = {"Pres": "pres.", "Imp": "imperfect", "Fut": "fut.", "Past": "p.r."}
@@ -119,9 +119,9 @@ FA_SOUND = {"هایی": "-hāyi", "های": "-hā", "ها": "-hā", "ان": "-ā
 FA_PERSON = (("first-person", "singular", "I"), ("second-person", "singular", "you"),
              ("third-person", "singular", "he"), ("first-person", "plural", "we"),
              ("second-person", "plural", "you-pl"), ("third-person", "plural", "they"))
-FA_TENSE = (("progressive", "progressive"), ("perfect", "perfect"), ("future", "future"),
-            ("subjunctive", "subjunctive"), ("imperative", "imperative"), ("past", "past"), ("present", "present"),
-            ("aorist", "subjunctive"))
+FA_TENSE_NOTE = (("progressive", "progressive"), ("future", "future"), ("imperative", "imperative"),
+                 ("preterite", "past"), ("past", "past"), ("present", "present"), ("perfect", "perfect"),
+                 ("subjunctive", "subjunctive"), ("aorist", "subjunctive"))
 
 
 def _fa_peel(rest):
@@ -142,10 +142,46 @@ def _fa_peel(rest):
     return best
 
 
-def _fa_verb_form(note, table):
+FA_PERFECT_ENDS = ("ام", "ای", "است", "ایم", "اید", "اند", "ه")
+
+
+def _fa_tense_by_shape(word, head):
+    """THE TENSE A PERSIAN VERB'S SHAPE SAYS, or None: the dictionary's form note merges every reading of one
+    spelling (گرفتم is the past, and also a colloquial perfect; نمی‌کنم the present, and also an aorist and a
+    subjunctive), so the shape decides where it can.  `word` folded without joiners, `head` the infinitive."""
+    head = (head or "").split()[-1] if head else ""
+    if not head.endswith("ن") or len(head) < 3:
+        return None
+    past = head[:-1]                                   # گرفتن -> گرفت, کردن -> کرد
+    w = word
+    if w.startswith("ن") and not head.startswith("ن"):
+        w = w[1:]                                      # the negative: the tense is the rest's
+    if w.startswith("می"):
+        if w[2:] == past and past.endswith("د"):
+            return None                                # می‌خواند: he reads, or he was reading (خوان + د)
+        return "past continuous" if w[2:].startswith(past) else "present"
+    if w.startswith("خواه"):
+        return "future"
+    if w.startswith(past):
+        rest = w[len(past):]
+        if rest.startswith("ه") and rest[1:] in FA_PERFECT_ENDS + ("",):
+            return "perfect"
+        if rest in ("", "م", "ی", "یم", "ید", "ند"):
+            return "past"
+        return None
+    if w.startswith("ب") and not head.startswith("ب"):
+        return "subjunctive"
+    return None
+
+
+def _fa_verb_form(note, table, word="", head=""):
     note = note or ""
     who = next((k for a, b, k in FA_PERSON if a in note and b in note), None)
-    tense = next((k for a, k in FA_TENSE if a in note), None)
+    tense = _fa_tense_by_shape(word, head) if word else None
+    if tense is None:
+        # by the note: the plainest reading first, a reading the note merges in after it (perfect, subjunctive,
+        # aorist) only where nothing plainer is there
+        tense = next((k for a, k in FA_TENSE_NOTE if a in note), None)
     bits = [table.get(x, x) for x in (who, tense) if x]
     return ", ".join(bits)
 
@@ -167,7 +203,7 @@ def _persian(L, w, table):
     out["base"] = h.get("headword") or ""
     spoken = h.get("spoken") or {}
     if (h.get("pos") or "") == "verb":
-        form = _fa_verb_form(h.get("note"), table)
+        form = _fa_verb_form(h.get("note"), table, word.replace(ZWNJ, ""), lookup._fold(h.get("headword") or "", L))
         if spoken:
             form = (form + "; " if form else "") + table["colloquial"]
         if form and lookup._fold(h.get("headword") or "", L) != word:
@@ -404,7 +440,7 @@ def _turkish(L, w, table):
             continue
         for stem in _tr_stems(root):
             if low.startswith(stem) and len(low) > len(stem):
-                got = _tr_bare(low[len(stem):], h.get("pos") == "verb")
+                got = _tr_bare(low[len(stem):], h.get("pos") == "verb", stem)
                 if got:
                     seg = [(stem, "ROOT")] + got
                     return _tr_answer(word, seg, h.get("headword"), table, "rule", "dictionary")
@@ -418,17 +454,34 @@ TR_VERB_SLOTS = (("PASS", "CAUS"), ("ABLE",), ("NEG",), ("PROG1", "FUT", "NARR",
                  ("PAST", "NARR", "COND"), ("A1SG", "A2SG", "A1PL", "A2PL", "A3PL"))
 
 
-def _tr_bare(rest, verb):
+def _tr_bare(rest, verb, stem=""):
     """A word's endings with no parse, by the slots alone: the cut with the fewest pieces, or None where two cuts
     of that size disagree (the analyzer is the one to ask then)."""
-    best = _tr_cuts(rest, verb)
+    best = _tr_cuts(rest, verb, stem)
     if not best or len({tuple(t for _s, t in f) for f in best}) > 1:
         return None
     return best[0]
 
 
-def _tr_cuts(rest, verb):
-    """Every cut of `rest` into endings with the fewest pieces, by the slots alone ([] where there is none)."""
+def _tr_fits_stem(tag, shape, before):
+    """May this voice suffix stand after `before` (the stem and what came first)?  The causative -t and the passive
+    -n only after a vowel (or the causative's -t after r or l of a longer stem: oturt-), the passive -l only after
+    a consonant that is not l: «ettim» is et-ti-m, never et-t-im."""
+    if not before:
+        return True
+    last = before[-1]
+    if tag == "CAUS" and shape == "t":
+        return last in _V or (last in "rl" and sum(ch in _V for ch in before) >= 2)
+    if tag == "PASS" and shape == "n":
+        return last in _V or last == "l"
+    if tag == "PASS" and shape == "l":
+        return last not in _V and last != "l"
+    return True
+
+
+def _tr_cuts(rest, verb, stem=""):
+    """Every cut of `rest` into endings with the fewest pieces, by the slots alone ([] where there is none); `stem`
+    what stands before `rest`, for the voice suffixes' shapes."""
     slots = TR_VERB_SLOTS if verb else TR_NOUN_SLOTS
     found = []
 
@@ -439,7 +492,7 @@ def _tr_cuts(rest, verb):
         for j in range(k, len(slots)):
             for tag in slots[j]:
                 for shape in TR_MORPH[tag][1]:
-                    if shape and s.startswith(shape):
+                    if shape and s.startswith(shape) and _tr_fits_stem(tag, shape, stem + rest[:len(rest) - len(s)]):
                         go(s[len(shape):], j + 1, got + [(shape, tag)])
     go(rest, 0, [])
     if not found:
@@ -575,6 +628,7 @@ FEATURE = {"plural": "Number=Plur", "indefinite": "Definite=Ind", "comparative":
            "we": "Number=Plur|Person=1", "you-pl": "Number=Plur|Person=2", "they": "Number=Plur|Person=3",
            "past": "Tense=Past", "reported": "Evident=Nfh", "will": "Tense=Fut", "future": "Tense=Fut",
            "aorist": "Aspect=Hab", "progressive": "Aspect=Prog", "perfect": "Aspect=Perf", "habitual": "Aspect=Hab",
+           "past continuous": "Aspect=Prog|Tense=Past",
            "imperfect": "Tense=Imp", "present": "Tense=Pres", "not": "Polarity=Neg", "negative": "Polarity=Neg",
            "can": "Mood=Pot", "cannot": "Mood=Pot|Polarity=Neg", "must": "Mood=Nec", "if": "Mood=Cnd",
            "conditional": "Mood=Cnd", "subjunctive": "Mood=Sub", "imperative": "Mood=Imp", "let": "Mood=Opt",
@@ -621,11 +675,9 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
     Ending = {"span", "piece", "name", "feature"} as the contract fixes them, and beside them: "key" (a stable name
     whatever the learner's language: plural, my, from, past, form, parts ...) and "label" (as a gloss writes it:
     -hā, ler, where it differs from the piece as spelled).  A piece the word does not spell (a verb's person and
-    tense, the ezafe a reading edition does not write) spans the whole word, with "piece" "".  [] for a grammar
-    word or a word as the dictionary has it."""
+    tense, the ezafe a reading edition does not write) spans the whole word, with "piece" "".  A grammar word's
+    ending is named too (ona: o + to); [] for a never-gloss word or a word as the dictionary has it."""
     import glossunits
-    if unit.get("kind") == "grammar":
-        return []
     out = []
     for w, at in glossunits._words_at(code, unit, analysis, sentence, variety):
         got = of_word(glossunits._key_of(code, variety), w, gloss=gloss)

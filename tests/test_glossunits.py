@@ -28,13 +28,19 @@ FA = [(1, "فکر", "noun", "thought", []),
       (3, "فکر کردن", "verb", "to think", ["فکر میکنم", "فکر کرد"]),
       (4, "کتاب", "noun", "book", []),
       (5, "را", "particle", "(object)", []),
-      (6, "من", "pron", "I", [])]
+      (6, "من", "pron", "I", []),
+      (7, "گرفتن", "verb", "to take", ["گرفتم", "میگرفتم", "گرفته‌ام"])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
       (4, "molto", "adv", "very", []),
       (5, "andarsene", "verb", "to go away", ["me ne vàdo"])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
+      (8, "on", "num", "ten", ["ona"]),
+      (9, "o", "pron", "he, she, it", ["ona"]),
+      (10, "etmek", "verb", "to do", ["ettim"]),
+      (11, "teşekkür", "noun", "thanks", []),
+      (12, "teşekkür etmek", "verb", "to thank", []),
       (2, "gelmek", "verb", "to come", ["geldi"]),
       (3, "aklına gelmek", "verb", "to occur to", []),
       (4, "ev", "noun", "house", []),
@@ -207,6 +213,49 @@ class Contract(Base):
         with mock.patch.dict(sys.modules, {"owndict": None}):          # import owndict -> ImportError
             glossunits._ENTRIES.clear()
             self.assertTrue(glossunits.units("fa", "من فکر می‌کنم"))
+
+
+class FaultsFoundDriving(Base):
+    """The coordinator's four, each as its KIND: a verb's form read off a note that merges every reading of the
+    form; a word's lemma taken from the first hit where the closed list says which it is; a grammar word's ending
+    never named; a Turkish cut refused where a causative t competes with the past's t."""
+
+    def note(self, form, note):
+        lookup._CONNS.__dict__.clear()
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("fa"))
+        db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
+        db.commit()
+        db.close()
+        glossunits._LOOKED.clear()
+
+    def test_a_persian_verbs_tense_by_its_shape_where_the_note_merges_readings(self):
+        self.note("نمیکنم", "aorist first-person indicative singular, first-person, indicative, present, "
+                            "singular, subjunctive")
+        self.note("گرفتم", "first-person indicative past singular, first-person indicative perfect present "
+                           "singular, first-person, indicative, preterite, singular")
+        self.note("میگرفتم", "first-person indicative past singular, imperfect, progressive")
+        self.note("گرفته‌ام", "first-person indicative perfect present singular, first-person, past, singular")
+        forms = {w: self.read("fa", w)["words"][0]["endings"].get("form") for w in
+                 ("نمی‌کنم", "گرفتم", "می‌گرفتم", "گرفته‌ام")}
+        self.assertEqual(forms, {"نمی‌کنم": "I, present", "گرفتم": "I, past", "می‌گرفتم": "I, past continuous",
+                                 "گرفته‌ام": "I, perfect"})
+
+    def test_a_closed_list_word_takes_the_lemma_of_its_class(self):
+        us = glossunits.units("tr", "ona")
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("grammar", "o"))
+
+    def test_a_grammar_word_with_an_ending_has_it_named(self):
+        s = "ona"
+        got = glossendings.endings("tr", "en", glossunits.units("tr", s)[0], sentence=s)
+        self.assertEqual([(e["piece"], e["name"]) for e in got], [("na", "to")])
+
+    def test_a_turkish_past_is_not_read_as_a_causative(self):
+        s = "teşekkür ettim"
+        us = glossunits.units("tr", s)
+        self.assertEqual([u["lemma"] for u in us], ["teşekkür etmek"])
+        got = glossendings.endings("tr", "en", us[0], sentence=s)
+        self.assertEqual([(e["piece"], e["name"]) for e in got], [("ti", "past"), ("m", "I")])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

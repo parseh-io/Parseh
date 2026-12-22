@@ -577,6 +577,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         keys.append(ks)
         g = gram.get(w["fold"])
         w["grammar"] = g["class"] if g else ""
+        if g:
+            _lemma_of_class(w, g["class"])
         w["never_gloss"] = bool(g and g["never_gloss"])
         if res is not None and w["_parse"]:
             w["upos"] = w["_parse"][0].upos or ""
@@ -637,7 +639,9 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     for ks in keys:
         for k in ks:
             cands.update(ents.by_piece.get(k, ()))
-    for eid in cands:
+    # in a fixed order, the bilingual dictionary's first: of two entries equal in everything (hoşuna gitmek, the
+    # own hoşa gitmek) the one with a meaning in the learner's language is kept, the same on every run
+    for eid in sorted(cands, key=lambda e: (isinstance(e, tuple), str(e))):
         ent = ents.entry[eid]
         for chosen, biggest, linked, rels in _match_entry(eid, ent, words, keys, R, by_id, parsed, set(),
                                                           open_=eid in ents.open):
@@ -753,6 +757,27 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     return {"lang": L.code, "level": "dictionary+analyzer" if parsed else "dictionary",
             "analyzer": (res.backend if res is not None else ""), "sentence": sentence, "words": words,
             "units": units}
+
+
+# the dictionary's parts of speech a closed class is
+CLASS_POS = {"PRON": ("pron",), "DET": ("det", "pron"), "CONJ": ("conj",), "CCONJ": ("conj",), "SCONJ": ("conj",),
+             "ADP": ("prep", "postp", "adp"), "NUM": ("num",), "ADV": ("adv",), "AUX": ("verb", "aux"),
+             "PART": ("particle",), "INTJ": ("intj",)}
+
+
+def _lemma_of_class(w, cls):
+    """A word of a closed list takes the reading of its class first: «ona» is o (a pronoun) with the dative, which
+    the dictionary lists after on (ten).  The closed lists are the authority there (lib/lang/<key>.chunk.json)."""
+    want = CLASS_POS.get(cls, ())
+    hits = w.get("_hits") or []
+    best = [h for h in hits if (h.get("pos") or "") in want]
+    if not best or best[0] is (hits[0] if hits else None):
+        return
+    w["_hits"] = best + [h for h in hits if h not in best]
+    head = best[0].get("headword") or ""
+    if head:
+        w["lemmas"] = [head] + [x for x in w["lemmas"] if x != head]
+    w["pos"] = best[0].get("pos") or ""
 
 
 def _is_pronominal(L, words, pieces, gram):
