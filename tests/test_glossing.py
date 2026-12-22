@@ -325,6 +325,59 @@ class Phrase(unittest.TestCase):
         self.assertIsNone(glossphrase.aux_equivalent("fa", "it", "بایستن"))
         self.assertEqual(glossphrase.aux_equivalent("fa", "en", "بایستن"), "to must")
 
+    def _tw(self, translation):
+        import glosstranslate
+        ts = glosstranslate.words(translation)
+        return ts, [translation[a:b].casefold() for a, b in ts]
+
+    def test_a_word_the_translation_says_takes_its_words(self):
+        # (b) نامه "letter", the translation "Harry was opening the letters": the word takes "the letters", its
+        # number and article; a verb takes its auxiliaries
+        t = "Harry was opening the letters."
+        ts, tw = self._tw(t)
+        noun = {"equivalent": "letter", "unit": {"kind": "word"}, "evidence": {"chose": "sense"}, "endings": [],
+                "upos": "NOUN", "feats": None}
+        verb = {"equivalent": "to open", "unit": {"kind": "compound-verb"}, "evidence": {"chose": "sense"},
+                "endings": [], "upos": "VERB", "feats": {"tense": "past"}}
+        words = [verb, noun]
+        claimed = {2: {0}, 4: {1}}
+        self.assertEqual(G._borrow("en", words, 1, t, ts, tw, claimed, "letter")[0], "the letters")
+        self.assertEqual(G._borrow("en", words, 0, t, ts, tw, claimed, "was opening")[0], "was opening")
+        # what the endings said stays: "his letter" never becomes "the letters"
+        self.assertIsNone(G._borrow("en", words, 1, t, ts, tw, claimed, "his letter"))
+
+    def test_two_borrowed_words_said_together_are_one_part(self):
+        # (a) the translation says them together, nothing of another chunk between
+        t = "He went to the kitchen."
+        ts, tw = self._tw(t)
+        self.assertTrue(G._joinable("en", (1, 1), (4, 4), t, ts, tw, {1: {0}, 4: {1}}, {0, 1}))
+        self.assertFalse(G._joinable("en", (1, 1), (4, 4), t, ts, tw, {1: {0}, 3: {5}, 4: {1}}, {0, 1}))
+
+    def test_a_word_a_part_says_is_not_said_again(self):
+        # "went to Istanbul again" borrowed, the name beside it not said a second time
+        import glosstranslate
+        t = "Mother went to Istanbul again."
+        words = [{"equivalent": "", "unit": {"kind": "name", "words": ["İstanbul'a"]}, "evidence": {"chose": "name",
+                  "weak": False}, "endings": [], "upos": "PROPN", "feats": None, "lemma": "İstanbul", "said": "",
+                  "span": [0, 10], "marker": None, "sense": None, "alts": []},
+                 {"equivalent": "to go", "unit": {"kind": "word", "words": ["gitti"]}, "evidence": {"chose": "sense",
+                  "weak": False}, "endings": [], "upos": "VERB", "feats": {"tense": "past"}, "lemma": "gitmek",
+                  "said": "", "span": [11, 16], "marker": None, "sense": None, "alts": []}]
+        with mock.patch.object(G, "_borrow", lambda gloss, ws, i, *a: ("went to Istanbul again", (1, 4)) if i == 1
+                               else None):
+            ts = glosstranslate.words(t)
+            parts, changed = G._compose_parts("tr", "en", [0, 1], words, [0, 1], {0: "Istanbul", 1: "went"}, t, ts,
+                                              [t[a:b].casefold() for a, b in ts], {})
+        self.assertEqual(parts, ["went to Istanbul again"])
+        self.assertTrue(changed)
+
+    def test_the_chunk_translated_alone_agrees(self):
+        # (c) a second witness: the chunk alone says the span's content words, every one, and the lexicon agrees with
+        # half the chunk at least
+        self.assertTrue(G._second_agrees("en", lambda: "the ice cream", "the ice cream", {0}, [0, 1]))
+        self.assertFalse(G._second_agrees("en", lambda: "the cake", "the ice cream", {0}, [0, 1]))
+        self.assertFalse(G._second_agrees("en", lambda: "the ice cream", "the ice cream", set(), [0, 1, 2]))
+
     def test_the_verb_by_its_feature_bundle(self):
         with mock.patch.object(G, "_form", lambda gloss, lemma, pos, want, default="": {
                 ("go", frozenset({"past", "participle"})): "gone", ("sleep", frozenset({"past"})): "slept",

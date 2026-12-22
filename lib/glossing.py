@@ -864,7 +864,148 @@ def _claims(gloss, w, tw, tcase):
     return set()
 
 
-def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed=""):
+BORROW = True           # (b) a word the translation says, in the translation's words
+BORROW_ORDER = True     # the borrowed words in the translation's order
+JOIN_PARTS = True       # (a) neighbouring borrowed words joined into one part of the translation
+
+
+def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all):
+    """The chunk's phrase in parts: each word as said, a word the translation says in the translation's words (b),
+    neighbouring ones joined (a), nothing said twice -> (parts, changed): changed, a borrowed part changed words."""
+    parts = []
+    borrowed = {}
+    said_before = dict(said)
+    if translation and BORROW:      # a word the translation says takes the translation's own words for it
+        for i in order:
+            got_b = _borrow(gloss, words, i, translation, tspans, tw, claimed_all, said.get(i) or "")
+            if got_b:
+                said[i], borrowed[i] = got_b[0], got_b[1]
+    seq = [i for i in _english_order(code, gloss, order, words, said) if said.get(i)]
+    if borrowed and BORROW_ORDER:   # the borrowed words in the translation's order, in the slots they hold
+        slots = [n for n, i in enumerate(seq) if i in borrowed]
+        for n, i in zip(slots, sorted((i for i in seq if i in borrowed), key=lambda i: borrowed[i][0])):
+            seq[n] = i
+    for n, i in enumerate(seq):
+        prev = seq[n - 1] if n else None
+        if JOIN_PARTS and prev in borrowed and i in borrowed and parts and \
+                _joinable(gloss, borrowed[prev], borrowed[i], translation, tspans, tw, claimed_all, set(mine)):
+            parts[-1] = translation[tspans[borrowed[prev][0]][0]:tspans[borrowed[i][1]][1]]
+            borrowed[i] = (borrowed[prev][0], borrowed[i][1])
+            continue
+        parts.append(said[i])
+    if borrowed:                    # a word a borrowed part already says is not said again beside it
+        words_of = [re.findall(r"\w+", x.casefold()) for x in parts]
+        keep = []
+        for n, x in enumerate(parts):
+            mine_w = words_of[n]
+            if mine_w and any(m != n and len(words_of[m]) > len(mine_w) and all(t in words_of[m] for t in mine_w)
+                              for m in range(len(parts))):
+                continue
+            keep.append(x)
+        parts = keep
+    changed = any(said_before.get(i, "").casefold() != said.get(i, "").casefold() for i in borrowed)
+    return parts, changed
+
+
+def _claimed_all(gloss, words, translation, tspans, tw):
+    """{translation word index: {word indexes that claim it}} for the whole sentence."""
+    tcase = [translation[a:b] for a, b in tspans]
+    claimed = {}
+    for i, w in enumerate(words):
+        if w["unit"]["kind"] == "grammar" or w.get("marker") is not None or w.get("absorbed") is not None:
+            continue
+        for k in _claims(gloss, w, tw, tcase):
+            claimed.setdefault(k, set()).add(i)
+    return claimed
+
+
+def _borrow(gloss, words, i, translation, tspans, tw, claimed, said):
+    """The translation's own words for word i (its tense, number, article: "walked away", "the letters"), where the
+    word claims them alone, they stand together, and the lexicon's sense is what they say -> (text, (lo, hi)) or
+    None.  The auxiliaries and the article just before go with them; a pronoun only where the word says its
+    subject."""
+    w = words[i]
+    if w["unit"]["kind"] == "grammar" or w.get("marker") is not None or w.get("absorbed") is not None or \
+            not w["equivalent"]:
+        return None
+    ks = sorted(k for k, who in claimed.items() if i in who)
+    if not ks or ks[-1] - ks[0] > 2 or any(claimed[k] != {i} for k in ks):
+        return None
+    if any(k not in ks and claimed.get(k) for k in range(ks[0], ks[-1] + 1)):
+        return None
+    lo, hi = ks[0], ks[-1]
+
+    def joined(k):
+        return not translation[tspans[k][1]:tspans[k + 1][0]].strip()
+    verb = _verbish(w)
+    pron = {"i", "you", "he", "she", "it", "we", "they", "io", "tu", "lui", "lei", "noi", "voi", "loro"}
+    says_subject = said.split()[:1] and said.split()[0] in ("I", "you", "he/she", "we", "they", "io", "tu", "lui/lei",
+                                                           "noi", "voi", "loro")
+    leads = VERB_LEADS.get(gloss, set()) if verb else LEADS.get(gloss, set())
+    while lo > 0 and lo - 1 not in claimed and joined(lo - 1) and tw[lo - 1] in leads and hi - lo < 5 and \
+            (tw[lo - 1] not in pron or says_subject):
+        lo -= 1
+    text = translation[tspans[lo][0]:tspans[hi][1]]
+    if not _keeps_said(said, text):
+        return None                     # the translation's words drop what the endings said (his, was, not)
+    if lo == 0 and text.split()[0].casefold() in _stop(gloss) and text.split()[0] != "I":
+        text = text[:1].lower() + text[1:]      # the sentence's capital, not the word's
+    return text, (lo, hi)
+
+
+# The grammar words a composed phrase says that borrowed words must say too: a person's possessive (his and her
+# are one: the Persian -aš is either), a tense's auxiliary, a negation.
+KEEP = {"en": {"my": "my", "your": "your", "his": "3", "her": "3", "its": "3", "his/her": "3", "our": "our",
+               "their": "their", "not": "not", "no": "not", "n't": "not", "was": "past", "were": "past",
+               "had": "had", "will": "will", "would": "would", "could": "could", "i": "I", "we": "we",
+               "they": "they", "he/she": "3s", "he": "3s", "she": "3s"},
+        "it": {"mio": "mio", "mia": "mio", "tuo": "tuo", "tua": "tuo", "suo": "3", "sua": "3", "nostro": "nostro",
+               "loro": "loro", "non": "non"}}
+
+
+def _keeps_said(said, text):
+    want = {KEEP["en"].get(x) or KEEP["it"].get(x) for x in said.casefold().replace("n't", " not").split()} - {None}
+    have = {KEEP["en"].get(x) or KEEP["it"].get(x) for x in text.casefold().replace("n't", " not").split()} - {None}
+    return want <= have
+
+
+def _joinable(gloss, a, b, translation, tspans, tw, claimed, mine):
+    """Two borrowed parts of one chunk that the translation says together, with only grammar words of this chunk
+    or nothing between them."""
+    if b[0] <= a[1]:
+        return False
+    stop = _stop(gloss)
+    for k in range(a[1] + 1, b[0]):
+        who = claimed.get(k)
+        if who and not who <= mine or not who and tw[k] not in stop:
+            return False
+    return not re.search(r"[.,;:!?]", translation[tspans[a[1]][1]:tspans[b[0]][0]]) and b[0] - a[1] <= 3
+
+
+SECOND = True           # (c) the chunk translated alone, a second witness for a span
+
+
+def _second_agrees(gloss, second, text, covered, content_units):
+    """The chunk translated alone says what the span says (the same content words, every one), and the lexicon
+    agrees with half the chunk's content units at least: the two translations agree, the span counts as agreed."""
+    if not SECOND or second is None or not content_units or len(covered) * 2 < len(content_units):
+        return False
+    alone = second()
+    if not alone:
+        return False
+    a, b = _content(gloss, alone), _content(gloss, text)
+    if not a or not b:
+        return False
+    ok = all(any(_same(gloss, x, y) for y in b) for x in a) and all(any(_same(gloss, y, x) for x in a) for y in b)
+    if ok:
+        WHY_NO_SPAN["(kept: the chunk alone agrees)"] += 1
+    return ok
+
+
+WHY_NO_SPAN = collections.Counter()     # why a span was refused, by reason: read by the drives, never by a page
+
+
+def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
     lexicon holds for the chunk's units -> the text, or None (`composed` stands)."""
     stop = _stop(gloss)
@@ -878,6 +1019,7 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="")
     mine_set = set(mine)
     ks = sorted(k for k, who in claimed.items() if who & mine_set)
     if not ks:
+        WHY_NO_SPAN["nothing of the chunk found"] += 1
         return None
     lo, hi = ks[0], ks[-1]
     # the articles and possessives just before the span go with it, where no other chunk claims them
@@ -910,13 +1052,20 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="")
     for k in range(lo, hi + 1):
         who = claimed.get(k)
         if who and not who & mine_set:
+            WHY_NO_SPAN["another chunk's word inside"] += 1
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
+            if _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]], covered, content_units):
+                break
+            WHY_NO_SPAN["a word nothing explains"] += 1
             return None                 # a content word nothing of this chunk explains
-    if set(content_units) - covered:
+    if set(content_units) - covered and not _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]],
+                                                           covered, content_units):
+        WHY_NO_SPAN["a unit not in the span"] += 1
         return None                     # a word of the chunk the span does not say
     text = translation[tspans[lo][0]:tspans[hi][1]]
     if composed and len(text.split()) * 2 < len(composed.split()):
+        WHY_NO_SPAN["much shorter"] += 1
         return None                     # the span says much less than the chunk's words
     # a span that starts at its verb says the verb's subject where the chunk's phrase does ("they learn")
     first = composed.split()[0] if composed else ""
@@ -1020,6 +1169,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         w["deprel"] = _deprel_at(analysis, w["span"])
     _verb_groups(code, gloss, variety, words, groups, ctx)
     level = [n for n in got.names() if n in use]
+    claimed_all = _claimed_all(gloss, words, translation, tspans, tw) if translation else {}
     out = []
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
@@ -1035,9 +1185,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     ks = sorted(_claims(gloss, w, tw, tcase))
                     if ks and len(ks) <= 3:
                         said[i] = " ".join(tcase[k] for k in ks)
-        for i in _english_order(code, gloss, order, words, said):
-            if said.get(i):
-                parts.append(said[i])
+        parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
+                                        claimed_all)
         for i in mine:
             w = words[i]
             snd = _head_sound(code, w["lemma"]) if languages.get_or_default(code).require_tr else ""
@@ -1046,9 +1195,16 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 vocs.append(v)
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
         en = " ".join(parts)
-        en_from = "composed"
+        en_from = "part" if changed else "composed"
         if translation:
-            got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en)
+            def second(chunk=sentence[s:e]):
+                import glosstranslate
+                try:
+                    return glosstranslate.translate(code, gloss, [chunk.strip()])[0]
+                except Exception:       # noqa: BLE001  no second witness
+                    return ""
+            got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
+                           second if "translator" in use else None)
             if got:
                 en, en_from = got, "span"
         # the chunk's own punctuation at its end, as an LLM's `en` keeps it

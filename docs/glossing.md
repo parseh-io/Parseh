@@ -130,7 +130,7 @@ Evidence = {
   "weak": <bool>,                                  # one source only, or the commonest meaning by default
   "model": {"job", "name", "check"} | absent}      # a writing model's answer, and the check that kept it
 ChunkEvidence = {"v": 1, "level": [...], "words": [<index into words>],
-                 "en": {"from": "alone" | "span" | "composed", "agree", "model"?},
+                 "en": {"from": "alone" | "span" | "part" | "composed", "agree", "model"?},
                  "tr": {"how": <the sound line's how>}, "weak": <bool>}
 ```
 
@@ -653,7 +653,15 @@ translated wrongly too often.
   before it and the chunk's grammar word's own word (در → "in") pulled in. A chunk with a verb takes the pronoun or auxiliary just before (never across a mark),
   and a span that starts at its verb says the verb's subject ("they learn"). It is KEPT ONLY WHERE every content
   word in it is claimed by this chunk, no word in it by another chunk, EVERY content unit of the chunk is in it, and
-  it has at least half as many words as the composed phrase.
+  it has at least half as many words as the composed phrase. Where a unit or a word of the span is not explained,
+  the chunk translated alone (cached like the sentence) is a second witness: where it says the span's content words,
+  every one and no other, and the lexicon agrees with half the chunk's content units at least, the span is kept.
+- **A part** (`en.from: "part"`): where no span is kept, a word whose chosen equivalent the translation says, which
+  it alone claims, takes the translation's own words for it (its tense, number, article: "the letters", "was
+  opening"), with the auxiliaries or article just before; never where they drop what its endings said (his, was,
+  not, the person). The borrowed words stand in the translation's order in the slots they hold; two that the
+  translation says together, with only this chunk's grammar words between, are one part; a word a part already says
+  is not said again. `part` only where a borrowed word changed the words.
 - **Names** are matched to the translation's capitalised word by their sound, or by their letters where there is no
   sound (فلیتویک ~ Flitwick), and written as the translation spells them, in a composed phrase too.
   A bare machine translation is never written.
