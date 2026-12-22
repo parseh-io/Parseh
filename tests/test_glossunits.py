@@ -1173,6 +1173,8 @@ class OtherLanguages(Base):
     def test_english_from_the_reader(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("en", "snakes")], ["snake"])
         self.assertEqual([u["lemma"] for u in glossunits.units("en", "was")], ["be"])
+        self.assertEqual([e["name"] for e in glossendings.endings("en", "en", glossunits.units("en", "was")[0],
+                                                                   sentence="was")], ["1sg past"])
         w = {"word": "waiting", "fold": "waiting", "_hits": [{"headword": "wait", "pos": "verb", "note": "gerund"}]}
         self.assertEqual(glossendings.of_word("en", w), {})
 

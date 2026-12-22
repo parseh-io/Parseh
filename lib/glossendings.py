@@ -983,7 +983,7 @@ IT_NOTE_PERSON = (("first-person", "singular", "1sg"), ("second-person", "singul
                   ("second-person", "plural", "2pl"), ("third-person", "plural", "3pl"))
 IT_NOTE_TENSE = (("historic past", "p.r."), ("past historic", "p.r."), ("imperfect", "imperfect"),
                  ("future", "fut."), ("conditional", "cond."), ("subjunctive", "subj."), ("imperative", "imper."),
-                 ("gerund", "gerund"), ("present", "pres."))
+                 ("gerund", "gerund"), ("present", "pres."), ("past", "past"))     # (English: «first-person past»)
 
 
 def _it_form_feats(f):
