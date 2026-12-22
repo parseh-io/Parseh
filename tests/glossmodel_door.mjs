@@ -8,6 +8,9 @@
 //   d) a file of the person's own, from another device let in: refused in words
 //   e) 1280 and 390, light and dark, the computer's layout and the phone form: no sideways scroll; SHOTS=<dir>
 //   f) Remove asks first, then the light model is gone
+//   g) STOPAT=<MB>: the size's Install is stopped once that much arrived, the server is restarted, the button says
+//      "Go on: … fetched", and the download goes on from what arrived (never from 0)
+//   h) OWN=<path of a .gguf>: "Try it" with a file of one's own on the computer: asked, and said to be your own file
 //   KEEP=<folder> STT=<stt folder> LLAMA=<python> DATA=<tree> SIZE=small CHROME_BIN=... PARSEH_PYTHON=python3 \
 //     deno run --allow-all tests/glossmodel_door.mjs
 import {chromium} from 'npm:playwright-core@1.52.0';
@@ -16,6 +19,7 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const KEEP = Deno.env.get('KEEP'), STT = Deno.env.get('STT') || '', LLAMA = Deno.env.get('LLAMA') || '';
 const DATA = Deno.env.get('DATA') || '', SIZE = Deno.env.get('SIZE') || 'small', SHOTS = Deno.env.get('SHOTS') || '';
+const STOPAT = Number(Deno.env.get('STOPAT') || 0) * 1e6, OWN = Deno.env.get('OWN') || '';
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
 const eq = (a, b, m) => assert(a === b, `${m} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`);
@@ -67,13 +71,15 @@ async function computer() {
   if (STT) args.push('--stt', STT);
   if (LLAMA) args.push('--llama', LLAMA);
   if (DATA) args.push('--data', DATA);
-  const h = await startHarness(args);
-  const url = `http://127.0.0.1:${h.info.port}`;
+  let h = await startHarness(args);
+  let url = `http://127.0.0.1:${h.info.port}`;
   const context = await browser.newContext({viewport: {width: 1280, height: 900}});
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   const open = async () => { await page.goto(url + '/settings/sentence-model/'); await page.waitForSelector('#sm section'); };
+  const writing = async () => (await page.evaluate(async () => (await (await fetch('/settings/api/sentence-model/state',
+    {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})).json()).writing));
   try {
     // a
     await page.goto(url + '/settings/');
@@ -99,6 +105,27 @@ async function computer() {
       if (!(await page.$('[data-wm-state="installed"]'))) {
         has(await text(page, `[data-wm-credit="${SIZE}"]`), 'licence', 'the size names its makers and licence before its button');
         await page.click(`[data-wm-get="${SIZE}"]`);
+        if (STOPAT) {
+          // g: stopped part way, the server restarted, then Install goes on from what arrived
+          await until(async () => ((await writing()).job || {}).done >= STOPAT, `${STOPAT / 1e6} MB arrived`, 1800000);
+          await page.click('#wm-stop');
+          await until(async () => ((await writing()).job || {}).state === 'stopped', 'Stop stops the download', 60000);
+          await h.stop();
+          h = await startHarness(args);
+          url = `http://127.0.0.1:${h.info.port}`;
+        }
+        if (STOPAT) {
+          await open();
+          const kept = ((await writing()).part || {})[SIZE] || 0;
+          assert(kept >= STOPAT, `what arrived is kept over a restart (${kept} bytes)`);
+          has(await text(page, `[data-wm-get="${SIZE}"]`), 'Go on: ', 'the button says the install goes on');
+          has(await text(page, `[data-wm-get="${SIZE}"]`), 'fetched', 'and how much was fetched');
+          await shot(page, 'g-go-on-1280-light');
+          await page.click(`[data-wm-get="${SIZE}"]`);
+          const first = await until(async () => { const j = (await writing()).job || {}; return j.state === 'running' && j.total ? j : false; },
+                                    'the download starts again', 60000);
+          assert(first.done >= kept, `it goes on from ${kept} bytes, not from 0 (first reading ${first.done})`);
+        }
         await until(async () => /Fetching|Asking/.test(await text(page, '[data-wm]')), 'the writing model is fetched, then asked', 60000);
         await shot(page, 'c-earning-1280-light');
       } else {
@@ -112,6 +139,21 @@ async function computer() {
       assert(await page.$('[data-wm-earned]') || /nothing: no language/.test(w), 'what it earned is said, per language');
       assert(!/\d+ %|\d+ of \d+ right/.test(w), 'no score on the page (the reasons stay in writing.json)');
       assert(await page.$(`[data-wm-inuse="${SIZE}"]`), 'the size in use says so, with no button');
+    }
+    // h
+    if (LLAMA && OWN) {
+      await open();
+      await page.fill('#wm-path', OWN);
+      await page.click('#wm-own');
+      await until(async () => /Asking|Trying/.test(await text(page, '[data-wm]')), 'your own file is asked its questions', 60000);
+      await page.waitForSelector('[data-wm-state="installed"]', {timeout: 3600000});
+      await page.waitForSelector('#wm-again', {timeout: 3600000});
+      has(await text(page, '[data-wm-state="installed"]'), 'your own file', 'the page says the model in use is your own file');
+      const w = await text(page, '[data-wm]');
+      console.log('   ', w.replace(/\s+/g, ' ').slice(0, 900));
+      assert(await page.$('[data-wm-earned]') || /nothing: no language/.test(w), 'what your own file earned is said');
+      assert(!/\d+ %|\d+ of \d+ right/.test(w), 'no score on the page');
+      await shot(page, 'h-own-1280-light');
     }
     // e
     for (const m of ['browser', 'phone']) {

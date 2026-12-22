@@ -311,6 +311,20 @@ class Door(unittest.TestCase):
         self.assertIn("writing", v)
         self.assertIn("model", v)
 
+    def test_a_stopped_install_says_what_arrived(self):
+        import download
+        import glossmodelwriteget
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(glossmodelwriteget, "FOLDER", d):
+            dest = glossmodelwriteget._path_of("medium")
+            with open(download.part_of(dest), "wb") as f:
+                f.write(b"x" * 1000)
+            open(download.sidecar_of(dest), "w").write("{}")
+            st = glossmodelwriteget.status()
+            self.assertEqual(st["part"], {"medium": 1000})
+            self.assertFalse(st["have"]["medium"])
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("'Go on: '", page)
+
 
 if __name__ == "__main__":
     unittest.main()

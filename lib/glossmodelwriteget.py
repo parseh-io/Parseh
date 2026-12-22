@@ -68,8 +68,12 @@ def status():
     rec = glossmodel.writing_record() or {}
     have = {k: os.path.isfile(_path_of(k)) and os.path.getsize(_path_of(k)) == v["size"]
             for k, v in glossmodelwrite.SIZES.items()}
+    import download
+    # what a stopped Install left: the next Install goes on from it (download.fetch resumes the .part)
+    part = {k: download.leftover(_path_of(k)) for k in glossmodelwrite.SIZES if not have[k]}
     runtime = glossmodelwrite.runtime_python()
     return {"record": rec, "sizes": glossmodelwrite.SIZES, "have": have, "runtime": bool(runtime),
+            "part": {k: n for k, n in part.items() if n},
             "job": job(), "asked_per_page": ASKED_PER_PAGE,
             "in_use": glossmodel._W.get("writer") is not None}
 
