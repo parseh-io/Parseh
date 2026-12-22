@@ -1167,7 +1167,75 @@ CA_PERIPHRASTIC = {"vaig": "1sg", "vas": "2sg", "vares": "2sg", "va": "3sg", "va
                    "vau": "2pl", "vàreu": "2pl", "van": "3pl", "varen": "3pl"}
 
 
+FR_CLITICS = ("ne", "me", "te", "le", "la", "les", "lui", "leur", "nous", "vous", "y", "en", "se")
+FR_SUBJECTS = ("je", "j'", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "ce", "ça", "cela", "qui")
+
+
+def _fr_imperative(L, w, hits, word):
+    """French: a verb with no subject before it in its clause (only ne and object pronouns: Ne touche pas, Regarde,
+    Ne le mangez pas) is the imperative its form allows -- the parse's «3sg pres.» is no reading, French says its
+    subject.  The form's person by its ending: -ons 1pl, -ez 2pl, else 2sg."""
+    if L.code != "fr" or not any((h.get("pos") or "") == "verb" and (
+            "imperative" in (h.get("note") or "") or (word.endswith("e") and "present singular" in (h.get("note") or "")))
+            for h in hits[:3]):
+        return ""               # (the -er verbs' 2sg imperative is their 1sg present, which the dictionary lists alone)
+    if hits and (hits[0].get("pos") or "") != "verb":
+        return ""
+    prev = w.get("_before")
+    if prev is None and w.get("i", 0) > 0:
+        return ""               # after a comma or a stop: a clause's start we cannot see whole
+    while prev is not None:
+        f = lookup._fold(prev.get("word") or "", L)
+        if f in FR_SUBJECTS and (f not in ("nous", "vous") or prev.get("_before") is None):
+            return ""           # (nous, vous: the subject at the clause's start, an object after ne)
+        if f not in FR_CLITICS:
+            return ""
+        prev = prev.get("_before")
+    return "1pl imper." if word.endswith("ons") else "2pl imper." if word.endswith("ez") else "2sg imper."
+
+
 def _italian(L, w, table):
+    out = _italian_word(L, w, table)
+    if L.code == "de" and lookup._fold(out.get("base") or ((w.get("lemmas") or [""])[0]) or "", L) == "werden":
+        what = _de_werden(L, w)
+        form = out.get("form") or ""
+        if what == "passive":
+            out = dict(out or {"pieces": []}, form=(form + " passive").strip(), source=out.get("source") or "rule")
+        elif what == "future" and ("pres." in form or not form):
+            out = dict(out or {"pieces": []}, form=form.replace("pres.", "fut.") if form else "fut.",
+                       source=out.get("source") or "rule")
+    return out
+
+
+def _de_werden(L, w):
+    """GERMAN werden by what its clause holds: a past participle makes it the passive (wurde gebaut, wird
+    angeboten), an infinitive the future (wird kommen); else it is «become» (wird kalt)."""
+    nxt = w.get("_after")
+    seen = 0
+    while nxt is not None and seen < 8:
+        seen += 1
+        parse = nxt.get("_parse") or ()
+        f = next((dict(x.feats or {}) for x in parse if (x.upos or "") in ("VERB", "AUX")), None)
+        if f is not None:
+            if f.get("VerbForm") == "Part":
+                return "passive"
+            if f.get("VerbForm") == "Inf":
+                return "future"
+        hits = nxt.get("_hits") or ()
+        word = lookup._fold(nxt.get("word") or "", L)
+        verbs = [h for h in hits if (h.get("pos") or "") == "verb"]
+        if not parse and verbs:
+            if any("participle" in (h.get("note") or "") and "past" in (h.get("note") or "") for h in verbs):
+                return "passive"
+            if any(lookup._fold(h.get("headword") or "", L) == word for h in verbs) and word.endswith("n"):
+                return "future"
+        if nxt.get("_stop"):
+            break
+        nxt = nxt.get("_after")
+    return ""
+
+
+def _italian_word(L, w, table):
     out = {"pieces": [], "source": ""}
     parse = w.get("_parse") or []
     t = w.get("_token")
@@ -1184,6 +1252,11 @@ def _italian(L, w, table):
             L.code == "ca" and word in CA_PERIPHRASTIC and
             any(dict(x.feats or {}).get("VerbForm") == "Inf" for x in nxt.get("_parse") or ())):
         out["form"] = CA_PERIPHRASTIC[word] + " past"
+        out["source"] = "dictionary"
+        return out
+    imp = _fr_imperative(L, w, hits, word)
+    if imp:
+        out["form"] = imp
         out["source"] = "dictionary"
         return out
     # a contraction or a clitic cluster the analyzer took apart (nel = in + il, cantarla = cantare + la)

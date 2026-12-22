@@ -131,7 +131,7 @@ RECIPES = {
                        "san", "santa", "tío", "tía", "rey", "reina")),
     "ca": dict(DEFAULT, literal_grammar=True, elisions={"l'": "el", "d'": "de", "n'": "en", "s'": "es", "m'": "em", "t'": "et"},
                gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
-               auxiliaries=("haver", "ser", "estar"), verb_first_same=True,
+               auxiliaries=("haver", "ser", "estar"), verb_first_same=True, personal_articles=("en", "na", "la", "el"),
                aux_forms={"ser": ("és", "sóc", "ets", "som", "sou", "són", "era", "eres", "érem", "eren", "fou",
                                   "sigui"),
                           "haver": ("he", "has", "ha", "hem", "heu", "han", "havia", "havien"),
@@ -145,6 +145,7 @@ RECIPES = {
                          "c'": "ce", "jusqu'": "jusque", "lorsqu'": "lorsque", "puisqu'": "puisque", "quoiqu'": "quoique"},
                gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("avoir", "être"), verb_first_same=True,
+               subjects=("je", "j'", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles"), verb_after=("ne",),
                aux_forms={"être": ("suis", "es", "est", "sommes", "êtes", "sont", "était", "étaient", "fut", "soit"),
                           "avoir": ("ai", "as", "a", "avons", "avez", "ont", "avait", "avaient")},
                contractions={"au": "à", "aux": "à", "du": "de", "des": "de"}, adverb_gaps=True,
@@ -1011,6 +1012,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         tail = sentence[w["at"] + w["len"]:w["at"] + w["len"] + 2]
         w["_stop"] = bool(re.match(r"\s*[.!?…;:,،؛؟»«\"“”()]", tail))
         w["_cut"] = bool(re.match(r"\s*[.!?…;؛؟]", tail))     # a sentence's end: no group across it either
+        end = re.search(r"[.!?…؟]", sentence[w["at"] + w["len"]:])
+        w["_ask"] = bool(end) and end.group(0) in "?!؟"          # in a question or an exclamation
     # A CHUNK'S BOUND given by the seam: a stop no unit and no group crosses («gioco | da tavolo» is two units when
     # the chunks cut there; the cut is the chunker's to choose, and the units keep to it)
     edges = sorted({int(e) for b in bounds or () for e in b})
@@ -1260,8 +1263,11 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         while j + 1 < len(words) and words[j].get("_name") and words[j + 1].get("_name") and not words[j]["_stop"] \
                 and not re.search(r"['’]", words[j]["word"]):       # Hasan'la Dadaruh: two names, joined by -la
             j += 1
-        if j > k and all(p not in taken for p in range(k, j + 1)):
-            claim(_unit("name", "lexical", list(range(k, j + 1)), words,
+        # (Catalan: the personal article before a name is the name's, never «the» nor «in»: en Joan, la Mary)
+        art = k - 1 if words[k].get("_name") and k > 0 and words[k - 1]["fold"] in (R.get("personal_articles") or ()) \
+            and not words[k - 1]["_stop"] and k - 1 not in taken and not _a_place(words[k], L) else None
+        if (j > k or art is not None) and all(p not in taken for p in range(k, j + 1)):
+            claim(_unit("name", "lexical", list(range(k if art is None else art, j + 1)), words,
                         head=" ".join(words[p]["word"] for p in range(k, j + 1)), source="rule",
                         sure=any(words[p]["_name"] == "sure" for p in range(k, j + 1))))
         k = j + 1
@@ -1385,6 +1391,20 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
 
 
 NAME_POS = ("name", "propn", "proper noun")
+
+
+PLACE_WORDS = re.compile(r"\b(city|town|village|province|country|capital|region|river|island|state|county|"
+                         r"municipality|comarca|mountain|lake|sea|continent)\b")
+
+
+def _a_place(w, L):
+    """The dictionary's name entry for this word is a place (Barcelona: «the capital city of Catalonia»): «en
+    Barcelona» is the preposition, not the personal article."""
+    for h in w.get("_hits") or ():
+        if (h.get("pos") or "") in NAME_POS and lookup._fold(h.get("headword") or "", L) == w["fold"]:
+            senses = h.get("senses") or ()
+            return bool(senses) and bool(PLACE_WORDS.search(senses[0] if isinstance(senses[0], str) else str(senses[0])))
+    return False
 
 
 def _names(code, words, R, L, gram, known=None):
@@ -1556,6 +1576,39 @@ def _aux_before(w, words, R, L, gram):
     return False
 
 
+AR_JUSSIVE_BEFORE = ("لم", "لا", "لما", "إن", "ان", "ولم", "فلم", "ولا", "فلا", "لن")
+
+
+def _ar_verb_reading(w, words, hits, L):
+    """ARABIC VERB READINGS the look-up's order gets wrong:
+      - a jussive only after its particle (لم، لا، إن): elsewhere تخطط is خطط's «she plans», never خط's jussive;
+        a written shadda says the letter is doubled (تخطّط: خطّط, form II);
+      - a 1sg imperfective before a form IV spelled the same (أكتب: «I write», كتب; أذهب: ذهب), the commoner."""
+    def readings(h):
+        return [x for x in (h.get("note") or "").split(", ") if x]
+
+    def only_jussive(h):
+        r = readings(h)
+        return bool(r) and all("jussive" in x for x in r)
+    i = w["i"]
+    prev = words[i - 1]["fold"] if i > 0 and not words[i - 1]["_stop"] else ""
+    first = hits[0]
+    if (first.get("pos") or "") == "verb" and only_jussive(first) and prev not in AR_JUSSIVE_BEFORE:
+        other = next((h for h in hits[1:] if (h.get("pos") or "") == "verb" and readings(h) and not only_jussive(h)),
+                     None)
+        if other is not None:
+            _front(w, other, L)
+            return True
+    if (first.get("pos") or "") == "verb" and not first.get("note") and w["fold"].startswith(("أ", "ا")) and \
+            lookup._fold(first.get("headword") or "", L) == w["fold"]:
+        other = next((h for h in hits[1:] if (h.get("pos") or "") == "verb" and
+                      "first-person imperfective" in (h.get("note") or "")), None)
+        if other is not None:
+            _front(w, other, L)
+            return True
+    return False
+
+
 def _choose_lemma(code, w, words, R, L, gram, register):
     """WHICH OF THE LOOK-UP'S HITS IS THIS WORD HERE.  The look-up puts the entry the word IS first (lib/lookup.py
     _hits_for), which is right for the panel and wrong for a gloss where the same spelling is a form of a commoner
@@ -1596,6 +1649,8 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
             w["pos"] = own.get("pos") or w.get("pos")
             return
+    if L.code == "ar" and len(hits) > 1 and _ar_verb_reading(w, words, hits, L):
+        return
     if L.code == "fa" and len(hits) > 1 and (hits[0].get("pos") or "") == "noun":
         # THE COLLOQUIAL SPELLING OF A GRAMMAR WORD that the dictionary gives beside a noun spelled the same (منو:
         # مرا, "menu"): the grammar word, unless the noun's company says otherwise (را after it, an ezafe, a
@@ -1726,6 +1781,13 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [row[0]] + [x for x in w["lemmas"] if x != row[0]]
             w["pos"] = "verb"
             return
+    if R.get("plural_beats") and w.get("_ask") and len(hits) > 1 and (hits[0].get("pos") or "") == "noun":
+        ask = next((h for h in hits[1:] if (h.get("pos") or "") in ("adj", "det", "pron") and re.match(
+            r"(which|what|who|whom|whose|how)\b", ((h.get("senses") or [""])[0] or "").lower())), None)
+        if ask is not None:
+            _front(w, ask, L)   # in a question the asking word (Quina és..? quin, which), never fivesome
+            w["lemmas"] = [ask["headword"]] + [x for x in w.get("lemmas") or [] if x != ask["headword"]]
+            return
     if L.code == "tr" and hits:
         longer = _tr_longest(w, hits, L)
         if longer is not None:
@@ -1807,6 +1869,9 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         hp = h.get("pos") or ""
         if not h.get("note"):
             continue
+        if hp == "verb" and prev is not None and prev["fold"] in (R.get("verb_after") or ()):
+            _front(w, h, L)     # after ne a verb (Ne touche pas: toucher, never la touche)
+            return
         if hp == "verb" and after_subject and "past" in (h.get("note") or "") and \
                 lookup._fold(h.get("headword") or "", L) != w["fold"]:
             _front(w, h, L)     # after its subject a past is the verb's (I saw, Tom said: no saw, no said)
@@ -1820,6 +1885,7 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
             _front(w, h, L)
             return
+        note = h.get("note") or ""
         note = h.get("note") or ""
         if (hp == (first.get("pos") or "") or (first.get("pos") or "") in ("intj", "name")) and hp in ("noun", "adj") \
                 and (R.get("plural_beats") or (L.code == "tr" and "possessive" in note)) and \

@@ -1571,3 +1571,86 @@ class SpellingOfSeveralPages(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OtherLanguagesFromTheReview(Base):
+    """core's readers on French, Catalan, Arabic and German: the French verb with no subject is the imperative (Ne
+    touche pas: never «3sg»), the Catalan personal article is its name's (en Joan, never «in»; en Barcelona is the
+    preposition), quina in a question is quin «which», an Arabic jussive only after its particle (تخطط: خطط «to
+    plan», no خط), a 1sg imperfective before a form IV spelled the same (أكتب: كتب), werden named by what it does."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        make_dict(lookup.path_for("fr"), [(1, "toucher", "verb", "to touch", ["touche", "touchez"]),
+                                          (2, "touche", "noun", "key", []), (3, "il", "pron", "he", []),
+                                          (4, "pas", "adv", "not", [])])
+        make_dict(lookup.path_for("ca"), [(1, "quina", "noun", "fivesome", []),
+                                          (2, "quin", "adj", "which, what", ["quina"]),
+                                          (3, "Joan", "name", "a male given name, equivalent to English John", []),
+                                          (4, "Girona", "name", "Girona (a city of Catalonia)", []),
+                                          (5, "ser", "verb", "to be", ["és"]), (6, "viure", "verb", "to live", ["viu"]),
+                                          (7, "parlar", "verb", "to speak", ["parla"])])
+        db = sqlite3.connect(lookup.path_for("fr"))
+        db.execute("UPDATE form SET note = 'first-person indicative present singular, indicative present singular "
+                   "third-person' WHERE form = 'touche' AND entry_id = 1")
+        db.execute("UPDATE form SET note = 'indicative plural present second-person, imperative plural second-person'"
+                   " WHERE form = 'touchez'")
+        db.commit()
+        db = sqlite3.connect(lookup.path_for("ca"))
+        db.execute("UPDATE form SET note = 'feminine, singular' WHERE form = 'quina' AND entry_id = 2")
+        db.commit()
+        db = sqlite3.connect(lookup.path_for("ar"))
+        for eid, head, pos, sense in ((14, "خط", "verb", "to draw a line"), (15, "خطط", "verb", "to plan"),
+                                      (16, "أكتب", "verb", "to dictate")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for form, eid, note in (("تخطط", 14, "active jussive masculine second-person singular, active feminine "
+                                              "jussive singular third-person"),
+                                ("تخطط", 15, "active imperfective indicative masculine non-past second-person "
+                                              "singular, active feminine imperfective indicative non-past singular "
+                                              "third-person"),
+                                ("أكتب", 1, "active first-person imperfective indicative masculine non-past singular")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.commit()
+        db.close()
+
+    def forms(self, code, s):
+        return [(u["lemma"], [e["name"] for e in glossendings.endings(code, "en", u, sentence=s)])
+                for u in glossunits.units(code, s, analysis=False)]
+
+    def test_the_french_verb_with_no_subject_is_the_imperative(self):
+        self.assertEqual(self.forms("fr", "Ne touche pas.")[1], ("toucher", ["2sg imper."]))
+        self.assertEqual(self.forms("fr", "Touchez.")[0], ("toucher", ["2pl imper."]))
+        self.assertNotIn("imper.", str(self.forms("fr", "Il touche.")))
+
+    def test_the_catalan_personal_article_is_the_names(self):
+        us = glossunits.units("ca", "Parla amb en Joan.", analysis=False)
+        self.assertIn(("name", ["en", "Joan"]), [(u["kind"], u["words"]) for u in us])
+        us = glossunits.units("ca", "Viu en Girona.", analysis=False)
+        self.assertNotIn(["en", "Girona"], [u["words"] for u in us])
+
+    def test_quina_in_a_question_is_which(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("ca", "Quina és?", analysis=False)][0], "quin")
+
+    def test_an_arabic_jussive_only_after_its_particle(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("ar", "تخطط", analysis=False)], ["خطط"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("ar", "لم أكتب", analysis=False)][-1], "كتب")
+
+    def test_werden_named_by_what_it_does(self):
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("de"))
+        db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (20, 'werden', 'verb', 'to become')")
+        db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (21, 'kommen', 'verb', 'to come')")
+        db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (22, 'kalt', 'adj', 'cold')")
+        for form, eid, note in (("werden", 20, ""), ("wird", 20, "present singular third-person"),
+                                ("wurde", 20, "first-person past singular, past singular third-person"),
+                                ("kommen", 21, ""), ("kalt", 22, "")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.commit()
+        db.close()
+        werden = lambda s: next(n for lem, n in self.forms("de", s) if lem == "werden")
+        self.assertIn("passive", " ".join(werden("Das Haus wurde gebaut.")))
+        self.assertIn("fut.", " ".join(werden("Er wird kommen.")))
+        self.assertNotIn("passive", " ".join(werden("Es wird kalt.")))
+        self.assertNotIn("fut.", " ".join(werden("Es wird kalt.")))
