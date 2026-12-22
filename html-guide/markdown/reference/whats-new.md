@@ -15,6 +15,8 @@ change. A new version comes in from **Settings → Updating Parseh**
 ([Updating Parseh](../getting-started/updating.md)), which compiles this
 guide and rebuilds the readers by itself.
 
+## a0.8.7 — not yet released
+
 ## a0.8.6 — 22 December 2026
 
 - **Words: a Persian pack builds again.** In a0.8.5, on a computer with the Persian analyzer installed, building a Persian pack stopped near its end and the pair's page said only *The last build failed: 'at'*. A word with a spoken ending written apart, *خونه تون*, was the cause: the build asked where the analyzer had chosen its sound, and the analyzer had not. The build passes such a word over now and the line reads it as before, *xune-tun*. Nothing else changes in a0.8.6; a pack built before is as it was. Build the pack again from the pair's page.
