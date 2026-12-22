@@ -120,6 +120,30 @@ RECIPES = {
                copulas=("है", "हैं", "हूँ", "हूं", "था", "थे", "थी", "थीं"), verb_first_same=True,
                vectors=("देना", "लेना", "जाना", "डालना", "बैठना", "उठना", "पड़ना", "आना", "रखना")),
     "ar": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), verb_first_same=True),
+    "es": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+               auxiliaries=("haber", "ser", "estar"), contractions={"al": "a", "del": "de"}, adverb_gaps=True,
+               placeholders=("alguien", "algo", "alguno", "alguna"),
+               titles=("señor", "señora", "señorita", "don", "doña", "doctor", "doctora", "profesor", "profesora",
+                       "san", "santa", "tío", "tía", "rey", "reina")),
+    "ca": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+               auxiliaries=("haver", "ser", "estar"),
+               contractions={"al": "a", "als": "a", "del": "de", "dels": "de", "pel": "per", "pels": "per",
+                             "can": "ca"}, adverb_gaps=True, placeholders=("algú", "alguna cosa", "res"),
+               titles=("senyor", "senyora", "senyoreta", "en", "na", "doctor", "doctora", "sant", "santa", "rei",
+                       "reina")),
+    "fr": dict(DEFAULT, gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
+               auxiliaries=("avoir", "être"),
+               contractions={"au": "à", "aux": "à", "du": "de", "des": "de"}, adverb_gaps=True,
+               placeholders=("quelqu'un", "quelque chose", "qqn", "qqch"),
+               titles=("monsieur", "madame", "mademoiselle", "docteur", "professeur", "saint", "sainte", "oncle",
+                       "tante", "roi", "reine", "m.", "mme")),
+    "de": dict(DEFAULT, gap=1, gap_parse=4, gap_other=(0, 1), parse_fixed=True, verb_group=True,
+               auxiliaries=("haben", "sein", "werden"), capital_nouns=True,
+               contractions={"am": "an", "ans": "an", "im": "in", "ins": "in", "zum": "zu", "zur": "zu",
+                             "vom": "von", "beim": "bei", "aufs": "auf", "fürs": "für"},
+               placeholders=("jemand", "jemanden", "jemandem", "etwas", "jmdn.", "jmdm.", "etw."),
+               titles=("Herr", "Herrn", "Frau", "Fräulein", "Doktor", "Dr.", "Professor", "Prof.", "Onkel", "Tante",
+                       "König", "Königin", "Sankt", "St.")),
     "tr": dict(DEFAULT, gap=0, gap_parse=2, gap_other=(0, 1), parse_fixed=True,
                placeholders=("birini", "birine", "birinin", "birinden", "biriyle", "bir şey", "bir şeyi",
                              "bir şeye", "bir şeyden", "kimseyi", "kimseye", "bir yere", "bir yeri"),
@@ -1126,6 +1150,7 @@ def _names(code, words, R, L, gram, known=None):
     after = {lookup._fold(x, L) for x in R.get("titles_after") or ()}
     known = {lookup._fold(x, L) for x in known or ()}
     cased = L.code not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
+    nouns_capped = bool(R.get("capital_nouns"))     # German: every noun has its capital, no name's witness
     for i, w in enumerate(words):
         hits = w.get("_hits") or []
         same = [h for h in hits if lookup._fold(h.get("headword") or "", L) == w["fold"]]
@@ -1162,15 +1187,19 @@ def _names(code, words, R, L, gram, known=None):
         # Rossi): its name entry, whatever comes first in the look-up's order
         cap_named = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and \
             any((h.get("headword") or "") == w["word"] for h in named)
+        if nouns_capped and named and len(named) < len(hits):
+            # (German: a noun is no name because the dictionary also has a surname Haus)
+            cap_named, named = False, []
         sure = (propn and (not same or bool(named))) or (titled and unknown) or cap_named or \
-            bool(named and named[0] is hits[0] and (cased or len(named) == len(hits))) or w["fold"] in known
+            bool(named and named[0] is hits[0] and ((cased and not nouns_capped) or len(named) == len(hits))) or \
+            w["fold"] in known
         # (with no capitals a name entry first is a witness only where the dictionary has nothing else: آمد is
         # آمدن's past before it is Amed)
         # beside a name: a word whole in no dictionary (هری پاتر: پاتر is no پا + تر), or in a cased script a
         # capital inside the sentence that the dictionary has only in lower case (Maria Rossi, il signor Bianchi)
         beside = prev is not None and prev.get("_name") and not prev["_stop"]
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
-            and not any((h.get("headword") or "")[:1].isupper() for h in hits)
+            and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
         plain = "\u200c" not in w["word"] and not w["word"].endswith(("\u0650", "\u0654"))
         if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
@@ -1231,6 +1260,12 @@ def _choose_lemma(code, w, words, R, L, gram, register):
       - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
     hits = w.get("_hits") or []
     low = w["word"].lower()
+    if hits and w["fold"] in gram and (hits[0].get("pos") or "") in NAME_POS:
+        # a grammar word is never the name the dictionary lists first (die: no CIA)
+        other = next((h for h in hits if (h.get("pos") or "") not in NAME_POS), None)
+        if other is not None:
+            _front(w, other, L)
+            hits = w["_hits"]
     for verb, forms in (R.get("aux_forms") or {}).items():
         if low in forms and not any(h.get("headword") == verb for h in hits):
             h = {"headword": verb, "pos": "verb", "note": "auxiliary", "entry": None}

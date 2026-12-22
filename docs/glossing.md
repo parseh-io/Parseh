@@ -553,6 +553,34 @@ On the yardstick the shelf's units found are unchanged (Persian 56, Turkish 16);
 8 wrong and no right in Persian, 3 wrong and 1 right in Turkish, and the Italian units 7 wrong and 1 right. What it
 does not reach: the parse itself joins بیچاره کردن, رو گرفتن, دست گرفتن as `compound:lvc`.
 
+**Hindi** (recipe `hi`). A participle and the auxiliaries after it are one verb group, its tense named once on
+the verb and nothing on the auxiliaries: करता है present, करता था past habitual, किया है perfect, किया था
+pluperfect, बसे हुए हैं perfect, जा रहा है progressive, जा रहा था past progressive, कर चुका है completed, जा सकता
+है can (सकता था could), पहुँचा होता would have, ले कर having …. A verb alone is named by the dictionary's form note
+(किया past, करता habitual, करके having …, करेगा future, पढ़ो imperative unless कि or अगर stands before it,
+चाहिए should). A bare stem and a vector verb after it (देना, लेना, जाना, डालना, बैठना, उठना, पड़ना, आना, रखना) are
+one compound verb, the stem's verb (जला दी: जलाना). A noun and the copula is no compound verb (धर्म है is no धर्म
+होना). The possessives the dictionary lists under no pronoun (मेरी, तुम्हारे, उसके, अपनी) are their pronoun with
+the person named (my, your, his, own); a pronoun's agent (तुमने), dative (मुझे: to) and instrumental (उससे: from)
+are named; a noun's plural, and the oblique singular a masculine -ा noun or adjective is spelled in before a
+postposition (बच्चे को, अगले हफ़्ते). A compound postposition (के लिए, के बारे में) names nothing. The anusvara is
+read as the candrabindu the dictionary writes (जाएंगे: जाएँगे). A word the dictionary has as a closed word is no
+name, whatever the parse says (मेरी केन: my + Ken).
+
+**Arabic** (recipe `ar`; the varieties use the same code). The look-up's own peeling names the pieces: و and, ف
+so, ب with, ل for, ك like, س will, ال the (also where the look-up found the definite form whole), لل for + the
+(li- before the article, its alif dropped, looked up again as ال…), and in the varieties ع on, ف in, ب- the present,
+ح- will, ما…ش not; the pronoun after a noun or a preposition is its possessor (يدها her), after a verb its object
+(سرقها her). A verb's tense comes from the form note, and its person is every person that tense's readings give,
+because an unvowelled verb is often several (كتبت: I, you, she, past). The mood comes from the word before: after لم
+the jussive is the past (لم يكتب: past (لم)), after أن, لن, كي the subjunctive, otherwise the present. A noun's
+plural and dual come from the note. Only a verb spelled as the word goes before a noun spelled so (يد is no ودى's
+jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
+**The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
+variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
+the standard's endings hold for every standard word in them. The dialect's own prefixes are named where the
+variety's look-up rules take them off. Moroccan has no dictionary in this checkout, so nothing is named for it.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).

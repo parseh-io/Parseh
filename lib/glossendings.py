@@ -103,7 +103,10 @@ def of_word(code, w, gloss="en", register=None):
     table, names_in = names(gloss)
     if register is not None and "_register" not in w:
         w = dict(w, _register=register)
-    fn = {"fa": _persian, "tr": _turkish, "it": _italian, "hi": _hindi, "ar": _arabic}.get(L.code)
+    # (Catalan, French, Spanish, German: Italian's reading -- the parse's features, else the dictionary's English
+    # form note, «first-person imperfect indicative plural»)
+    fn = {"fa": _persian, "tr": _turkish, "it": _italian, "hi": _hindi, "ar": _arabic, "ca": _italian,
+          "fr": _italian, "es": _italian, "de": _italian}.get(L.code)
     if fn is None:
         return {}
     out = fn(L, w, table) or {}

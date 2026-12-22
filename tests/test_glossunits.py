@@ -217,6 +217,15 @@ AR_NOTES = {"كتبوا": "active indicative masculine past perfective plural th
             "يذهب": "active indicative masculine singular third-person imperfective non-past",
             "كتابين": "dual informal oblique"}
 
+DE = [(1, "Haus", "noun", "house", ["Häuser"]), (2, "Haus", "name", "a surname", []),
+      (3, "CIA", "name", "CIA", ["die"]), (4, "der", "article", "the", ["die", "dem"]),
+      (5, "kratzen", "verb", "to scratch", ["kratzt"]), (6, "Maria", "name", "Maria", []),
+      (7, "zu Hause", "adv", "at home", []), (8, "zu", "prep", "to", ["zum"])]
+DE_NOTES = {"kratzt": "present singular third-person", "Häuser": "plural, nominative", "die": "canonical feminine"}
+ES = [(1, "hablar", "verb", "to speak", ["hablábamos"]), (2, "casa", "noun", "house", ["casas"]),
+      (3, "al lado de", "prep", "next to", []), (4, "de", "prep", "of", ["del"]), (5, "lado", "noun", "side", [])]
+ES_NOTES = {"hablábamos": "first-person imperfect indicative plural", "casas": "plural, feminine, plural"}
+
 
 class Base(unittest.TestCase):
     def setUp(self):
@@ -235,6 +244,15 @@ class Base(unittest.TestCase):
         make_dict(lookup.path_for("tr"), TR)
         make_dict(lookup.path_for("hi"), HI)
         make_dict(lookup.path_for("ar"), AR)
+        make_dict(lookup.path_for("de"), DE)
+        make_dict(lookup.path_for("es"), ES)
+        import sqlite3
+        for code, notes in (("de", DE_NOTES), ("es", ES_NOTES)):
+            db = sqlite3.connect(lookup.path_for(code))
+            for form, note in notes.items():
+                db.execute("UPDATE form SET note = ? WHERE form = ?", (note, form))
+            db.commit()
+            db.close()
         make_dict(lookup.path_for("ar.egy"), [(1, "عايز", "adj", "wanting", [])])
         import sqlite3
         db = sqlite3.connect(lookup.path_for("ar"))
@@ -1084,6 +1102,35 @@ class Arabic(Base):
 
     def test_a_noun_spelled_as_the_word_is_not_another_verbs_form(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("ar", "يد")], ["يد"])
+
+
+
+class OtherLanguages(Base):
+    """Step 5, Catalan, French, Spanish, German: Italian's endings (the parse's features, else the dictionary's form
+    note); German writes its nouns with a capital, so a capital is no name's witness there; a grammar word is never
+    a name the dictionary lists first (die is no CIA); a set phrase ending on a preposition takes its contraction
+    (al lado del: al lado de)."""
+
+    def names(self, code, s):
+        return [[e["name"] for e in glossendings.endings(code, "en", u, sentence=s)] for u in glossunits.units(code, s)]
+
+    def test_a_german_noun_is_no_name(self):
+        us = glossunits.units("de", "Das Haus ist rot")
+        self.assertEqual([u["kind"] for u in us if u["words"] == ["Haus"]], ["word"])
+        self.assertEqual([u["kind"] for u in glossunits.units("de", "Ich sehe Maria") if u["words"] == ["Maria"]],
+                         ["name"])
+
+    def test_a_grammar_word_is_no_name(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("de", "die")], ["der"])
+
+    def test_the_form_notes(self):
+        self.assertEqual(self.names("de", "kratzt"), [["3sg pres."]])
+        self.assertEqual(self.names("de", "Häuser"), [["plural"]])
+        self.assertEqual(self.names("es", "hablábamos"), [["1pl imperfect"]])
+        self.assertEqual(self.names("es", "casas"), [["plural"]])
+
+    def test_a_phrase_ending_on_a_preposition_takes_its_contraction(self):
+        self.assertIn("al lado de", [u["lemma"] for u in glossunits.units("es", "al lado del río")])
 
 
 if __name__ == "__main__":
