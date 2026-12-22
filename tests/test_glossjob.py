@@ -155,6 +155,35 @@ class GlossJob(unittest.TestCase):
         self.assertEqual(v["offers"], ["close"])
         self.assertTrue(v["chunks"], "the written chunks' records, for the page to repaint")
 
+    def test_a_sentence_with_a_chunk_parseh_could_not_finish_is_left_whole(self):
+        # seen on the real book (a0.8.7, lane pages' second turn): a compound verb glossed on the chunk before its
+        # last piece left that piece with no `en`; glossregion drops that chunk alone and wrote the other five, so
+        # the sentence was half written.  The job holds the whole sentence back instead, and lists it
+        d = self.book()
+        first, last = self.blank_all(d)
+        units = glossland.region("book", d, first, last)
+        bad = next(u for u in units if sum(1 for c in u["chunks"] if c["todo"]) >= 2)
+        real = self.seam
+
+        def short(code, gloss, us, **kw):
+            out = real(code, gloss, us, **kw)
+            for g in out:
+                if g["key"] == bad["key"]:
+                    todo = [c for c in g["chunks"] if "en" in c]
+                    todo[-1]["en"] = ""
+            return out
+        glossing.gloss_units = short
+        tid = glossjob.start("book", d, first, last, "fill")
+        t = wait_for(tid)
+        self.assertEqual(t["state"], "done", t)
+        after = {u["key"]: u for u in glossland.region("book", d, first, last)}
+        self.assertTrue(all(c["todo"] for c in after[bad["key"]]["chunks"] if c["fa"].strip()),
+                        "no chunk of that sentence is written")
+        self.assertEqual(sum(1 for k, u in after.items() if k != bad["key"] for c in u["chunks"] if c["todo"]), 0,
+                         "every other sentence is")
+        held = [x for x in t["lists"]["dropped"] if x.get("at") == bad["key"] or bad["key"] in str(x.get("where"))]
+        self.assertTrue(held and "whole" in held[0]["why"], t["lists"]["dropped"])
+
     def test_nothing_to_do_is_said(self):
         d = self.book()
         tid = glossjob.start("book", d, 0, 3, "fill")

@@ -379,11 +379,39 @@ def _work(t):
                                                                     L.get("replaced", 0))}
 
 
+def _whole(code, glossed):
+    """WHOLE SENTENCES OR NONE: glossregion drops a chunk that would be left half glossed and lands the rest of its
+    sentence; Parseh's answer is not let in so.  A sentence with any chunk to write that lacks a field every written
+    chunk of the language carries (en; tr where the language requires it; kana where it has a reading) is held back
+    whole -> (the sentences to land, what was held, as the landing's `dropped` lists it)."""
+    import languages
+    L = languages.get_or_default(code)
+    need = (["kana"] if getattr(L, "reading", False) else []) + (["tr"] if getattr(L, "require_tr", False) else []) \
+        + ["en"]
+    keep, held = [], []
+    for g in glossed:
+        # only a field the answer carries (per field asks for the blank ones alone; the others are the page's)
+        short = [(c, [f for f in need if f in c and not (c.get(f) or "").strip()]) for c in g.get("chunks") or ()
+                 if any(f in c for f in ("kana", "tr", "voc", "en"))]
+        short = [(c, m) for c, m in short if m]
+        if not short:
+            keep.append(g)
+            continue
+        c, m = short[0]
+        held.append({"where": "%s, chunk %d «%s»" % (g["key"], c.get("j", 0) + 1, c.get("fa", "")), "at": g["key"],
+                     "chunk": c.get("j", 0),
+                     "why": "Parseh had no %s for it: the sentence is left whole, as it was" % " or ".join(m)})
+    return keep, held
+
+
 def _land(t, surface, where, a, mode, glossed, level, confirm):
     """One landing through glossland.land, under the lock, with the record and the reader after it."""
     import glossing
     import glossland
+    glossed, held = _whole(t.record.get("code") or language_of(surface, where)[0], glossed or [])
     if not glossed:
+        if held:
+            _tally(t, surface, {"dropped": held})
         return {}
     with pathlock.held(where):
         before = glossland.region(surface, where, a["first"], a["last"], mode)
@@ -399,6 +427,14 @@ def _land(t, surface, where, a, mode, glossed, level, confirm):
             rb = REBUILD(where)
             if rb and not rb.get("ok"):
                 t.update(reader_error=rb.get("error") or "the reader would not rebuild")
+    if held:
+        r = dict(r, dropped=list(r.get("dropped") or []) + held)
+    _tally(t, surface, r)
+    return r
+
+
+def _tally(t, surface, r):
+    """A landing's report added to the job's counts and lists, and its written chunks to the page's records."""
     L = dict(t.record.get("landed") or {})
     for k in ("filled", "completed", "replaced"):
         L[k] = L.get(k, 0) + (r.get(k) or 0)
