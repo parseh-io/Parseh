@@ -87,7 +87,7 @@ class OnePath(Dict):
 
     def test_a_gap_is_read_by_its_letters_as_a_guess(self):
         r = self.run_("من زرتپرت هست", ["من زرتپرت", "هست"])
-        self.assertEqual(r["chunks"][0]["tr"], "man zrtprt")
+        self.assertEqual(r["chunks"][0]["tr"], "man zertepret")   # turn 3: a short e between
         self.assertEqual((r["chunks"][0]["unread"], r["chunks"][0]["sure"]), (0, G.GUESS))
 
     def test_a_gap_is_counted_and_shown(self):
@@ -343,13 +343,52 @@ class LettersForAGap(unittest.TestCase):
     """a0.8.7: a word no source has is read by its letters, a guess, never "…"."""
 
     def test_a_name_with_no_source(self):
-        self.assertEqual(G.letters_reading("fa", "اسلیترین"), "aslitrin")
+        self.assertEqual(G.letters_reading("fa", "اسلیترین"), "eslitrin")   # turn 3: اس at the start is es
         it = {"w": "اسلیترین", "sound": "", "gap": True}
         self.assertEqual(G._level(dict(it, sound="aslitrin", gap=False, how="letters", guess=G.GUESS_LETTERS)),
                          G.GUESS)
 
     def test_nothing_for_a_word_with_no_letters(self):
         self.assertEqual(G.letters_reading("fa", "۱۲۳"), "")
+
+
+class NameLetters(unittest.TestCase):
+    """a0.8.7, turn 3: a foreign name in Persian letters read by the language's syllable, still a guess."""
+
+    def test_the_plural_peeled_first(self):
+        self.assertEqual(G.letters_reading("fa", "دورسلی\u200cها"), "dursli-hā")
+
+    def test_alef_with_vav_or_yeh_writes_the_vowel(self):
+        self.assertEqual(G.letters_reading("fa", "ایناهاش"), "ināhāš")
+        self.assertEqual(G.letters_reading("fa", "اولیواندر"), "ulyvānder")     # and never three at the end
+
+    def test_no_two_consonants_at_the_start(self):
+        self.assertEqual(G.letters_reading("fa", "سزای"), "sezāy")
+        self.assertEqual(G.letters_reading("fa", "خرشید"), "xeršid")
+        self.assertEqual(G.letters_reading("fa", "استودیو"), "estudyu")
+
+    def test_the_translation_s_spelling(self):
+        self.assertEqual(G.name_from_translation("fa", "اسلیترین", "Slytherin"), "esliterin")
+        self.assertEqual(G.name_from_translation("fa", "دورسلی‌ها", "Dursley"), "dursli-hā")
+        self.assertEqual(G.name_from_translation("fa", "کتاب", "Slytherin"), "")    # the consonants disagree
+
+    def test_names_given_to_the_line(self):
+        self.assertEqual(G._name_of({"اسلیترین": "Slytherin"}, "«اسلیترین،"), "Slytherin")
+        with mock.patch.object(G, "_windows", lambda *a, **k: (
+                [{"at": 0, "end": 8, "w": "اسلیترین", "sound": "aslitrin", "gap": False, "how": "letters",
+                  "guess": G.GUESS_LETTERS}], {"analyzer": False})):
+            got = G.chunk_sounds("fa", "اسلیترین", None, names={"اسلیترین": "Slytherin"}, analyzer=False)
+        w = got["words"][0]
+        self.assertEqual((w["sound"], w["how"], w["source"], w["sure"]), ("esliterin", "name", "name", G.CHOSEN))
+
+    def test_the_written_vowels_and_the_name(self):
+        self.assertEqual(G._name_vowels("mak-gunagāl", "mkgonagāl"), "mak-gonagāl")
+        self.assertEqual(G._name_vowels("mak-gunagāl", "xyz"), "mak-gunagāl")
+
+    def test_off(self):
+        self.addCleanup(setattr, G, "RULE_NAME_LETTERS", G.RULE_NAME_LETTERS)
+        G.RULE_NAME_LETTERS = False
+        self.assertEqual(G.letters_reading("fa", "سزای"), "szāy")
 
 
 class TextVowelsFirst(unittest.TestCase):

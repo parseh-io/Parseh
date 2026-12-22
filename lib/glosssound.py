@@ -934,6 +934,11 @@ def _text_witness(item):
         item.pop("guess", None)
         return
     how = item.get("how") or ""
+    if how in ("name", "letters") and RULE_NAME_LETTERS:
+        item.update(sound=_name_vowels(fa_vowelled(item["w"]), item["sound"]), how="text", source="text",
+                    said="the text writes its vowels", alts=[])
+        item.pop("guess", None)
+        return
     if how not in ("first", "most", "", "own") or not item.get("alts"):
         return
     end = re.search(r"-y?e$", item["sound"])
@@ -953,6 +958,38 @@ def _text_witness(item):
     item.pop("guess", None)
 
 
+def _slots(snd):
+    """(the vowels before the first consonant, [(a consonant, the vowels after it)]) of a Latin reading, hyphens off."""
+    lead, out = "", []
+    for ch in snd.replace("-", ""):
+        if ch in _TR_VOWELS:
+            if out:
+                out[-1][1] += ch
+            else:
+                lead += ch
+        else:
+            out.append([ch, ""])
+    return lead, out
+
+
+def _name_vowels(written, named):
+    """A name's written vowels (`written`, fa_vowelled) with the name's reading `named` where they say no more: a و
+    the name reads o (mak-gunagāl, McGonagall: mak-gonagāl); where the consonants differ, the written as they are."""
+    la, a = _slots(written)
+    _lb, b = _slots(named)
+    if [c for c, _ in a] != [c for c, _ in b]:
+        return written
+    flat = la + "".join(c + ("o" if v == "u" and v2 == "o" else v) for (c, v), (_c, v2) in zip(a, b))
+    out, k = "", 0
+    for ch in written:                                          # the hyphens where the written reading has them
+        if ch == "-":
+            out += ch
+        else:
+            out += flat[k]
+            k += 1
+    return out
+
+
 # a0.8.7 (the sound lane, turn 2; the coordinator, from `core`'s first end-to-end run): A WORD NO SOURCE HAS A SOUND FOR
 # IS READ BY ITS LETTERS, never "…".  «پروفسور فلیتویک» gave "porofosor-e …", «میز اسلیترین» "miz-e …": a name with no
 # English to align with, no dictionary entry, no list.  Its letters' plain reading by the language's rule
@@ -962,27 +999,139 @@ RULE_LETTERS_FOR_A_GAP = True
 GUESS_LETTERS = "read by its letters alone: no source has this word"
 
 
-def letters_reading(code, word):
+def letters_reading(code, word, other=None):
     """The plain reading of `word`'s letters by the language's rule, or ""."""
     try:
         import lookup                                           # noqa: E402
         import wordnames                                        # noqa: E402
         L = languages.get_or_default(code)
-        bare = re.sub("[\u064b-\u065f\u0670\u200c\u0640]", "", lookup._bare(word, L) or word)
+        bare = re.sub("[\u064b-\u065f\u0670\u0640]", "", lookup._bare(word, L) or word)
         if not bare or not any(unicodedata.category(ch)[0] == "L" for ch in bare):
             return ""
         if L.code == "hi":
             import translit                                     # noqa: E402
-            return translit.hi_letters(bare) or ""
-        if wordnames._code(L.code):
-            return wordnames.letters_sound(L.code, wordnames.plain(bare)) or ""
+            return translit.hi_letters(bare.replace("\u200c", "")) or ""
+        if not wordnames._code(L.code):
+            return ""
+        if L.code == "fa" and RULE_NAME_LETTERS:
+            return _fa_name_letters(code, bare, other)
+        return wordnames.letters_sound(L.code, wordnames.plain(bare.replace("\u200c", ""))) or ""
     except Exception:                                           # a reading is a help, never a fault
         pass
     return ""
 
 
+# a0.8.7 (the sound lane, turn 3; the coordinator, from the yardstick: mkgonagāl, durslyhā, xršid): A FOREIGN NAME IN
+# PERSIAN LETTERS writes its vowels as letters only in part, and the plain letters gave sounds no Persian says.  The
+# letters' reading of a Persian word or name now follows the language's syllable: the plural ها peeled before it is
+# read (dursli-hā); ا with و or ی at the start the vowel they write (او u, ای i: ināhāš, never aināhāš); a short e
+# where the letters put consonants Persian cannot say together (none two at a word's start, sezāy, xeršid; never
+# three at its end, olivānder; never four in a row); s or š before a stop at the start takes it before (estudio).
+# Where the sentence's translation writes a name whose consonants are the stem's, its spelling gives the vowels
+# (wordnames.sound_of).  Still a guess.
+RULE_NAME_LETTERS = True
+_TR_VOWELS = set("aāeiouīū")
+_STOPS = set("tkpqbdg")
+
+
+def _fa_clusters(snd):
+    """`snd` (a letters' reading, Latin) with a short e where its consonants cannot stand together."""
+    out = []
+    for ch in snd:
+        out.append(ch)
+    cons = lambda c: c.isalpha() and c not in _TR_VOWELS              # noqa: E731
+    if len(out) >= 2 and cons(out[0]) and cons(out[1]):
+        if out[0] in "sš" and out[1] in _STOPS:
+            out.insert(0, "e")                                         # estudio
+        else:
+            out.insert(1, "e")                                         # sezāy, xeršid
+    k, run = 0, 0
+    while k < len(out):
+        run = run + 1 if cons(out[k]) else 0
+        if run == 4:
+            out.insert(k - 1, "e")                                     # four in a row: after the second
+            run = 0
+        k += 1
+    if len(out) >= 3 and all(cons(c) for c in out[-3:]):
+        out.insert(len(out) - 1, "e")                                  # three at the end: before the last
+    return "".join(out)
+
+
+def _peel_plural(bare):
+    """(stem, the plural's sound or "") of a word written with ها at its end (with its ZWNJ, or a stem of 3 letters)."""
+    for end, snd in (("\u200cهای", "hā-ye"), ("\u200cها", "hā"), ("های", "hā-ye"), ("ها", "hā")):
+        stem = bare[:-len(end)]
+        if bare.endswith(end) and len(stem.replace("\u200c", "")) >= (2 if end.startswith("\u200c") else 3):
+            return stem.rstrip("\u200c"), snd
+    return bare, ""
+
+
+def _fa_name_letters(code, bare, other=None, latin=None):
+    """A Persian word's or name's sound by its letters (the name's rules above), with the Latin spelling `latin`, or
+    the sentence's translations `other`, where their consonants agree."""
+    import wordnames                                            # noqa: E402
+    stem, plural = _peel_plural(bare)
+    p = wordnames.plain(stem.replace("\u200c", ""))
+    snd = ""
+    if latin and wordnames.matches(code, p, latin):
+        snd = wordnames.sound_of(code, p, latin)
+    elif other:
+        snd = wordnames.name_guess(code, p, other)
+    if not snd:
+        if p[:2] in ("او", "ای") and len(p) > 2:
+            head, p2 = ("u" if p[1] == "و" else "i"), p[2:]
+            rest = wordnames.letters_sound(code, p2) or ""
+            snd = head + rest if rest else ""
+        else:
+            snd = wordnames.letters_sound(code, p) or ""
+        snd = _fa_clusters(snd) if snd else ""
+    if not snd:
+        return ""
+    return _initial_es(p, snd) + ("-" + plural if plural else "")
+
+
+def _initial_es(p, snd):
+    """اسلیترین, استودیو: ا before s or š and a consonant at a word's start is e (eslitarin, estudyu), never a."""
+    if len(p) > 2 and p[0] == "ا" and p[1] in "سش" and p[2] not in "اوی" and snd[:1] == "a":
+        return "e" + snd[1:]
+    return snd
+
+
+def name_from_translation(code, word, latin):
+    """`word`'s sound as a name the translation spells `latin` (the stem's consonants must be the spelling's), or ""."""
+    try:
+        import lookup                                           # noqa: E402
+        import wordnames                                        # noqa: E402
+        L = languages.get_or_default(code)
+        if not wordnames._code(L.code) or not latin:
+            return ""
+        bare = re.sub("[\u064b-\u065f\u0670\u0640]", "", lookup._bare(word, L) or word)
+        stem, plural = _peel_plural(bare) if L.code == "fa" else (bare, "")
+        p = wordnames.plain(stem.replace("\u200c", ""))
+        if not wordnames.matches(L.code, p, latin):
+            return ""
+        snd = wordnames.sound_of(L.code, p, latin)
+        snd = _initial_es(p, snd) if L.code == "fa" else snd
+        return snd + ("-" + plural if snd and plural else "") if snd else ""
+    except Exception:                                           # a reading is a help, never a fault
+        return ""
+
+
+def _name_of(names, word):
+    """The Latin spelling `names` (core's: {the word as written: the translation's spelling}) gives `word`, or ""."""
+    if not names:
+        return ""
+    if word in names:
+        return names[word] or ""
+    plain = re.sub("[\u064b-\u065f\u0670\u0640\u200c]", "", word).strip("«»\"'()[].,،؛;:!?؟")
+    for k, v in names.items():
+        if re.sub("[\u064b-\u065f\u0670\u0640\u200c]", "", k).strip("«»\"'()[].,،؛;:!?؟") == plain:
+            return v or ""
+    return ""
+
+
 def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
-                 analysis=None):
+                 analysis=None, names=None):
     """Each chunk's sound, from the sentence it stands in.
 
     `code`: the language (a registry code or key, "fa", "ar.egy", "hi", "ja", "zh"); `sentence`: the sentence as the
@@ -993,7 +1142,8 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     uses the language's analyzer where this computer has it, False never; `pack`: an open Words pack whose stored
     choices, readings and ezafes the line takes first (the line a device draws); `analysis`: the analyzer's Result
     of this very sentence, made by the caller (Persian: its parse and ezafe; Arabic: its choices), used instead of
-    parsing it again.
+    parsing it again; `names`: {a word as the sentence writes it: the name as the sentence's translation spells it}
+    ({"اسلیترین": "Slytherin"}), the first witness of a name's sound where its consonants agree.
 
     -> {"code", "scheme", "levels": {"dictionary", "analyzer", "list", "sources"}, "words": [per word: "at", "end",
     "w" (as written), "sound", "s" (spoken, where it differs), "how", "said", "alts", "guess", "source", "sure"],
@@ -1023,10 +1173,17 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
         words, used = [], {"analyzer": False}
     levels["analyzer"] = bool(used.get("analyzer"))
     for w in words:
+        lat = _name_of(names, w.get("w") or "")
+        if lat and (w.get("gap") or w.get("how") in ("name", "letters") or w.get("pos") == "name"):
+            snd = name_from_translation(code, w["w"], lat)
+            if snd:
+                w.update(sound=snd, gap=False, how="name", said="the translation writes the name \u201c%s\u201d" % lat,
+                         alts=[], source="name")
+                w.pop("guess", None)
         if L.code == "fa" and RULE_TEXT_VOWELS_FIRST and _FA_MARKS.search(w.get("w") or ""):
             _text_witness(w)
         if w.get("gap") and RULE_LETTERS_FOR_A_GAP:
-            snd = letters_reading(code, w["w"])
+            snd = letters_reading(code, w["w"], other)
             if snd:
                 w.update(sound=snd, gap=False, how="letters", guess=GUESS_LETTERS, alts=[])
         w["source"] = _source(w)
@@ -1140,7 +1297,8 @@ def word_at(code, sentence, at, **kw):
 
 # ---------------------------------------------------------------- the contract's seam (docs/glossing.md, F)
 
-def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None, english=None):
+def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None, english=None,
+         names=None):
     """docs/glossing.md's `glosssound.line`: the sentence's sound line, {"tr", "kana", "pieces": [{"span", "sound",
     "how", "alts", "sure", "source", "w"}], "chunks": [...] (chunk_sounds' per chunk, where `chunks` is given: spans
     [start, end] or texts), "levels"}.  `tr` is the whole sentence's (classic or `scheme` "ipa"); a chunk's `tr` is
@@ -1152,9 +1310,10 @@ def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, s
     spans = None
     if chunks is not None:
         spans = [(c[0], c[1] - c[0]) if isinstance(c, (list, tuple)) else c for c in chunks]
-    got = chunk_sounds(key, sentence, spans, scheme=scheme, other=other, english=english, analysis=analysis)
+    got = chunk_sounds(key, sentence, spans, scheme=scheme, other=other, english=english, analysis=analysis,
+                       names=names)
     whole = chunk_sounds(key, sentence, None, scheme=scheme, other=other, english=english,
-                         analysis=analysis) if spans else got
+                         analysis=analysis, names=names) if spans else got
     one = whole["chunks"][0] if whole["chunks"] else {}
     out = {"tr": one.get("tr", ""), "kana": one.get("kana", ""), "levels": got["levels"],
            "pieces": [{"span": [w["at"], w["end"]] if w.get("at") is not None else None, "w": w["w"],
