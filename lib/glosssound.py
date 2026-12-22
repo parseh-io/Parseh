@@ -446,6 +446,18 @@ def _installed(code, which):
     return False
 
 
+# the danda read as a full stop (one character for one, so every offset stays): the look-up reads a word repeated
+# before a final danda as unread (यह पीतल की है। यह मेरी है। -> "yah merī …"; with "." -> "merī hai."). The line's own
+# fault, in lib/lookup.py (lane units); not where a pack keys its tables by the sentence as written
+RULE_DANDA_AS_STOP = True
+
+
+def _read_as(text, pack):
+    if not RULE_DANDA_AS_STOP or pack is not None:
+        return text
+    return text.replace("\u0964", ".").replace("\u0965", ".")
+
+
 def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analysis=None):
     """The Words line's reading of a whole sentence, word by word: [{"at", "end", "w", "sound", "s", "how", "said",
     "alts", "guess", "from", "gap", "lean"}] and what it was read with."""
@@ -483,7 +495,7 @@ def _line_words(code, text, other, english, use_analyzer, pack, _depth=0, analys
             import wordarabic                                   # noqa: E402
             choice = wordarabic.line_choice(code, text)
             used["analyzer"] = bool(choice)
-    said, spots = wordgen._sentence_reading(code, text, None, readings, ezafe, choice, None, parse,
+    said, spots = wordgen._sentence_reading(code, _read_as(text, pack), None, readings, ezafe, choice, None, parse,
                                             english if key == "ar" else None, other, listed)
     ws = [w for w in said.get("translit_words") or () if not w.get("p")]
     out = []

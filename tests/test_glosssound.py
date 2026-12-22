@@ -274,6 +274,24 @@ class Ipa(unittest.TestCase):
         self.assertEqual(G.to_ipa("fa", G.GAP), G.GAP)
 
 
+class Danda(Dict):
+    def test_a_word_repeated_before_the_last_danda(self):
+        dictionary(lookup.path_for("hi"), [("यह", "yah", "pron", "this", "", []), ("है", "hai", "verb", "is", "", []),
+                                           ("मेरी", "merī", "pron", "my", "", []), ("पीतल", "pītal", "noun", "brass", "", []),
+                                           ("की", "kī", "post", "of", "", [])])
+        s = "यह पीतल की है। यह मेरी है।"
+        r = G.chunk_sounds("hi", s, ["यह पीतल की है।", "यह मेरी है।"])
+        self.assertEqual([c["tr"] for c in r["chunks"]], ["yah pītal kī hai.", "yah merī hai."])
+
+    def test_off(self):
+        self.addCleanup(setattr, G, "RULE_DANDA_AS_STOP", G.RULE_DANDA_AS_STOP)
+        G.RULE_DANDA_AS_STOP = False
+        dictionary(lookup.path_for("hi"), [("यह", "yah", "pron", "this", "", []), ("है", "hai", "verb", "is", "", []),
+                                           ("मेरी", "merī", "pron", "my", "", [])])
+        r = G.chunk_sounds("hi", "यह है। यह मेरी है।", ["यह है। यह मेरी है।"])
+        self.assertIn(G.GAP, r["chunks"][0]["tr"])                   # the look-up's own reading, as it stands
+
+
 class OtherLanguages(unittest.TestCase):
     def test_latin_script_has_no_tr(self):
         r = G.chunk_sounds("it", "Io vado a casa", ["Io vado", "a casa"])
