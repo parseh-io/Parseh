@@ -378,7 +378,7 @@ def _clean_word(w):
     return w
 
 
-def _kaikki_kind(o, word):
+def _kaikki_kind(o, word, code=""):
     pos = o.get("pos") or ""
     if pos == "proverb":
         return "proverb"
@@ -388,7 +388,9 @@ def _kaikki_kind(o, word):
         if pos == "phrase":
             return "idiom"
         if pos == "verb":
-            return "compound-verb"
+            # a light verb with its word (yardım etmek); any other verb of several words is a verbal idiom
+            # (demander la lune, göz atmak)
+            return "compound-verb" if word.split()[-1] in _LIGHT.get(code, ()) else "idiom"
         return "phrase"
     return "word"
 
@@ -477,7 +479,7 @@ def _kaikki_entry(o, code):
         if word is None:
             return None, forms
     return {"word": word, "pos": _KAIKKI_POS.get(o.get("pos") or "", o.get("pos") or ""),
-            "kind": _kaikki_kind(o, word), "sound": sound, "labels": _uniq(list(o.get("tags") or [])),
+            "kind": _kaikki_kind(o, word, code), "sound": sound, "labels": _uniq(list(o.get("tags") or [])),
             "page": word, "senses": senses, "related": related}, forms
 
 

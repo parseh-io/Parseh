@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
 // Run: CHROME_BIN=/path/to/chrome PARSEH_PYTHON=/path/to/python3 deno run --allow-all tests/own_dict_pages.mjs
-//      OWN_DICT_DIR=<dir>  the three built dictionaries in their own language to show (fa, tr, it .own.wiktionary.db);
-//                          without it, small ones are built here from tests/test_owndict.py's pages (nothing fetched)
+//      OWN_DICT_DIR=<dir>  the built dictionaries in their own language to show (<code>.own.<source>.db, every one
+//                          lib/languages.json declares; linked, Persian copied); without it, small Persian and Turkish
+//                          ones are built here from tests/test_owndict.py's pages (nothing fetched)
 //      OWN_FETCH=1         press Get it on the Persian row: the pinned dump of the Persian Wiktionary is fetched from
 //                          Wikimedia (19 MB), checked and built, through the page
 //      OWN_SHOTS=<dir>     saves the pictures
 //
 // THE DICTIONARY IN ITS OWN LANGUAGE ON THE READING HELP PAGE (a0.8.7, the local-glossing brief B). Driven on the REAL
 // hub, serve.main() over a temporary tree (every store in there). Every action is the page's own.
-//  a) Persian, Turkish and Italian each have a row: what it is, whose (its credit, CC BY-SA 4.0), how much it holds,
-//     an example in words; 1280 light and dark, 390
+//  a) every declared source has a row: what it is, whose (its credit, CC BY-SA 4.0), how much it holds, an example
+//     in words; 1280 and 390, light and dark. English has none of its own (its dictionary is its own one)
 //  b) Remove from the page: the row offers it again, with the pinned download's size
 //  c) (OWN_FETCH) Get it from the page: fetched, checked, built, Installed, with its counts
 //  d) no page threw or had a request refused; the hub printed no traceback
@@ -56,15 +57,22 @@ os.symlink(os.path.abspath('youtube/lib'), str(root / 'youtube' / 'lib'))
 import lookup, owndict
 lookup.DICT_DIR = str(tmp / 'dict')
 if src:
-    for c in ('fa', 'tr', 'it'):
-        shutil.copy(os.path.join(src, '%s.own.wiktionary.db' % c), lookup.DICT_DIR)
+    for c in owndict.languages_with():
+        for x in owndict.fetched(c):
+            f = '%s.own.%s.db' % (c, x['key'])
+            if os.path.exists(os.path.join(src, f)):
+                if c == 'fa':
+                    shutil.copy(os.path.join(src, f), lookup.DICT_DIR)       # removed by b)
+                else:
+                    os.symlink(os.path.join(src, f), os.path.join(lookup.DICT_DIR, f))
 else:
     import test_owndict as T
     p = tmp / 'fa.xml.bz2'; p.write_bytes(T.dump(T.PAGES))
     owndict.build('fa.wiktionary', src=str(p), say=lambda *a: None)
     p = tmp / 'tr.jsonl.gz'; p.write_bytes(gzip.compress('\n'.join(json.dumps(o, ensure_ascii=False) for o in T.KAIKKI).encode()))
     owndict.build('tr.wiktionary', src=str(p), say=lambda *a: None)
-print(json.dumps({k: owndict.about(k + '.wiktionary').get('entries') for k in ('fa', 'tr', 'it')}))
+print(json.dumps({'%s.%s' % (c, x['key']): owndict.about('%s.%s' % (c, x['key'])).get('entries')
+                  for c in owndict.languages_with() for x in owndict.fetched(c)}))
 `;
 const SERVE = String.raw`
 import sys
@@ -140,35 +148,50 @@ try {
     if (await b.count()) await b.first().click();
     await page.waitForSelector(`[data-lang-card="${code}"]`);
   };
-  const ROWS = [['fa', 'Persian Wiktionary', /Persian words explained in Persian/, /دست/],
-                ['tr', 'Turkish Wiktionary', /Turkish words explained in Turkish/, /göz/],
-                ['it', 'Italian Wiktionary', /Italian words explained in Italian/, /mano/]];
+  const W = /Wiktionary contributors/;
+  const ROWS = [['fa.wiktionary', 'Persian Wiktionary', /Persian words explained in Persian/, /دست/, W],
+                ['tr.wiktionary', 'Turkish Wiktionary', /Turkish words explained in Turkish/, /göz/, W],
+                ['tr.kenet', 'KeNet, the Turkish WordNet', /a sense to each group of synonyms/, /göz/, /Bakay/],
+                ['it.wiktionary', 'Italian Wiktionary', /Italian words explained in Italian/, /mano/, W],
+                ['ar.wiktionary', 'Arabic Wiktionary', /Arabic words explained in Arabic/, /ذَهَبَ/, W],
+                ['hi.wiktionary', 'Hindi Wiktionary', /Hindi words explained in Hindi/, /बहरा/, W],
+                ['ca.wiktionary', 'Catalan Wiktionary', /Catalan words explained in Catalan/, /mà/, W],
+                ['fr.wiktionary', 'French Wiktionary', /French words explained in French/, /main/, W],
+                ['de.wiktionary', 'German Wiktionary', /German words explained in German/, /Hand/, W],
+                ['es.wiktionary', 'Spanish Wiktionary', /Spanish words explained in Spanish/, /mano/, W],
+                ['ja.wiktionary', 'Japanese Wiktionary', /Japanese words explained in Japanese/, /手/, W],
+                ['zh.wiktionary', 'Chinese Wiktionary', /Chinese words explained in Chinese/, /手/, W]];
 
   /* ---------------- a) the rows ---------------- */
-  for (const [vw, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light']]) {
+  for (const [vw, theme] of [[1280, 'light'], [1280, 'dark'], [390, 'light'], [390, 'dark']]) {
     console.log(`\na) Reading help, ${vw} px, ${theme}`);
     const ctx = await newContext({viewport: {width: vw, height: 900}, colorScheme: theme});
     const page = await ctx.newPage();
     watch(page, `reading-help-${vw}-${theme}`);
     await page.goto(`${B}/settings/reading-help/`);
     await page.evaluate(t => window.Parseh && Parseh.theme && Parseh.theme.set(t), theme);
-    for (const [code, name, what, eg] of ROWS) {
-      const have = counts[code] != null;
-      if (vw !== 1280 && code !== 'fa') continue;
-      if (!have && !FROM) continue;
+    for (const [key, name, what, eg, by] of ROWS) {
+      const code = key.split('.')[0];
+      const have = counts[key] != null;
+      if (!have) continue;
       await open(page, code);
       const row = page.locator(`[data-lang-card="${code}"] .it`).filter({hasText: name});
       await row.waitFor({timeout: 10000});
       await row.scrollIntoViewIfNeeded();
       const t = (await row.textContent()).replace(/\s+/g, ' ');
       console.log('  RAW the row: ' + t);
-      assert(what.test(t) && t.includes(name), `${code} ${vw} ${theme}: the row names the source and what it is`);
-      assert(eg.test(t) && !/</.test(t), `${code} ${vw} ${theme}: its example in words`);
-      assert(/CC BY-SA 4\.0/.test(t) && /Wiktionary contributors/.test(t), `${code} ${vw} ${theme}: its credit`);
-      assert(/Installed/.test(t) && /entries/.test(t) && /senses/.test(t), `${code} ${vw} ${theme}: here, with what it holds`);
+      assert(what.test(t) && t.includes(name), `${key} ${vw} ${theme}: the row names the source and what it is`);
+      assert(eg.test(t) && !/</.test(t), `${key} ${vw} ${theme}: its example in words`);
+      assert(/CC BY-SA 4\.0/.test(t) && by.test(t), `${key} ${vw} ${theme}: its credit`);
+      assert(/Installed/.test(t) && /entries/.test(t) && /senses/.test(t), `${key} ${vw} ${theme}: here, with what it holds`);
       const box = await row.boundingBox();
-      assert(box && box.x >= -0.5 && box.x + box.width <= vw + 0.5, `${code} ${vw} ${theme}: inside the screen`);
-      await shot(page, `own-${code}-${vw}-${theme}`);
+      assert(box && box.x >= -0.5 && box.x + box.width <= vw + 0.5, `${key} ${vw} ${theme}: inside the screen`);
+      await shot(page, `own-${key}-${vw}-${theme}`);
+    }
+    if (FROM) {
+      await open(page, 'en');
+      const t = (await page.locator('[data-lang-card="en"]').textContent()).replace(/\s+/g, ' ');
+      assert(!/English words explained in English/.test(t), `en ${vw} ${theme}: no row of its own (its dictionary is its own one)`);
     }
     await ctx.close();
   }

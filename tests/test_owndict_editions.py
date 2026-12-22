@@ -331,6 +331,16 @@ class Kaikki(Own):
                          [("lieben", "lieb", ["accusative", "dative", "genitive", "singular"])])
         self.assertEqual(c.execute("SELECT name FROM sqlite_master WHERE name = 'form_raw'").fetchall(), [])
 
+    def test_a_verb_of_several_words_is_a_compound_verb_only_with_a_light_verb(self):
+        fr = [{"word": "demander la lune", "lang_code": "fr", "pos": "verb", "senses": [{"glosses": ["Demander l’impossible."]}]}]
+        owndict.build("fr.wiktionary", src=self.write("fr.jsonl.gz", kaikki(fr)), say=lambda *a: None)
+        self.assertEqual(owndict.entries("fr", "demander la lune")[0]["kind"], "idiom")
+        tr = [{"word": w, "lang_code": "tr", "pos": "verb", "senses": [{"glosses": [g]}]}
+              for w, g in (("yardım etmek", "Destek olmak."), ("göz atmak", "Kısaca bakmak."))]
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(tr)), say=lambda *a: None)
+        self.assertEqual([owndict.entries("tr", w)[0]["kind"] for w in ("yardım etmek", "göz atmak")],
+                         ["compound-verb", "idiom"])
+
     def test_spanish_a_synonym_by_its_sense_number(self):
         owndict.build("es.wiktionary", src=self.write("es.jsonl.gz", kaikki(ES)), say=lambda *a: None)
         s = owndict.entries("es", "afloramiento")[0]["senses"]

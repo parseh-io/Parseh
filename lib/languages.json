@@ -334,7 +334,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/frwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 755477046,
-       "kept": 489472000,
+       "kept": 489361408,
        "example": ["main", "Habileté manuelle."],
        "credit": {"by": "Wiktionary contributors (fr.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/frwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
@@ -525,14 +525,6 @@
     "analysis": {"morphology": "starlang", "syntax": "udpipe"},
     "_own_dicts": "THE DICTIONARY IN ITS OWN LANGUAGE (a0.8.7, lib/owndict.py): the language's words explained in the language, the inventory of senses, idioms and compound verbs the glossing chooses from; fetched on Settings > Reading help, kept as dict/<code>.own.<key>.db. More than one source per language may be declared. `format` kaikki-native (a ready extract of the edition, not pinned: kaikki rebuilds it weekly) or wikimedia-dump (the edition's dump, pinned by `revision`, `size`, `sha256`, read by lib/wikiparse.py with `recipe`); `example` is [a headword, one of its senses] as the row shows it; `credit` is the licences page's entry.",
     "own_dicts": [
-      {"key": "wiktionary", "name": "Turkish Wiktionary",
-       "what": "Turkish words explained in Turkish",
-       "format": "kaikki-native",
-       "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
-       "size": 48659581,
-       "kept": 64819200,
-       "example": ["göz", "suyun topraktan kaynadığı yer."],
-       "credit": {"by": "Wiktionary contributors (tr.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/trwiktionary/", "licence": "CC BY-SA 4.0"}},
       {"key": "kenet", "name": "KeNet, the Turkish WordNet",
        "what": "Turkish words explained in Turkish, a sense to each group of synonyms, with their opposites",
        "format": "wordnet-lmf",
@@ -542,7 +534,15 @@
        "sha256": "4023b4f815dcae78171c69d26e6f31aae3ba70c98fb2e44919a09e87d673d66c",
        "kept": 43532288,
        "example": ["göz", "Bir bütünü oluşturan bölümlerden her biri"],
-       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0"}},
+      {"key": "wiktionary", "name": "Turkish Wiktionary",
+       "what": "Turkish words explained in Turkish",
+       "format": "kaikki-native",
+       "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
+       "size": 48659581,
+       "kept": 64778240,
+       "example": ["göz", "suyun topraktan kaynadığı yer."],
+       "credit": {"by": "Wiktionary contributors (tr.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/trwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
     "examples": {
       "dict": ["ev", "", "noun", ["house, home", "household, family"]],
@@ -824,7 +824,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/eswiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 103768356,
-       "kept": 112037888,
+       "kept": 103981056,
        "example": ["mano", "Pie delantero de los cuadrúpedos."],
        "credit": {"by": "Wiktionary contributors (es.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/eswiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
