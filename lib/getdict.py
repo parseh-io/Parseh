@@ -649,18 +649,27 @@ def _translit(o):
     v = _pinyin(o)
     if v:
         return v
+    # PERSIAN'S HEAD GIVES TWO, the classical register's first and Iran's second (مثل: `misl-i /mesl-e`, the
+    # forms `misl-i`, `mesl-e`): the first was kept, and a word the source gives no sound came out classical
+    # (a0.8.7).  Iran's is the register Parseh reads Persian in (`_said`), so a Persian page keeps its last.
+    persian = o.get("lang_code") == "fa"
+    got = []
     for f in o.get("forms") or []:
         tags = set(f.get("tags") or [])
         if tags & {"romanization", "transliteration", "romanisation"}:
             v = (f.get("form") or "").strip()
             if v and v != "-" and v not in NOT_A_ROMAN:
-                return v
+                got.append(v)
+    if got:
+        return got[-1] if persian else got[0]
     for h in o.get("head_templates") or []:
         if str(h.get("name") or "").startswith("ja-"):
             m = re.search(r"•\s*\(([^()]+)\)", str(h.get("expansion") or ""))
             v = m.group(1).strip() if m else ""
         else:
             v = str((h.get("args") or {}).get("tr") or "").strip()
+            if persian and "/" in v:
+                v = v.rsplit("/", 1)[-1].strip()
         if v and v != "-":
             return v
     return ""

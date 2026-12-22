@@ -46,7 +46,7 @@
        "revision": "20261201",
        "sha256": "0c4b79ee20ec6b0d4e81652f7c5610a1fed422c486105cf55580c5622999c36c",
        "size": 18849844,
-       "kept": 32927744,
+       "kept": 32956416,
        "recipe": "fa.ownwiki.json",
        "example": ["دست", "قاعده، روش."],
        "credit": {"by": "Wiktionary contributors (fa.wiktionary.org), read by Parseh's own parser", "home": "https://fa.wiktionary.org/", "licence": "CC BY-SA 4.0"}}
@@ -334,7 +334,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/frwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 755477046,
-       "kept": 489472000,
+       "kept": 489361408,
        "example": ["main", "Habileté manuelle."],
        "credit": {"by": "Wiktionary contributors (fr.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/frwiktionary/", "licence": "CC BY-SA 4.0"}}
     ],
@@ -530,7 +530,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/trwiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 48659581,
-       "kept": 64819200,
+       "kept": 64778240,
        "example": ["göz", "suyun topraktan kaynadığı yer."],
        "credit": {"by": "Wiktionary contributors (tr.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/trwiktionary/", "licence": "CC BY-SA 4.0"}},
       {"key": "kenet", "name": "KeNet, the Turkish WordNet",
@@ -542,7 +542,8 @@
        "sha256": "4023b4f815dcae78171c69d26e6f31aae3ba70c98fb2e44919a09e87d673d66c",
        "kept": 43532288,
        "example": ["göz", "Bir bütünü oluşturan bölümlerden her biri"],
-       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0"}}
+       "credit": {"by": "O. Bakay, O. T. Yıldız and the Starlang team (Özyeğin University)", "home": "https://github.com/StarlangSoftware/TurkishWordNet", "licence": "CC BY-SA 4.0",
+                  "note": "The repository's README puts its data files, kenet.xml by name, under CC BY-SA 4.0, and Parseh follows it; the file's own header says license=\"GPL-3\", as the repository's code is."}}
     ],
     "examples": {
       "dict": ["ev", "", "noun", ["house, home", "household, family"]],
@@ -824,7 +825,7 @@
        "format": "kaikki-native",
        "url": "https://kaikki.org/eswiktionary/raw-wiktextract-data.jsonl.gz",
        "size": 103768356,
-       "kept": 112037888,
+       "kept": 103981056,
        "example": ["mano", "Pie delantero de los cuadrúpedos."],
        "credit": {"by": "Wiktionary contributors (es.wiktionary.org), extracted by kaikki.org (wiktextract)", "home": "https://kaikki.org/eswiktionary/", "licence": "CC BY-SA 4.0"}}
     ],

@@ -358,6 +358,22 @@ _FORM_TAGS = {"form-of", "alt-of", "misspelling"}
 # A GLOSS THAT ONLY POINTS AT A SYNONYM ("oda kelimesinin eş anlamlısı": a synonym of oda) is kept as the sense, and
 # the word it names is that sense's synonym too
 _SYN_OF = {"tr": re.compile(r"^(.+?) kelimesinin eş anlamlısı\.?$")}
+# a form named in its gloss where the edition left out form_of (888 Italian senses): a form row, not a sense
+_FORM_GLOSS = {"it": re.compile(r"^(?:prima|seconda|terza) persona (?:singolare|plurale) .*? di ([^\s,;.]+)\s*\.?$")}
+
+
+def _clean_pron(p):
+    """A pronunciation as an edition writes it, its markup and placeholders out: `^((h muet)) \\ɔm\\` -> `\\ɔm\\`,
+    `[…]` -> "", `/,pɔ/` -> `/pɔ/`, `/pja'tʃere` -> `/pja'tʃere/` (turn 3: the readers' malformed sounds)."""
+    p = re.sub(r"\^\(\([^()]*\)\)\s*", "", (p or "").strip())
+    if re.fullmatch(r"[\[\(/\\]?\s*(?:…|\.\.\.|-|\?)?\s*[\]\)/\\]?", p):
+        return ""
+    p = re.sub(r"^([/\[\\])\s*[,，]\s*", r"\1", p)
+    p = re.sub(r"^([/\[\\])\s+|\s+([/\]\\])$", lambda m: m.group(1) or m.group(2), p)
+    for a in "/\\":
+        if p.count(a) == 1:
+            p = a + p if p.endswith(a) else p + a
+    return p
 # grammar shorthand a page leaves beside the headword where its definition should be (it: "casa ( approfondimento)
 # f sing")
 _NOT_A_GLOSS = re.compile(r"\([^()]*\)|\b(?:f|m|sing|pl|inv|s|agg|sost|n)\b\.?", re.I)
@@ -378,7 +394,7 @@ def _clean_word(w):
     return w
 
 
-def _kaikki_kind(o, word):
+def _kaikki_kind(o, word, code=""):
     pos = o.get("pos") or ""
     if pos == "proverb":
         return "proverb"
@@ -388,7 +404,9 @@ def _kaikki_kind(o, word):
         if pos == "phrase":
             return "idiom"
         if pos == "verb":
-            return "compound-verb"
+            # a light verb with its word (yardım etmek); any other verb of several words is a verbal idiom
+            # (demander la lune, göz atmak)
+            return "compound-verb" if _compound(word.split(), code) else "idiom"
         return "phrase"
     return "word"
 
@@ -409,6 +427,10 @@ def _kaikki_entry(o, code):
             continue
         gloss = re.sub(r"\s+", " ", gl[-1]).strip()
         if _no_gloss(gloss, word):
+            continue
+        fm = _FORM_GLOSS.get(code) and _FORM_GLOSS[code].match(gloss)
+        if fm and fm.group(1) != word:
+            forms.append((word, fm.group(1), []))
             continue
         labels = [t for t in tags if t not in _FORM_TAGS] + list(s.get("raw_tags") or []) + list(s.get("topics") or [])
         ex = []
@@ -472,12 +494,13 @@ def _kaikki_entry(o, code):
             break
     for s in senses:
         s.pop("index", None)
+    sound = _clean_pron(sound)
     if code == "ja":
         word, sound, forms = _ja_spelling(o, word, sound, senses, forms)
         if word is None:
             return None, forms
     return {"word": word, "pos": _KAIKKI_POS.get(o.get("pos") or "", o.get("pos") or ""),
-            "kind": _kaikki_kind(o, word), "sound": sound, "labels": _uniq(list(o.get("tags") or [])),
+            "kind": _kaikki_kind(o, word, code), "sound": sound, "labels": _uniq(list(o.get("tags") or [])),
             "page": word, "senses": senses, "related": related}, forms
 
 
@@ -556,6 +579,13 @@ _WN_POS = {"n": "noun", "v": "verb", "a": "adj", "s": "adj", "r": "adv", "i": "i
 _LIGHT = {"tr": ("etmek", "olmak", "yapmak", "kılmak", "eylemek", "edilmek", "olunmak", "buyurmak")}
 
 
+def _compound(ws, code):
+    """A compound verb is ONE word with its light verb (yardım etmek); a light verb at the end of a longer verb
+    makes it an idiom (anadan yeni doğmuş gibi olmak), and a compound verb inside one (birlikte hareket etmek) is
+    hareket's (turn 3: the reader of 60 Turkish words)."""
+    return len(ws) == 2 and ws[-1] in _LIGHT.get(code, ())
+
+
 def read_wordnet(path, code, w, meter=None, size=None):
     """A wordnet in the Global WordNet Association's LMF (KeNet): each lemma an entry, each of its senses the
     definition of its synset, the synset's examples, its other members as the sense's synonyms, the members of an
@@ -609,7 +639,7 @@ def read_wordnet(path, code, w, meter=None, size=None):
         ws = word.split()
         kind = "word"
         if len(ws) > 1:
-            kind = ("compound-verb" if ws[-1] in light else "idiom") if pos == "v" else "phrase"
+            kind = ("compound-verb" if _compound(ws, code) else "idiom") if pos == "v" else "phrase"
         w.add({"word": word, "pos": _WN_POS.get(pos, pos), "kind": kind, "sound": "", "hint": "", "labels": [],
                "page": word, "senses": senses, "related": []})
     return {"lemmas": len(lemmas), "synsets": len(synsets), "lemmas_without_definition": no_def}
@@ -734,11 +764,115 @@ def available(code):
     return bool(_open(code))
 
 
-def entries(code, word, *, via_forms=True):
+# ---- THE ORDER OF AN ENTRY'S SENSES (a0.8.7, turn 3).  Every source keeps its page's order (n); nothing in any of
+# them ranks senses by use.  What some of them do say is a sense's LABEL: a field (medicine), a dialect (Cantonese),
+# rarity, age.  usual_first reads those, and only those: the plain senses first, then the ones only a field speaks for,
+# then a dialect's, the rare, the old -- each group in the page's order, none dropped.  A sense's rank is that of its
+# furthest label; a label no list names is a FIELD (the long tail of every edition is topics in its own language:
+# köyler, 職業, Plantas), unless it is one of the grammar and register words below.
+PLAIN, FIELD, DIALECT, RARE, OLD = 0, 1, 2, 3, 4
+_RANK_OLD = {
+    "archaic", "obsolete", "outdated", "dated", "historical", "historic", "literary", "classical", "classical-chinese",
+    "poetic", "archaism", "ancient", "uso letterario", "letterario", "antico", "arcaico", "obsoleto", "veraltet",
+    "veraltend", "gehoben", "anticuado", "desusado", "antic", "arcaic", "arcaisme", "obsolet", "desusat", "històric",
+    "literari", "eskimiş", "eski", "قدیم", "قدیمی", "کهن", "منسوخ", "ادبی", "شعر", "قديم", "مهجور", "古語", "文語",
+    "古風", "文言", "在標準漢語中已棄用", "僅見於歷史詞典", "古", "書面語"}
+_RANK_RARE = {"rare", "rarely", "uncommon", "nonce-word", "très rare", "extrêmement rare", "raro", "selten",
+              "poco usado", "rar", "nadir", "کمیاب", "نادر", "稀", "罕用"}
+_RANK_DIALECT = {
+    "dialectal", "dialect", "regional", "régionalisme", "dialetto", "dialettale", "toscano", "regionalismo",
+    # Spanish, German, French, Italian, Turkish: a country's or a region's word
+    "argentina", "chile", "mexico", "venezuela", "colombia", "uruguay", "honduras", "peru", "bolivia", "cuba",
+    "el-salvador", "nicaragua", "ecuador", "america", "guatemala", "costa-rica", "paraguay", "puerto-rico",
+    "dominican-republic", "panama", "andalusia", "aragon", "chiloé", "lunfardo", "spain", "rural",
+    "austrian german", "swiss standard german", "north german", "south-german", "bavarian", "germany",
+    "québec", "canada", "suisse", "belgique", "france", "louisiane", "afrique",
+    # Catalan's dialects
+    "valencià", "mallorquí", "alguerès", "central", "septentrional", "menorquí", "nord-occidental", "balear",
+    "tortosí", "eivissenc", "occidental", "tarragoní", "pallarès", "andorra", "andorrà", "penedesenc", "gironí",
+    "valencià septentrional", "rossellonès", "ribagorçà",
+    # Chinese: a topolect's or a place's
+    "cantonese", "min-nan", "hakka", "taiwanese", "hokkien", "teochew", "min-dong", "wu", "puxian-min", "xiang",
+    "min-bei", "jin", "gan", "shanghai", "singapore", "taiwan", "mainland-china", "southwestern-mandarin", "huizhou",
+    "香港", "澳門", "馬來西亞", "區域用語",
+    # Arabic's, Persian's
+    "عراقية", "مصرية", "شامية", "خليجية", "مغربية", "تونسية", "جزائرية", "سودانية", "يمنية", "عامية",
+    "گویش", "محلی"}
+_RANK_PLAIN = {
+    "figuratively", "figurative", "figurat", "figuradament", "metaphoric", "metonymically", "broadly", "especially",
+    "especialment", "per extensió", "per antonomasia", "延伸", "literally", "analogy", "ellipsis", "idiomatic",
+    "colloquial", "familiar", "familiare", "informal", "casual", "formal", "slang", "argot", "vulgar", "derogatory",
+    "pejorative", "despectiu", "offensive", "impolite", "humorous", "jocular", "scherzoso", "par plaisanterie",
+    "ironic", "ironico", "euphemistic", "emotional verstärkend", "popolare", "col·loquial", "umgangssprachlich,",
+    "honorific", "尊敬語", "謙譲語", "neologism", "neologisme", "anglicism", "anglicisme", "forestierismo",
+    "castellanisme", "castellanisme no normatiu", "abbreviation", "short-form", "onomatopoeic", "ideophonic",
+    "transitive", "intransitive", "reflexive", "pronominal", "impersonal", "auxiliary", "auxiliary verb",
+    "transitiu", "intransitiu", "partitiu", "noun", "adjective", "adj+nom", "attributive", "countable",
+    "uncountable", "plural", "singular", "plural-only", "plural-normally", "no-plural", "masculine", "feminine",
+    "invariable", "només singular", "masculí singular", "genitive", "dative", "accusative", "nominative", "present",
+    "indicative", "usually", "general", "auch", "sonst", "meist singular", "plural selten", "hilfsverb haben",
+    "valor ordinal", "ordinal", "cardinal", "i", "_", "mandarin", "flowery", "internet", "grammar",
+    "کنایه", "مجاز", "گفتگو", "عامیانه", "گفتاری", "محاوره", "جمع", "دستور زبان",
+    "متعد", "لازم", "حديث", "مجاز", "كناية", "مذكر", "مؤنث", "لا مفرد"}
+
+
+def _label_rank(label):
+    k = (label or "").strip().lower()
+    if not k:
+        return PLAIN
+    for rank, words in ((OLD, _RANK_OLD), (RARE, _RANK_RARE), (DIALECT, _RANK_DIALECT), (PLAIN, _RANK_PLAIN)):
+        if k in words:
+            return rank
+    # Chinese: a topolect named as such (廈門話, 閩語, 粵語方言) or "mainly used in ..." (主要用於臺灣)
+    if k.endswith(("話", "語", "方言")) and k not in ("ことわざ",) or k.startswith("主要用於"):
+        return DIALECT
+    return FIELD
+
+
+def sense_rank(labels):
+    """A sense's place in usual_first by its labels: PLAIN 0, FIELD 1, DIALECT 2, RARE 3, OLD 4 (its furthest)."""
+    return max((_label_rank(x) for x in labels or ()), default=PLAIN)
+
+
+def usual_first(entry):
+    """`entry` (an Entry) with its senses re-ordered: plain ones first, then those only a field, a dialect, rarity
+    or age speak for, each group in the page's order; every sense kept, its `n` its place on the page."""
+    if not entry:
+        return entry
+    senses = sorted(entry.get("senses") or [], key=lambda s: (sense_rank(s.get("labels")), s.get("n", 0)))
+    return dict(entry, senses=senses)
+
+
+_usual_first = usual_first
+
+
+def _usual_order(es, word):
+    """usual_first's order of the entries themselves.  Each source and each way of being found (itself, a redirect,
+    a form) stays where it is; inside one, the entry spelt as the word is written comes first (weg before Weg), then
+    the page's order.  Homographs are not re-ranked by their number of senses: the readers of 60 words a language
+    (turn 3) found it put avere the verb before the noun but 大家 "a noble family" before "everyone" and आज "vulture"
+    before "today" -- the page's order is the better guess where it differs."""
+    groups = []
+    for i, e in enumerate(es):
+        g = (e.get("source"), e.get("via"))
+        if not groups or groups[-1][0] != g:
+            groups.append((g, []))
+        groups[-1][1].append((i, e))
+    out = []
+    for _g, xs in groups:
+        xs.sort(key=lambda ie: (ie[1].get("headword") != word, ie[0]))
+        out.extend(e for _i, e in xs)
+    return out
+
+
+def entries(code, word, *, via_forms=True, usual_first=False):
     """WHAT THE LANGUAGE'S OWN DICTIONARIES SAY OF `word`: [Entry] whose headword folds to `word`; where none, those
     of the page it redirects to; then, with via_forms, the lemmas `word` is a written form of.  Each carries `via`
     ("" : the word itself; "redirect"; "form", with `of` naming the lemma and `tags` the form's).  Every installed
-    source, in the order declared; [] where none is here."""
+    source, in the order declared; [] where none is here.  usual_first: each entry's senses as usual_first gives
+    them (plain senses first; archaic, rare, dialect and field-only ones after, none dropped)."""
+    if usual_first:
+        return _usual_order([_usual_first(e) for e in entries(code, word, via_forms=via_forms)], word)
     out = []
     f = fold(word, code)
     if not f:
@@ -765,8 +899,10 @@ def entries(code, word, *, via_forms=True):
     return out
 
 
-def entry(code, eid):
-    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None."""
+def entry(code, eid, *, usual_first=False):
+    """The Entry of id "fa.wiktionary:1234" (as entries and multiword give it), or None; usual_first as in entries."""
+    if usual_first:
+        return _usual_first(entry(code, eid))
     src, _, row = (eid or "").rpartition(":")
     c_, _, key = src.partition(".")
     if not row.isdigit() or c_ not in (code, code.split("-")[0]):
@@ -807,6 +943,8 @@ def units(code, word):
         for eid, n, w, kind, pos in c.execute(
                 "SELECT e.id, p.n, e.word, e.kind, e.pos FROM part p JOIN entry e ON e.id = p.entry_id "
                 "WHERE p.folded = ? ORDER BY e.id", (f,)):
+            if any(u["id"] == _id(code, x, eid) for u in out):
+                continue                 # señor ... señor: the entry once, where the word first stands
             out.append({"id": _id(code, x, eid), "headword": w, "kind": kind, "pos": pos, "n": n,
                         "source": "%s.%s" % (code, x["key"])})
     return out

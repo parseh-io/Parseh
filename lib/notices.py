@@ -354,8 +354,10 @@ def own_dict_credits():
     for code in owndict.languages_with():
         for x in owndict.fetched(code):
             cr = x.get("credit") or {}
+            # a note beside the credit: KeNet's two licence statements, both shown
             out["own:%s.%s" % (code, x["key"])] = (
-                "%s, by %s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", ""))),
+                "%s, by %s%s" % (esc(x.get("name") or x["key"]), esc(cr.get("by", "")),
+                                 (" (%s)" % esc(cr["note"])) if cr.get("note") else ""),
                 licence_link(cr.get("licence", "")))
     return out
 
@@ -385,8 +387,9 @@ def own_dict_works(who):
             what = ("%s words explained in %s, in <code>dict/</code>, fetched when you ask for it on "
                     "<a href=\"/settings/reading-help/\">Reading help</a>: the senses, idioms, compound verbs and "
                     "proverbs Parseh chooses a word&rsquo;s meaning from, with their examples and synonyms. "
-                    "Its translations into other languages are not read. Fetched from %s."
-                    % (name, name, where))
+                    "Its translations into other languages are not read. Fetched from %s.%s"
+                    % (name, name, where,
+                       (" " + esc((x.get("credit") or {})["note"])) if (x.get("credit") or {}).get("note") else ""))
             out.append(work("%s: %s" % (x.get("name") or x["key"], x.get("what") or "a dictionary"), what, *who[key]))
     return out
 

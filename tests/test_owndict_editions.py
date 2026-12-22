@@ -331,10 +331,125 @@ class Kaikki(Own):
                          [("lieben", "lieb", ["accusative", "dative", "genitive", "singular"])])
         self.assertEqual(c.execute("SELECT name FROM sqlite_master WHERE name = 'form_raw'").fetchall(), [])
 
+    def test_a_verb_of_several_words_is_a_compound_verb_only_with_a_light_verb(self):
+        fr = [{"word": "demander la lune", "lang_code": "fr", "pos": "verb", "senses": [{"glosses": ["Demander l’impossible."]}]}]
+        owndict.build("fr.wiktionary", src=self.write("fr.jsonl.gz", kaikki(fr)), say=lambda *a: None)
+        self.assertEqual(owndict.entries("fr", "demander la lune")[0]["kind"], "idiom")
+        tr = [{"word": w, "lang_code": "tr", "pos": "verb", "senses": [{"glosses": [g]}]}
+              for w, g in (("yardım etmek", "Destek olmak."), ("göz atmak", "Kısaca bakmak."))]
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(tr)), say=lambda *a: None)
+        self.assertEqual([owndict.entries("tr", w)[0]["kind"] for w in ("yardım etmek", "göz atmak")],
+                         ["compound-verb", "idiom"])
+
     def test_spanish_a_synonym_by_its_sense_number(self):
         owndict.build("es.wiktionary", src=self.write("es.jsonl.gz", kaikki(ES)), say=lambda *a: None)
         s = owndict.entries("es", "afloramiento")[0]["senses"]
         self.assertEqual((s[0]["synonyms"], s[1]["labels"]), (["afloración"], ["outdated", "dated"]))
+
+
+# PERSIAN: what an examples section's line with no idiom marker, and a compound verb under its noun, say by their form
+FA_GHAL = """==فارسی==
+===اسم===
+'''قال'''
+#گفتگو، سخن.
+#قال گذاشتن: بیهوده منتظر گذاشتن.
+چک‌دادن: چک‌کشیدن.
+#[[قال کردن]] کسی را فریفتن.
+#سبزی خوردن هر یک از سبزی‌هایی که خام خورده می‌شود.
+====واژه‌های مشتق شده====
+*[[قال زدن]]
+*[[قال‌وقیل]]
+====مثال‌ها====
+#مثل ~ که از وسط نصف کرده باشند کنایه از: عیناً شبیه کسی.
+#(عامیانه): موفق. ؛ ~ بچه کنایه از آن که با وجود جوانی بسیار شجاع است.
+#بیگانه، بعید، دور.
+#تو با من نسازی که از صحبت من -- ملالت فزاید شما را و تاسه. (انوری)
+"""
+FA_TASE = """==فارسی==
+===اسم===
+'''تاسه'''
+#اندوه و دلتنگی.
+====مثال‌ها====
+#تو با من نسازی که از صحبت من -- ملالت فزاید شما را و تاسه. (انوری)
+#مثال: محمد را تاسه مکه میباشد.
+#دست‌داشتن دخالت داشتن.
+"""
+
+
+TR_BOY = [
+    {"word": "boy", "lang_code": "tr", "pos": "noun", "senses": [
+        {"glosses": ["eski bir ölçü"], "tags": ["obsolete"]},
+        {"glosses": ["ortak bir atadan türeyen topluluk"], "topics": ["anthropology"]},
+        {"glosses": ["bir şeyin tabanı ile en yüksek noktası arasındaki uzaklık"]},
+        {"glosses": ["az kullanılan bir anlam"], "tags": ["rare"]},
+        {"glosses": ["bir ağızda"], "tags": ["dialectal"]},
+        {"glosses": ["mecazen bir anlam"], "tags": ["figuratively"]}]}]
+
+
+class UsualFirst(Own):
+    """The senses in the page's order by default; asked usual_first, the plain senses first and those only a
+    field, a dialect, rarity or age speak for after them -- none dropped, each keeping its page number n."""
+
+    def test_order_by_the_labels_none_dropped(self):
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(TR_BOY)), say=lambda *a: None)
+        page = owndict.entries("tr", "boy")[0]["senses"]
+        self.assertEqual([s["n"] for s in page], [0, 1, 2, 3, 4, 5])
+        usual = owndict.entries("tr", "boy", usual_first=True)[0]["senses"]
+        self.assertEqual([s["n"] for s in usual], [2, 5, 1, 4, 3, 0])
+        eid = owndict.entries("tr", "boy")[0]["id"]
+        self.assertEqual([s["n"] for s in owndict.entry("tr", eid, usual_first=True)["senses"]], [2, 5, 1, 4, 3, 0])
+        self.assertEqual([s["n"] for s in owndict.usual_first(owndict.entry("tr", eid))["senses"]],
+                         [2, 5, 1, 4, 3, 0])
+
+    def test_the_rank_of_labels_in_each_language(self):
+        r = owndict.sense_rank
+        self.assertEqual([r([]), r(["figuratively"]), r(["transitive", "colloquial"])], [0, 0, 0])
+        self.assertEqual([r(["medicine"]), r(["پزشکی"]), r(["köyler"]), r(["anatomia"])], [1, 1, 1, 1])
+        self.assertEqual([r(["dialectal"]), r(["Cantonese"]), r(["عراقية"]), r(["valencià"])], [2, 2, 2, 2])
+        self.assertEqual([r(["rare"]), r(["کمیاب"])], [3, 3])
+        self.assertEqual([r(["archaic"]), r(["outdated"]), r(["قدیم"]), r(["قديم"]), r(["antic"]),
+                          r(["literary"]), r(["medicine", "obsolete"])], [4, 4, 4, 4, 4, 4, 4])
+        # a field beside an ordinary register is still the field's
+        self.assertEqual(r(["colloquial", "medicine"]), 1)
+
+
+class Persian(Own):
+    def setUp(self):
+        super().setUp()
+        owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump([("قال", FA_GHAL), ("تاسه", FA_TASE)])),
+                      say=lambda *a: None)
+
+    def test_a_compound_verb_under_its_noun_is_its_own_entry(self):
+        head = owndict.entries("fa", "قال")[0]
+        self.assertEqual([s["definition"] for s in head["senses"]][:1], ["گفتگو، سخن."])
+        self.assertNotIn("قال گذاشتن: بیهوده منتظر گذاشتن.", [s["definition"] for s in head["senses"]])
+        for w, meaning in (("قال گذاشتن", "بیهوده منتظر گذاشتن."), ("قال کردن", "کسی را فریفتن.")):
+            e = owndict.entries("fa", w)
+            self.assertEqual([(x["kind"], x["senses"][0]["definition"], x["under"]) for x in e],
+                             [("compound-verb", meaning, head["id"])], w)
+        self.assertEqual(owndict.entries("fa", "چک‌دادن"), [])             # another word's compound: not this page's
+        self.assertIn(("compound-verb", "قال زدن"), head["related"])       # named, defined on its own page
+        self.assertIn(("derived", "قال‌وقیل"), head["related"])
+        self.assertEqual(owndict.entries("fa", "سبزی خوردن"), [])          # no separator: not decided
+
+    def test_example_lines_read_by_their_form(self):
+        head = owndict.entries("fa", "قال")[0]
+        self.assertEqual([x["kind"] for x in owndict.entries("fa", "مثل قال که از وسط نصف کرده باشند")], ["idiom"])
+        self.assertEqual([x["senses"][0]["definition"] for x in owndict.entries("fa", "قال بچه")],
+                         ["آن که با وجود جوانی بسیار شجاع است."])
+        syn = [s for s in head["senses"] if s["definition"] == "بیگانه، بعید، دور"]
+        self.assertEqual([s["synonyms"] for s in syn], [["بیگانه", "بعید", "دور"]])
+        # a verse on a page of several senses: which sense it shows is not written, not kept
+        self.assertFalse(any(s["examples"] for s in head["senses"]))
+        tase = owndict.entries("fa", "تاسه")[0]
+        self.assertEqual([(s["definition"], s["cited"]) for s in tase["senses"]],
+                         [("اندوه و دلتنگی.", [
+                             {"text": "تو با من نسازی که از صحبت من / ملالت فزاید شما را و تاسه", "ref": "انوری",
+                              "trans": ""},
+                             {"text": "محمد را تاسه مکه میباشد.", "ref": "", "trans": ""}])])
+        y = owndict.sources("fa")[0]["yield"]
+        self.assertEqual((y["example_lines_not_split"], y["example_lines_read_as_quotations"],
+                          y["example_lines_read_as_senses"], y["example_lines_read_as_compound_verbs"]), (2, 2, 1, 2))
 
 
 KENET = """<?xml version="1.0" encoding="UTF-8"?>
@@ -374,6 +489,127 @@ class KeNet(Own):
         self.assertEqual(owndict.entries("tr", "(özel isim)"), [])
         self.assertEqual(owndict.sources("tr")[1]["yield"]["synsets"], 6)
         self.assertIn("own:tr.kenet", notices.credits())
+        # its two licence statements, both shown: the README's (followed) and the file's own header
+        whose, lic = notices.own_dict_credits()["own:tr.kenet"]
+        self.assertIn("CC BY-SA 4.0", lic)
+        self.assertIn('license=&quot;GPL-3&quot;', whose)
+        works = [w for w in notices.own_dict_works(notices.own_dict_credits()) if "KeNet" in str(w)]
+        self.assertTrue(works and 'own header says license=&quot;GPL-3&quot;' in str(works[0]), works)
+
+
+# ---- turn 3: what the readers of 60 common words a language found that is the build's
+FA_POUL = """==فارسی==
+===اسم===
+'''پول'''
+#شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.
+# آن چه که معیار ارزش مادی است.
+# ریشه‌شناسی واژه «پول» در زبان فارسی، به‌ویژه در پیوند با زبان‌های ایرانی باستان، از مباحث مورد اختلاف است.
+"""
+FA_CHIZ = """==فارسی==
+===اسم===
+#شی ء.
+#خواسته، دارایی. ؛~ خور کردن کسی مخفیانه دارو به کسی خوراندن.
+#ریشه‌یابی واژه «چیز» را در اوستایی، پهلوی، فارسی باستان و سانسکریت ارائه کنیم.
+"""
+FA_ADAM = """==فارسی==
+===اسم===
+#نخستین انسان در روایات مذهبی، ابوالبشر.#واژه آدم در سنسکریت با پنج واژه آمده است.
+#: انسان.
+"""
+FA_SHODAM = """==فارسی==
+===فعل===
+'''شدُم'''
+#شدم
+"""
+FA_SHAYAD = """==فارسی==
+===قید===
+#ممکن است، احتمال دارد.
+#(ادات احتمال.
+"""
+IT_READ3 = [
+    {"word": "piace", "lang_code": "it", "pos": "verb", "senses": [
+        {"glosses": ["terza persona singolare dell'indicativo presente di piacere"]}]},
+    {"word": "piacere", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["sensazione gradevole"]}]},
+    {"word": "piacere", "lang_code": "it", "pos": "verb", "senses": [
+        {"glosses": ["essere gradito"]}, {"glosses": ["andare a genio"]}, {"glosses": ["attrarre"]}],
+     "sounds": [{"ipa": "/pja'tʃere"}]},
+    {"word": "po", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["un fiume"]}], "sounds": [{"ipa": "/,pɔ/"}]},
+    {"word": "sempre", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["in ogni tempo"]}],
+     "sounds": [{"ipa": "^((h muet)) /ˈsɛmpre/"}]},
+    {"word": "nun", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["ora"]}], "sounds": [{"ipa": "[…]"}]},
+    {"word": "Weg", "lang_code": "it", "pos": "noun", "senses": [{"glosses": ["strada"]}]},
+    {"word": "weg", "lang_code": "it", "pos": "adv", "senses": [{"glosses": ["via"]}]},
+    {"word": "non è sempre che sempre", "lang_code": "it", "pos": "phrase", "senses": [{"glosses": ["un modo di dire"]}]}]
+TR_READ3 = [
+    {"word": "yardım etmek", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["destek olmak"]}]},
+    {"word": "birlikte hareket etmek", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["beraber davranmak"]}]},
+    {"word": "anadan yeni doğmuş gibi olmak", "lang_code": "tr", "pos": "verb", "senses": [{"glosses": ["dertsiz olmak"]}]}]
+
+
+class ReadThree(Own):
+    def test_persian_lines_the_page_writes_as_senses_that_are_not(self):
+        owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump([
+            ("پول", FA_POUL), ("چیز", FA_CHIZ), ("شدم", FA_SHODAM), ("شاید", FA_SHAYAD), ("آدم", FA_ADAM)])),
+                      say=lambda *a: None)
+        # a second numbered line glued to the first (".#واژه ..."): the sense ends where it starts
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "آدم")[0]["senses"]][:1],
+                         ["نخستین انسان در روایات مذهبی، ابوالبشر."])
+        # a "sense" that names itself an etymology (ریشه‌شناسی, ریشه‌یابی) is an essay, not a sense
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "پول")[0]["senses"]],
+                         ["شیء فلزی یا کاغذی که برای انجام معاملات بکار می‌رود.", "آن چه که معیار ارزش مادی است."])
+        # "؛~ …" in a sense: another headword in the page's sign, not this sense's words
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "چیز")[0]["senses"]],
+                         ["شی ء.", "خواسته، دارایی."])
+        # a sense that is its own headword defines nothing
+        self.assertEqual(owndict.entries("fa", "شدم"), [])
+        # a parenthesis left open, a grammar note: not a sense
+        self.assertEqual([s["definition"] for s in owndict.entries("fa", "شاید")[0]["senses"]],
+                         ["ممکن است، احتمال دارد."])
+
+    def test_kaikki_editions(self):
+        owndict.build("it.wiktionary", src=self.write("it.jsonl.gz", kaikki(IT_READ3)), say=lambda *a: None)
+        # Italian's "terza persona ... di piacere" without its form_of: a form of piacere, not a sense of its own
+        self.assertEqual([(x["headword"], x["via"]) for x in owndict.entries("it", "piace")],
+                         [("piacere", "form"), ("piacere", "form")])
+        # pronunciations: placeholders and markup out, a slash missing put back
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "po")], ["/pɔ/"])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "sempre", via_forms=False)], ["/ˈsɛmpre/"])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "nun")], [""])
+        self.assertEqual([x["pron"] for x in owndict.entries("it", "piacere") if x["pos"] == "verb"], ["/pja'tʃere/"])
+        # an entry that holds the word twice is attached once
+        self.assertEqual([u["headword"] for u in owndict.units("it", "sempre")], ["non è sempre che sempre"])
+        # usual_first: the spelling as written first, then the page's order
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "weg", usual_first=True)], ["adv", "noun"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "Weg", usual_first=True)], ["noun", "adv"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere", usual_first=True)], ["noun", "verb"])
+        self.assertEqual([x["pos"] for x in owndict.entries("it", "piacere")], ["noun", "verb"])   # the page's
+
+    def test_a_turkish_compound_verb_is_two_words(self):
+        owndict.build("tr.wiktionary", src=self.write("tr.jsonl.gz", kaikki(TR_READ3)), say=lambda *a: None)
+        self.assertEqual([owndict.entries("tr", w)[0]["kind"] for w in
+                          ("yardım etmek", "birlikte hareket etmek", "anadan yeni doğmuş gibi olmak")],
+                         ["compound-verb", "idiom", "idiom"])
+
+
+class PersianRomanization(unittest.TestCase):
+    """The bilingual dictionary (lib/getdict.py): a Persian page's head gives its romanization twice, the classical
+    register first and Iran's second (مثل: misl-i / mesl-e); the build keeps Iran's, the register Parseh reads."""
+
+    def test_iran_s_romanization_over_the_classical(self):
+        import getdict
+        prep = {"word": "مثل", "lang_code": "fa", "pos": "prep",
+                "forms": [{"form": "misl-i", "tags": ["romanization"]}, {"form": "mesl-e", "tags": ["romanization"]},
+                          {"form": "мисли", "tags": ["Cyrillic", "Tajik"]}],
+                "head_templates": [{"name": "head", "args": {"1": "fa", "tr": "misl-i /mesl-e"}}]}
+        self.assertEqual(getdict._translit(prep), "mesl-e")
+        self.assertEqual(getdict._translit({"lang_code": "fa", "head_templates": [
+            {"name": "head", "args": {"1": "fa", "tr": "misl-i /mesl-e"}}]}), "mesl-e")
+        one = {"lang_code": "fa", "forms": [{"form": "masal", "tags": ["romanization"]}]}
+        self.assertEqual(getdict._translit(one), "masal")
+        # another language's first romanization stays its own
+        self.assertEqual(getdict._translit({"lang_code": "hi", "forms": [{"form": "gayā", "tags": ["romanization"]},
+                                                                      {"form": "gaya", "tags": ["romanization"]}]}),
+                         "gayā")
 
 
 class English(Own):
