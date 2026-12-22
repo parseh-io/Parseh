@@ -93,6 +93,7 @@ async function computer() {
     }
     await page.waitForSelector('[data-lm-state="installed"]', {timeout: 900000});
     has(await text(page, '[data-lm-kept]'), 'MB', 'installed: what is on disk');
+    has(await text(page, '[data-lm-here]'), 'on this computer', 'a page of a book, measured on this computer');
     // c
     if (LLAMA) {
       if (!(await page.$('[data-wm-state="installed"]'))) {

@@ -255,7 +255,8 @@ def status():
             "size": PIN.get("made_size"), "download": download_size(), "runtime_ready": runtime_ready(),
             "runtime_download": runtime_plan(), "job": job(), "in_use": in_use(),
             "on_disk": _tree_size(model_dir()) if here else 0, "licence": PIN.get("licence"),
-            "credit": PIN.get("credit"), "measured": PIN.get("measured")}
+            "credit": PIN.get("credit"), "measured": PIN.get("measured"),
+            "page_here": page_here() if installed() else None}
 
 
 def _tree_size(folder):
@@ -397,7 +398,49 @@ def build(say=print):
     shutil.rmtree(folder, ignore_errors=True)
     os.makedirs(os.path.dirname(folder), exist_ok=True)
     os.replace(part, folder)
+    say("Measuring a page of a book on this computer", total, total)
+    try:
+        measure_page()
+    except Exception:       # a page not measured is said as measured elsewhere; the model is installed all the same
+        pass
     say("Done", total, total)
+
+
+# A page of 250 words of a book asks the model about this many texts: every meaning of its words, with their
+# examples (1033 and 921 on two pages of the owner's shelf).  The install times SAMPLE of them on this computer.
+PAGE_TEXTS = 1000
+SAMPLE = 128
+_BANK = ("the of a house river bank money water book read went came after before morning evening city road friend "
+         "letter small large old new open close light dark place time year people hand word way work").split()
+
+
+def measured_file():
+    return os.path.join(model_dir(), "measured.json")
+
+
+def measure_page():
+    """Times SAMPLE meaning-sized texts weighed against one sentence, after one call that warms the program, and
+    keeps what PAGE_TEXTS would take: the page time the door says, measured on this computer."""
+    import random
+    rnd = random.Random(87)
+    texts = [" ".join(rnd.choice(_BANK) for _ in range(rnd.randint(8, 16))) for _ in range(SAMPLE)]
+    with Scorer() as s:
+        s.near("He went to the bank in the morning to read a letter.", texts[:8])
+        t0 = time.monotonic()
+        s.near("She came back to the old house by the river after the evening.", texts)
+        took = time.monotonic() - t0
+    seconds = round(took * PAGE_TEXTS / SAMPLE, 1)
+    with open(measured_file(), "w", encoding="utf-8") as f:
+        json.dump({"page_seconds": seconds, "threads": os.cpu_count(), "at": int(time.time())}, f)
+    return seconds
+
+
+def page_here():
+    try:
+        with open(measured_file(), encoding="utf-8") as f:
+            return float(json.load(f)["page_seconds"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def remove():

@@ -357,7 +357,10 @@ SCRIPT = r"""
          ' for the program it runs in (the one speech to text and the translators use)' : L.runtime_download === 0 ? ' (the program it runs in is here)' : '') + '</dd>';
     h += '<dt>On disk</dt><dd data-lm-kept>' + size(L.installed ? L.on_disk : L.size) + '</dd>';
     if (me.memory) h += '<dt>Memory</dt><dd>' + esc(me.memory) + '</dd>';
-    if (me.page) h += '<dt>A page of a book</dt><dd data-lm-page>' + esc(me.page) + '</dd>';
+    if (L.page_here != null)
+      h += '<dt>A page of a book</dt><dd data-lm-page data-lm-here>About ' + secs(L.page_here) + ' on this computer, measured when it was ' +
+           'installed: each sentence of a page of 250 words weighed against every meaning of its words, and its words linked.</dd>';
+    else if (me.page) h += '<dt>A page of a book</dt><dd data-lm-page>' + esc(me.page) + '</dd>';
     h += '<dt>What it adds</dt><dd>' + esc(me.gain || '') + '</dd>';
     if (L.unknown && L.unknown.length) h += '<dt>Languages</dt><dd>Every language of yours but ' + esc(listed(L.unknown)) + '.</dd>';
     h += '</dl>';
@@ -394,7 +397,7 @@ SCRIPT = r"""
         (x.job.ok ? 'made natural' : 'left as they are') + ' <span class="why">(' + esc(x.job.why || '') + ')</span></dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
-      if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 60)) + ' s more on this computer (' +
+      if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +
                          sec.pick.toFixed(1) + ' s a question, asked only where nothing else decided)</dd>';
       h += '</dl>';
       if (st.may['sentmodel.get']) h += '<div class="go-row"><button class="plain" type="button" id="wm-again">Ask it again</button>' +
