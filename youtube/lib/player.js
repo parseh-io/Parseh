@@ -7181,6 +7181,9 @@
     });
     $('#rgllmpart').hidden = own;
     $('#rgownpart').hidden = !own;
+    // the notes that speak of a prompt and an answer have their own wording for Parseh, which sends nothing
+    Array.prototype.forEach.call(document.querySelectorAll('#rgpanel .rg-llm'), function (el) { el.hidden = own; });
+    Array.prototype.forEach.call(document.querySelectorAll('#rgpanel .rg-own'), function (el) { el.hidden = !own; });
     ownDraw();
   }
   function ownSay(inst) {

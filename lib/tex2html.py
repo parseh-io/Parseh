@@ -8801,7 +8801,7 @@ function rgPick() {
       const n = ps.filter(p => foldedRun(p.pkey)).length;
       if (!n) return [];
       return [[row.kind === 'p' || row.kind === 's' || n === ps.length ? 'folded' : n + ' folded',
-               'olfold', 'folded away in the book: left out of the prompt and of the fill']];
+               'olfold', 'folded away in the book: left out, and nothing in it is glossed']];
     },
     onChange: rgState,
   });
@@ -9160,6 +9160,9 @@ function rgWay(w, keep) {
   }
   $('#rgllmlead').hidden = own; $('#rgpromptrow').hidden = own; $('#rgansrow').hidden = own;
   $('#rgownlead').hidden = !own; $('#rgownrow').hidden = !own; $('#rgwhennote').hidden = own;
+  // the notes that speak of a prompt and an answer have their own wording for Parseh, which sends nothing
+  for (const el of document.querySelectorAll('#rgbox .rg-llm')) el.hidden = own;
+  for (const el of document.querySelectorAll('#rgbox .rg-own')) el.hidden = !own;
   rgOwnDraw();
 }
 // what is installed for the book's language, in the server's words, and where to get more
@@ -11101,17 +11104,23 @@ def chunk_editor(dir_attrs):
   <div class="arow"><span class="alab">stretch</span>
     <div class="actl">
       <div id="rgpick"></div>
-      <div class="anote">Whole sentences are sent, each divided into its chunks as it is
+      <div class="anote rg-llm">Whole sentences are sent, each divided into its chunks as it is
         now: the answer fills them and may not cut or join them. A paragraph folded
         away is left out of the prompt and of the fill. What is filled is the stretch
         picked <b>when you press fill</b>: a sentence of the answer outside it is left
         out, and listed.</div>
+      <div class="anote rg-own" hidden>Whole sentences are glossed, each divided into its chunks as
+        it is now: Parseh fills them and does not cut or join them. A paragraph folded away
+        is left out. What is glossed is the stretch picked <b>when you press gloss with
+        Parseh</b>.</div>
     </div></div>
   <div class="arow"><span class="alab">what</span>
     <div class="actl">
       <label class="achk"><input type="checkbox" id="rgregloss">
         re-gloss what is already glossed</label>
-      <div class="anote">its glosses are not sent, and the answer replaces them</div>
+      <div class="anote rg-llm">its glosses are not sent, and the answer replaces them</div>
+      <div class="anote rg-own" hidden>what is there is replaced only after you confirm, when
+        Parseh has said how many glosses that is</div>
       <label class="achk"><input type="checkbox" id="rgperfield">
         also fill the empty boxes of partly glossed chunks</label>
       <div class="anote">otherwise a chunk with any gloss is left exactly as it is</div>

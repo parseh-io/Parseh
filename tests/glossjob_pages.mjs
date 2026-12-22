@@ -149,6 +149,14 @@ async function until(page, fn, what, ms = 120000) {
       .catch(() => null)).slice(0, 1200) : ''));
 }
 
+// THE WORDS OF THE OTHER WAY: with Parseh chosen nothing is sent, so no line it shows may speak of sending, a prompt
+// or an answer; with the LLM chosen, the same lines are back
+const LLM_WORDS = /\bsent\b|\bprompt\b|\bthe answer\b/i;
+async function wordsOf(page, scope) {
+  return await page.evaluate(sc => [...document.querySelectorAll(sc + ' .anote, ' + sc + ' .nstate, ' + sc + ' .olfold')]
+    .filter(el => el.offsetParent !== null).map(el => (el.textContent || '') + ' ' + (el.title || '')).join(' | '), scope);
+}
+
 /* ---------------- a) the reader ---------------- */
 async function readerPart() {
   const page = await newPage(1280, false);
@@ -164,6 +172,11 @@ async function readerPart() {
          'Parseh itself: its row, and the prompt and the answer rows hidden');
   const say = await page.textContent('#rgownsay');
   assert(/Parseh has dictionaries/.test(say) && /Settings/.test(say), 'it says what is installed, and where to get more: ' + say);
+  {
+    const w = await wordsOf(page, '#rgbox');
+    assert(!LLM_WORDS.test(w) && /glossed whole|Whole sentences are glossed/.test(w) && /after you confirm/.test(w),
+           'its notes in its own words: nothing sent, no prompt, no answer: ' + w.match(LLM_WORDS));
+  }
   assert(await page.locator('#rgownsay a[href="/settings/reading-help/"]').count() === 1, 'a link to Settings → Reading help');
   // the stretch, in the outline: the first sentence clicked, the last shift-clicked
   const ch = await openOutline(page);
@@ -294,6 +307,13 @@ async function playerPart() {
   await shot(page, 'player-1280-light-panel-llm');
   await page.click('#rgwayown');
   assert(await page.isVisible('#rgownpart') && !(await page.isVisible('#rgllmpart')), 'Parseh itself: its part, the LLM\'s hidden');
+  {
+    const w = await wordsOf(page, '#rgpanel');
+    assert(!LLM_WORDS.test(w) && /after you confirm/.test(w), 'its notes in its own words: ' + w.match(LLM_WORDS));
+    await page.click('#rgwayllm');
+    assert(/not sent, and the answer replaces them/.test(await wordsOf(page, '#rgpanel')), 'and the LLM\'s words back with the LLM');
+    await page.click('#rgwayown');
+  }
   const say = await page.textContent('#rgownsay');
   assert(/Parseh has dictionaries/.test(say), 'it says what is installed: ' + say);
   await pickCaption(page, vfrom);
@@ -373,6 +393,15 @@ async function addVideoPart() {
   const say = await page.textContent('#ownsay');
   assert(/^For .* Parseh has/.test(say) && /Settings/.test(say), 'it says what is installed for the language, and where more is: ' + say);
   assert(/Parseh gloss/.test(await page.textContent('#empty')), 'its button: ' + await page.textContent('#empty'));
+  await page.click('#step-empty-3 .hbtn');
+  {
+    const w = await page.evaluate(() => [...document.querySelectorAll('#how-empty p, footer.idx')]
+      .filter(el => el.offsetParent !== null && getComputedStyle(el).display !== 'none')
+      .map(el => [...el.childNodes].filter(n => n.nodeType === 3 || !n.hidden).map(n => n.textContent).join('')).join(' | '));
+    assert(!/left blank for you|youtube\/PROMPT\.md|that prompt asks/.test(w) && /Parseh writes every/.test(w),
+           'its "how this works" says Parseh writes the glosses, and the foot no longer speaks of the prompt');
+  }
+  await page.click('#step-empty-3 .hbtn');
   const id = 'Ab' + String(Date.now()).slice(-9);
   await page.fill('#url', 'https://www.youtube.com/watch?v=' + id);
   // a title and a channel typed, so the server does not ask YouTube for them

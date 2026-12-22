@@ -2981,16 +2981,20 @@ ADD_PAGE_HEAD = r'''
   <div id="eresult" aria-live="polite" hidden></div>
   <button type="button" class="hbtn" aria-expanded="false" aria-controls="how-empty">how this works</button>
   <div class="hbox" id="how-empty" hidden>
-    <p><b>No prompt and no LLM:</b> the transcript is taken as it stands, every
+    <p class="by-empty"><b>No prompt and no LLM:</b> the transcript is taken as it stands, every
       <code>tr</code>, <code>voc</code> and <code>en</code> left blank for you to fill in the
       player.</p>
+    <p class="by-own" hidden><b>No prompt and no LLM:</b> the transcript is taken as it stands and
+      Parseh writes every <code>tr</code>, <code>voc</code> and <code>en</code> itself, on this computer,
+      from what is installed for the language. Nothing is sent anywhere. The player opens on the job: you
+      can stop it and go on later, and anything it wrote you can change there like any gloss.</p>
     <p><b>A chunk nobody has glossed yet is never a fault:</b> the checker counts the
       blank ones and asks nothing of them. The player saves a chunk a box at a time &mdash;
       the meaning typed, the transliteration still to come &mdash; and the checker lists
       such a half-glossed chunk until it is finished. Emptying every box of a chunk
       (&ldquo;delete gloss&rdquo;) makes it blank again.</p>
-    <p><b>Started empty, a video cannot be re-started</b> &mdash; move or delete the old one
-      first. Only the LLM way can replace.</p>
+    <p><b>Started <span class="by-empty">empty</span><span class="by-own" hidden>this way</span>, a video
+      cannot be re-started</b> &mdash; move or delete the old one first. Only the LLM way can replace.</p>
   </div>
   </div>
 </section>
@@ -3660,6 +3664,10 @@ ADD_PAGE_JS = r'''
     $('empty').textContent = own ? 'Start it, and have Parseh gloss it' : 'Start it empty';
     var say = $('ownsay');
     say.hidden = !own;
+    // what speaks of a prompt, or of glosses left for you to write, has its own words when Parseh writes them
+    Array.prototype.forEach.call(document.querySelectorAll('.addvid .by-empty'), function (el) { el.hidden = own; });
+    Array.prototype.forEach.call(document.querySelectorAll('.addvid .by-own'), function (el) { el.hidden = !own; });
+    if ($('llmfoot')) $('llmfoot').hidden = own;
     if (!own) return;
     var q = 'lang=' + encodeURIComponent(val('lang')) + '&gloss=' + encodeURIComponent(val('gloss')) +
             '&variety=' + encodeURIComponent(val('variety') || '');
@@ -3809,11 +3817,11 @@ ADD_PAGE_JS = r'''
 </script>
 '''
 
-ADD_FOOT = ('The same loop, by hand: <code>youtube/PROMPT.md</code>. What the page writes '
+ADD_FOOT = ('<span id="llmfoot">The same loop, by hand: <code>youtube/PROMPT.md</code>. What the page writes '
             'is exactly what that prompt asks for &mdash; <code>transcript.txt</code>, '
             '<code>video.json</code>, <code>parts/*.json</code> &mdash; and it runs '
             '<code>merge_parts.py</code> and <code>check_annotations.py</code> on them, '
-            'then drops the batches: a video on the shelf has no <code>parts/</code>.')
+            'then drops the batches: a video on the shelf has no <code>parts/</code>.</span>')
 
 
 def add_page():
