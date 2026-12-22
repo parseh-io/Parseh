@@ -112,6 +112,8 @@ async function newPage(width, dark) {
   const ctx = await browser.newContext({viewport: {width, height: width < 600 ? 820 : 900},
                                         colorScheme: dark ? 'dark' : 'light'});
   const page = await ctx.newPage();
+  // "you were at 1.2 on another device": a place the tree's earlier runs left, which a person answers first
+  await page.addLocatorHandler(page.locator('.pf-bar .pf-stay'), async l => { await l.click(); });
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()); });
   // each page its own theme: a dark page writes the tree's preference, which the next page would otherwise inherit
@@ -296,15 +298,36 @@ async function playerPage(width, dark) {
 async function pickCaption(page, i) {
   const el = page.locator(`#segs .seg[data-i="${i}"]`);
   await el.scrollIntoViewIfNeeded();
-  await el.click({position: {x: 8, y: 8}});
+  // as a hand does at a phone's width: the caption scrolled to just above the panel, where nothing covers it,
+  // and looked at again once the page has settled (the pinned player lays itself out on a scroll)
+  const look = () => page.evaluate(n => {
+    const el = document.querySelector(`#segs .seg[data-i="${n}"]`);
+    const panel = document.querySelector('#rgpanel:not([hidden])');
+    const floor = panel ? panel.getBoundingClientRect().top : innerHeight;
+    const r = el.getBoundingClientRect(), x = r.left + 8, y = r.top + 8;
+    const at = document.elementFromPoint(x, y);
+    return {x, y, ok: !!at && el.contains(at), floor, h: el.offsetHeight, top: r.top,
+            at: at ? at.outerHTML.slice(0, 160) : null};
+  }, i);
+  let free = await look();
+  for (let k = 0; k < 3 && !free.ok; k++) {
+    await page.evaluate(d => scrollBy(0, d), free.top - (free.floor - Math.min(80, free.h + 16)));
+    await sleep(400);
+    free = await look();
+  }
+  if (!free.ok) throw Error(`caption ${i} cannot be reached above the panel (at ${free.y}, the panel at ${free.floor}): ${free.at}`);
+  await page.mouse.click(free.x, free.y);
 }
 async function playerPart() {
-  const page = await playerPage(1280, false);
+  // GLOSSJOB_PW / GLOSSJOB_PDARK: the job driven at another width and theme (390 and dark: a phone's)
+  const PW = +(Deno.env.get('GLOSSJOB_PW') || 1280), PDARK = Deno.env.get('GLOSSJOB_PDARK') === '1';
+  const PN = `player-${PW}-${PDARK ? 'dark' : 'light'}`;
+  const page = await playerPage(PW, PDARK);
   const vfrom = +(Deno.env.get('GLOSSJOB_VFROM') || 0), vto = +(Deno.env.get('GLOSSJOB_VTO') || 3);
   assert(/gloss a stretch/.test(await page.textContent('#rgn')), 'the player\'s button is "gloss a stretch"');
   await page.click('#rgn');
   await page.waitForSelector('#rgwayrow:not([hidden])');
-  await shot(page, 'player-1280-light-panel-llm');
+  await shot(page, PN + '-panel-llm');
   await page.click('#rgwayown');
   assert(await page.isVisible('#rgownpart') && !(await page.isVisible('#rgllmpart')), 'Parseh itself: its part, the LLM\'s hidden');
   {
@@ -318,18 +341,27 @@ async function playerPart() {
   assert(/Parseh has dictionaries/.test(say), 'it says what is installed: ' + say);
   await pickCaption(page, vfrom);
   await pickCaption(page, vto);
+  if (await page.isDisabled('#rgowngo')) {
+    await shot(page, PN + '-picked');
+    console.log('    the slots:', await page.textContent('#rgfrom'), '/', await page.textContent('#rgto'), '| title:', await page.getAttribute('#rgowngo', 'title'));
+  }
   assert(!(await page.isDisabled('#rgowngo')), `captions ${vfrom} to ${vto} picked: "gloss with Parseh" can be pressed`);
   const stretch = () => page.evaluate(([a, b]) => [...document.querySelectorAll('#segs .seg')]
     .filter(el => +el.dataset.i >= a && +el.dataset.i <= b).map(el => el.innerText).join(' / '), [vfrom, vto]);
   const before = await stretch();
+  // the job of this press, not one an earlier run left done on the panel
+  const vstate = async () => (await (await fetch(BASE + '/youtube/api/glossjob/state', {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: VIDEO})})).json()).job || {};
+  const oldJob = (await vstate()).id || null;
   await page.click('#rgowngo');
+  await until(page, async () => (await vstate()).id !== oldJob, 'a new job started');
   await until(page, async () => /Glossing|Done|Stopped/.test(await page.textContent('#rgownline')), 'the job under way');
-  await shot(page, 'player-1280-light-progress');
+  await shot(page, PN + '-progress');
   if (await page.isVisible('#rgownstop')) {
     await page.click('#rgownstop');
     await until(page, async () => await page.isVisible('#rgowngoon') || /^Done/.test(await page.textContent('#rgownline')), 'stopped');
     if (await page.isVisible('#rgowngoon')) {
-      await shot(page, 'player-1280-light-stopped');
+      await shot(page, PN + '-stopped');
       assert(true, 'the video\'s job stopped, "go on" offered');
       // the page opened again finds it
       await page.goto(BASE + '/youtube/v/' + VIDEO + '/');
@@ -340,7 +372,8 @@ async function playerPart() {
       await page.click('#rgowngoon');
     }
   }
-  await until(page, async () => /^Done/.test(await page.textContent('#rgownline')), 'the video\'s job done', 600000);
+  await until(page, async () => (await vstate()).state === 'done' && /^Done/.test(await page.textContent('#rgownline')),
+              'the video\'s job done', 600000);
   // the phrase's cloud says the gloss the job wrote, as it says an LLM's: hovered, on the page as it stands
   const st = await (await fetch(BASE + '/youtube/api/glossjob/state', {method: 'POST',
     headers: {'Content-Type': 'application/json'}, body: JSON.stringify({video: VIDEO})})).json();
@@ -354,12 +387,12 @@ async function playerPart() {
   await page.click('#rgclose');
   const w = page.locator(`#segs .seg[data-i="${k}"] .w[data-j="${jj}"]`);
   await w.scrollIntoViewIfNeeded();
-  await w.hover();
+  if (PW < 600) await w.click(); else await w.hover();
   await page.waitForSelector('#cloud:not([hidden])');
   const cloud = await page.textContent('#cloud');
   assert(cloud.includes(want), `hovered, its cloud says it, as an LLM's gloss is said: ${cloud.slice(0, 200)}`);
   void before; void stretch;
-  await shot(page, 'player-1280-light-done');
+  await shot(page, PN + '-done');
   await page.context().close();
   for (const [w, dark, name] of [[1280, true, 'player-1280-dark'], [390, false, 'player-390-light']]) {
     const p = await playerPage(w, dark);
@@ -615,7 +648,8 @@ async function panelPart() {
   await shot(p, 'panel-player-1280-light-editor');
   await p.context().close();
   // dark, and a phone's width: the cloud with it
-  for (const [wd, dark, name] of [[390, false, 'panel-reader-390-light'], [1280, true, 'panel-reader-1280-dark']]) {
+  for (const [wd, dark, name] of [[390, false, 'panel-reader-390-light'], [390, true, 'panel-reader-390-dark'],
+                                  [1280, true, 'panel-reader-1280-dark']]) {
     const q = await newPage(wd, dark);
     await q.goto(BASE + BOOK + '/reader/');
     await q.waitForFunction(() => typeof DICT === 'object' && DICT.ready, null, {timeout: 30000});
@@ -626,6 +660,21 @@ async function panelPart() {
     const got = await q.waitForSelector('#cloud .pchoice, .m-dsheet .pchoice', {timeout: 60000}).then(() => true, () => false);
     await shot(q, name);
     assert(got, `${name}: what Parseh chose is drawn`);
+    await q.context().close();
+  }
+  // the player's cloud at a phone's width, dark: the phrase the chooser knows, tapped
+  if (pick.some) {
+    const q = await newPage(390, true);
+    await q.addInitScript(() => { try { localStorage.setItem('yt_dict', '1'); } catch (_e) { /* */ } });
+    await q.goto(BASE + '/youtube/v/' + VIDEO + '/');
+    await q.waitForSelector('#segs .seg');
+    const x = q.locator(`#segs .seg[data-i="${pick.some[0]}"] .w[data-j="${pick.some[1]}"]`).first();
+    await x.scrollIntoViewIfNeeded();
+    // a browser at a phone's width with a mouse: the phrase's cloud opens on a hover (a click seeks there)
+    await x.hover();
+    const got = await q.waitForSelector('#cloud .pchoice, .m-dsheet .pchoice', {timeout: 60000}).then(() => true, () => false);
+    await shot(q, 'panel-player-390-dark');
+    assert(got, 'panel-player-390-dark: what Parseh chose is drawn in the cloud on a phone\'s width, dark');
     await q.context().close();
   }
 }

@@ -1197,7 +1197,9 @@ html:not([data-mode=mobile]) body.rgpicking .seg .en-line{cursor:crosshair}
   html:not([data-mode=mobile]) body.sbs.rgpicking main{margin-right:458px}
 }
 @media(max-width:560px){
-  #rgpanel{left:8px;right:8px;bottom:8px;width:auto;max-height:62vh;
+  /* 45vh, not 62 (a0.8.7): the stretch is picked on the captions, and under a pinned video 62vh left no caption
+     to reach; the panel scrolls in itself */
+  #rgpanel{left:8px;right:8px;bottom:8px;width:auto;max-height:45vh;
     padding:10px 12px}
   #rgpanel .rgslot{flex-basis:120px}
 }
