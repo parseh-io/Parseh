@@ -653,7 +653,8 @@ translated wrongly too often.
   before it and the chunk's grammar word's own word (در → "in") pulled in. A chunk with a verb takes the pronoun or auxiliary just before (never across a mark),
   and a span that starts at its verb says the verb's subject ("they learn"). It is KEPT ONLY WHERE every content
   word in it is claimed by this chunk, no word in it by another chunk, EVERY content unit of the chunk is in it, and
-  it has at least half as many words as the composed phrase. Where a unit or a word of the span is not explained,
+  it has at least half as many words as the composed phrase, and it says a negation where the chunk does
+  (Non penso is never "think"). Where a unit or a word of the span is not explained,
   the chunk translated alone (cached like the sentence) is a second witness: where it says the span's content words,
   every one and no other, and the lexicon agrees with half the chunk's content units at least, the span is kept.
 - **A part** (`en.from: "part"`): where no span is kept, a word whose chosen equivalent the translation says, which
