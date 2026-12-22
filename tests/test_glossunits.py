@@ -34,7 +34,38 @@ FA = [(1, "فکر", "noun", "thought", []),
       (9, "داشتن", "verb", "to have", ["دارن"]),
       (10, "رو داشتن", "verb", "to have the nerve", []),
       (11, "نبودن", "verb", "not to be", ["نیستن"]),
-      (12, "ها", "noun", "(plural)", [])]
+      (12, "ها", "noun", "(plural)", []),
+      (13, "هر", "det", "every", []),
+      (14, "آمدن", "verb", "to come", ["آمد"]),
+      (15, "نشست", "noun", "session", []),
+      (16, "نشستن", "verb", "to sit", ["نشست"]),
+      (17, "برخاستن", "verb", "to rise", []),
+      (18, "این", "det", "this", []),
+      (19, "جا", "noun", "place", []),
+      (20, "خالی", "adj", "empty", []),
+      (21, "بودن", "verb", "to be", ["است"]),
+      (22, "خواب", "noun", "sleep", []),
+      (23, "خوابیدن", "verb", "to sleep", ["خوابم"]),
+      (24, "رفتن", "verb", "to go", ["برد"]),
+      (25, "بردن", "verb", "to carry", ["برد"]),
+      (26, "خواب رفتن", "verb", "to fall asleep (a limb)", []),
+      (27, "خواب بردن", "verb", "to fall asleep", []),
+      (28, "کردن", "verb", "to do", ["می‌کرد"]),
+      (29, "باز", "adj", "open", []),
+      (30, "باز کردن", "verb", "to open", []),
+      (31, "داشتن", "verb", "to have", ["داشت", "دارم"]),
+      (32, "رفتن", "verb", "to go", ["می‌رفت"]),
+      (33, "کتاب", "noun", "book", []),
+      (34, "کاتب", "noun", "scribe", ["کتاب"]),
+      (35, "خواندن", "verb", "to read", ["می‌خوانم"]),
+      (36, "برخ", "noun", "share", []),
+      (37, "آمد", "name", "Amed", []),
+      (38, "همه", "det", "all", []),
+      (39, "دست", "noun", "hand", ["دستش"]),
+      (40, "خود", "pron", "self", []),
+      (41, "تخم", "noun", "egg", []),
+      (42, "مرغ", "noun", "hen", []),
+      (43, "تخم مرغ", "noun", "egg (hen's)", [])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -45,13 +76,33 @@ IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (8, "di", "prep", "of", ["dei"]),
       (9, "nuovo", "adj", "new", ["nuovi"]),
       (10, "di nuovo", "adv", "again", []),
-      (11, "amico", "noun", "friend", ["amici"])]
+      (11, "amico", "noun", "friend", ["amici"]),
+      (12, "roma", "noun", "Romani woman", []),
+      (13, "Roma", "name", "Rome", []),
+      (14, "finito", "adj", "finite", []),
+      (15, "finire", "verb", "to finish", ["finito"]),
+      (16, "mani", "noun", "manes", []),
+      (17, "mano", "noun", "hand", ["mani"]),
+      (18, "porta", "noun", "door", []),
+      (19, "portare", "verb", "to carry", ["porta"]),
+      (20, "la", "article", "the", []),
+      (21, "starsi", "verb", "to stay (oneself)", ["mi sto"]),
+      (22, "stancare", "verb", "to tire", ["stancando"]),
+      (23, "stancarsi", "verb", "to get tired", [])]
 TR = [(1, "akıl", "noun", "mind", ["aklına", "aklıma"]),
       (8, "on", "num", "ten", ["ona"]),
       (9, "o", "pron", "he, she, it", ["ona"]),
       (10, "etmek", "verb", "to do", ["ettim"]),
       (11, "teşekkür", "noun", "thanks", []),
       (12, "teşekkür etmek", "verb", "to thank", []),
+      (13, "yazmak", "verb", "to write", []),
+      (14, "okumak", "verb", "to read", []),
+      (15, "kitap", "noun", "book", []),
+      (16, "dalmak", "verb", "to dive", []),
+      (17, "taş", "noun", "stone", []),
+      (18, "öd", "noun", "gall", ["ödü"]),
+      (19, "kopmak", "verb", "to snap", ["koptu"]),
+      (20, "ödü kopmak", "verb", "to be scared stiff", []),
       (2, "gelmek", "verb", "to come", ["geldi"]),
       (3, "aklına gelmek", "verb", "to occur to", []),
       (4, "ev", "noun", "house", []),
@@ -307,6 +358,240 @@ class GuardsFromTheReaders(Base):
     def test_ha_after_a_verb_is_no_plural_written_apart(self):
         self.assertEqual(self.multi("fa", "نیستن ها"), [])
         self.assertEqual(self.multi("fa", "کتاب ها"), [("کتاب", ["کتاب", "ها"])])
+
+
+class Names(Base):
+    """A name is a unit of its own kind, written as a name: never a grammar word with an ending (هری is no هر + ی)."""
+
+    def kinds(self, code, s):
+        return [(u["kind"], u["words"], u["sure"]) for u in glossunits.units(code, s)]
+
+    def test_a_word_that_peels_only_to_a_grammar_word_is_a_name(self):
+        s = "هری آمد"
+        us = glossunits.units("fa", s)
+        self.assertEqual((us[0]["kind"], us[0]["lemma"], us[0]["sure"]), ("name", "هری", False))
+        self.assertEqual(glossendings.endings("fa", "en", us[0], sentence=s), [])
+
+    def test_a_title_makes_the_name_sure_and_names_beside_each_other_are_one(self):
+        self.assertIn(("name", ["دامبلدور"], True), self.kinds("fa", "پروفسور دامبلدور آمد"))
+        self.assertIn(("name", ["هری", "دامبلدور"], False), self.kinds("fa", "هری دامبلدور آمد"))
+
+    def test_a_capital_inside_the_sentence_takes_its_name_entry(self):
+        self.assertIn(("name", ["Roma"], True), self.kinds("it", "vado a Roma"))
+        self.assertNotIn("name", [k for k, _w, _s in self.kinds("it", "Roma")])        # the first word: no witness
+
+    def test_a_book_s_recurring_name_is_a_witness(self):
+        us = glossunits.units("fa", "هری آمد", names={"هری"})
+        self.assertEqual((us[0]["kind"], us[0]["sure"]), ("name", True))
+
+
+class WrittenPage(Base):
+    """What the reader of turn 4 found: a written page names no spoken ending, a word written whole is one word,
+    a grammar word with a possessive clitic is no name."""
+
+    def test_a_word_written_whole_is_one_word(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "تخم‌مرغ")], ["تخم مرغ"])
+
+    def test_no_colloquial_ending_on_a_written_page(self):
+        s = "کتابه"
+        self.assertNotIn("colloquial", [e["key"] for e in glossendings.endings(
+            "fa", "en", glossunits.units("fa", s)[0], sentence=s)])
+        self.assertIn("colloquial", [e["key"] for e in glossendings.endings(
+            "fa", "en", glossunits.units("fa", s, register="spoken")[0], sentence=s)])
+
+    def test_a_grammar_word_with_its_clitic_is_no_name(self):
+        self.assertNotEqual([u["kind"] for u in glossunits.units("fa", "خودش")], ["name"])
+
+
+class OwnEntryPartOfSpeech(Base):
+    def test_a_verbs_idiom_is_a_verb(self):
+        self.assertEqual(glossunits._own_pos("idiom", "verb"), "verb")
+        self.assertEqual(glossunits._own_pos("idiom", "phrase"), "phrase")
+        self.assertEqual(glossunits._own_pos("compound-verb", ""), "verb")
+
+
+class ItalianProgressive(Base):
+    def test_stare_and_a_gerund_is_the_gerunds_pronominal_verb(self):
+        self.assertEqual([(u["words"], u["lemma"]) for u in glossunits.units("it", "mi sto stancando")],
+                         [(["mi", "sto", "stancando"], "stancarsi")])
+
+
+class EzafeWritten(Base):
+    def test_a_group_ending_on_a_written_kasra_takes_the_next_word(self):
+        self.assertEqual([g["span"] for g in glossunits.groups("fa", "جایِ خالی")], [[0, 9]])
+        self.assertEqual([g["span"] for g in glossunits.groups("fa", "جایِ آن")], [[0, 7]])
+
+    def test_a_vowelled_word_without_a_kasra_takes_no_ezafe(self):
+        import wordezafe
+        from unittest import mock
+
+        def groups(s):
+            words = glossunits.read("fa", s, analysis=False, _keep=True)["words"]
+            ends = [w["at"] + w["len"] for w in words]
+            with mock.patch.object(wordezafe, "ezafe_ends", lambda res: ends):     # a parse that links them all
+                return glossunits._ezafe_groups("fa", s, words, object())
+        self.assertEqual(len(groups("جا خالی")), 1)
+        self.assertEqual(groups("جَا خالی"), [])
+
+
+class NamesInAVowelledSentence(Base):
+    def test_two_names_joined_by_a_case_are_two(self):
+        self.assertEqual([u["words"] for u in glossunits.units("tr", "Sayın Ali'yle Veli")][1:],
+                         [["Ali'yle"], ["Veli"]])
+
+    def test_a_names_lemma_without_its_case(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Ali Bey'e")][:1], ["Ali"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Sayın Dadaruh'a")][1:], ["Dadaruh"])
+
+    def test_no_word_joins_a_name_where_the_dictionary_has_it(self):
+        self.assertEqual([(u["kind"], u["words"]) for u in glossunits.units("fa", "هری دستش")],
+                         [("name", ["هری"]), ("word", ["دستش"])])
+        self.assertNotIn("name", [u["kind"] for u in glossunits.units("fa", "همه‌ی")])
+
+    def test_a_guessed_name_takes_no_neighbour_without_capitals(self):
+        # (a word with its ezafe written is the head of a phrase, not a guessed name's second half)
+        self.assertEqual([(u["kind"], u["words"]) for u in glossunits.units("fa", "هری جرئتِ")],
+                         [("name", ["هری"]), ("word", ["جرئتِ"])])
+
+    def test_a_name_entry_first_is_no_witness_beside_a_verbs_form(self):
+        self.assertEqual([u["kind"] for u in glossunits.units("fa", "آمد")], ["word"])
+
+    def test_a_vowelled_verb_beside_a_name_is_no_part_of_it(self):
+        us = glossunits.units("fa", "پروفسور دامبلدور آمَد")
+        self.assertEqual([(u["kind"], u["words"]) for u in us][1:], [("name", ["دامبلدور"]), ("word", ["آمَد"])])
+
+
+
+class Lemmas(Base):
+    """Which hit is the word here: the look-up puts the entry the word IS first, right for the panel and wrong for a
+    gloss where the spelling is a form of a commoner word."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        for code, notes in (("fa", {("نشست", 16): "third-person singular past"}),
+                            ("it", {("finito", 15): "participle, past", ("mani", 17): "plural, feminine",
+                                    ("porta", 19): "third-person singular present"})):
+            db = sqlite3.connect(lookup.path_for(code))
+            for (form, eid), note in notes.items():
+                db.execute("UPDATE form SET note = ? WHERE form = ? AND entry_id = ?", (note, form, eid))
+            db.commit()
+            db.close()
+        lookup._CONNS.__dict__.clear()
+
+    def lemmas(self, code, s):
+        return [u["lemma"] for u in glossunits.units(code, s)]
+
+    def test_a_verb_form_beats_a_noun_spelled_as_the_word(self):
+        self.assertEqual(self.lemmas("fa", "نشست"), ["نشستن"])
+        self.assertEqual(self.lemmas("it", "finito"), ["finire"])
+
+    def test_not_after_an_article(self):
+        self.assertEqual(self.lemmas("fa", "این نشست"), ["این", "نشست"])
+        self.assertEqual(self.lemmas("it", "la porta"), ["la", "porta"])
+
+    def test_a_nouns_plural_beats_a_headword_spelled_as_the_plural(self):
+        self.assertEqual(self.lemmas("it", "mani"), ["mano"])
+
+    def test_an_auxiliary_takes_its_verb(self):
+        self.assertEqual(self.lemmas("it", "ha visto"), ["avere", "visto"])
+
+    def test_a_persian_participle_the_dictionary_does_not_list(self):
+        self.assertEqual(self.lemmas("fa", "برخاسته"), ["برخاستن"])
+
+    def test_a_persian_past_stem_the_look_up_peels(self):
+        self.assertEqual(self.lemmas("fa", "برخاست"), ["برخاستن"])
+
+
+class TurkishEndings(Base):
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("tr", "en", u, sentence=s)] for u in glossunits.units("tr", s)]
+
+    def test_the_infinitive_and_the_verbal_noun_are_no_negative(self):
+        self.assertEqual(self.names("yazmak okumayı"), [["to …"], ["…ing", "object"]])
+
+    def test_lari_is_a_plural_and_the_i_named_both_ways(self):
+        self.assertEqual(self.names("kitapları"), [["plural", "his, or object"]])
+
+    def test_the_third_person_before_the_second(self):
+        self.assertEqual(self.names("taşına"), [["his, her", "to"]])
+
+    def test_ar_maz_is_one_construction(self):
+        us = glossunits.units("tr", "dalar dalmaz")
+        self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("idiom", "dalmak")])
+        self.assertEqual(self.names("dalar dalmaz"), [["as soon as"]])
+
+
+class WrittenKasra(Base):
+    """A vowelled sentence keeps its kasra: the ezafe written is a sure witness, its span the kasra as written."""
+
+    def test_the_written_kasra_is_the_ezafe_and_nothing_else(self):
+        s = "جایِ خالی"
+        us = glossunits.units("fa", s)
+        self.assertEqual([u["lemma"] for u in us], ["جا", "خالی"])
+        got = glossendings.endings("fa", "en", us[0], sentence=s)
+        self.assertEqual([(e["key"], e["piece"], e["span"]) for e in got], [("ezafe", "\u0650", [3, 4])])
+        self.assertEqual([(g["kind"], g["sure"]) for g in glossunits.groups("fa", s)], [("ezafe", True)])
+
+    def test_a_lone_ya_after_alef_is_the_ezafes_glide(self):
+        s = "جای خالی"
+        got = glossendings.endings("fa", "en", glossunits.units("fa", s)[0], sentence=s)
+        self.assertEqual([e["key"] for e in got], ["ezafe"])
+        s = "جایی"
+        got = glossendings.endings("fa", "en", glossunits.units("fa", s)[0], sentence=s)
+        self.assertEqual([e["key"] for e in got], ["indefinite"])
+
+    def test_a_vowelled_word_finds_its_headword(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "خالیِ جا")], ["خالی", "جا"])
+
+
+class CliticInsideAnIdiom(Base):
+    """A possessive or a pronoun clitic on a non-final piece does not hide the entry."""
+
+    def test_a_persian_clitic_on_the_noun(self):
+        s = "خوابم برد"
+        us = glossunits.units("fa", s)
+        self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("compound-verb", "خواب بردن")])
+        self.assertEqual([e["name"] for e in glossendings.endings("fa", "en", us[0], sentence=s)],
+                         ["my", "past"])
+
+    def test_a_turkish_possessive_of_another_person(self):
+        s = "ödümüz koptu"
+        us = glossunits.units("tr", s)
+        self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("compound-verb", "ödü kopmak")])
+        self.assertEqual([e["name"] for e in glossendings.endings("tr", "en", us[0], sentence=s)][:1], ["our"])
+
+
+class Progressive(Base):
+    """داشتن before a می- verb is one verb group with one name; «imperfect» holds no «perfect»."""
+
+    def setUp(self):
+        super().setUp()
+        import sqlite3
+        db = sqlite3.connect(lookup.path_for("fa"))
+        for form, eid, note in (("می‌کرد", 28, "imperfect, indicative, singular, third-person"),
+                                ("داشت", 31, "past, indicative, singular, third-person"),
+                                ("دارم", 31, "present, indicative, singular, first-person"),
+                                ("می‌رفت", 32, "imperfect, indicative, singular, third-person"),
+                                ("کتاب", 34, "plural")):
+            db.execute("UPDATE form SET note = ? WHERE form = ? AND entry_id = ?", (note, form, eid))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+
+    def names(self, s):
+        return [[e["name"] for e in glossendings.endings("fa", "en", u, sentence=s)] for u in glossunits.units("fa", s)]
+
+    def test_imperfect_is_no_perfect(self):
+        self.assertEqual(self.names("باز می‌کرد"), [["he, she, past continuous"]])
+
+    def test_the_progressive_has_one_name(self):
+        self.assertEqual(self.names("داشت می‌رفت"), [[], ["he, she, past progressive"]])
+        self.assertEqual(self.names("دارم کتاب می‌خوانم")[0], [])
+        self.assertEqual([g["kind"] for g in glossunits.groups("fa", "داشت می‌رفت")], ["verb-group"])
+
+    def test_a_persian_word_before_a_broken_plural_reading(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "کتاب")], ["کتاب"])
 
 
 class TurkishParseChosenByUDPipe(unittest.TestCase):

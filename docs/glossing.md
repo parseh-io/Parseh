@@ -519,7 +519,45 @@ language gets English and the word answer says `names_in`).
 A piece the word does not spell (a verb's person and tense, an unwritten ezafe) spans the whole word with `piece`
 "". `feature` is the Universal Dependencies feature where one fits, else "".
 
+**Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
+lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
+(İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).
+The witnesses: a word whole in no dictionary that peels only to a grammar word and an ending (هری is no هر + ی);
+the analyzer's proper noun; a title before or after it (the recipe's `titles`, `titles_after`: پروفسور, signor,
+Bey); in a cased script a capital inside the sentence the dictionary has as a name (Roma); a name entry first,
+where there are no capitals only if the dictionary has nothing else for the word (آمد is آمدن's). `sure` when a
+title, the parse, a known name or a name entry says so; a guess otherwise. Never a name: a word with a joiner or a
+written ezafe (همه‌ی), a grammar word and its clitic (خودش); where there are no capitals no word the dictionary
+has joins a name, and a guessed name takes only an unmarked neighbour.
+
+**Which hit is the lemma.** The look-up puts the entry the word is first, right for the panel and wrong for a
+gloss. With the analyzer, its lemma, else its part of speech, chooses among the hits (a parse lemma alone stands
+only where the dictionary has it with the parse's part of speech: برخاسته is no برن). Without it: a verb's form
+before a noun, adjective or interjection spelled as the word (نشست: نشستن; finito: finire), not after an article
+(این نشست, la porta); in Italian a noun's plural before a headword spelled so (mani: mano); an auxiliary takes its
+verb (the recipe's `aux_forms`: ha, era); a Persian participle or past stem the dictionary does not list takes its
+verb (برخاسته, برخاست: برخاستن); on a written page a spoken reading comes after a written one, and a word written
+whole that the look-up finds only in pieces is one word (اینکه; تخم‌مرغ: تخم مرغ); on a spoken page منو is من + را.
+
+**Turkish endings, by the shapes.** After voice, ability and negation a verb may become a noun (yaz-mak "to …",
+oku-ma-yı "…ing" + object), and a noun's endings follow, never a tense. -ları is plural + an -ı named "his, or
+object" (the shapes cannot tell; the analyzer names a "their"); of two cuts the third person comes before the
+second (taş-ı-na). The parse is chosen by its features before UDPipe's lemma, which for an unknown word is a
+guess. -ar … -maz of one verb is one Unit of sort `as soon as` (kind idiom) with that one name.
+
+**Persian, as written.** A written kasra is the ezafe and nothing else (never the spoken copula); a group ending
+on a written kasra takes the next word whatever it is; a vowelled word with no kasra takes none from the parse;
+a lone ی after ا or و is the ezafe's glide (جای, the indefinite being جایی). A written page names no spoken ending.
+The progressive (داشتن before a می- verb, up to two words apart) is one verb group with one name on the verb,
+progressive or past progressive, داشتن naming nothing. A form note is read word by word (imperfect holds no
+perfect).
+
+**A clitic inside an entry.** A pronoun clitic on a non-final piece does not hide the entry (خوابم برد: خواب بردن;
+the recipe's `clitics`), nor a Turkish possessive of another person (ödümüz koptu: ödü kopmak). The entry's verb is
+chosen by its stem (برد: بردن, not رفتن); a non-final piece is named as the entry's noun (my), the last as its verb.
+
 **What I would change in the contract** (lane `core` decides):
+- Kind `name` and `units(..., names=)` (turn 4, above).
 - `endings()` takes an optional `sentence` (and `variety`): a Unit carries spans, not its sentence's text, and an
   ending is read in its sentence (the Turkish parse, the Persian ezafe).
 - A Unit's `checked` says only whether the parse agreed; `sure` is needed besides, for a unit the dictionary's pieces
