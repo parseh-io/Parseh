@@ -92,6 +92,15 @@ class Smoothings(unittest.TestCase):
         self.assertIn("he went school to with his friend", got)
         self.assertNotIn("friend his with school to went he", got)
 
+    def test_a_pronoun_is_never_added_or_taken_away(self):
+        # Italian "la" in "Tom la seguirà" is "her": "Tom seguirà" says something else
+        for p in glossmodelwrite.smoothings("Tom la seguirà", "it"):
+            self.assertIn("la", p.split(), p)
+        self.assertNotIn("Ieri la ero malato", glossmodelwrite.smoothings("Ieri ero malato", "it"))
+        for lang, pronouns in (("it", {"la", "lo", "le", "li"}), ("fr", {"le", "la", "les"}), ("es", {"la", "lo", "le"}),
+                               ("ca", {"el", "la", "els", "les"})):
+            self.assertFalse(pronouns & set(glossmodelwrite.SMALL[lang]), lang)
+
     def test_the_check_compares_the_words_of_meaning(self):
         self.assertTrue(glossmodel.same_meaning("house of my friend", "the house of my friend", "en"))
         self.assertFalse(glossmodel.same_meaning("house of my friend", "house of my old friend", "en"))
@@ -144,6 +153,16 @@ class NothingInstalled(unittest.TestCase):
             self.assertIsNone(glossmodel.order("fa", "en", "x y", [0, 1], [{"equivalent": "a"}, {"equivalent": "b"}]))
         os.remove(model)
         self.assertIsNone(glossmodel.installed("fa")["writing"], "a model file that went away is not installed")
+
+
+class Questions(unittest.TestCase):
+    def test_a_pick_is_asked_only_against_english(self):
+        # the dictionaries' meanings are in English: against an Italian translation they would be matched by chance
+        with mock.patch.object(glossmodelearn, "_corpus", side_effect=AssertionError("no corpus is read")), \
+                mock.patch.object(glossmodelearn, "_dictionary", side_effect=AssertionError("no dictionary is read")):
+            self.assertEqual(glossmodelearn.pick_items("en", "it", 10), [])
+            self.assertEqual(glossmodelearn.pick_items("fa", "it", 10), [])
+            self.assertEqual(glossmodelearn.pick_items("en", "en", 10), [])
 
 
 class Rules(unittest.TestCase):

@@ -97,14 +97,21 @@ async function computer() {
     // c
     if (LLAMA) {
       if (!(await page.$('[data-wm-state="installed"]'))) {
+        has(await text(page, `[data-wm-credit="${SIZE}"]`), 'licence', 'the size names its makers and licence before its button');
         await page.click(`[data-wm-get="${SIZE}"]`);
         await until(async () => /Fetching|Asking/.test(await text(page, '[data-wm]')), 'the writing model is fetched, then asked', 60000);
         await shot(page, 'c-earning-1280-light');
+      } else {
+        await page.click('#wm-again');
+        await until(async () => /Asking/.test(await text(page, '[data-wm]')), 'asked again', 60000);
+        await shot(page, 'c-asked-again-1280-light');
       }
-      await page.waitForSelector('[data-wm-state="installed"]', {timeout: 3600000});
+      await page.waitForSelector('#wm-again', {timeout: 3600000});
       const w = await text(page, '[data-wm]');
       console.log('   ', w.replace(/\s+/g, ' ').slice(0, 900));
       assert(await page.$('[data-wm-earned]') || /nothing: no language/.test(w), 'what it earned is said, per language');
+      assert(!/\d+ %|\d+ of \d+ right/.test(w), 'no score on the page (the reasons stay in writing.json)');
+      assert(await page.$(`[data-wm-inuse="${SIZE}"]`), 'the size in use says so, with no button');
     }
     // e
     for (const m of ['browser', 'phone']) {

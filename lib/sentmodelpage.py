@@ -92,7 +92,9 @@ def _writing():
     st = glossmodelwriteget.status()
     rec = st.get("record") or {}
     names = {c: languages.get_or_default(c).name for c in languages.CODES}
-    st["earned_list"] = [{"code": c, "name": names.get(c, c), "jobs": v}
+    # what it earned, in words: the reasons (how many right) stay in writing.json, never on the page
+    st["earned_list"] = [{"code": c, "name": names.get(c, c), "jobs": v,
+                          "against": names.get((v.get("pick") or {}).get("against") or "", "")}
                          for c, v in sorted((rec.get("earned") or {}).items())]
     st["smooth_list"] = [{"code": c, "name": names.get(c, c), "job": v}
                          for c, v in sorted((rec.get("earned_smooth") or {}).items())]
@@ -358,7 +360,7 @@ SCRIPT = r"""
     h += '<dt>On disk</dt><dd data-lm-kept>' + size(L.installed ? L.on_disk : L.size) + '</dd>';
     if (me.memory) h += '<dt>Memory</dt><dd>' + esc(me.memory) + '</dd>';
     if (L.page_here != null)
-      h += '<dt>A page of a book</dt><dd data-lm-page data-lm-here>About ' + secs(L.page_here) + ' on this computer, measured when it was ' +
+      h += '<dt>A page of a book</dt><dd data-lm-page data-lm-here>About ' + (L.page_here < 10 ? L.page_here.toFixed(1) : Math.round(L.page_here)) + ' seconds on this computer, measured when it was ' +
            'installed: each sentence of a page of 250 words weighed against every meaning of its words, and its words linked.</dd>';
     else if (me.page) h += '<dt>A page of a book</dt><dd data-lm-page>' + esc(me.page) + '</dd>';
     h += '<dt>What it adds</dt><dd>' + esc(me.gain || '') + '</dd>';
@@ -391,10 +393,10 @@ SCRIPT = r"""
     if (rec.path && !busy) {
       h += '<p class="state" data-wm-state="installed"><b>✓ ' + esc(rec.name) + '</b> (' + esc(rec.size === 'own' ? 'your own file' : rec.size) + ')' +
            (rec.earning ? ': the questions were not finished.' : '') + '</p>';
-      var rows = (W.earned_list || []).map(function (x) { return '<dt>' + esc(x.name) + '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) +
-        ' <span class="why">(' + esc((x.jobs.pick || {}).why || '') + ')</span></dd>'; });
+      var rows = (W.earned_list || []).map(function (x) { return '<dt>' + esc(x.name) + (x.against ? ', meanings in ' + esc(x.against) : '') +
+        '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) + '</dd>'; });
       rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + '</dt><dd data-wm-smooth="' + esc(x.code) + '">' +
-        (x.job.ok ? 'made natural' : 'left as they are') + ' <span class="why">(' + esc(x.job.why || '') + ')</span></dd>'; }));
+        (x.job.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +
@@ -409,8 +411,12 @@ SCRIPT = r"""
       h += '<div class="sizes">' + keys.map(function (k) {
         var z = sizes[k];
         return '<div class="size" data-wm-size="' + k + '"><b>' + esc(k) + '</b> · ' + esc(z.name) + ' · ' + size(z.size) + ' · ' + esc(z.licence) +
-          '<br><span class="why">' + esc(z.note || '') + '</span><br><button class="go" type="button" data-wm-get="' + k + '"' +
-          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : 'Install: ' + size(z.size)) + '</button></div>';
+          '<br><span class="why">' + esc(z.note || '') + '</span>' +
+          (z.credit ? '<br><span class="why" data-wm-credit="' + k + '">' + esc(z.credit) + (z.licence_url ? ' (<a href="' + esc(z.licence_url) +
+            '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +
+          (rec.path && rec.size === k ? '<br><span class="state" data-wm-inuse="' + k + '">✓ In use</span></div>' :
+          '<br><button class="go" type="button" data-wm-get="' + k + '"' +
+          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : 'Install: ' + size(z.size)) + '</button></div>');
       }).join('') + '</div>';
       h += '<div class="go-row"><label for="wm-path">Or a GGUF file of your own on this computer</label>' +
            '<input id="wm-path" type="text" placeholder="/path/to/model.gguf" spellcheck="false" style="flex:1 1 16rem">' +

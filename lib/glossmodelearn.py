@@ -111,6 +111,11 @@ def _senses(d, word, cache):
 
 def pick_items(code, gloss, n, seed=SEED, limit_rows=200000):
     """Questions for pick and order: see the module's text."""
+    # the dictionaries' meanings are written in English (English's own is in English too), so a meaning can be found
+    # in a translation only when that translation is English: for English itself, or meanings in another language,
+    # there are no questions until the lexicon gives them (glosslexicon.earning_items)
+    if gloss != "en" or code == "en":
+        return []
     got = _corpus(code, gloss)
     d = _dictionary(code)
     if got is None or d is None or gloss not in STOP:

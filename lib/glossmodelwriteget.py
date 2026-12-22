@@ -199,7 +199,7 @@ def earn(path, rec, say, writer=None):
     pairs = _pairs_here()
     plan = []
     for code, gloss in pairs:
-        if gloss in ("en",) or not any(p[0] == code and p[1] == "en" for p in pairs):
+        if gloss == "en" and code != "en":      # the only questions there are (glossmodelearn.pick_items)
             for q in glossmodelearn.items(code, gloss, "pick", QUESTIONS["pick"]):
                 plan.append((code, gloss, q))
     smooth_glosses = sorted({g for _c, g in pairs if g in glossmodelwrite.SMALL})
@@ -218,7 +218,8 @@ def earn(path, rec, say, writer=None):
             t = time.monotonic()
             if q["job"] == "pick":
                 ranks = w.order(code, gloss, q["sentence"], q["span"], q["options"])
-                rows.setdefault(("pick", code), []).append({"answer": q["answer"], "got": ranks[0], "ranks": ranks})
+                rows.setdefault(("pick", code), []).append({"answer": q["answer"], "got": ranks[0], "ranks": ranks,
+                                                            "gloss": gloss})
                 times["pick"].append(time.monotonic() - t)
             else:
                 got = w.smooth(code, gloss, q["phrase"])
@@ -232,7 +233,7 @@ def earn(path, rec, say, writer=None):
         if job == "pick":
             for j in ("pick", "order"):
                 ok, why = glossmodelearn.passed(j, rs)
-                rec["earned"].setdefault(key, {})[j] = {"ok": ok, "why": why, "n": len(rs)}
+                rec["earned"].setdefault(key, {})[j] = {"ok": ok, "why": why, "n": len(rs), "against": rs[0]["gloss"]}
         else:
             ok, why = glossmodelearn.passed("smooth", rs)
             rec["earned_smooth"][key] = {"ok": ok, "why": why, "n": len(rs)}

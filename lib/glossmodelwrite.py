@@ -34,7 +34,37 @@ CONTEXT = 1024
 # THE THREE SIZES (chosen 2026-12-22 by trying open models on this processor; TODOs/IMPLEMENTED-a0.8.7-models.md has
 # the trial).  Each pinned by repository, revision, file, size and SHA-256; each under a licence that does not
 # restrict use.
-SIZES = {}
+SIZES = {
+    "small": {
+        "name": "Qwen3 0.6B", "repo": "Qwen/Qwen3-0.6B-GGUF", "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+        "file": "Qwen3-0.6B-Q8_0.gguf", "size": 639446688,
+        "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+        "licence": "Apache-2.0", "licence_url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/blob/main/LICENSE",
+        "credit": "Qwen3 0.6B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), in the GGUF "
+                  "file its authors publish, 8 bits, under the Apache License 2.0, from Hugging Face",
+        "note": "The quickest: a third of a second a question here. Good at choosing a meaning; it ranks them a little "
+                "less well.",
+    },
+    "medium": {
+        "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
+        "file": "Qwen3-1.7B-Q6_K.gguf", "size": 1417755200,
+        "sha256": "6a9cadec4883df6f3efcf337103479dcc6a3efa9f5f8cc64a904dba57808207a",
+        "licence": "Apache-2.0", "licence_url": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
+        "credit": "Qwen3 1.7B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), made a GGUF "
+                  "file of 6 bits by Unsloth, under the Apache License 2.0, from Hugging Face",
+        "note": "Twice the time of the small one, and better at putting meanings in order.",
+    },
+    "large": {
+        "name": "Phi-4-mini", "repo": "unsloth/Phi-4-mini-instruct-GGUF",
+        "revision": "78eb92a46fc37e6b524df991ed9aca9bc6aa7b80",
+        "file": "Phi-4-mini-instruct-Q4_K_M.gguf", "size": 2491874272,
+        "sha256": "88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a",
+        "licence": "MIT", "licence_url": "https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE",
+        "credit": "Phi-4-mini-instruct by Microsoft (\u201cCopyright (c) Microsoft Corporation\u201d), made a GGUF "
+                  "file of 4 bits by Unsloth, under the MIT License, from Hugging Face",
+        "note": "The best at Persian of those tried, and about four times the time of the small one.",
+    },
+}
 
 # ------------------------------------------------------------------ the questions
 
@@ -70,9 +100,11 @@ def smooth_question(gloss):
     return "A natural %s phrase: \u201c" % name_of(gloss)
 
 
-# the small words a smoothing may add or take away, per learner's language: they carry no meaning of their own
-SMALL = {"en": ("the", "a", "to"), "it": ("il", "la", "di"), "fr": ("le", "la", "de"), "de": ("der", "die", "zu"),
-         "es": ("el", "la", "de"), "ca": ("el", "la", "de")}
+# the small words a smoothing may add or take away, per learner's language: they carry no meaning of their own.  Never
+# a word that is also a pronoun: Italian "la" in "Tom la seguirà" is "her", French "le"/"la", Spanish "la" and
+# Catalan "el"/"la" likewise, so adding or dropping one could add or take away a meaning
+SMALL = {"en": ("the", "a", "to"), "it": ("il", "di"), "fr": ("de", "du"), "de": ("der", "die", "zu"),
+         "es": ("el", "de"), "ca": ("de",)}
 MAX_SMOOTHINGS = 32
 
 
