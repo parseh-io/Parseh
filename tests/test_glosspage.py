@@ -143,6 +143,9 @@ class Choices(unittest.TestCase):
     def test_a_video_has_its_line_as_plain_text(self):
         got = glosspage.choices("fa", "en", "من کتاب را خواندم.", "کتاب", surface="video")
         self.assertEqual(got[0]["voc"], "کتاب ketāb book")
+        book = glosspage.choices("fa", "en", "من کتاب را خواندم.", "کتاب")
+        self.assertTrue(book[0]["voc"].startswith("\\dw{"), "a book's line is TeX, as its box holds it")
+        self.assertEqual(book[0]["voc_shown"], "کتاب ketāb book", "and shown as a reader reads it")
 
     def test_the_answer(self):
         a = glosspage.answer("fa", "en", {"text": "کتاب", "sentence": "من کتاب را خواندم.", "at": 3})

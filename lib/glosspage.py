@@ -110,6 +110,8 @@ def choices(code, gloss, sentence, text, at=None, variety=None, surface="book", 
             "alts": [a.get("equivalent") for a in (w.get("alts") or []) if a.get("equivalent")][:6],
             "endings": [x.get("name") for x in (w.get("endings") or []) if x.get("name")],
             "voc": "" if before else (voc if surface == "book" else _plain(code, voc)),
+            # the line as a reader reads it, for the places that only show and copy it (a book's line is TeX)
+            "voc_shown": "" if before else _plain(code, voc),
         })
         if before:
             out[-1]["equivalent_here"] = False

@@ -1099,7 +1099,7 @@ body.sbs #vid iframe,body.sbs #vid video,body.sbs.nopin #vid iframe,body.sbs.nop
 #rgpanel #rgownbar{display:block;width:100%;height:8px;margin:8px 0 2px;accent-color:var(--accent)}
 #rgpanel #rgownbar[hidden]{display:none}
 #rgpanel #rgownline{white-space:pre-line;font-size:12.5px;color:var(--ink)}
-#rgpanel #rgownest{color:var(--ink)}
+#rgpanel #rgownest{margin-top:6px;color:var(--ink)}
 #rgpanel #rgownest:empty{display:none}
 #rgn .rgnjob{font-size:11px;margin-inline-start:4px}
 #rgn .rgnjob:empty{display:none}

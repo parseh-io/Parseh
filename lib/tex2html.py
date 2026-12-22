@@ -1853,6 +1853,7 @@ li:focus-visible > .olr{outline:2px solid var(--accent);outline-offset:-2px}
 #rgbox #rgownbar{width:100%;height:8px;margin:6px 0 2px;accent-color:var(--accent)}
 #rgbox #rgownbar[hidden],#rgbox #rgownline:empty{display:none}
 #rgbox #rgownline{white-space:pre-line}
+#rgbox #rgownest{margin-top:6px;color:var(--ink)}
 #rgbox #rgownest:empty,#rgbox #rgownest[hidden]{display:none}
 #rgbox #rgownconfirm{background:var(--danger);border-color:var(--danger);color:var(--danger-fg);white-space:normal}
 #rgbox .nrow button[hidden]{display:none}
@@ -9265,9 +9266,9 @@ function rgOwnDraw() {
   if (job) {
     const L = job.landed || {};
     const far = (job.done || 0) + ' of ' + rgN(job.total || 0, 'sentence', 'sentences');
-    line = live ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '')
+    line = live ? (job.total ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '') : 'Starting…')
       : job.state === 'stopped' && !conf ? 'Stopped after ' + far + ': what is written stays; go on when you want'
-      : job.state === 'done' ? 'Done' : job.line || '';
+      : job.state === 'done' ? 'Done — the last stretch, ' + far : job.line || '';
     if (L.filled || L.completed || L.replaced)
       line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
         (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');

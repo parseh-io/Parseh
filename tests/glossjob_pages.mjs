@@ -375,7 +375,7 @@ async function playerPart() {
   const oldJob = (await vstate()).id || null;
   await page.click('#rgowngo');
   await until(page, async () => (await vstate()).id !== oldJob, 'a new job started');
-  await until(page, async () => /Glossing|Done|Stopped/.test(await page.textContent('#rgownline')), 'the job under way');
+  await until(page, async () => /Starting|Glossing|Done|Stopped/.test(await page.textContent('#rgownline')), 'the job under way');
   await shot(page, PN + '-progress');
   if (await page.isVisible('#rgownstop')) {
     await page.click('#rgownstop');

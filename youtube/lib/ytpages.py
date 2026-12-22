@@ -3002,11 +3002,11 @@ ADD_PAGE_HEAD = r'''
 </div>
 <style>
 .addvid .step label{display:block;margin:10px 0 4px;font-size:13.5px;color:var(--dim)}
-.addvid .step label.inline{display:flex;align-items:center;gap:8px;margin:0;flex-wrap:wrap}
+.addvid .step label.inline{display:flex;align-items:center;gap:8px;margin:0;flex-wrap:wrap;min-width:0;max-width:100%}
 .addvid input:not([type=checkbox]),.addvid select,.addvid textarea{width:100%;font:inherit;
   font-size:14px;padding:7px 10px;border:1px solid var(--rule);border-radius:7px;
   background:var(--bg);color:var(--ink)}
-.addvid label.inline select{width:auto}
+.addvid label.inline select{width:auto;max-width:100%}
 .addvid input.tiny{width:52px;display:inline-block;text-align:center}
 .addvid .cleanrow{margin-top:2px}
 .addvid textarea{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.5;resize:vertical}
