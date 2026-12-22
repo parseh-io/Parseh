@@ -209,7 +209,7 @@ class _Entries:
         # THE LANGUAGE'S OWN DICTIONARY (lane `dict`, docs/glossing.md "What dict gives"): its idioms and compound
         # verbs, keyed ("own", id); an entry the bilingual one already has, by the same pieces, is not added twice
         for oid, head, kind, pos in _own_multiword(code):
-            self._add(("own", oid), head, OWN_POS.get(kind or "") or OWN_PHRASE_POS.get(pos or "", "phrase"), seen,
+            self._add(("own", oid), head, _own_pos(kind, pos), seen,
                       split=OWN_SPLIT)
 
     def _add(self, eid, head, pos, seen, split=None):
@@ -265,6 +265,14 @@ OWN_PHRASE_POS = {"noun": "noun", "propn": "name", "name": "name", "adv": "adv",
                   "adp": "prep", "prep": "prep", "conj": "conj", "cconj": "conj", "sconj": "conj", "intj": "intj",
                   "pron": "pron", "det": "det", "num": "num"}
 # an own headword's pieces: a Persian compound verb may be written with a joiner (فکر‌کردن), as the file's parts are
+def _own_pos(kind, pos):
+    """An own entry's part of speech for the matcher: a verb's idiom (rahat durmak, ödü kopmak) is a verb, so its
+    last piece is matched inflected; another idiom a phrase."""
+    if (pos or "").lower() == "verb":
+        return "verb"
+    return OWN_POS.get(kind or "") or OWN_PHRASE_POS.get((pos or "").lower(), "phrase")
+
+
 OWN_SPLIT = re.compile(r"[\s\u200c]+")
 
 

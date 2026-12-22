@@ -403,6 +403,13 @@ class WrittenPage(Base):
         self.assertNotEqual([u["kind"] for u in glossunits.units("fa", "خودش")], ["name"])
 
 
+class OwnEntryPartOfSpeech(Base):
+    def test_a_verbs_idiom_is_a_verb(self):
+        self.assertEqual(glossunits._own_pos("idiom", "verb"), "verb")
+        self.assertEqual(glossunits._own_pos("idiom", "phrase"), "phrase")
+        self.assertEqual(glossunits._own_pos("compound-verb", ""), "verb")
+
+
 class ItalianProgressive(Base):
     def test_stare_and_a_gerund_is_the_gerunds_pronominal_verb(self):
         self.assertEqual([(u["words"], u["lemma"]) for u in glossunits.units("it", "mi sto stancando")],
