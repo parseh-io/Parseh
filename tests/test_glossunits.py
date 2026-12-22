@@ -76,7 +76,15 @@ FA = [(1, "فکر", "noun", "thought", []),
       (50, "مرا", "pron", "me", ["منو"]),
       (51, "برای", "prep", "for", []),
       (52, "بر", "noun", "side", []),
-      (53, "دیدن", "verb", "to see", ["ببین", "دیدم"])]
+      (53, "دیدن", "verb", "to see", ["ببین", "دیدم"]),
+      (54, "پاییز", "noun", "autumn", []),
+      (55, "بتدریج", "adv", "gradually", []),
+      (56, "کرم", "noun", "worm", []),
+      (57, "زدن", "verb", "to strike", ["زده"]),
+      (58, "میان", "noun", "middle", []),
+      (59, "در", "prep", "in", []),
+      (60, "شهر", "noun", "city", []),
+      (61, "هی", "intj", "hey", [])]
 IT = [(1, "avere", "verb", "to have", ["ho", "hai"]),
       (2, "bisogno", "noun", "need", []),
       (3, "avere bisogno", "verb", "to need", []),
@@ -980,6 +988,36 @@ class PersianSpokenOnAWrittenPage(Base):
              "_hits": [{"headword": "کتاب", "pos": "noun", "note": "-o is the object marker را",
                         "spoken": {"kind": "rule", "as": "کتاب را", "parts": ["کتاب", "را"]}}]}
         self.assertEqual([p["name"] for p in glossendings.of_word("fa", w)["pieces"]], ["object"])
+
+
+class PersianSpellings(Base):
+    """A word nothing reads as written, read in the spellings the dictionaries use: ئی for یی (پائیز: پاییز), به
+    written apart where the dictionary writes it on (به‌تدریج: بتدریج); then the language's own dictionary, with the
+    endings taken off (گودالهای: گودال and the plural)."""
+
+    def test_the_dictionarys_spelling(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "پائیز آمد")][0], "پاییز")
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "به‌تدریج آمد")][0], "بتدریج")
+
+    def test_words_written_together_that_no_dictionary_has_whole(self):
+        # a preposition written on its noun, a compound no dictionary lists: each piece a word of its own
+        self.assertEqual([u["words"] for u in glossunits.units("fa", "درمیان شهر")], [["در"], ["میان"], ["شهر"]])
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "کرم‌زده")], ["کرم", "زدن"])
+
+    def test_the_own_dictionary_with_the_endings_off(self):
+        import owndict
+        own = {"گودال": [{"id": "fa.wiktionary:9", "headword": "گودال", "pos": "noun", "via": ""}]}
+        with mock.patch.object(owndict, "entries", lambda code, word, **kw: own.get(word, [])):
+            glossunits._LOOKED.clear()
+            us = glossunits.units("fa", "این گودالهای عمیق")
+            self.assertEqual(us[1]["lemma"], "گودال")
+            self.assertEqual(us[1]["entry"], {"dict": "own", "id": "fa.wiktionary:9", "headword": "گودال"})
+            self.assertIn("plural", [e["key"] for e in glossendings.endings("fa", "en", us[1], sentence="این گودالهای عمیق")])
+        # a stem of two letters left by an ending (جر + ات) is a guess the own dictionary's whole word beats
+        own["هیئت"] = [{"id": "fa.wiktionary:10", "headword": "هیأت", "pos": "noun", "via": ""}]
+        with mock.patch.object(owndict, "entries", lambda code, word, **kw: own.get(word, [])):
+            glossunits._LOOKED.clear()
+            self.assertEqual([u["lemma"] for u in glossunits.units("fa", "هیئت آمد")][0], "هیأت")
 
 
 class ItalianClitics(Base):

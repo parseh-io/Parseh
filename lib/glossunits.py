@@ -482,6 +482,16 @@ def _looked_up(code, word, register):
                 w["via"] = "li- with the article (لل) taken off" + (", then " + w["via"] if w.get("via") and
                                                                       w["via"] != "as written" else "")
             res = alt
+    if languages.get_or_default(code).code == "fa":
+        ws = [w for w in res.get("words") or () if w.get("hits")]
+        if not ws:
+            res = _fa_spellings(code, word, look, res)
+        elif len(ws) == 1 and "taken off" in (ws[0].get("via") or "") and \
+                len(lookup._fold(ws[0]["hits"][0].get("headword") or "", languages.get_or_default(code))) <= 2:
+            # an ending taken off to leave a stem of two letters (جرئت: جر + ات) is a guess a whole word in another
+            # spelling beats (جرأت)
+            alt = _fa_spellings(code, word, look, {}, whole=True)
+            res = alt if alt.get("words") else res
     if not any(w.get("hits") for w in res.get("words") or ()) and word[:1] != word[:1].lower():
         low = word[:1].lower() + word[1:]
         if languages.get_or_default(code).code == "tr":
@@ -621,9 +631,52 @@ def _words_of(code, sentence):
             else:
                 cut.append((w, at, n))
         spans = cut
+    if L.code == "fa":
+        cut = []
+        for w, at, n in spans:
+            for piece, k in _fa_glued(code, w, L):
+                cut.append((piece, at + k, len(piece)))
+        spans = cut
     for i, (w, at, n) in enumerate(spans[:MAX_WORDS]):
         out.append({"i": i, "at": at, "len": n, "word": w, "fold": lookup._fold(w, L)})
     return out
+
+
+def _fa_glued(code, w, L):
+    """WORDS WRITTEN TOGETHER that no dictionary has whole (ازمیان, کرم‌خورده): each piece a word of its own, where
+    the look-up found the word only as the pieces the spoken pass names and neither dictionary spells them as one;
+    two short grammar words (اینکه) stay one.  -> [(piece, offset in w)], [(w, 0)] where it stays whole."""
+    got = _looked_up(code, w, None)
+    hits = got.get("hits") or []
+    if "written together" not in (got.get("via") or "") or not hits:
+        return [(w, 0)]
+    parts = [lookup._fold(p, L) for p in (hits[0].get("spoken") or {}).get("parts") or []]
+    flat = lookup._fold(w, L).replace("\u200c", "")
+    if len(parts) != 2 or min(len(p) for p in parts) < 2 or "".join(p.replace("\u200c", "") for p in parts) != flat or \
+            all((h.get("pos") or "") in ("det", "pron", "conj", "prep", "particle", "adv", "num") for h in hits):
+        return [(w, 0)]
+    c = lookup._conn(code)
+    for joined in (" ".join(parts), "".join(parts), "\u200c".join(parts)):
+        if c is not None and c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (joined,)).fetchone():
+            return [(w, 0)]
+        try:
+            import owndict
+            if owndict.entries(code, joined, via_forms=False):
+                return [(w, 0)]
+        except Exception:
+            pass
+    out, k = [], 0
+    for p in parts:
+        start = k
+        left = len(p.replace("\u200c", ""))
+        while k < len(w) and left:
+            if w[k] != "\u200c":
+                left -= 1
+            k += 1
+        out.append((w[start:k], start))
+        while k < len(w) and w[k] == "\u200c":
+            k += 1
+    return out if all(x for x, _k in out) and k == len(w) else [(w, 0)]
 
 
 JA_PARTICLES = "はがをにでとものへや"
@@ -654,6 +707,56 @@ def _cut_unspaced(c, run, L):
         out.append(p)
         at += len(p)
     return out
+
+
+FA_ENDS = ("هایی", "های", "ها", "ترین", "تر", "ای", "یی", "ی", "مان", "تان", "شان", "ام", "ات", "اش", "م", "ت", "ش")
+
+
+def _fa_variants(word):
+    """The spellings the dictionaries may write a Persian word in: ئی as یی (دلجوئی: دلجویی), ئ as أ (جرئت: جرأت)
+    or ی, به written on where the text writes it apart (به‌کلی: بکلی)."""
+    out = []
+    for v in (word.replace("ئی", "یی"), word.replace("ئ", "أ"), word.replace("ئ", "ی")):
+        out.append(v)
+    for sep in ("\u200c", " "):
+        if word.startswith("به" + sep) and len(word) > 4:
+            out.append("ب" + word[3:])
+    return [v for v in dict.fromkeys(out) if v != word]
+
+
+def _fa_spellings(code, word, look, res, whole=False):
+    """A PERSIAN WORD NOTHING READS AS WRITTEN: the dictionary's spelling of it (_fa_variants), else the language's
+    own dictionary (lane dict's lib/owndict.py), the word or a variant with its endings taken off (گودیهای: گودی,
+    the plural).  -> the look-up's answer, or `res` as it was."""
+    for v in _fa_variants(word):
+        alt = look(v) or {}
+        got = next((w for w in alt.get("words") or () if w.get("hits")), None)
+        if got is not None and "taken off" not in (got.get("via") or "") and "spoken" not in (got.get("via") or ""):
+            # (the spelling as an entry or a form of one, not a guess of the endings or of speech on it)
+            return {"words": [dict(got, word=word, via="spelled %s" % v + (
+                ", then " + got["via"] if got.get("via") and got["via"] != "as written" else ""))]}
+    try:
+        import owndict
+    except ImportError:
+        return res
+    import glossendings
+    for v in [word] + _fa_variants(word):
+        bare = v.replace("\u200c", "")
+        for k in range(len(bare), 1, -1):
+            stem, rest = bare[:k], bare[k:]
+            if len(stem) < 2 or (rest and (whole or not glossendings._fa_peel(rest))):
+                continue
+            try:
+                es = [e for e in owndict.entries(code, stem) if e.get("via") in ("", "redirect")]
+            except Exception:           # a broken own dictionary is "not installed"
+                return res
+            if es:
+                e = es[0]
+                hit = {"headword": e["headword"], "pos": e.get("pos") or "", "entry": ("own", e["id"]), "note": "",
+                       "own": True}
+                return {"words": [{"word": word, "hits": [hit], "kind": "own",
+                                   "via": "the language's own dictionary" + (", -%s taken off" % rest if rest else "")}]}
+    return res
 
 
 def _lemmas(code, w, register):

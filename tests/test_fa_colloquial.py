@@ -965,6 +965,10 @@ class TheRealDictionary(unittest.TestCase):
         for word in ("ایناهام", "ایناهاتون"):
             with self.subTest(word=word):
                 self.assertEqual(self.head(word), norm("ایناها"), [h["headword"] for h in self.hits(word)])
+        # a verb with its preverb and the spoken stem (دراومدم: درآمدم, درنیومد: درنیامد)
+        for word, formal in (("دراومدم", "درآمدن"), ("درنیومد", "درآمدن")):
+            with self.subTest(word=word):
+                self.assertEqual(self.head(word), norm(formal), [h["headword"] for h in self.hits(word)])
         # the same formal word read with fewer rules is the reading: نمی‌رسوندم is نمی‌رساندم (I), not نمی‌رساند + «me»
         for word in ("نمی‌رسوندم", "نمی‌کشوندم"):
             with self.subTest(word=word):
