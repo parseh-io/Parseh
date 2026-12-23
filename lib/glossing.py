@@ -494,7 +494,7 @@ def _choose(code, gloss, variety, u, ctx):
         return w, endings
     sign = None
     if u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word"):
-        sign = _name_sign(code, gloss, u, upos, ctx, surface) if NAMES else "units"
+        sign = _name_sign(code, gloss, u, upos, ctx, surface) if NAMES and NAME_STRICT else "units"
         if sign:
             w = _word(u, None, [], "name", endings, upos)
             w["name_sign"] = sign
@@ -2036,8 +2036,10 @@ def _learner_rules(code, gloss, order, words, said):
         w = words[i]
         if not w["equivalent"] and w["unit"]["kind"] != "grammar" and w.get("marker") is None and \
                 w.get("absorbed") is None and not name_like(w) and said.get(i):
-            said[i] = ""
             w["unread"] = True
+            # NAME_NO_DROP: never left out; its own sound, plain, stands in its place (a name of a sign has its
+            # capital by _phrase); with no sound it is left out as before
+            said[i] = (w.get("said") or "").casefold() if NAMES and NAME_NO_DROP else ""
     for i in order:                     # a name in an ezafe: "of" as a word with a meaning has it
         w = words[i]
         if w.get("of") and said.get(i) and not w["equivalent"] and w["unit"]["kind"] != "grammar" and \
@@ -2455,8 +2457,10 @@ def _name_like(said, word, strict=False):
     return near(a, b) or near(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
 
 
-NAMES = True   # a name is one by a sign (docs/glossing.md "Names"): a word with meanings is a name of the translation
-#               only where the consonants of its sound agree with the capitalised word (مشنگ is no Ming)
+NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each part alone switchable for the A/B:
+NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
+NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
+#                         consonants agreeing (مشنگ is no Ming)
 
 
 def _name_sign(code, gloss, u, upos, ctx, surface):
@@ -3313,7 +3317,7 @@ def _spelt_as_name(surface, u, cands, translation, code=None):
         return False
     caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
     hits = [c for c in caps if _name_like(surface, c, strict=True)]
-    if NAMES and code:              # a word with meanings: the consonants of its sound agree with the name's
+    if NAMES and NAME_STRICT and code:      # a word with meanings: the consonants of its sound agree with the name's
         said = _head_sound(code, u.get("lemma") or surface) or surface.translate(_LATIN)
         hits = [c for c in hits if _sound_agrees(said, c)]
     if len(hits) != 1:

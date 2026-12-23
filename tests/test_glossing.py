@@ -480,6 +480,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
         with mock.patch.object(G, "_table_meanings", return_value=["can't wait"]):
             self.assertIsNone(G._table_confirmed("de", "en", "x y", ["She could wait."]), "the negation is a word")
 
+    def test_no_word_is_dropped_from_a_composed_gloss(self):
+        # «آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.» with no translation was "then to Mekgungāl and return.":
+        # a unit nothing is chosen for stands in its own sound, plain (a name of a sign capitalised)
+        s = "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت."
+        en = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertIn("hāgrid", en)
+        self.assertIn("porofosor", en)
+        self.assertIn("Mekgungāl", en)
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near
