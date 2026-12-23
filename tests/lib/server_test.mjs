@@ -34,6 +34,24 @@ const NEVER = HERE + '/never_harness.py';
 await Deno.writeTextFile(NEVER, `import time\nprint('I bind nothing', flush=True)\ntime.sleep(60)\n`);
 const FAILS = HERE + '/fails_harness.py';
 await Deno.writeTextFile(FAILS, `import sys\nprint('no fixture', flush=True)\nsys.exit(1)\n`);
+const READYH = HERE + '/ready_harness.py';
+await Deno.writeTextFile(READYH, `import http.server, json, sys, threading
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.send_header('Content-Length', '2'); self.end_headers(); self.wfile.write(b'hi')
+    def log_message(self, *a): pass
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+print('starting up', flush=True)
+print('READY ' + json.dumps({'port': srv.server_address[1], 'folder': 'f'}), flush=True)
+for line in sys.stdin:
+    cmd = json.loads(line)
+    if cmd.get('bad'): print('ERR no such thing', flush=True)
+    elif 'echo' in cmd: print('OK ' + json.dumps({'echo': cmd['echo']}), flush=True)
+    else: print('OK', flush=True)
+`);
+const DIES = HERE + '/dies_harness.py';
+await Deno.writeTextFile(DIES, `import sys\nprint('importing', flush=True)\nsys.exit(3)\n`);
 const OWNERS = HERE + '/owners_port.py';
 await Deno.writeTextFile(OWNERS, `import http.server\nhttp.server.HTTPServer(('127.0.0.1', 7655), http.server.BaseHTTPRequestHandler).serve_forever()\n`);
 
@@ -75,6 +93,21 @@ Deno.test('a failed build of either kind leaves no tree and no work folder behin
   await assertRejects(() => S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false, build: () => { throw new Error('x'); }}));
   await assertRejects(() => S.startServer({harness: FAILS, args: [], guard: false, build: ['build']}), /failed/);
   assertEquals(await ours(), before, 'the temporary folders');
+});
+
+Deno.test("a harness that says READY {json}: its port and info, and commands on its stdin", async () => {
+  const s = await S.startServer({harness: READYH, ready: 'READY', guard: false});
+  try {
+    assertEquals(s.info.folder, 'f', 'the READY line is srv.info');
+    assertEquals(s.port, s.info.port, 'the port is the one it said');
+    assertEquals(await (await fetch(s.base + '/')).text(), 'hi', 'it answers there');
+    assertEquals(await s.send({echo: 5}), {echo: 5}, 'OK {json} is the answer');
+    assertEquals(await s.send({}), null, 'a bare OK is null');
+    await assertRejects(() => s.send({bad: true}), /^FAIL: the harness answered ERR no such thing/);
+    assertMatch(s.log(), /starting up/);
+  } finally { await s.stop(); }
+  const e = await assertRejects(() => S.startServer({harness: DIES, ready: 'READY', guard: false, ms: 5000}));
+  assertMatch(e.message, /ended \(code 3\) before it said READY[\s\S]*importing/);
 });
 
 Deno.test('a harness that never binds is a clear failure, with its log', async () => {
