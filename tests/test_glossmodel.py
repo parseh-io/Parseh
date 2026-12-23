@@ -795,6 +795,43 @@ class Dividing(unittest.TestCase):
         self.assertEqual(rec["seconds"]["divide"], 1.0, "the median: one stalled question does not set it")
         self.assertEqual(rec["seconds_load"], 5.5, "the computer's load when it was measured")
 
+    def test_divide_on_the_line_is_asked_twice_as_many_questions(self):
+        # a pair within one question's worth of the threshold flipped between two installs (20 questions): it is
+        # asked 20 more and judged on all 40; a pair clearly in or out is asked 20
+        import glossmodelwriteget
+        self.assertTrue(glossmodelearn.on_the_line("divide", [{"right": 6, "wrong": 1, "anchors": 10}] * 20))   # 60 %
+        self.assertTrue(glossmodelearn.on_the_line("divide", [{"right": 7, "wrong": 2, "anchors": 10}] * 20))   # 20 %
+        self.assertFalse(glossmodelearn.on_the_line("divide", [{"right": 9, "wrong": 0, "anchors": 10}] * 20))
+        self.assertFalse(glossmodelearn.on_the_line("divide", [{"right": 3, "wrong": 5, "anchors": 10}] * 20))
+        q = {"job": "divide", "sentence": self.SENT, "translation": self.TR, "chunks": self.CHUNKS,
+             "meanings": [[], [], []], "anchors": {}}
+        asked = {"n": 0}
+        answers = {"it": "1: Last night\n2: talking\n3: laughing\n", "fa": "1: myself and laughing\n2:\n3:\n"}
+
+        class Writer(object):
+            def divide(self, code, *a, **k):
+                asked["n"] += 1
+                asked[code] = asked.get(code, 0) + 1
+                return answers[code]
+
+        def score(item, division):
+            return (6, 1, 10) if item["code"] == "it" else (1, 8, 10)     # it on the line, fa clearly out
+        items = lambda code, gloss, n, s, **k: [dict(q, code=code, i=i) for i in range(n)]
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("it", "en"), ("fa", "en")]), \
+                mock.patch.object(glossmodelearn, "items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "composed_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "write_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "divide_items", side_effect=items), \
+                mock.patch.object(glossmodelearn, "divide_score", side_effect=score), \
+                mock.patch.object(glossmodel, "sentence", return_value=__import__("contextlib").nullcontext(object())):
+            rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+            glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
+        self.assertEqual(asked["it"], 40, "on the line: 20 more")
+        self.assertEqual(asked["fa"], 20, "clearly out: 20")
+        self.assertEqual(rec["earned_divide"]["en"]["sources"]["it"]["n"], 40)
+        self.assertEqual(rec["earned_divide"]["en"]["sources"]["fa"]["n"], 20)
+
     def test_the_passing_rule_of_divide(self):
         good = [{"right": 9, "wrong": 0, "anchors": 10}] * 20
         bad = [{"right": 4, "wrong": 4, "anchors": 10}] * 20

@@ -575,6 +575,19 @@ def items(code, gloss, job, n):
     return []
 
 
+def on_the_line(job, results):
+    """True where one question's worth of answers (the known words of an average question) would flip the verdict
+    of `passed`: such a pair flipped between two installs at 20 questions, so the earning asks it 20 more and
+    judges on all of them (divide only, 2026-12-23)."""
+    if job != "divide" or len(results) < MIN_QUESTIONS:
+        return False
+    right = sum(r["right"] for r in results)
+    wrong = sum(r["wrong"] for r in results)
+    known = sum(r["anchors"] for r in results) or 1
+    one = float(known) / len(results)
+    return abs(right - DIVIDE_RIGHT * known) <= one or abs(wrong - DIVIDE_WRONG * known) <= one
+
+
 def passed(job, results):
     """(earned, why) from [(answer, the model's answer, ...)] of one language.  `results` rows are dicts with
     "answer", "got" and for order "ranks" (the model's order of the options)."""

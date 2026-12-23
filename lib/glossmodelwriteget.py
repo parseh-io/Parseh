@@ -25,6 +25,9 @@ import glossmodelwrite      # noqa: E402
 FOLDER = os.path.join(glossmodel.FOLDER, "writing")
 URL = "https://huggingface.co/%(repo)s/resolve/%(revision)s/%(file)s"
 QUESTIONS = {"pick": 40, "smooth": 30, "write": 30, "divide": 20}
+# divide's questions held back, asked only of a pair whose 20 answers fall within one question of the threshold
+# (glossmodelearn.on_the_line): it flipped between two installs at 20
+DIVIDE_MORE = 20
 DISK_MARGIN = 300 * 1000 * 1000
 KIND = "glossmodel-writing"
 # how many questions a page of a book asks at most: one per word with two or more meanings in the dictionary.  On
@@ -247,6 +250,7 @@ def earn(path, rec, say, writer=None):
     say("Asking the writing model: choosing its questions from your dictionaries and corpora")
     pairs = _pairs_here()
     plan = []
+    more = {}
     # pick and order: per language, against ONE learner's language (English first), the first that has questions --
     # the lexicon's (glosslexicon.earning_items) where it has some, else the corpus's, which exist against English only
     # (glossmodelearn.pick_items); what is earned is kept per language (docs/glossing.md "The models (H)")
@@ -299,18 +303,33 @@ def earn(path, rec, say, writer=None):
                     plan.extend((code, gloss, dict(q, job="write", source=code)) for q in tr)
                 # dividing a translation among the chunks (6.M.2): a person's sentence cut into chunks, judged on the
                 # words whose chunk two witnesses agree on (glossmodelearn.divide_items)
-                dv = glossmodelearn.divide_items(code, gloss, QUESTIONS["divide"], s)
-                plan.extend((code, gloss, dict(q, job="divide", source=code)) for q in dv)
+                dv = glossmodelearn.divide_items(code, gloss, QUESTIONS["divide"] + DIVIDE_MORE, s)
+                plan.extend((code, gloss, dict(q, job="divide", source=code)) for q in dv[:QUESTIONS["divide"]])
+                more[(gloss, code)] = [(code, gloss, dict(q, job="divide", source=code))
+                                       for q in dv[QUESTIONS["divide"]:]]
         except Exception:
             continue
     own = writer is None
     w = writer or glossmodelwrite.Writer(path)
     try:
         rows, times = {}, {"pick": [], "smooth": [], "write": [], "divide": []}
-        for k, (code, gloss, q) in enumerate(plan):
+        queue = list(plan)
+        k = 0
+        while True:
+            if not queue and more:
+                # every first answer is in: the divide pairs on the line get their held-back questions (once)
+                for key in sorted(more):
+                    if glossmodelearn.on_the_line("divide", rows.get(("divide", key), [])):
+                        queue.extend(more[key])
+                more.clear()
+            if not queue:
+                break
+            code, gloss, q = queue.pop(0)
             if _cancel.is_set():
                 raise download.Cancelled()
-            say("Asking the writing model what Parseh knows: %d of %d" % (k + 1, len(plan)), k, len(plan))
+            k += 1
+            total = k + len(queue)
+            say("Asking the writing model what Parseh knows: %d of %d" % (k, total), k - 1, total)
             t = time.monotonic()
             if q["job"] == "divide":
                 g0 = str(gloss).split(".")[0]
