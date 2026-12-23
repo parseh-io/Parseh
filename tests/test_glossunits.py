@@ -2020,6 +2020,20 @@ class ACapitalOpeningTheSentence(Base):
         self.assertEqual(self.kinds("ca", "Dorm")[0][1], "word")
         self.assertNotEqual(self.kinds("de", "Kowalczyk schläft")[0][1], "name")
 
+    def test_a_word_only_the_own_dictionary_has_is_no_name(self):
+        import owndict
+        own = {"kuşpalazı": [{"id": "tr.wiktionary:5", "headword": "kuşpalazı", "pos": "noun", "via": ""}],
+               "ankara": [{"id": "tr.wiktionary:6", "headword": "Ankara", "pos": "name", "via": ""}]}
+        with mock.patch.object(owndict, "available", lambda code: True), \
+                mock.patch.object(owndict, "entries", lambda code, word, **kw: own.get(owndict.fold(word, code), [])):
+            glossunits._LOOKED.clear()
+            self.assertNotEqual(self.kinds("tr", "Kuşpalazı kitap")[0][1], "name")
+            self.assertEqual(self.kinds("tr", "Ankara kitap")[0][1], "name")
+            self.assertEqual(self.kinds("tr", "Kemal kitap")[0][1], "name")
+            # the translation writes it as a name: a name
+            self.assertEqual(glossunits.units("tr", "Kuşpalazı kitap", names=["Kuşpalazı"])[0]["kind"], "name")
+        glossunits._LOOKED.clear()
+
 
 class CoresListTurn10(Base):
     """Core's list: بالای is بالا and its ezafe (no پالاد's alternative spelling); چپش is چپ + his (no page of the

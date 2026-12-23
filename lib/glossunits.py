@@ -755,6 +755,25 @@ def _fa_variants(word):
     return [v for v in dict.fromkeys(out) if v != word]
 
 
+def _own_whole(code, word, res):
+    """A WORD THE BILINGUAL DICTIONARY LACKS, THE LANGUAGE'S OWN HAS (Kuşpalazı: difteri): its entry, or the one it
+    is a written form of, as the word's hit, so it is a word with its own-language definition and no name; a name
+    there stays out (Ankara).  `res` as it was where no own dictionary is installed or none has the word."""
+    try:
+        import owndict
+        if not owndict.available(code):
+            return res
+        es = [e for e in owndict.entries(code, word) if not re.search(r"name|proper", (e.get("pos") or "").lower())]
+    except Exception:           # a broken own dictionary is "not installed"
+        return res
+    if not es:
+        return res
+    e = es[0]
+    hit = {"headword": e["headword"], "pos": e.get("pos") or "", "entry": ("own", e["id"]), "note": "", "own": True}
+    return {"words": [{"word": word, "hits": [hit], "kind": "own", "via": "the language's own dictionary" + (
+        " (a form of %s)" % e.get("of") if e.get("via") == "form" and e.get("of") else "")}]}
+
+
 def _fa_spellings(code, word, look, res, whole=False):
     """A PERSIAN WORD NOTHING READS AS WRITTEN: the dictionary's spelling of it (_fa_variants), else the language's
     own dictionary (lane dict's lib/owndict.py), the word or a variant with its endings taken off (گودیهای: گودی,
@@ -1585,6 +1604,19 @@ def _heard(word, latin):
     return all(x == y or {x, y} in near for x, y in zip(a, b))
 
 
+def _own_hit(code, w, L):
+    """A capital no bilingual dictionary has that the language's own dictionary has as a common word: its entry
+    becomes the word's hit and lemma (Kuşpalazı: kuşpalazı, difteri).  False where none is installed."""
+    got = _own_whole(code, lookup._bare(w["word"], L), {})
+    ws = got.get("words") or ()
+    if not ws:
+        return False
+    w["_hits"] = ws[0]["hits"]
+    w["lemmas"] = [ws[0]["hits"][0]["headword"]]
+    w["_via"] = ws[0]["via"]
+    return True
+
+
 def _parts_known(code, w, L):
     """A word written in parts the dictionary has (Parlaient-ils: parler + ils), or in Turkish a stem and its
     endings (Zavallının), so no name for having a capital."""
@@ -1738,6 +1770,10 @@ def _names(code, words, R, L, gram, known=None):
             sure = sure or prev["_name"] == "sure"
         elif inner_cap and titled:
             sure = True
+        elif not (sure or orphan or inner_cap) and cased and not nouns_capped and not hits and \
+                len(w["word"]) > 1 and w["word"][:1].isupper() and not _parts_known(code, w, L) and \
+                _own_hit(code, w, L):
+            continue            # an own dictionary has it as a common word: a word with that definition (Kuşpalazı)
         elif not (sure or orphan or inner_cap or (cased and not nouns_capped and not hits and len(w["word"]) > 1
                                                     and w["word"][:1].isupper() and not _parts_known(code, w, L))
                   or (L.code == "tr" and re.fullmatch(r"[A-ZÇĞİÖŞÜ][^\s'’]*['’][a-zçğıöşü]+", w["word"]))):
