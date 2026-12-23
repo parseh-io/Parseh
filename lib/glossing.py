@@ -388,6 +388,10 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
                 w.append(("pos", WEIGHTS["pos"], upos))
             elif want:
                 w.append(("pos", -WEIGHTS["pos"], upos))
+        elif POS_OVER_BARE and upos and not s["pos"] and any(
+                (x["sense"]["pos"] or "").lower() in UPOS.get(upos, ()) for x in cands):
+            w.append(("pos", -WEIGHTS["pos"], upos))    # (d) 95 دایم: a sense with no part of speech, where another
+            #                                             has the parse's (always, constantly: ADV), is no better
         nb = s.get("neighbours") or {}
         me = {_fold_any(x) for x in (u.get("words") or [])}
         hits = [f for f in sent_folds if f in nb and f not in me]
@@ -2478,6 +2482,8 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+POS_OVER_BARE = True     # (d) 95: a sense with no part of speech loses to one with the parse's
+VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes the chunk's line's sound of the word
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
 WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
@@ -3972,6 +3978,13 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                         claimed_all)
         sounds = {i: _word_sound(code, words[i]) if languages.get_or_default(code).require_tr else "" for i in mine}
+        if VOC_LINE_SOUND and written is None:  # (d) 95 دایم: no head sound (the dictionary says دائم), the word as
+            for i in mine:                      # the chunk's line said it, where the lemma is the word itself
+                w = words[i]
+                if not sounds[i] and languages.get_or_default(code).require_tr and \
+                        " ".join(w["unit"].get("words") or ()) == w["lemma"]:
+                    sounds[i] = next((p.get("sound") or p.get("tr") or "" for p in line.get("pieces") or ()
+                                      if list(p.get("span") or ()) == list(w["span"])), "")
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
         en = " ".join(parts)
         en = re.sub(r"\b(if|se) (?=\1\b)", "", en)     # eğer söylersem: "if" once, from the word or the verb

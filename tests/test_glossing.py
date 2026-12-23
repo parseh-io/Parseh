@@ -578,6 +578,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertTrue(G.NEG_EQ.search("not at all") and G.NEG_EQ.search("never") and G.NEG_EQ.search("can't"))
         self.assertFalse(G.NEG_EQ.search("at all") or G.NEG_EQ.search("notably") or G.NEG_EQ.search("know"))
 
+    def test_the_parses_part_of_speech_beats_a_sense_with_none_and_the_line_gives_a_missing_sound(self):
+        # fa-en 95 «دایم چشم به‌راه» "permanent waited": the own dictionary's first line of دایم has no part of
+        # speech ("permanent"), the parse says ADV, and the adverb's "always" is listed; its head sound is under دائم
+        s = "دراین اطاق که هردم برای من تنگ‌تر و تاریک‌تر از قبر می‌شد دایم چشم به‌راه زنم بودم؛ ولی او هرگز نمی‌آمد."
+        r = G.read_sentence("fa", "en", s, None, levels=["dictionary", "analyzer"])
+        self.assertEqual(next(w for w in r["words"] if w["lemma"] == "دایم")["equivalent"], "always")
+        self.assertIn("\\dw{دایم}{dāyem} always", r["chunks"][0]["voc"])
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near
