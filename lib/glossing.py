@@ -1208,7 +1208,7 @@ def _smooth(code, gloss, en):
     return got + tail
 
 
-def _split(code, gloss, variety, u, ctx):
+def _split(code, gloss, variety, u, ctx, always=False):
     """A unit of several words that no source explains (it.wiktionary's «un giorno» with no short meaning) is read in
     its words, each as the units lane reads a word alone -> [WordChoice], or [] where that explains nothing either."""
     import glossunits
@@ -1227,7 +1227,7 @@ def _split(code, gloss, variety, u, ctx):
             w, _end = _choose(code, gloss, variety, v, ctx)
             w["evidence"]["split"] = u["lemma"]
             out.append(w)
-    return out if any(w["equivalent"] or w.get("marker") is not None for w in out) else []
+    return out if always or any(w["equivalent"] or w.get("marker") is not None for w in out) else []
 
 
 def _pieces_elsewhere(code, gloss, variety, words, spans, ctx):
@@ -3412,6 +3412,53 @@ def _units_as_written(code, sentence, analysis, variety, written, names, registe
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
+_EN_LEMMAS = {}
+
+
+def _lemmas_of(gloss, text):
+    """A text's words and each one's headwords by the learner's dictionary's form rows (seemed: seem; screened:
+    screen), casefolded."""
+    import lookup
+    c = lookup._conn(gloss)
+    out = set()
+    for t in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", (text or "").casefold()):
+        out.add(t)
+        if t not in _EN_LEMMAS:
+            hs = set()
+            if c is not None:
+                hs = {h.casefold() for (h,) in c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id ="
+                                                         " f.entry_id WHERE f.form = ?", (t,))}
+            if len(_EN_LEMMAS) > 50000:
+                _EN_LEMMAS.clear()
+            _EN_LEMMAS[t] = hs
+        out |= _EN_LEMMAS[t]
+    return out
+
+
+def _table_meanings(code, lemma):
+    """The English meanings dict's translation tables give a head of several words (lib/tableheads.py)."""
+    import tableheads
+    try:
+        H = tableheads.heads(code)
+    except Exception:                   # noqa: BLE001
+        return []
+    rows = H.get(re.sub(r"\s+", "", lemma)) or [x for v in H.values() for x in v if x.get("head") == lemma]
+    return [m for x in rows for m in x.get("meanings") or ()]
+
+
+def _table_confirmed(code, gloss, lemma, translations):
+    """The meaning of the table head `lemma` that a translation of its sentence holds every word of, by lemma, or
+    None: a head the translation does not say is no head here (نمایش دادن "flaunt" in "was screened")."""
+    sets = [_lemmas_of(gloss, t) for t in translations if t and t.strip()]
+    for m in _table_meanings(code, lemma):
+        ws = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.sub(r"\([^)]*\)", "", m).casefold())
+        if ws[:1] == ["to"] and len(ws) > 1:
+            ws = ws[1:]
+        if ws and any(all(x in got or _lemmas_of(gloss, x) & got for x in ws) for got in sets):
+            return m
+    return None
+
+
 _EN_PAST = {"was", "were", "had", "did", "wasn't", "weren't", "hadn't", "didn't", "used"}
 _EN_PRESENT = {"am", "is", "are", "does", "has", "do", "isn't", "aren't", "doesn't", "don't", "hasn't", "'s", "'re",
                "'m"}
@@ -3517,8 +3564,24 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
            "translation": translation, "tw": tw,
            "earlier": earlier if earlier is not None else {}}
     words, of_unit = [], []
+    table_ts = None
     for u in us:
+        refused = False
+        if u.get("source") == "translation table":      # kept only where a translation says one of its meanings
+            if table_ts is None:
+                table_ts = [translation]
+                if TWO_TRANSLATORS and translation and "translator" in use and not context.get("translation"):
+                    import glosstranslate
+                    table_ts += [glosstranslate.translate(code, gloss, [sentence], provider=pid)[0]
+                                 for pid in glosstranslate.others(code, gloss)]
+            refused = _table_confirmed(code, gloss, u.get("lemma") or "", table_ts) is None
         w, _end = _choose(code, gloss, variety, u, ctx)
+        if refused:
+            subs = _split(code, gloss, variety, u, ctx, always=True)
+            if subs:
+                of_unit.append(list(range(len(words), len(words) + len(subs))))
+                words.extend(subs)
+                continue
         subs = _split(code, gloss, variety, u, ctx) if not w["equivalent"] and w.get("marker") is None else []
         of_unit.append(list(range(len(words), len(words) + (len(subs) or 1))))
         words.extend(subs or [w])

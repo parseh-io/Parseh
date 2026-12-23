@@ -433,6 +433,29 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(note(s, "It seemed difficult to concentrate on her work that afternoon.", "رسیدن")[0],
                          ["he, she, past continuous"])
 
+    def test_a_table_head_joins_only_where_a_translation_says_one_of_its_meanings(self):
+        # dict's translation-table heads joined wrongly (نمایش دادن "flaunt" in "was screened"): a table head is kept
+        # only where a translation of the sentence holds every word of one of its meanings, by lemma ("seemed":
+        # seem); else it is read as its words; with no translation at all it is never joined
+        import tableheads
+        keep = tableheads.TABLE_HEADS
+        tableheads.TABLE_HEADS = True
+        self.addCleanup(setattr, tableheads, "TABLE_HEADS", keep)
+
+        def lemmas(s, t, levels=("dictionary", "analyzer")):
+            r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=list(levels),
+                                context={"translation": t} if t is not None else None)
+            return [w["lemma"] for w in r["words"]]
+        s = "دشوار به نظر می‌رسید."
+        self.assertIn("به نظر رسیدن", lemmas(s, "It seemed difficult."))
+        self.assertNotIn("به نظر رسیدن", lemmas(s, "It was difficult."))
+        self.assertNotIn("به نظر رسیدن", lemmas(s, None), "no translation: no table head")
+        s = "فیلم دیروز نمایش داده شد."
+        got = lemmas(s, "The film was screened yesterday.")
+        self.assertNotIn("نمایش دادن", got)
+        self.assertIn("نمایش", got, "read as its words")
+        self.assertIn("به اسم", lemmas("و به اسم تحصیل", "And in the name of education"))
+
     def test_how_never_contradicts_the_choice(self):
         # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
         # chosen by nothing but the dictionary says so in a reader's words
