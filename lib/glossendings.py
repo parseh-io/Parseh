@@ -47,7 +47,7 @@ NAMES = {
            "conditional", "imperfect": "imperfect", "future": "fut.", "remote past": "p.r.", "gerund": "gerund",
            "infinitive": "infinitive", "participle": "participle", "feminine": "feminine", "diminutive":
            "diminutive", "adverb": "-ly", "progressive": "progressive", "perfect": "perfect", "habitual":
-           "habitual", "past continuous": "past continuous", "pluperfect": "pluperfect", "past subjunctive": "past subjunctive", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
+           "habitual", "past continuous": "past continuous", "pluperfect": "pluperfect", "past subjunctive": "past subjunctive", "negative": "not", "emphatic": "emphatic", "colloquial": "coll.", "or": "or"},
     "it": {"plural": "plurale", "indefinite": "un, uno", "ezafe": "di (ezafe)", "comparative": "più",
            "superlative": "il più", "copula": "è", "object": "oggetto", "to": "a", "in": "in", "from": "da",
            "of": "di", "with": "con", "without": "senza", "like": "come", "ness": "-ità", "one who": "chi",
@@ -62,7 +62,7 @@ NAMES = {
            "condizionale", "imperfect": "imperfetto", "future": "fut.", "remote past": "p.r.", "gerund":
            "gerundio", "infinitive": "infinito", "participle": "participio", "feminine": "femminile",
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
-           "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
+           "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere", "or": "o"},
 }
 NAMES["en"].update({"should": "should", "past counterfactual": "would have", "could": "could", "will be able": "will be able", "own": "own",
                     "past habitual": "past habitual", "completed": "completed", "having": "having …",
@@ -280,6 +280,64 @@ def _fa_form_hit(code, w, verb):
     return []
 
 
+_FA_PRESENT_STEMS = {}
+
+
+def _fa_two_way(L, word, head):
+    """Is (ن)می + the past stem a shape of two tenses for this verb: "3sg" where the past stem is the present stem +
+    د (خورد: خور + د, present «he eats»), "2pl" where it is the present stem + ید (رسید: رس + ید, «you (pl.)
+    arrive»); else None.  The present stem is the dictionary's form row noted «present stem»."""
+    if not head.endswith("ن") or len(head) < 3:
+        return None
+    w = word[1:] if word.startswith("نمی") and not head.startswith("ن") else word
+    past = head[:-1]
+    if not (w.startswith("می") and w[2:] == past):
+        return None
+    if head not in _FA_PRESENT_STEMS:
+        c = lookup._conn(L.code)
+        _FA_PRESENT_STEMS[head] = {r[0] for r in c.execute(
+            "SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND e.pos = 'verb' "
+            "AND f.note LIKE '%present%stem%' AND f.note NOT LIKE '%past%'", (head,))} if c else set()
+    pres = _FA_PRESENT_STEMS[head]
+    if any(p + "د" == past for p in pres):
+        return "3sg"
+    if any(p + "ید" == past for p in pres):
+        return "2pl"
+    return None
+
+
+FA_PAST_TENSES = ("past", "past continuous", "pluperfect", "past progressive")
+FA_PRESENT_TENSES = ("present", "progressive", "future", "imperative")
+
+
+def _fa_near_tense(L, w):
+    """"past" or "present": the tense of the nearest finite verb of one shape in the same sentence (no stop between,
+    nearest first, before or after), or None."""
+    befores, afters = [], []
+    b, a = w.get("_before"), w.get("_after")
+    while b is not None and len(befores) < 12:
+        befores.append(b)
+        b = b.get("_before")
+    while a is not None and len(afters) < 12:
+        afters.append(a)
+        a = a.get("_after") if not a.get("_stop") else None
+    order = [x for pair in zip(befores + [None] * 12, afters + [None] * 12) for x in pair if x is not None]
+    for v in order:
+        hv = next((h for h in v.get("_hits") or () if (h.get("pos") or "") == "verb"), None)
+        if hv is None or v is w:
+            continue
+        head = lookup._fold(hv.get("headword") or "", L)
+        f = lookup._fold(v.get("word") or "", L).replace(ZWNJ, "")
+        if _fa_two_way(L, f, head):
+            continue
+        t = (v.get("_perf") or (None,))[0] or v.get("_prog") or _fa_tense_by_shape(f, head)
+        if t in FA_PAST_TENSES:
+            return "past"
+        if t in FA_PRESENT_TENSES:
+            return "present"
+    return None
+
+
 def _fa_note(L, h, shape):
     """The form note of a verb's hit; for a negative the dictionary lists only without ن (نمی‌رسید: the look-up found
     رسید, «aorist you-pl, past he»), the note of the positive form as the dictionary writes it (می‌رسید: imperfect,
@@ -457,6 +515,15 @@ def _persian(L, w, table):
         shape, obj = _fa_verb_object(L, w, word.replace(ZWNJ, ""), spoken)
         form = _fa_verb_form(_fa_note(L, h, shape), table, shape, lookup._fold(h.get("headword") or "", L),
                              tense=prog if prog in ("progressive", "past progressive") else None)
+        two = None if prog else _fa_two_way(L, shape.replace(ZWNJ, ""), lookup._fold(h.get("headword") or "", L))
+        if two:
+            # A SHAPE THAT IS BOTH (نمی‌خورد: he does not eat / he was not eating; می‌رسید: you (pl.) arrive / he was
+            # arriving): the tense of the nearest verb of one shape in the sentence; with none, both
+            near = _fa_near_tense(L, w)
+            present = ", ".join(table.get(x, x) for x in (("he" if two == "3sg" else "you-pl"), "present"))
+            past = ", ".join(table.get(x, x) for x in ("he", "past continuous"))
+            form = past if near == "past" else present if near == "present" else \
+                present + " " + table["or"] + " " + (table["past continuous"] if two == "3sg" else past)
         b = w.get("_before")
         hb = ((b or {}).get("_hits") or [{}])[0]
         if b is not None and hb.get("headword") == "خواستن" and \

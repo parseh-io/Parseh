@@ -751,7 +751,10 @@ are one more list, read the same way; a head whose last word is a verb of the di
 rest a phrase; the unit's `source` "translation table". The entry lists are cached on both switches' stamps, so
 with both off the output is the same byte for byte. A joined head's verb keeps its endings where the look-up read it as a word of its
 own (بهتر نبود: نبود is بودن's past with «not», by the dictionary's form row of بود); a negative the dictionary does
-not list takes the positive form's note (نمی‌رسید as می‌رسید: imperfect, he). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+not list takes the positive form's note (نمی‌رسید as می‌رسید: imperfect, he). A shape of two tenses, (ن)می + the past stem where that stem is the present stem
++ د (نمی‌خورد: he does not eat / was not eating) or + ید (می‌رسید: you (pl.) arrive / he was arriving), takes the
+tense of the nearest verb of one shape in its sentence (no stop between); with none it says both («he, she,
+present or past continuous»). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
