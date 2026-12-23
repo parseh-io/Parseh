@@ -2173,3 +2173,40 @@ class Clauses(Base):
                     (511, "گفتن", "verb", "to say", ["گفت"], "past")])
         self.assertEqual(self.text_of("fa", "وقتی به خانه رسیدم، دوست گفت که مرد امروز آمد"),
                          ["وقتی به خانه رسیدم،", "دوست گفت", "که مرد امروز آمد"])
+
+
+class CoresWrongReadings(Base):
+    """Core's step-4 readings: Italian clitics climbed over the auxiliaries belong to their verb (se ne sarebbe dovuto
+    andare: andarsene); a Persian word and its ezafe is no two words written together (بنای: بنا, never به + نای);
+    هر glued to a word no dictionary has it with is no «every» (هرمیون); the future's verb takes the auxiliary's
+    person and tense (خواهند ماند); دیگر before a negated verb is «any more», glossed."""
+
+    def setUp(self):
+        super().setUp()
+        _add("it", [(400, "andarsene", "verb", "to go away", []), (401, "andare", "verb", "to go", ["andato"]),
+                    (402, "dovere", "verb", "must", ["dovuto"]), (403, "presto", "adv", "early", [])])
+        _add("fa", [(600, "بنا", "noun", "building", []), (601, "نای", "noun", "reed", []),
+                    (602, "میون", "noun", "muon", []), (603, "ماندن", "verb", "to remain", ["ماند"], "past"),
+                    (604, "دیدن", "verb", "to see", ["ندیدم"], "past"), (605, "دیگر", "adv", "other; any more", []),
+                    (606, "خواستن", "verb", "to want", ["خواهند"], "present")])
+
+    def test_italian_clitics_climbed(self):
+        for an in (False,):
+            us = glossunits.units("it", "Tom se ne sarebbe dovuto andare presto", analysis=an)
+            u = next(u for u in us if "andare" in u["words"])
+            self.assertEqual((u["words"], u["lemma"]), (["se", "ne", "andare"], "andarsene"))
+        self.assertNotIn("andarsene", [u["lemma"] for u in glossunits.units("it", "se ne parli presto")])
+
+    def test_persian_ezafe_and_her_glued(self):
+        us = glossunits.units("fa", "بنای نای", analysis=False)
+        self.assertEqual(us[0]["lemma"], "بنا")
+        us = glossunits.units("fa", "هرمیون آمد", analysis=False)
+        self.assertEqual(us[0]["words"], ["هرمیون"])
+        self.assertNotIn(us[0]["lemma"], ("هر", "میون"))
+
+    def test_the_future_and_digar(self):
+        r = glossunits.read("fa", "آنها خواهند ماند", analysis=False)
+        self.assertEqual(r["words"][2]["endings"]["form"], r["words"][1]["endings"]["form"])
+        self.assertIn("fut", r["words"][2]["endings"]["form"])
+        r = glossunits.read("fa", "دیگر او را ندیدم", analysis=False)
+        self.assertFalse(r["words"][0]["never_gloss"])
