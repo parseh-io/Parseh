@@ -2573,3 +2573,16 @@ class VocabularyLineFaults(Base):
         glossunits._LOOKED.clear()
         self.assertEqual(glossunits.read("fa", "نمی\u200cرسید", analysis=False)["words"][0]["endings"]["form"],
                          "he, she, past continuous")
+
+    def test_a_shape_of_two_tenses_takes_the_nearest_verbs(self):
+        # نمی‌خورد: «he does not eat» and «he was not eating» (خور + د is خورد): the nearest verb of one shape in the
+        # sentence decides; with none, both
+        _add("fa", [(770, "خوردن", "verb", "to eat", ["خور"], "present stem"), (771, "تکان", "noun", "shake", []),
+                    (772, "آمدن", "verb", "to come", ["آمد"], "past singular third-person"),
+                    (773, "رفتن", "verb", "to go", ["می\u200cرود"], "present singular third-person")])
+        glossunits._ENTRIES.clear()
+        form = lambda s: [w["endings"].get("form") for w in glossunits.read("fa", s, analysis=False)["words"]
+                          if w["word"] == "نمی\u200cخورد"][0]
+        self.assertEqual(form("آمد تکان نمی\u200cخورد"), "he, she, past continuous")
+        self.assertEqual(form("می\u200cرود تکان نمی\u200cخورد"), "he, she, present")
+        self.assertEqual(form("تکان نمی\u200cخورد"), "he, she, present or past continuous")
