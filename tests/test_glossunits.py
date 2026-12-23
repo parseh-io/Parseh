@@ -2346,3 +2346,75 @@ class ModelsSenseFaults(Base):
         a = _fa_parse(s, [("ADP", "با", "case", 1), ("NOUN", "خیالات", "obj", 4), ("PRON", "خود", "nmod", 1),
                           ("PART", "را", "case", 1), ("VERB", "گرفتن", "root", None)])
         self.assertNotIn("با گرفتن", [h for h, _ in self.lexical_heads("fa", s, a)])
+
+
+class VocabularyLineFaults(Base):
+    """The vocabulary line's faults the first plain read of fa-en found that are a reading or an ending's name
+    (2026-12-23): a present written without می the dictionary calls the aorist (دارند: they have, no «past»); -هایی
+    two pieces of two sounds; the progressive's داشتن across its object (داشت نامه را باز می‌کرد); a written shadda
+    choosing its homograph (سرّ: secret); a noun with its ezafe's glide before its complement, not the dictionary's
+    word spelt the same (پای او: foot, no «pie»)."""
+
+    own = DictionaryPhrasesJoined.own
+
+    def test_a_present_without_mi_is_a_present(self):
+        _add("fa", [(680, "داشتن", "verb", "to have", ["دارند", "دارن"],
+                     "aorist indicative plural third-person, indicative past")])
+        for s in ("دارند",):
+            self.assertEqual(glossunits.read("fa", s, analysis=False)["words"][0]["endings"]["form"],
+                             "they, present")
+
+    def test_hayi_is_two_pieces_of_two_sounds(self):
+        _add("fa", [(681, "کتاب", "noun", "book", [])])
+        e = glossunits.read("fa", "کتاب‌هایی", analysis=False)["words"][0]["endings"]
+        self.assertEqual([(p["text"], p["key"]) for p in e["pieces"]], [("-hā", "plural"), ("-yi", "indefinite")])
+
+    def test_the_progressive_across_its_object(self):
+        _add("fa", [(682, "داشتن", "verb", "to have", ["داشت"], "indicative past singular third-person"),
+                    (683, "کردن", "verb", "to do", ["می‌کرد"], "imperfect indicative singular third-person"),
+                    (684, "نامه", "noun", "letter", []), (685, "باز", "adj", "open", [])])
+        groups = [(u["words"], u["note"]) for u in glossunits.read("fa", "داشت نامه را باز می‌کرد",
+                                                                    analysis=False)["units"]
+                  if u["kind"] == "verb group"]
+        self.assertEqual(groups, [(["داشت", "می‌کرد"], "past progressive")])
+        # a clause's end between: no progressive
+        self.assertEqual([u for u in glossunits.read("fa", "کتاب داشت و می‌کرد", analysis=False)["units"]
+                          if u["kind"] == "verb group"], [])
+
+    def test_a_written_shadda_chooses_its_homograph(self):
+        _add("fa", [(686, "سر", "noun", "head", []), (687, "سر", "noun", "secret", [])])
+        db = sqlite3.connect(lookup.path_for("fa"))
+        db.execute("UPDATE entry SET translit = 'sar' WHERE id = 686")
+        db.execute("UPDATE entry SET translit = 'sirr' WHERE id = 687")
+        db.commit(); db.close()
+        lookup._CONNS.__dict__.clear(); glossunits._LOOKED.clear()
+        self.assertEqual(lookup.look_up("fa", "سرّ")["words"][0]["hits"][0]["entry"], 687)
+        self.assertEqual(lookup.look_up("fa", "سر")["words"][0]["hits"][0]["entry"], 686)
+
+    def test_a_noun_and_its_glide_before_its_complement(self):
+        _add("fa", [(689, "پای", "noun", "pie", []), (690, "پا", "noun", "foot", []),
+                    (693, "تای", "noun", "", []), (694, "تا", "noun", "fold", []), (695, "نامه", "noun", "letter", []),
+                    (691, "او", "pron", "he, she", []), (692, "خوردن", "verb", "to eat", ["خورد"], "past")])
+        own = mock.MagicMock()
+        own.available.return_value = True
+        own.multiword.side_effect = lambda code: iter([])
+        own.entries.side_effect = lambda code, word, **k: [{"senses": [{"definition": "پا."}]}] if word == "پای" else []
+        p = mock.patch.dict(sys.modules, {"owndict": own})
+        p.start()
+        self.addCleanup(p.stop)
+        glossunits._ENTRIES.clear()
+        w = glossunits.read("fa", "پای او", analysis=False)["words"][0]
+        self.assertEqual(w["lemmas"][0], "پا")
+        self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["ezafe"])
+        # no meaning of its own in the learner's language: the noun's (تایِ نامه: the fold of the letter)
+        self.assertEqual(glossunits.read("fa", "تایِ نامه", analysis=False)["words"][0]["lemmas"][0], "تا")
+        # before a verb it is the word itself: او پای خورد (he ate pie)
+        self.assertEqual(glossunits.read("fa", "او پای خورد", analysis=False)["words"][1]["lemmas"][0], "پای")
+
+    def test_a_spoken_possessive_is_named_on_a_written_page(self):
+        _add("fa", [(696, "کتاب", "noun", "book", [])])
+        e = glossunits.read("fa", "کتابشون", analysis=False)["words"][0]["endings"]
+        self.assertEqual([(p["text"], p["key"]) for p in e["pieces"]], [("-ešun", "their")])
+        # the spoken pass's pieces are said, never written in Persian letters
+        e = glossunits.read("fa", "کتابشون", analysis=False, register="spoken")["words"][0]["endings"]
+        self.assertTrue(all(not any("\u0600" <= c <= "\u06ff" for c in p["text"]) for p in e["pieces"]), e["pieces"])
