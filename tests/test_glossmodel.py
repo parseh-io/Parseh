@@ -473,7 +473,7 @@ class Writing(unittest.TestCase):
                                            "با خودم حرف می‌زدم.", self.UNITS, "chatml-think")
         self.assertTrue(q.endswith("<think>\n\n</think>\n\n\u201c"), q[-60:])
         for want in ("Persian sentence: دیشب", "English translation: Last night", "The part: با خودم",
-                     "\u201cحرف می‌زدم\u201d: to talk; to speak \u2014 form: I, past", "use its words"):
+                     "\u201cحرف می‌زدم\u201d: one of: to talk / to speak \u2014 form: I, past", "use its words"):
             self.assertIn(want, q)
         alone = glossmodelwrite.write_question("fa", "en", "دیشب با خودم حرف می‌زدم.", None, "با خودم", self.UNITS,
                                                "phi")
@@ -577,6 +577,23 @@ class Writing(unittest.TestCase):
         self.assertEqual([(x["code"], x["source"], x["from"], x["with"], x["alone"]) for x in got],
                          [("en", "fa", "Persian", True, False)])
         self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
+
+    def test_a_gloss_in_english_is_asked_faithfully_and_its_meanings_as_equals(self):
+        # measured 2026-12-23 (large, with the translation, two readers on the changed glosses): fa-en right 8 -> 15.5
+        # of 36, it-en 4 -> 10 of 17, tr-en level; the check kept as many
+        import glossmodelwrite
+        u = [{"text": "\u062f\u06cc\u06af\u0631", "meanings": ["other", "any more", "else"]},
+             {"text": "\u0631\u0641\u062a", "meanings": ["to go"], "form": "he, past perfect"}]
+        q = glossmodelwrite.write_question("fa", "en", "S.", "T.", "x", u, chat="phi")
+        self.assertIn("one of: other / any more / else", q, "no meaning put first")
+        self.assertIn("need not be the first listed", q)
+        self.assertIn("Say every word of the part", q)
+        self.assertIn("\u201chad washed his face\u201d", q, "the worked example: not the first meaning, the tense kept")
+        self.assertIn("hundred / face / to swim", q)
+        self.assertNotIn("The part before it", q, "the neighbours named made the model take their words: dropped")
+        it = glossmodelwrite.write_question("fa", "it", "S.", "T.", "x", u, chat="phi")
+        self.assertIn("other; any more; else", it, "a gloss in Italian keeps the prompt it was measured with")
+        self.assertNotIn("Say every word of the part", it)
 
     def test_the_page_says_per_pair_what_it_writes_and_where_it_divides_in_one_row(self):
         import glossmodelwriteget
