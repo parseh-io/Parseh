@@ -1064,6 +1064,23 @@ translated wrongly too often.
   `translator`. The sentence model's links belong to the first translation, so the second is read by the words'
   equivalents alone. Measured on the working 150: 6 to 7 more spans a pair, the readers' wrongs on the changed chunks
   4 to 0 (fa-en), 2 to 2 (tr-en, more right), for about 0.05 s a sentence.
+- **The translation divided among the chunks at once** (`DIVIDE`, off until measured; lever L1). Instead of each
+  chunk looking for its own span left to right, the sentence is decided as a whole: the translation is cut into
+  pieces, each piece one chunk's or left over, every word in exactly one (`_divide`, a search over divisions; the
+  pieces in any order against the chunks). What the search weighs: the words each chunk's units claim
+  (`_sentence_claims`: the lexicon's equivalents, the sentence model's links where they are, and the word the chunk
+  translated alone says too, the second witness); a word said again ("Ali came, and Ayşe came too") claimed in each
+  place, so the chunk it completes takes it; a piece holds no word another chunk alone claims and at least one of
+  its own; a small word nothing claims goes to the piece it belongs to (an article or possessive before its word, a
+  verb's pronoun or auxiliary before the verb, a word the chunk's endings carry), else it is left over; a piece that
+  says every content unit of its chunk is worth more. A chunk then takes its piece under the span's own rule
+  (`_span_accept`: every content unit, its verb and its negation in it, no content word nothing explains unless the
+  chunk alone agrees), else it is composed as before. The second translator's translation is divided the same way,
+  read by the words' equivalents alone. With no translator there is nothing to divide and the switch stands aside; at
+  dictionary level with a translator and no sentence model it divides by the equivalents alone; a sentence of more
+  than ten chunks keeps the chunk-by-chunk span. Switched on, it takes the place of the chunk-by-chunk window and its
+  edge rules (the leads before a span, `EDGE_WORDS`, the verb's pronoun, the `taken` words), which stay only for the
+  switch off.
 - **The learner's rules** (`_learner_rules`, after each word's own form and before any borrowing): what composes
   the phrase in the order the learner's language says it.
   - An ezafe's name keeps its "of", and the head an "of" follows takes "the" (the book of Parviz; the table of

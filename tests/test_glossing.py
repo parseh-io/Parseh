@@ -580,6 +580,30 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.chunks("fa", "وقتی او را دیدم خندیدم.", [[0, 15], [16, 23]],
                                      "When I saw him, I laughed.")[0], ("When I saw him", "span"))
 
+    def test_the_translation_divided_among_the_chunks(self):
+        # L1: the translation decided for the sentence as a whole, every word in one piece or left over; a word said
+        # twice (came … came) goes to the chunk it completes, where chunk by chunk the first chunk's window swallowed
+        # the second's; at dictionary level, with no sentence model's links; off by default; no translation, nothing
+        self.assertFalse(G.DIVIDE)
+        keep = G.DIVIDE
+        G.DIVIDE = True
+        try:
+            s = "Ali geldi, Ayşe de geldi."
+            got = G.read_sentence("tr", "en", s, [[0, 10], [11, len(s)]], levels=["dictionary"],
+                                  context={"translation": "Ali came, and Ayşe came too."})["chunks"]
+            self.assertEqual([(c["en"], c["evidence"]["en"]["from"]) for c in got],
+                             [("Ali came", "span"), ("Ayşe came.", "span")])
+            self.assertTrue(got[1]["evidence"]["en"].get("divided"))
+            s = "Kitabı aldım, defteri de aldım."
+            got = G.read_sentence("tr", "en", s, [[0, 12], [13, len(s)]], levels=["dictionary"],
+                                  context={"translation": "I took the book, and I took the notebook too."})["chunks"]
+            self.assertEqual(got[1]["en"], "I took the notebook.")
+            got = G.read_sentence("tr", "en", s, [[0, 12], [13, len(s)]], levels=["dictionary"])["chunks"]
+            self.assertNotIn("divided", got[1]["evidence"]["en"])
+            self.assertEqual(got[1]["evidence"]["en"]["from"], "composed")
+        finally:
+            G.DIVIDE = keep
+
     def test_a_second_translator_is_a_spans_witness(self):
         # the first translation merges the chunk's word away (no "him"); another translator's has it: the chunk takes
         # its span from that one, and says which; a span the two say alike is marked agreed

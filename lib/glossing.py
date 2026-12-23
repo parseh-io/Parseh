@@ -2037,6 +2037,17 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
         while lo > 0 and tw[lo - 1] in VERB_LEADS.get(gloss, ()) and lo - 1 not in claimed and joined(lo - 1) \
                 and hi - lo < 12:
             lo -= 1
+    return _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed, second, taken)
+
+
+def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
+                 taken=None):
+    """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
+    it, its verb, its negation, no word another chunk claims, no content word nothing of the chunk explains (unless
+    the chunk translated alone agrees) -> the text, or None (`composed` stands)."""
+    stop = _stop(gloss)
+    mine_set = set(mine)
+    verbs = [i for i in mine if _verbish(words[i])]
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
                      and words[i].get("marker") is None]
     covered = {i for k in range(lo, hi + 1) for i in claimed.get(k, ()) if i in mine_set}
@@ -2079,6 +2090,118 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
     if taken is not None:
         taken.update(range(lo, hi + 1))
     return text
+
+
+DIVIDE = False          # L1: the whole translation divided among the chunks at once (docs/glossing.md): off until measured
+DIVIDE_MAX = 10         # chunks in one sentence the search takes; more and the chunk-by-chunk span stands
+
+
+def _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, second_of):
+    """{translation word index: {word indexes}} for the whole sentence: what the lexicon's equivalents and the
+    sentence model's links say (`_claims`), and, where a chunk's unit has none, the word its links give that the chunk
+    translated alone says too (`_learn_claims`, the second witness)."""
+    stop = _stop(gloss)
+    tcase = [translation[a:b] for a, b in tspans]
+    claimed = {}
+    for i, w in enumerate(words):
+        if w["unit"]["kind"] == "grammar" or w.get("marker") is not None:
+            continue
+        for k in _claims(gloss, w, tw, tcase):
+            claimed.setdefault(k, set()).add(i)
+    if LEARN and second_of is not None:
+        for j in sorted(set(chunk_of.values())):
+            mine = [i for i, c in chunk_of.items() if c == j]
+            _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second_of(j))
+    first = {k: set(v) for k, v in claimed.items()}
+    for k, who in first.items():        # the same word said again elsewhere ("came … came"): the division chooses
+        if tw[k] in stop:
+            continue
+        for k2 in range(len(tw)):
+            if k2 != k and k2 not in first and _same(gloss, tw[k], tw[k2]):
+                claimed.setdefault(k2, set()).update(who)
+                claimed.setdefault("again", set()).add(k2)
+    return claimed
+
+
+def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed):
+    """The translation cut into pieces, each piece one chunk's or left over, every word in exactly one: the division
+    the claims support best for the sentence as a whole (a search over divisions; the pieces in any order against the
+    chunks) -> {chunk: (lo, hi)}.  A piece holds no word another chunk alone claims and at least one of its own; a
+    small word nothing claims goes where it belongs (a lead before its word, a verb's pronoun or auxiliary before
+    the verb, a word the chunk's endings carry), else it is left over."""
+    n, T = len(chunks_mine), len(tw)
+    if not T or not n or n > DIVIDE_MAX:
+        return {}
+    stop = _stop(gloss)
+    leads, vleads = LEADS.get(gloss, ()), VERB_LEADS.get(gloss, ())
+    sets = [set(m) for m in chunks_mine]
+    carries = [_carries(gloss, words, m) for m in chunks_mine]
+    has_verb = [any(_verbish(words[i]) for i in m) for m in chunks_mine]
+    contents = [{i for i in m if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
+                 and words[i].get("marker") is None} for m in chunks_mine]
+
+    def joined(k):
+        return not translation[tspans[k][1]:tspans[k + 1][0]].strip()
+
+    def seg(j, a, b):                   # the piece a..b (inclusive) as chunk j's, scored; None where it cannot be
+        own = [k for k in range(a, b + 1) if claimed.get(k, set()) & sets[j]]
+        if not own:
+            return None
+        if any(claimed.get(k) and not claimed[k] & sets[j] for k in range(a, b + 1)):
+            return None                 # a word another chunk alone claims
+        first, last = own[0], own[-1]
+        sc = 0.0
+        for k in range(a, b + 1):
+            who = claimed.get(k)
+            if who:
+                sc += (3.0 if who <= sets[j] else 1.5) - (0.5 if k in again else 0.0)
+            elif first < k < last:
+                sc += 0.1 if tw[k] in stop else -1.0
+            elif tw[k] not in stop:
+                return None             # a content word nothing claims at the piece's edge: left over instead
+            elif k < first and all(joined(x) for x in range(k, first)) and (
+                    tw[k] in leads or (has_verb[j] and tw[k] in vleads) or tw[k] in carries[j]):
+                sc += 0.5
+            elif k > last and all(joined(x) for x in range(last, k)) and tw[k] in carries[j]:
+                sc += 0.5
+            else:
+                return None             # a small word that does not belong to this piece
+        covered = {i for k in own for i in claimed[k] & sets[j]}
+        if contents[j] and contents[j] <= covered:
+            sc += 4.0                   # the piece says every content unit of its chunk: it can be taken whole
+        return sc
+
+    again = claimed.pop("again", set())     # the claims of a word said again: one of them is left over
+
+    def left(k):                        # word k left over
+        who = claimed.get(k)
+        return (-0.5 if k in again else -3.0) if who else 0.0
+    from functools import lru_cache
+    import sys as _sys
+    _sys.setrecursionlimit(max(_sys.getrecursionlimit(), 4 * T + 100))
+    scores = {}
+    for j in range(n):
+        for a in range(T):
+            for b in range(a, min(T, a + 24)):
+                v = seg(j, a, b)
+                if v is not None:
+                    scores.setdefault(a, []).append((b, j, v))
+
+    @lru_cache(maxsize=None)
+    def best(pos, used):
+        if pos >= T:
+            return 0.0, ()
+        sc, rest = best(pos + 1, used)
+        top = (sc + left(pos), rest)
+        for b, j, v in scores.get(pos, ()):
+            if used >> j & 1:
+                continue
+            sc, rest = best(b + 1, used | 1 << j)
+            if sc + v > top[0]:
+                top = (sc + v, ((j, pos, b),) + rest)
+        return top
+    _sc, plan = best(0, 0)
+    return {j: (a, b) for j, a, b in plan}
 
 
 def _on_written(analysis, to_text, text):
@@ -2347,6 +2470,25 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                        "words": [dict(w, unit={k: v for k, v in w["unit"].items() if k != "_links"})
                                  for w in words]}
                 break
+    plan = plan2 = None                 # L1: the translation divided among the chunks at once
+    if DIVIDE and translation and len(spans) <= DIVIDE_MAX:     # more chunks: chunk by chunk, as before
+        chunk_of = {i: j for j, (s, e) in enumerate(spans) for i, w in enumerate(words) if s <= w["span"][0] < e}
+        chunks_mine = [[i for i, c in chunk_of.items() if c == j] for j in range(len(spans))]
+
+        def second_of(j):
+            def second(chunk=sentence[spans[j][0]:spans[j][1]]):
+                import glosstranslate
+                try:
+                    return glosstranslate.translate(code, gloss, [chunk.strip()])[0]
+                except Exception:       # noqa: BLE001  no second witness
+                    return ""
+            return second
+        sec = second_of if "translator" in use else None
+        claimed_div = _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, sec)
+        plan = _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed_div)
+        if two is not None:
+            claimed_two = _sentence_claims(gloss, two["words"], chunk_of, two["t"], two["spans"], two["tw"], None)
+            plan2 = _divide(gloss, two["words"], chunks_mine, two["t"], two["spans"], two["tw"], claimed_two)
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
@@ -2386,10 +2528,18 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     return glosstranslate.translate(code, gloss, [chunk.strip()])[0]
                 except Exception:       # noqa: BLE001  no second witness
                     return ""
-            got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
-                           second if "translator" in use else None, taken)
-            got2 = _span_en(gloss, two["words"], mine, spans, j, two["t"], two["spans"], two["tw"], en, None,
-                            two["taken"]) if two is not None else None
+            if plan is not None:        # the piece the division gave this chunk, under the span's rule
+                got = _span_accept(gloss, words, mine, j, *plan[j], claimed_div, translation, tspans, tw, en,
+                                   second if "translator" in use else None) if j in plan else None
+                if j not in plan:
+                    WHY_NO_SPAN["no piece in the division"] += 1
+                got2 = _span_accept(gloss, two["words"], mine, j, *plan2[j], claimed_two, two["t"], two["spans"],
+                                    two["tw"], en, None) if two is not None and plan2 and j in plan2 else None
+            else:
+                got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
+                               second if "translator" in use else None, taken)
+                got2 = _span_en(gloss, two["words"], mine, spans, j, two["t"], two["spans"], two["tw"], en, None,
+                                two["taken"]) if two is not None else None
             if got:
                 en, en_from = got, "span"
                 if got2 and got2.casefold().strip() == got.casefold().strip():
@@ -2434,7 +2584,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                            else {}),
                                         **({"smoothed": True} if smoothed else {}),
                                         **({"translator": from_two} if from_two else {}),
-                                        **({"agreed": True} if agreed else {})},
+                                        **({"agreed": True} if agreed else {}),
+                                        **({"divided": True} if plan is not None and en_from == "span" else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
