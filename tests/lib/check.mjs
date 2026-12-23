@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+/* THE BROWSER SUITES' ONE TOOLBOX (a0.8.7 tests rework, B1; TODOs/PROMPT-a0.8.7-tests-rework.md).  Internal: under
+   tests/, which no release carries.  Its own tests: tests/lib/check_test.mjs.
+
+   Why it exists: the audit of 2026-12-23 found `until` written 106 times in 51 versions, waits that pass at once
+   (waitForFunction given an async function: its Promise is truthy), timeouts thrown away, checks that cannot fail
+   and taps that land on whatever covers their target.  Each of those is impossible through this module:
+
+   WAITING
+     await until(fn, what, {ms, every, show})   fn's first truthy answer (fn may be async).  ALWAYS throws on timeout:
+                                                "FAIL: waited <ms> ms for <what>; last saw: <its last answer>", the
+                                                last error it threw, and show()'s words if given.  `what` is required.
+     await onPage(page, pred, arg, what, opts)  the same with a predicate run IN the page.  An async predicate is
+                                                refused (that is the wait that passes at once).
+     await changed(read, what, {to, ms})        read() once NOW, then wait until it differs from that (and, with `to`,
+                                                until to(value) holds): it cannot be true at once.  Read the baseline
+                                                BEFORE the gesture:
+     const w = await watch(read, what); <gesture>; await w.changed({to})
+     await still(read, what, {quiet, ms})       the value once it has stood still for `quiet` ms (a thing drawn twice)
+
+   CHECKING (each prints "  ok <m>"; a failure throws "FAIL: <m>" with what was seen)
+     const t = checks(name)   t.eq(got, want, m)  t.has(text, part|re, m)  t.lacks(text, part|re, m)
+                              t.assert(v, m, seen)  t.near(got, want, tol, m)  t.failed(m) (red, and go on)
+                              t.skip(reason) -> "SKIP: <reason>", exit 77   t.done() -> exit 0 green / 1 red
+     A suite that checked nothing is red, never green.  The same functions are exported bound to one default set
+     (eq, has, lacks, assert, near, failed, skip, done) for a suite that has one.
+
+   GESTURES (a person's: the real pointer, at the target's middle, once it stands still)
+     await tap(page, target, what)     a finger (the context needs hasTouch)
+     await click(page, target, what)   a mouse
+   target: a selector or a Locator.  Before pressing: the target is on the page, scrolled into view, standing still,
+   and the element at its middle IS the target or inside it -- else it throws naming what covers it.
+
+   EXIT CODES: EXIT = {green: 0, red: 1, skipped: 77} (shared with the Python runner, tests/run.py). */
+
+export const EXIT = Object.freeze({green: 0, red: 1, skipped: 77});
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** A value as a failure prints it: JSON, cut at 600 characters, never throwing. */
+export function fmt(v) {
+  if (v === undefined) return 'undefined';
+  if (typeof v === 'function') return 'a function';
+  if (v instanceof RegExp) return String(v);
+  if (v instanceof Error) return String(v);
+  let s;
+  try { s = JSON.stringify(v); } catch (_) { s = String(v); }
+  if (s === undefined) s = String(v);
+  return s.length > 600 ? s.slice(0, 600) + '…' : s;
+}
+
+const isThenable = v => v !== null && (typeof v === 'object' || typeof v === 'function') && typeof v.then === 'function';
+const same = (a, b) => fmt(a) === fmt(b);
+function needWhat(what, who) {
+  if (typeof what !== 'string' || !what.trim()) throw new Error(`${who}: a wait says what it waits for (the second argument)`);
+}
+
+// ---------------------------------------------------------------- waiting
+
+export async function until(fn, what, {ms = 20000, every = 100, show = null} = {}) {
+  needWhat(what, 'until');
+  const end = Date.now() + ms;
+  let last, lastErr = null;
+  for (;;) {
+    try {
+      last = await fn();
+      lastErr = null;
+      if (last) return last;
+    } catch (e) { lastErr = e; }
+    if (Date.now() >= end) break;
+    await sleep(every);
+  }
+  let said = '';
+  if (show) { try { said = '; ' + await show(); } catch (e) { said = '; (show failed: ' + e + ')'; } }
+  throw new Error(`FAIL: waited ${ms} ms for ${what}; last saw: ${fmt(last)}` +
+                  (lastErr ? `; last error: ${String(lastErr).split('\n')[0]}` : '') + said);
+}
+
+function refuseAsync(pred, who) {
+  if (typeof pred !== 'function') throw new Error(`${who}: the predicate must be a function`);
+  if (pred.constructor && pred.constructor.name === 'AsyncFunction' || /^\s*async\b/.test(String(pred)))
+    throw new Error(`${who}: the predicate returns a Promise; in the page a Promise counts as true at once. ` +
+                    'Read the server from this side with until(), or make the predicate plain');
+}
+
+export async function onPage(page, pred, arg, what, opts = {}) {
+  refuseAsync(pred, 'onPage');
+  needWhat(what, 'onPage');
+  return until(() => page.evaluate(pred, arg), what, opts);
+}
+
+export async function changed(read, what, opts = {}) {
+  needWhat(what, 'changed');
+  const before = await read();
+  return waitChange(read, before, what, opts);
+}
+
+async function waitChange(read, before, what, {to = null, ms = 20000, every = 100} = {}) {
+  const end = Date.now() + ms;
+  let last = before, lastErr = null;
+  for (;;) {
+    try {
+      last = await read();
+      lastErr = null;
+      if (!same(last, before) && (!to || to(last))) return last;
+    } catch (e) { lastErr = e; }
+    if (Date.now() >= end) break;
+    await sleep(every);
+  }
+  const where = same(last, before) ? `still ${fmt(before)}` : `it went from ${fmt(before)} to ${fmt(last)}, not what was wanted`;
+  throw new Error(`FAIL: waited ${ms} ms for ${what} to change; ${where}` +
+                  (lastErr ? `; last error: ${String(lastErr).split('\n')[0]}` : ''));
+}
+
+export async function watch(read, what) {
+  needWhat(what, 'watch');
+  const before = await read();
+  return {before, changed: (opts = {}) => waitChange(read, before, what, opts)};
+}
+
+export async function still(read, what, {quiet = 200, ms = 20000, every = 50} = {}) {
+  needWhat(what, 'still');
+  const end = Date.now() + ms;
+  let prev = await read(), since = Date.now();
+  for (;;) {
+    await sleep(every);
+    const v = await read();
+    if (!same(v, prev)) { prev = v; since = Date.now(); }
+    else if (Date.now() - since >= quiet) return v;
+    if (Date.now() >= end) throw new Error(`FAIL: ${what} never stood still for ${quiet} ms in ${ms} ms; last saw: ${fmt(v)}`);
+  }
+}
+
+// ---------------------------------------------------------------- checking
+
+export function checks(name = '', {quiet = false} = {}) {
+  const t = {name, passed: 0, failures: []};
+  const ok = m => { t.passed++; if (!quiet) console.log('  ok', m); };
+  const fail = text => { throw new Error('FAIL: ' + text); };
+  const msg = (m, who) => { if (typeof m !== 'string' || !m.trim()) throw new Error(`${who}: a check says what it checks (its message)`); return m; };
+  t.eq = (got, want, m) => {
+    msg(m, 'eq');
+    if (!same(got, want)) fail(`${m}\n     got  ${fmt(got)}\n     want ${fmt(want)}`);
+    ok(m);
+  };
+  const look = (text, part) => part instanceof RegExp ? part.test(String(text)) : String(text).includes(part);
+  t.has = (text, part, m) => {
+    msg(m, 'has');
+    if (!look(text, part)) fail(`${m}: wanted ${fmt(part)} in ${fmt(String(text))}`);
+    ok(m);
+  };
+  t.lacks = (text, part, m) => {
+    msg(m, 'lacks');
+    if (look(text, part)) fail(`${m}: did not want ${fmt(part)} in ${fmt(String(text))}`);
+    ok(m);
+  };
+  t.assert = (v, m, seen) => {
+    msg(m, 'assert');
+    if (isThenable(v)) throw new Error(`assert: ${m}: was given a Promise (await it first)`);
+    if (!v) fail(m + (seen === undefined ? '' : `\n     saw  ${fmt(seen)}`));
+    ok(m);
+  };
+  t.near = (got, want, tol, m) => {
+    msg(m, 'near');
+    if (!(typeof got === 'number' && Math.abs(got - want) <= tol)) fail(`${m}\n     got  ${fmt(got)}\n     want ${want} ± ${tol}`);
+    ok(m);
+  };
+  t.failed = m => { t.failures.push(m); console.log('  FAIL', m); };
+  t.code = () => (t.failures.length || t.passed === 0) ? EXIT.red : EXIT.green;
+  t.skip = reason => { console.log('SKIP: ' + reason); Deno.exit(EXIT.skipped); };
+  t.done = () => {
+    const c = t.code();
+    console.log(`\n${t.name ? t.name + ': ' : ''}${t.passed} checks passed` +
+                (t.failures.length ? `, ${t.failures.length} FAILED:\n  ` + t.failures.join('\n  ') : '') +
+                (t.passed === 0 && !t.failures.length ? ' -- nothing was checked, which is red' : ''));
+    Deno.exit(c);
+  };
+  return t;
+}
+
+const main = checks('');
+export const eq = (...a) => main.eq(...a);
+export const has = (...a) => main.has(...a);
+export const lacks = (...a) => main.lacks(...a);
+export const assert = (...a) => main.assert(...a);
+export const near = (...a) => main.near(...a);
+export const failed = m => main.failed(m);
+export const skip = reason => main.skip(reason);
+export const done = () => main.done();
+export const counts = () => ({passed: main.passed, failed: main.failures.length});
+
+// ---------------------------------------------------------------- gestures
+
+function describe(d) {
+  if (!d) return 'nothing';
+  return d.tag + (d.id ? '#' + d.id : '') + (d.cls ? '.' + d.cls.split(/\s+/).filter(Boolean).join('.') : '') +
+         (d.text ? ` ${fmt(d.text)}` : '');
+}
+
+async function aim(page, target, what, {ms = 10000} = {}) {
+  needWhat(what, 'a gesture');
+  const loc = typeof target === 'string' ? page.locator(target).first() : target;
+  const name = typeof target === 'string' ? target : 'the target';
+  const end = Date.now() + ms;
+  while (!(await loc.count().catch(() => 0))) {
+    if (Date.now() >= end) throw new Error(`FAIL: ${what}: ${name} is not on the page (waited ${ms} ms)`);
+    await sleep(50);
+  }
+  await loc.scrollIntoViewIfNeeded({timeout: Math.max(1000, end - Date.now())}).catch(e => {
+    throw new Error(`FAIL: ${what}: ${name} could not be scrolled into view: ${String(e).split('\n')[0]}`);
+  });
+  const box = await still(() => loc.boundingBox(), `${what}: ${name} to stand still`, {quiet: 120, ms: Math.max(500, end - Date.now()), every: 40});
+  if (!box || box.width < 1 || box.height < 1) throw new Error(`FAIL: ${what}: ${name} has no size on the screen (${fmt(box)})`);
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  const hit = await loc.evaluate((el, [px, py]) => {
+    const h = document.elementFromPoint(px, py);
+    if (h && (h === el || el.contains(h))) return {ok: true};
+    const d = h && {tag: h.tagName.toLowerCase(), id: h.id, cls: typeof h.className === 'string' ? h.className : '',
+                    text: (h.textContent || '').trim().slice(0, 40)};
+    return {ok: false, by: d};
+  }, [x, y]);
+  if (!hit.ok) throw new Error(`FAIL: ${what}: the point (${Math.round(x)}, ${Math.round(y)}) is covered by ${describe(hit.by)}, not ${name}`);
+  return {x, y};
+}
+
+export async function tap(page, target, what, opts = {}) {
+  const {x, y} = await aim(page, target, what, opts);
+  await page.touchscreen.tap(x, y);
+}
+
+export async function click(page, target, what, opts = {}) {
+  const {x, y} = await aim(page, target, what, opts);
+  await page.mouse.click(x, y);
+}
