@@ -3053,7 +3053,7 @@ CLAUSE_OPENERS = {
 # an infinitive opens a clause of its own only after these (a purpose)
 PURPOSE_MARKS = ("per", "pour", "para", "afin", "to", "um", "in order", "perché")
 # Japanese: a clause ends AFTER these, where a predicate stands before them (読むから, 高いけど, 来たので)
-JA_CLAUSE_ENDERS = ("から", "ので", "けど", "けれど", "けれども", "が", "のに", "し", "ば", "たら", "なら", "と")
+JA_CLAUSE_ENDERS = ("から", "ので", "けど", "けれど", "けれども", "が", "のに", "ば", "たら", "なら", "と")
 
 
 def clauses(code, text, cuts=None, variety=None, analysis="auto"):
@@ -3276,9 +3276,18 @@ def _converb(code, w, nxt):
             and bool(re.search(r"(y?[ıiuü]p|y?[ıiuü]nc[ae]|y?[ae]r[ae]k|y?ken|m[ae]d[ae]n|m[ae]ks[ıi]z[ıi]n)$",
                                w["fold"]))
     if code == "hi":
-        return w["fold"] in ("कर", "के", "करके") and nxt is not None or w["fold"] == "हुए" or \
-            bool(re.search(r"(कर|करके)$", w["fold"])) and len(w["fold"]) > 3 and _clause_verb(w)
+        # (कर after a verb's stem, not before its auxiliary: खा कर | …, never ऐसा कर रहा है; के is the genitive)
+        aux = nxt is not None and re.match(r"(रह|सक|चुक|दि|ली|लि|जा|पा|गय|गई|गए)", nxt["fold"])
+        return (w["fold"] in ("कर", "करके") and nxt is not None and not aux and w["i"] > 0) or \
+            (w["fold"] == "हुए" and nxt is not None) or \
+            bool(re.search(r"(कर|करके)$", w["fold"])) and len(w["fold"]) > 3 and _clause_verb(w) and not aux
     if code == "ja":
+        if w["word"] in ("について", "によって", "として", "にとって", "に対して", "において", "をもって", "によると",
+                         "に関して", "にわたって", "に従って", "に応じて", "に沿って", "にして", "で", "て"):
+            return False        # a particle made of a て-form is no clause (マリファナについて トムと議論した)
+        if w["word"] in ("ついて", "よって", "とって", "対して", "おいて", "関して", "わたって", "従って", "応じて",
+                         "沿って", "もって"):
+            return False
         return bool(re.search(r"[てで]$", w["word"])) and _clause_verb(w) and nxt is not None and \
             not _clause_verb(nxt) and nxt["word"] not in ("いる", "ある", "おく", "しまう", "みる", "くる", "いく",
                                                           "もらう", "くれる", "あげる", "ください", "から", "も", "は")
