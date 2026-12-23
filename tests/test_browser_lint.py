@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE BROWSER SUITES' LINT (a0.8.7 tests rework, B3; tests/lib/browserlint.py).
+
+Each rule refuses one way a browser suite can be green without testing anything, or red without a fault -- the
+kinds the browser audit counted (TODOs/tests-audit/AUDIT-browser.md, W1-W8).  For each rule: a fixture written the
+OLD way, which the lint must name (file and line), and the same fixture MENDED, which it must pass.
+
+The last tests run the lint over today's tests/*.mjs and print its list.  They do not fail the tree (the suites are
+migrated later, family by family); PARSEH_LINT_STRICT=1 makes any finding red, which is what the tree will run once
+they are.
+"""
+import os
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "lib"))
+import browserlint  # noqa: E402
+
+
+def rules_of(text, name="tests/fixture.mjs"):
+    return [(f.rule, f.line) for f in browserlint.lint_text(name, text)]
+
+
+class EachRule(unittest.TestCase):
+    """A pair per rule: (old, mended).  The old one is named at its line; the mended one is clean."""
+
+    def pair(self, rule, old, mended, line):
+        got = rules_of(old)
+        self.assertIn((rule, line), got, f"{rule} not found in the old pattern: {got}")
+        self.assertEqual([r for r in rules_of(mended) if r[0] == rule], [], f"{rule} on the mended one")
+
+    def test_async_wait_for_function(self):
+        self.pair("async-wait",
+                  "await page.tap('#go');\nawait page.waitForFunction(async () => (await (await fetch('/x')).json()).ok);\n",
+                  "await page.tap('#go');\nawait until(async () => (await (await fetch(base + '/x')).json()).ok, 'x ok');\n",
+                  2)
+
+    def test_skip_is_not_green(self):
+        self.pair("skip-exit-0",
+                  "if (!hasTeX) {\n  console.log('SKIP: no xelatex');\n  Deno.exit(0);\n}\n",
+                  "if (!hasTeX) skip('no xelatex on this computer');\n",
+                  3)
+        self.pair("skip-exit-0",
+                  "if (!hasTeX) {\n  console.log('SKIP: no xelatex');\n  Deno.exit(0);\n}\n",
+                  "if (!hasTeX) {\n  console.log('SKIP: no xelatex');\n  Deno.exit(77);\n}\n",
+                  3)
+
+    def test_check_true_needs_a_wait_that_throws_right_before(self):
+        self.pair("check-true",
+                  "await pairBtn.tap();\ncheck(true, 'the button opens Settings');\n",
+                  "await pairBtn.tap();\nawait page.waitForURL(/settings/);\ncheck(true, 'the button opens Settings');\n",
+                  2)
+        # after a wait that passes at once it is still refused
+        self.assertIn(("check-true", 2), rules_of(
+            "await page.waitForFunction(async () => (await fetch('/p')).ok);\ncheck(true, 'synced');\n"))
+        # assert(true, …) the same
+        self.assertIn(("check-true", 1), rules_of("assert(true, 'and it opens the add page');\n"))
+
+    def test_a_file_with_no_checks_is_not_a_suite(self):
+        old = "// a helper\nexport function tap(page, sel) { return page.tap(sel); }\n"
+        self.assertIn(("no-checks", 1), rules_of(old))
+        self.assertEqual(rules_of("// Not a suite: a step of a build\n" + old), [])
+        self.assertEqual(rules_of("import { eq } from './lib/check.mjs';\neq(1, 1, 'one');\n"), [])
+        # under tests/lib/ a module is a module
+        self.assertEqual(rules_of(old, name="tests/lib/gear.mjs"), [])
+
+    def test_a_file_the_suites_import_is_a_module_even_with_top_level_code(self):
+        import tempfile
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
+            t = Path(d) / "tests"
+            t.mkdir()
+            (t / "common.mjs").write_text("export const ROOT = await Deno.realPath('.');\nexport const eq = () => 1;\n")
+            (t / "suite.mjs").write_text("import { eq } from './common.mjs';\nawait main();\neq(1, 1, 'one');\n")
+            found = [(f.rule, f.path) for f in browserlint.lint_files(sorted(t.glob("*.mjs")), d)]
+            self.assertIn(("no-checks", "tests/common.mjs"), found)
+            self.assertNotIn(("no-checks", "tests/suite.mjs"), found)
+
+    def test_a_discarded_until_that_does_not_throw(self):
+        old = ("async function until(fn, ms = 20000) {\n  const t = Date.now();\n  for (;;) {\n    const v = await fn();\n"
+               "    if (v) return v;\n    if (Date.now() - t > ms) return v;\n    await sleep(60);\n  }\n}\n"
+               "await until(() => page.$('[data-vl=ask]'));\nawait page.click('x');\n")
+        self.assertIn(("discarded-until", 10), rules_of(old))
+        self.assertEqual([r for r in rules_of(old.replace("await until(() => page.$('[data-vl=ask]'));",
+                                                          "assert(await until(() => page.$('[data-vl=ask]')), 'asked');"))
+                          if r[0] == "discarded-until"], [])
+        # an until that returns, local to one block, does not stand for the file's own throwing one elsewhere
+        scoped = ("async function until(fn, what) {\n  for (;;) {\n    if (await fn()) return true;\n"
+                  "    throw Error('FAIL: ' + what);\n  }\n}\n"
+                  "async function part() {\n  const until = async (fn, ms = 8000) => {\n    return await fn();\n  };\n"
+                  "  await until(() => 1);\n}\n"
+                  "await until(() => page.$('x'), 'x');\n")
+        self.assertEqual([r for r in rules_of(scoped) if r[0] == "discarded-until"], [("discarded-until", 11)])
+        # the toolbox's until throws: discarding it is fine
+        self.assertEqual([r for r in rules_of("import { until } from './lib/check.mjs';\nawait until(() => x, 'x');\n")
+                          if r[0] == "discarded-until"], [])
+
+    def test_a_long_sleep_says_why(self):
+        self.pair("long-sleep",
+                  "await tap(page, '#go');\nawait sleep(1500);\n",
+                  "await tap(page, '#go');\nawait sleep(1500);   // the toast's own 1.2 s, measured on the page: nothing to wait for\n",
+                  2)
+        self.pair("long-sleep", "await page.waitForTimeout(800);\n",
+                  "// the server writes once a second: two writes\nawait page.waitForTimeout(800);\n", 1)
+        self.assertEqual(rules_of("await sleep(200);\n"), [], "a short sleep is let be")
+
+    def test_a_port_from_a_range(self):
+        self.pair("port-range",
+                  "const PORT = 8830 + Math.floor(Math.random() * 60);\n",
+                  "const srv = await startServer({harness: 'tests/outline_harness.py', args: ['{port}']});\n",
+                  1)
+
+
+class Report(unittest.TestCase):
+    """Today's suites, as a list.  Red only under PARSEH_LINT_STRICT=1."""
+
+    def test_todays_suites(self):
+        files = sorted((HERE).glob("*.mjs"))
+        findings = browserlint.lint_files(files, HERE.parent)
+        by_rule = {}
+        for f in findings:
+            by_rule.setdefault(f.rule, []).append(f)
+        print("\nbrowser lint on today's tests/*.mjs:", ", ".join(f"{k} {len(v)}" for k, v in sorted(by_rule.items())))
+        # the cases the audit read by hand are found (the lint is not blind)
+        where = {(f.rule, f.path, f.line) for f in findings}
+        self.assertIn(("async-wait", "tests/nastaliq_words.mjs", 262), where)
+        self.assertIn(("skip-exit-0", "tests/latex_sheet.mjs", 29), where)
+        self.assertIn(("no-checks", "tests/gear_driver.mjs", 1), where)
+        self.assertIn(("no-checks", "tests/words_f_common.mjs", 1), where)
+        self.assertIn(("discarded-until", "tests/video_language.mjs", 82), where)
+        if os.environ.get("PARSEH_LINT_STRICT") == "1":
+            self.assertEqual([str(f) for f in findings], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
