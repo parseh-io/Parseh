@@ -642,6 +642,54 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c["evidence"]["en"]["confirmed"], {"volume": ["alone", "attribute"]})
         self.assertNotEqual(one["evidence"]["en"]["from"], "span")
 
+    def test_the_writing_model_s_division_is_one_witness_in_the_seam(self):
+        # 6.M.2: glossmodel.divide's answer ({"pieces", "left", "words", "chunk_of"}) read as an aligner: with the
+        # chunk translated alone it is the second kind that writes "the volume"; an empty line is no evidence, and a
+        # division not earned for the language is not asked
+        import glossmodel
+        import glosstranslate
+        s = "Kitabı aldım."
+        t = "I bought the volume."
+        words = [[0, 1], [2, 8], [9, 12], [13, 19]]
+        asked = []
+
+        def divide(code, gloss, sentence, translation, chunks, meanings=None):
+            asked.append((chunks, meanings))
+            return {"pieces": answer[0], "left": [], "words": words,
+                    "chunk_of": {i: j for j, p in enumerate(answer[0]) for i in p}}
+        answer = [[[2, 3], [0, 1]]]
+        keep = (glosstranslate.translate, glosstranslate.others, glossmodel.divide, glossmodel.earned_jobs, G.DIVIDE,
+                G.CONFIRM, dict(G.ALIGNERS))
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [
+            "the volume" if x == "Kitabı" else t for x in ss]
+        glosstranslate.others = lambda c, g, besides=None: []
+        glossmodel.divide = divide
+        earned = []
+        glossmodel.earned_jobs = lambda code, gloss=None, record=None: list(earned)
+        G.DIVIDE, G.CONFIRM, G.ALIGNERS["copier"] = True, True, True
+        read = lambda: G.read_sentence("tr", "en", s, [[0, 6], [7, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"])["chunks"][0]
+        try:
+            unearned = read()
+            n_unearned = len(asked)
+            earned.append("divide")
+            c = read()
+            answer[0] = [[], [0, 1]]
+            empty = read()
+        finally:
+            glosstranslate.translate, glosstranslate.others = keep[0], keep[1]
+            glossmodel.divide, glossmodel.earned_jobs = keep[2], keep[3]
+            G.DIVIDE, G.CONFIRM = keep[4], keep[5]
+            G.ALIGNERS.clear()
+            G.ALIGNERS.update(keep[6])
+        self.assertEqual(n_unearned, 0, "not earned for Turkish: not asked")
+        self.assertNotEqual(unearned["evidence"]["en"]["from"], "span")
+        self.assertEqual((c["en"], c["evidence"]["en"]["from"]), ("the volume", "span"))
+        self.assertEqual(c["evidence"]["en"]["confirmed"], {"volume": ["alone", "copier"]})
+        self.assertEqual(asked[0][0], ["Kitabı", "aldım."])
+        self.assertTrue(asked[0][1][0], "the chunks' dictionary meanings go with the question")
+        self.assertNotEqual(empty["evidence"]["en"]["from"], "span", "an empty line confirms nothing")
+
     def test_the_pool_takes_a_piece_from_the_clauses_translation(self):
         # 6.M.1: the whole sentence's translation merges the chunk's verb away; translated clause by clause (units'
         # clauses, cut only at the chunks' boundaries) it says it, and the chunk takes its piece from there, naming

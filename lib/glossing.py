@@ -25,6 +25,7 @@ the endings' names, a verb or a noun put in its form by the learner's language's
 """
 import collections
 import math
+import time
 import os
 import re
 import sys
@@ -2121,7 +2122,8 @@ POOL_SHORT = 0          # a clause of this many words or fewer is translated wit
 # translation's words as glosstranslate.words gives them (tspans).  The lexicon's equivalents and the links are the
 # built-in one (`_sentence_claims`); the others plug in by name, each behind its switch.
 ALIGNERS = {"attribute": False, "copier": False}
-ALIGN_STRONG = 0.5      # a plug-in's strength from which a word counts as the chunk's
+ALIGN_STRONG = 0.5
+ALIGNER_SECONDS = []      # the seconds each glossmodel.divide question took (measured beside the page's)      # a plug-in's strength from which a word counts as the chunk's
 DIVIDE_MODE = "window"  # "window": the division settles whose claims are whose, each chunk's span then found as
                         # before (its leads, edge words, the grammar word's pull); "piece": the division's piece itself
 DIVIDE_MAX = 10         # chunks in one sentence the search takes; more and the chunk-by-chunk span stands
@@ -2171,18 +2173,59 @@ def _settled(claimed, plan, chunk_of):
     return out
 
 
-def _plugin_aligners(code, gloss, sentence, spans, translation, tspans):
-    """{name: {"strength": ..., "unexpressed": ...}} from the aligners switched on and installed."""
+def _copier_strength(got, translation, tspans, n):
+    """glossmodel.divide's answer {"pieces", "left", "words", "chunk_of"} as an aligner's strengths: a translation word
+    of ours that overlaps one of its words in chunk j's piece -> 1.0 for j.  An empty piece, and a word left over, are
+    no evidence either way (an empty line is most often one line voiding another), so neither is "unexpressed"."""
+    if not got or len(got.get("pieces") or ()) != n:
+        return None
+    theirs = got.get("words") or []
+    chunk_of = {int(k): v for k, v in (got.get("chunk_of") or {}).items()}
+    strength = []
+    for a, b in tspans:
+        row = [0.0] * n
+        for i, (x, y) in enumerate(theirs):
+            if x < b and a < y and i in chunk_of and 0 <= chunk_of[i] < n:
+                row[chunk_of[i]] = 1.0
+        strength.append(row)
+    return {"strength": strength, "unexpressed": []}
+
+
+def _copier_earned(code, gloss):
+    """Whether the writing model earned dividing for this language: the models lane's earning (earned_jobs "divide"),
+    never a list kept here.  ALIGNERS["copier"] == "always" asks it everywhere (to measure)."""
+    if ALIGNERS.get("copier") == "always":
+        return True
+    try:
+        import glossmodel
+        return "divide" in glossmodel.earned_jobs(code, gloss)
+    except Exception:                   # noqa: BLE001
+        return False
+
+
+def _plugin_aligners(code, gloss, sentence, spans, translation, tspans, meanings=None):
+    """{name: {"strength": ..., "unexpressed": ...}} from the aligners switched on and installed: sound's
+    glossscore.attribute(code, gloss, sentence, chunks, translation, tspans) in that shape, models'
+    glossmodel.divide(code, gloss, sentence, translation, chunk texts, meanings) read through _copier_strength.  An
+    aligner that fails, answers None or is not earned is one witness fewer."""
     out = {}
-    doors = {"attribute": ("glossscore", "attribute"), "copier": ("glossmodel", "divide")}
     for name, on in ALIGNERS.items():
         if not on:
             continue
-        mod, fn = doors[name]
+        got = None
         try:
-            f = getattr(__import__(mod), fn, None)
-            got = f(code, gloss, sentence, [list(x) for x in spans], translation, [list(t) for t in tspans]) \
-                if f else None
+            if name == "attribute":
+                import glossscore
+                f = getattr(glossscore, "attribute", None)
+                got = f(code, gloss, sentence, [list(x) for x in spans], translation,
+                        [list(t) for t in tspans]) if f else None
+            elif name == "copier" and _copier_earned(code, gloss):
+                import glossmodel
+                t0 = time.time()
+                raw = glossmodel.divide(code, gloss, sentence, translation,
+                                        [sentence[a:b] for a, b in spans], meanings)
+                ALIGNER_SECONDS.append(time.time() - t0)
+                got = _copier_strength(raw, translation, tspans, len(spans))
         except Exception:               # noqa: BLE001  an aligner that fails stands aside
             got = None
         if got and len(got.get("strength") or ()) == len(tspans):
@@ -2682,7 +2725,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             return second
         sec = second_of if "translator" in use else None
         claimed_div = _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, sec)
-        aligned = _plugin_aligners(code, gloss, sentence, spans, translation, tspans)
+        meanings = [[clean(w["equivalent"]) for i, w in enumerate(words) if chunk_of.get(i) == j
+                     and w["unit"]["kind"] != "grammar" and clean(w.get("equivalent") or "")]
+                    for j in range(len(spans))]
+        aligned = _plugin_aligners(code, gloss, sentence, spans, translation, tspans, meanings)
         full = dict(claimed_div)
         plan = _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed_div, aligned)
         settled = _settled(full, plan, chunk_of)
