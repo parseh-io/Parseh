@@ -319,7 +319,7 @@ class Scoring(T.Tree):
         self.assertEqual([a["src"] for a in asks], [["asb", "ra", "bord", "</s>"], ["bord", "</s>"],
                                                     ["asb", "ra", "</s>"]])
         self.assertEqual(glossscore.ASKED["asks"] - self.asks_before, 1, "one ask a sentence")
-        plain = mock.patch.multiple(glossscore, ATTRIBUTE_FILLER=None, ATTRIBUTE_RELATIVE=False)
+        plain = mock.patch.multiple(glossscore, ATTRIBUTE_FILLER=None, ATTRIBUTE_RELATIVE=False, UNEXPRESSED_FALL=0.0)
         plain.start()
         self.addCleanup(plain.stop)
         got = glossscore.attribute("fa", "en", s, chunks, tr, provider="quickmt")
@@ -335,12 +335,15 @@ class Scoring(T.Tree):
 
     def test_strengths_relative_and_the_least_fall(self):
         rows = [[3.0, 1.0, 1.0], [0.4, 0.2, 0.0], [2.0, 2.0, 2.0]]
-        got = glossscore.strengths(rows, relative=False, least=1.0)
+        got = glossscore.strengths(rows, relative=False, least=1.0, unexpressed_fall=0.0)
         self.assertEqual(got["strength"], [[1.0, 0.3333, 0.3333], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])
-        rel = glossscore.strengths(rows, relative=True, least=1.0)
+        rel = glossscore.strengths(rows, relative=True, least=1.0, unexpressed_fall=0.0)
         self.assertEqual(rel["strength"][0], [1.0, 0.0, 0.0], "against the others' mean")
         self.assertEqual(rel["strength"][2], [0.0, 0.0, 0.0], "a word every removal disturbs is nobody's")
         self.assertEqual(rel["unexpressed"], [1, 2])
+        weak = glossscore.strengths([[3.0, 0.0], [0.0, 1.2]], relative=False, least=1.0, unexpressed_fall=2.5)
+        self.assertEqual(weak["strength"], [[1.0, 0.0], [0.0, 1.0]], "the strengths stay")
+        self.assertEqual(weak["unexpressed"], [1], "too small a fall: the translation does not say it")
 
     def test_nllb_pieces_carry_their_places(self):
         self.nllb()
