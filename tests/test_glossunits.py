@@ -2546,3 +2546,30 @@ class VocabularyLineFaults(Base):
         self.assertEqual(r["words"][1]["endings"]["form"], "participle")
         self.assertEqual(glossunits.read("fa", "او خورده", analysis=False)["words"][1]["endings"]["form"],
                          "he, she, perfect")
+
+    def test_core_row_20_a_joined_head_keeps_its_verbs_endings(self):
+        # 20 «چندان بهتر نبود»: the compound's verb is نبود, which the look-up reads as a word of its own; in the
+        # joined unit it is بودن's past with its «not» (wasn't better)
+        _add("fa", [(760, "بهتر", "adj", "better", []), (761, "بودن", "verb", "to be", ["بود"], "past stem"),
+                    (762, "نبود", "noun", "absence", []), (763, "بهتر بودن", "verb", "to be better", [])])
+        glossunits._ENTRIES.clear()
+        s = "بهتر نبود"
+        a = _fa_parse(s, [("ADJ", "بهتر", "root", None), ("AUX", "بود#باش", "cop", 0)])
+        u = [u for u in glossunits.units("fa", s, analysis=a) if u["lemma"] == "بهتر بودن"][0]
+        e = glossendings.endings("fa", "en", u, sentence=s)
+        self.assertEqual([(x["key"], x["piece"]) for x in e if x["key"] == "negative"], [("negative", "ن")])
+
+    def test_a_negative_takes_the_positive_forms_note(self):
+        # «نمی‌رسید»: the dictionary lists می‌رسید (imperfect, he), not the negative: he wasn't arriving, never «you»
+        _add("fa", [(764, "رسیدن", "verb", "to arrive", ["رسید"], "aorist indicative plural second-person, "
+                                                                  "indicative past singular third-person")])
+        db = sqlite3.connect(lookup.path_for("fa"))
+        db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", ("می\u200cرسید", 764,
+                                                                              "imperfect, indicative, singular, "
+                                                                              "third-person"))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        self.assertEqual(glossunits.read("fa", "نمی\u200cرسید", analysis=False)["words"][0]["endings"]["form"],
+                         "he, she, past continuous")
