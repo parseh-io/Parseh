@@ -2648,3 +2648,16 @@ class NameWitnesses(Base):
         glossunits._LOOKED.clear()
         glossunits._READS.clear()
         self.assertNotEqual([u["kind"] for u in us if u["lemma"] == "تابلو"], ["name"])
+
+    def test_core_row_122_a_past_before_a_subjunctive_of_the_same_spelling(self):
+        # «هری دستش را بالا برد»: برد is بردن's past (he raised it), never رفتن's subjunctive, nor بالا رفتن (to rise)
+        # (made-up verbs in the dictionary's notes: the fixture's رفتن lists برد with no note)
+        _add("fa", [(793, "زلیدن", "verb", "to go", ["بزلد"], "present singular subjunctive third-person"),
+                    (794, "بزلدن", "verb", "to carry", ["بزلد"], "indicative past singular third-person"),
+                    (795, "فراز", "adv", "up", []), (796, "فراز زلیدن", "verb", "to rise", [])])
+        glossunits._ENTRIES.clear()
+        glossunits._LOOKED.clear()
+        glossunits._READS.clear()
+        us = glossunits.units("fa", "فراز بزلد")
+        self.assertNotIn("فراز زلیدن", [u["lemma"] for u in us])
+        self.assertEqual(us[-1]["lemma"], "بزلدن")

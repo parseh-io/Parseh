@@ -706,6 +706,20 @@ def _looked_up(code, word, register):
     if got is None and res.get("words"):
         got = res["words"][0]
     got = got or {"word": word, "hits": [], "via": "", "kind": ""}
+    if languages.get_or_default(code).code == "fa" and len(got.get("hits") or ()) > 1:
+        # ONE VERB'S PAST BEFORE ANOTHER'S PRESENT SUBJUNCTIVE OF THE SAME SPELLING (برد: بردن's «he carried», never
+        # رفتن's «that he go», written برود; بافتم: بافتن, not افتادن): the subjunctive reading is dropped, with the
+        # compounds it would join (بالا برد is no بالا رفتن)
+        verb = lambda h: (h.get("pos") or "") == "verb"
+        note = lambda h: h.get("note") or ""
+        pasts = {h.get("headword") for h in got["hits"] if verb(h) and "past" in note(h) and
+                 "subjunctive" not in note(h)}
+        if pasts:
+            keep = [h for h in got["hits"] if not (verb(h) and h.get("headword") not in pasts and
+                                                   "subjunctive" in note(h) and "past" not in note(h) and
+                                                   "indicative" not in note(h) and "imperative" not in note(h))]
+            if keep and len(keep) < len(got["hits"]):
+                got = dict(got, hits=keep)
     with _LOOKED_LOCK:
         _LOOKED[key] = got
         while len(_LOOKED) > _LOOKED_MAX:
