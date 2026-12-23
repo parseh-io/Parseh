@@ -244,6 +244,7 @@ def earn(path, rec, say, writer=None):
     rec["seconds"] {job: one question's seconds}."""
     import download
     import glossmodelearn
+    say("Asking the writing model: choosing its questions from your dictionaries and corpora")
     pairs = _pairs_here()
     plan = []
     # pick and order: per language, against ONE learner's language (English first), the first that has questions --

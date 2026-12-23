@@ -736,6 +736,15 @@ class Dividing(unittest.TestCase):
                 self.assertIsNotNone(glossmodel.divide("fa", "en", self.SENT, self.TR, self.CHUNKS))
                 self.assertIsNone(glossmodel.divide("tr", "en", self.SENT, self.TR, self.CHUNKS), "not earned: none")
 
+    def test_the_earning_says_it_is_at_work_before_its_questions_are_chosen(self):
+        import glossmodelwriteget
+        said = []
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[]):
+            glossmodelwriteget.earn("model.gguf", {"earned": {}, "earned_smooth": {}, "seconds": {}},
+                                    lambda m, *a: said.append(m), writer=object())
+        self.assertTrue(said and said[0].startswith("Asking the writing model"), said)
+        self.assertIn("choosing", said[0], "choosing the questions takes minutes on a busy computer: it says so")
+
     def test_the_passing_rule_of_divide(self):
         good = [{"right": 9, "wrong": 0, "anchors": 10}] * 20
         bad = [{"right": 4, "wrong": 4, "anchors": 10}] * 20
