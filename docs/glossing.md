@@ -1054,7 +1054,8 @@ translated wrongly too often.
   gardan zadan). A modal reaches up to four words on to its verb where no other verb stands between (نمی‌تونن نقشه یا
   تابلو بخونن: they cannot read maps or …, never "does not can"); a participle units give as its own lemma before بود
   is the pluperfect (برخاسته بود: had stood up); a subject's own modifiers stay with it before the verb (خاله پتونیا
-  می‌خواست: Aunt Petunia was wanting).
+  می‌خواست: Aunt Petunia was wanting), and only those the parse hangs on it (Ben Hasan'ın yanına gideceğim: I will go
+  to the side of Hasan, Hasan'ın being yanına's).
 - **A second translator as a witness** (`TWO_TRANSLATORS`, `glosstranslate.others`): where the computer has another
   translator for the pair (quickmt besides NLLB: fa-en, tr-en, it-en and the other English pairs; none for fa-it), the
   sentence is translated by both. A chunk whose span the first translation refuses (it dropped or merged the word)

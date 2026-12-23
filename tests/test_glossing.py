@@ -533,6 +533,10 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                                       "Dudley's ugly brown plover with orange sleeves."})[
             "chunks"][1]["en"]
         self.assertTrue(got.startswith("Aunt Petunia"), got)
+        # a word hangs on the subject only when the parse says so: Hasan'ın is yanına's, after the verb
+        s = "— Ben Hasan'ın yanına gideceğim, dedim."
+        got = G.read_sentence("tr", "en", s, [[0, 32], [33, len(s)]], levels=["dictionary", "analyzer"])
+        self.assertNotIn("I to the side", got["chunks"][0]["en"], got["chunks"][0]["en"])
 
     def test_the_voc_line_says_what_its_meaning_is(self):
         # a compound verb's head has its sound, made of its words' own (گردن زدن gardan zadan); a verb's form is

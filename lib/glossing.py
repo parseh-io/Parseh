@@ -114,6 +114,19 @@ def _deprel_at(analysis, span):
     return ""
 
 
+def _ud_at(analysis, span):
+    """(the parse's ids of the words at `span`, the ids they hang on outside it)."""
+    ids, heads = set(), set()
+    if analysis is None:
+        return ids, heads
+    for t in analysis.tokens:
+        if t.start < span[1] and t.end > span[0]:
+            for w in t.parsed():
+                ids.add(w.id)
+                heads.add(w.head)
+    return ids, heads - ids
+
+
 def _has_subject(analysis, span):
     """Does the parse give the verb at `span` a subject of its own (then its person is not said again)?"""
     if analysis is None:
@@ -1082,7 +1095,8 @@ def _english_order(code, gloss, order, words, parts):
                                 parts[rest[head]].casefold() in BEFORE_VERB.get(gloss, ()) or
                                 _is_subject(words[rest[head]]) or
                                 head and _is_subject(words[rest[head - 1]]) and
-                                words[rest[head]].get("deprel") in SUBJECT_KIN):
+                                words[rest[head]].get("deprel") in SUBJECT_KIN and _hangs_on(words[rest[head]],
+                                                                                            words[rest[head - 1]])):
         head += 1                       # a subject and what hangs on it (خاله پتونیا: Aunt Petunia wanted)
     if head >= len(rest):
         return order
@@ -1090,6 +1104,13 @@ def _english_order(code, gloss, order, words, parts):
     tail = sorted(tail, key=lambda i: 0 if words[i].get("deprel") in ("obj", "iobj") and
                   not _converb(words[i]) else 1)
     return rest[:head] + run + tail
+
+
+def _hangs_on(w, on):
+    """Does the parse hang `w` on `on` (Petunia on خاله)? Without a parse's ids, as before: yes."""
+    mine, heads = w.get("_ud") or ([], [])
+    theirs, _h = on.get("_ud") or ([], [])
+    return not (mine and theirs) or bool(set(heads) & set(theirs))
 
 
 SUBJECT_KIN = ("nmod:poss", "flat", "flat:name", "compound", "amod", "det", "nummod", "appos", "nmod")
@@ -2307,6 +2328,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
               for g in groups]          # a unit read in its words is its words in the group
     for w in words:
         w["deprel"] = _deprel_at(analysis, w["span"])
+        w["_ud"] = [sorted(x, key=str) for x in _ud_at(analysis, w["span"])]   # lists: the word goes out as JSON
     _verb_groups(code, gloss, variety, words, groups, ctx)
     if spans:
         words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
