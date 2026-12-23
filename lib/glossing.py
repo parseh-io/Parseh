@@ -662,6 +662,113 @@ def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans
     return w
 
 
+EDGE_GROW = False   # A1: a span grows to the adjacent translation words attribute gives its chunk (off until measured)
+COMPLETE = False    # A2: a span completed by the chunk's small words the composed gloss says (off until measured)
+_PRON = [{"i", "me", "my", "mine", "myself", "i'm", "i've", "i'd", "i'll"},
+         {"you", "your", "yours", "yourself", "you're", "you've", "yourselves"},
+         {"he", "him", "his", "himself", "he's", "he/she", "he'd"}, {"she", "her", "hers", "herself", "she's", "he/she"},
+         {"it", "its", "itself", "it's"}, {"we", "us", "our", "ours", "ourselves", "we're", "we've"},
+         {"they", "them", "their", "theirs", "themselves", "they're", "they've"}]
+_POSSESSIVE = {"my", "your", "his", "her", "its", "our", "their"}
+_SMALL_PREP = {"en": {"to", "with", "for", "of", "at", "from", "by", "about", "without", "like"},
+               "it": {"a", "di", "da", "con", "per", "in", "su", "tra", "fra"}}
+
+
+def _grow_span(translation, tspans, tw, j, en, settled, mine, memo):
+    """A1: the span `en` grown at its edges to the adjacent translation words attribute (memo["got"]) gives chunk j
+    and no neighbour's unit claims (`settled` {word: units}, `mine` this chunk's units) -> the grown span, or None."""
+    import glossscore
+    got = memo.get("got")
+    if not got or len(got.get("strength") or ()) != len(tspans):
+        return None
+    ew = [x.casefold() for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", en or "")]
+    S = next((list(range(st, st + len(ew))) for st in range(len(tw)) if ew and tw[st:st + len(ew)] == ew), None)
+    if not S:
+        return None
+
+    def mine_k(k):
+        row = got["strength"][k]
+        return (j < len(row) and row[j] >= glossscore.ATTRIBUTE_STRONG and row[j] == max(row)
+                and not (settled.get(k) and not settled[k] & mine))
+    lo, hi = S[0], S[-1]
+    while lo - 1 >= 0 and mine_k(lo - 1):
+        lo -= 1
+    while hi + 1 < len(tspans) and mine_k(hi + 1):
+        hi += 1
+    if (lo, hi) == (S[0], S[-1]):
+        return None
+    return translation[tspans[lo][0]:tspans[hi][1]]
+
+
+def _complete_span(gloss, en, units):
+    """A2: the span `en` with the chunk's small words it does not say, from the composed gloss.  `units` the chunk's
+    units in the source's order, each {"unit": {"kind"}, "phrase": what the composed gloss says for it}.  A unit
+    counts as said where a word of its phrase (or a form of the same person) is in the span; a small unit before the
+    first said one goes before the span, after the last one after it; a preposition before the word its object
+    reads as, unless a preposition stands there; "self" is "own" after a possessive, nothing where a reflexive is
+    there.  A content unit is never added."""
+    prep = PREPOSITIONS.get(gloss, set()) | _SMALL_PREP.get(gloss, set())
+    small = _stop(gloss) | prep | {"self", "now", "then", "also", "even", "too"}
+    toks = en.split()
+    fold = lambda t: re.sub(r"[^\w'’/]", "", t.casefold()).replace("’", "'")
+
+    def says(phrase):
+        if phrase.strip().casefold() == "self":
+            return any(fold(t).endswith(("self", "selves")) for t in toks)
+        for x in re.findall(r"[\w'’/]+", phrase.casefold()):
+            x = x.replace("’", "'")
+            grp = next((g for g in _PRON if x in g or any(y in g for y in x.split("/"))), None)
+            for t in toks:
+                f = fold(t)
+                if f == x or (grp and (f in grp or f.split("'")[0] in grp)):
+                    return True
+        return False
+
+    def is_small(u):
+        ws = re.findall(r"[\w']+", (u.get("phrase") or "").casefold())
+        return bool(ws) and (u["unit"].get("kind") == "grammar" or all(w in small for w in ws))
+    said = [says(u.get("phrase") or "") for u in units]
+    if not any(said):
+        return en
+    first, last = said.index(True), len(said) - 1 - said[::-1].index(True)
+    pre, post = [], []
+    for p, u in enumerate(units):
+        ph = (u.get("phrase") or "").strip()
+        if said[p] or not ph or ph.startswith("(") or not is_small(u):
+            continue
+        if ph.casefold() == "self":
+            if any(fold(t).endswith("self") or fold(t).endswith("selves") for t in toks):
+                continue
+            at = next((k for k, t in enumerate(toks) if fold(t) in _POSSESSIVE), None)
+            if at is not None and not (at + 1 < len(toks) and fold(toks[at + 1]) == "own"):
+                toks.insert(at + 1, "own")
+            continue
+        nxt = next((q for q in range(p + 1, len(units)) if said[q]), None)
+        if ph.casefold() in prep and nxt is not None and p < first or (
+                ph.casefold() in prep and nxt is not None and first < p < last):
+            ow = [x for x in re.findall(r"[\w']+", units[nxt]["phrase"].casefold()) if x not in small] or \
+                re.findall(r"[\w']+", units[nxt]["phrase"].casefold())
+            at = next((k for k, t in enumerate(toks) if fold(t) in ow or (ow == ["self"] and
+                                                                        fold(t).endswith(("self", "selves")))), None)
+            if at is None:
+                continue
+            while at > 0 and fold(toks[at - 1]) in {"the", "a", "an"} | _POSSESSIVE | {"these", "this", "that", "those"}:
+                at -= 1
+            if at > 0 and fold(toks[at - 1]) in prep:
+                continue
+            toks.insert(at, ph)
+            continue
+        if p < first:
+            pre.append(ph)
+        elif p > last:
+            post.append(ph)
+    out = pre + toks + post
+    for k in range(len(out) - 1, 0, -1):       # never a doubled word
+        if fold(out[k]) == fold(out[k - 1]):
+            del out[k]
+    return " ".join(out)
+
+
 def _written_keeps(gloss, written, composed, units, translation):
     """None where every word of meaning the written gloss says is one the composed gloss, a unit's meanings or the
     sentence's translation says too (no meaning added); else why not."""
@@ -3131,6 +3238,22 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                         en, from_two = got2, two_by
             elif got2:
                 en, en_from, from_two = got2, "span", two_by     # the one translation dropped or merged the word
+        if en_from == "span" and not from_two and translation and en and (EDGE_GROW or COMPLETE):
+            if EDGE_GROW:
+                if "got" not in flag_memo:
+                    import glossscore
+                    t0 = time.time()
+                    try:
+                        flag_memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans],
+                                                                translation, [list(t) for t in tspans])
+                    except Exception:   # noqa: BLE001
+                        flag_memo["got"] = None
+                    ATTRIBUTE_SECONDS.append(time.time() - t0)
+                en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
+                                flag_memo) or en
+            if COMPLETE:
+                en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
+                                                for i in sorted(mine, key=lambda i: words[i]["span"][0])])
         if gloss == "en" and translation and en_from != "span":
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))

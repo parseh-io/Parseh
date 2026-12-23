@@ -758,6 +758,43 @@ class OnTheInstalledDictionary(unittest.TestCase):
         earned.add("pick")
         self.assertEqual(f("I was talking"), "I was talking", "pick earned: its choice (the span, here) stands")
 
+    def test_a_span_grows_to_its_own_edge_words(self):
+        # A1: with خودم حرف می‌زدم the span "I was talking" stops short of "to myself", which attribute gives this chunk
+        # and no neighbour's unit claims; a word another chunk's unit claims is never taken
+        t = "I was talking to myself and nobody heard."
+        import glosstranslate
+        tsp = [list(x) for x in glosstranslate.words(t)]
+        tw = [t[a:b].casefold() for a, b in tsp]
+        got = {"strength": [[1.0, 0.0]] * 5 + [[0.0, 1.0]] * 3, "unexpressed": []}
+        memo = {"got": got}
+        self.assertFalse(G.EDGE_GROW)
+        self.assertEqual(G._grow_span(t, tsp, tw, 0, "I was talking", {}, {0, 1, 2}, memo), "I was talking to myself")
+        self.assertEqual(G._grow_span(t, tsp, tw, 0, "I was talking", {3: {7}}, {0, 1, 2}, memo), None,
+                         "'to' is another chunk's unit's: the span stops there")
+        self.assertIsNone(G._grow_span(t, tsp, tw, 0, "I was talking to myself", {}, {0, 1, 2}, memo))
+
+    def test_a_span_is_completed_by_the_chunk_s_small_words(self):
+        # A2: a grammar unit of the chunk the span does not say is added from the composed gloss, at the edge it
+        # stands at in the source; a preposition before the word its object reads as; "self" after a possessive is
+        # "own"; nothing the span says in another form (I / I'm), and a content unit never
+        g = lambda ws: [{"unit": {"kind": k}, "phrase": p} for k, p in ws]
+        c = G._complete_span
+        self.assertEqual(c("en", "Now I know", g([("grammar", "now"), ("word", "I know"), ("grammar", "they")])),
+                         "Now I know they")
+        self.assertEqual(c("en", "between me", g([("grammar", "between"), ("grammar", "I"), ("grammar", "and")])),
+                         "between me and")
+        self.assertEqual(c("en", "the mysteries", g([("grammar", "to"), ("word", "mysteries")])),
+                         "to the mysteries")
+        self.assertEqual(c("en", "I was talking to myself",
+                           g([("grammar", "with"), ("grammar", "self"), ("compound-verb", "was talking")])),
+                         "I was talking to myself", "the object's preposition is said: never 'with ... to'")
+        self.assertEqual(c("en", "her life", g([("word", "life"), ("grammar", "self"), ("grammar", "(obj.)")])),
+                         "her own life")
+        self.assertEqual(c("en", "I'm going", g([("grammar", "I"), ("word", "going")])), "I'm going")
+        self.assertEqual(c("en", "the house", g([("word", "house"), ("word", "big")])), "the house",
+                         "a content unit is never added")
+        self.assertFalse(G.COMPLETE)
+
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
         # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough
