@@ -558,6 +558,12 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("sta cominciando", it("fa", "فیلم داره شروع می‌شه."))
         self.assertIn("aveva letto", it("fa", "او کتاب را خوانده بود."))     # the pack's «legge»: leggere's form
         self.assertIn("giocavano", it("fa", "بچه‌ها داشتند بازی می‌کردند."))
+        # the progressive's داشتن has no می- and never takes a verb past its clause (fa-en 128: «کندشده می‌داشتم؛ بدون
+        # زحمت نفس می‌کشیدم» left the chunk empty)
+        s = "کندشده می‌داشتم؛ بدون زحمت نفس می‌کشیدم."
+        a = s.index("؛") + 1
+        first = G.read_sentence("fa", "en", s, [[0, a], [a + 1, len(s)]], levels=["dictionary", "analyzer"])["chunks"][0]
+        self.assertTrue(first["en"], first)
         # Turkish: the optative's let, the conditional's if (once after eğer), the copula of a noun or adjective
         self.assertEqual(self.en("tr", "Bakayım.")["en"], "let me look.")
         self.assertEqual(self.en("tr", "Gidelim.")["en"], "let's go.")

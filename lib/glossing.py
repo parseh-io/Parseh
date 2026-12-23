@@ -1441,6 +1441,8 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         if w.get("absorbed") is not None or w["lemma"] not in glossphrase.PROGRESSIVE.get(bc, ()):
             continue
         fa = glossphrase.features(w["endings"])
+        if fa.get("tense") == "past-continuous" or fa.get("aspect") == "progressive":
+            continue                    # می‌داشتم is داشتن itself, never the progressive's (which has no می-)
         for m in range(k + 1, min(len(words), k + 6)):
             fm = glossphrase.features(words[m]["endings"])
             if fm.get("aspect") == "progressive" and words[m].get("absorbed") is None and fa.get("person") in (
