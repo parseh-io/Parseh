@@ -2200,9 +2200,11 @@ class CoresWrongReadings(Base):
     def test_persian_ezafe_and_her_glued(self):
         us = glossunits.units("fa", "بنای نای", analysis=False)
         self.assertEqual(us[0]["lemma"], "بنا")
-        us = glossunits.units("fa", "هرمیون آمد", analysis=False)
-        self.assertEqual(us[0]["words"], ["هرمیون"])
-        self.assertNotIn(us[0]["lemma"], ("هر", "میون"))
+        # هر glued to a word is «every» (هربار, هردم); a name only where the translation gives it (هرمیون)
+        _add("fa", [(607, "بار", "noun", "time", [])])
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "هربار آمد", analysis=False)][:2], ["هر", "بار"])
+        us = glossunits.units("fa", "هرمیون آمد", analysis=False, names=["Hermione"])
+        self.assertEqual((us[0]["words"], us[0]["kind"]), (["هرمیون"], "name"))
 
     def test_the_future_and_digar(self):
         r = glossunits.read("fa", "آنها خواهند ماند", analysis=False)
@@ -2217,12 +2219,12 @@ class CoresWrongReadings(Base):
         self.assertEqual(glossunits.units("it", "vieni subito", analysis=False)[-1]["lemma"], "subito")
 
     def test_no_parse_ezafe_on_an_unknown_name(self):
-        s = "هرمیون کتاب را برد"
-        a = _fa_parse(s, [("PROPN", "هرمیون", "nsubj", 3), ("NOUN", "کتاب", "nmod", 0), ("ADP", "را", "case", 1),
+        s = "گرنجر کتاب را برد"
+        a = _fa_parse(s, [("PROPN", "گرنجر", "nsubj", 3), ("NOUN", "کتاب", "nmod", 0), ("ADP", "را", "case", 1),
                           ("VERB", "بردن", "root", None)])
         _add("fa", [(620, "کتاب", "noun", "book", [])])
         import wordezafe
-        with mock.patch.object(wordezafe, "ezafe_ends", lambda res: [4, 6]):   # the tagger's ezafe after هرمیون, after کتاب
+        with mock.patch.object(wordezafe, "ezafe_ends", lambda res: [4, 5]):   # the tagger's ezafe after گرنجر, after کتاب
             r = glossunits.read("fa", s, analysis=a)
             self.assertEqual([u["words"] for u in r["units"] if u["kind"] == "ezafe group"], [])
             # a known noun keeps the tagger's ezafe (کتاب دوست: the friend's book)
@@ -2230,3 +2232,21 @@ class CoresWrongReadings(Base):
                 ("NOUN", "کتاب", "obj", 3), ("NOUN", "کتاب", "nmod", 0), ("ADP", "را", "case", 1),
                 ("VERB", "بردن", "root", None)]))
             self.assertEqual([u["words"] for u in r["units"] if u["kind"] == "ezafe group"], [["کتاب", "کتاب"]])
+
+    def test_a_stem_guessed_by_an_ending_off_yields_to_the_own_word(self):
+        import owndict
+        own = {"دایم": [{"id": "fa.wiktionary:7", "headword": "دایم", "pos": "adv", "via": ""}]}
+        _add("fa", [(630, "دانستن", "verb", "to know", ["دا"], "present stem, present, stem")])
+        real = lookup.look_up
+
+        def look(code, text, **kw):
+            if text == "دایم":
+                return {"words": [{"word": "دایم", "via": "the past -im taken off, the infinitive put back",
+                                   "hits": [{"headword": "دانستن", "pos": "verb", "note": "present stem, present, stem",
+                                             "entry": 630}]}]}
+            return real(code, text, **kw)
+        with mock.patch.object(owndict, "entries", lambda code, word, **kw: own.get(word, [])), \
+                mock.patch.object(lookup, "look_up", look):
+            glossunits._LOOKED.clear()
+            self.assertEqual(glossunits.units("fa", "دایم آمد", analysis=False)[0]["lemma"], "دایم")
+        glossunits._LOOKED.clear()

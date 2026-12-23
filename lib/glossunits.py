@@ -527,10 +527,19 @@ def _looked_up(code, word, register):
                 res = {"words": [dict(got, word=word, via="-ی (ezafe) taken off")]}
                 ws = []
                 spoken = None
-        if spoken and spoken[0] == "هر" and len(spoken) == 2:
-            # هر is written apart: glued to a word no dictionary has it with, it is no «every» (هرمیون: Hermione)
-            res = {"words": [{"word": word, "hits": [], "via": "", "kind": ""}]}
-            ws = []
+        via0 = (ws[0].get("via") or "") if ws else ""
+        steps = [x.strip() for x in re.sub(r"\(.*?\)", "", via0).replace("then", ",").split(",") if x.strip()]
+        if ws and any(re.search(r"-\S+ (clitic )?taken off", x) and "negative" not in x and "be-" not in x
+                      for x in steps) and all(
+                (h.get("pos") or "") == "verb" and "present stem" in (h.get("note") or "") and
+                not re.search(r"past|person|singular|plural|imperative", h.get("note") or "")
+                for w in ws for h in w["hits"]):
+            # A VERB'S BARE STEM GUESSED by taking an ending off is no word where the own dictionary has the word
+            # whole (دایم: always, never دانستن's stem with -im off; گسترش, ندرت); a stem as written (کن) or with
+            # only a prefix off (نباش, بفرما) stays the verb
+            alt = _fa_spellings(code, word, look, {}, whole=True)
+            if alt.get("words"):
+                res, ws = alt, []
         if not ws and not any(w.get("hits") for w in res.get("words") or ()):
             res = _fa_spellings(code, word, look, res)
         elif len(ws) == 1 and "taken off" in (ws[0].get("via") or "") and \
