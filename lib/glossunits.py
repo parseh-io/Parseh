@@ -298,6 +298,7 @@ class _Entries:
         self.entry = {}                         # id -> (headword, pos, pieces folded)
         self.open = set()                       # the entries written with «...» between their pieces (دنبال ... بودن)
         self.spellings = {}                     # id -> its pieces written every way (_spellings), where more than one
+        self.need = {}                          # id -> per spelling, the pieces a sentence must hold (no placeholder)
         self.by_piece = collections.defaultdict(set)
         self.piece_lemmas = {}                  # a piece written inflected (aklına) -> its own lemmas
         place = {lookup._fold(p, L) for p in recipe(code)["placeholders"]}
@@ -355,10 +356,23 @@ class _Entries:
             self.spellings[eid] = spellings
         if "..." in head or "…" in head:
             self.open.add(eid)
+        self.need[eid] = [frozenset(p for p in v if p not in self.place) for v in spellings]
         for v in spellings:
             for p in v:
                 if p not in self.place:
                     self.by_piece[p].add(eid)
+
+    def rarest(self):
+        """{piece: [(id, the pieces a spelling needs)]}, each spelling of each entry under its piece the fewest
+        entries hold (a spelling of placeholders only is under none, as by_piece has it): made once."""
+        if getattr(self, "_rarest", None) is None:
+            out = collections.defaultdict(list)
+            for eid, needs in self.need.items():
+                for n in needs:
+                    if n:
+                        out[min(n, key=lambda p: (len(self.by_piece[p]), p))].append((eid, n))
+            self._rarest = out
+        return self._rarest
 
     def _spellings(self, head, pos, pieces):
         """THE ENTRY'S PIECES WRITTEN EVERY WAY A TEXT WRITES THEM: each space or zero-width joiner between two of
@@ -1400,16 +1414,33 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
 
     # 2. AN ENTRY'S PIECES OVER THE LEMMAS, in order, with the recipe's gaps
     ez_ends = _ezafe_carried(sentence, words, res) if R.get("ezafe") else set()
+    present = set().union(*keys) if keys else set()
+    for w in words:
+        present |= w.get("_exact") or set()
+    place_all = R.get("_place", ())
     cands = set()
-    for ks in keys:
-        for k in ks:
-            cands.update(ents.by_piece.get(k, ()))
+    if R.get("ezafe"):
+        # (the ezafe's object, below, holds a noun by spellings no key carries: there every entry with a piece in
+        # the sentence is asked)
+        for ks in keys:
+            for k in ks:
+                cands.update(ents.by_piece.get(k, ()))
+    else:
+        # ONLY THE ENTRIES ONE OF WHOSE SPELLINGS HAS EVERY PIECE IN THE SENTENCE, found by each spelling's rarest
+        # piece: a piece as common as le, de, la made every entry holding it a candidate (18,000 a French sentence)
+        rare = ents.rarest()
+        for p in present:
+            cands.update(e for e, n in rare.get(p, ()) if n <= present)
     # in a fixed order, the bilingual dictionary's first: of two entries equal in everything (hoşuna gitmek, the
     # own hoşa gitmek) the one with a meaning in the learner's language is kept, the same on every run
     for eid in sorted(cands, key=lambda e: (isinstance(e, tuple), str(e))):
         head, pos, _first = ents.entry[eid]
         matched = []
         for spelled in ents.spellings.get(eid, (_first,)):
+            if any(p not in present and p not in place_all for p in spelled):
+                continue        # a piece no word of the sentence can be: no walk can match it (the walk's fits
+                                # asks keys, or _exact, or a placeholder; a common piece made every entry with
+                                # le, de, la a candidate, walked in full: 98,000 walks a French sentence)
             ent = (head, pos, spelled)
             matched += [(m, spelled) for m in _match_entry(eid, ent, words, keys, R, by_id, parsed, set(),
                                                            open_=eid in ents.open)
