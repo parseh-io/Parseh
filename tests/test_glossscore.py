@@ -333,6 +333,31 @@ class Scoring(T.Tree):
         self.assertIsNone(glossscore.attribute("de", "en", s, chunks, tr), "no translator")
         self.assertIsNone(glossscore.attribute("fa", "en", s, [], tr, provider="quickmt"))
 
+    def test_cuts_groups_units_so_each_chunk_has_a_clean_piece(self):
+        self.quickmt("fa", "en")
+        s = "asb bord kal"
+        units = {"words": [{"i": 0, "at": 0, "len": 3, "word": "asb"}, {"i": 1, "at": 4, "len": 4, "word": "bord"},
+                           {"i": 2, "at": 9, "len": 3, "word": "kal"}], "units": []}
+        tr = "asb kal bord"
+        before = glossscore.ASKED["asks"]
+        whole = glossscore.cuts("fa", "en", s, units, tr, provider="quickmt", cost=1.0)
+        self.assertEqual(whole["texts"], [s], "one chunk claims everything: clean, hence the length's cost")
+        self.assertEqual(glossscore.ASKED["asks"] - before, 1, "every candidate chunk in one ask")
+        got = glossscore.cuts("fa", "en", s, units, tr, provider="quickmt", cost=1.0, max_words=2)
+        self.assertEqual(got["texts"], ["asb", "bord kal"], "asb bord would claim a run kal sits in: not clean")
+        self.assertEqual(got["clean"], [True, True])
+        self.assertEqual([tr[a:b] for a, b in got["pieces"]], ["asb", "kal bord"])
+        self.assertEqual((got["clean_words"], got["all_words"], got["atoms"]), (3, 3, 3))
+        self.assertEqual(glossscore.clean_share("fa", "en", s, [[0, 8], [9, 12]], tr, provider="quickmt"),
+                         [(False, None), (True, [4, 7])], "the shelf's cut by the same rule")
+        held = dict(units, units=[{"layer": "lexical", "pieces": [0, 1]}])
+        got = glossscore.cuts("fa", "en", s, held, tr, provider="quickmt", cost=1.0, max_words=2)
+        self.assertEqual(got["texts"][0], "asb bord", "a boundary is never inside a unit")
+        self.assertEqual(got["clean"][0], False)
+        self.assertEqual(got["atoms"], 2)
+        self.assertIsNone(glossscore.cuts("de", "en", s, units, tr), "no translator")
+        self.assertIsNone(glossscore.cuts("fa", "en", s, units, "", provider="quickmt"))
+
     def test_strengths_relative_and_the_least_fall(self):
         rows = [[3.0, 1.0, 1.0], [0.4, 0.2, 0.0], [2.0, 2.0, 2.0]]
         got = glossscore.strengths(rows, relative=False, least=1.0, unexpressed_fall=0.0)
