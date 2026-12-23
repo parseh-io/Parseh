@@ -20,7 +20,8 @@ heads of more than five words, and any with brackets, slashes, commas or an elli
 note's word ("but see Kuchen"): a note, not a head.
 Languages written without spaces (zh, ja) have next to none.
 
-OFF by default (TABLE_HEADS).  `stamp(code)` is "" when off, so a cache keyed on it is the same as before; on, it
+On by default for the languages whose heads passed a read (READ), off for the rest; TABLE_HEADS True or False
+overrides that for every language.  `stamp(code)` is "" when off, so a cache keyed on it is the same as before; on, it
 changes with RULES and with the files read, and whatever caches the joiner's units must be made again."""
 import os
 import re
@@ -30,7 +31,11 @@ import languages
 import lookup
 import owndict
 
-TABLE_HEADS = False
+# None: on for the languages in READ, off for the rest.  True or False: every language, whatever READ says (for measuring).
+TABLE_HEADS = None
+# The languages whose heads passed a read: thirty that occur in the collections, drawn at random with a fixed seed,
+# each against a sentence it stands in; at least 27 right or usable and at most 1 wrong.
+READ = frozenset({"fa", "tr", "hi"})
 # Raise by hand when what heads() gives changes (another filter, another field): a cache keyed on stamp() is redone.
 RULES = 3
 MAX_WORDS = 5
@@ -69,13 +74,18 @@ def _own_paths(code):
         return []
 
 
+def on(code):
+    """Are the table heads on for language `code`?"""
+    return TABLE_HEADS if TABLE_HEADS is not None else code in READ
+
+
 def _files(code):
     return [lookup.path_for("en"), lookup.path_for(code)] + _own_paths(code)
 
 
 def stamp(code):
     """What a cache of the joiner's units for `code` must be keyed on: "" when the switch is off."""
-    if not TABLE_HEADS:
+    if not on(code):
         return ""
     return "th%d:" % RULES + ",".join(_stamp(p) for p in _files(code))
 
@@ -144,7 +154,7 @@ def heads(code):
     """{folded head: [{head (its marks off, as the language's entries are written), marked (the table's own
     vowelled spelling where it differs, "" else: the one place the tables give the vowels, a hint for the sound),
     meanings (the English headwords), gloss (the table's sense line), source "translation table"}]} for language `code`, or {} when the switch is off or there is no English dictionary."""
-    if not TABLE_HEADS:
+    if not on(code):
         return {}
     en_p = lookup.path_for("en")
     if not os.path.isfile(en_p):
