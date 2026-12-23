@@ -1014,6 +1014,11 @@ translated wrongly too often.
   never a dictionary's sense (的 "bright", 了 "to end"). The ی that makes a noun of an adjective (key `ness`) says
   smallness, yellowness, "being frightening" where English takes no -ness, "l'essere piccolo" in Italian; a pronoun
   with -lA (key `with`) is "with him/her", parsed or not.
+- **A character's row is no word** (`_head_sound`, `_candidates`). The head's sound is the chosen entry's where it
+  is a reading, else the first word entry's: never a `character` row's (ja.db holds "First grade kyōiku kanji" in
+  its sound column: 車 kuruma, 君 kimi, 庭 niwa, 猫 neko), and a sound that describes a character is no sound. A
+  character's senses are no candidates where the lemma has another entry (君 never "king"), nor a counter's, a
+  suffix's or a prefix's where it has a word's (本 book, never "falcons").
 - **A second translator as a witness** (`TWO_TRANSLATORS`, `glosstranslate.others`): where the computer has another
   translator for the pair (quickmt besides NLLB: fa-en, tr-en, it-en and the other English pairs; none for fa-it), the
   sentence is translated by both. A chunk whose span the first translation refuses (it dropped or merged the word)

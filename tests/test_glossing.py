@@ -495,6 +495,23 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.en("tr", "Sonra Ayşe geldi.")["en"], "then Ayşe came.")
         self.assertEqual(self.en("tr", "Annem rafları aradı.")["en"].split()[:2], ["my", "mother"])
 
+    def test_a_character_row_gives_no_sound(self):
+        # ja.db's character rows hold "First grade kyōiku kanji" where a sound goes: never a sound; the lemma's other
+        # entries say it (君 kimi, 庭 niwa, 猫 neko); a sound that is no reading is none
+        for lemma, sound in (("君", "kimi"), ("庭", "niwa"), ("猫", "neko")):
+            self.assertEqual(G._head_sound("ja", lemma), sound)
+        self.assertEqual(G._head_sound("ja", "車"), "kuruma")
+        s = "猫が好きです。"
+        voc = G.read_sentence("ja", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["voc"]
+        self.assertIn("\\dw{猫}{neko}", voc)
+        self.assertNotIn("kanji", voc)
+        # nor a meaning where the lemma has a word's entry: 君 never "king" (the character's), 本 book (never
+        # "falcons", the counter's)
+        for s, bad, good in (("君は誰ですか。", "king", "{kimi}"), ("私は本を読みます。", "falcons", "book")):
+            voc = G.read_sentence("ja", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["voc"]
+            self.assertNotIn(bad, voc)
+            self.assertIn(good, voc)
+
     def test_the_writers_forms_on_the_installed_dictionaries(self):
         # units name the group on its participle (شده بود: he, she, pluperfect) and the progressive's verb
         self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"], "we had written the letter (obj.).")

@@ -277,6 +277,11 @@ def _candidates(code, gloss, variety, u):
     ss = glosslexicon.senses(code, gloss, u["lemma"], variety=variety, kind=kind)
     if not ss and u.get("words") and len(u["words"]) == 1 and u["words"][0] != u["lemma"]:
         ss = glosslexicon.senses(code, gloss, u["words"][0], variety=variety)
+    pos = {(s.get("pos") or "") for s in ss}
+    if pos - {"character"}:             # a character's row describes the character, never the word (君: king)
+        ss = [s for s in ss if s.get("pos") != "character"]
+    if pos - set(AFFIX_POS):            # a counter's or an affix's sense where the lemma is a word (本: falcons)
+        ss = [s for s in ss if (s.get("pos") or "") not in AFFIX_POS or s.get("pos") == "name"]
     out = []
     for s in ss:
         for e in s["equivalents"][:3]:
@@ -1512,13 +1517,50 @@ def _voc(code, w, sound):
     return line
 
 
-def _head_sound(code, lemma):
+NOT_A_READING = re.compile(r"\b(kanji|hanzi|hanja|grade|radical|character|jōyō|kyōiku)\b", re.I)
+AFFIX_POS = ("character", "counter", "suffix", "prefix", "affix", "name")
+
+
+def _a_reading(s):
+    """A sound that is a reading: no description of the character (ja.db's character rows hold "First grade kyōiku
+    kanji" in their sound column), no sentence of several capitalised words."""
+    s = (s or "").strip()
+    return bool(s) and not NOT_A_READING.search(s) and not (len(s.split()) > 2 and s[:1].isupper())
+
+
+def _bilingual_id(w):
+    """The id of the bilingual dictionary's entry the word's unit was chosen from, or None."""
+    e = w["unit"].get("entry") or {}
+    return e.get("id") if e.get("dict") == "bilingual" else None
+
+
+def _head_sound(code, lemma, entry=None):
+    """The sound of the lemma's head: the chosen entry's, where it is a reading and no character row; else the
+    look-up's head sound where it is one; else the first word entry's (a noun, a verb, a pronoun before a counter,
+    an affix or a name), never a character row's where another entry of the lemma has a sound (車 kuruma)."""
     import lookup
     try:
         h = lookup.entry_of(code, lemma)
     except Exception:                   # noqa: BLE001
         h = None
-    return (h or {}).get("head_sound") or ""
+    head = (h or {}).get("head_sound") or ""
+    rows = []
+    try:
+        rows = lookup._conn(code).execute("SELECT id, pos, translit FROM entry WHERE headword = ? ORDER BY id",
+                                          (lemma,)).fetchall()
+    except Exception:                   # noqa: BLE001  no such table or dictionary: the look-up's sound alone
+        pass
+    if entry is not None:
+        own = next((r for r in rows if r[0] == entry), None)
+        if own and own[1] != "character" and _a_reading(own[2]):
+            return own[2]
+    if _a_reading(head) and (h or {}).get("pos") != "character":
+        return head
+    for pick in (lambda r: (r[1] or "") not in AFFIX_POS, lambda r: (r[1] or "") != "character"):
+        got = next((r[2] for r in rows if pick(r) and _a_reading(r[2])), "")
+        if got:
+            return got
+    return head if _a_reading(head) else ""
 
 
 # --------------------------------------------------------------------- the seam
@@ -2230,7 +2272,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         claimed_all)
         for i in mine:
             w = words[i]
-            snd = _head_sound(code, w["lemma"]) if languages.get_or_default(code).require_tr else ""
+            snd = _head_sound(code, w["lemma"], _bilingual_id(w)) \
+                if languages.get_or_default(code).require_tr else ""
             v = _voc(code, w, snd)
             if v:
                 vocs.append(v)
@@ -2383,7 +2426,7 @@ def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=No
     for w in r["words"]:
         if w["span"][0] <= span[0] < w["span"][1] or any(a <= span[0] < b for a, b in w["unit"]["pieces"]):
             w = dict(w)
-            w["sound"] = _head_sound(code, w["lemma"])
+            w["sound"] = _head_sound(code, w["lemma"], _bilingual_id(w))
             w["voc"] = _voc(code, w, w["sound"])
             return w
     return None
