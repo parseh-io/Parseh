@@ -676,6 +676,34 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c["evidence"]["en"]["confirmed"], {"volume": ["alone", "attribute"]})
         self.assertNotEqual(one["evidence"]["en"]["from"], "span")
 
+    def test_a_written_gloss_takes_no_word_attribute_gives_another_chunk(self):
+        # 128 «کندشده می‌داشتم؛» was written "that I could have my thoughts and emotions": thoughts and emotions are the
+        # chunk before's (attribute gives them to it strongly), so they are another chunk's words for the guard
+        tw = ["i", "wished", "my", "thoughts", "and", "emotions", "dulled"]
+        got = {"strength": [[0.9, 0.1]] * 6 + [[0.2, 0.8]], "unexpressed": []}
+        self.assertEqual(G._attributed_elsewhere(got, tw, 1), {"i", "wished", "my", "thoughts", "and", "emotions"})
+        self.assertEqual(G._attributed_elsewhere(got, tw, 0), {"dulled"})
+        self.assertEqual(G._attributed_elsewhere(None, tw, 1), set())
+        self.assertIn("another chunk's word", G._written_guards(
+            "en", "that I could have my thoughts and emotions", "dulled had", [{"kind": "word", "meanings": ["dull"]}],
+            G._attributed_elsewhere(got, tw, 1), None))
+
+    def test_a_flagged_span_refused_three_ways(self):
+        # 1(d): a span attribute flags (its words for the chunk are not the span's) refused to the composed gloss, to
+        # the words both give (a shorter span), or to the units' own first meanings side by side
+        import glosstranslate
+        t = "We'll get there, he said, it leaves at eleven."
+        tsp = [list(x) for x in glosstranslate.words(t)]
+        words = [{"equivalent": "road", "unit": {"kind": "word"}}, {"equivalent": "to fall", "unit": {"kind": "word"}},
+                 {"equivalent": "", "unit": {"kind": "grammar"}}]
+        S, A = [5, 6, 7, 8], [6, 7]          # the span "it leaves at eleven"; attribute: "leaves at"
+        f = lambda mode, A=A: G._refuse_flagged(mode, t, tsp, A, S, words, [0, 1, 2], "road falls")
+        self.assertEqual(f("composed"), ("road falls", "composed"))
+        self.assertEqual(f("shorter"), ("leaves at", "span"))
+        self.assertEqual(f("shorter", A=[2, 3]), ("road falls", "composed"), "both give nothing: the composed gloss")
+        self.assertEqual(f("words"), ("road · to fall", "words"))
+        self.assertIsNone(f(None))
+
     def test_a_chunk_still_composed_is_written_and_checked(self):
         # 6.L: glossmodel.compose writes a chunk still composed (where the writing model earned it); the written gloss
         # is kept only where every word of meaning in it is one the composed gloss, a unit's meanings or the

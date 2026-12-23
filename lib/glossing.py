@@ -973,6 +973,42 @@ WRITE_GUARD_RECORD = False  # measuring only: what the guards would refuse is re
 WRITE_GUARDED = []          # [(chunk, written, why)]: read by the drives
 
 
+REFUSE_FLAGGED = None   # 1(d): a span attribute flags refused: None (kept), "composed", "shorter" (the words both the
+#                         span and attribute give, one run) or "words" (the units' first meanings side by side)
+
+
+def _refuse_flagged(mode, translation, tspans, A, S, words, mine, composed):
+    """(en, from) for a flagged span refused by `mode`, or None where it is kept."""
+    if not mode:
+        return None
+    if mode == "shorter":
+        both = sorted(set(A) & set(S))
+        if both and both == list(range(both[0], both[-1] + 1)):
+            return translation[tspans[both[0]][0]:tspans[both[-1]][1]], "span"
+        return composed, "composed"
+    if mode == "words":
+        said = [words[i].get("equivalent") or "" for i in mine if words[i]["unit"].get("kind") != "grammar"]
+        said = [x for x in said if x]
+        return (" · ".join(said), "words") if said else (composed, "composed")
+    return composed, "composed"
+
+
+FLAG_REFUSED = []       # [(chunk, span, refused to, how)]: read by the drives
+WRITE_OTHERS_BY_ATTRIBUTE = False  # 1(c): the translation words attribute gives another chunk strongly are "another
+#                                   chunk's words" for a written gloss's guard (128); off until measured
+
+
+def _attributed_elsewhere(got, tw, j):
+    """The translation's (folded) words attribute gives strongly to a chunk other than `j` and not to `j`."""
+    import glossscore
+    out = set()
+    for k, row in enumerate((got or {}).get("strength") or ()):
+        if k < len(tw) and row and max(row) >= glossscore.ATTRIBUTE_STRONG and row.index(max(row)) != j and \
+                not (j < len(row) and row[j] >= glossscore.ATTRIBUTE_STRONG):
+            out.add(tw[k])
+    return out
+
+
 def _guard_units(words, mine):
     """The chunk's units as the guards read them: grammar (and a word absorbed or a marker) apart, the meanings the
     chooser holds (the chosen first)."""
@@ -3523,6 +3559,29 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 _second_confirms(code, gloss, sentence, spans, j, translation, tspans, tw, en, two, got2, flag_memo,
                                  flag_memo2):
             en, from_two = got2, two_by
+        if REFUSE_FLAGGED and en_from == "span" and not from_two and translation and en:
+            if "got" not in flag_memo:
+                import glossscore
+                t0 = time.time()
+                try:
+                    flag_memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans],
+                                                            translation, [list(t) for t in tspans])
+                except Exception:   # noqa: BLE001
+                    flag_memo["got"] = None
+                ATTRIBUTE_SECONDS.append(time.time() - t0)
+            got_a = flag_memo.get("got")
+            if got_a and len(got_a.get("strength") or ()) == len(tspans):
+                import glossscore
+                A = [k for k, row in enumerate(got_a["strength"]) if j < len(row) and
+                     row[j] >= glossscore.ATTRIBUTE_STRONG and row[j] == max(row)]
+                ew = [x.casefold() for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", en)]
+                S = next((list(range(st, st + len(ew))) for st in range(len(tw)) if ew and tw[st:st + len(ew)] == ew),
+                         None) or [k for k, w in enumerate(tw) if w in ew]
+                if A and A != S:
+                    r = _refuse_flagged(REFUSE_FLAGGED, translation, tspans, A, S, words, mine, composed_en)
+                    if r and r[0]:
+                        FLAG_REFUSED.append((sentence[s:e].strip(), en, r[0], r[1]))
+                        en, en_from = r[0], (composed_from if r[1] == "composed" else r[1])
         if en_from == "span" and not from_two and translation and en and EDGE_GROW:
             if "got" not in flag_memo:
                 import glossscore
@@ -3552,7 +3611,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
             en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])
-        if gloss == "en" and translation and en_from != "span":
+        if gloss == "en" and translation and en_from not in ("span", "words"):
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
         if WRITE and "writing" in use and en and en_from == "composed":
@@ -3563,6 +3622,19 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 own_w |= {tw[k] for k, who in settled.items() if who & mine_set}
                 others_w = {tw[k] for jj, (a, b) in plan.items() if jj != j for k in range(a, b + 1)
                             if settled.get(k) and not settled[k] & mine_set} - own_w
+            if WRITE_OTHERS_BY_ATTRIBUTE and translation:
+                if "got" not in flag_memo:
+                    import glossscore
+                    t0 = time.time()
+                    try:
+                        flag_memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans],
+                                                                translation, [list(t) for t in tspans])
+                    except Exception:   # noqa: BLE001
+                        flag_memo["got"] = None
+                    ATTRIBUTE_SECONDS.append(time.time() - t0)
+                got_a = flag_memo.get("got")
+                if got_a and len(got_a.get("strength") or ()) == len(tspans):
+                    others_w |= _attributed_elsewhere(got_a, tw, j)
             lead = _attribute_words(code, gloss, sentence, spans, j, translation, tspans, tw, flag_memo) \
                 if LEAD_BY_ATTRIBUTE and translation else None
             got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w, lead)
@@ -3574,7 +3646,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             if got_f and got_f.casefold() != en.rstrip(" .!?;:,").casefold():
                 en, en_from = got_f, "written"
         smoothed = False
-        if "writing" in use and en and en_from not in ("span", "written") and _smooth_allowed(code, words, mine):
+        if "writing" in use and en and en_from not in ("span", "written", "words") and \
+                _smooth_allowed(code, words, mine):
             sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
             if sm and sm != en:
                 en, smoothed = sm, True
