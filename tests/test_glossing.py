@@ -566,7 +566,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.en("tr", "O bir doktordu.")["en"], "he/she was a doctor.")
         self.assertIn("apparently ill", self.en("tr", "Adam hastaymış.")["en"])
         self.assertIn("if in", self.en("tr", "Ali evdeyse gel.")["en"])
-        self.assertIn("ero estremamente stanco", it("tr", "Ben çok yorgundum."))
+        self.assertIn("ero molto stanco", it("tr", "Ben çok yorgundum."))      # the sense's first word (read blind: molto)
         self.assertEqual(self.en("tr", "Gelmişti.")["en"], "had come.")
 
     def chunks(self, code, s, spans, translation):
@@ -670,6 +670,16 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual((ok["en"], ok["evidence"]["en"]["from"]), ("he opened the door.", "written"))
         self.assertNotEqual(thrown["evidence"]["en"]["from"], "written")
         self.assertEqual([x[1] for x in G.WRITE_THROWN], ["he slammed the door."])
+
+    def test_inside_a_sense_its_order_stands_over_trust(self):
+        # a sense the lexicon ranked (pivotrank: çok "very, too" molto, troppo, estremamente) keeps its first word
+        # where nothing in the sentence argues: a later word's better trust never passes it (troppo, "too tired");
+        # read blind on the 11 fa-it units where it did, the first won 5 to 3.5
+        sense = {"origin": "bilingual", "entry": "1", "pos": "adv", "share": 0, "n": 0, "labels": ""}
+        cands = [{"sense": sense, "eq": {"text": t, "trust": tr, "agree": 1, "rank": r, "proof": []}}
+                 for r, (t, tr) in enumerate((("molto", 4), ("troppo", 3)))]
+        G._vote(cands, {"lemma": "çok", "kind": "word"}, None, set(), None, {}, set(), "it")
+        self.assertGreater(cands[0]["score"], cands[1]["score"])
 
     def test_a_written_gloss_says_its_own_chunk_and_no_other_s(self):
         # 6.L, step 4c: a written gloss is refused where a content word of it is a translation word the division gives

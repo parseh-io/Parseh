@@ -370,6 +370,10 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
     """Each candidate's score and the witnesses that spoke for it."""
     entry = (u.get("entry") or {}).get("id")
     total = 0
+    best_trust = {}                     # inside a sense its order stands over trust (çok: molto before troppo): a word
+    for c in sorted(cands, key=lambda c: c["eq"].get("rank", 0)):       # counts no better trust than one before it
+        k = id(c["sense"])
+        best_trust[id(c["eq"])] = best_trust[k] = max(best_trust.get(k, 0), c["eq"]["trust"])
     for c in cands:
         s, e = c["sense"], c["eq"]
         w = []
@@ -411,7 +415,7 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
             w.append(("frequency", WEIGHTS["frequency"] * (0.5 * s["share"] + 0.5 * min(1.0, math.log1p(human) / 4)),
                       "%d sentences" % human))
         score = sum(x[1] for x in w)
-        score += 0.25 * (8 - e["trust"]) / 7 + 0.1 * (e["agree"] - 1)
+        score += 0.25 * (8 - best_trust.get(id(e), e["trust"])) / 7 + 0.1 * (e["agree"] - 1)
         score -= 0.05 * s["n"] + 0.02 * e["rank"]
         if any(t in (s["labels"] or "") for t in STALE):
             score -= 1.0
