@@ -51,11 +51,22 @@ EN = [
     (11, "plenty", "noun", "A more-than-adequate amount.", "", [(0, "a more-than-adequate amount", "cuccagna")]),
     (12, "plenty", "adv", "More than sufficiently.", "", [(0, "more than sufficiently", "abbondantemente")]),
     (7, "create", "verb", "To bring into being.", "", [(0, "bring into being", "creare")]),
+    (13, "wrap", "verb", "To enclose.", "", [(0, "enclose", "avvolgere")]),
+    (14, "turn", "verb", "To rotate.", "", [(0, "rotate", "girare")]),
+    (15, "you", "pron", "The person addressed.", "", [(-1, "", "te"), (-1, "", "tu")]),
+    (16, "thou", "verb", "To address as thou.", "", [(0, "address as thou", "dare del tu")]),
+    (17, "neighborhood", "noun", "A district.\nClose proximity.", "\n",
+     [(0, "district", "quartiere"), (1, "close proximity", "intorno")]),
+    (18, "around", "adv", "Approximately.", "", []),
 ]
+EN_FORMS = [("wrapped", 13, "past")]
 IT = [(1, "fare", "verb", "to do\nto make"), (2, "andare", "verb", "to go"), (3, "con", "prep", "with\nby means of"),
       (4, "vicino", "adv", "near"), (5, "accanto", "adv", "nearby"), (6, "scopare", "verb", "to sweep\nto fuck"),
       (7, "creare", "verb", "to create\nto build"), (9, "molto", "adv", "very\nmuch"),
-      (10, "anche", "adv", "also, too"), (11, "troppo", "adv", "excessively, too much"), (12, "cuccagna", "noun", "land of plenty"), (8, "costruire", "verb", "to build")]
+      (10, "anche", "adv", "also, too"), (11, "troppo", "adv", "excessively, too much"), (12, "cuccagna", "noun", "land of plenty"), (8, "costruire", "verb", "to build"),
+      (13, "avvolgere", "verb", "to wrap"), (14, "girare", "verb", "to turn"), (15, "te", "pron", "you, thee"),
+      (16, "tu", "pron", "you (singular); thou"), (17, "quartiere", "noun", "district, area"),
+      (18, "intorno", "adv", "around, round")]
 
 
 class Base(unittest.TestCase):
@@ -74,6 +85,8 @@ class Base(unittest.TestCase):
                                   (eid, line, heading, word, word))
                 else:
                     c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", r)
+            if code == "en":
+                c.executemany("INSERT INTO form (form, entry_id, note) VALUES (?, ?, ?)", EN_FORMS)
             c.commit()
             c.close()
         self.old = lookup.DICT_DIR
@@ -81,7 +94,8 @@ class Base(unittest.TestCase):
         self.counts = {}
         self.old_l2 = pivotrank._l2
         pivotrank._l2 = lambda code, gloss, word: self.counts.get((code, gloss, word), {})
-        for cache in (pivotrank._ROWS, pivotrank._TAGS, pivotrank._BACK, pivotrank._L2):
+        for cache in (pivotrank._ROWS, pivotrank._TAGS, pivotrank._BACK, pivotrank._L2, pivotrank._LINE,
+                      pivotrank._FOLD):
             cache.clear()
 
     def tearDown(self):
@@ -131,6 +145,15 @@ class Pivot(Base):
         self.counts[("en", "it", "make")] = {"creare": 40, "fare": 2}
         self.assertEqual(pivotrank.pivot("to make", "it", "to make", "verb")[0][0], "creare")
 
+    def test_the_sense_named_by_the_way_back(self):
+        # تو "you, thou (informal, singular)": te and tu both say "you"; tu's own line says "singular; thou"
+        got = [w for w, _s in pivotrank.pivot("you", "it", "you, thou (informal, singular)", "pron")]
+        self.assertEqual(got[0], "tu")
+
+    def test_a_modifier_never_reaches_a_verb(self):
+        # a pronoun's "thou": the verb "to thou" (dare del tu) is not a pronoun
+        self.assertEqual(pivotrank.pivot("thou", "it", "you, thou", "pron"), [])
+
 
 class Order(Base):
     def test_a_marked_sense_never_first(self):
@@ -178,6 +201,21 @@ class Order(Base):
         pivotrank.order("fa", "it", "be", w)
         self.assertEqual(w.senses[0]["pos"], "prep")
         self.assertEqual(list(w.senses[0]["eq"])[0], "con")
+
+    def test_english_forms_count_for_their_sense(self):
+        # پیچیدن: "wrapped" 900 is the sense "to wrap", not a word the counts know nothing of
+        w = Word([sense("verb", "to wrap", [("to wrap", ["avvolgere"])], n=0),
+                  sense("verb", "to turn", [("to turn", ["girare"])], n=1)])
+        self.counts[("fa", "en", "pich")] = {"wrapped": 900, "turn": 93}
+        pivotrank.order("fa", "it", "pich", w)
+        self.assertEqual(w.senses[0]["definition"], "to wrap")
+
+    def test_the_sentences_english_keeps_and_lifts_a_word(self):
+        # حدود "neighborhood, vicinity" read in sentences as "around": intorno, never quartiere first
+        w = Word([sense("noun", "neighborhood, vicinity", [("neighborhood", ["quartiere", "intorno"])])])
+        self.counts[("fa", "en", "hodud")] = {"about": 304, "around": 23}
+        pivotrank.order("fa", "it", "hodud", w)
+        self.assertEqual(list(w.senses[0]["eq"])[0], "intorno")
 
     def test_english_on_either_side_is_left_alone(self):
         s = sense("verb", "to do", [("to do", ["andare"])])
