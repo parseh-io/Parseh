@@ -22,7 +22,10 @@ HOW.
   A word glossunits calls grammar (its closed class, never_gloss) or a name stays in the sentence for the aligner and
   is given no meaning.  Read in worker processes, a chunk of CHUNK pairs at a time, kept in the work folder: a stop
   loses at most the chunk being read.
-- THE GLOSS SIDE: wordsense.GlossIndex's keys (the dictionary's folding, English's stem: go and goes are one).
+- THE GLOSS SIDE: wordsense.GlossIndex's keys (the dictionary's folding, English's stem: go and goes are one).  A
+  gloss language other than English is folded by its dictionary's own form table (FormGloss): a form that is no
+  headword and belongs to one headword only is that headword (donne is donna, libri libro, andato andare), so a word's
+  counts add up; a form of two headwords (sono: essere, sonno) or a headword itself (parte) stays as written.
 - THE ALIGNER: IBM Model 1 (Brown et al. 1993) by expectation-maximisation in both directions, as lib/wordalign.py;
   here on numpy arrays over every pair, so that half a million pairs train in minutes (wordalign's pure-Python tables
   stay the device's and the pack's).  Without numpy, wordalign's own Model is used, on the same pairs.  A link both
@@ -72,7 +75,7 @@ CORPUS_DIR = os.path.join(ROOT, "corpus")
 LEXICON_DIR = os.path.join(ROOT, "lexicon")
 FORMAT = 1
 # RAISE IT when what is counted changes: a file made under other rules is made again when next compiled.
-RULES = 1
+RULES = 2
 
 CHUNK = 4000                  # pairs read a chunk (one file of the work folder)
 ITERATIONS = 5                # EM iterations a direction (wordalign: 4)
@@ -295,13 +298,79 @@ def named_of(code, gloss, text):
     return out
 
 
+class FormGloss(wordsense.GlossIndex):
+    """wordsense.GlossIndex with a gloss language other than English folded by its dictionary's form table: a form
+    of one headword, itself none, is read as that headword (key and surface alike), so donna and donne are one row."""
+
+    def __init__(self, gloss):
+        super().__init__(gloss)
+        self._lemma = {}
+        self._fdb = (None, None)        # (pid, connection): a worker forked from the caller opens its own
+
+    def _forms(self):
+        import lookup
+        pid, c = self._fdb
+        if pid != os.getpid():
+            path = os.path.join(lookup.DICT_DIR, self.G.code + ".db")
+            c = None
+            if not self.english and os.path.isfile(path):
+                try:
+                    c = _ro(path)
+                    c.execute("SELECT 1 FROM form LIMIT 1")
+                except sqlite3.Error:
+                    c = None
+            self._fdb = (os.getpid(), c)
+        return c
+
+    def lemma_of(self, word):
+        """The one headword a form is of, or None (a headword itself, a form of two, no form, English)."""
+        got = self._lemma.get(word, 0)
+        if got != 0:
+            return got
+        got = None
+        c = self._forms()
+        if c is not None and word:
+            ws = tuple({word, word.lower()})
+            q = ",".join("?" * len(ws))
+            if c.execute("SELECT 1 FROM entry WHERE headword IN (%s) LIMIT 1" % q, ws).fetchone() is None:
+                heads = {r[0] for r in c.execute(
+                    "SELECT DISTINCT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form IN (%s)"
+                    % q, ws).fetchmany(3)}
+                if len(heads) == 1:
+                    got = heads.pop()
+        if len(self._lemma) < 300000:
+            self._lemma[word] = got
+        return got
+
+    def fold(self, word):
+        lem = self.lemma_of(word) if not self.english else None
+        return super().fold(lem or word)
+
+    def _tokens_of(self, raw):
+        if self.english:
+            return super()._tokens_of(raw)
+        out = []
+        lk = self._lk
+        for r in raw:
+            s = lk._bare(r, self.G)
+            if not s:
+                continue
+            lem = self.lemma_of(s)
+            if lem and s[:1] != s[:1].lower():
+                lem = lem[:1].upper() + lem[1:]
+            k = super().fold(lem or s)
+            if k:
+                out.append((lem or s, k))
+        return out
+
+
 _GX = {}
 
 
 def _gx(gloss):
     g = _GX.get(gloss)
     if g is None:
-        g = _GX[gloss] = wordsense.GlossIndex(gloss)
+        g = _GX[gloss] = FormGloss(gloss)
     return g
 
 
@@ -557,7 +626,7 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                 pool.join()
         chunks = buf = None
         # 2. IDS, and the gloss language's counts (GlossIndex.share, stop)
-        gx = wordsense.GlossIndex(G.code)
+        gx = FormGloss(G.code)
         fv, ev = {}, {}
         ftext, fcontent = [], []
         A, Aoff, B, Boff = [], [0], [], [0]
@@ -914,7 +983,7 @@ def _compose(code, gloss, say, check, t0):
     a, b = _ro(xe), _ro(ey)
     try:
         en_words = {r["folded"]: r["id"] for r in b.execute("SELECT id, folded FROM word")}
-        gx = wordsense.GlossIndex(G.code)
+        gx = FormGloss(G.code)
         rows = []
         words = a.execute("SELECT id, folded, text, n, aligned FROM word").fetchall()
         say("composing", 0, len(words))

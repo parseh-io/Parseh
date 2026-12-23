@@ -180,5 +180,61 @@ class WithoutEnglish(Base):
         self.assertEqual(c[0][0], "cervello", c)
 
 
+class GlossForms(Base):
+    """A gloss language other than English is folded by its dictionary's form table: donne and donna one row."""
+
+    def setUp(self):
+        super().setUp()
+        import lookup
+        import sqlite3
+        self.ddir = os.path.join(self.tmp, "dict")
+        os.makedirs(self.ddir)
+        d = sqlite3.connect(os.path.join(self.ddir, "it.db"))
+        d.executescript("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT NOT NULL);"
+                        "CREATE TABLE form (form TEXT NOT NULL, entry_id INTEGER NOT NULL);")
+        for i, h in enumerate(("cervello", "midollo", "parte", "partire", "essere", "sonno", "casa"), 1):
+            d.execute("INSERT INTO entry VALUES (?, ?)", (i, h))
+        for f, e in (("cervelli", 1), ("midolli", 2), ("parte", 4), ("sono", 5), ("sono", 6), ("case", 7)):
+            d.execute("INSERT INTO form VALUES (?, ?)", (f, e))
+        d.commit()
+        d.close()
+        self.old_dict = lookup.DICT_DIR
+        lookup.DICT_DIR = self.ddir
+        glosscorpus._GX.clear()
+
+    def tearDown(self):
+        import lookup
+        lookup.DICT_DIR = self.old_dict
+        glosscorpus._GX.clear()
+        super().tearDown()
+
+    def test_a_form_of_one_headword_is_that_headword(self):
+        gx = glosscorpus.FormGloss("it")
+        got = gx.tokens("I cervelli sono in parte case. Cervelli")
+        self.assertEqual([s for s, _k in got], ["I", "cervello", "sono", "in", "parte", "casa", "Cervello"])
+        # sono is a form of two headwords, parte a headword itself: both stay as written
+        self.assertEqual(gx.fold("cervelli"), gx.fold("cervello"))
+        # English keeps its own stem, no form table read
+        self.assertEqual([k for _s, k in glosscorpus.FormGloss("en").tokens("the brains")][-1], "brain")
+
+    def test_the_counts_add_up(self):
+        c = corpus.create(os.path.join(self.cdir, "en-it.db"))
+        ps = ([("brain.", "cervello.")] * 12 + [("brains.", "cervelli.")] * 12 +
+              [("house.", "casa.")] * 12 + [("houses.", "case.")] * 12 + [("marrow.", "midollo.")] * 6 +
+              [("brain house.", "cervello casa.")] * 6)
+        for i, (s, d) in enumerate(ps):
+            c.execute("INSERT INTO pair (id, src, dst) VALUES (?, ?, ?)", (i + 1, s, d))
+        c.commit()
+        c.close()
+        glosscorpus.units_of = lambda code, sentence: [
+            (w.rstrip("s") if w != "the" else w, w, w != "the") for w in sentence.lower().strip(".").split()]
+        glosscorpus.named_of = lambda code, gloss, text: []
+        self.assertEqual(glosscorpus.compile("en", "it", workers=1)["state"], "done")
+        got = glosscorpus.details("en", "it", "brain")["equivalents"]
+        self.assertEqual(got[0]["text"], "cervello", got)
+        self.assertEqual(got[0]["count"], 30, got)
+        self.assertNotIn("cervelli", [e["text"] for e in got])
+
+
 if __name__ == "__main__":
     unittest.main()
