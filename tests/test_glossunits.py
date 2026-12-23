@@ -2056,3 +2056,91 @@ class CoresListTurn10(Base):
 
     def test_japanese_polite_copula_and_question(self):
         self.assertEqual([u["words"][0] for u in glossunits.units("ja", "本ですか")], ["本", "です", "か"])
+
+
+class Clauses(Base):
+    """glossunits.clauses: the sentence cut into stretches a translator can take alone, as character ranges covering
+    it in order; by the parse (an embedded clause stays inside the one around it), by punctuation and conjunctions at
+    the dictionary level; only at a chunk boundary where `cuts` gives them; a stretch with no verb, or of one or two
+    words, joins its neighbour; one clause answers the whole sentence."""
+
+    def setUp(self):
+        super().setUp()
+        _add("fa", [(500, "مرد", "noun", "man", []), (501, "آمدن", "verb", "to come", ["آمد"], "past"),
+                    (502, "رفتن", "verb", "to go", ["رفت"], "past"), (503, "خانه", "noun", "house", []),
+                    (504, "دیروز", "adv", "yesterday", []), (505, "امروز", "adv", "today", []),
+                    (506, "دوست", "noun", "friend", []), (507, "مدرسه", "noun", "school", []),
+                    (508, "بودن", "verb", "to be", ["است"], "present")])
+        make_dict(lookup.path_for("zh"), [(1, "下雨", "character", "to rain", []), (2, "我们", "character", "we", []),
+                                          (3, "去", "character", "to go", []), (4, "公园", "character", "park", []),
+                                          (5, "他", "character", "he", []), (6, "没", "character", "not", [])])
+        lookup._CONNS.__dict__.clear()
+
+    def text_of(self, code, s, **kw):
+        cs = glossunits.clauses(code, s, analysis=kw.pop("analysis", False), **kw)
+        self.assertEqual(cs[0][0], 0)
+        self.assertEqual(cs[-1][1], len(s))
+        self.assertTrue(all(a[1] == b[0] for a, b in zip(cs, cs[1:])))
+        return [s[a:b].strip() for a, b in cs]
+
+    def test_the_dictionary_level_by_punctuation_and_conjunctions(self):
+        s = "مرد دیروز به خانه آمد، ولی دوست امروز به مدرسه رفت."
+        self.assertEqual(self.text_of("fa", s), ["مرد دیروز به خانه آمد،", "ولی دوست امروز به مدرسه رفت."])
+
+    def test_only_at_a_chunk_boundary(self):
+        s = "مرد دیروز به خانه آمد، ولی دوست امروز به مدرسه رفت."
+        self.assertEqual(len(self.text_of("fa", s, cuts=[0, 9, 40])), 1)
+        self.assertEqual(len(self.text_of("fa", s, cuts=[0, s.index("ولی")])), 2)
+
+    def test_short_or_verbless_stretches_join(self):
+        self.assertEqual(self.text_of("fa", "مرد و دوست آمد."), ["مرد و دوست آمد."])
+        self.assertEqual(glossunits.clauses("fa", "مرد آمد.", analysis=False), [(0, len("مرد آمد."))])
+
+    def test_the_parse_keeps_an_embedded_clause_inside(self):
+        s = "مرد که دیروز آمد، امروز دوست است."
+        a = _fa_parse(s, [("NOUN", "مرد", "nsubj", 5), ("SCONJ", "که", "mark", 3), ("ADV", "دیروز", "advmod", 3),
+                          ("VERB", "آمد#آ", "acl:relcl", 0), ("ADV", "امروز", "advmod", 5),
+                          ("NOUN", "دوست", "root", None), ("AUX", "است#هست", "cop", 5)])
+        self.assertEqual(len(self.text_of("fa", s, analysis=a)), 1)
+        self.assertEqual(len(self.text_of("fa", s, analysis=False)), 2)
+
+    def test_chinese_by_its_punctuation(self):
+        self.assertEqual(self.text_of("zh", "我们没去公园，他去公园。"), ["我们没去公园，", "他去公园。"])
+
+    def test_a_quotation_apart_and_whole(self):
+        _add("fa", [(509, "گفتن", "verb", "to say", ["گفت"], "past")])
+        s = "مرد امروز به دوست گفت: «دوست دیروز به مدرسه رفت، و به خانه آمد.»"
+        self.assertEqual(self.text_of("fa", s), ["مرد امروز به دوست گفت:", "«دوست دیروز به مدرسه رفت، و به خانه آمد.»"])
+
+    def test_a_participle_and_a_needed_infinitive_stay(self):
+        def parse(text, rows, lang):
+            a = _fa_parse(text, [r[:4] for r in rows])
+            toks = []
+            for t, r in zip(a.tokens, rows):
+                w = t.words[0]
+                toks.append(analyzer.Token(id=t.id, start=t.start, end=t.end, surface=t.surface, sentence="s0",
+                                           words=(analyzer.Word(id=w.id, token=w.token, source="udpipe",
+                                                                status="contextual", lemma=w.lemma, upos=w.upos,
+                                                                relation=w.relation, head=w.head, start=w.start,
+                                                                end=w.end, surface=w.surface, feats=r[4]),)))
+            return analyzer.Result(language=lang, text=text, outcome=analyzer.OK, backend="udpipe",
+                                   sentences=a.sentences, tokens=tuple(toks))
+        s = "mi piace molto di andare spesso al mare"
+        a = parse(s, [("PRON", "mi", "iobj", 1, {}), ("VERB", "piacere", "root", None, {}),
+                      ("ADV", "molto", "advmod", 1, {}), ("ADP", "di", "mark", 4, {}),
+                      ("VERB", "andare", "csubj", 1, {"VerbForm": "Inf"}), ("ADV", "spesso", "advmod", 4, {}),
+                      ("ADP", "al", "case", 7, {}), ("NOUN", "mare", "obl", 4, {})], "it")
+        self.assertEqual(len(glossunits.clauses("it", s, analysis=a)), 1)
+        s = "mangio molto spesso la sera per dormire bene la notte"
+        a = parse(s, [("VERB", "mangiare", "root", None, {}), ("ADV", "molto", "advmod", 2, {}),
+                      ("ADV", "spesso", "advmod", 0, {}), ("DET", "la", "det", 4, {}), ("NOUN", "sera", "obl", 0, {}),
+                      ("ADP", "per", "mark", 6, {}), ("VERB", "dormire", "advcl", 0, {"VerbForm": "Inf"}),
+                      ("ADV", "bene", "advmod", 6, {}), ("DET", "la", "det", 9, {}), ("NOUN", "notte", "obl", 6, {})],
+                  "it")
+        self.assertEqual(len(glossunits.clauses("it", s, analysis=a)), 2)
+        s = "dün gördüğüm adam bugün yine buraya geldi"
+        a = parse(s, [("ADV", "dün", "advmod", 1, {}), ("VERB", "gör", "acl", 2, {"VerbForm": "Part"}),
+                      ("NOUN", "adam", "nsubj", 6, {}), ("ADV", "bugün", "advmod", 6, {}),
+                      ("ADV", "yine", "advmod", 6, {}), ("ADV", "bura", "obl", 6, {}), ("VERB", "gel", "root", None, {})],
+                  "tr")
+        self.assertEqual(len(glossunits.clauses("tr", s, analysis=a)), 1)
