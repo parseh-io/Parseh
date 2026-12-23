@@ -32,6 +32,8 @@ http.server.ThreadingHTTPServer(('127.0.0.1', port), H).serve_forever()
 `);
 const NEVER = HERE + '/never_harness.py';
 await Deno.writeTextFile(NEVER, `import time\nprint('I bind nothing', flush=True)\ntime.sleep(60)\n`);
+const FAILS = HERE + '/fails_harness.py';
+await Deno.writeTextFile(FAILS, `import sys\nprint('no fixture', flush=True)\nsys.exit(1)\n`);
 const OWNERS = HERE + '/owners_port.py';
 await Deno.writeTextFile(OWNERS, `import http.server\nhttp.server.HTTPServer(('127.0.0.1', 7655), http.server.BaseHTTPRequestHandler).serve_forever()\n`);
 
@@ -51,6 +53,28 @@ Deno.test('two at once get two ports (no free-then-bind race)', async () => {
   const [a, b] = await Promise.all([1, 2].map(() => S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false})));
   try { assertEquals(a.port !== b.port && a.tree !== b.tree, true, 'apart'); }
   finally { await a.stop(); await b.stop(); }
+});
+
+Deno.test('build may be a function: it fills the tree before the server starts', async () => {
+  let seen = null;
+  const s = await S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false,
+                                 build: async tree => { seen = tree; await Deno.writeTextFile(tree + '/built.txt', 'b'); }});
+  try {
+    assertEquals(seen, s.tree, 'the function was given the tree');
+    assertEquals(await Deno.readTextFile(s.tree + '/built.txt'), 'b', 'what it wrote is there while it serves');
+  } finally { await s.stop(); }
+  const e = await assertRejects(() => S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false,
+                                                     build: () => { throw new Error('no such fixture'); }}));
+  assertMatch(e.message, /^FAIL: the build failed: no such fixture/);
+});
+
+Deno.test('a failed build of either kind leaves no tree and no work folder behind', async () => {
+  const tmp = Deno.env.get('TMPDIR') || '/tmp';
+  const ours = async () => { const n = []; for await (const d of Deno.readDir(tmp)) if (/^parseh-(suite|launch)-/.test(d.name)) n.push(d.name); return n.sort().join(); };
+  const before = await ours();
+  await assertRejects(() => S.startServer({harness: PLAIN, args: ['{tree}', '{port}'], guard: false, build: () => { throw new Error('x'); }}));
+  await assertRejects(() => S.startServer({harness: FAILS, args: [], guard: false, build: ['build']}), /failed/);
+  assertEquals(await ours(), before, 'the temporary folders');
 });
 
 Deno.test('a harness that never binds is a clear failure, with its log', async () => {

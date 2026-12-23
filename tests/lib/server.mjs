@@ -4,7 +4,8 @@
 
      const srv = await startServer({
        harness: 'tests/cardkit_harness.py',              // any harness of tests/ (or a path)
-       build:   ['build', '{tree}'],                      // optional: a first run of the harness, before it serves
+       build:   ['build', '{tree}'],                      // optional: a first run of the harness, before it serves,
+                                                          //   or an async function given the tree (a suite's own fixture)
        args:    ['serve', '{tree}', '{port}', '--no-ffmpeg'],
        ready:   '/books/',                                // GET until it answers at all (default '/')
        ms: 60000, env: {}, guard: true, keep: false});
@@ -55,10 +56,19 @@ export async function startServer({harness, args = [], build = null, ready = '/'
   const fill = a => a.replace('{tree}', tree);
   const envAll = {...env, PARSEH_TEST_TREE: tree};
   const harnessPath = harness.startsWith('/') ? harness : root + '/' + harness;
-  if (build) {
+  const drop = async () => {
+    await Deno.remove(work, {recursive: true}).catch(() => {});
+    if (!(keep || Deno.env.get('PARSEH_KEEP'))) await Deno.remove(tree, {recursive: true}).catch(() => {});
+  };
+  if (typeof build === 'function') {
+    try { await build(tree); } catch (e) { await drop(); throw new Error('FAIL: the build failed: ' + (e && e.message || e)); }
+  } else if (build) {
     const b = await new Deno.Command(py, {args: [harnessPath, ...build.map(fill)], cwd: root, env: envAll,
                                           stdout: 'piped', stderr: 'piped'}).output();
-    if (!b.success) throw new Error(`FAIL: ${harness} ${build.join(' ')} failed:\n` + td.decode(b.stdout) + td.decode(b.stderr));
+    if (!b.success) {
+      await drop();
+      throw new Error(`FAIL: ${harness} ${build.join(' ')} failed:\n` + td.decode(b.stdout) + td.decode(b.stderr));
+    }
   }
   const proc = new Deno.Command(py, {args: [ROOT + '/tests/lib/bindfree.py', portfile, harnessPath, ...args.map(fill)],
                                      cwd: root, env: envAll, stdout: 'piped', stderr: 'piped'}).spawn();
