@@ -175,6 +175,17 @@ class Compile(unittest.TestCase):
         self.assertEqual(self.eq([s for s in ss if s["origin"] == "own" and s["definition"] == "دسته."][0]),
                          [("manico", 5, ["definition"])])
 
+    def test_pivotrank_is_a_switch_off_by_default(self):
+        # step 4b2: pivotrank's order made written fa-it glosses worse (readers 11.5 to 4); wired, off until mended.
+        # A word compiled under one setting is compiled again under the other (the stamp says which)
+        self.assertFalse(LX.PIVOTRANK)
+        off = LX.sources_stamp("fa", "it")
+        try:
+            LX.PIVOTRANK = True
+            self.assertNotEqual(LX.sources_stamp("fa", "it"), off)
+        finally:
+            LX.PIVOTRANK = False
+
     def test_the_line_is_read_by_glossline(self):
         # lane dict's reader: a line pointing to its parts is no sense, an explanation keeps its text and gives
         # nothing, a letter's name nothing, a list opened by "to" keeps it

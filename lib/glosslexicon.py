@@ -37,6 +37,7 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
+PIVOTRANK = False   # pivotrank's order for a pair through English: off since step 4b2 (written fa-it glosses worse)
 RULES = 6 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
 # lemma, 6 own rows; pivotrank's order for a pair reached through English
 
@@ -139,7 +140,7 @@ def sources_stamp(code, gloss):
     """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
     made, an own dictionary added) or under other RULES is compiled again when next asked."""
     import lookup
-    parts = ["rules=%d" % RULES, "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
+    parts = ["rules=%d" % RULES + ("+pivot" if PIVOTRANK else ""), "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
     try:
         import owndict
         for x in owndict.installed_sources(languages.get_or_default(code).code):
@@ -581,7 +582,9 @@ def compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None, forc
             row = c.execute("SELECT compiled, kind FROM head WHERE text = ?", (t,)).fetchone()
             if row and row[0] == stamp and not force:
                 continue
-        w = pivotrank.order(key, gloss, t, _compile(key, gloss, t))
+        w = _compile(key, gloss, t)
+        if PIVOTRANK:
+            w = pivotrank.order(key, gloss, t, w)
         kind = k or (row[1] if row else None) or next(
             (s.get("kind") for s in w.senses if s.get("kind") and s["origin"] == "own"),
             "word" if len(t.split()) == 1 else "phrase")
