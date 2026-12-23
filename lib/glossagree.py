@@ -26,8 +26,11 @@ THE KINDS, each from a source independent of the translator, each answering alon
     defined   one is in the other's definition in the learner's own dictionary, depth one: glance "To look briefly
               at (something)", occhiata "veloce sguardo".  The definition is read through lane dict's
               `glossline.read`: a line that is a pointer to a unit's parts, a form of another word or a letter's name
-              gives nothing; an explanation's words count.  Never through a grammar word, nor through a light word
-              (make, thing, someone: LIGHT), nor a sense marked obsolete, archaic or rare.  For English the learner's
+              gives nothing; an explanation's words count, at its head only (HEAD_WORDS) and only in a short part
+              (SHORT_PART content words: a definition that explains, whose genus is a broader word, gives nothing).
+              Never through a grammar word, nor through a light word (make, thing, someone: LIGHT), nor a sense
+              marked obsolete, archaic or rare.  A translation word that is a light word or a form of one (sarà,
+              hai) agrees by no kind but `same`.  For English the learner's
               own dictionary is dict/en.db (English Wiktionary); for another language its own dictionaries
               (lib/owndict.py: the Wiktionary in that language, and its second source where it has one).
     synonym   the dictionary gives one as a synonym of the other.  English: WordNet's first-sense synsets
@@ -82,9 +85,11 @@ LIGHT = {
         caused causing thing things something someone somebody anything anyone person people one ones way kind sort
         type act action state quality manner part form use used using especially usually often sometimes certain
         particular other another such very much many more most less least also within without upon out up down off
-        away back over around about along through across two three four five first second""".split()),
+        away back over around about along through across two three four five first second now then just even
+        still yet already again""".split()),
     "it": set("""fare fa fatto avere essere dare dato prendere andare venire cosa qualcosa qualcuno persona modo tipo
-        parte atto azione stato forma uso usato particolare altro altra molto più meno anche uno due tre""".split()),
+        parte atto azione stato forma uso usato particolare altro altra molto più meno anche uno due tre stare
+        potere dovere volere ora poi già ancora""".split()),
 }
 _OBSOLETE = re.compile(r"\b(?:obsolete|archaic|rare|dated|historical)\b", re.I)
 # an own dictionary's placeholder sense: "definizione mancante; se vuoi, aggiungila tu"
@@ -95,6 +100,9 @@ _INFLECTION = re.compile(r"\b(?:plural|past|participle|third-person|gerund|compa
 # how many content words of a definition's head are read: the genus ("To look briefly at": look), never the words a
 # definition goes on to explain with (summer "One of four seasons ... of the year")
 HEAD_WORDS = 3
+# a definition's part (between `;`) counts only when it is short: a near-synonym ("veloce sguardo", "To look briefly
+# at"), not an explanation whose genus is a broader word (notte "periodo compreso tra il tramonto e l'alba")
+SHORT_PART = 3
 
 _CACHE = {}
 _LOCK = threading.Lock()
@@ -304,13 +312,24 @@ def _same_kind(gloss, word, eq):
 
 def _head(gloss, line, r):
     """The words of a definition two words may agree through: what glossline reads as its equivalents, and the
-    first HEAD_WORDS content words of the line, its leading label taken off ("In weaker sense: to bother")."""
+    first HEAD_WORDS content words of each short part (SHORT_PART content words at most) of the line, its leading
+    label taken off ("In weaker sense: to bother")."""
     out = []
     for e in r.get("equivalents") or ():
-        out += _words(gloss, e)
+        if len(_words(gloss, e)) <= SHORT_PART:
+            out += _words(gloss, e)
     t = re.sub(r"^[^:;]{0,30}:\s*", "", line.strip()) if ":" in line[:32] else line
-    out += _words(gloss, t)[:HEAD_WORDS]
+    for part in re.split(r"[;；؛]", t):
+        ws = _words(gloss, part)
+        if 0 < len(ws) <= SHORT_PART:
+            out += ws[:HEAD_WORDS]
     return list(dict.fromkeys(out))
+
+
+def _light_word(gloss, word):
+    """A grammar or light word, or a form of one (sarà: essere; hai: avere): it agrees through nothing."""
+    stop = _grammar(gloss) | LIGHT.get(gloss, set())
+    return any(x in stop for x in _lemmas(gloss, word))
 
 
 def _defined_one(gloss, a, b_words):
@@ -504,6 +523,8 @@ def agree(gloss, word, equivalents, pos=None, sentence=None, at=None, model=None
     eqs = [e for e in (equivalents or ()) if e and e.strip()]
     if not word or not word.strip() or not eqs:
         return out
+    if _light_word(gloss, word) and not any(_same_kind(gloss, word, e) for e in eqs):
+        return out                      # a form of a light word agrees only by being the equivalent itself
     for kind in KINDS:
         if kind not in want:
             continue

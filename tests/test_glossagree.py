@@ -65,6 +65,10 @@ IT = {
               "senses": [{"definition": "edificio", "labels": [], "synonyms": []}]}],
     "cane": [{"headword": "cane", "pos": "noun", "related": [],
               "senses": [{"definition": "mammifero domestico", "labels": [], "synonyms": []}]}],
+    "notte": [{"headword": "notte", "pos": "noun", "related": [],
+               "senses": [{"definition": "periodo compreso tra il tramonto e l'alba", "labels": [], "synonyms": []}]}],
+    "sarà": [{"headword": "essere", "pos": "verb", "related": [],
+              "senses": [{"definition": "esistere, trovarsi", "labels": [], "synonyms": ["esistere"]}]}],
     "dimora": [{"headword": "dimora", "pos": "noun", "related": [],
                 "senses": [{"definition": "abitazione, residenza", "labels": [], "synonyms": []}]}],
 }
@@ -173,6 +177,13 @@ class Defined(Base):
         with patch.object(A, "HEAD_WORDS", 99):
             A.clear()
             self.assertNotIn("defined", self.kinds("en", "glow", ["ghost"]))
+
+    def test_a_definition_that_explains_gives_nothing(self):
+        # notte: "periodo compreso tra il tramonto e l'alba": night is a period, period is not night
+        self.assertNotIn("defined", self.kinds("it", "notte", ["periodo"]))
+
+    def test_a_light_words_form_agrees_by_nothing_but_same(self):
+        self.assertEqual(A.agree("it", "sarà", ["esistere"]), [], "sarà is essere's")
 
     def test_depth_one(self):
         # dimora: "abitazione, residenza"; abitazione: "casa dove ...": casa and dimora are two steps apart
