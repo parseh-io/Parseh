@@ -59,6 +59,14 @@ def entries(code, gloss, head):
     return [dict(r, source="written") for r in _table(code, gloss).get(owndict.fold(head, code), ())]
 
 
+def heads(code, gloss):
+    """The pair's whole table, for a caller that matches heads itself (units' joiner): {folded head: [rows as
+    entries() gives them]}, or {} when the switch is off or there is no file."""
+    if not WRITTEN_ENTRIES:
+        return {}
+    return {k: [dict(r, source="written") for r in v] for k, v in _table(code, gloss).items()}
+
+
 def write(path, rows):
     """Write a file of `rows` (dicts with COLUMNS; meanings a list)."""
     with open(path, "w", encoding="utf-8") as fh:

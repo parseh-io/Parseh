@@ -584,7 +584,7 @@ one row a head, tab-separated `head pos meanings tag class agreement`; meanings 
 tag colloquial | vulgar | literary | empty; class a | b; agreement "same first" | "first among". The head is
 written as a dictionary writes it (the infinitive «دست کردن», a preposition pair with the ezafe unwritten, کسی /
 چیزی for any one word), so `glossunits` joins it as it joins any entry. Read by `written.entries(code, gloss,
-head)`: [] when the switch is off or there is no file. `tests/test_written.py`.
+head)`, the whole table by `written.heads(code, gloss)` (for the joiner): empty when the switch is off or there is no file. `tests/test_written.py`.
 
 ### C. The compiled lexicon (`core`)
 
