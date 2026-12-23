@@ -218,6 +218,16 @@ _GRAMMAR = {}
 _GRAMMAR_LOCK = threading.Lock()
 
 
+def _clause_after(words, i):
+    """The words after the i-th up to the next stop (a comma, a full stop, a chunk's bound)."""
+    out = []
+    for x in words[i + 1:]:
+        out.append(x)
+        if x.get("_stop"):
+            break
+    return out
+
+
 def _never_gloss_block(code):
     """The words of docs/lang/<code>.md's "## Never gloss" block, the list an LLM is told never to give an entry."""
     path = os.path.join(ROOT, "docs", "lang", "%s.md" % code)
@@ -494,7 +504,23 @@ def _looked_up(code, word, register):
             res = alt
     if languages.get_or_default(code).code == "fa":
         ws = [w for w in res.get("words") or () if w.get("hits")]
-        if not ws:
+        spoken = ws and "written together" in (ws[0].get("via") or "") and \
+            [lookup._fold(x, languages.get_or_default(code)) for x in
+             ((ws[0]["hits"][0].get("spoken") or {}).get("parts") or ())]
+        if spoken and word.endswith("ی") and len(word) > 3:
+            # A WORD AND ITS EZAFE is no two words written together (بنای: بنا + ی, never به + نای)
+            alt = look(word[:-1]) or {}
+            got = next((w for w in alt.get("words") or () if w.get("hits") and
+                        (w.get("via") or "as written") == "as written"), None)
+            if got is not None:
+                res = {"words": [dict(got, word=word, via="-ی (ezafe) taken off")]}
+                ws = []
+                spoken = None
+        if spoken and spoken[0] == "هر" and len(spoken) == 2:
+            # هر is written apart: glued to a word no dictionary has it with, it is no «every» (هرمیون: Hermione)
+            res = {"words": [{"word": word, "hits": [], "via": "", "kind": ""}]}
+            ws = []
+        if not ws and not any(w.get("hits") for w in res.get("words") or ()):
             res = _fa_spellings(code, word, look, res)
         elif len(ws) == 1 and "taken off" in (ws[0].get("via") or "") and \
                 len(lookup._fold(ws[0]["hits"][0].get("headword") or "", languages.get_or_default(code))) <= 2:
@@ -1204,6 +1230,12 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     for w in words:
         if not w.get("_name"):
             _choose_lemma(code, w, words, R, L, gram, register)
+    for w in words:
+        if w["never_gloss"] and L.code == "fa" and w["fold"] == "دیگر" and any(
+                re.match(r"ن(?!ه$)\S{2,}", x["fold"]) and (x.get("pos") == "verb" or any(h.get("pos") == "verb" for h in x.get("_hits") or ())) or x["fold"].startswith("نمی")
+                for x in _clause_after(words, w["i"])):
+            # دیگر with a negated verb is «any more», a meaning of its own (دیگر او را ندیدم: I didn't see him any more)
+            w["never_gloss"] = False
     if R.get("inflected_pieces"):
         _widen_inflected(code, ents, keys, words, L)
     units = []
@@ -1394,6 +1426,11 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                 pool.append(((len(pieces), pw.relation == "compound:lvc", 1, 1, -(pieces[1] - pieces[0] - 1),
                               True, False), u))
 
+    if L.code == "it":
+        # ITALIAN CLITICS CLIMBED OVER THE AUXILIARIES to their verb, before any shorter reading of their words
+        # («se ne sarebbe dovuto andare», «se ne vuole andare», «se ne è andato»: andarsene, never volerne)
+        for u in _it_climbed(code, words, taken):
+            claim(u)
     pool.sort(key=lambda x: x[0], reverse=True)
     for _score, u in pool:
         if u["kind"] == "name" and L.code not in ("fa", "ar", "hi", "ja", "zh") and not all(w[:1].isupper() for w in u["words"]):
@@ -1527,6 +1564,13 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             if i + 1 < len(words) and not w["_stop"]:
                 w["_after"] = words[i + 1]      # the word after: a Hindi oblique before its postposition
             w["endings"] = glossendings.of_word(code, w, gloss=gloss, register=register)
+            b = w.get("_before")
+            if L.code == "fa" and b is not None and b["fold"].startswith(("خواه", "نخواه")) and \
+                    (b.get("endings") or {}).get("form", "").endswith("fut.") and w["pos"] == "verb" and \
+                    isinstance(w.get("endings"), dict) and not w["fold"].startswith(("می", "ب")):
+                # THE FUTURE'S VERB is its past stem, no past of its own (خواهند ماند: they will remain, not «he
+                # remained»): its person and tense are the auxiliary's
+                w["endings"] = dict(w["endings"], form=b["endings"]["form"], pieces=[])
     for w in words:
         if _keep:
             break
@@ -2317,6 +2361,56 @@ def _lemma_of_class(w, cls):
     if head:
         w["lemmas"] = [head] + [x for x in w["lemmas"] if x != head]
     w["pos"] = best[0].get("pos") or ""
+
+
+IT_CLITIC = {"mi": "mi", "ti": "ti", "si": "si", "ci": "ci", "vi": "vi", "me": "mi", "te": "ti", "se": "si",
+             "ce": "ci", "ve": "vi"}
+IT_CLIMB_OVER = re.compile(r"(sar|sarebb|sare|fosse|foss|sono|sei|è|siamo|siete|era|ero|eri|erano|stat|ha|hai|ho|"
+                           r"abbiamo|avete|hanno|aveva|avev|avrebb|avr|dovut|dovev|dovr|dev|dobbiamo|potut|potev|potr|"
+                           r"può|posso|possiamo|volut|volev|vorr|vuol|voglio|vogliamo|sapev|sap)\w*$")
+
+
+def _it_climbed(code, words, taken):
+    """Italian clitics before an auxiliary or a modal belong to the infinitive after them (clitic climbing): «se ne
+    sarebbe dovuto andare» is andarsene, «se lo deve ricordare» ricordarselo; a unit of the clitics and the
+    infinitive, where the dictionary has the pronominal verb."""
+    c = lookup._conn(code)
+    if c is None:
+        return []
+    out = []
+    n = len(words)
+    for i in range(n - 2):
+        w = words[i]
+        if w["fold"] not in IT_CLITIC or i in taken or w["_stop"]:
+            continue
+        cl = [i]
+        j = i + 1
+        if words[j]["fold"] in ("ne", "lo", "la", "li", "le") and w["fold"] in ("me", "te", "se", "ce", "ve"):
+            cl.append(j)
+            j += 1
+        elif w["fold"] in ("me", "te", "se", "ce", "ve"):
+            continue            # se alone is "if"
+        k = j
+        while k < n and k - j < 3 and IT_CLIMB_OVER.match(words[k]["fold"]) and not words[k - 1]["_stop"]:
+            k += 1
+        if k == j or k >= n or words[k - 1]["_stop"]:
+            continue
+        inf = words[k]["fold"]
+        if not re.search(r"(are|ere|ire|rre)$", inf):
+            # a participle after its auxiliary (se ne è andato): its verb's infinitive
+            inf = next((x for x in words[k].get("lemmas") or () if re.search(r"(are|ere|ire|rre)$", x)), "") \
+                if re.search(r"(at|ut|it|ss|st|rt|lt|nt|ov|ess|ott)[oaie]$", inf) else ""
+            if not inf:
+                continue
+        # andare + se ne -> andarsene; ricordare + se lo -> ricordarselo; pentire + si -> pentirsi
+        tail = (w["fold"] if len(cl) > 1 else IT_CLITIC[w["fold"]]) + "".join(words[p]["fold"] for p in cl[1:])
+        head = inf[:-1] + tail
+        row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (head,)).fetchone()
+        if not row or any(p in taken for p in cl + [k]):
+            continue
+        out.append(_unit("pronominal verb", "lexical", cl + [k], words, head=head, pos="verb", source="rule",
+                         entry=row[0], sure=True, note="clitics climbed over the auxiliaries"))
+    return out
 
 
 def _is_pronominal(L, words, pieces, gram):
