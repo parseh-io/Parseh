@@ -726,6 +726,38 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIsNone(it("look forward to", "not see the hour", "Non vedo l'ora"))
         self.assertIn("a negation dropped", it("I see", "not I see", "Non vedo"))
 
+    def test_a_span_attribute_flags_is_written_from_attribute_s_words(self):
+        # 5b, the coordinator's ruling: where glossscore.attribute gives the chunk other words of the translation
+        # than its span (با خودم حرف می‌زدم: span "I was talking", attribute "I was talking to myself"), the writing
+        # model writes the chunk given attribute's run as its translation; where attribute agrees the span stands;
+        # the model's pick chooses among span, run and written only where the pair earned "pick".  Off by default
+        import glossscore
+        import glossmodel
+        self.assertFalse(G.FLAGGED_WRITE)
+        t = "I was talking to myself and nobody heard."
+        import glosstranslate
+        tsp = [list(x) for x in glosstranslate.words(t)]
+        tw = [t[a:b].casefold() for a, b in tsp]
+        strong = [[1.0, 0.0]] * 5 + [[0.0, 1.0]] * 3      # the first five words the first chunk's
+        keep = (glossscore.attribute, glossmodel.write, glossmodel.earned_jobs, glossmodel.pick, glossmodel.write_units)
+        self.addCleanup(lambda: (setattr(glossscore, "attribute", keep[0]), setattr(glossmodel, "write", keep[1]),
+                                 setattr(glossmodel, "earned_jobs", keep[2]), setattr(glossmodel, "pick", keep[3]),
+                                 setattr(glossmodel, "write_units", keep[4])))
+        asked = []
+        glossscore.attribute = lambda *a, **k: {"strength": strong, "unexpressed": []}
+        glossmodel.write_units = lambda s, w, i, g=None: [{"text": "خودم", "meanings": ["myself", "self"]}]
+        glossmodel.write = lambda c, g, s, tr, ch, us: asked.append((tr, us[0]["meanings"][0])) or "I was talking to myself"
+        earned = {"write"}
+        glossmodel.earned_jobs = lambda c, g=None: set(earned)
+        glossmodel.pick = lambda c, g, s, span, opts: 0
+        f = lambda en: G._flagged_written("fa", "en", "با خودم حرف می‌زدم و کسی نشنید.", "با خودم حرف می‌زدم",
+                                          [[0, 18], [19, 31]], 0, t, tsp, tw, en, [], [], {})
+        self.assertEqual(f("I was talking"), "I was talking to myself")
+        self.assertEqual(asked, [("I was talking to myself", "myself")], "attribute's run as the translation, its word first")
+        self.assertIsNone(f("I was talking to myself"), "attribute agrees: the span stands")
+        earned.add("pick")
+        self.assertEqual(f("I was talking"), "I was talking", "pick earned: its choice (the span, here) stands")
+
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
         # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough

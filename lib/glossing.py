@@ -600,6 +600,68 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
     return " ".join(str(got).split()).rstrip(" .!?;:,")    # the chunk's own punctuation is added after
 
 
+FLAGGED_WRITE = False   # 5b: a span glossscore.attribute flags (its words for the chunk are not the span's) written
+                        # by the writing model from attribute's words; off until the final read reports it both ways
+FLAGGED_SECONDS = []    # the seconds each flagged span's writing took (the drives read it)
+
+
+def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans, tw, en, words, mine, memo):
+    """A span attribute flags, written: None where attribute agrees with the span (or answers nothing, or the model
+    writes nothing); else the gloss written from attribute's own words for the chunk (one run of the translation,
+    else the whole translation), each unit's meaning that run says first.  Where the pair earned "pick", the model
+    chooses among the span, attribute's run and the written gloss.  `memo` keeps attribute's answer for the sentence."""
+    import glossmodel
+    import glossscore
+    if "got" not in memo:
+        t0 = time.time()
+        try:
+            memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans], translation,
+                                               [list(t) for t in tspans])
+        except Exception:               # noqa: BLE001  no attribute: the span stands
+            memo["got"] = None
+        ATTRIBUTE_SECONDS.append(time.time() - t0)
+    got = memo["got"]
+    if not got or len(got.get("strength") or ()) != len(tspans):
+        return None
+    A = [k for k, row in enumerate(got["strength"]) if j < len(row) and row[j] >= glossscore.ATTRIBUTE_STRONG
+         and row[j] == max(row)]
+    ew = [x.casefold() for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", en or "")]
+    S = next((list(range(st, st + len(ew))) for st in range(len(tw)) if ew and tw[st:st + len(ew)] == ew), None)
+    if S is None:
+        S = [k for k, w in enumerate(tw) if w in ew]
+    if not A or A == S:
+        return None
+    run = translation[tspans[A[0]][0]:tspans[A[-1]][1]] if A == list(range(A[0], A[-1] + 1)) else None
+    said = set(re.findall(r"\w+", (run or "").casefold()))
+    units = glossmodel.write_units(sentence, words, mine, gloss)
+    for u in units:
+        m = u.get("meanings") or []
+        lead = [x for x in m if set(re.findall(r"\w+", x.casefold())) & said][:1]
+        u["meanings"] = lead + [x for x in m if x not in lead]
+    t0 = time.time()
+    try:
+        w = glossmodel.write(code, gloss, sentence, run or translation, chunk, units)
+    except Exception:                   # noqa: BLE001
+        w = None
+    FLAGGED_SECONDS.append(time.time() - t0)
+    if not w:
+        return None
+    w = " ".join(str(w).split()).rstrip(" .!?;:,")
+    if "pick" in glossmodel.earned_jobs(code, gloss):
+        opts = []
+        for x in (en, run, w):
+            x = (x or "").rstrip(" .!?;:,")
+            if x and x.casefold() not in [o.casefold() for o in opts]:
+                opts.append(x)
+        try:
+            k = glossmodel.pick(code, gloss, sentence, list(spans[j]), [{"equivalent": o} for o in opts])
+        except Exception:               # noqa: BLE001
+            k = None
+        if isinstance(k, int) and 0 <= k < len(opts):
+            return opts[k]
+    return w
+
+
 def _written_keeps(gloss, written, composed, units, translation):
     """None where every word of meaning the written gloss says is one the composed gloss, a unit's meanings or the
     sentence's translation says too (no meaning added); else why not."""
@@ -2949,6 +3011,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             m["plan"] = _divide(gloss, m["words"], chunks_mine, t3, sp3, m["tw"], m["claimed"])
             m["settled"] = _settled(full3, m["plan"], chunk_of)
             pool.append(m)
+    flag_memo = {}                      # attribute's answer for this sentence, asked once (FLAGGED_WRITE)
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
@@ -3082,6 +3145,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w)
             if got_w:
                 en, en_from = got_w, "written"
+        if FLAGGED_WRITE and "writing" in use and en and en_from == "span" and translation:
+            got_f = _flagged_written(code, gloss, sentence, sentence[s:e].strip(), spans, j, translation, tspans, tw,
+                                     en, words, mine, flag_memo)
+            if got_f and got_f.casefold() != en.rstrip(" .!?;:,").casefold():
+                en, en_from = got_f, "written"
         smoothed = False
         if "writing" in use and en and en_from not in ("span", "written") and _smooth_allowed(code, words, mine):
             sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
