@@ -218,6 +218,17 @@ _GRAMMAR = {}
 _GRAMMAR_LOCK = threading.Lock()
 
 
+def _ra_after(words, i):
+    """را closes the phrase that word i opens: within four words, no verb and no stop before it."""
+    for m in range(i, min(i + 5, len(words))):
+        x = words[m]
+        if x["fold"] == "را" and m > i:
+            return True
+        if x.get("_stop") or x.get("pos") == "verb":
+            return False
+    return False
+
+
 def _clause_after(words, i):
     """The words after the i-th up to the next stop (a comma, a full stop, a chunk's bound)."""
     out = []
@@ -516,10 +527,19 @@ def _looked_up(code, word, register):
                 res = {"words": [dict(got, word=word, via="-ی (ezafe) taken off")]}
                 ws = []
                 spoken = None
-        if spoken and spoken[0] == "هر" and len(spoken) == 2:
-            # هر is written apart: glued to a word no dictionary has it with, it is no «every» (هرمیون: Hermione)
-            res = {"words": [{"word": word, "hits": [], "via": "", "kind": ""}]}
-            ws = []
+        via0 = (ws[0].get("via") or "") if ws else ""
+        steps = [x.strip() for x in re.sub(r"\(.*?\)", "", via0).replace("then", ",").split(",") if x.strip()]
+        if ws and any(re.search(r"-\S+ (clitic )?taken off", x) and "negative" not in x and "be-" not in x
+                      for x in steps) and all(
+                (h.get("pos") or "") == "verb" and "present stem" in (h.get("note") or "") and
+                not re.search(r"past|person|singular|plural|imperative", h.get("note") or "")
+                for w in ws for h in w["hits"]):
+            # A VERB'S BARE STEM GUESSED by taking an ending off is no word where the own dictionary has the word
+            # whole (دایم: always, never دانستن's stem with -im off; گسترش, ندرت); a stem as written (کن) or with
+            # only a prefix off (نباش, بفرما) stays the verb
+            alt = _fa_spellings(code, word, look, {}, whole=True)
+            if alt.get("words"):
+                res, ws = alt, []
         if not ws and not any(w.get("hits") for w in res.get("words") or ()):
             res = _fa_spellings(code, word, look, res)
         elif len(ws) == 1 and "taken off" in (ws[0].get("via") or "") and \
@@ -2287,6 +2307,10 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 or (i == 0 and w["_stop"])):
             continue            # (Persian: a verb stands at its clause's end; before another verb, or opening the
                                 # sentence before a comma, a noun spelled as the word is it: درود فرستاد, درود، …)
+        if hp == "verb" and (first.get("pos") or "") in ("adv", "prep", "conj", "pron", "det", "particle") and \
+                not _aux_before(w, words, R, L, gram):
+            continue            # (an adverb's or a grammar word's own entry stays: subito is «at once», never subire's
+                                # participle; after its auxiliary it is the verb: ho subito un torto)
         if hp == "verb" and not after_article and not (
                 R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
@@ -2684,6 +2708,11 @@ def _ezafe_groups(code, sentence, words, res):
         lemma = (w.get("lemmas") or [None])[0]
         if how == "parse" and w["at"] + w["len"] not in written and wordezafe.indefinite(w["word"], lemma):
             return False
+        if how == "parse" and (not w.get("_hits") or w.get("_name")) and _ra_after(words, k + 1):
+            return False        # A NAME, OR A WORD NO DICTIONARY HAS, before an object را closes takes no ezafe the
+                                # writer did not write: the parse ties a name to the object after it (هرمیون کتاب
+                                # را: Hermione + the book; 35 of 35 wrong on the sample, elsewhere half are right:
+                                # نظاره‌گرِ ناتوانی)
         if how == "parse" and nxt.get("_lv_noun"):
             return False        # the noun of a compound verb is the verb's, never another noun's modifier
         if how == "parse" and not _held_by(k, k + 1):
