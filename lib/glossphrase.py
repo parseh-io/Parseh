@@ -73,7 +73,8 @@ NOT_A_FORM = frozenset((
     "ness", "one who", "which is", "when", "while", "who", "as soon as", "reflexive", "reciprocal", "own",
     "my", "your", "his", "our", "your-pl", "their", "its", "his-m", "her", "his or object", "him", "her-obj",
     "them", "us", "me", "obj-me", "obj-you", "obj-him", "obj-us", "obj-you-pl", "obj-them",
-    "feminine", "diminutive", "adverb", "oblique", "agent", "compound", "dual"))
+    "feminine", "diminutive", "adverb", "oblique", "agent", "compound", "dual",
+    "or"))                              # joins the two forms of a shape of two tenses: the writer takes the first
 
 
 class Feats(dict):
@@ -115,9 +116,22 @@ def _alien():
     return _ALIEN
 
 
-def _pieces(name):
-    """A name's pieces: split at its commas and semicolons, never inside brackets ("-te (and, …ing)")."""
+def _split(name):
     return [b.strip() for b in re.split(r"\s*[,;]\s*(?![^()]*\))", name or "") if b.strip()]
+
+
+def _pieces(name):
+    """A name's pieces: split at its commas and semicolons, never inside brackets ("-te (and, …ing)").  A name of two
+    forms ("he, she, present or past continuous", "you (pl.), present or he, she, past continuous": a shape of two
+    tenses units could not settle) gives its first form's pieces, never a mix of both; an or that joins no second
+    form ("his or object") stays."""
+    for sep in (" or ", " o "):
+        if sep in (name or ""):
+            head, _, tail = name.partition(sep)
+            first = _split(tail)[:1]
+            if first and (_read(first[0]) is not None or _read(_alien().get(first[0], "")) is not None):
+                return _split(head)
+    return _split(name)
 
 
 def _bits(endings):

@@ -1469,6 +1469,16 @@ class WritersForms(unittest.TestCase):
         missing = sorted({(n, tuple(P.unread(n))) for n in self.names() if P.unread(n)})
         self.assertEqual(missing, [])
 
+    def test_a_form_name_of_two_tenses_is_written_by_its_first(self):
+        # units name a shape of two tenses "he, she, present or past continuous" (نمی‌خورد with no one-shape verb
+        # beside it): the writer composes the first, never a mix of both (you (pl.) with she, past continuous)
+        import glossphrase as P
+        self.assertEqual(P._pieces("he, she, present or past continuous"), ["he", "she", "present"])
+        self.assertEqual(P._pieces("you (pl.), present or he, she, past continuous"), ["you (pl.)", "present"])
+        self.assertEqual(P._pieces("lui, lei, presente o imperfetto"), ["lui", "lei", "presente"])
+        self.assertEqual(P._pieces("his or object"), ["his or object"], "an or that joins no second form stays")
+        self.assertEqual(P.unread("he, she, present or past continuous"), [])
+
     def test_the_keys_that_are_no_form_are_said(self):
         # units' keys that name no verb form but a word's job: each is said by the composition, in every learner's
         # language the endings name (ness: smallness, l'essere piccolo; with: "with him"; grammar: its own name)
