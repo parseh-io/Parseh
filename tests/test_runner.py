@@ -85,6 +85,17 @@ MODULES = {
                            "helper": helper_here.X}, open(out, "w"))
     """,
     "helper_here.py": "X = 'found'\n",
+    "smoke_like.py": """
+        import os, sys
+        print("  ok    one")
+        print("  --    the player checks: no ffmpeg here")
+        print("  ok    two")
+        bad = os.environ.get("SMOKE_LIKE_FAIL")
+        if bad:
+            print("  FAIL  three: " + bad)
+        print("\\n%d passed, %d failed, %d skipped" % (2, 1 if bad else 0, 1))
+        sys.exit(1 if bad else 0)
+    """,
     "test_m_needs.py": """
         import unittest, parts
         PARSEH_TIER = "installed"
@@ -289,6 +300,24 @@ class Runner(unittest.TestCase):
         self.assertEqual(sorted(doc["parts"]), ["dict:fa"])
         self.assertEqual(doc["parts"]["dict:fa"]["from"], str(tree))
         self.assertEqual(self.item(doc, "test_m_needs.py")["parts"], ["dict:fa"])
+
+    def test_a_script_of_checks_is_run_in_the_sandbox_and_read_by_its_lines(self):
+        r, doc, _ = self.run_runner("--script", str(self.tests / "smoke_like.py"))
+        self.assertEqual(r.returncode, 77, r.stdout + r.stderr)
+        it = self.item(doc, "smoke_like.py")
+        self.assertEqual((it["status"], it["exit"]), ("partial", 77))
+        self.assertEqual(it["counts"], {"run": 3, "failures": 0, "errors": 0, "skipped": 1})
+        self.assertEqual(it["skips"], [{"test": None, "reason": "the player checks: no ffmpeg here"}])
+        self.assertEqual(testrecord.problems(doc), [])
+
+    def test_a_script_that_fails_is_red(self):
+        os.environ["SMOKE_LIKE_FAIL"] = "it broke"
+        self.addCleanup(os.environ.pop, "SMOKE_LIKE_FAIL", None)
+        r, doc, _ = self.run_runner("--script", str(self.tests / "smoke_like.py"))
+        self.assertEqual(r.returncode, 1)
+        it = self.item(doc, "smoke_like.py")
+        self.assertEqual(it["status"], "fail")
+        self.assertEqual(it["counts"]["failures"], 1)
 
     def test_listing_says_each_module_s_tier_and_where_it_came_from(self):
         r = subprocess.run([sys.executable, str(HERE / "run.py"), "--tests-dir", str(self.tests), "--list"],

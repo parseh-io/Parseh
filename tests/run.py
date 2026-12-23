@@ -21,6 +21,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -78,6 +79,25 @@ def _kill(pgid):
             time.sleep(0.1)
 
 
+_SUMMARY = re.compile(r"^(\d+) passed, (\d+) failed, (\d+) skipped\s*$", re.M)
+
+
+def _read_script(log, code):
+    """A script of checks (tests/smoke.py) read by its own lines: '  ok    ', '  FAIL  ', '  --    ' (skipped, with
+    its reason) and its last line 'N passed, M failed, K skipped'.  -> runone's result, or None when it never
+    reached its summary."""
+    text = Path(log).read_text(encoding="utf-8", errors="replace")
+    m = list(_SUMMARY.finditer(text))
+    if not m:
+        return None
+    passed, failed, skipped = (int(x) for x in m[-1].groups())
+    skips = [{"test": None, "reason": line[8:].strip() or "skipped, no reason given"}
+             for line in text.splitlines() if line.startswith("  --    ")]
+    return {"counts": {"run": passed + failed + skipped, "failures": failed, "errors": 0, "skipped": skipped},
+            "skips": skips, "left_out": [], "passed": passed, "import_error": None,
+            "_code": 1 if failed or code not in (0, 77) else (77 if skipped else 0)}
+
+
 def _one(job, a, rundir, logs, pycache):
     path, mtier, parts, copy = job
     tag = "%s-%d" % (path.stem, copy)
@@ -86,8 +106,10 @@ def _one(job, a, rundir, logs, pycache):
     log = logs / ("%s.log" % tag)
     env = sb.env(os.environ)
     env["PARSEH_TEST_COPY"] = str(copy)
-    cmd = [a.python, str(HERE / "runone.py"), str(path), "--tier", a.tier, "--module-tier", mtier,
-           "--result", str(result)] + (["--parts"] + list(parts) if parts else [])
+    script = path in a.scripts
+    cmd = ([a.python, str(path)] if script else
+           [a.python, str(HERE / "runone.py"), str(path), "--tier", a.tier, "--module-tier", mtier,
+            "--result", str(result)] + (["--parts"] + list(parts) if parts else []))
     t0 = time.monotonic()
     with open(log, "w", encoding="utf-8") as fh:
         p = subprocess.Popen(cmd, cwd=str(a.checkout), env=env, stdout=fh, stderr=subprocess.STDOUT,
@@ -101,6 +123,8 @@ def _one(job, a, rundir, logs, pycache):
         p.wait()
     seconds = time.monotonic() - t0
     got = json.loads(result.read_text(encoding="utf-8")) if result.is_file() else None
+    if script and not timed_out:
+        got = _read_script(log, p.returncode)
     if timed_out:
         status, code = "timeout", 1
         with open(log, "a", encoding="utf-8") as fh:
@@ -108,7 +132,8 @@ def _one(job, a, rundir, logs, pycache):
     elif got is None or (got.get("import_error")) or p.returncode not in (0, 1, 77):
         status, code = "error", p.returncode if p.returncode not in (0, 77) else 1
     else:
-        status, code = {0: "pass", 1: "fail", 77: "skip"}[p.returncode], p.returncode
+        rc = got.pop("_code", p.returncode)
+        status, code = {0: "pass", 1: "fail", 77: "skip"}[rc], rc
         if status == "skip" and (got.get("passed") or 0) > 0:
             status = "partial"                           # some passed, some skipped: never green
     shutil.rmtree(sb.root, True)
@@ -131,10 +156,14 @@ def main(argv=None):
     ap.add_argument("--tests-dir", default=str(HERE))
     ap.add_argument("--checkout", default=str(ROOT))
     ap.add_argument("--table", help="module -> [tier, why] as JSON (or a file of it), instead of tests/tiers_table.py")
+    ap.add_argument("--script", action="append", default=[],
+                    help="a script of checks to run as itself, in a sandbox, read by its lines (tests/smoke.py)")
     ap.add_argument("--list", action="store_true", help="say each module's tier and where it came from, run nothing")
     a = ap.parse_args(argv)
     table = _table(a.table)
-    mods = _modules(a.tests_dir, a.modules)
+    a.scripts = [Path(x).resolve() for x in a.script]
+    mods = _modules(a.tests_dir, a.modules) if (a.modules or not a.scripts) else []
+    mods += a.scripts
     if a.list:
         for m in mods:
             t, parts, where = tiers.of_module(m, table)
