@@ -572,6 +572,19 @@ class Writing(unittest.TestCase):
                          [("en", "fa", "Persian", True, False)])
         self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
 
+    def test_the_page_says_where_it_divides_a_translation(self):
+        import glossmodelwriteget
+        import sentmodelpage
+        rec = {"earned_divide": {"en": {"sources": {"fa": {"ok": False, "why": "x"}, "it": {"ok": True, "why": "y"}}}}}
+        with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}):
+            got = sentmodelpage._writing()["divide_list"]
+        self.assertEqual([(x["code"], x["source"], x["from"], x["ok"]) for x in got],
+                         [("en", "fa", "Persian", False), ("en", "it", "Italian", True)])
+        self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("data-wm-divide", page)
+        self.assertIn("translation shared out among the parts", page)
+
     def test_a_question_of_writing_has_a_reference_worth_judging_by(self):
         import sqlite3
         c = sqlite3.connect(":memory:")

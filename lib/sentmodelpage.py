@@ -109,6 +109,12 @@ def _writing():
             st["write_list"].append({"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
                                      "with": bool((one.get("write") or {}).get("ok")),
                                      "alone": bool((one.get("write_alone") or {}).get("ok"))})
+    # dividing a sentence's translation among its parts, per source and learner's language
+    st["divide_list"] = []
+    for c, v in sorted((rec.get("earned_divide") or {}).items()):
+        for src, one in sorted((v.get("sources") or {}).items()):
+            st["divide_list"].append({"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
+                                      "ok": bool(one.get("ok"))})
     return st
 
 
@@ -413,6 +419,9 @@ SCRIPT = r"""
         '</dt><dd data-wm-write="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' +
         (x['with'] && x.alone ? 'written, with a translation or without one' : x['with'] ? 'written where a translation is there; made word by word without one' :
          x.alone ? 'written without a translation; with one, made word by word' : 'made word by word') + '</dd>'; }));
+      rows = rows.concat((W.divide_list || []).map(function (x) { return '<dt>Translations into ' + esc(x.name) + ', from ' + esc(x.from) +
+        '</dt><dd data-wm-divide="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' +
+        (x.ok ? 'the translation shared out among the parts of a sentence, beside the other ways' : 'not shared out by it') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +
