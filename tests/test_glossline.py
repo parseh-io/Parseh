@@ -238,6 +238,12 @@ class CoreStepSeven(unittest.TestCase):
         self.assertEqual(read("particle denoting an oath: by", "conj"), ("equivalents", ["by"]))
         self.assertEqual(read("second-person personal pronoun: you, thou", "pron"), ("equivalents", ["you", "thou"]))
 
+    def test_a_synonym_gives_its_gloss_in_any_quotes(self):
+        # fa.db's ترن is written "synonym of قطار (qatâr, “train”)"; the coordinator drove it with ASCII quotes
+        for ln in ("synonym of قطار (qatâr, “train”)", "synonym of قطار (qatâr, 'train')",
+                   'synonym of قطار (qatâr, "train")'):
+            self.assertEqual(read(ln, "noun"), ("equivalents", ["train"]), ln)
+
     def test_a_counter_gives_the_unit_it_is_not_what_it_counts(self):
         # 年 years, 分 minutes, 度 times, 公里: the unit a learner reads there
         self.assertEqual(read("years", "counter"), ("equivalents", ["years"]))

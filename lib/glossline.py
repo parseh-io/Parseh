@@ -37,7 +37,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 # RAISE IT when the reading changes: lib/glosslexicon.py's RULES follows it.
-RULES = 3
+RULES = 4
 
 KINDS = ("equivalents", "explanation", "parts", "form", "name")
 
@@ -483,7 +483,8 @@ def read(line, pos="", tags="", lang="en", n=3, links=None):
     elif _SYNONYM.match(t):
         # "synonym of قطار (qatâr, “train”)", "synonym of salatalık: cucumber": the other word's gloss is this one's
         got = []
-        for q in re.findall(r"“([^”]{1,60})”", raw)[:1]:
+        # the dumps write “…”; a line typed by hand may write '…' or "…" inside the parenthesis
+        for q in (re.findall(r"“([^”]{1,60})”", raw) or re.findall(r"\([^()]*?,\s*['\"‘]([^'\"’]{1,60})['\"’]\s*\)", raw))[:1]:
             got = read(q, pos, tags, lang, n)["equivalents"]
         colon = re.match(r"^[^:：]{1,60}[:：]\s*(\S.*)$", t)
         if not got and colon:
