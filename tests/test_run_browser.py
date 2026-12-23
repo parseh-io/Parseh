@@ -37,6 +37,39 @@ SUITES = {
 }
 
 
+def shape_problems(doc):
+    """The parts of tests-py's schema (tests/testrecord.py, problems()) this runner must fill; its own validator is
+    run too when the checkout has it (PARSEH_TESTRECORD names it here)."""
+    said = []
+    for k, kind in (("schema", str), ("side", str), ("tier", str), ("commit", str), ("dirty", bool), ("python", str),
+                    ("started", str), ("seconds", (int, float)), ("host", dict), ("checkout", dict), ("items", list),
+                    ("left_out", list)):
+        if not isinstance(doc.get(k), kind):
+            said.append(k)
+    if doc.get("schema") != "parseh-test-record/1" or doc.get("side") != "browser":
+        said.append("schema/side")
+    for i in doc.get("items", []):
+        if i.get("status") not in ("pass", "fail", "error", "skip", "timeout"):
+            said.append(i.get("name", "?") + ".status")
+        if i.get("status") == "skip" and not all((s.get("reason") or "").strip() for s in i.get("skips") or [{}]):
+            said.append(i.get("name", "?") + ".skips")
+        for k in ("exit", "copy"):
+            if not isinstance(i.get(k), int):
+                said.append(i.get("name", "?") + "." + k)
+        for n in (i.get("numbers") or {}).values():
+            if "value" not in n or "bound" not in n:
+                said.append(i.get("name", "?") + ".numbers")
+    v = os.environ.get("PARSEH_TESTRECORD")
+    if v:
+        tmp = Path(tempfile.mkdtemp(dir=os.environ.get("TMPDIR") or None)) / "r.json"
+        tmp.write_text(json.dumps(doc))
+        r = subprocess.run([sys.executable, "-I", v, "validate", str(tmp)], capture_output=True, text=True)
+        shutil.rmtree(tmp.parent, ignore_errors=True)
+        if r.returncode:
+            said.append("testrecord.py: " + r.stdout.strip())
+    return said
+
+
 @unittest.skipUnless(DENO, "deno is not on PATH")
 class Runner(unittest.TestCase):
     def setUp(self):
@@ -66,8 +99,13 @@ class Runner(unittest.TestCase):
         env = dict(os.environ, PARSEH_LOCK_DIR=str(self.locks))
         p = subprocess.run([sys.executable, str(RUNNER), "--root", str(self.repo), "--out", str(self.out), *args],
                            capture_output=True, text=True, env=env, timeout=300)
-        rec = [json.loads(l) for l in (self.out / "record.jsonl").read_text().splitlines()] if (self.out / "record.jsonl").exists() else []
-        return p, rec
+        f = self.out / "record-browser.json"
+        doc = json.loads(f.read_text()) if f.exists() else {}
+        if doc:
+            self.assertEqual(shape_problems(doc), [], "the record has tests-py's shape (parseh-test-record/1)")
+        # the old call sites read rec[0] (the run) and rec[1:] (the suites, by their short name)
+        items = [dict(i, short=i["name"][len("tests/"):-len(".mjs")]) for i in doc.get("items", [])]
+        return p, [doc] + items
 
     def test_a_deep_out_folder_still_gives_each_suite_a_short_tmpdir(self):
         # Chromium puts its SingletonSocket under TMPDIR, and a unix socket's path is at most 107 bytes: a TMPDIR
@@ -79,54 +117,61 @@ class Runner(unittest.TestCase):
         subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
         self.out = self.tmp / ("a-deep-folder-" * 6) / "out"
         p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
-        self.assertEqual(rec[1]["verdict"], "green", Path(rec[1]["log"]).read_text())
+        self.assertEqual(rec[1]["status"], "pass", Path(rec[1]["log"]).read_text())
 
     def test_the_full_tier_says_each_verdict_truly(self):
         p, rec = self.run_tier("--tier", "full", "--slots", "2", "--timeout", "4")
-        head, rows = rec[0], {r["name"]: r for r in rec[1:]}
-        self.assertEqual(head["kind"], "run")
+        head, rows = rec[0], {r["short"]: r for r in rec[1:]}
         self.assertEqual(head["tier"], "full")
         self.assertEqual(len(head["commit"]), 40)
-        self.assertEqual(rows["green"]["verdict"], "green")
-        self.assertEqual(rows["red"]["verdict"], "red")
+        self.assertEqual(rows["green"]["status"], "pass")
+        self.assertEqual(rows["red"]["status"], "fail")
         self.assertEqual(rows["red"]["exit"], 1)
         # skipped the old way is NOT green: it is skipped, with its reason
-        self.assertEqual((rows["oldskip"]["verdict"], rows["oldskip"]["skip_reason"]), ("skipped", "no xelatex on this computer"))
-        self.assertEqual((rows["newskip"]["verdict"], rows["newskip"]["exit"]), ("skipped", 77))
+        self.assertEqual((rows["oldskip"]["status"], rows["oldskip"]["skips"][0]["reason"]), ("skip", "no xelatex on this computer"))
+        self.assertTrue(rows["oldskip"]["old_skip"])
+        self.assertEqual((rows["newskip"]["status"], rows["newskip"]["exit"]), ("skip", 77))
         # a suite that writes into its checkout is red, and the path is said
-        self.assertEqual(rows["writer"]["verdict"], "red")
-        self.assertIn("books/index.html", rows["writer"]["checkout"])
-        self.assertEqual(rows["green"]["checkout"], "same")
+        self.assertEqual(rows["writer"]["status"], "fail")
+        self.assertIn("books/index.html", " ".join(rows["writer"]["checkout"]))
+        self.assertEqual(rows["green"]["checkout"], [])
         # the one that never ends: its own longer timeout from tiers.json ("slow": 3 x), then killed, red
-        self.assertEqual(rows["hangs"]["verdict"], "timeout")
+        self.assertEqual(rows["hangs"]["status"], "timeout")
         self.assertGreaterEqual(rows["hangs"]["seconds"], 11)
         # not in this tier: the timing suite, the module (imported by uses), the build step
         for n in ("measures", "common", "notasuite"):
             self.assertNotIn(n, rows)
-        self.assertEqual(sorted(head["left_out"]), ["common: a shared module (imported by other suites)",
-                                                    "measures: timing tier", "notasuite: Not a suite"])
+        self.assertEqual(sorted((l["name"], l["why"]) for l in head["left_out"]),
+                         [("tests/common.mjs", "a shared module (imported by other suites)"),
+                          ("tests/measures.mjs", "timing tier"), ("tests/notasuite.mjs", "Not a suite")])
+        self.assertEqual(head["checkout"]["changed"], [], "the checkout the run was started from is as it was")
         # the real checkout is untouched; the copies are gone
         self.assertFalse((self.repo / "books" / "index.html").exists())
         self.assertEqual(subprocess.run(["git", "worktree", "list"], cwd=self.repo, capture_output=True, text=True).stdout.count("\n"), 1)
         # every suite ran in a copy that had the kept ignored file
-        self.assertTrue(all(r["copy"] != str(self.repo) for r in rows.values()))
+        self.assertTrue(all(r["copy"] >= 1 for r in rows.values()))
         self.assertEqual(p.returncode, 1, "a red makes the run red")
         self.assertIn("1 skipped the old way", p.stdout)
 
-    def test_the_gate_runs_its_set_and_a_green_run_with_skips_is_77(self):
+    def test_the_gate_runs_its_set_and_a_run_of_skips_only_is_77(self):
         p, rec = self.run_tier("--tier", "gate")
-        self.assertEqual(sorted(r["name"] for r in rec[1:]), ["green", "uses"])
+        self.assertEqual(sorted(r["short"] for r in rec[1:]), ["green", "uses"])
         self.assertEqual(p.returncode, 0)
         (self.repo / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["green", "newskip"], "timing": [], "installed": []}))
         subprocess.run(["git", "commit", "-qam", "two"], cwd=self.repo, check=True, env=GIT_ENV)
         p, rec = self.run_tier("--tier", "gate")
-        self.assertEqual(p.returncode, 77, "nothing red, something skipped: not green")
+        self.assertEqual(p.returncode, 0, "the shared rule (testrecord.exit_code): a pass and a skip is 0, the skip reported")
+        self.assertIn("1 skipped", p.stdout)
+        (self.repo / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["newskip"], "timing": [], "installed": []}))
+        subprocess.run(["git", "commit", "-qam", "three"], cwd=self.repo, check=True, env=GIT_ENV)
+        p, rec = self.run_tier("--tier", "gate")
+        self.assertEqual(p.returncode, 77, "nothing passed: skipped, never green")
 
     def test_the_timing_tier_runs_alone_and_keeps_the_numbers(self):
         p, rec = self.run_tier("--tier", "timing")
-        rows = {r["name"]: r for r in rec[1:]}
+        rows = {r["short"]: r for r in rec[1:]}
         self.assertEqual(list(rows), ["measures"])
-        self.assertEqual(rows["measures"]["numbers"], [{"name": "first frame", "value": 41, "unit": "ms", "bound": 1000}])
+        self.assertEqual(rows["measures"]["numbers"], {"first frame": {"value": 41, "unit": "ms", "bound": 1000}})
         self.assertTrue(rec[0]["alone"])
 
     def test_a_timing_run_waits_for_the_slots_to_empty(self):

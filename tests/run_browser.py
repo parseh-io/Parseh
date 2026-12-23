@@ -24,16 +24,21 @@ shared; the timing tier takes it whole (--alone), so nothing else runs beside it
 
 VERDICTS.  exit 0 green; 77 skipped (the line `SKIP: <reason>`); exit 0 with a SKIP line is skipped too, never green
 (the old way; the lint names those suites); a timeout (tiers.json "slow" multiplies it per suite) or any other exit is
-red.  The run exits 0 when all is green, 1 when anything is red, 77 when nothing is red but something was skipped.
+red.  The run's exit is the shared rule (tests-py's tests/testrecord.py, exit_code): 1 when anything is red or the
+checkout changed, 77 when nothing passed (all skipped, or nothing ran), else 0 -- every skip said in the summary.
 
-THE RECORD: <out>/record.jsonl, one line for the run ({"kind": "run", commit, tier, python, host, started, alone,
-dirty, left_out}) and one per suite ({"kind": "browser", name, tier, verdict, exit, seconds, skip_reason, checkout,
-numbers, log, copy}); <out>/logs/<suite>.log; <out>/summary.txt.  The format is shared with tests/run.py (tests-py).
+THE RECORD: <out>/record-browser.json, one JSON document in tests-py's schema "parseh-test-record/1" (side
+"browser"; each suite an item, named tests/<suite>.mjs, status pass|fail|skip|timeout); beside it tests/run.py
+writes record-py.json, and a reader globs record-*.json.  Fields of this side's own, beyond the schema: the run's
+"alone", "slots" and "guard"; each item's "old_skip" (exit 0 with a SKIP line) and "tmp_left" (what it left in its
+TMPDIR); each left-out entry's "why".  When the checkout has tests/testrecord.py, the record is validated with it
+and an invalid record makes the run red.  <out>/logs/<suite>.log; <out>/summary.txt.
 """
 import argparse
 import contextlib
 import datetime
 import fcntl
+import hashlib
 import json
 import os
 import platform
@@ -180,16 +185,19 @@ class Copy:
     def guard_save(self, file):
         g = self.path / "tests" / "checkoutguard.py"
         if g.exists():
-            subprocess.run([sys.executable, str(g), "save", str(file)], cwd=self.path, check=True, capture_output=True)
+            subprocess.run([sys.executable, str(g), "save", str(file), "--root", str(self.path)], cwd=self.path,
+                           check=True, capture_output=True)
             return "checkoutguard.py"
         return "git-status"
 
     def guard_check(self, how, file):
-        """'same', or 'changed: <paths>'."""
+        """What changed in the copy, one line a path ("path: what"); [] when it is as it was."""
         if how == "checkoutguard.py":
-            p = subprocess.run([sys.executable, str(self.path / "tests" / "checkoutguard.py"), "check", str(file)],
-                               cwd=self.path, capture_output=True, text=True)
-            return "same" if p.returncode == 0 else "changed: " + " ".join((p.stdout + p.stderr).split())[:2000]
+            p = subprocess.run([sys.executable, str(self.path / "tests" / "checkoutguard.py"), "check", str(file),
+                                "--root", str(self.path)], cwd=self.path, capture_output=True, text=True)
+            if p.returncode == 0:
+                return []
+            return [l for l in (p.stdout + p.stderr).splitlines() if l.strip()] or [f"the guard said nothing (exit {p.returncode})"]
         out = git(self.path, "status", "--porcelain=v1", "--ignored=matching", "-uall")
         moved = []
         for line in out.splitlines():
@@ -198,10 +206,10 @@ class Copy:
                 continue
             if any(path == k.rstrip("/") or path.startswith(k.rstrip("/") + "/") for k in self.keep):
                 continue
-            moved.append(path)
+            moved.append(f"{path}: {'appeared' if line.startswith(('??', '!!')) else 'changed'}")
         if self._hash_keep() != self.kept:
-            moved.append("(a kept ignored file: " + ", ".join(self.keep) + ")")
-        return "same" if not moved else "changed: " + " ".join(sorted(moved))[:2000]
+            moved.append("(a kept ignored file): changed: " + ", ".join(self.keep))
+        return sorted(moved)
 
     def remove(self):
         git(self.root, "worktree", "remove", "--force", str(self.path), check=False)
@@ -210,7 +218,7 @@ class Copy:
 
 # ---------------------------------------------------------------- one suite
 
-def run_one(copy, name, tier, timeout, out):
+def run_one(copy, name, tier, timeout, out, slot=1):
     copy.reset()
     # the suite's TMPDIR is SHORT, under the runner's own TMPDIR and never under --out: Chromium puts its
     # SingletonSocket there, and a unix socket's path is at most 107 bytes ("Socket path too long", then abort)
@@ -253,16 +261,21 @@ def run_one(copy, name, tier, timeout, out):
     else:
         verdict = "red"
     checkout = copy.guard_check(how, before)
-    if checkout != "same" and verdict in ("green", "skipped"):
+    if checkout and verdict in ("green", "skipped"):
         verdict = "red"
     nums = []
     if numbers.exists():
         nums = [json.loads(l) for l in numbers.read_text().splitlines() if l.strip()]
     left = sum(1 for _ in tmp.rglob("*"))
     shutil.rmtree(tmp, ignore_errors=True)
-    return {"kind": "browser", "name": name, "tier": tier, "verdict": verdict, "exit": code, "seconds": seconds,
-            "skip_reason": skip if verdict == "skipped" else "", "old_skip": bool(code == 0 and skip),
-            "checkout": checkout, "guard": how, "numbers": nums, "tmp_left": left, "tmp": str(tmp), "log": str(log), "copy": str(copy.path)}
+    status = {"green": "pass", "red": "fail", "skipped": "skip", "timeout": "timeout"}[verdict]
+    return {"name": f"tests/{name}.mjs", "short": name, "tier": tier, "parts": [], "status": status, "exit": code,
+            "seconds": seconds, "copy": slot,
+            "counts": {"run": 1, "failures": int(status in ("fail", "timeout")), "errors": 0, "skipped": int(status == "skip")},
+            "skips": [{"test": None, "reason": skip or "exit 77 without a SKIP line"}] if status == "skip" else [],
+            "left_out": [], "checkout": checkout,
+            "numbers": {n["name"]: {k: n.get(k) for k in ("value", "bound", "unit")} for n in nums},
+            "log": str(log), "old_skip": bool(code == 0 and skip), "tmp_left": left}
 
 
 # ---------------------------------------------------------------- the run
@@ -303,13 +316,43 @@ def main(argv=None):
     dirty = [l for l in git(root, "status", "--porcelain").splitlines() if l.strip()]
     keepfile = root / "tests" / "lib" / "copy-ignored.txt"
     keep = [l.strip() for l in keepfile.read_text().splitlines() if l.strip() and not l.startswith("#")] if keepfile.exists() else []
-    py = subprocess.run([os.environ.get("PARSEH_PYTHON", sys.executable), "--version"], capture_output=True, text=True).stdout.strip()
-    head = {"kind": "run", "side": "browser", "commit": commit, "tier": a.tier, "python": py, "host": platform.node(),
-            "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "alone": alone,
-            "slots": slots, "dirty": bool(dirty), "left_out": left}
-    record = open(out / "record.jsonl", "w", encoding="utf-8")
-    record.write(json.dumps(head) + "\n")
-    record.flush()
+    py = subprocess.run([os.environ.get("PARSEH_PYTHON", sys.executable), "--version"], capture_output=True, text=True).stdout
+    deno = subprocess.run(["deno", "--version"], capture_output=True, text=True).stdout.split("\n")[0].split(" ")[1:2]
+    try:
+        load = round(os.getloadavg()[0], 2)
+    except OSError:
+        load = None
+    t0 = time.monotonic()
+
+    def left_entry(text):
+        name, why = text.split(": ", 1)
+        return {"name": f"tests/{name}.mjs", "tier": why.split(" ")[0] if why.endswith(" tier") else a.tier, "why": why}
+
+    rec = {"schema": "parseh-test-record/1", "side": "browser", "tier": a.tier, "commit": commit, "dirty": bool(dirty),
+           "python": (py.split() or ["", ""])[-1], "deno": deno[0] if deno else None,
+           "host": {"cpus": os.cpu_count(), "load": load, "system": platform.system()},
+           "started": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), "seconds": None,
+           "checkout": None, "left_out": [left_entry(t) for t in left], "items": [],
+           "alone": alone, "slots": slots}
+    # the checkout the run was started from, compared whole: the suites run in copies, so it must not change at all
+    guard = Copy.__new__(Copy)
+    guard.path, guard.keep, guard.kept = root, [], None
+    run_before = out / "guard" / "run.before"
+    run_before.parent.mkdir(parents=True, exist_ok=True)
+    rec["guard"] = (root / "tests" / "checkoutguard.py").exists() and "checkoutguard.py" or "git-status"
+    if rec["guard"] == "checkoutguard.py":
+        guard.guard_save(run_before)
+    else:
+        run_status = git(root, "status", "--porcelain=v1", "--ignored=matching", "-uall")
+    record_file = out / "record-browser.json"
+
+    def write_record():
+        doc = {k: v for k, v in rec.items()}
+        doc["items"] = [{k: v for k, v in i.items() if k != "short"} for i in rec["items"]]
+        part = record_file.with_name(record_file.name + ".part")
+        part.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(part, record_file)
+
     if dirty:
         print(f"note: the checkout has {len(dirty)} uncommitted change(s); the copies are of {commit[:10]} without them")
 
@@ -333,14 +376,13 @@ def main(argv=None):
                         with lock:
                             copies.append(copy)
                     t = a.timeout * float(tiers.get("slow", {}).get(name, 1))
-                    row = run_one(copy, name, a.tier, t, out)
+                    row = run_one(copy, name, a.tier, t, out, n)
                 with lock:
                     rows.append(row)
-                    record.write(json.dumps(row) + "\n")
-                    record.flush()
-                    print(f"{row['verdict']:8} {row['seconds']:7.1f}s  {name}" +
-                          (f"  ({row['skip_reason']})" if row["skip_reason"] else "") +
-                          (f"  checkout {row['checkout']}" if row["checkout"] != "same" else ""), flush=True)
+                    rec["items"].append(row)
+                    print(f"{row['status']:8} {row['seconds']:7.1f}s  {name}" +
+                          (f"  ({row['skips'][0]['reason']})" if row["skips"] else "") +
+                          (f"  checkout: {'; '.join(row['checkout'])}" if row["checkout"] else ""), flush=True)
         finally:
             pass
 
@@ -351,22 +393,48 @@ def main(argv=None):
         t.join()
     for c in copies:
         c.remove()
-    record.close()
+    if rec["guard"] == "checkoutguard.py":
+        changed = guard.guard_check("checkoutguard.py", run_before)
+        digest = lambda: subprocess.run([sys.executable, str(root / "tests" / "checkoutguard.py"), "check", str(run_before),
+                                         "--root", str(root), "--json"], capture_output=True, text=True).stdout
+        try:
+            d = json.loads(digest())
+            before_d, after_d = d.get("before", ""), d.get("after", "")
+        except ValueError:
+            before_d = after_d = ""
+    else:
+        after_status = git(root, "status", "--porcelain=v1", "--ignored=matching", "-uall")
+        was, now = set(run_status.splitlines()), set(after_status.splitlines())
+        changed = sorted(f"{l[3:]}: changed" for l in (was ^ now) if "__pycache__" not in l and not l.endswith(".pyc"))
+        h = lambda t: hashlib.sha256(t.encode()).hexdigest()[:16]
+        before_d, after_d = h(run_status), h(after_status)
+    rec["seconds"] = round(time.monotonic() - t0, 3)
+    rec["checkout"] = {"before": before_d, "after": after_d, "changed": changed}
+    write_record()
+    invalid = []
+    validator = root / "tests" / "testrecord.py"
+    if validator.exists():
+        v = subprocess.run([sys.executable, "-I", str(validator), "validate", str(record_file)], capture_output=True, text=True)
+        if v.returncode:
+            invalid = [l for l in v.stdout.splitlines() if l.strip()]
 
-    count = lambda v: sum(1 for r in rows if r["verdict"] == v)
+    count = lambda v: sum(1 for r in rows if r["status"] == v)
     old = sum(1 for r in rows if r["old_skip"])
-    summary = (f"{a.tier}: {len(rows)} suites -- {count('green')} green, {count('red')} red, {count('timeout')} timed out, "
-               f"{count('skipped')} skipped (not green{', ' + str(old) + ' skipped the old way' if old else ''}); "
-               f"{sum(r['seconds'] for r in rows):.0f} s of suites; record {out / 'record.jsonl'}")
-    lines = [summary] + [f"  {r['verdict']}: {r['name']}" + (f" ({r['skip_reason']})" if r["skip_reason"] else "") +
-                         (f" -- checkout {r['checkout']}" if r["checkout"] != "same" else "")
-                         for r in sorted(rows, key=lambda r: (r["verdict"] == "green", r["name"])) if r["verdict"] != "green"]
+    summary = (f"{a.tier}: {len(rows)} suites -- {count('pass')} passed, {count('fail')} red, {count('timeout')} timed out, "
+               f"{count('skip')} skipped (not green{', ' + str(old) + ' skipped the old way' if old else ''}); "
+               f"{sum(r['seconds'] for r in rows):.0f} s of suites; record {record_file}")
+    lines = [summary] + [f"  {r['status']}: {r['short']}" + (f" ({r['skips'][0]['reason']})" if r["skips"] else "") +
+                         (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "")
+                         for r in sorted(rows, key=lambda r: (r["status"] == "pass", r["short"])) if r["status"] != "pass"]
+    if changed:
+        lines.append("THE CHECKOUT THE RUN STARTED FROM CHANGED: " + "; ".join(changed))
+    if invalid:
+        lines.append("THE RECORD IS NOT VALID (tests/testrecord.py): " + "; ".join(invalid))
     (out / "summary.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
-    if count("red") or count("timeout"):
+    if count("fail") or count("timeout") or changed or invalid:
         return EXIT["red"]
-    return EXIT["skipped"] if count("skipped") else EXIT["green"]
-
+    return EXIT["green"] if count("pass") else EXIT["skipped"]
 
 if __name__ == "__main__":
     sys.exit(main())
