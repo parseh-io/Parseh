@@ -32,6 +32,12 @@ MODULES = {
             def test_two(self):
                 self.skipTest("no ffmpeg here")
     """,
+    "test_m_green.py": """
+        import unittest
+        class G(unittest.TestCase):
+            def test_one(self):
+                self.assertEqual(1, 1)
+    """,
     "test_m_fail.py": """
         import unittest
         class B(unittest.TestCase):
@@ -157,10 +163,11 @@ class Runner(unittest.TestCase):
 
     def test_a_green_module_with_a_skip_says_both(self):
         r, doc, _ = self.run_runner("test_m_pass.py")
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(r.returncode, 77, "a skip is never green: " + r.stdout + r.stderr)
         self.assertEqual(testrecord.problems(doc), [])
         it = self.item(doc, "test_m_pass.py")
-        self.assertEqual((it["status"], it["exit"]), ("pass", 0))
+        self.assertEqual((it["status"], it["exit"]), ("partial", 77))
+        self.assertIn("skipped in part: 1  tests/test_m_pass.py", r.stdout)
         self.assertEqual(it["counts"], {"run": 2, "failures": 0, "errors": 0, "skipped": 1})
         self.assertEqual(it["skips"], [{"test": "A.test_two", "reason": "no ffmpeg here"}])
         self.assertEqual(doc["python"], "%d.%d.%d" % sys.version_info[:3])
@@ -243,10 +250,10 @@ class Runner(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_a_tier_chooses_the_modules_and_the_rest_are_listed_as_left_out(self):
-        r, doc, _ = self.run_runner("--tier", "gate", "test_m_pass.py", "test_m_timing.py",
-                                    "--table", json.dumps({"test_m_pass.py": ["gate", "pure"]}))
+        r, doc, _ = self.run_runner("--tier", "gate", "test_m_green.py", "test_m_timing.py",
+                                    "--table", json.dumps({"test_m_green.py": ["gate", "pure"]}))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual([i["name"].rsplit("/", 1)[-1] for i in doc["items"]], ["test_m_pass.py"])
+        self.assertEqual([i["name"].rsplit("/", 1)[-1] for i in doc["items"]], ["test_m_green.py"])
         self.assertEqual(doc["left_out"], [{"name": "test_m_timing.py", "tier": "timing"}])
         self.assertEqual(doc["tier"], "gate")
 

@@ -5,7 +5,7 @@
 
 The module is imported as unittest's discovery would (its folder and the checkout on sys.path), inside the sandbox
 the runner made (PARSEH_SANDBOX); the tests of a tier the run does not take are left out and named; the result
-(counts, every skip with its reason, the tests left out) is written as JSON.  Exit 0 green, 1 red, 77 nothing ran.
+(counts, every skip with its reason, the tests left out) is written as JSON.  Exit 0 everything ran and passed, 1 red, 77 any check skipped.
 """
 import argparse
 import importlib.util
@@ -90,11 +90,10 @@ def main(argv=None):
     if r.failures or r.errors or r.unexpectedSuccesses:
         return done(1)
     skipped_tests = sum(1 for t, _ in r.skipped if isinstance(t, unittest.TestCase))
-    if r.testsRun - skipped_tests <= 0:                   # a class or module skipped in its set-up counts no test
-        if not out["skips"]:
-            out["skips"] = [{"test": None, "reason": "no test of this module is of the tiers %s" % ", ".join(sorted(takes))}]
-        return done(77)
-    return done(0)
+    out["passed"] = r.testsRun - skipped_tests            # a class skipped in its set-up counts no test
+    if out["passed"] <= 0 and not out["skips"]:
+        out["skips"] = [{"test": None, "reason": "no test of this module is of the tiers %s" % ", ".join(sorted(takes))}]
+    return done(77 if out["skips"] else 0)                # any skip: never green
 
 
 if __name__ == "__main__":

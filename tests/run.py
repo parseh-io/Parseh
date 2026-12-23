@@ -14,7 +14,7 @@ the run red and is named (one at a time, each module is watched on its own).  Th
 skip with its reason, the modules and tests a tier left out.  --copies N runs N copies of each module at once, each
 in its own sandbox, to find what copies do to each other.
 
-Exit 0 green, 1 red (a module red, killed, broken, or the checkout changed), 77 nothing passed (all skipped).
+Exit 0 green (everything ran), 1 red (a module red, killed, broken, or the checkout changed), 77 any check skipped.
 The runner takes no lock: what runs beside what is suite-run.sh's business.
 """
 import argparse
@@ -108,6 +108,8 @@ def _one(job, a, rundir, logs, pycache):
         status, code = "error", p.returncode if p.returncode not in (0, 77) else 1
     else:
         status, code = {0: "pass", 1: "fail", 77: "skip"}[p.returncode], p.returncode
+        if status == "skip" and (got.get("passed") or 0) > 0:
+            status = "partial"                           # some passed, some skipped: never green
     shutil.rmtree(sb.root, True)
     result.unlink(missing_ok=True)
     got = got or {}
@@ -201,10 +203,9 @@ def main(argv=None):
     for left in rec["left_out"]:
         print("left out (%s): %s" % (left["tier"], left["name"]))
     code = testrecord.exit_code(rec)
-    n = {s: sum(1 for i in rec["items"] if i["status"] == s) for s in testrecord.STATUSES}
-    print("%s  %s  in %.0f s  record %s" % ({0: "GREEN", 1: "RED", 77: "SKIPPED"}[code],
-                                           ", ".join("%d %s" % (v, k) for k, v in n.items() if v),
-                                           rec["seconds"], record))
+    for line in testrecord.summary(rec):
+        print(line)
+    print("%s  in %.0f s  record %s" % ({0: "GREEN", 1: "RED", 77: "SKIPPED"}[code], rec["seconds"], record))
     return code
 
 

@@ -18,14 +18,15 @@ A run writes ONE JSON file:
                 "left_out": ["Class.method", ...], "checkout": [...] | null,
                 "numbers": {"<name>": {"value": 0.4, "bound": 1.0, "unit": "s"}}, "log": "<path>"}]}
 
-`status`: pass, fail (a check said no), error (it could not run, or crashed), skip (nothing in it ran: exit 77,
-with its reason), timeout (killed, with every process it started).  A skip is never green and always has a reason.
+`status`: pass (everything ran and passed: exit 0, no skip), partial (some passed, at least one skipped, none red:
+exit 77), skip (nothing passed, skipped whole: exit 77), fail (a check said no), error (it could not run, or
+crashed), timeout (killed, with every process it started).  A skip is never green and always has its reason.
 Optional, checked when present (the browser runner's, agreed 2026-12-23): top level "alone" (bool), "slots" (int),
 "guard" ("checkoutguard.py" | "git-status"); per item "old_skip" (bool: exit 0 with a SKIP line, counted as skip),
 "tmp_left" (count of entries left in its TMPDIR); per left_out entry "why" (str).  A number's bound may be null.
 An item's `checkout` is the guard's lines for that item alone, when items ran one at a time (else null).
-The run's exit code is `exit_code(record)`: 1 when anything is red or the checkout moved, 77 when nothing ran at
-all, else 0.  Standard library only.
+The run's exit code is `exit_code(record)`: 1 when anything is red or the checkout moved, 77 when any check was
+skipped, else 0; `summary(record)` is its four lines (green, skipped in part, skipped whole, red).  Standard library only.
 """
 import datetime
 import json
@@ -39,7 +40,8 @@ from pathlib import Path
 SCHEMA = "parseh-test-record/1"
 TIERS = ("lint", "gate", "full", "installed", "timing")
 RUN_TIERS = TIERS + ("release",)
-STATUSES = ("fail", "error", "pass", "skip", "timeout")
+STATUSES = ("fail", "error", "timeout", "pass", "partial", "skip")
+SKIPPED = ("partial", "skip")
 RED = ("fail", "error", "timeout")
 GUARDS = ("checkoutguard.py", "git-status")
 ROOT = Path(__file__).resolve().parents[1]
@@ -150,8 +152,10 @@ def problems(rec):
                 said.append("%sskips[%d].reason: empty" % (w, k))
             elif not isinstance(s, dict):
                 said.append("%sskips[%d]: not an object" % (w, k))
-        if st == "skip" and not skips:
+        if st in SKIPPED and not skips:
             said.append("%sskips: a skipped item says why" % w)
+        if st == "pass" and skips:
+            said.append("%sskips: a pass ran everything, so it has no skip" % w)
         for name, num in (it.get("numbers") or {}).items():
             for k in ("value", "bound"):
                 _need(said, "%snumbers.%s." % (w, name), num, k)
@@ -159,12 +163,28 @@ def problems(rec):
 
 
 def exit_code(rec):
+    """1 when anything is red or the checkout moved; 77 when any check was skipped (in part or whole); else 0.
+    The owner: a skip is never reported as green."""
     items = rec.get("items") or []
     if any(i["status"] in RED for i in items) or (rec.get("checkout") or {}).get("changed"):
         return 1
-    if not any(i["status"] == "pass" for i in items):
+    if not items or any(i["status"] in SKIPPED for i in items):
         return 77
     return 0
+
+
+def summary(rec):
+    """The run's four lines: green, skipped in part, skipped whole, red; a count each and, but for green, the
+    names."""
+    items = rec.get("items") or []
+
+    def names(sts):
+        got = [i["name"] for i in items if i["status"] in sts]
+        return "%d%s" % (len(got), ("  " + " ".join(got)) if got else "")
+    return ["green: %d (everything ran)" % sum(1 for i in items if i["status"] == "pass"),
+            "skipped in part: " + names(("partial",)),
+            "skipped whole: " + names(("skip",)),
+            "red: " + names(RED)]
 
 
 def write(rec, path):

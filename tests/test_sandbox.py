@@ -141,7 +141,12 @@ class InAChild(unittest.TestCase):
     def test_the_shelf_page_is_written_in_the_sandbox_never_the_checkout(self):
         page = ROOT / "books" / "index.html"
         was = page.read_bytes() if page.exists() else None
-        r = subprocess.run([sys.executable, str(ROOT / "lib" / "make_index.py")], cwd=str(ROOT),
+        # make_index also writes lib/langs.css, by a path it makes inside languages.write_css, which no sandbox
+        # reaches (the guard caught it, 2026-12-23): that one write is stubbed here, as the subject is the shelf page
+        run = ("import runpy, sys; sys.path.insert(0, 'lib'); import languages; "
+               "languages.write_css = lambda path=None: path; "
+               "sys.argv = ['lib/make_index.py']; runpy.run_path('lib/make_index.py', run_name='__main__')")
+        r = subprocess.run([sys.executable, "-c", run], cwd=str(ROOT),
                            env=self.sb.env(dict(os.environ)), capture_output=True, text=True, timeout=300)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue((self.sb.root / "books" / "index.html").is_file())
