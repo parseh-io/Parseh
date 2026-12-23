@@ -3050,6 +3050,8 @@ CLAUSE_OPENERS = {
            "das", "wo"),
     "zh": ("但是", "但", "可是", "因为", "所以", "如果", "虽然", "而且", "然后", "或者", "并且", "要是", "因此"),
 }
+# an infinitive opens a clause of its own only after these (a purpose)
+PURPOSE_MARKS = ("per", "pour", "para", "afin", "to", "um", "in order", "perché")
 # Japanese: a clause ends AFTER these, where a predicate stands before them (読むから, 高いけど, 来たので)
 JA_CLAUSE_ENDERS = ("から", "ので", "けど", "けれど", "けれども", "が", "のに", "し", "ば", "たら", "なら", "と")
 
@@ -3187,8 +3189,19 @@ def _clause_cuts_parsed(words):
                    ((p.relation or "") if p is not None else "").split(":")[0],
                    (p.upos or "") if p is not None else "")
 
+    feats = {i: dict(((w.get("_parse") or [None])[0].feats or {}) if (w.get("_parse") or [None])[0] is not None
+                     else {}) for i, w in enumerate(words)}
+
     def is_head(i):
         h, rel, upos = head[i]
+        form = feats[i].get("VerbForm") or ""
+        if rel == "acl" and form == "Part":
+            return False        # a participle stays with its noun (Turkish gelen adam, -DIğI, -AcAk; the man sitting)
+        if form == "Inf" and rel != "root" and not any(
+                head[j][0] == i and head[j][1] == "mark" and words[j]["fold"]
+                in PURPOSE_MARKS for j in head):
+            return False        # an infinitive the verb or phrase needs (in grado di fare, fare vedere), unless
+                                # it is a purpose (per fare, pour voir, to see)
         return rel in CLAUSE_RELATIONS and (upos in ("VERB", "AUX") or rel == "root" or
                                             (rel != "conj" and upos in ("ADJ", "NOUN", "PROPN")) and
                                             any(head[j][0] == i and head[j][1] in ("cop", "nsubj") for j in head))

@@ -2111,3 +2111,36 @@ class Clauses(Base):
         _add("fa", [(509, "گفتن", "verb", "to say", ["گفت"], "past")])
         s = "مرد امروز به دوست گفت: «دوست دیروز به مدرسه رفت، و به خانه آمد.»"
         self.assertEqual(self.text_of("fa", s), ["مرد امروز به دوست گفت:", "«دوست دیروز به مدرسه رفت، و به خانه آمد.»"])
+
+    def test_a_participle_and_a_needed_infinitive_stay(self):
+        def parse(text, rows, lang):
+            a = _fa_parse(text, [r[:4] for r in rows])
+            toks = []
+            for t, r in zip(a.tokens, rows):
+                w = t.words[0]
+                toks.append(analyzer.Token(id=t.id, start=t.start, end=t.end, surface=t.surface, sentence="s0",
+                                           words=(analyzer.Word(id=w.id, token=w.token, source="udpipe",
+                                                                status="contextual", lemma=w.lemma, upos=w.upos,
+                                                                relation=w.relation, head=w.head, start=w.start,
+                                                                end=w.end, surface=w.surface, feats=r[4]),)))
+            return analyzer.Result(language=lang, text=text, outcome=analyzer.OK, backend="udpipe",
+                                   sentences=a.sentences, tokens=tuple(toks))
+        s = "mi piace molto di andare spesso al mare"
+        a = parse(s, [("PRON", "mi", "iobj", 1, {}), ("VERB", "piacere", "root", None, {}),
+                      ("ADV", "molto", "advmod", 1, {}), ("ADP", "di", "mark", 4, {}),
+                      ("VERB", "andare", "csubj", 1, {"VerbForm": "Inf"}), ("ADV", "spesso", "advmod", 4, {}),
+                      ("ADP", "al", "case", 7, {}), ("NOUN", "mare", "obl", 4, {})], "it")
+        self.assertEqual(len(glossunits.clauses("it", s, analysis=a)), 1)
+        s = "mangio molto spesso la sera per dormire bene la notte"
+        a = parse(s, [("VERB", "mangiare", "root", None, {}), ("ADV", "molto", "advmod", 2, {}),
+                      ("ADV", "spesso", "advmod", 0, {}), ("DET", "la", "det", 4, {}), ("NOUN", "sera", "obl", 0, {}),
+                      ("ADP", "per", "mark", 6, {}), ("VERB", "dormire", "advcl", 0, {"VerbForm": "Inf"}),
+                      ("ADV", "bene", "advmod", 6, {}), ("DET", "la", "det", 9, {}), ("NOUN", "notte", "obl", 6, {})],
+                  "it")
+        self.assertEqual(len(glossunits.clauses("it", s, analysis=a)), 2)
+        s = "dün gördüğüm adam bugün yine buraya geldi"
+        a = parse(s, [("ADV", "dün", "advmod", 1, {}), ("VERB", "gör", "acl", 2, {"VerbForm": "Part"}),
+                      ("NOUN", "adam", "nsubj", 6, {}), ("ADV", "bugün", "advmod", 6, {}),
+                      ("ADV", "yine", "advmod", 6, {}), ("ADV", "bura", "obl", 6, {}), ("VERB", "gel", "root", None, {})],
+                  "tr")
+        self.assertEqual(len(glossunits.clauses("tr", s, analysis=a)), 1)
