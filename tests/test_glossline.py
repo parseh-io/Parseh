@@ -188,7 +188,7 @@ class Measure(unittest.TestCase):
         # code: (senses, empty old, empty reader, headwords, headwords empty old, headwords empty reader)
         "fa": (638, 30, 38, 200, 2, 4),
         "tr": (557, 45, 60, 200, 7, 11),
-        "ja": (1313, 157, 272, 200, 6, 8),
+        "ja": (1313, 157, 268, 200, 6, 8),
         "zh": (957, 75, 105, 200, 0, 0),
         "it": (1008, 58, 54, 200, 0, 0),
         "de": (929, 30, 42, 200, 0, 0),
@@ -237,6 +237,17 @@ class CoreStepSeven(unittest.TestCase):
         self.assertEqual(read("combining numbers in addition: plus", "conj"), ("equivalents", ["plus"]))
         self.assertEqual(read("particle denoting an oath: by", "conj"), ("equivalents", ["by"]))
         self.assertEqual(read("second-person personal pronoun: you, thou", "pron"), ("equivalents", ["you", "thou"]))
+
+    def test_a_counter_gives_the_unit_it_is_not_what_it_counts(self):
+        # 年 years, 分 minutes, 度 times, 公里: the unit a learner reads there
+        self.assertEqual(read("years", "counter"), ("equivalents", ["years"]))
+        self.assertEqual(read("minutes (duration)", "counter"), ("equivalents", ["minutes"]))
+        self.assertEqual(read("times", "counter"), ("equivalents", ["times"]))
+        self.assertEqual(read("kilometre/kilometer (SI unit)", "classifier"), ("equivalents", ["kilometre"]))
+        # 本, 匹, 枚: what is counted is no equivalent
+        for ln in ("falcons", "small animals", "counter for flat and thin objects, such as sheets",
+                   "long cylindrical things such as glasses of drink", "Classifier for wells, springs, caves, etc.."):
+            self.assertEqual(read(ln, "counter")[0], "explanation", ln)
 
     def test_short_phrases_are_equivalents(self):
         self.assertEqual(read("not at all", "adv"), ("equivalents", ["not at all"]))

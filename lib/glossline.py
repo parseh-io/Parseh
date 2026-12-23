@@ -37,7 +37,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 # RAISE IT when the reading changes: lib/glosslexicon.py's RULES follows it.
-RULES = 2
+RULES = 3
 
 KINDS = ("equivalents", "explanation", "parts", "form", "name")
 
@@ -425,6 +425,35 @@ def _segment(seg, pos, why, first=True):
     return keep, head, not keep
 
 
+_UNIT_WORD = re.compile(
+    r"^(?:(?:kilo|centi|milli|micro|nano|pico|femto|mega|giga|deci|hecto|square|cubic)[\s-]?)?"
+    r"(?:years?|months?|weeks?|days?|hours?|minutes?|seconds?|times|-?fold|floors?|storeys?|stor(?:y|ies)|"
+    r"degrees?|metres?|meters?|grams?|grammes?|litres?|liters?|tons?|tonnes?|watts?|volts?|amperes?|joules?|"
+    r"hertz|teslas?|farads?|newtons?|pascals?|calories?|moles?|candelas?|kelvins?|siemens|ohms?|pints?|quarts?|"
+    r"gallons?|inch(?:es)?|foot|feet|yards?|miles?|ounces?|pounds?|light[\s-]years?|yen|yuan|dollars?|cents?|"
+    r"percent|per\s+cent|years?\s+old|years?\s+of\s+age)$", re.I)
+_UNIT_SELF = re.compile(r"\((?:[\w-]+\s+){0,3}unit\b[^)]*\)|\bunit\s+of\s+(?:length|mass|weight|volume|time|"
+                        r"area|capacity|energy|power|currency)\b", re.I)
+
+
+def _units(line):
+    """The units a counter's line gives: the pieces that are a unit of time, number or measure, or the whole first
+    piece when the line calls it a unit ("joule (energy unit)", "kilometre/kilometer (SI unit)")."""
+    if re.match(r"^\s*(?:counter|classifier|used|indicat|number|ordinal|suffixed)", line, re.I):
+        return []
+    got = []
+    pieces = [p.strip() for p in re.split(r"[,;]", line) if p.strip()]
+    for i, p in enumerate(pieces):
+        bare = _ARTICLE.sub("", _PAREN.sub("", p)).strip(" .")
+        if not bare:
+            continue
+        if i == 0 and _UNIT_SELF.search(line) and len(bare.split()) <= 3:
+            got.append(bare.split("/")[0].strip())
+        elif _UNIT_WORD.match(bare):
+            got.append(bare)
+    return got
+
+
 def read(line, pos="", tags="", lang="en", n=3, links=None):
     """What a dictionary line gives: {"kind", "equivalents", "explanation", "head", "why"}.
 
@@ -471,9 +500,13 @@ def read(line, pos="", tags="", lang="en", n=3, links=None):
         why.append("a letter's or sign's name")
         return out
     if _pos(pos) in ("counter", "classifier"):
-        # a counter's line names what it counts (本: "long cylindrical things", "falcons", "films or TV shows")
-        out["kind"] = "explanation"
-        why.append("a counter: what it counts")
+        # a counter's line names what it counts (本: "long cylindrical things", "falcons", "films or TV shows"),
+        # unless what it counts is a unit a learner reads there: 年 "years", 分 "minutes (duration)", 度 "times",
+        # 公里 "kilometre/kilometer (SI unit)". "years" and "falcons" have the same shape, so a unit is known by a
+        # closed list of units (time, times, measures) or by the line calling itself a unit
+        units = _units(raw)
+        out.update(kind="equivalents" if units else "explanation", equivalents=units[:n])
+        why.append("a counter: the unit it is" if units else "a counter: what it counts")
         return out
     if lang != "en":
         eqs = synonyms(t, lang)
