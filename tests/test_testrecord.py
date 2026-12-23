@@ -72,6 +72,20 @@ class Shape(unittest.TestCase):
         self.assertIn("items[0].numbers.broken.bound: missing", testrecord.problems(rec))
 
 
+    def test_the_browser_runner_s_own_fields_are_known_and_checked(self):
+        rec = a_record()
+        rec.update({"side": "browser", "alone": True, "slots": 2, "guard": "checkoutguard.py"})
+        rec["items"][0].update({"old_skip": False, "tmp_left": 0, "numbers": {"x": {"value": 1, "bound": None}}})
+        rec["left_out"] = [{"name": "tests/x.mjs", "tier": "timing", "why": "a timing suite"}]
+        self.assertEqual(testrecord.problems(rec), [])
+        rec.update({"alone": "yes", "guard": "eyes"})
+        rec["items"][0]["tmp_left"] = -1
+        said = testrecord.problems(rec)
+        self.assertIn("alone: 'yes' is not bool", said)
+        self.assertIn("guard: 'eyes' is not one of checkoutguard.py, git-status", said)
+        self.assertIn("items[0].tmp_left: -1 is not a count", said)
+
+
 class ExitCode(unittest.TestCase):
     def test_skips_alone_are_not_red_and_nothing_run_is_77(self):
         rec = a_record()

@@ -20,6 +20,9 @@ A run writes ONE JSON file:
 
 `status`: pass, fail (a check said no), error (it could not run, or crashed), skip (nothing in it ran: exit 77,
 with its reason), timeout (killed, with every process it started).  A skip is never green and always has a reason.
+Optional, checked when present (the browser runner's, agreed 2026-12-23): top level "alone" (bool), "slots" (int),
+"guard" ("checkoutguard.py" | "git-status"); per item "old_skip" (bool: exit 0 with a SKIP line, counted as skip),
+"tmp_left" (count of entries left in its TMPDIR); per left_out entry "why" (str).  A number's bound may be null.
 An item's `checkout` is the guard's lines for that item alone, when items ran one at a time (else null).
 The run's exit code is `exit_code(record)`: 1 when anything is red or the checkout moved, 77 when nothing ran at
 all, else 0.  Standard library only.
@@ -38,6 +41,7 @@ TIERS = ("lint", "gate", "full", "installed", "timing")
 RUN_TIERS = TIERS + ("release",)
 STATUSES = ("fail", "error", "pass", "skip", "timeout")
 RED = ("fail", "error", "timeout")
+GUARDS = ("checkoutguard.py", "git-status")
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -116,7 +120,12 @@ def problems(rec):
         _need(said, "checkout.", ck, "before", str)
         _need(said, "checkout.", ck, "after", str)
         _need(said, "checkout.", ck, "changed", list)
+    for key, kind, choices in (("alone", bool, None), ("slots", int, None), ("guard", None, GUARDS)):
+        if key in rec:
+            _need(said, "", rec, key, kind, choices)
     for i, left in enumerate(rec.get("left_out") or []):
+        if isinstance(left, dict) and "why" in left:
+            _need(said, "left_out[%d]." % i, left, "why", str)
         _need(said, "left_out[%d]." % i, left, "name", str)
         _need(said, "left_out[%d]." % i, left, "tier", choices=TIERS)
     items = _need(said, "", rec, "items", list)
@@ -127,6 +136,10 @@ def problems(rec):
         st = _need(said, w, it, "status", choices=STATUSES)
         _need(said, w, it, "exit", int)
         _need(said, w, it, "seconds", (int, float))
+        if "old_skip" in it:
+            _need(said, w, it, "old_skip", bool)
+        if "tmp_left" in it and not (isinstance(it["tmp_left"], int) and it["tmp_left"] >= 0):
+            said.append("%stmp_left: %r is not a count" % (w, it["tmp_left"]))
         counts = _need(said, w, it, "counts", dict)
         if isinstance(counts, dict):
             for k in ("run", "failures", "errors", "skipped"):
