@@ -5037,6 +5037,27 @@ def test_getdict():
           "a pointer goes to the homograph whose own forms hold it "
           "(اسرار under سر secret, never سر head)", repr((head, secret)))
 
+    # ... but never to a vulgar entry, nor across the page's own part of
+    # speech: کسها stays with کس "person", not کس kus (slang, vulgar), and
+    # the page "plural of قزاق" (a name: Kazakh, Cossack) with the name, not
+    # the noun "pirate" whose own table lists the same plural.
+    d = built("fa", [{"word": "کس", "pos": "noun", "senses": [{"glosses": ["person"]}]},
+                     {"word": "کس", "pos": "noun", "senses": [{"glosses": ["pussy"], "tags": ["slang", "vulgar"]}],
+                      "forms": [{"form": "کسها", "roman": "kushâ", "tags": ["plural"]}]},
+                     {"word": "کسها", "pos": "noun",
+                      "senses": [{"tags": ["form-of", "plural"], "form_of": [{"word": "کس"}]}]},
+                     {"word": "قزاق", "pos": "noun", "senses": [{"glosses": ["pirate"]}],
+                      "forms": [{"form": "قزاقها", "roman": "qazzâqhâ", "tags": ["plural"]}]},
+                     {"word": "قزاق", "pos": "name", "senses": [{"glosses": ["Kazakh, Cossack"]}]},
+                     {"word": "قزاقها", "pos": "name",
+                      "senses": [{"tags": ["form-of", "plural"], "form_of": [{"word": "قزاق"}]}]}])
+    person, vulgar = rows_of(d, "کس", 0), rows_of(d, "کس", 1)
+    pirate, cossack = rows_of(d, "قزاق", 0), rows_of(d, "قزاق", 1)
+    check(any(f == "کسها" for f, _n, _r, _i in person)
+          and any(f == "قزاقها" for f, _n, _r, _i in cossack),
+          "a pointer never moves to a vulgar homograph, nor out of its own part "
+          "of speech (کسها with person, قزاقها with the name)", repr((person, vulgar, pirate, cossack)))
+
     # --- WHAT A GERMAN SENSE SAYS ABOUT ITS USE: the auxiliary of THAT
     # meaning and the object it governs, kept as tags a verb entry reads --
     # and a register the gloss says of the OBJECT (+obj's `<q:rare>`) or of
