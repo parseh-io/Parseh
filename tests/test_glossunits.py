@@ -2585,4 +2585,4 @@ class VocabularyLineFaults(Base):
                           if w["word"] == "نمی\u200cخورد"][0]
         self.assertEqual(form("آمد تکان نمی\u200cخورد"), "he, she, past continuous")
         self.assertEqual(form("می\u200cرود تکان نمی\u200cخورد"), "he, she, present")
-        self.assertEqual(form("تکان نمی\u200cخورد"), "he, she, present or past continuous")
+        self.assertEqual(form("تکان نمی\u200cخورد"), "he, she, past continuous or present")

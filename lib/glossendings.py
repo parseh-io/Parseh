@@ -522,8 +522,10 @@ def _persian(L, w, table):
             near = _fa_near_tense(L, w)
             present = ", ".join(table.get(x, x) for x in (("he" if two == "3sg" else "you-pl"), "present"))
             past = ", ".join(table.get(x, x) for x in ("he", "past continuous"))
+            # (with none, the likelier first: where a neighbour decides in the collections, the past 30 to 15 for
+            # نمی‌خورد's kind, 57 to 11 for می‌رسید's)
             form = past if near == "past" else present if near == "present" else \
-                present + " " + table["or"] + " " + (table["past continuous"] if two == "3sg" else past)
+                past + " " + table["or"] + " " + (table["present"] if two == "3sg" else present)
         b = w.get("_before")
         hb = ((b or {}).get("_hits") or [{}])[0]
         if b is not None and hb.get("headword") == "خواستن" and \
