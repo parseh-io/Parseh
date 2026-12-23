@@ -562,6 +562,47 @@ def glosslevels_jobs(code, gloss):
 SMOOTH_BY_SOURCE = {"fa": "off"}
 
 
+WRITE = False           # 6.L: a chunk still composed written by the writing model (glossmodel.compose), where it
+                        # earned writing for the pair, then held to `_written_keeps`; off until measured
+WRITE_SECONDS = []      # the seconds each chunk's writing took (the drives read it)
+WRITE_THROWN = []       # [(chunk, written, why)]: what the content check threw away (the drives read it)
+
+
+def _written(code, gloss, sentence, chunk, translation, words, mine, composed):
+    """The writing model's gloss for a chunk still composed, or None (no model, not earned, the lane's check, the
+    same words, or this content check)."""
+    try:
+        import glossmodel
+        units = glossmodel.write_units(sentence, words, mine, gloss)
+        t0 = time.time()
+        got = glossmodel.compose(code, gloss, sentence, translation, chunk, units, composed)
+        WRITE_SECONDS.append(time.time() - t0)
+    except Exception:                   # noqa: BLE001  a model that fails: the composed gloss stands
+        return None
+    if not got:
+        return None
+    why = _written_keeps(gloss, got, composed, units, translation)
+    if why:
+        WRITE_THROWN.append((chunk, got, why))
+        return None
+    return " ".join(str(got).split()).rstrip(" .!?;:,")    # the chunk's own punctuation is added after
+
+
+def _written_keeps(gloss, written, composed, units, translation):
+    """None where every word of meaning the written gloss says is one the composed gloss, a unit's meanings or the
+    sentence's translation says too (no meaning added); else why not."""
+    stop = _stop(gloss)
+    said = []
+    for t in [composed, translation or ""] + [m for u in units or () for m in u.get("meanings") or ()]:
+        said += [x.casefold() for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", str(t))]
+    for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", str(written)):
+        f = x.casefold()
+        if f in stop or any(_same(gloss, f, y) or _same(gloss, y, f) for y in said):
+            continue
+        return "a word of meaning no source says: %s" % x
+    return None
+
+
 def _smooth_allowed(code, words, mine):
     rule = SMOOTH_BY_SOURCE.get(languages.get_or_default(code).code.split(".")[0])
     if rule == "off":
@@ -2912,8 +2953,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if gloss == "en" and translation and en_from != "span":
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
+        if WRITE and "writing" in use and en and en_from == "composed":
+            got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en)
+            if got_w:
+                en, en_from = got_w, "written"
         smoothed = False
-        if "writing" in use and en and en_from != "span" and _smooth_allowed(code, words, mine):
+        if "writing" in use and en and en_from not in ("span", "written") and _smooth_allowed(code, words, mine):
             sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
             if sm and sm != en:
                 en, smoothed = sm, True

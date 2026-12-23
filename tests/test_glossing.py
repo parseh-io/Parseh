@@ -648,6 +648,29 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c["evidence"]["en"]["confirmed"], {"volume": ["alone", "attribute"]})
         self.assertNotEqual(one["evidence"]["en"]["from"], "span")
 
+    def test_a_chunk_still_composed_is_written_and_checked(self):
+        # 6.L: glossmodel.compose writes a chunk still composed (where the writing model earned it); the written gloss
+        # is kept only where every word of meaning in it is one the composed gloss, a unit's meanings or the
+        # translation say ("opened the door" kept; "slammed the door" thrown, counted in WRITE_THROWN)
+        import glossmodel
+        said = []
+        keep = (glossmodel.compose, G.WRITE)
+        glossmodel.compose = lambda code, gloss, sentence, translation, chunk, units, composed: said[0]
+        G.WRITE = True
+        read = lambda: G.read_sentence("tr", "en", "Kapıyı açtı.", None,
+                                       levels=["dictionary", "analyzer", "writing"])["chunks"][0]
+        try:
+            said[:] = ["he opened the door."]
+            ok = read()
+            G.WRITE_THROWN.clear()
+            said[:] = ["he slammed the door."]
+            thrown = read()
+        finally:
+            glossmodel.compose, G.WRITE = keep
+        self.assertEqual((ok["en"], ok["evidence"]["en"]["from"]), ("he opened the door.", "written"))
+        self.assertNotEqual(thrown["evidence"]["en"]["from"], "written")
+        self.assertEqual([x[1] for x in G.WRITE_THROWN], ["he slammed the door."])
+
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
         # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough
