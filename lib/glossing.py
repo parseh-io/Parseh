@@ -2476,7 +2476,8 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
-REPEAT_NEAR = True
+WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
+REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
 NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
@@ -2909,6 +2910,32 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
                         confirm)
 
 
+def _span_whole(gloss, words, mine, lo, hi, tw):
+    """Rule 3 (29: «الان باید» glossed "right"): a span holding part of a unit's meaning of several words ("right" of
+    "right now") holds one of its meanings whole, or one of a single word; and a modal of the chunk (باید must) the
+    translation says stands inside the span."""
+    inside = tw[lo:hi + 1]
+    small = ("a", "an", "the", "to", "one's", "oneself", "someone", "something")
+    for i in mine:
+        w = words[i]
+        if w.get("marker") is not None or w["evidence"].get("chose") == "name":
+            continue
+        if w.get("aux") and w["equivalent"]:            # a modal of the chunk: wanted inside where the translation
+            said = [x for x in clean(w["equivalent"]).casefold().split() if x != "to"]   # says it
+            if said and said[-1] in tw and said[-1] not in inside:
+                return False
+            continue
+        if w.get("absorbed") is not None:
+            continue
+        meanings = [m for m in [w.get("equivalent") or ""] + [a.get("equivalent") or "" for a in w.get("alts") or ()]
+                    if m]
+        sets = [[x for x in re.findall(r"[^\W\d_]+", clean(m).casefold()) if x not in small] for m in meanings]
+        has = [[any(_same(gloss, x, t) for t in inside) for x in ws] for ws in sets if ws]
+        if any(len(h) > 1 and any(h) for h in has) and not any(all(h) for h in has):
+            return False
+    return True
+
+
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
                  taken=None, confirm=None):
     """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
@@ -2916,6 +2943,9 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     the chunk translated alone agrees) -> the text, or None (`composed` stands)."""
     stop = _stop(gloss)
     mine_set = set(mine)
+    if WHOLE_MEANING and not _span_whole(gloss, words, mine, lo, hi, tw):
+        WHY_NO_SPAN["a meaning in part, or the chunk's modal outside"] += 1
+        return None
     verbs = [i for i in mine if _verbish(words[i])]
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
                      and words[i].get("marker") is None]

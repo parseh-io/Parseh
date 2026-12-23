@@ -547,6 +547,22 @@ class OnTheInstalledDictionary(unittest.TestCase):
         claimed = {4: {21}, 17: {20}}       # said once, outside every piece: kept as before
         self.assertEqual(sorted(G._settled(claimed, {6: (14, 17)}, {20: 6, 21: 6}, tw)), [4, 17])
 
+    def test_a_span_holds_a_meaning_of_several_words_whole_and_the_chunks_modal(self):
+        # fa-en 29 «الان باید» glossed "right" (the translation's "…, right?"): "right now" is not "right"; and
+        # the translation's "must" (باید) belongs in the chunk's span
+        now = {"equivalent": "now", "alts": [{"equivalent": "right now"}], "evidence": {"chose": "sense"}}
+        must = {"equivalent": "to must", "aux": "باید", "evidence": {"chose": "grammar"}}
+        tw = ["he", "must", "be", "the", "same", "age", "as", "dudley", "right"]
+        self.assertFalse(G._span_whole("en", [now, must], [0, 1], 8, 8, tw))
+        self.assertFalse(G._span_whole("en", [now], [0], 8, 8, tw))
+        self.assertTrue(G._span_whole("en", [now, must], [0, 1], 0, 9, tw + ["now"]))
+        tw2 = ["it", "must", "be", "right", "now"]
+        self.assertTrue(G._span_whole("en", [now, must], [0, 1], 1, 4, tw2))
+        if G.WHOLE_MEANING:
+            words = [dict(now, unit={"kind": "word"}, span=[0, 4]), dict(must, unit={"kind": "grammar"}, span=[5, 9])]
+            self.assertIsNone(G._span_accept("en", words, [0, 1], 0, 8, 8, {}, " ".join(tw),
+                                             [(0, 1)] * len(tw), tw))
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near
