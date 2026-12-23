@@ -69,6 +69,18 @@ class Runner(unittest.TestCase):
         rec = [json.loads(l) for l in (self.out / "record.jsonl").read_text().splitlines()] if (self.out / "record.jsonl").exists() else []
         return p, rec
 
+    def test_a_deep_out_folder_still_gives_each_suite_a_short_tmpdir(self):
+        # Chromium puts its SingletonSocket under TMPDIR, and a unix socket's path is at most 107 bytes: a TMPDIR
+        # under a deep --out made every browser abort with "Socket path too long" (found driving the gate)
+        (self.repo / "tests" / "socketpath.mjs").write_text(
+            "const p = Deno.env.get('TMPDIR') + '/org.chromium.Chromium.XXXXXX/SingletonSocket';\n"
+            "if (p.length > 100) throw new Error('FAIL: ' + p.length + ' bytes: ' + p);\nconsole.log('  ok ' + p.length);\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
+        self.out = self.tmp / ("a-deep-folder-" * 6) / "out"
+        p, rec = self.run_tier("--tier", "full", "--only", "socketpath", "--slots", "1")
+        self.assertEqual(rec[1]["verdict"], "green", Path(rec[1]["log"]).read_text())
+
     def test_the_full_tier_says_each_verdict_truly(self):
         p, rec = self.run_tier("--tier", "full", "--slots", "2", "--timeout", "4")
         head, rows = rec[0], {r["name"]: r for r in rec[1:]}

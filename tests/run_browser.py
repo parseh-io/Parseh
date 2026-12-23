@@ -44,6 +44,7 @@ import signal
 import subprocess
 import sys
 import threading
+import tempfile
 import time
 from pathlib import Path
 
@@ -211,8 +212,9 @@ class Copy:
 
 def run_one(copy, name, tier, timeout, out):
     copy.reset()
-    tmp = out / "tmp" / name
-    tmp.mkdir(parents=True, exist_ok=True)
+    # the suite's TMPDIR is SHORT, under the runner's own TMPDIR and never under --out: Chromium puts its
+    # SingletonSocket there, and a unix socket's path is at most 107 bytes ("Socket path too long", then abort)
+    tmp = Path(tempfile.mkdtemp(prefix="pb-", dir=os.environ.get("TMPDIR") or "/tmp"))
     numbers = out / "numbers" / f"{name}.jsonl"
     numbers.parent.mkdir(parents=True, exist_ok=True)
     log = out / "logs" / f"{name}.log"
@@ -260,7 +262,7 @@ def run_one(copy, name, tier, timeout, out):
     shutil.rmtree(tmp, ignore_errors=True)
     return {"kind": "browser", "name": name, "tier": tier, "verdict": verdict, "exit": code, "seconds": seconds,
             "skip_reason": skip if verdict == "skipped" else "", "old_skip": bool(code == 0 and skip),
-            "checkout": checkout, "guard": how, "numbers": nums, "tmp_left": left, "log": str(log), "copy": str(copy.path)}
+            "checkout": checkout, "guard": how, "numbers": nums, "tmp_left": left, "tmp": str(tmp), "log": str(log), "copy": str(copy.path)}
 
 
 # ---------------------------------------------------------------- the run
