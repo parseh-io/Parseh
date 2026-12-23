@@ -515,6 +515,7 @@ class Writing(unittest.TestCase):
     def test_writing_is_earned_per_source_where_it_comes_nearer_the_people_s_translation(self):
         import contextlib
         import glossmodelwriteget
+        import glosstranslate
         item = {"job": "write", "sentence": "s", "chunk": "c", "units": self.UNITS, "reference": "talking to myself",
                 "composed": "with myself was talking", "translation": None}
 
@@ -533,6 +534,8 @@ class Writing(unittest.TestCase):
                 mock.patch.object(glossmodelearn, "composed_items", return_value=[]), \
                 mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
                 mock.patch.object(glossmodelearn, "write_items", side_effect=items), \
+                mock.patch.object(glossmodelearn, "divide_items", return_value=[]), \
+                mock.patch.object(glosstranslate, "translator", return_value=None), \
                 mock.patch.object(glossmodel, "sentence", return_value=contextlib.nullcontext(Scorer())):
             rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
             glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
