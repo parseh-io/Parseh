@@ -2300,6 +2300,9 @@ def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed, aligned
         covered = {i for k in own for i in claimed.get(k, set()) & sets[j]}
         if contents[j] and contents[j] <= covered:
             sc += 4.0                   # the piece says every content unit of its chunk: it can be taken whole
+        # where the claims leave a choice, the piece nearer its chunk's own place in the sentence (orders change,
+        # but seldom from one end of a sentence to the other)
+        sc -= 1.0 * abs((a + b) / 2.0 / max(1, T - 1) - (j + 0.5) / n)
         return sc
 
     again = claimed.pop("again", set())     # the claims of a word said again: one of them is left over
@@ -2602,6 +2605,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                  for w in words]}
                 break
     plan = plan2 = None                 # L1: the translation divided among the chunks at once
+    refused_from = len(REFUSED_PIECES)
+    took = {}                           # chunk -> its piece of the first translation, where the rule took it
     if DIVIDE and translation and len(spans) <= DIVIDE_MAX:     # more chunks: chunk by chunk, as before
         chunk_of = {i: j for j, (s, e) in enumerate(spans) for i, w in enumerate(words) if s <= w["span"][0] < e}
         chunks_mine = [[i for i, c in chunk_of.items() if c == j] for j in range(len(spans))]
@@ -2690,6 +2695,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 got = _span_accept(gloss, words, mine, j, *plan[j], claimed_div, translation, tspans, tw, en,
                                    second if "translator" in use else None, None, confirm) if j in plan else None
                 confirmed = dict(CONFIRMED) if got else {}
+                if got:
+                    took[j] = plan[j]
                 if j not in plan:
                     WHY_NO_SPAN["no piece in the division"] += 1
                 elif got is None:       # what the rule refused, for the drives (never a page's)
@@ -2760,6 +2767,38 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         **({"confirmed": confirmed} if confirmed and en_from == "span" and
                                            not from_two else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
+    if plan is not None and translation:    # elimination, counted only: both neighbours took their pieces and this
+        stop = _stop(gloss)             # piece is all that is left between them (small words aside)
+        for j in range(len(spans)):     # a chunk the division gave no piece: the words left between its neighbours'
+            if j in plan or not any(words[i]["unit"]["kind"] != "grammar" for i in chunks_mine[j]) or \
+                    any(n not in took for n in (j - 1, j + 1) if 0 <= n < len(spans)):
+                continue
+            if 0 <= j - 1 and 0 <= j + 1 < len(spans) and took[j - 1][1] < took[j + 1][0]:
+                a, b = took[j - 1][1] + 1, took[j + 1][0] - 1
+            elif j == 0 and 1 < len(spans) + 1 and (j + 1) in took:
+                a, b = 0, took[j + 1][0] - 1
+            elif j == len(spans) - 1 and (j - 1) in took:
+                a, b = took[j - 1][1] + 1, len(tw) - 1
+            else:
+                continue
+            while a <= b and tw[a] in stop:
+                a += 1
+            while b >= a and tw[b] in stop:
+                b -= 1
+            if a <= b:
+                REFUSED_PIECES.append({"chunk": j, "piece": translation[tspans[a][0]:tspans[b][1]],
+                                       "why": ["no piece in the division"], "elimination": True})
+        for x in REFUSED_PIECES[refused_from:]:
+            if "elimination" in x:
+                continue
+            j = x["chunk"]
+            if j not in plan or any(n not in took for n in (j - 1, j + 1) if 0 <= n < len(spans)):
+                x["elimination"] = False
+                continue
+            lo, hi = plan[j]
+            before = max([b for a, b in took.values() if b < lo] or [-1])
+            after = min([a for a, b in took.values() if a > hi] or [len(tw)])
+            x["elimination"] = all(tw[k] in stop for k in range(before + 1, after) if not lo <= k <= hi)
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
         for k in ("shaped", "named", "unread", "copula_be"):     # the learner's rules' own marks: not the seam's
