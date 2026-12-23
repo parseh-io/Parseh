@@ -2089,6 +2089,14 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     if composed and NEGATION.search(composed) and not NEGATION.search(text):
         WHY_NO_SPAN["a negation not in the span"] += 1
         return None                     # Non penso: never "think"
+    sub = next((x for x in SUB_WORDS.get(gloss, ()) if composed.casefold().startswith(x + " ")), None) \
+        if composed else None
+    if sub:                             # Kapıyı açarken: never "you open the door" (a clause translated alone)
+        say = CARRY_KEYS.get(gloss, {}).get(sub, {sub}) | {sub}
+        if not any(" ".join(t.casefold() for t in tw[k:min(k + len(x.split()), hi + 1)]) == x
+                   for x in say for k in range(lo, hi + 1)):
+            WHY_NO_SPAN["a subordinator not in the span"] += 1
+            return None                 # "When" outside it: the clause alone chose its own subject
     if composed and len(text.split()) * 2 < len(composed.split()):
         WHY_NO_SPAN["much shorter"] += 1
         return None                     # the span says much less than the chunk's words
@@ -2108,12 +2116,13 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     return text
 
 
-DIVIDE = False          # L1: the whole translation divided among the chunks at once (docs/glossing.md): off until measured
+DIVIDE = True           # L1: the whole translation divided among the chunks at once (docs/glossing.md), in window mode:
+                        # on by the coordinator's ruling after turn 11's measures
 REFUSED_PIECES = []     # the pieces the division gave and the span's rule refused: read by the drives, never by a page
-CONFIRM = False         # 6.M.3: a content word no listed equivalent says is the chunk's on two confirmations of
-                        # different kinds (`_kinds`); off until measured.  `same` (a listed equivalent) alone, as before
+CONFIRM = True          # 6.M.3: a content word no listed equivalent says is the chunk's on two confirmations of
+                        # different kinds (`_kinds`; elimination is none); on by the ruling after its measure.  `same` (a listed equivalent) alone, as before
 CONFIRMED = {}          # the last accepted piece's confirmed words: {word: [kinds]}
-POOL = False            # 6.M.1: more translations to take a piece from (the beam's next answers, clause by clause)
+POOL = True             # 6.M.1 (on by the ruling, POOL_SHORT 0): more translations to take a piece from (the beam's next answers, clause by clause)
 POOL_BEAM = 3           # the beam's answers asked for, where the translator's door gives them
 POOL_SHORT = 0          # a clause of this many words or fewer is translated with its neighbour (0: every clause
                         # alone); measured both ways
@@ -2809,7 +2818,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             if plan is not None and DIVIDE_MODE == "window":    # the claims settled, the span found as before
                 got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
                                second if "translator" in use else None, taken, settled, confirm)
-                if not got and confirm is not None and j in plan:
+                if not got and confirm is not None and aligned and j in plan:
                     # a word only a plug-in places seeds no window: the division's own piece, on its confirmations
                     got = _span_accept(gloss, words, mine, j, *plan[j], settled, translation, tspans, tw, en,
                                        second if "translator" in use else None, None, confirm)

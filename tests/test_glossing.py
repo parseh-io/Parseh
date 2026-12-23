@@ -583,8 +583,10 @@ class OnTheInstalledDictionary(unittest.TestCase):
     def test_the_translation_divided_among_the_chunks(self):
         # L1: the translation decided for the sentence as a whole, every word in one piece or left over; a word said
         # twice (came … came) goes to the chunk it completes, where chunk by chunk the first chunk's window swallowed
-        # the second's; at dictionary level, with no sentence model's links; off by default; no translation, nothing
-        self.assertFalse(G.DIVIDE)
+        # the second's; at dictionary level, with no sentence model's links; on by default since the ruling after
+        # turn 11 (window mode); no translation, nothing
+        self.assertTrue(G.DIVIDE)
+        self.assertEqual(G.DIVIDE_MODE, "window")
         keep = G.DIVIDE
         G.DIVIDE = True
         try:
