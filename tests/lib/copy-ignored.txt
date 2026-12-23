@@ -1,0 +1,6 @@
+# Files git ignores that a copy of the checkout needs for the browser suites (tests/run_browser.py copies each, when
+# the checkout has it, into every copy).  Built or fetched helpers only: never the owner's data (config/, books/,
+# dict/, exercises/ ...).  docs/releasing.md: "a worktree lacks the git-ignored fonts and built fixture readers".
+markdown/app/static/fonts/
+markdown/exlex/assets/fonts/
+lib/langs.css

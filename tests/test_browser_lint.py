@@ -63,6 +63,7 @@ class EachRule(unittest.TestCase):
         self.assertIn(("no-checks", 1), rules_of(old))
         self.assertEqual(rules_of("// Not a suite: a step of a build\n" + old), [])
         self.assertEqual(rules_of("import { eq } from './lib/check.mjs';\neq(1, 1, 'one');\n"), [])
+        self.assertEqual(rules_of("throw new Error('FAIL: the bar is not shown');\n"), [], "a top-level throw runs")
         # under tests/lib/ a module is a module
         self.assertEqual(rules_of(old, name="tests/lib/gear.mjs"), [])
 

@@ -63,7 +63,7 @@ def strip_comments(text):
     return "".join(out)
 
 
-TOP_LEVEL = re.compile(r"^(?:await\b|try\s*\{|for\s*\(|if\s*\(|while\s*\(|\(async\b|Deno\.exit\(|"
+TOP_LEVEL = re.compile(r"^(?:await\b|throw\b|try\s*\{|for\s*\(|if\s*\(|while\s*\(|\(async\b|Deno\.exit\(|"
                        r"(?:const|let|var)\s[^=]*=\s*await\b|[A-Za-z_$][\w$.]*\s*\()")
 CHECK_NAMES = r"(?:assert|check)"
 THROWING_WAIT = re.compile(r"\bawait\b.*\b(?:waitFor(?:Selector|URL|Function|Event|LoadState|Navigation|Response|Request)?|"

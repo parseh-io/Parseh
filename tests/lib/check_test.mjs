@@ -195,3 +195,19 @@ Deno.test('the trap onPage refuses is real: Playwright waitForFunction(async () 
   assertEquals({threw, quick: Date.now() - t0 < 1500}, {threw: false, quick: true},
                'an always-false async predicate "passed" without waiting');
 }));
+
+Deno.test('number: a measurement written for the run\'s record (PARSEH_NUMBERS), and printed', async () => {
+  const f = await Deno.makeTempFile({dir: Deno.env.get('TMPDIR') || '/tmp'});
+  const was = Deno.env.get('PARSEH_NUMBERS');
+  Deno.env.set('PARSEH_NUMBERS', f);
+  try {
+    await C.number('first frame', 412.5, 'ms', {bound: 1000});
+    await C.number('tap to sheet', 80, 'ms');
+    const lines = (await Deno.readTextFile(f)).trim().split('\n').map(l => JSON.parse(l));
+    assertEquals(lines, [{name: 'first frame', value: 412.5, unit: 'ms', bound: 1000}, {name: 'tap to sheet', value: 80, unit: 'ms'}]);
+    await assertRejects(() => C.number('nothing', NaN, 'ms'), Error, 'a number');
+  } finally {
+    if (was === undefined) Deno.env.delete('PARSEH_NUMBERS'); else Deno.env.set('PARSEH_NUMBERS', was);
+    await Deno.remove(f);
+  }
+});

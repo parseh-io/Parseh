@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE BROWSER SUITES' RUNNER (a0.8.7 tests rework, B4; tests/run_browser.py, tests/suite-run.sh).
+
+Driven on a scratch git repository made here, with suites that are a few lines of Deno each -- one green, one red,
+one that skips the old way (SKIP, then exit 0), one that skips the new way (exit 77), one that writes into its
+checkout, one that never ends, one that measures, and a shared module -- never on the real suites (they are run in
+the tiers themselves).  Each run's copies of the checkout, its locks and its record are in temporary folders.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RUNNER = HERE / "run_browser.py"
+SUITE_RUN = HERE / "suite-run.sh"
+DENO = shutil.which("deno")
+GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+SUITES = {
+    "green.mjs": "console.log('  ok one');\nDeno.exit(0);\n",
+    "red.mjs": "throw new Error('FAIL: the bar is not shown');\n",
+    "oldskip.mjs": "console.log('SKIP: no xelatex on this computer');\nDeno.exit(0);\n",
+    "newskip.mjs": "console.log('SKIP: no WebKit here');\nDeno.exit(77);\n",
+    "writer.mjs": "await Deno.writeTextFile('books/index.html', 'STALE');\nconsole.log('  ok wrote');\n",
+    "hangs.mjs": "await new Promise(() => setInterval(() => {}, 1000));\n",
+    "measures.mjs": ("await Deno.writeTextFile(Deno.env.get('PARSEH_NUMBERS'), JSON.stringify({name: 'first frame', value: 41, "
+                     "unit: 'ms', bound: 1000}) + '\\n', {append: true});\nconsole.log('  ok fast');\n"),
+    "common.mjs": "export const eq = (a, b) => a === b;\n",
+    "uses.mjs": "import { eq } from './common.mjs';\nif (!eq(1, 1)) throw new Error('FAIL');\nconsole.log('  ok');\n",
+    "notasuite.mjs": "// Not a suite: a step of a build\nconsole.log('built');\n",
+}
+
+
+@unittest.skipUnless(DENO, "deno is not on PATH")
+class Runner(unittest.TestCase):
+    def setUp(self):
+        base = os.environ.get("TMPDIR") or None
+        self.tmp = Path(tempfile.mkdtemp(prefix="run-browser-test-", dir=base))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = self.tmp / "repo"
+        (self.repo / "tests" / "lib").mkdir(parents=True)
+        (self.repo / "books").mkdir()
+        (self.repo / "books" / ".gitkeep").write_text("")
+        (self.repo / "lib").mkdir()
+        (self.repo / "lib" / "langs.css").write_text("/* built */")
+        (self.repo / ".gitignore").write_text("books/index.html\nlib/langs.css\n")
+        for n, t in SUITES.items():
+            (self.repo / "tests" / n).write_text(t)
+        (self.repo / "tests" / "lib" / "copy-ignored.txt").write_text("# kept in every copy\nlib/langs.css\n")
+        (self.repo / "tests" / "lib" / "tiers.json").write_text(json.dumps({
+            "gate": ["green", "uses"], "timing": ["measures"], "installed": [], "slow": {"hangs": 3}}))
+        subprocess.run(["git", "init", "-q"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "one"], cwd=self.repo, check=True, env=GIT_ENV)
+        self.locks = self.tmp / "locks"
+        self.locks.mkdir()
+        self.out = self.tmp / "out"
+
+    def run_tier(self, *args):
+        env = dict(os.environ, PARSEH_LOCK_DIR=str(self.locks))
+        p = subprocess.run([sys.executable, str(RUNNER), "--root", str(self.repo), "--out", str(self.out), *args],
+                           capture_output=True, text=True, env=env, timeout=300)
+        rec = [json.loads(l) for l in (self.out / "record.jsonl").read_text().splitlines()] if (self.out / "record.jsonl").exists() else []
+        return p, rec
+
+    def test_the_full_tier_says_each_verdict_truly(self):
+        p, rec = self.run_tier("--tier", "full", "--slots", "2", "--timeout", "4")
+        head, rows = rec[0], {r["name"]: r for r in rec[1:]}
+        self.assertEqual(head["kind"], "run")
+        self.assertEqual(head["tier"], "full")
+        self.assertEqual(len(head["commit"]), 40)
+        self.assertEqual(rows["green"]["verdict"], "green")
+        self.assertEqual(rows["red"]["verdict"], "red")
+        self.assertEqual(rows["red"]["exit"], 1)
+        # skipped the old way is NOT green: it is skipped, with its reason
+        self.assertEqual((rows["oldskip"]["verdict"], rows["oldskip"]["skip_reason"]), ("skipped", "no xelatex on this computer"))
+        self.assertEqual((rows["newskip"]["verdict"], rows["newskip"]["exit"]), ("skipped", 77))
+        # a suite that writes into its checkout is red, and the path is said
+        self.assertEqual(rows["writer"]["verdict"], "red")
+        self.assertIn("books/index.html", rows["writer"]["checkout"])
+        self.assertEqual(rows["green"]["checkout"], "same")
+        # the one that never ends: its own longer timeout from tiers.json ("slow": 3 x), then killed, red
+        self.assertEqual(rows["hangs"]["verdict"], "timeout")
+        self.assertGreaterEqual(rows["hangs"]["seconds"], 11)
+        # not in this tier: the timing suite, the module (imported by uses), the build step
+        for n in ("measures", "common", "notasuite"):
+            self.assertNotIn(n, rows)
+        self.assertEqual(sorted(head["left_out"]), ["common: a shared module (imported by other suites)",
+                                                    "measures: timing tier", "notasuite: Not a suite"])
+        # the real checkout is untouched; the copies are gone
+        self.assertFalse((self.repo / "books" / "index.html").exists())
+        self.assertEqual(subprocess.run(["git", "worktree", "list"], cwd=self.repo, capture_output=True, text=True).stdout.count("\n"), 1)
+        # every suite ran in a copy that had the kept ignored file
+        self.assertTrue(all(r["copy"] != str(self.repo) for r in rows.values()))
+        self.assertEqual(p.returncode, 1, "a red makes the run red")
+        self.assertIn("1 skipped the old way", p.stdout)
+
+    def test_the_gate_runs_its_set_and_a_green_run_with_skips_is_77(self):
+        p, rec = self.run_tier("--tier", "gate")
+        self.assertEqual(sorted(r["name"] for r in rec[1:]), ["green", "uses"])
+        self.assertEqual(p.returncode, 0)
+        (self.repo / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["green", "newskip"], "timing": [], "installed": []}))
+        subprocess.run(["git", "commit", "-qam", "two"], cwd=self.repo, check=True, env=GIT_ENV)
+        p, rec = self.run_tier("--tier", "gate")
+        self.assertEqual(p.returncode, 77, "nothing red, something skipped: not green")
+
+    def test_the_timing_tier_runs_alone_and_keeps_the_numbers(self):
+        p, rec = self.run_tier("--tier", "timing")
+        rows = {r["name"]: r for r in rec[1:]}
+        self.assertEqual(list(rows), ["measures"])
+        self.assertEqual(rows["measures"]["numbers"], [{"name": "first frame", "value": 41, "unit": "ms", "bound": 1000}])
+        self.assertTrue(rec[0]["alone"])
+
+    def test_a_timing_run_waits_for_the_slots_to_empty(self):
+        # a slot held by someone else (as suite-run.sh holds one): the alone run waits for it
+        holder = subprocess.Popen(["flock", "-s", str(self.locks / "parseh-suite.lock"), "sleep", "3"])
+        time.sleep(0.3)
+        t = time.time()
+        self.run_tier("--tier", "timing")
+        holder.wait()
+        self.assertGreaterEqual(time.time() - t, 2.0)
+
+    def test_list_says_what_would_run(self):
+        p, _ = self.run_tier("--tier", "full", "--list")
+        self.assertIn("green", p.stdout)
+        self.assertNotIn("measures", p.stdout.split("left out")[0])
+
+
+class SuiteRun(unittest.TestCase):
+    """tests/suite-run.sh: the script of ~/.cache/parseh-tests-tmp, brought into the repository, its locks shared."""
+
+    def test_it_runs_the_command_and_gives_its_code(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
+            env = dict(os.environ, PARSEH_LOCK_DIR=d)
+            self.assertEqual(subprocess.run(["bash", str(SUITE_RUN), "sh", "-c", "exit 3"], env=env).returncode, 3)
+            self.assertEqual(subprocess.run(["bash", str(SUITE_RUN), "--alone", "true"], env=env).returncode, 0)
+            self.assertEqual(subprocess.run(["bash", str(SUITE_RUN)], env=env, capture_output=True).returncode, 64)
+
+
+if __name__ == "__main__":
+    unittest.main()

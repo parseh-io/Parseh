@@ -31,6 +31,8 @@
    target: a selector or a Locator.  Before pressing: the target is on the page, scrolled into view, standing still,
    and the element at its middle IS the target or inside it -- else it throws naming what covers it.
 
+   MEASURING:  await number(name, value, unit, {bound})   written into the run's record (PARSEH_NUMBERS)
+
    EXIT CODES: EXIT = {green: 0, red: 1, skipped: 77} (shared with the Python runner, tests/run.py). */
 
 export const EXIT = Object.freeze({green: 0, red: 1, skipped: 77});
@@ -188,6 +190,20 @@ export const failed = m => main.failed(m);
 export const skip = reason => main.skip(reason);
 export const done = () => main.done();
 export const counts = () => ({passed: main.passed, failed: main.failures.length});
+
+// ---------------------------------------------------------------- measurements
+
+/** A measured number, for the run's record: printed, and appended as one JSON line to the file PARSEH_NUMBERS names
+    (the runner, tests/run_browser.py, sets it and puts the lines in its record).  A timing check stays a check
+    (judged against its bound); this is what it measured, so a slowdown shows before it crosses the bound. */
+export async function number(name, value, unit, {bound} = {}) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`number: ${name}: wants a number, got ${fmt(value)}`);
+  const line = {name, value, unit};
+  if (bound !== undefined) line.bound = bound;
+  console.log(`  number ${name}: ${value} ${unit}` + (bound !== undefined ? ` (bound ${bound})` : ''));
+  const f = Deno.env.get('PARSEH_NUMBERS');
+  if (f) await Deno.writeTextFile(f, JSON.stringify(line) + '\n', {append: true});
+}
 
 // ---------------------------------------------------------------- gestures
 
