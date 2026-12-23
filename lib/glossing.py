@@ -3446,15 +3446,42 @@ def _table_meanings(code, lemma):
     return [m for x in rows for m in x.get("meanings") or ()]
 
 
+def _en_said(text):
+    """An English text as the matcher reads it: casefolded, a hyphen between letters dropped (non-renewable:
+    nonrenewable), a negative contraction opened (couldn't: could not, can't: can not, won't: will not)."""
+    t = (text or "").casefold().replace("’", "'")
+    t = re.sub(r"(?<=[^\W\d_])-(?=[^\W\d_])", "", t)
+    t = re.sub(r"\b(ca|wo)n't\b", lambda m: {"ca": "can", "wo": "will"}[m.group(1)] + " not", t)
+    return re.sub(r"n't\b", " not", t)
+
+
+_SLOT = {"one's": "possessive", "someone's": "possessive", "oneself": "self", "one": "any", "someone": "any",
+         "somebody": "any", "something": "any", "sth": "any", "sb": "any"}
+_POSSESSIVE = {"my", "your", "his", "her", "its", "our", "their"}
+
+
 def _table_confirmed(code, gloss, lemma, translations):
     """The meaning of the table head `lemma` that a translation of its sentence holds every word of, by lemma, or
-    None: a head the translation does not say is no head here (نمایش دادن "flaunt" in "was screened")."""
-    sets = [_lemmas_of(gloss, t) for t in translations if t and t.strip()]
+    None: a head the translation does not say is no head here (نمایش دادن "flaunt" in "was screened").  A
+    dictionary's slot (one's, oneself, someone) stands for any word of its kind."""
+    texts = [_en_said(t) for t in translations if t and t.strip()]
+    sets = [(_lemmas_of(gloss, t), set(re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", t))) for t in texts]
+
+    def holds(x, got, toks):
+        slot = _SLOT.get(x)
+        if slot == "any":
+            return True
+        if slot == "possessive":
+            return bool(toks & _POSSESSIVE) or any(y.endswith("'s") for y in toks)
+        if slot == "self":
+            return any(y.endswith(("self", "selves")) for y in toks)
+        return x in got or bool(_lemmas_of(gloss, x) & got)
     for m in _table_meanings(code, lemma):
-        ws = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.sub(r"\([^)]*\)", "", m).casefold())
+        ws = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", _en_said(re.sub(r"\([^)]*\)", "", m)))
         if ws[:1] == ["to"] and len(ws) > 1:
             ws = ws[1:]
-        if ws and any(all(x in got or _lemmas_of(gloss, x) & got for x in ws) for got in sets):
+        if ws and any(x not in _SLOT for x in ws) and any(all(holds(x, got, toks) for x in ws)
+                                                          for got, toks in sets):
             return m
     return None
 

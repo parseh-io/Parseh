@@ -464,6 +464,17 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("نمایش", got, "read as its words")
         self.assertIn("به اسم", lemmas("و به اسم تحصیل", "And in the name of education"))
 
+    def test_a_table_meaning_is_matched_through_hyphens_possessives_and_contractions(self):
+        # dict's German run: three refusals were the matcher's (nonrenewable / non-renewable, eat one's fill / ate his
+        # fill, can't wait / couldn't wait)
+        from unittest import mock
+        for m, t in (("nonrenewable", "It is a non-renewable resource."), ("eat one's fill", "He ate his fill."),
+                     ("can't wait", "She couldn't wait any longer."), ("to look after oneself", "He looks after himself.")):
+            with mock.patch.object(G, "_table_meanings", return_value=[m]):
+                self.assertEqual(G._table_confirmed("de", "en", "x y", [t]), m, (m, t))
+        with mock.patch.object(G, "_table_meanings", return_value=["can't wait"]):
+            self.assertIsNone(G._table_confirmed("de", "en", "x y", ["She could wait."]), "the negation is a word")
+
     def test_how_never_contradicts_the_choice(self):
         # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
         # chosen by nothing but the dictionary says so in a reader's words
