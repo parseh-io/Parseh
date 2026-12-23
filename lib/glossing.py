@@ -406,12 +406,12 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
             w = w[1:]                   # the unit's entry is the peel's: no witness where the word is a headword
         if earlier.get(u["lemma"]) == e["text"]:
             w.append(("earlier", WEIGHTS["earlier"], e["text"]))
-        human = sum(p["count"] for p in e["proof"] if p["kind"] == "human")
+        human = sum(p["count"] for p in e["proof"] if p["kind"] in ("human", "corpus"))
         if human or s["share"]:
             w.append(("frequency", WEIGHTS["frequency"] * (0.5 * s["share"] + 0.5 * min(1.0, math.log1p(human) / 4)),
                       "%d sentences" % human))
         score = sum(x[1] for x in w)
-        score += 0.25 * (7 - e["trust"]) / 6 + 0.1 * (e["agree"] - 1)
+        score += 0.25 * (8 - e["trust"]) / 7 + 0.1 * (e["agree"] - 1)
         score -= 0.05 * s["n"] + 0.02 * e["rank"]
         if any(t in (s["labels"] or "") for t in STALE):
             score -= 1.0
@@ -470,7 +470,7 @@ def _choose(code, gloss, variety, u, ctx):
     u_subj = _has_subject(analysis, u["span"])
     cands = [c for c in cands if c["eq"]["text"]]
     if u["kind"] == "grammar":
-        cands = [c for c in cands if len(clean(c["eq"]["text"]).split()) <= 2 and c["eq"]["trust"] <= 3]
+        cands = [c for c in cands if len(clean(c["eq"]["text"]).split()) <= 2 and c["eq"]["trust"] <= 4]
     if not cands:
         return _word(u, None, [], "none", endings, upos), endings
     _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)

@@ -8,7 +8,8 @@ the language's own dictionary and of the bilingual one, its equivalents in the l
 source that gave it (`proof`), in the brief's order of trust.
 
 THE ORDER OF TRUST, as built: 1 human translations (a Words pack's meanings earned from sentences, with their counts;
-the sentences beside each meaning give `neighbour`), 2 the English dictionary's translation tables read backwards
+the sentences beside each meaning give `neighbour`), 1b the meanings the pair's sentence collection gives each
+lemma (lib/glosscorpus.py, dict's L2: aligned, earned by the builder's constants), 2 the English dictionary's translation tables read backwards
 (keyed by English sense; for a learner whose language is not English the same English sense's row in that language),
 3 the bilingual dictionary's own senses (English; for another learner through the English tables), 4 through the
 words of the own dictionary's definition (its synonyms, or a definition that is a list of them), depth one; an own
@@ -35,13 +36,13 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 3 + glossline.RULES  # 3: an English word's entries by their rows (a0.8.7 step 1)
+RULES = 4 + glossline.RULES  # 3: an English word's entries by their rows; 4: the corpus rung (a0.8.7)
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
-TRUST = {"human": 1, "en-tables": 2, "bilingual": 3, "definition": 4, "roundtrip": 5, "model": 6}
+TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
 # Trust 7 is the translator's rendering of a definition: an `explanation`, never an equivalent.
 KINDS = ("word", "idiom", "compound-verb", "split-verb", "phrase", "proverb")
-ORIGINS = ("own", "bilingual", "en", "pack")
+ORIGINS = ("own", "bilingual", "en", "pack", "corpus")
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -146,6 +147,11 @@ def sources_stamp(code, gloss):
         pass
     pk = _pack_path(code, gloss)
     parts.append("pack=" + (_stamp(pk) if pk else ""))
+    try:
+        import glosscorpus
+        parts.append("corpus=" + _stamp(glosscorpus.path_for(code, gloss)))
+    except ImportError:
+        pass
     return ";".join(parts)
 
 
@@ -316,7 +322,8 @@ class _Word(object):
 
     def sense(self, origin, entry="", line=-1, **kw):
         for s in self.senses:
-            if s["origin"] == origin and s["entry"] == str(entry) and s["line"] == line and origin != "pack":
+            if s["origin"] == origin and s["entry"] == str(entry) and s["line"] == line and \
+                    origin not in ("pack", "corpus"):
                 return s
         s = dict(origin=origin, entry=str(entry), line=line, pos="", definition="", labels="", gov="", seen=0,
                  examples=[], synonyms=[], eq=collections.OrderedDict())
@@ -413,6 +420,17 @@ def _compile(code, gloss, text):
             p.close()
         except sqlite3.Error:
             pass
+    # 1b. the pair's sentence collection: each lemma's aligned equivalents, those it earned (dict's L2)
+    try:
+        import glosscorpus
+        got = glosscorpus.details(code, gloss, text)
+    except ImportError:
+        got = None
+    for e in [x for x in (got or {}).get("equivalents") or () if x["earned"]]:
+        held = w.find(e["text"]) or [x for lem in _lemmas_in(G, e["text"]) for x in w.find(lem)]
+        s = held[0] if held else w.sense("corpus", "", -1, definition=e["text"])
+        w.give(s, e["text"], "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
+        s["seen"] += e["count"]
     # the language's own dictionary: its senses, and their equivalents through the definition's words (depth one)
     try:
         import owndict

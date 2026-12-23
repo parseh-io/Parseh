@@ -47,7 +47,7 @@ class Schema(unittest.TestCase):
 
     def test_trust_is_the_briefs_order(self):
         self.assertEqual(sorted(LX.TRUST, key=LX.TRUST.get),
-                         ["human", "en-tables", "bilingual", "definition", "roundtrip", "model"])
+                         ["human", "corpus", "en-tables", "bilingual", "definition", "roundtrip", "model"])
 
 
 
@@ -145,14 +145,14 @@ class Compile(unittest.TestCase):
 
     def test_the_bilingual_senses_and_the_english_tables(self):
         ss = LX.senses("fa", "en", "شیر")
-        self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("lion", 2, ["bilingual", "en-tables"])])
-        self.assertEqual(self.eq(self.by(ss, "bilingual", 1)), [("faucet", 3, ["bilingual"]), ("tap", 3, ["bilingual"])])
-        self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("milk", 2, ["bilingual", "en-tables"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("lion", 3, ["bilingual", "en-tables"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 1)), [("faucet", 4, ["bilingual"]), ("tap", 4, ["bilingual"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("milk", 3, ["bilingual", "en-tables"])])
 
     def test_a_learner_of_italian_through_the_english_senses(self):
         ss = LX.senses("fa", "it", "شیر")
-        self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("leone", 2, ["bilingual", "en-tables"])])
-        self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("latte", 2, ["bilingual", "en-tables"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("leone", 3, ["bilingual", "en-tables"])])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("latte", 3, ["bilingual", "en-tables"])])
         self.assertEqual(self.eq(self.by(ss, "bilingual", 1)), [], "no English table says faucet in Italian")
 
     def test_human_translations_come_first_with_their_neighbours(self):
@@ -169,9 +169,9 @@ class Compile(unittest.TestCase):
         own = [s for s in ss if s["origin"] == "own"]
         self.assertEqual([s["definition"] for s in own], ["جانوری درنده از تیره گربه‌سانان", "دسته."])
         self.assertEqual(self.eq(own[0]), [], "a definition in sentences gives no equivalent")
-        self.assertEqual(self.eq(own[1]), [("handle", 4, ["definition"])])
+        self.assertEqual(self.eq(own[1]), [("handle", 5, ["definition"])])
         ss = LX.senses("fa", "it", "شیر")
-        self.assertEqual(self.eq([s for s in ss if s["origin"] == "own"][1]), [("manico", 4, ["definition"])])
+        self.assertEqual(self.eq([s for s in ss if s["origin"] == "own"][1]), [("manico", 5, ["definition"])])
 
     def test_the_line_is_read_by_glossline(self):
         # lane dict's reader: a line pointing to its parts is no sense, an explanation keeps its text and gives
@@ -203,7 +203,7 @@ class Compile(unittest.TestCase):
         lookup._CONNS.map = {}
         self.assertEqual(LX.compile_words("fa", "en", ["شیر"]), 1)
         self.assertEqual(self.eq(self.by(LX.senses("fa", "en", "شیر"), "bilingual", 2)),
-                         [("milk", 2, ["bilingual", "en-tables"]), ("dairy", 3, ["bilingual"])])
+                         [("milk", 3, ["bilingual", "en-tables"]), ("dairy", 4, ["bilingual"])])
 
     def test_the_earning_questions_cross_the_frequency_bands(self):
         # lane models: the questions came in id order, the commonest words first (their first sense right 60-73 %), so
@@ -238,6 +238,25 @@ class Compile(unittest.TestCase):
         LX._EN_CACHE.clear()
         self.assertEqual(LX._pivot("to trust", "it"), ["fidarsi"])
         self.assertEqual(LX._pivot("trust", "it"), ["fiducia"])
+
+    def test_the_pair_s_sentences_a_rung_below_human_translations(self):
+        # dict's L2: the meanings the collection's aligned sentences earned for a lemma (glosscorpus.details) are an
+        # equivalent of origin "corpus", trusted below a pack's human meanings and above the English tables; one not
+        # earned gives nothing; the file's stamp is in the sources' stamp
+        import glosscorpus
+        got = {"equivalents": [{"text": "lion", "count": 40, "share": 0.6, "earned": 1},
+                               {"text": "king of beasts", "count": 9, "share": 0.1, "earned": 1},
+                               {"text": "roar", "count": 3, "share": 0.05, "earned": 0}]}
+        with mock.patch.object(glosscorpus, "details", return_value=got), \
+                mock.patch.object(glosscorpus, "path_for", return_value=os.path.join(self.d, "fa-en.corpus.db")):
+            self.assertIn("corpus=", LX.sources_stamp("fa", "en"))
+            ss = LX.senses("fa", "en", "شیر")
+        lion = [e for s in ss for e in s["equivalents"] if e["text"] == "lion"][0]
+        self.assertEqual(lion["trust"], LX.TRUST["corpus"])
+        self.assertIn("corpus", {p["kind"] for p in lion["proof"]})
+        new = [s for s in ss if s["origin"] == "corpus"]
+        self.assertEqual([[e["text"] for e in s["equivalents"]] for s in new], [["king of beasts"]])
+        self.assertNotIn("roar", [e["text"] for s in ss for e in s["equivalents"]])
 
     def test_an_english_word_s_commonest_entry_first_and_a_marked_row_its_forms(self):
         # en -> it: "over" by the entry with most Italian rows (the preposition's), never the adjective's "Hopeless"
