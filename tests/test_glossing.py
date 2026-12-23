@@ -607,6 +607,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertNotIn("\\dw{تا}", r["chunks"][0]["voc"], (s, r["chunks"][0]["voc"]))
             unit = [w["unit"] for w in r["words"] if w["unit"]["words"] == ["تام"]][0]
             self.assertEqual((unit["kind"], unit["lemma"]), ("name", "تام"), (s, unit))
+        # a sentence's first word is capitalised, no name for it ("Poor guy…", "All right!"); Tom stays one; a
+        # source in Latin letters hears only the names it writes itself (Hasan'ın)
+        self.assertEqual(G._latin_names("en", "Poor guy didn't know anything. All right!"), set())
+        self.assertEqual(G._latin_names("en", "Tom came yesterday."), {"Tom"})
+        self.assertEqual(G._latin_names("en", "Poor guy didn't know anything.", "tr",
+                                        "Zavallının bir şeyden haberi yoktu."), set())
+        self.assertEqual(G._latin_names("en", "I'll go to Hasan.", "tr", "Ben Hasan'ın yanına gideceğim."),
+                         {"Hasan"})
 
     def test_a_grammar_word_says_its_name_never_a_sense(self):
         # units names the grammar words of Chinese and Japanese by what they do (的 of, 's; 了 done; は (topic));

@@ -2183,16 +2183,45 @@ def _grammar_name(code, gloss, u, endings):
     return name if name.startswith("(") else re.split(r",\s*", name)[0]
 
 
-def _latin_names(gloss, translation):
+NOT_A_NAME_POS = ("adj", "adv", "pron", "det", "prep", "conj", "intj", "particle", "num", "article", "postp")
+
+
+def _latin_names(gloss, translation, code=None, sentence=""):
     """The translation's names in Latin letters, for units to hear in the sentence: its capitalised words, none of
-    them a small word of the learner's language (The, When, I) nor a word it writes in small letters elsewhere."""
+    them a small word of the learner's language (The, When, I) nor a word it writes in small letters elsewhere; a
+    sentence's first word only when its small form is no adjective, adverb or small word in dict/en.db ("Poor guy…",
+    "All right!" none; Tom one); for a source in Latin letters only the names the sentence writes itself (Hasan'ın)."""
     if not translation:
         return set()
     small = _stop(gloss) | PREPOSITIONS.get(gloss, set()) | SMALL_WORDS.get(gloss, set()) | {"i"}
-    toks = re.findall(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*", translation)
-    lower = {t for t in toks if t[:1].islower()}
-    return {re.sub(r"['’]s$", "", t) for t in toks if t[:1].isupper() and not t.isupper() and
-            t.casefold() not in small and t.casefold() not in lower}
+    toks = [(m.group(0), m.start()) for m in re.finditer(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*", translation)]
+    lower = {t for t, _ in toks if t[:1].islower()}
+    first = {at for t, at in toks if not translation[:at].strip() or re.search(r"[.!?…]['\"’”»)]*\s*$|^[\s\"'“«—–-]*$",
+                                                                          translation[:at])}
+    out = set()
+    for t, at in toks:
+        if not t[:1].isupper() or t.isupper() or t.casefold() in small or t.casefold() in lower:
+            continue
+        t = re.sub(r"['’]s$", "", t)
+        if at in first and _common_word(t.casefold()):
+            continue
+        out.add(t)
+    if sentence and len(re.findall(r"[A-Za-zÀ-ÿ]", sentence)) > len(sentence) / 3:    # a source in Latin letters
+        out = {t for t in out if re.search(r"(?<![^\W\d_])" + re.escape(t) + r"(?![a-zà-ÿ])", sentence)}
+    return out
+
+
+def _common_word(word):
+    """dict/en.db holds `word` in small letters as an adjective, an adverb or a small word."""
+    import lookup
+    c = lookup._conn("en")
+    if c is None:
+        return False
+    try:
+        return c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos IN (%s) LIMIT 1" % ",".join(
+            "?" * len(NOT_A_NAME_POS)), (word,) + NOT_A_NAME_POS).fetchone() is not None
+    except Exception:
+        return False
 
 
 def _units_as_written(code, sentence, analysis, variety, written, names, register=None, bounds=None):
@@ -2223,7 +2252,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     if not translation and "translator" in use:
         import glosstranslate
         translation = glosstranslate.translate(code, gloss, [sentence])[0]
-    names = sorted(set(names) | _latin_names(gloss, translation))   # units hears them in the sentence (Tom: تام)
+    names = sorted(set(names) | _latin_names(gloss, translation, code, sentence))   # units hears them in the sentence (Tom: تام)
     us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
     spans = chunks or [[0, len(sentence)]]
     try:

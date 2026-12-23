@@ -1038,7 +1038,7 @@ translated wrongly too often.
   him/her, ona to him/her) and after its verb; an object pronoun is never the verb's subject.
 - **What units names, the writer says** (turn 9). The translation is read before units, and its names in Latin
   letters go to units as `names=` (`_latin_names`: its capitalised words, none a small word of the learner's language
-  nor one it writes in small letters elsewhere), so دیروز تام آمد is Tom, not تا + م "until my"; a name of several
+  nor one it writes in small letters elsewhere; a sentence's first word only when dict/en.db has no adjective, adverb or small word of that spelling: "Poor guy…", "All right!" none; and for a source in Latin letters only the names the sentence writes itself, Hasan'ın: no "Poor" made of Zavallının), so دیروز تام آمد is Tom, not تا + م "until my"; a name of several
   words is spelt for the sound line word by word. A grammar word carrying units' ending keyed `grammar` says that
   name (`_grammar_name`: 的 of, 了 done, は (topic), 被 by (passive)), in Italian from the look-up's own table (的 di),
   never a dictionary's sense (的 "bright", 了 "to end"). The ی that makes a noun of an adjective (key `ness`) says
