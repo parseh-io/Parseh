@@ -773,6 +773,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._grow_span(t, tsp, tw, 0, "I was talking", {3: {7}}, {0, 1, 2}, memo), None,
                          "'to' is another chunk's unit's: the span stops there")
         self.assertIsNone(G._grow_span(t, tsp, tw, 0, "I was talking to myself", {}, {0, 1, 2}, memo))
+        # an interjection or a vocative no unit of the chunk means is never taken in ("man, take", "Oh, yeah")
+        t2 = "Oh, yeah, man, take it."
+        sp2 = [list(x) for x in glosstranslate.words(t2)]
+        tw2 = [t2[a:b].casefold() for a, b in sp2]
+        m2 = {"got": {"strength": [[1.0, 0.0]] * 5, "unexpressed": []}}
+        self.assertEqual(G._grow_span(t2, sp2, tw2, 0, "take", {}, {0}, m2, meant={"take", "grab"}), "take it",
+                         "'man' no unit means stays out; 'it', a pronoun beside the span, comes in")
+        self.assertEqual(G._grow_span(t2, sp2, tw2, 0, "take", {}, {0}, m2, meant={"take", "man"}), "man, take it",
+                         "a word a unit can mean, and a pronoun beside the span")
+        # a pronoun a neighbour's verb ending names is the neighbour's ("...suitcase he" where the next chunk's verb is
+        # "he came")
+        t3 = "with a big suitcase he came"
+        sp3 = [list(x) for x in glosstranslate.words(t3)]
+        tw3 = [t3[a:b].casefold() for a, b in sp3]
+        m3 = {"got": {"strength": [[1.0, 0.0]] * 5 + [[0.0, 1.0]], "unexpressed": []}}
+        self.assertIsNone(G._grow_span(t3, sp3, tw3, 0, "with a big suitcase", {}, {0}, m3, meant=set(),
+                                       neighbour_persons={"he"}))
+        self.assertEqual(G._grow_span(t3, sp3, tw3, 0, "with a big suitcase", {}, {0}, m3, meant=set()),
+                         "with a big suitcase he")
 
     def test_a_span_is_completed_by_the_chunk_s_small_words(self):
         # A2: a grammar unit of the chunk the span does not say is added from the composed gloss, at the edge it

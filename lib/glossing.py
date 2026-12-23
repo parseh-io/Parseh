@@ -681,7 +681,13 @@ _SMALL_PREP = {"en": {"to", "with", "for", "of", "at", "from", "by", "about", "w
                "it": {"a", "di", "da", "con", "per", "in", "su", "tra", "fra"}}
 
 
-def _grow_span(translation, tspans, tw, j, en, settled, mine, memo):
+_CLOSED = {"the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "from", "by", "about", "into", "onto",
+           "who", "whom", "whose", "which", "that", "what", "is", "are", "was", "were", "be", "been", "being", "am",
+           "have", "has", "had", "do", "does", "did", "will", "would", "shall", "should", "can", "could", "may",
+           "might", "must", "not", "and", "or", "but"} | set().union(*_PRON)
+
+
+def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, neighbour_persons=()):
     """A1: the span `en` grown at its edges to the adjacent translation words attribute (memo["got"]) gives chunk j
     and no neighbour's unit claims (`settled` {word: units}, `mine` this chunk's units) -> the grown span, or None."""
     import glossscore
@@ -695,8 +701,15 @@ def _grow_span(translation, tspans, tw, j, en, settled, mine, memo):
 
     def mine_k(k):
         row = got["strength"][k]
-        return (j < len(row) and row[j] >= glossscore.ATTRIBUTE_STRONG and row[j] == max(row)
-                and not (settled.get(k) and not settled[k] & mine))
+        if not (j < len(row) and row[j] >= glossscore.ATTRIBUTE_STRONG and row[j] == max(row)
+                and not (settled.get(k) and not settled[k] & mine)):
+            return False
+        w = tw[k]
+        if w in neighbour_persons:
+            return False                # the person a neighbour's verb ending names is the neighbour's
+        if meant is not None and w not in meant and w not in _CLOSED:
+            return False                # an interjection, a vocative: no unit of the chunk means it
+        return True
     lo, hi = S[0], S[-1]
     while lo - 1 >= 0 and mine_k(lo - 1):
         lo -= 1
@@ -3410,8 +3423,20 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     except Exception:   # noqa: BLE001
                         flag_memo["got"] = None
                     ATTRIBUTE_SECONDS.append(time.time() - t0)
+                meant = set()
+                for i in mine:
+                    for x in [words[i].get("equivalent") or ""] + [a.get("equivalent") or "" for a in
+                                                                   words[i].get("alts") or ()]:
+                        meant |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
+                persons = set()
+                for i, w in enumerate(words):
+                    if i in mine:
+                        continue
+                    for e in w.get("endings") or ():
+                        head = (e.get("name") or "").split(",")[0].strip().casefold()
+                        persons |= {x for x in head.split("/") if x in set().union(*_PRON)}
                 en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
-                                flag_memo) or en
+                                flag_memo, meant, persons) or en
             if COMPLETE:
                 en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
                                                 for i in sorted(mine, key=lambda i: words[i]["span"][0])])
