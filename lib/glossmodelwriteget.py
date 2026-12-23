@@ -382,7 +382,16 @@ def earn(path, rec, say, writer=None):
             ok, why = glossmodelearn.passed("write", rs)
             got = rec.setdefault("earned_write", {}).setdefault(gloss, {"sources": {}})
             got["sources"].setdefault(source, {})[job] = {"ok": ok, "why": why, "n": len(rs)}
-    rec["seconds"] = {j: round(sum(v) / len(v), 2) for j, v in times.items() if v}
+    # the median of each job's questions (one stalled question set the mean off by twice: large 8.1 s against 3.8),
+    # and the computer's load as they were asked: at the same load the earning's questions take as long as real
+    # chunks (large 3.8 s against 4.3 s, small 10.6 against 8.6 at load 40-100), the load is what moves them
+    rec["seconds"] = {j: round(sorted(v)[len(v) // 2] if len(v) % 2 else (sorted(v)[len(v) // 2 - 1] +
+                                                                          sorted(v)[len(v) // 2]) / 2, 2)
+                      for j, v in times.items() if v}
+    try:
+        rec["seconds_load"] = round(os.getloadavg()[0], 1)
+    except (OSError, AttributeError):        # no load average (Windows)
+        rec["seconds_load"] = None
     say("Done", len(plan), len(plan))
     return rec
 

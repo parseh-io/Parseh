@@ -138,6 +138,8 @@ def installed(code):
         writing = {"name": rec.get("name"), "size": rec.get("size"), "jobs": earned_jobs(code, record=rec),
                    # what writing a chunk's gloss takes on this computer: the estimate before a stretch counts it
                    "seconds_a_chunk": (rec.get("seconds") or {}).get("write"),
+                   # the computer's 1-minute load as they were measured (None where it has none, or before a0.8.7)
+                   "seconds_load": rec.get("seconds_load"),
                    "glosses": sorted(k for k, v in (rec.get("earned_smooth") or {}).items() if (v or {}).get("ok"))}
     return {"sentence": _sentence_info(code), "writing": writing}
 

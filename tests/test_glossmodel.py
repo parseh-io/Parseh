@@ -565,6 +565,7 @@ class Writing(unittest.TestCase):
             self.assertIsNone(glossmodel.write_cost("tr", "en"), "not earned for Turkish: it adds nothing")
         self.assertIn("write", got["jobs"])
         self.assertEqual(got["seconds_a_chunk"], 1.6)
+        self.assertIn("seconds_load", got, "the load the seconds were measured at, for the estimate to weigh")
 
     def test_the_page_says_writing_per_source(self):
         import glossmodelwriteget
@@ -749,6 +750,29 @@ class Dividing(unittest.TestCase):
                                     lambda m, *a: said.append(m), writer=object())
         self.assertTrue(said and said[0].startswith("Asking the writing model"), said)
         self.assertIn("choosing", said[0], "choosing the questions takes minutes on a busy computer: it says so")
+
+    def test_the_seconds_stored_are_the_median_with_the_load_they_were_measured_at(self):
+        import glossmodelwriteget
+        q = {"job": "divide", "sentence": self.SENT, "translation": self.TR, "chunks": self.CHUNKS,
+             "meanings": [[], [], []], "anchors": {"0": 0}}
+        slow = iter([0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 13.0])     # one stalled question of four
+
+        class Writer(object):
+            def divide(self, *a, **k):
+                return "1: Last night\n2: talking\n3: laughing\n"
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("it", "en")]), \
+                mock.patch.object(glossmodelearn, "items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "composed_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "write_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "divide_items", return_value=[dict(q) for _ in range(4)]), \
+                mock.patch.object(glossmodel, "sentence", return_value=__import__("contextlib").nullcontext(object())), \
+                mock.patch.object(glossmodelwriteget.time, "monotonic", side_effect=lambda: next(slow)), \
+                mock.patch.object(glossmodelwriteget.os, "getloadavg", return_value=(5.5, 4.0, 3.0)):
+            rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+            glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
+        self.assertEqual(rec["seconds"]["divide"], 1.0, "the median: one stalled question does not set it")
+        self.assertEqual(rec["seconds_load"], 5.5, "the computer's load when it was measured")
 
     def test_the_passing_rule_of_divide(self):
         good = [{"right": 9, "wrong": 0, "anchors": 10}] * 20
