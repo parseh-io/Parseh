@@ -963,6 +963,36 @@ class OneMeaning(unittest.TestCase):
         self.assertIn("one of: face / hundred", q)
 
 
+class ConfirmedMeaning(unittest.TestCase):
+    """WRITE_MEANINGS = "confirmed": a unit whose chosen meaning core confirmed (WordChoice "confirmed", copied by
+    write_units) is listed with that meaning alone, any other with up to four as equals; the sentence about several
+    meanings, and the worked example's several meanings, only where some unit of the question has more than one."""
+
+    def ask(self, units):
+        with mock.patch.object(glossmodelwrite, "WRITE_MEANINGS", "confirmed"):
+            return glossmodelwrite.write_question("fa", "en", "x", "The package.", "c", units)
+
+    def test_write_units_carries_the_flag(self):
+        words = [{"span": [0, 1], "lemma": "a", "equivalent": "package", "unit": {"kind": "word"}, "confirmed": True,
+                  "alts": [{"equivalent": "closed"}]},
+                 {"span": [2, 3], "lemma": "b", "equivalent": "table", "unit": {"kind": "word"}}]
+        got = glossmodel.write_units("a b", words, [0, 1])
+        self.assertEqual([u.get("confirmed") for u in got], [True, False])
+
+    def test_a_confirmed_unit_alone_the_others_as_equals(self):
+        q = self.ask([{"text": "A", "meanings": ["package", "closed"], "confirmed": True},
+                      {"text": "B", "meanings": ["on", "head", "over"]}])
+        self.assertIn("\u201cA\u201d: package\n", q)
+        self.assertIn("\u201cB\u201d: one of: on / head / over", q)
+        self.assertIn("several meanings", q)
+        self.assertIn("hundred / face", q)
+
+    def test_all_confirmed_says_nothing_of_several(self):
+        q = self.ask([{"text": "A", "meanings": ["package", "closed"], "confirmed": True}])
+        self.assertNotIn("several meanings", q)
+        self.assertNotIn("hundred", q)
+
+
 class VulgarMeanings(unittest.TestCase):
     """A meaning the dictionary labels vulgar (core's glossing._decent decides) is not offered in the question's list
     unless the translation says that word, and does not take one of the four places (fa-en: کردم was offered "to do;
