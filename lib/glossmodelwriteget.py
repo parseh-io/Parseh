@@ -216,6 +216,7 @@ def _measured():
 def _use(path, name, size, say):
     glossmodel.close_writer()
     rec = {"name": name, "size": size, "path": path, "earned": {}, "earned_smooth": {}, "seconds": {},
+           "meanings": (glossmodelwrite.SIZES.get(size) or {}).get("meanings"),   # the write question's, per model
            "asked": time.strftime("%Y-%m-%d %H:%M")}
     glossmodel.write_record(dict(rec, earning=True))
     earn(path, rec, say)

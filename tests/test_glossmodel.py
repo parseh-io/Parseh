@@ -987,19 +987,67 @@ class ConfirmedMeaning(unittest.TestCase):
         self.assertIn("several meanings", q)
         self.assertIn("hundred / face", q)
 
-    def test_confirmed_is_the_default(self):
-        # core's blind A/B on fa-en's 150 at the top level: 10 changed, better 5 / worse 1 / same 4 against None
-        self.assertEqual(glossmodelwrite.WRITE_MEANINGS, "confirmed")
-        q = glossmodelwrite.write_question("fa", "en", "x", "The package.", "c",
-                                           [{"text": "A", "meanings": ["package", "closed"], "confirmed": True},
-                                            {"text": "B", "meanings": ["on", "head"]}])
-        self.assertIn("\u201cA\u201d: package\n", q)
-        self.assertIn("\u201cB\u201d: one of: on / head", q)
-
     def test_all_confirmed_says_nothing_of_several(self):
         q = self.ask([{"text": "A", "meanings": ["package", "closed"], "confirmed": True}])
         self.assertNotIn("several meanings", q)
         self.assertNotIn("hundred", q)
+
+
+class MeaningsPerLevel(unittest.TestCase):
+    """WRITE_MEANINGS's default is the writing model's record's own ("meanings"): "confirmed" for the large model,
+    None (four as equals) for the medium one -- core's blind A/B on fa-en's 150 against None: large 10 changed, better
+    5 / worse 1 / same 4; medium 13 changed, better 2 / worse 7.5 / same 3.5.  The record takes it from its size's
+    pin when made; a record made before the field takes its size's pin's; an explicit WRITE_MEANINGS (measuring)
+    wins over both."""
+
+    UNITS = [{"text": "A", "meanings": ["package", "closed"], "confirmed": True},
+             {"text": "B", "meanings": ["on", "head"]}]
+
+    def test_the_pins_state_their_own(self):
+        self.assertEqual(glossmodelwrite.SIZES["large"]["meanings"], "confirmed")
+        self.assertIn("meanings", glossmodelwrite.SIZES["medium"])
+        self.assertIsNone(glossmodelwrite.SIZES["medium"]["meanings"])
+        self.assertEqual(glossmodelwrite.WRITE_MEANINGS, glossmodelwrite.FROM_RECORD, "no value set in code")
+
+    def test_the_record_decides(self):
+        self.assertEqual(glossmodel.write_meanings({"size": "medium", "meanings": "confirmed"}), "confirmed",
+                         "the record's own field, not its size")
+        self.assertIsNone(glossmodel.write_meanings({"size": "large", "meanings": None}))
+        self.assertEqual(glossmodel.write_meanings({"size": "large"}), "confirmed", "an older record: its pin's")
+        self.assertIsNone(glossmodel.write_meanings({"size": "medium"}))
+        self.assertIsNone(glossmodel.write_meanings({"size": "own"}))
+        self.assertIsNone(glossmodel.write_meanings({}))
+
+    def test_an_explicit_setting_wins(self):
+        for n in (None, 1, "confirmed"):
+            with mock.patch.object(glossmodelwrite, "WRITE_MEANINGS", n):
+                self.assertEqual(glossmodel.write_meanings({"size": "large", "meanings": "confirmed"}
+                                                           if n is None else {"size": "medium"}), n)
+
+    def test_the_question_follows_the_value_given(self):
+        q = glossmodelwrite.write_question("fa", "en", "x", "The package.", "c", self.UNITS, meanings="confirmed")
+        self.assertIn("\u201cA\u201d: package\n", q)
+        q = glossmodelwrite.write_question("fa", "en", "x", "The package.", "c", self.UNITS, meanings=None)
+        self.assertIn("\u201cA\u201d: one of: package / closed", q)
+        q = glossmodelwrite.write_question("fa", "en", "x", "The package.", "c", self.UNITS)
+        self.assertIn("\u201cA\u201d: one of: package / closed", q, "nothing given: four as equals")
+        with mock.patch.object(glossmodelwrite, "WRITE_MEANINGS", 1):
+            q = glossmodelwrite.write_question("fa", "en", "x", "The package.", "c", self.UNITS, meanings=None)
+        self.assertIn("\u201cB\u201d: on\n", q, "an explicit setting wins over the value given")
+        body = glossmodelwrite.write_request("fa", "en", "x", "The package.", "c", self.UNITS, "phi", "confirmed")
+        self.assertIn("\u201cA\u201d: package\n", body["prompt"])
+
+    def test_a_new_record_carries_its_pins_value(self):
+        import glossmodelwriteget
+        made = []
+        for size, want in (("large", "confirmed"), ("medium", None), ("own", None)):
+            with mock.patch.object(glossmodelwriteget, "earn"), \
+                    mock.patch.object(glossmodelwriteget, "_keep_measured"), \
+                    mock.patch.object(glossmodel, "close_writer"), \
+                    mock.patch.object(glossmodel, "write_record", side_effect=lambda r: made.append(dict(r))):
+                glossmodelwriteget._use("/x/m.gguf", "m", size, lambda *a, **k: None)
+            self.assertIn("meanings", made[-1], size)
+            self.assertEqual(made[-1]["meanings"], want, size)
 
 
 class VulgarMeanings(unittest.TestCase):
@@ -1103,7 +1151,9 @@ class KeptWritings(unittest.TestCase):
 
             def write(self, code, gloss, sentence, translation, chunk, units):
                 test.asked.append((translation, chunk))
+                test.meanings.append(getattr(self, "meanings", "unset"))
                 return test.answer
+        self.meanings = []
         self.answer = "I was talking to myself"
         self.p = [mock.patch.object(glossmodelkept, "path_for",
                                     side_effect=lambda c, g: os.path.join(self.d.name, "%s-%s.write.db" % (c, g))),
@@ -1234,6 +1284,16 @@ class KeptWritings(unittest.TestCase):
         self.write()
         self.write()
         self.assertEqual(len(self.kept.rows("fa", "en")), 1, "back to today's question: one row, asked once more")
+
+    def test_the_writer_is_given_the_records_value_and_each_keeps_its_own(self):
+        self.write()
+        self.assertEqual(self.meanings, [None], "a record with no size and no field: four as equals")
+        self.rec["meanings"] = "confirmed"
+        self.write()
+        self.assertEqual(self.meanings, [None, "confirmed"], "another value in force: asked again, with it")
+        self.assertEqual(len(self.kept.rows("fa", "en")), 1, "the stamp empties what the other value wrote")
+        self.write()
+        self.assertEqual(len(self.asked), 2, "the same value again: kept")
 
     def test_close_all_lets_the_files_go(self):
         self.write()
