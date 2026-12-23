@@ -24,6 +24,7 @@ SOUND = {"کتاب": "ketāb", "خواندم": "xāndam", "برداشت": "bard�
 def fake_choose(code, gloss, sentence, span, variety=None, context=None, levels=None):
     """The word under span[0], or a phrasal unit `بر … داشت` when the sentence has `بر` and `داشت` apart."""
     fake_choose.calls.append((sentence, tuple(span)))
+    fake_choose.contexts.append(context)
     s = span[0]
     if not sentence[s].isalnum():
         return None
@@ -52,6 +53,7 @@ class Choices(unittest.TestCase):
     def setUp(self):
         self.was = glossing.choose_at
         fake_choose.calls = []
+        fake_choose.contexts = []
         glossing.choose_at = fake_choose
 
     def tearDown(self):
@@ -160,6 +162,7 @@ class WordsTap(unittest.TestCase):
     def setUp(self):
         self.was = glossing.choose_at
         fake_choose.calls = []
+        fake_choose.contexts = []
         glossing.choose_at = fake_choose
 
     def tearDown(self):
@@ -202,6 +205,22 @@ class WordsTap(unittest.TestCase):
                               "a verb's 'to' is no other meaning")
         finally:
             EQ["برداشت"] = "picked up"
+
+    def test_the_sentences_translation_reaches_the_reading(self):
+        # a name no dictionary has (هرمیون) is read as one only where the translation's names reach the reading
+        s = "من کتاب را خواندم."
+        glosspage.for_word("fa", "en", s, 3, "کتاب", translation="  I read the book.  ")
+        self.assertTrue(fake_choose.contexts)
+        self.assertTrue(all(c == {"translation": "I read the book."} for c in fake_choose.contexts),
+                        fake_choose.contexts)
+        fake_choose.contexts = []
+        glosspage.for_word("fa", "en", s, 3, "کتاب", translation="   ")
+        glosspage.for_word("fa", "en", s, 3, "کتاب")
+        self.assertTrue(fake_choose.contexts and all(c is None for c in fake_choose.contexts),
+                        "no translation, no context")
+        fake_choose.contexts = []
+        glosspage.answer("fa", "en", {"text": "کتاب", "sentence": s, "translation": "I read the book."})
+        self.assertEqual(fake_choose.contexts[0], {"translation": "I read the book."}, "a page that sends one")
 
     def test_a_bad_place_gives_nothing(self):
         self.assertIsNone(glosspage.for_word("fa", "en", "من کتاب را خواندم.", None, "کتاب"))
