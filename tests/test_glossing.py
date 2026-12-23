@@ -527,6 +527,28 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.chunks("fa", "وقتی او را دیدم خندیدم.", [[0, 15], [16, 23]],
                                      "When I saw him, I laughed.")[0], ("When I saw him", "span"))
 
+    def test_a_second_translator_is_a_spans_witness(self):
+        # the first translation merges the chunk's word away (no "him"); another translator's has it: the chunk takes
+        # its span from that one, and says which; a span the two say alike is marked agreed
+        import glosstranslate
+        said = {None: "While opening the door, I saw.", "quickmt": "While opening the door, I saw him."}
+        keep = glosstranslate.translate, glosstranslate.others
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [said.get(provider, said[None]) for _ in ss]
+        glosstranslate.others = lambda c, g, besides=None: ["quickmt"]
+        read = lambda: G.read_sentence("tr", "en", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                       levels=["dictionary", "analyzer", "translator"])["chunks"][1]
+        try:
+            c = read()
+            said.update({None: "While opening the door, I saw him.", "quickmt": "As I opened the door, I saw him."})
+            alike = read()
+        finally:
+            glosstranslate.translate, glosstranslate.others = keep
+        self.assertEqual((c["en"], c["evidence"]["en"]["from"]), ("I saw him.", "span"))
+        self.assertEqual(c["evidence"]["en"].get("translator"), "quickmt")
+        self.assertEqual(alike["en"], "I saw him.")
+        self.assertTrue(alike["evidence"]["en"].get("agreed"), alike["evidence"]["en"])
+        self.assertIsNone(alike["evidence"]["en"].get("translator"))
+
     def test_a_converb_says_its_subordinator(self):
         self.assertEqual(self.en("tr", "Kapıyı sormadan açtı.")["en"], "opened the door without asking.")
         self.assertIn("while sleeping", self.en("tr", "Kediyi uyurken gördüm.")["en"])

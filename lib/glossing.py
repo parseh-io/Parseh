@@ -1073,7 +1073,7 @@ def _english_order(code, gloss, order, words, parts):
 
 
 EDGE_WORDS = True
-TWO_TRANSLATORS = False     # a second translator's translation as a span's witness (docs/glossing.md): measured
+TWO_TRANSLATORS = True     # a second translator's translation as a span's witness (docs/glossing.md): measured
 # the small words of the learner's language an ending's key carries (the endings' own names say the rest)
 CARRY_KEYS = {"en": {"to": {"to", "into", "onto", "toward", "towards"}, "in": {"in", "at", "on", "inside", "into"},
                      "in-ar": {"in", "at"}, "from": {"from", "out", "than", "since"}, "with": {"with", "by"},
@@ -2125,7 +2125,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             if t2 and t2.strip() and t2.strip() != translation.strip():
                 sp2 = _tspans(t2)
                 two = {"t": t2, "spans": sp2, "tw": [re.sub(r"['’]s$", "", t2[a:b].casefold()) for a, b in sp2],
-                       "taken": set(), "by": pid}
+                       "taken": set(), "by": pid,      # the sentence model's links are the first translation's
+                       "words": [dict(w, unit={k: v for k, v in w["unit"].items() if k != "_links"})
+                                 for w in words]}
                 break
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
@@ -2167,12 +2169,21 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     return ""
             got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
                            second if "translator" in use else None, taken)
-            got2 = _span_en(gloss, words, mine, spans, j, two["t"], two["spans"], two["tw"], en, None,
+            got2 = _span_en(gloss, two["words"], mine, spans, j, two["t"], two["spans"], two["tw"], en, None,
                             two["taken"]) if two is not None else None
             if got:
                 en, en_from = got, "span"
                 if got2 and got2.casefold().strip() == got.casefold().strip():
                     agreed = True       # the two translators say the chunk alike: the stronger witness
+                elif got2:              # the second says all the first does and a small word the chunk carries
+                    w1 = re.findall(r"\w+", got.casefold())
+                    extra = re.findall(r"\w+", got2.casefold())
+                    for t in w1:
+                        if t in extra:
+                            extra.remove(t)
+                    if (extra and len(extra) <= 2 and all(t in re.findall(r"\w+", got2.casefold()) for t in w1)
+                            and set(extra) <= _carries(gloss, words, mine)):
+                        en, from_two = got2, two["by"]
             elif got2:
                 en, en_from, from_two = got2, "span", two["by"]     # the one translation dropped or merged the word
         if gloss == "en" and translation and en_from != "span":

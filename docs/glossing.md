@@ -973,6 +973,14 @@ translated wrongly too often.
 - **A converb says its subordinator** (`_phrase`): -ken while …ing, -madan without …ing, -arak by …ing, -ince
   when …ing, gelir gelmez as soon as. Turkish o as a pronoun is he/she, in its case where its ending says one (onu
   him/her, ona to him/her) and after its verb; an object pronoun is never the verb's subject.
+- **A second translator as a witness** (`TWO_TRANSLATORS`, `glosstranslate.others`): where the computer has another
+  translator for the pair (quickmt besides NLLB: fa-en, tr-en, it-en and the other English pairs; none for fa-it), the
+  sentence is translated by both. A chunk whose span the first translation refuses (it dropped or merged the word)
+  takes it from the second; a span the second says with one or two more small words the chunk carries (him, with)
+  takes those; a span both say alike is marked `agreed` in the evidence, and one from the second names it in
+  `translator`. The sentence model's links belong to the first translation, so the second is read by the words'
+  equivalents alone. Measured on the working 150: 6 to 7 more spans a pair, the readers' wrongs on the changed chunks
+  4 to 0 (fa-en), 2 to 2 (tr-en, more right), for about 0.05 s a sentence.
 - **The learner's rules** (`_learner_rules`, after each word's own form and before any borrowing): what composes
   the phrase in the order the learner's language says it.
   - An ezafe's name keeps its "of", and the head an "of" follows takes "the" (the book of Parviz; the table of
