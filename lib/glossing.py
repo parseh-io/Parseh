@@ -707,33 +707,50 @@ def _grow_span(translation, tspans, tw, j, en, settled, mine, memo):
     return translation[tspans[lo][0]:tspans[hi][1]]
 
 
+_SAME_SMALL = [{"that", "which", "who", "whom", "whose"}, {"this", "that", "these", "those", "it"}]
+_BE = {"is", "are", "was", "were", "be", "been", "being", "am", "'s", "'re", "'m"}
+
+
 def _complete_span(gloss, en, units):
     """A2: the span `en` with the chunk's small words it does not say, from the composed gloss.  `units` the chunk's
     units in the source's order, each {"unit": {"kind"}, "phrase": what the composed gloss says for it}.  A unit
-    counts as said where a word of its phrase (or a form of the same person) is in the span; a small unit before the
-    first said one goes before the span, after the last one after it; a preposition before the word its object
-    reads as, unless a preposition stands there; "self" is "own" after a possessive, nothing where a reflexive is
-    there.  A content unit is never added."""
+    counts as said where a word of its phrase, a form of the same person, or a word of the same small kind (that /
+    which / who; this / that / it) is in the span.  Only a unit whose phrase is the learner's small words is added,
+    never a copula (the verb's form says it) and never a content unit: before the span where it stands before the
+    first said unit, after it where after the last; a preposition before the word its object reads as, only where no
+    preposition stands before that word, never before a verb or a pronoun, and a trailing one only where the span
+    has none; "self" (himself/herself) is "own" after a possessive, nothing where a reflexive is there."""
     prep = PREPOSITIONS.get(gloss, set()) | _SMALL_PREP.get(gloss, set())
-    small = _stop(gloss) | prep | {"self", "now", "then", "also", "even", "too"}
+    small = _stop(gloss) | prep | {"self", "now", "then", "also", "even", "too", "someone", "something"} | \
+        set().union(*_PRON) | set().union(*_SAME_SMALL)
     toks = en.split()
     fold = lambda t: re.sub(r"[^\w'’/]", "", t.casefold()).replace("’", "'")
+    folded = lambda: [fold(t) for t in toks]
+    reflexive = lambda: any(f.endswith(("self", "selves")) for f in folded())
+
+    def is_self(phrase):
+        return all(x.endswith(("self", "selves")) for x in re.split(r"[/\s]+", phrase.casefold()) if x)
 
     def says(phrase):
-        if phrase.strip().casefold() == "self":
-            return any(fold(t).endswith(("self", "selves")) for t in toks)
+        if is_self(phrase):
+            return reflexive()
+        fs = folded()
         for x in re.findall(r"[\w'’/]+", phrase.casefold()):
             x = x.replace("’", "'")
-            grp = next((g for g in _PRON if x in g or any(y in g for y in x.split("/"))), None)
-            for t in toks:
-                f = fold(t)
-                if f == x or (grp and (f in grp or f.split("'")[0] in grp)):
+            groups = [g for g in _PRON + _SAME_SMALL if x in g or any(y in g for y in x.split("/"))]
+            for f in fs:
+                if f == x or any(f in g or f.split("'")[0] in g for g in groups):
                     return True
         return False
 
-    def is_small(u):
-        ws = re.findall(r"[\w']+", (u.get("phrase") or "").casefold())
-        return bool(ws) and (u["unit"].get("kind") == "grammar" or all(w in small for w in ws))
+    def addable(u):
+        ph = (u.get("phrase") or "").strip().casefold()
+        ws = re.findall(r"[\w'/]+", ph)
+        if not ws or ph.startswith("("):
+            return False
+        if any(w in _BE or any(y in _BE for y in w.split("/")) for w in ws):
+            return False                # a copula: the verb's form says it
+        return is_self(ph) or all(w in small or all(y in small for y in w.split("/")) for w in ws)
     said = [says(u.get("phrase") or "") for u in units]
     if not any(said):
         return en
@@ -741,28 +758,32 @@ def _complete_span(gloss, en, units):
     pre, post = [], []
     for p, u in enumerate(units):
         ph = (u.get("phrase") or "").strip()
-        if said[p] or not ph or ph.startswith("(") or not is_small(u):
+        if said[p] or not addable(u):
             continue
-        if ph.casefold() == "self":
-            if any(fold(t).endswith("self") or fold(t).endswith("selves") for t in toks):
+        if is_self(ph):
+            if reflexive():
                 continue
-            at = next((k for k, t in enumerate(toks) if fold(t) in _POSSESSIVE), None)
+            at = next((k for k, f in enumerate(folded()) if f in _POSSESSIVE), None)
             if at is not None and not (at + 1 < len(toks) and fold(toks[at + 1]) == "own"):
                 toks.insert(at + 1, "own")
             continue
-        nxt = next((q for q in range(p + 1, len(units)) if said[q]), None)
-        if ph.casefold() in prep and nxt is not None and p < first or (
-                ph.casefold() in prep and nxt is not None and first < p < last):
-            ow = [x for x in re.findall(r"[\w']+", units[nxt]["phrase"].casefold()) if x not in small] or \
-                re.findall(r"[\w']+", units[nxt]["phrase"].casefold())
-            at = next((k for k, t in enumerate(toks) if fold(t) in ow or (ow == ["self"] and
-                                                                        fold(t).endswith(("self", "selves")))), None)
-            if at is None:
+        is_prep = ph.casefold() in prep
+        if is_prep:
+            nxt = next((q for q in range(p + 1, len(units)) if said[q]), None)
+            if nxt is None:             # trailing: only where the span has no preposition at all
+                if p > last and not any(f in prep for f in folded()):
+                    post.append(ph)
                 continue
+            nu = units[nxt]
+            if nu["unit"].get("kind") != "word" or any(w in set().union(*_PRON)
+                                                       for w in re.findall(r"[\w']+", nu["phrase"].casefold())):
+                continue                # never before a verb's or a pronoun's word
+            ow = [x for x in re.findall(r"[\w']+", nu["phrase"].casefold()) if x not in small]
+            at = next((k for k, f in enumerate(folded()) if f in ow), None)
+            if at is None or any(f in prep for f in folded()[:at]):
+                continue                # a preposition already stands before its object
             while at > 0 and fold(toks[at - 1]) in {"the", "a", "an"} | _POSSESSIVE | {"these", "this", "that", "those"}:
                 at -= 1
-            if at > 0 and fold(toks[at - 1]) in prep:
-                continue
             toks.insert(at, ph)
             continue
         if p < first:

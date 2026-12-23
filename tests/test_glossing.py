@@ -794,6 +794,37 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c("en", "I'm going", g([("grammar", "I"), ("word", "going")])), "I'm going")
         self.assertEqual(c("en", "the house", g([("word", "house"), ("word", "big")])), "the house",
                          "a content unit is never added")
+        # what the first fa-en pass of A2 got wrong, read before any reader: each the same mistake no more
+        self.assertEqual(c("en", "her life", g([("word", "life"), ("grammar", "himself/herself"), ("grammar", "(obj.)")])),
+                         "her own life")
+        self.assertEqual(c("en", "It's Monday", g([("word", "today"), ("word", "Monday"), ("grammar", "is")])),
+                         "It's Monday", "a copula is said by the verb's form, never added")
+        self.assertEqual(c("en", "life, it's death", g([("word", "life"), ("word", "death"), ("grammar", "he/she is")])),
+                         "life, it's death")
+        self.assertEqual(c("en", "Even Harry, who", g([("grammar", "even"), ("word", "Harry"), ("grammar", "that")])),
+                         "Even Harry, who", "that / which / who say the same")
+        self.assertEqual(c("en", "which the students", g([("grammar", "that"), ("word", "students")])),
+                         "which the students")
+        self.assertEqual(c("en", "were sitting around it", g([("grammar", "around"), ("grammar", "that"),
+                                                             ("compound-verb", "were sitting")])),
+                         "were sitting around it", "a demonstrative said as it")
+        self.assertEqual(c("en", "looked at the board", g([("grammar", "to"), ("word", "board"),
+                                                          ("compound-verb", "looked")])),
+                         "looked at the board", "a preposition where one stands before its object already")
+        self.assertEqual(c("en", "gasped in amazement", g([("grammar", "from"), ("word", "surprise"),
+                                                          ("compound-verb", "gasped")])),
+                         "gasped in amazement", "never before a verb")
+        self.assertEqual(c("en", "that comforted me", g([("grammar", "from"), ("grammar", "I"),
+                                                        ("compound-verb", "comforted")])),
+                         "that comforted me", "never before a pronoun")
+        self.assertEqual(c("en", "And that silence, to me", g([("grammar", "and"), ("grammar", "this"),
+                                                              ("word", "silence"), ("word", "for")])),
+                         "And that silence, to me", "a trailing preposition where the span has one")
+        self.assertEqual(c("en", "in the back seat of the car", g([("grammar", "on"), ("word", "seat"),
+                                                                  ("word", "back"), ("word", "car")])),
+                         "in the back seat of the car")
+        self.assertEqual(c("en", "wasn't much better", g([("word", "much"), ("word", "better"), ("grammar", "lakh")])),
+                         "wasn't much better", "only words of the learner's small words")
         self.assertFalse(G.COMPLETE)
 
     def test_a_written_gloss_spells_names_as_the_translation_and_says_no_obscenity(self):
