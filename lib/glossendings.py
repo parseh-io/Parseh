@@ -64,6 +64,8 @@ NAMES = {
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
            "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere", "or": "o"},
 }
+NAMES["en"].update({"full of": "full of", "little": "little, few", "same": "same, fellow"})
+NAMES["it"].update({"full of": "pieno di", "little": "poco", "same": "stesso, compagno"})
 NAMES["en"].update({"should": "should", "past counterfactual": "would have", "could": "could", "will be able": "will be able", "own": "own",
                     "past habitual": "past habitual", "completed": "completed", "having": "having …",
                     "oblique": "oblique", "agent": "agent (ने)"})
@@ -499,6 +501,26 @@ def _persian(L, w, table):
     h = hits[0]
     head = lookup._fold(h.get("headword") or "", L)
     out["base"] = h.get("headword") or ""
+    if h.get("composed"):
+        # A PREFIX AND A NOUN, COMPOSED (glossunits._fa_prefixed: پرمعنی «full of meaning», بی‌نورش «without
+        # light, his», کم‌سن‌وسال‌ترین «the least aged»): the prefix named, the noun's own endings, the degree
+        c = h["composed"]
+        out["pieces"].append(_piece({"پر": "por-", "بی": "bi-", "کم": "kam-", "هم": "ham-"}.get(c["prefix"], c["prefix"]),
+                                    c["key"], table, written=c["prefix"]))
+        if c.get("and"):
+            out["base"] += " و " + c["and"]
+        rest = lookup._fold(c.get("rest") or "", L).replace(ZWNJ, "")
+        head0 = head.replace(ZWNJ, "")
+        for text, keys in (_fa_peel(rest[len(head0):]) or []) if rest.startswith(head0) and rest != head0 else []:
+            for k in keys:
+                out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table, written=text))
+        if c.get("degree"):
+            d = c["degree"]
+            out["pieces"].append(_piece(FA_SOUND.get(d, "-" + d), "superlative" if d == "ترین" else "comparative",
+                                        table, written=d))
+        out["source"] = "rule"
+        out["composed"] = True
+        return out
     spoken = h.get("spoken") or {}
     perf = w.get("_perf")
     if perf and perf[0] == "aux":

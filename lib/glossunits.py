@@ -706,6 +706,24 @@ def _looked_up(code, word, register):
     if got is None and res.get("words"):
         got = res["words"][0]
     got = got or {"word": word, "hits": [], "via": "", "kind": ""}
+    if languages.get_or_default(code).code == "fa" and (not got.get("hits") or (
+            "written together" in (got.get("via") or "") and
+            lookup._fold(((got["hits"][0].get("spoken") or {}).get("parts") or [""])[0], V) in
+            {p for p, _k in FA_PREFIXES})):
+        # (a prefix the spoken pass took for a word of its own, هم + گروهها + تون: the composed word first)
+        got = _fa_prefixed(code, word, register) or got
+    if languages.get_or_default(code).code == "fa" and "\u200c" in word and got.get("hits") and \
+            any((h.get("pos") or "") == "verb" for h in got["hits"]):
+        # A VERB WRITTEN WITH A JOINER that the dictionary lists under one verb, and without it under more (می‌کنم:
+        # کردن; میکنم: کردن and کندن, «I dig»): the other verbs' readings after its own, so an entry of theirs can
+        # match (گودال کندن); the first reading stays
+        flat = _looked_up(code, word.replace("\u200c", ""), register)
+        have = {h.get("headword") for h in got["hits"]}
+        more = [h for h in flat.get("hits") or () if (h.get("pos") or "") == "verb" and h.get("headword") not in have
+                and " " not in (h.get("headword") or "")
+                and (flat.get("via") or "as written") == "as written"]
+        if more:
+            got = dict(got, hits=list(got["hits"]) + more)
     if languages.get_or_default(code).code == "fa" and len(got.get("hits") or ()) > 1:
         # ONE VERB'S PAST BEFORE ANOTHER'S PRESENT SUBJUNCTIVE OF THE SAME SPELLING (برد: بردن's «he carried», never
         # رفتن's «that he go», written برود; بافتم: بافتن, not افتادن): the subjunctive reading is dropped, with the
@@ -877,12 +895,99 @@ def _words_of(code, sentence, names=None):
     return out
 
 
+FA_LIGHT_GLUED = ("شدن", "کردن", "بودن")
+# THE PRODUCTIVE PREFIXES that make an adjective of a noun (پرمعنی, بی‌مقصد, کم‌حرف, هم‌سن), each with the key of
+# its name (lib/glossendings.py NAMES): پر full of, بی without, کم little, هم same (fellow)
+FA_PREFIXES = (("پر", "full of"), ("بی", "without"), ("کم", "little"), ("هم", "same"))
+
+
+def _fa_prefixed(code, word, register):
+    """A WORD NO SOURCE KNOWS, A PRODUCTIVE PREFIX AND A NOUN THE DICTIONARY HAS (پرمعنی: پر + معنی; with its own
+    endings, بی‌نورش, پرمعنای; two nouns joined by و, کم‌سن‌وسال‌ترین): the noun's hit, marked `composed` with the
+    prefix, so its name says «full of meaning»; the word is composed, never an entry of its own.  None where it is
+    no such word."""
+    L = languages.get_or_default(code)
+    mark = lambda ch: "\u064b" <= ch <= "\u0652" or ch in "\u0670\u0654"
+    plain = "".join(ch for ch in word if not mark(ch))
+    for pre, key in FA_PREFIXES:
+        if not plain.startswith(pre):
+            continue
+        rest = plain[len(pre):].lstrip("\u200c")
+        if len(rest.replace("\u200c", "")) < 2:
+            continue
+        first = plain.split("\u200c")[0]
+        if "\u200c" in plain and first != pre:
+            continue            # the joiner after a longer first word: همه‌جا is همه + جا, never هم + هجا
+        if pre == "بی" and plain.startswith("بیا"):
+            continue            # بیا, come (بیابریم: بیا بریم, come let's go), never بی + a noun in ا
+        # the noun with its endings as the look-up peels them, a degree on the composed adjective first
+        degree = next((d for d in ("ترین", "تر") if rest.endswith(d) and len(rest) > len(d) + 1), "")
+        stem = rest[:len(rest) - len(degree)].rstrip("\u200c") if degree else rest
+        # (two nouns joined by و with a joiner beside it, سن‌وسال, only where the whole is no noun: گروه‌هاتون is گروه)
+        pair = re.fullmatch(r"([^\u200c\s]{2,})(?:\u200cو\u200c?|و\u200c)([^\u200c\s]{2,})", stem)
+        tries = [(stem, None)] + ([(pair.group(1), pair)] if pair else [])
+        for t, pair in tries:
+            got = _looked_up(code, t, register)
+            hits = got.get("hits") or []
+            via = got.get("via") or "as written"
+            if not hits or (hits[0].get("pos") or "") != "noun" or "written together" in via:
+                continue
+            if pair and not any((h.get("pos") or "") == "noun" for h in _looked_up(code, pair.group(2),
+                                                                                    register).get("hits") or ()):
+                continue
+            noun = [h for h in hits if (h.get("pos") or "") == "noun"][:1]
+            h = dict(noun[0], composed={"prefix": pre, "key": key, "rest": t, "degree": degree,
+                                        "and": pair.group(2) if pair else ""})
+            return {"word": word, "hits": [h], "via": "composed: %s + %s" % (pre, stem), "kind": "composed"}
+    return None
+
+
+def _fa_light_glued(code, w, L):
+    """A NOUN OR AN ADJECTIVE AND A FORM OF شدن / کردن / بودن WRITTEN WITHOUT A SPACE (کندشده: کند + شده), where no
+    source knows the word: read as the two words, as with a half-space.  The left part is a headword of the
+    dictionary as written (a noun or an adjective), the right a form of one of the three verbs the dictionary lists;
+    the longest right part first.  -> [(piece, offset)] or []."""
+    c = lookup._conn(code)
+    if c is None:
+        return []
+    mark = lambda ch: "\u064b" <= ch <= "\u0652" or ch in "\u0670\u0654"
+    bare = lookup._fold("".join(ch for ch in w if not mark(ch)), L)
+    if len(bare) < 5 or len(bare) != sum(1 for ch in w if not mark(ch)):
+        return []
+    for n in range(len(bare) - 2, 1, -1):
+        left, right = bare[:n], bare[n:]
+        if len(right) < 3 or len(left) < 2:
+            continue
+        # (a past or a participle only: کو, شو, کنی are other words' endings too: دراکو, واقعیشو, قبرکنی)
+        if not c.execute("SELECT 1 FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND e.headword IN "
+                         "(%s) AND (f.note LIKE '%%past%%' OR f.note LIKE '%%participle%%') LIMIT 1"
+                         % ",".join("?" * len(FA_LIGHT_GLUED)), (right,) + FA_LIGHT_GLUED).fetchone():
+            continue
+        if not c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos IN ('noun', 'adj') LIMIT 1",
+                         (left,)).fetchone():
+            continue
+        # the pieces at their places in the word as written (its vowel marks kept on each)
+        k, seen = 0, 0
+        while k < len(w) and seen < n:
+            if not mark(w[k]):
+                seen += 1
+            k += 1
+        while k < len(w) and mark(w[k]):
+            k += 1          # a mark on the left part's last letter stays with it
+        return [(w[:k], 0), (w[k:], k)] if w[k:] else []
+    return []
+
+
 def _fa_glued(code, w, L):
     """WORDS WRITTEN TOGETHER that no dictionary has whole (ازمیان, کرم‌خورده): each piece a word of its own, where
     the look-up found the word only as the pieces the spoken pass names and neither dictionary spells them as one;
     two short grammar words (اینکه) stay one.  -> [(piece, offset in w)], [(w, 0)] where it stays whole."""
     got = _looked_up(code, w, None)
     hits = got.get("hits") or []
+    if not hits and "\u200c" not in w:
+        light = _fa_light_glued(code, w, L)
+        if light:
+            return light
     if "written together" not in (got.get("via") or "") or not hits:
         return [(w, 0)]
     parts = [lookup._fold(p, L) for p in (hits[0].get("spoken") or {}).get("parts") or []]
@@ -1367,7 +1472,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         w["_cut"] = bool(re.match(r"\s*[.!?…;؛؟]", tail))     # a sentence's end: no group across it either
         end = re.search(r"[.!?…؟]", sentence[w["at"] + w["len"]:])
         w["_ask"] = bool(end) and end.group(0) in "?!؟"          # in a question or an exclamation
-        w["_joined"] = w["at"] > 0 and sentence[w["at"] - 1] == "\u200c"   # written onto the word before (کرم‌خورده)
+        w["_joined"] = w["at"] > 0 and (sentence[w["at"] - 1] == "\u200c" or not sentence[w["at"] - 1].isspace())
+        # (written onto the word before: کرم‌خورده, or with no space at all, کندشده)
     # A CHUNK'S BOUND given by the seam: a stop no unit and no group crosses («gioco | da tavolo» is two units when
     # the chunks cut there; the cut is the chunker's to choose, and the units keep to it)
     edges = sorted({int(e) for b in bounds or () for e in b})
@@ -3605,7 +3711,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
         out.append({"span": span, "pieces": [span], "kind": _single_kind(L, w), "lemma": lemma,
                     "entry": _entry_of(hit.get("entry") if hit else None, lemma),
                     "checked": "parse" if w.get("_parse") else "dictionary", "words": [w["word"]],
-                    "sort": "name" if w.get("_name") else "word",
+                    "sort": "name" if w.get("_name") else "composed" if hit and hit.get("composed") else "word",
                     "sure": w["_name"] == "sure" if w.get("_name") else bool(hits), "source": "dictionary" if hits else "",
                     "relation": "", "attested": False})
         if out[-1]["kind"] == "name":
