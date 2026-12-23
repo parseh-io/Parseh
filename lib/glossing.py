@@ -809,6 +809,23 @@ def _attribute_words(code, gloss, sentence, spans, j, translation, tspans, tw, m
             and row[j] == max(row)}
 
 
+FLAGGED_SECOND = False  # (iv): a flagged span takes the second translation's span its own attribute confirms
+
+
+def _fold_words(text):
+    return {re.sub(r"['’]s$", "", x.casefold()) for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", text or "")}
+
+
+def _second_confirms(code, gloss, sentence, spans, j, translation, tspans, tw, en, two, got2, memo, memo2):
+    """(iv): attribute flags the span `en` of the first translation (its words for chunk j are other words), and run
+    on the second translation it gives chunk j exactly the second's span `got2`."""
+    a1 = _attribute_words(code, gloss, sentence, spans, j, translation, tspans, tw, memo)
+    if not a1 or a1 == _fold_words(en):
+        return False
+    a2 = _attribute_words(code, gloss, sentence, spans, j, two["t"], two["spans"], two["tw"], memo2)
+    return bool(a2) and a2 == _fold_words(got2)
+
+
 def _written_keeps(gloss, written, composed, units, translation):
     """None where every word of meaning the written gloss says is one the composed gloss, a unit's meanings or the
     sentence's translation says too (no meaning added); else why not."""
@@ -3233,6 +3250,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             m["settled"] = _settled(full3, m["plan"], chunk_of)
             pool.append(m)
     flag_memo = {}                      # attribute's answer for this sentence, asked once (FLAGGED_WRITE)
+    flag_memo2 = {}                     # the same on the second translation (FLAGGED_SECOND)
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
@@ -3265,6 +3283,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
         agreed, from_two, confirmed = False, None, {}
+        got2 = None
         composed_en, composed_from = en, en_from     # what a refused span falls back to
         two_by = two["by"] if two is not None else None
         if translation:
@@ -3355,6 +3374,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 en, en_from, from_two = got2, "span", two_by     # the one translation dropped or merged the word
         if en_from == "span" and WRITE_GUARDS.get("vulgar") and _unmeant_vulgar(gloss, en, _guard_units(words, mine)):
             en, en_from, from_two = composed_en, composed_from, None     # B2: the translator's obscenity no unit means
+        if FLAGGED_SECOND and en_from == "span" and not from_two and got2 and two is not None and \
+                _second_confirms(code, gloss, sentence, spans, j, translation, tspans, tw, en, two, got2, flag_memo,
+                                 flag_memo2):
+            en, from_two = got2, two_by
         if en_from == "span" and not from_two and translation and en and (EDGE_GROW or COMPLETE):
             if EDGE_GROW:
                 if "got" not in flag_memo:
@@ -3387,7 +3410,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w, lead)
             if got_w:
                 en, en_from = got_w, "written"
-        if FLAGGED_WRITE and "writing" in use and en and en_from == "span" and translation:
+        if FLAGGED_WRITE and "writing" in use and en and en_from == "span" and translation and not from_two:
             got_f = _flagged_written(code, gloss, sentence, sentence[s:e].strip(), spans, j, translation, tspans, tw,
                                      en, words, mine, flag_memo)
             if got_f and got_f.casefold() != en.rstrip(" .!?;:,").casefold():

@@ -824,6 +824,26 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual([u["meanings"][0] for u in got], ["any more", "he"])
         self.assertEqual(G._lead_units("en", units, set())[0]["meanings"][0], "other", "no words: the order stands")
 
+    def test_a_flagged_span_takes_the_second_translation_s_span_its_own_attribute_confirms(self):
+        # (iv): where attribute flags the first translation's span and, run on the second translation, gives the
+        # chunk exactly that translation's span, the chunk takes the second's span; otherwise nothing changes
+        import glossscore
+        import glosstranslate
+        keep = glossscore.attribute
+        self.addCleanup(setattr, glossscore, "attribute", keep)
+        t1, t2 = "I was talking and nobody heard.", "I talked to myself and no one heard."
+        sp1, sp2 = [list(x) for x in glosstranslate.words(t1)], [list(x) for x in glosstranslate.words(t2)]
+        tw1, tw2 = [t1[a:b].casefold() for a, b in sp1], [t2[a:b].casefold() for a, b in sp2]
+        rows = {t1: [[1.0, 0.0]] * 2 + [[0.0, 1.0]] * 4, t2: [[1.0, 0.0]] * 4 + [[0.0, 1.0]] * 4}
+        glossscore.attribute = lambda c, g, s, ch, t, ts, **k: {"strength": rows[t], "unexpressed": []}
+        two = {"t": t2, "spans": sp2, "tw": tw2}
+        f = lambda en, got2: G._second_confirms("fa", "en", "x", [[0, 1], [2, 3]], 0, t1, sp1, tw1, en, two, got2,
+                                                {}, {})
+        self.assertFalse(G.FLAGGED_SECOND)
+        self.assertTrue(f("I was talking", "I talked to myself"), "flagged, and the second's own attribute agrees")
+        self.assertFalse(f("I was", "I talked to myself"), "attribute agrees with the first span: it stands")
+        self.assertFalse(f("I was talking", "I talked"), "the second's attribute does not confirm its span")
+
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
         # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough
