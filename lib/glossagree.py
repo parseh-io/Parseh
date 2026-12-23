@@ -82,14 +82,19 @@ LIGHT = {
         caused causing thing things something someone somebody anything anyone person people one ones way kind sort
         type act action state quality manner part form use used using especially usually often sometimes certain
         particular other another such very much many more most less least also within without upon out up down off
-        away back over around about along through across""".split()),
+        away back over around about along through across two three four five first second""".split()),
     "it": set("""fare fa fatto avere essere dare dato prendere andare venire cosa qualcosa qualcuno persona modo tipo
-        parte atto azione stato forma uso usato particolare altro altra molto più meno anche""".split()),
+        parte atto azione stato forma uso usato particolare altro altra molto più meno anche uno due tre""".split()),
 }
 _OBSOLETE = re.compile(r"\b(?:obsolete|archaic|rare|dated|historical)\b", re.I)
 # an own dictionary's placeholder sense: "definizione mancante; se vuoi, aggiungila tu"
 _PLACEHOLDER = re.compile(r"definizione mancante|définition manquante|definición faltante|fehlende bedeutung|"
                           r"tanım eksik|^\s*$", re.I)
+
+_INFLECTION = re.compile(r"\b(?:plural|past|participle|third-person|gerund|comparative|superlative)\b")
+# how many content words of a definition's head are read: the genus ("To look briefly at": look), never the words a
+# definition goes on to explain with (summer "One of four seasons ... of the year")
+HEAD_WORDS = 3
 
 _CACHE = {}
 _LOCK = threading.Lock()
@@ -158,6 +163,16 @@ def _is_same(gloss, a, b):
     return glossing._same(gloss, a, b) or glossing._same(gloss, b, a)
 
 
+def _is_form(gloss, a, b):
+    """`a` and `b` the same word by its listed forms and regular endings only: the matcher's lists without its
+    rule for a form the lists lack (ghost is not ghostly)."""
+    import glossing
+    a, b = _fold(gloss, a), _fold(gloss, b)
+    if gloss != "en":
+        a, b = glossing._unaccent(a), glossing._unaccent(b)
+    return a == b or b in glossing._variants(gloss, a) or a in glossing._variants(gloss, b)
+
+
 # ----------------------------------------------------------------------------------- the sources (patched by tests)
 
 def _en_conn():
@@ -208,8 +223,12 @@ def _en_lemmas(word):
         if c is None:
             return out
         try:
-            for (h,) in c.execute("SELECT DISTINCT e.headword FROM form f JOIN entry e ON e.id = f.entry_id "
-                                  "WHERE f.form = ? LIMIT 20", (w,)):
+            for h, note in c.execute("SELECT DISTINCT e.headword, f.note FROM form f JOIN entry e ON "
+                                     "e.id = f.entry_id WHERE f.form = ? LIMIT 40", (w,)):
+                # an inflection only: the table's other rows are spellings, abbreviations, compounds (box: horsebox)
+                if not _INFLECTION.search(note or "") or re.search(r"spelling|abbreviation|obsolete|archaic|"
+                                                                    r"misspelling", note or ""):
+                    continue
                 h = _fold("en", h)
                 if h not in out and " " not in h:
                     out.append(h)
@@ -283,16 +302,27 @@ def _same_kind(gloss, word, eq):
     return None
 
 
+def _head(gloss, line, r):
+    """The words of a definition two words may agree through: what glossline reads as its equivalents, and the
+    first HEAD_WORDS content words of the line, its leading label taken off ("In weaker sense: to bother")."""
+    out = []
+    for e in r.get("equivalents") or ():
+        out += _words(gloss, e)
+    t = re.sub(r"^[^:;]{0,30}:\s*", "", line.strip()) if ":" in line[:32] else line
+    out += _words(gloss, t)[:HEAD_WORDS]
+    return list(dict.fromkeys(out))
+
+
 def _defined_one(gloss, a, b_words):
-    """Does a definition of `a` hold one of `b_words` (forms allowed)? -> the proof, or None."""
+    """Does a definition of `a` hold one of `b_words` at its head (forms allowed)? -> the proof, or None."""
     import glossline
     for line, pos, tags, lemma in _definitions(gloss, a):
         r = glossline.read(line, pos, tags, lang=gloss)
         if r["kind"] in ("parts", "form", "name"):
             continue
-        for x in _words(gloss, line):
+        for x in _head(gloss, line, r):
             for b in b_words:
-                if _is_same(gloss, b, x):
+                if _is_form(gloss, b, x):
                     return "%s: “%s”" % (lemma, line.strip()[:120])
     return None
 
@@ -341,7 +371,7 @@ def _synonyms_of(gloss, word):
 
 
 def _synonym_kind(gloss, word, eq):
-    stop = _grammar(gloss)
+    stop = _grammar(gloss) | LIGHT.get(gloss, set())
     w = _fold(gloss, word)
     if w in stop:
         return None
@@ -354,13 +384,14 @@ def _synonym_kind(gloss, word, eq):
             sa = {_stem(x) for x in _en_lemmas(a)}
             if ws & sa:
                 continue                # the same word: `same`'s, not a synonym
-            if any(s in ws for s in _synonyms_of(gloss, a)) or any(s in sa for s in _synonyms_of(gloss, w)):
+            if any(s in ws for s in _synonyms_of(gloss, a) if s not in stop) or \
+                    any(s in sa for s in _synonyms_of(gloss, w) if s not in stop):
                 return "%s and %s: one sense, WordNet" % (w, a)
         return None
     for a in eqw:
-        if a in _synonyms_of(gloss, w) or any(_is_same(gloss, a, s) for s in _synonyms_of(gloss, w)):
+        if a in _synonyms_of(gloss, w) or any(_is_form(gloss, a, s) for s in _synonyms_of(gloss, w)):
             return "the dictionary gives %s as a synonym of %s" % (a, w)
-        if any(_is_same(gloss, w, s) for s in _synonyms_of(gloss, a)):
+        if any(_is_form(gloss, w, s) for s in _synonyms_of(gloss, a)):
             return "the dictionary gives %s as a synonym of %s" % (w, a)
     return None
 

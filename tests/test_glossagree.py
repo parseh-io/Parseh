@@ -34,8 +34,13 @@ EN = [
     ("begin", "verb", "To come into existence.", ""),
     ("start", "verb", "To set off.", ""),
     ("weep", "verb", "To cry.", "obsolete"),
+    ("summer", "noun", "One of four seasons, traditionally the warmest of the year.", ""),
+    ("year", "noun", "The time it takes the Earth to go round the Sun.", ""),
+    ("stand", "noun", "The platform on which a witness testifies in court.", ""),
+    ("glow", "verb", "To give off light, as a ghostly figure does.", ""),
 ]
-FORMS = [("glanced", "glance"), ("said", "say"), ("shouted", "shout"), ("began", "begin"), ("looked", "look")]
+FORMS = [("glanced", "glance", "past"), ("said", "say", "past"), ("shouted", "shout", "past"), ("began", "begin", "past"),
+         ("looked", "look", "past"), ("box", "stand", ""), ("witness boxes", "stand", "abbreviation spelling")]
 # English headword -> {lang: [words]}
 ROWS = {
     "glance": {"it": ["occhiata", "sguardo"], "fr": ["coup d'œil", "regarder"], "de": ["blicken"], "es": ["mirar"]},
@@ -47,7 +52,7 @@ ROWS = {
     "start": {"it": ["cominciare", "avviare"], "de": ["anfangen"]},
     "watch": {"it": ["guardare", "sguardo"]},
 }
-SYN = {"begin": ["start"], "start": ["begin"], "say": ["tell"], "tell": ["say"]}
+SYN = {"begin": ["start"], "start": ["begin"], "say": ["tell"], "tell": ["say"], "away": ["off"], "off": ["away"]}
 IT = {
     "occhiata": [{"headword": "occhiata", "pos": "noun", "related": [["syn", "sguardo"]],
                   "senses": [{"definition": "veloce sguardo", "labels": [], "synonyms": []},
@@ -92,8 +97,9 @@ class Base(unittest.TestCase):
         for h in ROWS:
             if not c.execute("SELECT 1 FROM entry WHERE headword = ?", (h,)).fetchone():
                 c.execute("INSERT INTO entry (headword, pos, sense, sense_tags) VALUES (?, 'verb', '', '')", (h,))
-        for f, h in FORMS:
-            c.execute("INSERT INTO form (form, entry_id) VALUES (?, (SELECT id FROM entry WHERE headword = ?))", (f, h))
+        for f, h, note in FORMS:
+            c.execute("INSERT INTO form (form, entry_id, note) VALUES (?, (SELECT id FROM entry WHERE headword = ?), ?)",
+                      (f, h, note))
         for h, by in ROWS.items():
             eid = c.execute("SELECT id FROM entry WHERE headword = ?", (h,)).fetchone()[0]
             for lang, ws in by.items():
@@ -156,6 +162,18 @@ class Defined(Base):
         self.assertIn("defined", self.kinds("it", "casa", ["abitazione"]))
         self.assertNotIn("defined", self.kinds("it", "cane", ["sguardo"]))
 
+    def test_only_the_head_of_a_definition(self):
+        # summer: "One of four seasons, traditionally the warmest of the year": year is not the summer
+        self.assertNotIn("defined", self.kinds("en", "summer", ["year"]))
+        self.assertEqual(A._en_lemmas("box"), ["box"], "a row of the form table that names no inflection is no lemma")
+        self.assertNotIn("defined", self.kinds("en", "box", ["platform"]), "box is not a form of stand")
+
+    def test_by_listed_forms_only(self):
+        # glow: "To give off light, as a ghostly figure does": ghost is not ghostly (and is past the head anyway)
+        with patch.object(A, "HEAD_WORDS", 99):
+            A.clear()
+            self.assertNotIn("defined", self.kinds("en", "glow", ["ghost"]))
+
     def test_depth_one(self):
         # dimora: "abitazione, residenza"; abitazione: "casa dove ...": casa and dimora are two steps apart
         self.assertNotIn("defined", self.kinds("it", "casa", ["dimora"]))
@@ -166,6 +184,9 @@ class Synonym(Base):
         k = self.kinds("en", "began", ["to start"])
         self.assertIn("synonym", k)
         self.assertNotIn("synonym", self.kinds("en", "dog", ["to start"]))
+
+    def test_never_a_particle(self):
+        self.assertNotIn("synonym", self.kinds("en", "away", ["to stop off"]))
 
     def test_english_without_the_table_none(self):
         with patch.object(A, "_syn_table", lambda: {}):
