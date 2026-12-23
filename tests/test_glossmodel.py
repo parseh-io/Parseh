@@ -933,6 +933,30 @@ class Dividing(unittest.TestCase):
         self.assertEqual(got["chunk_of"], {0: 0, 1: 0, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 2, 8: 2})
 
 
+class VulgarMeanings(unittest.TestCase):
+    """A meaning the dictionary labels vulgar (core's glossing._decent decides) is not offered in the question's list
+    unless the translation says that word, and does not take one of the four places (fa-en: کردم was offered "to do;
+    to make; to fuck; act")."""
+
+    WORDS = [{"span": [0, 4], "lemma": "\u06a9\u0631\u062f\u0646", "equivalent": "to do", "unit": {"kind": "word"},
+              "alts": [{"equivalent": e} for e in ("to make", "to fuck", "act", "to perform")]}]
+
+    def units(self, translation):
+        import glossing
+        def decent(gloss, meanings, translation=""):
+            said = (translation or "").casefold()
+            return [m for m in meanings if "fuck" not in m or "fuck" in said]
+        with mock.patch.object(glossing, "_decent", side_effect=decent, create=True):
+            return glossmodel.write_units("\u06a9\u0631\u062f\u0645", self.WORDS, [0], "en", translation=translation)
+
+    def test_a_vulgar_meaning_is_left_out_and_takes_no_place_of_the_four(self):
+        self.assertEqual(self.units("I did it.")[0]["meanings"], ["to do", "to make", "act", "to perform"])
+        self.assertEqual(self.units(None)[0]["meanings"], ["to do", "to make", "act", "to perform"])
+
+    def test_it_stays_where_the_translation_says_that_word(self):
+        self.assertIn("to fuck", self.units("They fuck it up.")[0]["meanings"])
+
+
 class WriteWithoutTheTranslation(unittest.TestCase):
     """Where a size keeps clearly more glosses written without the translation than with it, for a pair, that pair
     writes without it even where one is there (measured: medium de-en kept 13 of 30 with, 27 without; fr-en 18 and

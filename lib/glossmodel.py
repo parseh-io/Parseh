@@ -433,11 +433,13 @@ def write(code, gloss, sentence, translation, chunk, units):
     return got if ok else None
 
 
-def write_units(sentence, words, idxs, gloss=None):
+def write_units(sentence, words, idxs, gloss=None, translation=None):
     """The units write() is given, from the chooser's words (glossing's WordChoice) of one chunk: each unit's text
     as the sentence writes it, its lemma and kind, its meanings (the chosen first, then the others the chooser
     holds), and its form's name from its endings ("he, she, past").  With `gloss`, a unit with no meaning of its own (a
-    grammar word, a name) gets what the composed gloss says for it (glossing._phrase)."""
+    grammar word, a name) gets what the composed gloss says for it (glossing._phrase).  A meaning the dictionary
+    labels vulgar is left out before the four are taken, unless `translation` says that word (core's
+    glossing._decent decides, where it is there)."""
     import re
     out = []
     for i in idxs:
@@ -448,6 +450,14 @@ def write_units(sentence, words, idxs, gloss=None):
             t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", eq).strip(" ?!.;:,")
             if t and t not in meanings:
                 meanings.append(t)
+        if meanings and gloss:          # B2: no vulgar meaning offered ("to fuck" among the four of کردن)
+            try:
+                import glossing
+                decent = getattr(glossing, "_decent", None)
+                if decent is not None:
+                    meanings = decent(gloss, meanings, translation or "")
+            except Exception:           # noqa: BLE001  no filter here: core's own guard still refuses it after
+                pass
         if not meanings and gloss:      # a grammar word, a name: what the composed gloss says for it ("that same")
             try:
                 import glossing
