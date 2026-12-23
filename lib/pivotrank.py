@@ -35,7 +35,7 @@ import sqlite3
 
 import glossline
 
-RULES = 2
+RULES = 3
 
 # A sense or a table so labelled is a register or a time the learner does not meet first.
 MARKED = ("vulgar", "slang", "archaic", "obsolete", "dated", "rare", "historical", "dialectal", "offensive",
@@ -51,6 +51,7 @@ _POS_FAMILY = {"prep": "prep", "postp": "prep", "circumpos": "prep", "conj": "co
                "num": "num", "particle": "particle", "intj": "intj", "phrase": "phrase"}
 FUNCTION = ("prep", "conj", "det", "pron", "particle")
 MODIFIERS = ("det", "pron", "adj", "adv", "num")
+NARROWED = set()       # (English item, gloss) read in only some of its tables by `near`: a word of two senses
 
 _L2 = {}
 _ROWS = {}
@@ -166,6 +167,8 @@ def pivot(item, gloss, hint="", pos="", n=2, near=""):
     nw = _words(near)
     if nw:
         close = [r for r in rows if nw & _words(r[4])]
+        if close and len(close) < len(rows):
+            NARROWED.add((item, gloss))
         rows = close or rows
     counts = _l2("en", gloss, bare)
     total = sum(counts.values()) or 0
@@ -375,10 +378,15 @@ def _rank_eq(s, gloss, xit):
         return sc
     for k in [k for k, e in s["eq"].items() if _affix(e["text"])]:
         del s["eq"][k]                  # را: "-ere, -ire", the infinitive marker's table, never a word
-    def key(kv):
+    def later(kv):
+        """Reached only through a later English item that is a word of two senses ("too": also, excessively): it
+        stands after the words of the items that name the sense (çok "very, too": molto, estremamente, troppo)."""
         got = chosen.get(kv[0], [])
-        # more English items reaching it first, then the earliest item's words (the line's first names the sense),
-        # then the score
-        return -score(*kv)
+        if not got:
+            return False
+        return all(g[1] > 0 and (g[0], gloss) in NARROWED for g in got)
+
+    def key(kv):
+        return (later(kv), -score(*kv))
     ranked = sorted(s["eq"].items(), key=key)
     s["eq"] = collections.OrderedDict(ranked)

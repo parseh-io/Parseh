@@ -149,6 +149,12 @@ class Order(Base):
         self.assertEqual(got[0], "molto")
         self.assertIn("troppo", got)
         self.assertNotIn("anche", got[:2])
+        # "too" is a word of two senses read in one: its troppo stands after every word "very" gives
+        w.senses[0]["eq"]["estremamente"] = {"text": "estremamente", "proof": [("en-tables", "en:9:0 very", 1, None)]}
+        w.senses[0].pop("ranked")
+        pivotrank.order("tr", "it", "cok", w)
+        got = list(w.senses[0]["eq"])
+        self.assertLess(got.index("estremamente"), got.index("troppo"))
 
     def test_two_english_routes_agree(self):
         # "to make, to create": creare is reached through both, fare through one
