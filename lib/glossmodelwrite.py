@@ -243,30 +243,53 @@ def write_grammar(gloss, most_words):
             % (max(0, int(most_words) - 1), WRITE_CLOSE, word))
 
 
-def _unit_line(u):
+# The faithful form of the question (a0.8.7, as measured on 2026-12-23, large, with the translation, two readers on the
+# glosses that changed): a unit's meanings as equals ("one of: other / any more / else", the one this sentence means
+# taken, "which need not be the first listed"), every word of the part said and each verb in the tense its form names,
+# and a worked example whose word's first meaning is not the one meant and whose verb is in the past perfect.  Right
+# went 8 -> 15.5 of 36 changed fa-en glosses, 4 -> 10 of 17 it-en, tr-en level (6 -> 6 of 23); the check kept as
+# many.  Measured into English only: a gloss in another language keeps the question it was measured with.  (Naming
+# the parts before and after, and saying the gloss holds this part's words alone, was measured too and made the model
+# take the neighbours' words: fa-en right 11.5 -> 6.5 of 32, it-en 7 -> 1 of 16.  Dropped.)
+WRITE_FAITHFUL = ("en",)
+
+
+def _faithful(gloss):
+    return str(gloss or "").split(".")[0] in WRITE_FAITHFUL
+
+
+def _unit_line(u, equals=False):
     meanings = [str(m).strip() for m in (u.get("meanings") or ()) if str(m).strip()]
     form = str(u.get("form") or "").strip()
-    line = "- \u201c%s\u201d: %s" % (str(u.get("text") or u.get("lemma") or "").strip(),
-                                    "; ".join(meanings[:4]) if meanings else "(no meaning known)")
+    if not meanings:
+        said = "(no meaning known)"
+    elif equals and len(meanings) > 1:
+        said = "one of: " + " / ".join(meanings[:4])
+    else:
+        said = "; ".join(meanings[:4])
+    line = "- \u201c%s\u201d: %s" % (str(u.get("text") or u.get("lemma") or "").strip(), said)
     return line + (" \u2014 form: %s" % form if form else "")
 
 
-def _ask_text(lang, glang, sentence, translation, chunk, units):
+def _ask_text(lang, glang, sentence, translation, chunk, units, equals=False):
     lines = ["%s sentence: %s" % (lang, " ".join(str(sentence or "").split()))]
     if translation and str(translation).strip():
         lines.append("%s translation: %s" % (glang, " ".join(str(translation).split())))
     lines.append("The part: %s" % " ".join(str(chunk).split()))
     lines.append("Its words, with their meanings in %s:" % glang)
-    lines += [_unit_line(u) for u in units or ()]
+    lines += [_unit_line(u, equals) for u in units or ()]
     return "\n".join(lines)
 
 
-def _instruction(lang, glang, translated):
+def _instruction(lang, glang, translated, faithful=False):
     return ("You gloss one part of a %s sentence for a learner who reads %s. Write that part alone in %s: a short "
             "phrase in natural %s word order, each word in the form it is given, and nothing that belongs to the "
-            "rest of the sentence.%s Answer with the phrase only."
+            "rest of the sentence.%s%s Answer with the phrase only."
             % (lang, glang, glang, glang, " Where the translation says this part, use its words." if translated
-               else ""))
+               else "",
+               " Where a word has several meanings, take the one this sentence means, which need not be the first "
+               "listed. Say every word of the part, leaving none out (a negation, a modal, a small word), and each "
+               "verb in the tense, person and voice its form names." if faithful else ""))
 
 
 # one worked question and its answer per learner's language: the model is shown what a gloss of a part is
@@ -280,18 +303,31 @@ WRITE_EXAMPLE = {
 }
 
 
+# the worked example of the faithful question: a word whose FIRST meaning is not the one meant ("hundred" for
+# "face"), and a verb in the past perfect the gloss keeps ("had washed")
+WRITE_EXAMPLE_FAITHFUL = {
+    "en": ("Turkish", "Ali sabah y\u00fcz\u00fcn\u00fc y\u0131kam\u0131\u015ft\u0131 ve \u00e7\u0131kt\u0131.",
+           "In the morning Ali had washed his face and went out.", "y\u00fcz\u00fcn\u00fc y\u0131kam\u0131\u015ft\u0131",
+           [{"text": "y\u00fcz\u00fcn\u00fc", "meanings": ["hundred", "face", "to swim"], "form": "his, (obj.)"},
+            {"text": "y\u0131kam\u0131\u015ft\u0131", "meanings": ["to wash"], "form": "he/she, past perfect"}],
+           "had washed his face"),
+}
+
+
 def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
     """The prompt a chunk's gloss is written after, in the model's chat format (`chat`: "chatml", "chatml-think",
     "phi", or None for plain text), with one worked example; it ends with the opening quote the answer follows."""
     lang, glang = name_of(code), name_of(gloss)
     translated = bool(translation and str(translation).strip())
-    system = _instruction(lang, glang, translated)
+    faithful = _faithful(gloss)
+    system = _instruction(lang, glang, translated, faithful)
     turns = []
-    ex = WRITE_EXAMPLE.get(str(gloss or "").split(".")[0])
+    g = str(gloss or "").split(".")[0]
+    ex = (WRITE_EXAMPLE_FAITHFUL if faithful else WRITE_EXAMPLE).get(g)
     if ex:
-        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex[4])
+        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex[4], faithful)
         turns.append((q, "\u201c%s\u201d" % ex[5]))
-    question = _ask_text(lang, glang, sentence, translation, chunk, units)
+    question = _ask_text(lang, glang, sentence, translation, chunk, units, faithful)
     if chat in ("chatml", "chatml-think"):
         out = "<|im_start|>system\n%s<|im_end|>\n" % system
         for q, a in turns:

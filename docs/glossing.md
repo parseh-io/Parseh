@@ -1365,6 +1365,14 @@ size, with a translation ("write") and without ("write_alone"): 30 windows of 2�
 the sentence model's nearness to the human translation's words for the window; earned where the written gloss is
 kept ≥ 30 %, nearer than the composed one at least twice as often as farther, and the gain is ≥ 15 % of what is kept.
 
+Into English the question is the FAITHFUL one (`WRITE_FAITHFUL`): a unit's meanings as equals ("one of: other / any
+more / else", the one the sentence means taken, not the first listed), every word of the part said and each verb in
+the tense, person and voice its form names, and a worked example whose word's first meaning is not the one meant and
+whose verb is in the past perfect. Against the earlier question (large, with the translation, two readers on the
+glosses that changed): right 8 → 15.5 of 36 fa-en, 4 → 10 of 17 it-en, 6 → 6 of 23 tr-en; the check kept as many.
+Naming the parts before and after in the question made the model take their words (fa-en right 11.5 → 6.5 of 32)
+and was dropped. A gloss into another language keeps the earlier question until it is measured.
+
 Measured on core's working samples (the chunks glossed as composed today: fa-en 70, fa-it 67, tr-en 51, it-en 51),
 two low-effort readers, blind: the check keeps 70 % of small's glosses, 79 % of medium's, 93 % of large's (with a
 translation). Read against the composed gloss, large with a translation is better on every pair (better 100 of 203,

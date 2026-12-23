@@ -19,6 +19,8 @@ const root = await Deno.realPath(new URL('..', import.meta.url));
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
 const KEEP = Deno.env.get('KEEP'), STT = Deno.env.get('STT') || '', LLAMA = Deno.env.get('LLAMA') || '';
 const DATA = Deno.env.get('DATA') || '', SIZE = Deno.env.get('SIZE') || 'small', SHOTS = Deno.env.get('SHOTS') || '';
+// the install asks some 950 questions: about 50 min at a 1-minute load of 10, over an hour at 20 and more
+const EARN_MS = Number(Deno.env.get('EARN_MINUTES') || 180) * 60000;
 const STOPAT = Number(Deno.env.get('STOPAT') || 0) * 1e6, OWN = Deno.env.get('OWN') || '';
 let passed = 0;
 const assert = (v, m) => { if (!v) throw Error('FAIL: ' + m); passed++; console.log('  ok', m); };
@@ -133,7 +135,7 @@ async function computer() {
         await until(async () => /Asking/.test(await text(page, '[data-wm]')), 'asked again', 60000);
         await shot(page, 'c-asked-again-1280-light');
       }
-      await page.waitForSelector('#wm-again', {timeout: 3600000});
+      await page.waitForSelector('#wm-again', {timeout: EARN_MS});
       const w = await text(page, '[data-wm]');
       console.log('   ', w.replace(/\s+/g, ' ').slice(0, 900));
       assert(await page.$('[data-wm-earned]') || /nothing: no language/.test(w), 'what it earned is said, per language');
@@ -146,8 +148,8 @@ async function computer() {
       await page.fill('#wm-path', OWN);
       await page.click('#wm-own');
       await until(async () => /Asking|Trying/.test(await text(page, '[data-wm]')), 'your own file is asked its questions', 60000);
-      await page.waitForSelector('[data-wm-state="installed"]', {timeout: 3600000});
-      await page.waitForSelector('#wm-again', {timeout: 3600000});
+      await page.waitForSelector('[data-wm-state="installed"]', {timeout: EARN_MS});
+      await page.waitForSelector('#wm-again', {timeout: EARN_MS});
       has(await text(page, '[data-wm-state="installed"]'), 'your own file', 'the page says the model in use is your own file');
       const w = await text(page, '[data-wm]');
       console.log('   ', w.replace(/\s+/g, ' ').slice(0, 900));
