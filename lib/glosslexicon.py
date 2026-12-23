@@ -28,13 +28,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import glossline                                                # noqa: E402
 import languages                                                # noqa: E402
 
 LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 2
+RULES = 2 + glossline.RULES
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "en-tables": 2, "bilingual": 3, "definition": 4, "roundtrip": 5, "model": 6}
@@ -348,8 +349,11 @@ def _compile(code, gloss, text):
         for i, (ln, tags) in enumerate(lines):
             if not ln.strip():
                 continue
+            r = glossline.read(ln, pos, tags)   # lane dict's reader: equivalents, explanation, parts, form, name
+            if r["kind"] == "parts":
+                continue                        # "see live, in": the unit is its words', the composition writes it
             s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
-            for item in short_items(ln):
+            for item in r["equivalents"]:
                 for eq in _pivot(item, G, ln):
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
@@ -367,7 +371,7 @@ def _compile(code, gloss, text):
             ref = "en:%d:%d %s" % (eid, line, ehead)
             for eq in eqs:
                 held = w.find(eq) or [x for x in w.senses if x["origin"] == "bilingual"
-                                      and ehead.casefold() in [_bare_verb(i).casefold() for i in short_items(x["definition"])]]
+                                      and ehead.casefold() in [_bare_verb(i).casefold() for i in glossline.read(x["definition"], x["pos"], x["labels"])["equivalents"]]]
                 target = held[0] if held else w.sense("en", eid, line, pos=epos or "", definition=heading or ehead)
                 w.give(target, eq, "en-tables", ref)
     # 1. human translations: the pack's meanings earned from sentences
@@ -413,17 +417,15 @@ def _compile(code, gloss, text):
                         examples=list(sn.get("examples") or ())[:3], synonyms=list(sn.get("synonyms") or ())[:8],
                         headword=e.get("headword") or text, kind=e.get("kind") or "word")
             words = list(s["synonyms"])
-            d = re.sub(r"[.。]$", "", s["definition"].strip())
-            pieces = [x.strip() for x in re.split(r"[،,؛;]", d) if x.strip()]
-            if pieces and all(len(x.split()) <= 2 for x in pieces):
-                words += pieces             # a definition that is a list of synonyms
+            words += [x for x in glossline.synonyms(s["definition"], L.code) if x not in words]
             for syn in words[:8]:
                 if syn == text:
                     continue
                 for _eid, _h, _p, lines in _bilingual_entries(code, syn)[:1]:
-                    live = [ln for ln, tg in lines if ln.strip() and not any(t in tg for t in _STALE)]
-                    for item in short_items(live[0] if live else "", 2):
-                        for eq in _pivot(item, G, live[0]):
+                    live = [(ln, tg) for ln, tg in lines if ln.strip() and not any(t in tg for t in _STALE)]
+                    ln0, tg0 = live[0] if live else ("", "")
+                    for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
+                        for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
     # matched: an own sense whose definition's words give an equivalent another source gives agrees with it
     for s in w.senses:

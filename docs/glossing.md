@@ -566,8 +566,11 @@ How each rung is read, for one headword (a word, or a unit's lemma):
 3. **bilingual**: each line of the bilingual entry, its first items (`short_items`: no parentheses, no "e.g.", no
    line that says "form of", "plural of"); for a learner whose language is not English, each item through
    `dict/en.db`'s tables into that language, the table whose heading shares most words with the line, a verb's
-   ("to trust") among the verb's tables only (fidarsi, never the noun's fiducia). `RULES` 2 (turn 9): words compiled
-   before are compiled again. (How a line is cut is lane dict's `glossline`, wired here when it lands.)
+   ("to trust") among the verb's tables only (fidarsi, never the noun's fiducia). How a line is read is lane dict's
+   `glossline.read(line, pos, tags)`: kind `parts` ("see live, in") makes no sense at all (the composition writes the
+   unit from its words), `explanation`, `form` and `name` keep the line as the sense's definition and give no
+   equivalent (`head`, "God" of "God, seen as…", is left alone), `equivalents` gives its pieces; an own definition's
+   synonyms are `glossline.synonyms(definition, code)`. `RULES = 2 + glossline.RULES`: a new reading compiles again.
 4. **definition**: an own sense's synonyms, or a definition that is a short list of words (دسته، جناح، لشکر), each
    looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
    equivalent another rung gives is `matched`: it carries that rung's proofs too.

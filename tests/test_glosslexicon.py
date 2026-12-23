@@ -173,6 +173,25 @@ class Compile(unittest.TestCase):
         ss = LX.senses("fa", "it", "شیر")
         self.assertEqual(self.eq([s for s in ss if s["origin"] == "own"][1]), [("manico", 4, ["definition"])])
 
+    def test_the_line_is_read_by_glossline(self):
+        # lane dict's reader: a line pointing to its parts is no sense, an explanation keeps its text and gives
+        # nothing, a letter's name nothing, a list opened by "to" keeps it
+        c = sqlite3.connect(os.path.join(self.d, "fa.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (4, 'زندگی‌کردن', 'verb', ?, '\n\n')",
+                  ("used other than figuratively or idiomatically: see live, in.\n"
+                   "God, seen as self-sufficient and existing by himself\nto rely on, trust, or expect",))
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (5, 'کاف', 'noun', "
+                  "'name of the letter K, k', '')")
+        c.executemany("INSERT INTO form (form, entry_id) VALUES (?, ?)", [("زندگی‌کردن", 4), ("کاف", 5)])
+        c.commit()
+        c.close()
+        ss = [s for s in LX.senses("fa", "en", "زندگی‌کردن") if s["origin"] == "bilingual"]
+        self.assertEqual([s["definition"] for s in ss],
+                         ["God, seen as self-sufficient and existing by himself", "to rely on, trust, or expect"])
+        self.assertEqual(self.eq(ss[0]), [])
+        self.assertEqual([e[0] for e in self.eq(ss[1])], ["to rely on", "to trust", "to expect"])
+        self.assertEqual([self.eq(s) for s in LX.senses("fa", "en", "کاف")], [[]])
+
     def test_a_form_of_another_word_is_no_meaning(self):
         self.assertEqual([self.eq(s) for s in LX.senses("fa", "en", "الان")], [[]])
 
