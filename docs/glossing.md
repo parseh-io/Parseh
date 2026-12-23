@@ -944,7 +944,10 @@ complement, a benefactive between), the unit's `source` "written" and its entry 
 switch off, or no lib/written.py, nothing is read. TRANSLATION-TABLE HEADS (lane dict, lib/tableheads.py, TABLE_HEADS): the heads
 of several words English Wiktionary's translation tables give and no entry table holds (به نظر رسیدن, بعد از ظهر)
 are one more list, read the same way; a head whose last word is a verb of the dictionary is a compound verb, the
-rest a phrase; the unit's `source` "translation table". The entry lists are cached on both switches' stamps, so
+rest a phrase; the unit's `source` "translation table". They join only in a read whose caller confirms each such
+unit against a translation of the sentence (`translation_guard=True` on read, units and groups: core's guard); a
+bare call (the Words door, the levels without a translator, the tests) joins none, whatever tableheads.READ says,
+and its output is the switch-off one byte for byte. The entry lists are cached on both switches' stamps, so
 with both off the output is the same byte for byte. A joined head's verb keeps its endings where the look-up read it as a word of its
 own (بهتر نبود: نبود is بودن's past with «not», by the dictionary's form row of بود); a negative the dictionary does
 not list takes the positive form's note (نمی‌رسید as می‌رسید: imperfect, he). A shape of two tenses, (ن)می + the past stem where that stem is the present stem
