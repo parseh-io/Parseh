@@ -9,7 +9,9 @@ Why: the joiner (lib/glossunits.py) makes a unit only of what an entry table hol
 already reads its English backwards from the same tables once it is a unit.  It fills an ABSENCE only: a head an
 entry table holds is never listed.
 
-Left out, as plain sums: a head that is a word plus only the copula (جالب بودن "to be interesting") or the
+Left out, as plain sums (RULES 3): ONE word that has an entry of its own (or is a form of one) plus only the
+copula, whatever the English side (معتقد بودن "believe", بهتر بودن "ought": its parts gloss it, the join only hides
+them); and a head that is a word plus only the copula (جالب بودن "to be interesting") or the
 article or numeral one plus a noun (یک روز "one day") -- the copula and the articles as the tables themselves
 give them (_sum_words) -- where the English side says the same shape (a sense line "to be ...", an English head
 "one ...") or one English entry gives two or more such heads; a head whose first word is a degree word (SKIP_FIRST: çok sıcak "sweltering", خیلی گرم) -- the table's
@@ -24,12 +26,13 @@ import os
 import re
 import sqlite3
 
+import languages
 import lookup
 import owndict
 
 TABLE_HEADS = False
 # Raise by hand when what heads() gives changes (another filter, another field): a cache keyed on stamp() is redone.
-RULES = 2
+RULES = 3
 MAX_WORDS = 5
 SKIP_FIRST = {
     "fa": {"خیلی", "بسیار", "کمی", "یه کم", "زیاد"},
@@ -96,6 +99,25 @@ def _sum_words(en, code):
     return cop, art
 
 
+def _has_word(word, d, owns, code):
+    """Has this one word an entry of its own, or is it a form of one (بهتر of خوب)?"""
+    if d is not None:
+        for q in ("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", "SELECT 1 FROM form WHERE form = ? LIMIT 1"):
+            try:
+                if d.execute(q, (word,)).fetchone():
+                    return True
+            except sqlite3.Error:
+                pass
+    k = owndict.fold(word, code)
+    for o in owns:
+        try:
+            if o.execute("SELECT 1 FROM entry WHERE folded = ? LIMIT 1", (k,)).fetchone():
+                return True
+        except sqlite3.Error:
+            pass
+    return False
+
+
 def _held(code, words, d, owns):
     """Does an entry table of the language hold this head, spelt with spaces, a joiner or as one word?"""
     spellings = {" ".join(words), "\u200c".join(words), "".join(words)}
@@ -119,8 +141,9 @@ def _held(code, words, d, owns):
 
 
 def heads(code):
-    """{folded head: [{head, meanings (the English headwords), gloss (the table's sense line), source
-    "translation table"}]} for language `code`, or {} when the switch is off or there is no English dictionary."""
+    """{folded head: [{head (its marks off, as the language's entries are written), marked (the table's own
+    vowelled spelling where it differs, "" else: the one place the tables give the vowels, a hint for the sound),
+    meanings (the English headwords), gloss (the table's sense line), source "translation table"}]} for language `code`, or {} when the switch is off or there is no English dictionary."""
     if not TABLE_HEADS:
         return {}
     en_p = lookup.path_for("en")
@@ -134,6 +157,7 @@ def heads(code):
     d = _ro(d_p) if os.path.isfile(d_p) else None
     owns = [_ro(p) for p in _own_paths(code) if os.path.isfile(p)]
     skip = SKIP_FIRST.get(code, set())
+    L = languages.get_or_default(code)
     out = {}
     try:
         rows = en.execute("SELECT t.word, e.headword, t.sense, e.id FROM translation t JOIN entry e ON e.id = t.entry_id "
@@ -156,6 +180,10 @@ def heads(code):
         words = w.split(" ")
         if not (2 <= len(words) <= MAX_WORDS) or _NOTE.search(w) or words[0] in skip or " ".join(words[:2]) in skip:
             continue
+        marked, w = w, L.strip(w)
+        words = w.split(" ")
+        if len(words) == 2 and fw(words[1]) in cop and _has_word(words[0], d, owns, code):
+            continue        # one word with an entry of its own + the copula: its parts gloss it (معتقد بودن)
         if shape.get(word) and (re.match(r"(?:to )?be ", (sense or "").strip(), re.I)
                                 or re.match(r"(?:one|a|an|the) ", (ehead or ""), re.I) or per_entry.get(eid, 0) >= 2):
             continue
@@ -166,7 +194,8 @@ def heads(code):
             if _held(code, words, d, owns):
                 seen_no.add(k)
                 continue
-            out[k] = [{"head": w, "meanings": [], "gloss": (sense or "").strip(), "source": "translation table"}]
+            out[k] = [{"head": w, "marked": marked if marked != w else "", "meanings": [],
+                       "gloss": (sense or "").strip(), "source": "translation table"}]
         r = out[k][0]
         if ehead and ehead not in r["meanings"]:
             r["meanings"].append(ehead)

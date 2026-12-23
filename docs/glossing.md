@@ -582,7 +582,14 @@ gives two or more such heads. The copula and the articles are the tables' own: t
 its linking senses, of "a", "an", "the" as articles and "one" as a numeral (Persian بودن and یک, Turkish imek and
 bir, German sein and der/die/das/ein). It removes 20 Persian heads (12 that occur in the collections, all plain sums
 when read), 10 Turkish, 11 Hindi, 102 German, 16 French, 62 Spanish, 34 Italian, 13 Catalan, none Arabic; twenty Persian heads kept read 19 right, 1
-usable. Counted on the files as
+usable. RULES 3: ONE word that has an entry of its own or is a form of one, plus only the copula, is left out
+whatever the English side (معتقد بودن "believe", بهتر بودن "ought", which turned «چندان بهتر نبود» into "much
+better"): its parts gloss it, the join only hid them. It removes Persian 12 (the 10 that occur: none with a meaning
+its parts lack, four lose a one-word English verb, hate, loathe, believe, deserve), German 37, Hindi 6 (शुरू होना
+"to begin" among them), Spanish 3, Arabic, Catalan 1, Italian 2. Heads now come with their marks off, as the
+language's entries are written (`L.strip`), and keep the table's vowelled spelling in `marked` (Persian 886, Arabic
+6,567), the one place the tables give the vowels: a hint for the sound. Taking the marks off lets the absence test
+find the entry a vowelled head was spelt past: 141 more Persian heads and 275 Arabic turn out held. Counted on the files as
 built: Persian 4,085 heads, Turkish 6,269, German 10,449, Spanish 17,930; Chinese and Japanese, written without
 spaces, have next to none. Read against collection sentences, thirty each: Persian 24 right, 5 usable, 1 wrong;
 Turkish 21, 8, 1. THE REBUILD RULE: nothing is rebuilt to make the list; it is read from en.db and the language's

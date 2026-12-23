@@ -16,7 +16,9 @@ def _en(path):
     c.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT DEFAULT '')")
     c.executemany("INSERT INTO entry (id, headword, pos) VALUES (?, ?, ?)",
                   [(20, "be", "verb"), (21, "an", "article"), (22, "one", "num"), (23, "appeal", "verb"),
-                   (24, "someday", "adv"), (25, "fireplace", "noun")])
+                   (24, "someday", "adv"), (25, "fireplace", "noun"), (26, "believe", "verb"), (27, "ought", "verb"),
+                   (28, "fearlessness", "noun"), (29, "computer", "noun"),
+                   (30, "dictionary", "noun"), (31, "glossary", "noun")])
     c.execute("CREATE TABLE translation (entry_id INTEGER, line INTEGER, heading INTEGER, sense TEXT, lang TEXT, "
               "word TEXT, folded TEXT, roman TEXT DEFAULT '', tags TEXT DEFAULT '')")
     rows = [(1, "seem", "to appear", "fa", "به نظر رسیدن"), (2, "look", "to appear, to seem", "fa", "به نظر رسیدن"),
@@ -31,7 +33,13 @@ def _en(path):
              (23, "appeal", "to be attractive", "fa", "جالب بودن"),       # an adjective + the copula: a sum
              (24, "someday", "at some time in the future", "fa", "یک روز"),   # one + a noun ...
              (24, "someday", "at some time in the future", "fa", "یک وقت"),   # ... twice from one English word
-             (25, "fireplace", "an open hearth", "fa", "بخاری دیواری")]   # a compound noun: kept
+             (25, "fireplace", "an open hearth", "fa", "بخاری دیواری"),
+             (26, "believe", "to accept as true", "fa", "مُعْتَقِد بودَن"),  # a word with an entry + the copula: a sum
+             (27, "ought", "had better", "fa", "بهتر بودن"),               # ... a word the dictionary has as a form
+             (28, "fearlessness", "lack of fear", "fa", "نترس بودن"),       # a word with no entry: kept
+             (29, "computer", "a machine", "fa", "رایانهٔ شخصی"),
+             (30, "dictionary", "a book of words", "tr", "kelime kitabı"),
+             (31, "glossary", "a list of words", "fa", "کِتابِ لُغَت")]          # vowelled: plain head, marked kept          # marks and the hamza: kept, plain   # a compound noun: kept
     for eid, head, sense, lang, word in rows:
         c.execute("INSERT OR IGNORE INTO entry (id, headword) VALUES (?, ?)", (eid, head))
         c.execute("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) VALUES (?, 0, 0, ?, ?, ?, ?)",
@@ -44,6 +52,9 @@ def _fa(path):
     c.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT DEFAULT '', sense TEXT DEFAULT '')")
     c.execute("CREATE TABLE form (entry_id INTEGER, form TEXT, note TEXT DEFAULT '')")
     c.execute("INSERT INTO entry (id, headword) VALUES (1, 'پاسخ دادن')")
+    c.execute("INSERT INTO entry (id, headword) VALUES (2, 'معتقد')")
+    c.execute("INSERT INTO entry (id, headword) VALUES (3, 'خوب')")
+    c.execute("INSERT INTO form (entry_id, form) VALUES (3, 'بهتر')")
     c.commit(); c.close()
 
 
@@ -71,15 +82,24 @@ class TableHeads(unittest.TestCase):
         tableheads.TABLE_HEADS = True
         got = tableheads.heads("fa")
         rows = [r for v in got.values() for r in v]
-        self.assertEqual([r["head"] for r in rows], ["به نظر رسیدن", "بخاری دیواری"])
+        self.assertEqual([r["head"] for r in rows], ["به نظر رسیدن", "بخاری دیواری", "نترس بودن", "رایانهٔ شخصی", "کتاب لغت"])
+        self.assertEqual(rows[0]["marked"], "")
         self.assertEqual(rows[0]["meanings"], ["seem", "look"])
         self.assertEqual(rows[0]["gloss"], "to appear")
         self.assertEqual(rows[0]["source"], "translation table")
         self.assertTrue(tableheads.stamp("fa").startswith("th%d:" % tableheads.RULES))
 
+    def test_marks_stripped_marked_form_kept(self):
+        tableheads.TABLE_HEADS = True
+        written = {r["head"]: r for v in tableheads.heads("fa").values() for r in v}
+        self.assertNotIn("مُعْتَقِد بودَن", written)
+        self.assertNotIn("معتقد بودن", written)
+        self.assertEqual(written["کتاب لغت"]["marked"], "کِتابِ لُغَت")
+        self.assertEqual(written["به نظر رسیدن"]["marked"], "")
+
     def test_another_language_and_none(self):
         tableheads.TABLE_HEADS = True
-        self.assertEqual([r["head"] for v in tableheads.heads("tr").values() for r in v], ["gibi görünmek"])
+        self.assertEqual([r["head"] for v in tableheads.heads("tr").values() for r in v], ["gibi görünmek", "kelime kitabı"])
         os.remove(os.path.join(self.tmp.name, "en.db"))
         tableheads._cache.clear()
         self.assertEqual(tableheads.heads("fa"), {})
