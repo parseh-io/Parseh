@@ -5,7 +5,7 @@ tests/test_glossjob_routes.py, tests/glossjob_pages.mjs, and the drives with rea
 
     python3 tests/glossjob_harness.py build <tmp> [--book <a book's folder>] [--video <a video's folder>]
     python3 tests/glossjob_harness.py serve <tmp> <port> [--fake[=<seconds a sentence>]] [--data <dir>] [--dict-only]
-                                                          [--lexicon <dir>]
+                                                          [--lexicon <dir>] [--sentences <dir>]
 
 `build` copies a book (default the Persian fixture mini-fa) under <tmp>/root/books/<its language's folder>/ and builds
 its reader there, and a video (default the Persian fixture video) under <tmp>/root/youtube/videos/<folder>/.  The
@@ -18,6 +18,9 @@ copies are read only from where they came.
   --fake         no data at all: glossing.gloss_units is a stand-in (tests/test_glossjob.py's FakeSeam) that writes
                  made-up glosses, `seconds` a sentence, and glossjob.installed says a dictionary is there;
   --lexicon      where the compiled lexicon goes (default <tmp>/lexicon).
+  --lan          every client is another device on the network (what a device let in sees and may do)
+  --sentences <dir>  the sentence collections the count of how common each meaning is reads (lib/glosscount.py,
+                 the Reading help's row): glosscorpus reads them there and writes its counts beside the lexicon.
 """
 import json
 import os
@@ -71,11 +74,14 @@ def _link(src, dst):
     os.symlink(str(src), str(dst))
 
 
-def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None):
+def serve(tmp, port, fake=None, data=None, dict_only=False, lexicon=None, sentences=None):
     tmp = Path(tmp)
     import glosslexicon
     glosslexicon.LEXICON_DIR = str(lexicon or (tmp / "lexicon"))
     os.makedirs(glosslexicon.LEXICON_DIR, exist_ok=True)
+    import glosscorpus
+    glosscorpus.LEXICON_DIR = glosslexicon.LEXICON_DIR
+    glosscorpus.CORPUS_DIR = str(sentences or (tmp / "corpus"))
     import getanalysis
     import getsentmodel
     for d in ("dict", "corpus", "analysis", "sentmodel", "root/mt"):
@@ -201,6 +207,16 @@ if __name__ == "__main__":
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
             import appmode
             appmode.reload()
-        serve(a[1], int(a[2]), fake=f, data=opt("--data"), dict_only="--dict-only" in a, lexicon=opt("--lexicon"))
+        if "--lan" in a:
+            # every client is another device on the network (lib/network.py LAN): what a device let in sees
+            sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
+            import network
+            network.where = lambda ip, doc=None: network.LAN
+            # and the network let in without a code (Settings > Network, "the Wi-Fi" on, no pairing)
+            cfg = Path(a[1]) / "config"
+            cfg.mkdir(parents=True, exist_ok=True)
+            (cfg / "network.json").write_text(json.dumps({"lan": True, "vpn": True, "paired": False}))
+        serve(a[1], int(a[2]), fake=f, data=opt("--data"), dict_only="--dict-only" in a, lexicon=opt("--lexicon"),
+              sentences=opt("--sentences"))
     else:
         sys.exit(__doc__)

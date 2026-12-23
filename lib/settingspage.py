@@ -112,6 +112,9 @@ SETTINGS = {
     "reading.get": (None, "It puts a download on this computer's disk."),
     "reading.remove": (None, "It frees the space a download took."),
     "reading.stop": (None, "It stops a download this page started."),
+    # COUNTING HOW COMMON EACH MEANING IS (a0.8.7, lib/glosscount.py) runs for up to half an hour on this computer's
+    # processors and memory: the computer's own choice, so another device sees it and cannot start or stop it
+    "reading.count": (RUN, "It runs a long count on this computer's processors and memory."),
     # UPDATING PARSEH (TO-DO §13.16) replaces the program itself.
     "parseh.update": (RUN, "An update replaces %s itself." % NAME),
     # ASKING WHICH VERSION IS NEWEST changes none of the three: it is one
@@ -315,6 +318,8 @@ ROUTES = {
     "/lookup/api/decompose": READ,
     # getting, and getting everything for a language at once
     "/lookup/api/getdict": ("reading.get",),
+    "/lookup/api/countstate": READ,
+    "/lookup/api/count": ("reading.count",),
     "/lookup/api/getcorpus": ("reading.get",),
     "/lookup/api/getmodel": ("reading.get",),
     "/lookup/api/getsyn": ("reading.get",),
@@ -610,7 +615,7 @@ TICK = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fi
 DOORS = (
     ("/settings/reading-help/", "Reading help",
      "Dictionaries, translated sentences, translation models, character parts",
-     ("reading.get", "reading.remove", "reading.stop")),
+     ("reading.get", "reading.remove", "reading.stop", "reading.count")),
     ("/settings/network/", "Network",
      "Who may reach %s, the code, the port, the certificate" % NAME,
      ("network.doors", "network.extra", "network.port", "network.cert", "network.code",

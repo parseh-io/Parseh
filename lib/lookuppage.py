@@ -659,6 +659,8 @@ def page(state=None, jobs=None, queues=None):
     script = ('<script src="/lib/mt.js"></script>\n'
               '<script id="rh-state" type="application/json">%s</script>\n<script>%s</script>\n'
               '<script src="/lib/tasklist.js"></script>\n'
+              # a0.8.7: how common each meaning is, a row at the foot of each card (lib/glosscount.js, lane pages)
+              '<script src="/lib/glosscount.js"></script>\n'
               '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading", "reading-queue"]);</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(

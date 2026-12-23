@@ -684,6 +684,7 @@ STATIC_FILES |= {"/lib/appholds.js", "/lib/appholds.css", "/lib/syncprogress.js"
 STATIC_FILES |= {"/lib/vidlang.js"}
 # what Parseh chose in this sentence, drawn by the vocabulary tools (lib/glosspage.js, a0.8.7)
 STATIC_FILES |= {"/lib/glosspage.js"}
+STATIC_FILES |= {"/lib/glosscount.js"}   # how common each meaning is: the Reading help's row (a0.8.7)
 # a YouTube video played in a YouTube tab beside the player, linked by the Parseh link extension (a0.8.3):
 # the player's YT.Player-shaped stand-in, and the player's side of the link
 STATIC_FILES |= {"/lib/ytbridge.js", "/youtube/lib/ytlink.js"}
@@ -5856,6 +5857,8 @@ class Handler(SimpleHTTPRequestHandler):
                                                        queues_now()), ok=True))
         if what == "plan":
             return self._reading_plan(body)
+        if what in ("countstate", "count"):
+            return self._glosscount(what, body)
         if what == "speech":
             # the slim slice the add page reads; {"full": true} is its own door's read
             if body.get("full"):
@@ -8266,6 +8269,37 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:                                   # noqa: BLE001 -- the panel keeps its bare look-up
             sys.stderr.write("choose: %s: %s\n" % (type(e).__name__, e))
             return self.send_json({"ok": True, "choices": [], "error": str(e)[:200]})
+
+    def _glosscount(self, what, body):
+        """HOW COMMON EACH MEANING IS (a0.8.7, lib/glosscount.py): the Reading help's row.  countstate {code, gloss}
+        -> the row; count {code, gloss, do: start | stop | go-on | close} -> the row after it.  The app mode runs
+        none of it, and a device let in only reads (settingspage "reading.count")."""
+        import glosscount
+        code, gloss = str(body.get("code") or ""), str(body.get("gloss") or "en")
+        device = appmode.on() or not settingspage.may("reading.count", self._where())
+        try:
+            if languages.get(code) is None:
+                raise KeyError(code)
+            languages.gloss_or_default(gloss)
+        except (KeyError, ValueError):
+            return self.send_json({"ok": False, "error": "no such language %r" % code}, 400)
+        if what == "count":
+            if appmode.on():
+                return self.send_json({"ok": False, "device": True, "error": "the count runs on a computer"}, 409)
+            do = str(body.get("do") or "start")
+            try:
+                if do == "start":
+                    glosscount.start(code, gloss)
+                else:
+                    live = glosscount.state(code, gloss).get("task")
+                    if not live:
+                        return self.send_json({"ok": False, "error": "no count to %s" % do}, 404)
+                    glosscount.act(live["id"], do)
+            except ValueError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 409)
+            except KeyError as e:
+                return self.send_json({"ok": False, "error": str(e)}, 404)
+        return self.send_json({"ok": True, "count": glosscount.state(code, gloss, device=device)})
 
     def _glossjob_on_device(self):
         """A device runs none of it (the brief's 2.6): it shows what a computer made."""

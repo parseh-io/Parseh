@@ -126,6 +126,7 @@ def installed(code, gloss, variety=None):
         say = "For %s Parseh has %s." % (pair, _join(have))
         if missing:
             say += " Not installed: %s." % _join(missing)
+        say += _counts_line(code, gloss)
     else:
         say = "For %s no dictionary is installed, so Parseh cannot gloss it yet." % pair
     return {"can": can, "levels": names, "have": _join(have), "missing": _join(missing), "say": say,
@@ -165,6 +166,19 @@ def _writing_words(m, code, gloss):
             [x for x in jobs if x != "write_alone"]
     return out + ", asked for %s" % _join(words[x] for x in jobs if x in words) if jobs else \
         out + ", which is not asked for %s: it earned none of its questions here" % languages.get_or_default(code).name
+
+
+def _counts_line(code, gloss):
+    """Where the pair has sentences to count from and they are not counted: it glosses without the counts, and they
+    can be made (the Reading help's row; never started from here: lib/glosscount.py)."""
+    try:
+        import glosscount
+        if glosscount.counted(code, gloss) or not glosscount.possible(code, gloss)[0]:
+            return ""
+    except Exception:                   # noqa: BLE001
+        return ""
+    return (" How common each meaning is has not been counted for this pair yet, so it glosses without that: "
+            "Reading help, in Settings, counts it.")
 
 
 def _write_jobs(code, gloss):
