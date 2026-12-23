@@ -36,7 +36,7 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 5 + glossline.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its lemma
+RULES = 6 + glossline.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its lemma, 6 own rows
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
@@ -304,6 +304,32 @@ def _bilingual_entries(code, text):
     return out
 
 
+_LABEL_STOP = {"a", "an", "the", "of", "to", "in", "on", "or", "and", "for", "with", "as", "by", "at", "from", "that",
+               "which", "who", "something", "someone", "one", "be", "is", "any", "see", "also"}
+
+
+def _label_words(t):
+    return {x for x in re.findall(r"[a-z]+", (t or "").lower()) if len(x) > 2 and x not in _LABEL_STOP}
+
+
+def _own_rows(w, entries, G):
+    """English as the source: each entry's own translation rows into the learner's language.  A row goes to the
+    entry's sense whose definition shares its label's words (the English tables' rung, trust above the definitions'
+    words looked up); a row with no such sense is a sense of its own under its label, and a row the dictionary's dump
+    could not place under a sense (line -1, "house": casa) one rung lower (the bilingual rung)."""
+    for eid, head, _pos, lines in entries:
+        mine = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(eid)]
+        for _e, line, label, word in [r for r in _en_rows(head, G) if r[0] == eid]:
+            lw = _label_words(label)
+            best = max(mine, key=lambda x: len(lw & _label_words(x["definition"])), default=None)
+            if best is not None and lw & _label_words(best["definition"]):
+                s = best
+            else:
+                s = w.sense("en", eid, line if line is not None and line >= 0 else -1, definition=label or head)
+            w.give(s, word, "en-tables" if line is not None and line >= 0 else "bilingual",
+                   "en:%s:%s %s" % (eid, line, head))
+
+
 def _corpus_lemma(lang, word, pos):
     """A word the collection aligned ("pulled", "tools", "donne") as the lemma of the source's part of speech the
     gloss language's dictionary names for it ("pull", "tool", "donna"), else as it came: the phrase rules inflect an
@@ -391,6 +417,8 @@ def _compile(code, gloss, text):
             for item in r["equivalents"]:
                 for eq in _pivot(item, G, ln):
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
+    if L.code == "en" and G != "en":
+        _own_rows(w, entries, G)
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
     import lookup
     en = lookup._conn("en")

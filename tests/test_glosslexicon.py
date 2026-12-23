@@ -258,6 +258,30 @@ class Compile(unittest.TestCase):
         self.assertEqual([[e["text"] for e in s["equivalents"]] for s in new], [["king of beasts"]])
         self.assertNotIn("roar", [e["text"] for s in ss for e in s["equivalents"]])
 
+    def test_an_english_headword_s_own_translation_rows(self):
+        # English as the source (en -> it): the headword's own translation table is read, a row under the sense whose
+        # definition shares its label's words (bilingual rung), a row the dump could not place (line -1) kept as the
+        # entry's equivalent, one rung lower; never only the definitions' words (container -> contenitore)
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)",
+                      [(50, "house", "noun", "A structure built as a dwelling.\nA theatre."),
+                       (51, "dwelling", "noun", "a home"), (52, "theatre", "noun", "a playhouse")])
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      [(50, -1, 0, "human abode", "it", "casa", "casa"),
+                       (50, 4, 1, "theatre", "it", "teatro", "teatro"),
+                       (51, 0, 0, "a home", "it", "abitazione", "abitazione")])
+        c.commit()
+        c.close()
+        LX._EN_CACHE.clear()
+        ss = LX.senses("en", "it", "house")
+        eqs = {e["text"]: e for s in ss for e in s["equivalents"]}
+        self.assertIn("casa", eqs)
+        self.assertIn("teatro", eqs)
+        theatre = [s for s in ss if "teatro" in [e["text"] for e in s["equivalents"]]][0]
+        self.assertEqual(theatre["definition"], "A theatre.")
+        self.assertLess(eqs["teatro"]["trust"], eqs["casa"]["trust"])
+
     def test_the_corpus_equivalent_by_its_lemma(self):
         # step 2, measured: the collection's aligned words are forms ("pulled"), and the phrase rules inflected them
         # again ("had pulleded"); a corpus equivalent is the lemma of its part of speech where the gloss language's
