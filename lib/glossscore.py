@@ -659,11 +659,15 @@ def attribute(code, gloss, sentence, chunks, translation, tspans=None, provider=
 # chunks), and a chunk that is not clean pays CUT_DIRTY_JOIN for every atom beyond its first (it stays as small as
 # the units allow, so the damage is one chunk, not two).  The search: from the atoms, and from the dynamic
 # programme on the atoms' own claims, the best single move (join two chunks, split one, move a boundary by an atom)
-# while one gains.  What it returns ("clean", "pieces") is attribute's answer for the chosen chunks, as chunks.
+# while one gains.  `provider` a list (both translators): clean only where every one gives the chunk the same clean
+# run.  What it returns ("clean", "pieces") is attribute's answer for the chosen chunks, as chunks.
 # MEASURED (TODOs/IMPLEMENTED-a0.8.7-sound.md turn 14), books only, quickmt: the share of words in clean chunks
 # rises from the shelf's cut to this one (fa-en 57 -> 90 %, tr-en 62 -> 94 %, the mean length held), but read blind
 # the pieces of chunks cut to be clean are wrong 30 % (fa-en) and 20 % (tr-en), against 10 % and 15 % for clean
-# chunks of the shelf's cut: choosing the cut fits the signal, and clean stops meaning right.  Not to be wired.
+# chunks of the shelf's cut: choosing the cut fits the signal, and clean stops meaning right.  At its best (turn
+# 15): NLLB alone 23 % / 28 % wrong, the better translator per sentence 29 % / 36 %; BOTH translators giving the
+# same clean run 14 % (fa-en, 72 % of words; its shelf-cut control 15 %) / 25 % (tr-en, 89 %; control 15 %).
+# Not wired: in fa-en the agreed form reads like the control, which is itself not the level of core's agreed spans.
 CUT_MAX_WORDS = 5
 CUT_CHUNK_COST = 0.5
 CUT_DIRTY_JOIN = 1.0
@@ -733,17 +737,21 @@ def _clean_run(claims, inside):
 
 
 def clean_share(code, gloss, sentence, chunks, translation, provider=None, tspans=None, cancel=None):
-    """For chunks given (the shelf's): [(clean, piece [a, b] or None)] by the rule above."""
+    """For chunks given (the shelf's): [(clean, piece [a, b] or None)] by the rule above (`provider` a list: clean
+    where every translator gives the chunk the same clean run)."""
     if tspans is None:
         import glosstranslate
         tspans = glosstranslate.words(translation)
-    att = attribute(code, gloss, sentence, chunks, translation, tspans, provider, cancel)
-    if att is None:
-        return None
-    claims = _claims(att, ATTRIBUTE_STRONG)
+    per = []
+    for pid in (provider if isinstance(provider, (list, tuple)) else [provider]):
+        att = attribute(code, gloss, sentence, chunks, translation, tspans, pid, cancel)
+        if att is None:
+            return None
+        per.append(_claims(att, ATTRIBUTE_STRONG))
     out = []
     for k in range(len(chunks)):
-        r = _clean_run(claims, frozenset([k]))
+        got = {_clean_run(claims, frozenset([k])) for claims in per}
+        r = got.pop() if len(got) == 1 else None
         out.append((r is not None, None if r is None else [tspans[r[0]][0], tspans[r[1]][1]]))
     return out
 
@@ -774,17 +782,28 @@ def cuts(code, gloss, sentence, units, translation, provider=None, tspans=None, 
     spans = [None] * len(cand)
     for (i, j), c in cand.items():
         spans[c] = _span(sentence, words, atoms[i][0], atoms[j - 1][1])
-    rows = falls(code, gloss, sentence, spans, translation, tspans, provider, ATTRIBUTE_FILLER, cancel)
-    if rows is None:
-        return None
+    several = isinstance(provider, (list, tuple))
+    table = []
+    for pid in (provider if several else [provider]):
+        rows = falls(code, gloss, sentence, spans, translation, tspans, pid, ATTRIBUTE_FILLER, cancel)
+        if rows is None:
+            return None
+        table.append(rows)
+
+    def agreed(cols, inside):
+        """The run every translator gives the chunks `inside` (columns cols), where all give the same clean one."""
+        got = {_clean_run(_claims(strengths([[r[c] for c in cols] for r in rows]), ATTRIBUTE_STRONG), inside)
+               for rows in table}
+        return got.pop() if len(got) == 1 else None
 
     def judge(bounds):
         """bounds [0, .., m] -> (score, runs per chunk)."""
         cols = [cand[(bounds[k], bounds[k + 1])] for k in range(len(bounds) - 1)]
-        claims = _claims(strengths([[r[c] for c in cols] for r in rows]), ATTRIBUTE_STRONG)
+        per = [_claims(strengths([[r[c] for c in cols] for r in rows]), ATTRIBUTE_STRONG) for rows in table]
         runs, score = [], 0.0
         for k in range(len(cols)):
-            r = _clean_run(claims, frozenset([k]))
+            got = {_clean_run(claims, frozenset([k])) for claims in per}
+            r = got.pop() if len(got) == 1 else None
             runs.append(r)
             i, j = bounds[k], bounds[k + 1]
             score += (sum(size[i:j]) if r is not None else -dirty * (j - i - 1)) - cost
@@ -794,14 +813,14 @@ def cuts(code, gloss, sentence, units, translation, provider=None, tspans=None, 
         return all((bounds[k], bounds[k + 1]) in cand for k in range(len(bounds) - 1))
 
     # the dynamic programme on the atoms' own claims, a start for the search
-    aclaims = _claims(strengths([[r[cand[(i, i + 1)]] for i in range(m)] for r in rows]), ATTRIBUTE_STRONG)
+    acols = [cand[(i, i + 1)] for i in range(m)]
     best = [0.0] + [float("-inf")] * m
     back = [0] * (m + 1)
     for j in range(1, m + 1):
         for i in range(j - 1, -1, -1):
             if (i, j) not in cand:
                 break
-            run = _clean_run(aclaims, frozenset(range(i, j)))
+            run = agreed(acols, frozenset(range(i, j)))
             sc = (sum(size[i:j]) if run is not None else -dirty * (j - i - 1)) - cost
             if best[i] + sc > best[j]:
                 best[j], back[j] = best[i] + sc, i

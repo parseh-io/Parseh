@@ -348,6 +348,8 @@ class Scoring(T.Tree):
         self.assertEqual(got["clean"], [True, True])
         self.assertEqual([tr[a:b] for a, b in got["pieces"]], ["asb", "kal bord"])
         self.assertEqual((got["clean_words"], got["all_words"], got["atoms"]), (3, 3, 3))
+        both = glossscore.cuts("fa", "en", s, units, tr, provider=["quickmt", "quickmt"], cost=1.0, max_words=2)
+        self.assertEqual((both["texts"], both["pieces"]), (got["texts"], got["pieces"]), "translators that agree")
         self.assertEqual(glossscore.clean_share("fa", "en", s, [[0, 8], [9, 12]], tr, provider="quickmt"),
                          [(False, None), (True, [4, 7])], "the shelf's cut by the same rule")
         held = dict(units, units=[{"layer": "lexical", "pieces": [0, 1]}])
