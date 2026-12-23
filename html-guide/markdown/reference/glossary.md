@@ -161,7 +161,7 @@ Unglossed chunk
   reading still as it was proposed from the words does not count). Legal
   in every book and every video, for as long as it stays so: the checkers
   count such chunks in one note (*3 of 12 chunks have no gloss yet*), and
-  **gloss with an LLM** fills only these.
+  **gloss a stretch** fills only these.
 
 Word line
 : For Japanese and Chinese, which write no spaces, the chunk divided into

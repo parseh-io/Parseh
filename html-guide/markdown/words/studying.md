@@ -215,6 +215,21 @@ Nothing opens that would give the answer away. Before you answer:
 | A blank, from a bank or typed | every word of the sentence; the blank does not | every word, and the blank opens the word it asked |
 | Build the sentence, the whole sentence | nothing: the sentence is the answer | the sentence, shown under the exercise, every word |
 
+**What Parseh chose in this sentence.** On a computer, a moment after the
+cloud opens, a block comes in at its top: what Parseh itself chooses for the
+word in this sentence, as a book's dictionary cloud shows it
+([What Parseh chose in this sentence](../books/unglossed.md#what-parseh-chose-in-this-sentence)).
+It gives the unit the word belongs to, a compound verb whole (*خفه شد*, *one
+unit of 2 words*). It gives the meaning with its endings named (*to shut up ·
+he, she, past*), what chose it, the definition, and the other meanings. It says
+nothing of a unit that touches the word the exercise hides before the answer,
+and nothing where the card already teaches that meaning. The computer
+works it out, so a device's browser let in to the computer shows it too;
+the app, which studies from the pack on the device, shows the pack's own
+answer only.
+
+![A tap on خفه in «خوب است صحبت کرد و بهتر است خفه شد.»: What Parseh chose in this sentence — خفه شد, one unit of 2 words, to shut up · he, she, past, chosen by the translation, the sentence model and the unit's own entry — above the pack's entry and The word alone](shots/words-parseh-chose.png){width=70 align=center}
+
 **The transliteration line** under a sentence not written in Latin letters
 (see [Settings](settings.md)) says each word's sound, from the dictionary,
 with a prefix or an ending put back where the dictionary holds the word

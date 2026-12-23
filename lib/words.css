@@ -705,3 +705,6 @@ html[data-mode=mobile] .wd-another,html[data-app] .wd-another{min-height:48px;mi
 html[data-mode=mobile] .wd-earlier-after .wd-earlier-list,html[data-app] .wd-earlier-after .wd-earlier-list{
   max-height:55vh;overflow:auto;overscroll-behavior:contain;padding-inline-end:4px}
 .wd-earlier-step .btn{font-size:1.25rem;line-height:1}
+/* what Parseh chose in this sentence, over the pack's entry (a0.8.7, J1, lib/glosspage.js) */
+.wd-cloud .wd-chose{border-bottom:1px solid var(--rulec,#ddd);padding-bottom:6px;margin-bottom:6px}
+.wd-cloud .wd-chose-head{font-size:.82em;margin:0 0 2px}

@@ -32,16 +32,20 @@ answered — only the steps your two answers need come after them.
   nothing else, you give it to any model you like, and you paste the reply
   back; it is checked before anything is written. Two steps more: prepare,
   then the answer.
+- **Parseh itself — on this computer** — every caption is cut into phrases
+  and Parseh writes the glosses itself, from what is installed for the
+  language, as a job the player shows: you watch it, stop it and go on. One
+  step more: start it. In the app this choice is not offered. See [Glossing with Parseh itself](glossing-with-parseh.md).
 - **Nobody — I gloss it in the player** — every caption is cut into phrases
   with the meanings left blank, and the player opens on it. One step more:
   start it empty.
 
-All four pairs are real:
+All six pairs are real:
 
-| | An LLM | Nobody |
-|---|---|---|
-| **From YouTube** | the prompt, the answer, **Check & add the video** | **Start it empty** |
-| **A video or a sound on this machine** | the same, with the film or the sound put beside the transcript | **Start it empty**, with it put beside the transcript |
+| | An LLM | Parseh itself | Nobody |
+|---|---|---|---|
+| **From YouTube** | the prompt, the answer, **Check & add the video** | **Start it, and have Parseh gloss it** | **Start it empty** |
+| **A video or a sound on this machine** | the same, with the film or the sound put beside the transcript | the same, with it put beside the transcript | **Start it empty**, with it put beside the transcript |
 
 A video is glossed in the player, never extended: there is no “add to a
 video already here”. The address remembers your two answers
@@ -642,6 +646,18 @@ machine asks YouTube nothing. A video started empty cannot be started again over
 *annotations.json already exists in … -- draft into a new name, or move that
 one out of the way* — so move the old one off the shelf first; only the LLM
 road can replace.
+
+## With Parseh itself: start it {#start-it-with-parseh}
+
+The third road is the second one with one thing more. Its step, **Start it,
+and Parseh glosses it**, first says what Parseh has for the video's language
+on this computer — the dictionaries, the word analyzer, translated
+sentences, a translator, the models — with links to the Settings pages that
+hold the rest; then **Cut the captions into**, as above; then **Start it,
+and have Parseh gloss it** writes the video as **Start it empty** does and
+starts Parseh on every caption. The player opens on the job's progress. What
+it writes is a first draft made from dictionaries and rules, less good than a
+good LLM's glosses: see [Glossing with Parseh itself](glossing-with-parseh.md).
 
 ## What the page keeps for you
 

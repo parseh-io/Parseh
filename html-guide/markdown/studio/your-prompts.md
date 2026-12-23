@@ -28,8 +28,8 @@ Every place that hands out a prompt has its own list of yours:
 | exercises for a page | **Exercises ▾ → Generate with LLM…** in the editor ([Exercises in the editor](editor-exercises.md#generate-with-llm)) |
 | a video from its transcript | the add page ([Adding a video](../videos/adding-a-video.md)) |
 | a transcript, tidied | **or with an LLM…** in the add page's subtitle editor ([Mending the transcript first](../videos/mending-the-transcript.md#or-with-an-llm)) |
-| a stretch of a video | **gloss with an LLM** in the player ([Glossing with an LLM](../videos/glossing-with-an-llm.md)) |
-| a stretch of a book | **gloss with an LLM** in the reader ([Glossing with an LLM](../books/glossing-with-an-llm.md)) |
+| a stretch of a video | **gloss a stretch** in the player ([Glossing with an LLM](../videos/glossing-with-an-llm.md)) |
+| a stretch of a book | **gloss a stretch** in the reader ([Glossing with an LLM](../books/glossing-with-an-llm.md)) |
 | one sentence | **Ask LLM** in the sources sidebar ([Ask LLM](../books/unglossed.md#ask-llm)) |
 | a book made by an agent | the make-a-book page ([Adding a book](../books/adding.md)) |
 

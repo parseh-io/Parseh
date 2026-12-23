@@ -42,7 +42,7 @@ and **✕**.
 | ***the gloss language*** (**english**…) | what *this chunk's own words* say, in the order of the text — a gloss, not a translation of the sentence: read in a row the meanings may be stiff, and you can point from each word of them to the word it renders ([What the meaning says](glossing-with-an-llm.md#what-the-meaning-says)). Plain text, typed in the gloss language's direction. It is called **meaning** in a book glossed in the language it teaches, where two rows both called *english* would say of neither which is which. |
 | **the source** | the checkbox **this paragraph need not reproduce `source/paras/`** (below) |
 | **where it ends** | **cut this chunk in two…**, **join it to the next…**, **join the previous to it…** — [Cutting and joining chunks](doc:Cutting and joining chunks) |
-| **an LLM** | **gloss around here with an LLM…** — the sheet that has an LLM gloss a stretch, opened on this chunk's subparagraph: [Glossing a stretch with an LLM](doc:Glossing a stretch with an LLM) |
+| **an LLM** | **gloss around here…** — the sheet that has an LLM gloss a stretch, opened on this chunk's subparagraph: [Glossing a stretch with an LLM](doc:Glossing a stretch with an LLM) |
 
 A chunk nobody has glossed yet opens like any other, its gloss boxes
 empty for you to fill — one at a time, if you like: a meaning saved before

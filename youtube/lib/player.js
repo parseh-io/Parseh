@@ -1382,6 +1382,30 @@
       box.innerHTML = '<div class="dnone">' + (DICT.words
         ? 'the dictionary has nothing for these words'
         : 'nothing here has anything to say about this phrase') + '</div>';
+    choiceInto(box, j, ch, sg);
+  }
+
+  /* ---------- what Parseh chose in this caption (a0.8.7, lib/glosspage.js) ----------------------------------
+     Asked AFTER the bare look-up is drawn, never in its place, and drawn over it where the chooser has something to
+     say; where it has nothing (no word settled, a device) the cloud is as it was.  The book reader's choiceInto. */
+  function choiceInto(box, j, ch, sg) {
+    if (!window.ParsehChoice || !/^https?:$/.test(location.protocol) || !ch) return;
+    // a phrase somebody has written a vocabulary line for has its gloss over the entry already (a phone's
+    // sheet): what Parseh would choose is for the phrases nobody has glossed
+    if (ch.voc) return;
+    var text = dictText(ch);
+    if (!text) return;
+    ParsehChoice.ask('/youtube/api/choose', {video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
+      .then(function (cs) {
+        if (!cs.length || !box.isConnected || box.querySelector(':scope > .pchoice')) return;
+        if (cloudCtx && cloudCtx.ch && cloudCtx.ch !== ch) return;
+        var b = ParsehChoice.block(cs, {head: 'what Parseh chose in this caption', headClass: 'dhead',
+                                        lang: L.code, dir: L.dir, copy: true, kind: 'video'});
+        if (!b) return;
+        Array.prototype.forEach.call(box.querySelectorAll(':scope > .dnone'), function (x) { x.remove(); });
+        box.insertBefore(b, box.firstChild);
+        settleCloud();
+      });
   }
 
   /* ---------- a machine's reading, of the CAPTION ------------------------
@@ -2655,6 +2679,20 @@
       body: JSON.stringify(withLine({ video: CFG.id, text: text,
                              sentence: (sg && sg.text) || '' }, at.ch))
     }).then(function (r) { return r.json(); });
+    // WHAT PARSEH CHOSE IN THIS CAPTION (a0.8.7, lib/glosspage.js): asked once the look-up is in, put first, with
+    // the two boxes it can fill; nothing at all where it has nothing to say
+    look.then(function () {
+      if (gen !== srcGen || !window.ParsehChoice || !/^https?:$/.test(location.protocol)) return;
+      return ParsehChoice.ask('/youtube/api/choose', {video: CFG.id, text: text, sentence: (sg && sg.text) || ''})
+        .then(function (cs) {
+          if (gen !== srcGen) return;
+          var b = ParsehChoice.block(cs, {head: 'what Parseh chose in this caption', headTag: 'h4', headClass: '',
+                                          lang: L.code, dir: L.dir, kind: 'video',
+                                          put: {voc: function (t) { srcPut('voc', t, VOC_JOIN); },
+                                                en: function (t) { srcPut('en', t); }}});
+          if (b) body.insertBefore(b, body.firstChild);
+        });
+    }).catch(function () {});
     look.then(function (j) {
       if (gen !== srcGen) return;
       dict.textContent = '';
@@ -6773,6 +6811,7 @@
     if (none || rgBusy)
       rgRow.disable(none ? 'click a caption first: the stretch starts there' : 'working on it');
     else rgRow.enable('copy the prompt for ' + rgWords() + ', to paste into an LLM');
+    if (typeof ownDraw === 'function') { ownDraw(); ownEstimate(); }
     if (!none) {
       RG.fill.title = rgArmed ? 'press again to replace them'
         : "write the LLM's answer into " + rgWords() + ': only what the server lets through ' +
@@ -7112,7 +7151,196 @@
     });
     box.appendChild(ul);
   }
-  RG.btn.onclick = function () { if (rgOn) rgShut(); else rgOpen(); };
+  RG.btn.onclick = function () { if (rgOn) rgShut(); else { rgOpen(); ownLoad(); } };
+  /* PARSEH ITSELF (a0.8.7, workstream I; lib/glossjob.py, docs/glossing.md "I. The pages").  The panel's second way:
+     the stretch picked and the two boxes go to /youtube/api/glossjob/start, where a JOB on the computer glosses
+     the captions a few at a time and lands each batch through glossregion's rules -- so written, kept, dropped and
+     the question before a re-gloss are decided there, as for an LLM's answer.  The panel draws the job: one line,
+     a bar, and a button per meaning (stop, go on, replace N glosses, close the job).  It outlives the panel and
+     the page: the header's button counts, and the page opened again finds it.  The captions the job wrote are
+     drawn again in place (rgRedraw), as an LLM's are.  On a device (the app mode) the server says it runs none of
+     it, and the panel is the LLM's alone. */
+  var OWN = {way: 'llm', on: false, can: false, job: null, timer: 0, seen: {}, first: true};
+  try { if (localStorage.getItem('parseh.glossway') === 'own') OWN.way = 'own'; } catch (e) {}
+  function ownAsk(what, body) {
+    body = body || {};
+    body.video = CFG.id;
+    return pAsk('/youtube/api/glossjob/' + what, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'the server answered ' + r.status }; });
+    }, function (e) { return { ok: false, error: rgWhy(e, what !== 'state'), gone: true }; });
+  }
+  function ownWay(w, keep) {
+    OWN.way = w === 'own' && OWN.on ? 'own' : 'llm';
+    if (!keep) try { localStorage.setItem('parseh.glossway', OWN.way); } catch (e) {}
+    var own = OWN.way === 'own';
+    [['#rgwayllm', !own], ['#rgwayown', own]].forEach(function (p) {
+      $(p[0]).classList.toggle('on', p[1]);
+      $(p[0]).setAttribute('aria-pressed', p[1] ? 'true' : 'false');
+    });
+    $('#rgllmpart').hidden = own;
+    $('#rgownpart').hidden = !own;
+    // the notes that speak of a prompt and an answer have their own wording for Parseh, which sends nothing
+    Array.prototype.forEach.call(document.querySelectorAll('#rgpanel .rg-llm'), function (el) { el.hidden = own; });
+    Array.prototype.forEach.call(document.querySelectorAll('#rgpanel .rg-own'), function (el) { el.hidden = !own; });
+    ownDraw();
+    ownEstimate();
+  }
+  function ownSay(inst) {
+    var box = $('#rgownsay');
+    box.textContent = (inst.say || '') + ' ';
+    var more = inst.more && inst.more.length ? inst.more : [{href: '/settings/reading-help/', label: 'Reading help'}];
+    box.appendChild(document.createTextNode('More is in Settings → '));
+    more.forEach(function (m, i) {
+      if (i) box.appendChild(document.createTextNode(i === more.length - 1 ? ' and ' : ', '));
+      var a = document.createElement('a');
+      a.href = m.href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = m.label;
+      box.appendChild(a);
+      // what that door has that is not installed here
+      if (m.lack && m.lack.length) box.appendChild(document.createTextNode(' (' + ownJoin(m.lack) + ')'));
+    });
+    box.appendChild(document.createTextNode('.'));
+  }
+  function ownJoin(xs) { return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]; }
+  // HOW LONG IT WOULD TAKE, before it starts: the server times the stretch's first captions on this computer with
+  // what is installed (or takes the newest measure) and writes nothing; asked a moment after the stretch or the
+  // boxes change, and an answer for a stretch no longer picked is not shown
+  function ownEstimate() {
+    if (!OWN) return;
+    var el = $('#rgownest');
+    if (!el) return;
+    var r = rgRange();
+    var key = r ? [r[0], r[1], !!RG.regloss.checked, !!RG.perfield.checked].join(':') : '';
+    if (!OWN.on || OWN.way !== 'own' || !OWN.can || ownLive(OWN.job) || !r) {
+      clearTimeout(OWN.estT); OWN.estSeq = (OWN.estSeq || 0) + 1;
+      el.textContent = ''; OWN.estKey = ''; return;
+    }
+    if (key === OWN.estKey) return;              // drawn again for something else: the same stretch, the same answer
+    clearTimeout(OWN.estT);
+    var seq = OWN.estSeq = (OWN.estSeq || 0) + 1;
+    OWN.estKey = key;
+    el.textContent = '';
+    OWN.estT = setTimeout(function () {
+      if (seq !== OWN.estSeq) return;
+      el.textContent = 'Timing the first captions on this computer…';
+      ownAsk('estimate', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
+        .then(function (j) {
+          if (seq !== OWN.estSeq) return;
+          el.textContent = j && j.ok ? j.say : '';
+          if (!(j && j.ok)) OWN.estKey = '';
+        });
+    }, 700);
+  }
+  function ownLoad() {
+    return ownAsk('state').then(function (j) {
+      if (!j || !j.ok) {
+        OWN.on = false;
+        $('#rgwayrow').hidden = true;
+        ownWay('llm', true);
+        return;
+      }
+      OWN.on = true;
+      $('#rgwayrow').hidden = false;
+      OWN.can = !!(j.installed && j.installed.can);
+      ownSay(j.installed || {});
+      ownWay(OWN.way, true);
+      ownTake(j.job);
+    });
+  }
+  function ownPoll() {
+    ownAsk('state').then(function (j) {
+      if (j && j.ok) ownTake(j.job);
+      else OWN.timer = setTimeout(ownPoll, 3000);
+    });
+  }
+  function ownLive(job) { return !!job && (job.state === 'running' || job.state === 'waiting'); }
+  function ownTake(job) {
+    OWN.job = job || null;
+    // the captions written since the page last looked, drawn again in place (none at the first look: the page
+    // was read after them)
+    var fresh = {}, any = false;
+    Object.keys((job && job.segments) || {}).forEach(function (k) {
+      var key = JSON.stringify(job.segments[k]);
+      if (OWN.seen[k] === key) return;
+      OWN.seen[k] = key;
+      if (!OWN.first) { fresh[k] = job.segments[k]; any = true; }
+    });
+    OWN.first = false;
+    if (any) rgRedraw(fresh);
+    ownDraw();
+    clearTimeout(OWN.timer);
+    if (ownLive(job)) OWN.timer = setTimeout(ownPoll, 1000);
+  }
+  function ownDraw() {
+    if (!OWN || !$('#rgownpart')) return;
+    var job = OWN.job, live = ownLive(job), offers = (job && job.offers) || [];
+    var picked = rgFrom !== null;
+    $('#rgowngo').disabled = !picked || !OWN.can || live;
+    $('#rgowngo').title = !OWN.can ? 'nothing is installed for this language to gloss with'
+      : live ? 'Parseh is glossing already: stop it first' : picked ? '' : 'click a caption first: the stretch starts there';
+    $('#rgownstop').hidden = !live;
+    $('#rgowngoon').hidden = offers.indexOf('go-on') < 0;
+    var conf = offers.indexOf('confirm') >= 0;
+    $('#rgownconfirm').hidden = !conf;
+    if (conf) $('#rgownconfirm').textContent = 'replace ' + plural(+job.replace || 0, 'gloss', 'glosses');
+    $('#rgownclose').hidden = offers.indexOf('close') < 0;
+    var bar = $('#rgownbar');
+    bar.hidden = !job || !job.total;
+    if (job && job.total) { bar.max = job.total; bar.value = job.done || 0; }
+    var line = '';
+    if (job) {
+      var far = (job.done || 0) + ' of ' + plural(job.total || 0, 'caption');
+      line = live ? (job.total ? 'Glossing — ' + far + (job.left_say ? ' · ' + job.left_say : '') : 'Starting…')
+        : job.state === 'stopped' && !conf ? 'Stopped after ' + far + (job.mode === 'regloss'
+        ? ': nothing is replaced until you confirm, at the end; go on when you want'
+        : ': what is written stays; go on when you want')
+        : job.state === 'done' ? 'Done — the last stretch, ' + far : job.line || '';
+      var L = job.landed || {};
+      if (L.filled || L.completed || L.replaced)
+        line += '\nfilled ' + (L.filled || 0) + ' · completed ' + (L.completed || 0) + ' · replaced ' + (L.replaced || 0) +
+          (L.kept ? ' · kept ' + L.kept : '') + (L.dropped ? ' · dropped ' + L.dropped : '');
+      if (conf) line += '\nnothing has been written yet: press “' + $('#rgownconfirm').textContent + '” to write them';
+    }
+    $('#rgownline').textContent = line;
+    $('#rgnjob').textContent = live && job.total ? '· ' + (job.done || 0) + '/' + job.total : '';
+  }
+  function ownGo() {
+    var r = rgRange();
+    if (!r) return;
+    $('#rgowngo').disabled = true;
+    ownAsk('start', { from: r[0], to: r[1], regloss: !!RG.regloss.checked, perfield: !!RG.perfield.checked })
+      .then(function (j) {
+        if (!j.ok) { $('#rgownline').textContent = j.error || 'Parseh would not start'; ownDraw(); return; }
+        ownTake(j.job);
+        ownEstimate();
+      });
+  }
+  function ownAct(what) {
+    if (!OWN.job) return;
+    ownAsk('act', { task: OWN.job.id, do: what }).then(function (j) {
+      if (!j.ok) { $('#rgownline').textContent = j.error || 'refused'; return; }
+      ownTake(j.job);
+      if (!ownLive(j.job)) setTimeout(ownPoll, 600);
+    });
+  }
+  $('#rgwayllm').onclick = function () { ownWay('llm'); };
+  $('#rgwayown').onclick = function () { ownWay('own'); };
+  $('#rgowngo').onclick = ownGo;
+  $('#rgownstop').onclick = function () { ownAct('stop'); };
+  $('#rgowngoon').onclick = function () { ownAct('go-on'); };
+  $('#rgownconfirm').onclick = function () { ownAct('confirm'); };
+  $('#rgownclose').onclick = function () { ownAct('close'); };
+  // a job left running finds its page again: the header's button says how far it is; a video just added with
+  // "Parseh itself" opens on the panel, on Parseh's way (the add page sends it here with #parseh-gloss)
+  if (/^https?:$/.test(location.protocol)) {
+    ownLoad().then(function () {
+      if (location.hash !== '#parseh-gloss' || !OWN.on || mobileMode()) return;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      rgOpen();
+      ownWay('own', true);
+    });
+  }
   RG.close.onclick = rgShut;
   RG.fill.onclick = rgFill;
   // a box changed or the answer edited after the server asked for a yes: the
@@ -8760,10 +8988,12 @@
                                        '“Whole video” lists them all.' : '';
     return mobileNow()
       ? 'This video has no vocabulary lines yet, so there is no list of its words. They come with its glosses, ' +
-        'which are made on the computer: “gloss with an LLM” in the video’s header there, or “✎ edit” in a ' +
+        'which are made on the computer: “gloss a stretch” in the video’s header there (an LLM or Parseh itself writes ' +
+        'them), or “✎ edit” in a ' +
         'phrase’s cloud, where its vocabulary is one of the fields.'
       : 'This video has no vocabulary lines yet, so there is no list of its words. They come with its glosses: ' +
-        '“gloss with an LLM” in the header glosses a stretch of the video, vocabulary and all; or point at a ' +
+        '“gloss a stretch” in the header has an LLM or Parseh itself gloss a stretch of the video, vocabulary and all; ' +
+        'or point at a ' +
         'phrase and choose “✎ edit” in its cloud, where its vocabulary is one of the fields.';
   }
   function vocabGo(at) {
@@ -8794,6 +9024,13 @@
       scope: function () { return 'all'; },
       chunks: vocabChunks, goTo: vocabGo,
       card: { can: function () { return !mobileNow(); }, open: vocabSheet },
+      // a0.8.7: what Parseh chose for a word where it first comes, in its caption (lib/glosspage.js)
+      choose: /^https?:$/.test(location.protocol) && !document.documentElement.hasAttribute('data-app') ? function (at) {
+        var sg = segs[at.i] || {}, ch = (sg.chunks || [])[at.j] || {};
+        return window.ParsehChoice
+          ? ParsehChoice.ask('/youtube/api/choose', { video: CFG.id, text: ch.fa || '', sentence: sg.text || '' })
+          : Promise.resolve([]);
+      } : null,
       none: vocabNone,
       // a0.8.5: the sounds of the words whose line gives none, from the player's look-up (serve.py _lookup_answer)
       sounds: function (words, signal) {

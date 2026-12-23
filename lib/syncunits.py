@@ -172,9 +172,12 @@ def _skip(name):
 # per kind, top-level names inside the unit that are built, not made
 _BOOK_BUILT_EXT = (".pdf", ".aux", ".log", ".out", ".toc", ".synctex.gz", ".fls",
                    ".fdb_latexmk", ".xdv", ".bbl", ".blg", ".idx", ".ind", ".ilg")
+# glossing.json (a0.8.7, lib/glossjob.py) is this computer's record of how Parseh glossed: which way and which level
+# wrote each chapter or caption, and each chunk's evidence -- about 3.5 KB a chunk, tens of MB for a novel, and
+# made from what this computer has installed.  It stays here: another computer keeps its own, a device needs none.
 _DERIVED_TOP = {
-    "book": {"reader", "markdown", "review.json", "review.html", "build"},
-    "video": {"markdown", "waveform.json", "parts", "build"},
+    "book": {"reader", "markdown", "review.json", "review.html", "build", "glossing.json"},
+    "video": {"markdown", "waveform.json", "parts", "build", "glossing.json"},
     "note": {"build"},
     "doc": {"build"},
 }

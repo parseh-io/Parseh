@@ -91,6 +91,39 @@ your line and never pretends to be, which is exactly its use.
 A panel with nothing to say says so: *the dictionary has nothing for these
 words*.
 
+## What Parseh chose in this sentence {#what-parseh-chose-in-this-sentence}
+
+On a computer, once the look-up is drawn, a block comes in above it:
+**what Parseh chose in this sentence**. It is the choice Parseh itself makes
+when it glosses ([Glossing a stretch with Parseh itself](doc:Glossing a stretch with Parseh itself)),
+made for this chunk in its sentence with what is installed, and shown for
+you to read or take. For each word or unit of the chunk:
+
+- **The unit.** The word, or the unit it belongs to — an idiom, a compound
+  verb — with its sound and its dictionary form. A unit of two words is
+  *one unit of 2 words*; one whose pieces lie apart, *one unit in 2 pieces*
+  (*گردن … زد*). A unit cut across two chunks is shown once from either, and
+  says where its other piece is: its meaning and its vocabulary line go on
+  the chunk of its first piece.
+- **The meaning chosen**, with the endings named after a dot — *to kill ·
+  his, her, its, he, she, perfect*.
+- **chosen by:** what chose it, in words — *the unit's own entry*, *the
+  translation uses it*, *the commonest in human translations*, *its only
+  meaning*, *an auxiliary*.
+- **The definition** in the language's own dictionary, where it has one,
+  and **also:** the other meanings it could have had.
+- **The vocabulary line**, ready: **copy the vocabulary line** in the
+  cloud; **→ vocabulary** and **meaning →** in the chunk sheet's sources
+  column, which put it in the boxes for you to correct and save.
+
+![The dictionary cloud over the chunk «کِه بِه گَردَنَش»: what Parseh chose in this sentence — گردن زدن, one unit of 2 words, going on in the chunk after; to kill · his, her, its, he, she, perfect; chosen by the unit's own entry; its Persian definition; also to murder, behead; the vocabulary line and copy the vocabulary line — and under it the dictionary's own entries](shots/glossing-parseh-cloud.png)
+
+A word nothing chose is left out, and a chunk nothing is known about gets no
+block: the dictionary below is the answer there. It is drawn only for a
+chunk nobody has written a vocabulary line for. The computer works it out,
+so another device's browser let in to it shows it too; in the app the cloud
+is the bare look-up.
+
 **It gets ahead of you.** While you are not asking anything, the reader
 looks up the unglossed chunks of the next ten subparagraphs, and reads their
 sentences with the model, so that the panel opens already filled. It waits
@@ -386,7 +419,7 @@ and **Ask LLM** tries again.
 
 **Ask LLM** helps you write one chunk's gloss yourself. To have an LLM write
 the glosses of a whole stretch — every chunk nobody has glossed, from one
-sentence to a chapter — use the header's **gloss with an LLM** instead
+sentence to a chapter — use the header's **gloss a stretch** instead
 ([Glossing a stretch with an LLM](doc:Glossing a stretch with an LLM)): its
 answer goes into the book, where nothing here does, but only into chunks
 that have no gloss, and only whole.
@@ -403,7 +436,7 @@ sentence. That is why **the marked words → meaning** and **the whole sentence
 → meaning** only start the box: they put in a share of a fluent sentence, and it
 is yours to cut down to what this chunk's words say, and to bring into line with
 the vocabulary line. It is also why **Ask LLM** asks the chatbot for a
-translation, and stays so, while **gloss with an LLM** asks it for glosses
+translation, and stays so, while **gloss a stretch** asks it for glosses
 ([What the meaning says](glossing-with-an-llm.md#what-the-meaning-says)).
 
 > **None of this is a gloss.** A dictionary lists everything a word can

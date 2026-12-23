@@ -1272,3 +1272,81 @@ gives the sentence back ≥ 85 %. With fewer than 20 questions nothing is earned
 **What it costs**, on an i9-12900K with 8 threads: the light model ~6 s a page of 250 words; the writing model a
 question 0.3–0.4 s (small), 0.6–0.8 s (medium), 1.0–1.7 s (large), so up to 1, 2 and 4 minutes a page if every word
 with two or more meanings were asked. The chooser asks it only where nothing else decided.
+
+### I. The pages (`pages`)
+
+The pages call the seam and nothing below it: `glossing.gloss_units`, `glossing.choose_at`, `glosslevels.installed`,
+`glossland.region` / `land`.  Two modules of their own, `lib/glossjob.py` (the job) and `lib/glosspage.py` (the
+vocabulary tools' answer), and one script, `lib/glosspage.js`, shared by the reader and the player.
+
+**Parseh itself, as a job.**  Wherever an external LLM is chosen to write glosses -- the reader's and the player's
+"gloss a stretch" sheet (fill, per field, re-gloss), adding a video, adding a book by hand -- the sheet has a second
+way, *Parseh itself — on this computer*, which says in words what is installed (`glosslevels.installed`: the sentence
+model by kind and name, "a light sentence model (multilingual MPNet)" or LaBSE; a writing model by name and size, with
+the questions it earned for the language, or "not asked for Persian: it earned none of its questions here"), with
+Settings' doors each named with what it has that is not installed here (Reading help, Linguistic analysis, Models),
+and is offered even when only a dictionary is.  No promise of quality anywhere.
+
+**How long, before it starts.**  A stretch picked, the sheet asks `…/__glossjob/estimate` (the start's body): the
+server glosses the stretch's first sentences (up to three, eight seconds after the first, the first one taken as the
+dictionaries' warm-up), writes nothing, and says "About 3 minutes for 42 sentences on this computer, with what is
+installed".  The pace is seconds per word of the chunks to write, kept per language and per what is installed (a
+writing model's size changes it tenfold), so the next estimate starts from the newest measure ("as the last stretch
+went") and a job's bar from its own batches: "Glossing — 6 of 13 sentences · less than a minute left".  On the real
+book with every level (a large writing model among them), 13 sentences were estimated "about a minute" (55 s) and
+took 41 s.  The page asks the server, which
+runs `lib/glossjob.py` as a task (`lib/tasks.py`, kind `gloss`): six sentences glossed, then landed by `glossland.land`
+with the job's mode, so a Stop loses no finished sentence and every sentence lands whole or not at all.  Go on reads the
+region again.  A sentence with a chunk Parseh could not finish (no `en`, say, where a compound was glossed on the
+chunk before) is held back whole and listed, never landed with that chunk dropped, as glossregion would drop it alone.
+A re-gloss glosses everything first (kept in a side file), lands once without confirm, stops on the
+number glossregion says it would replace, and lands again with confirm on the page's "Replace N glosses".  What it
+writes is not marked differently on the page.
+
+| door | does |
+|---|---|
+| `POST <book>/reader/__glossjob/state`, `POST /youtube/api/glossjob/state` `{video}` | the newest job (task, progress, offer) and `whole: [first, last]`, the whole book's or video's range |
+| `POST …/__glossjob/start`, `POST /youtube/api/glossjob/start` | `{first, last, mode}` or `{whole: true}` or `{after: N}` (what was added after chunk N); one job per book or video |
+| `POST …/__glossjob/act`, `POST /youtube/api/glossjob/act` | `{task, do}`: `stop`, `go-on`, `confirm`, `close` |
+| `POST …/__glossjob/estimate`, `POST /youtube/api/glossjob/estimate` | the start's body -> `{sentences, words, seconds, timed, basis, say}`; writes nothing; 409 while a job runs there |
+| `GET /__glossjob/installed?lang&gloss&variety` | `glosslevels.installed` in words, `can`, and `device: true` in the app mode |
+
+**The record.**  Each landing writes `glossing.json` beside `reading.json` / `annotations.json`, under the book's or
+video's own lock: per chapter (a book) or caption (a video) which way and which level wrote it, and per chunk Parseh
+wrote its evidence and words (the newest 400 chunks kept); the LLM's door writes the same record with `"by": "llm"`.
+It is never shown.  **It does not travel with sync**: `lib/syncunits.py` lists it with the derived files
+(`_DERIVED_TOP`), as a computer's own working evidence; the glosses it describes travel as always, in the text.
+
+**The vocabulary tools.**  `lib/glosspage.choices(code, gloss, sentence, text, at)` finds the chunk in its sentence,
+asks `glossing.choose_at` for each of its words, and gives each unit once: the written form (pieces side by side
+joined by the sentence's own space, pieces apart by " … "; `unit.pieces` counts them), its sound and lemma, the chosen equivalent with its endings, the `how` line, the definition
+with its explanation, up to six other equivalents, and a ready `voc` line (TeX `\dw{}{}` for a book, the plain text of
+`texparse.voc_text` for a video).  A word for which the chooser has neither an equivalent nor a definition is left
+out.  The doors are `POST <book>/reader/__choose` and `POST /youtube/api/choose` (`{text, sentence}`; the video's
+language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an empty list -- never an error -- when the
+chooser fails, and `{choices: [], device: true}` in the app mode.  The pages ask AFTER the bare look-up is drawn and
+add the block above it: the dictionary cloud of books and videos ("what Parseh chose in this sentence", a button "copy
+the vocabulary line"), the chunk editors' sources column ("→ vocabulary" and "meaning →"), and the Vocabulary list
+("what Parseh chose here", on a press, per word).  A word nothing chose (no meaning, or evidence `chose: none`; the
+`how` line's words are not read) gets no block; a cloud draws
+it only for a chunk nobody has written a vocabulary line for, whose gloss is otherwise the answer.  `choose_at`
+caches by sentence: on the real Persian set the first word costs 0.6–1.6 s cold, the next ~0.03 s, which is why a
+chunk is one request.  A unit over two chunks (گردن … زد over a cut) is the same unit from either chunk, shown
+once with where its other piece is; its vocabulary line and "meaning →" are offered only on the chunk of its first
+piece, where the job writes its meaning (a later piece is glossed in its own form, `piece_of`).
+
+**The Words door.**  A word tapped in a Words sentence (`lib/words.js` `askChose`, after the pack's look-up is
+drawn) asks `POST /words/api/chose` `{text, sentence, at, hidden, closed, card}`; `glosspage.for_word` answers the one
+unit the word at `at` belongs to, with its absolute `pieces`, or `chose: null`: where nothing chose, where a piece
+touches a span the card hides before the answer (`hidden`, `sv.marks`), where the unit is the word the card asks
+(`closed`, or the card's key with a meaning the card's translations already give).  Never a learned equivalent:
+`choose_at`'s word equivalent carries none.  The same `ParsehChoice.block`, headed "What Parseh chose in this
+sentence", first in the cloud.  In the app mode the door answers `{chose: null, device: true}` and the page asks
+nothing; the pack's stored gloss stays the answer on a device.
+
+**Closing a job.**  `glossjob.state` reads the newest job, closed ones included, and answers none when that one was
+closed: an older job, finished and never closed, does not come back when a newer one is closed.
+
+**A device.**  The app runs none of it: the job doors answer 409 there, the add pages and the sheets offer the LLM
+alone, the vocabulary tools show the bare look-up (`data-app` hides the Vocabulary list's button).  What a computer
+wrote shows on the device as any gloss does.

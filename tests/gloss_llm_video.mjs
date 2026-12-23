@@ -755,7 +755,7 @@ try {
     assert(await page.evaluate(() => !window.__yt.going()), `${key}: "gloss with an LLM" opens the panel, and the playing video pauses under it`);
     eq(await page.evaluate(() => [document.querySelector('#rgn').getAttribute('aria-expanded'),
                                   document.querySelector('#rghead').textContent]),
-       ['true', 'gloss a stretch with an LLM'], `${key}: the panel, headed "gloss a stretch with an LLM"`);
+       ['true', 'gloss a stretch'], `${key}: the panel, headed "gloss a stretch" (an LLM or Parseh itself, a0.8.7)`);
     eq(await slots(page), ['click a caption', 'click a caption'], `${key}: its two slots wait for a caption`);
     const t0 = await page.evaluate(() => window.__yt.t());
     // the later caption first, by a click on one of its phrases

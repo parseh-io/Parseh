@@ -991,7 +991,8 @@ const PICS = {
     // the pair, the pack, Study and the counts, the levels: down to the foot of the Levels card
     const top = await page.locator('h1.idx').first().boundingBox();
     const lv = await page.locator('[data-levels]').boundingBox();
-    const range = await page.locator('.wd-range').boundingBox();
+    // the level range's own row went in a0.8.5 (What to study in one sheet): the Levels card is the foot then
+    const range = (await page.locator('.wd-range').count()) ? await page.locator('.wd-range').boundingBox() : lv;
     const col = await page.locator('#wd-root').boundingBox();
     await save(page, 'words-pair', {x: Math.max(0, col.x - 16), y: Math.max(0, top.y - 16), width: Math.min(900, col.width + 32),
                                     height: Math.max(lv.y + lv.height, range.y + range.height) - top.y + 32});

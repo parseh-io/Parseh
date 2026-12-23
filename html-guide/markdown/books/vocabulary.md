@@ -32,7 +32,7 @@ differ, it says so.
   video kept on the device with the computer away.
 
 A video with no vocabulary lines has no list: the panel says so, and says
-what gives it some — **gloss with an LLM** in the header, or **✎ edit** in a
+what gives it some — **gloss a stretch** in the header, or **✎ edit** in a
 phrase's cloud, where the vocabulary is one of the fields.
 
 **Esc**, the **✕** at the top of the list, or **V** again closes it; on a phone, so
@@ -98,6 +98,14 @@ to see*.
 
 A word written in a plain line and the same word written with the buttons
 are one row.
+
+**What Parseh chose here.** On a computer, a row whose word stands in a
+chunk has a small button, **what Parseh chose here**. Pressed, it shows under
+the row what Parseh itself chooses for that word in its sentence — the unit,
+the meaning with its endings named, what chose it, the definition — with
+**copy the vocabulary line**, as the dictionary cloud shows it
+([What Parseh chose in this sentence](unglossed.md#what-parseh-chose-in-this-sentence)).
+The app does not offer it.
 
 ## Going to a word
 

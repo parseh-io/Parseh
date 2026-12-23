@@ -37,6 +37,39 @@ entry is made from). The old file keeps working until the new one is whole.
 **Remove…** asks, in the row, what it frees and what getting it back costs,
 then deletes the file.
 
+## The dictionary in the language's own words {#the-dictionary-in-the-languages-own-words}
+
+The dictionary above explains every language's words in English. Since
+a0.8.7 a language can also have **its own dictionary**: its words explained
+in the language itself, by the Wiktionary written in it — the Persian
+Wiktionary for Persian, the Turkish one for Turkish, and so for Arabic,
+Italian, Japanese, French, German, Hindi, Spanish, Chinese and Catalan.
+Turkish has a second, **KeNet**, the Turkish WordNet, and Arabic a second,
+**Wikidata's Arabic lexemes**. English needs nothing more: its dictionary
+is already written in English. Each is a row of its own in the language's
+card on [Reading help](reading-help.md), after the dictionary.
+
+- **What it holds.** Each sense's definition with its labels and examples;
+  the idioms, compound verbs and proverbs, each with a definition of its
+  own; the word's related and derived words; how it is said, where the page
+  writes it.
+- **What it is for.** It is a witness for
+  [Parseh's own glossing](../books/glossing-with-parseh.md): its definitions,
+  read with the sentence, say which meaning is meant, and its idioms and
+  compound verbs say which words go together. Its definition is shown in
+  **what Parseh chose in this sentence**
+  ([Reading unglossed chunks](../books/unglossed.md#what-parseh-chose-in-this-sentence)).
+- **What it costs.** From about 20 MB (Persian) to several hundred
+  (French, 755 MB to download and about 490 MB built); the row says it
+  before anything is fetched. It is built here, like the dictionary:
+  **Stop** keeps what came, **Remove…** takes it away.
+- **Whose work it is.** Each row and the licences page name it: the
+  Wiktionaries under CC BY-SA, KeNet under its own, Wikidata's lexemes
+  under CC0.
+
+The app's own settings do not show it: a device does none of the glossing,
+and receives what the computer wrote by sync.
+
 ## The switch
 
 ![A book reader's header: the glosses switch, hover, and the dictionary switch turned on](shots/reader-switch.png)

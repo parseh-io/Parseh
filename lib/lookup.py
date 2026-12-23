@@ -10,10 +10,17 @@ A reading edition and a video are worth reading only when the glosses are
 written, and writing them takes weeks.  Until they are, every chunk is a
 phrase the reader cannot get past.  This looks the words up.
 
-WHAT THIS IS NOT.  It is not a gloss and must never be shown as one.  A
-gloss is a person's judgement about THIS word in THIS sentence: which of
+WHAT THIS IS NOT.  A bare look-up is not a gloss and is never written as
+one.  A gloss is a judgement about THIS word in THIS sentence: which of
 eleven senses is meant, what the ending is doing, why the idiom is not the
-sum of its parts.  A dictionary knows none of that.  So everything here is
+sum of its parts.  A dictionary alone knows none of that.  What CAN be
+written as a gloss since a0.8.7 is what lib/glossing.py chose for the word
+in its sentence from several sources that agree (the dictionaries, the
+corpora's human translations, the analyzer, a translator, the models where
+installed: docs/glossing.md) -- the "Parseh itself" way of glossing, which
+lands through lib/glossregion.py's rules like an LLM's answer.  A word only
+the translator supplies serves that one chunk and never enters the lexicon.
+This module stays the bare look-up, and writes nothing.  So everything here is
 returned marked -- with the source it came from and the route by which the
 word was found -- and both readers draw it in their own chrome, apart from
 the written glosses, with the source named on it.  The studio's glossary has
