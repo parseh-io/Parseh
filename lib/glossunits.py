@@ -492,7 +492,8 @@ def _written_multiword(code):
             if not (name.startswith(L.key + "-") and name.endswith(".written.tsv")):
                 continue
             gloss = name[len(L.key) + 1:-len(".written.tsv")]
-            for rows in written._table(code, gloss).values():
+            table = written.heads(code, gloss) if hasattr(written, "heads") else written._table(code, gloss)
+            for rows in table.values():
                 for r in rows:
                     if OWN_SPLIT.search(r["head"].strip()):
                         out.setdefault(r["head"].strip(), r.get("pos") or "")
