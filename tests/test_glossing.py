@@ -498,6 +498,31 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("porofosor", en)
         self.assertIn("Mekgungāl", en)
 
+    def test_a_book_keeps_its_names_and_spells_each_as_its_commonest_rendering(self):
+        # the owner, 2026-12-24: "a book should keep a own list of names and reuse it across that book" -- the
+        # translator wrote Hagrid twice and Haggard once (fa-en 108): Hagrid everywhere in that book, with no
+        # translation too; a word the book repeats and no dictionary has is a name by that sign
+        units = [{"key": "k%d" % n, "address": {}, "sentence": s, "chunks": [{"j": 0, "fa": s, "span": [0, len(s)],
+                                                                          "todo": True}]}
+                 for n, s in enumerate(("هاگرید آمد.", "هاگرید رفت.", "هاگرید خندید."))]
+        tr = {"هاگرید آمد.": "Hagrid came.", "هاگرید رفت.": "Hagrid left.", "هاگرید خندید.": "Haggard laughed."}
+        book = G.book_names("fa", "en", units, translation=tr)
+        self.assertEqual(book, {"هاگرید": "Hagrid"})
+        r = G.read_sentence("fa", "en", "هاگرید خندید.", [[0, 13]], levels=["dictionary", "analyzer"],
+                            context={"translation": "Haggard laughed.", "names": ["هاگرید"], "book_names": book})
+        self.assertIn("Hagrid", r["chunks"][0]["en"])
+        self.assertNotIn("Haggard", r["chunks"][0]["en"])
+        w = next(x for x in r["words"] if x["unit"].get("words") == ["هاگرید"])
+        self.assertEqual((w["evidence"]["chose"], w.get("name_sign"), w.get("spelt")), ("name", "book", "Hagrid"))
+        r = G.read_sentence("fa", "en", "هاگرید آمد", [[0, 6], [7, 10]], levels=["dictionary", "analyzer"],
+                            context={"names": ["هاگرید"], "book_names": book})
+        self.assertEqual(r["chunks"][0]["en"], "Hagrid")
+        from unittest import mock
+        with mock.patch.object(G, "NAME_BOOK", False):
+            r = G.read_sentence("fa", "en", "هاگرید آمد", [[0, 6], [7, 10]], levels=["dictionary", "analyzer"],
+                                context={"names": ["هاگرید"], "book_names": book})
+            self.assertEqual(r["chunks"][0]["en"], "Hāgrid")
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near

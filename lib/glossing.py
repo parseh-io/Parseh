@@ -2461,6 +2461,8 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
+#                         each name is spelt everywhere in the book as its translations spell it most often
 
 
 def _name_sign(code, gloss, u, upos, ctx, surface):
@@ -2472,12 +2474,62 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     if u.get("sure") and u.get("name_by", "entry") in ("entry", "title", "beside", "propn"):
         return "units"        # a name heard from the translation (name_by "names") must agree by its sound, below
     if NAME_STRICT and _ordinary_meanings(code, gloss, u.get("lemma") or surface):
-        return None           # شیر "lion": a word of ordinary meanings is no name by a capital of the translation alone
+        return None
+    if NAME_BOOK and ctx.get("region") and lookup_fold(surface, languages.get_or_default(code)) in ctx["region"]:
+        return "book"         # a word the book repeats and no dictionary has (gloss_units' _repeated_names)           # شیر "lion": a word of ordinary meanings is no name by a capital of the translation alone
     t = ctx.get("translation") or ""
     said = _head_sound(code, u.get("lemma") or surface) or surface.translate(_LATIN)
     if any(_sound_agrees(said, c) for c in _latin_names(gloss, t, code, ctx.get("sentence") or "")):
         return "translation"
     return None
+
+
+def _book_spelling(code, w, book):
+    """The book's spelling of a name-like word (a name, or a word the translation spells as one), or None."""
+    if not (w["evidence"]["chose"] == "name" or w["unit"]["kind"] == "name" or w.get("named")):
+        return None
+    L = languages.get_or_default(code)
+    word = lookup_fold(" ".join(w["unit"].get("words") or ()) or w["lemma"], L)
+    return next((v for k, v in book.items() if lookup_fold(k, L) == word), None)
+
+
+def book_names(code, gloss, units, variety=None, translation=None, region=None):
+    """A book's own names (the owner, 2026-12-24: "a book should keep a own list of names and reuse it across that
+    book"): {a name as the book writes it: the spelling its sentences' translations give it most often}.  The names
+    are the words the book repeats and no dictionary has (_repeated_names); a translation gives a spelling where
+    exactly one of its capitalised words agrees with the name's sound.  `units` as gloss_units takes them;
+    `translation` {sentence: text}, else the translator's (cached).  Kept with the book by its caller, never in the
+    lexicon, never across books."""
+    L = languages.get_or_default(code)
+    region = _repeated_names(code, variety, units) if region is None else region
+    count, first, sounds = {}, {}, {}
+    for u in units:
+        sentence = _bare(code, u["sentence"])[0]
+        t = (translation or {}).get(u["sentence"]) or (translation or {}).get(sentence)
+        if t is None and translation is None:
+            try:
+                import glosstranslate
+                t = glosstranslate.translate(code, gloss, [sentence])[0]
+            except Exception:           # noqa: BLE001  no translator: the book's names have no spelling yet
+                t = ""
+        caps = [c for c in re.findall(r"[^\W\d_]+", t or "") if c[:1].isupper()]
+        have = {lookup_fold(x, L) for x in re.findall(r"[^\s.,!?:;،؟؛«»()]+", sentence)}
+        for n in region:
+            if lookup_fold(n, L) not in have:
+                continue
+            if n not in sounds:         # the name's own sound, as the sound line says it alone (hāgrid)
+                import glosssound
+                try:
+                    sounds[n] = _head_sound(code, n) or (glosssound.line(code, n, variety=variety) or {}).get("tr") or n
+                except Exception:       # noqa: BLE001  no sound: its letters
+                    sounds[n] = n
+            said = sounds[n]
+            hits = sorted({c for c in caps if _sound_agrees(said, c)})
+            if len(hits) == 1:
+                c = count.setdefault(n, collections.Counter())
+                c[hits[0]] += 1
+                first.setdefault((n, hits[0]), len(first))
+    return {n: max(c, key=lambda x: (c[x], -first[(n, x)])) for n, c in count.items()}
 
 
 def _ordinary_meanings(code, gloss, lemma):
@@ -3625,6 +3677,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     got, use = _levels(code, gloss, variety, levels)
     analysis = _analysis(code, sentence, use)
     names = sorted((context.get("names") or ()))
+    book = context.get("book_names") or {}      # the book's own names: {as the text writes it: its spelling}
     register = context.get("register") or ("spoken" if context.get("surface") == "video" else None)
     bounds = [(s, e) for s, e in chunks] if chunks else None    # units and groups never cross the page's cut
     translation = (context.get("translation") or {}).get(sentence, "") if isinstance(
@@ -3638,6 +3691,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     try:
         text, to_text = (sentence, None) if written is None else (written[0], written[2])
         spelt = _names_spelt(text, us, translation, to_text)
+        if NAMES and NAME_BOOK and book:            # the sound line spells a name as the book does
+            L = languages.get_or_default(code)
+            fb = {lookup_fold(k, L): v for k, v in book.items()}
+            for u in us:
+                if u.get("kind") == "name" or u.get("sort") == "name":
+                    word = " ".join(u.get("words") or ())
+                    if lookup_fold(word, L) in fb and word in text:
+                        spelt[word] = fb[lookup_fold(word, L)]
         english = translation if translation and gloss == "en" else None
         if written is None:
             line = glosssound.line(code, sentence, units=us, analysis=analysis, variety=variety,
@@ -3661,7 +3722,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     ctx = {"sentence": sentence, "analysis": analysis, "use": use,
            "folds": _content_folds(code, sentence),
            "translation": translation, "tw": tw,
-           "earlier": earlier if earlier is not None else {}}
+           "earlier": earlier if earlier is not None else {},
+           "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()}}
     words, of_unit = [], []
     table_ts = None
     for u in us:
@@ -3783,6 +3845,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     if ks and len(ks) <= 3:
                         said[i] = " ".join(tcase[k] for k in ks)
                         w["named"] = True
+                        w["spelt"], w["spelt_by"] = said[i], "translation"
+        for i in order if NAMES and NAME_BOOK and book else ():   # the book's spelling, the sentence's none
+            got = _book_spelling(code, words[i], book)
+            if got:
+                said[i], words[i]["named"], words[i]["spelt"], words[i]["spelt_by"] = got, True, got, "book"
         order = _learner_rules(code, gloss, order, words, said)
         parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                         claimed_all)
@@ -3987,6 +4054,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
             if sm and sm != en:
                 en, smoothed = sm, True
+        if NAMES and NAME_BOOK and book and translation and en:   # a span or a written gloss in the translator's
+            tcase = [translation[a:b] for a, b in tspans]           # spelling of a name: the book's (Haggard: Hagrid)
+            for i in mine:
+                w = words[i]
+                if w.get("spelt_by") == "book":
+                    for k in sorted(_claims(gloss, w, tw, tcase)):
+                        if tcase[k] != w["spelt"]:
+                            en = re.sub(r"\b%s\b" % re.escape(tcase[k]), w["spelt"], en)
         # the chunk's own punctuation at its end, as an LLM's `en` keeps it
         tail = re.search(r"[.!?:;،؟؛…»”\"]+$", sentence[s:e].strip())
         if tail and en:
@@ -4107,6 +4182,9 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
                 glosstranslate.translate(code, gloss, todo_s, provider=pid, cancel=cancel)
     if not (context or {}).get("names"):
         context = dict(context or {}, names=_repeated_names(code, variety, units))
+    if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):
+        tr = context.get("translation") if isinstance(context.get("translation"), dict) else None
+        context = dict(context, book_names=book_names(code, gloss, units, variety, tr, context["names"]))
     for n, u in enumerate(units):
         if cancel is not None and cancel():
             break
