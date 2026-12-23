@@ -365,6 +365,8 @@ class Door(unittest.TestCase):
             self.assertIn("slower", S[k]["note"])
         # one sentence each on writing a part of a sentence's gloss (6.L), as the review found it; no score
         self.assertIn("worse than the gloss Parseh makes word by word", S["small"]["note"])
+        self.assertNotIn("not asked to", S["small"]["note"], "where it earned writing here it IS asked: say so")
+        self.assertIn("only where it earned that on this computer", S["small"]["note"])
         self.assertIn("better than the word-by-word gloss in some languages only", S["medium"]["note"])
         self.assertIn("better than the word-by-word gloss in every language reviewed", S["large"]["note"])
         for k in S:

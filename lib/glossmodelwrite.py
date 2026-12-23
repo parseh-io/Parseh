@@ -51,8 +51,8 @@ SIZES = {
         "recommended": True,
         "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
                 "language, at about half and a quarter of their time. Where a part of a sentence has no gloss "
-                "from the translation, what it writes is worse than the gloss Parseh makes word by word, so it is not "
-                "asked to.",
+                "from the translation, what it writes is worse than the gloss Parseh makes word by word in most languages "
+                "reviewed, so it writes there only where it earned that on this computer.",
     },
     "medium": {
         "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
