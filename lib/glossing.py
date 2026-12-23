@@ -2263,6 +2263,7 @@ POOL_SHORT = 0          # a clause of this many words or fewer is translated wit
 # built-in one (`_sentence_claims`); the others plug in by name, each behind its switch.
 ALIGNERS = {"attribute": False, "copier": False}
 ALIGN_STRONG = 0.5
+ATTRIBUTE_SECONDS = []    # the seconds each glossscore.attribute question took (measured beside the page's)
 ALIGNER_SECONDS = []      # the seconds each glossmodel.divide question took (measured beside the page's)      # a plug-in's strength from which a word counts as the chunk's
 DIVIDE_MODE = "window"  # "window": the division settles whose claims are whose, each chunk's span then found as
                         # before (its leads, edge words, the grammar word's pull); "piece": the division's piece itself
@@ -2386,8 +2387,10 @@ def _plugin_aligners(code, gloss, sentence, spans, translation, tspans, meanings
             if name == "attribute":
                 import glossscore
                 f = getattr(glossscore, "attribute", None)
+                t0 = time.time()
                 got = f(code, gloss, sentence, [list(x) for x in spans], translation,
                         [list(t) for t in tspans]) if f else None
+                ATTRIBUTE_SECONDS.append(time.time() - t0)
             elif name == "copier" and _copier_earned(code, gloss):
                 import glossmodel
                 t0 = time.time()
