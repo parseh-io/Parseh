@@ -2287,6 +2287,10 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 or (i == 0 and w["_stop"])):
             continue            # (Persian: a verb stands at its clause's end; before another verb, or opening the
                                 # sentence before a comma, a noun spelled as the word is it: درود فرستاد, درود، …)
+        if hp == "verb" and (first.get("pos") or "") in ("adv", "prep", "conj", "pron", "det", "particle") and \
+                not _aux_before(w, words, R, L, gram):
+            continue            # (an adverb's or a grammar word's own entry stays: subito is «at once», never subire's
+                                # participle; after its auxiliary it is the verb: ho subito un torto)
         if hp == "verb" and not after_article and not (
                 R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)

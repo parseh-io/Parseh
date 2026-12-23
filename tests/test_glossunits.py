@@ -2210,3 +2210,8 @@ class CoresWrongReadings(Base):
         self.assertIn("fut", r["words"][2]["endings"]["form"])
         r = glossunits.read("fa", "دیگر او را ندیدم", analysis=False)
         self.assertFalse(r["words"][0]["never_gloss"])
+
+    def test_an_adverbs_own_entry_over_a_participle(self):
+        _add("it", [(410, "subito", "adv", "at once", []), (411, "subire", "verb", "to suffer", ["subito"],
+                     "participle, past"), (412, "venire", "verb", "to come", ["vieni"])])
+        self.assertEqual(glossunits.units("it", "vieni subito", analysis=False)[-1]["lemma"], "subito")
