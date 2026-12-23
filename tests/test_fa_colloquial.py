@@ -956,6 +956,24 @@ class TheRealDictionary(unittest.TestCase):
             with self.subTest(word=word):
                 self.assertEqual(self.head(word, register="spoken"), norm(formal), [h["headword"] for h in self.hits(word, register="spoken")])
 
+    def test_a_verb_the_rule_reads_keeps_its_object_clitic(self):
+        # the stem's ā said u (ترسوند for ترساند, کشوند for کشاند) and an object clitic after the person: the verb, on a book's page too
+        for word, formal in (("ترسوندمت", "ترساندن"), ("نمی‌کشوندمش", "کشاندن"), ("پروندمش", "پراندن")):
+            with self.subTest(word=word):
+                self.assertEqual(self.head(word), norm(formal), [h["headword"] for h in self.hits(word)])
+        # a word of the dictionary with a clitic straight on its vowel is that word, not a demonstrative glued to a noun made up
+        for word in ("ایناهام", "ایناهاتون"):
+            with self.subTest(word=word):
+                self.assertEqual(self.head(word), norm("ایناها"), [h["headword"] for h in self.hits(word)])
+        # a verb with its preverb and the spoken stem (دراومدم: درآمدم, درنیومد: درنیامد)
+        for word, formal in (("دراومدم", "درآمدن"), ("درنیومد", "درآمدن")):
+            with self.subTest(word=word):
+                self.assertEqual(self.head(word), norm(formal), [h["headword"] for h in self.hits(word)])
+        # the same formal word read with fewer rules is the reading: نمی‌رسوندم is نمی‌رساندم (I), not نمی‌رساند + «me»
+        for word in ("نمی‌رسوندم", "نمی‌کشوندم"):
+            with self.subTest(word=word):
+                self.assertEqual(self.hits(word)[0]["spoken"].get("parts") or [], [], self.hits(word)[0]["spoken"])
+
     def test_a_homograph_has_its_second_reading_on_a_page_of_speech(self):
         for word, formal in self.ALSO:
             with self.subTest(word=word):

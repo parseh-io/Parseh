@@ -24,7 +24,9 @@ PERSONS = {"I": ("I", 1, "sg"), "you": ("you", 2, "sg"), "he, she": ("he/she", 3
            "io": ("I", 1, "sg"), "tu": ("you", 2, "sg"), "lui": ("he/she", 3, "sg"), "lei": ("he/she", 3, "sg"),
            "noi": ("we", 1, "pl"), "voi": ("you", 2, "pl"),
            "io": ("I", 1, "sg"), "tu": ("you", 2, "sg"), "lui, lei": ("he/she", 3, "sg"), "noi": ("we", 1, "pl"),
-           "voi": ("you", 2, "pl"), "loro": ("they", 3, "pl")}
+           "voi": ("you", 2, "pl"), "loro": ("they", 3, "pl"),
+           "she": ("he/she", 3, "sg"), "they two": ("they", 3, "pl")}     # Arabic: "you, she" (one spelling, two
+# persons: the first wins), the dual
 # a word of an ending's name -> (feature, value)
 TOKENS = {"past": ("tense", "past"), "preterite": ("tense", "past"), "p.r.": ("tense", "past"),
           "remote past": ("tense", "past"), "passato": ("tense", "past"),
@@ -43,7 +45,35 @@ TOKENS = {"past": ("tense", "past"), "preterite": ("tense", "past"), "p.r.": ("t
           "cannot": ("able", "cannot"), "can": ("able", "can"), "must": ("modal", "must"),
           "passive": ("voice", "passive"), "infinitive": ("form", "infinitive"), "to-inf": ("form", "infinitive"),
           "to …": ("form", "infinitive"), "verbal noun": ("form", "infinitive"), "…ing": ("form", "infinitive"),
-          "gerund": ("form", "gerund"), "participle": ("form", "participle")}
+          "gerund": ("form", "gerund"), "participle": ("form", "participle"),
+          "causative": ("voice", "causative"), "make …": ("voice", "causative"),
+          "if": ("clause", "if"), "should": ("modal", "should"), "let's": ("mood", "lets"),
+          "having …": ("form", "having"), "pres. part.": ("form", "gerund"), "-te (and, …ing)": ("form", "gerund")}
+# a name that is SEVERAL features at once
+TOKENS_MANY = {"pluperfect": {"aspect": "perfect", "tense": "past"}, "could": {"able": "can", "tense": "past"},
+               "would have": {"mood": "conditional", "aspect": "perfect"},
+               "past counterfactual": {"mood": "conditional", "aspect": "perfect"},
+               "past progressive": {"aspect": "progressive", "tense": "past"},
+               "will be able": {"able": "can", "tense": "future"}, "completed": {"aspect": "perfect"},
+               "past habitual": {"aspect": "habitual", "tense": "past"}}
+# the names that say nothing to the verb's words on purpose: the register, the politeness, the source's own particle
+SILENT = {"coll.", "colloquial", "emphatic", "polite (-masu)"}
+_SILENT_RE = re.compile(r"^\(.*\)$|^[1-3](sg|pl)(/[1-3](sg|pl))+$")    # (لم); 2sg/3sg: two persons, none said
+# Turkish "let" (bakayım "let me look", baksın "let him look"): the optative, said with let
+TOKENS["let"] = ("mood", "let")
+TOKENS.update({"want": ("modal", "want"), "want to": ("modal", "want"), "not-š": ("negative", True)})
+PERSONS["you two"] = ("you", 2, "pl")
+SILENT |= {"polite"}
+# the endings that are NO verb form: said by the composition itself (glossing._phrase before the word,
+# glossing._learner_rules, the Turkish clause words), never by the verb's template.  A name units add that is in
+# neither this set nor read by the writer fails tests/test_glossing.py "every form name units give"
+NOT_A_FORM = frozenset((
+    "plural", "indefinite", "ezafe", "comparative", "superlative", "copula", "is (cop.)", "become", "object",
+    "to", "in", "from", "of", "with", "without", "like", "by", "for", "on", "in-ar", "the", "and", "so", "and then",
+    "ness", "one who", "which is", "when", "while", "who", "as soon as", "reflexive", "reciprocal", "own",
+    "my", "your", "his", "our", "your-pl", "their", "its", "his-m", "her", "his or object", "him", "her-obj",
+    "them", "us", "me", "obj-me", "obj-you", "obj-him", "obj-us", "obj-you-pl", "obj-them",
+    "feminine", "diminutive", "adverb", "oblique", "agent", "compound", "dual"))
 
 
 class Feats(dict):
@@ -72,10 +102,22 @@ def _alien():
         for g, tab in names.items():
             if g == "en":
                 continue
-            for k, v in sorted(tab.items(), key=lambda kv: kv[0] in persons):    # a person wins (loro: they)
+            # a person wins (loro: they), then a form over a piece the composition says (che: let, not who)
+            for k, v in sorted(tab.items(), key=lambda kv: (kv[0] in persons, kv[0] not in NOT_A_FORM)):
                 if v not in TOKENS and v not in PERSONS:
-                    _ALIEN[v] = names.get("en", {}).get(k, k)
+                    eng = names.get("en", {}).get(k, k)
+                    _ALIEN[v] = k if _read(eng) is None and _read(k) is not None else eng
+                    pv, pe = _pieces(v), _pieces(eng)
+                    if len(pv) > 1 and len(pv) == len(pe):      # passato, riferito: riferito is reported
+                        for a, b in zip(pv, pe):
+                            if a not in TOKENS and a not in PERSONS:
+                                _ALIEN.setdefault(a, b)
     return _ALIEN
+
+
+def _pieces(name):
+    """A name's pieces: split at its commas and semicolons, never inside brackets ("-te (and, …ing)")."""
+    return [b.strip() for b in re.split(r"\s*[,;]\s*(?![^()]*\))", name or "") if b.strip()]
 
 
 def _bits(endings):
@@ -85,17 +127,52 @@ def _bits(endings):
         if key and key != "form":
             yield key
         if name:
-            if name in TOKENS or name in PERSONS:
+            if name in TOKENS or name in PERSONS or name in TOKENS_MANY:
                 yield name
             if name in alien:
                 yield alien[name]
-            for b in re.split(r"\s*,\s*", name):
-                b = b.strip()
+            for b in _pieces(name):
                 yield b
+                bs = [b]
                 if b in alien:
                     yield alien[b]
-                for x in b.split():
-                    yield x
+                    bs.append(alien[b])
+                for y in bs:
+                    for x in y.split():
+                        yield x
+
+
+def _read(b):
+    """What one bit says: a person, features, or nothing (None)."""
+    if b in PERSONS:
+        return {"person": b}
+    if b in TOKENS_MANY:
+        return dict(TOKENS_MANY[b])
+    if b in TOKENS:
+        k, v = TOKENS[b]
+        return {k: v}
+    return None
+
+
+def unread(name):
+    """The pieces of a form's name the writer reads nothing from (none on purpose: SILENT): what a test walks."""
+    alien = _alien()
+    if name in alien and (_read(alien[name]) is not None or all(_read(x) is not None for x in _pieces(alien[name]))):
+        return []                       # passato, riferito: past, reported
+    out = []
+    for b in _pieces(name):
+        cands = [b] + ([alien[b]] if b in alien else [])
+        if any(c in SILENT or _SILENT_RE.match(c) for c in cands):
+            continue
+        if any(_read(c) is not None for c in cands):
+            continue
+        words = [x for c in cands for x in c.split()]
+        if words and all(_read(x) is not None or x in SILENT or _SILENT_RE.match(x) for x in words[:len(b.split())]):
+            continue
+        if b in alien and all(_read(x) is not None for x in alien[b].split()):
+            continue
+        out.append(b)
+    return out
 
 
 def features(endings, extra=()):
@@ -106,10 +183,16 @@ def features(endings, extra=()):
             word, p, num = PERSONS[b]
             if "person" not in f or b in ("he, she", "you (pl.)", "lui, lei"):
                 f.update(person=word, p=p, num=num)
+        elif b in TOKENS_MANY:
+            f.update(TOKENS_MANY[b])
         elif b in TOKENS:
             k, v = TOKENS[b]
             if k == "tense" and f.get("tense") in ("past-continuous", "imperfect") and v in ("past", "present"):
                 continue
+            if k == "tense" and f.get("aspect") == "perfect" and f.get("tense") == "past" and v == "present":
+                continue
+            if k == "mood" and f.get("mood") in ("lets", "let") and v == "imperative":
+                continue            # しよう "let's, imperative": let's
             f[k] = v
     if not f.get("person") and any(b == "plural" for b in _bits(endings)) and (f.get("tense") or f.get("aspect")):
         f.update(person="they", p=3, num="pl")      # Turkish -ler on a verb: they
@@ -133,7 +216,9 @@ def combine(main, aux, code):
         if aux.get("mood"):
             f["mood"] = aux["mood"]
     elif code == "fa":                  # the participle (perfect) + بودن
-        if main.get("aspect") == "perfect" or main.get("form") == "participle":
+        if main.get("aspect") == "perfect" and main.get("tense") == "past" and not at:
+            pass                        # the participle named the group's pluperfect (units: شده بود)
+        elif main.get("aspect") == "perfect" or main.get("form") == "participle":
             f["aspect"] = "perfect"
             f["tense"] = "past" if at in ("past", "past-continuous") else "present"
         if aux.get("mood") == "subjunctive":
@@ -306,7 +391,7 @@ IT_WORD = {"can": "potere", "must": "dovere", "want": "volere", "be": "essere"}
 
 
 IT_PERSON = {1: "first-person", 2: "second-person", 3: "third-person"}
-IT_MODAL = {"can": "potere", "cannot": "potere", "must": "dovere"}
+IT_MODAL = {"can": "potere", "cannot": "potere", "must": "dovere", "should": "dovere"}
 
 
 def _plain(word):
@@ -324,11 +409,36 @@ def _plain(word):
 IT_KEEP_ACCENT = {"può", "più", "già", "giù", "ciò", "è", "dà", "là", "lì", "né", "sé", "sì", "tè", "dì"}
 
 
+_IT_LEMMA = {}
+
+
+def _it_lemma(word):
+    """An Italian verb as the dictionary heads it: an equivalent the pack gives already conjugated (legge, gioca) is
+    read back to its infinitive by the dictionary's form table -- only where the word is no verb's headword itself
+    and names one verb only; else the word as it is."""
+    if word in _IT_LEMMA:
+        return _IT_LEMMA[word]
+    out = word
+    try:
+        import lookup
+        c = lookup._conn("it")
+    except Exception:       # noqa: BLE001  no Italian dictionary: the word as given
+        c = None
+    if c is not None and not word.endswith(("are", "ere", "ire", "rre")):
+        heads = {r[0] for r in c.execute("SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id"
+                                         " WHERE f.form = ? AND e.pos = 'verb'", (word,))}
+        if len(heads) == 1:
+            out = heads.pop()
+    _IT_LEMMA[word] = out
+    return out
+
+
 def _verb_it(base, f, form):
     """A learner's Italian: the verb conjugated from the dictionary's own forms by the feature bundle (disse, apriva,
     è andato, aveva detto, non poteva dormire), no subject pronoun (Italian says the person in the verb)."""
     words = base.split()
     head, rest = words[0], words[1:]
+    head = _it_lemma(head)
     p, num = f.get("p") or 3, "plural" if f.get("num") == "pl" else "singular"
     who = {IT_PERSON[p], num}
 
@@ -352,12 +462,17 @@ def _verb_it(base, f, form):
     tense, aspect, mood, fm = f.get("tense"), f.get("aspect"), f.get("mood"), f.get("form")
     if fm == "infinitive" or f.get("modal") == "want":
         out = head
+    elif fm == "having":                    # ले: avendo preso
+        pp = part(head)
+        a = aux(head)
+        out = (("avendo " if a == "avere" else "essendo ") + pp) if pp else head
     elif fm == "gerund":
         out = _plain(form("it", head, "verb", {"gerund"}, default=None) or head)
     elif f.get("able") or f.get("modal") in IT_MODAL:
         modal = IT_MODAL.get(f.get("able") or f.get("modal"), "potere")
         t = "imperfect" if tense in ("past", "past-continuous", "imperfect") else \
-            "future" if tense == "future" else "conditional" if mood == "conditional" else "present"
+            "future" if tense == "future" else "conditional" if mood == "conditional" or \
+            f.get("modal") == "should" else "present"
         m = fin(modal, t)
         out = (m + " " + head) if m else None
     elif mood == "imperative":
@@ -393,8 +508,35 @@ def _verb_it(base, f, form):
     return " ".join([out] + rest)
 
 
+LET = {"I": "let me", "we": "let us", "he/she": "let him/her", "they": "let them", "you": "let you"}
+IT_LET = {"I": "che io", "we": "che noi", "he/she": "che lui/lei", "they": "che loro", "you": "che tu"}
+
+
 def verb(gloss, base, f, say_subject, form=None):
     """The verb said in the learner's language by its feature bundle: 'had gone down', 'could not sleep'."""
+    if f.get("clause") == "if" and gloss in ("en", "it"):        # söylersem, 言えば: if I say
+        g = Feats(f)
+        g.pop("clause")
+        if g.get("mood") == "conditional" and gloss == "en":
+            g.pop("mood")
+        return ("if " if gloss == "en" else "se ") + verb(gloss, base, g, say_subject, form)
+    if f.get("voice") == "causative" and gloss in ("en", "it"):  # ezdirmiş: had made crush; fa far schiacciare
+        g = Feats(f)
+        g.pop("voice")
+        if gloss == "en":
+            return verb(gloss, "make", g, say_subject, form) + " " + base
+        return verb(gloss, "fare", g, False, form) + " " + base
+    if f.get("mood") in ("lets", "let") and gloss in ("en", "it"):
+        who = f.get("person") or ("we" if f["mood"] == "lets" else "he/she")
+        if f["mood"] == "lets" or who == "we":
+            if gloss == "it":
+                g = Feats(f, person="we", p=1, num="pl", mood="subjunctive")
+                return _verb_it(base, g, form) if form is not None else base
+            return ("let's not " if f.get("negative") else "let's ") + base
+        if gloss == "it":
+            g = Feats(f, mood="subjunctive")
+            return IT_LET.get(who, "che") + " " + (_verb_it(base, g, form) if form is not None else base)
+        return LET.get(who, "let") + (" not " if f.get("negative") else " ") + base
     if gloss == "it" and form is not None:
         return _verb_it(base, f, form)
     if gloss != "en":
@@ -411,7 +553,9 @@ def verb(gloss, base, f, say_subject, form=None):
     third = (f.get("p") or 3) == 3 and (f.get("num") or "sg") == "sg"
     is_be = base == "be"
     past = tense in ("past", "past-continuous", "imperfect") or (f.get("evidence") == "reported" and tense != "future")
-    if f.get("form") == "gerund" and not f.get("person"):
+    if f.get("form") == "having":                   # ले, लेकर: having taken
+        words = ("not having " if neg else "having ") + F("pp")
+    elif f.get("form") == "gerund" and not f.get("person"):
         words = ("not " if neg else "") + F("ing")
     elif f.get("form") == "infinitive" and not f.get("person"):
         words = ("not to " if neg else "to ") + base
@@ -442,6 +586,12 @@ def verb(gloss, base, f, say_subject, form=None):
             words = ("cannot " if can else "can ") + base
     elif f.get("modal") == "must":
         words = ("must not " if neg else "must ") + base
+    elif f.get("modal") == "want":     # 食べたい: want to eat
+        w = "wanted" if past else "wants" if third and f.get("person") else "want"
+        words = (("did not want" if past else "does not want" if third and f.get("person") else "do not want")
+                 if neg else w) + " to " + base
+    elif f.get("modal") == "should":
+        words = ("should not " if neg else "should ") + (("have " + F("pp")) if aspect == "perfect" else base)
     elif tense == "future" and aspect == "perfect":
         words = ("will not have " if neg else "will have ") + F("pp")
     elif tense == "future":

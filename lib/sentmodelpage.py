@@ -96,8 +96,12 @@ def _writing():
     st["earned_list"] = [{"code": c, "name": names.get(c, c), "jobs": v,
                           "against": names.get((v.get("pick") or {}).get("against") or "", "")}
                          for c, v in sorted((rec.get("earned") or {}).items())]
-    st["smooth_list"] = [{"code": c, "name": names.get(c, c), "job": v}
-                         for c, v in sorted((rec.get("earned_smooth") or {}).items())]
+    # smoothing, per source where it was asked so: "Phrases in English, from Persian"
+    st["smooth_list"] = []
+    for c, v in sorted((rec.get("earned_smooth") or {}).items()):
+        for src, one in sorted((v.get("sources") or {None: v}).items(), key=lambda x: x[0] or ""):
+            st["smooth_list"].append({"code": c, "name": names.get(c, c), "ok": bool(one.get("ok")),
+                                      "source": src or "", "from": names.get(src, src) if src else ""})
     return st
 
 
@@ -395,8 +399,8 @@ SCRIPT = r"""
            (rec.earning ? ': the questions were not finished.' : '') + '</p>';
       var rows = (W.earned_list || []).map(function (x) { return '<dt>' + esc(x.name) + (x.against ? ', meanings in ' + esc(x.against) : '') +
         '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) + '</dd>'; });
-      rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + '</dt><dd data-wm-smooth="' + esc(x.code) + '">' +
-        (x.job.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
+      rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + (x.from ? ', from ' + esc(x.from) : '') +
+        '</dt><dd data-wm-smooth="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' + (x.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +
@@ -410,13 +414,19 @@ SCRIPT = r"""
     if (!busy) {
       h += '<div class="sizes">' + keys.map(function (k) {
         var z = sizes[k];
-        return '<div class="size" data-wm-size="' + k + '"><b>' + esc(k) + '</b> · ' + esc(z.name) + ' · ' + size(z.size) + ' · ' + esc(z.licence) +
+        var ms = (W.measured || {})[k];
+        return '<div class="size" data-wm-size="' + k + '"><b>' + esc(k) + '</b>' + (z.recommended ? ' <span class="state" data-wm-recommended>(recommended)</span>' : '') +
+          ' · ' + esc(z.name) + ' · ' + size(z.size) + ' · ' + esc(z.licence) +
           '<br><span class="why">' + esc(z.note || '') + '</span>' +
+          '<br><span class="why" data-wm-measured="' + k + '">' + (ms && ms.sentence ? 'On this computer: up to ' + ms.sentence + ' s a sentence of 15 words' +
+            (ms.phrase ? ', and ' + ms.phrase + ' s a phrase made natural' : '') + ', measured when it was asked its questions.' :
+            'Not asked here yet: its seconds a sentence are measured on this computer when it is installed.') + '</span>' +
           (z.credit ? '<br><span class="why" data-wm-credit="' + k + '">' + esc(z.credit) + (z.licence_url ? ' (<a href="' + esc(z.licence_url) +
             '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +
           (rec.path && rec.size === k ? '<br><span class="state" data-wm-inuse="' + k + '">✓ In use</span></div>' :
           '<br><button class="go" type="button" data-wm-get="' + k + '"' +
-          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : 'Install: ' + size(z.size)) + '</button></div>');
+          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : W.part && W.part[k] ? 'Go on: ' + size(W.part[k]) + ' of ' + size(z.size) + ' fetched' :
+           'Install: ' + size(z.size)) + '</button></div>');
       }).join('') + '</div>';
       h += '<div class="go-row"><label for="wm-path">Or a GGUF file of your own on this computer</label>' +
            '<input id="wm-path" type="text" placeholder="/path/to/model.gguf" spellcheck="false" style="flex:1 1 16rem">' +

@@ -51,6 +51,7 @@ German", not "through deu".  A Tatoeba author `None` is one the corpus did not k
 (a pivot table built before the middle's author was), '' one Tatoeba names nobody for.  The
 returned "origin" is what the ⓘ sheet says; "footnotes" says it in one line.
 """
+import contextvars
 import difflib
 import json
 import os
@@ -2053,7 +2054,7 @@ def reading_of(code, head):
         import lookup                                          # noqa: E402
         if not lookup.available(code):
             return {}
-        res = lookup.look_up(code, head) or {}
+        res = looked(code, head) or {}
         for w in res.get("words") or ():
             for h in w.get("hits") or ():
                 if fold(h.get("headword"), code) == fold(head, code):
@@ -2120,7 +2121,7 @@ def hi_glide(snd):
 def _hi_dictionary_sound(text):
     """The line's sound of one Hindi word as the dictionary (and its table of affix sounds) gives it, or ""."""
     import lookup                                                # noqa: E402
-    res = lookup.look_up("hi", text) or {}
+    res = looked("hi", text, whole=True) or {}
     ws = [x for x in res.get("words") or () if x.get("word")]
     if len(ws) != 1 or lookup._bare(ws[0]["word"], languages.get_or_default("hi")) != text:
         return ""
@@ -2289,7 +2290,7 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
         import lookup                                            # noqa: E402
         if not lookup.available(L.code):
             return []
-        res = lookup.look_up(L.code, text) or {}
+        res = looked(L.code, text, whole=True) or {}      # a0.8.7, units: every word, a word twice read twice
         at = 0
         for w in res.get("words") or ():
             word = w.get("word") or ""
@@ -2709,7 +2710,7 @@ def _cut_infos(L, text, pairs):
                         info["spoken"] = said
                 if ok and reading and reading != surface:
                     alts = []
-                    for w in (lookup.look_up(L.code, surface) or {}).get("words") or ():
+                    for w in (looked(L.code, surface) or {}).get("words") or ():
                         if w.get("word") != surface:
                             continue
                         for h in w.get("hits") or ():
@@ -2785,10 +2786,14 @@ def line_gaps(code, text, other=None, listed=None, firsts=None):
     import lookup                                                # noqa: E402
     if not lookup.available(L.code):
         return [], 0
+    # at assembly (listed NO_LIST, wordpack's readings): a gap the book's line fills only by its letters is still a gap,
+    # so the analyzer reads it and the pack stores that reading, which the line takes first on every device
+    letters = [] if listed is NO_LIST else None
     try:
-        _said, spots = _sentence_reading(code, text, other=other, listed=listed)
+        _said, spots = _sentence_reading(code, text, other=other, listed=listed, letters=letters)
     except Exception:
         return [], 0
+    letters = set(letters or ())
     out = []
     if firsts is not None:
         ws = [w for w in _said.get("translit_words") or () if not w.get("p")]
@@ -2800,7 +2805,7 @@ def line_gaps(code, text, other=None, listed=None, firsts=None):
                     s0 = a + max(0, core.find(bare))
                     firsts.append((s0, s0 + len(bare), {x.get("sound") for x in w.get("alts") or ()}))
     for a, b, tr in spots:
-        if tr:
+        if tr and a not in letters:
             continue
         core = text[a:b]
         bare = lookup._bare(core, L)
@@ -2954,7 +2959,14 @@ def line_parse(code, src):
             return None
         import analyzer                                          # noqa: E402
         if analyzer.available(code):
-            res = analyzer.analyze(code, src)
+            # ONE REQUEST FOR THE TWO (a0.8.7, the readings step's cost): the ezafe asks the parse with its syntax of the
+            # same sentence (wordezafe.parsed_links); asked so here, its answer is the analyzer's remembered one.  The
+            # syntax request runs the same tagger (or keeps the morphology's tokens beside another's syntax:
+            # analyzer.compose), so the parts of speech and the lemmas are the plain request's.
+            syn = RULE_ONE_ANALYSIS and analyzer.available(code, syntax=True)
+            res = analyzer.analyze(code, src, syntax=True) if syn else analyzer.analyze(code, src)
+            if syn and not res.ok:
+                res = analyzer.analyze(code, src)
             if res.ok:
                 got = parse_of(res)
     except Exception:                                            # a reading is a help, never a fault
@@ -3031,7 +3043,7 @@ def word_sound(code, word):
         import lookup                                            # noqa: E402
         if not word or not lookup.available(L.code):
             return ""
-        res = lookup.look_up(L.code, word) or {}
+        res = looked(L.code, word) or {}
         ws = [w for w in res.get("words") or () if (w.get("word") or "").strip()]
         if len(ws) != 1 or lookup._bare(ws[0]["word"], L) != lookup._bare(word, L):
             return ""
@@ -3303,7 +3315,7 @@ def _facts_of(code, word):
         return got
     pos, notes, ez = set(), [], False
     try:
-        res = lookup.look_up(code, word) or {}
+        res = looked(code, word) or {}
         ws = [w for w in res.get("words") or () if (w.get("word") or "").strip()]
         if len(ws) == 1:
             for h in ws[0].get("hits") or ():
@@ -3489,14 +3501,14 @@ def _mend_join(L, A, B):
     R = lookup.rules(L)
     suf = set(((R.get("spoken") or {}).get("join") or {}).get("suffix_words") or ())
     if a in ("می", "نمی"):
-        rows = (lookup.look_up(L.code, "%s %s" % (A, B)) or {}).get("words") or []
+        rows = (looked(L.code, "%s %s" % (A, B)) or {}).get("words") or []
         got = "prefix" if len(rows) == 1 and any((h.get("pos") or "") == "verb" for h in rows[0].get("hits") or ()) \
             else ""
     elif b == "ی" and a[-1:] in ("ه", "ا", "و"):
         got = "ye"
     elif b in suf and len(a) >= 2 and a not in suf and not A.endswith("\u0650") and (b != "ای" or a.endswith("ه")):
         # (never under a kasra, باغِ هاتون; ای only after ه, حرفه ای -- «با ای و», «شو ای غریبه» is the vocative)
-        rows = (lookup.look_up(L.code, a + _ZW + b) or {}).get("words") or []
+        rows = (looked(L.code, a + _ZW + b) or {}).get("words") or []
         got = "ending" if len(rows) == 1 and bool(rows[0].get("hits")) and \
             not any((h.get("pos") or "") == "name" for h in rows[0].get("hits") or ()) else ""
     elif _known_word(L, a + _ZW + b) and lookup._fold(a + _ZW + b, L) != lookup._fold(a + " " + b, L) and \
@@ -3701,9 +3713,23 @@ def _tu_choice(code, words, i, p, n, closed, demo):
         pos, notes, _ez = _facts_of(code, x["p"])
         if "verb" in pos or _verbish(code, x["w"]):
             verbs += 1
-            if "second-person singular" in notes:
+            if "second-person singular" in notes or (RULE_TU_SECOND_PERSON and GLOSS_LINE.get()
+                                                             and _second_person(x["w"])):
                 return to
     return tu if verbs else to
+
+
+# a0.8.7 (core's review): «تو اشتباه می‌کنی» was tu, the dictionary writing no person on می‌کنی; a verb with the
+# prefix می / نمی ending in -ی is the second person singular by its own ending
+RULE_TU_SECOND_PERSON = True
+# the glosser's line only (lib/glosssound.py sets it while it reads): the Words line, and so a pack's, stays as it was
+# until the owner decides the Words door changes (a0.8.7)
+GLOSS_LINE = contextvars.ContextVar("parseh_gloss_line", default=False)
+
+
+def _second_person(word):
+    w = _plain(word).replace(_ZW, "")
+    return w.startswith(("می", "نمی")) and len(w) > 4 and w.endswith("ی")
 
 
 GUESS_EZAFE_PARSE = "the ezafe is the parse's, not written in the sentence"
@@ -3782,6 +3808,73 @@ def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=
     return got, "", []
 
 
+# a0.8.7: THE LOOK-UPS THE LINE REPEATS.  The Words line read as a book's looks a sentence up twice (wordgen's frame and
+# the glosser's reading of it) and a pack's words thousands of times; `looked` keeps the answers (the dictionary's
+# folder and its file's time in the key, so a dictionary installed or rebuilt is read anew) and gives each caller its
+# own copy.  A result is the look-up's own: nothing else changes.  Off: every look-up asked of the dictionary.
+RULE_LOOKUP_MEMO = True
+RULE_ONE_ANALYSIS = True                                         # line_parse asks the syntax too
+# At assembly the glosser beneath the line reads each sentence with this computer's analyzer, as the study page does
+# (the parse's choices and ezafes).  Off: the glosser reads it without, which costs at assembly what the line cost
+# before it was read as a book's, and stores fewer words "nothing decided" for the lists (5 of 54 on 300 sentences
+# of the fa-en pack); the gaps and the readings stored are the same.  ON until the coordinator chooses.
+RULE_ASSEMBLY_ANALYZER = True
+_LOOKED, _LOOKED_MAX = {}, 40000
+
+
+def looked(code, text, **kw):
+    """lookup.look_up(code, text, **kw), remembered (RULE_LOOKUP_MEMO)."""
+    import copy                                                  # noqa: E402
+    import lookup                                                # noqa: E402
+    if not RULE_LOOKUP_MEMO:
+        return lookup.look_up(code, text, **kw)
+    try:
+        st = os.stat(lookup.path_for(code))
+        stamp = (st.st_mtime_ns, st.st_size)
+    except (OSError, Exception):
+        stamp = None
+    key = (lookup.DICT_DIR, str(code), text, tuple(sorted(kw.items())), stamp)
+    if key not in _LOOKED:
+        if len(_LOOKED) >= _LOOKED_MAX:
+            _LOOKED.clear()
+        _LOOKED[key] = lookup.look_up(code, text, **kw)
+    res = _LOOKED[key]
+    return copy.deepcopy(res) if res is not None else None
+
+
+# a0.8.7 (the owner, asked "Should the Words door's sound line use the new sound line built for books and videos?":
+# "Yes, use it"): every word's sound of the line is glosssound's (words_sounds), read as a book's with what the pack
+# stores first; this function keeps the line's frame (a cloze's gap, the studied word read through its entry, the
+# spoken line, the popover).  Off: the line as a0.8.6 drew it.  Packs already built keep their lines until assembled
+# again (PACK_RULES is not raised).
+RULE_LINE_AS_A_BOOK = True
+
+
+def _as_book(g, tr, more, info):
+    """The word's sound `tr` (what `more` and `info` say of it) given way to glosssound's word `g` where they differ:
+    -> (tr, more, info).  The other reading the line had stays in the popover."""
+    new = _clean(g.get("sound") or "")
+    if not new or new == _clean(tr or ""):
+        return tr, more, info
+    old = _clean(tr or "")
+    alts = [a for a in (g.get("alts") or (info or {}).get("alts") or ()) if _clean(a.get("sound") or "") != new]
+    if old and old != "…" and old not in {_clean(a.get("sound") or "") for a in alts}:
+        had = [a for a in (info or {}).get("alts") or () if _clean(a.get("sound") or "") == old]
+        alts.append(dict(had[0]) if had else {"sound": old, "pos": (info or {}).get("pos") or "", "meaning": ""})
+    info = {k: v for k, v in (info or {}).items() if k in ("rule_pos", "from")}
+    if alts:                                                     # the popover: the other readings, the line's too
+        info.update(alts=alts, how=g.get("how") or "", said=g.get("said") or "")
+    if g.get("guess"):
+        info["guess"] = g["guess"]
+    if g.get("s") and _clean(g["s"]) != new:
+        info["spoken"] = g["s"]
+    more = {k: v for k, v in (more or {}).items() if k in ("pos", "from")}
+    end = g.get("guess_end") or ""
+    if end and new.endswith(end) and g.get("guess"):
+        more.update(guess=g["guess"], guess_end=end)
+    return new, more, info
+
+
 def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
                      english=None, other=None, listed=None):
     """sentence_reading's line (below, `_sentence_reading`), without the places of its words."""
@@ -3789,7 +3882,7 @@ def sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=N
 
 
 def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=None, studied=None, parse=None,
-                      english=None, other=None, listed=None):
+                      english=None, other=None, listed=None, letters=None):
     """{"reading", "translit"} of a target sentence, each one line or "": the words'
     readings (kana) and transliterations, the punctuation of the sentence kept between
     them.  `blank` = (at, len), or a list of them (every piece of a compound a cloze
@@ -3808,6 +3901,27 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
     if is_fa and RULE_TRANSLIT_MEND:
         text = mend_text(code, text)                             # one letter for one: every offset stays true
     facts = line_facts(code, text) if is_fa else {"sure": set(), "none": set(), "next": set(), "choice": {}}
+    book = {}
+    if RULE_LINE_AS_A_BOOK and not GLOSS_LINE.get():
+        import glosssound                                        # noqa: E402
+        # at assembly (line_gaps hands `letters`) the glosser asks this computer's analyzer unless
+        # RULE_ASSEMBLY_ANALYZER is off
+        asks = None if letters is None or RULE_ASSEMBLY_ANALYZER else False
+        book = glosssound.words_sounds(code, text, readings, ezafe, choice, parse, listed, english, other,
+                                       analyzer=asks)
+    keep = (studied[0], studied[1]) if studied else None
+
+    def as_book(at, core, tr, more, info):
+        """`tr` given way to the book's sound of the word at `at` (never the studied word, read through its entry)."""
+        g = book.get((at, at + len(core)))
+        if not g or (keep and at < keep[1] and at + len(core) > keep[0]):
+            return tr, more, info
+        if letters is not None and not tr and g.get("how") == "letters":
+            letters.append(at)                                   # line_gaps: read only by its letters
+        tr2, more2, info2 = _as_book(g, tr, more, info)
+        if tr2 != tr and spots and spots[-1][0] == at:
+            spots[-1] = (spots[-1][0], spots[-1][1], tr2)
+        return tr2, more2, info2
     ez = set(ezafe or ()) - facts["none"]                        # a dictionary entry of two words reads as itself
     if is_fa and ezafe is None and parse is None and RULE_TRANSLIT_EZAFE_ADJ:
         import wordezafe                                         # noqa: E402
@@ -3943,6 +4057,7 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
                     # the same word again, chosen otherwise here by the line's rule (پیشِ تو after تو خونه)
                     tr, info = ruled["sound"], {"rule_pos": ruled["pos"]}
                 tr, more = said_with(core, tr, lo_at + m.start(), info)
+                tr, more, info = as_book(lo_at + m.start(), core, tr, more, info)
                 tail = piece[len(core):]
                 if tr:
                     known += 1
@@ -3982,6 +4097,7 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
             trail, core = core[-1] + trail, core[:-1]
         rtext = _clean(rd) + (trail if not rd.endswith(trail) else "")
         tr, more = said_with(core, tr, start, info)
+        tr, more, info = as_book(start, core, tr, more, info)
         ttail = trail.translate(_LATIN_PUNCT)
         if tr:
             known += 1

@@ -199,6 +199,8 @@ owndict.multiword(code)            # -> iterator of (id, headword, kind): every 
 
 ```python
 Entry = {"id", "source", "headword", "pron",      # pron: the pronunciation as the edition writes it (/دَست/), '' if none
+         "prons": ["..."],                        # every reading in the page's order, pron first (Chinese: each
+                                                  # Mandarin Pinyin reading, 这 zhè, zhèi); [pron] or [] elsewhere
          "pos", "kind",                           # word | idiom | compound-verb | proverb | phrase
          "under": <id> | None,                    # the entry an idiom or compound is listed under
          "senses": [Sense]}
@@ -308,7 +310,10 @@ corpus and the dictionary only where it gives none, and records per language the
 The chooser asks only where nothing else decided: `order` where the witnesses leave the first two meanings within a
 tie (it replaces the dictionary's first sense, `usual_first`, as the fallback: never as sure); `pick` there too,
 written as sure only where one other witness names the same meaning; `smooth` on a `composed` or `part` chunk's
-phrase, kept only by `same_meaning`, never on a `span` (the translation's own words).
+phrase, kept only by `same_meaning`, never on a `span` (the translation's own words), and never for a source in
+`glossing.SMOOTH_BY_SOURCE` "off": Persian, the job earned or not (the five-level review: smooth made Persian worse
+at every size, and smoothing only a chunk whose every unit is sure was worse too: fa-en 3 better, 8 worse, fa-it 3
+better, 5 worse on the chunks it changed).
 
 ## Each lane's own section
 
@@ -457,6 +462,20 @@ sense (Italian uomo, volta).
 Rebuild, and no other language's dictionary does. The own dictionaries are new in this version and keep
 OWN_RULES 2: nobody has one built by older rules.
 
+**Chinese (turn 6).** `pron` is Mandarin's Pinyin only: a reading tagged Mandarin and Pinyin with no place of its
+own (Chengdu's Sichuanese is another variety), never another variety's IPA (這隻 was given Hakka's /li̯a³¹ t͡sak̚²/);
+none, and the entry has none. One reading a row: the page's "fǎyǔ，fàyǔ" is two, its tone notes ("zhèi (zhe⁴,
+zhei⁴)") out; `pron` is the first, the page's, and the Entry's `prons` lists every reading in that order, read from the
+file's `pron` table (an entry of one reading has no row there; a file built before the table gives `[pron]`). Rebuilt:
+entries with a reading 65,597 -> 56,241 (6,946 were another variety's IPA, the rest Hakka's, Cantonese's ... only),
+joined readings 2,219 -> 0, tone notes 5,858 -> 0, 5,394 entries with several readings (11,449 rows).
+The bilingual dictionary (lib/getdict.py) wrote a traditional page's ALTERNATIVE forms' simplified spellings as
+the page's (媸 lists 這, so 这 -> 媸; 吗 -> 咩, 没 -> 歿): such a row stays only for a spelling nothing else leads to
+and that is no headword (a copy of a built dict/zh.db: 8,477 rows of 474,974 out, 14,117 kept as the only way in);
+Chinese's getdict rules are raised to 2, so a dict/zh.db built before is offered Rebuild. Where a simplified
+spelling is the own simplified form of several pages (发: 發, 髮), the look-up orders them by entry id; the build has
+no frequency to put the commonest first.
+
 **A Hindi page.** Most of the edition is the Hindi Shabdsagar (1920s) pasted a line per word under शब्दसागर: a line
 reader (`dictionary_lines` in the recipe) joins the lines the paste broke, reads the part of speech, numbered senses,
 quotations (old poetry), मुहा॰ idioms with their meanings, the verbs a word is used with as compound verbs, and दे॰ X as
@@ -493,6 +512,31 @@ verbs (the peel is the look-up's), Hindi's verb forms have no form table, the ka
 verb a form belongs to (puedes: poder the noun), and Japanese and Chinese pages attach no idioms.
 
 
+**A pointer to the parts is no sense** (turn 7). English Wiktionary's `{{&lit}}` writes "Used other than figuratively
+or idiomatically: see live, in." under a phrase, in every language's entries and so in every bilingual dictionary
+(2,857 such lines in dict/en.db, 233 in zh.db, 134 in it.db, 83 in es.db, 77 in de.db, fewer elsewhere); Chinese
+Wiktionary's own edition writes 仅按字面意思，并无比喻或俗语义；参见… (74 senses). `owndict.unpoint(line)` is the one
+test: the line without its pointer, "" for a line that is nothing else. The build (lib/getdict.py) keeps a line's
+definition and drops the pointer beside it ("old cow; used other than …: see 老, 牛" -> "old cow"), and keeps a line
+that is only a pointer as it is (it is all the page says, and its translation tables hang on it); the own
+dictionaries give no sense for it, at the build and when an older file is read. Every reader of equivalents asks
+`unpoint` first. The other editions write a literal meaning as a meaning ("Au sens propre, …"), and keep it.
+
+**A kanji's school grade is no romanisation** (turn 7). On a `character` page of the English extract the Japanese
+head says the kanji's grade (車 "First grade kyōiku kanji", 常 "Jōyō kanji"); 1,269 rows of dict/ja.db held it as
+their translit. Such a row has none; the word pages beside them keep theirs (君 kimi). getdict's rules are raised for
+Japanese, so a dict/ja.db built before is offered Rebuild.
+
+**The reader of a dictionary line** (`lib/glossline.py`, turn 8; the owner, 2026-12-23: "the thing that cuts the
+dictionary line should be smarter"). `read(line, pos, tags)` says what a sense's line gives: `equivalents`, an
+`explanation`, a pointer to the `parts`, a `form` of another word, or a letter's `name`, and why (`why`).
+`synonyms(definition, lang)` gives the synonyms of an own dictionary's definition by each language's punctuation, []
+when it explains. It decides by what the line says it is, then by its grammar (`;` before `,`, notes in parentheses,
+coordination read, each piece judged alone, a clause after the comma makes an explanation), then by dict/en.db, which
+refuses a contradiction only (a verb's bare word must be a verb); without dict/en.db the first two still read.
+Unsure is an explanation. The lexicon (lane core) calls it; measured blind on 2,400 bilingual lines and 1,100 own
+definitions in TODOs/a0.8.7-dict/.
+
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208
 understood, 83,759 entries, 103,716 senses, 312 idioms and 13 proverbs with their own definitions, 2,724 compound
@@ -521,7 +565,12 @@ How each rung is read, for one headword (a word, or a unit's lemma):
    headword (learner en), or the learner's words in the same English entry and line (another learner).
 3. **bilingual**: each line of the bilingual entry, its first items (`short_items`: no parentheses, no "e.g.", no
    line that says "form of", "plural of"); for a learner whose language is not English, each item through
-   `dict/en.db`'s tables into that language, the table whose heading shares most words with the line.
+   `dict/en.db`'s tables into that language, the table whose heading shares most words with the line, a verb's
+   ("to trust") among the verb's tables only (fidarsi, never the noun's fiducia). How a line is read is lane dict's
+   `glossline.read(line, pos, tags)`: kind `parts` ("see live, in") makes no sense at all (the composition writes the
+   unit from its words), `explanation`, `form` and `name` keep the line as the sense's definition and give no
+   equivalent (`head`, "God" of "God, seen as…", is left alone), `equivalents` gives its pieces; an own definition's
+   synonyms are `glossline.synonyms(definition, code)`. `RULES = 2 + glossline.RULES`: a new reading compiles again.
 4. **definition**: an own sense's synonyms, or a definition that is a short list of words (دسته، جناح، لشکر), each
    looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
    equivalent another rung gives is `matched`: it carries that rung's proofs too.
@@ -712,8 +761,111 @@ plural and dual come from the note. Only a verb spelled as the word goes before 
 jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
-the standard's endings hold for every standard word in them. The dialect's own prefixes are named where the
-variety's look-up rules take them off. Moroccan has no dictionary in this checkout, so nothing is named for it.
+the standard's endings hold for every standard word in them. The variety's look-up rules
+(`lib/lang/ar.<variety>.lookup.json`, this lane's data) take the dialect's own pieces off, and each is named at its
+place: the negation's ما in front and its ش at the end, the present's ب-/بي-/بت-/بن-, the future's ه-/ح- (and their
+two-letter forms), the pronoun's -لي/-له/-لك…. A variety's dictionary lists many forms whole with the tense in its
+note (هقول: Egyptian Arabic; first-person future): the person and tense are read from it (I, fut.; بيفهم: he,
+present). A final ة written ه (حاجه, بسيطه) is put back on a noun or an adjective before the pronoun -hu is tried, so
+a known noun is no "his". Lane `sound` reads a dialect verb from the look-up's peeled stem: the unit's `lemma` (كتب
+for مابيكتبش) and its endings, each with its `span` and its `piece` as written: مابيكتبش is ما [0, 2] not, ش [7, 8]
+not (…ش), and the form "he, present" over the whole word; حيكتب is حي [0, 2] will. Moroccan's dictionary is
+offered by `lib/getdict.py` as for every variety (the reading help's row "Dictionary · Moroccan Arabic": kaikki's extract, 1,930 entries, 2 MB);
+the owner's install has none built, Parseh has the door.
+
+**Catalan, French, Spanish, German, English.** Each has a recipe with its gaps, auxiliaries, articled
+prepositions (del: de, au: à, zum: zu, pel: per), titles and placeholders, and they all take Italian's endings: the
+parse's features where there is a parse, else the dictionary's form note («first-person imperfect indicative
+plural»: 1pl imperfect). A word as the dictionary has it is no plural whatever its note says (see), and an auxiliary
+written onto another word names nothing of it (I've). German writes every noun with a capital, so a capital is no
+name's witness there, and a name entry beside a noun is none either (Haus). A grammar word is never the name the
+dictionary lists first (die: der, not CIA), nor another word's form listed first (eine: ein, not einen); of the
+pronouns that list one form, the word's own (je, los, sie), else the one whose own table writes it (mich: ich). A
+form note that is a flat list of tags names every person it lists (hielt: 1sg/3sg p.r.); a determiner's ending
+shared with a singular (deine) is no plural. Catalan's present of anar before an infinitive is the periphrastic past
+(va dir: 3sg past). These languages read grammar words literally (`literal_grammar`): two grammar words with an
+auxiliary, a placeholder or an article are what the sentence says (I am, be to, something to, de la), a placeholder
+never stands for an article, a preposition, an auxiliary or a verb (you know the, this is called), an idiom a pronoun
+opens is none after an auxiliary or where it does not stand apart (did you see; you know the answer), and an article
+between a phrase's pieces makes it none (a la casa is no a casa). In English a past after its subject is the verb's
+(I saw: see), a capital the dictionary has as a name is one before another word's spelling (Mary: no marry), and with
+the analyzer a possessive is its own word (my, her: no I, she).
+
+**Japanese, Chinese** (the dictionary level only: the analyzer is not asked for an unspaced language, its native
+backend gives no lemma or part of speech). Each run between punctuation is cut into words by the line's own cutter
+where it is installed here (SudachiPy, pkuseg: `lib/words.py`; never one that would fetch its model), else by the
+dictionary's longest match (`lookup._segment(..., cutter=True)`). The cutter's word stays whole where the dictionary
+has it or the cutter tags it a name (ブルック 固有名詞, 海吉拉 nr); a word the dictionary knows only through a rule
+or not at all is cut by longest match where every piece is a word (回|中国, 上|表现, 这|本|教科书). The look-up's own
+cut, for a tap, stays longest match, which is what finds an entry the cutter splits (電話をかける). A Latin word is
+looked up whole, never as its letters (Tim), and a capitalised one no dictionary has is a name. A Japanese verb's or adjective's form comes from its
+ending and the look-up's tag: 読んだ past, 食べました polite past, いなかった progressive, not, past, してない not, 行動しろ
+imperative. Chinese does not inflect: its units only. A Chinese lemma is the dictionary's traditional headword of a
+simplified word (怀疑: 懷疑), as lane `dict` built it.
+
+**Japanese kana and the cutter's lemma** (turn 7). A word written in kana takes the page of the cutter's spelling of
+it, else the kana page, never a kanji homograph read the same (ひげ: 髭 or ひげ, no 卑下); a form that is only its own
+page (言った, している) gives way to the cutter's dictionary form; no one-kana auxiliary is a lemma.
+
+**Persian from the readers** (turn 8). The spoken pass (`lib/spoken*.py`, lane `units` since turn 8) keeps a verb's
+object clitic (نمی‌رسوندمت: رساندن, past continuous, «you» as object), the same formal word read with the fewest rules
+(نمی‌رسوندم is the 1sg, no «me»); an object clitic on any verb, or on a preposition (برات: برای + «you», بهش: «him, her,
+it»), is named as the object. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
+written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
+dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
+endings off (گودیهای: گودی); two words written together that no dictionary has whole are cut into their pieces
+(ازمیان: از | میان, کرم‌خورده: کرم | خورده); a spoken stem behind its preverb is the verb (دراومد: درآمدن).
+
+**Turkish from the readers** (turn 8). The verbal noun -mA and the negative -mA are told apart by what follows: a case
+or a possessive after -mA is the verbal noun (ağla-ma-ya başladım: to crying), a tense, a mood, a participle or -sIn the
+negative (gel-me-di, gel-me-yen, gel-me-sin); the analyzer's NEG+OPT on -mA(y)A is read so. -sIn with no tense before it
+is the third person's imperative «let» (olmasın), with a tense «you» (gelirsin). The genitive after a vowel is one piece
+(dere-nin, zavallı-nın: of), never «your» + «of». The hit leaving the fewest endings is the stem (oyun-dan, not oy-u-ndan;
+çiftlik-te-ki, not çift-lik), at both levels; a noun spelled as the word is no other verb's optative or imperative (dere,
+not der-e; yıl, not yılmak); evimiz is ev's. A participle takes a noun's possessive and case (gid-diğ-i); the copula's
+past, reported and conditional stand on a noun or adjective (sivri-ydi, ev-de-ydi), and the plural before the copula's
+past on a verb (in-miş-ler-di). An adverb spelled as the word (yazın «in summer») comes before the parse's noun with a
+genitive, unless the next word is owned.
+
+**French, Catalan, Arabic, German from the readers** (turn 8). A French verb with no subject in its clause, only ne
+and object pronouns before it, is the imperative its ending allows (Ne touche pas, Regarde: 2sg; -ez 2pl, -ons 1pl), and
+after ne a word is the verb. The Catalan personal article (en, na, la, el) before a person's name is one name unit with
+it (en Joan, la Mary); before a place the dictionary calls a city or a country it stays the preposition (en Girona).
+In a question or an exclamation a Romance noun gives way to an asking word spelled the same (quina: quin «which»). An
+Arabic jussive is read only after its particle (لم، لا، إن): elsewhere تخطط is خطط «plan», never خط; a 1sg imperfective
+comes before a form IV spelled the same (أذهب، أكتب: ذهب، كتب). German werden is named «passive» where its clause holds a
+past participle (wurde gebaut, wird angeboten) and «fut.» where it holds an infinitive (wird kommen), else nothing more
+(wird kalt).
+
+**Persian lemmas and units** (turn 9). `names` may hold the translation's names in Latin letters: a word whose
+consonants are the name's, in order, is that name, sure (Tom: تام; تمام, two م, is not). With no translation a
+conjunction carrying a spoken clitic (تام: تا + م) is a name, a guess, where the parse keeps it whole as a subject or
+an object, or with no parse where it opens the sentence or follows و; a noun with its clitic (پام) stays. A letter of
+the alphabet is never a stem. می or نمی written apart gives its verb the tense of the two together (می داند: present;
+نمی: «not», never نم + «a»), in a compound verb too; a past's person is its ending, whatever else the note merges.
+After a preposition no word is a verb (به شکست), and a bare stem is none (نام). The ی after an adjective is the noun
+it makes («-ness») where only a noun stands (after a preposition, before را, opening the sentence), the indefinite
+after a noun (فکر خوبی). The parse's light verb stands with کردن, with شدن where the dictionary has the noun with
+کردن, with any other only where the dictionary has the pair; two nouns the parse makes one (fixed, compound) and the
+کردن or شدن after them are one compound verb (ثبت نام کرد: ثبت‌نام کردن). The parse's ezafe is believed only where the
+next word hangs from this one, at once or through its own phrase, and never into a compound verb's noun.
+
+**Turkish from the readers** (turn 9). A noun the dictionary gives as its own nominative singular is neither a
+shorter word's possessive (sorun, kalem) nor, before its clause's end, a verb's form (Yardım istedi); with the parse,
+only the parse's own lemma (not its candidates') can take it away. A compound verb's noun is the entry's own (devam
+etti). -(I)n before a case is the third person's in a sentence with no «you» and after a genitive, the pronoun's
+person after a pronoun's genitive (senin evinde). -mAdAn is one piece, «without»; -DIk with nothing after is the
+past's «we»; a vowel root drops before -Iyor; a pronoun with -lA is the pronoun and «with» (onunla); a postposition
+spelled as the word is itself (hakkında); -mA where the parse has a noun is the verbal noun.
+
+**Chinese and Japanese grammar words** (turn 9). `lib/lang/zh.lookup.json` and `ja.lookup.json` hold a `grammar`
+table: each word's class and its name in each gloss language (的 «of, 's», 了 «done», 把 «(object)», は «(topic)»,
+を «(object)»). The class makes the unit `grammar`; the name is an Ending of key `grammar`, the whole word's. A row
+may say where it holds: `after` a verb's て-form or stem (いる «-ing», にくい «hard to», kept as the lemma, never 憎い), or
+a number (本, 张); `before_verb` another name (在: «at», before a verb «-ing (now)»); `before_noun` a coverb only with a
+noun and a verb after it (给他打电话: «to, for»; 给我一本书 is «give»). A name in characters takes the translation's
+spelling where `names` gives it in Latin letters and the dictionary's transliteration sounds as it (汤姆: Tom).
 
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
@@ -770,14 +922,23 @@ WordChoice for a span.
 thing; what only `tr` needs is added beside the line, not in it.
 
 ```python
-glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="")
+glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None,
+                english=None, names=None, register=None, diacritised=None)
 # -> {"tr", "kana", "levels",
 #     "pieces": [{"span", "w", "sound", "tr", "how", "alts", "sure", "source"}],
 #     "chunks": [{"text", "at", "end", "tr", "tr_spoken"?, "kana"?, "words"?, "unread", "sure", "word_index"}]}
 glosssound.chunk_sounds(code, sentence, chunks, scheme="", other=None, english=None, analyzer=None, pack=None,
-                        analysis=None)          # the same, chunks as texts or (start, length)
+                        analysis=None, names=None, register=None, diacritised=None)
+                                                # the same, chunks as texts or (start, length)
 glosssound.word_at(code, sentence, at)          # one piece as its sentence reads it: the dictionary panel's
 ```
+
+- **`other`, `english`, `names`, `register`.** `other` holds the sentence's translations in Latin letters
+  (`wordnames.other_side`: one string, or a list of strings, which is joined). The line reads a name from them
+  (هاگوارتز hāgvārtz from Hogwarts), and something that is not text is dropped. A fault in that guess costs the
+  name, never the line: the sentence is read again without it. `english` is the English, a cue for an Arabic
+  verb's person. `names` maps a name to the Latin spelling the page gives it. `register` "spoken" reads a video's
+  spoken objects (منو man-o).
 
 - **A chunk's `tr` is asked with `chunks`, not cut out of the sentence's string.** The sentence is read whole (an
   ezafe whose qualifier is in the next chunk is still said), then each chunk's `tr` is written from its own pieces:
@@ -795,13 +956,44 @@ glosssound.word_at(code, sentence, at)          # one piece as its sentence read
   speech and the parse's ezafe, Arabic's Farahidi choices (an `analysis` the caller made is used, never parsed
   twice); a list of sounds (KaamelDict) reads words the dictionary lacks; the language's own dictionary
   (`owndict.entries(code, word)`'s `pron`, read by `fa_vowelled` / `wordsound.vowelled_ar`) fills a gap and chooses
-  among a word's sounds, never a verb's person nor the ezafe. Japanese and Chinese: `lib/fill_words.py`'s way per
+  among a word's sounds, never a verb's person nor the ezafe. The analyzer level's optional **Arabic vocaliser**
+  (rawi-ensemble, Settings → Linguistic analysis, `getanalysis.vowel`) is one witness of a Modern Standard Arabic
+  line: its vowels choose among the line's sounds and read a word the line has none for (`how` `vocaliser`), never a
+  verb's person, voice or mood (the line's rules and `english` keep them), never a name or a particle's rule, and
+  never over the vowels the text writes; `levels["vocaliser"]` says it was used. `diacritised` gives that text
+  instead (False: never); without the vocaliser the line is what it was. Not for a variety: on the Egyptian sample it
+  made the line worse. Japanese and Chinese: `lib/fill_words.py`'s way per
   chunk (`words.line`, `wordline.reading_from`). A Latin-script language: no `tr`.
 - **Beside the line, for books**: a sentence of more than 20 words is read in windows cut at its clause marks
   (`lookup.look_up` reads 24 different words at most); a word the text runs together (بمن) or splits by a mark with
   no space («گفتم:باید») is read again in pieces; the parse's ezafe is not said after a clitic pronoun.
-- `units` is not needed: a unit the dictionary holds is read as itself by the line already. `variety` reads
-  `code.variety` (ar.egy).
+- **Where nothing in the sentence chose** (core's review of the bare text, a0.8.7): a spelling that is a common
+  verb's past stem is that verb (برد bord, کرد kard; the frequency list decides, so مرد stays mard), and the own
+  dictionary's rarer noun does not take a common verb's form; ـاه says its h (eštebāh); a sound in another
+  romanisation (ē ō ī ū, dj) gives way to one in the line's letters; no ezafe on an -an adverb (sābeqan), on a
+  preposition with its clitic (barāyam), after a spoken clitic (pesar-ešun), nor twice (be-surat-e); a word in
+  ZWNJ pieces whose sound lost one is read piece by piece (kerm-xorde); a name is not read from a translation whose
+  vowels cannot be its letters' («Haggard» for هاگرید), and Mc is mak. Arabic: a doubling the analyzer adds to a
+  word the text vowels in part is not said where a sound without it agrees (أُدين udīn). Hindi: the passive's
+  जाना after a perfective participle is j (लिए जातें jāteṁ). Two rules act only while `wordgen.GLOSS_LINE` is set,
+  which this line sets around its reading: تو before a second-person verb is to, and a possessor before a verb that
+  is no light verb keeps its noun's ezafe (be qesmat-e xazandegān raftand). They reach the Words line through this
+  line (below), never wordgen's own reading of it.
+- **The Words line is this line** (the owner, a0.8.7: "Yes, use it"): `wordgen.sentence_reading` takes each word's
+  sound from `glosssound.words_sounds` (`chunk_sounds` of the whole sentence, what the pack stores first: its
+  readings, ezafes, choices and list sounds; the analyzer's where it stores none) and keeps its own frame: a cloze's
+  gap, the studied word read through the card's entry, the spoken line, the popover (the reading it had stays there
+  as another reading). Persian, Arabic and Hindi; Japanese keeps its kana reading, Chinese its pinyin written in citation
+  tones (the tone changes this line says are the Words line's spoken line). `wordgen.RULE_LINE_AS_A_BOOK` off: the line as a0.8.6 drew it. At
+  assembly (`line_gaps` with `NO_LIST`) a word the line reads only by its letters still counts as a gap, so the
+  analyzer reads it and the pack stores that. Packs already built keep what they stored (`PACK_RULES` not raised).
+  What the line and the glosser beneath it ask again is kept, none of it changing an answer: the dictionary's
+  look-ups (`wordgen.looked`, per dictionary file), a Persian word's hyphens (`glosssound._hyphens_kept`), and the
+  analyzer's parse, asked once with its syntax for both the choices and the ezafe (`wordgen.RULE_ONE_ANALYSIS`).
+  `wordgen.RULE_ASSEMBLY_ANALYZER` off: at assembly the glosser reads without this computer's analyzer.
+- `units` is not needed: a unit the dictionary holds is read as itself by the line already; the line reads each
+  word by itself and does not read units' spoken stems (منو, برات: units' and the line's mends are two). `variety`
+  reads `code.variety` (ar.egy).
 
 ### G. The chunk's phrase and the cut (`core`)
 
@@ -814,6 +1006,107 @@ translated wrongly too often.
   piece ("he/she beheaded …"), and each piece lying in another chunk is read there as its own word in its own form
   ("he/she struck."), its WordChoice marked `evidence.piece_of` with the unit's lemma: no chunk of a sentence is
   left with no `en`.
+
+- **The writer's forms** (`glossphrase.features`, `verb`): every form name the units give reads into the
+  feature bundle the templates say -- pluperfect (شده بود: had become, era diventato), the progressive after its
+  colloquial mark (داره شروع می‌شه: is beginning, sta cominciando), Hindi's should, could, would have and having …,
+  Japanese -te, let's, if, want to and the causative (make …), Turkish's optative (bakayım: let me look; gidelim:
+  let's go) and its conditional (söylersem: if I say, "if" once after eğer). A name's pieces are split at commas
+  and semicolons, never inside brackets; an Italian name is read back through its English, piece by piece where it
+  has several (passato, riferito); a name that says nothing to the verb on purpose (coll., polite, a bracketed
+  source particle, two persons at once) is `SILENT`; the endings the composition says itself are `NOT_A_FORM`.
+  A test walks every name of `glossendings.NAMES`, the note tables, the persons with each form and the
+  periphrastic past, and fails on a name the writer neither reads nor lists. Turkish's own copula on a noun or an
+  adjective (küçüktü, doktordu, hastaymış, evdeyse) is "be" in its form with the word's modifiers after it: was
+  very small, was a doctor, was apparently ill, if at home; in Italian a state's past is the imperfect (era).
+  An Italian equivalent the pack gives conjugated (legge, gioca) is read back to its infinitive by the Italian
+  dictionary's form table where it names one verb only.
+- **Where a span ends** (`_span_en`, `_carries`): a small word of the translation just before or after the span
+  goes with it where the chunk's own words carry it (an ending's key or name: -ken while, -A to, -DA in, -(y)I and
+  او را him/her/it; a grammar word's meaning: که that/which/who) and no neighbouring chunk carries it too and no word
+  claims it -- "I saw him", "When I saw him", "while Dadaruh was asleep". At most two words each side.
+- **A part never loses a word** (`_compose_parts`, `_borrow`): the translation's small words alone never stand for a
+  word that has a meaning (kuzu gibi: obediently, never "like"); a composed part whose content words a borrowed part
+  already says is not said again (کرم‌خورده split by the units: "worm-eaten teeth", never "he has eaten … worm-eaten
+  teeth"); a lone article beside a borrowed part that brings its own is dropped (never "this these"); a converb's
+  subordinator is kept through a borrowing and a join (açarken: while opening the door) and goes before the
+  converb's subject where the chunk is that clause (while Dadaruh was asleep). Inside a verb-final chunk with no
+  subject the verb goes first, its object before the rest (filling grass into the feeders), a converb no second
+  verb; a name the parse or its ending makes the object is never the subject (we saw Dadaruh crying).
+- **A converb says its subordinator** (`_phrase`): -ken while …ing, -madan without …ing, -arak by …ing, -ince
+  when …ing, gelir gelmez as soon as. Turkish o as a pronoun is he/she, in its case where its ending says one (onu
+  him/her, ona to him/her) and after its verb; an object pronoun is never the verb's subject.
+- **What units names, the writer says** (turn 9). The translation is read before units, and its names in Latin
+  letters go to units as `names=` (`_latin_names`: its capitalised words, none a small word of the learner's language
+  nor one it writes in small letters elsewhere; a sentence's first word only when dict/en.db has no adjective, adverb or small word of that spelling: "Poor guy…", "All right!" none; and for a source in Latin letters only the names the sentence writes itself, Hasan'ın: no "Poor" made of Zavallının), so دیروز تام آمد is Tom, not تا + م "until my"; a name of several
+  words is spelt for the sound line word by word. A grammar word carrying units' ending keyed `grammar` says that
+  name (`_grammar_name`: 的 of, 了 done, は (topic), 被 by (passive)), in Italian from the look-up's own table (的 di),
+  never a dictionary's sense (的 "bright", 了 "to end"). The ی that makes a noun of an adjective (key `ness`) says
+  smallness, yellowness, "being frightening" where English takes no -ness, "l'essere piccolo" in Italian; a pronoun
+  with -lA (key `with`) is "with him/her", parsed or not.
+- **A character's row is no word** (`_head_sound`, `_candidates`). The head's sound is the chosen entry's where it
+  is a reading, else the first word entry's: never a `character` row's (ja.db holds "First grade kyōiku kanji" in
+  its sound column: 車 kuruma, 君 kimi, 庭 niwa, 猫 neko), and a sound that describes a character is no sound. A
+  character's senses are no candidates where the lemma has another entry (君 never "king"), nor a counter's, a
+  suffix's or a prefix's where it has a word's (本 book, never "falcons").
+- **The voc line and the verb group** (turn 9). A verb's form is named in the voc line only beside a verb's meaning
+  (درود greeting, never "greeting (he, she, past)"); a compound verb no entry heads takes its words' sounds (گردن زدن
+  gardan zadan). A modal reaches up to four words on to its verb where no other verb stands between (نمی‌تونن نقشه یا
+  تابلو بخونن: they cannot read maps or …, never "does not can"); a participle units give as its own lemma before بود
+  is the pluperfect (برخاسته بود: had stood up); a subject's own modifiers stay with it before the verb (خاله پتونیا
+  می‌خواست: Aunt Petunia was wanting), and only those the parse hangs on it (Ben Hasan'ın yanına gideceğim: I will go
+  to the side of Hasan, Hasan'ın being yanına's).
+- **A second translator as a witness** (`TWO_TRANSLATORS`, `glosstranslate.others`): where the computer has another
+  translator for the pair (quickmt besides NLLB: fa-en, tr-en, it-en and the other English pairs; none for fa-it), the
+  sentence is translated by both. A chunk whose span the first translation refuses (it dropped or merged the word)
+  takes it from the second; a span the second says with one or two more small words the chunk carries (him, with)
+  takes those; a span both say alike is marked `agreed` in the evidence, and one from the second names it in
+  `translator`. The sentence model's links belong to the first translation, so the second is read by the words'
+  equivalents alone. Measured on the working 150: 6 to 7 more spans a pair, the readers' wrongs on the changed chunks
+  4 to 0 (fa-en), 2 to 2 (tr-en, more right), for about 0.05 s a sentence.
+- **The translation divided among the chunks at once** (`DIVIDE`, off until measured; lever L1). Instead of each
+  chunk looking for its own span left to right, the sentence is decided as a whole: the translation is cut into
+  pieces, each piece one chunk's or left over, every word in exactly one (`_divide`, a search over divisions; the
+  pieces in any order against the chunks). What the search weighs: the words each chunk's units claim
+  (`_sentence_claims`: the lexicon's equivalents, the sentence model's links where they are, and the word the chunk
+  translated alone says too, the second witness); a word said again ("Ali came, and Ayşe came too") claimed in each
+  place, so the chunk it completes takes it; a piece holds no word another chunk alone claims and at least one of
+  its own; a small word nothing claims goes to the piece it belongs to (an article or possessive before its word, a
+  verb's pronoun or auxiliary before the verb, a word the chunk's endings carry), else it is left over; a piece that
+  says every content unit of its chunk is worth more. A chunk then takes its piece under the span's own rule
+  (`_span_accept`: every content unit, its verb and its negation in it, no content word nothing explains unless the
+  chunk alone agrees), else it is composed as before. The second translator's translation is divided the same way,
+  read by the words' equivalents alone. With no translator there is nothing to divide and the switch stands aside; at
+  dictionary level with a translator and no sentence model it divides by the equivalents alone; a sentence of more
+  than ten chunks keeps the chunk-by-chunk span. Switched on, it takes the place of the chunk-by-chunk window and its
+  edge rules (the leads before a span, `EDGE_WORDS`, the verb's pronoun, the `taken` words), which stay only for the
+  switch off.
+- **The learner's rules** (`_learner_rules`, after each word's own form and before any borrowing): what composes
+  the phrase in the order the learner's language says it.
+  - An ezafe's name keeps its "of", and the head an "of" follows takes "the" (the book of Parviz; the table of
+    Slytherin), unless a possessive, an indefinite or a determiner already stands there.
+  - A pronoun in an ezafe is the head's possessive (خانه‌ی من: my house).
+  - A Turkish possessive compound (the owner, bare or genitive, then the owned with its own -(s)I) is said with the
+    case first and the owner after: evin kapısına "to the door of the house"; a postposition-like owned word says
+    the owner after it (üstüne: onto the animal). The owner is said inside the owned word's phrase, which no
+    borrowing then takes apart.
+  - A pronoun after a preposition, or marked as the object, in its object form (with us, between me, for them); a
+    Persian خود with its possessive as the reflexive (خودت: yourself).
+  - One possessive over a coordination: پدر و مادرش "his father and mother".
+  - A word nothing reads (no meaning, and no name: not a name by the units, by the translation's spelling, or by a
+    capital) is left out of `en`, and the chunk is weak; never printed in its letters as if it were English.
+  - Inside a verb-final chunk, a time, frequency or question adverb that leads it stays before the verb (now must,
+    why must); a name the translation spells counts as the subject the verb follows; an infinitive is said after
+    the finite verb it completes (okumak istedim: I wanted to read).
+  - In a source with no articles (`ARTICLELESS`), a bare subject, or an object marked as one (Turkish -I, Persian
+    را), takes "the" (the doctor came; I opened
+    the door), unless it is a name (a capital counts after the sentence's first word only), has its own possessive,
+    indefinite or determiner, or is a word like "something" (`NO_ARTICLE`).
+  - he/she, him/her, his/her as the translation says them where it says the one only, and then a possessive
+    clitic's "his" too (`_third_person`; never on a span, which is the translation's own words).
+
+  Borrowing never takes a verb's part as its person alone ("they" for خارج شدند), and a span that would start on a
+  particle after the verb's subject ("they out of the school") is refused: a chunk with a verb keeps one.
 
 - **The span**: each unit claims the translation's words its links show for its chosen equivalent (else the first
   place the translation names it, else an alternative its links show); a name claims the capitalised word that

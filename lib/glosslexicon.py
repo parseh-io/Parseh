@@ -28,13 +28,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import glossline                                                # noqa: E402
 import languages                                                # noqa: E402
 
 LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 1
+RULES = 2 + glossline.RULES
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "en-tables": 2, "bilingual": 3, "definition": 4, "roundtrip": 5, "model": 6}
@@ -248,12 +249,28 @@ def _pivot(item, gloss, hint=""):
     rows = _en_rows(_bare_verb(item), gloss) or _en_rows(item, gloss)
     if not rows:
         return []
+    if item.lower().startswith("to "):  # "to trust": the verb's tables (fidarsi), never the noun's (fiducia)
+        verbs = _verb_entries({r[0] for r in rows})
+        rows = [r for r in rows if r[0] in verbs] or rows
     hw = set(re.findall(r"\w+", (hint or "").lower())) - {item.lower()}
     by = collections.OrderedDict()
     for e, line, heading, w in rows:
         by.setdefault((e, line, heading), []).append(w)
     best = max(by, key=lambda k: (len(hw & set(re.findall(r"\w+", (k[2] or "").lower()))), -list(by).index(k)))
     return by[best][:2]
+
+
+def _verb_entries(ids):
+    """Of these English entries, the verbs'."""
+    import lookup
+    c = lookup._conn("en")
+    if c is None or not ids:
+        return set()
+    try:
+        return {r[0] for r in c.execute("SELECT id FROM entry WHERE pos = 'verb' AND id IN (%s)" %
+                                        ",".join("?" * len(ids)), tuple(ids))}
+    except sqlite3.Error:
+        return set()
 
 
 def _bilingual_entries(code, text):
@@ -332,8 +349,11 @@ def _compile(code, gloss, text):
         for i, (ln, tags) in enumerate(lines):
             if not ln.strip():
                 continue
+            r = glossline.read(ln, pos, tags)   # lane dict's reader: equivalents, explanation, parts, form, name
+            if r["kind"] == "parts":
+                continue                        # "see live, in": the unit is its words', the composition writes it
             s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
-            for item in short_items(ln):
+            for item in r["equivalents"]:
                 for eq in _pivot(item, G, ln):
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
@@ -351,7 +371,7 @@ def _compile(code, gloss, text):
             ref = "en:%d:%d %s" % (eid, line, ehead)
             for eq in eqs:
                 held = w.find(eq) or [x for x in w.senses if x["origin"] == "bilingual"
-                                      and ehead.casefold() in [_bare_verb(i).casefold() for i in short_items(x["definition"])]]
+                                      and ehead.casefold() in [_bare_verb(i).casefold() for i in glossline.read(x["definition"], x["pos"], x["labels"])["equivalents"]]]
                 target = held[0] if held else w.sense("en", eid, line, pos=epos or "", definition=heading or ehead)
                 w.give(target, eq, "en-tables", ref)
     # 1. human translations: the pack's meanings earned from sentences
@@ -397,17 +417,15 @@ def _compile(code, gloss, text):
                         examples=list(sn.get("examples") or ())[:3], synonyms=list(sn.get("synonyms") or ())[:8],
                         headword=e.get("headword") or text, kind=e.get("kind") or "word")
             words = list(s["synonyms"])
-            d = re.sub(r"[.。]$", "", s["definition"].strip())
-            pieces = [x.strip() for x in re.split(r"[،,؛;]", d) if x.strip()]
-            if pieces and all(len(x.split()) <= 2 for x in pieces):
-                words += pieces             # a definition that is a list of synonyms
+            words += [x for x in glossline.synonyms(s["definition"], L.code) if x not in words]
             for syn in words[:8]:
                 if syn == text:
                     continue
                 for _eid, _h, _p, lines in _bilingual_entries(code, syn)[:1]:
-                    live = [ln for ln, tg in lines if ln.strip() and not any(t in tg for t in _STALE)]
-                    for item in short_items(live[0] if live else "", 2):
-                        for eq in _pivot(item, G, live[0]):
+                    live = [(ln, tg) for ln, tg in lines if ln.strip() and not any(t in tg for t in _STALE)]
+                    ln0, tg0 = live[0] if live else ("", "")
+                    for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
+                        for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
     # matched: an own sense whose definition's words give an equivalent another source gives agrees with it
     for s in w.senses:
@@ -530,30 +548,67 @@ def senses(code, gloss, text, variety=None, kind=None):
         return [_sense_dict(c, r) for r in c.execute("SELECT * FROM sense WHERE head_id = ? ORDER BY n", (h[0],))]
 
 
+EARNING_BANDS = 5          # the frequency bands the earning's questions are drawn across
+EARNING_SEED = 8701        # a fixed draw: the same questions each time on the same pack
+
+
+def _band_rank(code, keys_counts):
+    """The keys from the commonest to the rarest: by the language's installed frequency list where it has them (a
+    word not in it after those that are), else by how many of the pack's sentences hold them."""
+    rank = {}
+    try:
+        import getfreq
+        with open(getfreq.path_for(code), encoding="utf-8") as f:
+            for i, line in enumerate(f):
+                rank.setdefault(line.strip().split(" ")[0], i)
+    except Exception:          # noqa: BLE001  no list: the pack's counts
+        rank = {}
+    big = 10 ** 9
+    return sorted(keys_counts, key=lambda kc: (rank.get(kc[0], big) if rank else 0, -kc[1], kc[0]))
+
+
 def earning_items(code, gloss, n):
     """Up to `n` questions whose answer the lexicon knows: a pack sentence whose human translation used exactly one of
-    a word's equivalents, and that equivalent is held by one sense only.  -> [{"job": "pick", "sentence", "span",
-    "options", "answer"}]."""
+    a word's equivalents, and that equivalent is held by one sense only.  The words are drawn across EARNING_BANDS
+    bands of frequency in turn, one question a word, by a fixed seed (in id order the commonest words came first,
+    whose first sense is right most of the time, and a pick could never be earned).  -> [{"job": "pick",
+    "sentence", "span", "options", "answer"}]."""
+    import random
     pk = _pack_path(code, gloss)
     if not pk:
         return []
     out = []
     p = sqlite3.connect("file:%s?mode=ro" % pk, uri=True)
     try:
-        for key, trans, src, at, ln in p.execute("SELECT key, trans, src, at, len FROM sent WHERE trans != '' "
-                                                 "ORDER BY id LIMIT ?", (n * 20,)):
+        kc = p.execute("SELECT key, count(*) FROM sent WHERE trans != '' GROUP BY key").fetchall()
+        ordered = _band_rank(code, kc)
+        size = max(1, -(-len(ordered) // EARNING_BANDS))
+        bands = [[k for k, _ in ordered[i:i + size]] for i in range(0, len(ordered), size)]
+        rnd = random.Random(EARNING_SEED)
+        for b in bands:
+            rnd.shuffle(b)
+        tried, b = 0, 0
+        while len(out) < n and any(bands) and tried < n * 20:
+            band = bands[b % len(bands)]
+            b += 1
+            if not band:
+                continue
+            key = band.pop()
+            tried += 1
             ss = senses(code, gloss, key)
             options = []
             for s in ss:
                 if s["equivalents"]:
                     options.append({"equivalent": s["equivalents"][0]["text"], "definition": s["definition"]})
             texts = [o["equivalent"].casefold() for o in options]
-            if len(options) < 2 or texts.count(trans.casefold()) != 1:
+            if len(options) < 2:
                 continue
-            out.append({"job": "pick", "sentence": src, "span": [at, at + ln], "options": options,
-                        "answer": texts.index(trans.casefold())})
-            if len(out) >= n:
-                break
+            for trans, src, at, ln in p.execute("SELECT trans, src, at, len FROM sent WHERE key = ? AND trans != '' "
+                                                "ORDER BY id", (key,)):
+                if texts.count(trans.casefold()) == 1:
+                    out.append({"job": "pick", "sentence": src, "span": [at, at + ln], "options": options,
+                                "answer": texts.index(trans.casefold())})
+                    break
     finally:
         p.close()
     return out

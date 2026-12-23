@@ -80,7 +80,9 @@ def earned_jobs(code, gloss=None, record=None):
     jobs = [j for j in ("pick", "order") if (got.get(j) or {}).get("ok")]
     smooth = rec.get("earned_smooth") or {}
     if gloss is not None:
-        if (smooth.get(_base(gloss)) or {}).get("ok"):
+        g = smooth.get(_base(gloss)) or {}
+        # earned per source where it was asked so (a0.8.7, turn 4): a Persian phrase put in English is its own case
+        if (g.get("sources") or {}).get(_base(code), g if "sources" not in g else {}).get("ok"):
             jobs.append("smooth")
     elif any((v or {}).get("ok") for v in smooth.values()):
         jobs.append("smooth")
@@ -244,9 +246,9 @@ def smooth(code, gloss, phrase, meanings=None):
         return None
     import glossmodelwrite
     got = _ask("smooth", code, gloss, lambda w: w.smooth(code, gloss, phrase, meanings))
-    # the mechanical check of this side: the answer is one of the candidates made by rule, and so has every word of
-    # the phrase that is not a small word of the learner's language (glossmodelwrite.SMALL)
-    if got is None or got not in glossmodelwrite.smoothings(phrase, gloss) or got == " ".join(phrase.split()):
+    # the mechanical check of this side: the answer has every word of the phrase and no other, but for a small word
+    # of the learner's language (glossmodelwrite.SMALL) -- what every candidate the search makes has
+    if got is None or got == " ".join(phrase.split()):
         return None
     return got if same_meaning(phrase, got, gloss) else None
 

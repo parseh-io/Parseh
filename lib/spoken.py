@@ -1085,12 +1085,18 @@ class Rules:
                 hits = [self._piece(lk, c, L, p, loose=True) for p in parts + ["که"]]
                 if all(hits):
                     return self._glued(lk, c, L, parts + ["که"], [h[0] for h in hits])
+        # a word of the dictionary with a clitic straight on its vowel (ایناهاش: ایناها + ش) is that word, never a demonstrative
+        # glued to a noun made up of the rest (این + آهانش)
+        own_with_clitic = any(k.endswith(cl) and len(k) - len(cl) >= 3 and k[-len(cl) - 1] in "او" and
+                              any(lk._fold(h.get("headword") or "", L) == k[:-len(cl)] for h in lk._hits_for(c, k[:-len(cl)]))
+                              for cl in ("مان", "تان", "شان", "مون", "تون", "شون", "م", "ت", "ش"))
         for table, min_rest, pos in ((g.get("one_early") or {}, g.get("one_early_min_rest", 2), g.get("one_early_pos")),
                                      (g.get("demonstrative") or {}, g.get("demonstrative_min_rest", 3), g.get("demonstrative_pos"))):
             for first in sorted(table, key=len, reverse=True):
                 if not k.startswith(first) or len(k) - len(first) < min_rest:
                     continue
-                if table is g.get("demonstrative") and k[len(first):].startswith(tuple(g.get("demonstrative_not") or [])):
+                if table is g.get("demonstrative") and (own_with_clitic or
+                                                         k[len(first):].startswith(tuple(g.get("demonstrative_not") or []))):
                     continue                     # اینجام, اینجوری: words of their own, which the endings and the manner rule read
                 tail = k[len(first):]
                 # a noun before anything else the letters are (یدونه is یک دانه, though دونه is also a bare form of دانستن)

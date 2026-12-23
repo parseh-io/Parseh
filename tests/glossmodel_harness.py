@@ -78,6 +78,12 @@ getstt.STT_DIR = stt
 if arg("--data"):
     lookup.DICT_DIR = os.path.join(arg("--data"), "dict")
     corpus.CORPUS_DIR = os.path.join(arg("--data"), "corpus")
+# the lexicon's questions (glosslexicon.earning_items) read the Words packs beside the corpora, and the lexicon is made
+# in the temporary tree: never Parseh's own folders
+import glosslexicon     # noqa: E402
+import wordpack         # noqa: E402
+wordpack.CORPUS_DIR = corpus.CORPUS_DIR
+glosslexicon.LEXICON_DIR = str(tmp / "lexicon")
 serve.Handler.log_request = lambda self, *a, **k: None
 serve.Handler.log_message = lambda self, *a: None
 if "--as-phone" in sys.argv[1:]:

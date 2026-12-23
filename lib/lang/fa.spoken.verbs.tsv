@@ -57,6 +57,7 @@ infinitive	past	present	spoken_present	spoken_past	formal	flags	src
 گردیدن	گردید	گرد					note
 برداشتن	داشت	دار				pre=بر	note
 برگشتن	گشت	گرد				pre=بر	note
+درآمدن	آمد	آی	ا|یا|آ	اومد		pre=در	note
 گزاردن	گزارد	گزار	زار				hazm
 جویدن	جوید	جو					hazm
 نشاندن	نشاند	نشان	نشون				hazm

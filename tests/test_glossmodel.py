@@ -155,6 +155,150 @@ class NothingInstalled(unittest.TestCase):
         self.assertIsNone(glossmodel.installed("fa")["writing"], "a model file that went away is not installed")
 
 
+class ComposedPhrases(unittest.TestCase):
+    """a0.8.7, second turn: a phrase composed in the order of the language read is put back in the learner's order."""
+
+    def test_the_words_go_in_the_source_order(self):
+        # "He waited for his son with anxiety" against او با اضطراب منتظر پسرش بود: او 0, با 1, اضطراب 2, منتظر 3, پسرش 4
+        links = [(0, 0, .9), (3, 1, .8), (4, 4, .7), (1, 5, .6), (2, 6, .8)]
+        words = "He waited for his son with anxiety".split()
+        got = [words[j] for j in glossmodelearn.compose(len(words), links)]
+        # 'for' and 'his' have no link and go with the next linked word (son); 'with' is linked to با (1)
+        self.assertEqual(" ".join(got), "He with anxiety waited for his son")
+        self.assertLess(got.index("with"), got.index("waited"))
+        self.assertLess(got.index("anxiety"), got.index("waited"))
+        self.assertEqual(glossmodelearn.compose(3, []), [0, 1, 2])
+
+    def test_a_script_without_spaces_is_cut_by_its_runs(self):
+        self.assertEqual(len(glossmodelearn.word_spans("私は日曜日には学校に行かない。")), 8)   # 私 は 日曜日 には 学校 に 行 かない
+        self.assertEqual(glossmodelearn.word_spans("Io non capisco"), [[0, 2], [3, 6], [7, 14]])
+
+    def test_every_learners_language_has_its_small_words_or_says_why_not(self):
+        import json
+        langs = json.load(open(os.path.join(ROOT, "lib", "languages.json")))["_shipped"]
+        for code in langs:
+            self.assertTrue(code in glossmodelwrite.SMALL or code in glossmodelwrite.NO_SMOOTHING, code)
+        for code, why in glossmodelwrite.NO_SMOOTHING.items():
+            self.assertNotIn(code, glossmodelwrite.SMALL)
+            self.assertTrue(why.strip(), code)
+        # a smoothing in a language that writes no spaces would put spaces between its words
+        self.assertIn("ja", glossmodelwrite.NO_SMOOTHING)
+        self.assertIn("zh", glossmodelwrite.NO_SMOOTHING)
+
+    def test_a_question_in_japanese_finds_its_words(self):
+        # pick questions are made from a sentence's words: a language without spaces had none
+        words = [w for w, _a, _b in glossmodelearn._words("私は日曜日には学校に行かない。")]
+        self.assertEqual(words, ["私", "は", "日曜日", "には", "学校", "に", "行", "かない"])
+        self.assertEqual([w for w, _a, _b in glossmodelearn._words("Io non capisco")], ["Io", "non", "capisco"])
+
+    def test_the_search_finds_an_order_two_moves_away(self):
+        target = "The chair is made of wood"
+        phrase = "The chair of wood made is"
+        self.assertNotIn(target, glossmodelwrite.smoothings(phrase, "en"), "the old candidates never reached it")
+        w = glossmodelwrite.Writer.__new__(glossmodelwrite.Writer)
+        asked = []
+
+        def weigh(prefix, options):     # a stand-in model: the more words in the target's places, the likelier
+            asked.extend(options)
+            t = target.split()
+            return [(float(sum(a == b for a, b in zip(o.rstrip("\u201d").split(), t))), 6) for o in options]
+        w.weigh = weigh
+        self.assertEqual(w.smooth("fa", "en", phrase), target)
+        self.assertLessEqual(len(asked), glossmodelwrite.MAX_SMOOTHINGS)
+        for o in asked:
+            self.assertTrue(glossmodel.same_meaning(phrase, o.rstrip("\u201d"), "en"), o)
+
+    def test_a_small_word_is_dropped_only_when_it_is_much_likelier(self):
+        # a shorter phrase is likelier by its length alone: "He has a great attachment this town" beat the person's
+        # "... to this town" (the trial on composed phrases), so a small word changes only past a margin
+        target = "He has a great attachment to this town"
+        w = glossmodelwrite.Writer.__new__(glossmodelwrite.Writer)
+
+        def weigh_by(gain):
+            def weigh(prefix, options):
+                out = []
+                for o in options:
+                    o = o.rstrip("\u201d")
+                    # a stand-in model: the more neighbouring pairs of words the target has, the likelier
+                    pairs = set(zip(target.split(), target.split()[1:]))
+                    s = float(sum(p in pairs for p in zip(o.split(), o.split()[1:])))
+                    if o == target.replace(" to ", " "):
+                        s = gain
+                    out.append((s, 8))
+                return out
+            return weigh
+        w.weigh = weigh_by(len(target.split()) - 1 + glossmodelwrite.SMALL_MARGIN - 0.5)
+        self.assertEqual(w.smooth("ja", "en", "He has a this town to great attachment"), target)
+        w.weigh = weigh_by(len(target.split()) - 1 + glossmodelwrite.SMALL_MARGIN + 0.5)
+        self.assertEqual(w.smooth("ja", "en", "He has a this town to great attachment"), target.replace(" to ", " "))
+
+    def test_the_door_keeps_a_reordering_and_refuses_a_new_word(self):
+        with mock.patch.object(glossmodel, "_ask", return_value="The chair is made of wood"):
+            self.assertEqual(glossmodel.smooth("fa", "en", "The chair of wood made is"), "The chair is made of wood")
+        with mock.patch.object(glossmodel, "_ask", return_value="The old chair is made of wood"):
+            self.assertIsNone(glossmodel.smooth("fa", "en", "The chair of wood made is"))
+
+
+class EarningComposed(unittest.TestCase):
+    def test_smoothing_is_earned_on_composed_phrases_judged_by_their_text(self):
+        import contextlib
+        import glossmodelwriteget
+        q = {"job": "smooth", "sentence": "x", "span": None, "damage": "composed",
+             "phrase": "The chair of wood made is", "answer_text": "The chair is made of wood"}
+
+        class Writer(object):
+            def smooth(self, code, gloss, phrase, meanings=None):
+                return "The chair is made of wood" if phrase == q["phrase"] else phrase
+
+            def order(self, *a):
+                raise AssertionError("no pick question was planned")
+        asked = []
+
+        def composed(code, gloss, n, scorer):
+            asked.append((code, gloss, scorer))
+            return [dict(q) for _ in range(25)]
+        rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("fa", "en")]), \
+                mock.patch.object(glossmodelearn, "items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "composed_items", side_effect=composed), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
+                mock.patch.object(glossmodel, "sentence", return_value=contextlib.nullcontext("scorer")):
+            # the wrong-word set is stubbed too: with a corpus installed it would be built from it, with the fake scorer
+            glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
+        self.assertEqual(asked, [("fa", "en", "scorer")])
+        self.assertTrue(rec["earned_smooth"]["en"]["ok"], rec["earned_smooth"])
+        self.assertEqual(rec["earned_smooth"]["en"]["n"], 25)
+
+    def test_a_phrase_with_a_wrong_word_must_be_left_as_it_is_per_source(self):
+        # the review of real glosses: smoothing a Persian phrase that was wrong into another wrong one harms
+        import contextlib
+        import glossmodelwriteget
+        right = {"job": "smooth", "phrase": "The chair of wood made is", "answer_text": "The chair is made of wood"}
+        wrong = {"job": "smooth", "phrase": "The seat of wood made is", "keep": True}
+
+        class Writer(object):
+            def smooth(self, code, gloss, phrase, meanings=None):
+                if phrase == right["phrase"]:
+                    return right["answer_text"]
+                return "The seat is made of wood" if code == "fa" else phrase
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("fa", "en"), ("tr", "en")]), \
+                mock.patch.object(glossmodelearn, "items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "composed_items", return_value=[dict(right) for _ in range(25)]), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[dict(wrong) for _ in range(25)]), \
+                mock.patch.object(glossmodel, "sentence", return_value=contextlib.nullcontext("scorer")):
+            rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+            glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
+        en = rec["earned_smooth"]["en"]
+        self.assertFalse(en["sources"]["fa"]["ok"], en)
+        self.assertIn("wrong word", en["sources"]["fa"]["why"])
+        self.assertTrue(en["sources"]["tr"]["ok"], en)
+        self.assertTrue(en["ok"])
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as f:
+            rec.update(path=f.name)
+            self.assertNotIn("smooth", glossmodel.earned_jobs("fa", "en", record=rec))
+            self.assertIn("smooth", glossmodel.earned_jobs("tr", "en", record=rec))
+
+
 class Questions(unittest.TestCase):
     def test_a_pick_is_asked_only_against_english(self):
         # the dictionaries' meanings are in English: against an Italian translation they would be matched by chance
@@ -197,6 +341,53 @@ class Door(unittest.TestCase):
         self.assertIn("light", v)
         self.assertIn("writing", v)
         self.assertIn("model", v)
+
+    def test_a_stopped_install_says_what_arrived(self):
+        import download
+        import glossmodelwriteget
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(glossmodelwriteget, "FOLDER", d):
+            dest = glossmodelwriteget._path_of("medium")
+            with open(download.part_of(dest), "wb") as f:
+                f.write(b"x" * 1000)
+            open(download.sidecar_of(dest), "w").write("{}")
+            st = glossmodelwriteget.status()
+            self.assertEqual(st["part"], {"medium": 1000})
+            self.assertFalse(st["have"]["medium"])
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("'Go on: '", page)
+
+    def test_the_small_size_is_recommended_and_the_others_say_they_were_not_better(self):
+        S = glossmodelwrite.SIZES
+        self.assertEqual([k for k, v in S.items() if v.get("recommended")], ["small"])
+        self.assertIn("as good as medium and large", S["small"]["note"])
+        for k in ("medium", "large"):
+            self.assertIn("not better", S[k]["note"])
+            self.assertIn("slower", S[k]["note"])
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("data-wm-recommended", page)
+        self.assertIn("data-wm-measured", page)
+
+    def test_each_size_keeps_what_it_took_on_this_computer(self):
+        import glossmodelwriteget
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(glossmodelwriteget, "FOLDER", d):
+            glossmodelwriteget._keep_measured("medium", {"pick": 0.5, "smooth": 4.0})
+            glossmodelwriteget._keep_measured("own", {"pick": 0.1})
+            st = glossmodelwriteget.status()
+        self.assertEqual(set(st["measured"]), {"medium"})
+        m = st["measured"]["medium"]
+        self.assertEqual(m["sentence"], round(0.5 * glossmodelwriteget.ASKED_PER_SENTENCE, 1))
+        self.assertEqual(m["phrase"], 4.0)
+
+    def test_the_page_says_smoothing_per_source(self):
+        import glossmodelwriteget
+        import sentmodelpage
+        rec = {"earned_smooth": {"en": {"ok": True, "sources": {"fa": {"ok": False, "why": "x"},
+                                                                 "tr": {"ok": True, "why": "y"}}}}}
+        with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}):
+            got = sentmodelpage._writing()["smooth_list"]
+        self.assertEqual([(x["code"], x["source"], x["from"], x["ok"]) for x in got],
+                         [("en", "fa", "Persian", False), ("en", "tr", "Turkish", True)])
+        self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
 
 
 if __name__ == "__main__":

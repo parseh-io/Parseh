@@ -55,6 +55,8 @@ class Persian(FAX.Dict):
         self.assertEqual(self.read("ادوارد کار خوب", other=side)["translit"], "edvārd kār xub")
 
     def test_the_consonants_must_agree(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         self.assertIn("…", self.read("رابرت کار خوب", other="Jim works well.")["translit"])
 
     def test_a_capital_at_the_start_proves_nothing(self):
@@ -77,6 +79,8 @@ class Persian(FAX.Dict):
         self.assertNotIn("guess", self.word(said, "ziri"))
 
     def test_the_count_reads_it(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         self.assertEqual(len(wordgen.unread_words("fa", "رابرت کار خوب")), 1)
         self.assertEqual(wordgen.unread_words("fa", "رابرت کار خوب", "Robert works well."), [])
 

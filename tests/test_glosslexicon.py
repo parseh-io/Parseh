@@ -173,6 +173,25 @@ class Compile(unittest.TestCase):
         ss = LX.senses("fa", "it", "شیر")
         self.assertEqual(self.eq([s for s in ss if s["origin"] == "own"][1]), [("manico", 4, ["definition"])])
 
+    def test_the_line_is_read_by_glossline(self):
+        # lane dict's reader: a line pointing to its parts is no sense, an explanation keeps its text and gives
+        # nothing, a letter's name nothing, a list opened by "to" keeps it
+        c = sqlite3.connect(os.path.join(self.d, "fa.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (4, 'زندگی‌کردن', 'verb', ?, '\n\n')",
+                  ("used other than figuratively or idiomatically: see live, in.\n"
+                   "God, seen as self-sufficient and existing by himself\nto rely on, trust, or expect",))
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (5, 'کاف', 'noun', "
+                  "'name of the letter K, k', '')")
+        c.executemany("INSERT INTO form (form, entry_id) VALUES (?, ?)", [("زندگی‌کردن", 4), ("کاف", 5)])
+        c.commit()
+        c.close()
+        ss = [s for s in LX.senses("fa", "en", "زندگی‌کردن") if s["origin"] == "bilingual"]
+        self.assertEqual([s["definition"] for s in ss],
+                         ["God, seen as self-sufficient and existing by himself", "to rely on, trust, or expect"])
+        self.assertEqual(self.eq(ss[0]), [])
+        self.assertEqual([e[0] for e in self.eq(ss[1])], ["to rely on", "to trust", "to expect"])
+        self.assertEqual([self.eq(s) for s in LX.senses("fa", "en", "کاف")], [[]])
+
     def test_a_form_of_another_word_is_no_meaning(self):
         self.assertEqual([self.eq(s) for s in LX.senses("fa", "en", "الان")], [[]])
 
@@ -185,6 +204,40 @@ class Compile(unittest.TestCase):
         self.assertEqual(LX.compile_words("fa", "en", ["شیر"]), 1)
         self.assertEqual(self.eq(self.by(LX.senses("fa", "en", "شیر"), "bilingual", 2)),
                          [("milk", 2, ["bilingual", "en-tables"]), ("dairy", 3, ["bilingual"])])
+
+    def test_the_earning_questions_cross_the_frequency_bands(self):
+        # lane models: the questions came in id order, the commonest words first (their first sense right 60-73 %), so
+        # a pick was never earned; they are drawn across the bands, one question a word, the same draw each time
+        c = self.db("fa-en.words.db", PACK)
+        rows = [("c%d" % k, "a") for k in range(5) for _ in range(40)] + [("r%d" % k, "a") for k in range(10)]
+        c.executemany("INSERT INTO sent (key, trans, src, at, len) VALUES (?, ?, 'x y', 0, 1)", rows)
+        c.commit()
+        c.close()
+        two = lambda code, gloss, key, **k: [{"equivalents": [{"text": "a"}], "definition": ""},
+                                             {"equivalents": [{"text": key + "b"}], "definition": ""}]
+        with mock.patch.object(LX, "senses", two):
+            got = LX.earning_items("fa", "en", 10)
+            again = LX.earning_items("fa", "en", 10)
+        keys = [g["options"][1]["equivalent"][:-1] for g in got]
+        self.assertEqual(len(got), 10)
+        self.assertEqual(len(set(keys)), 10)                       # one question a word
+        self.assertGreaterEqual(sum(k.startswith("r") for k in keys), 3)    # the rare band asked too
+        self.assertEqual(got, again)
+
+    def test_a_verb_pivots_through_the_verbs_tables(self):
+        # "to trust" goes into Italian by trust's verb rows (fidarsi), never the noun's (fiducia)
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (20, 'trust', 'noun', 'confidence')")
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (21, 'trust', 'verb', 'to place confidence in')")
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      [(20, 0, 0, "confidence", "it", "fiducia", "fiducia"),
+                       (21, 0, 0, "to place confidence in", "it", "fidarsi", "fidarsi")])
+        c.commit()
+        c.close()
+        LX._EN_CACHE.clear()
+        self.assertEqual(LX._pivot("to trust", "it"), ["fidarsi"])
+        self.assertEqual(LX._pivot("trust", "it"), ["fiducia"])
 
     def test_the_short_items_of_a_line(self):
         self.assertEqual(LX.short_items("hand (side; part, camp; direction)"), ["hand"])

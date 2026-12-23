@@ -80,7 +80,12 @@ class Backend:
         self.prefix_space = self.decode(self.tokenize('x')) == b' x'
         params = C.llama_context_default_params()
         params.n_ctx = config['context_tokens']
-        params.n_batch = params.n_ubatch = min(128, config['context_tokens'])
+        params.n_batch = params.n_ubatch = min(config.get('batch_tokens', 128), config['context_tokens'])
+        # several sequences sharing one cache (the writing model weighs its candidates side by side, after one
+        # prefix: lib/glossmodelwriteworker.py); the transcript review keeps one
+        if config.get('sequences', 1) > 1:
+            params.n_seq_max = int(config['sequences'])
+            params.kv_unified = True
         params.n_threads = params.n_threads_batch = config['threads']
         params.flash_attn_type = 0
         hardware.context_devices(config, params)

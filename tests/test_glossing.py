@@ -272,12 +272,24 @@ class Chooser(unittest.TestCase):
         ch = [[0, 3], [4, len(s)]]
         asked = []
         with mock.patch.object(G, "_smooth", lambda c, g, en: asked.append(en)), \
+                mock.patch.dict(G.SMOOTH_BY_SOURCE, {}, clear=True), \
                 mock.patch.object(G, "_levels", lambda c, g, v, lv, _o=G._levels: (lambda got: (got[0], got[1] | {"writing"}))(_o(c, g, v, lv))):
             r = G.read_sentence("fa", "en", s, ch, context={"translation": "The lion was in the forest."})
             self.assertEqual([c["evidence"]["en"]["from"] for c in r["chunks"]], ["span", "span"])
             self.assertEqual(asked, [])
             r = G.read_sentence("fa", "en", s, ch, context={"translation": "A cat sleeps in the dark forest."})
             self.assertEqual(asked, ["lion", "in forest"])
+
+    def test_a_persian_phrase_is_never_smoothed(self):
+        # the five-level review: smooth made a Persian source worse at every size, and the gate "every unit sure"
+        # too (fa-en 3 better, 8 worse; fa-it 3 better, 5 worse): it is off for Persian, the job earned or not
+        s = "شیر در جنگل"
+        asked = []
+        with mock.patch.object(G, "_smooth", lambda c, g, en: asked.append(en)), \
+                mock.patch.object(G, "_levels", lambda c, g, v, lv, _o=G._levels: (lambda got: (got[0], got[1] | {"writing"}))(_o(c, g, v, lv))):
+            G.read_sentence("fa", "en", s, [[0, 3], [4, len(s)]], context={"translation": "A cat sleeps in the dark forest."})
+            G.read_sentence("fa", "it", s, [[0, 3], [4, len(s)]], context={"translation": "Un gatto dorme."})
+        self.assertEqual(asked, [])
 
     def test_the_translation_in_its_forms(self):
         # the learner's language's forms count: "lions" names lion, "drank" (listed in en.db or not) is no milk
@@ -363,8 +375,41 @@ class Chooser(unittest.TestCase):
 
 
 
+def _read_caches():
+    """The modules' caches: their dictionaries and sets named _UPPER that are EMPTY when the module is loaded
+    (a table filled at load, like glossing._LATIN, is not one)."""
+    import importlib
+    out = []
+    for name in ("glossunits", "glossendings", "lookup", "glossing"):
+        fresh = importlib.util.find_spec(name)
+        m = importlib.util.module_from_spec(fresh)
+        fresh.loader.exec_module(m)
+        for k, v in vars(m).items():
+            if k.startswith("_") and k[1:2].isupper() and isinstance(v, (dict, set)) and not v:
+                out.append((name, k))
+    return out
+
+
+_CACHES = []
+
+
+def clear_read_caches():
+    import sys
+    if not _CACHES:
+        _CACHES.extend(_read_caches())
+    import importlib
+    for name, k in _CACHES:
+        getattr(importlib.import_module(name), k).clear()
+    sys.modules["lookup"]._CONNS.__dict__.clear()
+
+
 class OnTheInstalledDictionary(unittest.TestCase):
     """choose_at on the Persian dictionary installed in the checkout, as the pages lane drives it."""
+    def setUp(self):
+        # another suite's tests (test_glossunits) read a temporary dictionary and leave what they read in the
+        # modules' caches: this class reads the installed one, so it starts from empty caches
+        clear_read_caches()
+
     def test_how_never_contradicts_the_choice(self):
         # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
         # chosen by nothing but the dictionary says so in a reader's words
@@ -393,6 +438,277 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn(at("او آن را کرد.", "کرد")["equivalent"], ("to do", "to make"))
         self.assertIn(at("او رفت.", "رفت")["equivalent"], ("to go", "to leave"))
 
+    def en(self, code, s, translation=None, levels=("dictionary", "analyzer")):
+        r = G.read_sentence(code, "en", s, context={"translation": translation} if translation else None,
+                            levels=None if translation else list(levels))
+        return r["chunks"][0]
+
+    def test_a_possessive_compound_in_the_learners_order(self):
+        # the ezafe's name keeps its "of" and its head "the" (the book of Parviz, never "book Parviz"); a pronoun in
+        # an ezafe is the head's possessive (my house); Turkish's owner said after what it owns, the case first
+        self.assertEqual(self.en("fa", "کتابِ پرویز")["en"], "the book of Parviz")
+        self.assertEqual(self.en("fa", "خانه‌ی من")["en"], "my house")
+        self.assertEqual(self.en("tr", "evin kapısına")["en"], "to the door of the house")
+        self.assertEqual(self.en("tr", "okul bahçesinde")["en"], "in the garden of the school")
+
+    def test_a_pronoun_in_its_object_form_and_the_reflexive(self):
+        # after a preposition, or marked as the object: with us, from them; خودت yourself, never "self"
+        self.assertIn("with us", self.en("fa", "او با ما آمد.")["en"])
+        self.assertEqual(self.en("fa", "برای شما و از آنها")["en"], "for you and from them")
+        self.assertEqual(self.en("fa", "به خودت")["en"], "to yourself")
+        self.assertTrue(self.en("fa", "او گلبپخ را دید.")["en"].startswith("he/she "))   # a dropped word between
+
+    def test_one_possessive_over_a_coordination(self):
+        # پدر و مادرش: his father and mother, composed or with the translation's words (the borrowed "his
+        # father" is never dropped beside the composed "his mother")
+        self.assertEqual(self.en("fa", "پدر و مادرش")["en"], "his father and mother")
+        self.assertIn("father", self.en("fa", "به پدر و مادرش", "He wrote a letter to his father and mother.")["en"])
+
+    def test_a_word_nothing_reads_is_left_out_and_the_chunk_weak(self):
+        c = self.en("fa", "او گلبپخ را دید.")
+        self.assertEqual(re.findall(r"\b[A-Z]\w+", c["en"]), [])     # never its letters ("Gelbepx") as English
+        self.assertTrue(c["evidence"]["weak"])
+        self.assertIn("Parviz", self.en("fa", "کتابِ پرویز")["en"])     # a name is said
+
+    def test_the_verb_never_lost_and_an_adverb_before_it(self):
+        # a verb whose borrowed words would be only its person (they) keeps its own meaning
+        c = self.en("fa", "از مدرسه خارج شدند.", "Then they came out of the school.")
+        self.assertRegex(c["en"], r"\b(came|exit|exited|left|went)\b")
+        self.assertEqual(self.en("fa", "حالا باید")["en"], "now must")
+        self.assertEqual(self.en("fa", "چرا باید")["en"], "why must")
+        # an infinitive said after the finite verb it completes: "I wanted to read", never "to read I wanted"
+        self.assertIn("I wanted to read", self.en("tr", "Kitabı okumak istedim.")["en"])
+        self.assertTrue(self.en("tr", "Onu görmek istedik.")["en"].startswith("we wanted to see"))
+
+    def test_the_catalan_past_as_the_units_name_it_now(self):
+        # the merged units name va "3sg past" (the periphrasis known): still one past verb, never "went died"
+        en = self.en("ca", "La nena va trencar el got.")["en"]
+        self.assertIn("broke", en)
+        self.assertNotIn("went", en)
+
+    def test_the_article_english_wants(self):
+        # a bare subject, or an object marked as one (-I, را), is a known one; a name, a word with its own
+        # possessive or determiner, and "something" take none
+        self.assertEqual(self.en("tr", "Doktor geldi.")["en"], "the doctor came.")
+        self.assertEqual(self.en("tr", "Kapıyı açtım.")["en"], "I opened the door.")
+        self.assertEqual(self.en("fa", "پسر آمد.")["en"], "the boy came.")
+        self.assertEqual(self.en("tr", "Sonra Ayşe geldi.")["en"], "then Ayşe came.")
+        self.assertEqual(self.en("tr", "Annem rafları aradı.")["en"].split()[:2], ["my", "mother"])
+
+    def test_a_character_row_gives_no_sound(self):
+        # ja.db's character rows hold "First grade kyōiku kanji" where a sound goes: never a sound; the lemma's other
+        # entries say it (君 kimi, 庭 niwa, 猫 neko); a sound that is no reading is none
+        for lemma, sound in (("君", "kimi"), ("庭", "niwa"), ("猫", "neko")):
+            self.assertEqual(G._head_sound("ja", lemma), sound)
+        self.assertEqual(G._head_sound("ja", "車"), "kuruma")
+        s = "猫が好きです。"
+        voc = G.read_sentence("ja", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["voc"]
+        self.assertIn("\\dw{猫}{neko}", voc)
+        self.assertNotIn("kanji", voc)
+        # nor a meaning where the lemma has a word's entry: 君 never "king" (the character's), 本 book (never
+        # "falcons", the counter's)
+        for s, bad, good in (("君は誰ですか。", "king", "{kimi}"), ("私は本を読みます。", "falcons", "book")):
+            voc = G.read_sentence("ja", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["voc"]
+            self.assertNotIn(bad, voc)
+            self.assertIn(good, voc)
+
+    def test_the_working_samples_regressions(self):
+        # #113: a modal with its verb a few words on (نمی‌تونن نقشه یا تابلو بخونن: cannot … read), never "does not
+        # can"; #14: a participle units read as its own lemma before بود is the pluperfect (had stood up / got up)
+        def en(s, spans=None, lv=("dictionary", "analyzer")):
+            return G.read_sentence("fa", "en", s, spans or [[0, len(s)]], levels=list(lv))["chunks"]
+        got = en("گربه‌ها نمی‌تونن نقشه یا تابلو بخونن.")[0]["en"]
+        self.assertNotIn("does not can", got)
+        self.assertRegex(got, r"cannot .*read|cannot read", got)
+        s = "دین توماس که از روی صندلی‌اش برخاسته بود دوباره نشست."
+        a = s.index("برخاسته")
+        got = en(s, [[0, a - 1], [a, a + len("برخاسته بود")], [a + len("برخاسته بود") + 1, len(s)]])[1]["en"]
+        self.assertRegex(got, r"^had (stood|got) up", got)
+        # #61: a subject's name stays with it (Aunt Petunia wanted), the verb after both
+        s = ("یک بار دیگر خاله پتونیا می‌خواست پلیور زشت دادلی را که قهوه‌ای‌رنگ بود و منگوله‌های نارنجی داشت به زور"
+             " تن هری بپوشاند.")
+        a, b = s.index("خاله"), s.index("می‌خواست") + len("می‌خواست")
+        got = G.read_sentence("fa", "en", s, [[0, a - 1], [a, b], [b + 1, len(s)]], levels=["dictionary", "analyzer"],
+                              context={"translation": "Once again, Aunt Petunia tried to force Harry to wear "
+                                                      "Dudley's ugly brown plover with orange sleeves."})[
+            "chunks"][1]["en"]
+        self.assertTrue(got.startswith("Aunt Petunia"), got)
+        # a word hangs on the subject only when the parse says so: Hasan'ın is yanına's, after the verb
+        s = "— Ben Hasan'ın yanına gideceğim, dedim."
+        got = G.read_sentence("tr", "en", s, [[0, 32], [33, len(s)]], levels=["dictionary", "analyzer"])
+        self.assertNotIn("I to the side", got["chunks"][0]["en"], got["chunks"][0]["en"])
+
+    def test_the_voc_line_says_what_its_meaning_is(self):
+        # a compound verb's head has its sound, made of its words' own (گردن زدن gardan zadan); a verb's form is
+        # never named beside a noun's meaning (درود "greeting", never "greeting (he, she, past)")
+        def voc(s):
+            return G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["voc"]
+        got = voc("او را گردن زدند.")
+        self.assertRegex(got, r"\\dw\{گردن زدن\}\{\w+ \w+\} to kill", got)
+        self.assertNotIn("past", voc("درود بر شما."))
+        self.assertIn("(he, she, past)", voc("او کتاب را خواند."))
+
+    def test_the_writers_forms_on_the_installed_dictionaries(self):
+        # units name the group on its participle (شده بود: he, she, pluperfect) and the progressive's verb
+        self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"], "we had written the letter (obj.).")
+        self.assertRegex(self.en("fa", "داره شروع می‌شه.")["en"], r"\bis (beginning|starting)\b")
+        self.assertRegex(self.en("fa", "هوا تاریک شده بود.")["en"], r"\bhad become\b")
+        it = lambda code, s: G.read_sentence(code, "it", s, levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertIn("era diventato", it("fa", "هوا تاریک شده بود."))
+        self.assertIn("sta cominciando", it("fa", "فیلم داره شروع می‌شه."))
+        self.assertIn("aveva letto", it("fa", "او کتاب را خوانده بود."))     # the pack's «legge»: leggere's form
+        self.assertIn("giocavano", it("fa", "بچه‌ها داشتند بازی می‌کردند."))
+        # Turkish: the optative's let, the conditional's if (once after eğer), the copula of a noun or adjective
+        self.assertEqual(self.en("tr", "Bakayım.")["en"], "let me look.")
+        self.assertEqual(self.en("tr", "Gidelim.")["en"], "let's go.")
+        self.assertEqual(self.en("tr", "Eğer söylersem kızar.")["en"], "if I say get hot.")
+        self.assertEqual(self.en("tr", "Ben çok yorgundum.")["en"], "I was very tired.")
+        self.assertEqual(self.en("tr", "O bir doktordu.")["en"], "he/she was a doctor.")
+        self.assertIn("apparently ill", self.en("tr", "Adam hastaymış.")["en"])
+        self.assertIn("if in", self.en("tr", "Ali evdeyse gel.")["en"])
+        self.assertIn("ero estremamente stanco", it("tr", "Ben çok yorgundum."))
+        self.assertEqual(self.en("tr", "Gelmişti.")["en"], "had come.")
+
+    def chunks(self, code, s, spans, translation):
+        r = G.read_sentence(code, "en", s, spans, context={"translation": translation})
+        return [(c["en"], c["evidence"]["en"]["from"]) for c in r["chunks"]]
+
+    def test_a_span_takes_the_small_word_its_chunk_carries(self):
+        # onu (him, its object ending), او را (him): the translation's pronoun just after the span goes with it
+        self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                     "While opening the door, I saw him.")[1], ("I saw him.", "span"))
+        self.assertEqual(self.chunks("fa", "وقتی او را دیدم خندیدم.", [[0, 15], [16, 23]],
+                                     "When I saw him, I laughed.")[0], ("When I saw him", "span"))
+
+    def test_the_translation_divided_among_the_chunks(self):
+        # L1: the translation decided for the sentence as a whole, every word in one piece or left over; a word said
+        # twice (came … came) goes to the chunk it completes, where chunk by chunk the first chunk's window swallowed
+        # the second's; at dictionary level, with no sentence model's links; off by default; no translation, nothing
+        self.assertFalse(G.DIVIDE)
+        keep = G.DIVIDE
+        G.DIVIDE = True
+        try:
+            s = "Ali geldi, Ayşe de geldi."
+            got = G.read_sentence("tr", "en", s, [[0, 10], [11, len(s)]], levels=["dictionary"],
+                                  context={"translation": "Ali came, and Ayşe came too."})["chunks"]
+            self.assertEqual([(c["en"], c["evidence"]["en"]["from"]) for c in got],
+                             [("Ali came", "span"), ("Ayşe came.", "span")])
+            self.assertTrue(got[1]["evidence"]["en"].get("divided"))
+            s = "Kitabı aldım, defteri de aldım."
+            got = G.read_sentence("tr", "en", s, [[0, 12], [13, len(s)]], levels=["dictionary"],
+                                  context={"translation": "I took the book, and I took the notebook too."})["chunks"]
+            self.assertEqual(got[1]["en"], "I took the notebook.")
+            got = G.read_sentence("tr", "en", s, [[0, 12], [13, len(s)]], levels=["dictionary"])["chunks"]
+            self.assertNotIn("divided", got[1]["evidence"]["en"])
+            self.assertEqual(got[1]["evidence"]["en"]["from"], "composed")
+        finally:
+            G.DIVIDE = keep
+
+    def test_a_second_translator_is_a_spans_witness(self):
+        # the first translation merges the chunk's word away (no "him"); another translator's has it: the chunk takes
+        # its span from that one, and says which; a span the two say alike is marked agreed
+        import glosstranslate
+        said = {None: "While opening the door, I saw.", "quickmt": "While opening the door, I saw him."}
+        keep = glosstranslate.translate, glosstranslate.others
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [said.get(provider, said[None]) for _ in ss]
+        glosstranslate.others = lambda c, g, besides=None: ["quickmt"]
+        read = lambda: G.read_sentence("tr", "en", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                       levels=["dictionary", "analyzer", "translator"])["chunks"][1]
+        try:
+            c = read()
+            said.update({None: "While opening the door, I saw him.", "quickmt": "As I opened the door, I saw him."})
+            alike = read()
+        finally:
+            glosstranslate.translate, glosstranslate.others = keep
+        self.assertEqual((c["en"], c["evidence"]["en"]["from"]), ("I saw him.", "span"))
+        self.assertEqual(c["evidence"]["en"].get("translator"), "quickmt")
+        self.assertEqual(alike["en"], "I saw him.")
+        self.assertTrue(alike["evidence"]["en"].get("agreed"), alike["evidence"]["en"])
+        self.assertIsNone(alike["evidence"]["en"].get("translator"))
+
+    def test_the_translations_names_go_to_units(self):
+        # units hears a Latin name of the translation in the sentence (Tom: تام): without it تام mid-sentence is
+        # تا + م, "until my"
+        for s, t in (("دیروز تام آمد.", "Yesterday Tom came."), ("کتاب تام را خواندم.", "I read Tom's book.")):
+            r = G.read_sentence("fa", "en", s, [[0, len(s)]], context={"translation": t},
+                                levels=["dictionary", "analyzer"])
+            self.assertNotIn("\\dw{تا}", r["chunks"][0]["voc"], (s, r["chunks"][0]["voc"]))
+            unit = [w["unit"] for w in r["words"] if w["unit"]["words"] == ["تام"]][0]
+            self.assertEqual((unit["kind"], unit["lemma"]), ("name", "تام"), (s, unit))
+        # a sentence's first word is capitalised, no name for it ("Poor guy…", "All right!"); Tom stays one; a
+        # source in Latin letters hears only the names it writes itself (Hasan'ın)
+        self.assertEqual(G._latin_names("en", "Poor guy didn't know anything. All right!"), set())
+        self.assertEqual(G._latin_names("en", "Tom came yesterday."), {"Tom"})
+        self.assertEqual(G._latin_names("en", "Poor guy didn't know anything.", "tr",
+                                        "Zavallının bir şeyden haberi yoktu."), set())
+        self.assertEqual(G._latin_names("en", "I'll go to Hasan.", "tr", "Ben Hasan'ın yanına gideceğim."),
+                         {"Hasan"})
+
+    def test_a_grammar_word_says_its_name_never_a_sense(self):
+        # units names the grammar words of Chinese and Japanese by what they do (的 of, 's; 了 done; は (topic));
+        # the writer says that name, never a dictionary's sense (的 "bright", 了 "to end", は "what about")
+        def en(c, s, g="en"):
+            return G.read_sentence(c, g, s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["en"]
+        for c, s, bad in (("zh", "我的书在桌子上。", "bright"), ("zh", "他吃了饭。", "end"), ("zh", "书被他拿走了。", "bedding"),
+                          ("ja", "私は本を読みます。", "what about"), ("ja", "猫が好きです。", "but")):
+            self.assertNotIn(bad, en(c, s), (s, en(c, s)))
+        self.assertIn("of", en("zh", "我的书在桌子上。"))
+        self.assertIn("(topic)", en("ja", "私は本を読みます。"))
+        self.assertIn("di", en("zh", "我的书在桌子上。", "it"))
+
+    def test_the_noun_making_endings(self):
+        # Persian's ی that makes a noun of an adjective (key ness): smallness, never "the small"; a word whose own
+        # entry is the noun keeps it (بلندی height); Italian says it "l'essere …"
+        def en(s, g="en"):
+            w = s.split()[0]
+            got = G.read_sentence("fa", g, s, [[0, len(w)], [len(w) + 1, len(s)]],
+                                  levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+            return re.sub(r"^(the|la|il|lo|l') ?", "", got) if not got.startswith("l'essere") else got
+        self.assertEqual(en("کوچکی او را دیدم."), "smallness")
+        self.assertEqual(en("زردی او را دیدم."), "yellowness")
+        self.assertEqual(en("ترسناکی او را دیدم."), "being frightening")
+        self.assertEqual(en("بلندی او را دیدم."), "height")
+        self.assertEqual(en("کوچکی او را دیدم.", "it"), "l'essere piccolo")
+
+    def test_a_converb_says_its_subordinator(self):
+        self.assertEqual(self.en("tr", "Kapıyı sormadan açtı.")["en"], "opened the door without asking.")
+        self.assertIn("while sleeping", self.en("tr", "Kediyi uyurken gördüm.")["en"])
+        got = G.read_sentence("tr", "en", "Annem uyurken ben geldim.", [[0, 13], [14, 25]],
+                              levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertTrue(got.startswith("while my mother"), got)
+        self.assertEqual(self.chunks("tr", "Kapıyı açarken onu gördüm.", [[0, 14], [15, 26]],
+                                     "While opening the door, I saw him.")[0][0], "while opening the door")
+
+    def test_a_turkish_pronoun_in_its_case_after_its_verb(self):
+        self.assertEqual(self.en("tr", "O geldi.")["en"], "he/she came.")
+        self.assertEqual(self.en("tr", "Onu gördüm.")["en"], "I saw him/her.")
+        self.assertEqual(self.en("tr", "Ona verdim.")["en"], "I gave to him/her.")
+        self.assertEqual(self.en("tr", "Ali onu gördü.")["en"], "Ali saw him/her.")
+
+    def test_a_part_never_loses_a_word_to_a_borrowing(self):
+        # the borrowed words say a split word once (کرم‌خورده: worm-eaten, never "he has eaten … worm-eaten"); a
+        # borrowed article stands alone (never "this these"); a borrowing of small words only never stands for a
+        # word with a meaning (kuzu gibi "obediently", never "like")
+        self.assertEqual(self.chunks("fa", "سه سیب کرم‌خورده", None, "three worm-eaten apples")[0][0],
+                         "three worm-eaten apples")
+        self.assertNotIn("this these", self.chunks("fa", "روی این صندلی‌های قرمز", None, "on these red chairs")[0][0])
+        got = self.chunks("tr", "Çocuk kuzu gibi oturdu.", [[0, 15], [16, 23]], "The child sat like a lamb.")[0][0]
+        self.assertIn("obediently", got)
+
+    def test_the_verb_first_where_the_chunk_has_no_subject(self):
+        # the object before the rest (filling grass into the feeders); a converb is no second verb
+        got = G.read_sentence("tr", "en", "Kutulara kitap koymak zor.", [[0, 20], [21, 25]],
+                              levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        self.assertTrue(got.startswith("to put book"), got)
+        self.assertEqual(self.chunks("tr", "Ayşe'yi gülerken gördük.", None, "We saw Ayşe laughing.")[0][0][:6].casefold(), "we saw")
+
+    def test_he_or_she_as_the_translation_says(self):
+        # neither Persian nor Turkish says which: the translation's one, where it says one only
+        self.assertEqual(G._third_person("he/she saw him/her.", "She saw him at last.", False), "he/she saw him/her.")
+        self.assertEqual(G._third_person("he/she came.", "She came home.", False), "she came.")
+        self.assertEqual(G._third_person("his book (obj.)", "She read her book.", True), "her book (obj.)")
+        self.assertEqual(G._third_person("his book (obj.)", "She read his book.", True), "his book (obj.)")
+
 
     def test_a_unit_split_over_two_chunks_leaves_neither_empty(self):
         # گردن … زد over two chunks: the unit's meaning on its first chunk ("beheaded"), the verb's own form on the
@@ -419,6 +735,80 @@ class OnTheInstalledDictionary(unittest.TestCase):
         piece = [w for w in r["words"] if w["evidence"].get("piece_of")]
         self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
         self.assertTrue(second["voc"])
+
+class WritersForms(unittest.TestCase):
+    """Every form name the units give is read by the writer (glossphrase), and said in English and Italian."""
+    def names(self):
+        import glossendings as E
+        import glossphrase as P
+        out = []
+        persons = {"en": ["I", "you", "he, she", "we", "you (pl.)", "they"],
+                   "it": ["io", "tu", "lui, lei", "noi", "voi", "loro"]}
+        for g, table in E.NAMES.items():
+            forms = [v for k, v in table.items() if k not in P.NOT_A_FORM]
+            out += forms
+            for p in persons.get(g, ()):
+                out += ["%s, %s" % (p, v) for v in forms] + ["%s, %s; %s" % (p, v, table.get("colloquial", "coll."))
+                                                            for v in forms]
+        whos = [k for _a, _b, k in E.IT_NOTE_PERSON]
+        whats = sorted({k for _t, k in E.IT_NOTE_TENSE} | set(E.IT_FORM.values()))
+        out += whats + ["pres. part.", "gerund"]
+        out += ["%s %s" % (who, what) for who in whos for what in whats]
+        out += ["%s/%s %s" % (a, b, what) for a in whos[:3] for b in whos[:3] if a < b for what in whats]
+        out += ["%s past" % v for v in set(E.CA_PERIPHRASTIC.values())]
+        out += ["passive", "fut.", "3sg pres. passive", "3sg fut.", "2sg imper.", "1pl imper.", "2pl imper."]
+        return out
+
+    def test_every_form_name_units_give_is_read_by_the_writer(self):
+        import glossendings as E
+        import glossphrase as P
+        for g, table in E.NAMES.items():
+            for k, v in table.items():
+                if k in P.NOT_A_FORM:
+                    continue
+                self.assertTrue(P._read(k) is not None or not P.unread(v), "%s: %r (%r) is unknown to the writer: "
+                                "read it in glossphrase or say it is no form (NOT_A_FORM)" % (g, k, v))
+        missing = sorted({(n, tuple(P.unread(n))) for n in self.names() if P.unread(n)})
+        self.assertEqual(missing, [])
+
+    def test_the_keys_that_are_no_form_are_said(self):
+        # units' keys that name no verb form but a word's job: each is said by the composition, in every learner's
+        # language the endings name (ness: smallness, l'essere piccolo; with: "with him"; grammar: its own name)
+        import glossendings as E
+        for g in ("en", "it"):
+            for k in ("ness", "with"):
+                self.assertTrue(E.NAMES[g].get(k), (g, k))
+
+        def word(eq, key, name, lemma="x", kind="word"):
+            return {"equivalent": eq, "endings": [{"key": key, "name": name}], "lemma": lemma, "upos": "ADJ",
+                    "unit": {"kind": kind, "words": ["y"]}, "feats": None}
+        self.assertEqual(G._phrase("en", word("small", "ness", "-ness")), "smallness")
+        self.assertEqual(G._phrase("it", word("piccola", "ness", "-ità")), "l'essere piccolo")
+        self.assertEqual(G._grammar_name("zh", "en", {"kind": "grammar", "words": ["的"]},
+                                         [{"key": "grammar", "name": "of, 's"}]), "of")
+        self.assertEqual(G._grammar_name("zh", "it", {"kind": "grammar", "words": ["的"]},
+                                         [{"key": "grammar", "name": "of, 's"}]), "di")
+        got = G.read_sentence("tr", "en", "Onunla geldim.", [[0, 14]], levels=["dictionary"])["chunks"][0]["en"]
+        self.assertIn("with him/her", got)
+
+    def test_the_writers_forms_in_english(self):
+        import glossphrase as P
+
+        def say(name, base, gloss="en"):
+            return P.verb(gloss, base, P.features([{"key": "form", "name": name}]), True, G._form)
+        self.assertEqual(say("he, she, pluperfect", "go"), "he/she had gone")
+        self.assertEqual(say("we, past progressive", "write"), "we were writing")
+        self.assertEqual(say("should", "go"), "should go")
+        self.assertEqual(say("could", "swim"), "could swim")
+        self.assertEqual(say("would have", "arrive"), "would have arrived")
+        self.assertEqual(say("having …", "take"), "having taken")
+        self.assertEqual(say("let's, imperative", "go"), "let's go")
+        self.assertEqual(say("make …, if", "go"), "if make go")
+        self.assertEqual(say("-te (and, …ing)", "run"), "running")
+        self.assertEqual(say("I, want to", "eat"), "I want to eat")
+        self.assertEqual(say("3sg pres. passive", "build"), "he/she is built")
+        self.assertEqual(say("lui, lei, trapassato", "go"), "he/she had gone")      # the Italian names, read back
+
 
 class Phrase(unittest.TestCase):
     """A unit's part of `en` from its equivalent and its endings (section G), as the Turkish endings give them."""

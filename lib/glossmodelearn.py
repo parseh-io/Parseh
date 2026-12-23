@@ -51,7 +51,11 @@ MIN_QUESTIONS = 20
 
 
 def _words(s):
-    return [(m.group(0), m.start(), m.end()) for m in WORD.finditer(s or "")]
+    """(word, start, end): by spaces, or by runs of one script where the language writes none (word_spans)."""
+    s = s or ""
+    if s.strip() and " " not in s.strip():
+        return [(s[a:b], a, b) for a, b in word_spans(s)]
+    return [(m.group(0), m.start(), m.end()) for m in WORD.finditer(s)]
 
 
 def _ro(path):
@@ -220,6 +224,165 @@ def smooth_items(code, gloss, n, seed=SEED, limit_rows=50000):
     return out
 
 
+# ------------------------------------------------------------------ composed phrases (a0.8.7, second turn)
+#
+# What smoothing is really given is a phrase COMPOSED by Parseh: the learner's words in the order of the language
+# read ("creek to his edge descended", "a week my mother before").  The question is made the same way from a corpus
+# row: the human translation's words are put in the source sentence's order by the word links of a sentence model,
+# and the translation as the person wrote it is the answer.
+
+_WORD = re.compile(r"[^\W\d_][\w'\u2019\u200c-]*", re.U)
+_RUN = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]+|[\u3040-\u309f]+|[\u30a0-\u30ff\u30fc]+|[^\W\d_]+", re.U)
+
+
+def word_spans(text):
+    """[start, end] of each word: by spaces where the language writes them, else by runs of one script (kanji,
+    hiragana, katakana), the only cut that needs no analyzer."""
+    if " " in text.strip():
+        return [[m.start(), m.end()] for m in _WORD.finditer(text)]
+    return [[m.start(), m.end()] for m in _RUN.finditer(text)]
+
+
+def compose(n_words, links):
+    """The order of a translation's `n_words` words in the source's order: [index].  `links` [(source, word, s)].
+    A word linked to nothing goes with the next linked word (an article or a preposition before its noun), and at
+    the end with the one before it."""
+    where = {}
+    for i, j, _s in links:
+        where.setdefault(int(j), []).append(int(i))
+    keys = [sum(where[j]) / len(where[j]) if j in where else None for j in range(n_words)]
+    if all(k is None for k in keys):
+        return list(range(n_words))
+    nxt = None
+    for j in range(n_words - 1, -1, -1):
+        if keys[j] is None:
+            keys[j] = nxt
+        else:
+            nxt = keys[j]
+    prev = None
+    for j in range(n_words):
+        if keys[j] is None:
+            keys[j] = prev
+        prev = keys[j]
+    return sorted(range(n_words), key=lambda j: (keys[j], j))
+
+
+def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=3, longest=8):
+    """Smoothing questions from composed phrases: [{"job": "smooth", "phrase", "answer_text", "damage": "composed",
+    "sentence"}].  `scorer` is an open sentence model (glossmodel.sentence); without one there are none."""
+    got = _corpus(code, gloss)
+    if got is None or scorer is None:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 2)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    rows, tries, seen = [], 0, set()
+    while len(rows) < n * 4 and tries < limit_rows:
+        tries += 1
+        row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+        if not row or not row[0] or not row[1] or row[1] in seen:
+            continue
+        src, tr = row[0].strip(), row[1].strip()
+        a_sp, b_sp = word_spans(src), word_spans(tr)
+        if not shortest <= len(b_sp) <= longest or not 2 <= len(a_sp) <= 3 * longest:
+            continue
+        seen.add(row[1])
+        rows.append((src, tr, a_sp, b_sp))
+    out = []
+    for k in range(0, len(rows), 32):
+        part = rows[k:k + 32]
+        links = scorer.links([{"a": s, "b": t, "a_spans": [[x] for x in a], "b_spans": [[x] for x in b]}
+                              for s, t, a, b in part])
+        for (src, tr, a_sp, b_sp), ln in zip(part, links):
+            words = [tr[x:y] for x, y in b_sp]
+            order = compose(len(words), ln)
+            if order == list(range(len(words))):
+                continue
+            out.append({"job": "smooth", "sentence": src, "span": None, "damage": "composed",
+                        "phrase": " ".join(words[j] for j in order), "answer_text": " ".join(words)})
+            if len(out) >= n:
+                return out
+    return out
+
+
+def _equivalents(code, gloss, word, cache):
+    """A source word's equivalents in the learner's language, one a sense: from the lexicon where a Words pack is here,
+    else (meanings in English only) from the dictionary.  -> [text]"""
+    if (code, word) in cache:
+        return cache[code, word]
+    out = []
+    try:
+        import glosslexicon
+        if glosslexicon._pack_path(code, gloss):
+            out = [x["equivalents"][0]["text"] for x in glosslexicon.senses(code, gloss, word) if x["equivalents"]]
+    except Exception:
+        out = []
+    if not out and gloss == "en":
+        d = cache.get("_dict")
+        if d is None:
+            d = cache["_dict"] = _dictionary(code) or False
+        if d:
+            out = [_equivalent(x) for x in _senses(d, word, cache.setdefault("_senses", {}))]
+    out = [e for e in dict.fromkeys(e.strip() for e in out) if e and 1 <= len(e.split()) <= 2]
+    cache[code, word] = out
+    return out
+
+
+def wrong_word_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=3, longest=8):
+    """Smoothing questions whose phrase has ONE WRONG WORD, as a real gloss often has: a composed phrase
+    (composed_items) where a word is put in place of another sense of the source word it is linked to.  No order of
+    it is right, so the answer is to keep it as it is (or say nothing): a smoothing that makes it read better makes a
+    wrong phrase look right.  -> [{"job": "smooth", "phrase", "keep": True, "damage": "wrong word", "sentence"}]"""
+    got = _corpus(code, gloss)
+    if got is None or scorer is None:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 3)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    out, tries, seen, cache = [], 0, set(), {}
+    while len(out) < n and tries < limit_rows:
+        tries += 1
+        rows = []
+        while len(rows) < 32 and tries < limit_rows:
+            tries += 1
+            row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+            if not row or not row[0] or not row[1] or row[1] in seen:
+                continue
+            src, tr = row[0].strip(), row[1].strip()
+            a_sp, b_sp = word_spans(src), word_spans(tr)
+            if shortest <= len(b_sp) <= longest and 2 <= len(a_sp) <= 3 * longest:
+                seen.add(row[1])
+                rows.append((src, tr, a_sp, b_sp))
+        if not rows:
+            break
+        links = scorer.links([{"a": s, "b": t, "a_spans": [[x] for x in a], "b_spans": [[x] for x in b]}
+                              for s, t, a, b in rows])
+        for (src, tr, a_sp, b_sp), ln in zip(rows, links):
+            words = [tr[x:y] for x, y in b_sp]
+            folded = {w.casefold() for w in words}
+            order = compose(len(words), ln)
+            swap = None
+            for i, j, _s in sorted(ln, key=lambda x: -x[2]):
+                w = words[int(j)]
+                eqs = _equivalents(code, gloss, src[a_sp[int(i)][0]:a_sp[int(i)][1]], cache)
+                if len(eqs) < 2 or not any(e.casefold() == w.casefold() for e in eqs):
+                    continue
+                wrong = [e for e in eqs if e.casefold() != w.casefold() and not set(e.casefold().split()) & folded]
+                if wrong:
+                    swap = (int(j), rng.choice(wrong))
+                    break
+            if swap is None:
+                continue
+            put = list(words)
+            put[swap[0]] = swap[1]
+            out.append({"job": "smooth", "sentence": src, "span": None, "damage": "wrong word", "keep": True,
+                        "phrase": " ".join(put[k] for k in order), "right_text": " ".join(words),
+                        "wrong": [words[swap[0]], swap[1]]})
+            if len(out) >= n:
+                return out
+    return out
+
+
 def items(code, gloss, job, n):
     """The questions of one job for one language: the lexicon's where it has them, else this module's."""
     try:
@@ -257,4 +420,7 @@ def passed(job, results):
     if job == "smooth":
         ok = acc >= SMOOTH_FLOOR
         return ok, "%d of %d people's sentences chosen back (%.0f %%)" % (right, n, 100 * acc)
+    if job == "keep":
+        ok = acc >= SMOOTH_FLOOR
+        return ok, "%d of %d phrases with a wrong word left as they were (%.0f %%)" % (right, n, 100 * acc)
     return False, "no such job"
