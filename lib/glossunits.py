@@ -3053,7 +3053,7 @@ CLAUSE_OPENERS = {
 # an infinitive opens a clause of its own only after these (a purpose)
 PURPOSE_MARKS = ("per", "pour", "para", "afin", "to", "um", "in order", "perché")
 # Japanese: a clause ends AFTER these, where a predicate stands before them (読むから, 高いけど, 来たので)
-JA_CLAUSE_ENDERS = ("から", "ので", "けど", "けれど", "けれども", "が", "のに", "し", "ば", "たら", "なら", "と")
+JA_CLAUSE_ENDERS = ("から", "ので", "けど", "けれど", "けれども", "が", "のに", "ば", "たら", "なら", "と")
 
 
 def clauses(code, text, cuts=None, variety=None, analysis="auto"):
@@ -3112,17 +3112,21 @@ def clauses(code, text, cuts=None, variety=None, analysis="auto"):
                 any(c in CLOSE_QUOTES for c in g.strip()[:1]) and g.strip()[:1] not in ("'",):
             want.add(k)         # punctuation between clauses, a quotation apart from its «he said»
     want |= edges
+    closers = _clause_closers(code, L, words, gap, parsed)
+    want |= closers
     ks = sorted(k for k in want if k in allowed)
     # (3) the stretches, and those too small or with no verb joined to a neighbour
     spans = [[a, b] for a, b in zip([0] + ks, ks + [n])]
 
     def verbal(s):
-        return any(_clause_verb(words[i]) for i in range(s[0], s[1]))
+        return any(_clause_verb(words[i]) or (i + 1 in closers and i + 1 < n) for i in range(s[0], s[1]))
     changed = True
     while changed and len(spans) > 1:
         changed = False
         for j, s in enumerate(spans):
-            if s[1] - s[0] <= 2 or not verbal(s):
+            if s[1] - s[0] == 1 or (s[1] - s[0] == 2 and s[1] not in closers and not _finite(words[s[1] - 1])) \
+                    or not verbal(s):
+                # (two words stand where a verb closes them: Eve gelince | yemek yedim, | …; مادرم گفت | که …)
                 # into the next where the language puts its verb last (a verbless stretch waits for its verb),
                 # else into the one before; the last always into the one before
                 nxt_first = L.code in ("fa", "tr", "hi", "ja", "ko", "ur", "ps") and not verbal(s)
@@ -3203,8 +3207,10 @@ def _clause_cuts_parsed(words):
             return False        # an infinitive the verb or phrase needs (in grado di fare, fare vedere), unless
                                 # it is a purpose (per fare, pour voir, to see)
         return rel in CLAUSE_RELATIONS and (upos in ("VERB", "AUX") or rel == "root" or
+                                            upos in ("ADJ", "NOUN", "PROPN", "PRON") and
+                                            any(head[j][0] == i and head[j][1] == "cop" for j in head) or
                                             (rel != "conj" and upos in ("ADJ", "NOUN", "PROPN")) and
-                                            any(head[j][0] == i and head[j][1] in ("cop", "nsubj") for j in head))
+                                            any(head[j][0] == i and head[j][1] == "nsubj" for j in head))
 
     def owner(i):
         seen = 0
@@ -3228,6 +3234,88 @@ def _clause_cuts_parsed(words):
         earlier = {x for x, _i in runs[:r]}
         if left not in later and right not in earlier:
             out.add(runs[r][1])
+    return out
+
+
+# Turkish: the ending that makes a verb form close its clause (glossendings' piece keys), and the postpositions that
+# close one after a verbal noun or participle (geldikten sonra, gittiği için, okumak için, gitmeden önce)
+TR_CONVERB_KEYS = ("when", "and then", "while", "by", "if")
+TR_CLAUSE_POSTP = ("sonra", "önce", "için", "zaman", "kadar", "beri", "diye", "halde", "rağmen", "gibi")
+FA_SUBORDINATORS = ("وقتی", "اگر", "چون", "هنگامی", "تا", "زیرا", "چونکه", "وقتیکه", "هرگاه", "درحالیکه", "اگرچه")
+
+
+def _ending_keys(w):
+    e = w.get("endings") or {}
+    return [x.get("key") for x in (e.get("pieces") or ())] if isinstance(e, dict) else []
+
+
+def _finite(w):
+    """A finite verb: by the parse a verb or auxiliary with no non-finite form; by the dictionary a verb."""
+    p = (w.get("_parse") or [None])[0]
+    if p is not None:
+        form = dict(p.feats or {}).get("VerbForm") or ""
+        return (p.upos or "") in ("VERB", "AUX") and form in ("", "Fin")
+    return _clause_verb(w)
+
+
+def _converb(code, w, nxt):
+    """A verb form that closes its clause without being finite: Turkish -(y)Ip -(y)IncA -(y)ArAk -(y)ken -mAdAn
+    -sA (by the parse's VerbForm=Conv or the ending's name), Hindi -कर / -के and -ते हुए, Japanese a て-form before
+    anything but a verb (拾って 家に: no 持って帰る)."""
+    p = (w.get("_parse") or [None])[0]
+    form = dict(p.feats or {}).get("VerbForm") if p is not None else ""
+    if code == "tr":
+        keys = _ending_keys(w)
+        verbal = (p is not None and (p.upos or "") == "VERB") or _clause_verb(w)
+        if form == "Conv" or bool(keys) and verbal and (keys[-1] in TR_CONVERB_KEYS or keys[-1] == "without"
+                                                         and re.search(r"m[ae]d[ae]n$", w["fold"])):
+            return True
+        # with no parse, by its shape where the dictionary has a verb for it (gelince, alıp, açarken, gitmeden)
+        hits = w.get("_hits") or ()
+        return p is None and any((h.get("pos") or "") == "verb" or "converb" in (h.get("note") or "") for h in hits) \
+            and bool(re.search(r"(y?[ıiuü]p|y?[ıiuü]nc[ae]|y?[ae]r[ae]k|y?ken|m[ae]d[ae]n|m[ae]ks[ıi]z[ıi]n)$",
+                               w["fold"]))
+    if code == "hi":
+        # (कर after a verb's stem, not before its auxiliary: खा कर | …, never ऐसा कर रहा है; के is the genitive)
+        aux = nxt is not None and re.match(r"(रह|सक|चुक|दि|ली|लि|जा|पा|गय|गई|गए)", nxt["fold"])
+        return (w["fold"] in ("कर", "करके") and nxt is not None and not aux and w["i"] > 0) or \
+            (w["fold"] == "हुए" and nxt is not None) or \
+            bool(re.search(r"(कर|करके)$", w["fold"])) and len(w["fold"]) > 3 and _clause_verb(w) and not aux
+    if code == "ja":
+        if w["word"] in ("について", "によって", "として", "にとって", "に対して", "において", "をもって", "によると",
+                         "に関して", "にわたって", "に従って", "に応じて", "に沿って", "にして", "で", "て"):
+            return False        # a particle made of a て-form is no clause (マリファナについて トムと議論した)
+        if w["word"] in ("ついて", "よって", "とって", "対して", "おいて", "関して", "わたって", "従って", "応じて",
+                         "沿って", "もって"):
+            return False
+        return bool(re.search(r"[てで]$", w["word"])) and _clause_verb(w) and nxt is not None and \
+            not _clause_verb(nxt) and nxt["word"] not in ("いる", "ある", "おく", "しまう", "みる", "くる", "いく",
+                                                          "もらう", "くれる", "あげる", "ください", "から", "も", "は")
+    return form == "Conv" and code not in ("fr", "es", "it", "ca", "en", "de")
+
+
+def _clause_closers(code, L, words, gap, parsed):
+    """Where a clause closes whatever the parse joins (a cut before k): after a converb; after a postposition that
+    follows a verbal noun or participle (Turkish); after a finite verb before a comma, a relative clause excepted
+    (its noun comes back after it)."""
+    base = code.split(".")[0]
+    out = set()
+    n = len(words)
+    for i in range(n - 1):
+        w, nxt = words[i], words[i + 1]
+        if _converb(base, w, nxt):
+            out.add(i + 1)
+        if base == "tr" and w["fold"] in TR_CLAUSE_POSTP and i > 0 and not gap(i).strip() and not \
+                (words[i - 1].get("_parse") and _finite(words[i - 1])) and re.search(
+                    r"([dt][ıiuü]kt[ae]n|m[ae]k|m[ae]d[ae]n|[dt][ıiuü]ğ[ıiuü]?n?[ıiuü]?|[ae]c[ae]ğ[ıiuü]?n?[ıiuü]?)$",
+                    words[i - 1]["fold"]):
+            # (a postposition after a verbal noun or participle closes its clause: gittikten sonra, okumak için)
+            out.add(i + 1)
+        if "," in gap(i + 1) or "،" in gap(i + 1) or "、" in gap(i + 1) or "，" in gap(i + 1):
+            p = (w.get("_parse") or [None])[0]
+            rel = ((p.relation or "") if p is not None else "").split(":")[0]
+            if _finite(w) and rel not in ("acl",):
+                out.add(i + 1)
     return out
 
 

@@ -2144,3 +2144,18 @@ class Clauses(Base):
                       ("ADV", "yine", "advmod", 6, {}), ("ADV", "bura", "obl", 6, {}), ("VERB", "gel", "root", None, {})],
                   "tr")
         self.assertEqual(len(glossunits.clauses("tr", s, analysis=a)), 1)
+
+    def test_converbs_and_a_finite_verb_before_a_comma_close_a_clause(self):
+        _add("tr", [(600, "gelmek", "verb", "to come", ["gelince"]), (601, "okumak", "verb", "to read", ["okudum"]),
+                    (602, "çıkmak", "verb", "to go out", ["çıktım"]), (603, "ev", "noun", "house", ["eve"]),
+                    (604, "bahçe", "noun", "garden", ["bahçeye"]), (605, "sonra", "adv", "then", []),
+                    (606, "gitmek", "verb", "to go", ["gittikten"]), (607, "okul", "noun", "school", ["okula"]),
+                    (608, "kitap", "noun", "book", [])])
+        self.assertEqual(self.text_of("tr", "eve gelince kitap okudum, sonra bahçeye çıktım"),
+                         ["eve gelince", "kitap okudum,", "sonra bahçeye çıktım"])
+        self.assertEqual(self.text_of("tr", "okula gittikten sonra kitap okudum"),
+                         ["okula gittikten sonra", "kitap okudum"])
+        _add("fa", [(510, "رسیدن", "verb", "to arrive", ["رسیدم"], "past"),
+                    (511, "گفتن", "verb", "to say", ["گفت"], "past")])
+        self.assertEqual(self.text_of("fa", "وقتی به خانه رسیدم، دوست گفت که مرد امروز آمد"),
+                         ["وقتی به خانه رسیدم،", "دوست گفت", "که مرد امروز آمد"])
