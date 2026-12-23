@@ -323,6 +323,12 @@ class _Entries:
         # more list read as a dictionary's, keyed ("written", head); nothing at all while its switch is off
         for head, pos in _written_multiword(code):
             self._add(("written", head), head, "verb" if pos == "verb" else (pos or "phrase"), seen, split=OWN_SPLIT)
+        # TRANSLATION-TABLE HEADS (lane `dict`, lib/tableheads.py): the language's heads of several words English
+        # Wiktionary's translation tables give and no entry table holds (به نظر رسیدن), keyed ("table", head); a head
+        # ending in a verb of the dictionary's is a compound verb, the rest a phrase; nothing while its switch is off
+        for head in _table_multiword(code):
+            self._add(("table", head), head, "verb" if _ends_in_verb(code, head) else "phrase", seen,
+                      split=OWN_SPLIT)
 
     def _article(self, piece):
         c = lookup._conn(self.L.code)
@@ -502,14 +508,58 @@ def _written_multiword(code):
         return ()
 
 
+def _table_multiword(code):
+    """The translation-table heads of several words for this language: [head], nothing where lib/tableheads.py is
+    absent or its switch off."""
+    try:
+        import tableheads
+    except ImportError:
+        return ()
+    try:
+        out = set()
+        for rows in tableheads.heads(code).values():
+            for r in rows:
+                if OWN_SPLIT.search((r.get("head") or "").strip()):
+                    out.add(r["head"].strip())
+        return sorted(out)
+    except Exception:           # a broken source is no source
+        return ()
+
+
+def _ends_in_verb(code, head):
+    """Is the head's last word a verb the dictionary has as such (به نظر رسیدن: رسیدن)?"""
+    last = OWN_SPLIT.split(head.strip())[-1]
+    c = lookup._conn(code)
+    return bool(c and c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1",
+                                (last,)).fetchone())
+
+
+def _sources_stamp(code):
+    """What the entry lists hang on beyond the dictionaries: the switches of the written and the table heads ("" and
+    "" while both are off)."""
+    out = []
+    try:
+        import tableheads
+        out.append(tableheads.stamp(code))
+    except Exception:
+        out.append("")
+    try:
+        import written
+        out.append("w:%s" % written.DIR if written.WRITTEN_ENTRIES else "")
+    except Exception:
+        out.append("")
+    return tuple(out)
+
+
 def _entries(code):
     """THE SEAM for every list of entries of several words: today the bilingual dictionary's (dict/<code>.db).
     Lane `dict`'s own-language dictionary adds its idioms and compound verbs here, keyed the same way."""
     L = languages.get_or_default(code)
     with _ENTRIES_LOCK:
-        got = _ENTRIES.get(L.key)
+        key = (L.key,) + _sources_stamp(code)
+        got = _ENTRIES.get(key)
         if got is None:
-            got = _ENTRIES[L.key] = _Entries(code)
+            got = _ENTRIES[key] = _Entries(code)
         return got
 
 
@@ -1037,7 +1087,8 @@ def _unit(kind, layer, pieces, words, **kw):
     u = {"kind": kind, "layer": layer, "head": kw.get("head", ""), "entry": kw.get("entry"), "pos": kw.get("pos", ""),
          "pieces": list(pieces), "spans": [[words[p]["at"], words[p]["len"]] for p in pieces],
          "words": [words[p]["word"] for p in pieces],
-         "source": "written" if isinstance(kw.get("entry"), tuple) and kw["entry"][0] == "written" else
+         "source": {"written": "written", "table": "translation table"}.get(kw["entry"][0])
+         if isinstance(kw.get("entry"), tuple) and kw["entry"][0] in ("written", "table") else
          kw.get("source", "dictionary"),
          "check": kw.get("check", "none"), "relation": kw.get("relation", ""), "sure": bool(kw.get("sure")),
          "attested": bool(kw.get("attested")), "apart": bool(kw.get("apart")), "note": kw.get("note", "")}
@@ -3437,7 +3488,8 @@ def _entry_of(eid, head):
     if eid is None:
         return None
     if isinstance(eid, tuple):
-        return {"dict": "written" if eid[0] == "written" else "own", "id": eid[1], "headword": head}
+        return {"dict": {"written": "written", "table": "translation table"}.get(eid[0], "own"), "id": eid[1],
+                "headword": head}
     return {"dict": "bilingual", "id": eid, "headword": head}
 
 

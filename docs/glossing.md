@@ -905,7 +905,11 @@ filled by an adverb (به اینجا آمد is no به کسی آمدن); a parti
 adjective's participle (کرم‌خورده). WRITTEN ENTRIES (lane dict's trial, lib/written.py): with its switch on, the
 written heads of several words are one more list of entries, read as a dictionary's (split forms, را, the ezafe's
 complement, a benefactive between), the unit's `source` "written" and its entry `{"dict": "written"}`; with the
-switch off, or no lib/written.py, nothing is read. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+switch off, or no lib/written.py, nothing is read. TRANSLATION-TABLE HEADS (lane dict, lib/tableheads.py, TABLE_HEADS): the heads
+of several words English Wiktionary's translation tables give and no entry table holds (به نظر رسیدن, بعد از ظهر)
+are one more list, read the same way; a head whose last word is a verb of the dictionary is a compound verb, the
+rest a phrase; the unit's `source` "translation table". The entry lists are cached on both switches' stamps, so
+with both off the output is the same byte for byte. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
