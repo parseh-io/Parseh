@@ -591,8 +591,8 @@ def glosslevels_jobs(code, gloss):
 SMOOTH_BY_SOURCE = {"fa": "off"}
 
 
-WRITE = False           # 6.L: a chunk still composed written by the writing model (glossmodel.compose), where it
-                        # earned writing for the pair, then held to `_written_keeps`; off until measured
+WRITE = True            # 6.L: a chunk still composed written by the writing model (glossmodel.compose), where it
+                        # earned writing for the pair, then held to `_written_keeps`; on (accepted 2026-12-23)
 WRITE_SECONDS = []      # the seconds each chunk's writing took (the drives read it)
 WRITE_THROWN = []       # [(chunk, written, why)]: what the content check threw away (the drives read it)
 
@@ -696,8 +696,8 @@ def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans
     return w
 
 
-EDGE_GROW = False   # A1: a span grows to the adjacent translation words attribute gives its chunk (off until measured)
-COMPLETE = False    # A2: a span completed by the chunk's small words the composed gloss says (off until measured)
+EDGE_GROW = True    # A1: a span grows to the adjacent translation words attribute gives its chunk (accepted)
+COMPLETE = True     # A2: a span completed by the chunk's small words the composed gloss says (accepted)
 _PRON = [{"i", "me", "my", "mine", "myself", "i'm", "i've", "i'd", "i'll"},
          {"you", "your", "yours", "yourself", "you're", "you've", "yourselves"},
          {"he", "him", "his", "himself", "he's", "he/she", "he'd"}, {"she", "her", "hers", "herself", "she's", "he/she"},
@@ -715,7 +715,7 @@ _CLOSED = {"the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "from"
 
 
 def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, neighbour_persons=(), names=False,
-               own=()):
+               own=(), verb=True):
     """A1: the span `en` grown at its edges to the adjacent translation words attribute (memo["got"]) gives chunk j
     and no neighbour's unit claims (`settled` {word: units}, `mine` this chunk's units) -> the grown span, or None."""
     import glossscore
@@ -735,6 +735,8 @@ def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, 
                 and not (settled.get(k) and not settled[k] & mine)):
             return False
         w = tw[k]
+        if not verb and (w in _BE or w in _AUX_EN):
+            return False                # a copula or an auxiliary where the chunk has no verb
         if w in neighbour_persons:
             return False                # the person a neighbour's verb ending names is the neighbour's
         if meant is not None and w not in meant and w not in _CLOSED and not (
@@ -784,6 +786,23 @@ def _own_person(words, mine):
     for k in selfs:
         out |= _OWN_REFLEXIVE.get(k or person or "", set())
     return out
+
+
+_AUX_EN = {"do", "does", "did", "have", "has", "had", "will", "would", "shall", "should", "can", "could", "may",
+           "might", "must"}
+_TENSE = re.compile(r"\b(past|present|future|perfect|pluperfect|subjunctive|imperative|progressive|continuous|"
+                    r"conditional|optative|aorist|infinitive)\b")
+
+
+def _has_verb(words, mine):
+    """Whether the chunk holds a verb: the analyzer's VERB or AUX, a form an ending names, or a meaning "to …"."""
+    for i in mine:
+        w = words[i]
+        if w.get("upos") in ("VERB", "AUX") or str(w.get("equivalent") or "").startswith("to "):
+            return True
+        if any(_TENSE.search(e.get("name") or "") for e in w.get("endings") or ()):
+            return True
+    return False
 
 
 _SAME_SMALL = [{"that", "which", "who", "whom", "whose"}, {"this", "that", "these", "those", "it"}]
@@ -3529,7 +3548,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
                             flag_memo, meant, persons,
                             any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
-                                for i3 in mine), _own_person(words, mine)) or en
+                                for i3 in mine), _own_person(words, mine), _has_verb(words, mine)) or en
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
             en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])

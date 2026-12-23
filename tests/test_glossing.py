@@ -636,6 +636,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         fake = types.ModuleType("glossscore")
         fake.attribute = lambda code, gloss, sentence, chunks, translation, tspans: {
             "strength": [[0.0, 1.0], [0.0, 1.0], [0.9, 0.1], [0.9, 0.1]], "unexpressed": []}
+        fake.ATTRIBUTE_STRONG = 0.5       # the real module's threshold (A1 reads it)
         keep = (glosstranslate.translate, glosstranslate.others, sys.modules.get("glossscore"), G.DIVIDE, G.CONFIRM,
                 dict(G.ALIGNERS), G._agree_for)
         G._agree_for = lambda gloss, words, mine: None     # the witnesses of this test only, not pages' glossagree
@@ -786,7 +787,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         tw = [t[a:b].casefold() for a, b in tsp]
         got = {"strength": [[1.0, 0.0]] * 5 + [[0.0, 1.0]] * 3, "unexpressed": []}
         memo = {"got": got}
-        self.assertFalse(G.EDGE_GROW)
+        self.assertTrue(G.EDGE_GROW, "A1 on: accepted on fa-en (blind A/B 2026-12-23)")
         self.assertEqual(G._grow_span(t, tsp, tw, 0, "I was talking", {}, {0, 1, 2}, memo), "I was talking to myself")
         self.assertEqual(G._grow_span(t, tsp, tw, 0, "I was talking", {3: {7}}, {0, 1, 2}, memo), None,
                          "'to' is another chunk's unit's: the span stops there")
@@ -825,6 +826,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
         m5 = {"got": {"strength": [[1.0, 0.0]] + [[0.0, 1.0]] * 3 + [[0.0, 0.0], [0.0, 1.0]], "unexpressed": []}}
         self.assertEqual(G._grow_span(t5, sp5, tw5, 1, "she was waiting", {}, {1}, m5, meant={"someone"}),
                          "she was waiting for someone")
+        # a form of "be" or an auxiliary only where the chunk has a verb (شیر در جنگل: "in the forest", not "was in")
+        t7 = "The lion was in the forest."
+        sp7 = [list(x) for x in glosstranslate.words(t7)]
+        tw7 = [t7[a:b].casefold() for a, b in sp7]
+        m7 = {"got": {"strength": [[1.0, 0.0]] * 2 + [[0.0, 1.0]] * 4, "unexpressed": []}}
+        self.assertIsNone(G._grow_span(t7, sp7, tw7, 1, "in the forest", {}, {1}, m7, meant={"forest"}, verb=False))
+        self.assertEqual(G._grow_span(t7, sp7, tw7, 1, "in the forest", {}, {1}, m7, meant={"forest"}, verb=True),
+                         "was in the forest")
         m5b = {"got": {"strength": [[1.0, 0.0]] + [[0.0, 1.0]] * 3 + [[0.0, 0.0], [1.0, 0.0]], "unexpressed": []}}
         self.assertIsNone(G._grow_span(t5, sp5, tw5, 1, "she was waiting", {}, {1}, m5b, meant={"someone"}),
                           "no word of the chunk after it: the small word stays nobody's")
@@ -955,7 +964,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
                          "that were healthy", "a relative that opens its clause is added before it")
         self.assertEqual(c("en", "wasn't much better", g([("word", "much"), ("word", "better"), ("grammar", "lakh")])),
                          "wasn't much better", "only words of the learner's small words")
-        self.assertFalse(G.COMPLETE)
+        self.assertTrue(G.COMPLETE, "A2 on: accepted on fa-en (blind A/B 2026-12-23)")
+        self.assertTrue(G.WRITE, "a composed chunk written where writing is earned: accepted")
 
     def test_a_written_gloss_spells_names_as_the_translation_and_says_no_obscenity(self):
         # B1: "every Granjer", "Haggard", "Hari" where the translation writes Hermione Granger, Hagrid, Harry: a name
