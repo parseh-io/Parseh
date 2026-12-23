@@ -38,7 +38,7 @@ if HERE not in sys.path:
 ROOT = os.path.dirname(HERE)
 FOLDER = os.path.join(ROOT, "glossmodel")
 WRITING = os.path.join(FOLDER, "writing.json")
-JOBS = ("pick", "order", "smooth", "write", "write_alone")
+JOBS = ("pick", "order", "smooth", "write", "write_alone", "divide")
 IDLE_SECONDS = 300
 
 
@@ -103,6 +103,14 @@ def earned_jobs(code, gloss=None, record=None):
                      for v in wr.values())
         if ok:
             jobs.append(job)
+    # dividing a translation (6.M.2): per learner's language and source
+    dv = rec.get("earned_divide") or {}
+    if gloss is not None:
+        ok = (((dv.get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) or {}).get("ok")
+    else:
+        ok = any(((v or {}).get("sources") or {}).get(_base(code), {}).get("ok") for v in dv.values())
+    if ok:
+        jobs.append("divide")
     return jobs
 
 
@@ -464,6 +472,8 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
     rec = writing_record()
     if not rec or not rec.get("path") or not os.path.isfile(rec["path"]):
         return None
+    if "divide" not in earned_jobs(code, gloss, record=rec):
+        return None
     with _W_LOCK:
         w = _writer()
         if w is None:
@@ -475,7 +485,7 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
         except Exception:
             close_writer()
             return None
-    got = glossmodelwrite.read_division(translation, len(chunks), raw)
+    got = glossmodelwrite.read_division(translation, len(chunks), raw, meanings)
     if got is None:
         return None
     got["words"] = glossmodelwrite.translation_words(translation)

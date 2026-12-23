@@ -24,7 +24,7 @@ import glossmodelwrite      # noqa: E402
 
 FOLDER = os.path.join(glossmodel.FOLDER, "writing")
 URL = "https://huggingface.co/%(repo)s/resolve/%(revision)s/%(file)s"
-QUESTIONS = {"pick": 40, "smooth": 30, "write": 30}
+QUESTIONS = {"pick": 40, "smooth": 30, "write": 30, "divide": 20}
 DISK_MARGIN = 300 * 1000 * 1000
 KIND = "glossmodel-writing"
 # how many questions a page of a book asks at most: one per word with two or more meanings in the dictionary.  On
@@ -296,17 +296,31 @@ def earn(path, rec, say, writer=None):
                         code, gloss, QUESTIONS["write"], s,
                         translator=lambda x, c=code, g=gloss: glosstranslate.translate(c, g, [x])[0])
                     plan.extend((code, gloss, dict(q, job="write", source=code)) for q in tr)
+                # dividing a translation among the chunks (6.M.2): a person's sentence cut into chunks, judged on the
+                # words whose chunk two witnesses agree on (glossmodelearn.divide_items)
+                dv = glossmodelearn.divide_items(code, gloss, QUESTIONS["divide"], s)
+                plan.extend((code, gloss, dict(q, job="divide", source=code)) for q in dv)
         except Exception:
             continue
     own = writer is None
     w = writer or glossmodelwrite.Writer(path)
     try:
-        rows, times = {}, {"pick": [], "smooth": [], "write": []}
+        rows, times = {}, {"pick": [], "smooth": [], "write": [], "divide": []}
         for k, (code, gloss, q) in enumerate(plan):
             if _cancel.is_set():
                 raise download.Cancelled()
             say("Asking the writing model what Parseh knows: %d of %d" % (k + 1, len(plan)), k, len(plan))
             t = time.monotonic()
+            if q["job"] == "divide":
+                g0 = str(gloss).split(".")[0]
+                raw = w.divide(code, gloss, q["sentence"], q["translation"], q["chunks"],
+                               q["meanings"] if g0 in glossmodel.DIVIDE_MEANINGS else None, glossmodel.DIVIDE_LANGUAGE,
+                               glossmodel.DIVIDE_CONTIGUOUS)
+                times["divide"].append(time.monotonic() - t)
+                d = glossmodelwrite.read_division(q["translation"], len(q["chunks"]), raw, q["meanings"])
+                r, wr, n = glossmodelearn.divide_score(q, d)
+                rows.setdefault(("divide", (gloss, code)), []).append({"right": r, "wrong": wr, "anchors": n})
+                continue
             if q["job"] in ("write", "write_alone"):
                 got = w.write(code, gloss, q["sentence"], q["translation"], q["chunk"], q["units"])
                 times["write"].append(time.monotonic() - t)
@@ -357,6 +371,11 @@ def earn(path, rec, say, writer=None):
                 got["ok"] = any(v["ok"] for v in got["sources"].values())
                 got["n"] = sum(v["n"] for v in got["sources"].values())
                 got["why"] = "; ".join("from %s: %s" % (c, v["why"]) for c, v in sorted(got["sources"].items()))
+        elif job == "divide":
+            gloss, source = key
+            ok, why = glossmodelearn.passed("divide", rs)
+            got = rec.setdefault("earned_divide", {}).setdefault(gloss, {"sources": {}})
+            got["sources"][source] = {"ok": ok, "why": why, "n": len(rs)}
         elif job in ("write", "write_alone"):
             gloss, source = key
             ok, why = glossmodelearn.passed("write", rs)

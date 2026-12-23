@@ -469,6 +469,93 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
     return out
 
 
+DIVIDE_CUT = (1, 3)         # a question's chunks: runs of 1-3 words of the source
+DIVIDE_RIGHT = 0.60         # divide is earned where it gives this share of the known words to their own chunk
+DIVIDE_WRONG = 0.15         # and at most this share to another chunk
+
+
+def divide_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, longest=14):
+    """[{"job": "divide", "sentence", "translation", "chunks", "meanings", "anchors": {translation word: chunk}}]:
+    a person's sentence cut into chunks of 1-3 words, its translation the person's own, and the division known
+    where two witnesses agree: a word of the translation the sentence model links to a chunk's word AND that word's
+    dictionary meanings name.  Divide is judged on those words only."""
+    import glossmodelwrite
+    got = _corpus(code, gloss)
+    if got is None or scorer is None:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 5)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    out, tries, seen, cache = [], 0, set(), {}
+    while len(out) < n and tries < limit_rows:
+        rows = []
+        while len(rows) < 32 and tries < limit_rows:
+            tries += 1
+            row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+            if not row or not row[0] or not row[1] or row[0] in seen:
+                continue
+            src, tr = row[0].strip(), row[1].strip()
+            a_sp, b_sp = word_spans(src), word_spans(tr)
+            if 5 <= len(a_sp) <= longest and 4 <= len(b_sp) <= longest + 4:
+                seen.add(row[0])
+                rows.append((src, tr, a_sp, b_sp))
+        if not rows:
+            break
+        links = scorer.links([{"a": s, "b": t, "a_spans": [[x] for x in a], "b_spans": [[x] for x in b]}
+                              for s, t, a, b in rows])
+        for (src, tr, a_sp, b_sp), ln in zip(rows, links):
+            cuts, at = [], 0
+            while at < len(a_sp):
+                size = min(rng.randint(*DIVIDE_CUT), len(a_sp) - at)
+                cuts.append(list(range(at, at + size)))
+                at += size
+            if len(cuts) < 3:
+                continue
+            chunk_of = {i: k for k, idx in enumerate(cuts) for i in idx}
+            eqs = {}
+            for i in range(len(a_sp)):
+                word = src[a_sp[i][0]:a_sp[i][1]]
+                eqs[i] = [e for e in dict.fromkeys(_clean(e) for e in _equivalents(code, gloss, word, cache)) if e][:4]
+            # the translation's words as glossmodelwrite counts them (the index divide answers in)
+            t_sp = glossmodelwrite.translation_words(tr)
+            to_t = {}
+            for j, (a, b) in enumerate(b_sp):
+                k = next((x for x, (p, q) in enumerate(t_sp) if p <= a < q), None)
+                if k is not None:
+                    to_t[j] = k
+            anchors, clash = {}, set()
+            for i, j, _s in ln:
+                i, j = int(i), int(j)
+                if j not in to_t or i not in chunk_of:
+                    continue
+                k = to_t[j]
+                if not glossmodelwrite._close(tr[t_sp[k][0]:t_sp[k][1]], eqs[i]):
+                    continue
+                if k in anchors and anchors[k] != chunk_of[i]:
+                    clash.add(k)
+                anchors[k] = chunk_of[i]
+            anchors = {k: v for k, v in anchors.items() if k not in clash}
+            if len(anchors) < 2:
+                continue
+            out.append({"job": "divide", "sentence": src, "translation": tr,
+                        "chunks": [src[a_sp[idx[0]][0]:a_sp[idx[-1]][1]] for idx in cuts],
+                        "meanings": [[e for i in idx for e in eqs[i]][:6] for idx in cuts], "anchors": anchors})
+            if len(out) >= n:
+                return out
+    return out
+
+
+def divide_score(item, division):
+    """(right, wrong, anchors) of one answer: an anchor word given to its chunk, given to another, or to none."""
+    anchors = item["anchors"]
+    if not division:
+        return 0, 0, len(anchors)
+    of = {i: k for k, p in enumerate(division["pieces"]) for i in p}
+    right = sum(1 for w, k in anchors.items() if of.get(int(w)) == k)
+    wrong = sum(1 for w, k in anchors.items() if int(w) in of and of[int(w)] != k)
+    return right, wrong, len(anchors)
+
+
 def items(code, gloss, job, n):
     """The questions of one job for one language: the lexicon's where it has them, else this module's."""
     try:
@@ -491,6 +578,13 @@ def passed(job, results):
     n = len(results)
     if n < MIN_QUESTIONS:
         return False, "%d questions: too few to tell" % n
+    if job == "divide":
+        right = sum(r["right"] for r in results)
+        wrong = sum(r["wrong"] for r in results)
+        known = sum(r["anchors"] for r in results) or 1
+        ok = right >= DIVIDE_RIGHT * known and wrong <= DIVIDE_WRONG * known
+        return ok, ("of %d words whose part is known, %d given to their part (%.0f %%), %d to another (%.0f %%)"
+                    % (known, right, 100.0 * right / known, wrong, 100.0 * wrong / known))
     if job == "write":
         kept = [r for r in results if r.get("kept")]
         win = sum(1 for r in kept if r.get("win", 0) > 0)
