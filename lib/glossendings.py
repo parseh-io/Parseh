@@ -262,6 +262,44 @@ FA_EZAFE_SIGNS = ("\u0650", "ۀ", "هٔ", "\u0654")      # a kasra, the ezafe's 
 FA_PERFECT_ENDS = ("ام", "ای", "است", "ایم", "اید", "اند", "ه")
 
 
+def _fa_form_hit(code, w, verb):
+    """The dictionary's form row of the word under `verb` (نبود of بودن), as a hit: [hit] or []."""
+    L = languages.get_or_default(code)
+    c = lookup._conn(code)
+    if c is None:
+        return []
+    word = w["word"]
+    fs = [word, lookup._fold(word, L), lookup._fold(word, L).replace(ZWNJ, "")]
+    if not verb.startswith("ن"):
+        fs += [f[1:] for f in fs if f.startswith("ن")]       # the negative's: نبود as بود
+    for f in dict.fromkeys(fs):
+        row = c.execute("SELECT e.id, f.note FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
+                        "e.headword = ? AND e.pos = 'verb' LIMIT 1", (f, verb)).fetchone()
+        if row:
+            return [{"headword": verb, "pos": "verb", "entry": row[0], "note": row[1] or ""}]
+    return []
+
+
+def _fa_note(L, h, shape):
+    """The form note of a verb's hit; for a negative the dictionary lists only without ن (نمی‌رسید: the look-up found
+    رسید, «aorist you-pl, past he»), the note of the positive form as the dictionary writes it (می‌رسید: imperfect,
+    third-person singular), which tells what the shape alone cannot."""
+    note = h.get("note") or ""
+    head = h.get("headword") or ""
+    w = (shape or "").replace(ZWNJ, "")
+    if not (w.startswith("نمی") and not head.startswith("ن")) or "imperfect" in note:
+        return note
+    c = lookup._conn(L.code)
+    if c is None:
+        return note
+    for f in ("می" + ZWNJ + w[3:], "می" + w[3:]):
+        row = c.execute("SELECT f.note FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
+                        "e.headword = ? AND f.note != '' LIMIT 1", (f, head)).fetchone()
+        if row:
+            return row[0]
+    return note
+
+
 def _fa_tense_by_shape(word, head):
     """THE TENSE A PERSIAN VERB'S SHAPE SAYS, or None: the dictionary's form note merges every reading of one
     spelling (گرفتم is the past, and also a colloquial perfect; نمی‌کنم the present, and also an aorist and a
@@ -417,7 +455,7 @@ def _persian(L, w, table):
             return {}           # داشتن of the progressive: the group's verb carries the one name
         prog = w.get("_prog")
         shape, obj = _fa_verb_object(L, w, word.replace(ZWNJ, ""), spoken)
-        form = _fa_verb_form(h.get("note"), table, shape, lookup._fold(h.get("headword") or "", L),
+        form = _fa_verb_form(_fa_note(L, h, shape), table, shape, lookup._fold(h.get("headword") or "", L),
                              tense=prog if prog in ("progressive", "past progressive") else None)
         b = w.get("_before")
         hb = ((b or {}).get("_hits") or [{}])[0]
@@ -1666,7 +1704,13 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
             # the last piece is the entry's verb: برد in خواب بردن is بردن's past, not رفتن's subjunctive
             hits = w.get("_hits") or []
             own = [h for h in hits if (h.get("headword") or "") == heads[-1]]
-            if own and own[0] is not hits[0]:
+            if not own and fa:
+                own = _fa_form_hit(code, w, heads[-1])
+                if own:
+                    # THE ENTRY'S VERB in a form the look-up read as something else (نبود, a grammar word: بودن's
+                    # past with its «not», in بهتر نبود: wasn't better)
+                    w = dict(w, grammar="", never_gloss=False)
+            if own and own[0] is not (hits[0] if hits else None):
                 w = dict(w, _hits=own + [h for h in hits if h is not own[0]])
         got = of_word(glossunits._key_of(code, variety), w, gloss=gloss)
         if not got:

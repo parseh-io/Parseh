@@ -749,7 +749,9 @@ switch off, or no lib/written.py, nothing is read. TRANSLATION-TABLE HEADS (lane
 of several words English Wiktionary's translation tables give and no entry table holds (به نظر رسیدن, بعد از ظهر)
 are one more list, read the same way; a head whose last word is a verb of the dictionary is a compound verb, the
 rest a phrase; the unit's `source` "translation table". The entry lists are cached on both switches' stamps, so
-with both off the output is the same byte for byte. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+with both off the output is the same byte for byte. A joined head's verb keeps its endings where the look-up read it as a word of its
+own (بهتر نبود: نبود is بودن's past with «not», by the dictionary's form row of بود); a negative the dictionary does
+not list takes the positive form's note (نمی‌رسید as می‌رسید: imperfect, he). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
