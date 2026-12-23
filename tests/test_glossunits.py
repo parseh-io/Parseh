@@ -2215,3 +2215,18 @@ class CoresWrongReadings(Base):
         _add("it", [(410, "subito", "adv", "at once", []), (411, "subire", "verb", "to suffer", ["subito"],
                      "participle, past"), (412, "venire", "verb", "to come", ["vieni"])])
         self.assertEqual(glossunits.units("it", "vieni subito", analysis=False)[-1]["lemma"], "subito")
+
+    def test_no_parse_ezafe_on_an_unknown_name(self):
+        s = "هرمیون کتاب را برد"
+        a = _fa_parse(s, [("PROPN", "هرمیون", "nsubj", 3), ("NOUN", "کتاب", "nmod", 0), ("ADP", "را", "case", 1),
+                          ("VERB", "بردن", "root", None)])
+        _add("fa", [(620, "کتاب", "noun", "book", [])])
+        import wordezafe
+        with mock.patch.object(wordezafe, "ezafe_ends", lambda res: [4, 6]):   # the tagger's ezafe after هرمیون, after کتاب
+            r = glossunits.read("fa", s, analysis=a)
+            self.assertEqual([u["words"] for u in r["units"] if u["kind"] == "ezafe group"], [])
+            # a known noun keeps the tagger's ezafe (کتاب دوست: the friend's book)
+            r = glossunits.read("fa", "کتاب کتاب را برد", analysis=_fa_parse("کتاب کتاب را برد", [
+                ("NOUN", "کتاب", "obj", 3), ("NOUN", "کتاب", "nmod", 0), ("ADP", "را", "case", 1),
+                ("VERB", "بردن", "root", None)]))
+            self.assertEqual([u["words"] for u in r["units"] if u["kind"] == "ezafe group"], [["کتاب", "کتاب"]])

@@ -218,6 +218,17 @@ _GRAMMAR = {}
 _GRAMMAR_LOCK = threading.Lock()
 
 
+def _ra_after(words, i):
+    """را closes the phrase that word i opens: within four words, no verb and no stop before it."""
+    for m in range(i, min(i + 5, len(words))):
+        x = words[m]
+        if x["fold"] == "را" and m > i:
+            return True
+        if x.get("_stop") or x.get("pos") == "verb":
+            return False
+    return False
+
+
 def _clause_after(words, i):
     """The words after the i-th up to the next stop (a comma, a full stop, a chunk's bound)."""
     out = []
@@ -2688,6 +2699,11 @@ def _ezafe_groups(code, sentence, words, res):
         lemma = (w.get("lemmas") or [None])[0]
         if how == "parse" and w["at"] + w["len"] not in written and wordezafe.indefinite(w["word"], lemma):
             return False
+        if how == "parse" and (not w.get("_hits") or w.get("_name")) and _ra_after(words, k + 1):
+            return False        # A NAME, OR A WORD NO DICTIONARY HAS, before an object را closes takes no ezafe the
+                                # writer did not write: the parse ties a name to the object after it (هرمیون کتاب
+                                # را: Hermione + the book; 35 of 35 wrong on the sample, elsewhere half are right:
+                                # نظاره‌گرِ ناتوانی)
         if how == "parse" and nxt.get("_lv_noun"):
             return False        # the noun of a compound verb is the verb's, never another noun's modifier
         if how == "parse" and not _held_by(k, k + 1):
