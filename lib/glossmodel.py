@@ -7,6 +7,11 @@
     pick(code, gloss, sentence, span, options)   an index into options, or None
     order(code, gloss, sentence, span, options)  a permutation of the indices, or None
     smooth(code, gloss, phrase, meanings)        the phrase made natural, or None
+    write(code, gloss, sentence, translation, chunk, units)   a chunk's gloss WRITTEN, checked, or None
+    write_units(sentence, words, idxs)           the units write() is given, from the chooser's words
+    write_check(code, gloss, text, translation, units)        (kept, why): what write() keeps a written gloss by
+    divide(code, gloss, sentence, translation, chunks, meanings)  the translation's words given to the chunks
+    literal(code, gloss, sentence, translations, chunks, allowed)  the translation rewritten chunk by chunk, or None
 
 Every call answers None where no model is here, the language is not one it knows, or the job was not EARNED on this
 computer for this language (lib/glossmodelearn.py).  Nothing here raises for "not installed"; nothing here loads a
@@ -33,7 +38,7 @@ if HERE not in sys.path:
 ROOT = os.path.dirname(HERE)
 FOLDER = os.path.join(ROOT, "glossmodel")
 WRITING = os.path.join(FOLDER, "writing.json")
-JOBS = ("pick", "order", "smooth")
+JOBS = ("pick", "order", "smooth", "write", "write_alone")
 IDLE_SECONDS = 300
 
 
@@ -86,6 +91,18 @@ def earned_jobs(code, gloss=None, record=None):
             jobs.append("smooth")
     elif any((v or {}).get("ok") for v in smooth.values()):
         jobs.append("smooth")
+    # writing a chunk's gloss (L5): per learner's language and source, with a translation ("write") and without
+    # one ("write_alone"), each its own case
+    wr = rec.get("earned_write") or {}
+    for job in ("write", "write_alone"):
+        if gloss is not None:
+            one = ((wr.get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) or {}
+            ok = (one.get(job) or {}).get("ok")
+        else:
+            ok = any(((v or {}).get("sources") or {}).get(_base(code), {}).get(job, {}).get("ok")
+                     for v in wr.values())
+        if ok:
+            jobs.append(job)
     return jobs
 
 
@@ -111,6 +128,8 @@ def installed(code):
     writing = None
     if rec and rec.get("path") and os.path.isfile(rec["path"]):
         writing = {"name": rec.get("name"), "size": rec.get("size"), "jobs": earned_jobs(code, record=rec),
+                   # what writing a chunk's gloss takes on this computer: the estimate before a stretch counts it
+                   "seconds_a_chunk": (rec.get("seconds") or {}).get("write"),
                    "glosses": sorted(k for k, v in (rec.get("earned_smooth") or {}).items() if (v or {}).get("ok"))}
     return {"sentence": _sentence_info(code), "writing": writing}
 
@@ -209,7 +228,7 @@ def close_writer():
 
 
 def _ask(job, code, gloss, call):
-    if job not in earned_jobs(code, gloss if job == "smooth" else None):
+    if job not in earned_jobs(code, gloss if job in ("smooth", "write", "write_alone") else None):
         return None
     with _W_LOCK:
         w = _writer()
@@ -262,3 +281,263 @@ def same_meaning(phrase, smoothed, gloss):
     def meaning(t):
         return sorted(w.lower() for w in t.split() if w.lower() not in small)
     return meaning(phrase) == meaning(smoothed)
+
+
+
+# ------------------------------------------------------------------ writing a chunk's gloss (a0.8.7, L5)
+#
+# A gloss composed word by word is wrong about 4 times in 10 (the review of real glosses); one taken from the
+# sentence's translation rarely is.  So the chunks the translation did not answer are WRITTEN by the model, and what
+# it writes is kept only where every word of meaning in it is one the sources give: a meaning the lexicon holds for
+# one of the chunk's units, or a word of the sentence's translation.  The learner's language's small words
+# (articles, prepositions, auxiliaries, pronouns: glossing.STOP, a closed list) are free.  So the rule of
+# docs/glossing.md section 3 holds: what is written is what sources agree on, in an order and a form a person writes.
+
+WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0}
+WRITE_MORE = 1             # words of meaning a written gloss may have beyond its chunk's units
+
+
+def _free(gloss):
+    try:
+        import glossing
+        got = glossing.STOP.get(_base(gloss))
+    except Exception:
+        got = None
+    if got is None:
+        import glossmodelwrite
+        got = set(glossmodelwrite.SMALL.get(_base(gloss), ()))
+    return set(got)
+
+
+def _words_of(text):
+    import re
+    return [re.sub(r"['\u2019]s$", "", w.casefold())
+            for w in re.findall(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*", str(text or ""))]
+
+
+def _sources_of(code, gloss, translation, units):
+    """Every word of meaning the sources give for these units: their meanings, every sense the lexicon holds for
+    their lemmas, and the translation's words."""
+    import re
+    out = []
+    texts = []
+    for u in units or ():
+        texts += [str(m) for m in u.get("meanings") or ()]
+        lemma = u.get("lemma") or u.get("text")
+        if lemma:
+            try:
+                import glosslexicon
+                for x in glosslexicon.senses(code, gloss, lemma) or ():
+                    texts += [e.get("text") or "" for e in x.get("equivalents") or ()]
+            except Exception:
+                pass
+    for t in texts:
+        t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", t)      # "self (oneself)": the parenthesis is no meaning
+        out += _words_of(re.sub(r"^to ", "", t.strip(), flags=re.I) if _base(gloss) == "en" else t)
+    out += _words_of(translation)
+    return list(dict.fromkeys(out))
+
+
+def _same_word(gloss, a, b):
+    try:
+        import glossing
+        return glossing._same(gloss, a, b) or glossing._same(gloss, b, a)
+    except Exception:
+        return a == b
+
+
+def write_check(code, gloss, text, translation, units):
+    """(kept, why) of a written gloss: kept where every word of meaning in it is one the sources give (as itself or a
+    form of it), and it has no more words of meaning than its chunk has units and WRITE_MORE."""
+    free = _free(gloss)
+    mine = [w for w in _words_of(text) if w not in free]
+    if not _words_of(text):
+        return False, "nothing written"
+    pool = _sources_of(code, gloss, translation, units)
+    stray = [w for w in mine if not any(_same_word(gloss, s, w) for s in pool)]
+    if stray:
+        return False, "words no source gives: %s" % ", ".join(dict.fromkeys(stray))
+    most = len(units or ()) + WRITE_MORE
+    if len(mine) > most:
+        return False, "more words of meaning (%d) than the chunk has units and %d (%d)" % (len(mine), WRITE_MORE, most)
+    return True, "every word of meaning is one the sources give"
+
+
+def write(code, gloss, sentence, translation, chunk, units):
+    """A chunk's gloss written by the model and checked (write_check), or None: no model, the job not earned here
+    for this source and learner's language ("write" with a translation, "write_alone" without), or the answer
+    thrown away.  WRITE_TALLY counts what was asked, kept and thrown."""
+    import time
+    if not str(chunk or "").strip() or not units:
+        return None
+    job = "write" if translation and str(translation).strip() else "write_alone"
+    if job not in earned_jobs(code, gloss):
+        return None
+    t0 = time.monotonic()
+    got = _ask(job, code, gloss, lambda w: w.write(code, gloss, sentence, translation, chunk, units))
+    WRITE_TALLY["asked"] += 1
+    WRITE_TALLY["seconds"] += time.monotonic() - t0
+    if not got:
+        WRITE_TALLY["none"] += 1
+        return None
+    ok, _why = write_check(code, gloss, got, translation, units)
+    WRITE_TALLY["kept" if ok else "thrown"] += 1
+    return got if ok else None
+
+
+def write_units(sentence, words, idxs, gloss=None):
+    """The units write() is given, from the chooser's words (glossing's WordChoice) of one chunk: each unit's text
+    as the sentence writes it, its lemma and kind, its meanings (the chosen first, then the others the chooser
+    holds), and its form's name from its endings ("he, she, past").  With `gloss`, a unit with no meaning of its own (a
+    grammar word, a name) gets what the composed gloss says for it (glossing._phrase)."""
+    import re
+    out = []
+    for i in idxs:
+        w = words[i]
+        a, b = (w.get("span") or [0, 0])[:2]
+        meanings = []
+        for eq in [w.get("equivalent") or ""] + [x.get("equivalent") or "" for x in w.get("alts") or ()]:
+            t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", eq).strip(" ?!.;:,")
+            if t and t not in meanings:
+                meanings.append(t)
+        if not meanings and gloss:      # a grammar word, a name: what the composed gloss says for it ("that same")
+            try:
+                import glossing
+                said = " ".join(str(glossing._phrase(gloss, w) or "").split())
+            except Exception:
+                said = ""
+            if said:
+                meanings.append(said)
+        form = ", ".join(n for n in ((e.get("name") or "").strip() for e in w.get("endings") or ()) if n)
+        out.append({"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
+                    "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form})
+    return out
+
+
+def write_cost(code, gloss):
+    """Seconds writing one chunk's gloss takes on this computer, measured when the model was asked its questions, or
+    None where writing was not earned for this source and learner's language (so it adds nothing to a stretch)."""
+    rec = writing_record()
+    if not rec or not ({"write", "write_alone"} & set(earned_jobs(code, gloss, record=rec))):
+        return None
+    return (rec.get("seconds") or {}).get("write")
+
+
+def compose(code, gloss, sentence, translation, chunk, units, composed):
+    """Core's seam (6.L): the written gloss to put in place of `composed`, or None to keep the composed one (no
+    model, not earned here, thrown by the check, or the same words)."""
+    got = write(code, gloss, sentence, translation, chunk, units)
+    if not got or " ".join(str(got).split()).lower() == " ".join(str(composed or "").split()).lower():
+        return None
+    return got
+
+
+def seconds_per_chunk(size=None):
+    """Seconds writing one chunk takes on this computer with the model of `size` (the installed one when None),
+    measured when it was asked its questions; None for a size not installed here."""
+    rec = writing_record()
+    if not rec or not rec.get("path") or (size is not None and rec.get("size") != size):
+        return None
+    return (rec.get("seconds") or {}).get("write")
+
+
+# ------------------------------------------------------------------ dividing a translation (a0.8.7, 6.M.2)
+#
+# The writing model as one more aligner beside the links and the translator's own: each chunk gets words COPIED from
+# the sentence's translation (lib/glossmodelwrite.py divide_*), nothing else.  Asked wherever a writing model is
+# installed: what it gives is a witness for core's division, which decides from all the aligners.
+
+# Measured with small on 15 span chunks a pair (docs/glossing.md H): the question in Italian divided no better for
+# fa-it (20-27 % the span's words against 20-33 % in English); the meanings helped where they are English (fa-en 36 ->
+# 40 %, it-en 42 -> 53 %) and hurt fa-it (33 -> 20 %); one unbroken run a line divided the same, 3-5 times faster.
+DIVIDE_LANGUAGE = "en"      # the question in English ("en") or in the learner's language ("learner")
+DIVIDE_MEANINGS = ("en",)   # the learner's languages whose questions carry the chunks' dictionary meanings
+DIVIDE_CONTIGUOUS = True    # each chunk's words one unbroken run of the translation
+
+
+def divide(code, gloss, sentence, translation, chunks, meanings=None):
+    """-> {"pieces": [[word index]] one a chunk, "left": [word index], "words": [[start, end]] of each word of the
+    translation, "chunk_of": {word index: chunk}}, or None (no writing model, no translation, no answer)."""
+    import glossmodelwrite
+    if not str(translation or "").strip() or not chunks:
+        return None
+    rec = writing_record()
+    if not rec or not rec.get("path") or not os.path.isfile(rec["path"]):
+        return None
+    with _W_LOCK:
+        w = _writer()
+        if w is None:
+            return None
+        try:
+            raw = w.divide(code, gloss, sentence, translation, list(chunks),
+                           meanings if str(gloss or "").split(".")[0] in DIVIDE_MEANINGS else None, DIVIDE_LANGUAGE,
+                           DIVIDE_CONTIGUOUS)
+        except Exception:
+            close_writer()
+            return None
+    got = glossmodelwrite.read_division(translation, len(chunks), raw)
+    if got is None:
+        return None
+    got["words"] = glossmodelwrite.translation_words(translation)
+    got["chunk_of"] = {i: j for j, p in enumerate(got["pieces"]) for i in p}
+    return got
+
+
+
+# ------------------------------------------------------------------ the translation rewritten literally (6.M.1b)
+
+LITERAL_NEAR = 0.96         # without glossscore.keeps: the sentence model's nearness the rewriting must keep (sound's
+                            # MEANING_NEAR, measured there by two readers)
+
+
+def _keeps(code, gloss, sentence, translation, reshaped):
+    """Lane sound's meaning check where it is here: True / False, or None (not here, or it cannot tell)."""
+    try:
+        import glossscore
+        fn = getattr(glossscore, "keeps", None)
+    except Exception:
+        fn = None
+    if fn is None:
+        return None
+    try:
+        got = fn(code, gloss, sentence, translation, reshaped)
+    except Exception:
+        return None
+    if isinstance(got, dict):
+        got = got.get("ok")
+    return None if got is None else bool(got)
+
+
+def literal(code, gloss, sentence, translations, chunks, allowed):
+    """-> one gloss a chunk, in the source's order, written from `allowed` (per chunk: its units' equivalents) and the
+    translations' words and the small words only; None where no writing model, no answer, or the meaning did not
+    hold (thrown away whole)."""
+    import glossmodelwrite
+    translations = [t for t in (translations or ()) if str(t or "").strip()]
+    if not translations or not chunks or len(allowed or ()) != len(chunks):
+        return None
+    rec = writing_record()
+    if not rec or not rec.get("path") or not os.path.isfile(rec["path"]):
+        return None
+    with _W_LOCK:
+        w = _writer()
+        if w is None:
+            return None
+        try:
+            raw = w.literal(code, gloss, sentence, translations, list(chunks), [list(a or ()) for a in allowed])
+        except Exception:
+            close_writer()
+            return None
+    got = glossmodelwrite.read_literal(len(chunks), raw)
+    if got is None:
+        return None
+    text = " ".join(got)
+    ok = _keeps(code, gloss, sentence, translations[0], text)
+    if ok is None:
+        try:
+            m = globals()["sentence"](code)     # the argument `sentence` hides the module's function
+            near = max(float(x) for t in translations for x in m.near(t, [text])) if m is not None else None
+        except Exception:
+            near = None
+        ok = near is not None and near >= LITERAL_NEAR
+    return got if ok else None

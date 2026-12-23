@@ -102,6 +102,13 @@ def _writing():
         for src, one in sorted((v.get("sources") or {None: v}).items(), key=lambda x: x[0] or ""):
             st["smooth_list"].append({"code": c, "name": names.get(c, c), "ok": bool(one.get("ok")),
                                       "source": src or "", "from": names.get(src, src) if src else ""})
+    # writing a chunk's gloss, per source: with a translation, and without one
+    st["write_list"] = []
+    for c, v in sorted((rec.get("earned_write") or {}).items()):
+        for src, one in sorted((v.get("sources") or {}).items()):
+            st["write_list"].append({"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
+                                     "with": bool((one.get("write") or {}).get("ok")),
+                                     "alone": bool((one.get("write_alone") or {}).get("ok"))})
     return st
 
 
@@ -387,10 +394,11 @@ SCRIPT = r"""
     var W = st.writing || {}, rec = W.record || {}, job = W.job || {}, busy = job.state === 'running';
     var sizes = W.sizes || {}, keys = ['small', 'medium', 'large'].filter(function (k) { return sizes[k]; });
     var h = '<section class="box" data-wm><h3>A writing model</h3>';
-    h += '<p class="lead">A small language model, asked only three things: which of these meanings is meant here, these meanings in order, ' +
-         'and this phrase made natural without a word of meaning added. It never writes a gloss of its own: each answer is one of the ' +
-         'candidates Parseh gave it. On install Parseh asks it questions whose answers it knows, in each of your languages, and lets it do ' +
-         'only what it got right there. Nothing needs it: without it, the commonest meaning is taken where nothing else decides.</p>';
+    h += '<p class="lead" data-wm-lead>A small language model, asked four things: which of these meanings is meant here, these meanings in order, ' +
+         'this phrase made natural without a word of meaning added, and the gloss of a part of a sentence the translation did not give. ' +
+         'What it writes there is kept only where every word of meaning in it is one Parseh\'s dictionaries or the translation give, ' +
+         'else the gloss made word by word stays. On install Parseh asks it questions whose answers it knows, in each of your languages, ' +
+         'and lets it do only what it got right there. Nothing needs it: without it, the commonest meaning is taken where nothing else decides.</p>';
     if (!W.runtime) h += '<p class="err" data-wm-runtime>It runs in the llama.cpp program of <a href="/settings/lm-likelihood/">LM likelihood</a>: install that first.</p>';
     if (busy) h += bar(job, 'the writing model', 'wm');
     else if (job.state === 'failed') h += '<p class="err" data-wm-failed>' + esc(sentence(job.error)) + '</p>';
@@ -401,6 +409,10 @@ SCRIPT = r"""
         '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) + '</dd>'; });
       rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + (x.from ? ', from ' + esc(x.from) : '') +
         '</dt><dd data-wm-smooth="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' + (x.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
+      rows = rows.concat((W.write_list || []).map(function (x) { return '<dt>Glosses written in ' + esc(x.name) + ', from ' + esc(x.from) +
+        '</dt><dd data-wm-write="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' +
+        (x['with'] && x.alone ? 'written, with a translation or without one' : x['with'] ? 'written where a translation is there; made word by word without one' :
+         x.alone ? 'written without a translation; with one, made word by word' : 'made word by word') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +
@@ -419,7 +431,8 @@ SCRIPT = r"""
           ' · ' + esc(z.name) + ' · ' + size(z.size) + ' · ' + esc(z.licence) +
           '<br><span class="why">' + esc(z.note || '') + '</span>' +
           '<br><span class="why" data-wm-measured="' + k + '">' + (ms && ms.sentence ? 'On this computer: up to ' + ms.sentence + ' s a sentence of 15 words' +
-            (ms.phrase ? ', and ' + ms.phrase + ' s a phrase made natural' : '') + ', measured when it was asked its questions.' :
+            (ms.phrase ? ', ' + ms.phrase + ' s a phrase made natural' : '') + (ms.chunk ? ', ' + ms.chunk + ' s a part of a sentence glossed' : '') +
+            ', measured when it was asked its questions.' :
             'Not asked here yet: its seconds a sentence are measured on this computer when it is installed.') + '</span>' +
           (z.credit ? '<br><span class="why" data-wm-credit="' + k + '">' + esc(z.credit) + (z.licence_url ? ' (<a href="' + esc(z.licence_url) +
             '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +

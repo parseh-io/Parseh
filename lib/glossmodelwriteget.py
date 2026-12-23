@@ -24,7 +24,7 @@ import glossmodelwrite      # noqa: E402
 
 FOLDER = os.path.join(glossmodel.FOLDER, "writing")
 URL = "https://huggingface.co/%(repo)s/resolve/%(revision)s/%(file)s"
-QUESTIONS = {"pick": 40, "smooth": 30}
+QUESTIONS = {"pick": 40, "smooth": 30, "write": 30}
 DISK_MARGIN = 300 * 1000 * 1000
 KIND = "glossmodel-writing"
 # how many questions a page of a book asks at most: one per word with two or more meanings in the dictionary.  On
@@ -205,7 +205,8 @@ def _measured():
     for k, v in got.items():
         if k in glossmodelwrite.SIZES and isinstance(v, dict):
             out[k] = {"sentence": round(float(v.get("pick") or 0) * ASKED_PER_SENTENCE, 1) if v.get("pick") else None,
-                      "phrase": round(float(v["smooth"]), 1) if v.get("smooth") else None}
+                      "phrase": round(float(v["smooth"]), 1) if v.get("smooth") else None,
+                      "chunk": round(float(v["write"]), 1) if v.get("write") else None}
     return out
 
 
@@ -275,15 +276,48 @@ def earn(path, rec, say, writer=None):
             some = some or bool(qs)
         if not some and codes:
             plan.extend((codes[0], gloss, q) for q in glossmodelearn.items(codes[0], gloss, "smooth", QUESTIONS["smooth"]))
+    # writing a chunk's gloss (L5): per source and learner's language, with the translator's translation where a
+    # translator is on this computer ("write") and with none ("write_alone"), judged by the sentence model against
+    # the person's own translation of the chunk (glossmodelearn.write_items)
+    for code, gloss in sorted(p for p in pairs if p[0] != p[1]):
+        try:
+            import glosstranslate
+            mt = glosstranslate.translator(code, gloss)
+        except Exception:
+            mt = None
+        try:
+            with glossmodel.sentence(code) as s:
+                if s is None:
+                    continue
+                alone = glossmodelearn.write_items(code, gloss, QUESTIONS["write"], s)
+                plan.extend((code, gloss, dict(q, job="write_alone", source=code)) for q in alone)
+                if mt:
+                    tr = glossmodelearn.write_items(
+                        code, gloss, QUESTIONS["write"], s,
+                        translator=lambda x, c=code, g=gloss: glosstranslate.translate(c, g, [x])[0])
+                    plan.extend((code, gloss, dict(q, job="write", source=code)) for q in tr)
+        except Exception:
+            continue
     own = writer is None
     w = writer or glossmodelwrite.Writer(path)
     try:
-        rows, times = {}, {"pick": [], "smooth": []}
+        rows, times = {}, {"pick": [], "smooth": [], "write": []}
         for k, (code, gloss, q) in enumerate(plan):
             if _cancel.is_set():
                 raise download.Cancelled()
             say("Asking the writing model what Parseh knows: %d of %d" % (k + 1, len(plan)), k, len(plan))
             t = time.monotonic()
+            if q["job"] in ("write", "write_alone"):
+                got = w.write(code, gloss, q["sentence"], q["translation"], q["chunk"], q["units"])
+                times["write"].append(time.monotonic() - t)
+                kept = bool(got) and glossmodel.write_check(code, gloss, got, q["translation"], q["units"])[0]
+                win = 0
+                if kept and got.casefold() != q["composed"].casefold():
+                    with glossmodel.sentence(code) as s:
+                        c, wv = s.near(q["reference"], [q["composed"], got])
+                    win = 1 if wv > c + glossmodelearn.WRITE_NEAR else -1 if wv < c - glossmodelearn.WRITE_NEAR else 0
+                rows.setdefault((q["job"], (gloss, code)), []).append({"kept": kept, "win": win, "got": got})
+                continue
             if q["job"] == "pick":
                 ranks = w.order(code, gloss, q["sentence"], q["span"], q["options"])
                 rows.setdefault(("pick", code), []).append({"answer": q["answer"], "got": ranks[0], "ranks": ranks,
@@ -323,6 +357,11 @@ def earn(path, rec, say, writer=None):
                 got["ok"] = any(v["ok"] for v in got["sources"].values())
                 got["n"] = sum(v["n"] for v in got["sources"].values())
                 got["why"] = "; ".join("from %s: %s" % (c, v["why"]) for c, v in sorted(got["sources"].items()))
+        elif job in ("write", "write_alone"):
+            gloss, source = key
+            ok, why = glossmodelearn.passed("write", rs)
+            got = rec.setdefault("earned_write", {}).setdefault(gloss, {"sources": {}})
+            got["sources"].setdefault(source, {})[job] = {"ok": ok, "why": why, "n": len(rs)}
     rec["seconds"] = {j: round(sum(v) / len(v), 2) for j, v in times.items() if v}
     say("Done", len(plan), len(plan))
     return rec

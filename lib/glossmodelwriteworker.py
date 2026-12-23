@@ -10,11 +10,13 @@ lib/glossmodelwrite.py starts it.  One JSON object a line each way:
 
     {"op": "load", "config": {...}}                     -> {"ok": true, "layers": n, "context": n}
     {"op": "score", "prefix": text, "options": [text]}  -> {"ok": true, "scores": [[sum, tokens], ...]}
+    {"op": "write", "prompt": text, "grammar": gbnf, "most": n, "stop": text}  -> {"ok": true, "text", "tokens"}
     {"op": "unload"}                                    -> the program ends
 
 `sum` is the natural log of the probability of the option's tokens after the prefix's, `tokens` how many there were.
-Nothing is generated: the model never writes a word, it only weighs words it is given (docs/glossing.md "The
-models": every answer is one of the candidates).  The same request gives the same numbers on the same computer: the
+`score` generates nothing: the model only weighs words it is given.  `write` (a0.8.7, L5) is the one question it
+writes for, under a grammar that keeps the answer one short line, and the caller keeps it only where every word of
+meaning in it is one the sources give (glossmodel.write_check).  The same request gives the same numbers on the same computer: the
 threads are fixed by the caller, and each option is weighed from the same state of the prefix.
 
 The model is loaded by lib/lmlikelihoodworker.py's Backend (the low-level binding only, no chat, no sampling), so a
@@ -48,6 +50,7 @@ class Weigher:
         self.layers = self.C.llama_model_n_layer(self.b.model)
         self.sequences = int(config.get("sequences", 1))
         self.batch_tokens = int(config.get("batch_tokens", 128))
+        self.kept = []              # the tokens in the cache after the last write (none after a score)
 
     def _eval_all(self, tokens, every=True):
         """Evaluate tokens after the current position -> the logits after each of them (after the last only, where
@@ -85,6 +88,7 @@ class Weigher:
         return float(logits[token]) - peak - math.log(float(self.np.exp(logits - peak).sum()))
 
     def _reset(self):
+        self.kept = []
         b, C = self.b, self.C
         C.llama_synchronize(b.ctx)
         C.llama_memory_clear(C.llama_get_memory(b.ctx), True)
@@ -202,6 +206,56 @@ class Weigher:
             out.append([round(total, 4), len(rest)])
         return out
 
+    def _tokens(self, text, special):
+        """The prompt's tokens; with `special`, a chat format's marks (<|im_start|>) read as the model's own tokens."""
+        if not special:
+            return self.b.tokenize(text)
+        C, raw = self.C, text.encode("utf-8")
+        buf = (C.llama_token * (len(raw) + 16))()
+        n = C.llama_tokenize(self.b.vocab, raw, len(raw), buf, len(raw) + 16, True, True)
+        if n < 0:
+            raise ValueError("the question could not be read into tokens")
+        return list(buf[:n])
+
+    def write(self, prompt, grammar, most, stop, special=False):
+        """Words written after the prompt under a GBNF grammar (llama.cpp's grammars/README.md), the likeliest token
+        each time (greedy), until the grammar's end, `stop`, the end of the text, or `most` tokens.
+        -> (text, tokens).  The one place the model writes: what it writes is checked by the caller
+        (glossmodel.write_check) and thrown away where a word of it is not one the sources give."""
+        b, C = self.b, self.C
+        g = C.llama_sampler_init_grammar(b.vocab, grammar.encode("utf-8"), b"root")
+        if not g:
+            raise ValueError("the grammar could not be read")
+        chain = C.llama_sampler_chain_init(C.llama_sampler_chain_default_params())
+        C.llama_sampler_chain_add(chain, g)             # the chain owns both from here
+        C.llama_sampler_chain_add(chain, C.llama_sampler_init_greedy())
+        try:
+            toks = self._tokens(prompt, special)
+            # the instruction and the worked example are the same in every question: their cache is kept from the
+            # last one, and only the rest evaluated
+            keep = min(common(self.kept, toks), len(toks) - 1)
+            if keep > 0 and b.position >= keep and self._rewind(keep):
+                self._eval_all(toks[keep:], False)
+            else:
+                b.begin(toks)
+            self.kept = list(toks)
+            out, n = b"", 0
+            while n < most:
+                C.llama_synchronize(b.ctx)
+                t = C.llama_sampler_sample(chain, b.ctx, -1)
+                if b.is_eog(t):
+                    break
+                n += 1
+                out += b.decode([t])
+                if stop and stop.encode("utf-8") in out:
+                    out = out.split(stop.encode("utf-8"))[0]
+                    break
+                b.push(t)
+                self.kept.append(t)
+            return out.decode("utf-8", "replace"), n
+        finally:
+            C.llama_sampler_free(chain)
+
     def close(self):
         self.b.close()
 
@@ -221,6 +275,10 @@ def serve(stdin, stdout):
                 out = {"ok": True, "layers": w.layers, "context": w.b.context_tokens}
             elif op == "score" and w is not None:
                 out = {"ok": True, "scores": w.score(str(ask["prefix"]), [str(o) for o in ask["options"]])}
+            elif op == "write" and w is not None:
+                text, n = w.write(str(ask["prompt"]), str(ask["grammar"]), int(ask.get("most", 48)),
+                                  str(ask.get("stop") or ""), bool(ask.get("special")))
+                out = {"ok": True, "text": text, "tokens": n}
             elif op == "unload":
                 break
         except Exception as e:          # the server is told, in place of a silent pipe

@@ -150,6 +150,7 @@ def inspect(path, allow_projector=False):
             'name': meta.get('general.name') or Path(path).name,
             'format': 'GGUF', 'format_version': version, 'tensors': tensors,
             'training_context': meta.get(arch + '.context_length'),
+            'chat_template': meta.get('tokenizer.chat_template') if isinstance(meta.get('tokenizer.chat_template'), str) else None,
             'auxiliary_kind': 'vision-projector' if projector else None}
 
 
