@@ -475,7 +475,7 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
         except Exception:
             close_writer()
             return None
-    got = glossmodelwrite.read_division(translation, len(chunks), raw)
+    got = glossmodelwrite.read_division(translation, len(chunks), raw, meanings)
     if got is None:
         return None
     got["words"] = glossmodelwrite.translation_words(translation)

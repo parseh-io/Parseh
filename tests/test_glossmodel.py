@@ -663,6 +663,32 @@ class Dividing(unittest.TestCase):
         self.assertEqual(got["left"], [2])
         self.assertIsNone(glossmodelwrite.read_division(tr, 2, "1: the cat\n"), "a line missing: no answer")
 
+    def test_a_line_that_holds_another_whole_keeps_only_what_is_left_of_it(self):
+        # the coordinator's reading of the raw runs: a greedy line voided every chunk it covered
+        got = glossmodelwrite.read_division(self.TR, 3, "1: Last night\n2: Last night I was talking to myself\n"
+                                                         "3: Last night I was talking to myself and laughing\n")
+        self.assertEqual(got["pieces"], [[0, 1], [2, 3, 4, 5, 6], [7, 8]], "the shorter claim keeps; the rest is one run")
+        got = glossmodelwrite.read_division(self.TR, 2, "1: Last night I was talking\n2: I was\n")
+        self.assertEqual(got["pieces"], [[], [2, 3]], "what is left is no single run: nothing")
+        self.assertEqual(got["left"], [0, 1, 4, 5, 6, 7, 8])
+
+    def test_two_lines_the_same_go_to_the_chunk_whose_meanings_say_them(self):
+        raw = "1: talking\n2: talking\n3: laughing\n"
+        got = glossmodelwrite.read_division(self.TR, 3, raw, meanings=[["night"], ["to talk"], ["to laugh"]])
+        self.assertEqual(got["pieces"], [[], [4], [8]])
+        got = glossmodelwrite.read_division(self.TR, 3, raw)
+        self.assertEqual(got["pieces"], [[], [], [8]], "no meaning to tell them apart: neither")
+
+    def test_a_line_is_read_where_it_stands_in_the_translation(self):
+        tr = "to go and to come back to go"
+        got = glossmodelwrite.read_division(tr, 3, "1: to go\n2: to come back\n3: to go\n")
+        self.assertEqual(got["pieces"], [[0, 1], [3, 4, 5], [6, 7]], "each line one run, the occurrence free of others")
+
+    def test_the_worked_example_shows_an_empty_line(self):
+        q = glossmodelwrite.divide_question("fa", "en", self.SENT, self.TR, self.CHUNKS, chat="chatml")
+        self.assertIn("\n1:\n", q, "a part the translation does not say: its line left empty")
+        self.assertIn('line ::= "" |', glossmodelwrite.divide_grammar(self.TR, 3, contiguous=True))
+
     def test_the_door_answers_with_a_writing_model_and_none_without(self):
         class W(object):
             def divide(self, *a, **k):

@@ -333,12 +333,13 @@ _TWORD = re.compile(r"[^\W_][\w'\u2019-]*", re.U)
 _IT_NAMES = {"fa": "persiana", "tr": "turca", "it": "italiana", "en": "inglese", "ar": "araba", "hi": "hindi",
              "ja": "giapponese", "zh": "cinese", "de": "tedesca", "fr": "francese", "es": "spagnola", "ca": "catalana"}
 DIVIDE_EXAMPLE = {
-    "en": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Last night Ali went to his house.",
-           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["yesterday", "evening"], ["house", "to go"]],
-           ["Ali", "Last night", "went to his house"]),
-    "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.",
-           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["ieri", "sera"], ["casa", "andare"]],
-           ["Ali", "Ieri sera", "\u00e8 andato a casa sua"]),
+    # the first part, \u0130\u015fte ("here, well"), is not said by the translation: its line is left empty
+    "en": ("Turkish", "\u0130\u015fte Ali d\u00fcn ak\u015fam evine gitti.", "Last night Ali went to his house.",
+           ["\u0130\u015fte", "Ali", "d\u00fcn ak\u015fam", "evine gitti."],
+           [["here"], ["Ali"], ["yesterday", "evening"], ["house", "to go"]], ["", "Ali", "Last night", "went to his house"]),
+    "it": ("Turkish", "\u0130\u015fte Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.",
+           ["\u0130\u015fte", "Ali", "d\u00fcn ak\u015fam", "evine gitti."],
+           [["ecco"], ["Ali"], ["ieri", "sera"], ["casa", "andare"]], ["", "Ali", "Ieri sera", "\u00e8 andato a casa sua"]),
 }
 
 
@@ -410,7 +411,7 @@ def divide_question(code, gloss, sentence, translation, chunks, meanings=None, l
         q = _divide_text("tr" if italian else ex[0], g if italian else name_of(g), ex[1], ex[2], ex[3],
                          ex[4] if meanings else None, italian) if italian else \
             _divide_text_named(ex[0], name_of(g), ex[1], ex[2], ex[3], ex[4] if meanings else None)
-        turns.append((q, "".join("%d: %s\n" % (k + 1, t) for k, t in enumerate(ex[5]))))
+        turns.append((q, "".join("%d:%s\n" % (k + 1, " " + t if t else "") for k, t in enumerate(ex[5]))))
     question = _divide_text(code, gloss, " ".join(str(sentence).split()), " ".join(str(translation).split()), chunks,
                             meanings, italian)
     if chat in ("chatml", "chatml-think"):
@@ -440,10 +441,26 @@ def _divide_text_named(lname, gname, sentence, translation, chunks, meanings):
     return "\n".join(lines)
 
 
-def read_division(translation, n, raw):
+def _close(word, meanings):
+    w = word.lower()
+    for m in meanings or ():
+        for x in re.findall(r"[^\W_]+", str(m).lower()):
+            if x == w or (len(x) >= 4 and len(w) >= 4 and (x.startswith(w[:4]) or w.startswith(x[:4]))):
+                return True
+    return False
+
+
+def _run(s):
+    return bool(s) and max(s) - min(s) + 1 == len(s)
+
+
+def read_division(translation, n, raw, meanings=None):
     """The model's lines read back to the translation's words -> {"pieces": [[word index]] one a chunk, "left":
-    [word index]}, or None where a line is missing.  A word given to two chunks goes to neither, unless the
-    translation says it twice; a word given to none is left over."""
+    [word index]}, or None where a line is missing.  Each line is read where it stands in the translation (as one
+    run where it is one, at the occurrence no other line takes).  Collisions are resolved, not voided: a line that
+    holds another whole keeps what is left of it where that is still one run, else nothing; two lines the same go to
+    the chunk whose `meanings` (one list a chunk) say their words, else to neither; any other word given to two
+    chunks goes to neither.  A word given to none is left over."""
     spans = translation_words(translation)
     words = [translation[a:b] for a, b in spans]
     lines = {}
@@ -453,25 +470,51 @@ def read_division(translation, n, raw):
             lines.setdefault(int(m.group(1)), m.group(2).split())
     if any(k + 1 not in lines for k in range(n)):
         return None
-    claims = {}
+    # where each line stands: every occurrence of it as one run, else word by word
+    where = []
     for j in range(n):
-        mine, cursor = [], -1
-        for w in lines[j + 1]:
-            at = [i for i, x in enumerate(words) if x == w and i not in mine]
-            if not at:
+        ws = lines[j + 1]
+        runs = [set(range(k, k + len(ws))) for k in range(len(words) - len(ws) + 1) if ws and words[k:k + len(ws)] == ws]
+        if not runs and ws:
+            mine, cursor = set(), -1
+            for w in ws:
+                at = [i for i, x in enumerate(words) if x == w and i not in mine]
+                if at:
+                    pick = next((i for i in at if i > cursor), at[0])
+                    mine.add(pick); cursor = pick
+            runs = [mine] if mine else []
+        where.append(runs)
+    claim = [r[0] if r else set() for r in where]
+    # where a line stands in more than one place: in the lines' order, the place the lines with one place and the
+    # lines before it leave free, the first such
+    taken = set().union(*[claim[j] for j in range(n) if len(where[j]) == 1]) if n else set()
+    for j in range(n):
+        if len(where[j]) > 1:
+            claim[j] = min(where[j], key=lambda r: (len(r & taken), min(r)))
+            taken |= claim[j]
+    keep = [set(c) for c in claim]
+    for j in range(n):
+        for k in range(n):
+            if j == k or not claim[j] or not claim[k]:
                 continue
-            pick = next((i for i in at if i > cursor and i not in claims), None)
-            if pick is None:
-                pick = next((i for i in at if i > cursor), at[0])
-            mine.append(pick)
-            cursor = pick
-        for i in mine:
-            claims.setdefault(i, []).append(j)
-    pieces = [[] for _ in range(n)]
-    for i, js in claims.items():
-        if len(js) == 1:
-            pieces[js[0]].append(i)
-    pieces = [sorted(p) for p in pieces]
+            if claim[j] == claim[k]:
+                if j < k:
+                    mj = meanings and all(_close(words[i], meanings[j]) for i in claim[j])
+                    mk = meanings and all(_close(words[i], meanings[k]) for i in claim[k])
+                    if mj and not mk:
+                        keep[k] = set()
+                    elif mk and not mj:
+                        keep[j] = set()
+                    else:
+                        keep[j] = set(); keep[k] = set()
+            elif claim[k] < claim[j]:       # j holds k whole: k keeps, j what is left if one run
+                rest = keep[j] - claim[k]
+                keep[j] = rest if _run(rest) else set()
+    owner = {}
+    for j in range(n):
+        for i in keep[j]:
+            owner.setdefault(i, []).append(j)
+    pieces = [sorted(i for i in keep[j] if len(owner[i]) == 1) for j in range(n)]
     given = {i for p in pieces for i in p}
     return {"pieces": pieces, "left": [i for i in range(len(words)) if i not in given]}
 
