@@ -3404,11 +3404,11 @@ def _units_as_written(code, sentence, analysis, variety, written, names, registe
     import glossunits
     if written is None:
         return glossunits.units(code, sentence, analysis=analysis, variety=variety, names=names,
-                                register=register, bounds=bounds) or [], None
+                                register=register, bounds=bounds, translation_guard=True) or [], None
     text, to_bare, to_text = written
     wa = _on_written(analysis, to_text, text)
     us = glossunits.units(code, text, analysis=wa, variety=variety, names=names, register=register,
-                          bounds=_bounds_on(bounds, to_text)) or []
+                          bounds=_bounds_on(bounds, to_text), translation_guard=True) or []
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
@@ -3586,7 +3586,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         else:
             text, to_bare, to_text = written
             wus = glossunits.units(code, text, analysis=wa, variety=variety, names=names or None,
-                                   register=register, bounds=_bounds_on(bounds, to_text)) or []
+                                   register=register, bounds=_bounds_on(bounds, to_text), translation_guard=True) or []
             line = glosssound.line(code, text, units=wus, analysis=wa, variety=variety,
                                    chunks=[[to_text[s], to_text[e]] for s, e in spans], names=spelt or None,
                                    register=register, english=english)
@@ -3633,11 +3633,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     try:
         if written is None:
             groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety, register=register,
-                                       names=names or None, bounds=bounds) or []
+                                       names=names or None, bounds=bounds, translation_guard=True) or []
         else:
             groups = [_to_bare_spans(g, written[1]) for g in
                       glossunits.groups(code, written[0], analysis=wa, variety=variety, register=register,
-                                        names=names or None, bounds=_bounds_on(bounds, written[2])) or []]
+                                        names=names or None, bounds=_bounds_on(bounds, written[2]),
+                                        translation_guard=True) or []]
     except Exception:                   # noqa: BLE001
         groups = []
     groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])

@@ -458,6 +458,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("به نظر رسیدن", lemmas(s, "It seemed difficult."))
         self.assertNotIn("به نظر رسیدن", lemmas(s, "It was difficult."))
         self.assertNotIn("به نظر رسیدن", lemmas(s, None), "no translation: no table head")
+        import glossunits
+        self.assertNotIn("به نظر رسیدن", [u["lemma"] for u in glossunits.units("fa", "دشوار به نظر می‌رسید.")],
+                         "a bare call of units, which confirms nothing, joins no table head")
         s = "فیلم دیروز نمایش داده شد."
         got = lemmas(s, "The film was screened yesterday.")
         self.assertNotIn("نمایش دادن", got)
