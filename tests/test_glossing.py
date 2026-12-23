@@ -548,6 +548,33 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotIn("past", voc("درود بر شما."))
         self.assertIn("(he, she, past)", voc("او کتاب را خواند."))
 
+    def test_the_voc_line_shows_the_sense_the_gloss_used_and_a_verbs_dictionary_form(self):
+        # fa-en 17 «و زود» glossed "and soon" said زود "early"; 120 «چاشت مرا» "my breakfast" said "morning"; 35
+        # اشتباه کردن said "wrong", 86 خارج شدن "left" (two readers, 2026-12-23): the line takes the sense the
+        # chunk's gloss used when the word's sources list it, and a verb's line its dictionary form -- never a word
+        # the sources do not give
+        def w(lemma, eq, kind="word", upos="NOUN"):
+            return {"lemma": lemma, "equivalent": eq, "unit": {"kind": kind}, "upos": upos, "feats": None,
+                    "sense": None, "endings": []}
+        lem = {"left": "leave", "came": "come"}.get
+        m = lambda x, en, listed, others=(): G._voc_meaning("en", x, en, others, listed, lambda t: lem(t, t))
+        self.assertEqual(m(w("زود", "early"), "and soon", ["early", "quickly", "soon"]), "soon")
+        self.assertEqual(m(w("چاشت", "morning"), "my breakfast", ["morning", "noon", "breakfast"]), "breakfast")
+        self.assertEqual(m(w("درست", "right"), "just like Filch's eyes.", ["right", "exact"]), "right",
+                         "just is no meaning درست's sources list")
+        self.assertEqual(m(w("دست", "hand"), "his hand and soon", ["hand", "soon"]), "hand",
+                         "the meaning the gloss already says stays")
+        self.assertEqual(m(w("زود", "early"), "and soon", ["early", "soon"], others=["soon"]), "early",
+                         "another word's meaning in the gloss is not this word's")
+        cv = lambda lemma, eq: w(lemma, eq, "compound-verb", "VERB")
+        self.assertEqual(m(cv("اشتباه کردن", "wrong"), "you are wrong.", ["to make a mistake", "err", "wrong"]),
+                         "to make a mistake")
+        self.assertEqual(m(cv("خارج شدن", "left"), "they left Gringotts.", ["exit", "went out", "left"]),
+                         "to leave")
+        self.assertEqual(m(cv("درآمدن", "came out"), "came out", ["came out"]), "to come out")
+        self.assertEqual(m(cv("کردن", "to do"), "did it", ["to do"]), "to do")
+        self.assertEqual(m(w("کتاب", "book"), "the book", ["book"]), "book")
+
     def test_a_meaning_vulgar_in_every_sense_is_never_chosen_unless_the_translation_says_it(self):
         # آمدن: a bilingual source lists "to arrive / cum / to come"; the vocabulary line said "cum" (two readers)
         s = "انگار همین دیروز بود که مامانت برای خریدن اولین چوب‌دستیش به اینجا اومده بود."

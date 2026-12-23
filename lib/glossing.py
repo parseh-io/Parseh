@@ -2152,7 +2152,78 @@ def _learner_rules(code, gloss, order, words, said):
     return order
 
 
-def _voc(code, w, sound):
+# The vocabulary line's meaning (fa-en, two readers 2026-12-23): the sense the chunk's own gloss used, when the word's
+# sources list it (زود "soon" in "and soon", never "early"); a verb's line its dictionary form (اشتباه کردن "to make a
+# mistake", خارج شدن "to leave", never the phrase's inflected "wrong", "left").  Never a word no source gives.
+VOC_SENSE = True
+VOC_DICT_FORM = True
+_VOC_SKIP = {"a", "an", "the", "of", "to", "and", "or", "in", "on", "at", "for", "by", "with", "my", "your", "his",
+             "her", "its", "our", "their", "it", "is", "be", "he", "she", "they", "we", "you", "i", "not", "no"}
+
+
+def _words_of(text):
+    return re.findall(r"[a-z0-9']+", clean(text or "").casefold())
+
+
+def _holds(toks, sub):
+    return bool(sub) and any(toks[k:k + len(sub)] == sub for k in range(len(toks) - len(sub) + 1))
+
+
+def _listed_meanings(code, gloss, w, variety=None):
+    """Every meaning the word's sources give, in the lexicon's order, then the word's own chosen and other meanings."""
+    import glosslexicon
+    out = []
+    try:
+        for s in glosslexicon.senses(code, gloss, w["lemma"], variety):
+            out += [e["text"] for e in s["equivalents"]]
+    except Exception:
+        pass
+    out += [w["equivalent"]] + [a.get("equivalent") or "" for a in w.get("alts") or ()]
+    return [x for k, x in enumerate(out) if x and x not in out[:k]]
+
+
+def _voc_meaning(gloss, w, en, others, listed, en_lemma=None):
+    """The meaning the word's vocabulary line shows: its chosen equivalent, or the sense the gloss `en` used among
+    `listed` (VOC_SENSE), or a verb's dictionary form (VOC_DICT_FORM, English only)."""
+    eq = clean(w["equivalent"])
+    if gloss != "en":
+        return eq
+    verb = w["unit"]["kind"] in ("compound-verb", "split-verb") or w["upos"] in ("VERB", "AUX")
+    if verb:
+        if not VOC_DICT_FORM or eq.startswith("to ") or not eq:
+            return eq
+        if en_lemma is None:
+            import glosslexicon
+            en_lemma = lambda t: glosslexicon._corpus_lemma("en", t, ("verb",))
+        first, _, rest = eq.partition(" ")
+        lem = en_lemma(first) or first
+        base = ("to " + lem + (" " + rest if rest else ""))
+        cl = [clean(x) for x in listed]
+        if "to " + eq in cl:
+            return "to " + eq
+        if base in cl:
+            return base
+        to = next((x for x in cl if x.startswith("to ")), None)
+        if to:
+            return to
+        return base if lem.casefold() != first.casefold() else eq
+    if not VOC_SENSE:
+        return eq
+    toks = _words_of(en)
+    if _holds(toks, [t for t in _words_of(eq) if t not in ("to",)]):
+        return eq
+    taken = [_words_of(o) for o in others]
+    best = None
+    for x in listed:
+        xs = [t for t in _words_of(x) if t not in ("to",)]
+        if not xs or (len(xs) == 1 and (xs[0] in _VOC_SKIP or len(xs[0]) < 3)) or xs in taken:
+            continue
+        if _holds(toks, xs) and (best is None or len(xs) > len(best[1])):
+            best = (clean(x), xs)
+    return best[0] if best else eq
+
+
+def _voc(code, w, sound, meaning=None):
     """One unit's \\dw line: the lemma, how the lemma is said (a language with a transliteration), its meaning, and the
     endings named after it -- '' for a grammar word, a name, or a word nothing explained."""
     import texesc
@@ -2161,7 +2232,7 @@ def _voc(code, w, sound):
     esc = getattr(texesc, "escape", None) or (lambda s: s)
     head = w["lemma"]
     said = sound if languages.get_or_default(code).require_tr else ""
-    line = "\\dw{%s}{%s} %s" % (head, said, esc(clean(w["equivalent"])))
+    line = "\\dw{%s}{%s} %s" % (head, said, esc(meaning or clean(w["equivalent"])))
     for e in w["endings"]:
         lab = (e.get("label") or e.get("piece") or "").strip()
         if lab and e.get("name") and e.get("key") not in ("form",):
@@ -3452,13 +3523,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         order = _learner_rules(code, gloss, order, words, said)
         parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                         claimed_all)
-        for i in mine:
-            w = words[i]
-            snd = _head_sound(code, w["lemma"], _bilingual_id(w)) \
-                if languages.get_or_default(code).require_tr else ""
-            v = _voc(code, w, snd)
-            if v:
-                vocs.append(v)
+        sounds = {i: _head_sound(code, words[i]["lemma"], _bilingual_id(words[i]))
+                  if languages.get_or_default(code).require_tr else "" for i in mine}
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
         en = " ".join(parts)
         en = re.sub(r"\b(if|se) (?=\1\b)", "", en)     # eğer söylersem: "if" once, from the word or the verb
@@ -3665,6 +3731,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             weak = True                 # an ezafe group the parse alone gives: never written as sure
         if en_from == "span" and any(words[i].get("learned") for i in mine):
             weak = True                 # a span resting on a word two witnesses gave and no dictionary: not sure
+        for i in mine:                  # the vocabulary line, read against the chunk's final gloss
+            w = words[i]
+            meaning = None
+            if (VOC_SENSE or VOC_DICT_FORM) and w["equivalent"] and w["unit"]["kind"] != "grammar":
+                others = [words[k]["equivalent"] for k in mine if k != i and words[k]["equivalent"]]
+                meaning = _voc_meaning(gloss, w, en, others, _listed_meanings(code, gloss, w, variety))
+            v = _voc(code, w, sounds[i], meaning)
+            if v:
+                vocs.append(v)
         out.append({"tr": lc.get("tr") or "", "kana": lc.get("kana") or "", "en": en, "voc": "; ".join(vocs),
                     "evidence": {"v": EVIDENCE_V, "rules": RULES, "level": level, "words": mine,
                                  "en": {"from": en_from, "agree": sum(1 for i in mine
