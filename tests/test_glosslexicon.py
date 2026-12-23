@@ -258,6 +258,31 @@ class Compile(unittest.TestCase):
         self.assertEqual([[e["text"] for e in s["equivalents"]] for s in new], [["king of beasts"]])
         self.assertNotIn("roar", [e["text"] for s in ss for e in s["equivalents"]])
 
+    def test_the_corpus_equivalent_by_its_lemma(self):
+        # step 2, measured: the collection's aligned words are forms ("pulled"), and the phrase rules inflected them
+        # again ("had pulleded"); a corpus equivalent is the lemma of its part of speech where the gloss language's
+        # dictionary names one ("pull" for a verb), else it stands as it came
+        import glosscorpus
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)",
+                      [(40, "pull", "verb", "to draw"), (41, "pulled", "adj", "drawn"), (42, "tug", "verb", "pull")])
+        c.executemany("INSERT INTO form (form, entry_id) VALUES (?, ?)", [("pulled", 40), ("pulled", 41)])
+        c.commit()
+        c.close()
+        c = sqlite3.connect(os.path.join(self.d, "fa.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (5, 'کشید', 'verb', 'to tug', '')")
+        c.execute("INSERT INTO form (form, entry_id) VALUES ('کشید', 5)")
+        c.commit()
+        c.close()
+        got = {"equivalents": [{"text": "pulled", "count": 40, "share": 0.6, "earned": 1},
+                               {"text": "dragged", "count": 9, "share": 0.1, "earned": 1}]}
+        with mock.patch.object(glosscorpus, "details", return_value=got):
+            ss = LX.senses("fa", "en", "کشید")
+        said = [e["text"] for s in ss for e in s["equivalents"] if "corpus" in {p["kind"] for p in e["proof"]}]
+        self.assertIn("pull", said)
+        self.assertNotIn("pulled", said)
+        self.assertIn("dragged", said)
+
     def test_an_english_word_s_commonest_entry_first_and_a_marked_row_its_forms(self):
         # en -> it: "over" by its function word's entry first (the preposition's), never the adjective's "Hopeless"
         # (disperato) first because its entry came first; "tuo m tua f tuoi m pl tue" is its forms (dict's

@@ -36,7 +36,7 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 4 + glossline.RULES  # 3: an English word's entries by their rows; 4: the corpus rung (a0.8.7)
+RULES = 5 + glossline.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its lemma
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
@@ -304,6 +304,23 @@ def _bilingual_entries(code, text):
     return out
 
 
+def _corpus_lemma(lang, word, pos):
+    """A word the collection aligned ("pulled", "tools", "donne") as the lemma of the source's part of speech the
+    gloss language's dictionary names for it ("pull", "tool", "donna"), else as it came: the phrase rules inflect an
+    equivalent themselves (never "had pulleded")."""
+    if " " in (word or "").strip() or not pos:
+        return word
+    import lookup
+    try:
+        hs = lookup.headwords(lang, word)
+    except Exception:                   # noqa: BLE001  no dictionary of that language
+        return word
+    for h in hs:
+        if (h.get("pos") or "") in pos and h["headword"].casefold() != word.casefold():
+            return h["headword"]
+    return word
+
+
 def _lemmas_in(lang, word):
     """The headwords a word of the learner's language is a form of (mani -> mano), by that language's dictionary."""
     import lookup
@@ -428,10 +445,12 @@ def _compile(code, gloss, text):
         got = glosscorpus.details(code, gloss, text)
     except ImportError:
         got = None
+    src_pos = {(p or "").split()[0] for _e, _h, p, _l in entries if p}
     for e in [x for x in (got or {}).get("equivalents") or () if x["earned"]]:
-        held = w.find(e["text"]) or [x for lem in _lemmas_in(G, e["text"]) for x in w.find(lem)]
-        s = held[0] if held else w.sense("corpus", "", -1, definition=e["text"])
-        w.give(s, e["text"], "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
+        text = _corpus_lemma(G, e["text"], src_pos)
+        held = w.find(text) or [x for lem in _lemmas_in(G, text) for x in w.find(lem)]
+        s = held[0] if held else w.sense("corpus", "", -1, definition=text)
+        w.give(s, text, "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
         s["seen"] += e["count"]
     # the language's own dictionary: its senses, and their equivalents through the definition's words (depth one)
     try:
