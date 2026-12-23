@@ -64,6 +64,8 @@ NAMES = {
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
            "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere", "or": "o"},
 }
+NAMES["en"].update({"unreal": "here: would …"})
+NAMES["it"].update({"unreal": "qui: condizionale"})
 NAMES["en"].update({"full of": "full of", "little": "little, few", "same": "same, fellow"})
 NAMES["it"].update({"full of": "pieno di", "little": "poco", "same": "stesso, compagno"})
 NAMES["en"].update({"should": "should", "past counterfactual": "would have", "could": "could", "will be able": "will be able", "own": "own",
@@ -340,6 +342,38 @@ def _fa_near_tense(L, w):
     return None
 
 
+FA_UNREAL = ("اگر", "اگه", "کاش", "کاشکی")         # (ای کاش: its کاش; اگرچه is no word of these)
+
+
+def _fa_unreal(L, w):
+    """Does the word's sentence hold اگر or کاش (اگه, کاشکی, ای کاش)?"""
+    if w.get("_folds") is not None:
+        fs = w["_folds"]
+        at = [i for i, x in enumerate(fs) if x in FA_UNREAL]
+        # (اگرچه, اگر چه: although, no condition)
+        at = [i for i in at if not (fs[i] in ("اگر", "اگه") and i + 1 < len(fs) and fs[i + 1] == "چه")]
+        if not at:
+            return False
+        # a present subjunctive in the sentence makes the condition real (می‌ترسیدم اگر فرار بکنم: if I ran, I was
+        # afraid): no unreal one
+        for v in w.get("_sentence_words") or ():
+            hv = next((x for x in v.get("_hits") or () if (x.get("pos") or "") == "verb"), None)
+            f = (v.get("fold") or "").replace(ZWNJ, "")
+            if hv and f.startswith("ب") and not lookup._fold(hv.get("headword") or "", L).startswith("ب") and \
+                    "subjunctive" in (hv.get("note") or "") and "past" not in (hv.get("note") or ""):
+                return False
+        return True
+    for step in ("_before", "_after"):
+        v = w.get(step)
+        n = 0
+        while v is not None and n < 60:
+            if lookup._fold(v.get("word") or "", L).replace(ZWNJ, "") in FA_UNREAL:
+                return True
+            v = v.get(step)
+            n += 1
+    return False
+
+
 def _fa_note(L, h, shape):
     """The form note of a verb's hit; for a negative the dictionary lists only without ن (نمی‌رسید: the look-up found
     رسید, «aorist you-pl, past he»), the note of the positive form as the dictionary writes it (می‌رسید: imperfect,
@@ -568,6 +602,19 @@ def _persian(L, w, table):
             # A PARTICIPLE WRITTEN ONTO THE NOUN BEFORE IT (کرم‌خورده: worm-eaten, دل‌شکسته) is the compound
             # adjective's participle, no person's perfect
             form = table.get("participle", "participle")
+        sw = shape.replace(ZWNJ, "")
+        sw = sw[1:] if sw.startswith("نمی") else sw
+        hv = lookup._fold(h.get("headword") or "", L)
+        if form and not two and not prog and sw.startswith("می") and len(hv) > 2 and sw[2:].startswith(hv[:-1]) and \
+                sw[2:][len(hv) - 1:] in ("", "م", "ی", "یم", "ید", "ند", "ین") and "past continuous" not in form and \
+                form.endswith(table.get("past", "past")):
+            # (ن)می + THE PAST STEM is the past continuous where no present shares the shape (می‌شد: شو is شدن's
+            # present stem), whatever the dictionary's merged note says
+            form = form[:-len(table.get("past", "past"))] + table.get("past continuous", "past continuous")
+        if form and table.get("past continuous", "past continuous") in form and _fa_unreal(L, w):
+            # A PAST CONTINUOUS IN A SENTENCE WITH اگر OR کاش is the unreal condition's, in its if-clause and its
+            # main clause alike (اگر می‌دانستم، می‌گفتم: if I knew, I would say)
+            form += "; " + table.get("unreal", "here: would …")
         if obj:
             out["pieces"].append(_piece(FA_SOUND.get(obj, "-" + obj), FA_OBJECT[obj], table, written=obj))
         if spoken:

@@ -1927,8 +1927,11 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             words[p]["_ezafe"] = True
     if endings:
         import glossendings
+        folds = tuple(w["fold"].replace("\u200c", "") for w in words)
         for w in words:
             i = w["i"]
+            w["_folds"] = folds                 # the sentence's words, folded (a Persian unreal condition: اگر, کاش)
+            w["_sentence_words"] = words
             if i > 0 and not words[i - 1]["_stop"]:
                 w["_before"] = words[i - 1]     # the word before, its endings named: the Turkish third person's
             if i + 1 < len(words) and not w["_stop"]:

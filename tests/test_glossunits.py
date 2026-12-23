@@ -2696,3 +2696,15 @@ class PersianWordForms(Base):
         glossunits._ENTRIES.clear()
         self.assertEqual(glossunits.read("fa", "می\u200cکنم", analysis=False)["words"][0]["lemmas"][:2],
                          ["کردن", "کندن"])
+
+    def test_an_unreal_condition(self):
+        # 128 «می‌داشتم»: a past continuous in a sentence with اگر or کاش is the unreal condition's (I would …), in
+        # both clauses; without them nothing changes
+        _add("fa", [(810, "دانستن", "verb", "to know", ["می\u200cدانستم"], "first-person imperfect singular"),
+                    (811, "گفتن", "verb", "to say", ["می\u200cگفتم"], "first-person imperfect singular"),
+                    (812, "اگر", "conj", "if", [])])
+        glossunits._ENTRIES.clear()
+        forms = lambda s: [(w.get("endings") or {}).get("form") for w in glossunits.read("fa", s, analysis=False)["words"]
+                           if w["word"].startswith("می")]
+        self.assertEqual(forms("اگر می\u200cدانستم، می\u200cگفتم"), ["I, past continuous; here: would …"] * 2)
+        self.assertEqual(forms("می\u200cدانستم، می\u200cگفتم"), ["I, past continuous"] * 2)
