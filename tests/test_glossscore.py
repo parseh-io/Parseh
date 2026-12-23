@@ -154,17 +154,18 @@ class Scoring(T.Tree):
     def test_off_it_is_earned_nowhere(self):
         self.nllb()
         self.assertFalse(glossscore.RULE_SCORE)
-        self.assertIsNone(glossscore.earned("fa", "it"))
-        self.assertIsNone(glossscore.in_place("fa", "it", "asb", "he put asb", (7, 10), ["asb"]))
-        self.assertIsNotNone(glossscore.in_place("fa", "it", "asb", "he put asb", (7, 10), ["asb"], provider="nllb"),
+        self.assertIsNone(glossscore.earned("it", "en"))
+        self.assertIsNone(glossscore.in_place("it", "en", "asb", "he put asb", (7, 10), ["asb"]))
+        self.assertIsNotNone(glossscore.in_place("it", "en", "asb", "he put asb", (7, 10), ["asb"], provider="nllb"),
                              "a provider named is asked: the measure's own way")
 
     @mock.patch.object(glossscore, "RULE_SCORE", True)
     def test_it_is_earned_only_where_measured_and_with_nllb(self):
         self.nllb()
         self.quickmt("fa", "en")
-        self.assertEqual(glossscore.earned("fa", "it"), "nllb")
+        self.assertEqual(glossscore.earned("it", "en"), "nllb")
         self.assertEqual(glossscore.earned("tr", "en"), "nllb")
+        self.assertIsNone(glossscore.earned("fa", "it"), "fa-it: the cheaper form kept too little of the gain")
         self.assertIsNone(glossscore.earned("fa", "en"), "fa-en: no better")
         self.assertIsNone(glossscore.earned("de", "en"), "not measured: off")
         with mock.patch.object(glossscore, "EARNED", glossscore.EARNED | {("fa", "en")}):
@@ -174,25 +175,25 @@ class Scoring(T.Tree):
     def test_in_place_puts_each_candidate_in_the_translation_s_place(self):
         self.nllb()
         tr = "he put asb on table"
-        got = glossscore.in_place("fa", "it", "asb ra bord", tr, (7, 10), ["asb", "sib", ""])
+        got = glossscore.in_place("it", "en", "asb ra bord", tr, (7, 10), ["asb", "sib", ""])
         self.assertIsNotNone(got)
         self.assertIsNone(got[2])
         self.assertGreater(got[0], got[1])
         targets = [a["tgt"] for a in self.scores()]
-        self.assertIn(["ita_Latn", "he", "put", "sib", "on", "table"], targets)
-        self.assertIsNone(glossscore.in_place("fa", "it", "x", tr, (0, len(tr)), ["a"]), "a place of five words")
-        self.assertIsNone(glossscore.in_place("fa", "it", "x", "", (0, 1), ["a"]))
+        self.assertIn(["eng_Latn", "he", "put", "sib", "on", "table"], targets)
+        self.assertIsNone(glossscore.in_place("it", "en", "x", tr, (0, len(tr)), ["a"]), "a place of five words")
+        self.assertIsNone(glossscore.in_place("it", "en", "x", "", (0, 1), ["a"]))
         self.assertIsNone(glossscore.in_place("fa", "en", "asb", tr, (7, 10), ["a"]), "fa-en has not earned it")
 
     def test_available_only_on_for_an_earned_pair_with_its_scorer(self):
-        self.assertFalse(glossscore.available("fa", "it"), "nothing installed")
+        self.assertFalse(glossscore.available("it", "en"), "nothing installed")
         self.nllb()
-        self.assertFalse(glossscore.available("fa", "it"), "the switch off")
+        self.assertFalse(glossscore.available("it", "en"), "the switch off")
         with mock.patch.object(glossscore, "RULE_SCORE", True):
-            self.assertTrue(glossscore.available("fa", "it"))
+            self.assertTrue(glossscore.available("it", "en"))
             self.assertFalse(glossscore.available("fa", "en"))
             with mock.patch.object(ct2translate, "app_mode", lambda: True):
-                self.assertFalse(glossscore.available("fa", "it"))
+                self.assertFalse(glossscore.available("it", "en"))
 
     def test_weak_and_pick(self):
         self.assertTrue(glossscore.weak({"evidence": {"weak": True, "margin": 2.0}}))

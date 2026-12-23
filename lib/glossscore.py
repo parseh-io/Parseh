@@ -44,16 +44,18 @@ import languages                                                # noqa: E402
 
 BATCH = 64                      # (source, target) pairs per ask of the worker
 # WHERE IT EARNED ITS PLACE (measured 2026-12-23 on core's working samples, the readers on the changed chunks only;
-# TODOs/IMPLEMENTED-a0.8.7-sound.md, turn 11): use (b), a word's candidates put into the sentence's own translation
-# at the place the sentence model links it to, scored by NLLB.  Use (a), a composed chunk's phrases scored alone
-# given the sentence, made the changed chunks read worse for every pair: never used.  The glosses chosen by the
-# other translator's scores read worse or the same: it is not a scorer.  fa-en's read the same or worse: off.  Every
-# other pair: not measured, so off.  The provider whose scores earned it says so in its own module (PROVIDER["scorer"]: NLLB's); a
-# provider is never named here (the seam, tests/test_translators.py).
-EARNED = {("fa", "it"), ("tr", "en"), ("it", "en")}
-# THE LEVER'S SWITCH (section 6.L: a switch of its own, off until measured, kept where it earns its place): OFF.
-# Where it reads better it does so a little (of 150 chunks, 3 to 7 fewer wrong), and NLLB's scores cost 1 to 2 s a
-# sentence on a loaded computer, about what its translation costs again; on, earned() names NLLB for EARNED's pairs.
+# TODOs/IMPLEMENTED-a0.8.7-sound.md, turns 11 and 12): use (b) in its cheaper form (weak units only, their FIRST
+# candidates, one ask a sentence, a change kept at the pair's KEEP_MARGIN), a word's candidates put into the
+# sentence's own translation at the place the sentence model links it to, scored by NLLB.  tr-en and it-en kept their
+# gain (3 and 2 fewer wrong of 150 chunks) for about a tenth of the translator's own time; fa-it kept too little of its
+# own (1 to 2 of 3 to 7).  Use (a), a composed chunk's phrases scored alone given the sentence, made the changed chunks
+# read worse for every pair: never used.  The glosses chosen by the other translator's scores read worse or the same:
+# it is not a scorer.  fa-en's read the same or worse: off.  Every other pair: not measured, so off.  The provider
+# whose scores earned it says so in its own module (PROVIDER["scorer"]: NLLB's); a provider is never named here (the
+# seam, tests/test_translators.py).
+EARNED = {("tr", "en"), ("it", "en")}
+# THE LEVER'S SWITCH (section 6.L: a switch of its own, off until measured, kept where it earns its place): OFF here,
+# for core to turn on when it wires the door into the chooser; on, earned() names NLLB for EARNED's pairs.
 RULE_SCORE = False
 PLACE_WORDS = 3                 # (b): a place of at most this many of the translation's words
 # THE CHEAPER FORM (turn 12): only a unit whose own choice is weak is scored (the word's evidence.weak, or its margin
