@@ -74,6 +74,12 @@ KINDS = ("same", "defined", "synonym", "shared", "near")
 # many English headwords must hold both words in their rows
 SHARED_LANGS = 2
 SHARED_HEADS = 2
+# for another learner's language, the rows are asked with the word's lemmas too, as its own dictionary gives them
+# (aspettavo is aspettare's, and the rows hold aspettare).  Measured for an Italian learner on core's refused fa-it
+# pieces with blind readers (TODOs/a0.8.7-pages/m3/italian.md): the new agreements read right and no control passed
+# wrongly.  Measured there and left out: one English headword of the same part of speech instead of two, and two
+# words en.db gives for one English sense -- each let controls through.
+HEADS_BY_LEMMA = True
 # `near`: the sentence model's cosine between the word and the equivalent, per learner's language (measured)
 NEAR = {"en": 0.55, "it": 0.85}
 NEAR_ELSE = 0.85
@@ -435,27 +441,45 @@ def _rows_en(word):
     return _cached(("rows-en", _fold("en", word)), get)
 
 
-def _heads_of(gloss, word):
-    """The English headwords whose translation rows into `gloss` hold `word` (one-word rows)."""
+def _row_folds(gloss, word):
+    """How en.db's rows into `gloss` would write `word` and its lemmas (the own dictionary's forms: guardava is
+    guardare's, and the rows hold guardare)."""
+    out = []
+    for w in ([word] + ([x for x in _lemmas(gloss, word)] if HEADS_BY_LEMMA else [])):
+        try:
+            import lookup
+            import languages
+            f = lookup._fold(w, languages.get_or_default(gloss))
+        except Exception:
+            f = _fold(gloss, w)
+        if f and f not in out:
+            out.append(f)
+    return out
+
+
+def _rows_of(gloss, word):
+    """en.db's translation rows into `gloss` that hold `word` or one of its lemmas, one-word rows only:
+    {(entry id, heading, sense, English headword, its part of speech, the row's word)}."""
     def get():
         c = _en_conn()
         out = set()
         if c is None:
             return out
-        try:
-            import lookup
-            import languages
-            f = lookup._fold(word, languages.get_or_default(gloss))
-        except Exception:
-            f = _fold(gloss, word)
-        try:
-            for (h,) in c.execute("SELECT DISTINCT e.headword FROM translation t JOIN entry e ON e.id = t.entry_id "
-                                  "WHERE t.lang = ? AND t.folded = ? LIMIT 400", (gloss, f)):
-                out.add(_fold("en", h))
-        except sqlite3.Error:
-            pass
+        for f in _row_folds(gloss, word):
+            try:
+                for eid, hd, sense, h, pos, fo in c.execute(
+                        "SELECT t.entry_id, t.heading, t.sense, e.headword, e.pos, t.folded FROM translation t "
+                        "JOIN entry e ON e.id = t.entry_id WHERE t.lang = ? AND t.folded = ? LIMIT 400", (gloss, f)):
+                    out.add((eid, hd, sense, _fold("en", h), (pos or "").lower(), fo))
+            except sqlite3.Error:
+                pass
         return out
-    return _cached(("heads", gloss, _fold(gloss, word)), get)
+    return _cached(("rows-of", gloss, _fold(gloss, word)), get)
+
+
+def _heads_of(gloss, word):
+    """The English headwords whose translation rows into `gloss` hold `word` (one-word rows)."""
+    return {r[3] for r in _rows_of(gloss, word)}
 
 
 def _shared_kind(gloss, word, eq):
