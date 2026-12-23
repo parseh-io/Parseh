@@ -568,9 +568,10 @@ WRITE_SECONDS = []      # the seconds each chunk's writing took (the drives read
 WRITE_THROWN = []       # [(chunk, written, why)]: what the content check threw away (the drives read it)
 
 
-def _written(code, gloss, sentence, chunk, translation, words, mine, composed):
+def _written(code, gloss, sentence, chunk, translation, words, mine, composed, others=()):
     """The writing model's gloss for a chunk still composed, or None (no model, not earned, the lane's check, the
-    same words, or this content check)."""
+    same words, this content check, or the guards of step 4c: `others`, the translation's words the division gives
+    to other chunks)."""
     try:
         import glossmodel
         units = glossmodel.write_units(sentence, words, mine, gloss)
@@ -585,6 +586,11 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed):
     if why:
         WRITE_THROWN.append((chunk, got, why))
         return None
+    why = _written_guards(gloss, got, composed, _guard_units(words, mine), others, _guard_agree(gloss))
+    if why:
+        WRITE_GUARDED.append((chunk, got, why))
+        if not WRITE_GUARD_RECORD:
+            return None
     return " ".join(str(got).split()).rstrip(" .!?;:,")    # the chunk's own punctuation is added after
 
 
@@ -600,6 +606,86 @@ def _written_keeps(gloss, written, composed, units, translation):
         if f in stop or any(_same(gloss, f, y) or _same(gloss, y, f) for y in said):
             continue
         return "a word of meaning no source says: %s" % x
+    return None
+
+
+WRITE_GUARDS = {"other": True, "says": True}   # step 4c: another chunk's word; the chunk's units, negation, length
+WRITE_GUARD_RECORD = False  # measuring only: what the guards would refuse is recorded (WRITE_GUARDED), never refused
+WRITE_GUARDED = []          # [(chunk, written, why)]: read by the drives
+
+
+def _guard_units(words, mine):
+    """The chunk's units as the guards read them: grammar (and a word absorbed or a marker) apart, the meanings the
+    chooser holds (the chosen first)."""
+    out = []
+    for i in mine:
+        w = words[i]
+        ms = []
+        for eq in [w.get("equivalent") or ""] + [x.get("equivalent") or "" for x in w.get("alts") or ()]:
+            t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", eq).strip(" ?!.;:,")
+            if t and t not in ms:
+                ms.append(t)
+        grammar = w["unit"]["kind"] == "grammar" or w.get("absorbed") is not None or w.get("marker") is not None
+        out.append({"kind": "grammar" if grammar else w["unit"]["kind"], "meanings": ms,
+                    "pos": w["unit"].get("pos") or ""})
+    return out
+
+
+def _guard_agree(gloss):
+    """agree(unit, word) -> glossagree's kinds by which word agrees with one of the unit's meanings, or None."""
+    try:
+        import glossagree
+    except Exception:                   # noqa: BLE001
+        return None
+
+    def f(u, x):
+        try:
+            return {k if isinstance(k, str) else k.get("kind") for k in
+                    glossagree.agree(gloss, x, list(u.get("meanings") or ())[:4], u.get("pos") or "") or ()}
+        except Exception:               # noqa: BLE001
+            return set()
+    return f
+
+
+def _written_guards(gloss, written, composed, units, others, agree):
+    """Step 4c: why a written gloss is not this chunk's, or None.  `units`: the chunk's units ({"kind", "meanings"}),
+    `others`: the folded translation words the division gives to other chunks and to none of this one, `agree(unit,
+    word)`: glossagree's kinds by which word agrees with that unit's meanings, or None.  The span's own guards: the
+    chunk's negation kept, every content unit said (a word that is a form of one of its meanings, or agrees with one
+    by `same` or two kinds), not much shorter than the composed gloss; and no content word that is another chunk's
+    and no unit's of this one."""
+    stop = _stop(gloss)
+    ws = [x.casefold() for x in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", str(written))]
+    content = [x for x in ws if x not in stop]
+
+    def small(u):                       # a unit whose meanings are only small words ("all", "these"): said word for word
+        return [m for t in u.get("meanings") or () for m in re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", t.casefold())
+                if m != "to"]
+
+    def says(u, x):
+        if any(_same(gloss, m, x) or _same(gloss, x, m) for t in u.get("meanings") or () for m in _content(gloss, t)):
+            return True
+        if not any(_content(gloss, t) for t in u.get("meanings") or ()) and x in small(u):
+            return True
+        if agree is not None:
+            k = set(agree(u, x) or ())
+            return "same" in k or len(k) >= 2
+        return False
+    if WRITE_GUARDS.get("says") and composed and NEGATION.search(composed) and not NEGATION.search(str(written)):
+        return "a negation dropped"
+    if WRITE_GUARDS.get("says"):
+        for u in units or ():
+            if u.get("kind") == "grammar" or not small(u):
+                continue                # a grammar word, a name: said by the form, not by a word
+            if not any(says(u, x) for x in ws):
+                return "a unit not said: %s" % (u.get("meanings") or [""])[0]
+        if composed and len(ws) * 2 < len(composed.split()):
+            return "much shorter"
+    if WRITE_GUARDS.get("other"):
+        for x in content:
+            if any(_same(gloss, x, o) or _same(gloss, o, x) for o in others or ()) and \
+                    not any(says(u, x) for u in units or ()):
+                return "another chunk's word: %s" % x
     return None
 
 
@@ -2970,7 +3056,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
         if WRITE and "writing" in use and en and en_from == "composed":
-            got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en)
+            others_w = set()
+            if plan is not None:        # the division's pieces of the other chunks, the words claimed there and not here
+                mine_set = set(mine)
+                own_w = {tw[k] for k in range(plan[j][0], plan[j][1] + 1)} if j in plan else set()
+                own_w |= {tw[k] for k, who in settled.items() if who & mine_set}
+                others_w = {tw[k] for jj, (a, b) in plan.items() if jj != j for k in range(a, b + 1)
+                            if settled.get(k) and not settled[k] & mine_set} - own_w
+            got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w)
             if got_w:
                 en, en_from = got_w, "written"
         smoothed = False

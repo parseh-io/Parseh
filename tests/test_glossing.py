@@ -671,6 +671,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotEqual(thrown["evidence"]["en"]["from"], "written")
         self.assertEqual([x[1] for x in G.WRITE_THROWN], ["he slammed the door."])
 
+    def test_a_written_gloss_says_its_own_chunk_and_no_other_s(self):
+        # 6.L, step 4c: a written gloss is refused where a content word of it is a translation word the division gives
+        # to another chunk and no unit of this chunk has (sakın bunu: "don't bring it in here again"), where it drops
+        # the chunk's negation (bir daha buraya sokma.: "bring it in here again"), a content unit ("have to explain"
+        # for باید همۀ اینها را), or is much shorter than the composed gloss; one that says the chunk is kept
+        units = [{"kind": "word", "meanings": ["all"]}, {"kind": "word", "meanings": ["these", "this"]},
+                 {"kind": "grammar", "meanings": ["must"]}]
+        others = {"explain", "bring"}
+        g = lambda written, composed="must all these", us=units: G._written_guards("en", written, composed, us,
+                                                                                 others, None)
+        self.assertIsNone(g("all of these have to"))
+        self.assertIn("another chunk's word", g("all these have to explain"))
+        self.assertIn("a unit not said", g("have to explain these"))
+        self.assertIn("a negation dropped", g("bring it here again", "not insert again to here",
+                                              [{"kind": "word", "meanings": ["insert", "put in"]}]))
+        self.assertIsNone(g("don't put it in here again", "not insert again to here",
+                            [{"kind": "word", "meanings": ["insert", "put in"]}]))
+        self.assertIn("much shorter", g("all", "must all these of the people here", units[:1]))
+
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
         # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough
