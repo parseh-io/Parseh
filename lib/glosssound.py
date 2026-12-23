@@ -253,7 +253,8 @@ def _piece_sound(code, piece, whole=None):
     karam for کرم alone), else the piece read alone by the line (the dictionary level)."""
     try:
         import lookup                                           # noqa: E402
-        ws = ((lookup.look_up(code, whole) or {}).get("words") or []) if whole else []
+        import wordgen                                          # noqa: E402
+        ws = ((wordgen.looked(code, whole) or {}).get("words") or []) if whole else []
         for h in (ws[0].get("hits") or ()) if len(ws) == 1 else ():
             if (h.get("headword") or "") == piece and h.get("translit"):
                 return re.split(r"\s*,\s*", h["translit"])[0]
@@ -939,8 +940,9 @@ def _own_headword(code, word):
     if k not in _OWN:
         try:
             import lookup                                       # noqa: E402
+            import wordgen                                          # noqa: E402
             L = languages.get_or_default(code)
-            r = lookup.look_up(code, word) or {}
+            r = wordgen.looked(code, word) or {}
             ws = r.get("words") or []
             _OWN[k] = bool(len(ws) == 1 and any(lookup._fold(h.get("headword") or "", L) == lookup._fold(word, L)
                                                 for h in ws[0].get("hits") or ()))
@@ -954,7 +956,8 @@ def _own_headword(code, word):
 def _noun_like(code, word):
     try:
         import lookup                                           # noqa: E402
-        ws = (lookup.look_up(code, word) or {}).get("words") or []
+        import wordgen                                          # noqa: E402
+        ws = (wordgen.looked(code, word) or {}).get("words") or []
         return len(ws) == 1 and any((h.get("pos") or "") in ("noun", "adj") for h in ws[0].get("hits") or ())
     except Exception:
         return False
@@ -963,7 +966,8 @@ def _noun_like(code, word):
 def _verb_hits(code, word):
     try:
         import lookup                                           # noqa: E402
-        ws = (lookup.look_up(code, word) or {}).get("words") or []
+        import wordgen                                          # noqa: E402
+        ws = (wordgen.looked(code, word) or {}).get("words") or []
         return [h for h in (ws[0].get("hits") or ()) if (h.get("pos") or "") == "verb"] if len(ws) == 1 else []
     except Exception:
         return []
@@ -1017,6 +1021,30 @@ def fa_hyphens(code, word, sound, depth=0, allowed=None):
                 if hits and all(not (h.get("headword") or "").startswith(letter) for h in hits):
                     return pre + "-" + sound[len(pre):]
     return sound
+
+
+# a0.8.7 (the readings step's cost): a word's hyphens are the word's and its sound's alone (and the dictionary's), and a
+# pack asks them of the same words thousands of times: kept per dictionary file, as wordgen.looked keeps its look-ups.
+RULE_HYPHENS_MEMO = True
+_HYPHENS, _HYPHENS_MAX = {}, 40000
+
+
+def _hyphens_kept(code, word, sound):
+    """fa_hyphens(code, word, sound), remembered (RULE_HYPHENS_MEMO)."""
+    if not (RULE_HYPHENS_MEMO and RULE_FA_HYPHENS):
+        return fa_hyphens(code, word, sound)
+    import lookup                                               # noqa: E402
+    try:
+        st = os.stat(lookup.path_for(code))
+        stamp = (st.st_mtime_ns, st.st_size)
+    except Exception:                                           # noqa: BLE001
+        stamp = None
+    key = (lookup.DICT_DIR, str(code), word, sound, stamp)
+    if key not in _HYPHENS:
+        if len(_HYPHENS) >= _HYPHENS_MAX:
+            _HYPHENS.clear()
+        _HYPHENS[key] = fa_hyphens(code, word, sound)
+    return _HYPHENS[key]
 
 
 # A LONG SENTENCE IN WINDOWS.  The dictionary's look-up reads at most 24 words at once (lookup.py: "a chunk is 2-6
@@ -2052,7 +2080,7 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
             try:
                 import lookup                                   # noqa: E402
                 bare = re.sub("[\u064b-\u0652\u0670]", "", lookup._bare(w["w"], L) or w["w"])
-                t = fa_hyphens(code, bare, w["sound"])
+                t = _hyphens_kept(code, bare, w["sound"])
             except Exception:                                   # a hyphen is a help, never a fault
                 t = w["sound"]
             if w.get("guess_end") and RULE_NO_EZAFE_AFTER_CLITIC and _AFTER_CLITIC.search(t):
@@ -2082,14 +2110,15 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
 
 
 def words_sounds(code, text, readings=None, ezafe=None, choice=None, parse=None, listed=None, english=None,
-                 other=None):
+                 other=None, analyzer=None):
     """THE WORDS LINE, READ AS A BOOK'S (a0.8.7; the owner, asked whether the Words door's line should use the line
     built for books and videos: "Yes, use it"): {(at, end): word} of chunk_sounds' words of the sentence `text` --
     "sound", "s", "how", "said", "alts", "guess", "gap" --, what a pack stores of it (`readings`, `ezafe`, `choice`,
     `listed`, wordgen.pack_*) and the parse the caller made taken first, the analyzer's where the pack stores none.
     wordgen._sentence_reading draws its line with these sounds: the gap of a cloze, the studied word, the spoken
     form and the popover stay its own.  {} for a language the line reads otherwise (Latin letters, Japanese, Chinese)
-    and on any fault."""
+    and on any fault.  `analyzer` False: the sentence is read without this computer's analyzer (wordgen's
+    RULE_ASSEMBLY_ANALYZER)."""
     L = languages.get_or_default(code)
     # Japanese and Chinese keep the Words line's own: its kana, and its pinyin written in citation tones with the tone
     # changes in the spoken line (wǒ bù qù, said bú) -- the glosser's pinyin says the changes, which is that spoken line
@@ -2097,7 +2126,7 @@ def words_sounds(code, text, readings=None, ezafe=None, choice=None, parse=None,
         return {}
     given = {"readings": readings, "ezafe": ezafe, "choice": choice, "parse": parse, "listed": listed}
     try:
-        res = chunk_sounds(code, text, None, other=other, english=english, given=given)
+        res = chunk_sounds(code, text, None, other=other, english=english, given=given, analyzer=analyzer)
     except Exception:                                          # a reading is a help, never a fault
         return {}
     return {(w["at"], w["end"]): w for w in res.get("words") or () if w.get("at") is not None}

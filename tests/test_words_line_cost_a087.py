@@ -1,0 +1,146 @@
+"""a0.8.7, the readings step's cost (the coordinator: "no more than a tenth over what it cost before the wiring"): the
+Words line read as a book's (a8417b4a) looked the sentence up twice and its words again in every sentence, and asked
+the analyzer twice.  wordgen.looked keeps the look-ups (RULE_LOOKUP_MEMO), glosssound the words' hyphens
+(RULE_HYPHENS_MEMO), and line_parse asks the syntax the ezafe asks next (RULE_ONE_ANALYSIS).  None changes an answer:
+the stored readings and the line drawn from them are the same, byte for byte, on or off.
+
+The last class reads a real pack: PARSEH_TEST_PACK (a Persian pack, read only: it is copied) and PARSEH_TEST_DICT (the
+dictionaries' folder), PARSEH_TEST_ANALYSIS (the analyzers' folder, optional); skipped where they are not given."""
+import json
+import os
+import random
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+
+import glosssound                                                # noqa: E402
+import lookup                                                    # noqa: E402
+import wordgen                                                   # noqa: E402
+
+
+class Memo(unittest.TestCase):
+    def setUp(self):
+        wordgen._LOOKED.clear()
+        self.addCleanup(wordgen._LOOKED.clear)
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.file = os.path.join(self.dir, "fa.db")
+        with open(self.file, "w") as f:
+            f.write("one")
+        self.asked = []
+
+        def look(code, text, **kw):
+            self.asked.append((code, text, kw))
+            return {"words": [{"word": text, "hits": [{"pos": "noun"}]}]}
+        for name, value in (("look_up", look), ("path_for", lambda code: self.file)):
+            p = mock.patch.object(lookup, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_asked_once(self):
+        a = wordgen.looked("fa", "کتاب")
+        b = wordgen.looked("fa", "کتاب")
+        self.assertEqual(a, b)
+        self.assertEqual(len(self.asked), 1)
+        wordgen.looked("fa", "کتاب", whole=True)                 # another question: asked
+        self.assertEqual(len(self.asked), 2)
+
+    def test_each_caller_its_own_copy(self):
+        a = wordgen.looked("fa", "کتاب")
+        a["words"][0]["hits"].append({"pos": "verb"})
+        self.assertEqual(wordgen.looked("fa", "کتاب")["words"][0]["hits"], [{"pos": "noun"}])
+
+    def test_a_dictionary_installed_again_is_asked_again(self):
+        wordgen.looked("fa", "کتاب")
+        with open(self.file, "w") as f:
+            f.write("a longer one")
+        wordgen.looked("fa", "کتاب")
+        self.assertEqual(len(self.asked), 2)
+
+    def test_off_every_time(self):
+        with mock.patch.object(wordgen, "RULE_LOOKUP_MEMO", False):
+            wordgen.looked("fa", "کتاب")
+            wordgen.looked("fa", "کتاب")
+        self.assertEqual(len(self.asked), 2)
+
+
+def _pack_lines(pack, n=300):
+    """(the stored rows of the readings step on `n` sentences of `pack`, each sentence's line drawn from them as the
+    exercise draws it, the line_gaps of assembly), as JSON text."""
+    import languages
+    import wordnames
+    import wordpack
+    tmp = tempfile.mkdtemp()
+    try:
+        db = os.path.join(tmp, "p.db")
+        shutil.copy2(pack, db)
+        o = sqlite3.connect(db)
+        en = {}
+        for s, d in o.execute("SELECT src, dst FROM sent WHERE source >= 0"):
+            en.setdefault(s, d)
+        keep = sorted(en)
+        random.Random(11).shuffle(keep)
+        keep = keep[:n]
+        o.execute("CREATE TEMP TABLE k (src TEXT PRIMARY KEY)")
+        o.executemany("INSERT INTO k VALUES (?)", [(s,) for s in keep])
+        o.execute("DELETE FROM sent WHERE src NOT IN (SELECT src FROM k)")
+        o.execute("DELETE FROM reading")
+        o.execute("DELETE FROM listed")
+        o.commit()
+        b = wordpack._Builder.__new__(wordpack._Builder)
+        b.L, b.out, b.say, b.has, b.rule_counts, b.cancel = languages.get_or_default("fa"), o, lambda *a: None, {}, {}, None
+        b.download = type("D", (), {"check": staticmethod(lambda *_a: None)})()
+        b.readings()
+        o.commit()
+        out = {"line_words": o.execute("SELECT value FROM meta WHERE key='line_words'").fetchone()[0],
+               "reading": sorted(o.execute("SELECT * FROM reading").fetchall()),
+               "listed": sorted(o.execute("SELECT * FROM listed").fetchall()), "lines": []}
+        for s in keep:
+            other = wordnames.other_side(en[s])
+            chosen = wordgen.pack_choice(o, s)
+            said = wordgen.sentence_reading("fa", s, None, wordgen.pack_readings(o, s), wordgen.pack_ezafe(o, s),
+                                            choice=chosen, parse=None if chosen else wordgen.line_parse("fa", s),
+                                            listed=wordgen.pack_listed(o, s), other=other)
+            firsts = []
+            gaps = wordgen.line_gaps("fa", s, other, listed=wordgen.NO_LIST, firsts=firsts)
+            out["lines"].append({"src": s, "said": said, "gaps": gaps,
+                                 "firsts": [[a, e, sorted(x)] for a, e, x in firsts]})
+        o.close()
+        return json.dumps(out, ensure_ascii=False, sort_keys=True)
+    finally:
+        shutil.rmtree(tmp)
+
+
+@unittest.skipUnless(os.environ.get("PARSEH_TEST_PACK") and os.environ.get("PARSEH_TEST_DICT"),
+                     "a real Persian pack and its dictionaries (PARSEH_TEST_PACK, PARSEH_TEST_DICT)")
+class RealPack(unittest.TestCase):
+    def test_the_300_lines_byte_for_byte(self):
+        import getanalysis
+        old = lookup.DICT_DIR, getanalysis.FOLDER
+        lookup.DICT_DIR = os.environ["PARSEH_TEST_DICT"]
+        getanalysis.FOLDER = os.environ.get("PARSEH_TEST_ANALYSIS") or os.path.join(tempfile.gettempdir(), "none")
+        try:
+            import analyzer
+            with mock.patch.object(wordgen, "RULE_LOOKUP_MEMO", False), \
+                    mock.patch.object(wordgen, "RULE_ONE_ANALYSIS", False), \
+                    mock.patch.object(glosssound, "RULE_HYPHENS_MEMO", False):
+                before = _pack_lines(os.environ["PARSEH_TEST_PACK"])
+            wordgen._LOOKED.clear()
+            glosssound._HYPHENS.clear()
+            wordgen._PARSES.clear()
+            analyzer._CACHE.clear()
+            now = _pack_lines(os.environ["PARSEH_TEST_PACK"])
+        finally:
+            lookup.DICT_DIR, getanalysis.FOLDER = old
+        self.assertGreater(len(json.loads(now)["lines"]), 0)
+        self.assertEqual(now, before)
+
+
+if __name__ == "__main__":
+    unittest.main()
