@@ -218,6 +218,8 @@ PROVIDER = {
     "runs": "server",
     "sentences": True,
     "memory": MEMORY,
+    # THE SIGN IT KEEPS BETWEEN CHUNKS most often (lib/glossscore.py segmented, measured 2026-12-23)
+    "segment_sign": "slash",
     # WHAT A READER SHOULD KNOW OF ITS RELIABILITY: only what is known (the brief's default 10)
     # the owner, 2026-12-11: "remove the "and Parseh has not measured how often is wrong" as well as "Parseh has not
     # measured this translator"" -- the line says only that a machine made it and no person checked it
@@ -300,3 +302,8 @@ def engine():
 
 def translate(a, b, texts):
     return ct2translate.translate(folder(a, b), "pieces", MEMORY, "quickmt", texts)
+
+
+def score(a, b, items, eos=True):
+    """[(source, target)] -> [(log-probability, pieces)] (lib/glossscore.py)."""
+    return ct2translate.score(folder(a, b), "pieces", MEMORY, "quickmt", items, eos=eos)
