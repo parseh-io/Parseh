@@ -3461,7 +3461,7 @@ def _table_confirmed(code, gloss, lemma, translations):
 
 _EN_PAST = {"was", "were", "had", "did", "wasn't", "weren't", "hadn't", "didn't", "used"}
 _EN_PRESENT = {"am", "is", "are", "does", "has", "do", "isn't", "aren't", "doesn't", "don't", "hasn't", "'s", "'re",
-               "'m"}
+               "'m", "will", "won't", "can", "can't"}     # Persian's present says the future too (won't you buy)
 
 
 def _tense_read(gloss, text):
@@ -3515,8 +3515,16 @@ def _settle_two_tenses(gloss, words, translation):
                 t = " ".join(str((P._read(b) or {}).get("tense") or "") for b in alt)
                 return "past" if "past" in t else "present" if "present" in t else None
             pick = [a for a in alts if says(a) == tense]
-            if len(pick) == 1:
-                e["name"] = ", ".join(pick[0])
+            if len(pick) != 1:
+                continue
+
+            def who(alt):
+                return {(P._read(b) or {}).get("person") for b in alt} - {None}
+            if len({frozenset(who(a)) for a in alts}) > 1:      # the person comes with the tense: the subject agrees
+                you = bool(re.search(r"\byou\b", translation or "", re.I))
+                if any("you" in str(p) for p in who(pick[0])) != you:
+                    continue
+            e["name"] = ", ".join(pick[0])
 
 
 def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier, written=None):

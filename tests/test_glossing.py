@@ -429,6 +429,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(note(s, "", "خوردن")[0], ["he, she, past continuous or present"], "nothing settles it")
         self.assertEqual(note(s, "He was hungry but he does not eat.", "خوردن")[0],
                          ["he, she, past continuous or present"], "a translation of both tenses settles nothing")
+        # an alternative of another person is taken only where the translation's subject agrees with it: a wrong
+        # person is worse than both (harry-potter-1 «می‌لرزید» "Hagrid's shoulders are shaking." took "you (pl.)")
+        both = ["he, she, past continuous or you (pl.), present"]
+        self.assertEqual(note("شانه‌های هاگرید می‌لرزید.", "Hagrid's shoulders are shaking.", "لرزیدن")[0], both)
+        self.assertEqual(note("«چیزی از چرخ‌دستی من نمی‌خرید؟»", "Didn't you buy anything from my cart?",
+                              "خریدن")[0], both)
+        self.assertEqual(note("«چیزی از چرخ‌دستی من نمی‌خرید؟»", "Won't you buy anything from my cart?",
+                              "خریدن")[0], ["you (pl.), present"])
         s = "آن روز بعد از ظهر تمرکز روی کارش دشوار به نظر می‌رسید."
         self.assertEqual(note(s, "It seemed difficult to concentrate on her work that afternoon.", "رسیدن")[0],
                          ["he, she, past continuous"])
