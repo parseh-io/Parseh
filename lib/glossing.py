@@ -574,7 +574,7 @@ WRITE_SECONDS = []      # the seconds each chunk's writing took (the drives read
 WRITE_THROWN = []       # [(chunk, written, why)]: what the content check threw away (the drives read it)
 
 
-def _written(code, gloss, sentence, chunk, translation, words, mine, composed, others=()):
+def _written(code, gloss, sentence, chunk, translation, words, mine, composed, others=(), lead=None):
     """The writing model's gloss for a chunk still composed, or None (no model, not earned, the lane's check, the
     same words, this content check, or the guards of step 4c: `others`, the translation's words the division gives
     to other chunks)."""
@@ -583,6 +583,8 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
         units = glossmodel.write_units(sentence, words, mine, gloss)
         for u in units:                 # B2: no vulgar meaning offered unless the translation says it
             u["meanings"] = _decent(gloss, u.get("meanings") or [], translation)
+        if lead:
+            units = _lead_units(gloss, units, lead)
         t0 = time.time()
         got = glossmodel.compose(code, gloss, sentence, translation, chunk, units, composed)
         WRITE_SECONDS.append(time.time() - t0)
@@ -772,6 +774,39 @@ def _complete_span(gloss, en, units):
         if fold(out[k]) == fold(out[k - 1]):
             del out[k]
     return " ".join(out)
+
+
+LEAD_BY_ATTRIBUTE = False   # B3: the meaning attribute's words for the chunk say leads each unit given to the model
+
+
+def _lead_units(gloss, units, said):
+    """B3: `units` (write_units' shape) with, in each, the meaning whose content words `said` (attribute's folded
+    words for the chunk) has, or a form of one, put first; the others in their order."""
+    out = []
+    for u in units:
+        m = list(u.get("meanings") or [])
+        lead = [x for x in m if any(w in said or any(_same(gloss, w, y) for y in said)
+                                    for w in (_content(gloss, x) or re.findall(r"\w+", x.casefold())))][:1]
+        out.append(dict(u, meanings=lead + [x for x in m if x not in lead]))
+    return out
+
+
+def _attribute_words(code, gloss, sentence, spans, j, translation, tspans, tw, memo):
+    """attribute's folded words for chunk j (asked once a sentence, kept in `memo`), or an empty set."""
+    import glossscore
+    if "got" not in memo:
+        t0 = time.time()
+        try:
+            memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans], translation,
+                                               [list(t) for t in tspans])
+        except Exception:               # noqa: BLE001
+            memo["got"] = None
+        ATTRIBUTE_SECONDS.append(time.time() - t0)
+    got = memo["got"]
+    if not got or len(got.get("strength") or ()) != len(tspans):
+        return set()
+    return {tw[k] for k, row in enumerate(got["strength"]) if j < len(row) and row[j] >= glossscore.ATTRIBUTE_STRONG
+            and row[j] == max(row)}
 
 
 def _written_keeps(gloss, written, composed, units, translation):
@@ -3347,7 +3382,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 own_w |= {tw[k] for k, who in settled.items() if who & mine_set}
                 others_w = {tw[k] for jj, (a, b) in plan.items() if jj != j for k in range(a, b + 1)
                             if settled.get(k) and not settled[k] & mine_set} - own_w
-            got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w)
+            lead = _attribute_words(code, gloss, sentence, spans, j, translation, tspans, tw, flag_memo) \
+                if LEAD_BY_ATTRIBUTE and translation else None
+            got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w, lead)
             if got_w:
                 en, en_from = got_w, "written"
         if FLAGGED_WRITE and "writing" in use and en and en_from == "span" and translation:

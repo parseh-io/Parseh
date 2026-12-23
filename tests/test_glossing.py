@@ -815,6 +815,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._decent("en", ["shit", "manure"], "it smelled of manure"), ["manure"],
                          "a vulgar meaning is not offered to the model unless the translation says it")
 
+    def test_the_meaning_the_translation_supports_leads_the_written_units(self):
+        # B3: دیگر او را "other him" where the translation's words for the chunk say "any more": among a unit's
+        # meanings the one attribute's words for the chunk say (or a form of it) goes first to the writing model
+        units = [{"text": "دیگر", "meanings": ["other", "another", "any more"]}, {"text": "او", "meanings": ["he"]}]
+        self.assertFalse(G.LEAD_BY_ATTRIBUTE)
+        got = G._lead_units("en", units, {"him", "any", "more"})
+        self.assertEqual([u["meanings"][0] for u in got], ["any more", "he"])
+        self.assertEqual(G._lead_units("en", units, set())[0]["meanings"][0], "other", "no words: the order stands")
+
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
         # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough
