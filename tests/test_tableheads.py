@@ -72,11 +72,24 @@ class TableHeads(unittest.TestCase):
         tableheads._cache.clear()
         self.tmp.cleanup()
 
-    def test_off_by_default(self):
-        self.assertFalse(self.old[0])
+    def test_on_by_default_for_the_languages_read(self):
+        self.assertIsNone(self.old[0])                  # no explicit setting: the set of languages that passed a read
+        tableheads.TABLE_HEADS = None
+        self.assertEqual(tableheads.READ, {"fa", "tr", "hi"})
+        self.assertNotIn("it", tableheads.READ)         # its collection can't be counted
+        self.assertTrue(tableheads.on("fa"))
+        self.assertTrue(tableheads.heads("fa"))
+        self.assertTrue(tableheads.stamp("fa").startswith("th%d:" % tableheads.RULES))
+        self.assertFalse(tableheads.on("xx"))           # a language not in the set stays off
+        self.assertEqual(tableheads.stamp("xx"), "")
+
+    def test_an_explicit_setting_wins(self):
         tableheads.TABLE_HEADS = False
+        self.assertFalse(tableheads.on("fa"))
         self.assertEqual(tableheads.heads("fa"), {})
         self.assertEqual(tableheads.stamp("fa"), "")
+        tableheads.TABLE_HEADS = True
+        self.assertTrue(tableheads.on("xx"))
 
     def test_a_head_no_entry_table_holds(self):
         tableheads.TABLE_HEADS = True
