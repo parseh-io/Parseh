@@ -843,9 +843,12 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
             pairs.append((k + 1, [k], []))
             taken |= {k, k + 1}
             continue
-        for m in list(range(k + 1, min(len(words), k + 3))) + ([k - 1] if bc == "fa" and k else []):
+        reach = k + (5 if w["aux"] in modals else 3)     # نمی‌تونن نقشه یا تابلو بخونن: the modal's verb further on
+        for m in list(range(k + 1, min(len(words), reach))) + ([k - 1] if bc == "fa" and k else []):
             if m in taken or words[m].get("marker") is not None:
                 continue
+            if w["aux"] in modals and m > k + 2 and any(verbish(x) for x in range(k + 1, m)):
+                break                   # another verb between: the modal's own is that one
             if words[m].get("aux") and not (bc == "it" and w["aux"] in modals and m > k and
                                              _is_infinitive(words[m])):
                 continue                # può essere: an auxiliary's infinitive after a modal is the verb
@@ -853,7 +856,8 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
             ok = (bc == "it" and w["aux"] not in modals and _is_participle(code, words[m])) or \
                  (w["aux"] in modals and m > k and (fm.get("mood") == "subjunctive" or fm.get("form") == "infinitive"
                                                     or bc == "it" and _is_infinitive(words[m]))) or \
-                 (bc == "fa" and w["aux"] not in modals and m == k - 1 and fm.get("aspect") == "perfect")
+                 (bc == "fa" and w["aux"] not in modals and m == k - 1 and (fm.get("aspect") == "perfect" or
+                  _a_bare_participle(words[m])))
             if ok:
                 pairs.append((m, [] if w["aux"] in modals else [k], [k] if w["aux"] in modals else []))
                 taken |= {k, m}
@@ -863,6 +867,8 @@ def _verb_groups(code, gloss, variety, words, groups, ctx):
         if bc == "it" and not (w["equivalent"] or "").startswith("to "):
             _participle_verb(code, gloss, variety, w, ctx)
         f = glossphrase.features(w["endings"])
+        if bc == "fa" and aux and _a_bare_participle(w):
+            f["aspect"] = "perfect"     # برخاسته بود: the participle and بود, had stood up
         for a in aux:
             fa = glossphrase.features(words[a]["endings"])
             if bc == "it" and any(clean(" ".join(words[x]["unit"].get("words") or ())).casefold() in
@@ -1074,8 +1080,10 @@ def _english_order(code, gloss, order, words, parts):
     head = 0
     while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
                                 parts[rest[head]].casefold() in BEFORE_VERB.get(gloss, ()) or
-                                _is_subject(words[rest[head]])):
-        head += 1
+                                _is_subject(words[rest[head]]) or
+                                head and _is_subject(words[rest[head - 1]]) and
+                                words[rest[head]].get("deprel") in SUBJECT_KIN):
+        head += 1                       # a subject and what hangs on it (خاله پتونیا: Aunt Petunia wanted)
     if head >= len(rest):
         return order
     tail = rest[head:]                  # after the verb, its object first (filling grass into the feeders)
@@ -1084,6 +1092,7 @@ def _english_order(code, gloss, order, words, parts):
     return rest[:head] + run + tail
 
 
+SUBJECT_KIN = ("nmod:poss", "flat", "flat:name", "compound", "amod", "det", "nummod", "appos", "nmod")
 EDGE_WORDS = True
 TWO_TRANSLATORS = True     # a second translator's translation as a span's witness (docs/glossing.md): measured
 # the small words of the learner's language an ending's key carries (the endings' own names say the rest)
@@ -1512,9 +1521,25 @@ def _voc(code, w, sound):
         lab = (e.get("label") or e.get("piece") or "").strip()
         if lab and e.get("name") and e.get("key") not in ("form",):
             line += "; \\textit{%s} %s" % (esc(lab if lab.startswith("-") else "-" + lab), esc(e["name"]))
-        elif e.get("key") == "form" and e.get("name"):
-            line += " (%s)" % esc(e["name"])
+        elif e.get("key") == "form" and e.get("name") and _a_verb_meaning(w):
+            line += " (%s)" % esc(e["name"])   # درود greeting: a noun's meaning names no verb's form
     return line
+
+
+IT_INFINITIVE = re.compile(r"(are|ere|ire|rre)(si)?\b")
+
+
+def _a_verb_meaning(w):
+    """Is the word's chosen meaning a verb's: its unit a verb's, its sense a verb's, or its equivalent a verb (to …;
+    an Italian infinitive)?"""
+    if w["unit"]["kind"] in ("compound-verb", "split-verb") or w.get("feats") is not None or w["upos"] in (
+            "VERB", "AUX"):
+        return True
+    pos = ((w.get("sense") or {}).get("pos") or "").lower()
+    if pos:
+        return pos.startswith("verb")
+    eq = clean(w["equivalent"])
+    return eq.startswith("to ") or bool(IT_INFINITIVE.match(eq.split(" ")[0] if eq else ""))
 
 
 NOT_A_READING = re.compile(r"\b(kanji|hanzi|hanja|grade|radical|character|jōyō|kyōiku)\b", re.I)
@@ -1526,6 +1551,19 @@ def _a_reading(s):
     kanji" in their sound column), no sentence of several capitalised words."""
     s = (s or "").strip()
     return bool(s) and not NOT_A_READING.search(s) and not (len(s.split()) > 2 and s[:1].isupper())
+
+
+def _a_bare_participle(w):
+    """A Persian past participle units give as its own lemma, with no ending (برخاسته before بود): a verb's meaning,
+    the word ending in ه, no form named."""
+    word = " ".join(w["unit"].get("words") or ())
+    return word.endswith("ه") and not glossphrase_features(w).get("tense") and _a_verb_meaning(w) and \
+        clean(w["equivalent"] or "").startswith("to ")
+
+
+def glossphrase_features(w):
+    import glossphrase
+    return glossphrase.features(w["endings"])
 
 
 def _bilingual_id(w):
@@ -1560,7 +1598,13 @@ def _head_sound(code, lemma, entry=None):
         got = next((r[2] for r in rows if pick(r) and _a_reading(r[2])), "")
         if got:
             return got
-    return head if _a_reading(head) else ""
+    if head and _a_reading(head):
+        return head
+    if " " in lemma.strip():            # a compound verb no entry heads (گردن زدن): its words' own sounds
+        parts = [_head_sound(code, x) for x in lemma.split()]
+        if all(parts):
+            return " ".join(parts)
+    return ""
 
 
 # --------------------------------------------------------------------- the seam

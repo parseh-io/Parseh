@@ -512,6 +512,38 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertNotIn(bad, voc)
             self.assertIn(good, voc)
 
+    def test_the_working_samples_regressions(self):
+        # #113: a modal with its verb a few words on (نمی‌تونن نقشه یا تابلو بخونن: cannot … read), never "does not
+        # can"; #14: a participle units read as its own lemma before بود is the pluperfect (had stood up / got up)
+        def en(s, spans=None, lv=("dictionary", "analyzer")):
+            return G.read_sentence("fa", "en", s, spans or [[0, len(s)]], levels=list(lv))["chunks"]
+        got = en("گربه‌ها نمی‌تونن نقشه یا تابلو بخونن.")[0]["en"]
+        self.assertNotIn("does not can", got)
+        self.assertRegex(got, r"cannot .*read|cannot read", got)
+        s = "دین توماس که از روی صندلی‌اش برخاسته بود دوباره نشست."
+        a = s.index("برخاسته")
+        got = en(s, [[0, a - 1], [a, a + len("برخاسته بود")], [a + len("برخاسته بود") + 1, len(s)]])[1]["en"]
+        self.assertRegex(got, r"^had (stood|got) up", got)
+        # #61: a subject's name stays with it (Aunt Petunia wanted), the verb after both
+        s = ("یک بار دیگر خاله پتونیا می‌خواست پلیور زشت دادلی را که قهوه‌ای‌رنگ بود و منگوله‌های نارنجی داشت به زور"
+             " تن هری بپوشاند.")
+        a, b = s.index("خاله"), s.index("می‌خواست") + len("می‌خواست")
+        got = G.read_sentence("fa", "en", s, [[0, a - 1], [a, b], [b + 1, len(s)]], levels=["dictionary", "analyzer"],
+                              context={"translation": "Once again, Aunt Petunia tried to force Harry to wear "
+                                                      "Dudley's ugly brown plover with orange sleeves."})[
+            "chunks"][1]["en"]
+        self.assertTrue(got.startswith("Aunt Petunia"), got)
+
+    def test_the_voc_line_says_what_its_meaning_is(self):
+        # a compound verb's head has its sound, made of its words' own (گردن زدن gardan zadan); a verb's form is
+        # never named beside a noun's meaning (درود "greeting", never "greeting (he, she, past)")
+        def voc(s):
+            return G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["voc"]
+        got = voc("او را گردن زدند.")
+        self.assertRegex(got, r"\\dw\{گردن زدن\}\{\w+ \w+\} to kill", got)
+        self.assertNotIn("past", voc("درود بر شما."))
+        self.assertIn("(he, she, past)", voc("او کتاب را خواند."))
+
     def test_the_writers_forms_on_the_installed_dictionaries(self):
         # units name the group on its participle (شده بود: he, she, pluperfect) and the progressive's verb
         self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"], "we had written the letter (obj.).")

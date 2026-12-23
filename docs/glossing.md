@@ -1019,6 +1019,12 @@ translated wrongly too often.
   its sound column: 車 kuruma, 君 kimi, 庭 niwa, 猫 neko), and a sound that describes a character is no sound. A
   character's senses are no candidates where the lemma has another entry (君 never "king"), nor a counter's, a
   suffix's or a prefix's where it has a word's (本 book, never "falcons").
+- **The voc line and the verb group** (turn 9). A verb's form is named in the voc line only beside a verb's meaning
+  (درود greeting, never "greeting (he, she, past)"); a compound verb no entry heads takes its words' sounds (گردن زدن
+  gardan zadan). A modal reaches up to four words on to its verb where no other verb stands between (نمی‌تونن نقشه یا
+  تابلو بخونن: they cannot read maps or …, never "does not can"); a participle units give as its own lemma before بود
+  is the pluperfect (برخاسته بود: had stood up); a subject's own modifiers stay with it before the verb (خاله پتونیا
+  می‌خواست: Aunt Petunia was wanting).
 - **A second translator as a witness** (`TWO_TRANSLATORS`, `glosstranslate.others`): where the computer has another
   translator for the pair (quickmt besides NLLB: fa-en, tr-en, it-en and the other English pairs; none for fa-it), the
   sentence is translated by both. A chunk whose span the first translation refuses (it dropped or merged the word)
