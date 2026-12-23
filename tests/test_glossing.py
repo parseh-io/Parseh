@@ -793,6 +793,21 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._grow_span(t3, sp3, tw3, 0, "with a big suitcase", {}, {0}, m3, meant=set()),
                          "with a big suitcase he")
 
+    def test_a_sentence_reads_with_the_span_switches_on(self):
+        # the first fa-en pass with A1's guards failed on every chunk (a loop name took the chunk's end): read a
+        # sentence with every span switch on and keep each chunk's own text
+        import glosstranslate
+        keep = (glosstranslate.translate, glosstranslate.others, G.EDGE_GROW, G.COMPLETE)
+        self.addCleanup(lambda: (setattr(glosstranslate, "translate", keep[0]), setattr(glosstranslate, "others", keep[1]),
+                                 setattr(G, "EDGE_GROW", keep[2]), setattr(G, "COMPLETE", keep[3])))
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: ["I bought the book." for _ in ss]
+        glosstranslate.others = lambda c, g, besides=None: []
+        G.EDGE_GROW = G.COMPLETE = True
+        s = "Kitabı aldım."
+        got = G.read_sentence("tr", "en", s, [[0, 6], [7, len(s)]], levels=["dictionary", "analyzer", "translator"])
+        self.assertEqual(len(got["chunks"]), 2)
+        self.assertTrue(all(c["en"] for c in got["chunks"]))
+
     def test_a_span_is_completed_by_the_chunk_s_small_words(self):
         # A2: a grammar unit of the chunk the span does not say is added from the composed gloss, at the edge it
         # stands at in the source; a preposition before the word its object reads as; "self" after a possessive is

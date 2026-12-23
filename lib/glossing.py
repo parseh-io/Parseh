@@ -3429,11 +3429,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                                                    words[i].get("alts") or ()]:
                         meant |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
                 persons = set()
-                for i, w in enumerate(words):
-                    if i in mine:
+                for i2, w2 in enumerate(words):
+                    if i2 in mine:
                         continue
-                    for e in w.get("endings") or ():
-                        head = (e.get("name") or "").split(",")[0].strip().casefold()
+                    for end2 in w2.get("endings") or ():
+                        head = (end2.get("name") or "").split(",")[0].strip().casefold()
                         persons |= {x for x in head.split("/") if x in set().union(*_PRON)}
                 en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
                                 flag_memo, meant, persons) or en
