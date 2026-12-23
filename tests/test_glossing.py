@@ -586,6 +586,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(next(w for w in r["words"] if w["lemma"] == "دایم")["equivalent"], "always")
         self.assertIn("\\dw{دایم}{dāyem} always", r["chunks"][0]["voc"])
 
+    def test_the_pieces_of_a_join_no_dictionary_lists_are_marked_one_unit(self):
+        # fa-en 119 «دست کردم»: units join دست + کردن, no dictionary has دست کردن; its pieces are read alone and
+        # marked `joined`, for the writer to be told they are one unit with no listed meaning
+        s = "دست کردم جیبم کرایۀ کالسکه‌چی را بپردازم، دوقران و یک‌عباسی بیشتر توی جیبم نبود."
+        r = G.read_sentence("fa", "en", s, [[0, 8], [9, len(s)]], levels=["dictionary", "analyzer"])
+        self.assertEqual([w.get("joined") for w in r["words"][:3]], ["دست کردن", "دست کردن", None])
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near

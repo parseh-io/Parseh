@@ -1241,7 +1241,7 @@ def _split(code, gloss, variety, u, ctx, always=False):
     pieces = u.get("pieces") or ()
     if len(pieces) < 2 or u["kind"] == "name" or u.get("sort") == "name":
         return []                       # a name is said as written (هرمیون گرنجر), never in words (هر "every")
-    sentence, out = ctx["sentence"], []
+    sentence, out, listed = ctx["sentence"], [], None
     for a, b in pieces:
         try:
             got = glossunits.units(code, sentence[a:b], variety=variety) or []
@@ -1252,6 +1252,10 @@ def _split(code, gloss, variety, u, ctx, always=False):
                      pieces=[[x + a, y + a] for x, y in (v.get("pieces") or [v["span"]])], _links=u.get("_links"))
             w, _end = _choose(code, gloss, variety, v, ctx)
             w["evidence"]["split"] = u["lemma"]
+            if JOINED_TOLD and listed is None:
+                listed = _ordinary_meanings(code, gloss, u["lemma"])
+            if JOINED_TOLD and not listed:  # (6) 119 دست کردن: units' join no dictionary lists -- the writer is told
+                w["joined"] = u["lemma"]    # its pieces are one unit with no listed meaning
             out.append(w)
     return out if always or any(w["equivalent"] or w.get("marker") is not None for w in out) else []
 
@@ -2482,6 +2486,7 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+JOINED_TOLD = True       # (6) 119: the pieces of a join no dictionary lists are marked `joined` for the writer
 POS_OVER_BARE = True     # (d) 95: a sense with no part of speech loses to one with the parse's
 VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes the chunk's line's sound of the word
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
