@@ -1977,7 +1977,7 @@ def _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second):
 
 
 def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None, taken=None,
-             claimed_in=None):
+             claimed_in=None, confirm=None):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
     lexicon holds for the chunk's units -> the text, or None (`composed` stands).  `claimed_in`: the claims as the
     whole sentence's division settled them (DIVIDE_MODE "window"), instead of each word's own first find."""
@@ -2042,7 +2042,8 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
         while lo > 0 and tw[lo - 1] in VERB_LEADS.get(gloss, ()) and lo - 1 not in claimed and joined(lo - 1) \
                 and hi - lo < 12:
             lo -= 1
-    return _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed, second, taken)
+    return _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed, second, taken,
+                        confirm)
 
 
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
@@ -2699,7 +2700,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                  "by": "%s:%s" % (got3["by"], got3["how"]),
                  "words": [dict(w, unit={k: v for k, v in w["unit"].items() if k != "_links"}) for w in words]}
             m["claimed"] = _sentence_claims(gloss, m["words"], chunk_of, t3, sp3, m["tw"], None)
+            full3 = dict(m["claimed"])
             m["plan"] = _divide(gloss, m["words"], chunks_mine, t3, sp3, m["tw"], m["claimed"])
+            m["settled"] = _settled(full3, m["plan"], chunk_of)
             pool.append(m)
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
@@ -2741,30 +2744,41 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     return glosstranslate.translate(code, gloss, [chunk.strip()])[0]
                 except Exception:       # noqa: BLE001  no second witness
                     return ""
+            confirm = None
+            if plan is not None and CONFIRM:
+                others = []         # the chunk's pieces in the pool's other translations, as folded words
+                if two is not None and plan2 and j in plan2:
+                    others.append(two["tw"][plan2[j][0]:plan2[j][1] + 1])
+                others += [m["tw"][m["plan"][j][0]:m["plan"][j][1] + 1] for m in pool if j in m["plan"]]
+                said_alone = []
+
+                def alone_words(f=second):
+                    if not said_alone and "translator" in use:
+                        said_alone.append([x.casefold() for x in re.findall(r"[^\W_]+(?:['’][^\W_]+)?",
+                                                                             f() or "")])
+                    return said_alone[0] if said_alone else []
+                agree_with = _agree_for(gloss, words, mine)
+                confirm = (lambda k, others=others, aw=alone_words, ag=agree_with:
+                           _kinds(gloss, j, k, mine, words, tw, aligned, others, aw, ag))
             if plan is not None and DIVIDE_MODE == "window":    # the claims settled, the span found as before
                 got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
-                               second if "translator" in use else None, taken, settled)
+                               second if "translator" in use else None, taken, settled, confirm)
+                if not got and confirm is not None and j in plan:
+                    # a word only a plug-in places seeds no window: the division's own piece, on its confirmations
+                    got = _span_accept(gloss, words, mine, j, *plan[j], settled, translation, tspans, tw, en,
+                                       second if "translator" in use else None, None, confirm)
+                confirmed = dict(CONFIRMED) if got else {}
                 got2 = _span_en(gloss, two["words"], mine, spans, j, two["t"], two["spans"], two["tw"], en, None,
                                 two["taken"], settled2) if two is not None else None
-                confirmed = {}
+                if not got and not got2:
+                    for m in pool:      # a further translation of the pool whose span the rule takes
+                        g3 = _span_en(gloss, m["words"], mine, spans, j, m["t"], m["spans"], m["tw"], en, None,
+                                      None, m["settled"])
+                        if g3:
+                            got2, two_by = g3, m["by"]
+                            break
             elif plan is not None:      # the piece the division gave this chunk, under the span's rule
                 before = collections.Counter(WHY_NO_SPAN)
-                confirm = None
-                if CONFIRM:
-                    others = []         # the chunk's pieces in the pool's other translations, as folded words
-                    if two is not None and plan2 and j in plan2:
-                        others.append(two["tw"][plan2[j][0]:plan2[j][1] + 1])
-                    others += [m["tw"][m["plan"][j][0]:m["plan"][j][1] + 1] for m in pool if j in m["plan"]]
-                    said_alone = []
-
-                    def alone_words(f=second):
-                        if not said_alone and "translator" in use:
-                            said_alone.append([x.casefold() for x in re.findall(r"[^\W_]+(?:['’][^\W_]+)?",
-                                                                                 f() or "")])
-                        return said_alone[0] if said_alone else []
-                    agree_with = _agree_for(gloss, words, mine)
-                    confirm = (lambda k, others=others, aw=alone_words, ag=agree_with:
-                               _kinds(gloss, j, k, mine, words, tw, aligned, others, aw, ag))
                 got = _span_accept(gloss, words, mine, j, *plan[j], claimed_div, translation, tspans, tw, en,
                                    second if "translator" in use else None, None, confirm) if j in plan else None
                 confirmed = dict(CONFIRMED) if got else {}
