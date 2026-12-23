@@ -127,6 +127,8 @@ Deno.test('the verdict: 0 green, 1 red, 77 skipped', () => {
   assertEquals(t.code(), 0);
   t.failed('a part red, kept going');
   assertEquals(t.code(), 1);
+  t.failed('FAIL: a thrown check, caught by the suite');
+  assertEquals(t.failures, ['a part red, kept going', 'a thrown check, caught by the suite'], 'FAIL: is said once, not twice');
 });
 
 // ---------------------------------------------------------------- the page

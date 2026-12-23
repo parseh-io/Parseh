@@ -167,7 +167,7 @@ export function checks(name = '', {quiet = false} = {}) {
     if (!(typeof got === 'number' && Math.abs(got - want) <= tol)) fail(`${m}\n     got  ${fmt(got)}\n     want ${want} ± ${tol}`);
     ok(m);
   };
-  t.failed = m => { t.failures.push(m); console.log('  FAIL', m); };
+  t.failed = m => { m = String(m).replace(/^FAIL: /, ''); t.failures.push(m); console.log('  FAIL', m); };
   t.code = () => (t.failures.length || t.passed === 0) ? EXIT.red : EXIT.green;
   t.skip = reason => { console.log('SKIP: ' + reason); Deno.exit(EXIT.skipped); };
   t.done = () => {
