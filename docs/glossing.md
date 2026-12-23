@@ -735,7 +735,10 @@ plural (تغییرات). A noun the parse takes for a preposition keeps its own 
 by its auxiliary's person and tense on its own line too, «they, fut.». A noun with a possessive written on (جلوی
 پاتون: «your feet») is the noun, never a reading of the same headword that leaves the clitic unread; a preposition
 of the language keeps its clitic as its object (بهش). A counted noun (چندین بار, یک دست, هر جا) is no compound
-verb's noun; هر دو, هر سه is «both», «all three», no count (هر دو جا بخورند: جا خوردن). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+verb's noun; هر دو, هر سه is «both», «all three», no count (هر دو جا بخورند: جا خوردن). A compound verb of the dictionary holds one benefactive or addressee
+between its noun and its verb (اتفاقی برام افتاد, نگاهی به او انداخت, سری بهت می‌زنم): a preposition with its
+clitic, or به / برای and a pronoun; not with دادن or گفتن, whose «to someone» is their own (آب به او داد), nor
+after a number other than یک (بیست بار به شما خواهند گفت). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
