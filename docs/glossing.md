@@ -1006,6 +1006,14 @@ translated wrongly too often.
 - **A converb says its subordinator** (`_phrase`): -ken while …ing, -madan without …ing, -arak by …ing, -ince
   when …ing, gelir gelmez as soon as. Turkish o as a pronoun is he/she, in its case where its ending says one (onu
   him/her, ona to him/her) and after its verb; an object pronoun is never the verb's subject.
+- **What units names, the writer says** (turn 9). The translation is read before units, and its names in Latin
+  letters go to units as `names=` (`_latin_names`: its capitalised words, none a small word of the learner's language
+  nor one it writes in small letters elsewhere), so دیروز تام آمد is Tom, not تا + م "until my"; a name of several
+  words is spelt for the sound line word by word. A grammar word carrying units' ending keyed `grammar` says that
+  name (`_grammar_name`: 的 of, 了 done, は (topic), 被 by (passive)), in Italian from the look-up's own table (的 di),
+  never a dictionary's sense (的 "bright", 了 "to end"). The ی that makes a noun of an adjective (key `ness`) says
+  smallness, yellowness, "being frightening" where English takes no -ness, "l'essere piccolo" in Italian; a pronoun
+  with -lA (key `with`) is "with him/her", parsed or not.
 - **A second translator as a witness** (`TWO_TRANSLATORS`, `glosstranslate.others`): where the computer has another
   translator for the pair (quickmt besides NLLB: fa-en, tr-en, it-en and the other English pairs; none for fa-it), the
   sentence is translated by both. A chunk whose span the first translation refuses (it dropped or merged the word)

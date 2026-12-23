@@ -549,6 +549,42 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertTrue(alike["evidence"]["en"].get("agreed"), alike["evidence"]["en"])
         self.assertIsNone(alike["evidence"]["en"].get("translator"))
 
+    def test_the_translations_names_go_to_units(self):
+        # units hears a Latin name of the translation in the sentence (Tom: تام): without it تام mid-sentence is
+        # تا + م, "until my"
+        for s, t in (("دیروز تام آمد.", "Yesterday Tom came."), ("کتاب تام را خواندم.", "I read Tom's book.")):
+            r = G.read_sentence("fa", "en", s, [[0, len(s)]], context={"translation": t},
+                                levels=["dictionary", "analyzer"])
+            self.assertNotIn("\\dw{تا}", r["chunks"][0]["voc"], (s, r["chunks"][0]["voc"]))
+            unit = [w["unit"] for w in r["words"] if w["unit"]["words"] == ["تام"]][0]
+            self.assertEqual((unit["kind"], unit["lemma"]), ("name", "تام"), (s, unit))
+
+    def test_a_grammar_word_says_its_name_never_a_sense(self):
+        # units names the grammar words of Chinese and Japanese by what they do (的 of, 's; 了 done; は (topic));
+        # the writer says that name, never a dictionary's sense (的 "bright", 了 "to end", は "what about")
+        def en(c, s, g="en"):
+            return G.read_sentence(c, g, s, [[0, len(s)]], levels=["dictionary"])["chunks"][0]["en"]
+        for c, s, bad in (("zh", "我的书在桌子上。", "bright"), ("zh", "他吃了饭。", "end"), ("zh", "书被他拿走了。", "bedding"),
+                          ("ja", "私は本を読みます。", "what about"), ("ja", "猫が好きです。", "but")):
+            self.assertNotIn(bad, en(c, s), (s, en(c, s)))
+        self.assertIn("of", en("zh", "我的书在桌子上。"))
+        self.assertIn("(topic)", en("ja", "私は本を読みます。"))
+        self.assertIn("di", en("zh", "我的书在桌子上。", "it"))
+
+    def test_the_noun_making_endings(self):
+        # Persian's ی that makes a noun of an adjective (key ness): smallness, never "the small"; a word whose own
+        # entry is the noun keeps it (بلندی height); Italian says it "l'essere …"
+        def en(s, g="en"):
+            w = s.split()[0]
+            got = G.read_sentence("fa", g, s, [[0, len(w)], [len(w) + 1, len(s)]],
+                                  levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+            return re.sub(r"^(the|la|il|lo|l') ?", "", got) if not got.startswith("l'essere") else got
+        self.assertEqual(en("کوچکی او را دیدم."), "smallness")
+        self.assertEqual(en("زردی او را دیدم."), "yellowness")
+        self.assertEqual(en("ترسناکی او را دیدم."), "being frightening")
+        self.assertEqual(en("بلندی او را دیدم."), "height")
+        self.assertEqual(en("کوچکی او را دیدم.", "it"), "l'essere piccolo")
+
     def test_a_converb_says_its_subordinator(self):
         self.assertEqual(self.en("tr", "Kapıyı sormadan açtı.")["en"], "opened the door without asking.")
         self.assertIn("while sleeping", self.en("tr", "Kediyi uyurken gördüm.")["en"])
@@ -649,6 +685,26 @@ class WritersForms(unittest.TestCase):
                                 "read it in glossphrase or say it is no form (NOT_A_FORM)" % (g, k, v))
         missing = sorted({(n, tuple(P.unread(n))) for n in self.names() if P.unread(n)})
         self.assertEqual(missing, [])
+
+    def test_the_keys_that_are_no_form_are_said(self):
+        # units' keys that name no verb form but a word's job: each is said by the composition, in every learner's
+        # language the endings name (ness: smallness, l'essere piccolo; with: "with him"; grammar: its own name)
+        import glossendings as E
+        for g in ("en", "it"):
+            for k in ("ness", "with"):
+                self.assertTrue(E.NAMES[g].get(k), (g, k))
+
+        def word(eq, key, name, lemma="x", kind="word"):
+            return {"equivalent": eq, "endings": [{"key": key, "name": name}], "lemma": lemma, "upos": "ADJ",
+                    "unit": {"kind": kind, "words": ["y"]}, "feats": None}
+        self.assertEqual(G._phrase("en", word("small", "ness", "-ness")), "smallness")
+        self.assertEqual(G._phrase("it", word("piccola", "ness", "-ità")), "l'essere piccolo")
+        self.assertEqual(G._grammar_name("zh", "en", {"kind": "grammar", "words": ["的"]},
+                                         [{"key": "grammar", "name": "of, 's"}]), "of")
+        self.assertEqual(G._grammar_name("zh", "it", {"kind": "grammar", "words": ["的"]},
+                                         [{"key": "grammar", "name": "of, 's"}]), "di")
+        got = G.read_sentence("tr", "en", "Onunla geldim.", [[0, 14]], levels=["dictionary"])["chunks"][0]["en"]
+        self.assertIn("with him/her", got)
 
     def test_the_writers_forms_in_english(self):
         import glossphrase as P

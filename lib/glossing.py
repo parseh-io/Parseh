@@ -430,12 +430,17 @@ def _choose(code, gloss, variety, u, ctx):
             w["has_subject"] = _has_subject(analysis, u["span"])
             w["parsed"] = analysis is not None
             return w, endings
-    function = u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART")
+    function = u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
+        base_code == "tr" and u["lemma"].casefold() == "o")      # o, onu, onunla: the pronoun, parsed or not
     mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"]) if function else None
-    if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and upos == "PRON" and gloss == "en":
+    if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and gloss == "en" and (
+            upos == "PRON" or any(e.get("key") == "with" for e in endings or ())):   # onunla: units' pronoun + -lA
         mark = "he/she"                 # o, onu, ona: the pronoun (him/her as the object), never "that"
     if mark is None and u["kind"] == "grammar":
         mark = MARKERS.get(base_code, {}).get(u["lemma"])
+    named = _grammar_name(base_code, gloss, u, endings)
+    if named:                           # units names it by what it does (的 of, 's; は (topic)): never a sense
+        mark = named
     if mark is not None:
         w = _word(u, None, [], "grammar", endings, upos)
         w["marker"] = mark
@@ -706,6 +711,8 @@ def _phrase(gloss, w):
         return re.sub(r"^to ", "", eq) if gloss == "en" else eq
     core = re.sub(r"^to ", "", eq) if gloss == "en" else eq
     before = []
+    if "ness" in keys and not verb and gloss in ("en", "it") and w["lemma"] not in (w["unit"].get("words") or ()):
+        return _ness(gloss, core)       # کوچکی: smallness, l'essere piccolo (the ی that makes a noun)
     if _own_copula(w, eq):
         f = glossphrase.features(w["endings"])
         if f.get("tense") or f.get("evidence") or f.get("clause"):
@@ -2018,6 +2025,14 @@ def _names_spelt(text, us, translation, to_text=None):
         if to_text is not None:
             s, e = to_text[s], to_text[e]
         word = text[s:e].strip()
+        parts = {}
+        for part in word.split() if " " in word else ():     # a name of several words (هرمیون گرنجر): each
+            hits = [c for c in caps if _name_like(part, c)]  # spelt as the translation spells it
+            if len(hits) == 1:
+                parts[part] = hits[0]
+        if parts:
+            out.update(parts)
+            continue
         hits = [c for c in caps if _name_like(word, c)]
         if word and len(hits) == 1:
             out[word] = hits[0]
@@ -2027,6 +2042,71 @@ def _names_spelt(text, us, translation, to_text=None):
 def _bounds_on(bounds, to_text):
     """The chunks' spans on the bare sentence moved onto the sentence as written."""
     return None if bounds is None else [(to_text[s], to_text[e]) for s, e in bounds]
+
+
+NESS_NOT = ("ing", "ed", "ent", "ant", "ous", "al", "ic", "ive", "ful", "less", "able", "ible", "ish", "ness")
+
+
+def _ness(gloss, core):
+    """An adjective made a noun by its ending (Persian ی, key ness): English adds -ness where it takes it (smallness,
+    happiness), else says "being …" (being frightening); Italian "l'essere …", the adjective as its entry heads it."""
+    core = core.strip()
+    if gloss == "it":
+        return "l'essere " + " ".join(_it_adjective(x) for x in core.split())
+    if " " in core or core.endswith(NESS_NOT):
+        return "being " + core
+    return (core[:-1] + "i" if core.endswith("y") and len(core) > 2 and core[-2] not in "aeiou" else core) + "ness"
+
+
+_IT_ADJ = {}
+
+
+def _it_adjective(word):
+    """An Italian adjective as its entry heads it (piccola, gialle: piccolo, giallo), by the dictionary's form table
+    where the form names one adjective only; else the word as it is."""
+    if word not in _IT_ADJ:
+        out = word
+        try:
+            import lookup
+            heads = {r[0] for r in lookup._conn("it").execute(
+                "SELECT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND e.pos = 'adj'",
+                (word,))}
+            if len(heads) == 1:
+                out = heads.pop()
+        except Exception:               # noqa: BLE001  no Italian dictionary: the word as given
+            pass
+        _IT_ADJ[word] = out
+    return _IT_ADJ[word]
+
+
+def _grammar_name(code, gloss, u, endings):
+    """A grammar word's name where units gives it one (an ending keyed `grammar`: 的 "of, 's", 了 "done", は "(topic)"),
+    in the learner's language from the look-up's own table (lib/lang/<code>.lookup.json `grammar`), else as units
+    names it; said in the phrase by its first name ("of"), its parenthesised names as they are."""
+    if u.get("kind") != "grammar":
+        return None
+    name = next((e.get("name") for e in endings or () if e.get("key") == "grammar" and e.get("name")), None)
+    if not name:
+        return None
+    if gloss != "en":
+        import lookup
+        row = (lookup.rules(code).get("grammar") or {}).get((u.get("words") or [u.get("lemma")])[0]) or {}
+        name = row.get(gloss) if isinstance(row, dict) and row.get(gloss) else None
+        if not name:
+            return None
+    return name if name.startswith("(") else re.split(r",\s*", name)[0]
+
+
+def _latin_names(gloss, translation):
+    """The translation's names in Latin letters, for units to hear in the sentence: its capitalised words, none of
+    them a small word of the learner's language (The, When, I) nor a word it writes in small letters elsewhere."""
+    if not translation:
+        return set()
+    small = _stop(gloss) | PREPOSITIONS.get(gloss, set()) | SMALL_WORDS.get(gloss, set()) | {"i"}
+    toks = re.findall(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*", translation)
+    lower = {t for t in toks if t[:1].islower()}
+    return {re.sub(r"['’]s$", "", t) for t in toks if t[:1].isupper() and not t.isupper() and
+            t.casefold() not in small and t.casefold() not in lower}
 
 
 def _units_as_written(code, sentence, analysis, variety, written, names, register=None, bounds=None):
@@ -2052,13 +2132,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     names = sorted((context.get("names") or ()))
     register = context.get("register") or ("spoken" if context.get("surface") == "video" else None)
     bounds = [(s, e) for s, e in chunks] if chunks else None    # units and groups never cross the page's cut
-    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
-    spans = chunks or [[0, len(sentence)]]
     translation = (context.get("translation") or {}).get(sentence, "") if isinstance(
         context.get("translation"), dict) else (context.get("translation") or "")
     if not translation and "translator" in use:
         import glosstranslate
         translation = glosstranslate.translate(code, gloss, [sentence])[0]
+    names = sorted(set(names) | _latin_names(gloss, translation))   # units hears them in the sentence (Tom: تام)
+    us, wa = _units_as_written(code, sentence, analysis, variety, written, names or None, register, bounds)
+    spans = chunks or [[0, len(sentence)]]
     try:
         text, to_text = (sentence, None) if written is None else (written[0], written[2])
         spelt = _names_spelt(text, us, translation, to_text)
