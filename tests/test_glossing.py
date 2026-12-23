@@ -792,6 +792,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                        neighbour_persons={"he"}))
         self.assertEqual(G._grow_span(t3, sp3, tw3, 0, "with a big suitcase", {}, {0}, m3, meant=set()),
                          "with a big suitcase he")
+        # a name of the chunk grows to the translation's whole name (Hermione -> Hermione Granger), no unit meaning it
+        t4 = "Hermione Granger did it."
+        sp4 = [list(x) for x in glosstranslate.words(t4)]
+        tw4 = [t4[a:b].casefold() for a, b in sp4]
+        m4 = {"got": {"strength": [[1.0, 0.0]] * 2 + [[0.0, 1.0]] * 2, "unexpressed": []}}
+        self.assertEqual(G._grow_span(t4, sp4, tw4, 0, "Hermione", {}, {0}, m4, meant=set(), names=True),
+                         "Hermione Granger")
 
     def test_a_sentence_reads_with_the_span_switches_on(self):
         # the first fa-en pass with A1's guards failed on every chunk (a loop name took the chunk's end): read a
@@ -857,6 +864,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c("en", "in the back seat of the car", g([("grammar", "on"), ("word", "seat"),
                                                                   ("word", "back"), ("word", "car")])),
                          "in the back seat of the car")
+        self.assertEqual(c("en", "in the master's eyes", g([("grammar", "in"), ("word", "look"), ("grammar", "that"),
+                                                          ("word", "master")])),
+                         "in the master's eyes", "a demonstrative is never added with no noun after it")
         self.assertEqual(c("en", "wasn't much better", g([("word", "much"), ("word", "better"), ("grammar", "lakh")])),
                          "wasn't much better", "only words of the learner's small words")
         self.assertFalse(G.COMPLETE)
@@ -871,6 +881,11 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("a name", g("every Granjer"))
         self.assertIn("a name", g("Haggard and"))
         self.assertIsNone(g("Hermione Granger"))
+        # a name the model misspelt is put as the translation writes it, the gloss kept ("Hari didn't dare to
+        # comment": refusing it let a worse composed gloss stand); one like no name of the translation is refused
+        self.assertEqual(G._names_as_translation("Hari didn't dare to comment", "Harry did not dare to comment."),
+                         "Harry didn't dare to comment")
+        self.assertEqual(G._names_as_translation("every Granjer", tr), "every Granger")
         self.assertIsNone(g("Now I know", [{"kind": "word", "meanings": ["now"]}]), "a capital that is no name")
         self.assertIn("vulgar", g("Fuck,", [{"kind": "word", "meanings": ["peeves"]}]))
         self.assertIsNone(g("peeves", [{"kind": "word", "meanings": ["peeves"]}]))

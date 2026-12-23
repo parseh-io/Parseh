@@ -596,6 +596,8 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
     if why:
         WRITE_THROWN.append((chunk, got, why))
         return None
+    if WRITE_GUARDS.get("names") and translation:
+        got = _names_as_translation(got, translation)       # B1: Hari -> Harry, the gloss kept
     why = _written_guards(gloss, got, composed, _guard_units(words, mine), others, _guard_agree(gloss), chunk,
                           translation or "")
     if why:
@@ -652,6 +654,8 @@ def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans
     if not w:
         return None
     w = " ".join(str(w).split()).rstrip(" .!?;:,")
+    if WRITE_GUARDS.get("names"):
+        w = _names_as_translation(w, translation)
     if _written_guards(gloss, w, "", _guard_units(words, mine), set(), None, chunk, translation):
         return None                     # B1, B2 and the negation: the span stands
     if "pick" in glossmodel.earned_jobs(code, gloss):
@@ -687,7 +691,7 @@ _CLOSED = {"the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "from"
            "might", "must", "not", "and", "or", "but"} | set().union(*_PRON)
 
 
-def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, neighbour_persons=()):
+def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, neighbour_persons=(), names=False):
     """A1: the span `en` grown at its edges to the adjacent translation words attribute (memo["got"]) gives chunk j
     and no neighbour's unit claims (`settled` {word: units}, `mine` this chunk's units) -> the grown span, or None."""
     import glossscore
@@ -707,8 +711,10 @@ def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, 
         w = tw[k]
         if w in neighbour_persons:
             return False                # the person a neighbour's verb ending names is the neighbour's
-        if meant is not None and w not in meant and w not in _CLOSED:
-            return False                # an interjection, a vocative: no unit of the chunk means it
+        if meant is not None and w not in meant and w not in _CLOSED and not (
+                names and translation[tspans[k][0]:tspans[k][0] + 1].isupper()):
+            return False                # an interjection, a vocative: no unit of the chunk means it (a name's
+            #                             capitalised words are the name unit's own where `names`)
         return True
     lo, hi = S[0], S[-1]
     while lo - 1 >= 0 and mine_k(lo - 1):
@@ -799,6 +805,8 @@ def _complete_span(gloss, en, units):
                 at -= 1
             toks.insert(at, ph)
             continue
+        if ph.casefold() in {"this", "that", "these", "those"}:
+            continue                    # a demonstrative needs its noun after it: never added at an edge
         if p < first:
             pre.append(ph)
         elif p > last:
@@ -971,6 +979,24 @@ def _misspelt_name(text, translation, composed="", gloss="en"):
         if k == 0 and not _common_word(x.casefold()) and x.casefold() not in _stop(gloss) and not _known(gloss, x):
             return x
     return None
+
+
+def _names_as_translation(text, translation):
+    """B1: each capitalised word of `text` that the translation does not write but resembles one of its names
+    closely (Hari: Harry, Granjer: Granger) put as the translation writes it."""
+    import difflib
+    names = [x for x in re.findall(r"[^\W\d_]+", translation or "") if x[:1].isupper()]
+    have = {x.casefold() for x in re.findall(r"[^\W\d_]+", translation or "")}
+
+    def fix(m):
+        x = m.group(0)
+        if not x[:1].isupper() or x.casefold() in have:
+            return x
+        best = max(names, key=lambda n: difflib.SequenceMatcher(None, x.casefold(), n.casefold()).ratio(), default=None)
+        if best and difflib.SequenceMatcher(None, x.casefold(), best.casefold()).ratio() >= 0.6:
+            return best
+        return x
+    return re.sub(r"[^\W\d_]+", fix, str(text))
 
 
 def _known(gloss, word):
@@ -3436,7 +3462,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                         head = (end2.get("name") or "").split(",")[0].strip().casefold()
                         persons |= {x for x in head.split("/") if x in set().union(*_PRON)}
                 en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
-                                flag_memo, meant, persons) or en
+                                flag_memo, meant, persons,
+                                any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
+                                    for i3 in mine)) or en
             if COMPLETE:
                 en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
                                                 for i in sorted(mine, key=lambda i: words[i]["span"][0])])
