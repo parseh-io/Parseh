@@ -365,6 +365,8 @@ class Door(unittest.TestCase):
             self.assertIn("slower", S[k]["note"])
         # one sentence each on writing a part of a sentence's gloss (6.L), as the review found it; no score
         self.assertIn("worse than the gloss Parseh makes word by word", S["small"]["note"])
+        self.assertNotIn("not asked to", S["small"]["note"], "where it earned writing here it IS asked: say so")
+        self.assertIn("only where it earned that on this computer", S["small"]["note"])
         self.assertIn("better than the word-by-word gloss in some languages only", S["medium"]["note"])
         self.assertIn("better than the word-by-word gloss in every language reviewed", S["large"]["note"])
         for k in S:
@@ -513,6 +515,7 @@ class Writing(unittest.TestCase):
     def test_writing_is_earned_per_source_where_it_comes_nearer_the_people_s_translation(self):
         import contextlib
         import glossmodelwriteget
+        import glosstranslate
         item = {"job": "write", "sentence": "s", "chunk": "c", "units": self.UNITS, "reference": "talking to myself",
                 "composed": "with myself was talking", "translation": None}
 
@@ -531,6 +534,8 @@ class Writing(unittest.TestCase):
                 mock.patch.object(glossmodelearn, "composed_items", return_value=[]), \
                 mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
                 mock.patch.object(glossmodelearn, "write_items", side_effect=items), \
+                mock.patch.object(glossmodelearn, "divide_items", return_value=[]), \
+                mock.patch.object(glosstranslate, "translator", return_value=None), \
                 mock.patch.object(glossmodel, "sentence", return_value=contextlib.nullcontext(Scorer())):
             rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
             glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
@@ -560,6 +565,7 @@ class Writing(unittest.TestCase):
             self.assertIsNone(glossmodel.write_cost("tr", "en"), "not earned for Turkish: it adds nothing")
         self.assertIn("write", got["jobs"])
         self.assertEqual(got["seconds_a_chunk"], 1.6)
+        self.assertIn("seconds_load", got, "the load the seconds were measured at, for the estimate to weigh")
 
     def test_the_page_says_writing_per_source(self):
         import glossmodelwriteget
@@ -571,6 +577,19 @@ class Writing(unittest.TestCase):
         self.assertEqual([(x["code"], x["source"], x["from"], x["with"], x["alone"]) for x in got],
                          [("en", "fa", "Persian", True, False)])
         self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
+
+    def test_the_page_says_where_it_divides_a_translation(self):
+        import glossmodelwriteget
+        import sentmodelpage
+        rec = {"earned_divide": {"en": {"sources": {"fa": {"ok": False, "why": "x"}, "it": {"ok": True, "why": "y"}}}}}
+        with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}):
+            got = sentmodelpage._writing()["divide_list"]
+        self.assertEqual([(x["code"], x["source"], x["from"], x["ok"]) for x in got],
+                         [("en", "fa", "Persian", False), ("en", "it", "Italian", True)])
+        self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("data-wm-divide", page)
+        self.assertIn("translation shared out among the parts", page)
 
     def test_a_question_of_writing_has_a_reference_worth_judging_by(self):
         import sqlite3
@@ -723,16 +742,54 @@ class Dividing(unittest.TestCase):
                 self.assertIsNotNone(glossmodel.divide("fa", "en", self.SENT, self.TR, self.CHUNKS))
                 self.assertIsNone(glossmodel.divide("tr", "en", self.SENT, self.TR, self.CHUNKS), "not earned: none")
 
+    def test_the_earning_says_it_is_at_work_before_its_questions_are_chosen(self):
+        import glossmodelwriteget
+        said = []
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[]):
+            glossmodelwriteget.earn("model.gguf", {"earned": {}, "earned_smooth": {}, "seconds": {}},
+                                    lambda m, *a: said.append(m), writer=object())
+        self.assertTrue(said and said[0].startswith("Asking the writing model"), said)
+        self.assertIn("choosing", said[0], "choosing the questions takes minutes on a busy computer: it says so")
+
+    def test_the_seconds_stored_are_the_median_with_the_load_they_were_measured_at(self):
+        import glossmodelwriteget
+        q = {"job": "divide", "sentence": self.SENT, "translation": self.TR, "chunks": self.CHUNKS,
+             "meanings": [[], [], []], "anchors": {"0": 0}}
+        slow = iter([0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 13.0])     # one stalled question of four
+
+        class Writer(object):
+            def divide(self, *a, **k):
+                return "1: Last night\n2: talking\n3: laughing\n"
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("it", "en")]), \
+                mock.patch.object(glossmodelearn, "items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "composed_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "write_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "divide_items", return_value=[dict(q) for _ in range(4)]), \
+                mock.patch.object(glossmodel, "sentence", return_value=__import__("contextlib").nullcontext(object())), \
+                mock.patch.object(glossmodelwriteget.time, "monotonic", side_effect=lambda: next(slow)), \
+                mock.patch.object(glossmodelwriteget.os, "getloadavg", return_value=(5.5, 4.0, 3.0)):
+            rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+            glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
+        self.assertEqual(rec["seconds"]["divide"], 1.0, "the median: one stalled question does not set it")
+        self.assertEqual(rec["seconds_load"], 5.5, "the computer's load when it was measured")
+
     def test_the_passing_rule_of_divide(self):
         good = [{"right": 9, "wrong": 0, "anchors": 10}] * 20
         bad = [{"right": 4, "wrong": 4, "anchors": 10}] * 20
+        # as calibrated: large it-en 75 / 18 % and tr-en 62 / 19 % earn; large Persian 47-49 / 27 % does not
+        self.assertTrue(glossmodelearn.passed("divide", [{"right": 62, "wrong": 19, "anchors": 100}] * 20)[0])
+        self.assertFalse(glossmodelearn.passed("divide", [{"right": 49, "wrong": 27, "anchors": 100}] * 20)[0])
         self.assertTrue(glossmodelearn.passed("divide", good)[0])
         self.assertFalse(glossmodelearn.passed("divide", bad)[0])
         self.assertFalse(glossmodelearn.passed("divide", good[:5])[0], "too few sentences to tell")
 
-    def test_the_worked_example_shows_an_empty_line(self):
+    def test_a_line_may_be_empty_but_the_worked_example_shows_none(self):
+        # measured (large, the same sentences): an example with an empty line made the model leave real parts empty
+        # (fa-it 4 -> 13 empty of 40, exact 41 -> 38 %; it-en 82 -> 79 %)
         q = glossmodelwrite.divide_question("fa", "en", self.SENT, self.TR, self.CHUNKS, chat="chatml")
-        self.assertIn("\n1:\n", q, "a part the translation does not say: its line left empty")
+        self.assertNotIn("\n1:\n", q)
+        self.assertIn("1: Ali\n2: Last night\n3: went to his house\n", q)
         self.assertIn('line ::= "" |', glossmodelwrite.divide_grammar(self.TR, 3, contiguous=True))
 
     def test_the_door_answers_with_a_writing_model_and_none_without(self):

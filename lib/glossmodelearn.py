@@ -470,8 +470,11 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
 
 
 DIVIDE_CUT = (1, 3)         # a question's chunks: runs of 1-3 words of the source
+# Calibrated 2026-12-23 on 30 questions a pair (fa-en, fa-it, tr-en, it-en): large 49/27, 47/27, 62/19, 75/18 %
+# right/wrong, small 44/13, 25/31, 52/17, 74/10 %; the readers and the spans found large's it-en and tr-en fair and
+# Persian poor at every size.
 DIVIDE_RIGHT = 0.60         # divide is earned where it gives this share of the known words to their own chunk
-DIVIDE_WRONG = 0.15         # and at most this share to another chunk
+DIVIDE_WRONG = 0.20         # and at most this share to another chunk
 
 
 def divide_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, longest=14):

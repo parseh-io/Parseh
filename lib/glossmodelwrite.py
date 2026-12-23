@@ -51,8 +51,8 @@ SIZES = {
         "recommended": True,
         "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
                 "language, at about half and a quarter of their time. Where a part of a sentence has no gloss "
-                "from the translation, what it writes is worse than the gloss Parseh makes word by word, so it is not "
-                "asked to.",
+                "from the translation, what it writes is worse than the gloss Parseh makes word by word in most languages "
+                "reviewed, so it writes there only where it earned that on this computer.",
     },
     "medium": {
         "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
@@ -333,13 +333,12 @@ _TWORD = re.compile(r"[^\W_][\w'\u2019-]*", re.U)
 _IT_NAMES = {"fa": "persiana", "tr": "turca", "it": "italiana", "en": "inglese", "ar": "araba", "hi": "hindi",
              "ja": "giapponese", "zh": "cinese", "de": "tedesca", "fr": "francese", "es": "spagnola", "ca": "catalana"}
 DIVIDE_EXAMPLE = {
-    # the first part, \u0130\u015fte ("here, well"), is not said by the translation: its line is left empty
-    "en": ("Turkish", "\u0130\u015fte Ali d\u00fcn ak\u015fam evine gitti.", "Last night Ali went to his house.",
-           ["\u0130\u015fte", "Ali", "d\u00fcn ak\u015fam", "evine gitti."],
-           [["here"], ["Ali"], ["yesterday", "evening"], ["house", "to go"]], ["", "Ali", "Last night", "went to his house"]),
-    "it": ("Turkish", "\u0130\u015fte Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.",
-           ["\u0130\u015fte", "Ali", "d\u00fcn ak\u015fam", "evine gitti."],
-           [["ecco"], ["Ali"], ["ieri", "sera"], ["casa", "andare"]], ["", "Ali", "Ieri sera", "\u00e8 andato a casa sua"]),
+    "en": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Last night Ali went to his house.",
+           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["yesterday", "evening"], ["house", "to go"]],
+           ["Ali", "Last night", "went to his house"]),
+    "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.",
+           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["ieri", "sera"], ["casa", "andare"]],
+           ["Ali", "Ieri sera", "\u00e8 andato a casa sua"]),
 }
 
 
