@@ -35,7 +35,7 @@ import sqlite3
 
 import glossline
 
-RULES = 1
+RULES = 2
 
 # A sense or a table so labelled is a register or a time the learner does not meet first.
 MARKED = ("vulgar", "slang", "archaic", "obsolete", "dated", "rare", "historical", "dialectal", "offensive",
@@ -50,6 +50,7 @@ _POS_FAMILY = {"prep": "prep", "postp": "prep", "circumpos": "prep", "conj": "co
                "name": "noun", "adj": "adj", "adv": "adv", "pron": "pron", "det": "det", "article": "det",
                "num": "num", "particle": "particle", "intj": "intj", "phrase": "phrase"}
 FUNCTION = ("prep", "conj", "det", "pron", "particle")
+MODIFIERS = ("det", "pron", "adj", "adv", "num")
 
 _L2 = {}
 _ROWS = {}
@@ -133,11 +134,21 @@ def _bare(item):
     return item[3:] if item.lower().startswith("to ") else item
 
 
-def pivot(item, gloss, hint="", pos="", n=2):
+_STOP = {"the", "and", "for", "with", "from", "that", "which", "who", "something", "someone", "one", "used", "also",
+         "into", "than", "very", "more", "most", "not", "any", "such"}
+
+
+def _words(t):
+    return {x for x in re.findall(r"[a-z]+", (t or "").lower()) if len(x) > 2 and x not in _STOP}
+
+
+def pivot(item, gloss, hint="", pos="", n=2, near=""):
     """An English equivalent of a sense of part of speech `pos` -> its `n` best words in `gloss`, best first, each
     with its score: [(word, score)].  Scored by the L2 count English -> `gloss` (the witness), the table's place
     (placed by the dump, the entry's first sense), its heading sharing the line's words, and its labels; only the
-    tables of the sense's part of speech where there are such (a preposition's "to" never reaches a noun)."""
+    tables of the sense's part of speech where there are such (a preposition's "to" never reaches a noun).  `near`:
+    the headings of the sense's first English item, for a later one: where some of this item's tables share their
+    words, only those are read (çok "very, too": too's "(degree) more than enough", never "likewise")."""
     bare = _bare(item)
     rows = _tables(bare, gloss) or (_tables(item, gloss) if bare != item else [])
     if not rows:
@@ -145,7 +156,17 @@ def pivot(item, gloss, hint="", pos="", n=2):
     want = "verb" if item.lower().startswith("to ") and _fam(pos) in ("", "verb") else _fam(pos)
     if want:
         same = [r for r in rows if _fam(r[2]) == want]
+        if not same and want in MODIFIERS:
+            # a modifier's English never reaches a noun's table: "much, plenty", never plenty's cuccagna; a verb's
+            # or a conjunction's still may (var "there is": c'è, diye "in order to": per)
+            same = [r for r in rows if _fam(r[2]) != "noun"]
+            if not same:
+                return []
         rows = same or rows
+    nw = _words(near)
+    if nw:
+        close = [r for r in rows if nw & _words(r[4])]
+        rows = close or rows
     counts = _l2("en", gloss, bare)
     total = sum(counts.values()) or 0
     hw = set(re.findall(r"\w+", (hint or "").lower())) - set(re.findall(r"\w+", item.lower()))
@@ -301,9 +322,16 @@ def _repivot(s, gloss):
     if not items:
         return
     chosen = collections.OrderedDict()
+    text_of = {}
+    # the first English item names the sense: a later one is read in the tables that share its headings' words
+    # (çok "very, too": very's "to a high degree" picks too's "(degree) more than enough", troppo, not "likewise")
+    want = _fam(s.get("pos"))
+    first = " ".join(r[4] for r in _tables(_bare(items[0]), gloss) if not want or _fam(r[2]) == want)
     for i, item in enumerate(items):
-        for j, (word, sc) in enumerate(pivot(item, gloss, s.get("definition") or "", s.get("pos") or "")):
+        for j, (word, sc) in enumerate(pivot(item, gloss, s.get("definition") or "", s.get("pos") or "",
+                                             near="" if i == 0 else first)):
             chosen.setdefault(word.casefold(), []).append((item, i, sc, j))
+            text_of.setdefault(word.casefold(), word)
     ref0 = next((p[1] for e in s["eq"].values() for p in e["proof"] if _via(p[1])), "")
     head = ref0.split(" via ")[0]
     for k in list(s["eq"]):
@@ -317,8 +345,7 @@ def _repivot(s, gloss):
             del s["eq"][k]
     for k, got in chosen.items():
         if k not in s["eq"]:
-            word = next(wd for wd, _ in pivot(got[0][0], gloss, s.get("definition") or "", s.get("pos") or "")
-                        if wd.casefold() == k)
+            word = text_of[k]
             s["eq"][k] = {"text": word, "proof": [("bilingual", "%s via %s" % (head, it), 1, None)
                                                   for it in {g[0] for g in got}]}
     s["_pivot"] = chosen
@@ -348,5 +375,10 @@ def _rank_eq(s, gloss, xit):
         return sc
     for k in [k for k, e in s["eq"].items() if _affix(e["text"])]:
         del s["eq"][k]                  # را: "-ere, -ire", the infinitive marker's table, never a word
-    ranked = sorted(s["eq"].items(), key=lambda kv: -score(*kv))
+    def key(kv):
+        got = chosen.get(kv[0], [])
+        # more English items reaching it first, then the earliest item's words (the line's first names the sense),
+        # then the score
+        return -score(*kv)
+    ranked = sorted(s["eq"].items(), key=key)
     s["eq"] = collections.OrderedDict(ranked)
