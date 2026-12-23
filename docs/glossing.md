@@ -530,7 +530,11 @@ module or no file is no fault). A Words pack's `compound` table marks a unit `at
 
 **What `units()` answers beyond the contract**, kept beside its keys: `words` (the pieces as written), `sort`
 (read()'s finer kind: compound noun, name, doubled word, pronominal verb, ending written apart), `sure`, `source`
-(dictionary | parse | parse+dictionary | rule), `relation`, `attested`. The contract's kinds are mapped: a compound
+(dictionary | parse | parse+dictionary | rule), `relation`, `attested`, and on a unit of kind name `name_by`, why it
+is one, its strongest witness: `entry` (the dictionary's name entry), `title` (a title before or after it), `propn`
+(the analyzer), `beside` (beside another name), `names` (the caller's `names`, the translation's capitals), `guess`
+(none). A word the parse keeps whole that the look-up reads only as spoken Persian is that word, never a name, where
+the language's own dictionary has it whole as a noun (تابلو, signboard; تام, there an adjective, stays Tom). The contract's kinds are mapped: a compound
 verb whose pieces stand apart is `split-verb`; a set phrase, a compound noun, a name and a fixed expression are
 `phrase`; a doubled word is `idiom`; an ending or prefix written apart, and an Italian verb with its pronouns written
 as one (cantarla), are `clitic`; a Turkish word with endings is `suffix-chain`; a word of the closed lists or the
