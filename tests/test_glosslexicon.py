@@ -105,7 +105,7 @@ class Schema(unittest.TestCase):
 
     def test_trust_is_the_briefs_order(self):
         self.assertEqual(sorted(LX.TRUST, key=LX.TRUST.get),
-                         ["human", "corpus", "en-tables", "bilingual", "definition", "roundtrip", "model"])
+                         ["human", "corpus", "en-tables", "bilingual", "definition", "roundtrip", "model", "written"])
 
 
 
@@ -206,6 +206,30 @@ class Compile(unittest.TestCase):
         self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("lion", 3, ["bilingual", "en-tables"])])
         self.assertEqual(self.eq(self.by(ss, "bilingual", 1)), [("faucet", 4, ["bilingual"]), ("tap", 4, ["bilingual"])])
         self.assertEqual(self.eq(self.by(ss, "bilingual", 2)), [("milk", 3, ["bilingual", "en-tables"])])
+
+    def test_a_written_entry_fills_an_absence_only(self):
+        # dict's trial (2026-12-23): an entry an LLM wrote once is read only where no source gives the unit English,
+        # as its own source class "written" below every other; off, nothing changes (the stamp neither)
+        import written
+        wd = tempfile.mkdtemp()
+        self.addCleanup(setattr, written, "DIR", written.DIR)
+        self.addCleanup(setattr, written, "WRITTEN_ENTRIES", written.WRITTEN_ENTRIES)
+        with open(os.path.join(wd, "fa-en.written.tsv"), "w", encoding="utf-8") as fh:
+            fh.write("head\tpos\tmeanings\ttag\tclass\tagreement\n")
+            fh.write("دست کردن\tverb\tto put one's hand in ; to reach into\t\tb\tsame first\n")
+            fh.write("شیر\tnoun\tbrave man\t\ta\tsame first\n")
+        written.DIR, written.WRITTEN_ENTRIES = wd, False
+        off = LX.sources_stamp("fa", "en")
+        self.assertEqual([s for s in LX.senses("fa", "en", "دست کردن") if s["equivalents"]], [])
+        written.WRITTEN_ENTRIES = True
+        self.assertNotEqual(LX.sources_stamp("fa", "en"), off, "the written file joins the stamp when on")
+        ss = LX.senses("fa", "en", "دست کردن")
+        self.assertEqual([(s["origin"], self.eq(s)) for s in ss],
+                         [("written", [("to put one's hand in", 8, ["written"]), ("to reach into", 8, ["written"])])])
+        self.assertNotIn("brave man", [e["text"] for s in LX.senses("fa", "en", "شیر") for e in s["equivalents"]],
+                         "a head a source gives English is never filled")
+        written.WRITTEN_ENTRIES = False
+        self.assertEqual(LX.sources_stamp("fa", "en"), off)
 
     def test_a_learner_of_italian_through_the_english_senses(self):
         ss = LX.senses("fa", "it", "شیر")

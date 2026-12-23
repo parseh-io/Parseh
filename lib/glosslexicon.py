@@ -42,10 +42,13 @@ RULES = 9 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entr
 # lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps; pivotrank's order for a pair reached through English
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
-TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
+TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7,
+         "written": 8}
+# Trust 8: a written entry (dict's trial, written.WRITTEN_ENTRIES): an LLM's entry, read only where no source gave
+# the word English; below every source, marked "written" in every count.
 # Trust 7 is the translator's rendering of a definition: an `explanation`, never an equivalent.
 KINDS = ("word", "idiom", "compound-verb", "split-verb", "phrase", "proverb")
-ORIGINS = ("own", "bilingual", "en", "pack", "corpus")
+ORIGINS = ("own", "bilingual", "en", "pack", "corpus", "written")
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -153,6 +156,12 @@ def sources_stamp(code, gloss):
     try:
         import glosscorpus
         parts.append("corpus=" + _stamp(glosscorpus.path_for(code, gloss)))
+    except ImportError:
+        pass
+    try:
+        import written
+        if written.WRITTEN_ENTRIES:     # off: the stamp as it was, nothing compiled again
+            parts.append("written=" + _stamp(written.path_for(languages.get_or_default(code).code, gloss) or ""))
     except ImportError:
         pass
     return ";".join(parts)
@@ -522,6 +531,18 @@ def _compile(code, gloss, text):
                     for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
                         for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
+    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning
+    if not any(s["eq"] for s in w.senses):
+        try:
+            import written
+            rows = written.entries(L.code, G, text)
+        except ImportError:
+            rows = []
+        for n, r in enumerate(rows):
+            s = w.sense("written", r["head"], n, pos=r.get("pos") or "", labels=r.get("tag") or "",
+                        kind="word" if " " not in r["head"].strip() else "phrase")
+            for m in r["meanings"]:
+                w.give(s, m, "written", "written:%s-%s" % (L.key, G))
     # matched: an own sense whose definition's words give an equivalent another source gives agrees with it
     for s in w.senses:
         if s["origin"] != "own":
