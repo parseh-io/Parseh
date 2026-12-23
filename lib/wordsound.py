@@ -1092,6 +1092,7 @@ def analyzer_choices(code, text, res):
 # final ه after a consonant is -e, as Tehran says it (dāra -> dāre; نه "na" kept).  A present-stem form is left to
 # the first two (گیر is not گرفت).
 RULE_FA_MODERN_FORM = True
+RULE_FA_PRESENT_FROM_PAST = True          # a0.8.7, core's plain read row 49 (می‌افته: mi-ofte)
 _FA_MACRONS = str.maketrans({"ī": "i", "ū": "u", "ē": "i", "ō": "u", "Ī": "I", "Ū": "U", "Ē": "I", "Ō": "U"})
 _FA_V = set("aeiouāâ")
 _FA_PREFIXES = ("nemi-", "nami-", "mi-", "me-", "na-", "ne-", "be-", "bi-", "bo-")
@@ -1129,8 +1130,25 @@ def fa_modern(word, sound, lemma_said="", lemma_head=""):
             if vowels <= {"a", "i", "u", "ā"} and vowels & {"i", "u"} and rest[:span] != past \
                     and any(a != b for a, b in zip(rest[:span], past) if a in "iu"):
                 rest = past + rest[span:]                       # šumurd -> šomord; šunida -> šenida
+    elif RULE_FA_PRESENT_FROM_PAST and pre and lemma_said and lemma_said.endswith("an") and \
+            not re.search(r"[ ,']", rest + lemma_said):     # نه "nah or neh" is no verb's form; بلع's ' stays
+        # a present stem the written past stem begins with, the past being it + ید or + اد (کشید, افتاد): the
+        # present's consonants take the past's vowels (mē-afta: oft, mi-ofte).  + د alone is no rule (برد: bar)
+        past = lemma_said[:-2]
+        for suf, said_suf in (("ید", "id"), ("اد", "ād")):
+            pres = written_stem[:-len(suf)] if written_stem.endswith(suf) else ""
+            if len(pres) < 2 or not past.endswith(said_suf) or pres not in (word or "").replace("\u200c", ""):
+                continue
+            psaid = past[:-len(said_suf)]
+            pk, rk = _skeleton(psaid), _skeleton(rest)
+            if len(pk) >= 2 and len(rk) >= len(pk) and [c for _i, c in rk[:len(pk)]] == [c for _i, c in pk]:
+                span = rk[len(pk) - 1][0] + 1
+                was = [ch for ch in rest[:span] if ch in _FA_V]
+                if not any(v in "eo" and n == "a" for v, n in zip(was, [ch for ch in psaid if ch in _FA_V])):
+                    rest = psaid + rest[span:]                  # mē-afta: ofta; mē-kaša: keša; mi-resad stays
+            break
     s = pre + rest
-    w = (word or "").replace("\u200c", "")
+    w = re.sub(r"[\W_]+$", "", (word or "").replace("\u200c", ""))   # می‌افته. : the stop is no letter
     if w.endswith("ه") and not w.endswith("اه") and w != "نه" and len(s) >= 2 and s.endswith("a") \
             and s[-2] not in _FA_V and s[-2] != "-":
         s = s[:-1] + "e"                                         # dāra, mi-tarsa, šenida: -e
