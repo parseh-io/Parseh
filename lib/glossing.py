@@ -2223,6 +2223,17 @@ def _voc_meaning(gloss, w, en, others, listed, en_lemma=None):
     return best[0] if best else eq
 
 
+def _word_sound(code, w):
+    """The sound of the word's head in its vocabulary entry: the one the chunk's line said (glosssound.head_sound:
+    سرم sar-am gives سر sar, never the dictionary's sirr), else the dictionary's head sound -- the same for the
+    vocabulary line and a tap on the word."""
+    import glosssound
+    got = ""
+    if hasattr(glosssound, "head_sound"):
+        got = glosssound.head_sound(code, w["lemma"], w.get("said") or "", " ".join(w["unit"].get("words") or ()))
+    return got or _head_sound(code, w["lemma"], _bilingual_id(w))
+
+
 def _voc(code, w, sound, meaning=None):
     """One unit's \\dw line: the lemma, how the lemma is said (a language with a transliteration), its meaning, and the
     endings named after it -- '' for a grammar word, a name, or a word nothing explained."""
@@ -3523,8 +3534,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         order = _learner_rules(code, gloss, order, words, said)
         parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                         claimed_all)
-        sounds = {i: _head_sound(code, words[i]["lemma"], _bilingual_id(words[i]))
-                  if languages.get_or_default(code).require_tr else "" for i in mine}
+        sounds = {i: _word_sound(code, words[i]) if languages.get_or_default(code).require_tr else "" for i in mine}
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
         en = " ".join(parts)
         en = re.sub(r"\b(if|se) (?=\1\b)", "", en)     # eğer söylersem: "if" once, from the word or the verb
@@ -3875,7 +3885,7 @@ def choose_at(code, gloss, sentence, span, variety=None, context=None, levels=No
     for w in r["words"]:
         if w["span"][0] <= span[0] < w["span"][1] or any(a <= span[0] < b for a, b in w["unit"]["pieces"]):
             w = dict(w)
-            w["sound"] = _head_sound(code, w["lemma"], _bilingual_id(w))
+            w["sound"] = _word_sound(code, w)
             w["voc"] = _voc(code, w, w["sound"])
             return w
     return None

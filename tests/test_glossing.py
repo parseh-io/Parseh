@@ -575,6 +575,23 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(m(cv("کردن", "to do"), "did it", ["to do"]), "to do")
         self.assertEqual(m(w("کتاب", "book"), "the book", ["book"]), "book")
 
+    def test_the_vocabulary_line_and_a_tap_say_the_sound_the_line_chose(self):
+        # sound's 5388b9ae (fa-en 65 سر sirr -> sar; 127 جرئت no sound -> jor'at): the entry's sound is the one the
+        # line said, glosssound.head_sound first, the dictionary's head sound after; a tap says the same
+        import glosssound
+        from unittest import mock
+        w = {"lemma": "سر", "said": "sar-am", "unit": {"words": ["سرم"], "kind": "word", "pieces": []}, "span": [0, 3],
+             "equivalent": "head", "endings": [], "upos": "NOUN", "feats": None, "sense": None, "evidence": {}}
+        with mock.patch.object(glosssound, "head_sound", return_value="sar") as hs, \
+                mock.patch.object(G, "_head_sound", return_value="sirr"):
+            self.assertEqual(G._word_sound("fa", w), "sar")
+            hs.assert_called_with("fa", "سر", "sar-am", "سرم")
+            with mock.patch.object(G, "read_sentence", return_value={"words": [dict(w)], "chunks": []}):
+                self.assertEqual(G.choose_at("fa", "en", "سرم", [0, 3])["sound"], "sar")
+        with mock.patch.object(glosssound, "head_sound", return_value=""), \
+                mock.patch.object(G, "_head_sound", return_value="sirr"):
+            self.assertEqual(G._word_sound("fa", w), "sirr", "no sound from the line: the dictionary's")
+
     def test_a_meaning_vulgar_in_every_sense_is_never_chosen_unless_the_translation_says_it(self):
         # آمدن: a bilingual source lists "to arrive / cum / to come"; the vocabulary line said "cum" (two readers)
         s = "انگار همین دیروز بود که مامانت برای خریدن اولین چوب‌دستیش به اینجا اومده بود."
