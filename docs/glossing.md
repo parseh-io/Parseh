@@ -1251,12 +1251,17 @@ glosses that changed): right 8 → 15.5 of 36 fa-en, 4 → 10 of 17 it-en, 6 →
 Naming the parts before and after in the question made the model take their words (fa-en right 11.5 → 6.5 of 32)
 and was dropped. A gloss into another language keeps the earlier question until it is measured.
 
-A unit whose chosen meaning core confirmed is listed with that meaning alone, any other with up to four as equals
-(`WRITE_MEANINGS = "confirmed"`, the default at every level with a writing model); the sentence about several
-meanings, and the worked example's several meanings, stay only where some unit of the question has more than one.
-Against four as equals (fa-en's 150 at the top level, two readers, blind): 10 glosses changed, better 5, worse 1,
-same 4. One meaning for every unit (`1`) changed 19 and was better 7, worse 5; every meaning listed changed 40 and
-was worse 26, so neither is a default. A changed value empties the kept writings by their stamp.
+How a unit's meanings are listed is the writing model's own (`WRITE_MEANINGS`, its value on the model's record,
+`"meanings"`, which the record takes from its size's pin when it is made; a record made before that field takes its
+size's pin's; a model of the person's own lists four as equals). The large model lists a unit whose chosen meaning
+core confirmed with that meaning alone and any other with up to four as equals (`"confirmed"`); the sentence about
+several meanings, and the worked example's several meanings, stay only where some unit of the question has more than
+one. The medium model lists four as equals (`None`). Against four as equals, on fa-en's 150 chunks, two readers,
+blind: with the large model 10 glosses changed, better 5, worse 1, same 4; with the medium model 13 changed, better 2,
+worse 7.5, same 3.5 (wrong 5 against 1.5). Both verdicts rest on few chunks, 10 and 13, and may turn on more. One
+meaning for every unit (`1`) changed 19 with the large model and was better 7, worse 5; every meaning listed changed
+40 and was worse 26; neither is a default. A value set in `glossmodelwrite.WRITE_MEANINGS` wins over the record's,
+for measuring. The value in force is in the kept writings' stamp, so each model's kept writings stay its own.
 
 Measured on core's working samples (the chunks glossed as composed today: fa-en 70, fa-it 67, tr-en 51, it-en 51),
 two low-effort readers, blind: the check keeps 70 % of small's glosses, 79 % of medium's, 93 % of large's (with a

@@ -348,12 +348,25 @@ def _kept_stamp(code, gloss, model=None):
     one = ((((rec.get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))) or {}
     lang, glang = gw.name_of(code), gw.name_of(gloss)
     whole = {"model": model, "record": rec.get("asked"), "pair": one, "check": WRITE_CHECK_VERSION,
-             "more": WRITE_MORE, "faithful": gw._faithful(gloss), "meanings": gw.WRITE_MEANINGS,
+             "more": WRITE_MORE, "faithful": gw._faithful(gloss), "meanings": write_meanings(rec),
              "most": gw.WRITE_MOST_WORDS, "close": gw.WRITE_CLOSE, "letters": gw.WRITE_LETTERS.get(_base(gloss)),
              "examples": [gw.WRITE_EXAMPLE.get(_base(gloss)), gw.WRITE_EXAMPLE_FAITHFUL.get(_base(gloss))],
              "instructions": [gw._instruction(lang, glang, t, f, one=o)
                               for t in (True, False) for f in (True, False) for o in (True, False)]}
     return hashlib.sha256(json.dumps(whole, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def write_meanings(record=None):
+    """glossmodelwrite.WRITE_MEANINGS in force for this writing model: a value set there (measuring) first, else the
+    record's own "meanings" (taken from its size's pin when it was made), else, for a record made before that field,
+    its size's pin's; None (four meanings as equals) for a model of the person's own."""
+    import glossmodelwrite as gw
+    if gw.WRITE_MEANINGS != gw.FROM_RECORD:
+        return gw.WRITE_MEANINGS
+    rec = record if record is not None else (writing_record() or {})
+    if "meanings" in rec:
+        return rec["meanings"]
+    return (gw.SIZES.get(rec.get("size")) or {}).get("meanings")
 
 
 def close_all():
@@ -372,7 +385,8 @@ def _kept_key(code, gloss, job, sentence, translation, chunk, units):
         return None
     rec = writing_record() or {}
     one = ((((rec.get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))) or {}
-    body = glossmodelwrite.write_request(code, gloss, sentence, translation, chunk, units, model["chat"])
+    body = glossmodelwrite.write_request(code, gloss, sentence, translation, chunk, units, model["chat"],
+                                         write_meanings(rec))
     whole = {"model": model, "record": rec.get("asked"), "pair": one, "job": job, "ask": write_question(code, gloss),
              "request": body, "check": WRITE_CHECK_VERSION, "more": WRITE_MORE, "units": units}
     return hashlib.sha256(json.dumps(whole, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
@@ -507,6 +521,7 @@ def write(code, gloss, sentence, translation, chunk, units):
         answered = []
 
         def call(w):
+            w.meanings = write_meanings()     # the record's own (large "confirmed", medium None), or a set one
             t = w.write(code, gloss, sentence, translation, chunk, units)
             answered.append(True)       # the model answered (a failure raises): what it wrote may be kept
             return t

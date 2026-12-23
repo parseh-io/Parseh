@@ -49,6 +49,7 @@ SIZES = {
         "credit": "Qwen3 0.6B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), in the GGUF "
                   "file its authors publish, 8 bits, under the Apache License 2.0, from Hugging Face",
         "recommended": True,
+        "meanings": None,
         "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
                 "language, at about half and a quarter of their time. Where a part of a sentence has no gloss "
                 "from the translation, what it writes is worse than the gloss Parseh makes word by word in most languages "
@@ -61,6 +62,7 @@ SIZES = {
         "licence": "Apache-2.0", "licence_url": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
         "credit": "Qwen3 1.7B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), made a GGUF "
                   "file of 6 bits by Unsloth, under the Apache License 2.0, from Hugging Face",
+        "meanings": None,               # four as equals: "confirmed" lost here (better 2 / worse 7.5 / same 3.5 of 13)
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about twice its "
                 "time. What it writes for a part of a sentence with no gloss from the translation is better than the "
                 "word-by-word gloss in some languages only.",
@@ -73,6 +75,7 @@ SIZES = {
         "licence": "MIT", "licence_url": "https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE",
         "credit": "Phi-4-mini-instruct by Microsoft (\u201cCopyright (c) Microsoft Corporation\u201d), made a GGUF "
                   "file of 4 bits by Unsloth, under the MIT License, from Hugging Face",
+        "meanings": "confirmed",        # WRITE_MEANINGS for this model (better 5 / worse 1 / same 4 of 10 changed)
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about four times "
                 "its time. But what it writes for a part of a sentence with no gloss from the translation is better "
                 "than the word-by-word gloss in every language reviewed.",
@@ -283,10 +286,11 @@ def _ask_text(lang, glang, sentence, translation, chunk, units, equals=False):
 
 # how many of a unit's meanings the write question lists, the chooser's first first (None: as many as it is given, up
 # to four).  1: the chooser's own meaning alone, and the faithful question then says nothing of several meanings.
-# "confirmed" (the default, at every level with a writing model): a unit core confirmed (write_units' "confirmed")
-# with its meaning alone, the others as they are (core's blind A/B, fa-en's 150 at the top level, against None: 10
-# changed, better 5 / worse 1 / same 4).  None and 1 stay reachable for measuring
-WRITE_MEANINGS = "confirmed"
+# "confirmed": a unit core confirmed (write_units' "confirmed") with its meaning alone, the others as they are.
+# FROM_RECORD (the default): the value the writing model's record states ("meanings", from its size's pin:
+# "confirmed" for large, None for medium; glossmodel.write_meanings).  Any other value set here wins, for measuring
+FROM_RECORD = "record"
+WRITE_MEANINGS = FROM_RECORD
 
 
 def _cut(units, n):
@@ -331,13 +335,13 @@ WRITE_EXAMPLE_FAITHFUL = {
 }
 
 
-def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
+def write_question(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
     """The prompt a chunk's gloss is written after, in the model's chat format (`chat`: "chatml", "chatml-think",
     "phi", or None for plain text), with one worked example; it ends with the opening quote the answer follows."""
     lang, glang = name_of(code), name_of(gloss)
     translated = bool(translation and str(translation).strip())
     faithful = _faithful(gloss)
-    n = WRITE_MEANINGS
+    n = meanings if WRITE_MEANINGS == FROM_RECORD else WRITE_MEANINGS    # the record's value; a set one wins
     asked = _cut(units, n)
     one = n == 1 or (n == "confirmed" and not any(len(u.get("meanings") or ()) > 1 for u in asked))
     system = _instruction(lang, glang, translated, faithful, one=one)
@@ -376,12 +380,12 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
     return out + "%s\nAnswer: \u201c" % question
 
 
-def write_request(code, gloss, sentence, translation, chunk, units, chat=None):
+def write_request(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
     """What the program is sent to write a chunk's gloss: the question, its grammar, the most tokens, the stop.  The
     whole of it is in the key a written gloss is kept by (glossmodel._kept_key), so whatever changes the question
     changes the key."""
     n = write_words(units)
-    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat),
+    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat, meanings),
             "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE, "special": chat is not None}
 
 
@@ -703,6 +707,7 @@ class Writer:
         except lmgguf.ScoringError as e:
             raise Unavailable(e.say)
         self.chat = chat_format(info.get("chat_template"))
+        self.meanings = None            # WRITE_MEANINGS's value for its record (glossmodel.write sets it)
         self.path = ident["path"]
         self.config = {"model": {"path": self.path, "identity": ident}, "gpu_layers": 0, "backend": "cpu",
                        "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context,
@@ -832,7 +837,8 @@ class Writer:
     def write_detail(self, code, gloss, sentence, translation, chunk, units):
         """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
         t0 = time.monotonic()
-        got = self._ask(write_request(code, gloss, sentence, translation, chunk, units, self.chat), CALL_SECONDS)
+        got = self._ask(write_request(code, gloss, sentence, translation, chunk, units, self.chat,
+                                      getattr(self, "meanings", None)), CALL_SECONDS)
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 
