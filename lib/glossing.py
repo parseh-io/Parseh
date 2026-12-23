@@ -1976,20 +1976,25 @@ def _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second):
             w.setdefault("learned", []).extend(tcase[k] for k in got)
 
 
-def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None, taken=None):
+def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="", second=None, taken=None,
+             claimed_in=None):
     """The part of the sentence's translation that answers chunk j, where its content words agree with what the
-    lexicon holds for the chunk's units -> the text, or None (`composed` stands)."""
+    lexicon holds for the chunk's units -> the text, or None (`composed` stands).  `claimed_in`: the claims as the
+    whole sentence's division settled them (DIVIDE_MODE "window"), instead of each word's own first find."""
     stop = _stop(gloss)
     tcase = [translation[a:b] for a, b in tspans]
-    claimed = {}
-    for i, w in enumerate(words):
-        if w["unit"]["kind"] == "grammar" or w.get("marker") is not None:
-            continue
-        for k in _claims(gloss, w, tw, tcase):
-            claimed.setdefault(k, set()).add(i)
     mine_set = set(mine)
-    if LEARN and second is not None:
-        _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second)
+    if claimed_in is not None:
+        claimed = {k: set(v) for k, v in claimed_in.items()}
+    else:
+        claimed = {}
+        for i, w in enumerate(words):
+            if w["unit"]["kind"] == "grammar" or w.get("marker") is not None:
+                continue
+            for k in _claims(gloss, w, tw, tcase):
+                claimed.setdefault(k, set()).add(i)
+        if LEARN and second is not None:
+            _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second)
     ks = sorted(k for k, who in claimed.items() if who & mine_set)
     if not ks:
         WHY_NO_SPAN["nothing of the chunk found"] += 1
@@ -2116,6 +2121,8 @@ POOL_SHORT = 0          # a clause of this many words or fewer is translated wit
 # built-in one (`_sentence_claims`); the others plug in by name, each behind its switch.
 ALIGNERS = {"attribute": False, "copier": False}
 ALIGN_STRONG = 0.5      # a plug-in's strength from which a word counts as the chunk's
+DIVIDE_MODE = "window"  # "window": the division settles whose claims are whose, each chunk's span then found as
+                        # before (its leads, edge words, the grammar word's pull); "piece": the division's piece itself
 DIVIDE_MAX = 10         # chunks in one sentence the search takes; more and the chunk-by-chunk span stands
 
 
@@ -2144,6 +2151,23 @@ def _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, second_of)
                 claimed.setdefault(k2, set()).update(who)
                 claimed.setdefault("again", set()).add(k2)
     return claimed
+
+
+def _settled(claimed, plan, chunk_of):
+    """The claims as the division settled them: a word inside a chunk's piece claimed only by that chunk's units; a
+    word left over that was a word said again claimed by nobody."""
+    again = claimed.get("again", set())
+    out = {}
+    owner = {k: j for j, (a, b) in plan.items() for k in range(a, b + 1)}
+    for k, who in claimed.items():
+        if k == "again":
+            continue
+        if k in owner:
+            mine = {i for i in who if chunk_of.get(i) == owner[k]}
+            out[k] = mine or set(who)
+        elif k not in again:
+            out[k] = set(who)
+    return out
 
 
 def _plugin_aligners(code, gloss, sentence, spans, translation, tspans):
@@ -2658,10 +2682,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         sec = second_of if "translator" in use else None
         claimed_div = _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, sec)
         aligned = _plugin_aligners(code, gloss, sentence, spans, translation, tspans)
+        full = dict(claimed_div)
         plan = _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed_div, aligned)
+        settled = _settled(full, plan, chunk_of)
+        settled2 = None
         if two is not None:
             claimed_two = _sentence_claims(gloss, two["words"], chunk_of, two["t"], two["spans"], two["tw"], None)
+            full2 = dict(claimed_two)
             plan2 = _divide(gloss, two["words"], chunks_mine, two["t"], two["spans"], two["tw"], claimed_two)
+            settled2 = _settled(full2, plan2, chunk_of)
         pool = []                       # 6.M.1: the beam's next answers and the clauses' translation, each divided
         for got3 in _pool(code, gloss, sentence, translation, use, [list(x) for x in spans]):
             t3 = got3["text"]
@@ -2712,7 +2741,13 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     return glosstranslate.translate(code, gloss, [chunk.strip()])[0]
                 except Exception:       # noqa: BLE001  no second witness
                     return ""
-            if plan is not None:        # the piece the division gave this chunk, under the span's rule
+            if plan is not None and DIVIDE_MODE == "window":    # the claims settled, the span found as before
+                got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
+                               second if "translator" in use else None, taken, settled)
+                got2 = _span_en(gloss, two["words"], mine, spans, j, two["t"], two["spans"], two["tw"], en, None,
+                                two["taken"], settled2) if two is not None else None
+                confirmed = {}
+            elif plan is not None:      # the piece the division gave this chunk, under the span's rule
                 before = collections.Counter(WHY_NO_SPAN)
                 confirm = None
                 if CONFIRM:
