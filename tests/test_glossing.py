@@ -684,6 +684,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._attributed_elsewhere(got, tw, 1), {"i", "wished", "my", "thoughts", "and", "emotions"})
         self.assertEqual(G._attributed_elsewhere(got, tw, 0), {"dulled"})
         self.assertEqual(G._attributed_elsewhere(None, tw, 1), set())
+        self.assertTrue(G.WRITE_OTHERS_BY_ATTRIBUTE, "on: 1 better, 1 the same of 2 (blind A/B 2026-12-23)")
+        self.assertIsNone(G.REFUSE_FLAGGED, "off: composed lost 16.5 to 4.5, shorter 11.5 to 3.5, words 28 to 2")
         self.assertIn("another chunk's word", G._written_guards(
             "en", "that I could have my thoughts and emotions", "dulled had", [{"kind": "word", "meanings": ["dull"]}],
             G._attributed_elsewhere(got, tw, 1), None))

@@ -975,6 +975,8 @@ WRITE_GUARDED = []          # [(chunk, written, why)]: read by the drives
 
 REFUSE_FLAGGED = None   # 1(d): a span attribute flags refused: None (kept), "composed", "shorter" (the words both the
 #                         span and attribute give, one run) or "words" (the units' first meanings side by side)
+#                         measured on fa-en's 150, each against keeping the span: composed lost 16.5 to 4.5 (25
+#                         changed), shorter 11.5 to 3.5 (18), words 28 to 2 (32): kept off
 
 
 def _refuse_flagged(mode, translation, tspans, A, S, words, mine, composed):
@@ -994,8 +996,8 @@ def _refuse_flagged(mode, translation, tspans, A, S, words, mine, composed):
 
 
 FLAG_REFUSED = []       # [(chunk, span, refused to, how)]: read by the drives
-WRITE_OTHERS_BY_ATTRIBUTE = False  # 1(c): the translation words attribute gives another chunk strongly are "another
-#                                   chunk's words" for a written gloss's guard (128); off until measured
+WRITE_OTHERS_BY_ATTRIBUTE = True   # 1(c): the translation words attribute gives another chunk strongly are "another
+#                                   chunk's words" for a written gloss's guard (128); on: 1 better, 1 same of 2
 
 
 def _attributed_elsewhere(got, tw, j):
