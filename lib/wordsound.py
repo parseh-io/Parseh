@@ -626,6 +626,10 @@ def fa_unwritten_double(word, sound):
     return bool(_DOUBLE.search(sound or ""))
 
 
+# a0.8.7 (the coordinator, after core's first plain read): an interjection's entry weighs nothing beside an entry of
+# another part of speech (چپ: čap "left" against čup, an adjective and an interjection; باشه: bāše against bāša).
+# Over the shelf's three Persian books: 56 choices change, all باشه, each to the shelf's bāše; چپ alone reads čap
+RULE_INTJ_WEIGHS_ALONE = True
 RANK_UNLISTED = 50000                                        # the lists hold 50,000 words (lib/getfreq.py)
 
 
@@ -749,7 +753,11 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=
     if code in BY_ORDER:
         return said(group[0]["sound"], HOW_FIRST)
     count = {}
+    quiet = RULE_INTJ_WEIGHS_ALONE and len({(c.get("pos") or "").lower() for c in group}) > 1
     for c in group:
+        if quiet and (c.get("pos") or "").lower() == "intj":
+            count.setdefault(c["sound"], {})
+            continue                    # چپ: čup's interjection entry does not tip čap "left"; باشه bāše, not bāša
         rank = int(c.get("rank") or 0) or RANK_UNLISTED
         count.setdefault(c["sound"], {})[c.get("entry")] = max(1, int(c.get("lines") or 1)) / rank ** 0.5
     weight = {snd: sum(v.values()) for snd, v in count.items()}
