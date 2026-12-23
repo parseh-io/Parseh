@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE RUNNER of the unit tests (a0.8.7, the tests reworked, P2).
+
+    python3 tests/run.py [MODULE ...] [--tier gate|full|installed|timing|lint|release] [--jobs N] [--copies N]
+                         [--timeout S] [--record FILE] [--python EXE] [--list]
+
+Each module in a process of its own (tests/runone.py), several at once with --jobs, each in its own sandbox
+(tests/sandbox.py) with its own temporary folder and its own timeout; at the timeout the module's whole process group
+is killed, so nothing it started outlives it.  Around the run, the checkout guard (tests/checkoutguard.py) compares
+everything git ignores or does not track, and every tracked file edited: a module that leaves anything behind makes
+the run red and is named (one at a time, each module is watched on its own).  The record
+(tests/testrecord.py, parseh-test-record/1) says the commit, the Python, the tier, the seconds of each module, every
+skip with its reason, the modules and tests a tier left out.  --copies N runs N copies of each module at once, each
+in its own sandbox, to find what copies do to each other.
+
+Exit 0 green, 1 red (a module red, killed, broken, or the checkout changed), 77 nothing passed (all skipped).
+The runner takes no lock: what runs beside what is suite-run.sh's business.
+"""
+import argparse
+import datetime
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(HERE))
+import checkoutguard  # noqa: E402
+import sandbox  # noqa: E402
+import testrecord  # noqa: E402
+import tiers  # noqa: E402
+
+
+def _modules(tests_dir, names):
+    if not names:
+        return sorted(p for p in Path(tests_dir).glob("test_*.py"))
+    out = []
+    for n in names:
+        p = Path(n)
+        if not p.suffix:
+            p = p.with_suffix(".py")
+        if not p.is_absolute() and not p.exists():
+            p = Path(tests_dir) / p.name
+        if not p.is_file():
+            raise SystemExit("run.py: no module %s" % n)
+        out.append(p.resolve())
+    return out
+
+
+def _table(arg):
+    if not arg:
+        return None
+    text = Path(arg).read_text(encoding="utf-8") if os.path.isfile(arg) else arg
+    return {k: tuple(v) for k, v in json.loads(text).items()}
+
+
+def _kill(pgid):
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(pgid, sig)
+        except ProcessLookupError:
+            return
+        for _ in range(50):
+            try:
+                os.killpg(pgid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.1)
+
+
+def _one(job, a, rundir, logs, pycache):
+    path, mtier, parts, copy = job
+    tag = "%s-%d" % (path.stem, copy)
+    sb = sandbox.make(Path(tempfile.mkdtemp(prefix="sb-%s-" % tag, dir=str(rundir))), pycache=pycache)
+    result = rundir / ("%s.result.json" % tag)
+    log = logs / ("%s.log" % tag)
+    env = sb.env(os.environ)
+    env["PARSEH_TEST_COPY"] = str(copy)
+    cmd = [a.python, str(HERE / "runone.py"), str(path), "--tier", a.tier, "--module-tier", mtier,
+           "--result", str(result)] + (["--parts"] + list(parts) if parts else [])
+    t0 = time.monotonic()
+    with open(log, "w", encoding="utf-8") as fh:
+        p = subprocess.Popen(cmd, cwd=str(a.checkout), env=env, stdout=fh, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+        timed_out = False
+        try:
+            p.wait(timeout=a.timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        _kill(p.pid)                                     # the module's group, whatever it left running
+        p.wait()
+    seconds = time.monotonic() - t0
+    got = json.loads(result.read_text(encoding="utf-8")) if result.is_file() else None
+    if timed_out:
+        status, code = "timeout", 1
+        with open(log, "a", encoding="utf-8") as fh:
+            fh.write("\nrun.py: killed at its timeout of %d s, with every process it started\n" % a.timeout)
+    elif got is None or (got.get("import_error")) or p.returncode not in (0, 1, 77):
+        status, code = "error", p.returncode if p.returncode not in (0, 77) else 1
+    else:
+        status, code = {0: "pass", 1: "fail", 77: "skip"}[p.returncode], p.returncode
+    shutil.rmtree(sb.root, True)
+    result.unlink(missing_ok=True)
+    got = got or {}
+    return {"path": path, "tier": mtier, "parts": parts, "copy": copy, "status": status, "exit": code,
+            "seconds": seconds, "counts": got.get("counts"), "skips": got.get("skips") or [],
+            "left_out": got.get("left_out") or [], "log": str(log)}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="tests/run.py", description=__doc__.split("\n\n")[0])
+    ap.add_argument("modules", nargs="*")
+    ap.add_argument("--tier", default="full", choices=testrecord.RUN_TIERS)
+    ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--copies", type=int, default=1)
+    ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--record")
+    ap.add_argument("--python", default=sys.executable)
+    ap.add_argument("--tests-dir", default=str(HERE))
+    ap.add_argument("--checkout", default=str(ROOT))
+    ap.add_argument("--table", help="module -> [tier, why] as JSON (or a file of it), instead of tests/tiers_table.py")
+    ap.add_argument("--list", action="store_true", help="say each module's tier and where it came from, run nothing")
+    a = ap.parse_args(argv)
+    table = _table(a.table)
+    mods = _modules(a.tests_dir, a.modules)
+    if a.list:
+        for m in mods:
+            t, parts, where = tiers.of_module(m, table)
+            print("%s\t%s\t%s%s" % (t, where, m.name, ("\t" + " ".join(parts)) if parts else ""))
+        return 0
+    takes = tiers.runs(a.tier)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    base = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+    record = Path(a.record) if a.record else base / ("parseh-test-record-%s.json" % stamp)
+    logs = record.with_name(record.stem + "-logs")
+    logs.mkdir(parents=True, exist_ok=True)
+    rundir = Path(tempfile.mkdtemp(prefix="parseh-run-", dir=str(base)))
+    pycache = rundir / "pycache"
+    rec = testrecord.new("py", a.tier, root=a.checkout)
+    jobs = []
+    for m in mods:
+        t, parts, _ = tiers.of_module(m, table)
+        if t not in takes:
+            rec["left_out"].append({"name": m.name, "tier": t})
+            continue
+        jobs += [(m, t, parts, c) for c in range(a.copies)]
+    watch_each = a.jobs == 1
+    before = checkoutguard.snapshot(Path(a.checkout))
+    lock = threading.Lock()
+    done = []
+
+    def run(job):
+        snap = checkoutguard.snapshot(Path(a.checkout)) if watch_each else None
+        r = _one(job, a, rundir, logs, pycache)
+        if watch_each:
+            r["checkout"] = checkoutguard.changes(snap, checkoutguard.snapshot(Path(a.checkout)))
+        with lock:
+            done.append(r)
+            print("%-7s %7.1f s  %s%s" % (r["status"], r["seconds"], r["path"].name,
+                                          ("  copy %d" % r["copy"]) if a.copies > 1 else ""), flush=True)
+            for line in r.get("checkout") or []:
+                print("        left in the checkout: %s" % line, flush=True)
+            if r["status"] in testrecord.RED:
+                print("        log: %s" % r["log"], flush=True)
+        return r
+
+    try:
+        if a.jobs > 1:
+            with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+                list(ex.map(run, jobs))
+        else:
+            for j in jobs:
+                run(j)
+    finally:
+        shutil.rmtree(rundir, True)
+    order = {(j[0], j[3]): n for n, j in enumerate(jobs)}
+    for r in sorted(done, key=lambda r: order[(r["path"], r["copy"])]):
+        try:
+            name = str(r["path"].relative_to(Path(a.checkout).resolve()))
+        except ValueError:
+            name = "%s/%s" % (r["path"].parent.name, r["path"].name)
+        testrecord.add(rec, name, r["tier"], r["status"], r["exit"], r["seconds"], counts=r["counts"],
+                       skips=r["skips"], parts=r["parts"], copy=r["copy"], log=r["log"], left_out=r["left_out"],
+                       checkout=r.get("checkout"))
+    after = checkoutguard.snapshot(Path(a.checkout))
+    changed = checkoutguard.changes(before, after)
+    testrecord.finish(rec, {"before": checkoutguard.digest(before), "after": checkoutguard.digest(after),
+                            "changed": changed})
+    testrecord.write(rec, record)
+    for line in changed:
+        print("CHECKOUT CHANGED  %s" % line)
+    for left in rec["left_out"]:
+        print("left out (%s): %s" % (left["tier"], left["name"]))
+    code = testrecord.exit_code(rec)
+    n = {s: sum(1 for i in rec["items"] if i["status"] == s) for s in testrecord.STATUSES}
+    print("%s  %s  in %.0f s  record %s" % ({0: "GREEN", 1: "RED", 77: "SKIPPED"}[code],
+                                           ", ".join("%d %s" % (v, k) for k, v in n.items() if v),
+                                           rec["seconds"], record))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
