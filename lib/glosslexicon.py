@@ -34,7 +34,7 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 1
+RULES = 2
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "en-tables": 2, "bilingual": 3, "definition": 4, "roundtrip": 5, "model": 6}
@@ -197,18 +197,34 @@ def short_items(line, n=3):
     """The first equivalents an English (or learner's language) dictionary line gives: "hand (side; part, camp)" ->
     ["hand"]; "to grab, to grip" -> ["to grab", "to grip"].  A line that is a sentence of explanation gives none."""
     t = _PAREN.sub("", line or "").strip()
-    if _FORM_OF.search(t):
-        return []                       # "plural of X", "unhamzated form of Y": a form, not a meaning
+    if _FORM_OF.search(t) or _POINTS.search(t) or _LETTER.search(t):
+        return []                       # "plural of X"; "…: see live, in" (the sum of its words); a letter's name
     out = []
-    for part in re.split(r"[;,]", t):
-        p = re.sub(r"^(e\.g\.|i\.e\.|esp\.|usually|often)\s+", "", part.strip()).strip(".:").strip()
-        if not p or len(p.split()) > 4 or any(ch in p for ch in "=\"“”"):
-            continue
-        if p.lower() not in [o.lower() for o in out]:
-            out.append(p)
-        if len(out) >= n:
-            break
+    for seg in t.split(";"):
+        pieces = [re.sub(r"^(e\.g\.|i\.e\.|esp\.|usually|often)\s+", "", x.strip()).strip(".:").strip()
+                  for x in seg.split(",")]
+        pieces = [x for x in pieces if x]
+        if len(pieces) > 1 and any(len(x.split()) > 4 for x in pieces):
+            continue                    # "God, seen as self-sufficient…": a sentence of explanation, no list
+        pieces = [re.sub(r"^(or|and)\s+", "", x) for x in pieces]      # "…, trust, or expect": expect
+        if pieces and re.match(r"(?i)to\s", pieces[0]):
+            pieces = [pieces[0][:1].lower() + pieces[0][1:]] + [
+                x if re.match(r"(?i)to\s", x) or len(x.split()) > 2 else "to " + x for x in pieces[1:]]
+        for p in pieces:
+            if not p or len(p.split()) > 4 or any(ch in p for ch in "=\"“”"):
+                continue
+            if p.lower() not in [o.lower() for o in out]:
+                out.append(p)
+            if len(out) >= n:
+                return out
     return out
+
+
+# a line that points to the entries of its words: "Used other than figuratively or idiomatically: see live, in."
+_POINTS = re.compile(r"(?i)^(used other than\b[^:]*:\s*)?see\s|^used other than (figuratively|idiomatically|with a "
+                     r"figurative|with an idiomatic)")
+_LETTER = re.compile(r"(?i)\bname of the\b.{0,30}\bletter\b|^the (\S+ )?letter\b|\bletter of the\b.{0,30}"
+                     r"\balphabet\b")
 
 
 def _bare_verb(text):
@@ -248,12 +264,28 @@ def _pivot(item, gloss, hint=""):
     rows = _en_rows(_bare_verb(item), gloss) or _en_rows(item, gloss)
     if not rows:
         return []
+    if item.lower().startswith("to "):  # "to trust": the verb's tables (fidarsi), never the noun's (fiducia)
+        verbs = _verb_entries({r[0] for r in rows})
+        rows = [r for r in rows if r[0] in verbs] or rows
     hw = set(re.findall(r"\w+", (hint or "").lower())) - {item.lower()}
     by = collections.OrderedDict()
     for e, line, heading, w in rows:
         by.setdefault((e, line, heading), []).append(w)
     best = max(by, key=lambda k: (len(hw & set(re.findall(r"\w+", (k[2] or "").lower()))), -list(by).index(k)))
     return by[best][:2]
+
+
+def _verb_entries(ids):
+    """Of these English entries, the verbs'."""
+    import lookup
+    c = lookup._conn("en")
+    if c is None or not ids:
+        return set()
+    try:
+        return {r[0] for r in c.execute("SELECT id FROM entry WHERE pos = 'verb' AND id IN (%s)" %
+                                        ",".join("?" * len(ids)), tuple(ids))}
+    except sqlite3.Error:
+        return set()
 
 
 def _bilingual_entries(code, text):
@@ -398,7 +430,8 @@ def _compile(code, gloss, text):
                         headword=e.get("headword") or text, kind=e.get("kind") or "word")
             words = list(s["synonyms"])
             d = re.sub(r"[.。]$", "", s["definition"].strip())
-            pieces = [x.strip() for x in re.split(r"[،,؛;]", d) if x.strip()]
+            pieces = [] if _POINTS.search(d) or _LETTER.search(d) else [   # a pointer, a letter's name: none
+                x.strip() for x in re.split(r"[،,؛;]", d) if x.strip()]
             if pieces and all(len(x.split()) <= 2 for x in pieces):
                 words += pieces             # a definition that is a list of synonyms
             for syn in words[:8]:

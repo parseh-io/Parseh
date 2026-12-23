@@ -205,11 +205,44 @@ class Compile(unittest.TestCase):
         self.assertGreaterEqual(sum(k.startswith("r") for k in keys), 3)    # the rare band asked too
         self.assertEqual(got, again)
 
+    def test_a_verb_pivots_through_the_verbs_tables(self):
+        # "to trust" goes into Italian by trust's verb rows (fidarsi), never the noun's (fiducia)
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (20, 'trust', 'noun', 'confidence')")
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (21, 'trust', 'verb', 'to place confidence in')")
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      [(20, 0, 0, "confidence", "it", "fiducia", "fiducia"),
+                       (21, 0, 0, "to place confidence in", "it", "fidarsi", "fidarsi")])
+        c.commit()
+        c.close()
+        LX._EN_CACHE.clear()
+        self.assertEqual(LX._pivot("to trust", "it"), ["fidarsi"])
+        self.assertEqual(LX._pivot("trust", "it"), ["fiducia"])
+
     def test_the_short_items_of_a_line(self):
         self.assertEqual(LX.short_items("hand (side; part, camp; direction)"), ["hand"])
         self.assertEqual(LX.short_items("to grab, to grip; to take, to get"), ["to grab", "to grip", "to take"])
         self.assertEqual(LX.short_items("e.g. seat, bench"), ["seat", "bench"])
         self.assertEqual(LX.short_items("plural of کتاب"), [])
+
+    def test_a_line_that_explains_or_points_gives_no_equivalent(self):
+        # a line that points to its parts gives none: the unit is the sum of its words, which the composition writes
+        for line in ("Used other than figuratively or idiomatically: see live, in.",
+                     "Used other than figuratively or idiomatically: see stay, at, home.",
+                     "Used other than with a figurative or idiomatic meaning: see count, on.",
+                     "See live, in."):
+            self.assertEqual(LX.short_items(line), [], line)
+        # a comma piece is an equivalent only where the whole line is a list of short equivalents
+        self.assertEqual(LX.short_items("God, seen as self-sufficient and self-existent."), [])
+        self.assertEqual(LX.short_items("To rely on, trust, or expect."), ["to rely on", "to trust", "to expect"])
+        self.assertNotIn("or expect", LX.short_items("To rely on, trust, or expect.", 5))
+        # a letter's name gives none
+        self.assertEqual(LX.short_items("name of the letter K, k"), [])
+        self.assertEqual(LX.short_items("The name of the Latin-script letter K/k."), [])
+        # lists stay lists
+        self.assertEqual(LX.short_items("to grab, to grip; to take, to get"), ["to grab", "to grip", "to take"])
+        self.assertEqual(LX.short_items("house, home"), ["house", "home"])
 
 
 if __name__ == "__main__":
