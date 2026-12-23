@@ -193,6 +193,13 @@ def _conn(code, gloss):
 
 
 def close_all():
+    for m in list(_NEAR.values()) if "_NEAR" in globals() else ():
+        try:
+            m and m.close()
+        except Exception:               # noqa: BLE001
+            pass
+    if "_NEAR" in globals():
+        _NEAR.clear()
     with _LOCK:
         for c in _CONNS.values():
             try:
@@ -269,3 +276,229 @@ def score(code, gloss, source, candidates, provider=None, whole=False, cancel=No
         (lp, n), (lp0, _n0) = got[(source, x)], got[("", x)]
         out.append((lp - lp0) / max(1, n))
     return out
+
+
+# ================================================================ 6.M 1b: the translation asked for chunk by chunk
+#
+#   glossscore.segmented(code, gloss, sentence, cuts, provider=None, sign=None)  # [piece per chunk] or None
+#   glossscore.grown(code, gloss, sentence, cuts, provider=None, only=None)      # [piece or None per chunk]
+#   glossscore.windowed(code, gloss, sentence, cuts, provider=None, only=None)   # [piece or None per chunk]
+#   glossscore.keeps(code, gloss, sentence, translation, reshaped, provider=None)  # {"ok", "margin", "near"} or None
+#
+# SEGMENTED: the source given to the translator with its chunk boundaries marked by a SIGN it carries through
+# (SIGNS); where the answer holds exactly as many pieces as the source has chunks, it is the translation cut chunk by
+# chunk, each piece translated with the whole sentence in view.  The sign each translator keeps most often is pinned
+# in the provider's own module (PROVIDER["segment_sign"]); "bar" where it says none.
+# GROWN: the source's growing beginnings translated one after the other (chunks 1..k); chunk k's piece is what the
+# answer for 1..k gained over the answer for 1..k-1 (the words the edit alignment of the two finds new).
+# WINDOWED: each chunk with its two neighbours (L M R) against the neighbours alone (L R); the piece is what M added.
+# Each text is ONE request to the provider's own module (never cut into sentences: a marked text must stay whole),
+# kept in this module's file (table `seg`).
+#
+# KEEPS, the meaning check for every reshaping (core, models and this module call it): the reshaped translation
+# scored by the translator given the source, as a whole translation, against the translator's own answer scored the
+# same way; `margin` = own - reshaped (per piece); ok where the sentence model finds the two near (>= MEANING_NEAR)
+# and the margin is within MEANING_MARGIN.  With no sentence model installed ok is None: the translator's score alone
+# does not tell a reshaping that keeps the meaning from one that does not (measured), so the caller keeps none.
+# A reshaping that fails is thrown away whole.
+
+import re as _re
+
+SIGNS = ("bar", "slash", "dbar", "bullet", "number", "line", "quote")
+MEANING_NEAR = 0.96             # measured (turn 13): 15 of 16 reshapings two readers called the same meaning pass, 1 of 22
+                                # called different; the sentence model's near is what tells meaning
+MEANING_MARGIN = 1.0            # the translator's score, a wide guard only: alone it does not tell meaning (at 0.25 it
+                                # passed 12 of 16 "same" and 12 of 22 "different")
+_SEP = {"bar": "|", "slash": "/", "dbar": "||", "bullet": "•"}
+
+
+def mark(pieces, sign):
+    """The chunks' texts joined with the sign."""
+    pieces = [p.strip() for p in pieces]
+    if sign in _SEP:
+        return (" %s " % _SEP[sign]).join(pieces)
+    if sign == "number":
+        return " ".join("[%d] %s" % (k + 1, p) for k, p in enumerate(pieces))
+    if sign == "line":
+        return "\n".join(pieces)
+    if sign == "quote":
+        return " ".join('"%s"' % p for p in pieces)
+    raise ValueError("no such sign")
+
+
+def unmark(answer, n, sign):
+    """The answer cut back into n pieces where it kept the sign exactly, else None."""
+    a = (answer or "").strip()
+    if not a:
+        return None
+    if sign in _SEP:
+        s = _SEP[sign]
+        parts = [p for p in (_re.split(r"\s*\|\|\s*", a) if sign == "dbar" else
+                             _re.split(r"\s*(?<!\|)\|(?!\|)\s*" if sign == "bar" else r"\s*%s\s*" % _re.escape(s), a))]
+    elif sign == "number":
+        got = _re.split(r"\s*\[(\d+)\]\s*", a)
+        if got[0].strip() or len(got) != 2 * n + 1 or [int(x) for x in got[1::2]] != list(range(1, n + 1)):
+            return None
+        parts = got[2::2]
+    elif sign == "line":
+        parts = a.split("\n")
+    elif sign == "quote":
+        parts = _re.findall(r"[\"“”«»]([^\"“”«»]*)[\"“”«»]", a)
+        rest = _re.sub(r"[\"“”«»][^\"“”«»]*[\"“”«»]", "", a)
+        if _re.search(r"[^\W_]", rest):
+            return None             # words outside the quotes: not cut chunk by chunk
+    else:
+        raise ValueError("no such sign")
+    parts = [p.strip() for p in parts]
+    if len(parts) != n or not all(_re.search(r"[^\W_]", p) for p in parts):
+        return None
+    return parts
+
+
+def _seg_conn(code, gloss):
+    c = _conn(code, gloss)
+    with _LOCK:
+        c.execute("CREATE TABLE IF NOT EXISTS seg (provider TEXT NOT NULL, src TEXT NOT NULL, dst TEXT NOT NULL, "
+                  "PRIMARY KEY (provider, src))")
+    return c
+
+
+def _pick_provider(code, gloss, provider):
+    ps = providers(code, gloss)
+    if provider is None:
+        return ps[0] if ps else None
+    return provider if provider in ps else None
+
+
+def ask_whole(code, gloss, texts, provider, cancel=None):
+    """Each text translated as ONE request (never cut into sentences), kept; [str] ('' for a failure), or None."""
+    m = _module(provider)
+    if m is None:
+        return None
+    c = _seg_conn(code, gloss)
+    have = {}
+    for t in dict.fromkeys(texts):
+        row = c.execute("SELECT dst FROM seg WHERE provider = ? AND src = ?", (provider, t)).fetchone()
+        if row:
+            have[t] = row[0]
+    todo = [t for t in dict.fromkeys(texts) if t not in have and t.strip()]
+    a = _base(code)
+    for k in range(0, len(todo), 16):
+        if cancel is not None and cancel():
+            return None
+        part = todo[k:k + 16]
+        try:
+            got = [str(x or "") for x in m.translate(a, gloss, part)]
+        except Exception:               # noqa: BLE001
+            got = [""] * len(part)
+        with _LOCK:
+            c.executemany("INSERT OR REPLACE INTO seg (provider, src, dst) VALUES (?, ?, ?)",
+                          [(provider, s, d) for s, d in zip(part, got)])
+            c.commit()
+        have.update(zip(part, got))
+    return [have.get(t, "") for t in texts]
+
+
+def _texts(sentence, cuts):
+    return [sentence[a:b] for a, b in cuts]
+
+
+def segmented(code, gloss, sentence, cuts, provider=None, sign=None, cancel=None):
+    """The translation's pieces, one per chunk (cuts: [[start, end]] of the sentence), asked for directly with the
+    chunk boundaries marked; None where the sign did not come back exactly, or nothing can be asked."""
+    pid = _pick_provider(code, gloss, provider)
+    if not pid or not cuts:
+        return None
+    if sign is None:
+        sign = (_module(pid).PROVIDER.get("segment_sign") or "bar")
+    if len(cuts) == 1:
+        got = ask_whole(code, gloss, [sentence], pid, cancel)
+        return [got[0].strip()] if got and got[0].strip() else None
+    got = ask_whole(code, gloss, [mark(_texts(sentence, cuts), sign)], pid, cancel)
+    return unmark(got[0], len(cuts), sign) if got else None
+
+
+def _gained(before, after):
+    """The words of `after` the edit alignment with `before` finds new, in order, as one piece (or '')."""
+    import difflib
+    b, a = before.split(), after.split()
+    fold = lambda ws: [_re.sub(r"[^\w']", "", w.casefold()) for w in ws]
+    sm = difflib.SequenceMatcher(None, fold(b), fold(a), autojunk=False)
+    out = []
+    for op, _i1, _i2, j1, j2 in sm.get_opcodes():
+        if op in ("insert", "replace"):
+            out.extend(a[j1:j2])
+    return " ".join(out).strip(" ,;:")
+
+
+def grown(code, gloss, sentence, cuts, provider=None, only=None, cancel=None):
+    """Chunk k's piece as what the translation of chunks 1..k gained over that of 1..k-1; [piece or None]."""
+    pid = _pick_provider(code, gloss, provider)
+    if not pid or not cuts:
+        return None
+    t = _texts(sentence, cuts)
+    want = sorted(set(range(len(cuts)) if only is None else only))
+    need = sorted({k for j in want for k in (j, j - 1) if k >= 0})
+    srcs = {k: " ".join(t[:k + 1]) for k in need}
+    got = ask_whole(code, gloss, [srcs[k] for k in need], pid, cancel)
+    if got is None:
+        return None
+    ans = dict(zip(need, got))
+    return [(_gained(ans.get(j - 1, "") if j else "", ans[j]) or None) if j in want else None
+            for j in range(len(cuts))]
+
+
+def windowed(code, gloss, sentence, cuts, provider=None, only=None, cancel=None):
+    """Chunk j's piece as what it added between its neighbours: L M R against L R; [piece or None]."""
+    pid = _pick_provider(code, gloss, provider)
+    if not pid or not cuts:
+        return None
+    t = _texts(sentence, cuts)
+    want = sorted(set(range(len(cuts)) if only is None else only))
+    asks = []
+    for j in want:
+        L, R = (t[j - 1] if j else ""), (t[j + 1] if j + 1 < len(t) else "")
+        asks.append((" ".join(x for x in (L, t[j], R) if x), " ".join(x for x in (L, R) if x)))
+    got = ask_whole(code, gloss, [x for pair in asks for x in pair], pid, cancel)
+    if got is None:
+        return None
+    out = [None] * len(cuts)
+    for k, j in enumerate(want):
+        full, rest = got[2 * k], got[2 * k + 1]
+        out[j] = (_gained(rest, full) if asks[k][1] else full.strip()) or None
+    return out
+
+
+_NEAR = {}
+
+
+def _near_model(gloss):
+    """One open sentence model per process (glossmodel.sentence), or None; closed by close_all()."""
+    if gloss not in _NEAR:
+        try:
+            import glossmodel
+            _NEAR[gloss] = glossmodel.sentence(gloss)
+        except Exception:               # noqa: BLE001
+            _NEAR[gloss] = None
+    return _NEAR[gloss]
+
+
+def keeps(code, gloss, sentence, translation, reshaped, provider=None, cancel=None):
+    """Does the reshaped translation keep the meaning of the translator's own?  {"ok", "margin", "near"}, or None
+    where no translator here can score; ok None where no sentence model is installed (keep nothing then).  margin = own - reshaped, each scored as a whole translation of the sentence."""
+    pid = _pick_provider(code, gloss, provider)
+    if not pid or not (translation or "").strip() or not (reshaped or "").strip():
+        return None
+    got = score(code, gloss, sentence, [translation, reshaped], provider=pid, whole=True, cancel=cancel)
+    if got is None or None in got:
+        return None
+    margin = got[0] - got[1]
+    near = None
+    try:
+        m = _near_model(gloss)
+        if m is not None:
+            near = float(m.near(translation, [reshaped])[0])
+    except Exception:                   # noqa: BLE001  no sentence model: the score alone
+        near = None
+    ok = None if near is None else (margin <= MEANING_MARGIN and near >= MEANING_NEAR)
+    return {"ok": ok, "margin": round(margin, 4), "near": None if near is None else round(near, 4)}

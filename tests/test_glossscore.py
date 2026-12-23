@@ -219,6 +219,60 @@ class Scoring(T.Tree):
                                                      provider="nllb"), "the same numbers one by one")
         self.assertIsNone(glossscore.in_place_many("fa", "it", "asb", tr, [((7, 10), ["a"])]), "off: not asked")
 
+    def test_each_sign_marks_and_reads_back(self):
+        pieces = ["one two", "three", "four five"]
+        for sign in glossscore.SIGNS:
+            self.assertEqual(glossscore.unmark(glossscore.mark(pieces, sign), 3, sign), pieces, sign)
+        self.assertIsNone(glossscore.unmark("a | b", 3, "bar"), "a sign lost")
+        self.assertIsNone(glossscore.unmark("a || b", 2, "bar"), "a double bar is not a bar")
+        self.assertIsNone(glossscore.unmark("[2] a [1] b", 2, "number"), "out of order")
+        self.assertIsNone(glossscore.unmark("[1] a [2] b [3] c", 2, "number"))
+        self.assertIsNone(glossscore.unmark('"a" and then "b"', 2, "quote"), "words outside the quotes")
+        self.assertIsNone(glossscore.unmark("a |  | b", 3, "bar"), "an empty piece")
+
+    def test_segmented_is_one_request_cut_back_by_its_sign(self):
+        self.quickmt("fa", "en")
+        s = "asb ra bord be khane"
+        got = glossscore.segmented("fa", "en", s, [[0, 6], [7, 11], [12, 20]], provider="quickmt", sign="bar")
+        self.assertEqual(got, ["ASB RA", "BORD", "BE KHANE"])
+        self.assertEqual([a["src"] for a in self.asks()], [["asb", "ra", "|", "bord", "|", "be", "khane", "</s>"]],
+                         "one request, the sign inside it, never cut into sentences")
+        glossscore.segmented("fa", "en", s, [[0, 6], [7, 11], [12, 20]], provider="quickmt", sign="bar")
+        self.assertEqual(len(self.asks()), 1, "kept")
+        self.assertIsNone(glossscore.segmented("fa", "it", s, [[0, 6]]), "no translator for the pair")
+
+    def test_grown_and_windowed_take_what_a_chunk_added(self):
+        self.quickmt("fa", "en")
+        s = "asb ra bord be khane"
+        cuts = [[0, 6], [7, 11], [12, 20]]
+        self.assertEqual(glossscore.grown("fa", "en", s, cuts, provider="quickmt"), ["ASB RA", "BORD", "BE KHANE"])
+        self.assertEqual(glossscore.windowed("fa", "en", s, cuts, provider="quickmt", only=[1]), [None, "BORD", None])
+        self.assertEqual(glossscore._gained("he went home", "he quickly went home."), "quickly")
+
+    def test_keeps_scores_the_reshaped_against_the_own(self):
+        self.quickmt("fa", "en")
+        with mock.patch.object(glossscore, "_near_model", lambda g: None):
+            alone = glossscore.keeps("fa", "en", "asb ra bord", "asb ra bord", "asb ra bord")
+        self.assertEqual(alone, {"ok": None, "margin": 0.0, "near": None}, "the score alone does not tell meaning")
+
+        class Near:
+            def __init__(self, v):
+                self.v = v
+
+            def near(self, text, others):
+                return [self.v for _ in others]
+        with mock.patch.object(glossscore, "_near_model", lambda g: Near(0.99)), \
+                mock.patch.object(glossscore, "MEANING_MARGIN", 0.5):
+            same = glossscore.keeps("fa", "en", "asb ra bord", "asb ra bord", "asb ra bord")
+            other = glossscore.keeps("fa", "en", "asb ra bord", "asb ra bord", "sib sib sib")
+        self.assertEqual(same, {"ok": True, "margin": 0.0, "near": 0.99})
+        self.assertFalse(other["ok"], "near, but the translator finds it far less likely")
+        self.assertGreater(other["margin"], 0.5)
+        with mock.patch.object(glossscore, "_near_model", lambda g: Near(0.5)):
+            far = glossscore.keeps("fa", "en", "asb ra bord", "asb ra bord", "asb ra bord")
+        self.assertEqual((far["ok"], far["near"]), (False, 0.5), "the sentence model says it moved away")
+        self.assertIsNone(glossscore.keeps("de", "en", "x", "y", "z"), "no translator")
+
     def test_the_worker_refuses_a_malformed_score_ask(self):
         import ct2worker
         import io
