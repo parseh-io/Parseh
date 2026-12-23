@@ -35,6 +35,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 import checkoutguard  # noqa: E402
+import parts as testparts  # noqa: E402
 import sandbox  # noqa: E402
 import testrecord  # noqa: E402
 import tiers  # noqa: E402
@@ -195,6 +196,10 @@ def main(argv=None):
                        checkout=r.get("checkout"))
     after = checkoutguard.snapshot(Path(a.checkout))
     changed = checkoutguard.changes(before, after)
+    if testparts.folder_of():
+        used = sorted({p for i in rec["items"] for p in i["parts"]})
+        rec["parts"] = testparts.about(used)
+        changed += ["PARSEH_TEST_PARTS: " + line for line in testparts.verify()]   # a copy a test wrote in
     testrecord.finish(rec, {"before": checkoutguard.digest(before), "after": checkoutguard.digest(after),
                             "changed": changed})
     testrecord.write(rec, record)

@@ -4,7 +4,9 @@
 A test of the installed tier runs against REAL parts: a dictionary, an analyzer, a corpus, a translator, a model.
 They are copies kept for the tests in one folder, named by PARSEH_TEST_PARTS, laid out as a Parseh tree's own data
 folders (dict/fa.db, analysis/models/..., analysis/runtime/...), with a manifest, parts.json, that says where each
-came from, when, and the size and time of every file -- so a copy a test changed is said.
+came from, when, and the size and time of every file -- so a copy a test changed is said -- and beside it, for each
+part, manifests/<kind>-<what>.json with its source, date and the sha256 of each unit and of the whole, which the
+runner's record names (about()).
 
     parts.need("dict:fa", "analysis:fa")   in a test: the copies shown in the sandbox at the product's own places,
                                             or unittest.SkipTest naming what is missing and the step that fills it
@@ -17,6 +19,7 @@ and <kind>/<what>.*.
 """
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -84,6 +87,46 @@ def _stamp(path):
     return [size, newest, count]
 
 
+def _sha_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _hash(path):
+    """A unit's {"sha256", "bytes"} (and "files" for a folder, hashed whole: every relative name, link target and
+    file's own hash, in order)."""
+    p = Path(path)
+    if p.is_file() and not p.is_symlink():
+        return {"sha256": _sha_file(p), "bytes": p.stat().st_size}
+    h, size, count = hashlib.sha256(), 0, 0
+    for d, dirs, files in os.walk(p):
+        dirs.sort()
+        for f in sorted(files):
+            full = os.path.join(d, f)
+            rel = os.path.relpath(full, p)
+            if os.path.islink(full):
+                h.update(("L %s %s\n" % (rel, os.readlink(full))).encode("utf-8", "surrogateescape"))
+                continue
+            size, count = size + os.path.getsize(full), count + 1
+            h.update(("F %s %s\n" % (rel, _sha_file(full))).encode("utf-8", "surrogateescape"))
+    return {"sha256": h.hexdigest(), "bytes": size, "files": count}
+
+
+def manifest_path(folder, name):
+    kind, what = parse(name)
+    return Path(folder) / "manifests" / ("%s-%s.json" % (kind, what))
+
+
+def about(names, folder=None):
+    """{part: {"from", "at", "sha256"}} of the parts filled, for the record: what a test ran on."""
+    folder = folder_of(folder)
+    have = manifest(folder)["parts"] if folder else {}
+    return {n: {k: have[n].get(k) for k in ("from", "at", "sha256")} for n in names if n in have}
+
+
 def _refuse_mine(tree):
     for p in (Path(tree), Path(os.path.realpath(tree))):
         if any(c.startswith("Parseh-mine") for c in p.parts):
@@ -130,8 +173,15 @@ def fill(names, tree, folder=None):
             else:
                 shutil.copy2(src, dst)
             files[rel] = _stamp(dst)
-        doc["parts"][n] = {"from": str(tree), "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                           "files": files}
+        units = {rel: _hash(folder / rel) for rel in us}
+        whole = hashlib.sha256("".join("%s %s\n" % (r, u["sha256"]) for r, u in sorted(units.items()))
+                               .encode("utf-8")).hexdigest()
+        at = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        doc["parts"][n] = {"from": str(tree), "at": at, "sha256": whole, "files": files}
+        mp = manifest_path(folder, n)
+        mp.parent.mkdir(parents=True, exist_ok=True)
+        mp.write_text(json.dumps({"schema": SCHEMA, "part": n, "from": str(tree), "at": at, "sha256": whole,
+                                  "units": units}, indent=1, sort_keys=True), encoding="utf-8")
     tmp = folder / (MANIFEST + ".tmp")
     tmp.write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
     os.replace(tmp, folder / MANIFEST)

@@ -23,7 +23,8 @@ exit 77), skip (nothing passed, skipped whole: exit 77), fail (a check said no),
 crashed), timeout (killed, with every process it started).  A skip is never green and always has its reason.
 Optional, checked when present (the browser runner's, agreed 2026-12-23): top level "alone" (bool), "slots" (int),
 "guard" ("checkoutguard.py" | "git-status"); per item "old_skip" (bool: exit 0 with a SKIP line, counted as skip),
-"tmp_left" (count of entries left in its TMPDIR); per left_out entry "why" (str).  A number's bound may be null.
+"tmp_left" (count of entries left in its TMPDIR); per left_out entry "why" (str); top level "parts"
+({part: {"from", "at", "sha256"}}: the copies the installed tests ran on).  A number's bound may be null.
 An item's `checkout` is the guard's lines for that item alone, when items ran one at a time (else null).
 The run's exit code is `exit_code(record)`: 1 when anything is red or the checkout moved, 77 when any check was
 skipped, else 0; `summary(record)` is its four lines (green, skipped in part, skipped whole, red).  Standard library only.
@@ -125,6 +126,10 @@ def problems(rec):
     for key, kind, choices in (("alone", bool, None), ("slots", int, None), ("guard", None, GUARDS)):
         if key in rec:
             _need(said, "", rec, key, kind, choices)
+    if "parts" in rec:
+        for name, p in (_need(said, "", rec, "parts", dict) or {}).items():
+            for k in ("from", "at", "sha256"):
+                _need(said, "parts.%s." % name, p, k, str)
     for i, left in enumerate(rec.get("left_out") or []):
         if isinstance(left, dict) and "why" in left:
             _need(said, "left_out[%d]." % i, left, "why", str)

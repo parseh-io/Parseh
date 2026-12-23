@@ -88,6 +88,27 @@ class Asking(Trees):
                                           str(self.folder / "dict" / "fa.sounds.kaamel.db")])
         self.assertEqual((sb / "dict" / "fa.db").read_bytes(), b"data of dict/fa.db")
 
+    def test_each_part_has_a_manifest_beside_it_with_its_source_date_and_hash(self):
+        tree = self.tree_with("dict/fa.db", "dict/fa.sounds.kaamel.db")
+        parts.fill(["dict:fa"], tree, folder=self.folder)
+        m = json.loads((self.folder / "manifests" / "dict-fa.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["part"], "dict:fa")
+        self.assertEqual(m["from"], str(tree))
+        self.assertTrue(m["at"].startswith("20"))
+        import hashlib
+        self.assertEqual(m["units"]["dict/fa.db"]["sha256"], hashlib.sha256(b"data of dict/fa.db").hexdigest())
+        self.assertEqual(len(m["sha256"]), 64)
+        self.assertEqual(parts.about(["dict:fa"], self.folder),
+                         {"dict:fa": {"from": str(tree), "at": m["at"], "sha256": m["sha256"]}})
+
+    def test_a_folder_part_is_hashed_whole(self):
+        tree = self.tree_with("analysis/models/x.udpipe", "analysis/runtime/bin/python", "analysis/runtime/lib/a.py")
+        with mock.patch.object(parts, "_analysis_model", lambda code: "x.udpipe"):
+            parts.fill(["analysis:fa"], tree, folder=self.folder)
+        m = json.loads((self.folder / "manifests" / "analysis-fa.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(m["units"]), ["analysis/models/x.udpipe", "analysis/runtime"])
+        self.assertEqual(m["units"]["analysis/runtime"]["files"], 2)
+
     def test_a_copy_changed_by_a_test_is_said(self):
         tree = self.tree_with("dict/fa.db")
         parts.fill(["dict:fa"], tree, folder=self.folder)

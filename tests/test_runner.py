@@ -85,6 +85,15 @@ MODULES = {
                            "helper": helper_here.X}, open(out, "w"))
     """,
     "helper_here.py": "X = 'found'\n",
+    "test_m_needs.py": """
+        import unittest, parts
+        PARSEH_TIER = "installed"
+        PARSEH_PARTS = ("dict:fa",)
+        class N(unittest.TestCase):
+            def test_reads_its_part(self):
+                got = parts.need("dict:fa")
+                self.assertEqual(open(got["dict:fa"][0], "rb").read(), b"a dictionary")
+    """,
     "test_m_timing.py": """
         import unittest
         PARSEH_TIER = "timing"
@@ -146,10 +155,13 @@ class Runner(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, True)
 
-    def run_runner(self, *args, timeout=300):
+    def run_runner(self, *args, timeout=300, parts_folder=None):
         out = Path(tempfile.mkdtemp(prefix="out-", dir=str(self.tmp)))
         rec = out / "record.json"
         env = dict(os.environ, RUNNER_TEST_OUT=str(out), RUNNER_TEST_CHECKOUT=str(self.checkout))
+        env.pop("PARSEH_TEST_PARTS", None)
+        if parts_folder:
+            env["PARSEH_TEST_PARTS"] = str(parts_folder)
         r = subprocess.run([sys.executable, str(HERE / "run.py"), "--tests-dir", str(self.tests),
                             "--checkout", str(self.checkout), "--record", str(rec)] + list(args),
                            capture_output=True, text=True, timeout=timeout, env=env)
@@ -263,6 +275,19 @@ class Runner(unittest.TestCase):
         it = self.item(doc, "test_m_mixed.py")
         self.assertEqual(it["counts"]["run"], 1)
         self.assertEqual(it["left_out"], ["M.test_timing_part"])
+
+    def test_the_record_names_the_parts_a_run_used(self):
+        folder = Path(tempfile.mkdtemp(prefix="parts-", dir=str(self.tmp)))
+        tree = Path(tempfile.mkdtemp(prefix="tree-", dir=str(self.tmp)))
+        (tree / "dict").mkdir()
+        (tree / "dict" / "fa.db").write_bytes(b"a dictionary")
+        import parts
+        parts.fill(["dict:fa"], tree, folder=folder)
+        r, doc, _ = self.run_runner("--tier", "installed", "test_m_needs.py", parts_folder=folder)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(sorted(doc["parts"]), ["dict:fa"])
+        self.assertEqual(doc["parts"]["dict:fa"]["from"], str(tree))
+        self.assertEqual(self.item(doc, "test_m_needs.py")["parts"], ["dict:fa"])
 
     def test_listing_says_each_module_s_tier_and_where_it_came_from(self):
         r = subprocess.run([sys.executable, str(HERE / "run.py"), "--tests-dir", str(self.tests), "--list"],
