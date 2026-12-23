@@ -488,9 +488,10 @@ def _small(gloss):
     return sorted(got) if got else list(SMALL.get(str(gloss or "").split(".")[0], ()))
 
 
-def literal_grammar(gloss, translations, allowed, small=None):
+def literal_grammar(gloss, translations, allowed, small=None, chunks=None):
     """The GBNF grammar of a literal rewriting: n lines "k:", line k of words from the pool (every word of the
-    translations, also lower-cased, and the small words) or from allowed[k] (that chunk's equivalents, word by word)."""
+    translations, also lower-cased, and the small words) or from allowed[k] (that chunk's equivalents, word by word);
+    with `chunks`, line k at most twice its chunk's words and two (a model that loops stops there)."""
     pool = []
     for t in translations or ():
         for a, b in translation_words(t):
@@ -502,12 +503,13 @@ def literal_grammar(gloss, translations, allowed, small=None):
     out = ["root ::= " + " ".join('"%d:" l%d "\\n"' % (k + 1, k + 1) for k in range(n)),
            "pool ::= " + (" | ".join(_gbnf_literal(w) for w in pool) or '"_"')]
     for k in range(n):
+        top = min(most, 2 * len(str(chunks[k]).split()) + 2) if chunks else most
         mine = list(dict.fromkeys(w for e in allowed[k] or () for a, b in translation_words(e) for w in [e[a:b]]))
         if mine:
             out.append("c%d ::= %s" % (k + 1, " | ".join(_gbnf_literal(w) for w in mine)))
-            out.append('l%d ::= (" " (pool | c%d)){1,%d}' % (k + 1, k + 1, most))
+            out.append('l%d ::= (" " (pool | c%d)){1,%d}' % (k + 1, k + 1, top))
         else:
-            out.append('l%d ::= (" " pool){1,%d}' % (k + 1, most))
+            out.append('l%d ::= (" " pool){1,%d}' % (k + 1, top))
     return "\n".join(out) + "\n"
 
 
@@ -743,7 +745,7 @@ class Writer:
         t0 = time.monotonic()
         got = self._ask({"op": "write", "prompt": literal_question(code, gloss, sentence, translations, chunks, allowed,
                                                                    self.chat),
-                         "grammar": literal_grammar(gloss, translations, allowed), "most": 3 * most + 8 * len(chunks) + 10,
+                         "grammar": literal_grammar(gloss, translations, allowed, chunks=chunks), "most": 3 * most + 8 * len(chunks) + 10,
                          "stop": "", "special": self.chat is not None}, CALL_SECONDS)
         return {"text": str(got.get("text") or ""), "tokens": int(got.get("tokens") or 0),
                 "seconds": time.monotonic() - t0}

@@ -691,6 +691,9 @@ class Literal(unittest.TestCase):
         self.assertNotIn('"with"', rules["c3"], "a chunk's equivalent is that chunk's only")
         self.assertIn('"talk"', rules["c3"])
         self.assertIn("pool | c3", rules["l3"].replace("(", " ").replace(")", " "))
+        g = glossmodelwrite.literal_grammar("en", self.TRS, self.ALLOWED, chunks=self.CHUNKS)
+        rules = dict(x.split(" ::= ", 1) for x in g.strip().split("\n"))
+        self.assertTrue(rules["l1"].endswith("{1,4}"), "a line no longer than twice its chunk and two: no loop")
 
     def test_the_question_gives_the_translations_and_the_parts_in_order(self):
         q = glossmodelwrite.literal_question("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED, "chatml-think")
