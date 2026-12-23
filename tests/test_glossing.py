@@ -537,6 +537,16 @@ class OnTheInstalledDictionary(unittest.TestCase):
                             context={"translation": "It was all over."})
         self.assertEqual(next(x for x in r["words"] if x["lemma"] == "دیگر").get("marker"), "other")
 
+    def test_a_word_said_twice_is_claimed_inside_its_own_chunks_piece(self):
+        # fa-en 58 «و یک دستگاه ویدئو», the translation "… a video camera, … and a video machine were among …":
+        # ویدئو claimed the first "video" too, and the chunk's span ran from it over three other chunks
+        tw = ["a", "chair", "bike", "a", "video", "camera"] + ["x"] * 8 + ["and", "a", "video", "machine", "were"]
+        claimed = {4: {21}, 16: {21}, 17: {20}}
+        got = G._settled(claimed, {1: (3, 5), 6: (14, 17)}, {20: 6, 21: 6, 5: 1}, tw)
+        self.assertEqual(sorted(got), [16, 17])
+        claimed = {4: {21}, 17: {20}}       # said once, outside every piece: kept as before
+        self.assertEqual(sorted(G._settled(claimed, {6: (14, 17)}, {20: 6, 21: 6}, tw)), [4, 17])
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near

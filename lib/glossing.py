@@ -2476,6 +2476,7 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+REPEAT_NEAR = True
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
 NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
@@ -3059,20 +3060,30 @@ def _agreed_claims(gloss, words, claimed, translation, tw):
                 AGREED[(translation, k)] = kinds
 
 
-def _settled(claimed, plan, chunk_of):
+def _settled(claimed, plan, chunk_of, tw=None):
     """The claims as the division settled them: a word inside a chunk's piece claimed only by that chunk's units; a
     word left over that was a word said again claimed by nobody."""
     again = claimed.get("again", set())
     out = {}
     owner = {k: j for j, (a, b) in plan.items() for k in range(a, b + 1)}
+    def elsewhere(k, who):              # a word said again (video … video, 58): a unit whose same word stands in its
+        if not (REPEAT_NEAR and tw is not None):    # own chunk's piece leaves the one outside it
+            return set(who)
+        return {i for i in who if not any(k2 != k and k2 != "again" and i in w2 and tw[k2] == tw[k] and
+                                          owner.get(k2) == chunk_of.get(i) for k2, w2 in claimed.items())}
+
     for k, who in claimed.items():
         if k == "again":
             continue
         if k in owner:
             mine = {i for i in who if chunk_of.get(i) == owner[k]}
-            out[k] = mine or set(who)
+            keep = mine or elsewhere(k, who)
         elif k not in again:
-            out[k] = set(who)
+            keep = elsewhere(k, who)
+        else:
+            continue
+        if keep:
+            out[k] = keep
     return out
 
 
@@ -3826,13 +3837,13 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         aligned = _plugin_aligners(code, gloss, sentence, spans, translation, tspans, meanings)
         full = dict(claimed_div)
         plan = _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed_div, aligned)
-        settled = _settled(full, plan, chunk_of)
+        settled = _settled(full, plan, chunk_of, tw)
         settled2 = None
         if two is not None:
             claimed_two = _sentence_claims(gloss, two["words"], chunk_of, two["t"], two["spans"], two["tw"], None)
             full2 = dict(claimed_two)
             plan2 = _divide(gloss, two["words"], chunks_mine, two["t"], two["spans"], two["tw"], claimed_two)
-            settled2 = _settled(full2, plan2, chunk_of)
+            settled2 = _settled(full2, plan2, chunk_of, two["tw"])
         pool = []                       # 6.M.1: the beam's next answers and the clauses' translation, each divided
         for got3 in _pool(code, gloss, sentence, translation, use, [list(x) for x in spans]):
             t3 = got3["text"]
@@ -3843,7 +3854,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             m["claimed"] = _sentence_claims(gloss, m["words"], chunk_of, t3, sp3, m["tw"], None)
             full3 = dict(m["claimed"])
             m["plan"] = _divide(gloss, m["words"], chunks_mine, t3, sp3, m["tw"], m["claimed"])
-            m["settled"] = _settled(full3, m["plan"], chunk_of)
+            m["settled"] = _settled(full3, m["plan"], chunk_of, m["tw"])
             pool.append(m)
     flag_memo = {}                      # attribute's answer for this sentence, asked once (FLAGGED_WRITE)
     flag_memo2 = {}                     # the same on the second translation (FLAGGED_SECOND)
