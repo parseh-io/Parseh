@@ -1249,8 +1249,8 @@ another. Calibrated here: large 75 / 18 % (it-en), 62 / 19 % (tr-en), 47–49 / 
 25–52 % right elsewhere. The question is in English;
 the chunks' dictionary meanings go in it only where the learner's language is English (they helped fa-en and it-en
 and hurt fa-it; a question in Italian divided no better). On chunks whose gloss is a span today, large gives exactly
-the span's content words on 35 % (fa-en), 38 % (fa-it), 60 % (tr-en), 79 % (it-en) as shipped (first read, before
-collisions were resolved: 28, 33, 60, 70 %; small then 35, 25, 45, 46 %). On
+the span's content words on 32 % (fa-en), 41 % (fa-it), 65 % (tr-en), 82 % (it-en) as shipped (before collisions
+were resolved: 28, 33, 60, 77 %; an example with an empty line gave 35, 38, 60, 79 % and was dropped). On
 chunks composed today its piece is not better than the composed gloss on any pair, and an empty line is wrong more
 often than right: divide is a witness for core's division beside the links, never a gloss alone. Seconds a sentence,
 median, loaded: small 2.7, medium 3.3, large 3.9.
