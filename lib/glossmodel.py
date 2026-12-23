@@ -373,6 +373,42 @@ def write_check(code, gloss, text, translation, units):
     return True, "every word of meaning is one the sources give"
 
 
+# a pair writes WITHOUT the translation, even where one is there, where the earning kept this many more glosses
+# of 30 written without it (measured, medium: de-en 13 with against 27 without, fr-en 18 against 25; with the
+# translation the model copied the source's words, all 29 thrown; large and the other pairs alike, 3 or fewer)
+WRITE_ALONE_BY = 5
+
+
+def _kept(entry):
+    import re
+    entry = entry or {}
+    if entry.get("kept") is not None:
+        return int(entry["kept"])
+    m = re.match(r"\s*(\d+) of \d+ written", str(entry.get("why") or ""))
+    return int(m.group(1)) if m else None
+
+
+def write_question_of(one):
+    """The question one pair's record ({"write", "write_alone"}) says a gloss is asked where a translation is
+    there: "write_alone" where that question was earned and kept WRITE_ALONE_BY or more glosses than "write"."""
+    one = one or {}
+    w, a = one.get("write") or {}, one.get("write_alone") or {}
+    kw, ka = _kept(w), _kept(a)
+    if a.get("ok") and ka is not None and (not w.get("ok") or (kw is not None and ka - kw >= WRITE_ALONE_BY)):
+        return "write_alone"
+    return "write"
+
+
+def write_question(code, gloss, record=None):
+    """"write" or "write_alone": the question a chunk with a translation is asked, for this source and learner's
+    language (write_question_of on its record)."""
+    rec = record if record is not None else writing_record()
+    one = ((((rec or {}).get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))
+    if not one:
+        return "write"
+    return one.get("ask") or write_question_of(one)
+
+
 def write(code, gloss, sentence, translation, chunk, units):
     """A chunk's gloss written by the model and checked (write_check), or None: no model, the job not earned here
     for this source and learner's language ("write" with a translation, "write_alone" without), or the answer
@@ -381,6 +417,8 @@ def write(code, gloss, sentence, translation, chunk, units):
     if not str(chunk or "").strip() or not units:
         return None
     job = "write" if translation and str(translation).strip() else "write_alone"
+    if job == "write" and write_question(code, gloss) == "write_alone":
+        job, translation = "write_alone", None      # this pair writes better without it (WRITE_ALONE_BY)
     if job not in earned_jobs(code, gloss):
         return None
     t0 = time.monotonic()

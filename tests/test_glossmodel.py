@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, "lib"))
 import glossmodel           # noqa: E402
 import glossmodelearn       # noqa: E402
 import glossmodelsent       # noqa: E402
+import glossmodelwriteget   # noqa: E402
 import glossmodelwrite      # noqa: E402
 
 
@@ -647,7 +648,19 @@ class Writing(unittest.TestCase):
         self.assertNotIn(("en", "en"), rows)
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
         self.assertIn("not tested: no sentences people translated are here for this pair", page)
-        self.assertIn('href="/settings/reading-help/"', page, "the way to the door where they are fetched")
+        self.assertIn('href="/settings/reading-help/#sentences-\' + esc(x.source) + \'-\' + esc(x.code) + \'"', page,
+                      "the way to the door where they are fetched, landing on the pair's own row (dict's anchor)")
+
+    def test_a_pair_that_writes_without_the_translation_says_so(self):
+        import glossmodelwriteget
+        import sentmodelpage
+        one = {"write": {"ok": True, "kept": 13}, "write_alone": {"ok": True, "kept": 27}}
+        rec = {"path": __file__, "earned_write": {"en": {"sources": {"de": one}}}}
+        with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}):
+            got = {(x["code"], x["source"]): x for x in sentmodelpage._writing()["write_list"]}
+        self.assertTrue(got[("en", "de")]["instead"])
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("glosses written without the translation, even where one is there: so it kept more", page)
 
     def test_the_page_says_per_pair_what_it_writes_and_where_it_divides_in_one_row(self):
         import glossmodelwriteget
@@ -918,6 +931,55 @@ class Dividing(unittest.TestCase):
         self.assertEqual(got["pieces"][1], [2, 3, 4, 5, 6])
         self.assertEqual(got["words"][2], [11, 12], "each index is a word of the translation, by its span")
         self.assertEqual(got["chunk_of"], {0: 0, 1: 0, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 2, 8: 2})
+
+
+class WriteWithoutTheTranslation(unittest.TestCase):
+    """Where a size keeps clearly more glosses written without the translation than with it, for a pair, that pair
+    writes without it even where one is there (measured: medium de-en kept 13 of 30 with, 27 without; fr-en 18 and
+    25: with the translation, medium copied the source's words in all 29 thrown)."""
+
+    UNITS = [{"text": "Hund", "lemma": "Hund", "meanings": ["dog"]}]
+
+    def rec(self, kept_with, kept_alone):
+        one = {"write": {"ok": True, "n": 30, "kept": kept_with}, "write_alone": {"ok": True, "n": 30, "kept": kept_alone}}
+        return {"path": __file__, "earned_write": {"en": {"sources": {"de": one}}}}
+
+    def asked(self, rec):
+        seen = []
+        def ask(job, code, gloss, fn):
+            seen.append(job)
+            return "the dog"
+        with mock.patch.object(glossmodel, "writing_record", return_value=rec), \
+                mock.patch.object(glossmodel, "_ask", side_effect=ask), \
+                mock.patch.object(glossmodel, "write_check", return_value=(True, "")) as check:
+            got = glossmodel.write("de", "en", "Der Hund", "The dog.", "Der Hund", self.UNITS)
+        return got, seen, check.call_args[0][3]
+
+    def test_clearly_more_kept_without_writes_without_even_where_a_translation_is_there(self):
+        got, seen, checked_with = self.asked(self.rec(13, 27))
+        self.assertEqual((got, seen), ("the dog", ["write_alone"]))
+        self.assertIsNone(checked_with, "checked as a gloss written without the translation")
+        self.assertEqual(glossmodel.write_question("de", "en", record=self.rec(13, 27)), "write_alone")
+
+    def test_alike_or_fewer_without_keeps_the_question_with_the_translation(self):
+        for w, a in ((21, 24), (30, 18), (25, 27)):
+            self.assertEqual(self.asked(self.rec(w, a))[1], ["write"], (w, a))
+
+    def test_an_older_record_is_read_from_its_sentence(self):
+        rec = self.rec(None, None)
+        one = rec["earned_write"]["en"]["sources"]["de"]
+        one["write"]["why"] = "13 of 30 written glosses kept by the check (43 %); of those, nearer ..."
+        one["write_alone"]["why"] = "27 of 30 written glosses kept by the check (90 %); of those, nearer ..."
+        for j in one.values():
+            del j["kept"]
+        self.assertEqual(glossmodel.write_question("de", "en", record=rec), "write_alone")
+
+    def test_the_earning_records_what_it_kept_and_which_question_to_ask(self):
+        rows = [{"kept": i < 13, "win": 1, "got": "x"} for i in range(30)]
+        alone = [{"kept": i < 27, "win": 1, "got": "x"} for i in range(30)]
+        rec = glossmodelwriteget._write_record({("write", ("en", "de")): rows, ("write_alone", ("en", "de")): alone})
+        one = rec["en"]["sources"]["de"]
+        self.assertEqual((one["write"]["kept"], one["write_alone"]["kept"], one["ask"]), (13, 27, "write_alone"))
 
 
 class Literal(unittest.TestCase):

@@ -1226,6 +1226,11 @@ this computer at the size installed. The job is earned per computer, per source 
 size, with a translation ("write") and without ("write_alone"): 30 windows of 2–3 words from corpus pairs, judged by
 the sentence model's nearness to the human translation's words for the window; earned where the written gloss is
 kept ≥ 30 %, nearer than the composed one at least twice as often as farther, and the gain is ≥ 15 % of what is kept.
+A pair whose question without the translation kept `WRITE_ALONE_BY` (5) or more of 30 than the one with it writes
+without it even where one is there (the record's `ask`; Settings → Models says so in the pair's row): with the
+translation, medium copied the source's words (de-en kept 13 against 27, fr-en 18 against 25; all 29 thrown were
+the German or French words left as they were, none a right gloss the check refused). Large and the other 11 pairs
+keep the question with the translation (the difference 3 or fewer).
 
 Into English the question is the FAITHFUL one (`WRITE_FAITHFUL`): a unit's meanings as equals ("one of: other / any
 more / else", the one the sentence means taken, not the first listed), every word of the part said and each verb in

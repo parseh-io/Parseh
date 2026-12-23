@@ -397,10 +397,10 @@ def earn(path, rec, say, writer=None):
             got = rec.setdefault("earned_divide", {}).setdefault(gloss, {"sources": {}})
             got["sources"][source] = {"ok": ok, "why": why, "n": len(rs)}
         elif job in ("write", "write_alone"):
-            gloss, source = key
-            ok, why = glossmodelearn.passed("write", rs)
-            got = rec.setdefault("earned_write", {}).setdefault(gloss, {"sources": {}})
-            got["sources"].setdefault(source, {})[job] = {"ok": ok, "why": why, "n": len(rs)}
+            pass                        # below, the two questions of a pair together (_write_record)
+    for gloss, v in _write_record(rows).items():
+        got = rec.setdefault("earned_write", {}).setdefault(gloss, {"sources": {}})
+        got.setdefault("sources", {}).update(v["sources"])
     # the median of each job's questions (one stalled question set the mean off by twice: large 8.1 s against 3.8),
     # and the computer's load as they were asked: at the same load the earning's questions take as long as real
     # chunks (large 3.8 s against 4.3 s, small 10.6 against 8.6 at load 40-100), the load is what moves them
@@ -413,6 +413,25 @@ def earn(path, rec, say, writer=None):
         rec["seconds_load"] = None
     say("Done", len(plan), len(plan))
     return rec
+
+
+def _write_record(rows):
+    """earned_write from the write questions' answers ({(job, (gloss, source)): [{"kept", "win"}]}): per pair, each
+    question's verdict and how many it kept, and "ask": the question a gloss of this pair is asked
+    (glossmodel.write_question) -- without the translation where that kept clearly more."""
+    import glossmodelearn
+    out = {}
+    for (job, key), rs in rows.items():
+        if job not in ("write", "write_alone"):
+            continue
+        gloss, source = key
+        ok, why = glossmodelearn.passed("write", rs)
+        one = out.setdefault(gloss, {"sources": {}})["sources"].setdefault(source, {})
+        one[job] = {"ok": ok, "why": why, "n": len(rs), "kept": sum(1 for r in rs if r.get("kept"))}
+    for v in out.values():
+        for one in v["sources"].values():
+            one["ask"] = glossmodel.write_question_of(one)
+    return out
 
 
 def stop():
