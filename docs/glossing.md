@@ -599,10 +599,9 @@ dictionaries when asked, and cached on their stamps. `tableheads.stamp(code)` is
 it and is made again. `tests/test_tableheads.py`. On by default (TABLE_HEADS None) for the languages whose heads passed a read, `tableheads.READ`;
 TABLE_HEADS True or False overrides it for every language, for measuring. The read is thirty heads that occur in
 the collections, drawn at random with a fixed seed, each against one sentence it stands in; it passes at 27 right
-or usable with at most 1 wrong. Hindi 23/6/1 is in. Persian is in on two reads: the
-builder's 24/5/1 and core's blind A/B on fa-en's 150 (3 of 3 better, nothing worse); one independent reader
-gave 22/5/3, and the coordinator decides with both in hand. Turkish is out: the builder's 21/8/1, an independent
-23/5/2; out, each by one independent reader: Arabic 22/5/3, Catalan 23/4/3, French
+or usable with at most 1 wrong. Hindi 23/6/1 is in. Persian is out: an independent
+reader gave 22/5/3 (the builder's own 24/5/1 and core's blind A/B on fa-en's 150, 3 of 3 better, do not
+outweigh the bar). Turkish is out: an independent 23/5/2; out, each by one independent reader: Arabic 22/5/3, Catalan 23/4/3, French
 18/9/3, Spanish 17/8/5, German 14/9/7. The wrong ones are mostly words that stand side by side without being the
 unit (German nicht zu hören "inaudible" in "not to hear me", Spanish en más inside "de ahora en más"), or a
 table's narrow sense where the sentence has the plain one (otro mundo "afterlife" for "another world"). Italian
