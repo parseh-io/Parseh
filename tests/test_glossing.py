@@ -706,6 +706,27 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(f("words"), ("road · to fall", "words"))
         self.assertIsNone(f(None))
 
+    def test_a_page_asks_each_translator_once(self):
+        # the owner's speed item (2026-12-23): a page's sentences go to the second translator in one call, as to the
+        # first, never one call a sentence; what each sentence reads is the same
+        import glosstranslate
+        import translators
+        asked = []
+        keep = (translators.translate, glosstranslate.others, glosstranslate.translator, LX.LEXICON_DIR)
+        LX.LEXICON_DIR = tempfile.mkdtemp()
+        glosstranslate.translator = lambda code, gloss: "one"
+        glosstranslate.others = lambda code, gloss, besides=None: ["two"]
+        translators.translate = lambda provider, a, b, texts: asked.append((provider, list(texts))) or [
+            ("The lion is big." if provider == "one" else "The lion is large.") for _ in texts]
+        units = [{"key": "s%d" % k, "address": {"at": "p:%d" % k}, "sentence": s,
+                  "chunks": [{"j": 0, "fa": s, "words": s.split(), "span": [0, len(s)], "todo": True, "vals": {}}]}
+                 for k, s in enumerate(["شیر بزرگ است.", "شیر بزرگ بود."])]
+        try:
+            G.gloss_units("fa", "en", units, levels=["dictionary", "translator"])
+        finally:
+            translators.translate, glosstranslate.others, glosstranslate.translator, LX.LEXICON_DIR = keep
+        self.assertEqual([p for p, t in asked if len(t) > 1 or p == "two"], ["one", "two"], asked)
+
     def test_a_chunk_still_composed_is_written_and_checked(self):
         # 6.L: glossmodel.compose writes a chunk still composed (where the writing model earned it); the written gloss
         # is kept only where every word of meaning in it is one the composed gloss, a unit's meanings or the

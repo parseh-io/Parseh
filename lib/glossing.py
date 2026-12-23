@@ -3757,8 +3757,11 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
     _got, use = _levels(code, gloss, variety, levels)
     if "translator" in use and not (context or {}).get("translation"):
         import glosstranslate           # every sentence to do translated in one go, kept for read_sentence
-        glosstranslate.translate(code, gloss, [_bare(code, u["sentence"])[0] for u in units
-                                               if any(c["todo"] for c in u["chunks"])], cancel=cancel)
+        todo_s = [_bare(code, u["sentence"])[0] for u in units if any(c["todo"] for c in u["chunks"])]
+        glosstranslate.translate(code, gloss, todo_s, cancel=cancel)
+        if TWO_TRANSLATORS:             # the second translator's too, in one go (one call, not one a sentence)
+            for pid in glosstranslate.others(code, gloss)[:1]:
+                glosstranslate.translate(code, gloss, todo_s, provider=pid, cancel=cancel)
     if not (context or {}).get("names"):
         context = dict(context or {}, names=_repeated_names(code, variety, units))
     for n, u in enumerate(units):
