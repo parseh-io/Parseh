@@ -67,6 +67,29 @@ class Schema(unittest.TestCase):
         self.assertEqual(LX._corpus_lemma("de", "Männer", {"noun"}, held=lambda t: False), "Mann")
         self.assertEqual(LX._corpus_lemma("en", "name", {"noun"}, held=lambda t: False), "name")
 
+    def test_a_translation_that_failed_is_asked_again(self):
+        # stepZ, 2026-12-23: a sentence whose translation failed once was kept as '' and never asked again (a cold
+        # run gave the whole sentence, the warm one nothing): no empty answer is kept, and an empty row is asked again
+        import glosstranslate
+        import translators
+        keep_dir, keep_tr = LX.LEXICON_DIR, translators.translate
+        self.addCleanup(setattr, translators, "translate", keep_tr)
+        self.addCleanup(setattr, LX, "LEXICON_DIR", keep_dir)
+        LX.LEXICON_DIR = tempfile.mkdtemp()
+        said = []
+
+        def fake(provider, a, gloss, part):
+            said.append(list(part))
+            if len(said) == 1:
+                raise RuntimeError("the translator stopped")
+            return ["He came." for _ in part]
+        translators.translate = fake
+        self.assertEqual(glosstranslate.translate("fa", "en", ["او آمد."], provider="nllb"), [""])
+        self.assertEqual(glosstranslate.translate("fa", "en", ["او آمد."], provider="nllb"), ["He came."])
+        self.assertEqual(len(said), 2)
+        self.assertEqual(glosstranslate.translate("fa", "en", ["او آمد."], provider="nllb"), ["He came."])
+        self.assertEqual(len(said), 2, "a translation kept is not asked again")
+
     def test_the_schema_is_the_contracts(self):
         with tempfile.TemporaryDirectory() as td:
             c = sqlite3.connect(os.path.join(td, "fa-en.db"))

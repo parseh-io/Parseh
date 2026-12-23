@@ -113,7 +113,7 @@ def close_all():
 
 def translate(code, gloss, sentences, provider=None, say=None, cancel=None):
     """Each sentence's translation into the learner's language, '' where there is no translator or it failed.
-    Asked once per sentence and provider; kept after."""
+    Asked once per sentence and provider and kept after; a failed or empty answer is never kept (asked again)."""
     provider = provider or translator(code, gloss)
     if not provider:
         return ["" for _ in sentences]
@@ -124,7 +124,8 @@ def translate(code, gloss, sentences, provider=None, say=None, cancel=None):
         part = uniq[k:k + 500]
         for src, dst in c.execute("SELECT src, dst FROM mt WHERE provider = ? AND src IN (%s)" % ",".join(
                 "?" * len(part)), [provider] + part):
-            have[src] = dst
+            if dst:
+                have[src] = dst         # an empty row (a failure an older Parseh kept) is asked again
     todo = [s for s in uniq if s not in have]
     if todo:
         import translators
@@ -139,9 +140,10 @@ def translate(code, gloss, sentences, provider=None, say=None, cancel=None):
                 got = [""] * len(part)
             rows = [(s, provider, d or "") for s, d in zip(part, got)]
             with _LOCK:
-                c.executemany("INSERT OR REPLACE INTO mt (src, provider, dst) VALUES (?, ?, ?)", rows)
+                c.executemany("INSERT OR REPLACE INTO mt (src, provider, dst) VALUES (?, ?, ?)",
+                              [r for r in rows if r[2]])
                 c.commit()
-            have.update({s: d for s, _p, d in rows})
+            have.update({s: d for s, _p, d in rows if d})
             if say is not None:
                 say(min(k + BATCH, len(todo)), len(todo))
     return [have.get(s, "") for s in sentences]
