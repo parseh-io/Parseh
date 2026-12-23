@@ -78,6 +78,9 @@ def _compound_verb(noun, infinitive):
 # a0.8.7 (core's review, the text bare), the glosser's line only (wordgen.GLOSS_LINE): a possessor (nmod:poss) before a
 # verb keeps its noun's ezafe unless the verb is a light verb, whose noun it may be (به قسمت خزندگان رفتند qesmat-e; به پلیس گزارش کرد, no ezafe)
 RULE_POSSESSOR_BEFORE_A_VERB = True
+# a0.8.7 (core's first plain read, fa-en): a word written with its preposition (به‌صورت, be + surat) that the model makes
+# a modifier is a prepositional phrase as به صورت is: no ezafe in front of it (آینه به‌صورت خود: āyene, not āyene-ye)
+RULE_PREPOSITION_WRITTEN_ON = True
 LIGHT_STEMS = ("کرد", "کن", "شد", "شو", "داد", "ده", "زد", "زن", "گرفت", "گیر", "کشید", "کش", "خورد", "خور", "آورد",
                "آور", "داشت", "دار", "گذاشت", "گذار", "یافت", "یاب", "افتاد", "افت", "نمود", "نما", "ساخت", "ساز", "بست",
                "بند", "آمد", "آی")
@@ -329,6 +332,8 @@ def _sentence_ends(text, toks, links=None):
                 continue                             # چندین جلد سفرنامه: several volumes of travels
             if any(rr == "case" for _x, rr, _y in deps[d]):
                 continue                             # a prepositional phrase: no ezafe in front of it
+            if RULE_PREPOSITION_WRITTEN_ON and surface(d).startswith(("به" + _ZWNJ, "ب" + _ZWNJ)):
+                continue                             # در آینه به‌صورت خود: be + surat written as one, a phrase all the same
             mods.append(d)
         if not mods:
             continue

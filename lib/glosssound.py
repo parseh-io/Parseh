@@ -824,6 +824,22 @@ def _reads_alone(code, w):
     return toks[0][3]                                           # (خیالا: xiyāl-ā, so خیالات is never xiyāl-ā-t)
 
 
+def _alone_sounds(code, w):
+    """Every sound the line could give `w` read as a sentence of one word: its choice and its alternatives."""
+    import wordgen                                              # noqa: E402
+    try:
+        toks = wordgen.sentence_tokens(code, w)
+    except Exception:
+        return set()
+    if not (len(toks) == 1 and toks[0][3] and toks[0][1] - toks[0][0] == len(w)):
+        return set()
+    info = toks[0][4] if len(toks[0]) > 4 else None
+    if isinstance(info, dict) and info.get("spoken_form"):
+        return set()
+    return {toks[0][3]} | {a.get("sound") for a in ((info or {}).get("alts") or []) if a.get("sound")} \
+        if isinstance(info, dict) else {toks[0][3]}
+
+
 def _cuts(code, word):
     """Where to cut one unread Persian word: [offsets inside it] where sure, else []."""
     import lookup                                               # noqa: E402
@@ -983,8 +999,14 @@ def fa_hyphens(code, word, sound, depth=0, allowed=None):
         return sound
     if allowed is None:
         allowed = {e for e, _s in _FA_ENDS}
-        if _verb_hits(code, word.replace("\u200c", "")):
-            allowed = set()
+        verbs = _verb_hits(code, word.replace("\u200c", ""))
+        bare = word.replace("\u200c", "")
+        end = next((e for e in sorted(_CLITIC_ENDS, key=len, reverse=True) if bare.endswith(e) and len(bare) > len(e) + 1),
+                   "")
+        if verbs and not (RULE_HYPHENS_VERB_OWN_SOUND and end and all(h.get("of_form") for h in verbs) and
+                          sound.replace("-", "") not in {h["of_form"].replace("-", "") for h in verbs} and
+                          _noun_like(code, bare[:-len(end)])):
+            allowed = set()                                     # سرم read saram, not the verb's soram: its ending stays
     word = word.replace("\u200c", "")
     if "-" in sound and depth == 0:
         head, _, rest = sound.partition("-")
@@ -1006,6 +1028,9 @@ def fa_hyphens(code, word, sound, depth=0, allowed=None):
             if end == "ی" and not _noun_like(code, base):
                 continue                                        # هری is Harry, not har-i: -i only on a noun or adjective
             alone = _reads_alone(code, base)
+            if RULE_HYPHENS_ANY_STEM_SOUND and alone and alone.replace("-", "") != bs.replace("-", "") and \
+                    bs.replace("-", "") in {x.replace("-", "") for x in _alone_sounds(code, base)}:
+                alone = bs                                      # چپش čapaš: چپ alone reads čup, čap is its too
             if alone and alone.replace("-", "") == bs.replace("-", ""):
                 piece = es if not (es[0] in "aeiou" and bs[-1:] in "aeiouā") else es
                 nxt = {"ها"} if end in _CLITIC_ENDS or end == "ی" else set()
@@ -1026,6 +1051,11 @@ def fa_hyphens(code, word, sound, depth=0, allowed=None):
 # a0.8.7 (the readings step's cost): a word's hyphens are the word's and its sound's alone (and the dictionary's), and a
 # pack asks them of the same words thousands of times: kept per dictionary file, as wordgen.looked keeps its look-ups.
 RULE_HYPHENS_MEMO = True
+# a0.8.7 (core's first plain read, fa-en 65, 79 once mended): a word that is also a verb's form keeps its ending where
+# its sound is not the verb's (سرم saram, not soram: sar-am); the stem may be read as any of its own sounds (چپ alone
+# reads čup, and čap is one of them: čap-aš)
+RULE_HYPHENS_VERB_OWN_SOUND = True
+RULE_HYPHENS_ANY_STEM_SOUND = True
 _HYPHENS, _HYPHENS_MAX = {}, 40000
 
 
@@ -1829,13 +1859,36 @@ _SPOKEN_OBJECT = {"منو": "man-o", "تورو": "to-ro", "اونو": "un-o", "�
                   "همونو": "hamun-o", "اونارو": "unā-ro", "اینارو": "inā-ro", "مارو": "mā-ro", "شمارو": "šomā-ro",
                   "اونجارو": "unjā-ro", "اینجارو": "injā-ro", "چیو": "či-ro", "کیو": "ki-ro", "همه‌رو": "hame-ro",
                   "همشو": "hama-š-o", "خودمو": "xod-am-o", "خودتو": "xod-et-o", "خودشو": "xod-eš-o"}
+# a0.8.7 (core's first plain read, fa-en 9): ON ANY PAGE where units reads one of these spellings as another headword
+# (منو: مرا, a book's dialogue), the line says what units reads (man-o), not the dictionary's noun (menu)
+RULE_OBJECT_AS_UNITS_READ = True
+
+
+def _objects_units_read(code, units):
+    """The sentence offsets of the words units reads as an object pronoun with the spoken -و (or رو) rather than as
+    the headword they spell (منو read مرا), for _spoken_object."""
+    out = set()
+    for u in units or ():
+        ws = u.get("words") or []
+        if len(ws) != 1 or not u.get("span"):
+            continue
+        w = re.sub("[\u064b-\u065f\u0670\u0640]", "", ws[0]).strip("«»\"'()[].,،؛;:!?؟")
+        head = (u.get("entry") or {}).get("headword") or u.get("lemma") or ""
+        if (w in _SPOKEN_OBJECT or w.replace("\u200c", "") in _SPOKEN_OBJECT) and head and head != w:
+            out.add(u["span"][0])
+    return out
+
+
 _RO_NOT_AFTER = {"به", "از", "در", "تا", "با", "بر", "و", "که", "یا", "را", "رو", "این", "اون", "آن"}
 
 
-def _spoken_object(code, words):
-    """The line's words of a spoken page with the object marker said as spoken (in place)."""
+def _spoken_object(code, words, only=None):
+    """The line's words of a spoken page with the object marker said as spoken (in place); `only`, the places
+    (sentence offsets) where units reads it so, on any page."""
     plain = lambda x: re.sub("[\u064b-\u065f\u0670\u0640]", "", x or "").strip("«»\"'()[].,،؛;:!?؟")  # noqa: E731
     for i, w in enumerate(words):
+        if only is not None and w.get("at") not in only:
+            continue
         pw = plain(w.get("w"))
         snd = ""
         if pw == "رو" and i > 0 and plain(words[i - 1].get("w")) not in _RO_NOT_AFTER \
@@ -1980,7 +2033,7 @@ def _other_text(other):
 
 
 def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=None, analyzer=None, pack=None,
-                 analysis=None, names=None, register=None, diacritised=None, given=None):
+                 analysis=None, names=None, register=None, diacritised=None, given=None, objects=None):
     """Each chunk's sound, from the sentence it stands in.
 
     `code`: the language (a registry code or key, "fa", "ar.egy", "hi", "ja", "zh"); `sentence`: the sentence as the
@@ -2034,6 +2087,8 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
     levels["analyzer"] = bool(used.get("analyzer"))
     if L.code == "fa" and register == "spoken" and RULE_SPOKEN_OBJECT:
         _spoken_object(code, words)
+    elif L.code == "fa" and objects and RULE_OBJECT_AS_UNITS_READ:
+        _spoken_object(code, words, only=objects)
     if diacritised is None and analyzer is not False and RULE_AR_DIACRITISER and str(code) in _DIACRITISER_CODES:
         diacritised = _vocalise(code, sentence)                 # the analyzer level's optional vocaliser
     voc_of = _vowelled_spans(sentence, diacritised) if diacritised and str(code) in _DIACRITISER_CODES else None
@@ -2215,16 +2270,18 @@ def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, s
     asked with `chunks`, never cut out of the sentence's string (its hyphens, punctuation and gaps are the chunk's).
     `analysis`, an analyzer Result of the sentence already made by the caller, is used instead of parsing it again;
     `variety` reads the sentence as that variety (ar + "egy" -> "ar.egy"); `units` (the units lane's) are not needed:
-    a unit the dictionary holds is read as itself by the line already."""
+    a unit the dictionary holds is read as itself by the line already -- but where units reads an object pronoun's
+    spoken spelling as another headword (منو: مرا), the line says it so (RULE_OBJECT_AS_UNITS_READ)."""
     key = code if not variety else "%s.%s" % (languages.get_or_default(code).code, variety)
     spans = None
     if chunks is not None:
         spans = [(c[0], c[1] - c[0]) if isinstance(c, (list, tuple)) else c for c in chunks]
+    objects = _objects_units_read(code, units) if units and languages.get_or_default(code).code == "fa" else None
     got = chunk_sounds(key, sentence, spans, scheme=scheme, other=other, english=english, analysis=analysis,
-                       names=names, register=register, diacritised=diacritised)
+                       names=names, register=register, diacritised=diacritised, objects=objects or None)
     whole = chunk_sounds(key, sentence, None, scheme=scheme, other=other, english=english,
                          analysis=analysis, names=names, register=register,
-                         diacritised=diacritised) if spans else got
+                         diacritised=diacritised, objects=objects or None) if spans else got
     one = whole["chunks"][0] if whole["chunks"] else {}
     out = {"tr": one.get("tr", ""), "kana": one.get("kana", ""), "levels": got["levels"],
            "pieces": [{"span": [w["at"], w["end"]] if w.get("at") is not None else None, "w": w["w"],

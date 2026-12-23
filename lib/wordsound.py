@@ -612,6 +612,20 @@ def variant(code, note, sound=""):
     return code == "fa" and any(ch in (sound or "") for ch in "ēōĒŌ")
 
 
+# a0.8.7 (core's first plain read, fa-en 65): a Persian form whose sound doubles a consonant the text writes once and
+# without the tashdid (سرم: serram, the form of سرّ "secret") is one reading of the spelling, not the word's own
+# sound before the others: the stem's and its ending's (سر "head" + -am) compete with it (wordgen.word_choice)
+_DOUBLE = re.compile(r"([bcdfghjklmnpqrstvxzšžčġʔʿ])\1")
+
+
+def fa_unwritten_double(word, sound):
+    """Does `sound` double a consonant that `word` writes once, with no tashdid?"""
+    w = word or ""
+    if "\u0651" in w or re.search(r"(.)\1", w.replace("\u200c", "")):
+        return False
+    return bool(_DOUBLE.search(sound or ""))
+
+
 RANK_UNLISTED = 50000                                        # the lists hold 50,000 words (lib/getfreq.py)
 
 
