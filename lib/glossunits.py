@@ -1306,6 +1306,8 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     for w in words:
         if not w.get("_name"):
             _choose_lemma(code, w, words, R, L, gram, register)
+    if L.code == "fa":
+        _fa_glide_nouns(code, words, register)
     for w in words:
         if w["never_gloss"] and L.code == "fa" and w["fold"] == "دیگر" and any(
                 re.match(r"ن(?!ه$)\S{2,}", x["fold"]) and (x.get("pos") == "verb" or any(h.get("pos") == "verb" for h in x.get("_hits") or ())) or x["fold"].startswith("نمی")
@@ -2084,6 +2086,53 @@ def _tr_longest(w, hits, L):
         return None
     best = min(scored, key=lambda x: (x[0], x[1]))
     return best[2] if first is None or best[0] < first else None
+
+
+def _fa_glide_nouns(code, words, register):
+    """A NOUN AND ITS EZAFE'S GLIDE THAT THE DICTIONARY ALSO HAS AS A WORD OF ITS OWN (پای او: پا + ی «his foot», no
+    «pie»; تایِ نامه: تا + ی «the fold of the letter», no «Thai»): where a word follows it in the same phrase, the
+    noun first -- where the whole word has no meaning in the learner's language or the own dictionary glosses it as
+    the noun itself.  The word ends in ی after ا or و (the glide, never the indefinite there: جایی), the rest is a noun
+    of the dictionary's, the word is not taken for a name, and what follows is no verb, preposition or conjunction."""
+    for k, w in enumerate(words[:-1]):
+        f = w["fold"]
+        if not re.fullmatch(r".+[اوآ]ی", f) or w.get("_stop") or w.get("_name"):
+            continue
+        hits = w.get("_hits") or []
+        if not hits or (hits[0].get("pos") or "") != "noun" or hits[0].get("headword") != f:
+            continue            # (the word's first reading is already another, or not a whole noun of its own)
+        nxt = words[k + 1]
+        if (nxt.get("grammar") or "") in ("ADP", "CONJ", "CCONJ", "SCONJ", "PART") or \
+                (nxt.get("pos") or "") in ("prep", "conj"):
+            continue
+        if (nxt.get("pos") or "") == "verb" and not any(
+                (h.get("pos") or "") in ("noun", "adj", "pron", "name") and h.get("headword") == nxt["fold"]
+                for h in nxt.get("_hits") or ()):
+            continue            # a verb after it, unless the word as written is a noun too (نامه: نامیدن, نامه)
+        if hits[0].get("senses") and not _own_glosses_as(f, f[:-1]):
+            continue            # the dictionary's word of its own (جوی: brook, گوی: ball), unless the language's own
+                                # dictionary says it is the noun itself (پای: «پا.»); one with no meaning in the
+                                # learner's language is the noun's (تای: تا + ی, the fold)
+        noun = next((h for h in hits if h.get("headword") == f[:-1] and (h.get("pos") or "") == "noun"), None)
+        if noun is None:
+            noun = next((h for h in _looked_up(code, f[:-1], register).get("hits") or ()
+                         if h.get("headword") == f[:-1] and (h.get("pos") or "") == "noun"), None)
+        if noun is not None:
+            _front(w, noun, None)
+
+
+def _own_glosses_as(word, other):
+    """Does the language's own dictionary give `word` first as just `other` (پای: «پا.»)?"""
+    try:
+        import owndict
+        es = owndict.entries("fa", word, via_forms=False) if owndict.available("fa") else []
+    except Exception:
+        return False
+    for e in es:
+        for sn in (e.get("senses") or ())[:1]:
+            if re.sub(r"[.\s،]+$", "", sn.get("definition") or "") == other:
+                return True
+    return False
 
 
 def _front(w, h, L):
@@ -3109,8 +3158,8 @@ def _hindi_tenses(code, words):
 
 
 def _progressive(code, words, gram):
-    """THE PERSIAN PROGRESSIVE: داشتن in the present or the past before a می- verb of the same person, a word or
-    two apart (دارم کتاب می‌خوانم, داشت می‌رفت, داره شروع می‌شه), is one verb group with one name: the verb's,
+    """THE PERSIAN PROGRESSIVE: داشتن in the present or the past before a می- verb of the same person, up to five
+    words apart in the same clause (دارم کتاب می‌خوانم, داشت می‌رفت, داره شروع می‌شه, داشت نامه را باز می‌کرد), is one verb group with one name: the verb's,
     progressive or past progressive; داشتن itself names nothing."""
     if languages.get_or_default(code).code != "fa":
         return []
@@ -3123,9 +3172,9 @@ def _progressive(code, words, gram):
         if tense is None or f.startswith("ن"):
             continue
         i = w["i"]
-        for k in range(i + 1, min(i + 4, len(words))):
-            if words[k - 1]["_stop"]:
-                break
+        for k in range(i + 1, min(i + 7, len(words))):
+            if words[k - 1]["_stop"] or (k - 1 > i and words[k - 1]["fold"] in ("و", "که")):
+                break       # (its object and more may stand between, داشت نامه را باز می‌کرد; never a clause's end)
             g = words[k]["fold"].replace("\u200c", "")
             if g.startswith("می") and any((h.get("pos") or "") == "verb" for h in words[k].get("_hits") or ()):
                 w["_prog"] = "aux"

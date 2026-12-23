@@ -225,7 +225,15 @@ def _fa_peel(rest):
                 if s.startswith(text):
                     go(s[len(text):], k + 1, got + [(text, keys)])
     go(rest, 0, [])
+    if best:
+        # one ending of two meanings is two pieces, each with its own sound (هایی: -hā plural, -yi a, one), never
+        # the one sound twice
+        best = [x for text, keys in best for x in (FA_TWO.get(text) or [(text, keys)])]
     return best
+
+
+FA_SPOKEN_OWNERS = ("مون", "تون", "شون")
+FA_TWO = {"هایی": [("ها", ("plural",)), ("یی", ("indefinite",))]}
 
 
 FA_EZAFE_SIGNS = ("\u0650", "ۀ", "هٔ", "\u0654")      # a kasra, the ezafe's hamza on ه: the ezafe, written
@@ -276,6 +284,11 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         # بودن's subjunctive is باش + the person (باشند: they be), whatever the note says (the dictionary: «past»)
         tense = "subjunctive"
         who = {"م": "I", "ی": "you", "د": "he", "یم": "we", "ید": "you-pl", "ند": "they"}[m.group(2)]
+    if tense is None and head == "داشتن" and word and not word.startswith(("داشت", "نداشت", "بدار")):
+        # داشتن'S PRESENT IS WRITTEN WITHOUT می (دارند, دارم, داره: they have, I have, he has), and its
+        # subjunctive is داشته باشد: the dictionary calls دار- the aorist and merges a «past» into its note.  (Any
+        # other verb without می or ب is its subjunctive, کار کند, as the note's aorist says)
+        tense = "present"
     if tense is None:
         # by the note, word by word («imperfect» holds no «perfect»): the plainest reading first, a reading the
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
@@ -425,7 +438,7 @@ def _persian(L, w, table):
                 if (h.get("pos") or "") == "prep" and text in FA_OBJECT:
                     keys = (FA_OBJECT[text],)       # بهش: to him
                 for k in keys:
-                    out["pieces"].append(_piece("-" + text, k, table, written=text))
+                    out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table, written=text))
         out["pieces"].append(_piece("", "colloquial", table)) if spoken.get("kind") else None
         out["source"] = "dictionary"
         return out
@@ -444,7 +457,10 @@ def _persian(L, w, table):
             # (مرد خوشحالی: a happy man)
             got = [("ی", ("ness",))]
         if got and w.get("_register", "spoken") != "spoken":
-            got = [(t, k) for t, k in got if "colloquial" not in k]
+            # (on a written page no spoken copula -ه, which a word's own letters can be; a spoken possessive -شون,
+            # -مون, -تون nothing else spells is still the person's, without «coll.»: بچه‌شون is «their child»)
+            got = [(t, tuple(x for x in k if x != "colloquial")) for t, k in got
+                   if "colloquial" not in k or t in FA_SPOKEN_OWNERS]
         if got:
             for text, keys in got:
                 for k in keys:

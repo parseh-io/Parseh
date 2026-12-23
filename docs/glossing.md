@@ -845,7 +845,14 @@ page (言った, している) gives way to the cutter's dictionary form; no one
 **Persian from the readers** (turn 8). The spoken pass (`lib/spoken*.py`, lane `units` since turn 8) keeps a verb's
 object clitic (نمی‌رسوندمت: رساندن, past continuous, «you» as object), the same formal word read with the fewest rules
 (نمی‌رسوندم is the 1sg, no «me»); an object clitic on any verb, or on a preposition (برات: برای + «you», بهش: «him, her,
-it»), or on a presentative (ایناهاش: «here it is», no «his»), is named as the object. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+it»), or on a presentative (ایناهاش: «here it is», no «his»), is named as the object. داشتن's present, written without می (دارند, داره, دارم),
+is a present, whatever «past» or «aorist» its note merges in; any other verb without می or ب keeps the
+subjunctive (کار کند). -هایی is two pieces, -hā plural and -yi «a, one». A spoken possessive (-شون, -مون, -تون) is
+named on a written page too, without «coll.» (بچه‌شون: their child). The progressive's داشتن finds its می- verb up
+to five words on in the same clause (داشت نامه را باز می‌کرد). A written shadda puts first the entry whose sound
+doubles the letter (سرّ: secret, مادّه: matter, کلّ: whole). A noun with its ezafe's glide (پای, تای) before a
+word of its phrase is that noun (پای او: his foot), where the dictionary's word spelt the same has no meaning in
+the learner's language or the own dictionary glosses it as the noun (پای: «پا.»); جوی, گوی stay themselves. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
