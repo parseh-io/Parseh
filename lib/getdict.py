@@ -442,6 +442,15 @@ def _government(gloss):
     return out
 
 
+_VULGAR = ("vulgar", "derogatory", "offensive")
+
+
+def _all_vulgar(sense_tags):
+    """Is every sense of an entry (its sense_tags, a line a sense) vulgar or derogatory?"""
+    lines = (sense_tags or "").split("\n")
+    return bool(lines) and all(any(t in (ln or "").split(",") for t in _VULGAR) for ln in lines)
+
+
 def _senses(o):
     """The meanings, one per line, and the lemmas this page is a form of.
 
@@ -1481,9 +1490,35 @@ def _convert(c, path, code, limit, say, progress, cancel):
         # wollen, and Turkish `ek` -- imperative of ekmek, to sow -- on
         # ekmek, bread.  The pointer page says what it is a form of; a verb
         # form of a verb goes to the verb.
-        row = c.execute("SELECT id FROM entry WHERE headword = ? "
-                        "ORDER BY (pos = ?) DESC, id LIMIT 1",
-                        (lemma, pos)).fetchone()
+        # AND BEFORE THAT, THE HOMOGRAPH WHOSE OWN FORMS ALREADY HOLD THE
+        # SURFACE.  Persian's two nouns سر are head and secret (sirr); the
+        # secret's own table lists اسرار, and the page "plural of سر" went to
+        # head, the first noun -- «به اسرار» was shown "head".  A form an
+        # entry's own table gives is that entry's: the pointer only says so
+        # again, and is the same row there.
+        # Never to a vulgar entry (کسها is کس "person"'s, not kus's), and
+        # never out of the page's own part of speech where the spelling has
+        # an entry of it (the page "plural of قزاق" is the name's, Kazakh,
+        # Cossack, though the noun "pirate" lists the same plural).
+        cands = c.execute(
+            "SELECT e.id, f.note, f.form, e.pos, e.sense_tags FROM entry e JOIN form f ON f.entry_id = e.id "
+            "WHERE e.headword = ? AND replace(replace(f.form, char(8204), ''), "
+            "char(8205), '') = replace(replace(?, char(8204), ''), char(8205), '') "
+            "ORDER BY (e.pos = ?) DESC, e.id",
+            (lemma, surface, pos)).fetchall()
+        if pos and c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos = ? LIMIT 1",
+                             (lemma, pos)).fetchone():
+            cands = [x for x in cands if x[3] == pos]
+        cands = [x for x in cands if not _all_vulgar(x[4])]
+        own = cands[0][:3] if cands else None
+        if own is not None:
+            if own[2] == surface and (own[1] == note or kind == "spelling"):
+                continue            # the entry's own row says it already (spelt with its joiners)
+            row = (own[0],)
+        else:
+            row = c.execute("SELECT id FROM entry WHERE headword = ? "
+                            "ORDER BY (pos = ?) DESC, id LIMIT 1",
+                            (lemma, pos)).fetchone()
         # once per page, lemma and note: गया's first sense names जाना twice
         # (`inflection of जाना (jānā)`, with the romanisation as a second
         # link), and each was a row of its own

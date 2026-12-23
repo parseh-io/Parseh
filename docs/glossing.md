@@ -568,6 +568,24 @@ verbs, 11,505 written pronunciations.
 
 **Rules.** `OWN_RULES` is written to `meta.rules`; a file of lower rules says so on its row, with Get it again.
 
+**Written entries (a trial, `lib/written.py`, OFF: `WRITTEN_ENTRIES`).** The one exception to "a meaning comes
+from a source, never from us", reopened by the owner on condition it is measured before anything is kept: entries
+an LLM wrote ONCE, for heads no source on the computer gives in English, shipped as plain data. Two classes: (a) a
+head a dictionary defines in its own language only (Persian Wiktionary), where the writer translates that
+definition's sense; (b) a pair no source lists (a noun or adjective with a light verb, a preposition with a word),
+drawn from the sentence collections by count and by how tightly the two go together. The writer sees the head,
+the definition where there is one and four collection sentences with their English, never a sentence of a book
+or video of the owner's. Two writers answer apart; an entry is kept only where both call it a unit, both say the
+head in those sentences is mostly this word (not a name, not a piece of another word), and each one's first
+meaning is among the other's. A written meaning fills an ABSENCE only (a head or unit with no English from any
+source), never displaces or reorders one a source gives, and carries the mark `written`. The file, one per pair,
+`<code>-<gloss>.written.tsv` in `written.DIR` (None until the integration decides where they ship): a header, then
+one row a head, tab-separated `head pos meanings tag class agreement`; meanings joined by " ; ", commonest first;
+tag colloquial | vulgar | literary | empty; class a | b; agreement "same first" | "first among". The head is
+written as a dictionary writes it (the infinitive «دست کردن», a preposition pair with the ezafe unwritten, کسی /
+چیزی for any one word), so `glossunits` joins it as it joins any entry. Read by `written.entries(code, gloss,
+head)`: [] when the switch is off or there is no file. `tests/test_written.py`.
+
 ### C. The compiled lexicon (`core`)
 
 `lib/glosslexicon.py`, `tests/test_glosslexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").

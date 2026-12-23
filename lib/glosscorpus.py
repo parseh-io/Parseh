@@ -46,6 +46,12 @@ HOW.
   tables must be compiled first.  A composed row earns only where the pair's own dictionaries name it (COMPOSED_BAR):
   the counts order the senses the dictionaries hold and never open one (انداختن fell -> cadde, برق power -> potere).
 
+PHRASES (PHRASES, off): sequences of two to four units side by side that stand together far more often than their
+parts predict (PHRASE_MIN, PHRASE_LIFT), and whose sentences' English n-gram, linked to the sequence or to nothing, is
+consistent (PHRASE_HITS, PHRASE_SHARE, MIN_LIFT over the collection) and is not what the parts say outside the phrase
+(their dictionaries' equivalents, their own sentences' commonest without the phrase's).  phrases(code, gloss, units)
+finds them in a sentence.  Off because a blind read found half of fa-en's wrong.
+
 THE FILE: lexicon/<key>-<gloss>.corpus.db, beside the lexicon, made on this computer and never synced (lexicon/ is in
 .gitignore and in release.py's and updater.py's lists as a whole).  `word` (one row a lemma or unit: n sentences,
 aligned sentences), `equivalent` (text, count, share of the aligned sentences, named by the dictionaries or not),
@@ -103,6 +109,29 @@ MIN_HITS = wordsense.MIN_HITS
 MIN_SHARE = wordsense.MIN_SHARE
 EXTRA_SHARE = wordsense.EXTRA_SHARE
 MIN_LIFT = wordsense.MIN_LIFT
+# PHRASES (a0.8.7, the owner's English first), OFF: read blind, fa-en's earned phrases were the phrase's meaning for 49
+# of 200, the parts' own for 54, wrong for 97 (tr-en 19 / 20 / 161): IBM Model 1's links over a sequence are too
+# loose to tell its English from its sentence's.  Kept to be measured again (TODOs/IMPLEMENTED-a0.8.7-dict.md).
+PHRASES = False
+if PHRASES:
+    RULES += 1                # a file with phrases is another file
+# PHRASES: a sequence of units that people translate as one, and as something its
+# parts do not say (مثل این که "as if", "it seems": مثل is "like", که "that").  Statistical only, no entry typed.
+PHRASE_LENGTHS = (2, 3, 4)    # units a sequence holds, side by side
+PHRASE_MIN = 20               # sentences that hold the sequence
+PHRASE_LIFT = 5.0             # times likelier together than its parts apart (their sentences' counts multiplied)
+PHRASE_HITS = 8               # sentences an English phrase needs, and PHRASE_SHARE of the sequence's sentences
+PHRASE_SHARE = 0.10           # (a phrase's meaning is split over synonyms: مثل اینکه "as though" 40, "as if" 36 of 270)
+PHRASE_ENGLISH = 3            # gloss words at most, side by side, linked to the sequence or to nothing
+PHRASE_EQUIVALENTS = 3        # kept a phrase, the earned only
+# English words a translation adds whatever the phrase: an article, a pronoun or an auxiliary the verb's ending gives,
+# a demonstrative ("it is" of واقع شدن بودن, "in the" of در شهر, "is a" of iyi bir, "do that" of bu yapmak).  They
+# neither make a phrase nor stop one.  A preposition alone is no phrase's meaning (pazartesi gün: "on").
+PHRASE_FILLER_EN = frozenset((
+    "a an the to i me my you your he him his she her it its we us our they them their this that these those there "
+    "am is are was were be been being do does did have has had will would shall should can could may might must "
+    "'s 're 've 'd 'll 'm n't not").split())
+PHRASE_PREPOSITIONS_EN = frozenset("in on at of for with by from into onto about over under up down out off".split())
 NAME_CAPS = 0.8               # wordsense.find: written with a capital this share of the time inside a sentence: a name
 NOT_CONTENT_POS = frozenset(("propn", "name", "num", "punct", "sym", "x"))
 
@@ -135,6 +164,28 @@ CREATE TABLE equivalent (
 CREATE INDEX equivalent_ix ON equivalent(word_id);
 CREATE TABLE example (word_id INTEGER NOT NULL, folded TEXT NOT NULL, ref TEXT NOT NULL);
 CREATE INDEX example_ix ON example(word_id, folded);
+-- A PHRASE: units side by side (folded: their keys joined by a tab), translated as one and as what its parts do not
+-- say.  n: sentences that hold it; lift: times likelier together than its parts apart.
+CREATE TABLE phrase (
+  id      INTEGER PRIMARY KEY,
+  folded  TEXT NOT NULL,
+  text    TEXT NOT NULL,
+  n       INTEGER NOT NULL,
+  lift    REAL NOT NULL
+);
+CREATE UNIQUE INDEX phrase_ix ON phrase(folded);
+-- ITS ENGLISH (or other gloss): count of its sentences, share of them, lift over the whole collection, refs.
+CREATE TABLE phrase_equivalent (
+  phrase_id INTEGER NOT NULL,
+  folded    TEXT NOT NULL,
+  text      TEXT NOT NULL,
+  count     INTEGER NOT NULL,
+  share     REAL NOT NULL,
+  lift      REAL NOT NULL,
+  rank      INTEGER NOT NULL,
+  refs      TEXT NOT NULL
+);
+CREATE INDEX phrase_equivalent_ix ON phrase_equivalent(phrase_id);
 """
 
 
@@ -194,6 +245,7 @@ def close_all():
         for c, _s in _CONNS.values():
             c.close()
         _CONNS.clear()
+        _PHRASE_KEYS.clear()
 
 
 def _stamp(path):
@@ -222,7 +274,7 @@ def about(code, gloss):
     if c is None:
         return None
     m = dict(c.execute("SELECT key, value FROM meta"))
-    for k in ("pairs", "words", "words_earned", "equivalents", "rules", "format"):
+    for k in ("pairs", "words", "words_earned", "equivalents", "rules", "format", "phrases"):
         if k in m:
             m[k] = int(m[k])
     if "seconds" in m:
@@ -268,6 +320,41 @@ def examples(code, gloss, lemma, equivalent):
     if e is None:
         return []
     return [x[0] for x in c.execute("SELECT ref FROM example WHERE word_id = ? AND folded = ?", (r[0], e[0]))]
+
+
+_PHRASE_KEYS = {}
+
+
+def phrases(code, gloss, units):
+    """The phrases of a sentence: `units` as units_of gives them ([(key, text, ...)]) or their keys alone.  Longest
+    first, left to right, never overlapping.  -> [{"start", "end" (exclusive), "text", "n", "equivalents": [{"text",
+    "count", "share"}]}], [] where the pair has no compiled file or the sentence none."""
+    c = _conn(code, gloss)
+    if c is None:
+        return []
+    keys = [u[0] if isinstance(u, (tuple, list)) else fold(code, u) for u in units]
+    path = (path_for(code, gloss), _stamp(path_for(code, gloss)))
+    known = _PHRASE_KEYS.get(path)
+    if known is None:
+        try:
+            known = {r[0] for r in c.execute("SELECT folded FROM phrase")}
+        except sqlite3.Error:           # a file made before phrases
+            known = set()
+        _PHRASE_KEYS[path] = known
+    out, i = [], 0
+    while i < len(keys):
+        for L in sorted(PHRASE_LENGTHS, reverse=True):
+            k = "\t".join(keys[i:i + L])
+            if i + L <= len(keys) and k in known:
+                r = c.execute("SELECT id, text, n FROM phrase WHERE folded = ?", (k,)).fetchone()
+                eqs = [{"text": x[0], "count": x[1], "share": x[2]} for x in c.execute(
+                    "SELECT text, count, share FROM phrase_equivalent WHERE phrase_id = ? ORDER BY rank", (r[0],))]
+                out.append({"start": i, "end": i + L, "text": r[1], "n": r[2], "equivalents": eqs})
+                i += L
+                break
+        else:
+            i += 1
+    return out
 
 
 # ------------------------------------------------------------------ reading a sentence (the seams tests stand in for)
@@ -567,6 +654,189 @@ def _rows(cp):
         c.close()
 
 
+def _phrase_candidates(A, Aoff, n_ids):
+    """The sequences of PHRASE_LENGTHS units, side by side in a sentence, that PHRASE_MIN sentences hold and that
+    stand together PHRASE_LIFT times likelier than their parts apart.  A longer one only where both its shorter
+    halves are frequent (Agrawal & Srikant's pruning).  -> {(id, ...): (count, lift)}."""
+    np = _np()
+    if np is not None:
+        return _phrase_candidates_np(np, A, Aoff, n_ids)
+    total = len(A)
+    uni = collections.Counter(A)
+    sid = []
+    for p in range(len(Aoff) - 1):
+        sid.extend([p] * (Aoff[p + 1] - Aoff[p]))
+    out, frequent = {}, {1: None}
+    for L in sorted(PHRASE_LENGTHS):
+        cnt = collections.Counter()
+        prev = frequent.get(L - 1)
+        for i in range(total - L + 1):
+            if sid[i] != sid[i + L - 1]:
+                continue
+            t = tuple(A[i:i + L])
+            if prev is not None and (t[:-1] not in prev or t[1:] not in prev):
+                continue
+            cnt[t] += 1
+        keep = {t: c for t, c in cnt.items() if c >= PHRASE_MIN}
+        frequent[L] = keep
+        for t, c in keep.items():
+            exp = float(total)
+            for x in t:
+                exp *= uni[x] / float(total)
+            lift = c / exp if exp > 0 else 0.0
+            if lift >= PHRASE_LIFT:
+                out[t] = (c, lift)
+    return out
+
+
+def _phrase_candidates_np(np, A, Aoff, n_ids):
+    """_phrase_candidates on arrays: each sequence a code, its shorter halves looked up among the frequent ones."""
+    A = np.asarray(A, np.int64)
+    off = np.asarray(Aoff, np.int64)
+    total = len(A)
+    uni = np.bincount(A, minlength=n_ids).astype(np.float64)
+    sid = np.repeat(np.arange(len(off) - 1), np.diff(off))
+    N = np.int64(n_ids)
+    out = {}
+    # level L: for every start i, the code of A[i:i+L] as (index of A[i:i+L-1] among level L-1's frequent) * N + last
+    prev_code = A.copy()                # level 1: the id itself
+    prev_valid = np.ones(total, bool)
+    prev_freq = None
+    for L in range(2, max(PHRASE_LENGTHS) + 1):
+        m = total - L + 1
+        if m <= 0:
+            break
+        valid = prev_valid[:m] & prev_valid[1:m + 1] & (sid[:m] == sid[L - 1:L - 1 + m])
+        if prev_freq is None:
+            head = prev_code[:m]
+        else:
+            head = np.searchsorted(prev_freq, prev_code[:m])
+        code = head * N + A[L - 1:L - 1 + m]
+        code = np.where(valid, code, -1)
+        u, c = np.unique(code[valid], return_counts=True)
+        freq = u[c >= PHRASE_MIN]
+        is_f = np.zeros(m, bool)
+        if len(freq):
+            pos = np.searchsorted(freq, code)
+            pos = np.minimum(pos, len(freq) - 1)
+            is_f = valid & (freq[pos] == code)
+        if L in PHRASE_LENGTHS and len(freq):
+            idx = np.nonzero(is_f)[0]
+            first = {}
+            for i in idx.tolist():
+                k = int(code[i])
+                if k not in first:
+                    first[k] = i
+            cnt = dict(zip(u.tolist(), c.tolist()))
+            for k, i in first.items():
+                t = tuple(int(x) for x in A[i:i + L])
+                exp = float(total) * float(np.prod(uni[list(t)] / total))
+                lift = cnt[k] / exp if exp > 0 else 0.0
+                if lift >= PHRASE_LIFT:
+                    out[t] = (int(cnt[k]), lift)
+        # the next level reads a start's code only where both its halves are frequent: the start's own (is_f) and the
+        # next start's (is_f shifted), checked there
+        prev_code = np.where(is_f, code, -1)
+        prev_valid = is_f
+        prev_freq = freq
+    return out
+
+
+def _phrase_grams(fs, links, es, ekey, esurf, refs_p, cands, got_ph):
+    """One pair's phrases: each candidate sequence it holds, and the gloss words' n-grams (PHRASE_ENGLISH at most,
+    side by side) that are linked to the sequence, or to nothing, with one linked to it at least.  Counted once a
+    sentence."""
+    src_of = collections.defaultdict(set)
+    for i, j in links:
+        src_of[j].add(i)
+    seen = set()
+    for L in PHRASE_LENGTHS:
+        for i in range(len(fs) - L + 1):
+            t = tuple(fs[i:i + L])
+            if t not in cands or t in seen:
+                continue
+            seen.add(t)
+            span = set(range(i, i + L))
+            ok = [not src_of.get(j) or bool(src_of[j] & span) for j in range(len(es))]
+            mine = [bool(src_of.get(j, set()) & span) for j in range(len(es))]
+            g = got_ph.get(t)
+            if g is None:
+                g = got_ph[t] = [0, {}]
+            g[0] += 1
+            grams = set()
+            for a in range(len(es)):
+                for b in range(a + 1, min(len(es), a + PHRASE_ENGLISH) + 1):
+                    if not ok[b - 1]:
+                        break
+                    if any(mine[a:b]):
+                        grams.add((a, b))
+            for a, b in grams:
+                k = " ".join(ekey[es[j]] for j in range(a, b))
+                h = g[1].get(k)
+                if h is None:
+                    h = g[1][k] = [0, {}, []]
+                h[0] += 1
+                sh = " ".join(_shown(esurf[j], j) for j in range(a, b))
+                if len(h[1]) < 8 or sh in h[1]:
+                    h[1][sh] = h[1].get(sh, 0) + 1
+                if len(h[2]) < EXAMPLES:
+                    h[2].append(refs_p)
+
+
+def _phrase_earned(got_ph, df, n_pairs, parts_keys, stop, filler=(), preps=(), noise=()):
+    """The phrases that enter: an English n-gram of PHRASE_HITS sentences and PHRASE_SHARE of the sequence's, MIN_LIFT
+    times likelier in them than in the collection, and not what the parts' own equivalents say: a content word of it
+    none of them names (مثل این که: "seem"), or, an n-gram of function words alone, one of them none names ("as
+    if": مثل "like, as", که "that").  A shorter n-gram inside a kept longer one of nearly its count goes ("though" in
+    "as though").  -> {seq: [(key, shown, count, share, lift, refs)]}."""
+    out = {}
+    for t, (n, grams) in got_ph.items():
+        cover = set()
+        for x in t:
+            named, (al, said) = parts_keys.get(x, (set(), (0, [])))
+            cover |= named
+            # the part's own sentences' equivalent, the phrase's sentences taken out: mel's "seem" came from mel ta
+            rest = max(0, al - n)
+            for k, c in said:
+                inside = max([h[0] for g, h in grams.items() if (" %s " % k) in (" %s " % g)], default=0)
+                if c - inside >= max(MIN_HITS, MIN_SHARE * rest):
+                    cover |= set(k.split(" "))
+        good = []
+        for k, h in grams.items():
+            c = h[0]
+            if c < max(PHRASE_HITS, PHRASE_SHARE * n):
+                continue
+            p = df.get(k, 0) / float(n_pairs or 1)
+            lift = (c / float(n)) / p if p > 0 else 0.0
+            if lift < MIN_LIFT:
+                continue
+            toks = [x for x in k.split(" ") if x not in filler]
+            if not toks:
+                continue
+            content = [x for x in toks if x not in stop]
+            if content:
+                if all(x in cover for x in content):
+                    continue
+            elif all(x in cover for x in toks) or (len(toks) == 1 and (toks[0] in preps or toks[0] in noise)):
+                continue                # "as" alone of مثل اینکه, "on" of pazartesi gün
+            good.append((k, h, lift))
+        good.sort(key=lambda x: (-x[1][0], -len(x[0]), x[0]))
+        kept = []
+        for k, h, lift in sorted(good, key=lambda x: (-len(x[0].split(" ")), -x[1][0])):
+            if any((" %s " % k) in (" %s " % k2) and h[0] <= 1.5 * h2[0] for k2, h2, _l in kept):
+                continue
+            kept.append((k, h, lift))
+        kept.sort(key=lambda x: (-x[1][0], x[0]))
+        res = []
+        for k, h, lift in kept[:PHRASE_EQUIVALENTS]:
+            top = max(h[1].values())
+            shown = min((s for s, c in h[1].items() if c * 2 >= top), key=lambda s: (len(s), s))
+            res.append((k, shown, h[0], h[0] / float(n), lift, list(h[2])))
+        if res:
+            out[t] = res
+    return out
+
+
 def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=False):
     """Count, for every lemma and unit of the language `code`, its equivalents in `gloss` from the pair's sentence
     collection, and keep them in path_for(code, gloss).  `say(step, done, total)` reports progress (step: "reading",
@@ -659,6 +929,7 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         refs, esurf = [], []
         alt_id, alts, ALT = {(): 0}, [()], []
         caps = {}
+        alts_of = collections.defaultdict(set)          # a form's other lemmas (بخشی: بخشیدن, بخش), for phrases
         for path in files:
             check()
             with open(path, "rb") as f:
@@ -672,6 +943,8 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                             fcontent.append(bool(content))
                         A.append(i)
                         alt = tuple(tok[3]) if len(tok) > 3 else ()
+                        if alt and len(alts_of[i]) < MAX_LEMMAS * 2:
+                            alts_of[i].update(alt)
                         a = alt_id.get(alt)
                         if a is None:
                             a = alt_id[alt] = len(alts)
@@ -705,6 +978,9 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                 return _compose(code, gloss, say, check, t0)    # fa-it: 271 pairs of its own; through English
             return {"state": "too few pairs", "pairs": n_pairs, "words": 0, "seconds": round(time.time() - t0, 1),
                     "resumed": 0, "through": ""}
+        # 2b. PHRASE CANDIDATES: sequences of units that stand together far more often than their parts predict
+        cands = _phrase_candidates(A, Aoff, len(fv)) if PHRASES else {}
+        got_ph = {}
         # 3. ALIGN, both directions
         say("aligning", 0, 2)
         np = _np()
@@ -743,6 +1019,8 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
             by = collections.defaultdict(list)
             for i, j in links:
                 by[i].append(j)
+            if cands:
+                _phrase_grams(fs, links, es, ekey, esurf[p], refs[p], cands, got_ph)
             seen = set()
             for i, f in enumerate(fs):
                 if not fcontent[f] or f in seen:
@@ -765,6 +1043,20 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                         g[1][shown] = g[1].get(shown, 0) + 1
                     if len(g[2]) < EXAMPLES:
                         g[2].append(refs[p])
+        # 4b. how many sentences of the whole collection each phrase's English n-gram is in (its lift)
+        need = {k for _n, grams in got_ph.values() for k, h in grams.items() if h[0] >= PHRASE_HITS}
+        df_ph = collections.Counter()
+        if need:
+            for p in range(n_pairs):
+                ks = [ekey[j] for j in B[Boff[p]:Boff[p + 1]]]
+                seen_g = set()
+                for a in range(len(ks)):
+                    for b in range(a + 1, min(len(ks), a + PHRASE_ENGLISH) + 1):
+                        g = " ".join(ks[a:b])
+                        if g in need:
+                            seen_g.add(g)
+                df_ph.update(seen_g)
+        got_ph = {t: g for t, g in got_ph.items() if any(h[0] >= PHRASE_HITS for h in g[1].values())}
         A = B = Aoff = Boff = bf_all = bb_all = esurf = ALT = None
         # 5. NAMED: what the dictionaries give each lemma a candidate may go to
         texts = []
@@ -774,6 +1066,11 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                 if t not in seen_t:
                     seen_t.add(t)
                     texts.append(t)
+        for t in {x for seq in got_ph for f in seq for x in (ftext[f],) + tuple(alts_of.get(f, ()))}:
+            # a phrase's parts, grammar's words too, and their forms' other lemmas
+            if t not in seen_t:
+                seen_t.add(t)
+                texts.append(t)
         named = {}
         say("naming", 0, len(texts))
         step = 200
@@ -830,8 +1127,36 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
             kept = _earned(gx, common, al, list(cs.items()), nk_of(t), caps)
             if kept:
                 rows.append((t, fold(code, t), n, al, kept))
+        # 6b. PHRASES, under their own rule: what the parts say is no phrase
+        # what each part says: the dictionaries' equivalents, and its own sentences' commonest (earned or not), each
+        # with its count and the part's aligned sentences, to be read without the phrase's own (_phrase_earned)
+        said_of = {t: (al, [(k, c) for k, _sh, c, _s, _nm, _r, _e in kept[:5]]) for t, _f, _n, al, kept in rows}
+        parts_keys = {}
+        for seq in got_ph:
+            for f in seq:
+                if f not in parts_keys:
+                    t = ftext[f]
+                    named_f = {x for u in (t,) + tuple(alts_of.get(f, ())) for k in nk_of(u) for x in k.split(" ")}
+                    said_f = said_of.get(t, (0, []))
+                    for u in alts_of.get(f, ()):     # پریدن از "full of": پر's own "full" is what the part says
+                        al_u, kept_u = said_of.get(u, (0, []))
+                        said_f = (said_f[0] + al_u, said_f[1] + kept_u)
+                    parts_keys[f] = (named_f | {fold(code, t)}, said_f)
+        # a gloss word the translations write with a capital inside a sentence is a name: it says nothing a part
+        # does not (Zor fen, "Zor goes")
+        names = {k for k, cs in caps.items() if cs[0] >= 2 and cs[1] >= NAME_CAPS * cs[0]}
+        for f in parts_keys:
+            parts_keys[f][0].update(names)
+        ph_rows = []
+        filler = ({gx.fold(w) for w in PHRASE_FILLER_EN} | set(PHRASE_FILLER_EN)) if gx.english else set()
+        preps = ({gx.fold(w) for w in PHRASE_PREPOSITIONS_EN} | set(PHRASE_PREPOSITIONS_EN)) if gx.english else set()
+        for seq, eqs in _phrase_earned(got_ph, df_ph, n_pairs, parts_keys, gx.closed(), filler, preps,
+                                       gx.noise()).items():
+            ph_rows.append(("\t".join(fv_key(fv, f) for f in seq), " ".join(ftext[f] for f in seq), got_ph[seq][0],
+                            cands[seq][1], eqs))
+        got_ph = None
         n_words = _write(out, stamp, rows, {"pairs": n_pairs, "rows": n_rows, "aligner": aligner, "through": "",
-                                            "code": L.key, "gloss": G.code}, t0)
+                                            "code": L.key, "gloss": G.code}, t0, ph_rows)
         if not keep:
             shutil.rmtree(work, ignore_errors=True)
         close_all()
@@ -933,7 +1258,7 @@ def _earned(gx, common, n, cands, nk, caps=None):
     return res
 
 
-def _write(out, stamp, rows, meta, t0):
+def _write(out, stamp, rows, meta, t0, phrases=()):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     tmp = out + ".tmp"
     if os.path.exists(tmp):
@@ -952,7 +1277,13 @@ def _write(out, stamp, rows, meta, t0):
                       (wid, k, shown, cnt, round(share, 4), nm, earned, rank))
             c.executemany("INSERT INTO example VALUES (?,?,?)", [(wid, k, r) for r in refs])
             n_eq += 1
+    for pid, (key, text, n, lift, eqs) in enumerate(phrases, 1):
+        c.execute("INSERT INTO phrase VALUES (?,?,?,?,?)", (pid, key, text, n, round(lift, 2)))
+        for rank, (k, shown, cnt, share, elift, refs) in enumerate(eqs):
+            c.execute("INSERT INTO phrase_equivalent VALUES (?,?,?,?,?,?,?,?)",
+                      (pid, k, shown, cnt, round(share, 4), round(elift, 1), rank, " ".join(refs)))
     m = dict(meta)
+    m["phrases"] = len(phrases)
     m.update({"format": FORMAT, "rules": RULES, "stamp": stamp, "built": time.strftime("%Y-%m-%d"),
               "words": len(seen), "equivalents": n_eq,
               "words_earned": c.execute("SELECT COUNT(DISTINCT word_id) FROM equivalent WHERE earned = 1").fetchone()[0],

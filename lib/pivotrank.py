@@ -23,8 +23,9 @@ already on the computer:
 What it changes:
 - each bilingual sense's equivalents are re-pivoted with the sense's part of speech, the ones its old pivot alone
   gave and this one does not are dropped (do: andare), and they are ordered by the score below;
-- the senses are ordered: unmarked before marked; for a grammar word its function senses first; then by the
-  evidence the counts give, the dictionary's order breaking ties.
+- the senses are ordered: unmarked before marked; for a grammar word its function senses first; then in the
+  dictionary's order, a sense moving ahead of an earlier one only on five times its sentences (the English step's
+  counts folded by English headword, wrapped -> wrap, a grammar word's forms never: is is not "to be").
 Every sense is marked `ranked`: its `eq` is already in order, and the writer keeps that order (see docs, hand-over).
 
 Nothing is fetched, nothing is learned from a model; English as either side is left as it was."""
@@ -35,7 +36,7 @@ import sqlite3
 
 import glossline
 
-RULES = 3
+RULES = 4
 
 # A sense or a table so labelled is a register or a time the learner does not meet first.
 MARKED = ("vulgar", "slang", "archaic", "obsolete", "dated", "rare", "historical", "dialectal", "offensive",
@@ -158,9 +159,10 @@ def pivot(item, gloss, hint="", pos="", n=2, near=""):
     if want:
         same = [r for r in rows if _fam(r[2]) == want]
         if not same and want in MODIFIERS:
-            # a modifier's English never reaches a noun's table: "much, plenty", never plenty's cuccagna; a verb's
-            # or a conjunction's still may (var "there is": c'è, diye "in order to": per)
-            same = [r for r in rows if _fam(r[2]) != "noun"]
+            # a modifier's English never reaches a noun's or a verb's table: "much, plenty", never plenty's
+            # cuccagna; تو "you, thou", never "to thou", dare del tu.  A verb's or a conjunction's still may reach
+            # another's (var "there is": c'è, diye "in order to": per)
+            same = [r for r in rows if _fam(r[2]) not in ("noun", "verb")]
             if not same:
                 return []
         rows = same or rows
@@ -184,6 +186,9 @@ def pivot(item, gloss, hint="", pos="", n=2, near=""):
         s += 1.2 * _back(gloss, w, bare)
         s += 0.5 / (1 + t) + 0.2 / (1 + k)
         s += 0.4 * min(2, len(hw & set(re.findall(r"\w+", heading.lower()))))
+        # the sense's other words on the gloss word's own line (تو "you, thou (informal, singular)": tu "you
+        # (singular); thou" before te "you, thee")
+        s += 0.4 * min(2, len(hw & _LINE.get((gloss, w, bare), set())))
         if marked(tags, heading):
             s -= 1.5
         if _affix(w):
@@ -199,6 +204,8 @@ def pivot(item, gloss, hint="", pos="", n=2, near=""):
 
 
 _BACK = {}
+_LINE = {}               # (gloss, word, item) -> the words of the line the way back found item on
+_FOLD = {}               # an English form -> its headwords (wrapped -> wrap)
 
 
 def _back(gloss, word, item):
@@ -231,12 +238,14 @@ def _back(gloss, word, item):
             for i, ln in enumerate(lines):
                 eqs = {_bare(x).casefold() for x in glossline.read(ln, r[0] or "", tags[i] if i < len(tags) else "")
                        ["equivalents"]}
-                if want in eqs:
-                    best = max(best, 1.0 / (1 + i))
-                elif want in re.findall(r"\w+", ln.casefold()):
-                    best = max(best, 0.5 / (1 + i))
+                got = 1.0 / (1 + i) if want in eqs else 0.5 / (1 + i) if want in re.findall(r"\w+", ln.casefold()) \
+                    else 0.0
+                if got > best:
+                    best = got
+                    _LINE[key] = set(re.findall(r"\w+", ln.casefold())) - {want}
     if len(_BACK) > 100000:
         _BACK.clear()
+        _LINE.clear()
     _BACK[key] = best
     return best
 
@@ -272,7 +281,7 @@ def order(code, gloss, text, w):
     if not applies(code, gloss):
         return w
     base = code.split(".")[0]
-    xen = _l2(code, "en", text)             # the English step's witness: کردن -> do 3250, made 1490
+    xen = _fold(_l2(code, "en", text))      # the English step's witness: کردن -> do 3250, made 1490 (and make)
     xit = _l2(code, gloss, text)            # the composed counts: کردن -> fare 3250
     gram = _grammar(base, text)
     # a function word's own senses have no counts (the collection aligns no grammar word): its dictionary's order
@@ -280,30 +289,71 @@ def order(code, gloss, text, w):
     first = next((x for x in w.senses if x["origin"] == "bilingual"), None)
     still = gram or (first is not None and _fam(first.get("pos")) in FUNCTION)
     for s in w.senses:
-        _repivot(s, gloss)
-        _rank_eq(s, gloss, xit)
+        _repivot(s, gloss, xen)
+        _rank_eq(s, gloss, xit, xen)
         s["ranked"] = True
     ev = {id(s): _evidence(s, xen, xit) for s in w.senses}
     pos0 = {id(s): n for n, s in enumerate(w.senses)}
 
-    def key(s):
+    def group(s):
         fam = _fam(s.get("pos"))
         return (marked(s.get("labels"), s.get("definition")),
                 bool(gram) and fam not in FUNCTION,
                 _ORIGIN.get(s["origin"], 3),
-                not s["eq"],
-                0 if (still or fam in FUNCTION) else -_bucket(ev[id(s)]),
-                pos0[id(s)])
-    w.senses.sort(key=key)
+                not s["eq"])
+    out = []
+    for s in sorted(w.senses, key=lambda x: (group(x), pos0[id(x)])):
+        # a sense moves ahead of an earlier one of its group only on clearly more sentences: five times as many,
+        # and nine at least (پیچیدن: "turn" 105 stays after "wrap" 71; حال "mood" 55 after "condition" 12)
+        i = len(out)
+        movable = not (still or _fam(s.get("pos")) in FUNCTION)
+        while movable and i and group(out[i - 1]) == group(s) and _fam(out[i - 1].get("pos")) not in FUNCTION \
+                and ev[id(s)] >= max(9, 5 * ev[id(out[i - 1])]):
+            i -= 1
+        out.insert(i, s)
+    w.senses[:] = out
     return w
 
 
 _ORIGIN = {"pack": 0, "bilingual": 0, "corpus": 1, "own": 2, "en": 2}
 
 
-def _bucket(x):
-    """Evidence in coarse steps: a sense moves ahead of an earlier one only on clearly more sentences."""
-    return int(math.log10(1 + x)) if x > 0 else 0
+def _fold(xen):
+    """The English step's counts by headword as well as by form (wrapped 71 counts for wrap too)."""
+    import lookup
+    out = collections.Counter()
+    for k, c in xen.items():
+        if k not in _FOLD:
+            try:
+                _FOLD[k] = {h["headword"].casefold() for h in lookup.headwords("en", k)} - {k}
+                if _grammar("en", k) or any(_grammar("en", h) for h in _FOLD[k]):
+                    _FOLD[k] = set()    # is, did, has: a grammar word's forms are its own (شدن "is" 20,885,
+                    #                     passive, never the sense "to be")
+            except Exception:           # noqa: BLE001
+                _FOLD[k] = set()
+            if len(_FOLD) > 100000:
+                _FOLD.clear()
+        out[k] += c
+        for h in _FOLD.get(k, ()):
+            out[h] += c
+    return out
+
+
+def _said(gloss, word, xen, own=()):
+    """Do the sentences' own English words, beyond the sense's own English items `own`, say `word`?  The way back
+    from `word` to the commonest of them, more where the count is larger (حدود "neighborhood, vicinity", read
+    "about" 304 and "around" 23: intorno "around, round"; quartiere "district" nothing).  The sense's own items
+    are left to the pivot: مورد's "case" would say cassa "box, case" as well as caso."""
+    best = 0.0
+    for h, c in sorted(xen.items(), key=lambda x: -x[1])[:12]:
+        if c < 3:
+            break
+        if h in own or _FOLD.get(h, set()) & own:
+            continue                    # wrapped: a form of the sense's own "to wrap"
+        b = _back(gloss, word, h)
+        if b:
+            best = max(best, b * (0.5 + 0.5 * min(1.0, math.log10(1 + c) / 3)))
+    return best
 
 
 def _evidence(s, xen, xit):
@@ -313,19 +363,30 @@ def _evidence(s, xen, xit):
     return sum(xen.get(x, 0) for x in eng) + sum(xit.get(k, 0) for k in s["eq"])
 
 
-def _repivot(s, gloss):
-    """A bilingual sense's equivalents through each of its English items, chosen again with the sense's part of
-    speech; a word the old pivot alone gave, and this one does not, goes."""
-    items = []
+def _own(items):
+    """A sense's English items as the counts key them: "to wrap" -> wrap."""
+    return {_bare(it).casefold() for it in items}
+
+
+def _items(s):
+    out = []
     for e in s["eq"].values():
         for p in e["proof"]:
             v = _via(p[1]) if p[0] == "bilingual" else None
-            if v and v not in items:
-                items.append(v)
+            if v and v not in out:
+                out.append(v)
+    return out
+
+
+def _repivot(s, gloss, xen=None):
+    """A bilingual sense's equivalents through each of its English items, chosen again with the sense's part of
+    speech; a word the old pivot alone gave, and this one does not, goes."""
+    items = _items(s)
     if not items:
         return
     chosen = collections.OrderedDict()
     text_of = {}
+    own = _own(items)
     # the first English item names the sense: a later one is read in the tables that share its headings' words
     # (çok "very, too": very's "to a high degree" picks too's "(degree) more than enough", troppo, not "likewise")
     want = _fam(s.get("pos"))
@@ -340,7 +401,8 @@ def _repivot(s, gloss):
     for k in list(s["eq"]):
         e = s["eq"][k]
         keep = [p for p in e["proof"] if not (p[0] == "bilingual" and _via(p[1]))]
-        if k in chosen:
+        if k in chosen or (xen and _said(gloss, e["text"], xen, own)):
+            # a word the pivot passes over stays where the sentences' English says it (حدود: intorno "around")
             keep += [p for p in e["proof"] if p[0] == "bilingual" and _via(p[1])]
         if keep:
             e["proof"] = keep
@@ -354,11 +416,12 @@ def _repivot(s, gloss):
     s["_pivot"] = chosen
 
 
-def _rank_eq(s, gloss, xit):
+def _rank_eq(s, gloss, xit, xen=None):
     """The sense's equivalents in order: agreement across its English items, the first item's word first, the pivot's
     own score, the composed counts, other sources' proofs."""
     chosen = s.pop("_pivot", {}) or {}
     total = sum(xit.values()) or 0
+    own = _own(_items(s) or [s.get("definition") or ""])
 
     def score(k, e):
         got = chosen.get(k, [])
@@ -375,6 +438,8 @@ def _rank_eq(s, gloss, xit):
             sc += 1.5 * c / total + 0.6 * min(1.0, math.log1p(c) / 6)
         kinds = {p[0] for p in e["proof"]}
         sc += 0.3 * len(kinds - {"bilingual"})
+        if xen:
+            sc += 0.6 * _said(gloss, e["text"], xen, own)     # a little: as a tier it lifted noise (impiego)
         return sc
     for k in [k for k, e in s["eq"].items() if _affix(e["text"])]:
         del s["eq"][k]                  # را: "-ere, -ire", the infinitive marker's table, never a word

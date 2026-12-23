@@ -329,6 +329,21 @@ class Writer:
             for t in (list(tags) or [""]):
                 self.c.execute("INSERT INTO form_raw VALUES (?,?,?,?)", (form, f, lemma, t))
 
+    def unsorted(self, page, words):
+        """A page's unsorted English list (wikiparse.UNSORTED): a table of its own, made by the first list, read only
+        as a witness (unsorted() below), never a sense."""
+        words = [w for w in words if w]
+        if not page or not words:
+            return
+        if not self.count.get("unsorted_pages"):
+            self.c.execute("CREATE TABLE unsorted (page TEXT NOT NULL, folded TEXT NOT NULL, n INTEGER NOT NULL, "
+                           "word TEXT NOT NULL)")
+            self.count["unsorted_pages"] = self.count["unsorted_words"] = 0
+        self.c.executemany("INSERT INTO unsorted VALUES (?,?,?,?)",
+                           [(page, fold(page, self.code), n, w) for n, w in enumerate(words)])
+        self.count["unsorted_pages"] += 1
+        self.count["unsorted_words"] += len(words)
+
     def redirect(self, page, target):
         if page and target and page != target:
             self.c.execute("INSERT INTO redirect VALUES (?,?,?)", (page, fold(page, self.code), target))
@@ -340,6 +355,8 @@ class Writer:
         self.c.execute("DROP TABLE form_raw")
         self.count["forms"] = self.c.execute("SELECT COUNT(*) FROM form").fetchone()[0]
         self.c.executescript(INDEXES)
+        if self.count.get("unsorted_pages"):
+            self.c.execute("CREATE INDEX unsorted_folded ON unsorted (folded, n)")
         for k, v in dict(meta, **{k: str(v) for k, v in self.count.items()}).items():
             self.c.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, str(v)))
         self.c.commit()
@@ -1098,6 +1115,20 @@ def entry(code, eid, *, usual_first=False):
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _COLS, (int(row),)).fetchone()
             return dict(_entry(c, r, c_, x), via="") if r else None
     return None
+
+
+def unsorted(code, word):
+    """The English words a translations section lists for this page, in its order, from every installed source that
+    kept them (wikiparse.UNSORTED, off): the lowest trust there is, below every rung -- a WITNESS that may confirm a
+    word the sentence's own translation uses for a chunk, never a meaning given (a0.8.7).  [] where none is kept."""
+    f, out = fold(word, code), []
+    for _x, c in _open(code):
+        try:
+            rows = c.execute("SELECT word FROM unsorted WHERE folded = ? ORDER BY page, n", (f,)).fetchall()
+        except sqlite3.Error:                   # a file built without the lists: no table
+            continue
+        out += [w for (w,) in rows if w not in out]
+    return out
 
 
 def multiword(code):
