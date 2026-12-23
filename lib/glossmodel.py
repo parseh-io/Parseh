@@ -447,9 +447,12 @@ def seconds_per_chunk(size=None):
 # the sentence's translation (lib/glossmodelwrite.py divide_*), nothing else.  Asked wherever a writing model is
 # installed: what it gives is a witness for core's division, which decides from all the aligners.
 
-DIVIDE_LANGUAGE = "en"      # the question in English ("en") or in the learner's language ("learner"): measured
-DIVIDE_MEANINGS = False     # the chunks' dictionary meanings in the question: measured
-DIVIDE_CONTIGUOUS = False   # each chunk's words one unbroken run of the translation: measured
+# Measured with small on 15 span chunks a pair (docs/glossing.md H): the question in Italian divided no better for
+# fa-it (20-27 % the span's words against 20-33 % in English); the meanings helped where they are English (fa-en 36 ->
+# 40 %, it-en 42 -> 53 %) and hurt fa-it (33 -> 20 %); one unbroken run a line divided the same, 3-5 times faster.
+DIVIDE_LANGUAGE = "en"      # the question in English ("en") or in the learner's language ("learner")
+DIVIDE_MEANINGS = ("en",)   # the learner's languages whose questions carry the chunks' dictionary meanings
+DIVIDE_CONTIGUOUS = True    # each chunk's words one unbroken run of the translation
 
 
 def divide(code, gloss, sentence, translation, chunks, meanings=None):
@@ -467,7 +470,8 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
             return None
         try:
             raw = w.divide(code, gloss, sentence, translation, list(chunks),
-                           meanings if DIVIDE_MEANINGS else None, DIVIDE_LANGUAGE, DIVIDE_CONTIGUOUS)
+                           meanings if str(gloss or "").split(".")[0] in DIVIDE_MEANINGS else None, DIVIDE_LANGUAGE,
+                           DIVIDE_CONTIGUOUS)
         except Exception:
             close_writer()
             return None
