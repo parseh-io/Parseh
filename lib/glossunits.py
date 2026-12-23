@@ -297,6 +297,7 @@ class _Entries:
         self.L = L
         self.entry = {}                         # id -> (headword, pos, pieces folded)
         self.open = set()                       # the entries written with «...» between their pieces (دنبال ... بودن)
+        self.spellings = {}                     # id -> its pieces written every way (_spellings), where more than one
         self.by_piece = collections.defaultdict(set)
         self.piece_lemmas = {}                  # a piece written inflected (aklına) -> its own lemmas
         place = {lookup._fold(p, L) for p in recipe(code)["placeholders"]}
@@ -345,13 +346,54 @@ class _Entries:
                                        or pieces[0] in markers or pieces[-1] in markers):
             return              # an own entry ending in a grammar word (آید و, آدم رو, او را), or opening with a
                                 # conjunction or the object marker (رو داشتن): the edition's phrase, not a unit
-        seen.add(pieces)
+        spellings = self._spellings(head, pos, pieces)
+        if isinstance(eid, tuple) and any(v in seen for v in spellings):
+            return              # the bilingual dictionary has it, written another way (hiçbir şey, hiç bir şey)
+        seen.update(spellings)
         self.entry[eid] = (head, pos, pieces)
+        if len(spellings) > 1:
+            self.spellings[eid] = spellings
         if "..." in head or "…" in head:
             self.open.add(eid)
-        for p in pieces:
-            if p not in self.place:
-                self.by_piece[p].add(eid)
+        for v in spellings:
+            for p in v:
+                if p not in self.place:
+                    self.by_piece[p].add(eid)
+
+    def _spellings(self, head, pos, pieces):
+        """THE ENTRY'S PIECES WRITTEN EVERY WAY A TEXT WRITES THEM: each space or zero-width joiner between two of
+        its words kept as a cut or closed (چشم به راه: چشم به‌راه, چشم بهراه; hiç bir şey: hiçbir şey; the
+        bilingual dictionary's سر به‌زیر: سر به زیر), the pieces as read first.  A verb entry's verb stays a piece
+        of its own (its form is found by its lemma).  At least two pieces: one word is the look-up's."""
+        L = self.L
+        if "..." in head or "…" in head:
+            return [pieces]
+        atoms, cuts = [], []
+        for m in re.finditer(r"([^\s\u200c]+)([\s\u200c]*)", head or ""):
+            a = lookup._fold(lookup._bare(m.group(1), L), L)
+            if not a:
+                continue
+            atoms.append(a)
+            cuts.append(bool(m.group(2)))
+        if len(atoms) < 2 or len(atoms) > MAX_PIECES + 2 or not all(cuts[:-1]):
+            return [pieces]
+        n = len(atoms) - 1
+        out = [pieces]
+        for mask in range(1 << n):
+            if pos == "verb" and mask >> (n - 1) & 1:
+                continue        # the verb never closed onto the word before it
+            v, cur = [], atoms[0]
+            for b in range(n):
+                if mask >> b & 1:
+                    cur += atoms[b + 1]
+                else:
+                    v.append(cur)
+                    cur = atoms[b + 1]
+            v.append(cur)
+            v = tuple(v)
+            if len(v) >= 2 and len(v) <= MAX_PIECES and v not in out:
+                out.append(v)
+        return out
 
 
 def _all_grammar(pieces, gram, also):
@@ -1357,6 +1399,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         return True
 
     # 2. AN ENTRY'S PIECES OVER THE LEMMAS, in order, with the recipe's gaps
+    ez_ends = _ezafe_carried(sentence, words, res) if R.get("ezafe") else set()
     cands = set()
     for ks in keys:
         for k in ks:
@@ -1364,10 +1407,27 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     # in a fixed order, the bilingual dictionary's first: of two entries equal in everything (hoşuna gitmek, the
     # own hoşa gitmek) the one with a meaning in the learner's language is kept, the same on every run
     for eid in sorted(cands, key=lambda e: (isinstance(e, tuple), str(e))):
-        ent = ents.entry[eid]
-        for chosen, biggest, linked, rels in _match_entry(eid, ent, words, keys, R, by_id, parsed, set(),
-                                                          open_=eid in ents.open):
-            head, pos, _pieces = ent
+        head, pos, _first = ents.entry[eid]
+        matched = []
+        for spelled in ents.spellings.get(eid, (_first,)):
+            ent = (head, pos, spelled)
+            matched += [(m, spelled) for m in _match_entry(eid, ent, words, keys, R, by_id, parsed, set(),
+                                                           open_=eid in ents.open)
+                        if all(m[0] != x[0][0] for x in matched)]
+        ez_chosen = set()
+        if R.get("ezafe") and pos == "verb" and markers:
+            for chosen in _ezafe_object(_first, words, keys, markers, ez_ends):
+                ez_chosen.add(chosen)   # (the same words matched over the gap are this match: the parse's obj is
+                                        # the noun's, which the object marker closes)
+                fit = 1 if not R.get("stem_fit") else \
+                    int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_first[-1], L)))
+                u = _unit(_kind(pos), "lexical", list(chosen), words, head=head, entry=eid, pos=pos,
+                          source="dictionary", check="parse" if parsed else "none", sure=False,
+                          attested=head in packs, apart=True, note="ezafe complement and the object marker between")
+                pool.append(((len(chosen), True, 1, fit, -(chosen[-1] - chosen[-2] - 1), True, head in packs), u))
+        for (chosen, biggest, linked, rels), _pieces in matched:
+            if tuple(chosen) in ez_chosen:
+                continue
             if parsed and linked is False and biggest > 0:
                 continue
             if R.get("lvc_strict") and parsed and pos == "verb" and biggest > 0 and set(rels) & NOT_A_COMPOUND:
@@ -1546,6 +1606,21 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                                 if nxt["lemmas"] else nxt["word"], pos="verb", source="rule", sure=True,
                                 note=w["word"]))
 
+    # 5b. A GRAMMAR WORD AND که WRITTEN APART are the word the look-up reads written together (مثل این که: اینکه, as
+    # مثل اینکه; همین که, وقتی که, چون که): the same unit whichever way the writer spaced it
+    if L.code == "fa":
+        for w in words[:-1]:
+            i = w["i"]
+            nxt = words[i + 1]
+            if nxt["fold"] != "که" or i in taken or i + 1 in taken or w["_stop"] or w["grammar"] not in ("DET", "CONJ"):
+                continue
+            joined = w["fold"] + "که"
+            got = _looked_up(code, joined, register)
+            if any(((h.get("spoken") or {}).get("parts") or [None])[0] == w["fold"] or
+                   lookup._fold(h.get("headword") or "", L) == joined for h in got.get("hits") or ()):
+                claim(_unit("word written apart", "word", [i, i + 1], words, head=joined, source="rule", sure=True,
+                            note=w["word"] + " " + nxt["word"]))
+
     # 6. PHRASES: the ezafe group, the verb group
     def whole(g):
         return not any(words[k]["_cut"] for k in range(g["pieces"][0], g["pieces"][-1]))
@@ -1607,6 +1682,78 @@ NAME_POS = ("name", "propn", "proper noun")
 
 PLACE_WORDS = re.compile(r"\b(city|town|village|province|country|capital|region|river|island|state|county|"
                          r"municipality|comarca|mountain|lake|sea|continent)\b")
+
+
+def _ezafe_carried(sentence, words, res):
+    """The words (indices) that carry an ezafe the writing shows -- a kasra, ۀ, هٔ or ه‌ی at the end, or ی after a
+    final ا or و (بنای, روی) -- or the parse gives (lib/wordezafe.py); a vowelled word without a kasra carries none."""
+    ends = set()
+    if res is not None:
+        try:
+            import wordezafe
+            ends = set(wordezafe.ezafe_ends(res))
+        except Exception:
+            ends = set()
+    out = set()
+    for w in words:
+        raw = sentence[w["at"]:w["at"] + w["len"]]
+        end = w["at"] + w["len"]
+        if raw.endswith((KASRA, "ۀ", "هٔ", "ه\u200cی", "ه\u200cي")) or re.search("[اوآ]ی$", w["fold"]):
+            out.add(w["i"])
+        elif re.search("[\u064e-\u0652]", raw):
+            continue
+        elif end in ends:
+            out.add(w["i"])
+    return out
+
+
+def _ezafe_object(pieces, words, keys, markers, carried):
+    """A COMPOUND VERB WHOSE NOUN HOLDS A COMPLEMENT BY ITS EZAFE, THE OBJECT MARKER AFTER IT: «X-e … rā V» (بنای
+    التماس و تضرع را گذاشت: بنا گذاشتن; فکر آینده را کرد: فکر کردن).  The entry's pieces before its verb side by
+    side, the last carrying an ezafe (_ezafe_carried), one to four words of no verb and no stop after it, را, and the
+    entry's verb at once: [chosen indices], each its own match."""
+    noun, verb = pieces[:-1], pieces[-1]
+    out = []
+    n = len(noun)
+    for k in range(len(words) - n - 2):
+        last = k + n - 1
+        if last not in carried or any(words[j].get("_stop") for j in range(k, last + 1)):
+            continue
+
+        def holds(j, p):
+            f = words[j]["fold"]
+            return p in keys[j] or f in (p + "ی", p + "\u200cی", p + "ِ")
+        if not all(holds(k + i, p) for i, p in enumerate(noun)):
+            continue
+        if k > 0 and k - 1 in carried and not words[k - 1].get("_stop"):
+            continue            # the noun is held by an ezafe before it: حسابِ کارِ خود را کرده is حساب کردن's, no کار
+                                # کردن
+        first = words[last + 1]
+        if first.get("_name") or first.get("grammar") == "PRON" or first.get("upos") in ("PROPN", "PRON"):
+            continue            # A PERSON AFTER THE EZAFE IS ITS NOUN'S OWNER, the noun a thing of theirs: دستِ رون را
+                                # کشید (pulled Ron's hand, no دست کشیدن), جای او را گرفت, رویِ فیلچ را دیدند
+        for r in range(last + 2, min(len(words) - 1, last + 6)):
+            between = words[last + 1:r]
+            if words[r]["fold"] not in markers:
+                if words[r].get("_stop") or words[r]["fold"] in markers or _verbish(words[r]):
+                    break
+                continue
+            if any(_verbish(x) or x.get("_stop") for x in between) or words[r].get("_stop"):
+                break
+            if verb in keys[r + 1]:
+                out.append(tuple(range(k, k + n)) + (r + 1,))
+            break
+    return out
+
+
+def _verbish(w):
+    """A verb's form: by the parse where there is one, else every hit a verb written otherwise than its headword
+    (تضرع, a noun some dictionaries list as «to implore», is none)."""
+    if w.get("upos"):
+        return w["upos"] in ("VERB", "AUX")
+    hits = w.get("_hits") or ()
+    return bool(hits) and all(h.get("pos") == "verb" for h in hits) and \
+        all(lookup._fold(h.get("headword") or "", languages.get_or_default("fa")) != w["fold"] for h in hits)
 
 
 def _a_place(w, L):
@@ -3001,7 +3148,8 @@ def _verb_groups(code, words, by_id, parsed, gram, taken, units):
 KIND = {"compound verb": "compound-verb", "split verb": "split-verb", "pronominal verb": "compound-verb",
         "idiom": "idiom", "set phrase": "phrase", "compound noun": "phrase", "name": "name",
         "fixed expression": "phrase", "compound": "phrase", "proverb": "proverb", "doubled word": "idiom",
-        "ending written apart": "clitic", "prefix written apart": "word", "as soon as": "idiom"}
+        "ending written apart": "clitic", "prefix written apart": "word", "word written apart": "word",
+        "as soon as": "idiom"}
 GROUP_KIND = {"ezafe group": "ezafe", "verb group": "verb-group"}
 
 _READS = collections.OrderedDict()      # (key, sentence, level) -> read(..., _keep=True): endings() reads them back
