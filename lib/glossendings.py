@@ -271,6 +271,11 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
             w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
             rest = w[len(head) - 1:] if w.startswith(head[:-1]) else None
             who = {"": "he", "م": "I", "ی": "you", "یم": "we", "ید": "you-pl", "ند": "they"}.get(rest, who)
+    m = re.fullmatch(r"(ن)?باش(یم|ید|ند|م|ی|د)", word or "") if head == "بودن" else None
+    if m:
+        # بودن's subjunctive is باش + the person (باشند: they be), whatever the note says (the dictionary: «past»)
+        tense = "subjunctive"
+        who = {"م": "I", "ی": "you", "د": "he", "یم": "we", "ید": "you-pl", "ند": "they"}[m.group(2)]
     if tense is None:
         # by the note, word by word («imperfect» holds no «perfect»): the plainest reading first, a reading the
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
@@ -549,6 +554,8 @@ def _tr_segment(surface, root, tags):
             continue
         rest = s[len(stem):]
         seq = [t for t in tags if t in TR_MORPH]
+        if "IMP" in tags and "A3SG" in tags and "IMP3" not in seq:
+            seq = seq + ["IMP3"]        # the order's third person is written: gel-sin «let him come» (Gelsin)
         got = _tr_fit(rest, seq, 0)
         if got is not None:
             return [(stem, "ROOT")] + got

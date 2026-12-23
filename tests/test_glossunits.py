@@ -1973,3 +1973,86 @@ class TurkishNamesNoDictionaryHas(Base):
         self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("name", "Kemal"))
         us = glossunits.units("tr", "Kemal kitap")
         self.assertEqual(us[0]["kind"], "name")
+
+
+def _add(code, rows):
+    """Rows (id, headword, pos, sense, [forms], note of the forms) into a fixture's dictionary."""
+    db = sqlite3.connect(lookup.path_for(code))
+    for eid, head, pos, sense, forms, *note in rows:
+        db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+        db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for f in forms:
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (f, eid, (note or [""])[0]))
+    db.commit()
+    db.close()
+    lookup._CONNS.__dict__.clear()
+    glossunits._LOOKED.clear()
+
+
+class ACapitalOpeningTheSentence(Base):
+    """A word whose only capital is the sentence's is a name only where no dictionary has it in any form: Turkish by
+    its lowercase (I ı, İ i), its stem and endings (Zavallının: zavallı + nın) and its circumflexes (Pekala: pekâlâ);
+    a word in parts the dictionary has is none (Parlaient-ils); German says nothing by a capital (Kowalczyk)."""
+
+    def setUp(self):
+        super().setUp()
+        _add("tr", [(300, "zavallı", "adj", "poor", []), (301, "pekâlâ", "adv", "all right", []),
+                    (302, "çiftlik", "noun", "farm", [])])
+        make_dict(lookup.path_for("fr"), [(1, "parler", "verb", "to speak", ["parlaient"]),
+                                          (2, "ils", "pron", "they", []), (3, "dormir", "verb", "to sleep", ["dort"])])
+        _add("de", [(300, "schlafen", "verb", "to sleep", ["schläft"])])
+        make_dict(lookup.path_for("ca"), [(1, "dormir", "verb", "to sleep", ["dorm"])])
+        lookup._CONNS.__dict__.clear()
+
+    def kinds(self, code, s):
+        return [(u["words"][0], u["kind"], u["lemma"]) for u in glossunits.units(code, s)]
+
+    def test_turkish_stem_endings_and_circumflex(self):
+        self.assertNotEqual(self.kinds("tr", "Zavallının kitap")[0][1], "name")
+        self.assertNotEqual(self.kinds("tr", "Çiftlikteki kitap")[0][1], "name")
+        self.assertEqual(self.kinds("tr", "Pekala kitap")[0][1:], ("word", "pekâlâ"))
+        self.assertEqual(self.kinds("tr", "Kemal kitap")[0][1], "name")
+
+    def test_other_languages_with_capitals(self):
+        self.assertNotEqual(self.kinds("fr", "Parlaient-ils")[0][1], "name")
+        self.assertEqual(self.kinds("fr", "Kowalczyk dort")[0][1], "name")
+        self.assertEqual(self.kinds("ca", "Kowalczyk dorm")[0][1], "name")
+        self.assertEqual(self.kinds("ca", "Dorm")[0][1], "word")
+        self.assertNotEqual(self.kinds("de", "Kowalczyk schläft")[0][1], "name")
+
+
+class CoresListTurn10(Base):
+    """Core's list: بالای is بالا and its ezafe (no پالاد's alternative spelling); چپش is چپ + his (no page of the
+    language's own dictionary for it); an obsolete reading never beside a living one (بهتر: خوب); before another
+    verb a noun spelled as the word is it (درود فرستاد); باشند is بودن's subjunctive; کُندی before a verb is کند + a;
+    a name the translation gives is no two words written together; ですか is です + か; می خورم is a word."""
+
+    def setUp(self):
+        super().setUp()
+        _add("fa", [(400, "بالا", "adv", "up", []), (401, "پالاد", "noun", "a hut", ["بالای"], "alternative"),
+                    (402, "خوب", "adj", "good", ["بهتر"], "comparative"),
+                    (403, "به", "adj", "good (obsolete)", ["بهتر"], "comparative, obsolete"),
+                    (404, "درود", "noun", "greeting", []),
+                    (405, "درودن", "verb", "to reap", ["درود"], "past stem, indicative past singular third-person"),
+                    (406, "فرستادن", "verb", "to send", ["فرستاد"], "indicative past singular third-person"),
+                    (407, "بودن", "verb", "to be", ["باشند"], "past"), (408, "کوه", "noun", "mountain", []),
+                    (409, "کند", "adj", "slow", []), (410, "کندن", "verb", "to dig", ["کندی"],
+                                                        "indicative past second-person singular"),
+                    (411, "داشتن", "verb", "to have", ["داشت"], "indicative past singular third-person"),
+                    (412, "رفتار", "noun", "behaviour", [])])
+        _add("ja", [(60, "です", "verb", "to be (polite)", []), (61, "か", "particle", "(question)", [])])
+
+    def lemma(self, code, s, k, **kw):
+        return glossunits.units(code, s, **kw)[k]["lemma"]
+
+    def test_persian(self):
+        self.assertEqual(self.lemma("fa", "بالای کوه", 0), "بالا")
+        self.assertEqual(self.lemma("fa", "این بهتر", 1), "خوب")
+        self.assertEqual(self.lemma("fa", "او درود فرستاد", 1), "درود")
+        self.assertEqual(self.lemma("fa", "رفتار کُندی داشت", 1), "کند")
+        u = glossunits.units("fa", "آنجا باشند")[-1]
+        self.assertEqual([e["name"] for e in glossendings.endings("fa", "en", u, sentence="آنجا باشند")],
+                         ["they, subjunctive"])
+
+    def test_japanese_polite_copula_and_question(self):
+        self.assertEqual([u["words"][0] for u in glossunits.units("ja", "本ですか")], ["本", "です", "か"])

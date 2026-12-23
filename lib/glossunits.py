@@ -606,8 +606,10 @@ def _links(pieces, words, by_id):
 
 
 # ------------------------------------------------------------------------------------------ reading
-def _words_of(code, sentence):
+def _words_of(code, sentence, names=None):
     L = languages.get_or_default(code)
+    latin = [x for x in names or () if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")] if code in ("fa", "ar", "ur", "ps") \
+        else []
     out = []
     spans = lookup._spans(sentence, L)
     if not L.spaced:
@@ -626,6 +628,24 @@ def _words_of(code, sentence):
                     continue
                 spans.append((piece, k, len(piece)))
                 at = k + len(piece)
+    if code == "ja":
+        # THE POLITE COPULA cut as で + す…: です, でした, でしょう are one word, and か after it the question
+        # (本ですか: 本 です か, no で «at» + すか)
+        cut, k = [], 0
+        while k < len(spans):
+            w, at, n = spans[k]
+            nxt = spans[k + 1] if k + 1 < len(spans) else None
+            m = re.match(r"(す|した|しょう)(か|ね|よ)?$", nxt[0]) if w == "で" and nxt and nxt[1] == at + n else None
+            if m:
+                cop = "で" + m.group(1)
+                cut.append((cop, at, len(cop)))
+                if m.group(2):
+                    cut.append((m.group(2), at + len(cop), 1))
+                k += 2
+                continue
+            cut.append((w, at, n))
+            k += 1
+        spans = cut
     eli = recipe(code).get("elisions") or {}
     if eli:
         # AN ELIDED WORD written onto the next (n'ai, s'est, l'homme, qu'il, dell'anno) is a word of its own: cut at
@@ -644,7 +664,8 @@ def _words_of(code, sentence):
     if L.code == "fa":
         cut = []
         for w, at, n in spans:
-            for piece, k in _fa_glued(code, w, L):
+            for piece, k in ([(w, 0)] if any(_heard(lookup._fold(w, L), n) for n in latin) else
+                             _fa_glued(code, w, L)):     # (a name the translation gives is no two words: هرمیون)
                 cut.append((piece, at + k, len(piece)))
         spans = cut
     for i, (w, at, n) in enumerate(spans[:MAX_WORDS]):
@@ -770,6 +791,7 @@ def _fa_spellings(code, word, look, res, whole=False):
 
 
 def _lemmas(code, w, register):
+    L0 = languages.get_or_default(code)
     got = _looked_up(code, w["word"], register)
     hits = got.get("hits") or []
     lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
@@ -778,10 +800,87 @@ def _lemmas(code, w, register):
         hits = [h for h in hits if (h.get("pos") or "") != "character"
                 or lookup._fold(h.get("headword") or "", languages.get_or_default(code)) == w["fold"]]
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+    if not hits and code == "tr":
+        hits = _tr_hatted_hits(code, w["word"], register)
+        lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+        if hits:
+            got = dict(got, via="with its circumflexes")
+    if code == "fa" and len(hits) > 1 and any("obsolete" in (h.get("note") or "") for h in hits):
+        # an obsolete reading never stands beside a living one (بهتر: خوب's comparative, no obsolete به's)
+        live = [h for h in hits if "obsolete" not in (h.get("note") or "")]
+        if live:
+            hits = live
+            lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+    if code == "fa" and hits and len(w["fold"]) >= 3:
+        stem = ""
+        if w["fold"].endswith("ی") and all("alternative" in (h.get("note") or "") and
+                                           lookup._fold(h.get("headword") or "", L0) != w["fold"] for h in hits):
+            stem = w["word"][:-1]           # بالای: بالا and its ezafe, no پالاد's alternative spelling
+        elif w["fold"].endswith("ش") and "own dictionary" in (got.get("via") or ""):
+            stem = w["word"][:-1]           # چپش: چپ and his, before a page of the language's own dictionary
+        if stem:
+            sg = _looked_up(code, stem, register)
+            own = [h for h in sg.get("hits") or () if lookup._fold(h.get("headword") or "", L0) == lookup._fold(stem, L0)]
+            if own:
+                hits = own if w["fold"].endswith("ی") else own
+                lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+                got = dict(got, via="the -aš clitic taken off" if w["fold"].endswith("ش") else "its ezafe taken off")
     w["_hits"] = hits[:MAX_HITS]
     w["_via"] = got.get("via") or ""
     w["pos"] = hits[0].get("pos", "") if hits else ""
     return lemmas
+
+
+_TR_HAT = {"a": "â", "i": "î", "u": "û"}
+
+
+def _tr_hatted(x, cap=5):
+    """A Turkish word as a dictionary may write it with its circumflexes (pekala: pekâlâ, hala: hâlâ), fewest first."""
+    at = [k for k, c in enumerate(x) if c in _TR_HAT][:cap]
+    out = []
+    for n in range(1, 1 << len(at)):
+        y = list(x)
+        for b, k in enumerate(at):
+            if n >> b & 1:
+                y[k] = _TR_HAT[y[k]]
+        out.append("".join(y))
+    return sorted(out, key=lambda z: sum(c in "âîû" for c in z))
+
+
+def _tr_hatted_hits(code, word, register):
+    """A Turkish word the look-up finds only with its circumflexes (Pekala: pekâlâ): their hits."""
+    L = languages.get_or_default(code)
+    low = _tr_lower(lookup._bare(word, L))
+    for form in _tr_hatted(low):
+        hs = (_looked_up(code, form, register).get("hits") or [])
+        if hs:
+            return hs
+    return []
+
+
+def _tr_stem_hits(code, word, register):
+    """A TURKISH WORD THE LOOK-UP FINDS IN NO FORM, found by its stem and its endings (Zavallının: zavallı + nın,
+    Çiftlikteki: çiftlik + te + ki): the stem's own hits, the longest stem first whose rest is a chain of endings;
+    nothing where none is (Kuşpalazı stays what no dictionary has).  Asked only of a capital that might be a name:
+    the endings' own search (glossendings) reads the word."""
+    import glossendings
+    L = languages.get_or_default(code)
+    low = _tr_lower(lookup._bare(word, L))
+    for cut in range(len(low) - 1, 2, -1):
+        stem, rest = low[:cut], low[cut:]
+        for form in [stem] + _tr_hatted(stem, 3):
+            hs = [h for h in (_looked_up(code, form, register).get("hits") or [])
+                  if _tr_lower(lookup._fold(h.get("headword") or "", L)) == form and (h.get("pos") or "") != "verb"]
+            if hs and (glossendings._tr_bare(rest, False, stem) or re.fullmatch(r"[dt][ıiuü]r", rest)):
+                return hs       # (a noun's endings, or the copula -DIr: var-dır «there is», no var-mak's causative)
+    for cut in range(len(low) - 1, 2, -1):
+        stem, rest = low[:cut], low[cut:]
+        for inf in (stem + "mak", stem + "mek"):
+            hs = [h for h in (_looked_up(code, inf, register).get("hits") or [])
+                  if (h.get("pos") or "") == "verb" and lookup._fold(h.get("headword") or "", L) == inf]
+            if hs and glossendings._tr_bare(rest, True, stem):
+                return hs
+    return []
 
 
 def _unit(kind, layer, pieces, words, **kw):
@@ -1017,7 +1116,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
     R = dict(recipe(code))
     ents = _entries(code)
     R["_place"] = ents.place if hasattr(ents, "place") else set()
-    words = _words_of(code, sentence)
+    words = _words_of(code, sentence, names)
     res = _analysis(code, sentence, analysis) if L.spaced else None
     by_id = _attach(words, res)
     gram = grammar_words(code)
@@ -1486,6 +1585,15 @@ def _heard(word, latin):
     return all(x == y or {x, y} in near for x, y in zip(a, b))
 
 
+def _parts_known(code, w, L):
+    """A word written in parts the dictionary has (Parlaient-ils: parler + ils), or in Turkish a stem and its
+    endings (Zavallının), so no name for having a capital."""
+    if code == "tr" and _tr_stem_hits(code, w["word"], None):
+        return True
+    bits = [b for b in re.split(r"[-‐'’]", lookup._bare(w["word"], L)) if len(b) > 1]
+    return len(bits) > 1 and any(_looked_up(code, b, None).get("hits") for b in bits)
+
+
 def _romanised(code, w):
     """A name's sound in Latin letters: the dictionary's transliteration of it whole, else of each character."""
     got = w.get("_spell") or ""
@@ -1631,7 +1739,7 @@ def _names(code, words, R, L, gram, known=None):
         elif inner_cap and titled:
             sure = True
         elif not (sure or orphan or inner_cap or (cased and not nouns_capped and not hits and len(w["word"]) > 1
-                                                    and w["word"][:1].isupper())
+                                                    and w["word"][:1].isupper() and not _parts_known(code, w, L))
                   or (L.code == "tr" and re.fullmatch(r"[A-ZÇĞİÖŞÜ][^\s'’]*['’][a-zçğıöşü]+", w["word"]))):
             # (a capital no dictionary has at all, even opening the sentence: Tom, Taro; a guess; Turkish writes a
             # name's endings after an apostrophe: Tom'un, Avustralya'da)
@@ -1833,8 +1941,12 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 prv is not None and gram.get(prv["fold"], {}).get("class") in ("DET", "NUM", "ADP")):
             _front(w, col, L)
             return
-    if L.code == "fa" and hits and len(w["fold"]) >= 3 and w["fold"].endswith("ی") and \
-            lookup._fold(hits[0].get("headword") or "", L) == w["fold"] and (hits[0].get("pos") or "") == "noun":
+    second_past = bool(hits) and (hits[0].get("pos") or "") == "verb" and \
+        re.search(r"past second-person singular", hits[0].get("note") or "") and \
+        w["i"] + 1 < len(words) and ((words[w["i"] + 1].get("_hits") or [{}])[0].get("pos") or "") == "verb"
+    if L.code == "fa" and hits and len(w["fold"]) >= 3 and w["fold"].endswith("ی") and (second_past or (
+            lookup._fold(hits[0].get("headword") or "", L) == w["fold"] and (hits[0].get("pos") or "") == "noun")):
+        # (also a «you …ed» before another verb: رفتار کُندی داشت is کند + a, no «you dug»)
         # AN ADJECTIVE AND THE INDEFINITE AFTER A NOUN (فکر خوبی: a good thought), not the noun the two make
         # (خوبی, goodness): the noun before it, with nothing between, holds it
         i = w["i"]
@@ -2089,6 +2201,12 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 r"\b(past|present|future|aorist|progressive|participle|conditional|necessitative|infinitive)\b",
                 h.get("note") or ""):
             continue            # (Turkish: a noun is no other verb's wish or order -- dere is no der-e, kasa no kas-a)
+        if hp == "verb" and L.code == "fa" and (first.get("pos") or "") in ("noun", "intj", "adj") and (
+                (i + 1 < len(words) and not w["_stop"] and
+                 ((words[i + 1].get("_hits") or [{}])[0].get("pos") or "") == "verb")
+                or (i == 0 and w["_stop"])):
+            continue            # (Persian: a verb stands at its clause's end; before another verb, or opening the
+                                # sentence before a comma, a noun spelled as the word is it: درود فرستاد, درود، …)
         if hp == "verb" and not after_article and not (
                 R.get("verb_first_same") and lookup._fold(h.get("headword") or "", L) != w["fold"]):
             # (Hindi, Arabic: only a verb spelled as the word; जन्म is no जन्मना's stem, يد no ودى's jussive)
@@ -2724,7 +2842,7 @@ def _verb_groups(code, words, by_id, parsed, gram, taken, units):
 KIND = {"compound verb": "compound-verb", "split verb": "split-verb", "pronominal verb": "compound-verb",
         "idiom": "idiom", "set phrase": "phrase", "compound noun": "phrase", "name": "name",
         "fixed expression": "phrase", "compound": "phrase", "proverb": "proverb", "doubled word": "idiom",
-        "ending written apart": "clitic", "prefix written apart": "clitic", "as soon as": "idiom"}
+        "ending written apart": "clitic", "prefix written apart": "word", "as soon as": "idiom"}
 GROUP_KIND = {"ezafe group": "ezafe", "verb group": "verb-group"}
 
 _READS = collections.OrderedDict()      # (key, sentence, level) -> read(..., _keep=True): endings() reads them back
