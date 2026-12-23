@@ -638,9 +638,12 @@ def write_units(sentence, words, idxs, gloss=None, translation=None):
             if said:
                 meanings.append(said)
         form = ", ".join(n for n in ((e.get("name") or "").strip() for e in w.get("endings") or ()) if n)
-        out.append({"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
-                    "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form,
-                    "confirmed": bool(w.get("confirmed"))})
+        u = {"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
+             "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form,
+             "confirmed": bool(w.get("confirmed"))}
+        if w.get("joined"):             # a piece of a join no dictionary lists (core's): its join and its place
+            u.update(joined=w["joined"], span=[a, b])
+        out.append(u)
     return out
 
 

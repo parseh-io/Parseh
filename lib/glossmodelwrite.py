@@ -318,7 +318,9 @@ def _faithful(gloss):
 def _unit_line(u, equals=False):
     meanings = [str(m).strip() for m in (u.get("meanings") or ()) if str(m).strip()]
     form = str(u.get("form") or "").strip()
-    if not meanings:
+    if u.get("pieces_said") is not None:    # a join no dictionary lists (WRITE_JOINED)
+        said = "an expression no dictionary lists, its pieces %s" % " + ".join(u["pieces_said"])
+    elif not meanings:
         said = "(no meaning known)"
     elif equals and len(meanings) > 1:
         said = "one of: " + " / ".join(meanings[:4])
@@ -345,6 +347,39 @@ def _ask_text(lang, glang, sentence, translation, chunk, units, equals=False):
 # "confirmed" for large, None for medium; glossmodel.write_meanings).  Any other value set here wins, for measuring
 FROM_RECORD = "record"
 WRITE_MEANINGS = FROM_RECORD
+
+
+# WRITE_JOINED (off): the chunk's CONSECUTIVE pieces of one join no dictionary lists (core's w["joined"], fa-en 119
+# «دست کردم», دست "hand" + کردن "to do") named as one unit in the write question, as the sentence writes it, with its
+# pieces' first meanings and the last piece's form, no meaning listed for the whole.  A piece alone in its chunk is
+# listed as itself; the check, the grammar and the words allowed are those of the pieces, as before
+WRITE_JOINED = False
+
+
+def _joined(units, sentence):
+    out, i = [], 0
+    units = list(units or ())
+    while i < len(units):
+        u, j = units[i], i + 1
+        while u.get("joined") and j < len(units) and units[j].get("joined") == u["joined"]:
+            j += 1
+        if j - i < 2:
+            out.append({k: v for k, v in u.items() if k not in ("joined", "span")})
+        else:
+            group = units[i:j]
+            try:
+                text = str(sentence)[group[0]["span"][0]:group[-1]["span"][1]]
+            except (KeyError, IndexError, TypeError):
+                text = ""
+            out.append({"text": " ".join(text.split()) or " ".join(str(x.get("text") or "") for x in group),
+                        "lemma": u["joined"], "kind": "joined", "meanings": [], "form": group[-1].get("form") or "",
+                        "pieces_said": [str((x.get("meanings") or ["?"])[0]) for x in group]})
+        i = j
+    return out
+
+
+def _plain(units):
+    return [{k: v for k, v in u.items() if k not in ("joined", "span")} for u in units or ()]
 
 
 def _cut(units, n):
@@ -396,7 +431,7 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None, 
     translated = bool(translation and str(translation).strip())
     faithful = _faithful(gloss)
     n = meanings if WRITE_MEANINGS == FROM_RECORD else WRITE_MEANINGS    # the record's value; a set one wins
-    asked = _cut(units, n)
+    asked = _cut(_joined(units, sentence) if WRITE_JOINED else _plain(units), n)
     one = n == 1 or (n == "confirmed" and not any(len(u.get("meanings") or ()) > 1 for u in asked))
     system = _instruction(lang, glang, translated, faithful, one=one)
     turns = []
