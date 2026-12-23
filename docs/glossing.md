@@ -632,7 +632,9 @@ hiçbir şey; سر به‌زیر: سر به زیر); a verb entry's verb is neve
 a compound verb whose noun holds a complement by its ezafe, the object marker after it (بنای التماس و تضرع را
 گذاشت: بنا گذاشتن): the noun's ezafe written (a kasra, ۀ, ی after ا or و) or the parse's, one to four words of no
 verb between, را, the verb at once; not where an ezafe before holds the noun (حسابِ کارِ خود را کرده is حساب کردن)
-or a person follows it (دستِ رون را کشید: Ron's hand). A grammar word and که written apart are the word the look-up
+or a person follows it (دستِ رون را کشید: Ron's hand). A noun the parse takes for a preposition of the word after
+it carries that ezafe unwritten (پی خیالات خود را گرفته: پی گرفتن); a true preposition, no noun in the dictionary,
+carries none. A grammar word and که written apart are the word the look-up
 reads written together (این که: اینکه, همین که, وقتی که), never a pronoun's (چیزی که).
 
 **Guards, each from what a reader found wrong** (turn 3):
@@ -843,7 +845,7 @@ page (言った, している) gives way to the cutter's dictionary form; no one
 **Persian from the readers** (turn 8). The spoken pass (`lib/spoken*.py`, lane `units` since turn 8) keeps a verb's
 object clitic (نمی‌رسوندمت: رساندن, past continuous, «you» as object), the same formal word read with the fewest rules
 (نمی‌رسوندم is the 1sg, no «me»); an object clitic on any verb, or on a preposition (برات: برای + «you», بهش: «him, her,
-it»), is named as the object. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+it»), or on a presentative (ایناهاش: «here it is», no «his»), is named as the object. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its

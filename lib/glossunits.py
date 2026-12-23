@@ -1687,13 +1687,17 @@ PLACE_WORDS = re.compile(r"\b(city|town|village|province|country|capital|region|
 def _ezafe_carried(sentence, words, res):
     """The words (indices) that carry an ezafe the writing shows -- a kasra, ۀ, هٔ or ه‌ی at the end, or ی after a
     final ا or و (بنای, روی) -- or the parse gives (lib/wordezafe.py); a vowelled word without a kasra carries none."""
-    ends = set()
+    ends, held = set(), set()
     if res is not None:
         try:
             import wordezafe
             ends = set(wordezafe.ezafe_ends(res))
         except Exception:
             ends = set()
+        pws = [x for t in res.tokens for x in t.words]
+        for a, b in zip(pws, pws[1:]):
+            if a.upos == "ADP" and a.head == b.id:
+                held.add(a.end)     # a word the parse makes a preposition of the word after it (پی خیالات)
     out = set()
     for w in words:
         raw = sentence[w["at"]:w["at"] + w["len"]]
@@ -1703,6 +1707,12 @@ def _ezafe_carried(sentence, words, res):
         elif re.search("[\u064e-\u0652]", raw):
             continue
         elif end in ends:
+            out.add(w["i"])
+        elif end in held and any((h.get("pos") or "") == "noun" and h.get("headword") == w["word"]
+                                 for h in w.get("_hits") or ()):
+            # A NOUN THE PARSE TAKES FOR A PREPOSITION carries its ezafe unwritten (پیِ خیالات, دنبالِ کار): the
+            # word as written a noun of the dictionary's, whatever the parse made it; a true preposition (با, از)
+            # is none and takes none
             out.add(w["i"])
     return out
 
