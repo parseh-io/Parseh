@@ -762,6 +762,100 @@ class ChineseSimplified(unittest.TestCase):
         self.assertEqual(getdict.rules_for("zh"), 2)       # a dict/zh.db built before is offered a rebuild
 
 
+
+# THE POINTER TO THE PARTS (English Wiktionary's {{&lit}}, Chinese Wiktionary's 仅按字面意思): what is left of a
+# line when it is taken out, "" when the line is nothing else
+POINTERS = [
+    ("Used other than figuratively or idiomatically: see live, in.", ""),
+    ("used other than figuratively or idiomatically: see 八 (hachi “eight”) and 丁 (chō) or 丁 (-chō)", ""),
+    ("Used other than as an idiom, see the individual lemmas.", ""),
+    ("Used other than figuratively or idiomatically: بد (bad, “bad”) + رنگ (rang, “color”).", ""),
+    ("old cow; used other than figuratively or idiomatically: see 老 (lǎo), 牛 (niú).", "old cow"),
+    ("To draw inward using suction. Used other than figuratively or idiomatically: see suck, in.",
+     "To draw inward using suction."),
+    ("An upward location. (Used other than figuratively or idiomatically: see up, above.)", "An upward location."),
+    ("quarter of a pound (pound-weight): Used other than figuratively or idiomatically: see quart, de, livre.;",
+     "quarter of a pound (pound-weight)"),
+    ("呼ばれる: be treated to (a meal); Used other than figuratively or idiomatically: see 呼ぶ, れる.",
+     "呼ばれる: be treated to (a meal)"),
+    ("Often used other than figuratively or idiomatically: an assault that is verbal.", "an assault that is verbal."),
+    ("Used other than as an idiom; generally followed by of: beyond the extent or limits.",
+     "beyond the extent or limits."),
+    ("仅按字面意思，并无比喻或俗语义；参见人品、問題／问题 (wèntí)。", ""),
+    ("僅按字面意思，並無比喻或俗語義；參見點／点、茶 (chá)。", ""),
+    ("仅按字面意思，并无比喻或俗语义；参见二 (èr)、百、五 (wǔ)：二百五十", "二百五十"),
+    ("To reside on the premises of one's employer.", "To reside on the premises of one's employer."),
+    ("字面意思是「屋內的人」，用於對他人稱自己的妻子。", "字面意思是「屋內的人」，用於對他人稱自己的妻子。"),
+]
+
+
+class LiteralPointer(unittest.TestCase):
+    """lane j2 (TODOs/a0.8.7-pages/j2/report.md point 4): "live in" -> in, "is it" -> lo, "I can't" -> emotivo, read
+    from the line "Used other than figuratively or idiomatically: see live, in" as if it listed synonyms."""
+
+    def test_the_pointer_is_taken_out_of_a_line(self):
+        self.assertEqual([owndict.unpoint(a) for a, _b in POINTERS], [b for _a, b in POINTERS])
+
+    def test_the_build_keeps_a_line_s_definition_and_a_pointer_alone_as_it_is(self):
+        import getdict, tempfile, shutil
+        recs = [{"word": "老牛", "pos": "noun", "lang_code": "zh", "senses": [
+                    {"glosses": ["old cow; used other than figuratively or idiomatically: see 老 (lǎo), 牛 (niú)."],
+                     "examples": [{"text": "老牛吃嫩草", "english": "an old cow eats young grass"}]},
+                    {"glosses": ["old man"]}]},
+                {"word": "八丁", "pos": "noun", "lang_code": "zh", "senses": [
+                    {"glosses": ["Used other than figuratively or idiomatically: see 八, 丁."]}]}]
+        tmp = tempfile.mkdtemp(prefix="zh-lit-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        src, db = os.path.join(tmp, "zh.jsonl"), os.path.join(tmp, "zh.db")
+        with open(src, "w", encoding="utf-8") as f:
+            for r in recs:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        getdict.convert(src, "zh", db, say=lambda *a: None)
+        c = sqlite3.connect(db)
+        self.assertEqual(dict(c.execute("SELECT headword, sense FROM entry")),
+                         {"老牛": "old cow\nold man", "八丁": "Used other than figuratively or idiomatically: see 八, 丁."})
+        # the example stays on its line, found by the line's definition
+        self.assertEqual(list(c.execute("SELECT sense, text FROM example")), [(0, "老牛吃嫩草")])
+
+
+class ChinesePointer(Own):
+    """Chinese Wiktionary's own pointer to the parts (仅按字面意思，并无比喻或俗语义；参见…, 74 senses): no sense of the
+    phrase in its own dictionary; what follows its colon, a literal meaning, is kept."""
+
+    def test_the_own_edition_s_pointer_is_no_sense(self):
+        recs = [{"word": "炒魷魚", "lang_code": "zh", "pos": "verb", "senses": [
+                    {"glosses": ["仅按字面意思，并无比喻或俗语义；参见炒 (chǎo)、魷魚／鱿鱼 (yóuyú)。"]},
+                    {"glosses": ["解僱"]}]},
+                {"word": "二百五", "lang_code": "zh", "pos": "num", "senses": [
+                    {"glosses": ["仅按字面意思，并无比喻或俗语义；参见二 (èr)、百、五 (wǔ)：二百五十"]}]},
+                {"word": "點茶", "lang_code": "zh", "pos": "verb", "senses": [
+                    {"glosses": ["僅按字面意思，並無比喻或俗語義；參見點／点、茶 (chá)。"]}]}]
+        owndict.build("zh.wiktionary", src=self.write("zh.jsonl.gz", kaikki(recs)), say=lambda *a: None)
+        got = {w: [[s["definition"] for s in e["senses"]] for e in owndict.entries("zh", w, via_forms=False)]
+               for w in ("炒魷魚", "二百五", "點茶")}
+        self.assertEqual(got, {"炒魷魚": [["解僱"]], "二百五": [["二百五十"]], "點茶": []})
+
+
+class JapaneseCharacter(unittest.TestCase):
+    """lane core: on a `character` page the head template's parenthesis is the kanji's school grade (車 "First grade
+    kyōiku kanji", 君 "Third grade kyōiku kanji"), 1,271 rows of dict/ja.db where a sound belongs. A label is no
+    sound: such a row has no translit; the word pages beside them keep theirs (君 kimi)."""
+
+    def test_a_grade_label_is_no_romanisation(self):
+        import getdict
+        def rec(word, pos, name, paren):
+            return {"word": word, "pos": pos, "lang_code": "ja",
+                    "head_templates": [{"name": name, "args": {}, "expansion": "%s • (%s)" % (word, paren)}]}
+        got = [getdict._translit(rec("車", "character", "ja-kanji", "First grade kyōiku kanji")),
+               getdict._translit(rec("庭", "character", "ja-kanji", "Third grade kyōiku kanji")),
+               getdict._translit(rec("常", "character", "ja-kanji", "Jōyō kanji")),
+               getdict._translit(rec("〆", "character", "ja-kanji", "shime")),
+               getdict._translit(rec("君", "noun", "ja-noun", "kimi")),
+               getdict._translit(rec("常用漢字", "noun", "ja-noun", "jōyō kanji"))]
+        self.assertEqual(got, ["", "", "", "shime", "kimi", "jōyō kanji"])
+        self.assertEqual(getdict.rules_for("ja"), 2)        # a dict/ja.db built before is offered a rebuild
+
+
 class PersianRomanization(unittest.TestCase):
     """The bilingual dictionary (lib/getdict.py): a Persian page's head gives its romanization twice, the classical
     register first and Iran's second (مثل: misl-i / mesl-e); the build keeps Iran's, the register Parseh reads."""
@@ -816,12 +910,16 @@ class English(Own):
                 roman TEXT NOT NULL DEFAULT '', ipa TEXT NOT NULL DEFAULT '');
             CREATE TABLE example (entry_id INTEGER NOT NULL, sense INTEGER NOT NULL, text TEXT NOT NULL,
                 trans TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '');
-            INSERT INTO meta VALUES ('entries', '2');
+            INSERT INTO meta VALUES ('entries', '4');
             INSERT INTO entry (id, headword, ipa, pos, sense, sense_tags) VALUES
                 (1, 'hand', '/hænd/', 'noun', 'The part of the arm below the wrist.
 A worker.', '
 figuratively'),
-                (2, 'give up', '', 'verb', 'To stop trying.', 'idiomatic');
+                (2, 'give up', '', 'verb', 'To stop trying.', 'idiomatic'),
+                (3, 'live in', '', 'verb', 'To reside on the premises of one''s employer.
+Used other than figuratively or idiomatically: see live, in.', 'intransitive
+'),
+                (4, 'Christmas present', '', 'noun', 'Used other than figuratively or idiomatically: see Christmas, present.', '');
             INSERT INTO form VALUES ('hands', 1, 'plural', '', '');
             INSERT INTO example VALUES (1, 1, 'All hands on deck.', '', '');
         """)
@@ -837,10 +935,21 @@ figuratively'),
         self.assertEqual([(x["definition"], x["labels"], x["examples"]) for x in s],
                          [("The part of the arm below the wrist.", [], []),
                           ("A worker.", ["figuratively", "figurative"], ["All hands on deck."])])
-        self.assertEqual(list(owndict.multiword("en")), [("en.bilingual:2", "give up", "phrase")])
+        # a phrase whose page only points at its parts is still a phrase of the file (its translation tables)
+        self.assertEqual(list(owndict.multiword("en")), [("en.bilingual:2", "give up", "phrase"),
+                                                         ("en.bilingual:3", "live in", "phrase"),
+                                                         ("en.bilingual:4", "Christmas present", "phrase")])
         self.assertEqual(owndict.entry("en", "en.bilingual:1")["headword"], "hand")
         self.assertEqual(owndict.fetched("en"), [])                     # no row, no download of its own
         self.assertTrue(owndict.installed("en.bilingual"))
+
+    def test_a_pointer_to_the_parts_is_no_sense(self):
+        # "Used other than figuratively or idiomatically: see live, in" (English Wiktionary's &lit) points at the
+        # parts: it is no definition of the phrase, and an entry that says nothing else has no own sense
+        e = owndict.entries("en", "live in")
+        self.assertEqual([[s["definition"] for s in x["senses"]] for x in e],
+                         [["To reside on the premises of one's employer."]])
+        self.assertEqual(owndict.entries("en", "Christmas present"), [])
 
 
 if __name__ == "__main__":

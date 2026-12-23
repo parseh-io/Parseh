@@ -512,6 +512,31 @@ verbs (the peel is the look-up's), Hindi's verb forms have no form table, the ka
 verb a form belongs to (puedes: poder the noun), and Japanese and Chinese pages attach no idioms.
 
 
+**A pointer to the parts is no sense** (turn 7). English Wiktionary's `{{&lit}}` writes "Used other than figuratively
+or idiomatically: see live, in." under a phrase, in every language's entries and so in every bilingual dictionary
+(2,857 such lines in dict/en.db, 233 in zh.db, 134 in it.db, 83 in es.db, 77 in de.db, fewer elsewhere); Chinese
+Wiktionary's own edition writes 仅按字面意思，并无比喻或俗语义；参见… (74 senses). `owndict.unpoint(line)` is the one
+test: the line without its pointer, "" for a line that is nothing else. The build (lib/getdict.py) keeps a line's
+definition and drops the pointer beside it ("old cow; used other than …: see 老, 牛" -> "old cow"), and keeps a line
+that is only a pointer as it is (it is all the page says, and its translation tables hang on it); the own
+dictionaries give no sense for it, at the build and when an older file is read. Every reader of equivalents asks
+`unpoint` first. The other editions write a literal meaning as a meaning ("Au sens propre, …"), and keep it.
+
+**A kanji's school grade is no romanisation** (turn 7). On a `character` page of the English extract the Japanese
+head says the kanji's grade (車 "First grade kyōiku kanji", 常 "Jōyō kanji"); 1,269 rows of dict/ja.db held it as
+their translit. Such a row has none; the word pages beside them keep theirs (君 kimi). getdict's rules are raised for
+Japanese, so a dict/ja.db built before is offered Rebuild.
+
+**The reader of a dictionary line** (`lib/glossline.py`, turn 8; the owner, 2026-12-23: "the thing that cuts the
+dictionary line should be smarter"). `read(line, pos, tags)` says what a sense's line gives: `equivalents`, an
+`explanation`, a pointer to the `parts`, a `form` of another word, or a letter's `name`, and why (`why`).
+`synonyms(definition, lang)` gives the synonyms of an own dictionary's definition by each language's punctuation, []
+when it explains. It decides by what the line says it is, then by its grammar (`;` before `,`, notes in parentheses,
+coordination read, each piece judged alone, a clause after the comma makes an explanation), then by dict/en.db, which
+refuses a contradiction only (a verb's bare word must be a verb); without dict/en.db the first two still read.
+Unsure is an explanation. The lexicon (lane core) calls it; measured blind on 2,400 bilingual lines and 1,100 own
+definitions in TODOs/a0.8.7-dict/.
+
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208
 understood, 83,759 entries, 103,716 senses, 312 idioms and 13 proverbs with their own definitions, 2,724 compound
