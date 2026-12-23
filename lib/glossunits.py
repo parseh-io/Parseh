@@ -801,10 +801,10 @@ def _lemmas(code, w, register):
                 or lookup._fold(h.get("headword") or "", languages.get_or_default(code)) == w["fold"]]
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if not hits and code == "tr":
-        hits = _tr_stem_hits(code, w["word"], register)
+        hits = _tr_hatted_hits(code, w["word"], register)
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
         if hits:
-            got = dict(got, via="by its stem and endings")
+            got = dict(got, via="with its circumflexes")
     if len(hits) > 1 and any("obsolete" in (h.get("note") or "") for h in hits):
         # an obsolete reading never stands beside a living one (بهتر: خوب's comparative, no obsolete به's)
         live = [h for h in hits if "obsolete" not in (h.get("note") or "")]
@@ -847,25 +847,34 @@ def _tr_hatted(x, cap=5):
     return sorted(out, key=lambda z: sum(c in "âîû" for c in z))
 
 
+def _tr_hatted_hits(code, word, register):
+    """A Turkish word the look-up finds only with its circumflexes (Pekala: pekâlâ): their hits."""
+    L = languages.get_or_default(code)
+    low = _tr_lower(lookup._bare(word, L))
+    for form in _tr_hatted(low):
+        hs = (_looked_up(code, form, register).get("hits") or [])
+        if hs:
+            return hs
+    return []
+
+
 def _tr_stem_hits(code, word, register):
     """A TURKISH WORD THE LOOK-UP FINDS IN NO FORM, found by its stem and its endings (Zavallının: zavallı + nın,
-    Çiftlikteki: çiftlik + te + ki) or by its circumflexes (Pekala: pekâlâ): the stem's own hits, the longest stem
-    first whose rest is a chain of endings; nothing where none is (Kuşpalazı stays what no dictionary has)."""
+    Çiftlikteki: çiftlik + te + ki): the stem's own hits, the longest stem first whose rest is a chain of endings;
+    nothing where none is (Kuşpalazı stays what no dictionary has).  Asked only of a capital that might be a name:
+    the endings' own search (glossendings) reads the word."""
     import glossendings
     L = languages.get_or_default(code)
     low = _tr_lower(lookup._bare(word, L))
-    for form in [low] + _tr_hatted(low):
-        if form != low:
-            hs = (_looked_up(code, form, register).get("hits") or [])
-            if hs:
-                return hs
     for cut in range(len(low) - 1, 2, -1):
         stem, rest = low[:cut], low[cut:]
         for form in [stem] + _tr_hatted(stem, 3):
             hs = [h for h in (_looked_up(code, form, register).get("hits") or [])
                   if _tr_lower(lookup._fold(h.get("headword") or "", L)) == form and (h.get("pos") or "") != "verb"]
-            if hs and glossendings._tr_bare(rest, False, stem):
-                return hs
+            if hs and (glossendings._tr_bare(rest, False, stem) or re.fullmatch(r"[dt][ıiuü]r", rest)):
+                return hs       # (a noun's endings, or the copula -DIr: var-dır «there is», no var-mak's causative)
+    for cut in range(len(low) - 1, 2, -1):
+        stem, rest = low[:cut], low[cut:]
         for inf in (stem + "mak", stem + "mek"):
             hs = [h for h in (_looked_up(code, inf, register).get("hits") or [])
                   if (h.get("pos") or "") == "verb" and lookup._fold(h.get("headword") or "", L) == inf]
@@ -1577,7 +1586,10 @@ def _heard(word, latin):
 
 
 def _parts_known(code, w, L):
-    """A word written in parts the dictionary has (Parlaient-ils: parler + ils), so no name for having a capital."""
+    """A word written in parts the dictionary has (Parlaient-ils: parler + ils), or in Turkish a stem and its
+    endings (Zavallının), so no name for having a capital."""
+    if code == "tr" and _tr_stem_hits(code, w["word"], None):
+        return True
     bits = [b for b in re.split(r"[-‐'’]", lookup._bare(w["word"], L)) if len(b) > 1]
     return len(bits) > 1 and any(_looked_up(code, b, None).get("hits") for b in bits)
 

@@ -554,6 +554,8 @@ def _tr_segment(surface, root, tags):
             continue
         rest = s[len(stem):]
         seq = [t for t in tags if t in TR_MORPH]
+        if "IMP" in tags and "A3SG" in tags and "IMP3" not in seq:
+            seq = seq + ["IMP3"]        # the order's third person is written: gel-sin «let him come» (Gelsin)
         got = _tr_fit(rest, seq, 0)
         if got is not None:
             return [(stem, "ROOT")] + got
@@ -793,10 +795,7 @@ def _turkish_cut(L, w, table, word, low):
     if same and len(same) < len(cands):
         cands = same            # the unit's lemma, which the dictionary chose (oyun, çiftlik), its parse first
     if cands:
-        got = _tr_analyzed(L, word, cands, (w.get("_parse") or [None])[0], table)
-        if got:
-            return got
-        # (the parse's tags name no piece of it: Gelsin, -sIn; the shapes below, as with no analyzer)
+        return _tr_analyzed(L, word, cands, (w.get("_parse") or [None])[0], table)
     # no analyzer: the dictionary's lemma, and the shapes of the endings; where the look-up found nothing, the
     # longest beginning of the word that is a headword (its last letter unvoiced back: kitab -> kitap)
     hits = list(w.get("_hits") or [])
