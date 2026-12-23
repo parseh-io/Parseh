@@ -735,8 +735,8 @@ def _split(code, gloss, variety, u, ctx):
     its words, each as the units lane reads a word alone -> [WordChoice], or [] where that explains nothing either."""
     import glossunits
     pieces = u.get("pieces") or ()
-    if len(pieces) < 2:
-        return []
+    if len(pieces) < 2 or u["kind"] == "name" or u.get("sort") == "name":
+        return []                       # a name is said as written (هرمیون گرنجر), never in words (هر "every")
     sentence, out = ctx["sentence"], []
     for a, b in pieces:
         try:

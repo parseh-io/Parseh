@@ -671,6 +671,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotEqual(thrown["evidence"]["en"]["from"], "written")
         self.assertEqual([x[1] for x in G.WRITE_THROWN], ["he slammed the door."])
 
+    def test_a_name_of_several_words_is_never_read_word_by_word(self):
+        # هرمیون گرنجر: units read a name (the translation says Hermione Granger); no dictionary explains it, and the
+        # chooser's split of a unit nothing explains made it هر "every" + میون "muon"
+        u = {"words": ["هرمیون", "گرنجر"], "lemma": "هرمیون گرنجر", "kind": "name", "sort": "name", "entry": None,
+             "span": [0, 12], "pieces": [[0, 6], [7, 12]]}
+        self.assertEqual(G._split("fa", "en", None, u, {"sentence": "هرمیون گرنجر", "use": set(), "analysis": None,
+                                                      "folds": G._content_folds("fa", "هرمیون گرنجر"), "translation": "",
+                                                      "tw": [], "earlier": {}}), [])
+
     def test_a_spelling_units_resolved_keeps_its_entry(self):
         # منو is the colloquial مرا ("me", obj.): units read it so, with its entry; the word as written has a headword
         # of its own (menu) that must not take the unit's place.  The written form's candidates are for a peel only
