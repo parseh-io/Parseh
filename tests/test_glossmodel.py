@@ -1066,6 +1066,176 @@ class WriteWithoutTheTranslation(unittest.TestCase):
         self.assertEqual((one["write"]["kept"], one["write_alone"]["kept"], one["ask"]), (13, 27, "write_alone"))
 
 
+class KeptWritings(unittest.TestCase):
+    """A written gloss is KEPT between runs (lib/glossmodelkept.py): a page glossed again does not ask the writing
+    model again.  The key holds everything that can change the answer -- the model file, the record's question for
+    the pair, the question's whole text, the check's version -- and what is kept is what the model wrote and the
+    check's verdict; on reading it back the check judges again, so a refused gloss is never served."""
+
+    UNITS = [{"text": "با", "lemma": "با", "meanings": ["with"]},
+             {"text": "خودم", "lemma": "خود", "meanings": ["self", "myself"], "form": "my"},
+             {"text": "حرف می‌زدم", "lemma": "حرف زدن", "meanings": ["to talk", "to speak"], "form": "I, past"}]
+    ARGS = ("fa", "en", "با خودم حرف می‌زدم.", "I was talking to myself.", "با خودم حرف می‌زدم.")
+    MODEL = {"name": "Model-Q4.gguf", "size": 1234, "header_sha256": "ab" * 32, "chat": "phi"}
+
+    def setUp(self):
+        import glossmodelkept
+        self.kept = glossmodelkept
+        self.d = tempfile.TemporaryDirectory()
+        self.rec = {"path": "/x/Model-Q4.gguf", "asked": "2026-12-23",
+                    "earned_write": {"en": {"sources": {"fa": {"write": {"ok": True, "kept": 20},
+                                                               "write_alone": {"ok": True, "kept": 21},
+                                                               "ask": "write"}}}}}
+        self.asked = []
+        test = self
+
+        class W(object):
+            chat = "phi"
+
+            def write(self, code, gloss, sentence, translation, chunk, units):
+                test.asked.append((translation, chunk))
+                return test.answer
+        self.answer = "I was talking to myself"
+        self.p = [mock.patch.object(glossmodelkept, "path_for",
+                                    side_effect=lambda c, g: os.path.join(self.d.name, "%s-%s.write.db" % (c, g))),
+                  mock.patch.object(glossmodel, "_model_identity", side_effect=lambda: dict(self.MODEL)),
+                  mock.patch.object(glossmodel, "writing_record", side_effect=lambda: self.rec),
+                  mock.patch.object(glossmodel, "earned_jobs", return_value=["write", "write_alone"]),
+                  mock.patch.object(glossmodel, "_writer", side_effect=lambda: W())]
+        for x in self.p:
+            x.start()
+
+    def tearDown(self):
+        for x in self.p:
+            x.stop()
+        self.kept.close_all()
+        self.d.cleanup()
+
+    def write(self, translation="I was talking to myself.", chunk=None, units=None):
+        a = list(self.ARGS)
+        a[3] = translation
+        if chunk is not None:
+            a[4] = chunk
+        return glossmodel.write(*a, units or self.UNITS)
+
+    def test_a_gloss_written_again_is_not_asked_again_and_is_the_same(self):
+        first = self.write()
+        self.assertEqual(first, "I was talking to myself")
+        self.answer = "something else entirely"          # were it asked again, this would show
+        cached = glossmodel.WRITE_TALLY.get("cached", 0)
+        self.assertEqual(self.write(), first)
+        self.assertEqual(len(self.asked), 1, "the second run did not ask the model")
+        self.assertEqual(glossmodel.WRITE_TALLY["cached"], cached + 1)
+
+    def test_a_kept_gloss_does_not_load_the_model(self):
+        self.write()
+        with mock.patch.object(glossmodel, "_writer", side_effect=AssertionError("loaded")):
+            self.assertEqual(self.write(), "I was talking to myself")
+
+    def test_every_change_to_the_question_asks_again(self):
+        self.write()
+        n = 1
+        changes = [lambda: self.write(translation="I talked to myself."),          # the translation given
+                   lambda: self.write(translation=None),                           # none: written alone
+                   lambda: self.write(chunk="با خودم"),                            # another chunk
+                   lambda: self.write(units=self.UNITS[:2])]                       # other units
+        for i, change in enumerate(changes):
+            change()
+            n += 1
+            self.assertEqual(len(self.asked), n, "change %d asked again" % i)
+        for patch in (mock.patch.object(glossmodelwrite, "WRITE_MEANINGS", 1),     # the meanings shown
+                      mock.patch.object(glossmodelwrite, "WRITE_FAITHFUL", ())):  # the faithful question
+            with patch:
+                self.write()
+            n += 1
+            self.assertEqual(len(self.asked), n, patch.attribute)
+
+    def test_another_model_record_or_check_asks_again(self):
+        self.write()
+        self.MODEL = dict(self.MODEL, header_sha256="cd" * 32)
+        self.write()
+        self.assertEqual(len(self.asked), 2, "another model file")
+        self.MODEL = dict(self.MODEL, chat="chatml")
+        self.write()
+        self.assertEqual(len(self.asked), 3, "another chat format: another question")
+        self.rec = dict(self.rec, asked="2026-12-24")
+        self.write()
+        self.assertEqual(len(self.asked), 4, "the record earned again")
+        one = self.rec["earned_write"]["en"]["sources"]["fa"]
+        one["ask"] = "write_alone"
+        self.write()
+        self.assertEqual(self.asked[-1][0], None, "the pair's question changed: written without the translation")
+        self.assertEqual(len(self.asked), 5)
+        one["ask"] = "write"
+        with mock.patch.object(glossmodel, "WRITE_CHECK_VERSION", glossmodel.WRITE_CHECK_VERSION + 1):
+            self.write()
+        self.assertEqual(len(self.asked), 6, "another check")
+
+    def test_a_refused_gloss_is_kept_with_its_verdict_and_refused_again(self):
+        self.answer = "I was chatting with Tom"
+        self.assertIsNone(self.write())
+        self.assertIsNone(self.write(), "refused again, never served unchecked")
+        self.assertEqual(len(self.asked), 1)
+        row = self.kept.rows("fa", "en")
+        self.assertEqual([(r["text"], r["ok"]) for r in row], [("I was chatting with Tom", False)])
+        self.assertIn("tom", row[0]["why"])
+
+    def test_a_kept_gloss_is_judged_again_on_the_way_out(self):
+        self.write()
+        with mock.patch.object(glossmodel, "write_check", return_value=(False, "judged again")):
+            self.assertIsNone(self.write(), "the check of now decides, not the one kept")
+        self.assertEqual(len(self.asked), 1)
+
+    def test_nothing_written_is_kept_too_but_a_failure_is_not(self):
+        self.answer = None
+        self.assertIsNone(self.write())
+        self.assertIsNone(self.write())
+        self.assertEqual(len(self.asked), 1, "the model wrote nothing: kept, not asked again")
+
+        class Broken(object):
+            chat = "phi"
+
+            def write(self, *a):
+                raise RuntimeError("the program stopped")
+        with mock.patch.object(glossmodel, "_writer", side_effect=lambda: Broken()), \
+                mock.patch.object(glossmodel, "close_writer"):
+            self.assertIsNone(self.write(translation="Another one."))
+        self.assertIsNone(self.write(translation="Another one."))
+        self.assertEqual(len(self.asked), 2, "a failure was not kept: asked again")
+
+    def test_no_model_file_keeps_nothing(self):
+        with mock.patch.object(glossmodel, "_model_identity", return_value=None):
+            self.write()
+            self.write()
+        self.assertEqual(len(self.asked), 2)
+        self.assertEqual(self.kept.rows("fa", "en"), [])
+
+    def test_the_file_has_a_bound_and_the_least_used_go_first(self):
+        with mock.patch.object(self.kept, "MOST", 5):
+            for i in range(12):
+                self.write(translation="Sentence %d." % i)
+            self.assertLessEqual(len(self.kept.rows("fa", "en")), 5)
+            self.write(translation="Sentence 11.")
+            self.assertEqual(len(self.asked), 12, "the newest is still kept")
+
+    def test_the_kept_writings_are_emptied_with_the_pair(self):
+        self.write()
+        path = self.kept.path_for("fa", "en")
+        self.assertTrue(os.path.isfile(path))
+        self.kept.remove("fa", "en")
+        self.assertFalse(os.path.isfile(path))
+        self.write()
+        self.assertEqual(len(self.asked), 2, "emptied: asked again")
+
+    def test_the_file_sits_beside_the_pairs_other_caches(self):
+        import glosslexicon
+        self.p[0].stop()
+        try:
+            self.assertEqual(self.kept.path_for("fa", "en"), glosslexicon.path_for("fa", "en")[:-3] + ".write.db")
+        finally:
+            self.p[0].start()
+
+
 class Literal(unittest.TestCase):
     """6.M.1b: the translation REWRITTEN to follow the source chunk by chunk, from the translations' words, each
     chunk's dictionary equivalents and the learner's language's small words only; kept only where the meaning held."""

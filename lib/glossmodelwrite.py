@@ -374,6 +374,15 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
     return out + "%s\nAnswer: \u201c" % question
 
 
+def write_request(code, gloss, sentence, translation, chunk, units, chat=None):
+    """What the program is sent to write a chunk's gloss: the question, its grammar, the most tokens, the stop.  The
+    whole of it is in the key a written gloss is kept by (glossmodel._kept_key), so whatever changes the question
+    changes the key."""
+    n = write_words(units)
+    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat),
+            "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE, "special": chat is not None}
+
+
 def chat_format(template):
     """The chat format a GGUF file's own template (tokenizer.chat_template) names, or None (plain text)."""
     t = template or ""
@@ -820,13 +829,8 @@ class Writer:
 
     def write_detail(self, code, gloss, sentence, translation, chunk, units):
         """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
-        n = write_words(units)
         t0 = time.monotonic()
-        got = self._ask({"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units,
-                                                                 self.chat),
-                         "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE,
-                         "special": self.chat is not None},
-                        CALL_SECONDS)
+        got = self._ask(write_request(code, gloss, sentence, translation, chunk, units, self.chat), CALL_SECONDS)
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 
