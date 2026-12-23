@@ -469,7 +469,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # fill, can't wait / couldn't wait)
         from unittest import mock
         for m, t in (("nonrenewable", "It is a non-renewable resource."), ("eat one's fill", "He ate his fill."),
-                     ("can't wait", "She couldn't wait any longer."), ("to look after oneself", "He looks after himself.")):
+                     ("can't wait", "She couldn't wait any longer."), ("to look after oneself", "He looks after himself."),
+                     ("nonrenewable", "It is a non renewable resource."), ("non-renewable", "a nonrenewable fuel"),
+                     ("lose one's temper", "They lost their temper.")):
             with mock.patch.object(G, "_table_meanings", return_value=[m]):
                 self.assertEqual(G._table_confirmed("de", "en", "x y", [t]), m, (m, t))
         with mock.patch.object(G, "_table_meanings", return_value=["can't wait"]):

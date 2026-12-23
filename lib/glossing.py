@@ -3465,7 +3465,11 @@ def _table_confirmed(code, gloss, lemma, translations):
     None: a head the translation does not say is no head here (نمایش دادن "flaunt" in "was screened").  A
     dictionary's slot (one's, oneself, someone) stands for any word of its kind."""
     texts = [_en_said(t) for t in translations if t and t.strip()]
-    sets = [(_lemmas_of(gloss, t), set(re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", t))) for t in texts]
+    sets = []
+    for t in texts:
+        toks = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", t)
+        got = _lemmas_of(gloss, t) | {a + b for a, b in zip(toks, toks[1:])}    # non renewable: nonrenewable
+        sets.append((got, set(toks)))
 
     def holds(x, got, toks):
         slot = _SLOT.get(x)
