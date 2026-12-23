@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""lib/glosscorpus.py: how common each sense is, counted from the sentence pairs on the computer.
+
+A small corpus is made here (corpus.create), its source side read by a stand-in for glossunits (one key a word, a
+unit one key), so the aligner and the earned rule are what is tested: nothing is fetched, no dictionary is needed
+but the stand-in's."""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import corpus                                                   # noqa: E402
+import glosscorpus                                              # noqa: E402
+
+# A made-up language "tr" glossed in English: mox is "brain" in most of its sentences and "marrow" in a few, as مخ.
+# fen is "go", ta is a function word, Zor a name, "pa lo" one unit (to think).
+LEX = {"mox": "noun", "fen": "verb", "ta": "", "zor": "name", "pa lo": "verb", "bix": "noun", "kul": "adj",
+       "dun": "noun", "sel": "noun"}
+
+
+def units(code, sentence):
+    """[(key, text, content)] as glosscorpus reads a sentence: "pa lo" one unit, ta a function word, Zor a name."""
+    ws = sentence.lower().strip(".").split()
+    out, i = [], 0
+    while i < len(ws):
+        if ws[i] == "pa" and i + 1 < len(ws) and ws[i + 1] == "lo":
+            out.append(("pa lo", "pa lo", True))
+            i += 2
+            continue
+        w = ws[i]
+        if w == "zan":                                  # a form the look-up reads as the verb first (زن: زدن, زن)
+            out.append(("zad", "zad", True, ("zan",)))
+            i += 1
+            continue
+        out.append((w, w, LEX.get(w, "noun") not in ("", "name")))
+        i += 1
+    return out
+
+
+def pairs():
+    """(tr, en) pairs: enough of them that IBM Model 1 tells the words apart."""
+    out = []
+    fill = [("bix", "box"), ("kul", "red"), ("dun", "house"), ("sel", "chair")]
+    for n in range(40):
+        a, b = fill[n % 4]
+        c, d = fill[(n + 1) % 4]
+        out.append(("ta mox %s." % a, "the brain %s." % b))
+        out.append(("fen ta %s %s." % (a, c), "go to the %s %s." % (b, d)))
+        out.append(("Zor fen %s." % a, "Zor goes %s." % b))
+        out.append(("pa lo ta %s." % c, "think of the %s." % d))
+        out.append(("%s %s." % (a, c), "%s %s." % (b, d)))
+    for n in range(8):
+        out.append(("mox ta %s." % fill[n % 4][0], "marrow of the %s." % fill[n % 4][1]))
+    out.append(("mox dun.", "spinal house."))          # one stray sentence: never earned
+    for n in range(12):                                  # a name written in the language's letters: Ellen
+        out.append(("ela %s." % fill[n % 4][0], "the %s of Ellen." % fill[n % 4][1]))
+    for n in range(20):
+        out.append(("zan %s." % fill[n % 4][0], "woman %s." % fill[n % 4][1]))
+        out.append(("zad %s." % fill[n % 4][0], "hit %s." % fill[n % 4][1]))
+    return out
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="glosscorpus-")
+        self.cdir = os.path.join(self.tmp, "corpus")
+        self.ldir = os.path.join(self.tmp, "lexicon")
+        c = corpus.create(os.path.join(self.cdir, "tr-en.db"))
+        for i, (s, d) in enumerate(pairs()):
+            c.execute("INSERT INTO pair (id, src, dst) VALUES (?, ?, ?)", (i + 1, s, d))
+        c.commit()
+        c.close()
+        self.old = (glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR, glosscorpus.units_of, glosscorpus.named_of,
+                    glosscorpus.CHUNK, glosscorpus.MIN_PAIRS)
+        glosscorpus.MIN_PAIRS = 50                      # the toy corpus is smaller than a real one may be
+        glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR = self.cdir, self.ldir
+        glosscorpus.units_of = units
+        glosscorpus.named_of = lambda code, gloss, text: {"mox": ["brain", "marrow"], "fen": ["to go"],
+                                                              "zan": ["woman"], "zad": ["to hit"]}.get(text, [])
+        glosscorpus.CHUNK = 37                          # several chunks, so that a stop between two is possible
+
+    def tearDown(self):
+        (glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR, glosscorpus.units_of, glosscorpus.named_of,
+         glosscorpus.CHUNK, glosscorpus.MIN_PAIRS) = self.old
+        glosscorpus.close_all()
+        shutil.rmtree(self.tmp)
+
+
+class Counts(Base):
+    def test_the_common_sense_first_and_the_rare_one_counted(self):
+        got = glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual(got["state"], "done")
+        c = glosscorpus.counts("tr", "en", "mox")
+        self.assertEqual([x[0] for x in c[:2]], ["brain", "marrow"], c)
+        brain, marrow = c[0], c[1]
+        self.assertGreaterEqual(brain[1], 35)
+        self.assertGreaterEqual(marrow[1], 6)
+        self.assertGreater(brain[2], 0.7)
+        # the stray "spinal" of one sentence is under the earned bar (three sentences and a share)
+        self.assertNotIn("spinal", [x[0] for x in c])
+
+    def test_a_unit_aligns_as_one_and_a_verb_is_its_lemma(self):
+        glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual(glosscorpus.counts("tr", "en", "pa lo")[0][0], "think")
+        self.assertEqual(glosscorpus.counts("tr", "en", "fen")[0][0], "go")
+
+    def test_an_equivalent_goes_to_the_lemma_that_names_it(self):
+        glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual(glosscorpus.counts("tr", "en", "zan")[0][0], "woman")
+        self.assertEqual([x[0] for x in glosscorpus.counts("tr", "en", "zad")], ["hit"])
+
+    def test_function_words_and_names_are_given_no_meaning(self):
+        glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual(glosscorpus.counts("tr", "en", "ta"), [])
+        self.assertEqual(glosscorpus.counts("tr", "en", "zor"), [])
+        # a gloss word written with a capital inside its sentences is a name: never a meaning the dictionary lacks
+        self.assertNotIn("Ellen", [x[0] for x in glosscorpus.counts("tr", "en", "ela")])
+        self.assertNotIn("ellen", [x[0] for x in glosscorpus.counts("tr", "en", "ela")])
+
+    def test_examples_and_the_door_without_a_file(self):
+        self.assertEqual(glosscorpus.counts("tr", "en", "mox"), [])          # nothing compiled: nothing, no error
+        self.assertIsNone(glosscorpus.about("tr", "en"))
+        glosscorpus.compile("tr", "en", workers=1)
+        ex = glosscorpus.examples("tr", "en", "mox", "marrow")
+        self.assertTrue(ex and all(r.startswith("p:") for r in ex))
+        self.assertEqual(glosscorpus.about("tr", "en")["pairs"], len(pairs()))
+
+    def test_stopped_and_resumed(self):
+        calls = {"n": 0}
+
+        def cancel():
+            calls["n"] += 1
+            return calls["n"] == 3                      # stop inside the reading
+        got = glosscorpus.compile("tr", "en", workers=1, cancel=cancel)
+        self.assertEqual(got["state"], "stopped")
+        self.assertEqual(glosscorpus.counts("tr", "en", "mox"), [])
+        said = []
+        got = glosscorpus.compile("tr", "en", workers=1, say=lambda step, done, total: said.append(step))
+        self.assertEqual(got["state"], "done")
+        self.assertGreater(got["resumed"], 0)           # the chunks read before the stop were not read again
+        self.assertIn("aligning", said)
+        self.assertEqual(glosscorpus.counts("tr", "en", "mox")[0][0], "brain")
+
+    def test_no_collection_none(self):
+        got = glosscorpus.compile("ca", "en", workers=1)
+        self.assertEqual(got["state"], "no collection")
+
+
+class WithoutEnglish(Base):
+    def test_a_pair_without_english_is_composed_through_it(self):
+        # en-it's own counts: brain is cervello, go is andare
+        c = corpus.create(os.path.join(self.cdir, "en-it.db"))
+        ps = ([("the brain.", "il cervello.")] * 20 + [("go home.", "andare casa.")] * 20 +
+              [("the home.", "la casa.")] * 20 + [("the marrow.", "il midollo.")] * 6)
+        for i, (s, d) in enumerate(ps):
+            c.execute("INSERT INTO pair (id, src, dst) VALUES (?, ?, ?)", (i + 1, s, d))
+        c.commit()
+        c.close()
+
+        def en_units(code, sentence):
+            if code == "en":
+                return [(w, w, w not in ("the",)) for w in sentence.lower().strip(".").split()]
+            return units(code, sentence)
+        glosscorpus.units_of = en_units
+        glosscorpus.named_of = lambda code, gloss, text: []
+        glosscorpus.compile("tr", "en", workers=1)
+        glosscorpus.compile("en", "it", workers=1)
+        got = glosscorpus.compile("tr", "it", workers=1)
+        self.assertEqual(got["state"], "done")
+        self.assertEqual(got["through"], "en")
+        c = glosscorpus.counts("tr", "it", "mox")
+        self.assertEqual(c[0][0], "cervello", c)
+
+
+if __name__ == "__main__":
+    unittest.main()
