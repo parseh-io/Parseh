@@ -32,6 +32,19 @@ def contract_tables():
 
 
 class Schema(unittest.TestCase):
+    def test_a_collection_word_that_is_a_headword_stays_itself(self):
+        # dict, 2026-12-23: lookup.headwords also lists entries that merely name the word as a form (name -> "nyem",
+        # come -> "cum", good -> "better"); a word that is itself a headword of the part of speech stays as it is,
+        # and only a form that is not one goes to its lemma (pulled -> pull)
+        import lookup
+        keep = lookup.headwords
+        self.addCleanup(setattr, lookup, "headwords", keep)
+        table = {"name": [{"headword": "nyem", "pos": "noun"}, {"headword": "name", "pos": "noun"}],
+                 "pulled": [{"headword": "pull", "pos": "verb"}]}
+        lookup.headwords = lambda lang, w: table.get(w, [])
+        self.assertEqual(LX._corpus_lemma("en", "name", {"noun"}), "name")
+        self.assertEqual(LX._corpus_lemma("en", "pulled", {"verb"}), "pull")
+
     def test_the_schema_is_the_contracts(self):
         with tempfile.TemporaryDirectory() as td:
             c = sqlite3.connect(os.path.join(td, "fa-en.db"))

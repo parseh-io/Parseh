@@ -38,8 +38,8 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
 PIVOTRANK = False   # pivotrank's order for a pair through English: off since step 4b2 (written fa-it glosses worse)
-RULES = 6 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
-# lemma, 6 own rows; pivotrank's order for a pair reached through English
+RULES = 7 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
+# lemma, 6 own rows, 7 a corpus word that is a headword stays itself; pivotrank's order for a pair reached through English
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
@@ -344,6 +344,8 @@ def _corpus_lemma(lang, word, pos):
         hs = lookup.headwords(lang, word)
     except Exception:                   # noqa: BLE001  no dictionary of that language
         return word
+    if any((h.get("pos") or "") in pos and h["headword"].casefold() == word.casefold() for h in hs):
+        return word                     # a headword itself (name, come, good): never an entry naming it as a form
     for h in hs:
         if (h.get("pos") or "") in pos and h["headword"].casefold() != word.casefold():
             return h["headword"]
