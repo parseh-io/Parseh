@@ -4,7 +4,9 @@
 cuts the dictionary line should be smarter".  The shapes lib/glosslexicon.py's short_items read wrong (core's head
 2d3e5ece): "see live, in" -> in, "God, seen as ..." -> God, "name of the letter K, k" -> k, "To rely on, trust, or
 expect." -> or expect."""
+import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -135,6 +137,139 @@ class Synonyms(unittest.TestCase):
         self.assertEqual(S("गैल । मार्ग । रास्ता ।", "hi"), ["गैल", "मार्ग", "रास्ता"])
         self.assertEqual(S("姓氏", "zh"), [])
 
+
+
+# ---------------------------------------------------------------- the measure (a0.8.7, core's step 7)
+# core's cutter before the reader (lib/glosslexicon.py's short_items at 2d3e5ece), kept here as the baseline
+_O_PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
+_O_FORM_OF = re.compile(r"\b(form|spelling|plural|singular|variant|participle|stem|abbreviation|contraction|"
+                        r"romanization|transliteration) of\b", re.I)
+
+
+def old_cutter(line, n=3):
+    t = _O_PAREN.sub("", line or "").strip()
+    if _O_FORM_OF.search(t):
+        return []
+    out = []
+    for part in re.split(r"[;,]", t):
+        p = re.sub(r"^(e\.g\.|i\.e\.|esp\.|usually|often)\s+", "", part.strip()).strip(".:").strip()
+        if not p or len(p.split()) > 4 or any(ch in p for ch in "=\"“”"):
+            continue
+        if p.lower() not in [o.lower() for o in out]:
+            out.append(p)
+        if len(out) >= n:
+            break
+    return out
+
+
+def measure(lines):
+    """(senses, empty by the old cutter, empty by the reader, headwords, headwords empty old, empty reader)."""
+    heads, empty_o, empty_n = {}, 0, 0
+    for h, pos, ln, tags in lines:
+        o = bool(old_cutter(ln))
+        r = glossline.read(ln, pos, tags)
+        n = bool(r["equivalents"])
+        empty_o += not o
+        empty_n += not n
+        was = heads.get(h, (False, False))
+        heads[h] = (was[0] or o, was[1] or n)
+    return (len(lines), empty_o, empty_n, len(heads), sum(not o for o, _n in heads.values()),
+            sum(not n for _o, n in heads.values()))
+
+
+class Measure(unittest.TestCase):
+    """The commonest headwords' lines (tests/fixtures/glossline_common.json), read without the English dictionary
+    (rule 3 off: the numbers do not move with it).  PINNED, with the full installed run beside them in
+    TODOs/IMPLEMENTED-a0.8.7-dict.md (turn 10): a change to the reader that moves one says so here.  The reader
+    may leave a headword empty that the old cutter did not only where the old cutter's items were a label: a
+    name's ("a female given name"), a letter's, an affix's ("Third-person singular possessive suffix")."""
+
+    PINNED = {
+        # code: (senses, empty old, empty reader, headwords, headwords empty old, headwords empty reader)
+        "fa": (638, 30, 38, 200, 2, 4),
+        "tr": (557, 45, 60, 200, 7, 11),
+        "ja": (1313, 157, 272, 200, 6, 8),
+        "zh": (957, 75, 105, 200, 0, 0),
+        "it": (1008, 58, 54, 200, 0, 0),
+        "de": (929, 30, 42, 200, 0, 0),
+        "en": (1544, 546, 670, 100, 8, 9),
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(HERE, "fixtures", "glossline_common.json"), encoding="utf-8") as f:
+            cls.data = json.load(f)
+
+    def test_pinned(self):
+        with patch.object(glossline, "_en_pos", lambda word, exact=False: None):
+            got = {code: measure(self.data[code]["lines"]) for code in self.data}
+        if os.environ.get("GLOSSLINE_PRINT"):
+            for code, v in got.items():
+                print('        "%s": %r,' % (code, v))
+        self.assertEqual(got, self.PINNED)
+
+    def test_new_empty_headwords_are_labels(self):
+        """Every headword the reader leaves empty and the old cutter did not: all its lines are a name's, a
+        letter's, an affix's or a form's, or explain what the word does."""
+        allowed = ("a name's label", "a letter's or sign's name", "a form of another word", "opening words of an "
+                   "explanation", "a counter: what it counts", "a name's description")
+        with patch.object(glossline, "_en_pos", lambda word, exact=False: None):
+            for code in self.data:
+                by = {}
+                for h, pos, ln, tags in self.data[code]["lines"]:
+                    by.setdefault(h, []).append((ln, old_cutter(ln), glossline.read(ln, pos, tags)))
+                for h, rs in by.items():
+                    if any(r["equivalents"] for _l, _o, r in rs) or not any(o for _l, o, _r in rs):
+                        continue
+                    for ln, o, r in rs:
+                        if o:
+                            self.assertTrue(any(w.startswith(allowed) for w in r["why"]), (code, h, ln, r["why"]))
+
+
+
+class CoreStepSeven(unittest.TestCase):
+    """The lines core's reading of real glosses named (TODOs/IMPLEMENTED-a0.8.7-core.md, step 7)."""
+
+    def test_a_describing_label_then_the_equivalent(self):
+        for ln in ("connecting words to each other: and", "connecting two clauses: and",
+                   "expressing two elements to be taken together or one at a time: and"):
+            self.assertEqual(read(ln, "conj"), ("equivalents", ["and"]), ln)
+        self.assertEqual(read("combining numbers in addition: plus", "conj"), ("equivalents", ["plus"]))
+        self.assertEqual(read("particle denoting an oath: by", "conj"), ("equivalents", ["by"]))
+        self.assertEqual(read("second-person personal pronoun: you, thou", "pron"), ("equivalents", ["you", "thou"]))
+
+    def test_short_phrases_are_equivalents(self):
+        self.assertEqual(read("not at all", "adv"), ("equivalents", ["not at all"]))
+        self.assertEqual(read("husband of maternal aunt", "noun"), ("equivalents", ["husband of maternal aunt"]))
+        self.assertEqual(read("must, had to", "verb"), ("equivalents", ["must", "had to"]))
+        self.assertEqual(read("of one's own", "pron"), ("equivalents", ["of one's own"]))
+        self.assertEqual(read("for the time being", "adv"), ("equivalents", ["for the time being"]))
+        self.assertEqual(read("at hand; with or on oneself", "noun")[1][:1], ["at hand"])
+        self.assertEqual(read("should, it is good to", "verb"), ("equivalents", ["should"]))
+        self.assertEqual(read("there is, there are", "verb"), ("equivalents", ["there is", "there are"]))
+
+    def test_x_one_who_keeps_x(self):
+        self.assertEqual(read("passenger, someone who is riding", "noun"), ("equivalents", ["passenger"]))
+        self.assertEqual(read("servant, one who is hired to perform domestic duties", "noun"),
+                         ("equivalents", ["servant"]))
+
+    def test_a_grammatical_description_is_no_equivalent(self):
+        self.assertEqual(read("An unspecified example of (something); the indefinite article.", "article"),
+                         ("explanation", []))
+        self.assertEqual(read("The people spoken, or written to, as an object.", "pron"), ("explanation", []))
+        self.assertEqual(read("person of high rank", "noun"), ("equivalents", ["person of high rank"]))
+
+    def test_marks_of_gender_and_number_are_notes(self):
+        self.assertEqual(glossline.table_items("tuo m tua f tuoi m pl tue"), ["tuo", "tua", "tuoi", "tue"])
+        self.assertEqual(glossline.table_items("chiaro m or f chiara"), ["chiaro", "chiara"])
+        self.assertEqual(glossline.table_items("colpo m di frusta"), ["colpo di frusta"])
+        self.assertEqual(glossline.table_items("casa"), ["casa"])
+
+    def test_a_counter_and_a_synonym(self):
+        self.assertEqual(read("falcons", "counter"), ("explanation", []))
+        self.assertEqual(read("synonym of قطار (qatâr, “train”)", "noun"), ("equivalents", ["train"]))
+        self.assertEqual(read("Expresses an obligation, equivalent to English must, have to", "verb"),
+                         ("equivalents", ["must", "have to"]))
 
 if __name__ == "__main__":
     unittest.main()

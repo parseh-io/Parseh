@@ -107,3 +107,14 @@ CC BY 2.0 FR) and sentence 98 is Global Voices' (CC BY 3.0). The model that made
   drawn by the reader's code and by `lib/vocline.js` alike; written for the
   tests, the expected values worked out by the reader's code and read through
   by hand.
+
+## The commonest headwords' lines: `glossline_common.json`
+
+The dictionary lines (headword, part of speech, line, tags) of the commonest
+headwords of seven bilingual dictionaries (fa, tr, ja, zh, it, de: 200 each;
+en: 100), as `dict/<code>.db` held them on 2026-12-23. The ranking is the
+installed frequency list where there is one (fa, tr, ja, en), else how many
+rows of the English dictionary's translation tables name the word. The lines
+are Wiktionary's, through kaikki.org: **CC BY-SA 4.0** and GFDL, by
+Wiktionary's contributors. `tests/test_glossline.py` counts, on them, the
+senses and the headwords the reader of a line leaves with no equivalent.
