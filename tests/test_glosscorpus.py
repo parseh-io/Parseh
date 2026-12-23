@@ -58,6 +58,12 @@ def pairs():
     out.append(("mox dun.", "spinal house."))          # one stray sentence: never earned
     for n in range(12):                                  # a name written in the language's letters: Ellen
         out.append(("ela %s." % fill[n % 4][0], "the %s of Ellen." % fill[n % 4][1]))
+    for n in range(24):                                  # "mel ta", like مثل این که: "it seems", never "like the"
+        a, b = fill[n % 4]
+        c, d = fill[(n + 1) % 4]
+        out.append(("mel ta %s %s." % (a, c), "it seems %s %s." % (b, d)))
+    for n in range(16):                                  # mel alone is "like"
+        out.append(("mel %s." % fill[n % 4][0], "like %s." % fill[n % 4][1]))
     for n in range(20):
         out.append(("zan %s." % fill[n % 4][0], "woman %s." % fill[n % 4][1]))
         out.append(("zad %s." % fill[n % 4][0], "hit %s." % fill[n % 4][1]))
@@ -80,12 +86,17 @@ class Base(unittest.TestCase):
         glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR = self.cdir, self.ldir
         glosscorpus.units_of = units
         glosscorpus.named_of = lambda code, gloss, text: {"mox": ["brain", "marrow"], "fen": ["to go"],
-                                                              "zan": ["woman"], "zad": ["to hit"]}.get(text, [])
+                                                              "zan": ["woman"], "zad": ["to hit"],
+                                                              "mel": ["like"], "ta": ["of", "the"]}.get(text, [])
+        self.old_phrase = glosscorpus.PHRASE_MIN, glosscorpus.PHRASE_LIFT, glosscorpus.PHRASES
+        # the toy corpus's sequences are fewer than a real one's, and its function word ta a tenth of its words
+        glosscorpus.PHRASE_MIN, glosscorpus.PHRASE_LIFT, glosscorpus.PHRASES = 12, 3.0, True
         glosscorpus.CHUNK = 37                          # several chunks, so that a stop between two is possible
 
     def tearDown(self):
         (glosscorpus.CORPUS_DIR, glosscorpus.LEXICON_DIR, glosscorpus.units_of, glosscorpus.named_of,
          glosscorpus.CHUNK, glosscorpus.MIN_PAIRS) = self.old
+        glosscorpus.PHRASE_MIN, glosscorpus.PHRASE_LIFT, glosscorpus.PHRASES = self.old_phrase
         glosscorpus.close_all()
         shutil.rmtree(self.tmp)
 
@@ -148,6 +159,38 @@ class Counts(Base):
     def test_no_collection_none(self):
         got = glosscorpus.compile("ca", "en", workers=1)
         self.assertEqual(got["state"], "no collection")
+
+
+class Phrases(Base):
+    def test_off_by_default_no_phrase_is_counted(self):
+        glosscorpus.PHRASES = False
+        glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual(glosscorpus.phrases("tr", "en", units("tr", "mel ta bix kul.")), [])
+        self.assertEqual(glosscorpus.about("tr", "en")["phrases"], 0)
+
+    def test_a_phrase_earns_what_its_parts_do_not_say(self):
+        self.assertEqual(glosscorpus.phrases("tr", "en", units("tr", "mel ta bix kul.")), [])     # nothing compiled
+        glosscorpus.compile("tr", "en", workers=1)
+        got = glosscorpus.phrases("tr", "en", units("tr", "mel ta bix kul."))
+        self.assertEqual([(g["start"], g["end"], g["text"]) for g in got], [(0, 2, "mel ta")], got)
+        top = got[0]["equivalents"][0]
+        self.assertIn(top["text"], ("it seems", "seems"), got)
+        self.assertGreaterEqual(top["count"], 12)
+        # the part alone keeps its own meaning (its counts still hold the phrase's sentences too)
+        self.assertIn("like", [x[0] for x in glosscorpus.counts("tr", "en", "mel")])
+
+    def test_a_sequence_its_parts_say_is_no_phrase(self):
+        # "bix kul" stands together in 40 sentences, and says "box red": what bix and kul say
+        glosscorpus.compile("tr", "en", workers=1)
+        self.assertEqual(glosscorpus.phrases("tr", "en", units("tr", "bix kul.")), [])
+        self.assertEqual(glosscorpus.phrases("tr", "en", units("tr", "ta mox bix.")), [])
+        self.assertEqual(glosscorpus.phrases("tr", "en", units("tr", "zor fen bix.")), [])      # a name and "go"
+
+    def test_a_phrase_is_found_with_units_given_as_keys(self):
+        glosscorpus.compile("tr", "en", workers=1)
+        got = glosscorpus.phrases("tr", "en", ["dun", "mel", "ta", "kul"])
+        self.assertEqual([(g["start"], g["end"]) for g in got], [(1, 3)])
+        self.assertIn("n", got[0])
 
 
 class WithoutEnglish(Base):
