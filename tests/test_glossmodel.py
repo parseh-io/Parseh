@@ -736,6 +736,29 @@ class Literal(unittest.TestCase):
                               "the translator's own check refuses it: thrown away")
 
 
+class ComposeSeam(unittest.TestCase):
+    """Core's seam: compose() gives a written gloss in place of the composed one, or None (keep the composed);
+    seconds_per_chunk(size) what one chunk costs here at that size."""
+
+    def test_compose_answers_with_a_kept_gloss_and_none_otherwise(self):
+        with mock.patch.object(glossmodel, "write", return_value="went to his house"):
+            self.assertEqual(glossmodel.compose("tr", "en", "s", "t", "evine gitti", [{}], "his house to go"),
+                             "went to his house")
+            self.assertIsNone(glossmodel.compose("tr", "en", "s", "t", "evine gitti", [{}], "went to his house"),
+                              "the same as the composed: nothing to change")
+        with mock.patch.object(glossmodel, "write", return_value=None):
+            self.assertIsNone(glossmodel.compose("tr", "en", "s", "t", "evine gitti", [{}], "his house to go"))
+
+    def test_seconds_per_chunk_is_this_computer_s_for_the_size_installed(self):
+        rec = {"path": __file__, "size": "large", "seconds": {"write": 4.5}}
+        with mock.patch.object(glossmodel, "writing_record", return_value=rec):
+            self.assertEqual(glossmodel.seconds_per_chunk("large"), 4.5)
+            self.assertEqual(glossmodel.seconds_per_chunk(), 4.5)
+            self.assertIsNone(glossmodel.seconds_per_chunk("small"), "a size not installed was never timed here")
+        with mock.patch.object(glossmodel, "writing_record", return_value=None):
+            self.assertIsNone(glossmodel.seconds_per_chunk("large"))
+
+
 @unittest.skipUnless(os.environ.get("PARSEH_TEST_GGUF") and os.environ.get("PARSEH_TEST_LLAMA_PY"),
                      "a real GGUF file and the llama.cpp runtime: PARSEH_TEST_GGUF, PARSEH_TEST_LLAMA_PY")
 class WritingForReal(unittest.TestCase):

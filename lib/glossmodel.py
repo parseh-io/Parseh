@@ -423,6 +423,23 @@ def write_cost(code, gloss):
     return (rec.get("seconds") or {}).get("write")
 
 
+def compose(code, gloss, sentence, translation, chunk, units, composed):
+    """Core's seam (6.L): the written gloss to put in place of `composed`, or None to keep the composed one (no
+    model, not earned here, thrown by the check, or the same words)."""
+    got = write(code, gloss, sentence, translation, chunk, units)
+    if not got or " ".join(str(got).split()).lower() == " ".join(str(composed or "").split()).lower():
+        return None
+    return got
+
+
+def seconds_per_chunk(size=None):
+    """Seconds writing one chunk takes on this computer with the model of `size` (the installed one when None),
+    measured when it was asked its questions; None for a size not installed here."""
+    rec = writing_record()
+    if not rec or not rec.get("path") or (size is not None and rec.get("size") != size):
+        return None
+    return (rec.get("seconds") or {}).get("write")
+
 
 # ------------------------------------------------------------------ dividing a translation (a0.8.7, 6.M.2)
 #
