@@ -239,6 +239,30 @@ class Compile(unittest.TestCase):
         self.assertEqual(LX._pivot("to trust", "it"), ["fidarsi"])
         self.assertEqual(LX._pivot("trust", "it"), ["fiducia"])
 
+    def test_an_english_word_s_commonest_entry_first_and_a_marked_row_its_forms(self):
+        # en -> it: "over" by the entry with most Italian rows (the preposition's), never the adjective's "Hopeless"
+        # (disperato) first because its entry came first; "tuo m tua f tuoi m pl tue" is its forms (dict's
+        # glossline.table_items), never one equivalent
+        c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)",
+                      [(30, "over", "adj", "Hopeless; irrecoverable."), (31, "over", "prep", "Above; across."),
+                       (32, "hopeless", "adj", "without hope"), (33, "above", "prep", "higher than"),
+                       (34, "your", "det", "belonging to you")])
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      [(30, 0, 0, "finished", "it", "finito", "finito"), (30, 1, 0, "past", "it", "passato", "passato"),
+                       (31, 0, 0, "above", "it", "sopra", "sopra"), (31, 1, 0, "across", "it", "attraverso", "attraverso"),
+                       (31, 2, 0, "more than", "it", "oltre", "oltre"), (31, 3, 0, "on", "it", "su", "su"),
+                       (32, 0, 0, "without hope", "it", "disperato", "disperato"),
+                       (33, 0, 0, "higher than", "it", "sopra", "sopra"),
+                       (34, 0, 0, "belonging to you", "it", "tuo m tua f tuoi m pl tue", "tuo m tua f tuoi m pl tue")])
+        c.commit()
+        c.close()
+        LX._EN_CACHE.clear()
+        self.assertEqual(LX._pivot("your", "it"), ["tuo", "tua"])
+        got = LX.senses("en", "it", "over")
+        self.assertEqual([e["text"] for e in got[0]["equivalents"]][:1], ["sopra"], got)
+
     def test_the_short_items_of_a_line(self):
         self.assertEqual(LX.short_items("hand (side; part, camp; direction)"), ["hand"])
         self.assertEqual(LX.short_items("to grab, to grip; to take, to get"), ["to grab", "to grip", "to take"])

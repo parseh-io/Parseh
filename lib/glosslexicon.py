@@ -35,7 +35,7 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 2 + glossline.RULES
+RULES = 3 + glossline.RULES  # 3: an English word's entries by their rows (a0.8.7 step 1)
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "en-tables": 2, "bilingual": 3, "definition": 4, "roundtrip": 5, "model": 6}
@@ -230,9 +230,10 @@ def _en_rows(word, lang):
     if c is not None:
         try:
             for (eid,) in c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY id", (word,)).fetchall():
-                out += [tuple(r) for r in c.execute(
-                    "SELECT entry_id, line, sense, word FROM translation WHERE entry_id = ? AND lang = ? "
-                    "ORDER BY rowid", (eid, lang))]
+                for r in c.execute("SELECT entry_id, line, sense, word FROM translation WHERE entry_id = ? AND "
+                                   "lang = ? ORDER BY rowid", (eid, lang)):
+                    # a row with marks of gender and number is its forms ("tuo m tua f tuoi m pl tue")
+                    out += [(r[0], r[1], r[2], x) for x in glossline.table_items(r[3])]
         except sqlite3.Error:
             out = []
     if len(_EN_CACHE) > 50000:
@@ -344,7 +345,15 @@ def _compile(code, gloss, text):
     w = _Word()
     pos_of = {}
     # 3. the bilingual dictionary's own senses (in English: the learner's words through the English tables)
-    for eid, head, pos, lines in _bilingual_entries(code, text):
+    entries = _bilingual_entries(code, text)
+    if L.code == "en" and G != "en":
+        # an English word's entries by how many of their translation rows the learner's language has (over: the
+        # preposition's four before the adjective's two, never "disperato" first), else in the dictionary's order
+        rows_of = {}
+        for e in entries:
+            rows_of[e[0]] = sum(1 for r in _en_rows(e[1], G) if r[0] == e[0])
+        entries = sorted(entries, key=lambda e: -rows_of[e[0]])
+    for eid, head, pos, lines in entries:
         pos_of.setdefault("bi", pos)
         for i, (ln, tags) in enumerate(lines):
             if not ln.strip():
