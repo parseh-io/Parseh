@@ -102,19 +102,19 @@ def _writing():
         for src, one in sorted((v.get("sources") or {None: v}).items(), key=lambda x: x[0] or ""):
             st["smooth_list"].append({"code": c, "name": names.get(c, c), "ok": bool(one.get("ok")),
                                       "source": src or "", "from": names.get(src, src) if src else ""})
-    # writing a chunk's gloss, per source: with a translation, and without one
-    st["write_list"] = []
-    for c, v in sorted((rec.get("earned_write") or {}).items()):
-        for src, one in sorted((v.get("sources") or {}).items()):
-            st["write_list"].append({"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
-                                     "with": bool((one.get("write") or {}).get("ok")),
-                                     "alone": bool((one.get("write_alone") or {}).get("ok"))})
-    # dividing a sentence's translation among its parts, per source and learner's language
-    st["divide_list"] = []
-    for c, v in sorted((rec.get("earned_divide") or {}).items()):
-        for src, one in sorted((v.get("sources") or {}).items()):
-            st["divide_list"].append({"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
-                                      "ok": bool(one.get("ok"))})
+    # per source and learner's language, ONE row: what the writing model does for that pair here (a gloss written,
+    # with a translation or without one; the translation shared out among the parts of a sentence)
+    pairs = {}
+    for c, v in (rec.get("earned_write") or {}).items():
+        for src, one in (v.get("sources") or {}).items():
+            pairs.setdefault((c, src), {})["with"] = bool((one.get("write") or {}).get("ok"))
+            pairs[(c, src)]["alone"] = bool((one.get("write_alone") or {}).get("ok"))
+    for c, v in (rec.get("earned_divide") or {}).items():
+        for src, one in (v.get("sources") or {}).items():
+            pairs.setdefault((c, src), {})["divide"] = bool(one.get("ok"))
+    st["write_list"] = [{"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
+                         "with": x.get("with", False), "alone": x.get("alone", False), "divide": x.get("divide", False)}
+                        for (c, src), x in sorted(pairs.items())]
     return st
 
 
@@ -415,13 +415,15 @@ SCRIPT = r"""
         '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) + '</dd>'; });
       rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + (x.from ? ', from ' + esc(x.from) : '') +
         '</dt><dd data-wm-smooth="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' + (x.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
-      rows = rows.concat((W.write_list || []).map(function (x) { return '<dt>Glosses written in ' + esc(x.name) + ', from ' + esc(x.from) +
-        '</dt><dd data-wm-write="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' +
-        (x['with'] && x.alone ? 'written, with a translation or without one' : x['with'] ? 'written where a translation is there; made word by word without one' :
-         x.alone ? 'written without a translation; with one, made word by word' : 'made word by word') + '</dd>'; }));
-      rows = rows.concat((W.divide_list || []).map(function (x) { return '<dt>Translations into ' + esc(x.name) + ', from ' + esc(x.from) +
-        '</dt><dd data-wm-divide="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' +
-        (x.ok ? 'the translation shared out among the parts of a sentence, beside the other ways' : 'not shared out by it') + '</dd>'; }));
+      rows = rows.concat((W.write_list || []).map(function (x) {
+        var did = [];
+        if (x['with'] && x.alone) did.push('glosses written, with a translation or without one');
+        else if (x['with']) did.push('glosses written where a translation is there');
+        else if (x.alone) did.push('glosses written where no translation is there');
+        if (x.divide) did.push('the translation shared out among the parts of a sentence');
+        return '<dt>Glosses in ' + esc(x.name) + ', from ' + esc(x.from) + '</dt><dd data-wm-write="' + esc(x.code) +
+          '" data-wm-from="' + esc(x.source) + '"' + (x.divide ? ' data-wm-divide' : '') + '>' +
+          (did.length ? did.join('; ') + '; the rest made word by word' : 'nothing: made word by word') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +

@@ -578,18 +578,22 @@ class Writing(unittest.TestCase):
                          [("en", "fa", "Persian", True, False)])
         self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
 
-    def test_the_page_says_where_it_divides_a_translation(self):
+    def test_the_page_says_per_pair_what_it_writes_and_where_it_divides_in_one_row(self):
         import glossmodelwriteget
         import sentmodelpage
-        rec = {"earned_divide": {"en": {"sources": {"fa": {"ok": False, "why": "x"}, "it": {"ok": True, "why": "y"}}}}}
+        rec = {"earned_write": {"en": {"sources": {"fa": {"write": {"ok": True, "why": "x"},
+                                                          "write_alone": {"ok": False, "why": "y"}}}}},
+               "earned_divide": {"en": {"sources": {"fa": {"ok": False, "why": "x"}, "it": {"ok": True, "why": "y"}}}}}
         with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}):
-            got = sentmodelpage._writing()["divide_list"]
-        self.assertEqual([(x["code"], x["source"], x["from"], x["ok"]) for x in got],
-                         [("en", "fa", "Persian", False), ("en", "it", "Italian", True)])
-        self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
+            got = sentmodelpage._writing()
+        self.assertNotIn("divide_list", got, "no second row per pair")
+        self.assertEqual([(x["code"], x["source"], x["from"], x["with"], x["alone"], x["divide"]) for x in got["write_list"]],
+                         [("en", "fa", "Persian", True, False, False), ("en", "it", "Italian", False, False, True)])
+        self.assertNotIn("why", json.dumps(got["write_list"]), "no reason (no score) goes to the page")
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
-        self.assertIn("data-wm-divide", page)
-        self.assertIn("translation shared out among the parts", page)
+        self.assertNotIn("Translations into", page)
+        self.assertIn("the translation shared out among the parts", page)
+        self.assertIn("nothing: made word by word", page, "where it does none of it, the row says so once")
 
     def test_a_question_of_writing_has_a_reference_worth_judging_by(self):
         import sqlite3
