@@ -205,7 +205,8 @@ def _measured():
     for k, v in got.items():
         if k in glossmodelwrite.SIZES and isinstance(v, dict):
             out[k] = {"sentence": round(float(v.get("pick") or 0) * ASKED_PER_SENTENCE, 1) if v.get("pick") else None,
-                      "phrase": round(float(v["smooth"]), 1) if v.get("smooth") else None}
+                      "phrase": round(float(v["smooth"]), 1) if v.get("smooth") else None,
+                      "chunk": round(float(v["write"]), 1) if v.get("write") else None}
     return out
 
 

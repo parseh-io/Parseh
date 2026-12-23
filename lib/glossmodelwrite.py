@@ -1,20 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The writing model: any GGUF file, in the llama.cpp runtime Parseh already has, asked only three questions.
+"""The writing model: any GGUF file, in the llama.cpp runtime Parseh already has, asked four questions.
 
     pick    which of these options is meant here          -> an index
     order   these options, the likeliest first            -> a permutation
     smooth  this phrase made natural, adding no meaning   -> one of smoothings(phrase)
+    write   the gloss of a chunk the translation did not answer -> a short phrase (a0.8.7, L5)
 
-It never writes: every answer is one of the candidates it was given, each weighed by the probability the model gives
-its words after a fixed question (lib/glossmodelwriteworker.py).  That is the grammar the brief asks for, held more
-strictly than a grammar can: there is nothing to sample.  A smoothing's candidates are made here by rule and differ
-from the phrase only by small words and by the order of its words, so no word of meaning can be added; the caller's
-check (docs/glossing.md "The models") still compares the meanings.
+The first three never write: every answer is one of the candidates it was given, each weighed by the probability the
+model gives its words after a fixed question (lib/glossmodelwriteworker.py).  A smoothing's candidates are made here
+by rule and differ from the phrase only by small words and by the order of its words, so no word of meaning can be
+added; the caller's check (docs/glossing.md "The models") still compares the meanings.  `write` is the one question
+it writes for, under a llama.cpp grammar (write_grammar: one short line of the learner's letters), in the file's own
+chat format with one worked example (write_question); the caller keeps the answer only where every word of meaning
+in it is one the sources give (glossmodel.write_check).
 
 Three sizes are offered by name (SIZES), and a file of the person's own is taken (lib/lmgguf.py inspects it).
 What a model may do is what it EARNED on this computer (lib/glossmodelearn.py), per language.
 """
 import itertools
+import re
 import json
 import os
 import subprocess
@@ -312,6 +316,153 @@ def chat_format(template):
         return "phi"
     return None
 
+
+# ------------------------------------------------------------------ dividing a translation (a0.8.7, 6.M.2, L5's first form)
+#
+# The writing model as a COPIER: given the sentence, its translation and the chunks numbered, it gives each chunk the
+# words of the translation that say it, one line a chunk, under a grammar built for that sentence that allows nothing
+# but the translation's own words.  It cannot invent a word; it can only give one to the wrong chunk.  One question a
+# sentence.
+
+_TWORD = re.compile(r"[^\W_][\w'\u2019-]*", re.U)
+# the question's own words in a learner's language that is not English (DIVIDE_LANGUAGE "learner")
+_IT_NAMES = {"fa": "persiana", "tr": "turca", "it": "italiana", "en": "inglese", "ar": "araba", "hi": "hindi",
+             "ja": "giapponese", "zh": "cinese", "de": "tedesca", "fr": "francese", "es": "spagnola", "ca": "catalana"}
+DIVIDE_EXAMPLE = {
+    "en": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Last night Ali went to his house.",
+           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["yesterday", "evening"], ["house", "to go"]],
+           ["Ali", "Last night", "went to his house"]),
+    "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.",
+           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["ieri", "sera"], ["casa", "andare"]],
+           ["Ali", "Ieri sera", "\u00e8 andato a casa sua"]),
+}
+
+
+def translation_words(text):
+    """[start, end] of each word of a translation: letters and digits, an apostrophe or a hyphen inside."""
+    return [[m.start(), m.end()] for m in _TWORD.finditer(text or "")]
+
+
+def _gbnf_literal(t):
+    return '"%s"' % t.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def divide_grammar(translation, n):
+    """The GBNF grammar of a division: n lines "k:" each followed by words of the translation only, at most as many
+    as it has."""
+    words = [translation[a:b] for a, b in translation_words(translation)]
+    uniq = list(dict.fromkeys(words))
+    root = "root ::= " + " ".join('"%d:" line "\\n"' % (k + 1) for k in range(n))
+    if not uniq:
+        return root + "\nline ::= \"\"\n"
+    return (root + "\nline ::= (\" \" word){0,%d}\nword ::= %s\n"
+            % (len(words), " | ".join(_gbnf_literal(w) for w in uniq)))
+
+
+def _divide_text(lang, glang, sentence, translation, chunks, meanings, italian):
+    if italian:
+        lines = ["Frase %s: %s" % (_IT_NAMES.get(lang, lang), sentence), "Traduzione %s: %s" % (_IT_NAMES.get(glang, glang),
+                                                                                                translation), "Parti:"]
+    else:
+        lines = ["%s sentence: %s" % (name_of(lang), sentence), "%s translation: %s" % (name_of(glang), translation),
+                 "Parts:"]
+    for k, c in enumerate(chunks):
+        line = "%d. %s" % (k + 1, " ".join(str(c).split()))
+        m = [str(x) for x in ((meanings or [None] * len(chunks))[k] or ()) if str(x).strip()]
+        if m:
+            line += " (%s)" % "; ".join(m[:6])
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def divide_question(code, gloss, sentence, translation, chunks, meanings=None, language="en", chat=None):
+    """The prompt a division is written after, with one worked example; in English, or with `language` "learner" in
+    the learner's language where Parseh has the question in it (Italian).  `meanings`: per chunk, its units'
+    dictionary meanings, or None."""
+    g = str(gloss or "").split(".")[0]
+    italian = language == "learner" and g == "it"
+    if italian:
+        system = ("Allinei una traduzione con le parti di una frase. Per ogni parte numerata, copia sulla sua riga le "
+                  "parole della traduzione che dicono quella parte, nell'ordine della traduzione. Una parola della "
+                  "traduzione appartiene a una parte sola. Lascia vuota la riga di una parte che la traduzione non "
+                  "dice. Copia soltanto: non aggiungere mai una parola.")
+    else:
+        system = ("You align a translation with the parts of a sentence. For each numbered part, copy onto its line "
+                  "the words of the translation that say that part, in the translation's order. A word of the "
+                  "translation belongs to one part only. Leave the line of a part empty where the translation does "
+                  "not say it. Copy only: never add a word.")
+    turns = []
+    ex = DIVIDE_EXAMPLE.get(g)
+    if ex:
+        q = _divide_text("tr" if italian else ex[0], g if italian else name_of(g), ex[1], ex[2], ex[3],
+                         ex[4] if meanings else None, italian) if italian else \
+            _divide_text_named(ex[0], name_of(g), ex[1], ex[2], ex[3], ex[4] if meanings else None)
+        turns.append((q, "".join("%d: %s\n" % (k + 1, t) for k, t in enumerate(ex[5]))))
+    question = _divide_text(code, gloss, " ".join(str(sentence).split()), " ".join(str(translation).split()), chunks,
+                            meanings, italian)
+    if chat in ("chatml", "chatml-think"):
+        out = "<|im_start|>system\n%s<|im_end|>\n" % system
+        for q, a in turns:
+            out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n%s<|im_end|>\n" % (q, a)
+        out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % question
+        return out + ("<think>\n\n</think>\n\n" if chat == "chatml-think" else "")
+    if chat == "phi":
+        out = "<|system|>%s<|end|>" % system
+        for q, a in turns:
+            out += "<|user|>%s<|end|><|assistant|>%s<|end|>" % (q, a)
+        return out + "<|user|>%s<|end|><|assistant|>" % question
+    out = system + "\n\n"
+    for q, a in turns:
+        out += "%s\nAnswer:\n%s\n" % (q, a)
+    return out + "%s\nAnswer:\n" % question
+
+
+def _divide_text_named(lname, gname, sentence, translation, chunks, meanings):
+    lines = ["%s sentence: %s" % (lname, sentence), "%s translation: %s" % (gname, translation), "Parts:"]
+    for k, c in enumerate(chunks):
+        line = "%d. %s" % (k + 1, c)
+        if meanings and meanings[k]:
+            line += " (%s)" % "; ".join(meanings[k])
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def read_division(translation, n, raw):
+    """The model's lines read back to the translation's words -> {"pieces": [[word index]] one a chunk, "left":
+    [word index]}, or None where a line is missing.  A word given to two chunks goes to neither, unless the
+    translation says it twice; a word given to none is left over."""
+    spans = translation_words(translation)
+    words = [translation[a:b] for a, b in spans]
+    lines = {}
+    for line in str(raw or "").splitlines():
+        m = re.match(r"^\s*(\d+)\s*:(.*)$", line)
+        if m:
+            lines.setdefault(int(m.group(1)), m.group(2).split())
+    if any(k + 1 not in lines for k in range(n)):
+        return None
+    claims = {}
+    for j in range(n):
+        mine, cursor = [], -1
+        for w in lines[j + 1]:
+            at = [i for i, x in enumerate(words) if x == w and i not in mine]
+            if not at:
+                continue
+            pick = next((i for i in at if i > cursor and i not in claims), None)
+            if pick is None:
+                pick = next((i for i in at if i > cursor), at[0])
+            mine.append(pick)
+            cursor = pick
+        for i in mine:
+            claims.setdefault(i, []).append(j)
+    pieces = [[] for _ in range(n)]
+    for i, js in claims.items():
+        if len(js) == 1:
+            pieces[js[0]].append(i)
+    pieces = [sorted(p) for p in pieces]
+    given = {i for p in pieces for i in p}
+    return {"pieces": pieces, "left": [i for i in range(len(words)) if i not in given]}
+
+
 # ------------------------------------------------------------------ the program
 
 class Unavailable(Exception):
@@ -483,6 +634,20 @@ class Writer:
                         CALL_SECONDS)
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
+
+    def divide(self, code, gloss, sentence, translation, chunks, meanings=None, language="en"):
+        """The model's division of the translation among the chunks, as it wrote it (read_division reads it)."""
+        return self.divide_detail(code, gloss, sentence, translation, chunks, meanings, language)["text"]
+
+    def divide_detail(self, code, gloss, sentence, translation, chunks, meanings=None, language="en"):
+        n_words = len(translation_words(translation))
+        t0 = time.monotonic()
+        got = self._ask({"op": "write", "prompt": divide_question(code, gloss, sentence, translation, chunks, meanings,
+                                                                  language, self.chat),
+                         "grammar": divide_grammar(translation, len(chunks)), "most": 3 * n_words + 6 * len(chunks) + 10,
+                         "stop": "", "special": self.chat is not None}, CALL_SECONDS)
+        return {"text": str(got.get("text") or ""), "tokens": int(got.get("tokens") or 0),
+                "seconds": time.monotonic() - t0}
 
     def _stop(self):
         p, self.proc = self.proc, None

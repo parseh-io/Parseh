@@ -399,6 +399,12 @@ WRITE_WIN = 2.0             # nearer at least this many times as often as furthe
 WRITE_GAIN = 0.15           # and nearer than further by this share of those kept, at least
 
 
+def _clean(eq):
+    """A meaning as a gloss writes it: the parentheses and the dictionary's stops off ("what?" -> "what")."""
+    t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", eq or "").strip()
+    return t.strip(" ?!.;:,")
+
+
 def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4000, longest=14):
     """[{"job": "write", "sentence", "chunk", "units", "reference", "composed", "translation"}], `translator` a
     callable sentence -> its translation, or None."""
@@ -434,15 +440,15 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
             units = []
             for i in idx:
                 word = src[a_sp[i][0]:a_sp[i][1]]
-                eqs = _equivalents(code, gloss, word, cache)
+                eqs = [e for e in dict.fromkeys(_clean(e) for e in _equivalents(code, gloss, word, cache)) if e]
                 if not eqs:
                     break
                 units.append({"text": word, "lemma": word, "meanings": eqs[:3]})
             if len(units) < size:
                 continue
             ref = sorted({int(j) for i, j, _s in ln if int(i) in idx})
-            if not ref:
-                continue
+            if len(ref) < max(2, size - 1):
+                continue                # a reference of one word judges nothing
             reference = " ".join(tr[b_sp[j][0]:b_sp[j][1]] for j in ref)
             composed = " ".join(u["meanings"][0] for u in units)
             if reference.casefold() == composed.casefold():

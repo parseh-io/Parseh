@@ -10,6 +10,7 @@
     write(code, gloss, sentence, translation, chunk, units)   a chunk's gloss WRITTEN, checked, or None
     write_units(sentence, words, idxs)           the units write() is given, from the chooser's words
     write_check(code, gloss, text, translation, units)        (kept, why): what write() keeps a written gloss by
+    divide(code, gloss, sentence, translation, chunks, meanings)  the translation's words given to the chunks
 
 Every call answers None where no model is here, the language is not one it knows, or the job was not EARNED on this
 computer for this language (lib/glossmodelearn.py).  Nothing here raises for "not installed"; nothing here loads a
@@ -126,6 +127,8 @@ def installed(code):
     writing = None
     if rec and rec.get("path") and os.path.isfile(rec["path"]):
         writing = {"name": rec.get("name"), "size": rec.get("size"), "jobs": earned_jobs(code, record=rec),
+                   # what writing a chunk's gloss takes on this computer: the estimate before a stretch counts it
+                   "seconds_a_chunk": (rec.get("seconds") or {}).get("write"),
                    "glosses": sorted(k for k, v in (rec.get("earned_smooth") or {}).items() if (v or {}).get("ok"))}
     return {"sentence": _sentence_info(code), "writing": writing}
 
@@ -381,10 +384,11 @@ def write(code, gloss, sentence, translation, chunk, units):
     return got if ok else None
 
 
-def write_units(sentence, words, idxs):
+def write_units(sentence, words, idxs, gloss=None):
     """The units write() is given, from the chooser's words (glossing's WordChoice) of one chunk: each unit's text
     as the sentence writes it, its lemma and kind, its meanings (the chosen first, then the others the chooser
-    holds), and its form's name from its endings ("he, she, past")."""
+    holds), and its form's name from its endings ("he, she, past").  With `gloss`, a unit with no meaning of its own (a
+    grammar word, a name) gets what the composed gloss says for it (glossing._phrase)."""
     import re
     out = []
     for i in idxs:
@@ -395,7 +399,62 @@ def write_units(sentence, words, idxs):
             t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", eq).strip(" ?!.;:,")
             if t and t not in meanings:
                 meanings.append(t)
+        if not meanings and gloss:      # a grammar word, a name: what the composed gloss says for it ("that same")
+            try:
+                import glossing
+                said = " ".join(str(glossing._phrase(gloss, w) or "").split())
+            except Exception:
+                said = ""
+            if said:
+                meanings.append(said)
         form = ", ".join(n for n in ((e.get("name") or "").strip() for e in w.get("endings") or ()) if n)
         out.append({"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
                     "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form})
     return out
+
+
+def write_cost(code, gloss):
+    """Seconds writing one chunk's gloss takes on this computer, measured when the model was asked its questions, or
+    None where writing was not earned for this source and learner's language (so it adds nothing to a stretch)."""
+    rec = writing_record()
+    if not rec or not ({"write", "write_alone"} & set(earned_jobs(code, gloss, record=rec))):
+        return None
+    return (rec.get("seconds") or {}).get("write")
+
+
+
+# ------------------------------------------------------------------ dividing a translation (a0.8.7, 6.M.2)
+#
+# The writing model as one more aligner beside the links and the translator's own: each chunk gets words COPIED from
+# the sentence's translation (lib/glossmodelwrite.py divide_*), nothing else.  Asked wherever a writing model is
+# installed: what it gives is a witness for core's division, which decides from all the aligners.
+
+DIVIDE_LANGUAGE = "en"      # the question in English ("en") or in the learner's language ("learner"): measured
+DIVIDE_MEANINGS = False     # the chunks' dictionary meanings in the question: measured
+
+
+def divide(code, gloss, sentence, translation, chunks, meanings=None):
+    """-> {"pieces": [[word index]] one a chunk, "left": [word index], "words": [[start, end]] of each word of the
+    translation, "chunk_of": {word index: chunk}}, or None (no writing model, no translation, no answer)."""
+    import glossmodelwrite
+    if not str(translation or "").strip() or not chunks:
+        return None
+    rec = writing_record()
+    if not rec or not rec.get("path") or not os.path.isfile(rec["path"]):
+        return None
+    with _W_LOCK:
+        w = _writer()
+        if w is None:
+            return None
+        try:
+            raw = w.divide(code, gloss, sentence, translation, list(chunks),
+                           meanings if DIVIDE_MEANINGS else None, DIVIDE_LANGUAGE)
+        except Exception:
+            close_writer()
+            return None
+    got = glossmodelwrite.read_division(translation, len(chunks), raw)
+    if got is None:
+        return None
+    got["words"] = glossmodelwrite.translation_words(translation)
+    got["chunk_of"] = {i: j for j, p in enumerate(got["pieces"]) for i in p}
+    return got
