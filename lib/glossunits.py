@@ -1458,6 +1458,13 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                           source="dictionary", check="parse" if parsed else "none", sure=False,
                           attested=head in packs, apart=True, note="ezafe complement and the object marker between")
                 pool.append(((len(chosen), True, 1, fit, -(chosen[-1] - chosen[-2] - 1), True, head in packs), u))
+        if L.code == "fa" and pos == "verb" and len(_first) == 2:
+            for chosen in _fa_benefactive_between(_first, words, keys):
+                ez_chosen.add(chosen)
+                u = _unit(_kind(pos), "lexical", list(chosen), words, head=head, entry=eid, pos=pos,
+                          source="dictionary", check="parse" if parsed else "none", sure=False,
+                          attested=head in packs, apart=True, note="a benefactive or addressee between")
+                pool.append(((len(chosen), True, 1, 1, -(chosen[-1] - chosen[0] - 1), True, head in packs), u))
         for (chosen, biggest, linked, rels), _pieces in matched:
             if tuple(chosen) in ez_chosen:
                 continue
@@ -2934,6 +2941,49 @@ def _owner_clitic_on(w):
     if rest == "ات" and "plural" in (hits[0].get("note") or ""):
         return False            # -ات the plural (تغییرات, اطلاعات), not «your»
     return rest in FA_OWNER_CLITICS or (rest[:1] in ("ا", "ی") and rest[1:] in FA_OWNER_CLITICS)
+
+
+FA_BENEFACTIVE_ONE = {p + c for p in ("برا", "برای", "به") for c in ("م", "ت", "ش", "مون", "تون", "شون", "مان", "تان",
+                                                                    "شان")} | {"بهم", "بهت", "بهش", "بهمون", "بهتون",
+                                                                               "بهشون"}
+FA_BENEFACTIVE_PRONOUNS = ("من", "تو", "او", "ما", "شما", "آنها", "اونا", "اون", "ایشان", "وی", "آن", "این")
+
+
+def _first_pos(w):
+    return ((w.get("_hits") or [{}])[0].get("pos") or "")
+
+
+def _fa_benefactive_between(pieces, words, keys):
+    """A COMPOUND VERB WITH ONE BENEFACTIVE OR ADDRESSEE BETWEEN ITS NOUN AND ITS VERB (اتفاقی برام افتاد, نگاهی به
+    او انداخت, سری بهت می‌زنم): a preposition with its clitic, or به / برای and a pronoun, and nothing else.
+    -> the (noun, verb) word positions."""
+    noun, verb = pieces
+    out = []
+    if verb in ("دادن", "گفتن"):
+        return out              # «آب به او داد», «شکلات بهم بده»: a giving or a saying to someone is the verb's own
+                                # indirect object, the noun its object (except their compounds side by side)
+    for i, w in enumerate(words):
+        if noun not in keys[i] or w["_stop"] or _first_pos(w) != "noun":
+            continue            # (an adjective is no compound's noun: «توجه بیشتری به آن می‌شد»)
+        b = words[i - 1] if i > 0 and not words[i - 1]["_stop"] else None
+        if b is not None and b["fold"] not in ("یک", "یه") and (
+                b["fold"] in ("چندین", "چند", "هر") or (b.get("grammar") or "") == "NUM" or
+                _first_pos(b) in ("num", "numeral") or b["fold"].isdigit()):
+            continue            # counted (بیست بار به شما خواهند گفت: twenty times); «یک سری بهت می‌زنم» is سر زدن
+        for gap in (1, 2):
+            j = i + gap + 1
+            if j >= len(words) or any(words[k]["_stop"] for k in range(i, j)):
+                continue
+            mid = [words[k]["fold"].replace("\u200c", "") for k in range(i + 1, j)]
+            if gap == 1 and mid[0] not in FA_BENEFACTIVE_ONE:
+                continue
+            if gap == 2 and not (mid[0] in ("به", "برای", "برا") and mid[1] in FA_BENEFACTIVE_PRONOUNS):
+                continue
+            if verb in keys[j] and any((h.get("pos") or "") == "verb" and h.get("headword") and
+                                       lookup._fold(h["headword"], languages.get_or_default("fa"))
+                                       == verb for h in words[j].get("_hits") or ()):
+                out.append((i, j))
+    return out
 
 
 def _ezafe_groups(code, sentence, words, res):

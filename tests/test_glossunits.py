@@ -2497,3 +2497,16 @@ class VocabularyLineFaults(Base):
         glossunits._ENTRIES.clear()
         self.assertIn("جا خوردن", [u["lemma"] for u in glossunits.units("fa", "هر دو جا بخورند", analysis=False)])
         self.assertNotIn("جا خوردن", [u["lemma"] for u in glossunits.units("fa", "دو جا بخورند", analysis=False)])
+
+    def test_a_benefactive_between_a_compounds_noun_and_verb(self):
+        # «اتفاقی برام افتاد», «نگاهی به او انداخت»: one benefactive or addressee between keeps the compound whole
+        _add("fa", [(740, "اتفاق", "noun", "event", ["اتفاقی"]), (741, "افتادن", "verb", "to fall", ["افتاد"], "past"),
+                    (742, "اتفاق افتادن", "verb", "to happen", []), (743, "برای", "prep", "for", ["برام"]),
+                    (744, "نگاه", "noun", "look", ["نگاهی"]), (745, "انداختن", "verb", "to throw", ["انداخت"], "past"),
+                    (746, "نگاه انداختن", "verb", "to glance", []), (747, "او", "pron", "he", [])])
+        glossunits._ENTRIES.clear()
+        for s, head in (("اتفاقی برام افتاد", "اتفاق افتادن"), ("نگاهی به او انداخت", "نگاه انداختن")):
+            self.assertIn(head, [u["lemma"] for u in glossunits.units("fa", s, analysis=False)], s)
+        # two phrases between, or a noun: no join
+        self.assertNotIn("نگاه انداختن", [u["lemma"] for u in glossunits.units("fa", "نگاهی به او برام انداخت",
+                                                                               analysis=False)])
