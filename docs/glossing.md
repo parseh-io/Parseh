@@ -1263,6 +1263,27 @@ meaning for every unit (`1`) changed 19 with the large model and was better 7, w
 40 and was worse 26; neither is a default. A value set in `glossmodelwrite.WRITE_MEANINGS` wins over the record's,
 for measuring. The value in force is in the kept writings' stamp, so each model's kept writings stay its own.
 
+**Verdicts earned by the makers, and a pair's own earning.** The install's earning asks only the pairs whose corpus,
+dictionary and sentence model are on the computer at that moment. For every other pair, each size's pin carries the
+write verdicts its model earned on the makers' computer (`glossmodelwrite.SIZES[size]["earned_write"]`, large and
+medium; small has none under today's question; English as the text has none, it waits for a reading of real glosses).
+They were earned on 2026-12-23 with 30 questions with the translator's translation and 30 without one per pair, from
+chunks of sentences people translated drawn at random from at most 4,000 rows of the pair's corpus (Tatoeba and the
+Reading help door's collections). The translations came from the translator Parseh chose there (quickmt or NLLB), and
+the judge was multilingual MPNet (`PIN_WRITE_ON`). They are the makers' measure, not this computer's.
+`glossmodel.write_entry(code, gloss)` gives, per job, the verdict earned here, else the pin's; a verdict earned here
+always wins, and a job not asked here keeps the pin's (no translator here: "write" stays the pin's).
+`glossmodel.write_from()` (and the door's status, `write_from`) says per pair and job which is in force: "here" or
+"pin". A pair whose corpus or sentence model arrives after the model earns its own write verdicts in the background
+(`glossmodelwriteget.poke`, called by the door's status, by a page asking for a pair not earned here, and at the end
+of either sentence model's install). It runs one pair at a time as a task the person sees and can stop, and only once
+no book has been glossed for a minute: no live gloss task and no glossing question to the model. It gives way between
+two questions when a glossing starts. A Stop ends the background earning until the next install or "Ask again".
+An earning that is stopped or gives way writes nothing, and one whose record changed meanwhile (another model or
+install) writes nothing either. Otherwise only that pair's entry is added, with `earned_at`, and the record's other
+verdicts and seconds stay as they were. A pair with nothing to ask (no meanings in the learner's language: no Words
+pack and not English) is not tried and loads no model. `PARSEH_EARN_PAIRS=0` turns it off, for a tree that measures.
+
 Measured on core's working samples (the chunks glossed as composed today: fa-en 70, fa-it 67, tr-en 51, it-en 51),
 two low-effort readers, blind: the check keeps 70 % of small's glosses, 79 % of medium's, 93 % of large's (with a
 translation). Read against the composed gloss, large with a translation is better on every pair (better 100 of 203,

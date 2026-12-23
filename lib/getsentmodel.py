@@ -336,6 +336,11 @@ def _task(t):
         raise tasks.Cancelled("Stopped")
     if st.get("state") == "failed":
         raise RuntimeError(st.get("error") or "it failed")
+    try:                                # a sentence model arrived after the writing model: its pairs earn
+        import glossmodelwriteget
+        glossmodelwriteget.poke(force=True)
+    except Exception:                   # noqa: BLE001
+        pass
     return {"line": "Done"}
 
 

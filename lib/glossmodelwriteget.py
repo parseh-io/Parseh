@@ -44,6 +44,23 @@ class ModelError(ValueError):
     """Said to a person as it is."""
 
 
+class Yielded(Exception):
+    """A pair's own earning gave way to a book being glossed: nothing was written, it is asked again later."""
+
+
+# A PAIR'S OWN EARNING (a0.8.7): a pair whose corpus or sentence model arrived after the model was earned (so the
+# install's earning could not ask it) earns its write verdicts in the background, one pair at a time, never while a
+# book is being glossed (_glossing), stoppable as any task; until then the size's pin's verdicts serve it
+# (glossmodel.write_entry).  PARSEH_EARN_PAIRS=0 turns it off (a measuring tree that must not be disturbed).
+AUTO_EARN = os.environ.get("PARSEH_EARN_PAIRS", "1") != "0"
+CHECK_EVERY = 60            # seconds between two looks for a pair to earn
+QUIET = 60                  # seconds without a question of glossing before a pair's earning starts or goes on
+WAIT = 15                   # seconds between two looks while a book is being glossed
+_AUTO = {"thread": None, "checked": -1e9, "stopped": False}
+_AUTO_LOCK = threading.Lock()
+_DONE = set()               # (model path, source, learner's language) not asked again by this program run
+
+
 _JOB = {"state": "idle"}
 _LOCK = threading.Lock()
 _cancel = threading.Event()
@@ -79,7 +96,11 @@ def status():
     # what a stopped Install left: the next Install goes on from it (download.fetch resumes the .part)
     part = {k: download.leftover(_path_of(k)) for k in glossmodelwrite.SIZES if not have[k]}
     runtime = glossmodelwrite.runtime_python()
+    poke()                              # a corpus fetched since: its pair may earn now
     return {"record": rec, "sizes": glossmodelwrite.SIZES, "have": have, "runtime": bool(runtime),
+            # per pair and job, which verdict is in force: earned on this computer ("here") or the pin's, earned on
+            # the makers' computer ("pin", what it was earned on: write_from_pin_on)
+            "write_from": glossmodel.write_from(rec), "write_from_pin_on": glossmodelwrite.PIN_WRITE_ON,
             "measured": _measured(),
             "part": {k: n for k, n in part.items() if n},
             "job": job(), "asked_per_page": ASKED_PER_PAGE,
@@ -215,6 +236,8 @@ def _measured():
 
 def _use(path, name, size, say):
     glossmodel.close_writer()
+    _DONE.clear()                       # an install or "Ask again" earns every pair; a Stop of a pair's is forgotten
+    _AUTO["stopped"] = False
     rec = {"name": name, "size": size, "path": path, "earned": {}, "earned_smooth": {}, "seconds": {},
            "meanings": (glossmodelwrite.SIZES.get(size) or {}).get("meanings"),   # the write question's, per model
            "asked": time.strftime("%Y-%m-%d %H:%M")}
@@ -243,15 +266,23 @@ def _pairs_here():
     return out
 
 
-def earn(path, rec, say, writer=None):
+def earn(path, rec, say, writer=None, only=None, yield_=None):
     """Ask the questions, fill rec["earned"] {code: {job: {"ok", "why"}}}, rec["earned_smooth"] {gloss: {...}} and
-    rec["seconds"] {job: one question's seconds}."""
+    rec["seconds"] {job: one question's seconds}.  `only`: [(source, learner's language)], the write questions of
+    those pairs alone (a pair's own earning), rec["seconds"] left as it is; `yield_`: asked before each question, True
+    raises Yielded."""
     import download
     import glossmodelearn
     say("Asking the writing model: choosing its questions from your dictionaries and corpora")
-    pairs = _pairs_here()
+    pairs = _pairs_here() if only is None else [p for p in _pairs_here() if p in set(only)]
     plan = []
     more = {}
+    if only is not None:
+        _plan_write(pairs, plan, more, divide=False)
+        if not plan:                    # nothing to ask: the model is not even loaded
+            say("Done", 0, 0)
+            return rec
+        return _ask_plan(path, rec, say, writer, plan, more, yield_, seconds=False)
     # pick and order: per language, against ONE learner's language (English first), the first that has questions --
     # the lexicon's (glosslexicon.earning_items) where it has some, else the corpus's, which exist against English only
     # (glossmodelearn.pick_items); what is earned is kept per language (docs/glossing.md "The models (H)")
@@ -282,6 +313,12 @@ def earn(path, rec, say, writer=None):
             some = some or bool(qs)
         if not some and codes:
             plan.extend((codes[0], gloss, q) for q in glossmodelearn.items(codes[0], gloss, "smooth", QUESTIONS["smooth"]))
+    _plan_write(pairs, plan, more)
+    return _ask_plan(path, rec, say, writer, plan, more, yield_)
+
+
+def _plan_write(pairs, plan, more, divide=True):
+    import glossmodelearn
     # writing a chunk's gloss (L5): per source and learner's language, with the translator's translation where a
     # translator is on this computer ("write") and with none ("write_alone"), judged by the sentence model against
     # the person's own translation of the chunk (glossmodelearn.write_items)
@@ -304,12 +341,19 @@ def earn(path, rec, say, writer=None):
                     plan.extend((code, gloss, dict(q, job="write", source=code)) for q in tr)
                 # dividing a translation among the chunks (6.M.2): a person's sentence cut into chunks, judged on the
                 # words whose chunk two witnesses agree on (glossmodelearn.divide_items)
+                if not divide:
+                    continue
                 dv = glossmodelearn.divide_items(code, gloss, QUESTIONS["divide"] + DIVIDE_MORE, s)
                 plan.extend((code, gloss, dict(q, job="divide", source=code)) for q in dv[:QUESTIONS["divide"]])
                 more[(gloss, code)] = [(code, gloss, dict(q, job="divide", source=code))
                                        for q in dv[QUESTIONS["divide"]:]]
         except Exception:
             continue
+
+
+def _ask_plan(path, rec, say, writer, plan, more, yield_=None, seconds=True):
+    import download
+    import glossmodelearn
     own = writer is None
     w = writer or glossmodelwrite.Writer(path)
     try:
@@ -328,6 +372,8 @@ def earn(path, rec, say, writer=None):
             code, gloss, q = queue.pop(0)
             if _cancel.is_set():
                 raise download.Cancelled()
+            if yield_ is not None and yield_():
+                raise Yielded()
             k += 1
             total = k + len(queue)
             say("Asking the writing model what Parseh knows: %d of %d" % (k, total), k - 1, total)
@@ -405,6 +451,9 @@ def earn(path, rec, say, writer=None):
     # the median of each job's questions (one stalled question set the mean off by twice: large 8.1 s against 3.8),
     # and the computer's load as they were asked: at the same load the earning's questions take as long as real
     # chunks (large 3.8 s against 4.3 s, small 10.6 against 8.6 at load 40-100), the load is what moves them
+    if not seconds:                     # a pair's own earning: the install's seconds stay the record's
+        say("Done", len(plan), len(plan))
+        return rec
     rec["seconds"] = {j: round(sorted(v)[len(v) // 2] if len(v) % 2 else (sorted(v)[len(v) // 2 - 1] +
                                                                           sorted(v)[len(v) // 2]) / 2, 2)
                       for j, v in times.items() if v}
@@ -433,6 +482,130 @@ def _write_record(rows):
         for one in v["sources"].values():
             one["ask"] = glossmodel.write_question_of(one)
     return out
+
+
+# ------------------------------------------------------------------ a pair's own earning, in the background
+
+def _glossing():
+    """A book or a video is being glossed: a live gloss task (lib/glossjob.py), or a question of glossing asked of
+    the writing model within QUIET seconds."""
+    try:
+        import tasks
+        if any(t.get("kind") == "gloss" for t in tasks.live()):
+            return True
+    except Exception:                   # noqa: BLE001
+        pass
+    return time.monotonic() - glossmodel._W.get("glossed", -1e9) < QUIET
+
+
+def pairs_to_earn(rec=None):
+    """[(source, learner's language)] whose corpus, dictionary and sentence model are here and that no job of was
+    earned on this computer, English as the text left out (it waits for a reading of real glosses)."""
+    rec = rec if rec is not None else (glossmodel.writing_record() or {})
+    path = rec.get("path")
+    if not path or not os.path.isfile(path) or rec.get("earning") or not glossmodelwrite.runtime_python():
+        return []
+    out = []
+    for code, gloss in _pairs_here():
+        if code == gloss or glossmodel._base(code) == "en" or (path, code, gloss) in _DONE:
+            continue
+        if "here" in glossmodel.write_entry(code, gloss, rec)[1].values():
+            continue
+        if glossmodel._sentence_info(code) is None or not _meanings_here(code, gloss):
+            continue
+        out.append((code, gloss))
+    return out
+
+
+def _meanings_here(code, gloss):
+    """The write questions need each word's meanings in the learner's language: the dictionary's (English) or a
+    Words pack's of the pair (glossmodelearn._equivalents)."""
+    if glossmodel._base(gloss) == "en":
+        return True
+    try:
+        import glosslexicon
+        return bool(glosslexicon._pack_path(code, gloss))
+    except Exception:                   # noqa: BLE001
+        return False
+
+
+def earn_pair(code, gloss, say, writer=None):
+    """One pair's write questions; its verdicts added to the record as it is NOW (the rest untouched), or nothing
+    written: stopped (download.Cancelled), given way to a glossing (Yielded), or the record changed meanwhile (another
+    model, another install).  -> True where the record got the pair."""
+    rec0 = glossmodel.writing_record() or {}
+    path = rec0.get("path")
+    scratch = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+    earn(path, scratch, say, writer=writer, only=[(code, gloss)], yield_=_glossing)
+    _DONE.add((path, code, gloss))      # asked (or nothing to ask): not again in this program run
+    entry = (((scratch.get("earned_write") or {}).get(gloss) or {}).get("sources") or {}).get(code)
+    if not entry:
+        return False
+    glossmodel._READ.clear()
+    now = glossmodel.writing_record() or {}
+    if now.get("path") != path or now.get("asked") != rec0.get("asked") or now.get("earning"):
+        return False
+    now = json.loads(json.dumps(now))
+    entry = dict(entry, earned_at=time.strftime("%Y-%m-%d %H:%M"))
+    now.setdefault("earned_write", {}).setdefault(gloss, {"sources": {}}).setdefault("sources", {})[code] = entry
+    glossmodel.write_record(now)
+    return True
+
+
+def _run_pair(code, gloss):
+    """One pair's earning as a task the person sees and can stop; waits for its end.  -> False where the person
+    stopped it."""
+    import languages
+    try:
+        name = "%s into %s" % (languages.get_or_default(code).name, languages.get_or_default(gloss).name)
+    except Exception:                   # noqa: BLE001
+        name = "%s into %s" % (code, gloss)
+
+    def work(say):
+        try:
+            earn_pair(code, gloss, say)
+        except Yielded:
+            say("A book is being glossed: this goes on after it")
+    got, status = _start("Asking the writing model about %s" % name, work)
+    if status != 202:
+        return True
+    while running():
+        time.sleep(1)
+    return job().get("state") != "stopped"
+
+
+def _auto_run():
+    """The background: pair after pair, each after the glossing is quiet; a person's Stop ends it until the next
+    install or "Ask again"."""
+    while True:
+        pairs = pairs_to_earn()
+        if not pairs or _AUTO.get("stopped"):
+            return
+        while _glossing() or running():
+            time.sleep(WAIT)
+        code, gloss = pairs[0]
+        if not _run_pair(code, gloss):
+            _AUTO["stopped"] = True
+            return
+
+
+def poke(force=False):
+    """Look, in the background and at most once a CHECK_EVERY (unless `force`), whether a pair can earn its own
+    verdicts now: a corpus or a sentence model may have arrived, or a page asks for a pair not earned here."""
+    if not AUTO_EARN or _AUTO.get("stopped"):
+        return False
+    now = time.monotonic()
+    with _AUTO_LOCK:
+        if not force and now - _AUTO["checked"] < CHECK_EVERY:
+            return False
+        _AUTO["checked"] = now
+        t = _AUTO.get("thread")
+        if t is not None and t.is_alive():
+            return False
+        t = threading.Thread(target=_auto_run, daemon=True, name="glossmodel-earn-pairs")
+        _AUTO["thread"] = t
+    t.start()
+    return True
 
 
 def stop():

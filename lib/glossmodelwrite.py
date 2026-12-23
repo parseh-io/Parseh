@@ -82,6 +82,60 @@ SIZES = {
     },
 }
 
+# THE VERDICTS EARNED BY THE MAKERS (a0.8.7): what each size's model earned for writing a chunk's gloss on the makers'
+# computer, for a pair THIS computer has not earned (glossmodel.write_entry): (source, learner's language, "write"
+# passed, kept of 30, "write_alone" passed, kept of 30, the question asked).  Every pair the makers could ask, but
+# English as the text (it waits for a reading of real glosses).  A job earned here always wins over the pin's.
+PIN_WRITE_ON = ("the makers' computer, not this computer, on 2026-12-23: for each pair 30 questions with the "
+                "translator's translation (\"write\") and 30 without one (\"write_alone\"), chunks of sentences people "
+                "translated drawn at random from at most 4,000 rows of the pair's corpus (Tatoeba and the collections "
+                "Settings \u2192 Reading help fetches), the translation by the translator Parseh chose there (quickmt "
+                "or NLLB), each gloss judged by the check and by the light sentence model "
+                "(multilingual MPNet) against the people's translation of the chunk; the faithful question into English")
+
+
+def _pinned(rows):
+    out = {}
+    for code, gloss, w_ok, w_kept, a_ok, a_kept, ask in rows:
+        out.setdefault(gloss, {"sources": {}})["sources"][code] = {
+            "write": {"ok": w_ok, "n": 30, "kept": w_kept}, "write_alone": {"ok": a_ok, "n": 30, "kept": a_kept},
+            "ask": ask}
+    return out
+
+
+SIZES["large"]["earned_write"] = _pinned([
+    ("ar", "en", True, 29, True, 20, "write"),
+    ("ca", "en", True, 29, True, 27, "write"),
+    ("de", "en", True, 30, True, 24, "write"),
+    ("es", "en", True, 30, True, 27, "write"),
+    ("fa", "en", True, 29, True, 27, "write"),
+    ("fr", "en", True, 30, True, 26, "write"),
+    ("hi", "en", True, 29, False, 29, "write"),
+    ("it", "en", True, 30, True, 26, "write"),
+    ("ja", "en", True, 29, True, 21, "write"),
+    ("tr", "en", True, 29, True, 24, "write"),
+    ("zh", "en", True, 30, True, 18, "write"),
+    ("fa", "it", True, 29, True, 27, "write"),
+])
+SIZES["medium"]["earned_write"] = _pinned([
+    ("ar", "en", True, 27, True, 25, "write"),
+    ("ca", "en", True, 21, True, 24, "write"),
+    ("de", "en", True, 13, True, 27, "write_alone"),
+    ("es", "en", True, 23, True, 25, "write"),
+    ("fa", "en", True, 27, True, 26, "write"),
+    ("fr", "en", True, 18, True, 25, "write_alone"),
+    ("hi", "en", True, 28, True, 27, "write"),
+    ("it", "en", True, 25, True, 27, "write"),
+    ("ja", "en", True, 30, True, 28, "write"),
+    ("tr", "en", True, 26, True, 22, "write"),
+    ("zh", "en", True, 30, True, 23, "write"),
+    ("fa", "it", True, 24, True, 24, "write"),
+])
+# small: none under today's question (its record was earned before the faithful question into English)
+for _size in ("large", "medium"):
+    SIZES[_size]["earned_write_on"] = PIN_WRITE_ON
+
+
 # ------------------------------------------------------------------ the questions
 
 LANGUAGE_NAMES = {"en": "English", "it": "Italian", "fr": "French", "de": "German", "es": "Spanish", "fa": "Persian",

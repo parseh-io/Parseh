@@ -312,6 +312,15 @@ def start():
     return {"ok": True, "job": job()}, 202
 
 
+def _arrived():
+    """A sentence model arrived after the writing model: the pairs it lets earn do so, in the background."""
+    try:
+        import glossmodelwriteget
+        glossmodelwriteget.poke(force=True)
+    except Exception:                   # noqa: BLE001
+        pass
+
+
 def _task(t):
     last = [0.0]
 
@@ -328,6 +337,7 @@ def _task(t):
         _note(state="done", now="")
         # only on success: a stopped or broken fetch keeps its .part, and the next Install goes on from there
         shutil.rmtree(tmp_dir(), ignore_errors=True)
+        _arrived()
     except download.Cancelled:
         _note(state="stopped", now="")
         import tasks
