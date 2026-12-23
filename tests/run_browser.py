@@ -25,12 +25,12 @@ shared; the timing tier takes it whole (--alone), so nothing else runs beside it
 VERDICTS.  exit 0 green; 77 skipped (the line `SKIP: <reason>`); exit 0 with a SKIP line is skipped too, never green
 (the old way; the lint names those suites); a timeout (tiers.json "slow" multiplies it per suite) or any other exit is
 red.  A suite that ran its checks but skipped some (check.mjs's skipped(), its last line COUNTS {...} with passed > 0)
-is "part", skipped in part.  The run's exit is the shared rule (tests/testrecord.py, exit_code): 1 when anything is
+is "partial", skipped in part.  The run's exit is the shared rule (tests/testrecord.py, exit_code): 1 when anything is
 red or the checkout changed, 77 when anything was skipped in part or whole (or nothing ran), 0 only when every suite
 ran everything.  The summary has four lines: green, skipped in part, skipped whole, red.
 
 THE RECORD: <out>/record-browser.json, one JSON document in tests-py's schema "parseh-test-record/1" (side
-"browser"; each suite an item, named tests/<suite>.mjs, status pass|part|skip|fail|timeout); beside it tests/run.py
+"browser"; each suite an item, named tests/<suite>.mjs, status pass|partial|skip|fail|timeout); beside it tests/run.py
 writes record-py.json, and a reader globs record-*.json.  Fields of this side's own, beyond the schema: the run's
 "alone", "slots" and "guard"; each item's "old_skip" (exit 0 with a SKIP line) and "tmp_left" (what it left in its
 TMPDIR); each left-out entry's "why".  When the checkout has tests/testrecord.py, the record is validated with it
@@ -279,7 +279,7 @@ def run_one(copy, name, tier, timeout, out, slot=1):
     shutil.rmtree(tmp, ignore_errors=True)
     status = {"green": "pass", "red": "fail", "skipped": "skip", "timeout": "timeout"}[verdict]
     if status == "skip" and told and told.get("passed"):
-        status = "part"             # skipped in part: checks ran and passed, at least one could not be made here
+        status = "partial"           # skipped in part: checks ran and passed, at least one could not be made here
     if told:
         counts = {"run": told.get("passed", 0) + told.get("failed", 0) + told.get("skipped", 0),
                   "failures": told.get("failed", 0), "errors": 0, "skipped": told.get("skipped", 0)}
@@ -289,7 +289,7 @@ def run_one(copy, name, tier, timeout, out, slot=1):
             "seconds": seconds, "copy": slot,
             "counts": counts,
             "skips": ([{"test": None, "reason": r} for r in skips] or [{"test": None, "reason": "exit 77 without a SKIP line"}])
-                     if status in ("skip", "part") else [],
+                     if status in ("skip", "partial") else [],
             "left_out": [], "checkout": checkout,
             "numbers": {n["name"]: {k: n.get(k) for k in ("value", "bound", "unit")} for n in nums},
             "log": str(log), "old_skip": bool(code == 0 and skip), "tmp_left": left}
@@ -436,16 +436,18 @@ def main(argv=None):
             invalid = [l for l in v.stdout.splitlines() if l.strip()]
 
     count = lambda *v: sum(1 for r in rows if r["status"] in v)
-    old = sum(1 for r in rows if r["old_skip"])
-    reasons = lambda r: (" (" + "; ".join(k["reason"] for k in r["skips"]) + ")" if r["skips"] else "") + \
-                        (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "")
-    group = lambda *v: [f"    {r['short']}" + (f" [{r['status']}]" if r["status"] in ("timeout", "error") else "") + reasons(r)
-                        for r in sorted(rows, key=lambda r: r["short"]) if r["status"] in v]
+    names = lambda *v: ", ".join(sorted(r["short"] for r in rows if r["status"] in v))
+    four = lambda label, n, *v: f"{label}: {n}" + (f"  {names(*v)}" if n else "")
+    why = [f"  {r['short']}: " + ("; ".join(k["reason"] for k in r["skips"]) if r["skips"] else r["status"]) +
+           (" -- skipped the old way (SKIP, then exit 0)" if r["old_skip"] else "") +
+           (f" -- checkout: {'; '.join(r['checkout'])}" if r["checkout"] else "")
+           for r in sorted(rows, key=lambda r: r["short"]) if r["status"] != "pass"]
     lines = [f"{a.tier}: {len(rows)} suites, {sum(r['seconds'] for r in rows):.0f} s of suites; record {record_file}",
-             f"  green: {count('pass')} (everything ran)",
-             f"  skipped in part: {count('part')}", *group("part"),
-             f"  skipped whole: {count('skip')}" + (f" ({old} the old way: SKIP, then exit 0)" if old else ""), *group("skip"),
-             f"  red: {count('fail', 'error', 'timeout')}", *group("fail", "error", "timeout")]
+             f"green: {count('pass')} (everything ran)",
+             four("skipped in part", count("partial"), "partial"),
+             four("skipped whole", count("skip"), "skip"),
+             four("red", count("fail", "error", "timeout"), "fail", "error", "timeout"),
+             *(["why:"] + why if why else [])]
     if changed:
         lines.append("THE CHECKOUT THE RUN STARTED FROM CHANGED: " + "; ".join(changed))
     if invalid:
@@ -455,7 +457,7 @@ def main(argv=None):
     if count("fail", "error", "timeout") or changed or invalid:
         return EXIT["red"]
     # any skip, in part or whole, is never green (the owner); 0 only when every suite ran all its checks
-    return EXIT["skipped"] if count("part", "skip") or not rows else EXIT["green"]
+    return EXIT["skipped"] if count("partial", "skip") or not rows else EXIT["green"]
 
 if __name__ == "__main__":
     sys.exit(main())

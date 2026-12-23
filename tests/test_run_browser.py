@@ -51,9 +51,9 @@ def shape_problems(doc):
     if doc.get("schema") != "parseh-test-record/1" or doc.get("side") != "browser":
         said.append("schema/side")
     for i in doc.get("items", []):
-        if i.get("status") not in ("pass", "part", "fail", "error", "skip", "timeout"):
+        if i.get("status") not in ("pass", "partial", "fail", "error", "skip", "timeout"):
             said.append(i.get("name", "?") + ".status")
-        if i.get("status") in ("skip", "part") and not all((s.get("reason") or "").strip() for s in i.get("skips") or [{}]):
+        if i.get("status") in ("skip", "partial") and not all((s.get("reason") or "").strip() for s in i.get("skips") or [{}]):
             said.append(i.get("name", "?") + ".skips")
         for k in ("exit", "copy"):
             if not isinstance(i.get(k), int):
@@ -134,11 +134,13 @@ class Runner(unittest.TestCase):
         self.assertTrue(rows["oldskip"]["old_skip"])
         self.assertEqual((rows["newskip"]["status"], rows["newskip"]["exit"]), ("skip", 77))
         # skipped in part: some checks ran, one could not be made here -- 77, its counts and reason kept
-        self.assertEqual((rows["partskip"]["status"], rows["partskip"]["exit"]), ("part", 77))
+        self.assertEqual((rows["partskip"]["status"], rows["partskip"]["exit"]), ("partial", 77))
         self.assertEqual(rows["partskip"]["counts"], {"run": 3, "failures": 0, "errors": 0, "skipped": 1})
         self.assertEqual(rows["partskip"]["skips"], [{"test": None, "reason": "the phone form: no phone here"}])
-        for line in ("green: 2 (everything ran)", "skipped in part: 1", "skipped whole: 2", "red: 3"):
-            self.assertIn(line, p.stdout)
+        # tests-py's four lines, exactly: a count each, the names after it for all but green
+        for line in ("green: 2 (everything ran)", "skipped in part: 1  partskip", "skipped whole: 2  newskip, oldskip",
+                     "red: 3  hangs, red, writer"):
+            self.assertIn("\n" + line + "\n", p.stdout)
         # a suite that writes into its checkout is red, and the path is said
         self.assertEqual(rows["writer"]["status"], "fail")
         self.assertIn("books/index.html", " ".join(rows["writer"]["checkout"]))
@@ -159,7 +161,7 @@ class Runner(unittest.TestCase):
         # every suite ran in a copy that had the kept ignored file
         self.assertTrue(all(r["copy"] >= 1 for r in rows.values()))
         self.assertEqual(p.returncode, 1, "a red makes the run red")
-        self.assertIn("skipped whole: 2 (1 the old way: SKIP, then exit 0)", p.stdout)
+        self.assertIn("oldskip: no xelatex on this computer -- skipped the old way (SKIP, then exit 0)", p.stdout)
 
     def test_the_gate_runs_its_set_and_a_run_of_skips_only_is_77(self):
         p, rec = self.run_tier("--tier", "gate")
@@ -169,7 +171,7 @@ class Runner(unittest.TestCase):
         subprocess.run(["git", "commit", "-qam", "two"], cwd=self.repo, check=True, env=GIT_ENV)
         p, rec = self.run_tier("--tier", "gate")
         self.assertEqual(p.returncode, 77, "a pass and a skip: 77, never 0 (the owner: a skip is never green)")
-        self.assertIn("skipped whole: 1", p.stdout)
+        self.assertIn("skipped whole: 1  newskip", p.stdout)
         (self.repo / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["newskip"], "timing": [], "installed": []}))
         subprocess.run(["git", "commit", "-qam", "three"], cwd=self.repo, check=True, env=GIT_ENV)
         p, rec = self.run_tier("--tier", "gate")
