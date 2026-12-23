@@ -107,6 +107,14 @@ def load(spec):
 
         def decode(pieces):
             return tgt.decode(list(pieces))
+
+        def target_spans(text):
+            """The target's pieces and where each stands in `text`: [[start, end]] (characters)."""
+            got = tgt.encode(text, out_type="proto")
+            raw = text.encode("utf-8")
+            def at(b):
+                return len(raw[:b].decode("utf-8", "ignore"))
+            return [p.piece for p in got.pieces], [[at(p.begin), at(p.end)] for p in got.pieces]
     else:
         from tokenizers import Tokenizer
         tok = Tokenizer.from_file(os.path.join(folder, "tokenizer.json"))
@@ -117,6 +125,10 @@ def load(spec):
         def decode(pieces):
             ids = [tok.token_to_id(p) for p in pieces]
             return tok.decode([i for i in ids if i is not None], skip_special_tokens=True)
+
+        def target_spans(text):
+            got = tok.encode(text, add_special_tokens=False)
+            return list(got.tokens), [list(o) for o in got.offsets]
 
     def one(sentence, source_prefix, target_prefix):
         pieces = encode(sentence)[:max_input]
@@ -148,20 +160,27 @@ def load(spec):
         flat = " ".join(first.split())
         return (flat[:at] + flat[at + len(said):]).strip() if at >= 0 else first
 
-    def scores(items, source_prefix, target_prefix, eos):
-        srcs, tgts = [], []
+    def scores(items, source_prefix, target_prefix, eos, per_piece=False):
+        """[[sum of log p, pieces counted]] per item; per_piece: [sum, n, [log p per piece], [[start, end] of each
+        piece in the target]] (the closing "</s>" has no place: its log p is last where eos counts)."""
+        srcs, tgts, places = [], [], []
         for it in items:
             srcs.append(list(source_prefix) + encode(it["source"])[:max_input] + ["</s>"])
-            tgts.append(list(target_prefix) + encode(it["target"])[:cap])
+            if per_piece:
+                ps, at = target_spans(it["target"])
+                tgts.append(list(target_prefix) + ps[:cap])
+                places.append(at[:cap])
+            else:
+                tgts.append(list(target_prefix) + encode(it["target"])[:cap])
         if not srcs:
             return []
         got = translator.score_batch(srcs, tgts, offset=len(target_prefix), max_batch_size=32)
         out = []
-        for r in got:
+        for k, r in enumerate(got):
             lp = [float(x) for x in r.log_probs]
             if not eos and lp:
                 lp = lp[:-1]                       # the closing "</s>", scored last
-            out.append([sum(lp), len(lp)])
+            out.append([sum(lp), len(lp), lp, places[k]] if per_piece else [sum(lp), len(lp)])
         return out
 
     one.scores = scores
@@ -203,8 +222,11 @@ def serve(stdin, stdout):
                 eos = ask.get("eos", True)
                 if not isinstance(eos, bool):
                     raise ValueError("eos is true or false")
+                per_piece = ask.get("per_piece", False)
+                if not isinstance(per_piece, bool):
+                    raise ValueError("per_piece is true or false")
                 sp, tp = _codes(ask.get("source_prefix")), _codes(ask.get("target_prefix"))
-                out = {"ok": True, "scores": one.scores(items, sp, tp, eos)}
+                out = {"ok": True, "scores": one.scores(items, sp, tp, eos, per_piece)}
                 say(stdout, out)
                 continue
             sentences = ask.get("sentences")

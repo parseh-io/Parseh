@@ -165,8 +165,9 @@ def translate(a, b, texts):
                                   source_prefix=[FLORES[a]], target_prefix=[FLORES[b]])
 
 
-def score(a, b, items, eos=True):
+def score(a, b, items, eos=True, per_piece=False):
     """[(source, target)] -> [(log-probability, pieces)]: how likely the model finds each target for its source
     (lib/glossscore.py); the FLORES codes as a translation has them, the target's left out of the score."""
     return ct2translate.score(folder(), "tokenizer", MEMORY, "NLLB-200", items,
-                              source_prefix=[FLORES[a]], target_prefix=[FLORES[b]], eos=eos)
+                              source_prefix=[FLORES[a]], target_prefix=[FLORES[b]], eos=eos,
+                              per_piece=per_piece)

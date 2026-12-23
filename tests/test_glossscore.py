@@ -52,12 +52,46 @@ def _score_batch(self, source, target, max_batch_size=0, batch_type="examples", 
 Translator.score_batch = _score_batch
 '''
 
+OFFSETS = {"sentencepiece.py": '''
+
+class _P:
+    def __init__(self, piece, begin, end): self.piece, self.begin, self.end = piece, begin, end
+
+
+class _Proto:
+    def __init__(self, pieces): self.pieces = pieces
+
+
+def _encode(self, text, out_type=str):
+    import re as _re
+    words = [(m.group(), m.start(), m.end()) for m in _re.finditer(r"\\S+", text)]
+    if out_type == "proto":
+        return _Proto([_P(w, len(text[:a].encode()), len(text[:b].encode())) for w, a, b in words])
+    return [w for w, _a, _b in words]
+
+
+SentencePieceProcessor.encode = _encode
+''', "tokenizers.py": '''
+
+def _encode(self, text, add_special_tokens=True):
+    import re as _re
+    e = _E([m.group() for m in _re.finditer(r"\\S+", text)])
+    e.offsets = [(m.start(), m.end()) for m in _re.finditer(r"\\S+", text)]
+    return e
+
+
+Tokenizer.encode = _encode
+'''}
+
 
 class Scoring(T.Tree):
     def setUp(self):
         super().setUp()
         cs = self.runtime / "ctranslate2.py"
         cs.write_text(cs.read_text(encoding="utf-8") + SCORE, encoding="utf-8")
+        for name, more in OFFSETS.items():
+            f = self.runtime / name
+            f.write_text(f.read_text(encoding="utf-8") + more, encoding="utf-8")
         self.lex = self.tmp / "lexicon"
         self.lex.mkdir()
         self.more = [mock.patch.object(glosslexicon, "LEXICON_DIR", str(self.lex))]
@@ -273,6 +307,47 @@ class Scoring(T.Tree):
         self.assertEqual((far["ok"], far["near"]), (False, 0.5), "the sentence model says it moved away")
         self.assertIsNone(glossscore.keeps("de", "en", "x", "y", "z"), "no translator")
 
+    def test_attribute_gives_a_word_to_the_chunk_whose_leaving_makes_it_fall(self):
+        self.quickmt("fa", "en")
+        s = "asb ra bord"
+        chunks = [[0, 6], [7, 11]]                               # "asb ra" | "bord"
+        tr = "bord the asb"
+        f = glossscore.falls("fa", "en", s, chunks, tr, provider="quickmt")
+        self.assertEqual(f, [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0]], "bord falls without bord, asb without asb ra")
+        asks = self.scores()
+        self.assertEqual(len(asks), 3, "the sentence and once without each chunk")
+        self.assertEqual([a["src"] for a in asks], [["asb", "ra", "bord", "</s>"], ["bord", "</s>"],
+                                                    ["asb", "ra", "</s>"]])
+        self.assertEqual(glossscore.ASKED["asks"] - self.asks_before, 1, "one ask a sentence")
+        plain = mock.patch.multiple(glossscore, ATTRIBUTE_FILLER=None, ATTRIBUTE_RELATIVE=False)
+        plain.start()
+        self.addCleanup(plain.stop)
+        got = glossscore.attribute("fa", "en", s, chunks, tr, provider="quickmt")
+        self.assertEqual(got, {"strength": [[0.0, 1.0], [0.0, 0.0], [1.0, 0.0]], "unexpressed": []})
+        self.assertEqual(len(self.scores()), 3, "kept: asked once")
+        none = glossscore.attribute("fa", "en", s, chunks, "the the", provider="quickmt")
+        self.assertEqual(none["unexpressed"], [0, 1], "nothing falls: the translation does not say them")
+        with mock.patch.object(glossscore, "ATTRIBUTE_FILLER", "x"), mock.patch.object(glossscore, "ATTRIBUTE_RELATIVE", True):
+            glossscore.attribute("fa", "en", s, chunks, tr, provider="quickmt")
+        self.assertIn(["x", "bord", "</s>"], [a["src"] for a in self.scores()], "the filler in the chunk's place")
+        self.assertIsNone(glossscore.attribute("de", "en", s, chunks, tr), "no translator")
+        self.assertIsNone(glossscore.attribute("fa", "en", s, [], tr, provider="quickmt"))
+
+    def test_strengths_relative_and_the_least_fall(self):
+        rows = [[3.0, 1.0, 1.0], [0.4, 0.2, 0.0], [2.0, 2.0, 2.0]]
+        got = glossscore.strengths(rows, relative=False, least=1.0)
+        self.assertEqual(got["strength"], [[1.0, 0.3333, 0.3333], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]])
+        rel = glossscore.strengths(rows, relative=True, least=1.0)
+        self.assertEqual(rel["strength"][0], [1.0, 0.0, 0.0], "against the others' mean")
+        self.assertEqual(rel["strength"][2], [0.0, 0.0, 0.0], "a word every removal disturbs is nobody's")
+        self.assertEqual(rel["unexpressed"], [1, 2])
+
+    def test_nllb_pieces_carry_their_places(self):
+        self.nllb()
+        f = glossscore.falls("fa", "en", "asb ra", [[0, 3], [4, 6]], "ra asb", provider="nllb")
+        self.assertEqual(f, [[0.0, 1.0], [1.0, 0.0]])
+        self.assertTrue(all(a["offset"] == 1 for a in self.scores()), "the target's code left out")
+
     def test_the_worker_refuses_a_malformed_score_ask(self):
         import ct2worker
         import io
@@ -281,7 +356,7 @@ class Scoring(T.Tree):
             def __call__(self, *a):
                 return ""
         one = One()
-        one.scores = lambda items, sp, tp, eos: [[0.0, 1] for _ in items]
+        one.scores = lambda items, sp, tp, eos, per_piece=False: [[0.0, 1] for _ in items]
         with mock.patch.object(ct2worker, "load", lambda spec: one):
             out = io.StringIO()
             ct2worker.serve(io.StringIO("{}\n" + json.dumps({"score": [{"source": 1}]}) + "\n" +
