@@ -764,6 +764,25 @@ a number (本, 张); `before_verb` another name (在: «at», before a verb «-i
 noun and a verb after it (给他打电话: «to, for»; 给我一本书 is «give»). A name in characters takes the translation's
 spelling where `names` gives it in Latin letters and the dictionary's transliteration sounds as it (汤姆: Tom).
 
+**A capital opening the sentence** (turn 10). A word no dictionary has in any form is a name, a guess, even
+opening the sentence (Tom). "Any form" means: as written, folded (case, Turkish I ı and İ i), with the language's
+affixes peeled, in the parts it is written in (Parlaient-ils), and in Turkish with a stem and a chain of endings
+(Zavallının, Çiftlikteki) or its circumflexes (Pekala: pekâlâ). A title is never a name (Sayın, Bey'e). German, where
+every noun has a capital, never takes a capital as a sign.
+
+**Clauses** (6.M.1). `glossunits.clauses(code, text, cuts=None, variety=None, analysis="auto")` gives the sentence's
+clauses as character ranges `[(start, end)]` that cover it in order, each a stretch a translator can take alone.
+- With a parse: each word belongs to the nearest clause head above it (a verb heading the root, a complement, an
+  adverbial or relative clause, a conjunct, a parataxis), its subordinator and its «and» with it. A cut falls where the
+  clause changes and neither side comes back later, so an embedded clause stays inside the one around it (مردی که
+  دیروز آمد، دوست من است is one).
+- Without one: at punctuation, before a conjunction or a subordinator (each language's list and its grammar table's
+  CCONJ and SCONJ); Japanese after から ので けど が after a predicate; Chinese at its own commas.
+- Never through a unit or a group. A quotation of up to a dozen words is whole and cut at its edges. Where `cuts`
+  gives the chunks' boundaries (character offsets), a cut falls only where one lies between the two words.
+- A stretch with no verb, or of one or two words, joins its neighbour: the next in a verb-final language, else the
+  one before. One clause answers `[(0, len(text))]`, and so does a language with no dictionary.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
