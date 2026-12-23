@@ -748,13 +748,19 @@ class Dividing(unittest.TestCase):
     def test_the_passing_rule_of_divide(self):
         good = [{"right": 9, "wrong": 0, "anchors": 10}] * 20
         bad = [{"right": 4, "wrong": 4, "anchors": 10}] * 20
+        # as calibrated: large it-en 75 / 18 % and tr-en 62 / 19 % earn; large Persian 47-49 / 27 % does not
+        self.assertTrue(glossmodelearn.passed("divide", [{"right": 62, "wrong": 19, "anchors": 100}] * 20)[0])
+        self.assertFalse(glossmodelearn.passed("divide", [{"right": 49, "wrong": 27, "anchors": 100}] * 20)[0])
         self.assertTrue(glossmodelearn.passed("divide", good)[0])
         self.assertFalse(glossmodelearn.passed("divide", bad)[0])
         self.assertFalse(glossmodelearn.passed("divide", good[:5])[0], "too few sentences to tell")
 
-    def test_the_worked_example_shows_an_empty_line(self):
+    def test_a_line_may_be_empty_but_the_worked_example_shows_none(self):
+        # measured (large, the same sentences): an example with an empty line made the model leave real parts empty
+        # (fa-it 4 -> 13 empty of 40, exact 41 -> 38 %; it-en 82 -> 79 %)
         q = glossmodelwrite.divide_question("fa", "en", self.SENT, self.TR, self.CHUNKS, chat="chatml")
-        self.assertIn("\n1:\n", q, "a part the translation does not say: its line left empty")
+        self.assertNotIn("\n1:\n", q)
+        self.assertIn("1: Ali\n2: Last night\n3: went to his house\n", q)
         self.assertIn('line ::= "" |', glossmodelwrite.divide_grammar(self.TR, 3, contiguous=True))
 
     def test_the_door_answers_with_a_writing_model_and_none_without(self):
