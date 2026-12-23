@@ -1,0 +1,352 @@
+"""The order of a word's senses and equivalents where the pair has no English: Persian -> Italian, Turkish -> Italian.
+
+Such a pair is reached through English twice.  The learner's dictionary names an English equivalent for each sense
+("کردن: to do"), and en.db's translation tables give that English word's Italian ("do: fare").  Each step alone
+picks badly:
+- the first table read is often a row the dump could not place ("do": andare), and
+- a preposition's English ("to", "by") reaches a noun's or an adverb's table ("by": vicino, accanto).
+The senses are then written in the dictionary's order, with a vulgar sense ("to fuck": fottere, scopare) or a rare
+homograph's entry (به "quince") listed like any other.
+
+`order(code, gloss, text, w)` re-ranks one compiled word (lib/glosslexicon.py's `_Word`), in place, from evidence
+already on the computer:
+- the English step: the order of the English equivalents in the line, the line's place in the dictionary, and the
+  sentence counts the pair's collection gave each English word (dict's L2, xx-en);
+- the Italian step: the English entry's part of speech and its sense's labels, whether the dump placed the row under
+  a sense, and the counts English -> Italian (L2, en-yy);
+- the labels on the learner's sense: a sense labelled vulgar, slang, archaic, rare (MARKED) never comes before an
+  unlabelled one;
+- agreement: an Italian word reached through two English equivalents of the same sense comes before one reached
+  through one;
+- the pair's composed counts (L2, xx-yy).
+
+What it changes:
+- each bilingual sense's equivalents are re-pivoted with the sense's part of speech, the ones its old pivot alone
+  gave and this one does not are dropped (do: andare), and they are ordered by the score below;
+- the senses are ordered: unmarked before marked; for a grammar word its function senses first; then by the
+  evidence the counts give, the dictionary's order breaking ties.
+Every sense is marked `ranked`: its `eq` is already in order, and the writer keeps that order (see docs, hand-over).
+
+Nothing is fetched, nothing is learned from a model; English as either side is left as it was."""
+import collections
+import math
+import re
+import sqlite3
+
+import glossline
+
+RULES = 1
+
+# A sense or a table so labelled is a register or a time the learner does not meet first.
+MARKED = ("vulgar", "slang", "archaic", "obsolete", "dated", "rare", "historical", "dialectal", "offensive",
+          "derogatory", "slur", "euphemistic", "humorous", "poetic", "Classical-Persian", "uncommon", "nonstandard",
+          "childish", "Internet", "proscribed")
+# A domain in the line's own leading brackets: "(botany) quince", "(zoology) ..."
+DOMAIN = re.compile(r"^\s*\((?:[^()]*\b(?:botany|zoology|plant|animal|bird|fish|insect|mineral|chemistry|anatomy|"
+                    r"medicine|music|law|military|nautical|astronomy|mythology|religion|Islam|card games?|chess|"
+                    r"sports?|mathematics|geometry|physics|grammar|linguistics|computing|finance)\b[^()]*)\)", re.I)
+# The parts of speech one family each: a preposition's English reaches a preposition's table, never a noun's
+_POS_FAMILY = {"prep": "prep", "postp": "prep", "circumpos": "prep", "conj": "conj", "verb": "verb", "noun": "noun",
+               "name": "noun", "adj": "adj", "adv": "adv", "pron": "pron", "det": "det", "article": "det",
+               "num": "num", "particle": "particle", "intj": "intj", "phrase": "phrase"}
+FUNCTION = ("prep", "conj", "det", "pron", "particle")
+
+_L2 = {}
+_ROWS = {}
+_TAGS = {}
+
+
+def _fam(pos):
+    return _POS_FAMILY.get((pos or "").split()[0] if pos else "", (pos or "").split()[0] if pos else "")
+
+
+def marked(labels, definition=""):
+    """Is a sense of this label line (comma-separated tags) or this definition one the learner does not meet
+    first?"""
+    tags = {t.strip() for t in re.split(r"[,;]", labels or "")}
+    if tags & set(MARKED):
+        return True
+    return bool(DOMAIN.match(definition or ""))
+
+
+def _l2(code, gloss, word):
+    """{equivalent: count} the pair's sentence collection gave `word` (dict's L2), {} where it has none."""
+    key = (code, gloss, word)
+    if key not in _L2:
+        try:
+            import glosscorpus
+            d = glosscorpus.details(code, gloss, word) or {}
+        except Exception:               # noqa: BLE001  no collection: no counts
+            d = {}
+        _L2[key] = {e["text"].casefold(): e["count"] for e in d.get("equivalents") or ()}
+        if len(_L2) > 100000:
+            _L2.clear()
+    return _L2[key]
+
+
+def _en_entries(word):
+    """English entries headed `word` -> [(id, pos, [tags per line])]."""
+    if word in _ROWS:
+        return _ROWS[word]
+    import lookup
+    c = lookup._conn("en")
+    out = []
+    if c is not None:
+        try:
+            for eid, pos, tags in c.execute("SELECT id, pos, sense_tags FROM entry WHERE headword = ? ORDER BY id",
+                                            (word,)):
+                out.append((eid, pos or "", (tags or "").split("\n")))
+        except sqlite3.Error:
+            out = []
+    if len(_ROWS) > 50000:
+        _ROWS.clear()
+    _ROWS[word] = out
+    return out
+
+
+def _tables(word, gloss):
+    """[(entry id, entry order, pos, line, heading, word, line tags)] of the English `word`'s rows into `gloss`."""
+    key = (word, gloss)
+    if key in _TAGS:
+        return _TAGS[key]
+    import lookup
+    c = lookup._conn("en")
+    out = []
+    if c is not None:
+        for k, (eid, pos, tags) in enumerate(_en_entries(word)):
+            try:
+                rows = c.execute("SELECT line, sense, word FROM translation WHERE entry_id = ? AND lang = ? "
+                                 "ORDER BY rowid", (eid, gloss)).fetchall()
+            except sqlite3.Error:
+                rows = []
+            for line, heading, w in rows:
+                t = tags[line] if line is not None and 0 <= line < len(tags) else ""
+                for x in glossline.table_items(w):
+                    out.append((eid, k, pos, line if line is not None else -1, heading or "", x, t))
+    if len(_TAGS) > 50000:
+        _TAGS.clear()
+    _TAGS[key] = out
+    return out
+
+
+def _bare(item):
+    return item[3:] if item.lower().startswith("to ") else item
+
+
+def pivot(item, gloss, hint="", pos="", n=2):
+    """An English equivalent of a sense of part of speech `pos` -> its `n` best words in `gloss`, best first, each
+    with its score: [(word, score)].  Scored by the L2 count English -> `gloss` (the witness), the table's place
+    (placed by the dump, the entry's first sense), its heading sharing the line's words, and its labels; only the
+    tables of the sense's part of speech where there are such (a preposition's "to" never reaches a noun)."""
+    bare = _bare(item)
+    rows = _tables(bare, gloss) or (_tables(item, gloss) if bare != item else [])
+    if not rows:
+        return []
+    want = "verb" if item.lower().startswith("to ") and _fam(pos) in ("", "verb") else _fam(pos)
+    if want:
+        same = [r for r in rows if _fam(r[2]) == want]
+        rows = same or rows
+    counts = _l2("en", gloss, bare)
+    total = sum(counts.values()) or 0
+    hw = set(re.findall(r"\w+", (hint or "").lower())) - set(re.findall(r"\w+", item.lower()))
+    tables = list(collections.OrderedDict.fromkeys((r[0], r[3], r[4]) for r in rows))
+    best = {}
+    for eid, k, _pos, line, heading, w, tags in rows:
+        t = tables.index((eid, line, heading))
+        s = 0.0
+        cnt = counts.get(w.casefold(), 0)
+        if total:
+            s += 2.0 * cnt / total + 0.5 * min(1.0, math.log1p(cnt) / 6)
+        s += 1.2 * _back(gloss, w, bare)
+        s += 0.5 / (1 + t) + 0.2 / (1 + k)
+        s += 0.4 * min(2, len(hw & set(re.findall(r"\w+", heading.lower()))))
+        if marked(tags, heading):
+            s -= 1.5
+        if _affix(w):
+            continue                    # an affix ("-mente", "-are"): never a word's equivalent
+        key = w.casefold()
+        if key not in best or s > best[key][1]:
+            best[key] = (w, s)
+        else:
+            best[key] = (best[key][0], best[key][1] + 0.1)     # a second table giving it: a little more
+    got = sorted(best.values(), key=lambda x: -x[1])[:n]
+    # a second word only near the first, or one the way back confirms (do: fare, never andare beside it)
+    return got[:1] + [x for x in got[1:] if x[1] >= 0.6 * got[0][1] or _back(gloss, x[0], bare) > 0]
+
+
+_BACK = {}
+
+
+def _back(gloss, word, item):
+    """The way back: does the gloss language's own dictionary give `item` for `word` (or the headword it is a form
+    of), and how early?  1 on its first line, 1/2 on its second..., half that where the item is only a word of the
+    line ("fare: to do" 1, "andare: to go | to be agreeable" nothing for "do", "ti" -> tu: "you (singular)" 1)."""
+    key = (gloss, word, item)
+    if key in _BACK:
+        return _BACK[key]
+    import lookup
+    best = 0.0
+    want = item.casefold()
+    try:
+        c = lookup._conn(gloss)
+    except Exception:                   # noqa: BLE001
+        c = None
+    if c is not None:
+        try:
+            rows = c.execute("SELECT pos, sense, sense_tags FROM entry WHERE headword = ? ORDER BY id",
+                             (word,)).fetchall()
+            if not rows:
+                ids = [h["entry"] for h in lookup.headwords(gloss, word)][:3]
+                rows = [c.execute("SELECT pos, sense, sense_tags FROM entry WHERE id = ?", (i,)).fetchone()
+                        for i in ids]
+        except (sqlite3.Error, Exception):      # noqa: BLE001
+            rows = []
+        for r in [x for x in rows if x]:
+            lines = (r[1] or "").split("\n")[:8]
+            tags = (r[2] or "").split("\n")
+            for i, ln in enumerate(lines):
+                eqs = {_bare(x).casefold() for x in glossline.read(ln, r[0] or "", tags[i] if i < len(tags) else "")
+                       ["equivalents"]}
+                if want in eqs:
+                    best = max(best, 1.0 / (1 + i))
+                elif want in re.findall(r"\w+", ln.casefold()):
+                    best = max(best, 0.5 / (1 + i))
+    if len(_BACK) > 100000:
+        _BACK.clear()
+    _BACK[key] = best
+    return best
+
+
+def _affix(word):
+    w = (word or "").strip()
+    return w.startswith("-") or w.endswith("-")
+
+
+_VIA = re.compile(r" via (.+)$")
+
+
+def _via(ref):
+    m = _VIA.search(ref or "")
+    return m.group(1) if m else None
+
+
+def _grammar(code, text):
+    try:
+        import glossunits
+        return text in glossunits.grammar_words(code)
+    except Exception:                   # noqa: BLE001
+        return False
+
+
+def applies(code, gloss):
+    """Only a pair reached through English: neither side English."""
+    return code.split(".")[0] != "en" and gloss != "en"
+
+
+def order(code, gloss, text, w):
+    """Re-rank the compiled word `w` of `text` (glosslexicon._Word) in place, for a pair without English.  -> w."""
+    if not applies(code, gloss):
+        return w
+    base = code.split(".")[0]
+    xen = _l2(code, "en", text)             # the English step's witness: کردن -> do 3250, made 1490
+    xit = _l2(code, gloss, text)            # the composed counts: کردن -> fare 3250
+    gram = _grammar(base, text)
+    # a function word's own senses have no counts (the collection aligns no grammar word): its dictionary's order
+    # stands, or بهتر's 1,476 sentences put به "better" before "to"
+    first = next((x for x in w.senses if x["origin"] == "bilingual"), None)
+    still = gram or (first is not None and _fam(first.get("pos")) in FUNCTION)
+    for s in w.senses:
+        _repivot(s, gloss)
+        _rank_eq(s, gloss, xit)
+        s["ranked"] = True
+    ev = {id(s): _evidence(s, xen, xit) for s in w.senses}
+    pos0 = {id(s): n for n, s in enumerate(w.senses)}
+
+    def key(s):
+        fam = _fam(s.get("pos"))
+        return (marked(s.get("labels"), s.get("definition")),
+                bool(gram) and fam not in FUNCTION,
+                _ORIGIN.get(s["origin"], 3),
+                not s["eq"],
+                0 if (still or fam in FUNCTION) else -_bucket(ev[id(s)]),
+                pos0[id(s)])
+    w.senses.sort(key=key)
+    return w
+
+
+_ORIGIN = {"pack": 0, "bilingual": 0, "corpus": 1, "own": 2, "en": 2}
+
+
+def _bucket(x):
+    """Evidence in coarse steps: a sense moves ahead of an earlier one only on clearly more sentences."""
+    return int(math.log10(1 + x)) if x > 0 else 0
+
+
+def _evidence(s, xen, xit):
+    """Sentences that witness the sense: the English step's counts of its English equivalents, and the composed
+    counts of its own words."""
+    eng = {_bare(v).casefold() for e in s["eq"].values() for p in e["proof"] for v in [_via(p[1])] if v}
+    return sum(xen.get(x, 0) for x in eng) + sum(xit.get(k, 0) for k in s["eq"])
+
+
+def _repivot(s, gloss):
+    """A bilingual sense's equivalents through each of its English items, chosen again with the sense's part of
+    speech; a word the old pivot alone gave, and this one does not, goes."""
+    items = []
+    for e in s["eq"].values():
+        for p in e["proof"]:
+            v = _via(p[1]) if p[0] == "bilingual" else None
+            if v and v not in items:
+                items.append(v)
+    if not items:
+        return
+    chosen = collections.OrderedDict()
+    for i, item in enumerate(items):
+        for j, (word, sc) in enumerate(pivot(item, gloss, s.get("definition") or "", s.get("pos") or "")):
+            chosen.setdefault(word.casefold(), []).append((item, i, sc, j))
+    ref0 = next((p[1] for e in s["eq"].values() for p in e["proof"] if _via(p[1])), "")
+    head = ref0.split(" via ")[0]
+    for k in list(s["eq"]):
+        e = s["eq"][k]
+        keep = [p for p in e["proof"] if not (p[0] == "bilingual" and _via(p[1]))]
+        if k in chosen:
+            keep += [p for p in e["proof"] if p[0] == "bilingual" and _via(p[1])]
+        if keep:
+            e["proof"] = keep
+        else:
+            del s["eq"][k]
+    for k, got in chosen.items():
+        if k not in s["eq"]:
+            word = next(wd for wd, _ in pivot(got[0][0], gloss, s.get("definition") or "", s.get("pos") or "")
+                        if wd.casefold() == k)
+            s["eq"][k] = {"text": word, "proof": [("bilingual", "%s via %s" % (head, it), 1, None)
+                                                  for it in {g[0] for g in got}]}
+    s["_pivot"] = chosen
+
+
+def _rank_eq(s, gloss, xit):
+    """The sense's equivalents in order: agreement across its English items, the first item's word first, the pivot's
+    own score, the composed counts, other sources' proofs."""
+    chosen = s.pop("_pivot", {}) or {}
+    total = sum(xit.values()) or 0
+
+    def score(k, e):
+        got = chosen.get(k, [])
+        items = {g[0] for g in got}
+        # agreement: each further English item that reaches it, the more where it is that item's first word
+        routes = sorted((0.8 if any(g[3] == 0 for g in got if g[0] == it) else 0.5) for it in items)
+        sc = 0.0
+        sc += sum(routes[:-1])
+        sc += max([0.7 / (1 + g[1]) + (0.3 if g[3] == 0 else 0.0) for g in got], default=0.0)
+        sc += max([g[2] for g in got], default=0.0) * 0.5
+        sc += 0.8 * max([_back(gloss, e["text"], _bare(it)) for it in items], default=0.0)
+        c = xit.get(k, 0)
+        if total:
+            sc += 1.5 * c / total + 0.6 * min(1.0, math.log1p(c) / 6)
+        kinds = {p[0] for p in e["proof"]}
+        sc += 0.3 * len(kinds - {"bilingual"})
+        return sc
+    for k in [k for k, e in s["eq"].items() if _affix(e["text"])]:
+        del s["eq"][k]                  # را: "-ere, -ire", the infinitive marker's table, never a word
+    ranked = sorted(s["eq"].items(), key=lambda kv: -score(*kv))
+    s["eq"] = collections.OrderedDict(ranked)
