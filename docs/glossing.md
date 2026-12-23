@@ -599,12 +599,21 @@ dictionaries when asked, and cached on their stamps. `tableheads.stamp(code)` is
 it and is made again. `tests/test_tableheads.py`. On by default (TABLE_HEADS None) for the languages whose heads passed a read, `tableheads.READ`;
 TABLE_HEADS True or False overrides it for every language, for measuring. The read is thirty heads that occur in
 the collections, drawn at random with a fixed seed, each against one sentence it stands in; it passes at 27 right
-or usable with at most 1 wrong. Persian 24/5/1 and Turkish 21/8/1 (read by the list's builder) and Hindi 23/6/1
-(one independent reader) are in; out, each by one independent reader: Arabic 22/5/3, Catalan 23/4/3, French
+or usable with at most 1 wrong. Hindi 23/6/1 is in. Persian is in on two reads: the
+builder's 24/5/1 and core's blind A/B on fa-en's 150 (3 of 3 better, nothing worse); one independent reader
+gave 22/5/3, and the coordinator decides with both in hand. Turkish is out: the builder's 21/8/1, an independent
+23/5/2; out, each by one independent reader: Arabic 22/5/3, Catalan 23/4/3, French
 18/9/3, Spanish 17/8/5, German 14/9/7. The wrong ones are mostly words that stand side by side without being the
 unit (German nicht zu hören "inaudible" in "not to hear me", Spanish en más inside "de ahora en más"), or a
 table's narrow sense where the sentence has the plain one (otro mundo "afterlife" for "another world"). Italian
-is out until its collection can be counted.
+is out until its collection can be counted. RULES 4, by the tables' own labels and not a word list: an English side labelled
+offensive, derogatory or vulgar lends a head no meaning, and a head with no other side is none (French coucher
+avec keeps "go to bed with" and loses "screw"); a side labelled a slur makes it never a head (Arabic هندي أحمر
+"redskin"); a hedged label ("possibly offensive": Indian summer; "sometimes derogatory": Third World) is no
+verdict. A table hangs from the sense line whose text holds its own sense line, the table's line number where
+none does (it points past it at times: cattle's table at the figurative "people who resemble cattle"). It removes
+fa 21, tr 59, ar 46, hi 28, de 106, fr 147, es 219, it 97, ca 45, mostly the vulgar and the slurs, with some
+plain terms the tables label derogatory (banana republic, police state).
 
 **Written entries (a trial, `lib/written.py`, OFF: `WRITTEN_ENTRIES`).** The one exception to "a meaning comes
 from a source, never from us", reopened by the owner on condition it is measured before anything is kept: entries
