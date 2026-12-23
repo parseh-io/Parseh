@@ -64,6 +64,7 @@ class Scoring(T.Tree):
         for p in self.more:
             p.start()
         glossscore.close_all()
+        self.asks_before = glossscore.ASKED["asks"]
 
     def tearDown(self):
         glossscore.close_all()
@@ -182,6 +183,40 @@ class Scoring(T.Tree):
         self.assertIsNone(glossscore.in_place("fa", "it", "x", tr, (0, len(tr)), ["a"]), "a place of five words")
         self.assertIsNone(glossscore.in_place("fa", "it", "x", "", (0, 1), ["a"]))
         self.assertIsNone(glossscore.in_place("fa", "en", "asb", tr, (7, 10), ["a"]), "fa-en has not earned it")
+
+    def test_available_only_on_for_an_earned_pair_with_its_scorer(self):
+        self.assertFalse(glossscore.available("fa", "it"), "nothing installed")
+        self.nllb()
+        self.assertFalse(glossscore.available("fa", "it"), "the switch off")
+        with mock.patch.object(glossscore, "RULE_SCORE", True):
+            self.assertTrue(glossscore.available("fa", "it"))
+            self.assertFalse(glossscore.available("fa", "en"))
+            with mock.patch.object(ct2translate, "app_mode", lambda: True):
+                self.assertFalse(glossscore.available("fa", "it"))
+
+    def test_weak_and_pick(self):
+        self.assertTrue(glossscore.weak({"evidence": {"weak": True, "margin": 2.0}}))
+        self.assertTrue(glossscore.weak({"evidence": {"weak": False, "margin": 0.29}}))
+        self.assertFalse(glossscore.weak({"evidence": {"weak": False, "margin": 0.3}}))
+        self.assertEqual(glossscore.pick("fa", "it", [-1.0, -0.9, -2.0]), 1)
+        self.assertIsNone(glossscore.pick("fa", "it", [-0.9, -1.0]), "the chooser's own is best")
+        self.assertIsNone(glossscore.pick("tr", "en", [-1.0, -0.7]), "tr-en: a lead under 0.4")
+        self.assertEqual(glossscore.pick("tr", "en", [-1.0, -0.5]), 1)
+        self.assertIsNone(glossscore.pick("fa", "it", [-1.0, None]))
+
+    def test_one_sentence_is_one_ask(self):
+        self.nllb()
+        tr = "he put asb on table"
+        got = glossscore.in_place_many("fa", "it", "asb ra bord", tr,
+                                       [((7, 10), ["asb", "sib", "x", "y"]), (None, ["a"]), ((14, 19), ["table", "desk"])],
+                                       provider="nllb")
+        self.assertEqual(len(got[0]), 3, "the first three candidates only")
+        self.assertIsNone(got[1])
+        self.assertEqual(len(got[2]), 2)
+        self.assertEqual(glossscore.ASKED["asks"] - self.asks_before, 1)
+        self.assertEqual(got[0], glossscore.in_place("fa", "it", "asb ra bord", tr, (7, 10), ["asb", "sib", "x"],
+                                                     provider="nllb"), "the same numbers one by one")
+        self.assertIsNone(glossscore.in_place_many("fa", "it", "asb", tr, [((7, 10), ["a"])]), "off: not asked")
 
     def test_the_worker_refuses_a_malformed_score_ask(self):
         import ct2worker

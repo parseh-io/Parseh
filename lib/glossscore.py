@@ -56,6 +56,12 @@ EARNED = {("fa", "it"), ("tr", "en"), ("it", "en")}
 # sentence on a loaded computer, about what its translation costs again; on, earned() names NLLB for EARNED's pairs.
 RULE_SCORE = False
 PLACE_WORDS = 3                 # (b): a place of at most this many of the translation's words
+# THE CHEAPER FORM (turn 12): only a unit whose own choice is weak is scored (the word's evidence.weak, or its margin
+# under WEAK_MARGIN), only its FIRST candidates (the chooser's own first), and a change is kept only where the scorer's
+# best leads the chooser's own by the pair's KEEP_MARGIN
+WEAK_MARGIN = 0.3
+FIRST = 3
+KEEP_MARGIN = {("tr", "en"): 0.4}
 _LOCK = threading.Lock()
 _CONNS = {}
 ASKED = {"pairs": 0, "asks": 0}     # what was asked of the worker (the drives read it)
@@ -95,6 +101,59 @@ def earned(code, gloss):
         if m is not None and m.PROVIDER.get("scorer"):
             return pid
     return None
+
+
+def available(code, gloss):
+    """Will the score be asked for code -> gloss here: the switch on, the pair one of EARNED, its scorer installed
+    and able to run now.  (Whether ANY translator here can score: providers().)"""
+    return earned(code, gloss) is not None
+
+
+def weak(word):
+    """Is a chosen word (glossing's word: its `evidence`) one the score is asked about: weak, or a narrow margin?"""
+    ev = (word or {}).get("evidence") or {}
+    return bool(ev.get("weak")) or float(ev.get("margin", 9.0)) < WEAK_MARGIN
+
+
+def pick(code, gloss, scores):
+    """The index of the candidate the score chooses over the chooser's own (index 0), or None: the best scored, where
+    it is not the chooser's own and leads it by the pair's KEEP_MARGIN."""
+    if not scores or scores[0] is None or any(x is None for x in scores):
+        return None
+    k = max(range(len(scores)), key=lambda i: (scores[i], -i))
+    if k == 0 or scores[k] - scores[0] < KEEP_MARGIN.get((_base(code), gloss), 0.0):
+        return None
+    return k
+
+
+def _place_ok(translation, place):
+    if not translation or not place:
+        return False
+    a, b = place
+    return 0 <= a < b <= len(translation) and len(translation[a:b].split()) <= PLACE_WORDS
+
+
+def in_place_many(code, gloss, source, translation, asks, provider=None, cancel=None):
+    """in_place for every unit of a sentence in ONE ask of the translator: asks [(place, candidates)] -> [scores or
+    None] in their order (None for an ask with no place); None where nothing can be asked (see in_place)."""
+    pid = provider or earned(code, gloss)
+    if not pid or not translation:
+        return None
+    flat, where = [], []
+    for place, cands in asks:
+        if not _place_ok(translation, place):
+            where.append(None)
+            continue
+        a, b = place
+        cands = list(cands)[:FIRST]
+        where.append((len(flat), len(cands)))
+        flat.extend((translation[:a] + c.strip() + translation[b:]) if (c or "").strip() else "" for c in cands)
+    if not flat:
+        return [None] * len(asks)
+    got = score(code, gloss, source, flat, provider=pid, whole=True, cancel=cancel)
+    if got is None:
+        return None
+    return [None if w is None else got[w[0]:w[0] + w[1]] for w in where]
 
 
 def in_place(code, gloss, source, translation, place, candidates, provider=None, cancel=None):
