@@ -2510,3 +2510,39 @@ class VocabularyLineFaults(Base):
         # two phrases between, or a noun: no join
         self.assertNotIn("نگاه انداختن", [u["lemma"] for u in glossunits.units("fa", "نگاهی به او برام انداخت",
                                                                                analysis=False)])
+
+    def test_core_row_142_the_glide_without_the_own_dictionary(self):
+        # 142 «هم پای چاشت من»: where no own dictionary is installed, the bilingual one's «alternative» form of پا
+        # tells the noun's ezafe from «pie»
+        _add("fa", [(750, "پای", "noun", "pie", []), (751, "پا", "noun", "foot", ["پای"], "alternative archaic"),
+                    (752, "چاشت", "noun", "breakfast", [])])
+        own = mock.MagicMock()
+        own.available.return_value = False
+        p = mock.patch.dict(sys.modules, {"owndict": own})
+        p.start()
+        self.addCleanup(p.stop)
+        glossunits._ENTRIES.clear()
+        self.assertEqual(glossunits.read("fa", "پای چاشت", analysis=False)["words"][0]["lemmas"][0], "پا")
+
+    def test_core_row_147_the_spoken_participle_and_its_pluperfect(self):
+        # 147 «به اینجا اومده بود»: اومده, the dictionary's spoken participle, with بود is the pluperfect; اینجا
+        # fills no «کسی» (به کسی آمدن: to suit someone)
+        _add("fa", [(753, "آمدن", "verb", "to come", ["اومده"], "participle past, indicative perfect present singular"
+                                                               " third-person"),
+                    (754, "بودن", "verb", "to be", ["بود"], "past"), (755, "اینجا", "adv", "here", []),
+                    (756, "به کسی آمدن", "phrase", "to suit someone", [])])
+        glossunits._ENTRIES.clear()
+        r = glossunits.read("fa", "به اینجا اومده بود", analysis=False)
+        self.assertNotIn("به کسی آمدن", [u.get("lemma") or u.get("head") for u in r["units"]])
+        self.assertEqual(r["words"][2]["endings"]["form"], "he, she, pluperfect")
+
+    def test_core_row_67_a_participle_written_onto_its_noun(self):
+        # 67 «دندان کرم‌خورده»: the participle of a compound adjective, no «he, she, perfect»
+        _add("fa", [(757, "کرم", "noun", "worm", []),
+                    (758, "خوردن", "verb", "to eat", ["خورده"], "participle past, indicative perfect present singular"
+                                                               " third-person")])
+        glossunits._ENTRIES.clear()
+        r = glossunits.read("fa", "کرم\u200cخورده", analysis=False)
+        self.assertEqual(r["words"][1]["endings"]["form"], "participle")
+        self.assertEqual(glossunits.read("fa", "او خورده", analysis=False)["words"][1]["endings"]["form"],
+                         "he, she, perfect")
