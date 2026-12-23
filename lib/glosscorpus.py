@@ -605,7 +605,11 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                     esurf.append([s for s, _k in es])
         n_pairs = len(refs)
         if n_pairs < wordalign_min_pairs():
-            return _finish_empty(out, stamp, n_pairs, t0, "too few pairs", work)
+            _finish_empty(out, stamp, n_pairs, t0, "too few pairs", work)
+            if L.code != "en" and G.code != "en":
+                return _compose(code, gloss, say, check, t0)    # fa-it: 271 pairs of its own; through English
+            return {"state": "too few pairs", "pairs": n_pairs, "words": 0, "seconds": round(time.time() - t0, 1),
+                    "resumed": 0, "through": ""}
         # 3. ALIGN, both directions
         say("aligning", 0, 2)
         np = _np()

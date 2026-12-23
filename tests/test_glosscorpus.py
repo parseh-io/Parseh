@@ -169,6 +169,10 @@ class WithoutEnglish(Base):
         glosscorpus.named_of = lambda code, gloss, text: []
         glosscorpus.compile("tr", "en", workers=1)
         glosscorpus.compile("en", "it", workers=1)
+        c = corpus.create(os.path.join(self.cdir, "tr-it.db"))  # a collection of its own, too small to align
+        c.execute("INSERT INTO pair (id, src, dst) VALUES (1, 'mox.', 'cervello.')")
+        c.commit()
+        c.close()
         got = glosscorpus.compile("tr", "it", workers=1)
         self.assertEqual(got["state"], "done")
         self.assertEqual(got["through"], "en")
