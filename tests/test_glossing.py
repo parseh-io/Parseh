@@ -800,6 +800,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._grow_span(t4, sp4, tw4, 0, "Hermione", {}, {0}, m4, meant=set(), names=True),
                          "Hermione Granger")
 
+    def test_a_second_translation_s_span_is_completed_too(self):
+        # A2 needs no translation: a span the second translator gave is completed like the first's (fa-en 104: "the
+        # mysteries" from quickmt lost its "to")
+        import glosstranslate
+        keep = (glosstranslate.translate, glosstranslate.others, G.COMPLETE, G._complete_span)
+        self.addCleanup(lambda: (setattr(glosstranslate, "translate", keep[0]), setattr(glosstranslate, "others", keep[1]),
+                                 setattr(G, "COMPLETE", keep[2]), setattr(G, "_complete_span", keep[3])))
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [
+            ("I bought the book." if provider == "two" else "It was done.") for _ in ss]
+        glosstranslate.others = lambda c, g, besides=None: ["two"]
+        seen = []
+        G._complete_span = lambda gloss, text, units: seen.append(text) or text
+        G.COMPLETE = True
+        s = "Kitabı aldım."
+        got = G.read_sentence("tr", "en", s, [[0, 6], [7, len(s)]], levels=["dictionary", "analyzer", "translator"])
+        two = [c for c in got["chunks"] if c["evidence"]["en"].get("translator") == "two"]
+        self.assertTrue(two, [c["evidence"]["en"] for c in got["chunks"]])
+        self.assertIn(two[0]["en"], seen)
+
     def test_a_sentence_reads_with_the_span_switches_on(self):
         # the first fa-en pass with A1's guards failed on every chunk (a loop name took the chunk's end): read a
         # sentence with every span switch on and keep each chunk's own text
@@ -867,6 +886,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c("en", "in the master's eyes", g([("grammar", "in"), ("word", "look"), ("grammar", "that"),
                                                           ("word", "master")])),
                          "in the master's eyes", "a demonstrative is never added with no noun after it")
+        self.assertEqual(c("en", "were healthy", g([("grammar", "that"), ("word", "healthy"), ("word", "be")])),
+                         "that were healthy", "a relative that opens its clause is added before it")
         self.assertEqual(c("en", "wasn't much better", g([("word", "much"), ("word", "better"), ("grammar", "lakh")])),
                          "wasn't much better", "only words of the learner's small words")
         self.assertFalse(G.COMPLETE)

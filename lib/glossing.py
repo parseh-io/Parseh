@@ -805,8 +805,9 @@ def _complete_span(gloss, en, units):
                 at -= 1
             toks.insert(at, ph)
             continue
-        if ph.casefold() in {"this", "that", "these", "those"}:
-            continue                    # a demonstrative needs its noun after it: never added at an edge
+        if ph.casefold() in {"this", "that", "these", "those"} and p > last:
+            continue                    # a demonstrative needs its noun after it: never added at the end (a relative
+            #                             that opens its clause stands before it)
         if p < first:
             pre.append(ph)
         elif p > last:
@@ -3438,36 +3439,35 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 _second_confirms(code, gloss, sentence, spans, j, translation, tspans, tw, en, two, got2, flag_memo,
                                  flag_memo2):
             en, from_two = got2, two_by
-        if en_from == "span" and not from_two and translation and en and (EDGE_GROW or COMPLETE):
-            if EDGE_GROW:
-                if "got" not in flag_memo:
-                    import glossscore
-                    t0 = time.time()
-                    try:
-                        flag_memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans],
-                                                                translation, [list(t) for t in tspans])
-                    except Exception:   # noqa: BLE001
-                        flag_memo["got"] = None
-                    ATTRIBUTE_SECONDS.append(time.time() - t0)
-                meant = set()
-                for i3 in mine:
-                    for x in [words[i3].get("equivalent") or ""] + [a3.get("equivalent") or "" for a3 in
-                                                                    words[i3].get("alts") or ()]:
-                        meant |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
-                persons = set()
-                for i2, w2 in enumerate(words):
-                    if i2 in mine:
-                        continue
-                    for end2 in w2.get("endings") or ():
-                        head = (end2.get("name") or "").split(",")[0].strip().casefold()
-                        persons |= {x for x in head.split("/") if x in set().union(*_PRON)}
-                en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
-                                flag_memo, meant, persons,
-                                any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
-                                    for i3 in mine)) or en
-            if COMPLETE:
-                en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
-                                                for i in sorted(mine, key=lambda i: words[i]["span"][0])])
+        if en_from == "span" and not from_two and translation and en and EDGE_GROW:
+            if "got" not in flag_memo:
+                import glossscore
+                t0 = time.time()
+                try:
+                    flag_memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans],
+                                                            translation, [list(t) for t in tspans])
+                except Exception:   # noqa: BLE001
+                    flag_memo["got"] = None
+                ATTRIBUTE_SECONDS.append(time.time() - t0)
+            meant = set()
+            for i3 in mine:
+                for x in [words[i3].get("equivalent") or ""] + [a3.get("equivalent") or "" for a3 in
+                                                                words[i3].get("alts") or ()]:
+                    meant |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
+            persons = set()
+            for i2, w2 in enumerate(words):
+                if i2 in mine:
+                    continue
+                for end2 in w2.get("endings") or ():
+                    head = (end2.get("name") or "").split(",")[0].strip().casefold()
+                    persons |= {x for x in head.split("/") if x in set().union(*_PRON)}
+            en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
+                            flag_memo, meant, persons,
+                            any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
+                                for i3 in mine)) or en
+        if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
+            en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
+                                            for i in sorted(mine, key=lambda i: words[i]["span"][0])])
         if gloss == "en" and translation and en_from != "span":
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
