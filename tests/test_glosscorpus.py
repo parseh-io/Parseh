@@ -286,5 +286,44 @@ class GlossForms(Base):
         self.assertNotIn("cervelli", [e["text"] for e in got])
 
 
+class WordForm(Base):
+    """An earned English that is only a verb form is not offered for a head its dictionary gives only as a noun,
+    adjective or adverb (تضرع "implored", حاکم "ruled"): kept as a count, unearned."""
+
+    def setUp(self):
+        super().setUp()
+        self.old_form = glosscorpus.HEAD_POS, glosscorpus.VERB_ONLY
+        glosscorpus.VERB_ONLY = lambda gloss, shown: shown in ("think", "brain")
+
+    def tearDown(self):
+        glosscorpus.HEAD_POS, glosscorpus.VERB_ONLY = self.old_form
+        super().tearDown()
+
+    def counts(self, pos):
+        glosscorpus.close_all()
+        glosscorpus.HEAD_POS = lambda code, text: pos.get(text)
+        self.assertEqual(glosscorpus.compile("tr", "en", workers=1, force=True)["state"], "done")
+        return glosscorpus.counts("tr", "en", "pa lo")
+
+    def test_a_verb_form_is_not_offered_for_a_noun(self):
+        # "pa lo" earns "think" from its sentences alone (no dictionary names it)
+        self.assertEqual(self.counts({})[0][0], "think")
+        self.assertEqual(self.counts({"pa lo": {"noun", "verb"}})[0][0], "think")
+        self.assertNotIn("think", [x[0] for x in self.counts({"pa lo": {"noun"}})])
+        think = [e for e in glosscorpus.details("tr", "en", "pa lo")["equivalents"] if e["text"] == "think"]
+        self.assertEqual([(e["earned"], e["count"] >= 30) for e in think], [(0, True)], think)
+        # a meaning the dictionary names is never demoted: mox's "brain"
+        self.assertEqual(glosscorpus.counts("tr", "en", "mox")[0][0], "brain")
+
+    def test_the_rule_itself(self):
+        kept = [("a", "slept", 9, .5, 0, [], 1), ("b", "sleep", 5, .3, 0, [], 1), ("c", "nap", 2, .1, 1, [], 1),
+                ("d", "rest", 1, .05, 0, [], 0)]
+        vo = lambda s: s == "slept"
+        self.assertEqual([(k, e) for k, _s, _c, _sh, _n, _r, e in glosscorpus._form_checked(kept, {"noun"}, vo)],
+                         [("b", 1), ("c", 1), ("a", 0), ("d", 0)])
+        self.assertEqual(glosscorpus._form_checked(kept, {"noun", "verb"}, vo), kept)
+        self.assertEqual(glosscorpus._form_checked(kept, None, vo), kept)
+
+
 if __name__ == "__main__":
     unittest.main()
