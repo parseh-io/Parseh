@@ -19,6 +19,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for _p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "youtube", "lib"), os.path.join(ROOT, "tests")):
@@ -34,6 +35,11 @@ import test_glossregion as T      # noqa: E402
 FA = os.path.join(T.FIX, "books", "persian", "mini-fa")
 FA_VIDEO = os.path.join(T.FIX, "videos", "persian", "fA6bK2mQ8sT")
 
+
+
+def glossland_region(d, first, last):
+    import glossland
+    return [u for u in glossland.region("book", d, first, last, "fill") if any(c["todo"] for c in u["chunks"])]
 
 class FakeSeam(object):
     """glossing.gloss_units as the contract has it, answering a made-up gloss for every chunk to do.  `gate`, when
@@ -259,6 +265,26 @@ class GlossJob(unittest.TestCase):
                          "a writing model (Phi-4-mini, large), asked for picking a meaning")
         self.assertEqual(glossjob._writing_words(w, "es", "it"),
                          "a writing model (Phi-4-mini, large), asked for picking a meaning and smoothing the phrase")
+
+    def test_writing_a_chunk_in_words(self):
+        w = {"name": "Phi-4-mini", "size": "large", "jobs": [], "glosses": []}
+        with mock.patch.object(glossjob, "_write_jobs", lambda c, g: ["write"]):
+            self.assertEqual(glossjob._writing_words(w, "fa", "en"), "a writing model (Phi-4-mini, large), asked "
+                             "for writing a chunk's gloss from the translation")
+        with mock.patch.object(glossjob, "_write_jobs", lambda c, g: ["write", "write_alone"]):
+            self.assertEqual(glossjob._writing_words(w, "fa", "en"), "a writing model (Phi-4-mini, large), asked "
+                             "for writing a chunk's gloss, with or without a translation")
+
+    def test_the_estimate_counts_the_writing_models_seconds(self):
+        d = self.book()
+        first, last = self.blank_all(d)
+        glossjob._PACE.clear()
+        base = glossjob.estimate("book", d, first, last, "fill")
+        chunks = sum(1 for u in glossland_region(d, first, last) for c in u["chunks"] if c.get("todo"))
+        with mock.patch.object(glossjob, "write_cost", lambda c, g: 30.0):
+            e = glossjob.estimate("book", d, first, last, "fill")
+        self.assertGreaterEqual(e["seconds"], 30.0 * chunks)
+        self.assertGreater(e["seconds"], base["seconds"])
 
     def test_nothing_to_do_is_said(self):
         d = self.book()

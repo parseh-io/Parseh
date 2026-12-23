@@ -329,6 +329,9 @@ c.commit(); c.close()
         const card = document.querySelector(`[data-lang-card="${code}"]`);
         const rows = {};
         card.querySelectorAll('[data-item]').forEach(li => {
+          // a0.8.7: the count of meanings is a line both pages draw from /lookup/api/countstate (the browser's from
+          // lib/glosscount.js, outside its rows): compared in tests/glosscount_page.mjs, not here
+          if (li.dataset.item.startsWith('count:')) return;
           const why = (li.querySelector('[data-why]') || {}).textContent || '';
           rows[li.dataset.item] = state(li) + (state(li) === 'na' || state(li) === 'after' ? (why.trim() ? '+why' : '-why') : '');
         });

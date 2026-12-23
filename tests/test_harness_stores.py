@@ -55,6 +55,10 @@ HARNESSES = {
     "sentmodel_harness.py": "redirects",
     # a0.8.7: Settings -> Models (tests/glossmodel_door.mjs); the models go into the <keep> folder it is given, never Parseh's own
     "glossmodel_harness.py": "redirects",
+    # a0.8.7: the glossing option, the vocabulary tools and the count of meanings (tests/glossjob_pages.mjs,
+    # tests/glosscount_page.mjs); it serves through cardkit_harness.serve_it, and points the lexicon, the counts and
+    # the tasks at its tree
+    "glossjob_harness.py": "cardkit_harness.py",
     "backups_harness.py": "redirects",
     "cardkit_harness.py": "redirects",
     # a0.8.0: the Words door's pages (tests/words_door.mjs); it also points the corpus, words, dict and arasaac stores at its tree

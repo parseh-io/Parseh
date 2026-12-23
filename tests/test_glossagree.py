@@ -67,6 +67,7 @@ IT = {
               "senses": [{"definition": "mammifero domestico", "labels": [], "synonyms": []}]}],
     "notte": [{"headword": "notte", "pos": "noun", "related": [],
                "senses": [{"definition": "periodo compreso tra il tramonto e l'alba", "labels": [], "synonyms": []}]}],
+    "guardava": [{"headword": "guardare", "pos": "verb", "related": [], "senses": []}],
     "sarà": [{"headword": "essere", "pos": "verb", "related": [],
               "senses": [{"definition": "esistere, trovarsi", "labels": [], "synonyms": ["esistere"]}]}],
     "dimora": [{"headword": "dimora", "pos": "noun", "related": [],
@@ -226,6 +227,12 @@ class Shared(Base):
         k = self.kinds("it", "occhiata", ["sguardo"])     # sguardo in glance's, look's and watch's rows; occhiata only glance's
         self.assertNotIn("shared", k, "one English headword is not two")
         k = self.kinds("it", "guardare", ["sguardo"])     # look and watch hold both
+        self.assertIn("shared", k)
+        self.assertIn("look", k["shared"]["proof"])
+
+    def test_another_learner_asks_the_rows_with_the_words_lemmas(self):
+        # the rows hold guardare, the translation says guardava: its own dictionary gives the lemma
+        k = self.kinds("it", "guardava", ["sguardo"])
         self.assertIn("shared", k)
         self.assertIn("look", k["shared"]["proof"])
 

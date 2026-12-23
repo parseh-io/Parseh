@@ -126,6 +126,7 @@ def installed(code, gloss, variety=None):
         say = "For %s Parseh has %s." % (pair, _join(have))
         if missing:
             say += " Not installed: %s." % _join(missing)
+        say += _counts_line(code, gloss)
     else:
         say = "For %s no dictionary is installed, so Parseh cannot gloss it yet." % pair
     return {"can": can, "levels": names, "have": _join(have), "missing": _join(missing), "say": say,
@@ -149,14 +150,53 @@ def _writing_words(m, code, gloss):
     bits = [b for b in (m.get("name"), SIZE_WORDS.get(m.get("size") or "", m.get("size"))) if b]
     out = "a writing model (%s)" % ", ".join(bits) if bits else "a writing model"
     jobs = list(m.get("jobs") or ())
+    # writing a chunk's gloss (write, write_alone) is earned like the others, but glosslevels.JOBS (core's) lists
+    # only pick, order and smooth: asked of the models' door itself, so the sheet says it as soon as it is earned
+    jobs += [x for x in _write_jobs(code, gloss) if x not in jobs]
     if not jobs:
         return out + ", which is not asked for %s: it earned none of its questions here" \
             % languages.get_or_default(code).name
     if "smooth" in jobs and gloss not in (m.get("glosses") or ()):
         jobs = [x for x in jobs if x != "smooth"]
-    words = {"pick": "picking a meaning", "order": "ordering the meanings", "smooth": "smoothing the phrase"}
+    words = {"pick": "picking a meaning", "order": "ordering the meanings", "smooth": "smoothing the phrase",
+             "write": "writing a chunk's gloss from the translation",
+             "write_alone": "writing a chunk's gloss without a translation"}
+    if "write" in jobs and "write_alone" in jobs:
+        words["write"], jobs = "writing a chunk's gloss, with or without a translation", \
+            [x for x in jobs if x != "write_alone"]
     return out + ", asked for %s" % _join(words[x] for x in jobs if x in words) if jobs else \
         out + ", which is not asked for %s: it earned none of its questions here" % languages.get_or_default(code).name
+
+
+def _counts_line(code, gloss):
+    """Where the pair has sentences to count from and they are not counted: it glosses without the counts, and they
+    can be made (the Reading help's row; never started from here: lib/glosscount.py)."""
+    try:
+        import glosscount
+        if glosscount.counted(code, gloss) or not glosscount.possible(code, gloss)[0]:
+            return ""
+    except Exception:                   # noqa: BLE001
+        return ""
+    return (" How common each meaning is has not been counted for this pair yet, so it glosses without that: "
+            "Reading help, in Settings, counts it.")
+
+
+def _write_jobs(code, gloss):
+    try:
+        import glossmodel
+        return [x for x in glossmodel.earned_jobs(code, gloss) if x in ("write", "write_alone")]
+    except Exception:                   # noqa: BLE001 -- no models' door here: nothing written by a model
+        return []
+
+
+def write_cost(code, gloss):
+    """Seconds the writing model takes for one chunk here (glossmodel.write_cost), or None."""
+    try:
+        import glossmodel
+        got = glossmodel.write_cost(code, gloss)
+        return float(got) if got else None
+    except Exception:                   # noqa: BLE001
+        return None
 
 
 def _join(xs):
@@ -255,6 +295,11 @@ def estimate(surface, where, first, last, mode="fill", cancel=None):
         _PACE[sig] = {"s_per_word": rate, "at": time.time()}
         out["timed"] = len(times)
     seconds = rate * words
+    # a writing model earned here writes every chunk to do: at least its own measured seconds a chunk, whether or not
+    # the sentences timed above went through it (a floor, never added twice)
+    per = write_cost(code, gloss)
+    if per:
+        seconds = max(seconds, per * sum(1 for u in todo for c in u["chunks"] if c.get("todo")))
     n = len(todo)
     noun = "sentence" if surface == "book" else "caption"
     say = "%s for %d %s%s on this computer, with what is installed" % (
