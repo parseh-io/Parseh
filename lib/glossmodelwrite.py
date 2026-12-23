@@ -197,6 +197,121 @@ def moves(words, longest=LONGEST_MOVE):
     return out
 
 
+
+# ------------------------------------------------------------------ writing a chunk's gloss (a0.8.7, L5)
+#
+# The one question the model WRITES for: a chunk the translation did not answer, whose gloss would otherwise be
+# composed word by word.  It is given the sentence, its translation where a translator ran, the chunk, and each unit's
+# meanings with its form's name, and it writes under a grammar (llama.cpp's GBNF, grammars/README.md) that keeps the
+# answer one short line of the learner's letters.  The caller keeps it only where every word of meaning in it is one
+# the sources give (glossmodel.write_check).
+
+# the letters of a learner's language a written gloss may use; another language: any letter but a space or a quote
+WRITE_LETTERS = {"en": "A-Za-z", "it": "A-Za-z\u00c0\u00c8\u00c9\u00cc\u00d2\u00d9\u00e0\u00e8\u00e9\u00ec\u00ed"
+                 "\u00f2\u00f3\u00f9\u00fa", "fr": "A-Za-z\u00c0\u00c2\u00c7\u00c8\u00c9\u00ca\u00cb\u00ce\u00cf"
+                 "\u00d4\u00d9\u00db\u00e0\u00e2\u00e7\u00e8\u00e9\u00ea\u00eb\u00ee\u00ef\u00f4\u00f9\u00fb\u0153",
+                 "de": "A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df",
+                 "es": "A-Za-z\u00c1\u00c9\u00cd\u00d1\u00d3\u00da\u00dc\u00e1\u00e9\u00ed\u00f1\u00f3\u00fa\u00fc",
+                 "ca": "A-Za-z\u00c0\u00c7\u00c8\u00c9\u00cd\u00cf\u00d2\u00d3\u00da\u00dc\u00e0\u00e7\u00e8\u00e9"
+                       "\u00ed\u00ef\u00f2\u00f3\u00fa\u00fc"}
+WRITE_MOST_WORDS = 10      # a chunk's gloss is a few words: never more than this
+WRITE_CLOSE = "\u201d"
+
+
+def write_words(units):
+    """The most words a written gloss of these units may have: three a unit and two more, at most WRITE_MOST_WORDS."""
+    return max(2, min(WRITE_MOST_WORDS, 3 * len(units or ()) + 2))
+
+
+def write_grammar(gloss, most_words):
+    """The GBNF grammar of a written gloss: one to `most_words` words of the learner's letters (an apostrophe, a
+    hyphen, a slash inside), a comma after a word at most, ended by the closing quote."""
+    letters = WRITE_LETTERS.get(str(gloss or "").split(".")[0])
+    if letters:
+        word = "[%s] [%s'\u2019/\\x2D]{0,23}" % (letters, letters)
+    else:
+        word = '[^ \\x0A\\x0D"\u201c\u201d,.] [^ \\x0A\\x0D"\u201c\u201d,.]{0,23}'
+    return ('root ::= word ("," ? " " word){0,%d} "%s"\nword ::= %s\n'
+            % (max(0, int(most_words) - 1), WRITE_CLOSE, word))
+
+
+def _unit_line(u):
+    meanings = [str(m).strip() for m in (u.get("meanings") or ()) if str(m).strip()]
+    form = str(u.get("form") or "").strip()
+    line = "- \u201c%s\u201d: %s" % (str(u.get("text") or u.get("lemma") or "").strip(),
+                                    "; ".join(meanings[:4]) if meanings else "(no meaning known)")
+    return line + (" \u2014 form: %s" % form if form else "")
+
+
+def _ask_text(lang, glang, sentence, translation, chunk, units):
+    lines = ["%s sentence: %s" % (lang, " ".join(str(sentence or "").split()))]
+    if translation and str(translation).strip():
+        lines.append("%s translation: %s" % (glang, " ".join(str(translation).split())))
+    lines.append("The part: %s" % " ".join(str(chunk).split()))
+    lines.append("Its words, with their meanings in %s:" % glang)
+    lines += [_unit_line(u) for u in units or ()]
+    return "\n".join(lines)
+
+
+def _instruction(lang, glang, translated):
+    return ("You gloss one part of a %s sentence for a learner who reads %s. Write that part alone in %s: a short "
+            "phrase in natural %s word order, each word in the form it is given, and nothing that belongs to the "
+            "rest of the sentence.%s Answer with the phrase only."
+            % (lang, glang, glang, glang, " Where the translation says this part, use its words." if translated
+               else ""))
+
+
+# one worked question and its answer per learner's language: the model is shown what a gloss of a part is
+WRITE_EXAMPLE = {
+    "en": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ali went to his house last night.", "evine gitti",
+           [{"text": "evine", "meanings": ["house", "home"], "form": "his, to"},
+            {"text": "gitti", "meanings": ["to go"], "form": "he/she, past"}], "went to his house"),
+    "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.", "evine gitti",
+           [{"text": "evine", "meanings": ["casa"], "form": "suo, a"},
+            {"text": "gitti", "meanings": ["andare"], "form": "lui/lei, passato"}], "\u00e8 andato a casa sua"),
+}
+
+
+def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
+    """The prompt a chunk's gloss is written after, in the model's chat format (`chat`: "chatml", "chatml-think",
+    "phi", or None for plain text), with one worked example; it ends with the opening quote the answer follows."""
+    lang, glang = name_of(code), name_of(gloss)
+    translated = bool(translation and str(translation).strip())
+    system = _instruction(lang, glang, translated)
+    turns = []
+    ex = WRITE_EXAMPLE.get(str(gloss or "").split(".")[0])
+    if ex:
+        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex[4])
+        turns.append((q, "\u201c%s\u201d" % ex[5]))
+    question = _ask_text(lang, glang, sentence, translation, chunk, units)
+    if chat in ("chatml", "chatml-think"):
+        out = "<|im_start|>system\n%s<|im_end|>\n" % system
+        for q, a in turns:
+            out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n%s<|im_end|>\n" % (q, a)
+        out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % question
+        if chat == "chatml-think":
+            out += "<think>\n\n</think>\n\n"            # Qwen3's own way of asking for no thinking
+        return out + "\u201c"
+    if chat == "phi":
+        out = "<|system|>%s<|end|>" % system
+        for q, a in turns:
+            out += "<|user|>%s<|end|><|assistant|>%s<|end|>" % (q, a)
+        return out + "<|user|>%s<|end|><|assistant|>\u201c" % question
+    out = system + "\n\n"
+    for q, a in turns:
+        out += "%s\nAnswer: %s\n\n" % (q, a)
+    return out + "%s\nAnswer: \u201c" % question
+
+
+def chat_format(template):
+    """The chat format a GGUF file's own template (tokenizer.chat_template) names, or None (plain text)."""
+    t = template or ""
+    if "<|im_start|>" in t:
+        return "chatml-think" if "<think>" in t else "chatml"
+    if "<|assistant|>" in t and "<|end|>" in t:
+        return "phi"
+    return None
+
 # ------------------------------------------------------------------ the program
 
 class Unavailable(Exception):
@@ -227,9 +342,10 @@ class Writer:
             raise Unavailable("The llama.cpp runtime is not installed: Settings \u2192 LM likelihood \u2192 Install.")
         try:
             ident = lmgguf.identity(path)
-            lmgguf.inspect(path)
+            info = lmgguf.inspect(path)
         except lmgguf.ScoringError as e:
             raise Unavailable(e.say)
+        self.chat = chat_format(info.get("chat_template"))
         self.path = ident["path"]
         self.config = {"model": {"path": self.path, "identity": ident}, "gpu_layers": 0, "backend": "cpu",
                        "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context,
@@ -351,6 +467,22 @@ class Writer:
         return {"got": got, "order": order, "score": score[order], "small": small, "weighed": len(score),
                 "tokens": tokens[got], "got_score": score[got], "first_score": score[first],
                 "first_tokens": tokens[first]}
+
+    def write(self, code, gloss, sentence, translation, chunk, units):
+        """A chunk's gloss written by the model, unchecked (glossmodel.write checks it) -> text or None."""
+        return self.write_detail(code, gloss, sentence, translation, chunk, units)["text"]
+
+    def write_detail(self, code, gloss, sentence, translation, chunk, units):
+        """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
+        n = write_words(units)
+        t0 = time.monotonic()
+        got = self._ask({"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units,
+                                                                 self.chat),
+                         "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE,
+                         "special": self.chat is not None},
+                        CALL_SECONDS)
+        text = " ".join(str(got.get("text") or "").split()).strip(" ,")
+        return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 
     def _stop(self):
         p, self.proc = self.proc, None

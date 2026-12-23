@@ -383,6 +383,86 @@ def wrong_word_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortes
     return out
 
 
+# ------------------------------------------------------------------ writing a chunk's gloss (a0.8.7, L5)
+#
+# A question of writing is a CHUNK of a corpus sentence (WRITE_SPAN source words in a row), each word with its
+# meanings, and the person's own translation of it: the translation's words the sentence model links to the chunk's
+# words, in the translation's order (`reference`).  The written gloss is judged against it by the same sentence
+# model, beside the gloss composed in the source's order from each word's first meaning: nearer, further, or alike.
+# The person's translation is never shown to the model; with a translator on the computer, the translator's is (the
+# case of a chunk the translation did not answer), else none ("write_alone").
+
+WRITE_SPAN = (2, 3)
+WRITE_NEAR = 0.03           # a cosine nearer than the composed gloss's by this, or further: else alike
+WRITE_KEPT = 0.30           # at least this share of written glosses kept by the check
+WRITE_WIN = 2.0             # nearer at least this many times as often as further
+WRITE_GAIN = 0.15           # and nearer than further by this share of those kept, at least
+
+
+def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4000, longest=14):
+    """[{"job": "write", "sentence", "chunk", "units", "reference", "composed", "translation"}], `translator` a
+    callable sentence -> its translation, or None."""
+    got = _corpus(code, gloss)
+    if got is None or scorer is None:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 4)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    out, tries, seen, cache = [], 0, set(), {}
+    while len(out) < n and tries < limit_rows:
+        rows = []
+        while len(rows) < 32 and tries < limit_rows:
+            tries += 1
+            row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+            if not row or not row[0] or not row[1] or row[0] in seen:
+                continue
+            src, tr = row[0].strip(), row[1].strip()
+            a_sp, b_sp = word_spans(src), word_spans(tr)
+            if 4 <= len(a_sp) <= longest and 3 <= len(b_sp) <= longest + 4:
+                seen.add(row[0])
+                rows.append((src, tr, a_sp, b_sp))
+        if not rows:
+            break
+        links = scorer.links([{"a": s, "b": t, "a_spans": [[x] for x in a], "b_spans": [[x] for x in b]}
+                              for s, t, a, b in rows])
+        for (src, tr, a_sp, b_sp), ln in zip(rows, links):
+            size = rng.randint(*WRITE_SPAN)
+            if len(a_sp) < size + 1:
+                continue
+            at = rng.randint(0, len(a_sp) - size)
+            idx = list(range(at, at + size))
+            units = []
+            for i in idx:
+                word = src[a_sp[i][0]:a_sp[i][1]]
+                eqs = _equivalents(code, gloss, word, cache)
+                if not eqs:
+                    break
+                units.append({"text": word, "lemma": word, "meanings": eqs[:3]})
+            if len(units) < size:
+                continue
+            ref = sorted({int(j) for i, j, _s in ln if int(i) in idx})
+            if not ref:
+                continue
+            reference = " ".join(tr[b_sp[j][0]:b_sp[j][1]] for j in ref)
+            composed = " ".join(u["meanings"][0] for u in units)
+            if reference.casefold() == composed.casefold():
+                continue                # nothing a writing could add
+            chunk = src[a_sp[idx[0]][0]:a_sp[idx[-1]][1]]
+            translation = None
+            if translator is not None:
+                try:
+                    translation = translator(src) or None
+                except Exception:
+                    translation = None
+                if not translation:
+                    continue
+            out.append({"job": "write", "sentence": src, "chunk": chunk, "units": units, "reference": reference,
+                        "composed": composed, "translation": translation})
+            if len(out) >= n:
+                return out
+    return out
+
+
 def items(code, gloss, job, n):
     """The questions of one job for one language: the lexicon's where it has them, else this module's."""
     try:
@@ -405,6 +485,15 @@ def passed(job, results):
     n = len(results)
     if n < MIN_QUESTIONS:
         return False, "%d questions: too few to tell" % n
+    if job == "write":
+        kept = [r for r in results if r.get("kept")]
+        win = sum(1 for r in kept if r.get("win", 0) > 0)
+        lose = sum(1 for r in kept if r.get("win", 0) < 0)
+        ok = (len(kept) >= WRITE_KEPT * n and win >= WRITE_WIN * lose and win - lose >= WRITE_GAIN * len(kept)
+              and win > 0)
+        return ok, ("%d of %d written glosses kept by the check (%.0f %%); of those, nearer the people's translation "
+                    "than the composed gloss %d times, further %d, alike %d"
+                    % (len(kept), n, 100.0 * len(kept) / n, win, lose, len(kept) - win - lose))
     right = sum(1 for r in results if r["got"] == r["answer"])
     acc = right / n
     if job == "pick":
