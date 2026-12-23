@@ -45,11 +45,17 @@ EN = [
     (5, "make", "verb", "To create.", "", [(0, "create", "fare"), (0, "create", "creare")]),
     (6, "build", "verb", "To construct.", "", [(0, "construct", "costruire"), (0, "construct", "creare")]),
     (8, "to", "particle", "Infinitive marker.", "", [(0, "infinitive-marker", "-are"), (0, "infinitive-marker", "-ere")]),
+    (9, "very", "adv", "To a high degree.", "", [(0, "to a high degree", "molto"), (0, "to a high degree", "estremamente")]),
+    (10, "too", "adv", "Likewise.\nMore than enough.", "\n", [(0, "(focus) likewise", "anche"), (0, "(focus) likewise", "pure"),
+                                                             (1, "(degree) more than enough", "troppo")]),
+    (11, "plenty", "noun", "A more-than-adequate amount.", "", [(0, "a more-than-adequate amount", "cuccagna")]),
+    (12, "plenty", "adv", "More than sufficiently.", "", [(0, "more than sufficiently", "abbondantemente")]),
     (7, "create", "verb", "To bring into being.", "", [(0, "bring into being", "creare")]),
 ]
 IT = [(1, "fare", "verb", "to do\nto make"), (2, "andare", "verb", "to go"), (3, "con", "prep", "with\nby means of"),
       (4, "vicino", "adv", "near"), (5, "accanto", "adv", "nearby"), (6, "scopare", "verb", "to sweep\nto fuck"),
-      (7, "creare", "verb", "to create\nto build"), (8, "costruire", "verb", "to build")]
+      (7, "creare", "verb", "to create\nto build"), (9, "molto", "adv", "very\nmuch"),
+      (10, "anche", "adv", "also, too"), (11, "troppo", "adv", "excessively, too much"), (12, "cuccagna", "noun", "land of plenty"), (8, "costruire", "verb", "to build")]
 
 
 class Base(unittest.TestCase):
@@ -116,6 +122,11 @@ class Pivot(Base):
         pivotrank.order("fa", "it", "ra", w)
         self.assertEqual(list(w.senses[0]["eq"]), [])
 
+    def test_a_modifier_never_reaches_a_noun(self):
+        # "much, plenty" of a determiner: plenty has a noun's table (cuccagna, land of plenty) and an adverb's
+        got = [w for w, _s in pivotrank.pivot("plenty", "it", "much, plenty", "det")]
+        self.assertNotIn("cuccagna", got)
+
     def test_the_count_english_to_italian_witnesses(self):
         self.counts[("en", "it", "make")] = {"creare": 40, "fare": 2}
         self.assertEqual(pivotrank.pivot("to make", "it", "to make", "verb")[0][0], "creare")
@@ -129,6 +140,15 @@ class Order(Base):
         pivotrank.order("fa", "it", "kar", w)
         self.assertEqual(w.senses[0]["definition"], "to do")
         self.assertEqual(list(w.senses[0]["eq"]), ["fare"])     # re-pivoted: andare is gone
+
+    def test_the_first_english_item_names_the_sense(self):
+        # çok "very, too": degree, never addition; "too" is read in the table that shares the first item's degree
+        w = Word([sense("adv", "very, too", [("very", ["molto"]), ("too", ["anche", "pure"])])])
+        pivotrank.order("tr", "it", "cok", w)
+        got = list(w.senses[0]["eq"])
+        self.assertEqual(got[0], "molto")
+        self.assertIn("troppo", got)
+        self.assertNotIn("anche", got[:2])
 
     def test_two_english_routes_agree(self):
         # "to make, to create": creare is reached through both, fare through one
