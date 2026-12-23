@@ -706,7 +706,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
                  {"kind": "grammar", "meanings": ["must"]}]
         others = {"explain", "bring"}
         keep = dict(G.WRITE_GUARDS)
-        self.assertEqual(keep, {"negation": True, "other": True, "units": False, "shorter": False},
+        self.assertEqual(keep, {"negation": True, "other": True, "units": False, "shorter": False, "names": True,
+                                "vulgar": True},
                          "measured on step 4's readers: units and shorter refused more good written glosses than bad")
         G.WRITE_GUARDS.update(units=True, shorter=True)
         self.addCleanup(G.WRITE_GUARDS.update, keep)
@@ -794,6 +795,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c("en", "the house", g([("word", "house"), ("word", "big")])), "the house",
                          "a content unit is never added")
         self.assertFalse(G.COMPLETE)
+
+    def test_a_written_gloss_spells_names_as_the_translation_and_says_no_obscenity(self):
+        # B1: "every Granjer", "Haggard", "Hari" where the translation writes Hermione Granger, Hagrid, Harry: a name
+        # the written gloss spells otherwise is refused (the composed gloss stands).  B2: «بدعنق، written "Fuck," from
+        # the translator's own "Fuck, I'm serious" where the chunk's unit means peeves: a word the learner's
+        # dictionary labels vulgar in every sense is never written, spanned or offered unless a unit means it
+        tr = "Percy said angrily, \"Fuck, I'm serious. Hagrid and Hermione Granger know it.\""
+        g = lambda w, us=(): G._written_guards("en", w, "", list(us), set(), None, "", tr)
+        self.assertIn("a name", g("every Granjer"))
+        self.assertIn("a name", g("Haggard and"))
+        self.assertIsNone(g("Hermione Granger"))
+        self.assertIsNone(g("Now I know", [{"kind": "word", "meanings": ["now"]}]), "a capital that is no name")
+        self.assertIn("vulgar", g("Fuck,", [{"kind": "word", "meanings": ["peeves"]}]))
+        self.assertIsNone(g("peeves", [{"kind": "word", "meanings": ["peeves"]}]))
+        self.assertIsNone(g("shit", [{"kind": "word", "meanings": ["shit", "crap"]}]), "a unit that means it")
+        self.assertTrue(G._vulgar("en", "fuck"))
+        self.assertFalse(G._vulgar("en", "bloody"), "a word with senses that are not vulgar")
+        self.assertEqual(G._decent("en", ["shit", "manure"], "it smelled of manure"), ["manure"],
+                         "a vulgar meaning is not offered to the model unless the translation says it")
 
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by

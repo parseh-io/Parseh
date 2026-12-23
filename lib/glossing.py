@@ -581,6 +581,8 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
     try:
         import glossmodel
         units = glossmodel.write_units(sentence, words, mine, gloss)
+        for u in units:                 # B2: no vulgar meaning offered unless the translation says it
+            u["meanings"] = _decent(gloss, u.get("meanings") or [], translation)
         t0 = time.time()
         got = glossmodel.compose(code, gloss, sentence, translation, chunk, units, composed)
         WRITE_SECONDS.append(time.time() - t0)
@@ -592,7 +594,8 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
     if why:
         WRITE_THROWN.append((chunk, got, why))
         return None
-    why = _written_guards(gloss, got, composed, _guard_units(words, mine), others, _guard_agree(gloss), chunk)
+    why = _written_guards(gloss, got, composed, _guard_units(words, mine), others, _guard_agree(gloss), chunk,
+                          translation or "")
     if why:
         WRITE_GUARDED.append((chunk, got, why))
         if not WRITE_GUARD_RECORD:
@@ -635,7 +638,7 @@ def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans
     said = set(re.findall(r"\w+", (run or "").casefold()))
     units = glossmodel.write_units(sentence, words, mine, gloss)
     for u in units:
-        m = u.get("meanings") or []
+        m = _decent(gloss, u.get("meanings") or [], translation)
         lead = [x for x in m if set(re.findall(r"\w+", x.casefold())) & said][:1]
         u["meanings"] = lead + [x for x in m if x not in lead]
     t0 = time.time()
@@ -647,6 +650,8 @@ def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans
     if not w:
         return None
     w = " ".join(str(w).split()).rstrip(" .!?;:,")
+    if _written_guards(gloss, w, "", _guard_units(words, mine), set(), None, chunk, translation):
+        return None                     # B1, B2 and the negation: the span stands
     if "pick" in glossmodel.earned_jobs(code, gloss):
         opts = []
         for x in (en, run, w):
@@ -784,7 +789,7 @@ def _written_keeps(gloss, written, composed, units, translation):
     return None
 
 
-WRITE_GUARDS = {"negation": True, "other": True, "units": False, "shorter": False}
+WRITE_GUARDS = {"negation": True, "other": True, "units": False, "shorter": False, "names": True, "vulgar": True}
 # step 4c, measured on step 4's readers (the written glosses each would refuse): the negation 3 wrong of 3, another
 # chunk's word 1.5 wrong of 2; a unit not said refused 26 right and 25 usable against 29 wrong, much shorter 3 good of
 # 3: those two are off
@@ -827,7 +832,73 @@ def _guard_agree(gloss):
     return f
 
 
-def _written_guards(gloss, written, composed, units, others, agree, chunk=""):
+_VULGAR = {}
+
+
+def _vulgar(gloss, word):
+    """The learner's dictionary labels `word` vulgar or offensive in every sense it has (fuck, shit; not bloody)."""
+    k = (gloss, word.casefold())
+    if k not in _VULGAR:
+        tags = []
+        try:
+            import lookup
+            c = lookup._conn(gloss)
+            if c is not None:
+                tags = [r[0] or "" for r in c.execute("SELECT sense_tags FROM entry WHERE headword = ?", (k[1],))]
+        except Exception:               # noqa: BLE001
+            tags = []
+        senses = [t for x in tags for t in x.split("\n")]
+        _VULGAR[k] = bool(senses) and all("vulgar" in t or "offensive" in t for t in senses)
+    return _VULGAR[k]
+
+
+def _decent(gloss, meanings, translation=""):
+    """B2: a unit's meanings as the writing model is offered them: none the dictionary labels vulgar in every sense,
+    unless the translation says that word."""
+    said = {x.casefold() for x in re.findall(r"[^\W\d_]+", translation or "")}
+    return [m for m in meanings if not any(_vulgar(gloss, x) and x.casefold() not in said
+                                           for x in re.findall(r"[^\W\d_]+", m))]
+
+
+def _unmeant_vulgar(gloss, text, units):
+    """B2: a word of `text` labelled vulgar in every sense that no unit's meanings say, or None."""
+    meant = {x.casefold() for u in units or () for t in u.get("meanings") or () for x in re.findall(r"[^\W\d_]+", t)}
+    return next((x for x in re.findall(r"[^\W\d_]+", str(text)) if x.casefold() not in meant and _vulgar(gloss, x)),
+                None)
+
+
+def _misspelt_name(text, translation, composed="", gloss="en"):
+    """B1: a name `text` writes that the translation and the composed gloss do not (every Granjer, Haggard, Hari),
+    or None: a capitalised word neither writes, that resembles a name of the translation, or that is no word of the
+    learner's dictionary in small letters and does not open the gloss (Now, There: a capital that is no name)."""
+    import difflib
+    have = {x.casefold() for x in re.findall(r"[^\W\d_]+", (translation or "") + " " + (composed or ""))}
+    names = [x for x in re.findall(r"[^\W\d_]+", translation or "") if x[:1].isupper()]
+    toks = re.findall(r"[^\W\d_]+", str(text))
+    for k, x in enumerate(toks):
+        if not x[:1].isupper() or x == "I" or x.casefold() in have:
+            continue
+        if any(difflib.SequenceMatcher(None, x.casefold(), n.casefold()).ratio() >= 0.6 for n in names):
+            return x
+        if k > 0 and not _common_word(x.casefold()) and x.casefold() not in _stop(gloss):
+            return x
+        if k == 0 and not _common_word(x.casefold()) and x.casefold() not in _stop(gloss) and not _known(gloss, x):
+            return x
+    return None
+
+
+def _known(gloss, word):
+    """The learner's dictionary has `word` in small letters, of any part of speech."""
+    try:
+        import lookup
+        c = lookup._conn(gloss)
+        return c is not None and c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1",
+                                           (word.casefold(),)).fetchone() is not None
+    except Exception:                   # noqa: BLE001
+        return False
+
+
+def _written_guards(gloss, written, composed, units, others, agree, chunk="", translation=None):
     """Step 4c: why a written gloss is not this chunk's, or None.  `units`: the chunk's units ({"kind", "meanings"}),
     `others`: the folded translation words the division gives to other chunks and to none of this one, `agree(unit,
     word)`: glossagree's kinds by which word agrees with that unit's meanings, or None.  The span's own guards: the
@@ -851,6 +922,14 @@ def _written_guards(gloss, written, composed, units, others, agree, chunk=""):
             k = set(agree(u, x) or ())
             return "same" in k or len(k) >= 2
         return False
+    if WRITE_GUARDS.get("vulgar"):
+        x = _unmeant_vulgar(gloss, written, units)
+        if x:
+            return "a vulgar word no unit means: %s" % x
+    if WRITE_GUARDS.get("names") and translation is not None:
+        x = _misspelt_name(written, translation, composed, gloss)
+        if x:
+            return "a name not as the translation writes it: %s" % x
     if WRITE_GUARDS.get("negation") and composed and NEGATION.search(composed) and \
             not NEGATION.search(str(written)) and not EXPLETIVE_NEG.search(chunk or ""):
         return "a negation dropped"
@@ -3151,6 +3230,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
         agreed, from_two, confirmed = False, None, {}
+        composed_en, composed_from = en, en_from     # what a refused span falls back to
         two_by = two["by"] if two is not None else None
         if translation:
             def second(chunk=sentence[s:e]):
@@ -3238,6 +3318,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                         en, from_two = got2, two_by
             elif got2:
                 en, en_from, from_two = got2, "span", two_by     # the one translation dropped or merged the word
+        if en_from == "span" and WRITE_GUARDS.get("vulgar") and _unmeant_vulgar(gloss, en, _guard_units(words, mine)):
+            en, en_from, from_two = composed_en, composed_from, None     # B2: the translator's obscenity no unit means
         if en_from == "span" and not from_two and translation and en and (EDGE_GROW or COMPLETE):
             if EDGE_GROW:
                 if "got" not in flag_memo:
