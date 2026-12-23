@@ -42,6 +42,17 @@ class Written(unittest.TestCase):
         self.assertTrue(written.entries("fa", "en", "پاسخ\u200cدادن"))
         self.assertTrue(written.entries("fa", "en", "پاسخدادن"))
 
+    def test_heads_the_whole_table(self):
+        written.WRITTEN_ENTRIES = False
+        self.assertEqual(written.heads("fa", "en"), {})
+        written.WRITTEN_ENTRIES = True
+        got = written.heads("fa", "en")
+        self.assertEqual(sorted(len(v) for v in got.values()), [1, 1])
+        rows = [r for v in got.values() for r in v]
+        self.assertEqual({r["head"] for r in rows}, {"پاسخ دادن", "اعتنا"})
+        self.assertTrue(all(r["source"] == "written" for r in rows))
+        self.assertEqual(written.heads("tr", "en"), {})
+
     def test_no_file_or_no_dir(self):
         written.WRITTEN_ENTRIES = True
         self.assertEqual(written.entries("tr", "en", "x"), [])
