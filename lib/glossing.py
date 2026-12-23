@@ -2223,6 +2223,32 @@ def _voc_meaning(gloss, w, en, others, listed, en_lemma=None):
     return best[0] if best else eq
 
 
+# A span with no content word over a chunk with a content unit (fa-en 49: NLLB's "It's 11 o'clock in the morning."
+# gave «راه می‌افته.» the span "it's.", the chunk holding راه افتادن): the second translator's span where it says a
+# content word, else the composed gloss (which the writing level may write).  English only: the function words are
+# English's.
+EMPTY_SPAN_GUARD = True
+_EN_FUNCTION = set("""a an the of to and or in on at for by with from as is are was were be been being am it its it's
+that this these those there here he she they we you i me him her them us my your his our their not no do does did
+have has had will would shall should can could may might must so but if then than too very just also up out off over
+into onto about what which who whom whose when where why how all some any each both either neither one 's s
+he's she's that's there's i'm you're we're they're""".split())
+
+
+def _content(gloss, text):
+    return [t for t in re.findall(r"[a-z]+(?:'[a-z]+)?", (text or "").casefold()) if t not in _EN_FUNCTION]
+
+
+def _empty_span(gloss, en, got2, words, mine):
+    """None where the span may stand; "second" or "composed" where it says no content word and the chunk holds a unit
+    with a meaning (not a grammar word)."""
+    if not EMPTY_SPAN_GUARD or gloss != "en" or _content(gloss, en):
+        return None
+    if not any(words[i].get("equivalent") and words[i]["unit"].get("kind") != "grammar" for i in mine):
+        return None
+    return "second" if got2 and _content(gloss, got2) else "composed"
+
+
 def _word_sound(code, w):
     """The sound of the word's head in its vocabulary entry: the one the chunk's line said (glosssound.head_sound:
     سرم sar-am gives سر sar, never the dictionary's sirr), else the dictionary's head sound -- the same for the
@@ -3633,6 +3659,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 en, en_from, from_two = got2, "span", two_by     # the one translation dropped or merged the word
         if en_from == "span" and WRITE_GUARDS.get("vulgar") and _unmeant_vulgar(gloss, en, _guard_units(words, mine)):
             en, en_from, from_two = composed_en, composed_from, None     # B2: the translator's obscenity no unit means
+        if en_from == "span" and not from_two:
+            pick = _empty_span(gloss, en, got2, words, mine)
+            if pick == "second":
+                en, from_two = got2, two_by
+            elif pick == "composed":
+                en, en_from = composed_en, composed_from
         if FLAGGED_SECOND and en_from == "span" and not from_two and got2 and two is not None and \
                 _second_confirms(code, gloss, sentence, spans, j, translation, tspans, tw, en, two, got2, flag_memo,
                                  flag_memo2):

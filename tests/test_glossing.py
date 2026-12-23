@@ -592,6 +592,19 @@ class OnTheInstalledDictionary(unittest.TestCase):
                 mock.patch.object(G, "_head_sound", return_value="sirr"):
             self.assertEqual(G._word_sound("fa", w), "sirr", "no sound from the line: the dictionary's")
 
+    def test_a_span_with_no_content_word_never_glosses_a_chunk_with_a_content_unit(self):
+        # fa-en 49 «ساعت یازده راه می‌افته.»: NLLB "It's 11 o'clock in the morning." gave the chunk «راه می‌افته.» the
+        # span "it's.", though the chunk holds راه افتادن (start); quickmt said "It leaves at eleven o'clock."
+        unit = {"equivalent": "start", "unit": {"kind": "compound-verb"}}
+        grammar = {"equivalent": "", "unit": {"kind": "grammar"}}
+        g = G._empty_span
+        self.assertEqual(g("en", "it's.\u201d", "leaves", [unit], [0]), "second")
+        self.assertEqual(g("en", "it's.", "it is", [unit], [0]), "composed", "the second says no more: compose")
+        self.assertEqual(g("en", "it's.", None, [unit], [0]), "composed")
+        self.assertIsNone(g("en", "it leaves", "leaves", [unit], [0]), "a span with a content word stands")
+        self.assertIsNone(g("en", "it's", None, [grammar], [0]), "a chunk of grammar words only: the span stands")
+        self.assertIsNone(g("it", "è", None, [unit], [0]))
+
     def test_a_meaning_vulgar_in_every_sense_is_never_chosen_unless_the_translation_says_it(self):
         # آمدن: a bilingual source lists "to arrive / cum / to come"; the vocabulary line said "cum" (two readers)
         s = "انگار همین دیروز بود که مامانت برای خریدن اولین چوب‌دستیش به اینجا اومده بود."
