@@ -419,6 +419,15 @@ def _persian(L, w, table):
         shape, obj = _fa_verb_object(L, w, word.replace(ZWNJ, ""), spoken)
         form = _fa_verb_form(h.get("note"), table, shape, lookup._fold(h.get("headword") or "", L),
                              tense=prog if prog in ("progressive", "past progressive") else None)
+        b = w.get("_before")
+        hb = ((b or {}).get("_hits") or [{}])[0]
+        if b is not None and hb.get("headword") == "خواستن" and \
+                lookup._fold(b.get("word") or "", L).replace(ZWNJ, "").startswith(("خواه", "نخواه")) and \
+                word.replace(ZWNJ, "") == lookup._fold(h.get("headword") or "", L)[:-1]:
+            # THE FUTURE'S VERB is its past stem, no past of its own (خواهند ماند: they will remain, not «he
+            # remained»): its person and tense are the auxiliary's, named on it too
+            bw = lookup._fold(b.get("word") or "", L).replace(ZWNJ, "")
+            form = _fa_verb_form(hb.get("note"), table, bw[1:] if bw.startswith("ن") else bw, "خواستن")
         if lookup._fold(h.get("headword") or "", L) == "بودن" and shape in FA_BE_IMPERATIVE and \
                 not _fa_wants_subjunctive(L, w):
             # بودن'S IMPERATIVE is its subjunctive's shape (زود باشین!: be quick): where nothing before it in its

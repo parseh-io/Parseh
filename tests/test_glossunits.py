@@ -2462,3 +2462,30 @@ class VocabularyLineFaults(Base):
         s = "پی خیال"
         a = _fa_parse(s, [("ADP", "پی", "case", 1), ("NOUN", "خیال", "root", None)])
         self.assertEqual(glossunits.read("fa", s, analysis=a)["words"][0]["lemmas"][0], "پی")
+
+    def test_core_row_59_the_future_named_on_its_verb(self):
+        # 59: the future's verb is its past stem; core shows it on its own line, so it carries the future's name
+        _add("fa", [(720, "خواستن", "verb", "to want", ["خواهند"], "future plural third-person"),
+                    (721, "ماندن", "verb", "to remain", ["ماند"], "past singular third-person")])
+        s = "خواهند ماند"
+        us = glossunits.units("fa", s, analysis=False)
+        u = [u for u in us if u["lemma"] == "ماندن"][0]
+        e = glossendings.endings("fa", "en", u, sentence=s)
+        self.assertEqual([x["name"] for x in e if x["key"] == "form"], ["they, fut."])
+
+    def test_core_row_73_a_counted_noun_is_no_compounds(self):
+        # 73: چندین بار خواستم is «several times I wanted», no بار خواستن
+        _add("fa", [(722, "بار", "noun", "time", []), (723, "بار خواستن", "verb", "to ask leave", []),
+                    (724, "خواستن", "verb", "to want", ["خواستم"], "past singular first-person")])
+        glossunits._ENTRIES.clear()
+        self.assertNotIn("بار خواستن", [u["lemma"] for u in glossunits.units("fa", "چندین بار خواستم",
+                                                                             analysis=False)])
+
+    def test_possessive_on_a_noun_before_ra(self):
+        # «جلوی پاتون را نگاه کنید»: پا + تان «your (pl.)», never the dialect's preposition پا with an object
+        _add("fa", [(725, "پا", "noun", "foot", []), (726, "پا", "prep", "with", []),
+                    (727, "جلو", "noun", "front", ["جلوی"])])
+        r = glossunits.read("fa", "جلوی پاتون را", analysis=False)
+        w = r["words"][1]
+        self.assertEqual(w["pos"], "noun")
+        self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["your-pl"])
