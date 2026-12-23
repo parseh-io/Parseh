@@ -37,19 +37,23 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 # RAISE IT when the reading changes: lib/glosslexicon.py's RULES follows it.
-RULES = 1
+RULES = 2
 
 KINDS = ("equivalents", "explanation", "parts", "form", "name")
 
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|（[^（）]*）|【[^【】]*】")
 # a form of another word: "plural of X", "Alternative spelling of X", "past participle of X", "synonym of X"
 _FORM = re.compile(
-    r"^(?:[\w'-]+\s+){0,5}(?:form|forms|spelling|plural|singular|variant|participle|stem|abbreviation|contraction|"
+    r"^(?:[\w'-]+\s+){0,5}(?:form(?!\s+of\s+address)|forms|spelling|plural|singular|variant|participle|stem|abbreviation|contraction|"
     r"romanization|romanisation|transliteration|inflection|tense|comparative|superlative|feminine|masculine|"
     r"neuter|gerund|imperative|infinitive|misspelling|synonym|initialism|acronym|clipping|ellipsis|apocope|"
-    r"syncope|diminutive|augmentative|nominalization|conjugation|declension|case|person|mood|aspect|causative|"
+    r"syncope|diminutive|augmentative|nominalization|conjugation|declension|causative|"
+    # "person of high rank" is a person: only grammar's person, case, mood and aspect point to another word
+    r"(?:first|second|third|nominative|accusative|genitive|dative|locative|ablative|instrumental|vocative|"
+    r"subjunctive|conditional|indicative|perfective|imperfective|progressive)[\s-]+(?:[\w-]+\s+){0,2}"
+    r"(?:person|case|mood|aspect|form)|"
     r"passive|reflexive|reciprocal|negative|potential|cooperative|compound|combination)\s+of\b|"
-    r"^(?:see|cf\.?|compare)\s+\S|^(?:only\s+)?used\s+(?:only\s+)?in\s+\S{1,12}(?:\s*\([^()]*\))?$", re.I)
+    r"^(?:see|cf\.?|compare)\s+(?!(?:you|ya|to|that|it|through|off|here|out|fit)\b)\S|^(?:only\s+)?used\s+(?:only\s+)?in\s+\S{1,12}(?:\s*\([^()]*\))?$", re.I)
 # a letter's or a sign's name: "name of the letter K, k", "The twenty-first letter of the Persian alphabet"
 _NAME = re.compile(
     r"^(?:the\s+|a\s+|an\s+)?name\s+of\b|"
@@ -61,16 +65,19 @@ _NAME = re.compile(
 # an explanation.
 _OPENERS = re.compile(
     r"^(?:(?:often|also|usually|chiefly|mainly|sometimes|frequently|generally|especially)\s+)?"
-    r"(?:used\b|indicat(?:es|ing)\b|express(?:es|ing)\b|denot(?:es|ing)\b|signif(?:ies|ying)\b|"
-    r"marks?\b|marking\b|marker\b|introduc(?:es|ing)\b|forms\b|forming\b|turns\b|"
+    r"(?:used\s+\w|indicat(?:es|ing)\b|express(?:es|ing)\b|denot(?:es|ing)\b|signif(?:ies|ying)\b|"
+    r"marks?\s+(?:the|a|an|that|which|its|off|out)\b|marking\s+(?:the|a|an|that|which|its)\b|marker\s+(?:of|for|that)\b|introduc(?:es|ing)\b|forms\b|forming\b|turns\s+(?:a|an|the|into|it)\b|"
     r"a\s+(?:term|word|expression|particle|suffix|prefix|marker|title|form)\s+(?:of|for|used|that|which|indicating)\b|"
     r"an\s+(?:expression|interjection|exclamation|honorific|intensifier)\s+(?:of|for|used|that|which)\b|"
-    r"(?:the\s+)?(?:act|state|quality|condition|process|fact|practice)\s+of\b|"
+    r"to\s+do\s+with\b|belonging\s+to\s+(?:him|her|it|them|us|me|you|whom|one|oneself|themselves)\b|"            # "To do with time; Each, per, in, on, by": a label of the part
+    r"(?:the\s+)?(?!state\s+of\s+the\s+art)(?:act|state|quality|condition|process|fact|practice)\s+of\b|"
     r"(?:one|someone|somebody|something|anyone|anything|a\s+person|a\s+thing|a\s+place)\s+"
     r"(?:who|that|which|whom|where)\b|"
-    r"(?:interjection|exclamation|particle|suffix|prefix|infix|classifier|counter|measure\s+word)\b|"
+    r"(?:interjection|exclamation|particle|suffix|prefix|infix|classifier|counter|measure\s+word)\b(?=\s*\S)|"
+    # "The person spoken to, as an object", "The people spoken, or written to": who the word is, not a word for it
+    r"(?:the\s+)?(?:person|persons|people|ones?)\s+(?:spoken|written|addressed|being|who|whom|that)\b|"
     # "Causative suffix.", "Sentence-final interrogative particle.": a word of grammar named, not translated
-    r"(?:[\w-]+\s+){0,3}(?:suffix|prefix|infix|particle|marker|classifier|enclitic|clitic|affix)\.?$|"
+    r"(?!(?:a|an|the)\s)(?:[\w-]+\s+){1,3}(?:suffix|prefix|infix|particle|marker|classifier|enclitic|clitic|affix)\.?$|"
     # a place's line says what it is: "a river in Tuscany", "a municipality of Bavaria" (a name's label is read apart)
     r"(?:a|an|the)\s+(?:[\w-]+\s+){0,3}(?:town|city|village|hamlet|river|lake|mountain|island|county|province|"
     r"prefecture|district|region|state|country|municipality|comune|frazione|commune|suburb|neighbourhood|"
@@ -90,8 +97,10 @@ _QUALIFIER = re.compile(r"^(?:especially|specifically|esp\.?|usually|often|typic
                         r"mostly|commonly|normally|e\.g\.|i\.e\.|including|such\s+as|in\s+particular|"
                         r"etc\.?)\b", re.I)
 # a piece that begins this way after the head is a clause about it: the line explains
-_CLAUSE = re.compile(r"^(?:seen|used|considered|regarded|known|called|given|taken|held|thought|believed|"
-                     r"which|who|whom|whose|when|where|whereby|because|since|although|though|whether)\b", re.I)
+_CLAUSE = re.compile(r"^(?:(?:seen|used|considered|regarded|known|called|given|taken|held|thought|believed)"
+                     r"\s+(?:as|to|for|in|by|with|when|of|on|after|especially|chiefly|mainly|only)\b|"
+                     r"which|who|whom|whose|when|where|whereby|because(?!\s+of\b)|since|although|though|whether)\b",
+                     re.I)
 # a piece beginning with one of these is a remark, left out alone: "not having had enough sleep", "but not ..."
 _REMARK = re.compile(r"^(?:but|not|even|notably|formerly|originally|originating|native|present|closely|"
                      r"either|neither)\b", re.I)
@@ -99,9 +108,20 @@ _REMARK = re.compile(r"^(?:but|not|even|notably|formerly|originally|originating|
 # an equivalent for an adverb, an adjective or a preposition ("in power", "in short", "from the beginning")
 _PREP = re.compile(r"^(?:of|in|on|at|from|by|with|for|into|onto|toward|towards|under|over|within|through|via|"
                    r"as|than|about|after|before|between|among|against|upon)\b", re.I)
-_FINITE = re.compile(r"(?<![-\w])(?:is|are|was|were|has|does|did|can|could|will|would|shall|should|may|might|"
+_FINITE = re.compile(r"(?<![-\w])(?<!'s\s)(?:is|are|was|were|has|does|did|can|could|will|would|shall|should|may|might|"
                      r"must)(?![-\w])")         # written small: "May-December relationship" says no "may"
+_SYNONYM = re.compile(r"^(?:(?:[\w-]+\s+){0,2}synonym|alternative\s+(?:form|spelling)|variant(?:\s+form)?|"
+                      r"(?:[\w-]+\s+)?spelling)\s+of\b", re.I)
 _ARTICLE = re.compile(r"^(?:a|an|the)\s+", re.I)
+# a piece that names a word of grammar is a description of the word, not a word for it: "the indefinite article",
+# "second-person personal pronoun", "a copula"
+_GRAMMAR_NAME = re.compile(r"\b(?:article|pronoun|preposition|postposition|conjunction|particle|suffix|prefix|"
+                           r"classifier|copula|auxiliary|determiner|interjection|demonstrative)s?$", re.I)
+# "X, one who is hired ...", "passenger, someone who is riding": a description of X after it; X is the equivalent
+_RELATIVE = re.compile(r"^(?:one|someone|somebody|something|a\s+person|a\s+thing|those|anyone)\s+(?:who|that|which|whom)"
+                       r"\b|^(?:who|which|that)\s", re.I)
+# the marks of gender and number a translation table writes between its forms: "tuo m tua f tuoi m pl tue"
+_MARK = frozenset(("m", "f", "n", "c", "pl", "sg", "du", "or", "m pl", "f pl", "n pl", "mf", "m/f", "f/m"))
 _BARE_JUNK = re.compile(r"[=\"“”«»<>|{}]|\d{3,}")
 
 # which parts of speech a one-word English equivalent may have, for an entry of this part of speech (broad: an
@@ -172,6 +192,8 @@ def _en_pos(word, exact=False):
 
 def _checked(piece, pos):
     """(the piece as the equivalent, or None when the English dictionary says it is none, why)."""
+    if piece.startswith("-") or piece.endswith("-"):
+        return piece, "an affix"               # "semi-, hemi-", "-like, quasi-": the dictionary has no part for it
     words = piece.split()
     verb = piece.lower().startswith("to ") and len(words) > 1 and _pos(pos) in ("verb", "")
     bare = " ".join(words[1:]) if verb else piece
@@ -236,14 +258,14 @@ def _pieces(segment):
     return spread
 
 
-_LABEL = re.compile(r"^([^:：]{1,40})[:：]\s*(\S.*)$")
+_LABEL = re.compile(r"^([^:：]{1,120})[:：]\s*(\S.*)$")
 
 
 def _too_long(p):
     return len(p.split()) > (5 if p.lower().startswith("to ") else 4)
 
 
-def _segment(seg, pos, why):
+def _segment(seg, pos, why, first=True):
     """One `;` part -> (equivalents, head or "", explanation?).  Each piece is judged on its own: one that is a
     fragment is left out and the list stays; a clause after the comma, or the opening words of an explanation, make
     the whole part an explanation."""
@@ -252,11 +274,17 @@ def _segment(seg, pos, why):
     if not seg:
         return [], "", False
     # "indicating possession: on, with", "鍍金, 滅金: plate": what stands before the colon is a note on the list
+    # "connecting two clauses: and", "second-person personal pronoun: you", "combining numbers in addition: plus":
+    # what stands before the colon describes the word, and the short list after it is its equivalent, whatever the
+    # description says (a name's line, "seat: Bad Schwalbach", is read as before)
     m = _LABEL.match(seg)
-    if m and len(m.group(1).split()) <= 4 and (not re.search(r"[A-Za-z]", m.group(1)) or _OPENERS.match(m.group(1))
-                                               or re.search(r"\bof\b", m.group(1))):
-        why.append("a note before the colon")
-        seg = m.group(2).strip()
+    if m and P != "name":
+        after = [x for x in _pieces(m.group(2)) if x]
+        short = after and all(len(x.split()) <= 4 and not _FINITE.search(x) for x in after)
+        if short or (len(m.group(1)) <= 40 and len(m.group(1).split()) <= 4 and (not re.search(r"[A-Za-z]", m.group(1)) or
+                                                       _OPENERS.match(m.group(1)) or re.search(r"\bof\b", m.group(1)))):
+            why.append("a note before the colon")
+            seg = m.group(2).strip()
     ps = _pieces(seg)
     if not ps:
         return [], "", False
@@ -265,10 +293,21 @@ def _segment(seg, pos, why):
         forms = [p for p in ps[1:] if p[:1].isupper() and not _too_long(p) and not _PREP.match(p)]
         why.append("a name's label" + (", then its forms" if forms else ""))
         return forms, "", not forms
-    if _OPENERS.match(ps[0]):
+    # "act of announcing, announcement", "One who speaks truthfully, honest.", "Something that is rented, rental.":
+    # the explaining head, then the word itself
+    if len(ps) > 1 and re.match(r"^(?:the\s+)?(?:act|state|quality|condition|process|fact)\s+of\b|"
+                                r"^(?:one|someone|something|a\s+person|a\s+thing)\s+(?:who|that|which)\b", ps[0], re.I) \
+            and all(len(x.split()) <= 3 and not _FINITE.search(x) and not _OPENERS.match(x) and not _PREP.match(x)
+                    for x in ps[1:]):
+        why.append("an explaining head, then the word")
+        ps = ps[1:]
+    elif _OPENERS.match(ps[0]) or (P != "noun" and len(ps) == 1 and ps[0].lower() in (
+            "interjection", "exclamation", "particle", "suffix", "prefix", "infix", "classifier", "counter")):
         why.append("opening words of an explanation")
         return [], "", True
-    adv = P in ("adv", "adj", "prep", "postp", "conj", "intj", "phrase", "prep_phrase", "")
+    adv = P in ("adv", "adj", "prep", "postp", "conj", "intj", "phrase", "prep_phrase", "", "particle", "character",
+                "det", "pron", "classifier", "contraction", "suffix", "prefix", "affix")
+    alone = first and len(ps) == 1      # the line's first part, one piece: its own words, whatever they look like
     if P == "name" and re.match(r"^(?:a|an)\s", ps[0], re.I) and len(ps[0].split()) > 2:
         why.append("a name's description")         # "A barangay of Siquijor, Siquijor, Philippines"
         return [], "", True
@@ -282,19 +321,35 @@ def _segment(seg, pos, why):
               and not _en_pos(p, exact=True) and _en_pos(p[:1].lower() + p[1:], exact=True)):
             p = p[:1].lower() + p[1:]   # the line's capital is the line's: "Water" is water
         inf = p.lower().startswith("to ")
-        if i > 0 and P != "adv" and _QUALIFIER.match(p):
+        if i > 0 and (P != "adv" or re.match(r"^(?:such\s+as|e\.g\.|i\.e\.|including|etc\.?)", p, re.I)) \
+                and _QUALIFIER.match(p):
             why.append("a qualifier after the head")
             break
-        if i > 0 and P in ("adv", "intj", "phrase") and _FINITE.search(p) and not _CLAUSE.match(p):
+        if re.match(r'^["“][^"“”]+["”]$', p) and len(ps) > 1:
+            why.append("a quotation left out: " + p)      # '"lo! there it is", ta-da, presto, voilà'
+            continue
+        short = len(p.split()) <= 3 or (alone and P in ("adv", "intj", "conj", "phrase") and len(p.split()) <= 4)
+        # "there is", "must", "had to", "everything one has", "that is to say": a phrase, not a sentence
+        if i > 0 and _RELATIVE.match(p) and keep:
+            why.append("a description of the head after it")    # "servant, one who is hired", "passenger, someone who"
+            break
+        if i > 0 and P in ("adv", "intj", "phrase") and _FINITE.search(p) and not _CLAUSE.match(p) and not short:
             why.append("a sentence left out: " + p)         # "anyway, ..., be that as it may"
             continue
-        if _REMARK.match(p) and len(p.split()) > 1:
+        if _REMARK.match(p) and len(p.split()) > 1 and not (first and i == 0 and short):    # "not at all" is one
             why.append("a remark left out: " + p)         # "...; but not necessarily", "not having had enough sleep"
             continue
-        if i == 0 and _CLAUSE.match(p) and len(p.split()) > 1:
+        if i == 0 and _CLAUSE.match(p) and len(p.split()) > 1 and not (short and P not in ("noun", "verb", "name")):
+            # "because of, due to", "which one" are the word's own; "seen as the ruler" explains
             why.append("a clause, not a list")
             return [], "", True
-        if (i > 0 and _CLAUSE.match(p) and len(p.split()) > 1) or (_FINITE.search(p) and not inf):
+        if i > 0 and keep and _FINITE.search(p) and not inf and not _CLAUSE.match(p) and not short:
+            why.append("a sentence after the head left out: " + p)     # "should, it is good to" is should
+            break
+        if (i > 0 and _CLAUSE.match(p) and len(p.split()) > 2) or (_FINITE.search(p) and not inf and not short):
+            if keep and i > 0 and re.match(r"^used\s", p, re.I):
+                why.append("a note on its use after the head")    # "Am, used especially in I'm"
+                break
             if keep and i > 0:
                 why.append("a clause after the comma")
                 return [], keep[0], True
@@ -314,17 +369,32 @@ def _segment(seg, pos, why):
                 continue
             why.append("a sentence, not a list")
             return [], "", True
-        if re.match(r"^(?:the\s+)?(?:opposite|antonym|synonym|kind|type|sort|variety|member|part|"
-                              r"son|daughter|wife|husband|brother|sister|step-\w+|father|mother|king|queen)\s+of\b",
-                              p, re.I):
+        if re.match(r"^(?:the\s+)?(?:opposite|antonym|synonym|kind|type|sort|variety)\s+of\b", p, re.I) or (
+                not alone and re.match(r"^(?:the\s+)?(?:member|part)\s+of\b", p, re.I)) or (
+                not (first and i == 0) and re.match(r"^(?:the\s+)?(?:son|daughter|wife|husband|brother|sister|"
+                                                    r"step-\w+|father|mother|king|queen)\s+of\b", p, re.I)):
+            # a kinship term has no word of its own: "husband of maternal aunt" (شوهرخاله) is the equivalent
             why.append("a description left out: " + p)     # "right; opposite of left", "son of King ..."
             continue
         dangling = re.search(r"\s(?:to|of|for|with|from|in|on|at|by)$", p)
-        if (_WEAK.match(p) and (len(p.split()) >= 3 or dangling)) or (
-                P in ("noun", "name") and dangling):          # "Relating to", "intense opposition to"
+        if (_WEAK.match(p) and (len(p.split()) >= 3 or dangling) and not (    # "done for", "consisting of" alone
+                alone and len(p.split()) <= 2 and P != "noun"
+                and not re.match(r"^(?:relat|pertain|belong|refer|resembl|similar|equivalent|like)", p, re.I))) or (
+                P in ("noun", "name", "article", "det", "pron") and dangling and not (alone and _PREP.match(p))):
+            # "intense opposition to", "unspecified example of"; "from now on", "thousands of" stay
             why.append("a description left out: " + p)
             continue
-        if not inf and _PREP.match(p) and (not adv or p.lower().startswith("of ")):
+        if len(_ARTICLE.sub("", p).split()) > 1 and _GRAMMAR_NAME.search(p):
+            why.append("a word of grammar named: " + p)  # "the indefinite article" is what `a` is, not a word for it
+            continue
+        if P != "verb" and not inf and re.search(r"\b(?:something|someone|somebody|anything)\b", p) \
+                and len(p.split()) > 1 and (not first or any(not re.search(
+                    r"\b(?:something|someone|somebody|anything)", x) for x in ps)):
+            why.append("a description left out: " + p)     # "On top of something", "someone named", "Across something"
+            continue
+        lone = (alone or (P not in ("noun", "name", "verb") and all(_PREP.match(x) for x in ps))) \
+            and P != "verb" and not re.search(r"\s[A-Z]", p)   # "at hand", "of the past, of old", not "of Lage"
+        if not inf and _PREP.match(p) and (not adv or p.lower().startswith("of ")) and not lone:
             why.append("a fragment left out: " + p)
             continue
         keep.append(p)
@@ -381,7 +451,18 @@ def read(line, pos="", tags="", lang="en", n=3, links=None):
     if fm:                              # "causative of öpmek, to let someone kiss": the pointer, then the meaning
         why.append("a form of another word, then its meaning")
         t = fm.group(2)
-    elif _FORM.match(t) or (len(t.split()) < 8 and re.search(r"\b(?:plural|form|spelling|participle) of\b", t, re.I)):
+    elif _SYNONYM.match(t):
+        # "synonym of قطار (qatâr, “train”)", "synonym of salatalık: cucumber": the other word's gloss is this one's
+        got = []
+        for q in re.findall(r"“([^”]{1,60})”", raw)[:1]:
+            got = read(q, pos, tags, lang, n)["equivalents"]
+        colon = re.match(r"^[^:：]{1,60}[:：]\s*(\S.*)$", t)
+        if not got and colon:
+            got = read(colon.group(1), pos, tags, lang, n)["equivalents"]
+        out.update(kind="equivalents" if got else "form", equivalents=got[:n])
+        why.append("a synonym, with its gloss" if got else "a form of another word")
+        return out
+    elif _FORM.match(t) or (len(t.split()) < 8 and re.search(r"\b(?:plural|form|spelling|participle) of\b(?! address)", t, re.I)):
         out["kind"] = "form"
         why.append("a form of another word")
         return out
@@ -389,20 +470,45 @@ def read(line, pos="", tags="", lang="en", n=3, links=None):
         out["kind"] = "name"
         why.append("a letter's or sign's name")
         return out
+    if _pos(pos) in ("counter", "classifier"):
+        # a counter's line names what it counts (本: "long cylindrical things", "falcons", "films or TV shows")
+        out["kind"] = "explanation"
+        why.append("a counter: what it counts")
+        return out
     if lang != "en":
         eqs = synonyms(t, lang)
         out.update(kind="equivalents" if eqs else "explanation", equivalents=eqs[:n])
         why.append("read in its own language")
         return out
+    # "Used as an initial interjection particle to express surprise. ah, oh, ha": an explaining sentence, then the
+    # equivalents after its full stop
+    # "Expresses an obligation or confident conjecture, equivalent to English must, have to, should": the words named
+    eq = re.search(r"\b(?:equivalent|corresponding|similar)\s+(?:to|of)\s+(?:the\s+)?(?:English\s+)?(?:word\s+)?"
+                   r"[\"“']?([\w' -]+(?:,\s*[\w' -]+){0,3})[\"”']?\.?$", t)
+    if eq and _OPENERS.match(t) and all(len(x.split()) <= 3 for x in _pieces(eq.group(1))):
+        why.append("an explanation that names the English word")
+        t = eq.group(1)
+    sm = re.match(r"^(.*\S)[.。]\s+([^.。]+?)\.?$", t)
+    if sm and _OPENERS.match(sm.group(1)) and all(len(x.split()) <= 3 for x in _pieces(sm.group(2)) or ["x x x x"]):
+        why.append("an explaining sentence, then the equivalents")
+        t = sm.group(2)
     linked = set((x or "").strip().lower() for x in (links or ()) if x)
     eqs, head, explains = [], "", False
-    for seg in re.split(r";", t):
-        e, h, x = _segment(seg, pos, why)
+    parts = []
+    for si, seg in enumerate(re.split(r";", t)):
+        e, h, x = _segment(seg, pos, why, first=(si == 0))
         head = head or h
         explains = explains or x
+        parts.append(e)
+    # a line that is one word only ("since" for 以来, a noun) is the word's equivalent whatever else English makes
+    # of it; the check judges a piece among others
+    single = sum(len(e) for e in parts) == 1 and _pos(pos) != "verb"
+    for e in parts:
         for p in e:
             if linked and p.lower() in linked:
                 q, w = p, "linked by the source"
+            elif single:
+                q, w = _checked(p, "")
             else:
                 q, w = _checked(p, pos)
             if q is None:
@@ -417,6 +523,36 @@ def read(line, pos="", tags="", lang="en", n=3, links=None):
     else:
         out["head"] = head
     return out
+
+
+def table_items(word):
+    """A translation table's row as its forms: "tuo m tua f tuoi m pl tue" -> [tuo, tua, tuoi, tue], "chiaro m or f
+    chiara" -> [chiaro, chiara], "colpo m di frusta" -> [colpo di frusta]: the marks of gender and number are notes.
+    Cut at the marks only where every form before a mark is a word or two and what follows the last is one too;
+    otherwise the marks are only taken out."""
+    ws = (word or "").split()
+    if not any(w in _MARK for w in ws):
+        return [word.strip()] if word and word.strip() else []
+    items, cur, marked = [], [], []
+    for w in ws:
+        if w in _MARK:
+            if cur:
+                items.append(" ".join(cur))
+                marked.append(True)
+                cur = []
+            continue
+        cur.append(w)
+    if cur:
+        items.append(" ".join(cur))
+        marked.append(False)
+    if len(items) > 1 and all(len(x.split()) <= 2 for x in items[:-1]) and len(items[-1].split()) == 1:
+        out = []
+        for x in items:
+            if x not in out:
+                out.append(x)
+        return out
+    plain = " ".join(w for w in ws if w not in _MARK)
+    return [plain] if plain else []
 
 
 # ---------------------------------------------------------------- an own dictionary's definition
