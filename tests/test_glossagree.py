@@ -66,14 +66,14 @@ IT = {
 
 
 class Model:
-    """A sentence model that gives what the test sets for each sentence it is asked about."""
+    """A sentence model that gives what the test sets for each pair of texts it is asked about."""
     def __init__(self, scores):
         self.scores = scores
         self.asked = []
 
-    def near(self, text, others):
-        self.asked.append((text, list(others)))
-        return [self.scores.get(o, 0.0) for o in others]
+    def score(self, pairs):
+        self.asked.append(list(pairs))
+        return [self.scores.get(tuple(p), 0.0) for p in pairs]
 
 
 class Base(unittest.TestCase):
@@ -199,19 +199,24 @@ class Shared(Base):
 
 
 class Near(Base):
-    S = "Harry glanced at the clock."
+    def test_absent_with_no_model(self):
+        self.assertNotIn("near", self.kinds("en", "glanced", ["to look"]))
 
-    def test_absent_with_no_model_or_no_place(self):
-        self.assertNotIn("near", self.kinds("en", "glanced", ["to look"], sentence=self.S))
-        self.assertNotIn("near", self.kinds("en", "glanced", ["to look"], model=Model({})))
-
-    def test_above_the_threshold_only(self):
-        m = Model({"Harry look at the clock.": A.NEAR + 0.01})
-        k = self.kinds("en", "glanced", ["to look"], sentence=self.S, at=(6, 13), model=m)
+    def test_the_bare_words_above_the_learners_threshold_only(self):
+        m = Model({("glanced", "look"): A.NEAR["en"] + 0.01})
+        k = self.kinds("en", "glanced", ["to look"], model=m)
         self.assertIn("near", k)
-        self.assertEqual(m.asked[0], (self.S, ["Harry look at the clock."]))
-        m = Model({"Harry look at the clock.": A.NEAR - 0.01})
-        self.assertNotIn("near", self.kinds("en", "glanced", ["to look"], sentence=self.S, at=(6, 13), model=m))
+        self.assertEqual(m.asked[0], [("glanced", "look")], "the word and the equivalent's content words, alone")
+        A.clear()
+        m = Model({("glanced", "look"): A.NEAR["en"] - 0.01})
+        self.assertNotIn("near", self.kinds("en", "glanced", ["to look"], model=m))
+
+    def test_italian_and_an_unmeasured_language_are_stricter(self):
+        m = Model({("occhiata", "sguardo"): 0.7})
+        self.assertNotIn("near", self.kinds("it", "occhiata", ["sguardo"], model=m), "0.7 < Italian's 0.85")
+        self.assertGreater(A.NEAR["it"], A.NEAR["en"])
+        m = Model({("blickte", "blicken"): 0.8})
+        self.assertNotIn("near", self.kinds("de", "blickte", ["blicken"], model=m), "unmeasured: the strictest")
 
 
 class Contract(Base):

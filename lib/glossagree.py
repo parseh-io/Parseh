@@ -42,9 +42,13 @@ THE KINDS, each from a source independent of the translator, each answering alon
               "guardare" and "regarder").  A learner whose language is not English: both words stand in the rows of
               the same English headwords, at least SHARED_HEADS of them (occhiata and sguardo are both rows of
               "glance" and of "look").  Rows of more than one word do not count.
-    near      the sentence model (glossmodel.sentence, where one is installed) puts the translation as it is close
-              to the translation with the word replaced by the equivalent: at least NEAR.  Absent with no model, or
-              with no sentence and place given.
+    near      the sentence model (glossmodel.sentence, where one is installed) puts the word and the equivalent's
+              content words close, each read alone: their cosine at least NEAR[learner's language].  Measured on
+              core's working samples (TODOs/a0.8.7-pages/m3/): the translation with the word replaced by the
+              equivalent does NOT separate (pairs from another chunk passed 29-69 % at 0.95-0.98), the bare words do.
+              English 0.55 (a form of the equivalent passes 47-62 %, another chunk's equivalent 2-6 %); Italian 0.85
+              (the model's Italian words lie closer: another chunk's passes 1 % there, 39 % at 0.55); a learner's
+              language not measured takes the strictest, 0.85.  Absent with no model.
 
 Every answer is cached per (kind, learner's language, word, equivalent); nothing here writes anything.
 """
@@ -67,8 +71,9 @@ KINDS = ("same", "defined", "synonym", "shared", "near")
 # many English headwords must hold both words in their rows
 SHARED_LANGS = 2
 SHARED_HEADS = 2
-# `near`: the sentence model's cosine between the translation and the translation with the word replaced
-NEAR = 0.97
+# `near`: the sentence model's cosine between the word and the equivalent, per learner's language (measured)
+NEAR = {"en": 0.55, "it": 0.85}
+NEAR_ELSE = 0.85
 
 # words a definition is made of whatever it defines: never the word two words agree through (with the grammar words)
 LIGHT = {
@@ -427,36 +432,37 @@ def _shared_kind(gloss, word, eq):
 
 
 def _near_kind(gloss, word, eq, sentence, at, model):
-    if model is None or not sentence or not at:
+    if model is None or _fold(gloss, word) in _grammar(gloss):
         return None
-    a, b = at
-    stop = _grammar(gloss)
-    cw = [x for x in _content(gloss, eq) if x not in stop]
-    if not cw or _fold(gloss, word) in stop:
-        return None
-    put = " ".join(cw)
-    other = sentence[:a] + put + sentence[b:]
-    try:
-        s = model.near(sentence, [other])
-    except Exception:
-        return None
-    if s and s[0] >= NEAR:
-        return "the sentence model: %.3f with %s in its place" % (s[0], put)
+    s = score_near(gloss, word, eq, model=model)
+    t = NEAR.get(gloss, NEAR_ELSE)
+    if s is not None and s >= t:
+        return "the sentence model: %.2f between %s and %s (%.2f needed)" % (
+            s, word, " ".join(x for x in _content(gloss, eq) if x not in _grammar(gloss)), t)
     return None
 
 
-def score_near(gloss, word, eq, sentence, at, model):
-    """The `near` cosine itself, for measuring a threshold: None where it cannot be asked."""
-    if model is None or not sentence or not at:
+def score_near(gloss, word, eq, sentence=None, at=None, model=None, substituted=False):
+    """The `near` cosine itself, for measuring: the bare words (as `near` asks), or, substituted, the translation
+    against the translation with the word replaced (the reading measured and set aside).  None where it cannot be
+    asked."""
+    if model is None:
         return None
     cw = [x for x in _content(gloss, eq) if x not in _grammar(gloss)]
     if not cw:
         return None
-    a, b = at
-    try:
-        return model.near(sentence, [sentence[:a] + " ".join(cw) + sentence[b:]])[0]
-    except Exception:
-        return None
+    key = ("near", gloss, _fold(gloss, word), " ".join(cw), bool(substituted), sentence if substituted else None)
+    def get():
+        try:
+            if substituted:
+                if not sentence or not at:
+                    return None
+                a, b = at
+                return model.near(sentence, [sentence[:a] + " ".join(cw) + sentence[b:]])[0]
+            return model.score([(word, " ".join(cw))])[0]
+        except Exception:
+            return None
+    return _cached(key, get)
 
 
 def agree(gloss, word, equivalents, pos=None, sentence=None, at=None, model=None, kinds=None):
