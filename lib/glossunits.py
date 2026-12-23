@@ -1101,6 +1101,8 @@ def _unit(kind, layer, pieces, words, **kw):
          kw.get("source", "dictionary"),
          "check": kw.get("check", "none"), "relation": kw.get("relation", ""), "sure": bool(kw.get("sure")),
          "attested": bool(kw.get("attested")), "apart": bool(kw.get("apart")), "note": kw.get("note", "")}
+    if kind == "name":
+        u["name_by"] = kw.get("name_by") or "entry"     # (a name of several words the dictionary has: its entry)
     return u
 
 
@@ -1681,7 +1683,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         if (j > k or art is not None) and all(p not in taken for p in range(k, j + 1)):
             claim(_unit("name", "lexical", list(range(k if art is None else art, j + 1)), words,
                         head=" ".join(words[p]["word"] for p in range(k, j + 1)), source="rule",
-                        sure=any(words[p]["_name"] == "sure" for p in range(k, j + 1))))
+                        sure=any(words[p]["_name"] == "sure" for p in range(k, j + 1)),
+                        name_by=min((words[p].get("_name_by") or "guess" for p in range(k, j + 1)
+                                     if words[p].get("_name")), key=NAME_BY.index, default="guess")))
         k = j + 1
 
     # 4. A WORD SAID TWICE (pırıl pırıl, şaşkın şaşkın, رفته رفته, piano piano): one thing, never two
@@ -1829,6 +1833,7 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
 
 
 NAME_POS = ("name", "propn", "proper noun")
+NAME_BY = ("entry", "title", "propn", "beside", "names", "guess")      # a name's witnesses, the strongest first
 
 
 PLACE_WORDS = re.compile(r"\b(city|town|village|province|country|capital|region|river|island|state|county|"
@@ -2090,6 +2095,13 @@ def _names(code, words, R, L, gram, known=None):
                 (pw.relation or "") in ("nsubj", "nsubj:pass", "obj", "flat", "conj")
                 for pw in w.get("_parse") or ()) or (
                 not w.get("_parse") and (i == 0 or words[i - 1]["_stop"] or words[i - 1]["fold"] == "و"))):
+            own = (_own_whole(code, lookup._bare(w["word"], L), {}).get("words") or [{}])[0].get("hits") or []
+            if own and (own[0].get("pos") or "") == "noun" and \
+                    lookup._fold(own[0].get("headword") or "", L).replace(" ", "\u200c") == w["fold"].replace(" ", "\u200c") \
+                    and _own_hit(code, w, L):
+                w["pos"] = "noun"
+                continue        # the language's own dictionary has it whole as a noun: that word (تابلو, signboard),
+                                # no name (تام, «complete» there, an adjective, stays Tom)
             orphan = True       # (with no parse: where a subject stands, opening the sentence or after و)
         # (the parse's PROPN on a word the dictionary has as a pronoun or another closed word is the parse's slip:
         # मेरी before केन is "my", not Mary)
@@ -2131,6 +2143,11 @@ def _names(code, words, R, L, gram, known=None):
         # beside a name: a word whole in no dictionary (هری پاتر: پاتر is no پا + تر), or in a cased script a
         # capital inside the sentence that the dictionary has only in lower case (Maria Rossi, il signor Bianchi)
         beside = prev is not None and prev.get("_name") and not prev["_stop"]
+        # WHY IT IS A NAME (the unit's name_by), the first witness of: the dictionary's name entry, a title, the
+        # analyzer, beside another name, the caller's names (the translation's capitals), else a guess
+        why = "entry" if (cap_named or bool(named and named[0] is hits[0] and
+                                            ((cased and not nouns_capped) or len(named) == len(hits)))) else \
+            "title" if titled else "propn" if (propn and (not same or bool(named))) else ""
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
@@ -2140,6 +2157,7 @@ def _names(code, words, R, L, gram, known=None):
         if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
                        or inner_cap):
             sure = sure or prev["_name"] == "sure"
+            why = why or "beside"
         elif inner_cap and titled:
             sure = True
         elif not (sure or orphan or inner_cap) and cased and not nouns_capped and not hits and \
@@ -2153,6 +2171,7 @@ def _names(code, words, R, L, gram, known=None):
             # name's endings after an apostrophe: Tom'un, Avustralya'da)
             continue
         w["_name"] = "sure" if sure else "guess"
+        w["_name_by"] = why or ("names" if w["fold"] in known else "guess")
         w["lemmas"] = [re.split(r"['’]", lookup._bare(w["word"], L))[0] or w["word"]]     # Dadaruh'a: Dadaruh
         w["_spell"] = " ".join(h.get("translit") or "" for h in hits[:1]).strip()
         w["_hits"] = named
@@ -3562,6 +3581,8 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                         "checked": "parse" if u["check"] == "parse" else "dictionary",
                         "words": list(u["words"]), "sort": u["kind"], "sure": u["sure"], "source": u["source"],
                         "relation": u["relation"], "attested": u["attested"]})
+            if kind == "name":
+                out[-1]["name_by"] = u.get("name_by") or "entry"
             continue
         hits = w.get("_hits") or []
         lemma = w["lemmas"][0] if w["lemmas"] else ((w.get("endings") or {}).get("base") or w["word"])
@@ -3573,6 +3594,8 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                     "sort": "name" if w.get("_name") else "word",
                     "sure": w["_name"] == "sure" if w.get("_name") else bool(hits), "source": "dictionary" if hits else "",
                     "relation": "", "attested": False})
+        if out[-1]["kind"] == "name":
+            out[-1]["name_by"] = w.get("_name_by") or ("entry" if hits else "guess")
     return out
 
 

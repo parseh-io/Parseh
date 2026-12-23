@@ -2615,3 +2615,36 @@ class VocabularyLineFaults(Base):
             tableheads.heads, tableheads.stamp = old[0], old[1]
             glossunits._ENTRIES.clear()
             glossunits._READS.clear()
+
+
+class NameWitnesses(Base):
+    """A name unit says why it is one (name_by): the dictionary's name entry, a title, the analyzer, beside another
+    name, the caller's names (the translation's capitals), or a guess."""
+
+    def test_name_by(self):
+        _add("tr", [(792, "Ankara", "name", "Ankara", [])])
+        glossunits._LOOKED.clear()
+        glossunits._READS.clear()
+        by = lambda code, s, **k: [(u["lemma"], u.get("name_by")) for u in glossunits.units(code, s, **k)
+                                   if u["kind"] == "name"]
+        self.assertEqual(by("tr", "Ankara kitap"), [("Ankara", "entry")])
+        self.assertEqual(by("tr", "Kemal kitap"), [("Kemal", "guess")])
+        self.assertEqual(by("fa", "تام به پارک رفت", names=["Tom"]), [("تام", "names")])
+
+    def test_a_word_the_own_dictionary_has_whole_is_no_spoken_name(self):
+        # «نقشه یا تابلو بخونن»: the parse keeps تابلو whole, the look-up reads it only as spoken تا + بلو; the own
+        # dictionary has it whole (signboard): that word, never a name
+        import owndict
+        _add("fa", [(790, "تا", "conj", "until", []), (791, "بلو", "noun", "blue", [])])
+        own = {"تابلو": [{"id": "fa.wiktionary:14222", "headword": "تابلو", "pos": "noun", "via": ""}]}
+        s = "یا تابلو"
+        a = _fa_parse(s, [("CCONJ", "یا", "cc", 1), ("NOUN", "تابلو", "conj", None)])
+        with mock.patch.object(owndict, "available", lambda code: True), \
+                mock.patch.object(owndict, "entries", lambda code, word, **kw: own.get(owndict.fold(word, code), [])):
+            glossunits._LOOKED.clear()
+            glossunits._READS.clear()
+            glossunits._ENTRIES.clear()
+            us = glossunits.units("fa", s, analysis=a)
+        glossunits._LOOKED.clear()
+        glossunits._READS.clear()
+        self.assertNotEqual([u["kind"] for u in us if u["lemma"] == "تابلو"], ["name"])
