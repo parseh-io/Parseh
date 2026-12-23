@@ -36,6 +36,21 @@ const td = new TextDecoder();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const exists = p => Deno.stat(p).then(() => true, () => false);
 
+// Every server still running when the suite ends -- by Deno.exit, by an uncaught throw or rejection, by the end of
+// the script -- is killed
+// and its folders removed: a suite that forgets stop() leaves no process and no tree behind.  (Synchronous: an unload
+// handler cannot wait.  The checkout is compared only by stop().)
+const live = new Set();
+function reap() {
+  for (const s of live) {
+    try { s.proc.kill('SIGKILL'); } catch (_) { /* gone */ }
+    for (const d of s.folders()) try { Deno.removeSync(d, {recursive: true}); } catch (_) { /* gone */ }
+  }
+  live.clear();
+}
+// the error is not swallowed: the suite still ends red with it
+for (const ev of ['unload', 'error', 'unhandledrejection']) globalThis.addEventListener(ev, reap);
+
 async function runGuard(root, py, verb, file) {
   const guard = root + '/tests/checkoutguard.py';
   if (!(await exists(guard))) return {absent: true};
@@ -102,9 +117,12 @@ export async function startServer({harness, args = [], build = null, ready = '/'
 
   let stopped = false, writer = null;
   const srv = {tree, log: () => log.join(''), proc};
+  const entry = {proc, folders: () => (keep || Deno.env.get('PARSEH_KEEP')) ? [work] : [work, tree]};
+  live.add(entry);
   srv.stop = async () => {
     if (stopped) return {checkout: guarded ? 'same' : 'unguarded', said: notes};
     stopped = true;
+    live.delete(entry);
     if (writer) await writer.close().catch(() => {});
     else if (lines) await proc.stdin.close().catch(() => {});
     if (!exited) {

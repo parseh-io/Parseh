@@ -110,6 +110,29 @@ Deno.test("a harness that says READY {json}: its port and info, and commands on 
   assertMatch(e.message, /ended \(code 3\) before it said READY[\s\S]*importing/);
 });
 
+Deno.test('a suite that exits without stop(): the server is killed and its folders removed all the same', async () => {
+  const script = HERE + '/forgets.mjs';
+  await Deno.writeTextFile(script, `import {startServer} from ${JSON.stringify(new URL('./server.mjs', import.meta.url).href)};
+const s = await startServer({harness: ${JSON.stringify(PLAIN)}, args: ['{tree}', '{port}'], guard: false});
+console.log(JSON.stringify({tree: s.tree, pid: s.proc.pid}));
+if (Deno.args[0] === 'throw') throw new Error('the suite broke');
+Deno.exit(1);
+`);
+  for (const how of ['exit', 'throw']) {
+    const out = await new Deno.Command(Deno.execPath(), {args: ['run', '--allow-all', script, how], stdout: 'piped', stderr: 'piped'}).output();
+    const said = new TextDecoder().decode(out.stdout).trim().split('\n').pop();
+    const {tree, pid} = JSON.parse(said);
+    assertEquals(out.code, 1, how + ': the suite still ends red');
+    if (how === 'throw') assertMatch(new TextDecoder().decode(out.stderr), /the suite broke/);
+    assertEquals(await exists(tree), false, how + ': the tree is removed');
+    let alive = true;
+    for (let i = 0; i < 50 && alive; i++) {
+      try { Deno.kill(pid, 'SIGCONT'); await new Promise(r => setTimeout(r, 100)); } catch (_) { alive = false; }
+    }
+    assertEquals(alive, false, how + ': the server process is gone');
+  }
+});
+
 Deno.test('a harness that never binds is a clear failure, with its log', async () => {
   const e = await assertRejects(() => S.startServer({harness: NEVER, args: [], guard: false, ms: 1500}));
   assertMatch(e.message, /never bound a port in 1500 ms/);
