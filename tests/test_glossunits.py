@@ -2250,3 +2250,65 @@ class CoresWrongReadings(Base):
             glossunits._LOOKED.clear()
             self.assertEqual(glossunits.units("fa", "دایم آمد", analysis=False)[0]["lemma"], "دایم")
         glossunits._LOOKED.clear()
+
+
+class DictionaryPhrasesJoined(Base):
+    """A dictionary's phrase in the sentence however its pieces are spelled: a headword written with a space, a
+    zero-width joiner or joined matches the text written another of the three ways (چشم به راه: چشم به‌راه;
+    hiç bir şey: hiçbir şey); a compound verb «X-e … rā V» with X's complement between, by the ezafe X carries
+    (بنای التماس و تضرع را گذاشت: بنا گذاشتن); a grammar word and که written apart are the word written together
+    (مثل این که: اینکه, as مثل اینکه)."""
+
+    def own(self, rows):
+        own = mock.MagicMock()
+        own.available.return_value = True
+        own.multiword.side_effect = lambda code: iter(rows if code == "fa" else [])
+        p = mock.patch.dict(sys.modules, {"owndict": own})
+        p.start()
+        self.addCleanup(p.stop)
+        glossunits._ENTRIES.clear()
+
+    def lexical_heads(self, code, s, analysis=False):
+        return [(u["head"], u["words"]) for u in glossunits.read(code, s, analysis=analysis)["units"]
+                if u["layer"] == "lexical"]
+
+    def test_a_headword_across_a_joiner_a_space_or_joined(self):
+        _add("fa", [(640, "چشم", "noun", "eye", []), (641, "راه", "noun", "way", []), (642, "به", "prep", "to", []),
+                    (643, "زیر", "prep", "under", []), (644, "سر", "noun", "head", []),
+                    (645, "سر به\u200cزیر", "adj", "meek", [])])
+        self.own([("o1", "چشم به راه", "idiom")])
+        for s in ("دایم چشم به\u200cراه بود", "دایم چشم بهراه بود", "دایم چشم به راه بود"):
+            self.assertIn(("چشم به راه", s.split()[1:-1]), self.lexical_heads("fa", s), s)
+        # the bilingual dictionary's headword written with a joiner, the text with a space
+        self.assertIn(("سر به\u200cزیر", ["سر", "به", "زیر"]), self.lexical_heads("fa", "پسری سر به زیر بود"))
+        _add("tr", [(310, "hiç bir şey", "pron", "nothing", []), (311, "şey", "noun", "thing", [])])
+        glossunits._ENTRIES.clear()
+        self.assertIn(("hiç bir şey", ["hiçbir", "şey"]), self.lexical_heads("tr", "hiçbir şey görmedim"))
+
+    def test_a_compound_verb_across_the_ezafe_and_the_object(self):
+        _add("fa", [(650, "بنا", "noun", "foundation", []), (651, "گذاشتن", "verb", "to put", ["گذاشت"], "past"),
+                    (652, "التماس", "noun", "plea", []), (653, "تضرع", "noun", "supplication", []),
+                    (654, "کتاب", "noun", "book", []), (655, "خواندن", "verb", "to read", ["خواند"], "past"),
+                    (656, "خانه", "noun", "house", [])])
+        self.own([("o2", "بنا گذاشتن", "compound-verb"), ("o3", "کتاب خواندن", "compound-verb")])
+        s = "بنای التماس و تضرع را گذاشت"
+        self.assertIn(("بنا گذاشتن", ["بنای", "گذاشت"]), self.lexical_heads("fa", s))
+        a = _fa_parse(s, [("NOUN", "بنا", "obj", 5), ("NOUN", "التماس", "nmod", 0), ("CCONJ", "و", "cc", 3),
+                          ("NOUN", "تضرع", "conj", 1), ("ADP", "را", "case", 0), ("VERB", "گذاشتن", "root", None)])
+        self.assertIn(("بنا گذاشتن", ["بنای", "گذاشت"]), self.lexical_heads("fa", s, a))
+        # a person after the ezafe owns the noun: دستِ رون را کشید is «pulled Ron's hand», no دست کشیدن
+        _add("fa", [(657, "دست", "noun", "hand", []), (658, "کشیدن", "verb", "to pull", ["کشید"], "past")])
+        self.own([("o2", "بنا گذاشتن", "compound-verb"), ("o4", "دست کشیدن", "compound-verb")])
+        self.assertNotIn("دست کشیدن", [h for h, _ in self.lexical_heads("fa", "دستِ او را کشید")])
+        # no ezafe written on the noun, and none the parse gives: an object, no compound verb
+        self.assertNotIn("کتاب خواندن", [h for h, _ in self.lexical_heads("fa", "کتاب خانه را خواند")])
+
+    def test_a_grammar_word_and_ke_written_apart(self):
+        _add("fa", [(660, "اینکه", "conj", "that", []), (661, "چیزیکه", "pron", "what", [])])
+        joined = [(u["lemma"], u["words"]) for u in glossunits.units("fa", "مثل اینکه رفت", analysis=False)]
+        apart = [(u["lemma"], u["words"]) for u in glossunits.units("fa", "مثل این که رفت", analysis=False)]
+        self.assertEqual([x for x, _ in apart], [x for x, _ in joined])
+        self.assertIn(("اینکه", ["این", "که"]), apart)
+        # a pronoun and its relative که stay two words: چیزی که is «the thing that»
+        self.assertEqual([u["words"] for u in glossunits.units("fa", "چیزی که دید", analysis=False)][:2],
+                         [["چیزی"], ["که"]])

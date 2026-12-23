@@ -626,6 +626,15 @@ across a stop or a comma.
    carrying no case. Its lemma is named as a dictionary would (غلتی زد → غلت زدن), with the entry where there is one.
 4. A word said twice (pırıl pırıl), an ending or a verb prefix written apart (کتاب ها, نمی سوزانند): rules.
 
+**An entry however its words are spelled.** Each space or zero-width joiner between an entry's words may stand as a
+cut or be closed, so a headword matches a text that writes it another way (چشم به راه: چشم به‌راه; hiç bir şey:
+hiçbir şey; سر به‌زیر: سر به زیر); a verb entry's verb is never closed onto the word before it. Persian also takes
+a compound verb whose noun holds a complement by its ezafe, the object marker after it (بنای التماس و تضرع را
+گذاشت: بنا گذاشتن): the noun's ezafe written (a kasra, ۀ, ی after ا or و) or the parse's, one to four words of no
+verb between, را, the verb at once; not where an ezafe before holds the noun (حسابِ کارِ خود را کرده is حساب کردن)
+or a person follows it (دستِ رون را کشید: Ron's hand). A grammar word and که written apart are the word the look-up
+reads written together (این که: اینکه, همین که, وقتی که), never a pronoun's (چیزی که).
+
 **Guards, each from what a reader found wrong** (turn 3):
 - A closed-list word (`lib/lang/<key>.chunk.json`) takes its class's reading first (ona: o, not on), and matches
   an entry only as itself, never through a headword it shares a spelling with (dei is no di, no dio).
