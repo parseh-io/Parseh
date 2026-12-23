@@ -2054,7 +2054,7 @@ def reading_of(code, head):
         import lookup                                          # noqa: E402
         if not lookup.available(code):
             return {}
-        res = lookup.look_up(code, head) or {}
+        res = looked(code, head) or {}
         for w in res.get("words") or ():
             for h in w.get("hits") or ():
                 if fold(h.get("headword"), code) == fold(head, code):
@@ -2121,7 +2121,7 @@ def hi_glide(snd):
 def _hi_dictionary_sound(text):
     """The line's sound of one Hindi word as the dictionary (and its table of affix sounds) gives it, or ""."""
     import lookup                                                # noqa: E402
-    res = lookup.look_up("hi", text, whole=True) or {}
+    res = looked("hi", text, whole=True) or {}
     ws = [x for x in res.get("words") or () if x.get("word")]
     if len(ws) != 1 or lookup._bare(ws[0]["word"], languages.get_or_default("hi")) != text:
         return ""
@@ -2290,7 +2290,7 @@ def sentence_tokens(code, text, readings=None, choice=None, studied=None, parse=
         import lookup                                            # noqa: E402
         if not lookup.available(L.code):
             return []
-        res = lookup.look_up(L.code, text, whole=True) or {}      # a0.8.7, units: every word, a word twice read twice
+        res = looked(L.code, text, whole=True) or {}      # a0.8.7, units: every word, a word twice read twice
         at = 0
         for w in res.get("words") or ():
             word = w.get("word") or ""
@@ -2710,7 +2710,7 @@ def _cut_infos(L, text, pairs):
                         info["spoken"] = said
                 if ok and reading and reading != surface:
                     alts = []
-                    for w in (lookup.look_up(L.code, surface) or {}).get("words") or ():
+                    for w in (looked(L.code, surface) or {}).get("words") or ():
                         if w.get("word") != surface:
                             continue
                         for h in w.get("hits") or ():
@@ -2959,7 +2959,14 @@ def line_parse(code, src):
             return None
         import analyzer                                          # noqa: E402
         if analyzer.available(code):
-            res = analyzer.analyze(code, src)
+            # ONE REQUEST FOR THE TWO (a0.8.7, the readings step's cost): the ezafe asks the parse with its syntax of the
+            # same sentence (wordezafe.parsed_links); asked so here, its answer is the analyzer's remembered one.  The
+            # syntax request runs the same tagger (or keeps the morphology's tokens beside another's syntax:
+            # analyzer.compose), so the parts of speech and the lemmas are the plain request's.
+            syn = RULE_ONE_ANALYSIS and analyzer.available(code, syntax=True)
+            res = analyzer.analyze(code, src, syntax=True) if syn else analyzer.analyze(code, src)
+            if syn and not res.ok:
+                res = analyzer.analyze(code, src)
             if res.ok:
                 got = parse_of(res)
     except Exception:                                            # a reading is a help, never a fault
@@ -3036,7 +3043,7 @@ def word_sound(code, word):
         import lookup                                            # noqa: E402
         if not word or not lookup.available(L.code):
             return ""
-        res = lookup.look_up(L.code, word) or {}
+        res = looked(L.code, word) or {}
         ws = [w for w in res.get("words") or () if (w.get("word") or "").strip()]
         if len(ws) != 1 or lookup._bare(ws[0]["word"], L) != lookup._bare(word, L):
             return ""
@@ -3308,7 +3315,7 @@ def _facts_of(code, word):
         return got
     pos, notes, ez = set(), [], False
     try:
-        res = lookup.look_up(code, word) or {}
+        res = looked(code, word) or {}
         ws = [w for w in res.get("words") or () if (w.get("word") or "").strip()]
         if len(ws) == 1:
             for h in ws[0].get("hits") or ():
@@ -3494,14 +3501,14 @@ def _mend_join(L, A, B):
     R = lookup.rules(L)
     suf = set(((R.get("spoken") or {}).get("join") or {}).get("suffix_words") or ())
     if a in ("می", "نمی"):
-        rows = (lookup.look_up(L.code, "%s %s" % (A, B)) or {}).get("words") or []
+        rows = (looked(L.code, "%s %s" % (A, B)) or {}).get("words") or []
         got = "prefix" if len(rows) == 1 and any((h.get("pos") or "") == "verb" for h in rows[0].get("hits") or ()) \
             else ""
     elif b == "ی" and a[-1:] in ("ه", "ا", "و"):
         got = "ye"
     elif b in suf and len(a) >= 2 and a not in suf and not A.endswith("\u0650") and (b != "ای" or a.endswith("ه")):
         # (never under a kasra, باغِ هاتون; ای only after ه, حرفه ای -- «با ای و», «شو ای غریبه» is the vocative)
-        rows = (lookup.look_up(L.code, a + _ZW + b) or {}).get("words") or []
+        rows = (looked(L.code, a + _ZW + b) or {}).get("words") or []
         got = "ending" if len(rows) == 1 and bool(rows[0].get("hits")) and \
             not any((h.get("pos") or "") == "name" for h in rows[0].get("hits") or ()) else ""
     elif _known_word(L, a + _ZW + b) and lookup._fold(a + _ZW + b, L) != lookup._fold(a + " " + b, L) and \
@@ -3801,6 +3808,40 @@ def ezafe_said(code, word, sound, parsed=False, apart=False, sure=False, before=
     return got, "", []
 
 
+# a0.8.7: THE LOOK-UPS THE LINE REPEATS.  The Words line read as a book's looks a sentence up twice (wordgen's frame and
+# the glosser's reading of it) and a pack's words thousands of times; `looked` keeps the answers (the dictionary's
+# folder and its file's time in the key, so a dictionary installed or rebuilt is read anew) and gives each caller its
+# own copy.  A result is the look-up's own: nothing else changes.  Off: every look-up asked of the dictionary.
+RULE_LOOKUP_MEMO = True
+RULE_ONE_ANALYSIS = True                                         # line_parse asks the syntax too
+# At assembly the glosser beneath the line reads each sentence with this computer's analyzer, as the study page does
+# (the parse's choices and ezafes).  Off: the glosser reads it without, which costs at assembly what the line cost
+# before it was read as a book's, and stores fewer words "nothing decided" for the lists (5 of 54 on 300 sentences
+# of the fa-en pack); the gaps and the readings stored are the same.  ON until the coordinator chooses.
+RULE_ASSEMBLY_ANALYZER = True
+_LOOKED, _LOOKED_MAX = {}, 40000
+
+
+def looked(code, text, **kw):
+    """lookup.look_up(code, text, **kw), remembered (RULE_LOOKUP_MEMO)."""
+    import copy                                                  # noqa: E402
+    import lookup                                                # noqa: E402
+    if not RULE_LOOKUP_MEMO:
+        return lookup.look_up(code, text, **kw)
+    try:
+        st = os.stat(lookup.path_for(code))
+        stamp = (st.st_mtime_ns, st.st_size)
+    except (OSError, Exception):
+        stamp = None
+    key = (lookup.DICT_DIR, str(code), text, tuple(sorted(kw.items())), stamp)
+    if key not in _LOOKED:
+        if len(_LOOKED) >= _LOOKED_MAX:
+            _LOOKED.clear()
+        _LOOKED[key] = lookup.look_up(code, text, **kw)
+    res = _LOOKED[key]
+    return copy.deepcopy(res) if res is not None else None
+
+
 # a0.8.7 (the owner, asked "Should the Words door's sound line use the new sound line built for books and videos?":
 # "Yes, use it"): every word's sound of the line is glosssound's (words_sounds), read as a book's with what the pack
 # stores first; this function keeps the line's frame (a cloze's gap, the studied word read through its entry, the
@@ -3863,7 +3904,11 @@ def _sentence_reading(code, text, blank=None, readings=None, ezafe=None, choice=
     book = {}
     if RULE_LINE_AS_A_BOOK and not GLOSS_LINE.get():
         import glosssound                                        # noqa: E402
-        book = glosssound.words_sounds(code, text, readings, ezafe, choice, parse, listed, english, other)
+        # at assembly (line_gaps hands `letters`) the glosser asks this computer's analyzer unless
+        # RULE_ASSEMBLY_ANALYZER is off
+        asks = None if letters is None or RULE_ASSEMBLY_ANALYZER else False
+        book = glosssound.words_sounds(code, text, readings, ezafe, choice, parse, listed, english, other,
+                                       analyzer=asks)
     keep = (studied[0], studied[1]) if studied else None
 
     def as_book(at, core, tr, more, info):

@@ -705,6 +705,10 @@ glosssound.word_at(code, sentence, at)          # one piece as its sentence read
   tones (the tone changes this line says are the Words line's spoken line). `wordgen.RULE_LINE_AS_A_BOOK` off: the line as a0.8.6 drew it. At
   assembly (`line_gaps` with `NO_LIST`) a word the line reads only by its letters still counts as a gap, so the
   analyzer reads it and the pack stores that. Packs already built keep what they stored (`PACK_RULES` not raised).
+  What the line and the glosser beneath it ask again is kept, none of it changing an answer: the dictionary's
+  look-ups (`wordgen.looked`, per dictionary file), a Persian word's hyphens (`glosssound._hyphens_kept`), and the
+  analyzer's parse, asked once with its syntax for both the choices and the ezafe (`wordgen.RULE_ONE_ANALYSIS`).
+  `wordgen.RULE_ASSEMBLY_ANALYZER` off: at assembly the glosser reads without this computer's analyzer.
 - `units` is not needed: a unit the dictionary holds is read as itself by the line already; the line reads each
   word by itself and does not read units' spoken stems (منو, برات: units' and the line's mends are two). `variety`
   reads `code.variety` (ar.egy).
