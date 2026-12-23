@@ -575,7 +575,14 @@ the English headwords they translate, in the table's order, and the table's sens
 makes a unit only of what an entry table holds, so these were never units, though the lexicon already reads their
 English backwards ("en-tables") once they are. `tableheads.heads(code)` gives {folded head: [rows]}, the shape of
 `written.heads`, or {} when off. Left out: a head opening on a degree word (`SKIP_FIRST`: çok sıcak "sweltering", a
-plain sum whose parts gloss it better), over five words, or a note ("but see Kuchen"). Counted on the files as
+plain sum whose parts gloss it better), over five words, or a note ("but see Kuchen"). Left out too, as plain sums (RULES 2): a word
+plus only the copula (جالب بودن "to be interesting") or an article or the numeral one plus a noun (یک روز "one day"),
+where the English side has the same shape (a sense line "to be ...", an English head "one ...") or one English entry
+gives two or more such heads. The copula and the articles are the tables' own: the one-word translations of "be" on
+its linking senses, of "a", "an", "the" as articles and "one" as a numeral (Persian بودن and یک, Turkish imek and
+bir, German sein and der/die/das/ein). It removes 20 Persian heads (12 that occur in the collections, all plain sums
+when read), 10 Turkish, 11 Hindi, 102 German, 16 French, 62 Spanish, 34 Italian, 13 Catalan, none Arabic; twenty Persian heads kept read 19 right, 1
+usable. Counted on the files as
 built: Persian 4,085 heads, Turkish 6,269, German 10,449, Spanish 17,930; Chinese and Japanese, written without
 spaces, have next to none. Read against collection sentences, thirty each: Persian 24 right, 5 usable, 1 wrong;
 Turkish 21, 8, 1. THE REBUILD RULE: nothing is rebuilt to make the list; it is read from en.db and the language's

@@ -14,6 +14,9 @@ import tableheads  # noqa: E402
 def _en(path):
     c = sqlite3.connect(path)
     c.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT DEFAULT '')")
+    c.executemany("INSERT INTO entry (id, headword, pos) VALUES (?, ?, ?)",
+                  [(20, "be", "verb"), (21, "an", "article"), (22, "one", "num"), (23, "appeal", "verb"),
+                   (24, "someday", "adv"), (25, "fireplace", "noun")])
     c.execute("CREATE TABLE translation (entry_id INTEGER, line INTEGER, heading INTEGER, sense TEXT, lang TEXT, "
               "word TEXT, folded TEXT, roman TEXT DEFAULT '', tags TEXT DEFAULT '')")
     rows = [(1, "seem", "to appear", "fa", "به نظر رسیدن"), (2, "look", "to appear, to seem", "fa", "به نظر رسیدن"),
@@ -22,6 +25,13 @@ def _en(path):
             (5, "house", "a building", "fa", "خانه"),               # one word: no head
             (6, "seem", "to appear", "tr", "gibi görünmek"),
             (7, "cake", "a sweet food", "tr", "but see pasta")]           # a note, not a head
+    rows += [(20, "be", "used to indicate that the subject has the qualities described", "fa", "بودن"),
+             (21, "an", "indefinite article", "fa", "یک"),
+             (22, "one", "the number 1", "fa", "یک"),
+             (23, "appeal", "to be attractive", "fa", "جالب بودن"),       # an adjective + the copula: a sum
+             (24, "someday", "at some time in the future", "fa", "یک روز"),   # one + a noun ...
+             (24, "someday", "at some time in the future", "fa", "یک وقت"),   # ... twice from one English word
+             (25, "fireplace", "an open hearth", "fa", "بخاری دیواری")]   # a compound noun: kept
     for eid, head, sense, lang, word in rows:
         c.execute("INSERT OR IGNORE INTO entry (id, headword) VALUES (?, ?)", (eid, head))
         c.execute("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) VALUES (?, 0, 0, ?, ?, ?, ?)",
@@ -61,7 +71,7 @@ class TableHeads(unittest.TestCase):
         tableheads.TABLE_HEADS = True
         got = tableheads.heads("fa")
         rows = [r for v in got.values() for r in v]
-        self.assertEqual([r["head"] for r in rows], ["به نظر رسیدن"])
+        self.assertEqual([r["head"] for r in rows], ["به نظر رسیدن", "بخاری دیواری"])
         self.assertEqual(rows[0]["meanings"], ["seem", "look"])
         self.assertEqual(rows[0]["gloss"], "to appear")
         self.assertEqual(rows[0]["source"], "translation table")
