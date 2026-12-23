@@ -523,6 +523,20 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                 context={"names": ["هاگرید"], "book_names": book})
             self.assertEqual(r["chunks"][0]["en"], "Hāgrid")
 
+    def test_a_grammar_word_takes_the_meaning_the_translation_confirms_before_the_lists_word(self):
+        # fa-en 87 «بعد با حالت» "after with the state", the translation "And then I'd say it": glossphrase's one
+        # word (بعد after, دیگر other) is a fallback; a listed meaning the translation confirms comes first
+        s = "بعد با حالت شمرده و بلند می‌گفتم"
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "And then I'd say it out loud"})
+        w = next(x for x in r["words"] if x["lemma"] == "بعد")
+        self.assertEqual((w.get("marker"), w["equivalent"]), (None, "then"))
+        self.assertNotIn("\\dw{بعد}", r["chunks"][0]["voc"])         # a grammar word's vocabulary line: as before
+        s = "دیگر همه‌چیز تمام شده بود."                                # nothing confirms a meaning: the list's word
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "It was all over."})
+        self.assertEqual(next(x for x in r["words"] if x["lemma"] == "دیگر").get("marker"), "other")
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near

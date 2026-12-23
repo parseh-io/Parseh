@@ -483,11 +483,15 @@ def _choose(code, gloss, variety, u, ctx):
     if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and gloss == "en" and (
             upos == "PRON" or any(e.get("key") == "with" for e in endings or ())):   # onunla: units' pronoun + -lA
         mark = "he/she"                 # o, onu, ona: the pronoun (him/her as the object), never "that"
+    table = mark                        # glossphrase's closed list: one fixed word (دیگر other, بعد after)
     if mark is None and u["kind"] == "grammar":
         mark = MARKERS.get(base_code, {}).get(u["lemma"])
     named = _grammar_name(base_code, gloss, u, endings)
     if named:                           # units names it by what it does (的 of, 's; は (topic)): never a sense
         mark = named
+    fallback = None
+    if GRAMMAR_FALLBACK and table is not None and mark == table and table:
+        fallback, mark = table, None    # chosen like any word first; the list's word where nothing chooses
     if mark is not None:
         w = _word(u, None, [], "grammar", endings, upos)
         w["marker"] = mark
@@ -504,6 +508,10 @@ def _choose(code, gloss, variety, u, ctx):
     cands = [c for c in cands if c["eq"]["text"]]
     if u["kind"] == "grammar":
         cands = [c for c in cands if len(clean(c["eq"]["text"]).split()) <= 2 and c["eq"]["trust"] <= 4]
+    if not cands and fallback is not None:
+        w = _word(u, None, [], "grammar", endings, upos)
+        w["marker"] = fallback
+        return w, endings
     if not cands:
         return _word(u, None, [], "none", endings, upos), endings
     _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)
@@ -512,6 +520,11 @@ def _choose(code, gloss, variety, u, ctx):
     if _spelt_as_name(surface, u, cands, ctx.get("translation") or "", code):
         return _word(u, None, [], "name", endings, upos), endings
     strong = {x[0] for x in best["witnesses"] if x[1] > 0} - {"pos", "first"}
+    if fallback is not None and (not strong & {"translation", "links"} or
+                                 clean(best["eq"]["text"]).casefold() == fallback.casefold()):
+        w = _word(u, None, [], "grammar", endings, upos)     # no meaning the translation confirms (its words or the
+        w["marker"] = fallback                               # sentence model's links; the entry, the count and the
+        return w, endings                                    # words beside it chose "more" in 129): the list's word
     if not strong and best["sense"]["n"] > 1:
         # the analyzer's part of speech alone does not carry a late sense over the dictionary's order (yol: path,
         # not "contiguous"): it chooses among the first two senses only
@@ -531,6 +544,8 @@ def _choose(code, gloss, variety, u, ctx):
     w = _word(u, best, cands, chose, endings, upos)
     w["has_subject"] = u_subj
     w["parsed"] = analysis is not None
+    if fallback is not None:
+        w["grammar_word"] = True        # a grammar word chosen as a word: its vocabulary line as before (none)
     return w, endings
 
 
@@ -2272,7 +2287,7 @@ def _voc(code, w, sound, meaning=None):
     """One unit's \\dw line: the lemma, how the lemma is said (a language with a transliteration), its meaning, and the
     endings named after it -- '' for a grammar word, a name, or a word nothing explained."""
     import texesc
-    if w["unit"]["kind"] == "grammar" or not w["equivalent"]:
+    if w["unit"]["kind"] == "grammar" or not w["equivalent"] or w.get("grammar_word"):
         return ""
     esc = getattr(texesc, "escape", None) or (lambda s: s)
     head = w["lemma"]
@@ -2461,6 +2476,8 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
+#                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
 NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
 #                         each name is spelt everywhere in the book as its translations spell it most often
 
