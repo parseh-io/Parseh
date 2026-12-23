@@ -689,8 +689,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         units = [{"kind": "word", "meanings": ["all"]}, {"kind": "word", "meanings": ["these", "this"]},
                  {"kind": "grammar", "meanings": ["must"]}]
         others = {"explain", "bring"}
-        g = lambda written, composed="must all these", us=units: G._written_guards("en", written, composed, us,
-                                                                                 others, None)
+        keep = dict(G.WRITE_GUARDS)
+        self.assertEqual(keep, {"negation": True, "other": True, "units": False, "shorter": False},
+                         "measured on step 4's readers: units and shorter refused more good written glosses than bad")
+        G.WRITE_GUARDS.update(units=True, shorter=True)
+        self.addCleanup(G.WRITE_GUARDS.update, keep)
+        g = lambda written, composed="must all these", us=units, chunk="": G._written_guards(
+            "en", written, composed, us, others, None, chunk)
         self.assertIsNone(g("all of these have to"))
         self.assertIn("another chunk's word", g("all these have to explain"))
         self.assertIn("a unit not said", g("have to explain these"))
@@ -699,6 +704,11 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIsNone(g("don't put it in here again", "not insert again to here",
                             [{"kind": "word", "meanings": ["insert", "put in"]}]))
         self.assertIn("much shorter", g("all", "must all these of the people here", units[:1]))
+        # Italian's expletive non (finché non, non vedo l'ora) negates nothing: "until I went" keeps
+        it = lambda written, composed, chunk: G._written_guards("en", written, composed, [], set(), None, chunk)
+        self.assertIsNone(it("until I went", "until not went", "finché non sono andato"))
+        self.assertIsNone(it("look forward to", "not see the hour", "Non vedo l'ora"))
+        self.assertIn("a negation dropped", it("I see", "not I see", "Non vedo"))
 
     def test_glossagree_s_kinds_confirm_a_piece(self):
         # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by

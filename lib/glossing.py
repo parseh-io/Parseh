@@ -590,7 +590,7 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
     if why:
         WRITE_THROWN.append((chunk, got, why))
         return None
-    why = _written_guards(gloss, got, composed, _guard_units(words, mine), others, _guard_agree(gloss))
+    why = _written_guards(gloss, got, composed, _guard_units(words, mine), others, _guard_agree(gloss), chunk)
     if why:
         WRITE_GUARDED.append((chunk, got, why))
         if not WRITE_GUARD_RECORD:
@@ -613,7 +613,12 @@ def _written_keeps(gloss, written, composed, units, translation):
     return None
 
 
-WRITE_GUARDS = {"other": True, "says": True}   # step 4c: another chunk's word; the chunk's units, negation, length
+WRITE_GUARDS = {"negation": True, "other": True, "units": False, "shorter": False}
+# step 4c, measured on step 4's readers (the written glosses each would refuse): the negation 3 wrong of 3, another
+# chunk's word 1.5 wrong of 2; a unit not said refused 26 right and 25 usable against 29 wrong, much shorter 3 good of
+# 3: those two are off
+EXPLETIVE_NEG = re.compile(r"(?i)\b(?:finch[éè]|prima che|a meno che) non\b|\bnon vedo l['’]ora\b")
+# a negation the source writes that negates nothing (finché non sono andato "until I went"): no negation to keep
 WRITE_GUARD_RECORD = False  # measuring only: what the guards would refuse is recorded (WRITE_GUARDED), never refused
 WRITE_GUARDED = []          # [(chunk, written, why)]: read by the drives
 
@@ -651,7 +656,7 @@ def _guard_agree(gloss):
     return f
 
 
-def _written_guards(gloss, written, composed, units, others, agree):
+def _written_guards(gloss, written, composed, units, others, agree, chunk=""):
     """Step 4c: why a written gloss is not this chunk's, or None.  `units`: the chunk's units ({"kind", "meanings"}),
     `others`: the folded translation words the division gives to other chunks and to none of this one, `agree(unit,
     word)`: glossagree's kinds by which word agrees with that unit's meanings, or None.  The span's own guards: the
@@ -675,14 +680,16 @@ def _written_guards(gloss, written, composed, units, others, agree):
             k = set(agree(u, x) or ())
             return "same" in k or len(k) >= 2
         return False
-    if WRITE_GUARDS.get("says") and composed and NEGATION.search(composed) and not NEGATION.search(str(written)):
+    if WRITE_GUARDS.get("negation") and composed and NEGATION.search(composed) and \
+            not NEGATION.search(str(written)) and not EXPLETIVE_NEG.search(chunk or ""):
         return "a negation dropped"
-    if WRITE_GUARDS.get("says"):
+    if WRITE_GUARDS.get("units"):
         for u in units or ():
             if u.get("kind") == "grammar" or not small(u):
                 continue                # a grammar word, a name: said by the form, not by a word
             if not any(says(u, x) for x in ws):
                 return "a unit not said: %s" % (u.get("meanings") or [""])[0]
+    if WRITE_GUARDS.get("shorter"):
         if composed and len(ws) * 2 < len(composed.split()):
             return "much shorter"
     if WRITE_GUARDS.get("other"):
