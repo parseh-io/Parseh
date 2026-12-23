@@ -38,8 +38,8 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
 PIVOTRANK = False   # pivotrank's order for a pair through English: off since step 4b2 (written fa-it glosses worse)
-RULES = 7 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
-# lemma, 6 own rows, 7 a corpus word that is a headword stays itself; pivotrank's order for a pair reached through English
+RULES = 8 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
+# lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum); pivotrank's order for a pair reached through English
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
@@ -333,7 +333,7 @@ def _own_rows(w, entries, G):
                    "en:%s:%s %s" % (eid, line, head))
 
 
-def _corpus_lemma(lang, word, pos):
+def _corpus_lemma(lang, word, pos, held=None):
     """A word the collection aligned ("pulled", "tools", "donne") as the lemma of the source's part of speech the
     gloss language's dictionary names for it ("pull", "tool", "donna"), else as it came: the phrase rules inflect an
     equivalent themselves (never "had pulleded")."""
@@ -346,10 +346,10 @@ def _corpus_lemma(lang, word, pos):
         return word
     if any((h.get("pos") or "") in pos and h["headword"].casefold() == word.casefold() for h in hs):
         return word                     # a headword itself (name, come, good): never an entry naming it as a form
-    for h in hs:
-        if (h.get("pos") or "") in pos and h["headword"].casefold() != word.casefold():
-            return h["headword"]
-    return word
+    lemmas = [h["headword"] for h in hs if (h.get("pos") or "") in pos and h["headword"].casefold() != word.casefold()]
+    if held is not None:                # came -> cum, come: the lemma the word's senses already hold first
+        lemmas = [x for x in lemmas if held(x)] + [x for x in lemmas if not held(x)]
+    return lemmas[0] if lemmas else word
 
 
 def _lemmas_in(lang, word):
@@ -480,7 +480,7 @@ def _compile(code, gloss, text):
         got = None
     src_pos = {(p or "").split()[0] for _e, _h, p, _l in entries if p}
     for e in [x for x in (got or {}).get("equivalents") or () if x["earned"]]:
-        text = _corpus_lemma(G, e["text"], src_pos)
+        text = _corpus_lemma(G, e["text"], src_pos, held=lambda t: bool(w.find(t)))
         held = w.find(text) or [x for lem in _lemmas_in(G, text) for x in w.find(lem)]
         s = held[0] if held else w.sense("corpus", "", -1, definition=text)
         w.give(s, text, "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])

@@ -548,6 +548,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotIn("past", voc("درود بر شما."))
         self.assertIn("(he, she, past)", voc("او کتاب را خواند."))
 
+    def test_a_meaning_vulgar_in_every_sense_is_never_chosen_unless_the_translation_says_it(self):
+        # آمدن: a bilingual source lists "to arrive / cum / to come"; the vocabulary line said "cum" (two readers)
+        s = "انگار همین دیروز بود که مامانت برای خریدن اولین چوب‌دستیش به اینجا اومده بود."
+        t = "It seems like only yesterday that your mother came here to buy her first wand."
+        w = G.choose_at("fa", "en", s, [s.index("اومده"), s.index("اومده") + len("اومده")],
+                        levels=["dictionary", "analyzer", "corpus"], context={"translation": t})
+        self.assertNotEqual(w["equivalent"], "cum")
+        self.assertNotIn("cum", [a["text"] for a in w.get("alternatives") or ()])
+
     def test_the_writers_forms_on_the_installed_dictionaries(self):
         # units name the group on its participle (شده بود: he, she, pluperfect) and the progressive's verb
         self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"], "we had written the letter (obj.).")

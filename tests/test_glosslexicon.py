@@ -44,6 +44,12 @@ class Schema(unittest.TestCase):
         lookup.headwords = lambda lang, w: table.get(w, [])
         self.assertEqual(LX._corpus_lemma("en", "name", {"noun"}), "name")
         self.assertEqual(LX._corpus_lemma("en", "pulled", {"verb"}), "pull")
+        # came -> cum and come, cum listed first (آمدن's 3,560 sentences went to "cum", the vocabulary line said it):
+        # among a form's lemmas the one the word's senses already hold is taken
+        table["came"] = [{"headword": "came", "pos": "noun"}, {"headword": "cum", "pos": "verb"},
+                         {"headword": "come", "pos": "verb"}]
+        self.assertEqual(LX._corpus_lemma("en", "came", {"verb"}, held=lambda t: t == "come"), "come")
+        self.assertEqual(LX._corpus_lemma("en", "came", {"verb"}, held=lambda t: False), "cum")
 
     def test_the_schema_is_the_contracts(self):
         with tempfile.TemporaryDirectory() as td:
