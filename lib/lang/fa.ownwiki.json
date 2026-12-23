@@ -34,6 +34,8 @@
   "_pos_icon": "The icon the edition draws beside a part of speech ([[file:Nuvola apps bookcase2.svg|40px]]): a heading that carries it and names no part of speech this recipe knows (=== زرد===) still opens an entry.",
   "pos_icon": "bookcase",
   "_sections": "Headings that are not a part of speech: what the engine does with the lines under them. `translations` is NEVER read (its long unsorted lists of English words are not to be trusted); `skip` is not read either.",
+  "_unsorted_english_labels": "The labels of a translations section's English line ({{انگلیسی}}, {{ان}}, *انگلیسی:), read only when wikiparse.UNSORTED is on, into a table apart: a witness, never a meaning.",
+  "unsorted_english_labels": ["انگلیسی", "انگليسی", "انگلیسى", "انگليسى", "ان", "en", "english"],
   "sections": [
     ["^(?:برگرد|ترجمه|\\{\\{عنوان\\|بر\\}\\})", "translations"],
     ["^(?:آوایش|تلفظ|آدایش)", "sound"],

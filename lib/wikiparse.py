@@ -13,8 +13,10 @@ the wrong place, definitions with no heading at all.  The engine reads what it r
 not: every page ends in one outcome (the YIELD, kept in the built file's meta and shown on the page), and a sample of
 the pages it could not read is kept beside the counts so the next recipe can be written from them.
 
-NEVER READ: the translations sections.  Many pages carry long unsorted lists of English words there, which are not
-to be trusted (the brief).  The engine does not read a line under such a heading.
+NEVER READ AS A MEANING: the translations sections.  Many pages carry long unsorted lists of English words there,
+which are not to be trusted (the brief): no line under such a heading becomes a sense, an example or a related word.
+UNSORTED (off) keeps a page's English list apart, in a table of its own (owndict.unsorted), as a WITNESS only: a word
+of it the sentence's own translation also uses may confirm a chunk's meaning there, never give one (a0.8.7).
 
 Standard library only: the dump is bz2 XML, read as it streams, a page at a time.
 """
@@ -25,6 +27,9 @@ import random
 import re
 import sys
 import xml.etree.ElementTree as ET
+
+# THE UNSORTED LISTS (a0.8.7, the coordinator's witness measure): off -- a built file is as before
+UNSORTED = False
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
@@ -97,6 +102,8 @@ class Recipe:
         self.sound_templates = list(d.get("sound_templates") or ())
         self.headword_in_script = bool(d.get("headword_in_script"))
         self.section_templates = dict(d.get("section_templates") or {})
+        # the labels that open the English line of a translations section ({{انگلیسی}}: ...), as plain words
+        self.english_labels = {x.casefold() for x in d.get("unsorted_english_labels") or ()}
         self.idiom_bullets = bool(d.get("idiom_bullets"))
         self.idiom_needs_head = d.get("idiom_needs_head", True)
         self.see_also = re.compile(d["see_also"]) if d.get("see_also") else None
@@ -175,6 +182,7 @@ class Page:
         self.forms = []
         self.keys = []
         self.lines_read = {}           # examples-section lines read by their form: {"quotations", "senses"}
+        self.unsorted = []             # UNSORTED: the translations sections' English words, in their order
 
 
 def _skeleton(s, rx):
@@ -559,6 +567,38 @@ def _dict_line(line, rx, dl, page):
     return out, redirects
 
 
+_T_EN = re.compile(r"\{\{\s*(?:ت|t\+?|trad|tt\+?)\s*\|\s*en\s*\|\s*([^|{}]+)[^{}]*\}\}")
+_T_ANY = re.compile(r"\{\{\s*(?:ت|t\+?|trad|tt\+?)\s*\|\s*[a-z-]{2,8}\s*\|")
+_ENGLISH = re.compile(r"[A-Za-z][A-Za-z'’ -]{0,40}")
+
+
+def _unsorted_line(s, state, rx):
+    """The English words of one line of a translations section: a line labelled English (;{{انگلیسی}}: [[through]]),
+    the bare lines that go on with it (*[[abrogate]]), an English translation template anywhere ({{ت|en|hand}}).
+    `state` remembers the language of the line before; another language's label, a definition or a template line
+    ends it."""
+    out = [m.group(1).strip() for m in _T_EN.finditer(s)]
+    body = s.lstrip("*#;: ")
+    if s.startswith("#") or (s.startswith("{{") and not _T_ANY.search(s)):
+        state["lang"] = None                    # a definition, or the table's opening and closing templates
+        return _english(out)
+    label, colon, rest = body.partition(":")
+    if colon and len(label) <= 40:              # a language's label: {{انگلیسی}}, {{fr}} in bold, [[آسی]], انگلیسی
+        name = re.sub(r"[\[\]{}'*;]", " ", label).replace("|", " ").split()
+        state["lang"] = "en" if any(x.casefold() in rx.english_labels for x in name) else "other"
+        items = rest
+    else:
+        items = body                            # a bare line goes on with the language before it
+    if state.get("lang") == "en" and not _T_ANY.search(items):
+        links = [m.group(1).split("|")[0] for m in re.finditer(r"\[\[([^\[\]]*)\]\]", items)]
+        out += links or re.split(r"[،,;؛]", plain(items))
+    return _english(out)
+
+
+def _english(words):
+    return [w.strip() for w in words if w and _ENGLISH.fullmatch(w.strip()) and len(w.split()) <= 4]
+
+
 def parse_page(title, text, rx):
     """One page's wikitext -> Page.  outcome: redirect | not_language | excluded | no_definition | understood."""
     pg = Page()
@@ -618,6 +658,7 @@ def parse_page(title, text, rx):
                 cur.hint = hm.group(1).strip()
                 break
     section = "pos"                      # definitions before any heading are the page word's
+    tr_state = {"lang": None}            # UNSORTED: the language of a translations section's line before
     field = []
     idioms = []
     last_idiom = None
@@ -650,6 +691,7 @@ def parse_page(title, text, rx):
                 section = "skip"
             else:
                 section = what or "other"
+            tr_state["lang"] = None
             continue
         if rx.section_templates:
             st = re.match(r"^\{\{(-[^{}|]+-)\}\}\s*(.*)$", s)
@@ -672,6 +714,10 @@ def parse_page(title, text, rx):
                 elif not s.startswith(rx.dict_lines.notes):
                     pg.unread = getattr(pg, "unread", 0) + 1
             continue
+        if section == "translations" and UNSORTED:
+            for x in _unsorted_line(s, tr_state, rx):
+                if x not in pg.unsorted:
+                    pg.unsorted.append(x)
         if section in ("translations", "skip", "other"):
             continue
         ab = rx.abbreviation(s)
@@ -1026,6 +1072,8 @@ def read_dump(path, code, recipe, w, meter=None, size=None, seed=1):
                     if not getattr(pg, "redirects", None):
                         w.redirect(title, pg.target)
                     continue
+                if UNSORTED and pg.unsorted:
+                    w.unsorted(title, pg.unsorted)
                 if pg.outcome == "form" and getattr(pg, "keyed", None):
                     keyed.extend((title, k) for k in pg.keyed)
                     continue
