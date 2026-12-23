@@ -231,16 +231,50 @@ def smooth_items(code, gloss, n, seed=SEED, limit_rows=50000):
 # row: the human translation's words are put in the source sentence's order by the word links of a sentence model,
 # and the translation as the person wrote it is the answer.
 
-_WORD = re.compile(r"[^\W\d_][\w'\u2019\u200c-]*", re.U)
+# a word goes on through its combining marks (Devanagari's vowel signs, Arabic's short vowels: \w does not hold
+# them, and "\u0915\u093e\u0932\u093e" was cut into "\u0915", "\u0932")
+_MARKS = "\u0300-\u036f\u0483-\u0489\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0900-\u0903" \
+         "\u093a-\u094f\u0951-\u0957\u0962\u0963\u0981-\u0983\u09bc-\u09d7\u0a01-\u0a51\u0a81-\u0acd" \
+         "\u0b01-\u0b57\u0bbe-\u0bcd\u0c00-\u0c56\u0c81-\u0cd6\u0d00-\u0d57\u0e31\u0e34-\u0e3a\u0e47-\u0e4e" \
+         "\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f"
+_WORD = re.compile(r"[^\W\d_][\w'\u2019\u200c%s-]*" % _MARKS, re.U)
 _RUN = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]+|[\u3040-\u309f]+|[\u30a0-\u30ff\u30fc]+|[^\W\d_]+", re.U)
 
 
-def word_spans(text):
+def word_spans(text, code=None):
     """[start, end] of each word: by spaces where the language writes them, else by runs of one script (kanji,
-    hiragana, katakana), the only cut that needs no analyzer."""
+    hiragana, katakana), the only cut that needs no analyzer.  With `code`, an unspaced sentence the scripts cut
+    into fewer than four words (Chinese, one script) is cut by the dictionary's own word list, as the corpus is
+    (corpus.words_of), where that dictionary is here."""
     if " " in text.strip():
         return [[m.start(), m.end()] for m in _WORD.finditer(text)]
-    return [[m.start(), m.end()] for m in _RUN.finditer(text)]
+    runs = [[m.start(), m.end()] for m in _RUN.finditer(text)]
+    if code is None or len(runs) >= 4:
+        return runs
+    return _dictionary_spans(code, text) or runs
+
+
+def _dictionary_spans(code, text):
+    try:
+        import languages
+        import lookup
+        L = languages.get_or_default(code)
+        if getattr(L, "spaced", True) or not lookup.available(code):
+            return None
+        words = lookup._segment(lookup._conn(code), text, L)
+    except Exception:                   # noqa: BLE001  no cut: the scripts' cut stays
+        return None
+    out, at = [], 0
+    for w in words or ():
+        w = str(w or "")
+        if not w or not any(ch.isalnum() for ch in w):
+            continue
+        i = text.find(w, at)
+        if i < 0:
+            continue
+        out.append([i, i + len(w)])
+        at = i + len(w)
+    return out
 
 
 def compose(n_words, links):
@@ -283,7 +317,7 @@ def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=
         if not row or not row[0] or not row[1] or row[1] in seen:
             continue
         src, tr = row[0].strip(), row[1].strip()
-        a_sp, b_sp = word_spans(src), word_spans(tr)
+        a_sp, b_sp = word_spans(src, code), word_spans(tr)
         if not shortest <= len(b_sp) <= longest or not 2 <= len(a_sp) <= 3 * longest:
             continue
         seen.add(row[1])
@@ -349,7 +383,7 @@ def wrong_word_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortes
             if not row or not row[0] or not row[1] or row[1] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr)
             if shortest <= len(b_sp) <= longest and 2 <= len(a_sp) <= 3 * longest:
                 seen.add(row[1])
                 rows.append((src, tr, a_sp, b_sp))
@@ -423,7 +457,7 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
             if not row or not row[0] or not row[1] or row[0] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr)
             if 4 <= len(a_sp) <= longest and 3 <= len(b_sp) <= longest + 4:
                 seen.add(row[0])
                 rows.append((src, tr, a_sp, b_sp))
@@ -498,7 +532,7 @@ def divide_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, longest=14)
             if not row or not row[0] or not row[1] or row[0] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr)
             if 5 <= len(a_sp) <= longest and 4 <= len(b_sp) <= longest + 4:
                 seen.add(row[0])
                 rows.append((src, tr, a_sp, b_sp))

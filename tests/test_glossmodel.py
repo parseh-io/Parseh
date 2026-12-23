@@ -326,6 +326,33 @@ class Rules(unittest.TestCase):
         self.assertTrue(glossmodelearn.passed("smooth", rows)[0])
 
 
+class Words(unittest.TestCase):
+    """The earning's own cut of a sentence into words (glossmodelearn.word_spans)."""
+
+    def test_a_word_goes_on_through_its_combining_marks(self):
+        # Hindi's vowel signs are combining marks: "\u0915\u093e\u0932\u093e" was cut into "\u0915", "\u0932", and no word had a
+        # meaning, so the Hindi earning found 15 questions in 4000 sentences
+        t = "\u0915\u093e\u0932\u093e \u0935\u093e\u0932\u093e \u092e\u0947\u0930\u093e \u0939\u0948\u0964"
+        self.assertEqual([t[a:b] for a, b in glossmodelearn.word_spans(t)],
+                         ["\u0915\u093e\u0932\u093e", "\u0935\u093e\u0932\u093e", "\u092e\u0947\u0930\u093e", "\u0939\u0948"])
+        a = "\u0643\u064e\u062a\u064e\u0628\u064e \u0627\u0644\u0648\u064e\u0644\u064e\u062f\u064f"     # Arabic with its short vowels
+        self.assertEqual(len(glossmodelearn.word_spans(a)), 2)
+        self.assertEqual([x[1] - x[0] for x in glossmodelearn.word_spans(a)], [6, 8])
+
+    def test_an_unspaced_sentence_is_cut_by_the_dictionary_where_the_scripts_do_not_cut_it(self):
+        # a Chinese sentence is one run of one script: it never had the four words a question needs (zh-en: 1 question)
+        import lookup
+        t = "\u6211\u4e0d\u77e5\u9053\u4ed6\u662f\u8c01\u3002"
+        with mock.patch.object(lookup, "available", return_value=True), \
+                mock.patch.object(lookup, "_conn", return_value=object()), \
+                mock.patch.object(lookup, "_segment", return_value=["\u6211", "\u4e0d", "\u77e5\u9053", "\u4ed6", "\u662f", "\u8c01"]):
+            got = glossmodelearn.word_spans(t, "zh")
+        self.assertEqual([t[a:b] for a, b in got], ["\u6211", "\u4e0d", "\u77e5\u9053", "\u4ed6", "\u662f", "\u8c01"])
+        self.assertEqual(len(glossmodelearn.word_spans(t)), 1, "with no language named, the cut by scripts as before")
+        j = "\u79c1\u306f\u732b\u304c\u597d\u304d\u3067\u3059"
+        self.assertEqual(len(glossmodelearn.word_spans(j, "ja")), 6, "Japanese cut by its scripts, as measured")
+
+
 class Door(unittest.TestCase):
     def test_a_model_of_ones_own_is_named_from_the_computer_only(self):
         import network
