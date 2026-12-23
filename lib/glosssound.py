@@ -2262,6 +2262,37 @@ def word_at(code, sentence, at, **kw):
 
 # ---------------------------------------------------------------- the contract's seam (docs/glossing.md, F)
 
+# a0.8.7 (core's re-read after 399689f7): THE VOCABULARY'S HEAD SAYS WHAT THE LINE SAID.  The \\dw of a word took its
+# sound from the unit's entry (سر 784 "secret": sirr) while the line read the word sar-am (سر "head" + -am); and a lemma
+# in a spelling no row holds (جرأت, the text's جرئت) had none while the line read jor'at.  head_sound gives the head's
+# sound the line chose, or "" where the line says nothing about it (the caller's own rule then).
+RULE_HEAD_AS_THE_LINE = True
+_FA_HAMZA = str.maketrans({"أ": "ء", "إ": "ء", "ئ": "ء", "ؤ": "ء", "\u0654": "ء", "ي": "ی", "ك": "ک"})
+
+
+def head_sound(code, lemma, said, word=None):
+    """The sound of `lemma`'s head as the line said its word (`said`, the line's piece without its ezafe: sar-am):
+    the headword's reading the piece begins with (sar of sar-am, a whole piece between hyphens); where no row holds
+    the lemma, the piece itself when the word is the lemma in another spelling of its hamza (جرئت for جرأت); else ""."""
+    if not (RULE_HEAD_AS_THE_LINE and lemma and said) or " " in said.strip():
+        return ""
+    try:
+        import lookup                                           # noqa: E402
+        rows = [r[0] for r in lookup._conn(code).execute(
+            "SELECT translit FROM entry WHERE headword = ? ORDER BY id", (lemma,)).fetchall() if r[0]]
+    except Exception:                                           # noqa: BLE001  no dictionary: nothing to say
+        return ""
+    pieces = said.strip().split("-")
+    starts = ["-".join(pieces[:k]) for k in range(1, len(pieces) + 1)]
+    if rows:
+        return next((s for s in starts if s in rows), "")
+    if word is None or "-" in said:
+        return ""
+    plain = lambda x: re.sub("[\u064b-\u065f\u0670\u0640\u200c]", "", x or "").translate(_FA_HAMZA)  # noqa: E731
+    return said.strip() if languages.get_or_default(code).code == "fa" and plain(word) == plain(lemma) and \
+        word != lemma else ""
+
+
 def line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None, english=None,
          names=None, register=None, diacritised=None):
     """docs/glossing.md's `glosssound.line`: the sentence's sound line, {"tr", "kana", "pieces": [{"span", "sound",
