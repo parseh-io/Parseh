@@ -563,6 +563,21 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertIsNone(G._span_accept("en", words, [0, 1], 0, 8, 8, {}, " ".join(tw),
                                              [(0, 1)] * len(tw), tw))
 
+    def test_a_negative_meaning_wants_a_negated_sentence_and_a_negated_one_its_negative_meaning(self):
+        # fa-en 24 «اصلا به‌کلی» "not at all completely", the translation "I had completely forgotten": nothing
+        # negates the sentence, so "not at all" gives way to "at all"; دیگر beside a negated verb (نمی‌کرد, the
+        # endings' negative) is "anymore", where it stands alone "other"
+        s = "من اصلا به‌کلی فراموش کرده بودم."
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "I had completely forgotten."})
+        self.assertEqual(next(w for w in r["words"] if w["lemma"] == "اصلا")["equivalent"], "at all")
+        s = "عمو ورنون دیگر او را زندانی نمی‌کرد."
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])
+        self.assertIn(next(w for w in r["words"] if w["lemma"] == "دیگر")["equivalent"],
+                      ("anymore", "any longer", "no more"))
+        self.assertTrue(G.NEG_EQ.search("not at all") and G.NEG_EQ.search("never") and G.NEG_EQ.search("can't"))
+        self.assertFalse(G.NEG_EQ.search("at all") or G.NEG_EQ.search("notably") or G.NEG_EQ.search("know"))
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near

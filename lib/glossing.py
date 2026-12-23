@@ -537,6 +537,8 @@ def _choose(code, gloss, variety, u, ctx):
     if best.get("written"):
         u = dict(u, lemma=best["written"], entry=None)
     best = _own_form(u, best, cands)
+    if NEG_SENSE:
+        best = _negation_fits(best, cands, lambda: _negated(code, gloss, variety, ctx))
     chose = "grammar" if u["kind"] == "grammar" else ("unit" if u["kind"] != "word" else "sense")
     if not best["witnesses"]:
         chose = "first" if chose == "sense" else chose
@@ -2476,6 +2478,7 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
 WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
@@ -2549,6 +2552,62 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 c[hits[0]] += 1
                 first.setdefault((n, hits[0]), len(first))
     return {n: max(c, key=lambda x: (c[x], -first[(n, x)])) for n, c in count.items()}
+
+
+NEG_EQ = re.compile(r"(?i)\b(not|no|never|none|nothing|nobody|nowhere|neither|nor|without)\b|n't\b")
+NPI_EQ = re.compile(r"(?i)\b(any ?more|any longer|at all|ever|yet)\b")
+
+
+def _negated(code, gloss, variety, ctx):
+    """Is the sentence negated: True, False, or None where nothing says.  A unit's endings name a negative (نمی‌کرد,
+    نـ; ne … pas; -mA), the parse's Polarity=Neg, or the translation holds a negation; False where a translation or
+    the endings were there to say it and none did."""
+    if "negated" not in ctx:
+        import glossendings
+        said = []
+        t, a = ctx.get("translation"), ctx.get("analysis")
+        if t:
+            said.append(bool(NEGATION.search(t)))
+        for u in ctx.get("units") or ():
+            try:
+                es = glossendings.endings(code, gloss, u, analysis=a, sentence=ctx["sentence"], variety=variety) or []
+            except Exception:           # noqa: BLE001  a unit the endings cannot read says nothing
+                continue
+            if any(e.get("key") == "negative" for e in es):
+                said.append(True)
+                break
+        else:
+            if ctx.get("units"):
+                said.append(False)
+        if a is not None and getattr(a, "tokens", None):
+            said.append(any((x.feats or {}).get("Polarity") == "Neg" for tok in a.tokens for x in tok.words))
+        ctx["negated"] = any(said) if said else None
+    return ctx["negated"]
+
+
+def _negation_fits(best, cands, negated):
+    """Rule 4 (24 «اصلا به‌کلی» "not at all completely" in "I had completely forgotten"): an equivalent is negative
+    by its English (not, no, never, nothing, n't …).  In a sentence nothing negates, a negative meaning gives way to
+    the same meaning listed without its negation ("not at all": "at all"); in a negated one, a meaning the
+    translation or the links did not choose gives way to the word's negative-polarity meaning (دیگر … نمی‌کردند:
+    "any longer"), else to its negative one."""
+    if any(x[0] in ("translation", "links") for x in best["witnesses"]):
+        return best
+    text = clean(best["eq"]["text"]).casefold()
+    if not (NEG_EQ.search(text) or any(NEG_EQ.search(c["eq"]["text"]) or NPI_EQ.search(c["eq"]["text"])
+                                       for c in cands)):
+        return best                     # no meaning of the word is negative: nothing to ask
+    negated = negated()
+    if negated is None:
+        return best
+    if negated is False and NEG_EQ.search(text):
+        bare = re.sub(r"\s+", " ", NEG_EQ.sub("", text)).strip()
+        return next((c for c in cands if clean(c["eq"]["text"]).casefold() == bare), best)
+    if negated is True and not NEG_EQ.search(text) and not NPI_EQ.search(text):
+        npi = [c for c in cands if NPI_EQ.search(clean(c["eq"]["text"])) and not NEG_EQ.search(clean(c["eq"]["text"]))]
+        neg = [c for c in cands if NEG_EQ.search(clean(c["eq"]["text"]))]
+        return (npi or neg or [best])[0]
+    return best
 
 
 def _ordinary_meanings(code, gloss, lemma):
@@ -3781,7 +3840,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
            "folds": _content_folds(code, sentence),
            "translation": translation, "tw": tw,
            "earlier": earlier if earlier is not None else {},
-           "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()}}
+           "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()},
+           "units": us}
     words, of_unit = [], []
     table_ts = None
     for u in us:
