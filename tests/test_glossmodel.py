@@ -707,6 +707,17 @@ class Literal(unittest.TestCase):
                      "3. حرف می‌زدم. (to talk; to speak)", "in the order of the parts"):
             self.assertIn(want, q)
 
+    def test_literal_is_off_as_measured_and_answers_nothing(self):
+        class W(object):
+            def literal(self, *a, **k):
+                return "1: last night\n2: with myself\n3: I talked\n"
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "writing_record", return_value={"path": __file__}), \
+                mock.patch.object(glossmodel, "_keeps", return_value=True):
+            self.assertIsNone(glossmodel.literal("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED),
+                              "not better than composed, and divide gives as much for less: off")
+
+    @mock.patch.object(glossmodel, "LITERAL_ON", True, create=True)
     def test_a_rewriting_is_kept_only_where_its_meaning_held(self):
         class W(object):
             def literal(self, *a, **k):

@@ -1251,4 +1251,8 @@ median, loaded: small 2.7, medium 3.3, large 3.9.
 allowed)` asks for the translation rewritten one line a chunk, in the source's order, each line under a grammar of
 the translations' words, that chunk's `allowed` equivalents and the learner's language's small words, no longer than
 twice the chunk's words and two. The rewriting is kept whole or thrown away whole: lane sound's `glossscore.keeps`
-where it is installed, otherwise the sentence model's nearness to a translation ≥ 0.96.
+where it is installed, otherwise the sentence model's nearness to a translation ≥ 0.96. It is OFF
+(`LITERAL_ON`): on the same 222 chunks composed today, two readers, no size's rewriting was better than the composed
+gloss (large: better 55.5, composed 94.5, same 72) but large's on it-en (22.5 against 15), where divide's piece was as
+often right for less time; the meaning check kept 26, 55 and 43 of the 222 (small, medium, large), and as many of
+those were wrong as right. Seconds a sentence, median, loaded: small 3.3, medium 3.9, large 4.5.

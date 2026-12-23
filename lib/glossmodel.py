@@ -486,6 +486,10 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
 
 # ------------------------------------------------------------------ the translation rewritten literally (6.M.1b)
 
+# Off, as measured (docs/glossing.md H): on 222 chunks composed today, two readers, no size's rewriting was better
+# than the composed gloss but large's on it-en, where divide's piece was as often right, for less time; the meaning
+# check kept 26, 55 and 43 of them (small, medium, large) and as many of those were wrong as right.
+LITERAL_ON = False
 LITERAL_NEAR = 0.96         # without glossscore.keeps: the sentence model's nearness the rewriting must keep (sound's
                             # MEANING_NEAR, measured there by two readers)
 
@@ -513,6 +517,8 @@ def literal(code, gloss, sentence, translations, chunks, allowed):
     translations' words and the small words only; None where no writing model, no answer, or the meaning did not
     hold (thrown away whole)."""
     import glossmodelwrite
+    if not LITERAL_ON:
+        return None
     translations = [t for t in (translations or ()) if str(t or "").strip()]
     if not translations or not chunks or len(allowed or ()) != len(chunks):
         return None
