@@ -2354,8 +2354,9 @@ def _head_sound(code, lemma, entry=None):
             return got
     if head and _a_reading(head):
         return head
-    if " " in lemma.strip():            # a compound verb no entry heads (گردن زدن): its words' own sounds
-        parts = [_head_sound(code, x) for x in lemma.split()]
+    if " " in lemma.strip():            # a compound verb no entry heads (گردن زدن): its words' own sounds, each
+        # looked up without the vowel marks a joined head may carry (a table head's مُعْتَقِد بودَن, به اسمِ)
+        parts = [_head_sound(code, re.sub("[\u064b-\u065f\u0670]", "", x)) for x in lemma.split()]
         if all(parts):
             return " ".join(parts)
     return ""

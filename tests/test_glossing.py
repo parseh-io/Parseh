@@ -592,6 +592,18 @@ class OnTheInstalledDictionary(unittest.TestCase):
                 mock.patch.object(G, "_head_sound", return_value="sirr"):
             self.assertEqual(G._word_sound("fa", w), "sirr", "no sound from the line: the dictionary's")
 
+    def test_a_joined_head_with_vowel_marks_has_its_pieces_sounds(self):
+        # table heads (fa-en 57 مُعْتَقِد بودَن, 132 به اسمِ) went out with no sound: a head of several words takes its
+        # words' own sounds, each looked up without its vowel marks
+        import lookup
+        from unittest import mock
+        heads = {"به": "be", "اسم": "esm", "معتقد": "mo'taqed", "بودن": "budan"}
+        with mock.patch.object(lookup, "entry_of", side_effect=lambda c, x: {"head_sound": heads[x]} if x in heads
+                               else None), mock.patch.object(lookup, "_conn", side_effect=RuntimeError):
+            self.assertEqual(G._head_sound("fa", "به اسمِ"), "be esm")
+            self.assertEqual(G._head_sound("fa", "مُعْتَقِد بودَن"), "mo'taqed budan")
+            self.assertEqual(G._head_sound("fa", "به چیزِ"), "", "a piece with no sound: no sound for the head")
+
     def test_no_function_of_the_module_is_defined_twice(self):
         # 339dd57b defined a second _content, which replaced the first for the whole module (fa-en 45 "each other" ->
         # "other", 55 "to grow up" -> "to grow", 96 a span refused): a name is defined once
