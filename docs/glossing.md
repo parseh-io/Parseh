@@ -1254,6 +1254,50 @@ gives the sentence back ≥ 85 %. With fewer than 20 questions nothing is earned
 question 0.3–0.4 s (small), 0.6–0.8 s (medium), 1.0–1.7 s (large), so up to 1, 2 and 4 minutes a page if every word
 with two or more meanings were asked. The chooser asks it only where nothing else decided.
 
+**Writing a chunk's gloss (6.L).** `glossmodel.write(code, gloss, sentence, translation, chunk, units)` asks the
+writing model for one chunk's gloss, in the GGUF file's own chat format (read from its `tokenizer.chat_template`:
+ChatML, ChatML with Qwen3's empty think block, Phi, or plain text) with one worked example, under a llama.cpp GBNF
+grammar that allows only words of the learner's language's letters, at most `3 × units + 2`, closed by a quote
+mark. A gloss is kept only where `write_check` holds: each content word (a word not in the learner's language's
+closed list) is a meaning of one of the chunk's units, a sense of their lemmas in the lexicon, or a word of the
+sentence's translation, and there are at most one more content word than units. A gloss that fails is thrown away
+and the composed gloss stays. `glossmodel.compose(code, gloss, sentence, translation, chunk, units, composed)` is
+core's seam: the written gloss, or None to keep the composed one; `seconds_per_chunk(size)` what one chunk costs on
+this computer at the size installed. The job is earned per computer, per source and learner's language, and per
+size, with a translation ("write") and without ("write_alone"): 30 windows of 2–3 words from corpus pairs, judged by
+the sentence model's nearness to the human translation's words for the window; earned where the written gloss is
+kept ≥ 30 %, nearer than the composed one at least twice as often as farther, and the gain is ≥ 15 % of what is kept.
+
+Measured on core's working samples (the chunks glossed as composed today: fa-en 70, fa-it 67, tr-en 51, it-en 51),
+two low-effort readers, blind: the check keeps 70 % of small's glosses, 79 % of medium's, 93 % of large's (with a
+translation). Read against the composed gloss, large with a translation is better on every pair (better 100 of 203,
+composed 26.5, same 76.5; right 91.5 against 31.5); large without a translation is better too, by less (67.5 against
+30 of 145); medium is better only on it-en and tr-en; small is worse than composed everywhere but it-en. Small is not
+as good as large. Seconds a chunk, median, on a loaded computer (1-minute load 16–63, never quiet): small 3.5–4.8,
+medium 8.9, large 4.5–5.8.
+
+**Dividing a translation (6.M.2).** `glossmodel.divide(code, gloss, sentence, translation, chunks, meanings=None)`
+asks the writing model, one question a sentence, to copy onto one line a chunk the words of the translation that
+say it. The grammar, built for that sentence, allows only the translation's own words, each line one unbroken run
+of them, and a line may be empty. In code a word given to two chunks goes to neither, and words given to none are
+left over. It returns `{"pieces", "left", "words", "chunk_of"}` (word index → chunk). The question is in English;
+the chunks' dictionary meanings go in it only where the learner's language is English (they helped fa-en and it-en
+and hurt fa-it; a question in Italian divided no better). On chunks whose gloss is a span today, large gives exactly
+the span's content words on 28 % (fa-en), 33 % (fa-it), 60 % (tr-en), 70 % (it-en); small 35, 25, 45, 46 %. On
+chunks composed today its piece is not better than the composed gloss on any pair, and an empty line is wrong more
+often than right: divide is a witness for core's division beside the links, never a gloss alone. Seconds a sentence,
+median, loaded: small 2.7, medium 3.3, large 3.9.
+
+**The translation rewritten literally (6.M.1b).** `glossmodel.literal(code, gloss, sentence, translations, chunks,
+allowed)` asks for the translation rewritten one line a chunk, in the source's order, each line under a grammar of
+the translations' words, that chunk's `allowed` equivalents and the learner's language's small words, no longer than
+twice the chunk's words and two. The rewriting is kept whole or thrown away whole: lane sound's `glossscore.keeps`
+where it is installed, otherwise the sentence model's nearness to a translation ≥ 0.96. It is OFF
+(`LITERAL_ON`): on the same 222 chunks composed today, two readers, no size's rewriting was better than the composed
+gloss (large: better 55.5, composed 94.5, same 72) but large's on it-en (22.5 against 15), where divide's piece was as
+often right for less time; the meaning check kept 26, 55 and 43 of the 222 (small, medium, large), and as many of
+those were wrong as right. Seconds a sentence, median, loaded: small 3.3, medium 3.9, large 4.5.
+
 ### I. The pages (`pages`)
 
 The pages call the seam and nothing below it: `glossing.gloss_units`, `glossing.choose_at`, `glosslevels.installed`,

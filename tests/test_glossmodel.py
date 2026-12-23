@@ -363,6 +363,12 @@ class Door(unittest.TestCase):
         for k in ("medium", "large"):
             self.assertIn("not better", S[k]["note"])
             self.assertIn("slower", S[k]["note"])
+        # one sentence each on writing a part of a sentence's gloss (6.L), as the review found it; no score
+        self.assertIn("worse than the gloss Parseh makes word by word", S["small"]["note"])
+        self.assertIn("better than the word-by-word gloss in some languages only", S["medium"]["note"])
+        self.assertIn("better than the word-by-word gloss in every language reviewed", S["large"]["note"])
+        for k in S:
+            self.assertNotRegex(S[k]["note"], r"\d+ ?%", "no score on a page")
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
         self.assertIn("data-wm-recommended", page)
         self.assertIn("data-wm-measured", page)
@@ -388,6 +394,421 @@ class Door(unittest.TestCase):
         self.assertEqual([(x["code"], x["source"], x["from"], x["ok"]) for x in got],
                          [("en", "fa", "Persian", False), ("en", "tr", "Turkish", True)])
         self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
+
+
+class Writing(unittest.TestCase):
+    """L5: the writing model WRITES the gloss of a chunk the translation did not answer, and what it writes is kept
+    only where every word of meaning in it is one the sources give."""
+
+    UNITS = [{"text": "با", "lemma": "با", "meanings": ["with"]},
+             {"text": "خودم", "lemma": "خود", "meanings": ["self", "myself"], "form": "my"},
+             {"text": "حرف می‌زدم", "lemma": "حرف زدن", "meanings": ["to talk", "to speak"], "form": "I, past"}]
+
+    def check(self, text, translation=None, units=None, senses=()):
+        import glosslexicon
+        with mock.patch.object(glosslexicon, "senses", return_value=[{"equivalents": [{"text": t}]} for t in senses]):
+            return glossmodel.write_check("fa", "en", text, translation, units or self.UNITS)
+
+    def test_a_written_gloss_is_kept_only_with_words_the_sources_give(self):
+        self.assertTrue(self.check("I was talking to myself")[0], "every word of meaning is a unit's meaning")
+        self.assertTrue(self.check("I was speaking with myself")[0])
+        ok, why = self.check("I was chatting with my friend")
+        self.assertFalse(ok)
+        self.assertIn("chatting", why)
+        self.assertIn("friend", why)
+        # a word of the translation is a source too, and so is the lexicon's every sense of a unit
+        self.assertTrue(self.check("I was chatting to myself", "I was chatting to myself all night.")[0])
+        self.assertTrue(self.check("I was discussing with myself", senses=["to discuss"])[0])
+        self.assertFalse(self.check("")[0])
+
+    def test_a_written_gloss_says_no_more_than_its_chunk(self):
+        # the rest of the translation is no licence to gloss the rest of the sentence (the small model's "and he
+        # proudly opened" on a chunk of three words)
+        tr = "I was talking to myself and laughing loudly at the old jokes."
+        ok, why = self.check("talking to myself and laughing loudly at the old jokes", tr)
+        self.assertFalse(ok)
+        self.assertIn("more words", why)
+
+    def test_the_door_answers_only_where_writing_was_earned_and_the_check_holds(self):
+        asked = []
+
+        class W(object):
+            def write(self, *a):
+                asked.append(a)
+                return {"I was talking to myself": "I was talking to myself"}.get(a[2], "I was chatting with Tom")
+        args = ("fa", "en", "با خودم حرف می‌زدم.", None, "با خودم حرف می‌زدم.", self.UNITS)
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["pick"]):
+            self.assertIsNone(glossmodel.write(*args), "not earned: not asked")
+        self.assertEqual(asked, [])
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write"]):
+            self.assertIsNone(glossmodel.write(*args), "earned with a translation only: none here")
+            self.assertIsNone(glossmodel.write("fa", "en", "دیشب حرف زدم", "I talked.", "x", self.UNITS),
+                              "a word of meaning the sources do not give: thrown away")
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            got = glossmodel.write("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+        self.assertEqual(got, "I was talking to myself")
+        self.assertEqual(glossmodel.WRITE_TALLY["kept"] >= 1 and glossmodel.WRITE_TALLY["thrown"] >= 1, True)
+
+    def test_the_grammar_keeps_the_answer_one_short_line(self):
+        g = glossmodelwrite.write_grammar("en", 4)
+        self.assertIn("root ::=", g)
+        self.assertIn("{0,3}", g)
+        self.assertTrue(g.split("\n")[0].rstrip().endswith('"\u201d"'), g)
+        import re
+        classes = re.findall(r"\[[^\]]*\]", g.split("word ::=")[1])
+        self.assertEqual(len(classes), 2)
+        self.assertFalse([c for c in classes if " " in c], "no space inside a word")
+        self.assertIn("\u00e8", glossmodelwrite.write_grammar("it", 4), "Italian's own letters")
+        self.assertIn("x0A", glossmodelwrite.write_grammar("ja", 4), "another language: anything but a line's end")
+        self.assertEqual(glossmodelwrite.write_words(self.UNITS), 10 if 3 * 3 + 2 > 10 else 11)
+        self.assertEqual(glossmodelwrite.write_words(self.UNITS[:1]), 5)
+
+    def test_the_question_gives_the_sentence_its_translation_the_chunk_and_each_unit_s_form(self):
+        q = glossmodelwrite.write_question("fa", "en", "دیشب با خودم حرف می‌زدم.", "Last night I talked to myself.",
+                                           "با خودم حرف می‌زدم.", self.UNITS, "chatml-think")
+        self.assertTrue(q.endswith("<think>\n\n</think>\n\n\u201c"), q[-60:])
+        for want in ("Persian sentence: دیشب", "English translation: Last night", "The part: با خودم",
+                     "\u201cحرف می‌زدم\u201d: to talk; to speak \u2014 form: I, past", "use its words"):
+            self.assertIn(want, q)
+        alone = glossmodelwrite.write_question("fa", "en", "دیشب با خودم حرف می‌زدم.", None, "با خودم", self.UNITS,
+                                               "phi")
+        self.assertNotIn("translation", alone.split("<|user|>")[-1])
+        self.assertNotIn("use its words", alone)
+        self.assertTrue(alone.endswith("<|assistant|>\u201c"))
+        self.assertTrue(glossmodelwrite.write_question("fa", "en", "x", None, "x", self.UNITS).endswith("Answer: \u201c"))
+
+    def test_the_chat_format_is_the_file_s_own(self):
+        self.assertEqual(glossmodelwrite.chat_format("{%- if x %}<|im_start|>{{ '<think>' }}"), "chatml-think")
+        self.assertEqual(glossmodelwrite.chat_format("<|im_start|>user"), "chatml")
+        self.assertEqual(glossmodelwrite.chat_format("<|user|>{{m}}<|end|><|assistant|>"), "phi")
+        self.assertIsNone(glossmodelwrite.chat_format(None))
+
+    def test_the_units_are_the_choosers_words(self):
+        sentence = "با خودم حرف می‌زدم."
+        words = [{"span": [0, 2], "lemma": "با", "equivalent": "with", "alts": [], "endings": [],
+                  "unit": {"kind": "word"}},
+                 {"span": [3, 7], "lemma": "خود", "equivalent": "self (oneself)", "alts": [{"equivalent": "myself"}],
+                  "endings": [{"key": "my", "name": "my"}], "unit": {"kind": "word"}},
+                 {"span": [8, 18], "lemma": "حرف زدن", "equivalent": "to talk", "alts": [{"equivalent": "to speak"}],
+                  "endings": [{"key": "I", "name": "I"}, {"key": "past", "name": "past"}],
+                  "unit": {"kind": "compound-verb"}}]
+        got = glossmodel.write_units(sentence, words, [0, 1, 2])
+        self.assertEqual([u["text"] for u in got], ["با", "خودم", "حرف می‌زدم"])
+        self.assertEqual(got[1]["meanings"], ["self", "myself"])
+        self.assertEqual(got[2]["form"], "I, past")
+        self.assertEqual(got[2]["kind"], "compound-verb")
+        # a grammar word or a name with no meaning of its own: what the composed gloss says for it
+        import glossing
+        words.append({"span": [0, 2], "lemma": "همان", "equivalent": "", "alts": [], "endings": [],
+                      "unit": {"kind": "grammar"}})
+        with mock.patch.object(glossing, "_phrase", return_value="that same") as said:
+            got = glossmodel.write_units(sentence, words, [3], "en")
+        self.assertEqual(got[0]["meanings"], ["that same"])
+        said.assert_called_once_with("en", words[3])
+        self.assertEqual(glossmodel.write_units(sentence, words, [3])[0]["meanings"], [])
+
+    def test_writing_is_earned_per_source_where_it_comes_nearer_the_people_s_translation(self):
+        import contextlib
+        import glossmodelwriteget
+        item = {"job": "write", "sentence": "s", "chunk": "c", "units": self.UNITS, "reference": "talking to myself",
+                "composed": "with myself was talking", "translation": None}
+
+        class Writer(object):
+            def write(self, code, gloss, sentence, translation, chunk, units):
+                return "talking to myself" if code == "fa" else "with my friend"
+
+        class Scorer(object):
+            def near(self, text, others):
+                return [1.0 if o == text else 0.5 for o in others]
+
+        def items(code, gloss, n, scorer, translator=None):
+            return [dict(item) for _ in range(25)]
+        with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("fa", "en"), ("tr", "en")]), \
+                mock.patch.object(glossmodelearn, "items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "composed_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
+                mock.patch.object(glossmodelearn, "write_items", side_effect=items), \
+                mock.patch.object(glossmodel, "sentence", return_value=contextlib.nullcontext(Scorer())):
+            rec = {"earned": {}, "earned_smooth": {}, "seconds": {}}
+            glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
+        en = rec["earned_write"]["en"]["sources"]
+        self.assertTrue(en["fa"]["write_alone"]["ok"], en)
+        self.assertFalse(en["tr"]["write_alone"]["ok"], en)
+        self.assertIn("kept by the check", en["tr"]["write_alone"]["why"])
+        self.assertIn("write", rec["seconds"])
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as f:
+            rec.update(path=f.name)
+            self.assertIn("write_alone", glossmodel.earned_jobs("fa", "en", record=rec))
+            self.assertNotIn("write_alone", glossmodel.earned_jobs("tr", "en", record=rec))
+            self.assertNotIn("write", glossmodel.earned_jobs("fa", "en", record=rec), "asked without a translation")
+
+    def test_the_seconds_a_chunk_are_kept_per_size_and_told_to_the_estimate(self):
+        import glossmodelwriteget
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(glossmodelwriteget, "FOLDER", d):
+            glossmodelwriteget._keep_measured("small", {"pick": 0.25, "write": 1.6})
+            m = glossmodelwriteget.status()["measured"]["small"]
+        self.assertEqual(m["chunk"], 1.6)
+        rec = {"name": "Qwen3 0.6B", "size": "small", "seconds": {"write": 1.6},
+               "earned_write": {"en": {"sources": {"fa": {"write": {"ok": True}}}}}}
+        with tempfile.NamedTemporaryFile(suffix=".gguf") as f, mock.patch.object(glossmodel, "writing_record",
+                                                                                   return_value=dict(rec, path=f.name)):
+            got = glossmodel.installed("fa")["writing"]
+            self.assertEqual(glossmodel.write_cost("fa", "en"), 1.6)
+            self.assertIsNone(glossmodel.write_cost("tr", "en"), "not earned for Turkish: it adds nothing")
+        self.assertIn("write", got["jobs"])
+        self.assertEqual(got["seconds_a_chunk"], 1.6)
+
+    def test_the_page_says_writing_per_source(self):
+        import glossmodelwriteget
+        import sentmodelpage
+        rec = {"earned_write": {"en": {"sources": {"fa": {"write": {"ok": True, "why": "x"},
+                                                          "write_alone": {"ok": False, "why": "y"}}}}}}
+        with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}):
+            got = sentmodelpage._writing()["write_list"]
+        self.assertEqual([(x["code"], x["source"], x["from"], x["with"], x["alone"]) for x in got],
+                         [("en", "fa", "Persian", True, False)])
+        self.assertNotIn("why", json.dumps(got), "no reason (no score) goes to the page")
+
+    def test_a_question_of_writing_has_a_reference_worth_judging_by(self):
+        import sqlite3
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE pair (id INTEGER PRIMARY KEY, src TEXT, dst TEXT)")
+        c.execute("INSERT INTO pair VALUES (1, 'aa bb cc dd', 'the AA likes BB a lot')")
+
+        class Scorer(object):
+            def __init__(self, links):
+                self.ln = links
+
+            def links(self, items):
+                return [self.ln for _ in items]
+        eqs = {"aa": ["what?", "which"], "bb": ["question (n.)"], "cc": ["x"], "dd": ["y"]}
+        with mock.patch.object(glossmodelearn, "_corpus", return_value=(c, ("src", "dst"))), \
+                mock.patch.object(glossmodelearn, "_equivalents", side_effect=lambda code, g, w, cache: eqs[w]), \
+                mock.patch.object(glossmodelearn, "WRITE_SPAN", (2, 2)), \
+                mock.patch("random.Random.randint", side_effect=lambda a, b: a):
+            one = glossmodelearn.write_items("fa", "en", 1, Scorer([(0, 1, 0.9)]), limit_rows=1)
+            two = glossmodelearn.write_items("fa", "en", 1, Scorer([(0, 1, 0.9), (1, 3, 0.8)]), limit_rows=1)
+        self.assertEqual(one, [], "a reference of one word judges nothing")
+        self.assertEqual(len(two), 1)
+        self.assertEqual(two[0]["reference"], "AA BB")
+        self.assertEqual(two[0]["units"][0]["meanings"], ["what", "which"], "a meaning as a gloss writes it")
+        self.assertEqual(two[0]["composed"], "what question")
+
+    def test_a_written_gloss_must_come_nearer_than_the_composed_one_often_enough(self):
+        def rows(win, lose, same, thrown):
+            return ([{"kept": True, "win": 1}] * win + [{"kept": True, "win": -1}] * lose +
+                    [{"kept": True, "win": 0}] * same + [{"kept": False, "win": 0}] * thrown)
+        self.assertTrue(glossmodelearn.passed("write", rows(12, 3, 5, 5))[0])
+        self.assertFalse(glossmodelearn.passed("write", rows(8, 6, 6, 5))[0], "nearer hardly more often than further")
+        self.assertFalse(glossmodelearn.passed("write", rows(4, 0, 2, 19))[0], "the check threw most away")
+        self.assertFalse(glossmodelearn.passed("write", rows(5, 1, 1, 0))[0], "too few to tell")
+
+
+class Dividing(unittest.TestCase):
+    """L5's first form (6.M.2): the writing model as a COPIER that divides the sentence's translation among the
+    chunks, under a grammar that allows nothing but the translation's own words."""
+
+    SENT = "دیشب با خودم حرف می‌زدم و می‌خندیدم."
+    TR = "Last night I was talking to myself and laughing."
+    CHUNKS = ["دیشب", "با خودم حرف می‌زدم", "و می‌خندیدم."]
+
+    def test_the_grammar_allows_only_the_translation_s_words_one_line_a_chunk(self):
+        g = glossmodelwrite.divide_grammar(self.TR, 3)
+        self.assertIn('root ::= "1:" line "\\n" "2:" line "\\n" "3:" line "\\n"', g)
+        for w in ("Last", "night", "talking", "myself", "laughing"):
+            self.assertIn('"%s"' % w, g)
+        self.assertNotIn('"."', g, "punctuation is no word")
+        self.assertIn("{0,9}", g, "a line has at most the translation's words")
+        q = glossmodelwrite.divide_grammar('He said "no" then', 1)
+        self.assertIn('"no"', q, "a quote around a word is no part of it")
+        self.assertNotIn('"\\"', q)
+
+    def test_a_line_may_be_held_to_one_run_of_the_translation(self):
+        g = glossmodelwrite.divide_grammar("the cat sat", 2, contiguous=True)
+        self.assertIn('line ::= "" | " " r0 | " " r1 | " " r2', g)
+        self.assertIn('r0 ::= "the" (" " "cat" (" " "sat")?)?', g)
+        self.assertIn('r2 ::= "sat"', g)
+        self.assertNotIn("word ::=", g)
+
+    def test_the_question_numbers_the_chunks(self):
+        q = glossmodelwrite.divide_question("fa", "en", self.SENT, self.TR, self.CHUNKS, chat="chatml-think")
+        for want in ("Persian sentence: " + self.SENT, "English translation: " + self.TR, "1. دیشب",
+                     "2. با خودم حرف می‌زدم", "3. و می‌خندیدم."):
+            self.assertIn(want, q)
+        self.assertTrue(q.endswith("</think>\n\n"), q[-40:])
+        it = glossmodelwrite.divide_question("fa", "it", self.SENT, "Ieri sera parlavo da solo.", self.CHUNKS,
+                                             language="learner")
+        self.assertIn("Frase", it, "the question in the learner's language where asked so")
+        m = glossmodelwrite.divide_question("fa", "en", self.SENT, self.TR, self.CHUNKS,
+                                            meanings=[["last night"], ["with", "self", "to talk"], ["and", "to laugh"]])
+        self.assertIn("to talk", m)
+
+    def test_the_answer_is_read_back_to_the_translation_s_words(self):
+        spans = glossmodelwrite.translation_words(self.TR)
+        self.assertEqual(len(spans), 9)
+        got = glossmodelwrite.read_division(self.TR, 3, "1: Last night\n2: I was talking to myself\n3: and laughing\n")
+        self.assertEqual(got["pieces"], [[0, 1], [2, 3, 4, 5, 6], [7, 8]])
+        self.assertEqual(got["left"], [])
+        # a word given to two chunks goes to neither; one given to none is left over
+        got = glossmodelwrite.read_division(self.TR, 3, "1: Last night\n2: night talking to myself\n3: laughing\n")
+        self.assertEqual(got["pieces"], [[0], [4, 5, 6], [8]])
+        self.assertEqual(got["left"], [1, 2, 3, 7])
+        # a word the translation says twice may go to two chunks
+        tr = "the cat and the dog"
+        got = glossmodelwrite.read_division(tr, 2, "1: the cat\n2: the dog\n")
+        self.assertEqual(got["pieces"], [[0, 1], [3, 4]])
+        self.assertEqual(got["left"], [2])
+        self.assertIsNone(glossmodelwrite.read_division(tr, 2, "1: the cat\n"), "a line missing: no answer")
+
+    def test_the_door_answers_with_a_writing_model_and_none_without(self):
+        class W(object):
+            def divide(self, *a, **k):
+                return "1: Last night\n2: I was talking to myself\n3: and laughing\n"
+        with mock.patch.object(glossmodel, "_writer", return_value=None):
+            self.assertIsNone(glossmodel.divide("fa", "en", self.SENT, self.TR, self.CHUNKS))
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "writing_record", return_value={"path": __file__}):
+            got = glossmodel.divide("fa", "en", self.SENT, self.TR, self.CHUNKS)
+            self.assertIsNone(glossmodel.divide("fa", "en", self.SENT, "", self.CHUNKS), "no translation: nothing")
+        self.assertEqual(got["pieces"][1], [2, 3, 4, 5, 6])
+        self.assertEqual(got["words"][2], [11, 12], "each index is a word of the translation, by its span")
+        self.assertEqual(got["chunk_of"], {0: 0, 1: 0, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 2, 8: 2})
+
+
+class Literal(unittest.TestCase):
+    """6.M.1b: the translation REWRITTEN to follow the source chunk by chunk, from the translations' words, each
+    chunk's dictionary equivalents and the learner's language's small words only; kept only where the meaning held."""
+
+    SENT = "دیشب با خودم حرف می‌زدم."
+    TRS = ["Last night I talked to myself.", "I was speaking to myself last night."]
+    CHUNKS = ["دیشب", "با خودم", "حرف می‌زدم."]
+    ALLOWED = [["last night"], ["with", "myself"], ["to talk", "to speak"]]
+
+    def test_each_line_may_use_only_the_pool_its_chunk_s_equivalents_and_small_words(self):
+        g = glossmodelwrite.literal_grammar("en", self.TRS, self.ALLOWED)
+        self.assertIn('root ::= "1:" l1 "\\n" "2:" l2 "\\n" "3:" l3 "\\n"', g)
+        rules = dict(x.split(" ::= ", 1) for x in g.strip().split("\n"))
+        self.assertIn('"speaking"', rules["pool"])
+        self.assertIn('"the"', rules["pool"], "a small word is free")
+        self.assertIn('"with"', rules["c2"])
+        self.assertNotIn('"with"', rules["c3"], "a chunk's equivalent is that chunk's only")
+        self.assertIn('"talk"', rules["c3"])
+        self.assertIn("pool | c3", rules["l3"].replace("(", " ").replace(")", " "))
+        g = glossmodelwrite.literal_grammar("en", self.TRS, self.ALLOWED, chunks=self.CHUNKS)
+        rules = dict(x.split(" ::= ", 1) for x in g.strip().split("\n"))
+        self.assertTrue(rules["l1"].endswith("{1,4}"), "a line no longer than twice its chunk and two: no loop")
+
+    def test_the_question_gives_the_translations_and_the_parts_in_order(self):
+        q = glossmodelwrite.literal_question("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED, "chatml-think")
+        for want in ("English translation 1: Last night", "English translation 2: I was speaking", "1. دیشب",
+                     "3. حرف می‌زدم. (to talk; to speak)", "in the order of the parts"):
+            self.assertIn(want, q)
+
+    def test_literal_is_off_as_measured_and_answers_nothing(self):
+        class W(object):
+            def literal(self, *a, **k):
+                return "1: last night\n2: with myself\n3: I talked\n"
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "writing_record", return_value={"path": __file__}), \
+                mock.patch.object(glossmodel, "_keeps", return_value=True):
+            self.assertIsNone(glossmodel.literal("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED),
+                              "not better than composed, and divide gives as much for less: off")
+
+    @mock.patch.object(glossmodel, "LITERAL_ON", True, create=True)
+    def test_a_rewriting_is_kept_only_where_its_meaning_held(self):
+        class W(object):
+            def literal(self, *a, **k):
+                return "1: last night\n2: with myself\n3: I talked\n"
+
+        class Near(object):
+            def __init__(self, x):
+                self.x = x
+
+            def near(self, text, others):
+                return [self.x for _ in others]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *e):
+                return False
+        rec = {"path": __file__}
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "writing_record", return_value=rec), \
+                mock.patch.object(glossmodel, "_keeps", return_value=None), \
+                mock.patch.object(glossmodel, "sentence", return_value=Near(0.97)):
+            got = glossmodel.literal("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED)
+        self.assertEqual(got, ["last night", "with myself", "I talked"])
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "writing_record", return_value=rec), \
+                mock.patch.object(glossmodel, "_keeps", return_value=None), \
+                mock.patch.object(glossmodel, "sentence", return_value=Near(0.4)):
+            self.assertIsNone(glossmodel.literal("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED),
+                              "far from the translation: thrown away whole")
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "writing_record", return_value=rec), \
+                mock.patch.object(glossmodel, "_keeps", return_value=False), \
+                mock.patch.object(glossmodel, "sentence", return_value=Near(0.99)):
+            self.assertIsNone(glossmodel.literal("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED),
+                              "the translator's own check refuses it: thrown away")
+
+
+class ComposeSeam(unittest.TestCase):
+    """Core's seam: compose() gives a written gloss in place of the composed one, or None (keep the composed);
+    seconds_per_chunk(size) what one chunk costs here at that size."""
+
+    def test_compose_answers_with_a_kept_gloss_and_none_otherwise(self):
+        with mock.patch.object(glossmodel, "write", return_value="went to his house"):
+            self.assertEqual(glossmodel.compose("tr", "en", "s", "t", "evine gitti", [{}], "his house to go"),
+                             "went to his house")
+            self.assertIsNone(glossmodel.compose("tr", "en", "s", "t", "evine gitti", [{}], "went to his house"),
+                              "the same as the composed: nothing to change")
+        with mock.patch.object(glossmodel, "write", return_value=None):
+            self.assertIsNone(glossmodel.compose("tr", "en", "s", "t", "evine gitti", [{}], "his house to go"))
+
+    def test_seconds_per_chunk_is_this_computer_s_for_the_size_installed(self):
+        rec = {"path": __file__, "size": "large", "seconds": {"write": 4.5}}
+        with mock.patch.object(glossmodel, "writing_record", return_value=rec):
+            self.assertEqual(glossmodel.seconds_per_chunk("large"), 4.5)
+            self.assertEqual(glossmodel.seconds_per_chunk(), 4.5)
+            self.assertIsNone(glossmodel.seconds_per_chunk("small"), "a size not installed was never timed here")
+        with mock.patch.object(glossmodel, "writing_record", return_value=None):
+            self.assertIsNone(glossmodel.seconds_per_chunk("large"))
+
+
+@unittest.skipUnless(os.environ.get("PARSEH_TEST_GGUF") and os.environ.get("PARSEH_TEST_LLAMA_PY"),
+                     "a real GGUF file and the llama.cpp runtime: PARSEH_TEST_GGUF, PARSEH_TEST_LLAMA_PY")
+class WritingForReal(unittest.TestCase):
+    def test_a_real_model_writes_one_short_line_under_the_grammar(self):
+        w = glossmodelwrite.Writer(os.environ["PARSEH_TEST_GGUF"], python=os.environ["PARSEH_TEST_LLAMA_PY"])
+        try:
+            units = Writing.UNITS
+            got = w.write_detail("fa", "en", "دیشب با خودم حرف می‌زدم.", "Last night I talked to myself.",
+                                 "با خودم حرف می‌زدم.", units)
+            again = w.write_detail("fa", "en", "دیشب با خودم حرف می‌زدم.", "Last night I talked to myself.",
+                                   "با خودم حرف می‌زدم.", units)
+        finally:
+            w.close()
+        self.assertTrue(got["text"], got)
+        self.assertNotIn("\n", got["text"])
+        self.assertNotIn("\u201d", got["text"])
+        self.assertLessEqual(len(got["text"].split()), glossmodelwrite.write_words(units))
+        self.assertEqual(got["text"], again["text"], "the likeliest each time: the same answer twice")
+
+    def test_a_real_model_divides_a_translation_under_its_grammar(self):
+        w = glossmodelwrite.Writer(os.environ["PARSEH_TEST_GGUF"], python=os.environ["PARSEH_TEST_LLAMA_PY"])
+        try:
+            raw = w.divide("fa", "en", Dividing.SENT, Dividing.TR, Dividing.CHUNKS)
+        finally:
+            w.close()
+        got = glossmodelwrite.read_division(Dividing.TR, 3, raw)
+        self.assertIsNotNone(got, raw)
+        words = {Dividing.TR[a:b] for a, b in glossmodelwrite.translation_words(Dividing.TR)}
+        for line in raw.splitlines():
+            self.assertTrue(set(line.split(":", 1)[1].split()) <= words, line)
 
 
 if __name__ == "__main__":

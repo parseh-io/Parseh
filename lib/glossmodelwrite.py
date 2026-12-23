@@ -1,20 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The writing model: any GGUF file, in the llama.cpp runtime Parseh already has, asked only three questions.
+"""The writing model: any GGUF file, in the llama.cpp runtime Parseh already has, asked four questions.
 
     pick    which of these options is meant here          -> an index
     order   these options, the likeliest first            -> a permutation
     smooth  this phrase made natural, adding no meaning   -> one of smoothings(phrase)
+    write   the gloss of a chunk the translation did not answer -> a short phrase (a0.8.7, L5)
 
-It never writes: every answer is one of the candidates it was given, each weighed by the probability the model gives
-its words after a fixed question (lib/glossmodelwriteworker.py).  That is the grammar the brief asks for, held more
-strictly than a grammar can: there is nothing to sample.  A smoothing's candidates are made here by rule and differ
-from the phrase only by small words and by the order of its words, so no word of meaning can be added; the caller's
-check (docs/glossing.md "The models") still compares the meanings.
+The first three never write: every answer is one of the candidates it was given, each weighed by the probability the
+model gives its words after a fixed question (lib/glossmodelwriteworker.py).  A smoothing's candidates are made here
+by rule and differ from the phrase only by small words and by the order of its words, so no word of meaning can be
+added; the caller's check (docs/glossing.md "The models") still compares the meanings.  `write` is the one question
+it writes for, under a llama.cpp grammar (write_grammar: one short line of the learner's letters), in the file's own
+chat format with one worked example (write_question); the caller keeps the answer only where every word of meaning
+in it is one the sources give (glossmodel.write_check).
 
 Three sizes are offered by name (SIZES), and a file of the person's own is taken (lib/lmgguf.py inspects it).
 What a model may do is what it EARNED on this computer (lib/glossmodelearn.py), per language.
 """
 import itertools
+import re
 import json
 import os
 import subprocess
@@ -46,7 +50,9 @@ SIZES = {
                   "file its authors publish, 8 bits, under the Apache License 2.0, from Hugging Face",
         "recommended": True,
         "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
-                "language, at about half and a quarter of their time.",
+                "language, at about half and a quarter of their time. Where a part of a sentence has no gloss "
+                "from the translation, what it writes is worse than the gloss Parseh makes word by word, so it is not "
+                "asked to.",
     },
     "medium": {
         "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
@@ -56,7 +62,8 @@ SIZES = {
         "credit": "Qwen3 1.7B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), made a GGUF "
                   "file of 6 bits by Unsloth, under the Apache License 2.0, from Hugging Face",
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about twice its "
-                "time.",
+                "time. What it writes for a part of a sentence with no gloss from the translation is better than the "
+                "word-by-word gloss in some languages only.",
     },
     "large": {
         "name": "Phi-4-mini", "repo": "unsloth/Phi-4-mini-instruct-GGUF",
@@ -67,7 +74,8 @@ SIZES = {
         "credit": "Phi-4-mini-instruct by Microsoft (\u201cCopyright (c) Microsoft Corporation\u201d), made a GGUF "
                   "file of 4 bits by Unsloth, under the MIT License, from Hugging Face",
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about four times "
-                "its time.",
+                "its time. But what it writes for a part of a sentence with no gloss from the translation is better "
+                "than the word-by-word gloss in every language reviewed.",
     },
 }
 
@@ -197,6 +205,354 @@ def moves(words, longest=LONGEST_MOVE):
     return out
 
 
+
+# ------------------------------------------------------------------ writing a chunk's gloss (a0.8.7, L5)
+#
+# The one question the model WRITES for: a chunk the translation did not answer, whose gloss would otherwise be
+# composed word by word.  It is given the sentence, its translation where a translator ran, the chunk, and each unit's
+# meanings with its form's name, and it writes under a grammar (llama.cpp's GBNF, grammars/README.md) that keeps the
+# answer one short line of the learner's letters.  The caller keeps it only where every word of meaning in it is one
+# the sources give (glossmodel.write_check).
+
+# the letters of a learner's language a written gloss may use; another language: any letter but a space or a quote
+WRITE_LETTERS = {"en": "A-Za-z", "it": "A-Za-z\u00c0\u00c8\u00c9\u00cc\u00d2\u00d9\u00e0\u00e8\u00e9\u00ec\u00ed"
+                 "\u00f2\u00f3\u00f9\u00fa", "fr": "A-Za-z\u00c0\u00c2\u00c7\u00c8\u00c9\u00ca\u00cb\u00ce\u00cf"
+                 "\u00d4\u00d9\u00db\u00e0\u00e2\u00e7\u00e8\u00e9\u00ea\u00eb\u00ee\u00ef\u00f4\u00f9\u00fb\u0153",
+                 "de": "A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df",
+                 "es": "A-Za-z\u00c1\u00c9\u00cd\u00d1\u00d3\u00da\u00dc\u00e1\u00e9\u00ed\u00f1\u00f3\u00fa\u00fc",
+                 "ca": "A-Za-z\u00c0\u00c7\u00c8\u00c9\u00cd\u00cf\u00d2\u00d3\u00da\u00dc\u00e0\u00e7\u00e8\u00e9"
+                       "\u00ed\u00ef\u00f2\u00f3\u00fa\u00fc"}
+WRITE_MOST_WORDS = 10      # a chunk's gloss is a few words: never more than this
+WRITE_CLOSE = "\u201d"
+
+
+def write_words(units):
+    """The most words a written gloss of these units may have: three a unit and two more, at most WRITE_MOST_WORDS."""
+    return max(2, min(WRITE_MOST_WORDS, 3 * len(units or ()) + 2))
+
+
+def write_grammar(gloss, most_words):
+    """The GBNF grammar of a written gloss: one to `most_words` words of the learner's letters (an apostrophe, a
+    hyphen, a slash inside), a comma after a word at most, ended by the closing quote."""
+    letters = WRITE_LETTERS.get(str(gloss or "").split(".")[0])
+    if letters:
+        word = "[%s] [%s'\u2019/\\x2D]{0,23}" % (letters, letters)
+    else:
+        word = '[^ \\x0A\\x0D"\u201c\u201d,.] [^ \\x0A\\x0D"\u201c\u201d,.]{0,23}'
+    return ('root ::= word ("," ? " " word){0,%d} "%s"\nword ::= %s\n'
+            % (max(0, int(most_words) - 1), WRITE_CLOSE, word))
+
+
+def _unit_line(u):
+    meanings = [str(m).strip() for m in (u.get("meanings") or ()) if str(m).strip()]
+    form = str(u.get("form") or "").strip()
+    line = "- \u201c%s\u201d: %s" % (str(u.get("text") or u.get("lemma") or "").strip(),
+                                    "; ".join(meanings[:4]) if meanings else "(no meaning known)")
+    return line + (" \u2014 form: %s" % form if form else "")
+
+
+def _ask_text(lang, glang, sentence, translation, chunk, units):
+    lines = ["%s sentence: %s" % (lang, " ".join(str(sentence or "").split()))]
+    if translation and str(translation).strip():
+        lines.append("%s translation: %s" % (glang, " ".join(str(translation).split())))
+    lines.append("The part: %s" % " ".join(str(chunk).split()))
+    lines.append("Its words, with their meanings in %s:" % glang)
+    lines += [_unit_line(u) for u in units or ()]
+    return "\n".join(lines)
+
+
+def _instruction(lang, glang, translated):
+    return ("You gloss one part of a %s sentence for a learner who reads %s. Write that part alone in %s: a short "
+            "phrase in natural %s word order, each word in the form it is given, and nothing that belongs to the "
+            "rest of the sentence.%s Answer with the phrase only."
+            % (lang, glang, glang, glang, " Where the translation says this part, use its words." if translated
+               else ""))
+
+
+# one worked question and its answer per learner's language: the model is shown what a gloss of a part is
+WRITE_EXAMPLE = {
+    "en": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ali went to his house last night.", "evine gitti",
+           [{"text": "evine", "meanings": ["house", "home"], "form": "his, to"},
+            {"text": "gitti", "meanings": ["to go"], "form": "he/she, past"}], "went to his house"),
+    "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.", "evine gitti",
+           [{"text": "evine", "meanings": ["casa"], "form": "suo, a"},
+            {"text": "gitti", "meanings": ["andare"], "form": "lui/lei, passato"}], "\u00e8 andato a casa sua"),
+}
+
+
+def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
+    """The prompt a chunk's gloss is written after, in the model's chat format (`chat`: "chatml", "chatml-think",
+    "phi", or None for plain text), with one worked example; it ends with the opening quote the answer follows."""
+    lang, glang = name_of(code), name_of(gloss)
+    translated = bool(translation and str(translation).strip())
+    system = _instruction(lang, glang, translated)
+    turns = []
+    ex = WRITE_EXAMPLE.get(str(gloss or "").split(".")[0])
+    if ex:
+        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex[4])
+        turns.append((q, "\u201c%s\u201d" % ex[5]))
+    question = _ask_text(lang, glang, sentence, translation, chunk, units)
+    if chat in ("chatml", "chatml-think"):
+        out = "<|im_start|>system\n%s<|im_end|>\n" % system
+        for q, a in turns:
+            out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n%s<|im_end|>\n" % (q, a)
+        out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % question
+        if chat == "chatml-think":
+            out += "<think>\n\n</think>\n\n"            # Qwen3's own way of asking for no thinking
+        return out + "\u201c"
+    if chat == "phi":
+        out = "<|system|>%s<|end|>" % system
+        for q, a in turns:
+            out += "<|user|>%s<|end|><|assistant|>%s<|end|>" % (q, a)
+        return out + "<|user|>%s<|end|><|assistant|>\u201c" % question
+    out = system + "\n\n"
+    for q, a in turns:
+        out += "%s\nAnswer: %s\n\n" % (q, a)
+    return out + "%s\nAnswer: \u201c" % question
+
+
+def chat_format(template):
+    """The chat format a GGUF file's own template (tokenizer.chat_template) names, or None (plain text)."""
+    t = template or ""
+    if "<|im_start|>" in t:
+        return "chatml-think" if "<think>" in t else "chatml"
+    if "<|assistant|>" in t and "<|end|>" in t:
+        return "phi"
+    return None
+
+
+# ------------------------------------------------------------------ dividing a translation (a0.8.7, 6.M.2, L5's first form)
+#
+# The writing model as a COPIER: given the sentence, its translation and the chunks numbered, it gives each chunk the
+# words of the translation that say it, one line a chunk, under a grammar built for that sentence that allows nothing
+# but the translation's own words.  It cannot invent a word; it can only give one to the wrong chunk.  One question a
+# sentence.
+
+_TWORD = re.compile(r"[^\W_][\w'\u2019-]*", re.U)
+# the question's own words in a learner's language that is not English (DIVIDE_LANGUAGE "learner")
+_IT_NAMES = {"fa": "persiana", "tr": "turca", "it": "italiana", "en": "inglese", "ar": "araba", "hi": "hindi",
+             "ja": "giapponese", "zh": "cinese", "de": "tedesca", "fr": "francese", "es": "spagnola", "ca": "catalana"}
+DIVIDE_EXAMPLE = {
+    "en": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Last night Ali went to his house.",
+           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["yesterday", "evening"], ["house", "to go"]],
+           ["Ali", "Last night", "went to his house"]),
+    "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.",
+           ["Ali", "d\u00fcn ak\u015fam", "evine gitti."], [["Ali"], ["ieri", "sera"], ["casa", "andare"]],
+           ["Ali", "Ieri sera", "\u00e8 andato a casa sua"]),
+}
+
+
+def translation_words(text):
+    """[start, end] of each word of a translation: letters and digits, an apostrophe or a hyphen inside."""
+    return [[m.start(), m.end()] for m in _TWORD.finditer(text or "")]
+
+
+def _gbnf_literal(t):
+    return '"%s"' % t.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def divide_grammar(translation, n, contiguous=False):
+    """The GBNF grammar of a division: n lines "k:" each followed by words of the translation only, at most as many
+    as it has; with `contiguous`, each line one unbroken run of the translation's words (rule r<i>: the run that
+    starts at word i), as a piece of a translation is."""
+    words = [translation[a:b] for a, b in translation_words(translation)]
+    uniq = list(dict.fromkeys(words))
+    root = "root ::= " + " ".join('"%d:" line "\\n"' % (k + 1) for k in range(n))
+    if not uniq:
+        return root + "\nline ::= \"\"\n"
+    if contiguous:
+        out = [root, "line ::= \"\" | " + " | ".join('" " r%d' % i for i in range(len(words)))]
+        for i in range(len(words)):
+            rest = ""
+            for w in reversed(words[i + 1:]):
+                rest = ' (" " %s%s)?' % (_gbnf_literal(w), rest)
+            out.append("r%d ::= %s%s" % (i, _gbnf_literal(words[i]), rest))
+        return "\n".join(out) + "\n"
+    return (root + "\nline ::= (\" \" word){0,%d}\nword ::= %s\n"
+            % (len(words), " | ".join(_gbnf_literal(w) for w in uniq)))
+
+
+def _divide_text(lang, glang, sentence, translation, chunks, meanings, italian):
+    if italian:
+        lines = ["Frase %s: %s" % (_IT_NAMES.get(lang, lang), sentence), "Traduzione %s: %s" % (_IT_NAMES.get(glang, glang),
+                                                                                                translation), "Parti:"]
+    else:
+        lines = ["%s sentence: %s" % (name_of(lang), sentence), "%s translation: %s" % (name_of(glang), translation),
+                 "Parts:"]
+    for k, c in enumerate(chunks):
+        line = "%d. %s" % (k + 1, " ".join(str(c).split()))
+        m = [str(x) for x in ((meanings or [None] * len(chunks))[k] or ()) if str(x).strip()]
+        if m:
+            line += " (%s)" % "; ".join(m[:6])
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def divide_question(code, gloss, sentence, translation, chunks, meanings=None, language="en", chat=None):
+    """The prompt a division is written after, with one worked example; in English, or with `language` "learner" in
+    the learner's language where Parseh has the question in it (Italian).  `meanings`: per chunk, its units'
+    dictionary meanings, or None."""
+    g = str(gloss or "").split(".")[0]
+    italian = language == "learner" and g == "it"
+    if italian:
+        system = ("Allinei una traduzione con le parti di una frase. Per ogni parte numerata, copia sulla sua riga le "
+                  "parole della traduzione che dicono quella parte, nell'ordine della traduzione. Una parola della "
+                  "traduzione appartiene a una parte sola. Lascia vuota la riga di una parte che la traduzione non "
+                  "dice. Copia soltanto: non aggiungere mai una parola.")
+    else:
+        system = ("You align a translation with the parts of a sentence. For each numbered part, copy onto its line "
+                  "the words of the translation that say that part, in the translation's order. A word of the "
+                  "translation belongs to one part only. Leave the line of a part empty where the translation does "
+                  "not say it. Copy only: never add a word.")
+    turns = []
+    ex = DIVIDE_EXAMPLE.get(g)
+    if ex:
+        q = _divide_text("tr" if italian else ex[0], g if italian else name_of(g), ex[1], ex[2], ex[3],
+                         ex[4] if meanings else None, italian) if italian else \
+            _divide_text_named(ex[0], name_of(g), ex[1], ex[2], ex[3], ex[4] if meanings else None)
+        turns.append((q, "".join("%d: %s\n" % (k + 1, t) for k, t in enumerate(ex[5]))))
+    question = _divide_text(code, gloss, " ".join(str(sentence).split()), " ".join(str(translation).split()), chunks,
+                            meanings, italian)
+    if chat in ("chatml", "chatml-think"):
+        out = "<|im_start|>system\n%s<|im_end|>\n" % system
+        for q, a in turns:
+            out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n%s<|im_end|>\n" % (q, a)
+        out += "<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % question
+        return out + ("<think>\n\n</think>\n\n" if chat == "chatml-think" else "")
+    if chat == "phi":
+        out = "<|system|>%s<|end|>" % system
+        for q, a in turns:
+            out += "<|user|>%s<|end|><|assistant|>%s<|end|>" % (q, a)
+        return out + "<|user|>%s<|end|><|assistant|>" % question
+    out = system + "\n\n"
+    for q, a in turns:
+        out += "%s\nAnswer:\n%s\n" % (q, a)
+    return out + "%s\nAnswer:\n" % question
+
+
+def _divide_text_named(lname, gname, sentence, translation, chunks, meanings):
+    lines = ["%s sentence: %s" % (lname, sentence), "%s translation: %s" % (gname, translation), "Parts:"]
+    for k, c in enumerate(chunks):
+        line = "%d. %s" % (k + 1, c)
+        if meanings and meanings[k]:
+            line += " (%s)" % "; ".join(meanings[k])
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def read_division(translation, n, raw):
+    """The model's lines read back to the translation's words -> {"pieces": [[word index]] one a chunk, "left":
+    [word index]}, or None where a line is missing.  A word given to two chunks goes to neither, unless the
+    translation says it twice; a word given to none is left over."""
+    spans = translation_words(translation)
+    words = [translation[a:b] for a, b in spans]
+    lines = {}
+    for line in str(raw or "").splitlines():
+        m = re.match(r"^\s*(\d+)\s*:(.*)$", line)
+        if m:
+            lines.setdefault(int(m.group(1)), m.group(2).split())
+    if any(k + 1 not in lines for k in range(n)):
+        return None
+    claims = {}
+    for j in range(n):
+        mine, cursor = [], -1
+        for w in lines[j + 1]:
+            at = [i for i, x in enumerate(words) if x == w and i not in mine]
+            if not at:
+                continue
+            pick = next((i for i in at if i > cursor and i not in claims), None)
+            if pick is None:
+                pick = next((i for i in at if i > cursor), at[0])
+            mine.append(pick)
+            cursor = pick
+        for i in mine:
+            claims.setdefault(i, []).append(j)
+    pieces = [[] for _ in range(n)]
+    for i, js in claims.items():
+        if len(js) == 1:
+            pieces[js[0]].append(i)
+    pieces = [sorted(p) for p in pieces]
+    given = {i for p in pieces for i in p}
+    return {"pieces": pieces, "left": [i for i in range(len(words)) if i not in given]}
+
+
+
+# ------------------------------------------------------------------ the translation rewritten literally (6.M.1b)
+#
+# The writing model rewrites the translation so that it follows the source chunk by chunk, one line a chunk in the
+# SOURCE's order, from words it is given only: the translations' own words (the pool), the dictionary's equivalents
+# for that chunk's units (each line its own), and the learner's language's small words.
+
+def _small(gloss):
+    try:
+        import glossing
+        got = glossing.STOP.get(str(gloss or "").split(".")[0])
+    except Exception:
+        got = None
+    return sorted(got) if got else list(SMALL.get(str(gloss or "").split(".")[0], ()))
+
+
+def literal_grammar(gloss, translations, allowed, small=None, chunks=None):
+    """The GBNF grammar of a literal rewriting: n lines "k:", line k of words from the pool (every word of the
+    translations, also lower-cased, and the small words) or from allowed[k] (that chunk's equivalents, word by word);
+    with `chunks`, line k at most twice its chunk's words and two (a model that loops stops there)."""
+    pool = []
+    for t in translations or ():
+        for a, b in translation_words(t):
+            pool += [t[a:b], t[a:b].lower()]
+    pool += list(small if small is not None else _small(gloss))
+    pool = list(dict.fromkeys(w for w in pool if w))
+    n = len(allowed)
+    most = max(4, max([len(translation_words(t)) for t in translations or ()] or [4]))
+    out = ["root ::= " + " ".join('"%d:" l%d "\\n"' % (k + 1, k + 1) for k in range(n)),
+           "pool ::= " + (" | ".join(_gbnf_literal(w) for w in pool) or '"_"')]
+    for k in range(n):
+        top = min(most, 2 * len(str(chunks[k]).split()) + 2) if chunks else most
+        mine = list(dict.fromkeys(w for e in allowed[k] or () for a, b in translation_words(e) for w in [e[a:b]]))
+        if mine:
+            out.append("c%d ::= %s" % (k + 1, " | ".join(_gbnf_literal(w) for w in mine)))
+            out.append('l%d ::= (" " (pool | c%d)){1,%d}' % (k + 1, k + 1, top))
+        else:
+            out.append('l%d ::= (" " pool){1,%d}' % (k + 1, top))
+    return "\n".join(out) + "\n"
+
+
+def literal_question(code, gloss, sentence, translations, chunks, allowed, chat=None):
+    """The prompt of a literal rewriting: the sentence, its translations numbered, the parts with their equivalents."""
+    g = str(gloss or "").split(".")[0]
+    system = ("You rewrite a translation so that a learner can read it under the sentence, part by part. For each "
+              "numbered part, write on its line what that part says, using the words of the translations and the "
+              "part's own dictionary words, in the order of the parts, not the order of the translation. Keep the "
+              "meaning of the translation. Write every line.")
+    lines = ["%s sentence: %s" % (name_of(code), " ".join(str(sentence).split()))]
+    for k, t in enumerate(translations):
+        lines.append("%s translation %d: %s" % (name_of(g), k + 1, " ".join(str(t).split())))
+    lines.append("Parts:")
+    for k, c in enumerate(chunks):
+        line = "%d. %s" % (k + 1, " ".join(str(c).split()))
+        if allowed[k]:
+            line += " (%s)" % "; ".join(allowed[k][:6])
+        lines.append(line)
+    q = "\n".join(lines)
+    if chat in ("chatml", "chatml-think"):
+        out = "<|im_start|>system\n%s<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % (system, q)
+        return out + ("<think>\n\n</think>\n\n" if chat == "chatml-think" else "")
+    if chat == "phi":
+        return "<|system|>%s<|end|><|user|>%s<|end|><|assistant|>" % (system, q)
+    return "%s\n\n%s\nAnswer:\n" % (system, q)
+
+
+def read_literal(n, raw):
+    """The model's lines -> one text a chunk, or None where a line is missing or empty."""
+    lines = {}
+    for line in str(raw or "").splitlines():
+        m = re.match(r"^\s*(\d+)\s*:(.*)$", line)
+        if m:
+            lines.setdefault(int(m.group(1)), " ".join(m.group(2).split()))
+    got = [lines.get(k + 1) for k in range(n)]
+    return None if any(not x for x in got) else got
+
+
 # ------------------------------------------------------------------ the program
 
 class Unavailable(Exception):
@@ -227,9 +583,10 @@ class Writer:
             raise Unavailable("The llama.cpp runtime is not installed: Settings \u2192 LM likelihood \u2192 Install.")
         try:
             ident = lmgguf.identity(path)
-            lmgguf.inspect(path)
+            info = lmgguf.inspect(path)
         except lmgguf.ScoringError as e:
             raise Unavailable(e.say)
+        self.chat = chat_format(info.get("chat_template"))
         self.path = ident["path"]
         self.config = {"model": {"path": self.path, "identity": ident}, "gpu_layers": 0, "backend": "cpu",
                        "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context,
@@ -351,6 +708,51 @@ class Writer:
         return {"got": got, "order": order, "score": score[order], "small": small, "weighed": len(score),
                 "tokens": tokens[got], "got_score": score[got], "first_score": score[first],
                 "first_tokens": tokens[first]}
+
+    def write(self, code, gloss, sentence, translation, chunk, units):
+        """A chunk's gloss written by the model, unchecked (glossmodel.write checks it) -> text or None."""
+        return self.write_detail(code, gloss, sentence, translation, chunk, units)["text"]
+
+    def write_detail(self, code, gloss, sentence, translation, chunk, units):
+        """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
+        n = write_words(units)
+        t0 = time.monotonic()
+        got = self._ask({"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units,
+                                                                 self.chat),
+                         "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE,
+                         "special": self.chat is not None},
+                        CALL_SECONDS)
+        text = " ".join(str(got.get("text") or "").split()).strip(" ,")
+        return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
+
+    def divide(self, code, gloss, sentence, translation, chunks, meanings=None, language="en", contiguous=False):
+        """The model's division of the translation among the chunks, as it wrote it (read_division reads it)."""
+        return self.divide_detail(code, gloss, sentence, translation, chunks, meanings, language, contiguous)["text"]
+
+    def divide_detail(self, code, gloss, sentence, translation, chunks, meanings=None, language="en",
+                      contiguous=False):
+        n_words = len(translation_words(translation))
+        t0 = time.monotonic()
+        got = self._ask({"op": "write", "prompt": divide_question(code, gloss, sentence, translation, chunks, meanings,
+                                                                  language, self.chat),
+                         "grammar": divide_grammar(translation, len(chunks), contiguous), "most": 3 * n_words + 6 * len(chunks) + 10,
+                         "stop": "", "special": self.chat is not None}, CALL_SECONDS)
+        return {"text": str(got.get("text") or ""), "tokens": int(got.get("tokens") or 0),
+                "seconds": time.monotonic() - t0}
+
+    def literal(self, code, gloss, sentence, translations, chunks, allowed):
+        """The model's literal rewriting, as it wrote it (read_literal reads it)."""
+        return self.literal_detail(code, gloss, sentence, translations, chunks, allowed)["text"]
+
+    def literal_detail(self, code, gloss, sentence, translations, chunks, allowed):
+        most = max([len(translation_words(t)) for t in translations] or [8])
+        t0 = time.monotonic()
+        got = self._ask({"op": "write", "prompt": literal_question(code, gloss, sentence, translations, chunks, allowed,
+                                                                   self.chat),
+                         "grammar": literal_grammar(gloss, translations, allowed, chunks=chunks), "most": 3 * most + 8 * len(chunks) + 10,
+                         "stop": "", "special": self.chat is not None}, CALL_SECONDS)
+        return {"text": str(got.get("text") or ""), "tokens": int(got.get("tokens") or 0),
+                "seconds": time.monotonic() - t0}
 
     def _stop(self):
         p, self.proc = self.proc, None
