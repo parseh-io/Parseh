@@ -371,7 +371,7 @@ class _Worker:
             raise RuntimeError("the translators' program answered out of turn")
         return [str(t or "") for t in texts]
 
-    def score(self, folder, style, need, name, items, source_prefix=(), target_prefix=(), eos=True):
+    def score(self, folder, style, need, name, items, source_prefix=(), target_prefix=(), eos=True, per_piece=False):
         """lib/ct2worker.py's score request, by the same program and the same model as translate's, under the same
         lock: [(source, target)] -> [(log-probability, pieces counted)]."""
         with self.lock:
@@ -384,7 +384,7 @@ class _Worker:
             try:
                 self._send(proc, {"score": [{"source": a, "target": b} for a, b in items],
                                   "source_prefix": list(source_prefix), "target_prefix": list(target_prefix),
-                                  "eos": bool(eos)})
+                                  "eos": bool(eos), "per_piece": bool(per_piece)})
             except (OSError, ValueError) as e:
                 self._stop()
                 raise RuntimeError("the translators' program stopped: %s" % e)
@@ -398,6 +398,9 @@ class _Worker:
         out = got.get("scores")
         if not isinstance(out, list) or len(out) != len(items):
             raise RuntimeError("the translators' program answered out of turn")
+        if per_piece:
+            return [(float(x[0]), int(x[1]), [float(v) for v in x[2]], [(int(a), int(b)) for a, b in x[3]])
+                    for x in out]
         return [(float(a), int(n)) for a, n in out]
 
     def _arm(self):
@@ -459,13 +462,14 @@ def translate(folder, style, need, name, sentences, source_prefix=(), target_pre
     return WORKER_PROGRAM.translate(folder, style, need, name, sentences, source_prefix, target_prefix)
 
 
-def score(folder, style, need, name, items, source_prefix=(), target_prefix=(), eos=True):
+def score(folder, style, need, name, items, source_prefix=(), target_prefix=(), eos=True, per_piece=False):
     """[(source, target)] -> [(the sum of the target's log-probabilities, how many pieces)], by the model in `folder`
     (a0.8.7, lib/glossscore.py).  `eos` False: the closing "</s>" is not counted (a phrase, not a sentence's end).
+    per_piece: [(sum, n, [log p of each piece], [(start, end) of each piece in the target])].
     Refused and RuntimeError as translate's."""
     if not items:
         return []
-    return WORKER_PROGRAM.score(folder, style, need, name, items, source_prefix, target_prefix, eos)
+    return WORKER_PROGRAM.score(folder, style, need, name, items, source_prefix, target_prefix, eos, per_piece)
 
 
 def stop(folder=None):

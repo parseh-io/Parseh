@@ -502,3 +502,126 @@ def keeps(code, gloss, sentence, translation, reshaped, provider=None, cancel=No
         near = None
     ok = None if near is None else (margin <= MEANING_MARGIN and near >= MEANING_NEAR)
     return {"ok": ok, "margin": round(margin, 4), "near": None if near is None else round(near, 4)}
+
+
+# ================================================================ 6.M 2: the translator as an aligner
+#
+#   glossscore.attribute(code, gloss, sentence, chunks, translation, tspans=None, provider=None)
+#       -> {"strength": [[s for each chunk] for each translation word], "unexpressed": [chunk indexes]} or None
+#   glossscore.falls(code, gloss, sentence, chunks, translation, tspans=None, provider=None, filler=None)
+#       -> [[fall for each chunk] for each translation word] or None: the measure underneath
+#
+# HOW.  The fixed translation is scored piece by piece by the translator (CTranslate2's score_batch gives the
+# log-probability of every target piece: lib/ct2worker.py's "per_piece"), given the whole source sentence, and again
+# given the source with one chunk taken out (or put in its place a FILLER), one scoring per chunk, all of a sentence
+# in ONE ask.  A translation word's fall for chunk j is the sum, over its pieces, of log p(piece | sentence) -
+# log p(piece | sentence without j): how much less likely the word becomes once the chunk is gone.  The words that
+# fall most for a chunk are that chunk's.
+# STRENGTH.  Per translation word: its falls, each against the mean of the other chunks' falls where RELATIVE (a word
+# every removal disturbs is nobody's), floored at 0; a word whose top fall is under ATTRIBUTE_FALL is nobody's (all 0);
+# else each chunk's fall divided by the top one (the chunk it falls most for 1.0).  A chunk no word reaches
+# ATTRIBUTE_STRONG for is "unexpressed": the translation does not say it.
+# The chunks are core's spans [[start, end]] of the sentence; the words those glosstranslate.words gives (tspans).
+# With no translator that scores here: None.
+
+# Measured on core's working samples at 60d8f1e5 (TODOs/IMPLEMENTED-a0.8.7-sound.md turn 13 (2)): the filler and
+# the relative fall agree with a span's content words most often (or within one chunk of the best) in every pair.
+ATTRIBUTE_FALL = 1.0            # the least fall (log-probability, summed over a word's pieces) that makes a word anyone's
+ATTRIBUTE_STRONG = 0.5          # the strength from which a word is the chunk's (core's ALIGN_STRONG)
+ATTRIBUTE_FILLER = "…"          # put in the chunk's place (None: the chunk taken out)
+ATTRIBUTE_RELATIVE = True       # each fall against the mean of the other chunks' falls
+
+
+def _piece_conn(code, gloss):
+    c = _conn(code, gloss)
+    with _LOCK:
+        c.execute("CREATE TABLE IF NOT EXISTS piece (provider TEXT NOT NULL, src TEXT NOT NULL, dst TEXT NOT NULL, "
+                  "lps TEXT NOT NULL, places TEXT NOT NULL, PRIMARY KEY (provider, src, dst))")
+    return c
+
+
+def _pieces(code, gloss, pid, sources, target, cancel=None):
+    """[(log p per piece, [(start, end)] per piece)] of `target` for each source, kept; None on a failure."""
+    import json as _json
+    m = _module(pid)
+    if m is None:
+        return None
+    c = _piece_conn(code, gloss)
+    have = {}
+    for s in dict.fromkeys(sources):
+        row = c.execute("SELECT lps, places FROM piece WHERE provider = ? AND src = ? AND dst = ?",
+                        (pid, s, target)).fetchone()
+        if row:
+            have[s] = (_json.loads(row[0]), [tuple(x) for x in _json.loads(row[1])])
+    todo = [s for s in dict.fromkeys(sources) if s not in have]
+    for k in range(0, len(todo), BATCH):
+        if cancel is not None and cancel():
+            return None
+        part = todo[k:k + BATCH]
+        try:
+            got = m.score(_base(code), gloss, [(s, target) for s in part], eos=False, per_piece=True)
+        except Exception:               # noqa: BLE001  a witness that fails says nothing
+            return None
+        ASKED["asks"] += 1
+        with _LOCK:
+            for s, g in zip(part, got):
+                have[s] = (list(g[2]), [tuple(x) for x in g[3]])
+                c.execute("INSERT OR REPLACE INTO piece (provider, src, dst, lps, places) VALUES (?, ?, ?, ?, ?)",
+                          (pid, s, target, _json.dumps(g[2]), _json.dumps(g[3])))
+            c.commit()
+    return [have[s] for s in sources]
+
+
+def _without(sentence, chunks, j, filler):
+    a, b = chunks[j]
+    return " ".join((sentence[:a] + ("" if filler is None else " %s " % filler) + sentence[b:]).split())
+
+
+def falls(code, gloss, sentence, chunks, translation, tspans=None, provider=None, filler=None, cancel=None):
+    """[[fall for each chunk] for each translation word], or None (see above)."""
+    if not chunks or not (translation or "").strip() or not (sentence or "").strip():
+        return None
+    pid = _pick_provider(code, gloss, provider)
+    if not pid:
+        return None
+    if tspans is None:
+        import glosstranslate
+        tspans = glosstranslate.words(translation)
+    if not tspans:
+        return None
+    sources = [sentence] + [_without(sentence, chunks, j, filler) for j in range(len(chunks))]
+    got = _pieces(code, gloss, pid, sources, translation, cancel)
+    if got is None:
+        return None
+    base, places = got[0]
+    if len(base) != len(places):
+        return None
+    out = []
+    for a, b in tspans:
+        mine = [p for p, (x, y) in enumerate(places) if x < b and a < y]
+        out.append([sum(base[p] - got[j + 1][0][p] for p in mine) if mine else 0.0 for j in range(len(chunks))])
+    return out
+
+
+def strengths(fall_rows, relative=None, least=None, strong=None):
+    """falls() -> {"strength", "unexpressed"} by the rule above (relative / least / strong: the module's switches
+    where None)."""
+    relative = ATTRIBUTE_RELATIVE if relative is None else relative
+    least = ATTRIBUTE_FALL if least is None else least
+    strong = ATTRIBUTE_STRONG if strong is None else strong
+    n = len(fall_rows[0]) if fall_rows else 0
+    rows = []
+    for f in fall_rows:
+        if relative and n > 1:
+            f = [x - (sum(f) - x) / (n - 1) for x in f]
+        f = [max(0.0, x) for x in f]
+        top = max(f) if f else 0.0
+        rows.append([0.0] * n if top < least else [round(x / top, 4) for x in f])
+    unexpressed = [j for j in range(n) if not any(r[j] >= strong for r in rows)]
+    return {"strength": rows, "unexpressed": unexpressed}
+
+
+def attribute(code, gloss, sentence, chunks, translation, tspans=None, provider=None, cancel=None):
+    """Which chunk each translation word is from, by leaving the chunk out: core's aligner plug-in (see above)."""
+    f = falls(code, gloss, sentence, chunks, translation, tspans, provider, ATTRIBUTE_FILLER, cancel)
+    return None if f is None else strengths(f)

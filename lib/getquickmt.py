@@ -304,6 +304,6 @@ def translate(a, b, texts):
     return ct2translate.translate(folder(a, b), "pieces", MEMORY, "quickmt", texts)
 
 
-def score(a, b, items, eos=True):
+def score(a, b, items, eos=True, per_piece=False):
     """[(source, target)] -> [(log-probability, pieces)] (lib/glossscore.py)."""
-    return ct2translate.score(folder(a, b), "pieces", MEMORY, "quickmt", items, eos=eos)
+    return ct2translate.score(folder(a, b), "pieces", MEMORY, "quickmt", items, eos=eos, per_piece=per_piece)
