@@ -537,6 +537,30 @@ refuses a contradiction only (a verb's bare word must be a verb); without dict/e
 Unsure is an explanation. The lexicon (lane core) calls it; measured blind on 2,400 bilingual lines and 1,100 own
 definitions in TODOs/a0.8.7-dict/.
 
+**How common each sense is, from the sentences on the computer** (`lib/glosscorpus.py`, lever L2 of section 6.L;
+the owner, 2026-12-23: "actually add all five"). `compile(code, gloss, say, cancel)` reads every pair of the
+collection the Words door fetched (`corpus/<pair>.db`: `pair`, and `xpair` but pivoted rows), the source side by
+glossunits (a lexical unit one key, any other word its first lemma, grammar's words and names kept for the aligner and
+given no meaning), aligns it word to word (IBM Model 1 both ways on numpy, intersected and grown as lib/wordalign.py;
+wordalign's own tables where numpy is missing) and counts, per lemma and unit, what its sentences' translations give
+it. What enters is the Words builder's rule (lib/wordsense.py `find`'s constants): an equivalent the dictionaries name
+on any sentence, one they lack on three and a share, three times likelier than in the corpus. The file is
+`lexicon/<key>-<gloss>.corpus.db`, never synced; a stop keeps the chunks read, and the next call resumes. A pair
+without English is composed through English from xx-en's and en-yy's files. `counts(code, gloss, lemma)` ->
+[(equivalent, count, share)]; `details`, `examples`, `about`. The lexicon (lane core) calls it as a rung.
+
+**What the reader of a line gives, measured** (rules 2, a0.8.7). The reader of a line is held to the old cutter on
+the senses of the 3,000 commonest headwords of each bilingual dictionary: how many senses it leaves with no
+equivalent, and how many headwords. Three shapes are read for what they are. A describing label, then a colon, then
+a short list gives the list ("connecting two clauses: and"). A short phrase is an equivalent even when it describes
+("not at all", "husband of maternal aunt", "must, had to"); "X, one who ..." gives X. A grammatical description
+("the indefinite article") is no equivalent, and a counter's line says what it counts, not what it means. A synonym's
+line gives the other word's quoted gloss ("synonym of قطار (qatâr, “train”)" gives train). `table_items` reads a
+translation table's row with marks of gender and number ("tuo m tua f tuoi m pl tue") as its forms. A headword the
+reader leaves empty and the old cutter did not is, outside English, one whose old pieces were labels: a name's, a
+letter's, an affix's, a pointer. `tests/test_glossline.py` pins the counts on a frozen sample of those lines
+(`tests/fixtures/glossline_common.json`).
+
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208
 understood, 83,759 entries, 103,716 senses, 312 idioms and 13 proverbs with their own definitions, 2,724 compound
