@@ -30,13 +30,15 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import glossline                                                # noqa: E402
+import pivotrank                                                # noqa: E402
 import languages                                                # noqa: E402
 
 LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 6 + glossline.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its lemma, 6 own rows
+RULES = 6 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
+# lemma, 6 own rows; pivotrank's order for a pair reached through English
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
@@ -546,7 +548,7 @@ def _write(c, code, gloss, text, kind, w, stamp):
         c.executemany("INSERT INTO synonym VALUES (?, ?)", [(sid, x) for x in s["synonyms"]])
         c.executemany("INSERT INTO neighbour VALUES (?, ?, ?)",
                       [(sid, f, k) for f, k in (s.get("neighbours") or collections.Counter()).most_common(40)])
-        ranked = sorted(s["eq"].values(), key=lambda e: (min(TRUST[p[0]] for p in e["proof"]),
+        ranked = list(s["eq"].values()) if s.get("ranked") else sorted(s["eq"].values(), key=lambda e: (min(TRUST[p[0]] for p in e["proof"]),
                                                          -len({p[0] for p in e["proof"]}),
                                                          -sum(p[2] for p in e["proof"])))
         for r, e in enumerate(ranked):
@@ -579,7 +581,7 @@ def compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None, forc
             row = c.execute("SELECT compiled, kind FROM head WHERE text = ?", (t,)).fetchone()
             if row and row[0] == stamp and not force:
                 continue
-        w = _compile(key, gloss, t)
+        w = pivotrank.order(key, gloss, t, _compile(key, gloss, t))
         kind = k or (row[1] if row else None) or next(
             (s.get("kind") for s in w.senses if s.get("kind") and s["origin"] == "own"),
             "word" if len(t.split()) == 1 else "phrase")

@@ -171,7 +171,9 @@ class Compile(unittest.TestCase):
         self.assertEqual(self.eq(own[0]), [], "a definition in sentences gives no equivalent")
         self.assertEqual(self.eq(own[1]), [("handle", 5, ["definition"])])
         ss = LX.senses("fa", "it", "شیر")
-        self.assertEqual(self.eq([s for s in ss if s["origin"] == "own"][1]), [("manico", 5, ["definition"])])
+        # the sense by its definition (a pair through English is ranked by pivotrank: the sense with an equivalent first)
+        self.assertEqual(self.eq([s for s in ss if s["origin"] == "own" and s["definition"] == "دسته."][0]),
+                         [("manico", 5, ["definition"])])
 
     def test_the_line_is_read_by_glossline(self):
         # lane dict's reader: a line pointing to its parts is no sense, an explanation keeps its text and gives
