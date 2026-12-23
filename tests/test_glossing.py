@@ -205,10 +205,19 @@ class Chooser(unittest.TestCase):
         self.assertIn("translation", [x["w"] for x in self.word(r, "شیر")["evidence"]["witnesses"]])
 
     def test_a_word_the_translation_spells_as_a_name_is_a_name(self):
-        # سامي has an entry ("Semitic"); the translation says "Sami" and none of its meanings: a name, said as spelt
+        # سامي has an entry ("Semitic"); the translation says "Sami" and none of its meanings: a name, said as spelt;
+        # with NAME_STRICT (the coordinator, 2026-12-24: 40 مشنگ "Ming") a word with an ordinary entry is made a name
+        # only by the dictionary's name entry or the analyzer, never by the translation's capital alone
+        from unittest import mock
+        with mock.patch.object(G, "NAME_STRICT", False):
+            r = G.read_sentence("fa", "en", "شیر آمد", [[0, 3], [4, 7]], context={"translation": "Shir came."})
+            self.assertEqual(self.word(r, "شیر")["evidence"]["chose"], "name")
+            self.assertEqual(r["chunks"][0]["en"], "Shir")
         r = G.read_sentence("fa", "en", "شیر آمد", [[0, 3], [4, 7]], context={"translation": "Shir came."})
-        self.assertEqual(self.word(r, "شیر")["evidence"]["chose"], "name")
-        self.assertEqual(r["chunks"][0]["en"], "Shir")
+        self.assertNotEqual(self.word(r, "شیر")["evidence"]["chose"], "name")
+        # هری has only a name's English (Harry): the translation's Harry, whose consonants agree, makes it one
+        r = G.read_sentence("fa", "en", "هری آمد", [[0, 3], [4, 7]], context={"translation": "Harry came."})
+        self.assertEqual(self.word(r, "هری")["evidence"]["chose"], "name")
         r = G.read_sentence("fa", "en", "شیر آمد", [[0, 3], [4, 7]], context={"translation": "The lion came."})
         self.assertEqual(self.word(r, "شیر")["equivalent"], "lion")
         # a word only roughly like a name of the translation keeps its meaning: حضور is no Harry, بیات no TV
@@ -495,7 +504,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
         for said, word in (("hāgrid", "Hagrid"), ("makgonagāl", "McGonagall"), ("flitvik", "Fleetwick"),
                            ("dādli", "Dudley"), ("suren", "Soren"), ("hermyun", "Hermione")):
             self.assertTrue(G._sound_agrees(said, word), (said, word))
-        for said, word in (("mašang", "Ming"), ("suren", "Severn")):
+        for said, word in (("mašang", "Ming"), ("hāgrid", "Hager"), ("dādli", "Daly")):
+            # every consonant of the sound, in order, in the capitalised word (the coordinator, 2026-12-24)
             self.assertFalse(G._sound_agrees(said, word), (said, word))
         s = "خیلی از بهترین جادوگرا از خانواده‌های مشنگ بودن."
         r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],

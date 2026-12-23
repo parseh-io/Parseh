@@ -2465,17 +2465,25 @@ NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is th
 
 def _name_sign(code, gloss, u, upos, ctx, surface):
     """Why a unit units or the analyzer call a name is one, or None where nothing says so: "analyzer" (PROPN),
-    "units" (units sure of it: the dictionary's name entry, a title before it, a name beside it), "translation" (a
+    "units" (units sure of it by the dictionary's name entry, a title before it, the parse or a name beside it), "translation" (a
     capitalised word of the translation, not first in it only, whose consonants agree with its sound)."""
     if upos == "PROPN":
         return "analyzer"
-    if u.get("sure"):
-        return "units"
+    if u.get("sure") and u.get("name_by", "entry") in ("entry", "title", "beside", "propn"):
+        return "units"        # a name heard from the translation (name_by "names") must agree by its sound, below
+    if NAME_STRICT and _ordinary_meanings(code, gloss, u.get("lemma") or surface):
+        return None           # شیر "lion": a word of ordinary meanings is no name by a capital of the translation alone
     t = ctx.get("translation") or ""
     said = _head_sound(code, u.get("lemma") or surface) or surface.translate(_LATIN)
     if any(_sound_agrees(said, c) for c in _latin_names(gloss, t, code, ctx.get("sentence") or "")):
         return "translation"
     return None
+
+
+def _ordinary_meanings(code, gloss, lemma):
+    """Does the word hold an English meaning of a part of speech other than a name (شیر: lion; هری: only Harry)?"""
+    import glosslexicon
+    return any(s.get("pos") != "name" and s.get("equivalents") for s in glosslexicon.senses(code, gloss, lemma))
 
 
 def _consonants(x):
@@ -2486,23 +2494,18 @@ def _consonants(x):
     x = "".join(ch for ch in x if ch.isalpha() and not unicodedata.combining(ch))
     x = x.replace("sh", "s").replace("ch", "c").replace("kh", "h").replace("ph", "f").replace("gh", "g")
     x = x.translate(str.maketrans("cqzwx", "kksvh"))
-    x = re.sub(r"[aeiouyāēīōū']", "", x)
-    return re.sub(r"(.)\1+", r"\1", x)
+    x = re.sub(r"(.)\1+", r"\1", x)                 # a doubled letter once (Haggard), before the vowels go (dād: dd)
+    return re.sub(r"[aeiouyāēīōū']", "", x)
 
 
 def _sound_agrees(said, word):
     """Do the consonants of a name's sound agree with a translation word's (hāgrid ~ Hagrid, flitvik ~ Fleetwick):
-    the same, or one apart where both have four or more (mašang is no Ming, suren no Severn)."""
-    import difflib
+    the same first, and every consonant of the sound, in order, in the word (mašang is no Ming, dādli no Daly)."""
     a, b = _consonants(said or ""), _consonants(word or "")
-    if not (a and b):
+    if not (a and b) or a[0] != b[0]:
         return False
-    if a == b:
-        return True
-    if min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1 or a[0] != b[0]:
-        return False
-    ops = [o for o in difflib.SequenceMatcher(None, a, b).get_opcodes() if o[0] != "equal"]
-    return len(ops) == 1 and max(o[2] - o[1], o[4] - o[3]) == 1
+    it = iter(b)
+    return all(ch in it for ch in a)
 
 
 def _claims(gloss, w, tw, tcase):
@@ -3317,9 +3320,8 @@ def _spelt_as_name(surface, u, cands, translation, code=None):
         return False
     caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
     hits = [c for c in caps if _name_like(surface, c, strict=True)]
-    if NAMES and NAME_STRICT and code:      # a word with meanings: the consonants of its sound agree with the name's
-        said = _head_sound(code, u.get("lemma") or surface) or surface.translate(_LATIN)
-        hits = [c for c in hits if _sound_agrees(said, c)]
+    if NAMES and NAME_STRICT and code:      # a word with an ordinary entry: never a name by the translation's capital
+        return False                        # alone (40 مشنگ "Ming"); the name entry or the analyzer say so
     if len(hits) != 1:
         return False
     if any(x[0] in ("translation", "links") and x[1] > 0 for c in cands for x in c["witnesses"]):
