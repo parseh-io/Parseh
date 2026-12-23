@@ -778,7 +778,7 @@ class CliticInsideAnIdiom(Base):
         us = glossunits.units("fa", s)
         self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("compound-verb", "خواب بردن")])
         self.assertEqual([e["name"] for e in glossendings.endings("fa", "en", us[0], sentence=s)],
-                         ["my", "past"])
+                         ["my", "he, she, past"])     # برد: it took (the past's person is its ending)
 
     def test_a_turkish_possessive_of_another_person(self):
         s = "ödümüz koptu"
@@ -1654,3 +1654,322 @@ class OtherLanguagesFromTheReview(Base):
         self.assertIn("fut.", " ".join(werden("Er wird kommen.")))
         self.assertNotIn("passive", " ".join(werden("Es wird kalt.")))
         self.assertNotIn("fut.", " ".join(werden("Es wird kalt.")))
+
+
+class PersianLemmasTurn9(Base):
+    """From the readers of turn 8: می or نمی written apart from its verb gives the verb its tense (می نویسم: the
+    present, never the subjunctive نویسم says alone, and نمی is no نم + «a»); a name the translation gives is the
+    name, matched by its sound (Tom: تام), and a letter of the alphabet is no stem; the ی that makes a noun of an
+    adjective (با خوشحالی: with happiness) is no «a, one»."""
+
+    def setUp(self):
+        Base.setUp(self)
+        db = sqlite3.connect(lookup.path_for("fa"))
+        for eid, head, pos, sense in ((100, "نوشتن", "verb", "to write"), (101, "تا", "noun", "fold"),
+                                      (102, "ت", "character", "the letter te"), (103, "تمام", "adj", "all"),
+                                      (104, "خوشحال", "adj", "happy"), (105, "با", "prep", "with"),
+                                      (106, "مرد", "noun", "man"), (107, "نم", "noun", "damp"),
+                                      (108, "پارک", "noun", "park"), (109, "به", "prep", "to"),
+                                      (110, "مار", "noun", "snake")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for form, eid, note in (("نویسم", 100, "first-person singular subjunctive"),
+                                ("نوشتند", 100, "past third-person plural"), ("رفت", 32, "past third-person singular")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def names(self, s, **kw):
+        return [[e["name"] for e in glossendings.endings("fa", "en", u, sentence=s)]
+                for u in glossunits.units("fa", s, **kw)]
+
+    def test_a_prefix_written_apart_gives_the_tense(self):
+        self.assertEqual(self.names("می نویسم"), [["I, present"]])
+        self.assertEqual(self.names("می نوشتند"), [["they, past continuous"]])
+        got = self.names("نمی نویسم")
+        self.assertEqual(len(got), 1)
+        self.assertIn("not", got[0])
+        self.assertIn("I, present", got[0])
+        self.assertNotIn("a, one", got[0])
+
+    def test_a_name_of_the_translation_by_its_sound(self):
+        us = glossunits.units("fa", "تام به پارک رفت", names=["Tom"])
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("name", "تام"))
+        self.assertEqual(self.names("تام به پارک رفت", names=["Tom"])[0], [])
+        us = glossunits.units("fa", "ماری به پارک رفت", names=["Tom", "Mary"])
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("name", "ماری"))
+        # a word that only looks like it is not the name: تمام has two م
+        self.assertNotEqual(glossunits.units("fa", "تمام به پارک رفت", names=["Tom"])[0]["kind"], "name")
+
+    def test_a_letter_is_no_stem(self):
+        self.assertNotEqual(glossunits.units("fa", "تام به پارک رفت")[0]["lemma"], "ت")
+
+    def test_the_i_that_makes_a_noun_of_an_adjective(self):
+        got = self.names("با خوشحالی رفت")
+        self.assertNotIn("a, one", got[1])
+        self.assertIn("-ness", got[1])
+        # after a noun it is the indefinite: مرد خوشحالی, a happy man
+        self.assertIn("a, one", self.names("مرد خوشحالی رفت")[1])
+
+
+def _fa_parse(text, rows):
+    """An analyzer.Result made by hand for `text` split at its spaces: rows of (upos, lemma, relation, head index or
+    None), one per word, the parse UDPipe would give (its ids s0.w1 …)."""
+    toks, at = [], 0
+    for n, (surface, (upos, lemma, rel, head)) in enumerate(zip(text.split(" "), rows)):
+        start = text.index(surface, at)
+        at = start + len(surface)
+        pw = analyzer.Word(id="s0.w%d" % (n + 1), token="t%d" % n, source="udpipe", status="contextual",
+                           lemma=lemma, upos=upos, relation=rel, head=None if head is None else "s0.w%d" % (head + 1),
+                           start=start, end=at, surface=surface)
+        toks.append(analyzer.Token(id="t%d" % n, start=start, end=at, surface=surface, sentence="s0", words=(pw,)))
+    return analyzer.Result(language="fa", text=text, outcome=analyzer.OK, backend="udpipe",
+                           sentences=(("s0", 0, len(text)),), tokens=tuple(toks))
+
+
+class PersianLemmasTurn9More(Base):
+    """The rest of turn 9's Persian classes: a past's person is its ending; a bare stem and a word after a
+    preposition are no verb; an adjective with the indefinite after its noun is no noun of its own; the parse's
+    light verb believed only with a noun the dictionary knows with it; two nouns the parse makes one, and the light
+    verb after them, one compound verb; the parse's ezafe believed only where the word after hangs from this one;
+    a word the parse keeps whole that the look-up reads only as a conjunction and a spoken clitic, a name."""
+
+    names = PersianLemmasTurn9.names
+
+    def setUp(self):
+        PersianLemmasTurn9.setUp(self)
+        db = sqlite3.connect(lookup.path_for("fa"))
+        for eid, head, pos, sense in ((120, "رنگ", "noun", "colour"), (121, "رنگیدن", "verb", "to dye"),
+                                      (122, "دید", "noun", "sight"), (123, "بدی", "noun", "badness"),
+                                      (124, "بد", "adj", "bad"), (125, "سفر", "noun", "journey"),
+                                      (126, "کار", "noun", "work"), (127, "نام", "noun", "name"),
+                                      (128, "ثبت", "noun", "record"), (129, "شدن", "verb", "to become"),
+                                      (130, "دست", "noun", "hand"), (131, "که", "conj", "that"),
+                                      (132, "تو", "pron", "you"), (133, "خانه", "noun", "house"),
+                                      (134, "خرید", "noun", "purchase"), (135, "سیب", "noun", "apple")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for form, eid, note in (("نوشت", 100, "second-person plural imperative, past third-person singular"),
+                                ("رنگ", 121, "present stem"), ("دید", 53, "past stem, past third-person singular"),
+                                ("شد", 129, "past third-person singular"), ("کرد", 28, "past third-person singular"),
+                                ("خرید", 134, "")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def test_the_past_person_is_its_ending(self):
+        self.assertEqual(self.names("او نوشت")[-1], ["he, she, past"])
+
+    def test_a_bare_stem_and_a_word_after_a_preposition_are_no_verb(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "رنگ خانه")][0], "رنگ")
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "به دید من")][1], "دید")
+
+    def test_an_adjective_and_the_indefinite_after_its_noun(self):
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "مرد بدی آمد")][1], "بد")
+        self.assertIn("a, one", self.names("مرد بدی آمد")[1])
+        self.assertEqual([u["lemma"] for u in glossunits.units("fa", "بدی آمد")][0], "بدی")
+
+    def test_the_parse_light_verb_only_with_a_known_noun(self):
+        s = "سفر شد"
+        a = _fa_parse(s, [("NOUN", "سفر", "compound:lvc", 1), ("VERB", "شد#شو", "root", None)])
+        self.assertNotIn("compound-verb", [u["kind"] for u in glossunits.units("fa", s, analysis=a)])
+        s = "کار کرد"
+        a = _fa_parse(s, [("NOUN", "کار", "compound:lvc", 1), ("VERB", "کرد#کن", "root", None)])
+        self.assertEqual([u["kind"] for u in glossunits.units("fa", s, analysis=a)], ["compound-verb"])
+
+    def test_two_nouns_the_parse_makes_one_and_their_light_verb(self):
+        s = "دست خرید کرد"
+        a = _fa_parse(s, [("NOUN", "دست", "obj", 2), ("NOUN", "خرید", "fixed", 0), ("VERB", "کرد#کن", "root", None)])
+        us = glossunits.units("fa", s, analysis=a)
+        self.assertEqual([(u["kind"], u["lemma"]) for u in us], [("compound-verb", "دست\u200cخرید کردن")])
+
+    def test_the_parse_ezafe_only_where_the_next_word_hangs_from_this_one(self):
+        s = "خانه سیب نوشت"
+        held = _fa_parse(s, [("NOUN", "خانه", "nsubj", 2), ("NOUN", "سیب", "nmod:poss", 0), ("VERB", "نوشت", "root", None)])
+        apart = _fa_parse(s, [("NOUN", "خانه", "nsubj", 2), ("NOUN", "سیب", "obj", 2), ("VERB", "نوشت", "root", None)])
+        kinds = lambda a: [g["kind"] for g in glossunits.groups("fa", s, analysis=a)]
+        with mock.patch("wordezafe.ezafe_ends", lambda res: [len("خانه")]):
+            self.assertIn("ezafe", kinds(held))
+            self.assertNotIn("ezafe", kinds(apart))
+
+    def test_a_conjunction_with_a_spoken_clitic_kept_whole_by_the_parse_is_a_name(self):
+        s = "کهم رفت"
+        a = _fa_parse(s, [("NOUN", "کهم", "nsubj", 1), ("VERB", "رفت#رو", "root", None)])
+        orig = glossunits._looked_up
+
+        def fake(code, word, register):
+            if word != "کهم":
+                return orig(code, word, register)
+            return {"word": word, "via": "by reading it as spoken Persian: -م written straight on a word that ends "
+                                         "in a vowel", "kind": "spoken",
+                    "hits": [{"headword": "که", "pos": "conj", "note": "", "entry": 131,
+                              "spoken": {"kind": "rule", "as": "کهیم", "parts": ["که", "م"]}}]}
+        with mock.patch.object(glossunits, "_looked_up", fake):
+            us = glossunits.units("fa", s, analysis=a)
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("name", "کهم"))
+        # پام, a noun and its clitic, stays پا + م
+        with mock.patch.object(glossunits, "_looked_up", lambda c, wd, r: dict(fake(c, "کهم", r), word=wd, hits=[
+                {"headword": "پا", "pos": "noun", "note": "", "entry": 130,
+                 "spoken": {"kind": "rule", "as": "پایم", "parts": ["پا", "م"]}}]) if wd == "پام" else orig(c, wd, r)):
+            us = glossunits.units("fa", "پام رفت", analysis=_fa_parse("پام رفت", [("NOUN", "پام", "nsubj", 1),
+                                                                                  ("VERB", "رفت#رو", "root", None)]))
+        self.assertNotEqual(us[0]["kind"], "name")
+
+
+class TurkishTurn9(Base):
+    """From the readers of turn 8: a noun the dictionary gives as its own nominative is no possessive of a shorter
+    word (boyun: neck, no boy + «your») and no verb's form before its clause's end (Sandık geldi: the chest; Öyle
+    sandık: we thought); a compound verb's noun is the entry's own (kelam etmek: no kela + «my»); a vowel root
+    before -Iyor (bekle: bekl-iyor); -mAdAn «without» one piece; -DIk alone the past's «we»; a pronoun with -lA
+    (bununla: bu + with); a postposition spelled as the word (yüzünden); -In before a case in a sentence with no
+    «you» the third person's; -mA where the parse has a noun the verbal noun."""
+
+    def setUp(self):
+        super().setUp()
+        db = sqlite3.connect(lookup.path_for("tr"))
+        for eid, head, pos, sense in ((200, "boyun", "noun", "neck"), (201, "boy", "noun", "height"),
+                                      (202, "sandık", "noun", "chest"), (203, "sanmak", "verb", "to suppose"),
+                                      (204, "gelmek", "verb", "to come"), (205, "kelam", "noun", "word"),
+                                      (206, "kela", "noun", "baldness"), (207, "kelam etmek", "verb", "to speak"),
+                                      (208, "etmek", "verb", "to do"), (209, "beklemek", "verb", "to wait"),
+                                      (210, "gülmek", "verb", "to laugh"), (211, "bu", "det", "this"),
+                                      (212, "yüzünden", "postp", "because of"), (213, "yüz", "noun", "face"),
+                                      (214, "öyle", "adv", "so")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for form, eid, note in (("boyun", 201, "nominative possessed-single possessive second-person"),
+                                ("sandık", 203, "past plural first-person"), ("geldi", 204, "past third-person singular"),
+                                ("kelam", 206, "first-person nominative possessed-single"),
+                                ("etti", 208, "past third-person singular"),
+                                ("bekliyoruz", 209, "continuative plural first-person"),
+                                ("gülmeden", 210, ""), ("güldük", 210, "past plural first-person"),
+                                ("yüzünden", 213, "ablative possessed third-person")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.execute("UPDATE form SET note = 'nominative singular' WHERE form IN ('boyun', 'sandık', 'kelam') AND "
+                   "entry_id IN (200, 202, 205)")
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def ends(self, s):
+        return [(u["lemma"], [e["name"] for e in glossendings.endings("tr", "en", u, sentence=s)])
+                for u in glossunits.units("tr", s)]
+
+    def test_a_nominative_noun_is_no_possessive_and_no_verb_before_the_end(self):
+        self.assertEqual(self.ends("boyun ağrıyor")[0], ("boyun", []))
+        self.assertEqual(self.ends("Sandık geldi")[0][0], "sandık")
+        self.assertEqual(self.ends("öyle sandık")[-1][0], "sanmak")
+
+    def test_the_noun_of_a_compound_verb_is_the_entrys(self):
+        self.assertEqual(self.ends("kelam etti"), [("kelam etmek", ["past"])])
+
+    def test_a_vowel_root_before_the_progressive(self):
+        self.assertEqual(self.ends("bekliyoruz")[0][1], ["-ing", "we"])
+
+    def test_without_is_one_piece_and_dik_alone_is_the_past(self):
+        self.assertEqual(self.ends("gülmeden")[0][1], ["without"])
+        self.assertEqual(self.ends("güldük")[0][1], ["past", "we"])
+
+    def test_a_pronoun_with_la_and_a_postposition_as_written(self):
+        self.assertEqual(self.ends("bununla"), [("bu", ["with"])])
+        self.assertEqual(self.ends("bu yüzünden")[-1], ("yüzünden", []))
+
+    def test_n_before_a_case_with_no_you_is_the_third_person(self):
+        table, _n = glossendings.names("en")
+        out = {"pieces": [glossendings._piece("-ın", "your", table), glossendings._piece("-da", "in", table)]}
+        alone = {"word": "altında", "fold": "altında", "_before": {"word": "su", "fold": "su"}}
+        self.assertEqual([p["key"] for p in glossendings._tr_no_you(alone, out, table)["pieces"]], ["his", "in"])
+        you = {"word": "altında", "fold": "altında", "_before": {"word": "sen", "fold": "sen"}}
+        self.assertEqual([p["key"] for p in glossendings._tr_no_you(you, out, table)["pieces"]], ["your", "in"])
+
+    def test_ma_where_the_parse_has_a_noun_is_the_verbal_noun(self):
+        from analyzer_starlang import candidate
+        L = glossunits.languages.get_or_default("tr")
+        table, _n = glossendings.names("en")
+        cands = [candidate(0, "gül", "gül+VERB+NEG+IMP+A2SG", "VERB")]
+        noun = analyzer.Word(id="s0.w1", token="t0", source="udpipe", lemma="gül", upos="NOUN", relation="nsubj")
+        got = glossendings._tr_analyzed(L, "gülme", cands, noun, table)
+        self.assertEqual([p["key"] for p in got["pieces"]], ["verbal noun"])
+
+
+class GrammarWordsNamed(Base):
+    """Chinese and Japanese grammar words named by what they do, from the look-up's table (lib/lang/zh.lookup.json,
+    ja.lookup.json `grammar`): 把 «(object)», 在 before a verb «-ing (now)», 给 a coverb only with a verb after its
+    noun; は «(topic)», を «(object)», an auxiliary only after its verb (読んで いる: -ing); a name in characters
+    takes the translation's spelling (汤姆: Tom)."""
+
+    def setUp(self):
+        super().setUp()
+        make_dict(lookup.path_for("zh"), [(1, "他", "character", "he", []), (2, "在", "character", "at; to exist", []),
+                                          (3, "看", "character", "to look", []), (4, "书", "character", "book", []),
+                                          (5, "给", "character", "to give", []), (6, "打电话", "character",
+                                                                                    "to make a phone call", []),
+                                          (7, "我", "character", "I", []), (8, "把", "character", "to hold", []),
+                                          (9, "家", "character", "home", []), (10, "唐", "character", "Tang", []),
+                                          (11, "木", "character", "tree", [])])
+        db = sqlite3.connect(lookup.path_for("zh"))
+        db.execute("UPDATE entry SET translit = 'táng' WHERE id = 10")
+        db.execute("UPDATE entry SET translit = 'mù' WHERE id = 11")
+        db.commit()
+        db.close()
+        db = sqlite3.connect(lookup.path_for("ja"))
+        for eid, head, pos, sense in ((40, "いる", "verb", "to be (animate)"), (41, "猫", "noun", "cat"),
+                                      (42, "が", "particle", "but"), (43, "憎い", "adj", "hateful"),
+                                      (44, "書く", "verb", "to write")):
+            db.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (?,?,?,?)", (eid, head, pos, sense))
+            db.execute("INSERT INTO form (form, entry_id) VALUES (?,?)", (head, eid))
+        for form, eid, note in (("読んで", 1, "conjunctive"), ("にくい", 43, "kana spelling"), ("書き", 44, "stem")):
+            db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)", (form, eid, note))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+
+    def named(self, code, s, **kw):
+        return [(u["words"][0], [e["name"] for e in glossendings.endings(code, "en", u, sentence=s)])
+                for u in glossunits.units(code, s, **kw)]
+
+    def test_chinese_grammar_words(self):
+        got = dict(self.named("zh", "我把书"))
+        self.assertEqual(got["把"], ["(object)"])
+        self.assertEqual(dict(self.named("zh", "他在看书"))["在"], ["-ing (now)"])
+        self.assertEqual(dict(self.named("zh", "他在家"))["在"], ["at"])
+        self.assertEqual(dict(self.named("zh", "我给他打电话"))["给"], ["to, for"])
+        self.assertEqual(dict(self.named("zh", "他给我书"))["给"], [])
+
+    def test_japanese_particles_and_an_auxiliary_after_its_verb(self):
+        got = self.named("ja", "猫が本を読んでいる")
+        self.assertIn(("が", ["(subject)"]), got)
+        self.assertIn(("を", ["(object)"]), got)
+        self.assertEqual(got[-1], ("いる", ["-ing, has …"]))
+        us = glossunits.units("ja", "書きにくい")
+        self.assertEqual(us[-1]["lemma"], "にくい")
+
+    def test_a_name_in_characters_takes_the_translations_spelling(self):
+        us = glossunits.units("zh", "唐木看书", names=["Tom"])
+        self.assertIn("Tom", [u["lemma"] for u in us])
+
+    def test_to_and_no_after_a_verb_and_a_traditional_character(self):
+        verb = {"word": "書く", "fold": "書く", "pos": "verb", "_hits": [{"headword": "書く", "pos": "verb"}]}
+        noun = {"word": "猫", "fold": "猫", "pos": "noun", "_hits": [{"headword": "猫", "pos": "noun"}]}
+        to = lambda before: glossendings.of_word("ja", {"word": "と", "fold": "と", "_before": before}).get("grammar")
+        self.assertEqual(to(verb), "that (quoting); when, if")
+        self.assertEqual(to(noun), "and, with")
+        self.assertEqual(dict(self.named("zh", "我把書"))["把"], ["(object)"])
+        self.assertEqual(dict(self.named("zh", "他嗎"))["嗎"], ["? (yes or no)"])
+
+
+class TurkishNamesNoDictionaryHas(Base):
+    """A capital no dictionary has at all is a name even opening the sentence (Kemal gitti), and Turkish writes a
+    name's endings after an apostrophe (Kemal'in: a name, never a suffix chain); a title is none (Sayın, Bey'e)."""
+
+    def test_a_capital_no_dictionary_has(self):
+        us = glossunits.units("tr", "Kemal'in kitabı")
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("name", "Kemal"))
+        us = glossunits.units("tr", "Kemal kitap")
+        self.assertEqual(us[0]["kind"], "name")

@@ -808,6 +808,35 @@ comes before a form IV spelled the same (أذهب، أكتب: ذهب، كتب). 
 past participle (wurde gebaut, wird angeboten) and «fut.» where it holds an infinitive (wird kommen), else nothing more
 (wird kalt).
 
+**Persian lemmas and units** (turn 9). `names` may hold the translation's names in Latin letters: a word whose
+consonants are the name's, in order, is that name, sure (Tom: تام; تمام, two م, is not). With no translation a
+conjunction carrying a spoken clitic (تام: تا + م) is a name, a guess, where the parse keeps it whole as a subject or
+an object, or with no parse where it opens the sentence or follows و; a noun with its clitic (پام) stays. A letter of
+the alphabet is never a stem. می or نمی written apart gives its verb the tense of the two together (می داند: present;
+نمی: «not», never نم + «a»), in a compound verb too; a past's person is its ending, whatever else the note merges.
+After a preposition no word is a verb (به شکست), and a bare stem is none (نام). The ی after an adjective is the noun
+it makes («-ness») where only a noun stands (after a preposition, before را, opening the sentence), the indefinite
+after a noun (فکر خوبی). The parse's light verb stands with کردن, with شدن where the dictionary has the noun with
+کردن, with any other only where the dictionary has the pair; two nouns the parse makes one (fixed, compound) and the
+کردن or شدن after them are one compound verb (ثبت نام کرد: ثبت‌نام کردن). The parse's ezafe is believed only where the
+next word hangs from this one, at once or through its own phrase, and never into a compound verb's noun.
+
+**Turkish from the readers** (turn 9). A noun the dictionary gives as its own nominative singular is neither a
+shorter word's possessive (sorun, kalem) nor, before its clause's end, a verb's form (Yardım istedi); with the parse,
+only the parse's own lemma (not its candidates') can take it away. A compound verb's noun is the entry's own (devam
+etti). -(I)n before a case is the third person's in a sentence with no «you» and after a genitive, the pronoun's
+person after a pronoun's genitive (senin evinde). -mAdAn is one piece, «without»; -DIk with nothing after is the
+past's «we»; a vowel root drops before -Iyor; a pronoun with -lA is the pronoun and «with» (onunla); a postposition
+spelled as the word is itself (hakkında); -mA where the parse has a noun is the verbal noun.
+
+**Chinese and Japanese grammar words** (turn 9). `lib/lang/zh.lookup.json` and `ja.lookup.json` hold a `grammar`
+table: each word's class and its name in each gloss language (的 «of, 's», 了 «done», 把 «(object)», は «(topic)»,
+を «(object)»). The class makes the unit `grammar`; the name is an Ending of key `grammar`, the whole word's. A row
+may say where it holds: `after` a verb's て-form or stem (いる «-ing», にくい «hard to», kept as the lemma, never 憎い), or
+a number (本, 张); `before_verb` another name (在: «at», before a verb «-ing (now)»); `before_noun` a coverb only with a
+noun and a verb after it (给他打电话: «to, for»; 给我一本书 is «give»). A name in characters takes the translation's
+spelling where `names` gives it in Latin letters and the dictionary's transliteration sounds as it (汤姆: Tom).
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).

@@ -98,6 +98,15 @@ def of_word(code, w, gloss="en", register=None):
     """The endings of one word of glossunits.read (`w` with its look-up `_hits`, `_via` and the parse `_parse`,
     `_token`, before they are cleaned)."""
     L = languages.get_or_default(code)
+    named = _grammar_name(L, w, gloss)
+    tab = lookup.rules(L.code).get("grammar") or {}
+    row = tab.get(w["word"]) or tab.get(((w.get("lemmas") or [""])[0]) or "") or {}
+    if named and row.get("after") in ("te", "verb") and L.code == "ja":
+        # an auxiliary keeps its own endings beside its name (いなかった: -ing; not, past)
+        got = _japanese(L, w, names(gloss)[0]) or {}
+        return dict(got, grammar=named, names_in=names(gloss)[1])
+    if named:
+        return {"grammar": named, "names_in": names(gloss)[1]}
     if w.get("never_gloss"):
         return {}
     if w.get("_name") and not re.search(r"['’]", w["word"]):
@@ -115,6 +124,63 @@ def of_word(code, w, gloss="en", register=None):
     if out:
         out["names_in"] = names_in
     return out
+
+
+def _grammar_name(L, w, gloss):
+    """A GRAMMAR WORD NAMED BY WHAT IT DOES, from the look-up's table (lib/lang/<code>.lookup.json `grammar`):
+    的 «of, 's», 了 «done», は «(topic)», を «(object)»; an auxiliary only where it follows its verb (いる after a
+    て-form: -ing; にくい after a stem: hard to), a measure word only after a number, 在 before a verb «-ing (now)».
+    None where the word is none, or stands where it is another word (给 before no noun is «give»)."""
+    table = lookup.rules(L.code).get("grammar") or {}
+    if not table or w.get("_name"):
+        return None
+    row = table.get(w["word"]) or table.get(w.get("fold") or "")
+    if row is None:
+        lem = ((w.get("lemmas") or [""])[0]) or ""
+        row = table.get(lem) if lem and (table.get(lem) or {}).get("after") in ("te", "verb") else None
+    if row is None:
+        return None
+    prev, nxt = w.get("_before"), w.get("_after")
+
+    def pos(x):
+        """The word's part of speech here: its own, else any its dictionary gives that is not a character's."""
+        x = x or {}
+        if x.get("grammar") == "PRON":
+            return "pron"
+        own = x.get("pos") or ""
+        if own and own != "character":
+            return own
+        got = next((h.get("pos") for h in x.get("_hits") or () if (h.get("pos") or "") not in ("", "character")), "")
+        if not got and x.get("_hits"):
+            # a character dictionary gives no part of speech: its first sense says it (吃 «to eat»: a verb)
+            first = ((x["_hits"][0].get("senses") or [""])[0] or "")
+            first = first if isinstance(first, str) else str(first)
+            got = "verb" if re.match(r"(\(\w+\) )?to \w", first.strip()) else "noun"
+        return got
+    after = row.get("after")
+    if after == "te" and not (prev and re.search(r"[てで]$", prev.get("word") or "")):
+        return None
+    if after == "verb" and not (prev and (pos(prev) in ("verb", "adj") or (prev.get("upos") or "") in ("VERB", "AUX"))
+                                and not re.search(r"[てで]$", prev.get("word") or "")):
+        return None
+    if after == "number" and not (prev and re.search(r"[\d一二三四五六七八九十百千万两几这那每]$", prev.get("word") or "")):
+        return None
+    if row.get("before_noun"):
+        # a coverb before its noun and a verb after it (给他打电话: to him); with no verb after, the verb (给我一本书)
+        later, cur = [], nxt
+        while cur is not None and len(later) < 4:
+            later.append(cur)
+            cur = cur.get("_after")
+        if not (nxt and pos(nxt) in ("noun", "pron", "name", "num") and any(pos(x) == "verb" for x in later[1:])):
+            return None
+    if row.get("only_before_verb") and not (nxt and pos(nxt) == "verb"):
+        return None
+    if row.get("after_verb") and prev and (pos(prev) in ("verb", "adj") or (prev.get("upos") or "") in ("VERB", "AUX")):
+        # (と after a verb quotes or sets a condition: 言うと, と思う; の after a verb makes a noun: 聴くのが)
+        return row["after_verb"].get(gloss) or row["after_verb"].get("en")
+    if row.get("before_verb") and nxt and pos(nxt) == "verb":
+        return row["before_verb"].get(gloss) or row["before_verb"].get("en")
+    return row.get(gloss) or row.get("en")
 
 
 # ------------------------------------------------------------------------------------------ Persian
@@ -175,8 +241,8 @@ def _fa_tense_by_shape(word, head):
         return None
     past = head[:-1]                                   # گرفتن -> گرفت, کردن -> کرد
     w = word
-    if w.startswith("ن") and not head.startswith("ن"):
-        w = w[1:]                                      # the negative: the tense is the rest's
+    if (w.startswith("ن") and not head.startswith("ن")) or (w.startswith("نمی") and not head.startswith("نمی")):
+        w = w[1:]                                      # the negative: the tense is the rest's (نمی‌نویسم too)
     if w.startswith("می"):
         if w[2:] == past and past.endswith("د"):
             return None                                # می‌خواند: he reads, or he was reading (خوان + د)
@@ -200,6 +266,11 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
     who = next((k for a, b, k in FA_PERSON if a in note and b in note), None)
     if tense is None:
         tense = _fa_tense_by_shape(word, head) if word else None
+        if tense == "past" and head.endswith("ن"):
+            # the past's person is its ending, whatever else the note merges in (نوشید: he drank, never «you»)
+            w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
+            rest = w[len(head) - 1:] if w.startswith(head[:-1]) else None
+            who = {"": "he", "م": "I", "ی": "you", "یم": "we", "ید": "you-pl", "ند": "they"}.get(rest, who)
     if tense is None:
         # by the note, word by word («imperfect» holds no «perfect»): the plainest reading first, a reading the
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
@@ -211,6 +282,19 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         w = word[1:] if word.startswith("ب") else word
         if not w.endswith(("م", "ی", "د", "یم", "ید", "ند")) or "subjunctive" not in note:
             tense = "imperative"
+    if who is None and word and head and tense in ("present", "past continuous") and \
+            (word[1:] if word.startswith("ن") else word).startswith("می"):
+        # THE PERSON THE ENDING SPELLS, where the note names none (توانم: I)
+        w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
+        w2 = w[2:] if w.startswith("می") else w
+        stem_end = w2[len(head) - 1:] if tense in ("past", "past continuous") and w2.startswith(head[:-1]) else None
+        for end, k in (("یم", "we"), ("ید", "you-pl"), ("ند", "they"), ("م", "I"), ("ی", "you"), ("د", "he")):
+            if (stem_end if stem_end is not None else w).endswith(end) and len(w) > len(end) + 1:
+                who = k
+                break
+        else:
+            if tense in ("past", "past continuous") and stem_end == "":
+                who = "he"
     bits = [table.get(x, x) for x in (who, tense) if x]
     return ", ".join(bits)
 
@@ -240,6 +324,19 @@ def _fa_verb_object(L, w, word, spoken):
     if obj and word.endswith(obj) and word[:-len(obj)].endswith(ending):
         return word[:-len(obj)], obj
     return word, ""
+
+
+FA_PREPOSITIONS = ("با", "از", "به", "در", "بی", "برای", "بدون", "تا", "پس از", "بر")
+
+
+def _fa_noun_place(L, w):
+    prev, nxt = w.get("_before"), w.get("_after")
+    if nxt is not None and lookup._fold(nxt.get("word") or "", L) == "را":
+        return True
+    if prev is None:
+        return True
+    return lookup._fold(prev.get("word") or "", L) in FA_PREPOSITIONS or \
+        ((prev.get("_hits") or [{}])[0].get("pos") or "") == "prep"
 
 
 def _persian(L, w, table):
@@ -327,6 +424,11 @@ def _persian(L, w, table):
             out["pieces"].append(_piece("-ye", "ezafe", table, written="ی"))
             out["source"] = "rule"
             got = []
+        elif got == [("ی", ("indefinite",))] and (h.get("pos") or "") == "adj" and _fa_noun_place(L, w):
+            # THE ی THAT MAKES A NOUN OF AN ADJECTIVE (با خوشحالی: with happiness, شادمانی: joy): where only a noun
+            # stands (after a preposition, before را, opening the sentence); after a noun it is the indefinite
+            # (مرد خوشحالی: a happy man)
+            got = [("ی", ("ness",))]
         if got and w.get("_register", "spoken") != "spoken":
             got = [(t, k) for t, k in got if "colloquial" not in k]
         if got:
@@ -441,7 +543,8 @@ def _tr_segment(surface, root, tags):
     """The word cut into the root and one piece per tag that has letters: [(text, tag)] joining back to
     `surface`, or None where the tags' shapes cannot make it."""
     s = surface
-    for stem in _tr_stems(root):
+    extra = [root[:-1]] if "PROG1" in tags and root[-1:] in ("a", "e") else []    # iste: ist-iyor
+    for stem in _tr_stems(root) + extra:
         if not s.startswith(stem):
             continue
         rest = s[len(stem):]
@@ -524,19 +627,66 @@ def _turkish(L, w, table):
                 "pieces": [_piece(x, TR_MORPH[t][0], table) for x, (_s, t) in zip(texts, got)], "source": "rule",
                 "chosen_by": "rule"}
     first = (w.get("_hits") or [None])[0]
+    if first and first.get("with"):
+        tail = re.search(r"(y?l[ae])$", low)
+        return {"base": first.get("headword"), "pieces": [_piece("-" + tail.group(1), "with", table)],
+                "source": "rule", "chosen_by": "rule"}    # onunla: o + with
     if first and first.get("pos") in TR_AS_ITSELF and lookup._fold(first.get("headword") or "", L) == low:
         return {}               # the dictionary's word as written, one that takes no ending: yazın "in summer" is
                                 # no yaz + -ın, gene "again" no gen + -e
     return _tr_beside(w, _turkish_cut(L, w, table, word, low), table)
 
 
+TR_YOU_WORDS = ("sen", "senin", "seni", "sana", "sende", "senden", "seninle", "siz", "sizin", "sizi", "size",
+                "sizde", "sizden", "sizinle")
+TR_YOU_ENDS = ("sın", "sin", "sun", "sün", "dın", "din", "dun", "dün", "tın", "tin", "tun", "tün", "sınız", "siniz",
+               "sunuz", "sünüz")
+TR_CASES = ("to", "in", "from", "object", "of", "with")
+TR_OWNERS = {"benim": "my", "senin": "your", "onun": "his", "bizim": "our", "sizin": "your-pl", "onların": "their"}
+
+
+def _tr_no_you(w, out, table):
+    """-(I)n BEFORE A CASE IN A SENTENCE WITH NO «YOU»: the third person's -I and its n (üzer-i-n-e, alt-ı-n-da-ki:
+    on it, under it), never «your», which the analyzer gives where it has no third person's parse; after a genitive
+    always (masanın üzerine)."""
+    pieces = (out or {}).get("pieces") or []
+    k = next((n for n, p in enumerate(pieces[:-1]) if p["key"] == "your" and pieces[n + 1]["key"] in TR_CASES
+              and p["text"].strip("-") in ("n", "ın", "in", "un", "ün")), None)
+    if k is None:
+        return out
+    seen, cur = [], w.get("_before")
+    while cur is not None and len(seen) < 30:
+        seen.append(cur)
+        cur = cur.get("_before")
+    cur = w.get("_after")
+    while cur is not None and len(seen) < 60:
+        seen.append(cur)
+        cur = cur.get("_after")
+    folds = [(x.get("fold") or "").lower() for x in seen]
+    after_of = ((w.get("_before") or {}).get("endings") or {}).get("pieces") or []
+    if not (after_of and after_of[-1]["key"] == "of") and \
+            any(f in TR_YOU_WORDS or (len(f) > 4 and f.endswith(TR_YOU_ENDS)) for f in folds):
+        return out
+    pieces = list(pieces)
+    pieces[k] = _piece(pieces[k]["text"], "his", table, pieces[k].get("written"))
+    return dict(out, pieces=pieces)
+
+
 def _tr_beside(w, out, table):
     """THE THIRD PERSON BY ITS NEIGHBOUR: after a bare noun it is the compound's mark (dere kenar-ı, the creek
     edge: no one's), after a genitive the thing owned (hayvan-ın üst-ü, its top); alone, his, her or its."""
     prev = w.get("_before")
+    out = _tr_no_you(w, out, table)
     if not out or not prev:
         return out
     pieces = out.get("pieces") or []
+    owner = TR_OWNERS.get((prev.get("fold") or "").lower())
+    k = next((n for n, p in enumerate(pieces) if p["key"] in ("his", "your", "my", "our", "your-pl", "their")), None)
+    if owner and k is not None:
+        # after a personal pronoun's genitive the possessive is that person's (senin ev-in-de: your)
+        pieces = list(pieces)
+        pieces[k] = _piece(pieces[k]["text"], owner, table, pieces[k].get("written"))
+        return dict(out, pieces=pieces)
     k = next((n for n, p in enumerate(pieces) if p["key"] == "his"), None)
     if k is None or any(p["key"] in ("my", "your", "our", "your-pl", "their") for p in pieces):
         return out
@@ -562,6 +712,11 @@ def _tr_analyzed(L, word, cands, syntax, table):
     if not seg or len(seg) <= 1:
         return {}
     seg = _tr_mend(seg, root)
+    if seg[-1][1] == "NEG" and syntax is not None and ((syntax.upos or "") in ("NOUN", "PROPN") or (
+            syntax.relation or "").split(":")[0] in ("nsubj", "obj", "obl", "nmod", "compound")):
+        # -mA ending the word where the parse has a noun (Bu konuşma uzun sürdü: the talk): the verbal noun, never
+        # the negative imperative «don't talk»
+        seg = seg[:-1] + [(seg[-1][0], "INF2")]
     last = seg[-1][1]
     if last in ("P3SG", "ACC") and syntax is not None:
         # -ı AFTER A CONSONANT, THE THIRD PERSON OR THE OBJECT: where Starlang has both of one root and shape, UDPipe
@@ -642,13 +797,17 @@ def _turkish_cut(L, w, table, word, low):
         hits = [got] if got else []
     lem = lookup._fold(((w.get("lemmas") or [""])[0]) or "", L)
     if any(lookup._fold(h.get("headword") or "", L) == low == lem and h.get("pos") != "verb" for h in hits):
-        hits = [h for h in hits if h.get("pos") != "verb"]  # a noun as written is no other verb's form (dere: no der-e)
+        return {}               # the word as the dictionary has it (sorun, kalem: no soru + «your», kale + «my»)
     for h in hits[:2]:
         head = lookup._fold(h.get("headword") or "", L)
         root = head[:-3] if (h.get("pos") == "verb" and head.endswith(("mek", "mak"))) else head
         if not root or root == low:
             continue
-        for stem in _tr_stems(root):
+        stems = _tr_stems(root)
+        if h.get("pos") == "verb" and root[-1:] in ("a", "e") and \
+                re.match(r"[ıiuü]yor", low[len(root) - 1:]):
+            stems = stems + [root[:-1]]     # a verb's last a or e before the progressive's -Iyor (iste: ist-iyor)
+        for stem in stems:
             if low.startswith(stem) and len(low) > len(stem):
                 got = _tr_bare(low[len(stem):], h.get("pos") == "verb", stem)
                 if got:
@@ -746,10 +905,14 @@ def _tr_cuts(rest, verb, stem=""):
         # A VERB MADE A NOUN after its voice, ability and negation (yaz-mak, oku-ma-yı, gel-iş-i): then a noun's
         # endings follow, never a tense -- so «okumayı» is no «not» + object, «yazmak» no «not» + «we»; and a
         # participle (gel-me-yen, gel-diğ-i), which takes a noun's possessive and case
+        if slots is TR_VERB_SLOTS and k <= TR_VERB_NOMINAL and s in TR_MORPH["WITHOUTHAVINGDONESO"][1]:
+            found.append(got + [(s, "WITHOUTHAVINGDONESO")])    # -mAdAn, one piece: without …ing (gel-meden)
         if slots is TR_VERB_SLOTS and k <= TR_VERB_NOMINAL:
             for tag in ("INF", "INF2", "INF3", "PRESPART", "PASTPART"):
                 for shape in TR_MORPH[tag][1]:
-                    if s.startswith(shape):
+                    if s.startswith(shape) and not (tag == "PASTPART" and s == shape):
+                        # (-DIk with nothing after is the past's «we», konuş-tu-k; the participle takes its
+                        # owner: konuş-tuğ-umuz)
                         go(s[len(shape):], 0, got + [(shape, tag)], TR_AFTER_INF[tag])
     go(rest, 0, [], TR_VERB_SLOTS if verb else TR_NOUN_SLOTS)
     if not found:
@@ -1392,11 +1555,30 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
         (unit.get("kind") in ("compound-verb", "idiom") or (unit.get("entry") or {}).get("pos") == "verb")
     if languages.get_or_default(code).code == "hi" and unit.get("kind") == "phrase" and unit.get("pos") != "verb":
         return []           # के लिए, के बारे में: a compound postposition, its pieces named by nothing
+    # MI OR NAMI WRITTEN APART FROM ITS VERB (می داند, نمی توانم): the prefix is the verb's, which takes its tense
+    # from the two together (the present, never the subjunctive داند says alone); نمی names «not», nothing else
+    # (in a compound verb too: صدق می کند)
+    fa = languages.get_or_default(code).code == "fa"
+    prefixes = {n for n, (w, _a) in enumerate(at_words[:-1]) if fa and w["fold"] in ("می", "نمی")}
     for n, (w, at) in enumerate(at_words):
+        if n in prefixes:
+            if w["fold"].startswith("ن"):
+                table, _n = names(gloss)
+                out.append({"span": [at, at + len(w["word"])], "piece": w["word"], "name": table["negative"],
+                            "feature": FEATURE.get("negative", ""), "key": "negative"})
+            continue
+        own_word = None
+        if n - 1 in prefixes:
+            pre = at_words[n - 1][0]["fold"]
+            own_word = w["word"]
+            w = dict(w, word=pre + ZWNJ + w["word"], fold=pre + ZWNJ + w["fold"])
         if verbal and n < len(at_words) - 1:
             # A NON-FINAL PIECE OF A VERB ENTRY is the entry's noun, never a verb's form: خوابم in خوابم برد is
             # خواب + my («my sleep took»), not «that I sleep»
             hits = [h for h in (w.get("_hits") or []) if (h.get("pos") or "") != "verb"]
+            # the entry's own noun first: devam in devam etmek is devam, never deva + «my»
+            own = [h for h in hits if (h.get("headword") or "").casefold() == heads[n].casefold()]
+            hits = own + [h for h in hits if h not in own]
             if not hits and w["fold"] != heads[n] and w["fold"].startswith(heads[n]):
                 hits = [{"headword": heads[n], "pos": "noun", "note": "", "entry": None}]
             w = dict(w, _hits=hits, _parse=[p for p in (w.get("_parse") or []) if (p.upos or "") not in
@@ -1411,6 +1593,9 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
         if not got:
             continue
         word = w["word"]
+        if own_word is not None:
+            word = own_word
+            got = dict(got, pieces=[p for p in got.get("pieces") or [] if p["key"] != "negative"])
         whole = [at, at + len(word)]
         pieces = got.get("pieces") or []
         where = _place(word, pieces, {"fa": ("negative",), "ar": AR_FRONT}.get(languages.get_or_default(code).code, ()))
@@ -1420,6 +1605,8 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
             if p["text"] and p["text"].strip("-") != e["piece"]:
                 e["label"] = p["text"]
             out.append(e)
+        if got.get("grammar"):
+            out.append({"span": whole, "piece": "", "name": got["grammar"], "feature": "", "key": "grammar"})
         if got.get("form"):
             out.append({"span": whole, "piece": "", "name": got["form"], "feature": "", "key": "form"})
         if got.get("parts"):
