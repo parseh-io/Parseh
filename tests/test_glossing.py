@@ -604,6 +604,44 @@ class OnTheInstalledDictionary(unittest.TestCase):
         finally:
             G.DIVIDE = keep
 
+    def test_a_piece_on_two_confirmations(self):
+        # 6.M.3: "volume" is no listed equivalent of kitap; the translator's own attribution (a plug-in aligner) and
+        # the chunk translated alone both give it to Kitabı: two kinds, the piece is written and says why; one kind
+        # alone (the attribution, the chunk alone saying something else) is not enough
+        import sys
+        import types
+        import glosstranslate
+        s = "Kitabı aldım."
+        alone = {"Kitabı": "the volume"}
+        fake = types.ModuleType("glossscore")
+        fake.attribute = lambda code, gloss, sentence, chunks, translation, tspans: {
+            "strength": [[0.0, 1.0], [0.0, 1.0], [0.9, 0.1], [0.9, 0.1]], "unexpressed": []}
+        keep = (glosstranslate.translate, glosstranslate.others, sys.modules.get("glossscore"), G.DIVIDE, G.CONFIRM,
+                dict(G.ALIGNERS))
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [
+            alone.get(x, "I bought the volume.") for x in ss]
+        glosstranslate.others = lambda c, g, besides=None: []
+        sys.modules["glossscore"] = fake
+        G.DIVIDE, G.CONFIRM, G.ALIGNERS["attribute"] = True, True, True
+        read = lambda: G.read_sentence("tr", "en", s, [[0, 6], [7, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"])["chunks"][0]
+        try:
+            c = read()
+            alone["Kitabı"] = "the book"
+            one = read()
+        finally:
+            glosstranslate.translate, glosstranslate.others = keep[0], keep[1]
+            if keep[2] is None:
+                sys.modules.pop("glossscore", None)
+            else:
+                sys.modules["glossscore"] = keep[2]
+            G.DIVIDE, G.CONFIRM = keep[3], keep[4]
+            G.ALIGNERS.clear()
+            G.ALIGNERS.update(keep[5])
+        self.assertEqual((c["en"], c["evidence"]["en"]["from"]), ("the volume", "span"))
+        self.assertEqual(c["evidence"]["en"]["confirmed"], {"volume": ["alone", "attribute"]})
+        self.assertNotEqual(one["evidence"]["en"]["from"], "span")
+
     def test_a_second_translator_is_a_spans_witness(self):
         # the first translation merges the chunk's word away (no "him"); another translator's has it: the chunk takes
         # its span from that one, and says which; a span the two say alike is marked agreed

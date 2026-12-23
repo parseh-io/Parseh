@@ -2041,7 +2041,7 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
 
 
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
-                 taken=None):
+                 taken=None, confirm=None):
     """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
     it, its verb, its negation, no word another chunk claims, no content word nothing of the chunk explains (unless
     the chunk translated alone agrees) -> the text, or None (`composed` stands)."""
@@ -2051,6 +2051,8 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
                      and words[i].get("marker") is None]
     covered = {i for k in range(lo, hi + 1) for i in claimed.get(k, ()) if i in mine_set}
+    confirmed = {}
+    CONFIRMED.clear()
     for k in range(lo, hi + 1):
         who = claimed.get(k)
         if (who and not who & mine_set) or (taken and k in taken):
@@ -2059,10 +2061,16 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             WHY_NO_SPAN["another chunk's word inside"] += 1
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
+            if confirm is not None and len(confirm(k)) >= 2:
+                confirmed[k] = sorted(confirm(k))
+                continue                # two confirmations of different kinds: the word is the chunk's
             if _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]], covered, content_units):
                 break
             WHY_NO_SPAN["a word nothing explains"] += 1
             return None                 # a content word nothing of this chunk explains
+    if confirmed:                       # a confirmed word stands for a unit of the chunk no listed equivalent says
+        left = [i for i in content_units if i not in covered]
+        covered |= set(left[:len(confirmed)])
     if set(content_units) - covered and not _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]],
                                                            covered, content_units):
         WHY_NO_SPAN["a unit not in the span"] += 1
@@ -2089,11 +2097,23 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         text = text[:1].lower() + text[1:]
     if taken is not None:
         taken.update(range(lo, hi + 1))
+    CONFIRMED.update({tw[k]: v for k, v in confirmed.items()})
     return text
 
 
 DIVIDE = False          # L1: the whole translation divided among the chunks at once (docs/glossing.md): off until measured
 REFUSED_PIECES = []     # the pieces the division gave and the span's rule refused: read by the drives, never by a page
+CONFIRM = False         # 6.M.3: a content word no listed equivalent says is the chunk's on two confirmations of
+                        # different kinds (`_kinds`); off until measured.  `same` (a listed equivalent) alone, as before
+CONFIRMED = {}          # the last accepted piece's confirmed words: {word: [kinds]}
+POOL = False            # 6.M.1: more translations to take a piece from (the beam's next answers, clause by clause)
+POOL_BEAM = 3           # the beam's answers asked for, where the translator's door gives them
+# 6.M.2: aligners as plug-ins.  Each: f(code, gloss, sentence, chunks, translation, tspans) -> None (cannot here) or
+# {"strength": [[s for each chunk] for each translation word], "unexpressed": [chunk indexes]}, s in 0..1, the
+# translation's words as glosstranslate.words gives them (tspans).  The lexicon's equivalents and the links are the
+# built-in one (`_sentence_claims`); the others plug in by name, each behind its switch.
+ALIGNERS = {"attribute": False, "copier": False}
+ALIGN_STRONG = 0.5      # a plug-in's strength from which a word counts as the chunk's
 DIVIDE_MAX = 10         # chunks in one sentence the search takes; more and the chunk-by-chunk span stands
 
 
@@ -2124,7 +2144,105 @@ def _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, second_of)
     return claimed
 
 
-def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed):
+def _plugin_aligners(code, gloss, sentence, spans, translation, tspans):
+    """{name: {"strength": ..., "unexpressed": ...}} from the aligners switched on and installed."""
+    out = {}
+    doors = {"attribute": ("glossscore", "attribute"), "copier": ("glossmodel", "divide")}
+    for name, on in ALIGNERS.items():
+        if not on:
+            continue
+        mod, fn = doors[name]
+        try:
+            f = getattr(__import__(mod), fn, None)
+            got = f(code, gloss, sentence, [list(x) for x in spans], translation, [list(t) for t in tspans]) \
+                if f else None
+        except Exception:               # noqa: BLE001  an aligner that fails stands aside
+            got = None
+        if got and len(got.get("strength") or ()) == len(tspans):
+            out[name] = got
+    return out
+
+
+def _kinds(gloss, j, k, mine, words, tw, aligned, others, alone, agree_with):
+    """The kinds of confirmation that translation word k is chunk j's, besides a listed equivalent: `links` (the
+    sentence model links a unit of the chunk to it), `alone` (the chunk translated alone says it), `second` (another
+    translation of the pool says it in the chunk's piece), each plug-in aligner by its name, and the agreement kinds
+    by meaning (`glossagree`: defined, synonym, shared, near)."""
+    got = set()
+    if any(k in (words[i]["unit"].get("_links") or ()) for i in mine):
+        got.add("links")
+    a = alone()
+    if a and any(_same(gloss, tw[k], x) or _same(gloss, x, tw[k]) for x in a):
+        got.add("alone")
+    if any(any(_same(gloss, tw[k], x) or _same(gloss, x, tw[k]) for x in piece) for piece in others):
+        got.add("second")
+    for name, al in aligned.items():
+        if j in (al.get("unexpressed") or ()):
+            continue
+        row = al["strength"][k]
+        if j < len(row) and row[j] >= ALIGN_STRONG and row[j] == max(row):
+            got.add(name)
+    if agree_with is not None:
+        for kind in agree_with(tw[k]):
+            if kind != "same":
+                got.add(kind)
+    return got
+
+
+def _agree_for(gloss, words, mine):
+    """f(word) -> the glossagree kinds by which word agrees with a listed equivalent of one of the chunk's units, or
+    None where glossagree is not installed."""
+    try:
+        import glossagree
+    except Exception:                   # noqa: BLE001
+        return None
+    eqs = [(c, words[i]["unit"].get("pos") or "") for i in mine for c in
+           [words[i]["equivalent"]] + [a["equivalent"] for a in words[i].get("alts") or ()] if c]
+
+    def f(word):
+        kinds = set()
+        for eq, pos in eqs:
+            try:
+                kinds |= {x if isinstance(x, str) else x.get("kind") for x in
+                          glossagree.agree(gloss, word, [eq], pos) or ()}
+            except Exception:           # noqa: BLE001
+                return set()
+        return {x for x in kinds if x}
+    return f
+
+
+def _pool(code, gloss, sentence, translation, use):
+    """The pool's further translations of the sentence: the translator's next answers of the beam, where its door
+    gives them, and the sentence translated clause by clause (glossunits.clauses), where units gives the clauses ->
+    [(text, by)]; the whole-sentence first answer is not among them (it stays the witness and the default)."""
+    import glosstranslate
+    out = []
+    if not POOL or "translator" not in use:
+        return out
+    nbest = getattr(glosstranslate, "translate_n", None)
+    if nbest:
+        try:
+            for t in (nbest(code, gloss, [sentence], POOL_BEAM) or [[]])[0][1:]:
+                if t and t.strip() and t.strip() != translation.strip():
+                    out.append((t, "beam"))
+        except Exception:               # noqa: BLE001
+            pass
+    try:
+        import glossunits
+        clauses = getattr(glossunits, "clauses", None)
+        cl = clauses(code, sentence, None) if clauses else None
+    except Exception:                   # noqa: BLE001
+        cl = None
+    if cl and len(cl) > 1:
+        texts = [sentence[a:b].strip() for a, b in cl]
+        got = glosstranslate.translate(code, gloss, texts)
+        joined = " ".join(x.strip() for x in got if x and x.strip())
+        if joined and joined.strip() != translation.strip():
+            out.append((joined, "clauses"))
+    return out
+
+
+def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed, aligned=None):
     """The translation cut into pieces, each piece one chunk's or left over, every word in exactly one: the division
     the claims support best for the sentence as a whole (a search over divisions; the pieces in any order against the
     chunks) -> {chunk: (lo, hi)}.  A piece holds no word another chunk alone claims and at least one of its own; a
@@ -2144,8 +2262,16 @@ def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed):
     def joined(k):
         return not translation[tspans[k][1]:tspans[k + 1][0]].strip()
 
+    plug = {}                           # {k: {chunk: strength}} from the plug-in aligners, their strongest chunk
+    for al in (aligned or {}).values():
+        for k, row in enumerate(al["strength"]):
+            top = max(range(len(row)), key=lambda x: row[x]) if row else None
+            if top is not None and row[top] >= ALIGN_STRONG and top not in (al.get("unexpressed") or ()):
+                plug.setdefault(k, {})
+                plug[k][top] = max(plug[k].get(top, 0.0), row[top])
+
     def seg(j, a, b):                   # the piece a..b (inclusive) as chunk j's, scored; None where it cannot be
-        own = [k for k in range(a, b + 1) if claimed.get(k, set()) & sets[j]]
+        own = [k for k in range(a, b + 1) if claimed.get(k, set()) & sets[j] or j in plug.get(k, {})]
         if not own:
             return None
         if any(claimed.get(k) and not claimed[k] & sets[j] for k in range(a, b + 1)):
@@ -2154,8 +2280,12 @@ def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed):
         sc = 0.0
         for k in range(a, b + 1):
             who = claimed.get(k)
+            pk = plug.get(k, {})
+            sc += 2.0 * pk.get(j, 0.0) - 2.0 * max([v for c, v in pk.items() if c != j] or [0.0])
             if who:
                 sc += (3.0 if who <= sets[j] else 1.5) - (0.5 if k in again else 0.0)
+            elif pk:
+                continue                # a word only a plug-in aligner places: its strength said it
             elif first < k < last:
                 sc += 0.1 if tw[k] in stop else -1.0
             elif tw[k] not in stop:
@@ -2167,7 +2297,7 @@ def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed):
                 sc += 0.5
             else:
                 return None             # a small word that does not belong to this piece
-        covered = {i for k in own for i in claimed[k] & sets[j]}
+        covered = {i for k in own for i in claimed.get(k, set()) & sets[j]}
         if contents[j] and contents[j] <= covered:
             sc += 4.0                   # the piece says every content unit of its chunk: it can be taken whole
         return sc
@@ -2486,10 +2616,19 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             return second
         sec = second_of if "translator" in use else None
         claimed_div = _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, sec)
-        plan = _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed_div)
+        aligned = _plugin_aligners(code, gloss, sentence, spans, translation, tspans)
+        plan = _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed_div, aligned)
         if two is not None:
             claimed_two = _sentence_claims(gloss, two["words"], chunk_of, two["t"], two["spans"], two["tw"], None)
             plan2 = _divide(gloss, two["words"], chunks_mine, two["t"], two["spans"], two["tw"], claimed_two)
+        pool = []                       # 6.M.1: the beam's next answers and the clauses' translation, each divided
+        for t3, by in _pool(code, gloss, sentence, translation, use):
+            sp3 = _tspans(t3)
+            m = {"t": t3, "spans": sp3, "tw": [re.sub(r"['’]s$", "", t3[a:b].casefold()) for a, b in sp3], "by": by,
+                 "words": [dict(w, unit={k: v for k, v in w["unit"].items() if k != "_links"}) for w in words]}
+            m["claimed"] = _sentence_claims(gloss, m["words"], chunk_of, t3, sp3, m["tw"], None)
+            m["plan"] = _divide(gloss, m["words"], chunks_mine, t3, sp3, m["tw"], m["claimed"])
+            pool.append(m)
     for j, (s, e) in enumerate(spans):
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
@@ -2521,7 +2660,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)
         en_from = "part" if changed else "composed"
-        agreed, from_two = False, None
+        agreed, from_two, confirmed = False, None, {}
+        two_by = two["by"] if two is not None else None
         if translation:
             def second(chunk=sentence[s:e]):
                 import glosstranslate
@@ -2531,8 +2671,25 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     return ""
             if plan is not None:        # the piece the division gave this chunk, under the span's rule
                 before = collections.Counter(WHY_NO_SPAN)
+                confirm = None
+                if CONFIRM:
+                    others = []         # the chunk's pieces in the pool's other translations, as folded words
+                    if two is not None and plan2 and j in plan2:
+                        others.append(two["tw"][plan2[j][0]:plan2[j][1] + 1])
+                    others += [m["tw"][m["plan"][j][0]:m["plan"][j][1] + 1] for m in pool if j in m["plan"]]
+                    said_alone = []
+
+                    def alone_words(f=second):
+                        if not said_alone and "translator" in use:
+                            said_alone.append([x.casefold() for x in re.findall(r"[^\W_]+(?:['’][^\W_]+)?",
+                                                                                 f() or "")])
+                        return said_alone[0] if said_alone else []
+                    agree_with = _agree_for(gloss, words, mine)
+                    confirm = (lambda k, others=others, aw=alone_words, ag=agree_with:
+                               _kinds(gloss, j, k, mine, words, tw, aligned, others, aw, ag))
                 got = _span_accept(gloss, words, mine, j, *plan[j], claimed_div, translation, tspans, tw, en,
-                                   second if "translator" in use else None) if j in plan else None
+                                   second if "translator" in use else None, None, confirm) if j in plan else None
+                confirmed = dict(CONFIRMED) if got else {}
                 if j not in plan:
                     WHY_NO_SPAN["no piece in the division"] += 1
                 elif got is None:       # what the rule refused, for the drives (never a page's)
@@ -2541,6 +2698,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                            "why": sorted(k for k in WHY_NO_SPAN if WHY_NO_SPAN[k] > before[k])})
                 got2 = _span_accept(gloss, two["words"], mine, j, *plan2[j], claimed_two, two["t"], two["spans"],
                                     two["tw"], en, None) if two is not None and plan2 and j in plan2 else None
+                if not got and not got2:
+                    for m in pool:      # a further translation of the pool whose piece the rule takes
+                        if j in m["plan"]:
+                            g3 = _span_accept(gloss, m["words"], mine, j, *m["plan"][j], m["claimed"], m["t"],
+                                              m["spans"], m["tw"], en, None)
+                            if g3:
+                                got2, two_by = g3, m["by"]
+                                break
             else:
                 got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
                                second if "translator" in use else None, taken)
@@ -2558,9 +2723,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                             extra.remove(t)
                     if (extra and len(extra) <= 2 and all(t in re.findall(r"\w+", got2.casefold()) for t in w1)
                             and set(extra) <= _carries(gloss, words, mine)):
-                        en, from_two = got2, two["by"]
+                        en, from_two = got2, two_by
             elif got2:
-                en, en_from, from_two = got2, "span", two["by"]     # the one translation dropped or merged the word
+                en, en_from, from_two = got2, "span", two_by     # the one translation dropped or merged the word
         if gloss == "en" and translation and en_from != "span":
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
@@ -2591,7 +2756,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         **({"smoothed": True} if smoothed else {}),
                                         **({"translator": from_two} if from_two else {}),
                                         **({"agreed": True} if agreed else {}),
-                                        **({"divided": True} if plan is not None and en_from == "span" else {})},
+                                        **({"divided": True} if plan is not None and en_from == "span" else {}),
+                                        **({"confirmed": confirmed} if confirmed and en_from == "span" and
+                                           not from_two else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     for w in words:
         w["unit"] = {k: v for k, v in w["unit"].items() if k != "_links"}
