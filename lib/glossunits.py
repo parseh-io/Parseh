@@ -3088,6 +3088,16 @@ def clauses(code, text, cuts=None, variety=None, analysis="auto"):
             return True
         lo, hi = words[k - 1]["at"] + words[k - 1]["len"], words[k]["at"]
         return any(lo <= c <= hi for c in cuts)
+    # a quotation (« … », “ … ”, 「 … 」) of up to a dozen words is one stretch, cut at its edges: its «he said» apart
+    edges = set()
+    for m in re.finditer(r"«[^»]*»?|“[^”]*”?|„[^“”]*[“”]?|「[^」]*」?|『[^』]*』?", text):
+        inside = [k for k in range(n) if m.start() <= words[k]["at"] < m.end()]
+        if not inside:
+            continue
+        if len(inside) <= 12:
+            tied |= set(range(inside[0] + 1, inside[-1] + 1))
+        edges |= {inside[0], inside[-1] + 1}
+    edges = {k for k in edges if 0 < k < n}
     allowed = {k for k in range(1, n) if k not in tied and at_cut(k)}
     # (2) the cuts the parse or the dictionary propose
     parsed = sum(1 for w in words if w.get("_parse")) >= n * 0.7
@@ -3099,6 +3109,7 @@ def clauses(code, text, cuts=None, variety=None, analysis="auto"):
         if any(c in g for c in CLAUSE_MARKS) or any(c in OPEN_QUOTES for c in g.strip()[-1:]) or \
                 any(c in CLOSE_QUOTES for c in g.strip()[:1]) and g.strip()[:1] not in ("'",):
             want.add(k)         # punctuation between clauses, a quotation apart from its «he said»
+    want |= edges
     ks = sorted(k for k in want if k in allowed)
     # (3) the stretches, and those too small or with no verb joined to a neighbour
     spans = [[a, b] for a, b in zip([0] + ks, ks + [n])]
@@ -3134,12 +3145,16 @@ def _clause_end(text, words, k):
     quote), and the space after them; an opening quote stays with the next clause."""
     p = words[k - 1]["at"] + words[k - 1]["len"]
     stop = words[k]["at"]
-    while p < stop and (text[p] in CLAUSE_MARKS or text[p] in CLOSE_QUOTES or text[p] in ".!?…؟।") and \
-            text[p] not in OPEN_QUOTES.replace('"', "").replace("'", ""):
+    opening = OPEN_QUOTES.replace('"', "").replace("'", "") + "—–-"
+    last = p
+    while p < stop and text[p] not in opening and (
+            text[p].isspace() or text[p] in CLAUSE_MARKS or text[p] in CLOSE_QUOTES or text[p] in ".!?…؟।"):
         p += 1
-    while p < stop and text[p].isspace():
-        p += 1
-    return p
+        if not text[p - 1].isspace():
+            last = p        # (frère », dit-il: the closing mark and its comma stay with the quotation)
+    while last < stop and text[last].isspace():
+        last += 1
+    return last if text[last:stop].strip() == "" or text[last] in opening else p
 
 
 def _clause_verb(w):

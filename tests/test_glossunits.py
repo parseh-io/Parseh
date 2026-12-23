@@ -2106,3 +2106,8 @@ class Clauses(Base):
 
     def test_chinese_by_its_punctuation(self):
         self.assertEqual(self.text_of("zh", "我们没去公园，他去公园。"), ["我们没去公园，", "他去公园。"])
+
+    def test_a_quotation_apart_and_whole(self):
+        _add("fa", [(509, "گفتن", "verb", "to say", ["گفت"], "past")])
+        s = "مرد امروز به دوست گفت: «دوست دیروز به مدرسه رفت، و به خانه آمد.»"
+        self.assertEqual(self.text_of("fa", s), ["مرد امروز به دوست گفت:", "«دوست دیروز به مدرسه رفت، و به خانه آمد.»"])
