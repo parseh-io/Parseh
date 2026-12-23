@@ -40,7 +40,7 @@ import owndict
 TABLE_HEADS = None
 # The languages whose heads passed a read: thirty that occur in the collections, drawn at random with a fixed seed,
 # each against a sentence it stands in; at least 27 right or usable and at most 1 wrong.
-READ = frozenset({"fa", "hi"})
+READ = frozenset({"hi"})
 # Raise by hand when what heads() gives changes (another filter, another field): a cache keyed on stamp() is redone.
 RULES = 4
 MAX_WORDS = 5
