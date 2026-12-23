@@ -605,7 +605,12 @@ outweigh the bar). Turkish is out: an independent 23/5/2; out, each by one indep
 18/9/3, Spanish 17/8/5, German 14/9/7. The wrong ones are mostly words that stand side by side without being the
 unit (German nicht zu hören "inaudible" in "not to hear me", Spanish en más inside "de ahora en más"), or a
 table's narrow sense where the sentence has the plain one (otro mundo "afterlife" for "another world"). Italian
-is out until its collection can be counted. RULES 4, by the tables' own labels and not a word list: an English side labelled
+is out until its collection can be counted. Read again THROUGH core's translation guard (a head joined only where a machine translation of the
+sentence confirms one of its meanings, none where no translator exists), on sixty new collection sentences per
+language, thirty kept joins each against the human English side: fa 25/5/0, tr 25/2/0 (27 kept), ar 26/4/0, hi
+28/1/1, fr 25/5/0, ca 26/4/0 pass and make READ; es 27/1/2 and de 11/3/2 (16 kept) stay out. The guard's cost,
+refused heads the human English side would have confirmed: fa 3 of 22, tr 2/22, ar 6/27, hi 4/12, de 4/44, fr
+3/32, es 3/29, ca 5/18. READ means on with the guard: a pipeline without it should not take the default. RULES 4, by the tables' own labels and not a word list: an English side labelled
 offensive, derogatory or vulgar lends a head no meaning, and a head with no other side is none (French coucher
 avec keeps "go to bed with" and loses "screw"); a side labelled a slur makes it never a head (Arabic هندي أحمر
 "redskin"); a hedged label ("possibly offensive": Indian summer; "sometimes derogatory": Third World) is no

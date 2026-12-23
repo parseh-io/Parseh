@@ -38,9 +38,11 @@ import owndict
 
 # None: on for the languages in READ, off for the rest.  True or False: every language, whatever READ says (for measuring).
 TABLE_HEADS = None
-# The languages whose heads passed a read: thirty that occur in the collections, drawn at random with a fixed seed,
-# each against a sentence it stands in; at least 27 right or usable and at most 1 wrong.
-READ = frozenset({"hi"})
+# The languages whose heads passed a read THROUGH the translation guard (core: a table head is joined only where a
+# machine translation of the sentence confirms one of its meanings, none where no translator exists): thirty kept
+# joins in sixty collection sentences, drawn at random with a fixed seed, read against the human English side; at
+# least 27 right or usable and at most 1 wrong.  Without the guard every language failed but Hindi.
+READ = frozenset({"fa", "tr", "ar", "hi", "fr", "ca"})
 # Raise by hand when what heads() gives changes (another filter, another field): a cache keyed on stamp() is redone.
 RULES = 4
 MAX_WORDS = 5
