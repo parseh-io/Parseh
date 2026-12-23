@@ -346,6 +346,8 @@ def _written_candidates(code, gloss, variety, u, lemma_cands):
     words = u.get("words") or []
     if len(words) != 1 or u["kind"] != "word" or _fold_any(words[0]) == _fold_any(u["lemma"]):
         return []
+    if not _fold_any(words[0]).startswith(_fold_any(u["lemma"])[:max(1, len(_fold_any(u["lemma"])) - 1)]):
+        return []                       # not a peel but a spelling units resolved (منو -> مرا): its entry stands
     base = languages.get_or_default(code).code.split(".")[0]
     if _living_verb(base, u["lemma"]):
         return []

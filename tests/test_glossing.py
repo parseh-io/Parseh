@@ -671,6 +671,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotEqual(thrown["evidence"]["en"]["from"], "written")
         self.assertEqual([x[1] for x in G.WRITE_THROWN], ["he slammed the door."])
 
+    def test_a_spelling_units_resolved_keeps_its_entry(self):
+        # منو is the colloquial مرا ("me", obj.): units read it so, with its entry; the word as written has a headword
+        # of its own (menu) that must not take the unit's place.  The written form's candidates are for a peel only
+        # (چای "tea" beside the peel چا), never for a word units spelled again
+        u = {"words": ["منو"], "lemma": "مرا", "kind": "word", "entry": {"dict": "bilingual", "id": 6114}}
+        self.assertEqual(G._written_candidates("fa", "en", None, u, []), [])
+
     def test_inside_a_sense_its_order_stands_over_trust(self):
         # a sense the lexicon ranked (pivotrank: çok "very, too" molto, troppo, estremamente) keeps its first word
         # where nothing in the sentence argues: a later word's better trust never passes it (troppo, "too tired");
