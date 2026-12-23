@@ -481,6 +481,16 @@ head says the kanji's grade (車 "First grade kyōiku kanji", 常 "Jōyō kanji"
 their translit. Such a row has none; the word pages beside them keep theirs (君 kimi). getdict's rules are raised for
 Japanese, so a dict/ja.db built before is offered Rebuild.
 
+**The reader of a dictionary line** (`lib/glossline.py`, turn 8; the owner, 2026-12-23: "the thing that cuts the
+dictionary line should be smarter"). `read(line, pos, tags)` says what a sense's line gives: `equivalents`, an
+`explanation`, a pointer to the `parts`, a `form` of another word, or a letter's `name`, and why (`why`).
+`synonyms(definition, lang)` gives the synonyms of an own dictionary's definition by each language's punctuation, []
+when it explains. It decides by what the line says it is, then by its grammar (`;` before `,`, notes in parentheses,
+coordination read, each piece judged alone, a clause after the comma makes an explanation), then by dict/en.db, which
+refuses a contradiction only (a verb's bare word must be a verb); without dict/en.db the first two still read.
+Unsure is an explanation. The lexicon (lane core) calls it; measured blind on 2,400 bilingual lines and 1,100 own
+definitions in TODOs/a0.8.7-dict/.
+
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208
 understood, 83,759 entries, 103,716 senses, 312 idioms and 13 proverbs with their own definitions, 2,724 compound
