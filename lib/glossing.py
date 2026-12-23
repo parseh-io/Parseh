@@ -1651,6 +1651,7 @@ def read_sentence(code, gloss, sentence, chunks=None, variety=None, context=None
     """One sentence glossed: -> {"words": [WordChoice], "chunks": [{"tr", "kana", "en", "voc", "evidence"}] for
     each chunk span given, "level": [...]}.  `chunks` is [[start, end], ...] (the whole sentence where None).  A
     vowelled sentence is read bare; the words' spans are given back in the sentence as it came."""
+    AGREED.clear()
     text = sentence
     sentence, to_bare, to_text = _bare(code, text)
     if chunks:
@@ -2068,7 +2069,7 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             WHY_NO_SPAN["another chunk's word inside"] += 1
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
-            if confirm is not None and len(confirm(k)) >= 2:
+            if confirm is not None and (len(confirm(k)) >= 2 or "same" in confirm(k)):
                 confirmed[k] = sorted(confirm(k))
                 continue                # two confirmations of different kinds: the word is the chunk's
             if _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]], covered, content_units):
@@ -2112,6 +2113,9 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         text = text[:1].lower() + text[1:]
     if taken is not None:
         taken.update(range(lo, hi + 1))
+    for k in range(lo, hi + 1):         # a word glossagree made the chunk's claim says how
+        if (translation, k) in AGREED and claimed.get(k, set()) & mine_set and k not in confirmed:
+            confirmed[k] = AGREED[(translation, k)]
     CONFIRMED.update({tw[k]: v for k, v in confirmed.items()})
     return text
 
@@ -2154,6 +2158,8 @@ def _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, second_of)
         for j in sorted(set(chunk_of.values())):
             mine = [i for i, c in chunk_of.items() if c == j]
             _learn_claims(gloss, words, mine, claimed, tw, tcase, stop, second_of(j))
+    if CONFIRM:
+        _agreed_claims(gloss, words, claimed, translation, tw)
     first = {k: set(v) for k, v in claimed.items()}
     for k, who in first.items():        # the same word said again elsewhere ("came … came"): the division chooses
         if tw[k] in stop:
@@ -2163,6 +2169,33 @@ def _sentence_claims(gloss, words, chunk_of, translation, tspans, tw, second_of)
                 claimed.setdefault(k2, set()).update(who)
                 claimed.setdefault("again", set()).add(k2)
     return claimed
+
+
+AGREED = {}             # {(translation, word index): [glossagree's kinds]}: the claims glossagree made, for the evidence
+
+
+def _agreed_claims(gloss, words, claimed, translation, tw):
+    """A translation word no equivalent claims that agrees with a unit's listed equivalents by pages' glossagree, by
+    `same` or by two kinds of its own, is that unit's claim (6.M.3: "volume" for kitap's "book")."""
+    try:
+        import glossagree
+    except Exception:                   # noqa: BLE001  not installed: nothing
+        return
+    stop = _stop(gloss)
+    units = [(i, [c for c in [w.get("equivalent")] + [a.get("equivalent") for a in w.get("alts") or ()] if c],
+              w["unit"].get("pos") or None) for i, w in enumerate(words)
+             if w["unit"]["kind"] != "grammar" and w.get("marker") is None and w.get("equivalent")]
+    for k, t in enumerate(tw):
+        if k in claimed or t in stop or not re.search(r"[^\W\d_]", t):
+            continue
+        for i, eqs, pos in units:
+            try:
+                kinds = sorted({x.get("kind") for x in glossagree.agree(gloss, t, eqs, pos) or () if x.get("kind")})
+            except Exception:           # noqa: BLE001
+                kinds = []
+            if "same" in kinds or len(kinds) >= 2:
+                claimed.setdefault(k, set()).add(i)
+                AGREED[(translation, k)] = kinds
 
 
 def _settled(claimed, plan, chunk_of):
@@ -2262,9 +2295,7 @@ def _kinds(gloss, j, k, mine, words, tw, aligned, others, alone, agree_with):
         if j < len(row) and row[j] >= ALIGN_STRONG and row[j] == max(row):
             got.add(name)
     if agree_with is not None:
-        for kind in agree_with(tw[k]):
-            if kind != "same":
-                got.add(kind)
+        got |= set(agree_with(tw[k]))   # glossagree's: `same` alone is enough (the span's rule reads it so)
     return got
 
 
@@ -2818,8 +2849,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             if plan is not None and DIVIDE_MODE == "window":    # the claims settled, the span found as before
                 got = _span_en(gloss, words, mine, spans, j, translation, tspans, tw, en,
                                second if "translator" in use else None, taken, settled, confirm)
-                if not got and confirm is not None and aligned and j in plan:
-                    # a word only a plug-in places seeds no window: the division's own piece, on its confirmations
+                seeded = any(i in mine for who in settled.values() for i in who)
+                if not got and confirm is not None and not seeded and j in plan:
+                    # no word of the chunk claimed, nothing to seed a window: the division's own piece, on its
+                    # confirmations (where a window was found and refused, never: it drops the edge words)
                     got = _span_accept(gloss, words, mine, j, *plan[j], settled, translation, tspans, tw, en,
                                        second if "translator" in use else None, None, confirm)
                 confirmed = dict(CONFIRMED) if got else {}

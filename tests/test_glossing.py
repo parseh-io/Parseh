@@ -619,7 +619,10 @@ class OnTheInstalledDictionary(unittest.TestCase):
         fake.attribute = lambda code, gloss, sentence, chunks, translation, tspans: {
             "strength": [[0.0, 1.0], [0.0, 1.0], [0.9, 0.1], [0.9, 0.1]], "unexpressed": []}
         keep = (glosstranslate.translate, glosstranslate.others, sys.modules.get("glossscore"), G.DIVIDE, G.CONFIRM,
-                dict(G.ALIGNERS))
+                dict(G.ALIGNERS), G._agree_for)
+        G._agree_for = lambda gloss, words, mine: None     # the witnesses of this test only, not pages' glossagree
+        keep_agree = G._agreed_claims
+        G._agreed_claims = lambda *a: None
         glosstranslate.translate = lambda c, g, ss, provider=None, **k: [
             alone.get(x, "I bought the volume.") for x in ss]
         glosstranslate.others = lambda c, g, besides=None: []
@@ -637,12 +640,42 @@ class OnTheInstalledDictionary(unittest.TestCase):
                 sys.modules.pop("glossscore", None)
             else:
                 sys.modules["glossscore"] = keep[2]
-            G.DIVIDE, G.CONFIRM = keep[3], keep[4]
+            G.DIVIDE, G.CONFIRM, G._agree_for = keep[3], keep[4], keep[6]
+            G._agreed_claims = keep_agree
             G.ALIGNERS.clear()
             G.ALIGNERS.update(keep[5])
         self.assertEqual((c["en"], c["evidence"]["en"]["from"]), ("the volume", "span"))
         self.assertEqual(c["evidence"]["en"]["confirmed"], {"volume": ["alone", "attribute"]})
         self.assertNotEqual(one["evidence"]["en"]["from"], "span")
+
+    def test_glossagree_s_kinds_confirm_a_piece(self):
+        # 6.M.3 with pages' glossagree: "volume" agrees with kitap's listed "book" by `same` (alone enough), or by
+        # two kinds of its own (defined and synonym); `defined` alone with nothing else is not enough
+        import glossagree
+        import glosstranslate
+        s = "Kitabı aldım."
+        answer = []
+        keep = (glosstranslate.translate, glosstranslate.others, glossagree.agree, G.DIVIDE, G.CONFIRM)
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [
+            "the item" if x == "Kitabı" else "I bought the volume." for x in ss]
+        glosstranslate.others = lambda c, g, besides=None: []
+        glossagree.agree = lambda gloss, word, eqs, pos=None, **k: [
+            {"kind": x, "with": eqs[0], "proof": "test"} for x in answer] if word == "volume" else []
+        G.DIVIDE, G.CONFIRM = True, True
+        read = lambda: G.read_sentence("tr", "en", s, [[0, 6], [7, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"])["chunks"][0]
+        got = {}
+        try:
+            for name, kinds in (("same", ["same"]), ("two", ["defined", "synonym"]), ("one", ["defined"])):
+                answer[:] = kinds
+                got[name] = read()
+        finally:
+            glosstranslate.translate, glosstranslate.others, glossagree.agree = keep[0], keep[1], keep[2]
+            G.DIVIDE, G.CONFIRM = keep[3], keep[4]
+        self.assertEqual((got["same"]["en"], got["same"]["evidence"]["en"]["from"]), ("the volume", "span"))
+        self.assertEqual(got["same"]["evidence"]["en"]["confirmed"], {"volume": ["same"]})
+        self.assertEqual(got["two"]["evidence"]["en"]["confirmed"], {"volume": ["defined", "synonym"]})
+        self.assertNotEqual(got["one"]["evidence"]["en"]["from"], "span")
 
     def test_the_writing_model_s_division_is_one_witness_in_the_seam(self):
         # 6.M.2: glossmodel.divide's answer ({"pieces", "left", "words", "chunk_of"}) read as an aligner: with the
@@ -661,7 +694,10 @@ class OnTheInstalledDictionary(unittest.TestCase):
                     "chunk_of": {i: j for j, p in enumerate(answer[0]) for i in p}}
         answer = [[[2, 3], [0, 1]]]
         keep = (glosstranslate.translate, glosstranslate.others, glossmodel.divide, glossmodel.earned_jobs, G.DIVIDE,
-                G.CONFIRM, dict(G.ALIGNERS))
+                G.CONFIRM, dict(G.ALIGNERS), G._agree_for)
+        G._agree_for = lambda gloss, words, mine: None     # the witnesses of this test only, not pages' glossagree
+        keep_agree = G._agreed_claims
+        G._agreed_claims = lambda *a: None
         glosstranslate.translate = lambda c, g, ss, provider=None, **k: [
             "the volume" if x == "Kitabı" else t for x in ss]
         glosstranslate.others = lambda c, g, besides=None: []
@@ -681,7 +717,8 @@ class OnTheInstalledDictionary(unittest.TestCase):
         finally:
             glosstranslate.translate, glosstranslate.others = keep[0], keep[1]
             glossmodel.divide, glossmodel.earned_jobs = keep[2], keep[3]
-            G.DIVIDE, G.CONFIRM = keep[4], keep[5]
+            G.DIVIDE, G.CONFIRM, G._agree_for = keep[4], keep[5], keep[7]
+            G._agreed_claims = keep_agree
             G.ALIGNERS.clear()
             G.ALIGNERS.update(keep[6])
         self.assertEqual(n_unearned, 0, "not earned for Turkish: not asked")
