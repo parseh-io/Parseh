@@ -2236,7 +2236,9 @@ def _pool(code, gloss, sentence, translation, use, chunks=None):
     try:
         import glossunits
         clauses = getattr(glossunits, "clauses", None)
-        cl = clauses(code, sentence, None) if clauses else None
+        cuts = sorted({x for c in chunks or () for x in c})
+        cl = clauses(code, sentence, cuts or None, analysis="auto" if "analyzer" in use else False) \
+            if clauses else None
     except Exception:                   # noqa: BLE001
         cl = None
     if cl and len(cl) > 1:

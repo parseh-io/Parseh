@@ -642,6 +642,35 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(c["evidence"]["en"]["confirmed"], {"volume": ["alone", "attribute"]})
         self.assertNotEqual(one["evidence"]["en"]["from"], "span")
 
+    def test_the_pool_takes_a_piece_from_the_clauses_translation(self):
+        # 6.M.1: the whole sentence's translation merges the chunk's verb away; translated clause by clause (units'
+        # clauses, cut only at the chunks' boundaries) it says it, and the chunk takes its piece from there, naming
+        # how it was made; with the pool off, it stays composed
+        import glosstranslate
+        import glossunits
+        s = "Kapıyı açtım ve kediyi gördüm."
+        said = {s: "I opened the door and saw.", "Kapıyı açtım": "I opened the door",
+                "ve kediyi gördüm.": "and I saw the cat."}
+        asked = []
+        keep = (glosstranslate.translate, glosstranslate.others, glossunits.clauses, G.DIVIDE, G.POOL)
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [said.get(x, "") for x in ss]
+        glosstranslate.others = lambda c, g, besides=None: []
+        glossunits.clauses = lambda c, t, cuts=None, **k: (asked.append(cuts), [(0, 12), (13, len(t))])[1]
+        G.DIVIDE = True
+        read = lambda: G.read_sentence("tr", "en", s, [[0, 12], [13, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"])["chunks"][1]
+        try:
+            G.POOL = False
+            off = read()
+            G.POOL = True
+            on = read()
+        finally:
+            glosstranslate.translate, glosstranslate.others, glossunits.clauses, G.DIVIDE, G.POOL = keep
+        self.assertNotEqual(off["evidence"]["en"]["from"], "span")
+        self.assertEqual((on["en"], on["evidence"]["en"]["from"]), ("and I saw the cat.", "span"))
+        self.assertTrue(on["evidence"]["en"]["translator"].endswith(":clauses"), on["evidence"]["en"])
+        self.assertIn([0, 12, 13, len(s)], asked)
+
     def test_a_second_translator_is_a_spans_witness(self):
         # the first translation merges the chunk's word away (no "him"); another translator's has it: the chunk takes
         # its span from that one, and says which; a span the two say alike is marked agreed
