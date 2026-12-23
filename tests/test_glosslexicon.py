@@ -258,6 +258,25 @@ class Compile(unittest.TestCase):
         self.assertEqual((lion["seen"], lion["share"]), (15, 1.0))
         self.assertEqual(lion["neighbours"], {"جنگل": 2, "غرید": 1})
 
+    def test_a_pack_only_meaning_goes_behind_its_senses_dictionary_meanings(self):
+        # fa-en 142 چاشت "morning": the pack's own pair ranked above the dictionary's "brunch", "morning meal" of
+        # the same sense; a pack pair that is a dictionary meaning still confirms and reorders (lion)
+        self.pack()
+        c = sqlite3.connect(os.path.join(self.cor, "fa-en.words.db"))
+        c.execute("INSERT INTO trans VALUES ('شیر', 'spigot', 'spigot', 4, 0, 0)")
+        c.execute("INSERT INTO meaning VALUES ('شیر', 'spigot', 1, 1, '', '', 'gloss')")
+        c.commit()
+        c.close()
+        ss = LX.senses("fa", "en", "شیر")
+        self.assertEqual([e["text"] for e in self.by(ss, "bilingual", 1)["equivalents"]], ["faucet", "tap", "spigot"])
+        self.assertEqual(self.eq(self.by(ss, "bilingual", 0))[0][0], "lion")
+        on = LX.sources_stamp("fa", "en")       # a word compiled under one setting is compiled again under the other
+        try:
+            LX.PACK_BEHIND = False
+            self.assertNotEqual(LX.sources_stamp("fa", "en"), on)
+        finally:
+            LX.PACK_BEHIND = True
+
     def test_the_own_dictionary_senses_by_their_definitions_words(self):
         self.own()
         ss = LX.senses("fa", "en", "شیر")

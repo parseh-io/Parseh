@@ -38,8 +38,12 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
 PIVOTRANK = False   # pivotrank's order for a pair through English: off since step 4b2 (written fa-it glosses worse)
-RULES = 9 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
-# lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps; pivotrank's order for a pair reached through English
+PACK_BEHIND = True  # (5) 142 چاشت "morning": within a sense a pair the Words pack alone gives goes behind the sense's
+#                     dictionary equivalents; a pack pair that is one of them confirms and reorders as before; a sense
+#                     with no dictionary equivalent keeps its pack pair first
+DICTIONARY_KINDS = {"bilingual", "en-tables", "definition"}
+RULES = 10 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
+# lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps, 10 a pack-only pair behind the dictionary's; pivotrank's order for a pair reached through English
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7,
@@ -143,7 +147,7 @@ def sources_stamp(code, gloss):
     """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
     made, an own dictionary added) or under other RULES is compiled again when next asked."""
     import lookup
-    parts = ["rules=%d" % RULES + ("+pivot" if PIVOTRANK else ""), "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
+    parts = ["rules=%d" % RULES + ("+pivot" if PIVOTRANK else "") + ("" if PACK_BEHIND else "+packfirst"), "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
     try:
         import owndict
         for x in owndict.installed_sources(languages.get_or_default(code).code):
@@ -593,9 +597,12 @@ def _write(c, code, gloss, text, kind, w, stamp):
         c.executemany("INSERT INTO synonym VALUES (?, ?)", [(sid, x) for x in s["synonyms"]])
         c.executemany("INSERT INTO neighbour VALUES (?, ?, ?)",
                       [(sid, f, k) for f, k in (s.get("neighbours") or collections.Counter()).most_common(40)])
-        ranked = list(s["eq"].values()) if s.get("ranked") else sorted(s["eq"].values(), key=lambda e: (min(TRUST[p[0]] for p in e["proof"]),
-                                                         -len({p[0] for p in e["proof"]}),
-                                                         -sum(p[2] for p in e["proof"])))
+        dict_said = PACK_BEHIND and any({p[0] for p in e["proof"]} & DICTIONARY_KINDS for e in s["eq"].values())
+        ranked = list(s["eq"].values()) if s.get("ranked") else sorted(s["eq"].values(), key=lambda e: (
+            dict_said and {p[0] for p in e["proof"]} == {"human"},     # a pack-only pair behind the dictionary's
+            min(TRUST[p[0]] for p in e["proof"]),
+            -len({p[0] for p in e["proof"]}),
+            -sum(p[2] for p in e["proof"])))
         for r, e in enumerate(ranked):
             eid = c.execute("INSERT INTO equivalent (sense_id, text, rank, trust, agree) VALUES (?, ?, ?, ?, ?)",
                             (sid, e["text"], r, min(TRUST[p[0]] for p in e["proof"]),
