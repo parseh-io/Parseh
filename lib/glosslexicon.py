@@ -159,6 +159,13 @@ def sources_stamp(code, gloss):
     except ImportError:
         pass
     try:
+        import tableheads           # dict's multiword heads from the English tables: "" while off, the stamp as it was
+        th = tableheads.stamp(languages.get_or_default(code).code)
+        if th:
+            parts.append("tableheads=" + th)
+    except ImportError:
+        pass
+    try:
         import written
         if written.WRITTEN_ENTRIES:     # off: the stamp as it was, nothing compiled again
             parts.append("written=" + _stamp(written.path_for(languages.get_or_default(code).code, gloss) or ""))

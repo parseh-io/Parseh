@@ -231,6 +231,17 @@ class Compile(unittest.TestCase):
         written.WRITTEN_ENTRIES = False
         self.assertEqual(LX.sources_stamp("fa", "en"), off)
 
+    def test_the_table_heads_join_the_stamp_only_when_on(self):
+        # dict's tableheads (8e1d3775): its list of multiword heads changes the units, so a compiled lexicon is redone
+        # when it changes; off, the stamp is as it was
+        import tableheads
+        from unittest import mock
+        off = LX.sources_stamp("fa", "en")
+        with mock.patch.object(tableheads, "stamp", return_value="rules=1;fa=9:9"):
+            self.assertIn("tableheads=rules=1;fa=9:9", LX.sources_stamp("fa", "en"))
+        with mock.patch.object(tableheads, "stamp", return_value=""):
+            self.assertEqual(LX.sources_stamp("fa", "en"), off)
+
     def test_a_learner_of_italian_through_the_english_senses(self):
         ss = LX.senses("fa", "it", "شیر")
         self.assertEqual(self.eq(self.by(ss, "bilingual", 0)), [("leone", 3, ["bilingual", "en-tables"])])
