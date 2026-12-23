@@ -933,6 +933,36 @@ class Dividing(unittest.TestCase):
         self.assertEqual(got["chunk_of"], {0: 0, 1: 0, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 2, 8: 2})
 
 
+class OneMeaning(unittest.TestCase):
+    """WRITE_MEANINGS (off): the write question lists only a unit's first meanings, the chooser's own first; with
+    one, the faithful question says nothing of several meanings, and its worked example lists the meaning meant
+    (fa-en, large, 70 chunks: wrong 16.1 -> 12.3, right 33.4 -> 29.7, as many seconds)."""
+
+    UNITS = [{"text": "\u0628\u0633\u062a\u0647", "meanings": ["package", "closed", "parcel"], "form": ""}]
+
+    def ask(self, n):
+        with mock.patch.object(glossmodelwrite, "WRITE_MEANINGS", n):
+            return glossmodelwrite.write_question("fa", "en", "x", "The package.", "\u0628\u0633\u062a\u0647", self.UNITS)
+
+    def test_off_the_list_is_as_today(self):
+        q = self.ask(None)
+        self.assertIn("one of: package / closed / parcel", q)
+        self.assertIn("need not be the first listed", q)
+
+    def test_one_meaning_alone_and_no_word_of_several(self):
+        q = self.ask(1)
+        self.assertIn("\u201d: package\n", q)
+        self.assertNotIn("closed", q)
+        self.assertNotIn("several meanings", q)
+        self.assertIn("yüzünü\u201d: face \u2014", q, "the example lists the meaning meant, not 'hundred'")
+        self.assertNotIn("hundred", q)
+
+    def test_two_meanings_as_equals(self):
+        q = self.ask(2)
+        self.assertIn("one of: package / closed\n", q)
+        self.assertIn("one of: face / hundred", q)
+
+
 class VulgarMeanings(unittest.TestCase):
     """A meaning the dictionary labels vulgar (core's glossing._decent decides) is not offered in the question's list
     unless the translation says that word, and does not take one of the four places (fa-en: کردم was offered "to do;

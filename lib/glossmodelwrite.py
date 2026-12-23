@@ -281,14 +281,26 @@ def _ask_text(lang, glang, sentence, translation, chunk, units, equals=False):
     return "\n".join(lines)
 
 
-def _instruction(lang, glang, translated, faithful=False):
+# how many of a unit's meanings the write question lists, the chooser's first first (None: as many as it is given, up
+# to four).  1: the chooser's own meaning alone, and the faithful question then says nothing of several meanings
+WRITE_MEANINGS = None
+
+
+def _cut(units, n):
+    if not n:
+        return units
+    return [dict(u, meanings=list(u.get("meanings") or ())[:n]) for u in units]
+
+
+def _instruction(lang, glang, translated, faithful=False, one=False):
     return ("You gloss one part of a %s sentence for a learner who reads %s. Write that part alone in %s: a short "
             "phrase in natural %s word order, each word in the form it is given, and nothing that belongs to the "
             "rest of the sentence.%s%s Answer with the phrase only."
             % (lang, glang, glang, glang, " Where the translation says this part, use its words." if translated
                else "",
-               " Where a word has several meanings, take the one this sentence means, which need not be the first "
-               "listed. Say every word of the part, leaving none out (a negation, a modal, a small word), and each "
+               ("" if one else " Where a word has several meanings, take the one this sentence means, which need not "
+                "be the first listed.") +
+               " Say every word of the part, leaving none out (a negation, a modal, a small word), and each "
                "verb in the tense, person and voice its form names." if faithful else ""))
 
 
@@ -320,14 +332,21 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
     lang, glang = name_of(code), name_of(gloss)
     translated = bool(translation and str(translation).strip())
     faithful = _faithful(gloss)
-    system = _instruction(lang, glang, translated, faithful)
+    n = WRITE_MEANINGS
+    system = _instruction(lang, glang, translated, faithful, one=n == 1)
     turns = []
     g = str(gloss or "").split(".")[0]
     ex = (WRITE_EXAMPLE_FAITHFUL if faithful else WRITE_EXAMPLE).get(g)
     if ex:
-        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex[4], faithful)
+        ex_units = ex[4]
+        if n and faithful and g in WRITE_EXAMPLE_FAITHFUL:
+            # the example's word listed as the chooser would lead it: the meaning meant first ("face")
+            ex_units = _cut([dict(u, meanings=sorted(u["meanings"], key=lambda m: m != "face")) for u in ex_units], n)
+        else:
+            ex_units = _cut(ex_units, n)
+        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex_units, faithful)
         turns.append((q, "\u201c%s\u201d" % ex[5]))
-    question = _ask_text(lang, glang, sentence, translation, chunk, units, faithful)
+    question = _ask_text(lang, glang, sentence, translation, chunk, _cut(units, n), faithful)
     if chat in ("chatml", "chatml-think"):
         out = "<|im_start|>system\n%s<|im_end|>\n" % system
         for q, a in turns:
