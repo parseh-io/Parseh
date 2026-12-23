@@ -1468,6 +1468,11 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
                                 # «غول … کرد» is no گوش کردن, «صورت … کرده» no صورت کردن
             if words[chosen[0]]["fold"] in markers:
                 continue        # the object marker opens no unit (رو … بگیره is تصمیم … گرفتن's)
+            if L.code == "fa" and pos == "verb" and chosen[0] > 0 and not words[chosen[0] - 1].get("_stop") and \
+                    ((gram.get(words[chosen[0] - 1]["fold"]) or {}).get("class") == "NUM" or
+                     words[chosen[0] - 1]["fold"] in ("چندین", "چند", "هر", "چندتا", "اولین", "آخرین")):
+                continue        # A COUNTED NOUN IS NO COMPOUND'S NOUN, which stands bare: چندین بار خواستم is «several
+                                # times I wanted», no بار خواستن; یک کار کرد «did a thing»
             if pos == "verb" and len(chosen) > 1 and words[chosen[-1]]["fold"] in (R.get("copulas") or ()):
                 continue        # a noun and the copula is no compound verb: «धर्म है» is no धर्म होना
             if parsed and R.get("refuse_unjoined", True) and not set(rels) & set(JOINING) and not open_unjoined(
@@ -2385,6 +2390,14 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 all(lookup._fold(h.get("headword") or "", L) != w["fold"] for h in plain):
             # A PREPOSITION OR A PRONOUN WITH ITS CLITIC written straight on (برام, برات: برای + م): before a guess
             # of the written rules that makes another word with an ending of it (بر and a plural ات)
+            plain = []
+        if plain and (hits[0].get("pos") or "") in ("noun", "adj") and len(sp.get("parts") or []) == 2 and \
+                lookup._fold(sp["parts"][1], L) in ("مان", "تان", "شان", "مون", "تون", "شون", "م", "ت", "ش") and \
+                lookup._fold(plain[0].get("headword") or "", L) == lookup._fold(hits[0].get("headword") or "", L) and \
+                (gram.get(lookup._fold(plain[0].get("headword") or "", L)) or {}).get("class") != "ADP":
+            # A NOUN WITH ITS POSSESSIVE written straight on (جلوی پاتون: پا + تان, «your feet»): no reading of the
+            # same headword that leaves the clitic unread (پا the dialect's preposition, دست a classifier); a
+            # preposition of the language keeps its clitic as its object (بهش: to him, never «quince + his»)
             plain = []
         if plain:
             # on a written page a spoken reading (برخاست as برخ + ا + ست) comes after a written one (برخاستن)

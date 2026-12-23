@@ -731,7 +731,11 @@ the imperative where nothing before it in its clause asks for a subjunctive (ب�
 توانستن, a participle: زود باشین!, but لذت برده باشین). The progressive's داشتن is never a compound's light verb
 (دوست دارن) and is not sought across a conjunction (چون, اما). A possessive ending closes its noun: no ezafe after
 it, whatever the parse says (پسرشون هری); -ات is «your» only where the dictionary does not give the word as a
-plural (تغییرات). A noun the parse takes for a preposition keeps its own reading (پی, not پا «with»). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+plural (تغییرات). A noun the parse takes for a preposition keeps its own reading (پی, not پا «with»). The future's verb (خواهند ماند) is named
+by its auxiliary's person and tense on its own line too, «they, fut.». A noun with a possessive written on (جلوی
+پاتون: «your feet») is the noun, never a reading of the same headword that leaves the clitic unread; a preposition
+of the language keeps its clitic as its object (بهش). A counted noun (چندین بار, یک دست, هر جا) is no compound
+verb's noun. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
