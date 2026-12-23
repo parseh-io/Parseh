@@ -764,7 +764,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                  setattr(glossmodel, "write_units", keep[4])))
         asked = []
         glossscore.attribute = lambda *a, **k: {"strength": strong, "unexpressed": []}
-        glossmodel.write_units = lambda s, w, i, g=None: [{"text": "خودم", "meanings": ["myself", "self"]}]
+        glossmodel.write_units = lambda s, w, i, g=None, translation=None: [{"text": "خودم", "meanings": ["myself", "self"]}]
         glossmodel.write = lambda c, g, s, tr, ch, us: asked.append((tr, us[0]["meanings"][0])) or "I was talking to myself"
         earned = {"write"}
         glossmodel.earned_jobs = lambda c, g=None: set(earned)
@@ -867,6 +867,22 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._own_form({"kind": "idiom"}, best, [best, other])["eq"]["text"], "waited")
         self.assertEqual(G._own_form({"kind": "word"}, best, [best, own])["eq"]["text"], "waited",
                          "a one-word unit is put in its form by its endings")
+
+    def test_a_word_says_when_its_meaning_is_confirmed(self):
+        # models' WRITE_MEANINGS "confirmed": a unit whose chosen meaning the translation (or the sentence model's
+        # links) supports, a unit of one sense, a compound's own entry, is listed to the model with that meaning alone
+        def c(t, sid, w):
+            return {"eq": {"text": t, "trust": 1, "proof": [{"kind": "own"}]}, "sense": {"id": sid, "definition": "",
+                    "labels": [], "origin": "own", "n": 0}, "witnesses": w, "score": 1.0}
+        u = {"span": [0, 1], "lemma": "x", "kind": "word"}
+        a, b = c("face", 1, [("translation", 1.0, "")]), c("hundred", 2, [("first", 0.5, "")])
+        self.assertTrue(G._word(u, a, [a, b], "sense", [], None)["confirmed"])
+        self.assertFalse(G._word(u, b, [b, a], "sense", [], None)["confirmed"])
+        one = c("eleven", 3, [("first", 0.5, "")])
+        self.assertTrue(G._word(u, one, [one], "sense", [], None)["confirmed"], "one sense")
+        cv = dict(u, kind="compound-verb")
+        own = c("start", 4, [("unit", 1.0, "")])
+        self.assertTrue(G._word(cv, own, [own, b], "unit", [], None)["confirmed"], "a compound's own entry")
 
     def test_a_sentence_reads_with_the_span_switches_on(self):
         # the first fa-en pass with A1's guards failed on every chunk (a loop name took the chunk's end): read a

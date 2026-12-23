@@ -603,7 +603,7 @@ def _written(code, gloss, sentence, chunk, translation, words, mine, composed, o
     to other chunks)."""
     try:
         import glossmodel
-        units = glossmodel.write_units(sentence, words, mine, gloss)
+        units = glossmodel.write_units(sentence, words, mine, gloss, translation=translation)
         for u in units:                 # B2: no vulgar meaning offered unless the translation says it
             u["meanings"] = _decent(gloss, u.get("meanings") or [], translation)
         if lead:
@@ -663,7 +663,7 @@ def _flagged_written(code, gloss, sentence, chunk, spans, j, translation, tspans
         return None
     run = translation[tspans[A[0]][0]:tspans[A[-1]][1]] if A == list(range(A[0], A[-1] + 1)) else None
     said = set(re.findall(r"\w+", (run or "").casefold()))
-    units = glossmodel.write_units(sentence, words, mine, gloss)
+    units = glossmodel.write_units(sentence, words, mine, gloss, translation=translation)
     for u in units:
         m = _decent(gloss, u.get("meanings") or [], translation)
         lead = [x for x in m if set(re.findall(r"\w+", x.casefold())) & said][:1]
@@ -1220,7 +1220,10 @@ def _word(u, best, cands, chose, endings, upos):
     rival = next((c for c in cands[1:] if clean(c["eq"]["text"]).casefold() != clean(best["eq"]["text"]).casefold()),
                  None) if best else None
     margin = (best["score"] - rival["score"]) if best and rival else (9.0 if best else 0.0)
-    return {"span": list(u["span"]), "unit": u, "lemma": u["lemma"], "upos": upos,
+    confirmed = bool(best) and bool(kinds & {"translation", "links"} or len({c["sense"]["id"] for c in cands}) == 1
+                                    or u.get("kind") in ("compound-verb", "split-verb", "idiom", "phrase")
+                                    and "unit" in kinds)
+    return {"span": list(u["span"]), "unit": u, "lemma": u["lemma"], "upos": upos, "confirmed": confirmed,
             "sense": ({"id": sense["id"], "definition": sense["definition"], "labels": sense["labels"],
                        "source": sense["origin"]} if sense else None),
             "equivalent": best["eq"]["text"] if best else "",
