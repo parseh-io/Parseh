@@ -2211,10 +2211,16 @@ def _agree_for(gloss, words, mine):
     return f
 
 
-def _pool(code, gloss, sentence, translation, use):
+POOL_MAKERS = []         # f(code, gloss, sentence, translation, chunks) -> [member]: other lanes' reshaped translations
+                        # (segmented, swap, literal), each member {"text", "by", "how"}, kept only if glossscore.keeps
+
+
+def _pool(code, gloss, sentence, translation, use, chunks=None):
     """The pool's further translations of the sentence: the translator's next answers of the beam, where its door
-    gives them, and the sentence translated clause by clause (glossunits.clauses), where units gives the clauses ->
-    [(text, by)]; the whole-sentence first answer is not among them (it stays the witness and the default)."""
+    gives them, and the sentence translated clause by clause (glossunits.clauses), where units gives the clauses,
+    and what `POOL_MAKERS` hand in -> [{"text", "by" (the provider id, or the maker's lane), "how" ("beam",
+    "clauses", "segmented", "swap", "literal", "mixed")}]; the whole-sentence first answer is not among them (it stays
+    the witness and the default).  A reshaped member is kept only where glossscore.keeps says the meaning stayed."""
     import glosstranslate
     out = []
     if not POOL or "translator" not in use:
@@ -2224,7 +2230,7 @@ def _pool(code, gloss, sentence, translation, use):
         try:
             for t in (nbest(code, gloss, [sentence], POOL_BEAM) or [[]])[0][1:]:
                 if t and t.strip() and t.strip() != translation.strip():
-                    out.append((t, "beam"))
+                    out.append({"text": t, "by": glosstranslate.translator(code, gloss), "how": "beam"})
         except Exception:               # noqa: BLE001
             pass
     try:
@@ -2238,7 +2244,23 @@ def _pool(code, gloss, sentence, translation, use):
         got = glosstranslate.translate(code, gloss, texts)
         joined = " ".join(x.strip() for x in got if x and x.strip())
         if joined and joined.strip() != translation.strip():
-            out.append((joined, "clauses"))
+            out.append({"text": joined, "by": glosstranslate.translator(code, gloss), "how": "clauses"})
+    for maker in POOL_MAKERS:
+        try:
+            got = maker(code, gloss, sentence, translation, chunks) or []
+        except Exception:               # noqa: BLE001  a maker that fails stands aside
+            got = []
+        for m in got:
+            if not (m.get("text") or "").strip() or m["text"].strip() == translation.strip():
+                continue
+            try:
+                import glossscore
+                keeps = getattr(glossscore, "keeps", None)
+                if keeps is None or not keeps(code, gloss, sentence, translation, m["text"]):
+                    continue            # no meaning check, or the meaning changed: thrown away whole
+            except Exception:           # noqa: BLE001
+                continue
+            out.append({"text": m["text"], "by": m.get("by") or "", "how": m.get("how") or ""})
     return out
 
 
@@ -2627,9 +2649,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             claimed_two = _sentence_claims(gloss, two["words"], chunk_of, two["t"], two["spans"], two["tw"], None)
             plan2 = _divide(gloss, two["words"], chunks_mine, two["t"], two["spans"], two["tw"], claimed_two)
         pool = []                       # 6.M.1: the beam's next answers and the clauses' translation, each divided
-        for t3, by in _pool(code, gloss, sentence, translation, use):
+        for got3 in _pool(code, gloss, sentence, translation, use, [list(x) for x in spans]):
+            t3 = got3["text"]
             sp3 = _tspans(t3)
-            m = {"t": t3, "spans": sp3, "tw": [re.sub(r"['’]s$", "", t3[a:b].casefold()) for a, b in sp3], "by": by,
+            m = {"t": t3, "spans": sp3, "tw": [re.sub(r"['’]s$", "", t3[a:b].casefold()) for a, b in sp3],
+                 "by": "%s:%s" % (got3["by"], got3["how"]),
                  "words": [dict(w, unit={k: v for k, v in w["unit"].items() if k != "_links"}) for w in words]}
             m["claimed"] = _sentence_claims(gloss, m["words"], chunk_of, t3, sp3, m["tw"], None)
             m["plan"] = _divide(gloss, m["words"], chunks_mine, t3, sp3, m["tw"], m["claimed"])
@@ -2702,6 +2726,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 elif got is None:       # what the rule refused, for the drives (never a page's)
                     lo, hi = plan[j]
                     REFUSED_PIECES.append({"chunk": j, "piece": translation[tspans[lo][0]:tspans[hi][1]],
+                                           "words": [lo, hi], "translation": translation, "by": "first",
                                            "why": sorted(k for k in WHY_NO_SPAN if WHY_NO_SPAN[k] > before[k])})
                 got2 = _span_accept(gloss, two["words"], mine, j, *plan2[j], claimed_two, two["t"], two["spans"],
                                     two["tw"], en, None) if two is not None and plan2 and j in plan2 else None
@@ -2787,6 +2812,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 b -= 1
             if a <= b:
                 REFUSED_PIECES.append({"chunk": j, "piece": translation[tspans[a][0]:tspans[b][1]],
+                                       "words": [a, b], "translation": translation, "by": "first",
                                        "why": ["no piece in the division"], "elimination": True})
         for x in REFUSED_PIECES[refused_from:]:
             if "elimination" in x:
