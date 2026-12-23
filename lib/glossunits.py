@@ -1469,10 +1469,12 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
             if words[chosen[0]]["fold"] in markers:
                 continue        # the object marker opens no unit (رو … بگیره is تصمیم … گرفتن's)
             if L.code == "fa" and pos == "verb" and chosen[0] > 0 and not words[chosen[0] - 1].get("_stop") and \
+                    not (chosen[0] > 1 and words[chosen[0] - 2]["fold"] == "هر") and \
                     ((gram.get(words[chosen[0] - 1]["fold"]) or {}).get("class") == "NUM" or
                      words[chosen[0] - 1]["fold"] in ("چندین", "چند", "هر", "چندتا", "اولین", "آخرین")):
                 continue        # A COUNTED NOUN IS NO COMPOUND'S NOUN, which stands bare: چندین بار خواستم is «several
-                                # times I wanted», no بار خواستن; یک کار کرد «did a thing»
+                                # times I wanted», no بار خواستن; یک کار کرد «did a thing»; هر دو, هر سه is «both»,
+                                # «all three», no count (هر دو جا بخورند: both were startled)
             if pos == "verb" and len(chosen) > 1 and words[chosen[-1]]["fold"] in (R.get("copulas") or ()):
                 continue        # a noun and the copula is no compound verb: «धर्म है» is no धर्म होना
             if parsed and R.get("refuse_unjoined", True) and not set(rels) & set(JOINING) and not open_unjoined(
