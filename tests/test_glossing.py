@@ -410,6 +410,28 @@ class OnTheInstalledDictionary(unittest.TestCase):
         # modules' caches: this class reads the installed one, so it starts from empty caches
         clear_read_caches()
 
+    def test_a_two_tense_verb_takes_the_tense_the_translation_reads(self):
+        # units name نمی‌خورد, می‌رسید "he, she, present or past continuous" where no verb beside settles it; the
+        # sentence's translation does (fa-en 118 "It seemed difficult": the note was "you (pl.), present or he, she,
+        # past continuous"): the note, the composed gloss and the model's question take the one form it reads
+        def note(s, t, lemma):
+            r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                                context={"translation": t} if t is not None else None)
+            w = next(w for w in r["words"] if w["lemma"] == lemma)
+            return [e["name"] for e in w["endings"] if e.get("key") == "form"], r["chunks"][0]["en"]
+        s = "او غذا نمی‌خورد."
+        got, en = note(s, "He was not eating food.", "خوردن")
+        self.assertEqual(got, ["he, she, past continuous"])
+        self.assertIn("was not eating", en)
+        got, en = note(s, "He does not eat food.", "خوردن")
+        self.assertEqual(got, ["he, she, present"])
+        self.assertEqual(note(s, "", "خوردن")[0], ["he, she, present or past continuous"], "nothing settles it")
+        self.assertEqual(note(s, "He was hungry but he does not eat.", "خوردن")[0],
+                         ["he, she, present or past continuous"], "a translation of both tenses settles nothing")
+        s = "آن روز بعد از ظهر تمرکز روی کارش دشوار به نظر می‌رسید."
+        self.assertEqual(note(s, "It seemed difficult to concentrate on her work that afternoon.", "رسیدن")[0],
+                         ["he, she, past continuous"])
+
     def test_how_never_contradicts_the_choice(self):
         # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
         # chosen by nothing but the dictionary says so in a reader's words

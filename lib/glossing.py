@@ -3412,6 +3412,66 @@ def _units_as_written(code, sentence, analysis, variety, written, names, registe
     return [_to_bare_spans(u, to_bare) for u in us], wa
 
 
+_EN_PAST = {"was", "were", "had", "did", "wasn't", "weren't", "hadn't", "didn't", "used"}
+_EN_PRESENT = {"am", "is", "are", "does", "has", "do", "isn't", "aren't", "doesn't", "don't", "hasn't", "'s", "'re",
+               "'m"}
+
+
+def _tense_read(gloss, text):
+    """The one tense the finite verbs of an English text say: "past" (was, did, a form the learner's dictionary
+    lists as a verb's past: seemed, ate), "present" (is, does, a third-person present: eats), or None where it
+    says both or neither."""
+    if gloss != "en" or not text:
+        return None
+    import lookup
+    c = lookup._conn(gloss)
+    seen = set()
+    for t in re.findall(r"[a-z]+(?:'[a-z]+)?|'[a-z]+", text.casefold()):
+        if t in _EN_PAST:
+            seen.add("past")
+        elif t in _EN_PRESENT:
+            seen.add("present")
+        elif c is not None and len(t) > 2 and t not in STOP.get(gloss, ()):
+            notes = [set(re.split(r"[\s,]+", n or "")) for (n,) in c.execute(
+                "SELECT f.note FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND e.pos = 'verb'"
+                " AND e.headword != ?", (t, t))]
+            if any("past" in n and "participle" not in n for n in notes):
+                seen.add("past")
+            elif any({"present", "third-person"} <= n for n in notes):
+                seen.add("present")
+    return seen.pop() if len(seen) == 1 else None
+
+
+def _settle_two_tenses(gloss, words, translation):
+    """A verb units name with two forms ("he, she, present or past continuous": a shape of two tenses no verb
+    beside it settles) takes the one form whose tense the sentence's translation reads; with none, both stay."""
+    import glossendings
+    import glossphrase as P
+    sep = " %s " % glossendings.NAMES.get(gloss, {}).get("or", "or")
+    tense = None
+    for w in words:
+        for e in w.get("endings") or ():
+            name = e.get("name") or ""
+            if e.get("key") != "form" or sep not in name:
+                continue
+            if tense is None:
+                tense = _tense_read(gloss, translation) or ""
+            if not tense:
+                return
+            head, _, tail = name.partition(sep)
+            first = P._split(head)
+            persons = [b for b in first if (P._read(b) or {}).get("person")]
+            rest = P._split(tail)
+            alts = [first, rest if rest and (P._read(rest[0]) or {}).get("person") else persons + rest]
+
+            def says(alt):
+                t = " ".join(str((P._read(b) or {}).get("tense") or "") for b in alt)
+                return "past" if "past" in t else "present" if "present" in t else None
+            pick = [a for a in alts if says(a) == tense]
+            if len(pick) == 1:
+                e["name"] = ", ".join(pick[0])
+
+
 def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier, written=None):
     import glossunits
     import glosssound
@@ -3462,6 +3522,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         subs = _split(code, gloss, variety, u, ctx) if not w["equivalent"] and w.get("marker") is None else []
         of_unit.append(list(range(len(words), len(words) + (len(subs) or 1))))
         words.extend(subs or [w])
+    _settle_two_tenses(gloss, words, translation)
     pieces = line.get("pieces") or []
     for w in words:                     # each word's sound, for a name no source explains
         said = [p.get("tr") or p.get("sound") or "" for p in pieces
