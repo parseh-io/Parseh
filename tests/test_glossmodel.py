@@ -261,7 +261,9 @@ class EarningComposed(unittest.TestCase):
         with mock.patch.object(glossmodelwriteget, "_pairs_here", return_value=[("fa", "en")]), \
                 mock.patch.object(glossmodelearn, "items", return_value=[]), \
                 mock.patch.object(glossmodelearn, "composed_items", side_effect=composed), \
+                mock.patch.object(glossmodelearn, "wrong_word_items", return_value=[]), \
                 mock.patch.object(glossmodel, "sentence", return_value=contextlib.nullcontext("scorer")):
+            # the wrong-word set is stubbed too: with a corpus installed it would be built from it, with the fake scorer
             glossmodelwriteget.earn("model.gguf", rec, lambda *a, **k: None, writer=Writer())
         self.assertEqual(asked, [("fa", "en", "scorer")])
         self.assertTrue(rec["earned_smooth"]["en"]["ok"], rec["earned_smooth"])
