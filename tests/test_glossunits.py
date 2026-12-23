@@ -2312,3 +2312,37 @@ class DictionaryPhrasesJoined(Base):
         # a pronoun and its relative که stay two words: چیزی که is «the thing that»
         self.assertEqual([u["words"] for u in glossunits.units("fa", "چیزی که دید", analysis=False)][:2],
                          [["چیزی"], ["که"]])
+
+
+class ModelsSenseFaults(Base):
+    """The units models misread in fa-en's written glosses (2026-12-23): a presentative's clitic is the thing shown,
+    never a possessor (ایناهاش: here it is, no «his»); a compound verb whose noun the parse makes a preposition
+    holding its complement (پی خیالات خود را گرفته: پی گرفتن), the ezafe a preposition-like noun carries unwritten."""
+
+    own = DictionaryPhrasesJoined.own
+    lexical_heads = DictionaryPhrasesJoined.lexical_heads
+
+    def test_a_presentatives_clitic_is_the_thing_shown(self):
+        _add("fa", [(670, "ایناها", "adv", "here it is", []), (671, "کتاب", "noun", "book", [])])
+        here = glossunits.read("fa", "ایناهاش رسیدیم", analysis=False)["words"][0]["endings"]
+        self.assertEqual([p["key"] for p in here["pieces"]], ["obj-him"])
+        self.assertEqual(here["pieces"][0]["name"], "him, her, it")
+        # a noun's -ش is still its possessor
+        book = glossunits.read("fa", "کتابش", analysis=False)["words"][0]["endings"]
+        self.assertEqual([p["key"] for p in book["pieces"]], ["his"])
+
+    def test_a_compound_verb_whose_noun_the_parse_makes_a_preposition(self):
+        _add("fa", [(672, "پی", "noun", "track", []), (673, "خیالات", "noun", "fancies", []),
+                    (674, "خود", "pron", "self", []), (675, "گرفتن", "verb", "to take", ["گرفته"], "past")])
+        self.own([("o5", "پی گرفتن", "compound-verb")])
+        s = "پی خیالات خود را گرفته"
+        a = _fa_parse(s, [("ADP", "پی", "case", 1), ("NOUN", "خیالات", "obj", 4), ("PRON", "خود", "nmod", 1),
+                          ("PART", "را", "case", 1), ("VERB", "گرفتن", "root", None)])
+        self.assertIn(("پی گرفتن", ["پی", "گرفته"]), self.lexical_heads("fa", s, a))
+        # a true preposition before its noun takes no ezafe: با خیالات خود را گرفته holds no با گرفتن
+        _add("fa", [(676, "با", "prep", "with", [])])
+        self.own([("o6", "با گرفتن", "compound-verb")])
+        s = "با خیالات خود را گرفته"
+        a = _fa_parse(s, [("ADP", "با", "case", 1), ("NOUN", "خیالات", "obj", 4), ("PRON", "خود", "nmod", 1),
+                          ("PART", "را", "case", 1), ("VERB", "گرفتن", "root", None)])
+        self.assertNotIn("با گرفتن", [h for h, _ in self.lexical_heads("fa", s, a)])

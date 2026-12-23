@@ -332,6 +332,8 @@ def _fa_verb_object(L, w, word, spoken):
 
 
 FA_PREPOSITIONS = ("با", "از", "به", "در", "بی", "برای", "بدون", "تا", "پس از", "بر")
+# the words that show a thing (here it is, there it is), whose clitic is what they show
+FA_PRESENTATIVES = ("ایناها", "اوناها", "اینهاها", "آنهاها")
 
 
 def _fa_noun_place(L, w):
@@ -394,6 +396,13 @@ def _persian(L, w, table):
         # a preposition or a pronoun with its clitic written straight on (برات: برای + ت, «you»), on any page
         ob = lookup._fold(parts[1], L)
         out["pieces"].append(_piece(FA_SOUND.get(ob, "-" + ob), FA_OBJECT[ob], table, written=ob))
+        out["source"] = "dictionary"
+        return out
+    rest = lookup._fold(parts[1], L) if len(parts) == 2 else (word[len(head):] if word.startswith(head) else "")
+    if head in FA_PRESENTATIVES and rest in FA_OBJECT:
+        # A PRESENTATIVE'S CLITIC IS THE THING SHOWN, never a possessor: ایناهاش is «here it is», اوناهاش «there
+        # he is» (no «his»)
+        out["pieces"].append(_piece(FA_SOUND.get(rest, "-" + rest), FA_OBJECT[rest], table, written=rest))
         out["source"] = "dictionary"
         return out
     if len(parts) == 2 and lookup._fold(parts[1], L) == "را" and w["fold"].endswith(("و", "رو")):
