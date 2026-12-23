@@ -363,6 +363,12 @@ class Door(unittest.TestCase):
         for k in ("medium", "large"):
             self.assertIn("not better", S[k]["note"])
             self.assertIn("slower", S[k]["note"])
+        # one sentence each on writing a part of a sentence's gloss (6.L), as the review found it; no score
+        self.assertIn("worse than the gloss Parseh makes word by word", S["small"]["note"])
+        self.assertIn("better than the word-by-word gloss in some languages only", S["medium"]["note"])
+        self.assertIn("better than the word-by-word gloss in every language reviewed", S["large"]["note"])
+        for k in S:
+            self.assertNotRegex(S[k]["note"], r"\d+ ?%", "no score on a page")
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
         self.assertIn("data-wm-recommended", page)
         self.assertIn("data-wm-measured", page)
@@ -691,6 +697,9 @@ class Literal(unittest.TestCase):
         self.assertNotIn('"with"', rules["c3"], "a chunk's equivalent is that chunk's only")
         self.assertIn('"talk"', rules["c3"])
         self.assertIn("pool | c3", rules["l3"].replace("(", " ").replace(")", " "))
+        g = glossmodelwrite.literal_grammar("en", self.TRS, self.ALLOWED, chunks=self.CHUNKS)
+        rules = dict(x.split(" ::= ", 1) for x in g.strip().split("\n"))
+        self.assertTrue(rules["l1"].endswith("{1,4}"), "a line no longer than twice its chunk and two: no loop")
 
     def test_the_question_gives_the_translations_and_the_parts_in_order(self):
         q = glossmodelwrite.literal_question("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED, "chatml-think")
@@ -698,6 +707,17 @@ class Literal(unittest.TestCase):
                      "3. حرف می‌زدم. (to talk; to speak)", "in the order of the parts"):
             self.assertIn(want, q)
 
+    def test_literal_is_off_as_measured_and_answers_nothing(self):
+        class W(object):
+            def literal(self, *a, **k):
+                return "1: last night\n2: with myself\n3: I talked\n"
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "writing_record", return_value={"path": __file__}), \
+                mock.patch.object(glossmodel, "_keeps", return_value=True):
+            self.assertIsNone(glossmodel.literal("fa", "en", self.SENT, self.TRS, self.CHUNKS, self.ALLOWED),
+                              "not better than composed, and divide gives as much for less: off")
+
+    @mock.patch.object(glossmodel, "LITERAL_ON", True, create=True)
     def test_a_rewriting_is_kept_only_where_its_meaning_held(self):
         class W(object):
             def literal(self, *a, **k):
