@@ -1481,9 +1481,26 @@ def _convert(c, path, code, limit, say, progress, cancel):
         # wollen, and Turkish `ek` -- imperative of ekmek, to sow -- on
         # ekmek, bread.  The pointer page says what it is a form of; a verb
         # form of a verb goes to the verb.
-        row = c.execute("SELECT id FROM entry WHERE headword = ? "
-                        "ORDER BY (pos = ?) DESC, id LIMIT 1",
-                        (lemma, pos)).fetchone()
+        # AND BEFORE THAT, THE HOMOGRAPH WHOSE OWN FORMS ALREADY HOLD THE
+        # SURFACE.  Persian's two nouns سر are head and secret (sirr); the
+        # secret's own table lists اسرار, and the page "plural of سر" went to
+        # head, the first noun -- «به اسرار» was shown "head".  A form an
+        # entry's own table gives is that entry's: the pointer only says so
+        # again, and is the same row there.
+        own = c.execute(
+            "SELECT e.id, f.note, f.form FROM entry e JOIN form f ON f.entry_id = e.id "
+            "WHERE e.headword = ? AND replace(replace(f.form, char(8204), ''), "
+            "char(8205), '') = replace(replace(?, char(8204), ''), char(8205), '') "
+            "ORDER BY (e.pos = ?) DESC, e.id LIMIT 1",
+            (lemma, surface, pos)).fetchone()
+        if own is not None:
+            if own[2] == surface and (own[1] == note or kind == "spelling"):
+                continue            # the entry's own row says it already (spelt with its joiners)
+            row = (own[0],)
+        else:
+            row = c.execute("SELECT id FROM entry WHERE headword = ? "
+                            "ORDER BY (pos = ?) DESC, id LIMIT 1",
+                            (lemma, pos)).fetchone()
         # once per page, lemma and note: गया's first sense names जाना twice
         # (`inflection of जाना (jānā)`, with the romanisation as a second
         # link), and each was a row of its own

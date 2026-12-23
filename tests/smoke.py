@@ -5021,6 +5021,22 @@ def test_getdict():
           "a verb's form page points at the verb, with its own pronunciation "
           "(helped /hɛlpt/ under help the verb)", repr((noun, verb)))
 
+    # --- A POINTER GOES TO THE HOMOGRAPH WHOSE OWN FORMS HOLD IT.  Persian
+    # has two nouns spelt سر, head and secret (sirr); the secret's own table
+    # lists اسرار, and the page "plural of سر" went to the first noun, head:
+    # «به اسرار» was shown "head".  The plural of head is سرها.
+    d = built("fa", [{"word": "سر", "pos": "noun", "senses": [{"glosses": ["head"]}],
+                      "forms": [{"form": "سرها", "tags": ["plural"]}]},
+                     {"word": "سر", "pos": "noun", "senses": [{"glosses": ["secret"]}],
+                      "forms": [{"form": "اسرار", "roman": "asrâr", "tags": ["plural"]}]},
+                     {"word": "اسرار", "pos": "noun",
+                      "senses": [{"tags": ["form-of", "plural"], "form_of": [{"word": "سر"}]}]}])
+    head, secret = rows_of(d, "سر", 0), rows_of(d, "سر", 1)
+    check(not any(f == "اسرار" for f, _n, _r, _i in head)
+          and any(f == "اسرار" for f, _n, _r, _i in secret),
+          "a pointer goes to the homograph whose own forms hold it "
+          "(اسرار under سر secret, never سر head)", repr((head, secret)))
+
     # --- WHAT A GERMAN SENSE SAYS ABOUT ITS USE: the auxiliary of THAT
     # meaning and the object it governs, kept as tags a verb entry reads --
     # and a register the gloss says of the OBJECT (+obj's `<q:rare>`) or of
