@@ -27,6 +27,8 @@ SUITES = {
     "red.mjs": "throw new Error('FAIL: the bar is not shown');\n",
     "oldskip.mjs": "console.log('SKIP: no xelatex on this computer');\nDeno.exit(0);\n",
     "newskip.mjs": "console.log('SKIP: no WebKit here');\nDeno.exit(77);\n",
+    "partskip.mjs": ("console.log('  ok one');\nconsole.log('  ok two');\nconsole.log('SKIP: the phone form: no phone here');\n"
+                     "console.log('COUNTS {\\\"passed\\\":2,\\\"failed\\\":0,\\\"skipped\\\":1}');\nDeno.exit(77);\n"),
     "writer.mjs": "await Deno.writeTextFile('books/index.html', 'STALE');\nconsole.log('  ok wrote');\n",
     "hangs.mjs": "await new Promise(() => setInterval(() => {}, 1000));\n",
     "measures.mjs": ("await Deno.writeTextFile(Deno.env.get('PARSEH_NUMBERS'), JSON.stringify({name: 'first frame', value: 41, "
@@ -49,9 +51,9 @@ def shape_problems(doc):
     if doc.get("schema") != "parseh-test-record/1" or doc.get("side") != "browser":
         said.append("schema/side")
     for i in doc.get("items", []):
-        if i.get("status") not in ("pass", "fail", "error", "skip", "timeout"):
+        if i.get("status") not in ("pass", "part", "fail", "error", "skip", "timeout"):
             said.append(i.get("name", "?") + ".status")
-        if i.get("status") == "skip" and not all((s.get("reason") or "").strip() for s in i.get("skips") or [{}]):
+        if i.get("status") in ("skip", "part") and not all((s.get("reason") or "").strip() for s in i.get("skips") or [{}]):
             said.append(i.get("name", "?") + ".skips")
         for k in ("exit", "copy"):
             if not isinstance(i.get(k), int):
@@ -131,6 +133,12 @@ class Runner(unittest.TestCase):
         self.assertEqual((rows["oldskip"]["status"], rows["oldskip"]["skips"][0]["reason"]), ("skip", "no xelatex on this computer"))
         self.assertTrue(rows["oldskip"]["old_skip"])
         self.assertEqual((rows["newskip"]["status"], rows["newskip"]["exit"]), ("skip", 77))
+        # skipped in part: some checks ran, one could not be made here -- 77, its counts and reason kept
+        self.assertEqual((rows["partskip"]["status"], rows["partskip"]["exit"]), ("part", 77))
+        self.assertEqual(rows["partskip"]["counts"], {"run": 3, "failures": 0, "errors": 0, "skipped": 1})
+        self.assertEqual(rows["partskip"]["skips"], [{"test": None, "reason": "the phone form: no phone here"}])
+        for line in ("green: 2 (everything ran)", "skipped in part: 1", "skipped whole: 2", "red: 3"):
+            self.assertIn(line, p.stdout)
         # a suite that writes into its checkout is red, and the path is said
         self.assertEqual(rows["writer"]["status"], "fail")
         self.assertIn("books/index.html", " ".join(rows["writer"]["checkout"]))
@@ -151,7 +159,7 @@ class Runner(unittest.TestCase):
         # every suite ran in a copy that had the kept ignored file
         self.assertTrue(all(r["copy"] >= 1 for r in rows.values()))
         self.assertEqual(p.returncode, 1, "a red makes the run red")
-        self.assertIn("1 skipped the old way", p.stdout)
+        self.assertIn("skipped whole: 2 (1 the old way: SKIP, then exit 0)", p.stdout)
 
     def test_the_gate_runs_its_set_and_a_run_of_skips_only_is_77(self):
         p, rec = self.run_tier("--tier", "gate")
@@ -160,8 +168,8 @@ class Runner(unittest.TestCase):
         (self.repo / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["green", "newskip"], "timing": [], "installed": []}))
         subprocess.run(["git", "commit", "-qam", "two"], cwd=self.repo, check=True, env=GIT_ENV)
         p, rec = self.run_tier("--tier", "gate")
-        self.assertEqual(p.returncode, 0, "the shared rule (testrecord.exit_code): a pass and a skip is 0, the skip reported")
-        self.assertIn("1 skipped", p.stdout)
+        self.assertEqual(p.returncode, 77, "a pass and a skip: 77, never 0 (the owner: a skip is never green)")
+        self.assertIn("skipped whole: 1", p.stdout)
         (self.repo / "tests" / "lib" / "tiers.json").write_text(json.dumps({"gate": ["newskip"], "timing": [], "installed": []}))
         subprocess.run(["git", "commit", "-qam", "three"], cwd=self.repo, check=True, env=GIT_ENV)
         p, rec = self.run_tier("--tier", "gate")

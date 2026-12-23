@@ -131,6 +131,37 @@ Deno.test('the verdict: 0 green, 1 red, 77 skipped', () => {
   assertEquals(t.failures, ['a part red, kept going', 'a thrown check, caught by the suite'], 'FAIL: is said once, not twice');
 });
 
+Deno.test('a check skipped with its reason: the suite goes on, and ends 77, never 0', () => {
+  const t = C.checks('t', {quiet: true});
+  t.eq(1, 1, 'one ran');
+  t.skipped('the WebKit form', 'no WebKit on this computer');
+  t.eq(2, 2, 'another ran after it');
+  assertEquals(t.code(), 77, 'skipped in part: 77');
+  assertEquals(t.counts(), {passed: 2, failed: 0, skipped: 1});
+  assertEquals(t.skips, [{test: 'the WebKit form', reason: 'no WebKit on this computer'}]);
+  t.failed('then one failed');
+  assertEquals(t.code(), 1, 'a red outweighs a skip');
+  const w = C.checks('w', {quiet: true});
+  w.skipped('everything', 'no xelatex');
+  assertEquals(w.code(), 77, 'skipped whole: 77 too');
+  let threw = null;
+  try { w.skipped('a check', ''); } catch (e) { threw = e.message; }
+  assertEquals(/says why/.test(threw || ''), true, 'a skip without a reason is refused');
+});
+
+Deno.test('done() ends with one COUNTS line the runner reads, and each SKIP: line', async () => {
+  const src = `import * as C from ${JSON.stringify(new URL('./check.mjs', import.meta.url).href)};
+C.eq(1, 1, 'ran'); C.skipped('the phone', 'no phone here'); C.done();`;
+  const f = await Deno.makeTempFile({suffix: '.mjs'});
+  await Deno.writeTextFile(f, src);
+  const out = await new Deno.Command(Deno.execPath(), {args: ['run', '--allow-all', f], stdout: 'piped', stderr: 'piped'}).output();
+  await Deno.remove(f);
+  const text = new TextDecoder().decode(out.stdout);
+  assertEquals(out.code, 77);
+  assertEquals(text.includes('SKIP: the phone: no phone here'), true, text);
+  assertEquals(text.trim().split('\n').pop(), 'COUNTS {"passed":1,"failed":0,"skipped":1}');
+});
+
 // ---------------------------------------------------------------- the page
 
 const CHROME = Deno.env.get('CHROME_BIN');

@@ -136,7 +136,7 @@ export async function still(read, what, {quiet = 200, ms = 20000, every = 50} = 
 // ---------------------------------------------------------------- checking
 
 export function checks(name = '', {quiet = false} = {}) {
-  const t = {name, passed: 0, failures: []};
+  const t = {name, passed: 0, failures: [], skips: []};
   const ok = m => { t.passed++; if (!quiet) console.log('  ok', m); };
   const fail = text => { throw new Error('FAIL: ' + text); };
   const msg = (m, who) => { if (typeof m !== 'string' || !m.trim()) throw new Error(`${who}: a check says what it checks (its message)`); return m; };
@@ -168,13 +168,26 @@ export function checks(name = '', {quiet = false} = {}) {
     ok(m);
   };
   t.failed = m => { m = String(m).replace(/^FAIL: /, ''); t.failures.push(m); console.log('  FAIL', m); };
-  t.code = () => (t.failures.length || t.passed === 0) ? EXIT.red : EXIT.green;
-  t.skip = reason => { console.log('SKIP: ' + reason); Deno.exit(EXIT.skipped); };
+  // a check that could not be made here (a part not installed, a form not available): said, with its reason, and
+  // the suite goes on; any skip ends the suite 77 (skipped in part, or whole when nothing else ran), never 0
+  t.skipped = (what, reason) => {
+    msg(what, 'skipped');
+    if (typeof reason !== 'string' || !reason.trim()) throw new Error(`skipped: ${what}: a skip says why (its reason)`);
+    t.skips.push({test: what, reason});
+    if (!quiet) console.log('  skipped', what + ':', reason);
+  };
+  t.counts = () => ({passed: t.passed, failed: t.failures.length, skipped: t.skips.length});
+  t.code = () => t.failures.length ? EXIT.red : t.skips.length ? EXIT.skipped : t.passed === 0 ? EXIT.red : EXIT.green;
+  const tell = () => console.log('COUNTS ' + JSON.stringify(t.counts()));
+  t.skip = reason => { console.log('SKIP: ' + reason); t.skips.push({test: null, reason}); tell(); Deno.exit(EXIT.skipped); };
   t.done = () => {
     const c = t.code();
     console.log(`\n${t.name ? t.name + ': ' : ''}${t.passed} checks passed` +
+                (t.skips.length ? `, ${t.skips.length} SKIPPED (not green)` : '') +
                 (t.failures.length ? `, ${t.failures.length} FAILED:\n  ` + t.failures.join('\n  ') : '') +
-                (t.passed === 0 && !t.failures.length ? ' -- nothing was checked, which is red' : ''));
+                (t.passed === 0 && !t.failures.length && !t.skips.length ? ' -- nothing was checked, which is red' : ''));
+    for (const k of t.skips) console.log('SKIP: ' + (k.test ? k.test + ': ' : '') + k.reason);
+    tell();
     Deno.exit(c);
   };
   return t;
@@ -188,8 +201,9 @@ export const assert = (...a) => main.assert(...a);
 export const near = (...a) => main.near(...a);
 export const failed = m => main.failed(m);
 export const skip = reason => main.skip(reason);
+export const skipped = (what, reason) => main.skipped(what, reason);
 export const done = () => main.done();
-export const counts = () => ({passed: main.passed, failed: main.failures.length});
+export const counts = () => main.counts();
 
 // ---------------------------------------------------------------- measurements
 
