@@ -2418,3 +2418,47 @@ class VocabularyLineFaults(Base):
         # the spoken pass's pieces are said, never written in Persian letters
         e = glossunits.read("fa", "کتابشون", analysis=False, register="spoken")["words"][0]["endings"]
         self.assertTrue(all(not any("\u0600" <= c <= "\u06ff" for c in p["text"]) for p in e["pieces"]), e["pieces"])
+
+    def test_core_rows_tenses(self):
+        # 73: a form without می the note calls aorist and present is the subjunctive (بلند شوم: that I get up)
+        _add("fa", [(700, "شدن", "verb", "to become", ["شوم"],
+                     "aorist first-person indicative singular, first-person, present")])
+        self.assertEqual(glossunits.read("fa", "شوم", analysis=False)["words"][0]["endings"]["form"],
+                         "I, subjunctive")
+
+    def test_core_row_138_be_quick(self):
+        # 138: بودن's imperative, where nothing before it asks for a subjunctive
+        _add("fa", [(701, "بودن", "verb", "to be", ["باشین", "باشید"], "past"), (702, "زود", "adj", "quick", []),
+                    (703, "باید", "verb", "must", [])])
+        self.assertEqual(glossunits.read("fa", "زود باشین", analysis=False)["words"][1]["endings"]["form"],
+                         "you (pl.), imperative")
+        self.assertEqual(glossunits.read("fa", "باید باشید", analysis=False)["words"][1]["endings"]["form"],
+                         "you (pl.), subjunctive")
+
+    def test_core_rows_progressive_and_ezafe(self):
+        # 121: داشتن a compound's light verb, and a conjunction between: no progressive
+        _add("fa", [(704, "دوست", "noun", "friend", []), (705, "دوست داشتن", "verb", "to love", []),
+                    (706, "داشتن", "verb", "to have", ["دارن"], "aorist indicative plural third-person"),
+                    (707, "کردن", "verb", "to do", ["می‌کنن"], "present plural third-person"),
+                    (708, "شوخی", "noun", "joke", []), (709, "چون", "conj", "because", [])])
+        glossunits._ENTRIES.clear()
+        r = glossunits.read("fa", "دوست دارن چون شوخی می‌کنن", analysis=False)
+        self.assertEqual([u for u in r["units"] if u["kind"] == "verb group"], [])
+        self.assertTrue(r["words"][1]["endings"]["form"].endswith("present"), r["words"][1]["endings"])
+
+    def test_core_row_90_no_ezafe_after_a_possessive(self):
+        # 90: a possessive ending closes the noun: no ezafe after it, whatever the parse says
+        _add("fa", [(710, "پسر", "noun", "son", [])])
+        s = "پسرشون هری"
+        a = _fa_parse(s, [("NOUN", "پسر", "root", None), ("PROPN", "هری", "nmod", 0)])
+        r = glossunits.read("fa", s, analysis=a, names=["Harry"])
+        self.assertEqual([u for u in r["units"] if u["kind"] == "ezafe group"], [])
+        self.assertNotIn("ezafe", [p["key"] for p in r["words"][0]["endings"]["pieces"]])
+
+    def test_core_rows_a_noun_the_parse_takes_for_a_preposition(self):
+        # 74: پی, the parse's ADP, stays پی (no پا «with», reached by its spelling)
+        _add("fa", [(711, "پی", "noun", "track, trace", []), (712, "پا", "prep", "with", ["پی"]),
+                    (713, "خیال", "noun", "fancy", [])])
+        s = "پی خیال"
+        a = _fa_parse(s, [("ADP", "پی", "case", 1), ("NOUN", "خیال", "root", None)])
+        self.assertEqual(glossunits.read("fa", s, analysis=a)["words"][0]["lemmas"][0], "پی")

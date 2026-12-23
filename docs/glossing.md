@@ -852,7 +852,13 @@ named on a written page too, without «coll.» (بچه‌شون: their child). T
 to five words on in the same clause (داشت نامه را باز می‌کرد). A written shadda puts first the entry whose sound
 doubles the letter (سرّ: secret, مادّه: matter, کلّ: whole). A noun with its ezafe's glide (پای, تای) before a
 word of its phrase is that noun (پای او: his foot), where the dictionary's word spelt the same has no meaning in
-the learner's language or the own dictionary glosses it as the noun (پای: «پا.»); جوی, گوی stay themselves. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+the learner's language or the own dictionary glosses it as the noun (پای: «پا.»); جوی, گوی stay themselves. A form without می that the note
+calls both aorist and present is the subjunctive (بلند شوم), داشتن and بودن aside; بودن's باش, باشید, باشین is
+the imperative where nothing before it in its clause asks for a subjunctive (باید, اگر, که, تا, شاید, خواستن,
+توانستن, a participle: زود باشین!, but لذت برده باشین). The progressive's داشتن is never a compound's light verb
+(دوست دارن) and is not sought across a conjunction (چون, اما). A possessive ending closes its noun: no ezafe after
+it, whatever the parse says (پسرشون هری); -ات is «your» only where the dictionary does not give the word as a
+plural (تغییرات). A noun the parse takes for a preposition keeps its own reading (پی, not پا «with»). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its
