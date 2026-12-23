@@ -1239,10 +1239,18 @@ medium 8.9, large 4.5–5.8.
 asks the writing model, one question a sentence, to copy onto one line a chunk the words of the translation that
 say it. The grammar, built for that sentence, allows only the translation's own words, each line one unbroken run
 of them, and a line may be empty. In code a word given to two chunks goes to neither, and words given to none are
-left over. It returns `{"pieces", "left", "words", "chunk_of"}` (word index → chunk). The question is in English;
+left over. A collision is resolved, not voided: a line that holds another whole keeps what is left of it where that is still
+one run, two lines the same go to the chunk whose dictionary meanings name their words (else to neither), and each
+line is read where it stands in the translation. It returns `{"pieces", "left", "words", "chunk_of"}` (word index →
+chunk), and answers only where the job was EARNED on this computer for the source and learner's language: 20 of the
+person's sentences cut into chunks of 1–3 words, judged on the words whose chunk two witnesses agree on (the
+sentence model's link and the word's dictionary meanings); earned at ≥ 60 % of them given to their part and ≤ 20 % to
+another. Calibrated here: large 75 / 18 % (it-en), 62 / 19 % (tr-en), 47–49 / 27 % (Persian); small 74 / 10 % (it-en),
+25–52 % right elsewhere. The question is in English;
 the chunks' dictionary meanings go in it only where the learner's language is English (they helped fa-en and it-en
 and hurt fa-it; a question in Italian divided no better). On chunks whose gloss is a span today, large gives exactly
-the span's content words on 28 % (fa-en), 33 % (fa-it), 60 % (tr-en), 70 % (it-en); small 35, 25, 45, 46 %. On
+the span's content words on 35 % (fa-en), 38 % (fa-it), 60 % (tr-en), 79 % (it-en) as shipped (first read, before
+collisions were resolved: 28, 33, 60, 70 %; small then 35, 25, 45, 46 %). On
 chunks composed today its piece is not better than the composed gloss on any pair, and an empty line is wrong more
 often than right: divide is a witness for core's division beside the links, never a gloss alone. Seconds a sentence,
 median, loaded: small 2.7, medium 3.3, large 3.9.
