@@ -698,6 +698,35 @@ class PlainRead87(unittest.TestCase):
             self.assertEqual(G.line("fa", "منو", analysis=False)["tr"], "menu", "no units: the dictionary's")
 
 
+class HeadSound(unittest.TestCase):
+    """a0.8.7, core's re-read after 399689f7: the vocabulary's \\dw said سر sirr while the line said sar-am (the unit's
+    entry was سر "secret", 784, whose headword is written as سر "head"); جرأت had no sound at all (the dictionary has no
+    row under that spelling of جرئت, which the line reads jor'at).  The head's sound is the one the line chose."""
+
+    def setUp(self):
+        import sqlite3
+        import lookup
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("CREATE TABLE entry (id INTEGER, headword TEXT, translit TEXT, pos TEXT)")
+        self.db.executemany("INSERT INTO entry VALUES (?, ?, ?, ?)", [
+            (780, "سر", "sar", "noun"), (784, "سر", "sirr", "noun"), (785, "سر", "sur", "noun"),
+            (196, "کردن", "kardan", "verb")])
+        p = mock.patch.object(lookup, "_conn", lambda code: self.db)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_reading_the_line_s_piece_begins_with(self):
+        self.assertEqual(G.head_sound("fa", "سر", "sar-am", "سرم"), "sar")
+        self.assertEqual(G.head_sound("fa", "سر", "sirr", "سر"), "sirr")
+        self.assertEqual(G.head_sound("fa", "کردن", "mi-konam", "می‌کنم"), "", "no reading agrees: the caller's own")
+        self.assertEqual(G.head_sound("fa", "سر", "", "سر"), "")
+
+    def test_a_lemma_no_row_spells_is_the_line_s_word_in_another_spelling(self):
+        self.assertEqual(G.head_sound("fa", "جرأت", "jor'at", "جرئت"), "jor'at")
+        self.assertEqual(G.head_sound("fa", "جرأت", "jor'at-aš", "جرئتش"), "", "the word is not the lemma: no guess")
+        self.assertEqual(G.head_sound("fa", "بنا", "banā", "بنای"), "", "another word: no guess")
+
+
 def languages_get(code):
     import languages
     return languages.get_or_default(code)
