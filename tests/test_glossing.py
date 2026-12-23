@@ -781,6 +781,40 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertTrue(on["evidence"]["en"]["translator"].endswith(":clauses"), on["evidence"]["en"])
         self.assertIn([0, 12, 13, len(s)], asked)
 
+    def test_the_pool_takes_sound_s_segmented_translation_only_where_its_meaning_is_kept(self):
+        # step 5: glossscore.segmented (quickmt, the slash) as a pool member, kept only where glossscore.keeps says
+        # ok; with no sentence model keeps answers ok None, and nothing is kept
+        import glossscore
+        import glosstranslate
+        import glossunits
+        s = "Kapıyı açtım ve kediyi gördüm."
+        said = {s: "I opened the door and saw."}
+        asked = []
+        kept = [None]
+        keep = (glosstranslate.translate, glosstranslate.others, glossunits.clauses, glossscore.segmented,
+                glossscore.keeps, G.POOL_SEGMENTED)
+        glosstranslate.translate = lambda c, g, ss, provider=None, **k: [said.get(x, "") for x in ss]
+        glosstranslate.others = lambda c, g, besides=None: []
+        glossunits.clauses = lambda c, t, cuts=None, **k: None
+        glossscore.segmented = lambda code, gloss, sentence, cuts, provider=None, sign=None, cancel=None: (
+            asked.append((provider, sign, cuts)), ["I opened the door", "and I saw the cat."])[1]
+        glossscore.keeps = lambda code, gloss, sentence, translation, reshaped, provider=None, cancel=None: {
+            "ok": kept[0], "margin": 0.1, "near": None if kept[0] is None else 0.98}
+        G.POOL_SEGMENTED = True
+        read = lambda: G.read_sentence("tr", "en", s, [[0, 12], [13, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"])["chunks"][1]
+        try:
+            none = read()
+            kept[0] = True
+            on = read()
+        finally:
+            (glosstranslate.translate, glosstranslate.others, glossunits.clauses, glossscore.segmented,
+             glossscore.keeps, G.POOL_SEGMENTED) = keep
+        self.assertNotEqual(none["evidence"]["en"].get("translator"), "quickmt:segmented")
+        self.assertEqual((on["en"], on["evidence"]["en"]["translator"]), ("and I saw the cat.", "quickmt:segmented"))
+        self.assertEqual(asked[0][:2], ("quickmt", "slash"))
+        self.assertEqual(asked[0][2], [[0, 12], [13, len(s)]])
+
     def test_a_second_translator_is_a_spans_witness(self):
         # the first translation merges the chunk's word away (no "him"); another translator's has it: the chunk takes
         # its span from that one, and says which; a span the two say alike is marked agreed

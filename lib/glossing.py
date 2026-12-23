@@ -2362,8 +2362,21 @@ def _agree_for(gloss, words, mine):
     return f
 
 
-POOL_MAKERS = []         # f(code, gloss, sentence, translation, chunks) -> [member]: other lanes' reshaped translations
-                        # (segmented, swap, literal), each member {"text", "by", "how"}, kept only if glossscore.keeps
+def _segmented_member(code, gloss, sentence, translation, chunks):
+    """sound's glossscore.segmented: the sentence asked of quickmt with the chunks' boundaries marked by a slash (its
+    sign; the only one measured to come back), its pieces joined as one member; nothing where the sign did not come
+    back or quickmt is not installed for the pair."""
+    import glossscore
+    got = glossscore.segmented(code, gloss, sentence, [list(c) for c in chunks or ()], provider="quickmt",
+                               sign="slash")
+    return [{"text": " ".join(p.strip() for p in got if p and p.strip()), "by": "quickmt", "how": "segmented"}] \
+        if got and len(got) == len(chunks or ()) else []
+
+
+POOL_MAKERS = [_segmented_member]   # f(code, gloss, sentence, translation, chunks) -> [member]: other lanes'
+                        # reshaped translations, each member {"text", "by", "how"}, kept only if glossscore.keeps
+                        # says ok (near >= 0.96); grown, windowed, literal are NOT among them (measured worse)
+POOL_SEGMENTED = False  # step 5: sound's segmented as a member; off until measured
 
 
 def _pool(code, gloss, sentence, translation, use, chunks=None):
@@ -2409,6 +2422,8 @@ def _pool(code, gloss, sentence, translation, use, chunks=None):
         if joined and joined.strip() != translation.strip():
             out.append({"text": joined, "by": glosstranslate.translator(code, gloss), "how": "clauses"})
     for maker in POOL_MAKERS:
+        if maker is _segmented_member and not POOL_SEGMENTED:
+            continue
         try:
             got = maker(code, gloss, sentence, translation, chunks) or []
         except Exception:               # noqa: BLE001  a maker that fails stands aside
@@ -2419,8 +2434,9 @@ def _pool(code, gloss, sentence, translation, use, chunks=None):
             try:
                 import glossscore
                 keeps = getattr(glossscore, "keeps", None)
-                if keeps is None or not keeps(code, gloss, sentence, translation, m["text"]):
-                    continue            # no meaning check, or the meaning changed: thrown away whole
+                kept = keeps(code, gloss, sentence, translation, m["text"]) if keeps else None
+                if not (kept or {}).get("ok"):
+                    continue            # no meaning check (no sentence model: ok None), or the meaning changed
             except Exception:           # noqa: BLE001
                 continue
             out.append({"text": m["text"], "by": m.get("by") or "", "how": m.get("how") or ""})
