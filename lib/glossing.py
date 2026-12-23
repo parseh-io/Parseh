@@ -2108,6 +2108,8 @@ CONFIRM = False         # 6.M.3: a content word no listed equivalent says is the
 CONFIRMED = {}          # the last accepted piece's confirmed words: {word: [kinds]}
 POOL = False            # 6.M.1: more translations to take a piece from (the beam's next answers, clause by clause)
 POOL_BEAM = 3           # the beam's answers asked for, where the translator's door gives them
+POOL_SHORT = 0          # a clause of this many words or fewer is translated with its neighbour (0: every clause
+                        # alone); measured both ways
 # 6.M.2: aligners as plug-ins.  Each: f(code, gloss, sentence, chunks, translation, tspans) -> None (cannot here) or
 # {"strength": [[s for each chunk] for each translation word], "unexpressed": [chunk indexes]}, s in 0..1, the
 # translation's words as glosstranslate.words gives them (tspans).  The lexicon's equivalents and the links are the
@@ -2241,6 +2243,16 @@ def _pool(code, gloss, sentence, translation, use, chunks=None):
             if clauses else None
     except Exception:                   # noqa: BLE001
         cl = None
+    if cl and POOL_SHORT:              # «مادرم گفت», «yemek yedim,»: a short clause joined to the next (the last
+        joined_cl = []                  # to the one before)
+        for a, b in cl:
+            if joined_cl and len(sentence[joined_cl[-1][0]:joined_cl[-1][1]].split()) <= POOL_SHORT:
+                joined_cl[-1] = (joined_cl[-1][0], b)
+            else:
+                joined_cl.append((a, b))
+        if len(joined_cl) > 1 and len(sentence[joined_cl[-1][0]:joined_cl[-1][1]].split()) <= POOL_SHORT:
+            joined_cl[-2:] = [(joined_cl[-2][0], joined_cl[-1][1])]
+        cl = joined_cl
     if cl and len(cl) > 1:
         texts = [sentence[a:b].strip() for a, b in cl]
         got = glosstranslate.translate(code, gloss, texts)
