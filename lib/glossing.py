@@ -2235,18 +2235,19 @@ into onto about what which who whom whose when where why how all some any each b
 he's she's that's there's i'm you're we're they're""".split())
 
 
-def _content(gloss, text):
+def _span_content(text):
+    """The words of an English span that are not function words (_EN_FUNCTION)."""
     return [t for t in re.findall(r"[a-z]+(?:'[a-z]+)?", (text or "").casefold()) if t not in _EN_FUNCTION]
 
 
 def _empty_span(gloss, en, got2, words, mine):
     """None where the span may stand; "second" or "composed" where it says no content word and the chunk holds a unit
     with a meaning (not a grammar word)."""
-    if not EMPTY_SPAN_GUARD or gloss != "en" or _content(gloss, en):
+    if not EMPTY_SPAN_GUARD or gloss != "en" or _span_content(en):
         return None
     if not any(words[i].get("equivalent") and words[i]["unit"].get("kind") != "grammar" for i in mine):
         return None
-    return "second" if got2 and _content(gloss, got2) else "composed"
+    return "second" if got2 and _span_content(got2) else "composed"
 
 
 def _word_sound(code, w):

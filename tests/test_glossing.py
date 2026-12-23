@@ -592,6 +592,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
                 mock.patch.object(G, "_head_sound", return_value="sirr"):
             self.assertEqual(G._word_sound("fa", w), "sirr", "no sound from the line: the dictionary's")
 
+    def test_no_function_of_the_module_is_defined_twice(self):
+        # 339dd57b defined a second _content, which replaced the first for the whole module (fa-en 45 "each other" ->
+        # "other", 55 "to grow up" -> "to grow", 96 a span refused): a name is defined once
+        import ast
+        import collections
+        tree = ast.parse(open(G.__file__, encoding="utf-8").read())
+        n = collections.Counter(x.name for x in tree.body if isinstance(x, (ast.FunctionDef, ast.ClassDef)))
+        self.assertEqual([k for k, v in n.items() if v > 1], [])
+
     def test_a_span_with_no_content_word_never_glosses_a_chunk_with_a_content_unit(self):
         # fa-en 49 «ساعت یازده راه می‌افته.»: NLLB "It's 11 o'clock in the morning." gave the chunk «راه می‌افته.» the
         # span "it's.", though the chunk holds راه افتادن (start); quickmt said "It leaves at eleven o'clock."
