@@ -13,7 +13,8 @@ import tableheads  # noqa: E402
 
 def _en(path):
     c = sqlite3.connect(path)
-    c.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT DEFAULT '')")
+    c.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT DEFAULT '', sense TEXT DEFAULT '', "
+              "sense_tags TEXT DEFAULT '')")
     c.executemany("INSERT INTO entry (id, headword, pos) VALUES (?, ?, ?)",
                   [(20, "be", "verb"), (21, "an", "article"), (22, "one", "num"), (23, "appeal", "verb"),
                    (24, "someday", "adv"), (25, "fireplace", "noun"), (26, "believe", "verb"), (27, "ought", "verb"),
@@ -44,6 +45,29 @@ def _en(path):
         c.execute("INSERT OR IGNORE INTO entry (id, headword) VALUES (?, ?)", (eid, head))
         c.execute("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) VALUES (?, 0, 0, ?, ?, ?, ?)",
                   (eid, sense, lang, word, word))
+    # the tables' own labels: a head whose English side is labelled offensive, derogatory, vulgar or a slur is never
+    # a head -- by the sense line it hangs from, by the translation's own tags, or, with no line, when every sense is
+    c.executemany("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (?, ?, 'noun', ?, ?)",
+                  [(40, "redskin", "A Native American.\nAn anticapitalist skinhead.", "ethnic,offensive,slur\n"),
+                   (41, "Red Indian", "A Native American.", ""),
+                   (42, "wanker", "A contemptible person.", "derogatory,vulgar"),
+                   (43, "dunce", "A stupid person.", ""),
+                   (44, "skinhead", "A member of a subculture.", ""),
+                   (45, "screw", "To have sex with.", "slang,vulgar"),
+                   (46, "go to bed with", "To have sex with.", "euphemistic"),
+                   (47, "Indian summer", "Warm days in autumn.", "offensive,possibly"),
+                   (48, "cattle", "Domesticated bovine animals.\nPeople who resemble cattle.", "plural\nderogatory,figuratively")])
+    for eid, line, word, tags in [(40, 0, "هندی سرخ", ""), (41, 0, "هندی سرخ", ""),   # one labelled side: never
+                                  (42, -1, "آدم احمق", ""),                         # no line, every sense labelled
+                                  (43, 0, "کله پوک", "derogatory"),                 # the translation's own tag
+                                  (40, 1, "سر تراشیده", ""),                        # the unlabelled sense: kept
+                                  (45, 0, "خوابیدن با کسی", ""), (46, 0, "خوابیدن با کسی", ""),  # the vulgar side
+                                                                                   # goes, the head stays
+                                  (47, 0, "گرمای پاییزه", ""),
+                                  (48, 1, "گاو و گوساله", "")]:   # the line points past its sense: the text decides                     # a hedged label: no verdict
+        c.execute("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
+                  "VALUES (?, ?, 0, ?, 'fa', ?, ?, ?)",
+                  (eid, line, "domesticated bovine animals" if eid == 48 else "", word, word, tags))
     c.commit(); c.close()
 
 
@@ -75,7 +99,7 @@ class TableHeads(unittest.TestCase):
     def test_on_by_default_for_the_languages_read(self):
         self.assertIsNone(self.old[0])                  # no explicit setting: the set of languages that passed a read
         tableheads.TABLE_HEADS = None
-        self.assertEqual(tableheads.READ, {"fa", "tr", "hi"})
+        self.assertEqual(tableheads.READ, {"fa", "hi"})
         self.assertNotIn("it", tableheads.READ)         # its collection can't be counted
         self.assertTrue(tableheads.on("fa"))
         self.assertTrue(tableheads.heads("fa"))
@@ -95,7 +119,7 @@ class TableHeads(unittest.TestCase):
         tableheads.TABLE_HEADS = True
         got = tableheads.heads("fa")
         rows = [r for v in got.values() for r in v]
-        self.assertEqual([r["head"] for r in rows], ["به نظر رسیدن", "بخاری دیواری", "نترس بودن", "رایانهٔ شخصی", "کتاب لغت"])
+        self.assertEqual([r["head"] for r in rows], ["به نظر رسیدن", "بخاری دیواری", "نترس بودن", "رایانهٔ شخصی", "کتاب لغت", "سر تراشیده", "خوابیدن با کسی", "گرمای پاییزه", "گاو و گوساله"])
         self.assertEqual(rows[0]["marked"], "")
         self.assertEqual(rows[0]["meanings"], ["seem", "look"])
         self.assertEqual(rows[0]["gloss"], "to appear")
@@ -109,6 +133,16 @@ class TableHeads(unittest.TestCase):
         self.assertNotIn("معتقد بودن", written)
         self.assertEqual(written["کتاب لغت"]["marked"], "کِتابِ لُغَت")
         self.assertEqual(written["به نظر رسیدن"]["marked"], "")
+
+    def test_never_a_head_the_tables_label_offensive(self):
+        tableheads.TABLE_HEADS = True
+        got = {r["head"]: r for v in tableheads.heads("fa").values() for r in v}
+        for h in ("هندی سرخ", "آدم احمق", "کله پوک"):
+            self.assertNotIn(h, got)
+        self.assertEqual(got["سر تراشیده"]["meanings"], ["redskin"])
+        self.assertEqual(got["خوابیدن با کسی"]["meanings"], ["go to bed with"])
+        self.assertEqual(got["گرمای پاییزه"]["meanings"], ["Indian summer"])
+        self.assertEqual(got["گاو و گوساله"]["meanings"], ["cattle"])
 
     def test_another_language_and_none(self):
         tableheads.TABLE_HEADS = True

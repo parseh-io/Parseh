@@ -9,6 +9,11 @@ Why: the joiner (lib/glossunits.py) makes a unit only of what an entry table hol
 already reads its English backwards from the same tables once it is a unit.  It fills an ABSENCE only: a head an
 entry table holds is never listed.
 
+By the tables' own labels, not a word list (RULES 4, LABELS, _labelled): an English side labelled offensive,
+derogatory or vulgar lends no meaning, and a head with no other side is none (مادر قحبه "motherfucker"; French
+coucher avec keeps "go to bed with" and loses "screw"); a side labelled a slur makes it never a head, whatever its
+other sides (هندي أحمر "redskin").  A hedged label ("possibly offensive": Indian summer) is no verdict.
+
 Left out, as plain sums (RULES 3): ONE word that has an entry of its own (or is a form of one) plus only the
 copula, whatever the English side (معتقد بودن "believe", بهتر بودن "ought": its parts gloss it, the join only hides
 them); and a head that is a word plus only the copula (جالب بودن "to be interesting") or the
@@ -35,9 +40,9 @@ import owndict
 TABLE_HEADS = None
 # The languages whose heads passed a read: thirty that occur in the collections, drawn at random with a fixed seed,
 # each against a sentence it stands in; at least 27 right or usable and at most 1 wrong.
-READ = frozenset({"fa", "tr", "hi"})
+READ = frozenset({"fa", "hi"})
 # Raise by hand when what heads() gives changes (another filter, another field): a cache keyed on stamp() is redone.
-RULES = 3
+RULES = 4
 MAX_WORDS = 5
 SKIP_FIRST = {
     "fa": {"خیلی", "بسیار", "کمی", "یه کم", "زیاد"},
@@ -109,6 +114,39 @@ def _sum_words(en, code):
     return cop, art
 
 
+LABELS = frozenset({"offensive", "derogatory", "vulgar", "slur"})
+HEDGES = frozenset({"possibly", "sometimes"})       # "possibly offensive" (Indian summer): no verdict
+
+
+def _line_of(sense, esense, line):
+    """Which of the entry's sense lines a table hangs from: the first whose text holds the table's own sense line
+    ("domesticated bovine animals" in "Domesticated bovine animals."), the table's `line` where none does -- the
+    number alone sometimes points past it (cattle's table at the figurative "people who resemble" line)."""
+    t = re.sub(r"\([^)]*\)", "", sense or "").strip().lower()
+    if len(t) >= 6:
+        for i, x in enumerate((esense or "").split("\n")):
+            if t in x.lower():
+                return i
+    return line
+
+
+def _labelled(line, ttags, stags):
+    """What the tables say of this English side: 2 a slur, 1 offensive, derogatory or vulgar, 0 neither.  By the
+    translation's own tags, by the tags of the sense line it hangs from (`line`), or, where it names no line the
+    entry has, by the labels every sense of the entry shares (the rule getdict keeps for an entry it will not lead
+    with).  A label hedged on the same line ("possibly", "sometimes") is no verdict."""
+    def say(tags):
+        t = set((tags or "").split(","))
+        return 0 if t & HEDGES else 2 if "slur" in t else 1 if t & LABELS else 0
+    got = say(ttags)
+    per = (stags or "").split("\n")
+    if line is not None and 0 <= line < len(per):
+        return max(got, say(per[line]))
+    if stags:
+        return max(got, min(say(x) for x in per))
+    return got
+
+
 def _has_word(word, d, owns, code):
     """Has this one word an entry of its own, or is it a form of one (بهتر of خوب)?"""
     if d is not None:
@@ -170,22 +208,29 @@ def heads(code):
     L = languages.get_or_default(code)
     out = {}
     try:
-        rows = en.execute("SELECT t.word, e.headword, t.sense, e.id FROM translation t JOIN entry e ON e.id = t.entry_id "
-                          "WHERE t.lang = ? ORDER BY t.rowid", (code,)).fetchall()
+        try:
+            rows = en.execute("SELECT t.word, e.headword, t.sense, e.id, t.line, t.tags, e.sense_tags, e.sense "
+                              "FROM translation t "
+                              "JOIN entry e ON e.id = t.entry_id WHERE t.lang = ? ORDER BY t.rowid", (code,)).fetchall()
+        except sqlite3.OperationalError:            # a dictionary built before the labels
+            rows = [r + (0, "", "", "") for r in en.execute(
+                "SELECT t.word, e.headword, t.sense, e.id FROM translation t JOIN entry e ON e.id = t.entry_id "
+                "WHERE t.lang = ? ORDER BY t.rowid", (code,))]
     except sqlite3.Error:
         rows = []
+    bad = set()
     cop, art = _sum_words(en, code)
     fw = lambda x: owndict.fold(x, code)
     shape = {}
     per_entry = {}
-    for word, ehead, sense, eid in rows:
+    for word, ehead, sense, eid, *_ in rows:
         ws = re.sub(r"\s+", " ", (word or "").strip()).split(" ")
         sh = (len(ws) >= 2 and fw(ws[-1]) in cop) or (len(ws) == 2 and fw(ws[0]) in art)
         shape[word] = sh
         if sh:
             per_entry[eid] = per_entry.get(eid, 0) + 1
     seen_no = set()
-    for word, ehead, sense, eid in rows:
+    for word, ehead, sense, eid, line, ttags, stags, esense in rows:
         w = re.sub(r"\s+", " ", (word or "").strip())
         words = w.split(" ")
         if not (2 <= len(words) <= MAX_WORDS) or _NOTE.search(w) or words[0] in skip or " ".join(words[:2]) in skip:
@@ -198,6 +243,11 @@ def heads(code):
                                 or re.match(r"(?:one|a|an|the) ", (ehead or ""), re.I) or per_entry.get(eid, 0) >= 2):
             continue
         k = owndict.fold(w, code)
+        lab = _labelled(_line_of(sense, esense, line), ttags, stags)
+        if lab == 2:
+            bad.add(k)              # a slur on any side: never a head (هندي أحمر "redskin")
+        if lab:
+            continue                # an offensive side lends no meaning; a head none other gives is none
         if k in seen_no:
             continue
         if k not in out:
@@ -209,6 +259,8 @@ def heads(code):
         r = out[k][0]
         if ehead and ehead not in r["meanings"]:
             r["meanings"].append(ehead)
+    for k in bad:
+        out.pop(k, None)
     for c in [en, d] + owns:
         if c is not None:
             c.close()
