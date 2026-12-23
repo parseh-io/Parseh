@@ -166,7 +166,10 @@ class WithoutEnglish(Base):
                 return [(w, w, w not in ("the",)) for w in sentence.lower().strip(".").split()]
             return units(code, sentence)
         glosscorpus.units_of = en_units
-        glosscorpus.named_of = lambda code, gloss, text: []
+        # mox is named "brain" and "marrow" by tr's dictionaries, brain "cervello" by English's, marrow's midollo not
+        glosscorpus.named_of = lambda code, gloss, text: {("tr", "en", "mox"): ["brain", "marrow"],
+                                                          ("en", "it", "brain"): ["cervello"],
+                                                          ("tr", "it", "mox"): ["cervello"]}.get((code, gloss, text), [])
         glosscorpus.compile("tr", "en", workers=1)
         glosscorpus.compile("en", "it", workers=1)
         c = corpus.create(os.path.join(self.cdir, "tr-it.db"))  # a collection of its own, too small to align
@@ -178,6 +181,10 @@ class WithoutEnglish(Base):
         self.assertEqual(got["through"], "en")
         c = glosscorpus.counts("tr", "it", "mox")
         self.assertEqual(c[0][0], "cervello", c)
+        # a sense the pair's own dictionaries do not name (marrow: midollo) is counted, never earned (COMPOSED_BAR)
+        d = glosscorpus.details("tr", "it", "mox")["equivalents"]
+        self.assertIn("midollo", [e["text"] for e in d if not e["earned"]], d)
+        self.assertNotIn("midollo", [x[0] for x in c])
 
 
 class GlossForms(Base):
