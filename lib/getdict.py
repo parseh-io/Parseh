@@ -62,6 +62,7 @@ import languages                                               # noqa: E402
 import translit                # noqa: E402  which reading, and how it is written
 import lookup                                                  # noqa: E402
 import download       # noqa: E402  resumable, stoppable, and says how far
+import owndict                                                 # noqa: E402  unpoint: the pointer to the parts
 
 # Wiktionary's text is CC BY-SA 4.0; the extraction is Tatu Ylönen's
 # wiktextract.  Both are named in every built file's meta table and printed
@@ -79,7 +80,8 @@ DICT_RULES = 1
 # A RAISE FOR ONE LANGUAGE ONLY, where the change touches nothing of the others (whose dictionaries need no rebuild):
 #   fa 2  the romanization is Iran's (مثل mesl-e), not the classical register's (misl-i), a0.8.7
 #   zh 2  a simplified spelling leads to the page whose own it is (这 -> 這, not 媸), a0.8.7
-DICT_RULES_FOR = {"fa": 2, "zh": 2}
+#   ja 2  a kanji's school grade is no romanisation (車 "First grade kyōiku kanji": 1,271 rows), a0.8.7
+DICT_RULES_FOR = {"fa": 2, "zh": 2, "ja": 2}
 
 
 def rules_for(code):
@@ -486,11 +488,20 @@ def _senses(o):
         have += [t for t in _sense_facts(s) if t not in have]
         tags = ",".join(have)
         for g in gl:
-            g = g.strip()
+            g = _line(g)
             if g and g not in seen:
                 seen.add(g)
                 out.append((g, tags))
     return out, forms
+
+
+def _line(g):
+    """A gloss as the entry writes it: without the pointer to the parts a definition holds beside it ("old cow;
+    used other than figuratively or idiomatically: see 老, 牛." -> "old cow", owndict.unpoint).  A line that is
+    nothing but the pointer stays as it is: it is all the page says, its translation tables hang on it, and every
+    reader of equivalents asks owndict.unpoint first."""
+    g = g.strip() if isinstance(g, str) else ""
+    return owndict.unpoint(g) or g
 
 
 # A SENSE'S EXAMPLES, KEPT FOR THE WORDS DOOR (a0.8.0): only those Wiktionary
@@ -571,7 +582,7 @@ def _sense_extras(o, keep):
         line_of.setdefault(g, i)
     ex, top, per, seen = [], [], {}, set()
     for s in o.get("senses") or []:
-        gl = [g.strip() for g in (s.get("glosses") or []) if isinstance(g, str)]
+        gl = [_line(g) for g in (s.get("glosses") or []) if isinstance(g, str)]
         line = next((line_of[g] for g in reversed(gl) if g in line_of), None)
         if line is None:
             continue
@@ -675,6 +686,11 @@ def _translit(o):
         if str(h.get("name") or "").startswith("ja-"):
             m = re.search(r"•\s*\(([^()]+)\)", str(h.get("expansion") or ""))
             v = m.group(1).strip() if m else ""
+            # A KANJI'S HEAD SAYS ITS SCHOOL GRADE, NOT A SOUND (a0.8.7): 車 `• (First grade kyōiku kanji)`, 常
+            # `• (Jōyō kanji)` -- 1,271 `character` rows of dict/ja.db held the label as their translit.  The
+            # word pages beside them say the sound (君 kimi); a character's label row says none.
+            if o.get("pos") == "character" and re.search(r"\bkanji$", v):
+                v = ""
         else:
             v = str((h.get("args") or {}).get("tr") or "").strip()
             if persian and "/" in v:
@@ -1213,7 +1229,7 @@ def _translation_rows(o, L, keep):
         for s in o.get("senses") or ():
             if not s.get("translations"):
                 continue
-            gl = [g.strip() for g in (s.get("glosses") or []) if isinstance(g, str)]
+            gl = [_line(g) for g in (s.get("glosses") or []) if isinstance(g, str)]
             line = next((line_of[g] for g in reversed(gl) if g in line_of), -1)
             tables += [(line, t) for t in s["translations"]]
     if not tables:

@@ -395,6 +395,40 @@ _NOT_A_GLOSS = re.compile(r"\([^()]*\)|\b(?:f|m|sing|pl|inv|s|agg|sost|n)\b\.?",
 _PLACEHOLDER = re.compile(r"^\s*(?:definizione mancante\b|此詞的含意不確定)")
 
 
+# THE POINTER TO THE PARTS IS NO DEFINITION (a0.8.7, lane j2's point 4).  English Wiktionary's {{&lit}} writes
+# "Used other than figuratively or idiomatically: see live, in." under a phrase -- in every language's entries, so in
+# every bilingual dictionary (2,980 lines of dict/en.db, 235 of zh.db, 184 of it.db, ...) -- and Chinese Wiktionary's
+# own edition writes "仅按字面意思，并无比喻或俗语义；参见炒、魷魚" (74 senses).  It says where the meaning is (in the
+# parts); read as a definition it gave the lexicon's list of synonyms "in" for "live in", "lo" for "is it".  The other
+# editions write a literal meaning as a meaning ("Au sens propre, ..."), which is one, and is kept.
+_EN_LIT = re.compile(r"(?:(?:often|also)\s+)?used\s+other\s+than\s+(?:figuratively\s+or\s+idiomatically|as\s+an\s+idiom)",
+                     re.I)
+_ZH_LIT = re.compile(r"[僅仅]按字面意思，[並并][無无]比喻或俗[語语][義义]；[參参]見?见?[^：:]*(?:[：:]\s*(.*))?$")
+
+
+def unpoint(line):
+    """`line` without the pointer to the parts it holds: "" for a line that is nothing else, the line as it is when
+    it holds none.  "old cow; used other than figuratively or idiomatically: see 老, 牛." -> "old cow"; "Often used
+    other than figuratively or idiomatically: an assault that is verbal." -> "an assault that is verbal."  The one
+    test for every reader of a dictionary line (lib/getdict.py at the build, this module's entries, the lexicon)."""
+    t = line or ""
+    m = _ZH_LIT.search(t)
+    if m:
+        before, rest = t[:m.start()], (m.group(1) or "")
+    else:
+        m = _EN_LIT.search(t)
+        if not m:
+            return t
+        before, after = t[:m.start()], t[m.end():]
+        a = re.match(r"\s*(?:;[^:]*)?[:,]\s*(.*)$", after)
+        rest = a.group(1) if a else after
+        if re.match(r"\(?see\b", rest, re.I) or " + " in rest:      # "see live, in"; "بد (bad) + رنگ (rang)"
+            rest = ""
+    before = before.rstrip(" ;:,(（；：，")
+    rest = rest.strip().rstrip(";；").strip()
+    return (before + "; " + rest if before and rest else before or rest).strip()
+
+
 def _no_gloss(gloss, word):
     """Is `gloss` the headword and shorthand only, or a placeholder, no definition?"""
     if _PLACEHOLDER.match(gloss):
@@ -443,8 +477,8 @@ def _kaikki_entry(o, code):
         gl = [g for g in (s.get("glosses") or []) if g and g.strip()]
         if not gl or "no-gloss" in tags:
             continue
-        gloss = re.sub(r"\s+", " ", gl[-1]).strip()
-        if _no_gloss(gloss, word):
+        gloss = unpoint(re.sub(r"\s+", " ", gl[-1]).strip())
+        if not gloss or _no_gloss(gloss, word):
             continue
         fm = _FORM_GLOSS.get(code) and _FORM_GLOSS[code].match(gloss)
         if fm and fm.group(1) != word:
@@ -875,6 +909,9 @@ def _entry(c, row, code, x):
     except sqlite3.OperationalError:            # a file of rules 1 has no `gov`: its row says Get it again
         rows = c.execute("SELECT id, n, gloss, labels, '' FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
     for sid, n, gloss, sl, gov in rows:
+        gloss = unpoint(gloss)          # a file built before a0.8.7's turn 7 still holds Chinese's 仅按字面意思 senses
+        if not gloss:
+            continue
         cited = [{"text": t, "ref": r, "trans": tr} for t, r, tr in c.execute(
             "SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n", (sid,))]
         rel = c.execute("SELECT rel, word FROM related WHERE sense_id = ?", (sid,)).fetchall()
@@ -1120,6 +1157,7 @@ def _bi_entry(c, row, code, x):
         ex.setdefault(n, []).append({"text": text, "ref": ref, "trans": trans})
     senses = []
     for n, g in enumerate(lines):
+        g = unpoint(g)                  # "Used other than figuratively or idiomatically: see live, in": no sense
         if not g.strip():
             continue
         cited = ex.get(n, [])[:EXAMPLES_PER_SENSE]
@@ -1140,6 +1178,7 @@ def _bi_entries(c, code, x, word, via_forms):
                        asked):
         seen.add(r[0])
         got.append(dict(_bi_entry(c, r, code, x), via=""))
+    got = [e for e in got if e["senses"]]           # a page that only points at its parts has no sense of its own
     if via_forms:
         for eid, note in c.execute("SELECT entry_id, note FROM form WHERE form IN (%s)" % ",".join("?" * len(asked)),
                                    asked).fetchall():
@@ -1148,7 +1187,9 @@ def _bi_entries(c, code, x, word, via_forms):
             seen.add(eid)
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _BI_COLS, (eid,)).fetchone()
             if r:
-                got.append(dict(_bi_entry(c, r, code, x), via="form", of=r[1], tags=[note] if note else []))
+                e = _bi_entry(c, r, code, x)
+                if e["senses"]:
+                    got.append(dict(e, via="form", of=r[1], tags=[note] if note else []))
     return got
 
 
