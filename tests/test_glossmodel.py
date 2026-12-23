@@ -363,6 +363,12 @@ class Door(unittest.TestCase):
         for k in ("medium", "large"):
             self.assertIn("not better", S[k]["note"])
             self.assertIn("slower", S[k]["note"])
+        # one sentence each on writing a part of a sentence's gloss (6.L), as the review found it; no score
+        self.assertIn("worse than the gloss Parseh makes word by word", S["small"]["note"])
+        self.assertIn("better than the word-by-word gloss in some languages only", S["medium"]["note"])
+        self.assertIn("better than the word-by-word gloss in every language reviewed", S["large"]["note"])
+        for k in S:
+            self.assertNotRegex(S[k]["note"], r"\d+ ?%", "no score on a page")
         page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
         self.assertIn("data-wm-recommended", page)
         self.assertIn("data-wm-measured", page)

@@ -50,7 +50,9 @@ SIZES = {
                   "file its authors publish, 8 bits, under the Apache License 2.0, from Hugging Face",
         "recommended": True,
         "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
-                "language, at about half and a quarter of their time.",
+                "language, at about half and a quarter of their time. Where a part of a sentence has no gloss "
+                "from the translation, what it writes is worse than the gloss Parseh makes word by word, so it is not "
+                "asked to.",
     },
     "medium": {
         "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
@@ -60,7 +62,8 @@ SIZES = {
         "credit": "Qwen3 1.7B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), made a GGUF "
                   "file of 6 bits by Unsloth, under the Apache License 2.0, from Hugging Face",
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about twice its "
-                "time.",
+                "time. What it writes for a part of a sentence with no gloss from the translation is better than the "
+                "word-by-word gloss in some languages only.",
     },
     "large": {
         "name": "Phi-4-mini", "repo": "unsloth/Phi-4-mini-instruct-GGUF",
@@ -71,7 +74,8 @@ SIZES = {
         "credit": "Phi-4-mini-instruct by Microsoft (\u201cCopyright (c) Microsoft Corporation\u201d), made a GGUF "
                   "file of 4 bits by Unsloth, under the MIT License, from Hugging Face",
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about four times "
-                "its time.",
+                "its time. But what it writes for a part of a sentence with no gloss from the translation is better "
+                "than the word-by-word gloss in every language reviewed.",
     },
 }
 
