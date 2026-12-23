@@ -883,7 +883,14 @@ of the language keeps its clitic as its object (بهش). A counted noun (چند�
 verb's noun; هر دو, هر سه is «both», «all three», no count (هر دو جا بخورند: جا خوردن). A compound verb of the dictionary holds one benefactive or addressee
 between its noun and its verb (اتفاقی برام افتاد, نگاهی به او انداخت, سری بهت می‌زنم): a preposition with its
 clitic, or به / برای and a pronoun; not with دادن or گفتن, whose «to someone» is their own (آب به او داد), nor
-after a number other than یک (بیست بار به شما خواهند گفت). On a written page the dictionary's colloquial spelling of a grammar word beats a noun
+after a number other than یک (بیست بار به شما خواهند گفت). Where the own dictionary is absent, the bilingual one's «alternative» form row
+tells a noun's ezafe glide (پای چاشت: پا), and names the homograph it belongs to (لای: لا «fold»). The
+dictionary's spoken participle (اومده, وایساده) with بود is the pluperfect; a placeholder (کسی, چیزی) is never
+filled by an adverb (به اینجا آمد is no به کسی آمدن); a participle written onto the noun before it is the compound
+adjective's participle (کرم‌خورده). WRITTEN ENTRIES (lane dict's trial, lib/written.py): with its switch on, the
+written heads of several words are one more list of entries, read as a dictionary's (split forms, را, the ezafe's
+complement, a benefactive between), the unit's `source` "written" and its entry `{"dict": "written"}`; with the
+switch off, or no lib/written.py, nothing is read. On a written page the dictionary's colloquial spelling of a grammar word beats a noun
 spelled the same (منو: مرا) unless را, an ezafe or a preposition says the noun. A perfect's or progressive's auxiliary
 written apart is grammar, its verb carrying the one name (انداخته اند). A word nothing read is tried in the
 dictionaries' spellings (به‌کلی: بکلی, دلجوئی: دل جویی, جرئت: جرأت), then in the language's own dictionary with its

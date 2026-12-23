@@ -433,6 +433,12 @@ def _persian(L, w, table):
             # بودن'S IMPERATIVE is its subjunctive's shape (زود باشین!: be quick): where nothing before it in its
             # clause asks for a subjunctive (باید, اگر, تا, که, شاید, a form of خواستن)
             form = ", ".join(table.get(x, x) for x in (FA_BE_IMPERATIVE[shape], "imperative"))
+        if w.get("_joined") and b is not None and (prog is None) and form and "perfect" in form and \
+                word.replace(ZWNJ, "").endswith("ه") and any("participle" in (x.get("note") or "") for x in
+                                                             (w.get("_hits") or ()) if (x.get("pos") or "") == "verb"):
+            # A PARTICIPLE WRITTEN ONTO THE NOUN BEFORE IT (کرم‌خورده: worm-eaten, دل‌شکسته) is the compound
+            # adjective's participle, no person's perfect
+            form = table.get("participle", "participle")
         if obj:
             out["pieces"].append(_piece(FA_SOUND.get(obj, "-" + obj), FA_OBJECT[obj], table, written=obj))
         if spoken:

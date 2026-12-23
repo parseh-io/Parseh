@@ -319,6 +319,10 @@ class _Entries:
         for oid, head, kind, pos in _own_multiword(code):
             self._add(("own", oid), head, _own_pos(kind, pos), seen,
                       split=OWN_SPLIT)
+        # WRITTEN ENTRIES (lane `dict`'s trial, lib/written.py): the heads written once for what no source gives, one
+        # more list read as a dictionary's, keyed ("written", head); nothing at all while its switch is off
+        for head, pos in _written_multiword(code):
+            self._add(("written", head), head, "verb" if pos == "verb" else (pos or "phrase"), seen, split=OWN_SPLIT)
 
     def _article(self, piece):
         c = lookup._conn(self.L.code)
@@ -471,6 +475,30 @@ def _own_multiword(code):
 
 _ENTRIES = {}
 _ENTRIES_LOCK = threading.Lock()
+
+
+def _written_multiword(code):
+    """The written entries of several words for this language, any learner's language: [(head, pos)], nothing where
+    lib/written.py is absent, its switch off or no file is there."""
+    try:
+        import written
+    except ImportError:
+        return ()
+    try:
+        if not written.WRITTEN_ENTRIES or not written.DIR or not os.path.isdir(written.DIR):
+            return ()
+        out, L = {}, languages.get_or_default(code)
+        for name in sorted(os.listdir(written.DIR)):
+            if not (name.startswith(L.key + "-") and name.endswith(".written.tsv")):
+                continue
+            gloss = name[len(L.key) + 1:-len(".written.tsv")]
+            for rows in written._table(code, gloss).values():
+                for r in rows:
+                    if OWN_SPLIT.search(r["head"].strip()):
+                        out.setdefault(r["head"].strip(), r.get("pos") or "")
+        return sorted(out.items())
+    except Exception:           # a broken file is no file
+        return ()
 
 
 def _entries(code):
@@ -1007,7 +1035,9 @@ def _tr_stem_hits(code, word, register):
 def _unit(kind, layer, pieces, words, **kw):
     u = {"kind": kind, "layer": layer, "head": kw.get("head", ""), "entry": kw.get("entry"), "pos": kw.get("pos", ""),
          "pieces": list(pieces), "spans": [[words[p]["at"], words[p]["len"]] for p in pieces],
-         "words": [words[p]["word"] for p in pieces], "source": kw.get("source", "dictionary"),
+         "words": [words[p]["word"] for p in pieces],
+         "source": "written" if isinstance(kw.get("entry"), tuple) and kw["entry"][0] == "written" else
+         kw.get("source", "dictionary"),
          "check": kw.get("check", "none"), "relation": kw.get("relation", ""), "sure": bool(kw.get("sure")),
          "attested": bool(kw.get("attested")), "apart": bool(kw.get("apart")), "note": kw.get("note", "")}
     return u
@@ -1176,7 +1206,8 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
             # auxiliary or a verb (you know the, this is called: no «you know something», «this is someone»)
             return not ((words[k].get("grammar") or "") in ("DET", "ADP", "AUX", "CONJ", "CCONJ", "SCONJ", "PART",
                                                             "PREF")
-                        or (words[k].get("pos") or "") in ("verb", "article", "prep"))
+                        or (words[k].get("pos") or "") in ("verb", "article", "prep", "adv"))
+            # (nor an adverb: «به اینجا آمده بود» is no به کسی آمدن, «to suit someone»)
         if R.get("inflected_pieces") and not last:
             # Turkish: a noun of a verb entry stands with the ending the entry writes (taş koymak is no «taşına
             # koydum»); its own lemma with the same case only through the widening (aklına / aklıma)
@@ -1248,6 +1279,7 @@ def read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tru
         w["_cut"] = bool(re.match(r"\s*[.!?…;؛؟]", tail))     # a sentence's end: no group across it either
         end = re.search(r"[.!?…؟]", sentence[w["at"] + w["len"]:])
         w["_ask"] = bool(end) and end.group(0) in "?!؟"          # in a question or an exclamation
+        w["_joined"] = w["at"] > 0 and sentence[w["at"] - 1] == "\u200c"   # written onto the word before (کرم‌خورده)
     # A CHUNK'S BOUND given by the seam: a stop no unit and no group crosses («gioco | da tavolo» is two units when
     # the chunks cut there; the cut is the chunker's to choose, and the units keep to it)
     edges = sorted({int(e) for b in bounds or () for e in b})
@@ -2123,16 +2155,35 @@ def _fa_glide_nouns(code, words, register):
                 (h.get("pos") or "") in ("noun", "adj", "pron", "name") and h.get("headword") == nxt["fold"]
                 for h in nxt.get("_hits") or ()):
             continue            # a verb after it, unless the word as written is a noun too (نامه: نامیدن, نامه)
-        if hits[0].get("senses") and not _own_glosses_as(f, f[:-1]):
+        alt = _alternative_of(code, f, f[:-1])
+        if hits[0].get("senses") and not _own_glosses_as(f, f[:-1]) and not alt:
             continue            # the dictionary's word of its own (جوی: brook, گوی: ball), unless the language's own
                                 # dictionary says it is the noun itself (پای: «پا.»); one with no meaning in the
                                 # learner's language is the noun's (تای: تا + ی, the fold)
-        noun = next((h for h in hits if h.get("headword") == f[:-1] and (h.get("pos") or "") == "noun"), None)
-        if noun is None:
-            noun = next((h for h in _looked_up(code, f[:-1], register).get("hits") or ()
-                         if h.get("headword") == f[:-1] and (h.get("pos") or "") == "noun"), None)
+        nouns = [h for h in hits if h.get("headword") == f[:-1] and (h.get("pos") or "") == "noun"] or \
+            [h for h in _looked_up(code, f[:-1], register).get("hits") or ()
+             if h.get("headword") == f[:-1] and (h.get("pos") or "") == "noun"]
+        own = {str(x).strip().casefold() for x in hits[0].get("senses") or ()}
+        # of the noun's homographs, the one that means what the whole word does (جوی «stream»: جو the stream, never
+        # جو the barley); else the first
+        noun = next((h for e in alt for h in nouns if h.get("entry") == e), None) or \
+            next((h for h in nouns if own & {str(x).strip().casefold() for x in h.get("senses") or ()}),
+                 nouns[0] if nouns else None)
         if noun is not None:
             _front(w, noun, None)
+
+
+def _alternative_of(code, word, noun):
+    """The entries of the noun `noun` of which the bilingual dictionary lists `word` as an alternative form (پای:
+    «alternative archaic» of پا «foot»): what tells the noun's ezafe from a word of its own where the language's own
+    dictionary is absent, and which of the noun's homographs it is (لای: لا «fold», never لا the note)."""
+    c = lookup._conn(code)
+    if not c:
+        return []
+    rows = c.execute("SELECT e.id, f.note FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
+                     "e.headword = ? AND e.pos = 'noun' AND f.note LIKE '%alternative%'", (word, noun)).fetchall()
+    # an alternative FORM before an alternative SPELLING (لای: لا «fold» before لا the note, spelt both ways)
+    return list(dict.fromkeys(r[0] for r in sorted(rows, key=lambda r: ("spelling" in (r[1] or ""), r[0]))))
 
 
 def _own_glosses_as(word, other):
@@ -3107,7 +3158,9 @@ def _fa_participle(w):
     for h in w.get("_hits") or ():
         head = (h.get("headword") or "").split()[-1:] or [""]
         if (h.get("pos") or "") == "verb" and head[0].endswith("ن") and \
-                (f[:-1] == head[0][:-1] or (f.startswith("ن") and f[1:-1] == head[0][:-1])):
+                (f[:-1] == head[0][:-1] or (f.startswith("ن") and f[1:-1] == head[0][:-1]) or
+                 "participle past" in (h.get("note") or "")):
+            # (the dictionary's own word for it: the spoken اومده of آمدن, whose stem the text does not write)
             return h.get("headword")
     return None
 
@@ -3383,7 +3436,7 @@ def _entry_of(eid, head):
     if eid is None:
         return None
     if isinstance(eid, tuple):
-        return {"dict": "own", "id": eid[1], "headword": head}
+        return {"dict": "written" if eid[0] == "written" else "own", "id": eid[1], "headword": head}
     return {"dict": "bilingual", "id": eid, "headword": head}
 
 
