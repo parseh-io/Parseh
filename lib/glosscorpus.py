@@ -22,7 +22,10 @@ HOW.
   A word glossunits calls grammar (its closed class, never_gloss) or a name stays in the sentence for the aligner and
   is given no meaning.  Read in worker processes, a chunk of CHUNK pairs at a time, kept in the work folder: a stop
   loses at most the chunk being read.
-- THE GLOSS SIDE: wordsense.GlossIndex's keys (the dictionary's folding, English's stem: go and goes are one).
+- THE GLOSS SIDE: wordsense.GlossIndex's keys (the dictionary's folding, English's stem: go and goes are one).  A
+  gloss language other than English is folded by its dictionary's own form table (FormGloss): a form that is no
+  headword and belongs to one headword only is that headword (donne is donna, libri libro, andato andare), so a word's
+  counts add up; a form of two headwords (sono: essere, sonno) or a headword itself (parte) stays as written.
 - THE ALIGNER: IBM Model 1 (Brown et al. 1993) by expectation-maximisation in both directions, as lib/wordalign.py;
   here on numpy arrays over every pair, so that half a million pairs train in minutes (wordalign's pure-Python tables
   stay the device's and the pack's).  Without numpy, wordalign's own Model is used, on the same pairs.  A link both
@@ -40,7 +43,8 @@ HOW.
 - A PAIR WITHOUT ENGLISH (fa-it) is composed through English, as the a0.8.4 rule gave such a pack xx-en's and en-yy's
   material: each English equivalent of xx-en's table is followed into en-yy's table (English learned, its words'
   equivalents in yy), shares multiplied and summed, counts carried (Kumar, Och & Macherey 2007, at the table).  Both
-  tables must be compiled first; the earned bar is asked again of the composed rows.
+  tables must be compiled first.  A composed row earns only where the pair's own dictionaries name it (COMPOSED_BAR):
+  the counts order the senses the dictionaries hold and never open one (انداختن fell -> cadde, برق power -> potere).
 
 THE FILE: lexicon/<key>-<gloss>.corpus.db, beside the lexicon, made on this computer and never synced (lexicon/ is in
 .gitignore and in release.py's and updater.py's lists as a whole).  `word` (one row a lemma or unit: n sentences,
@@ -72,7 +76,10 @@ CORPUS_DIR = os.path.join(ROOT, "corpus")
 LEXICON_DIR = os.path.join(ROOT, "lexicon")
 FORMAT = 1
 # RAISE IT when what is counted changes: a file made under other rules is made again when next compiled.
-RULES = 1
+RULES = 3
+# RAISE IT when how a sentence is READ changes (its units, the gloss side's keys): the work folder's chunks are read
+# again.  A change to what is counted from them (RULES alone) reuses them.
+READ_RULES = 2
 
 CHUNK = 4000                  # pairs read a chunk (one file of the work folder)
 ITERATIONS = 5                # EM iterations a direction (wordalign: 4)
@@ -80,6 +87,16 @@ MAX_WORDS = 60                # a side longer than this is left out: a paragraph
 EXAMPLES = 5                  # pair references kept an equivalent
 MAX_EQUIVALENTS = 12          # rows kept a word, commonest first (earned and not)
 KEEP_UNEARNED_WORDS = True     # a word none of whose equivalents entered is kept too (counts() gives it none)
+# WHAT EARNS IN A PAIR COMPOSED THROUGH ENGLISH (fa-it).  A share multiplied through one English word of several senses
+# (انداخت -> fell -> cadde, where fell was the aligner's and "threw" the meaning) is no evidence of its own:
+#   "shares"  the earned bar on the multiplied shares and counts (as first built);
+#   "chain"   earned where the pair's own dictionaries name it, or where both steps are named (xx-en's English word by
+#             xx's dictionaries, en-yy's word by English's), the rest kept as counts, unearned;
+#   "named"   earned only where the pair's own dictionaries name it: the counts are the frequency witness of the senses
+#             the dictionaries hold and never open one of their own.
+# Measured on fa-it's 100 commonest lemmas, a blind reader (TODOs/a0.8.7-dict/l2-fa-it): the usual meaning first
+# shares 47, chain 48, named 62; wrong 8, 11, 6
+COMPOSED_BAR = "named"
 MAX_LEMMAS = 3                # the lemmas of a form a sentence's equivalent may go to
 # THE EARNED RULE: the Words builder's (lib/wordsense.py find)
 MIN_HITS = wordsense.MIN_HITS
@@ -288,11 +305,88 @@ def named_of(code, gloss, text):
     except Exception:                   # noqa: BLE001  a dictionary missing or unreadable: nothing named
         return []
     out = []
+    if code == "en" and gloss != "en":
+        # ENGLISH LEARNED: the headword's own translation tables, every row (house: casa, dog: cane, go: andare).
+        # The lexicon's compiling of an English word reads its definitions and follows their words into the tables
+        # (container: contenitore), never the headword's own table, and a row the dump could not place under a line
+        # (line -1, 7,600 of en.db's 97,239 Italian rows) under none: without this, casa was never named for house
+        try:
+            for r in glosslexicon._en_rows(text, gloss):
+                if r[3] and r[3] not in out:
+                    out.append(r[3])
+        except Exception:               # noqa: BLE001  no English dictionary: the lexicon's alone
+            pass
     for s in w.senses:
         for e in s["eq"].values():
             if e["text"] not in out:
                 out.append(e["text"])
     return out
+
+
+class FormGloss(wordsense.GlossIndex):
+    """wordsense.GlossIndex with a gloss language other than English folded by its dictionary's form table: a form
+    of one headword, itself none, is read as that headword (key and surface alike), so donna and donne are one row."""
+
+    def __init__(self, gloss):
+        super().__init__(gloss)
+        self._lemma = {}
+        self._fdb = (None, None)        # (pid, connection): a worker forked from the caller opens its own
+
+    def _forms(self):
+        import lookup
+        pid, c = self._fdb
+        if pid != os.getpid():
+            path = os.path.join(lookup.DICT_DIR, self.G.code + ".db")
+            c = None
+            if not self.english and os.path.isfile(path):
+                try:
+                    c = _ro(path)
+                    c.execute("SELECT 1 FROM form LIMIT 1")
+                except sqlite3.Error:
+                    c = None
+            self._fdb = (os.getpid(), c)
+        return c
+
+    def lemma_of(self, word):
+        """The one headword a form is of, or None (a headword itself, a form of two, no form, English)."""
+        got = self._lemma.get(word, 0)
+        if got != 0:
+            return got
+        got = None
+        c = self._forms()
+        if c is not None and word:
+            ws = tuple({word, word.lower()})
+            q = ",".join("?" * len(ws))
+            if c.execute("SELECT 1 FROM entry WHERE headword IN (%s) LIMIT 1" % q, ws).fetchone() is None:
+                heads = {r[0] for r in c.execute(
+                    "SELECT DISTINCT e.headword FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form IN (%s)"
+                    % q, ws).fetchmany(3)}
+                if len(heads) == 1:
+                    got = heads.pop()
+        if len(self._lemma) < 300000:
+            self._lemma[word] = got
+        return got
+
+    def fold(self, word):
+        lem = self.lemma_of(word) if not self.english else None
+        return super().fold(lem or word)
+
+    def _tokens_of(self, raw):
+        if self.english:
+            return super()._tokens_of(raw)
+        out = []
+        lk = self._lk
+        for r in raw:
+            s = lk._bare(r, self.G)
+            if not s:
+                continue
+            lem = self.lemma_of(s)
+            if lem and s[:1] != s[:1].lower():
+                lem = lem[:1].upper() + lem[1:]
+            k = super().fold(lem or s)
+            if k:
+                out.append((lem or s, k))
+        return out
 
 
 _GX = {}
@@ -301,7 +395,7 @@ _GX = {}
 def _gx(gloss):
     g = _GX.get(gloss)
     if g is None:
-        g = _GX[gloss] = wordsense.GlossIndex(gloss)
+        g = _GX[gloss] = FormGloss(gloss)
     return g
 
 
@@ -511,11 +605,12 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
     work = _work_dir(code, gloss)
     os.makedirs(work, exist_ok=True)
     mf = os.path.join(work, "stamp")
-    if os.path.isfile(mf) and open(mf).read() != stamp:
+    read_stamp = "%s rules=%d format=%d" % (_corpus_stamp(code, gloss), READ_RULES, FORMAT)
+    if os.path.isfile(mf) and open(mf).read() != read_stamp:
         shutil.rmtree(work)
         os.makedirs(work)
     with open(mf, "w") as f:
-        f.write(stamp)
+        f.write(read_stamp)
     try:
         # 1. READ every pair, a chunk a file
         chunks, buf = [], []
@@ -557,7 +652,7 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
                 pool.join()
         chunks = buf = None
         # 2. IDS, and the gloss language's counts (GlossIndex.share, stop)
-        gx = wordsense.GlossIndex(G.code)
+        gx = FormGloss(G.code)
         fv, ev = {}, {}
         ftext, fcontent = [], []
         A, Aoff, B, Boff = [], [0], [], [0]
@@ -914,7 +1009,7 @@ def _compose(code, gloss, say, check, t0):
     a, b = _ro(xe), _ro(ey)
     try:
         en_words = {r["folded"]: r["id"] for r in b.execute("SELECT id, folded FROM word")}
-        gx = wordsense.GlossIndex(G.code)
+        gx = FormGloss(G.code)
         rows = []
         words = a.execute("SELECT id, folded, text, n, aligned FROM word").fetchall()
         say("composing", 0, len(words))
@@ -923,7 +1018,8 @@ def _compose(code, gloss, say, check, t0):
                 check()
                 say("composing", wi, len(words))
             acc = {}
-            for e in a.execute("SELECT text, count, share FROM equivalent WHERE word_id = ? AND earned = 1", (w["id"],)):
+            for e in a.execute("SELECT text, count, share, named FROM equivalent WHERE word_id = ? AND earned = 1",
+                               (w["id"],)):
                 ew = en_words.get(fold("en", e["text"]))
                 if ew is None:
                     for lem in _en_lemmas(e["text"]):
@@ -934,18 +1030,26 @@ def _compose(code, gloss, say, check, t0):
                     continue
                 for y in b.execute("SELECT folded, text, share, named FROM equivalent WHERE word_id = ? AND earned = 1",
                                    (ew,)):
-                    g = acc.setdefault(y["folded"], [0.0, 0.0, y["text"], y["named"], e["text"]])
+                    g = acc.setdefault(y["folded"], [0.0, 0.0, y["text"], 0, e["text"]])
                     g[0] += e["share"] * y["share"]
                     g[1] += e["count"] * y["share"]
+                    if e["named"] and y["named"]:
+                        g[3] = 1                # a step named at both ends: xx's dictionaries, then English's
             if not acc:
                 continue
             nk = _named_keys(gx, named_of(code, G.code, w["text"])) if acc else set()
             kept = []
-            for k, (share, cnt, shown, _nm, via) in acc.items():
+            for k, (share, cnt, shown, chained, via) in acc.items():
                 cnt = int(round(cnt))
-                if k in nk or (cnt >= MIN_HITS and share >= MIN_SHARE):
-                    kept.append((k, shown, max(cnt, 1), share, 1 if k in nk else 0, ["via:" + via], 1))
-            kept.sort(key=lambda x: (-x[3], x[0]))
+                if COMPOSED_BAR == "named":
+                    earned = k in nk
+                elif COMPOSED_BAR == "chain":
+                    earned = k in nk or bool(chained)
+                else:
+                    earned = k in nk or (cnt >= MIN_HITS and share >= MIN_SHARE)
+                if earned or (COMPOSED_BAR != "shares" and cnt >= 1):
+                    kept.append((k, shown, max(cnt, 1), share, 1 if k in nk else 0, ["via:" + via], 1 if earned else 0))
+            kept.sort(key=lambda x: (-x[6], -x[3], x[0]))
             if kept:
                 rows.append((w["text"], w["folded"], w["n"], w["aligned"], kept[:MAX_EQUIVALENTS]))
     finally:
