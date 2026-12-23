@@ -22,6 +22,7 @@ WHAT IT RETURNS, per word:
 or {} for a word with nothing to name (a grammar word, a word as the dictionary has it).  Nothing here is chosen
 among meanings: that is the chooser's (workstream E).
 """
+import os
 import re
 
 import languages
@@ -394,6 +395,36 @@ def _fa_note(L, h, shape):
     return note
 
 
+_FA_PASTS = None
+
+
+def _fa_past_stems(head):
+    """A Persian verb's past stems, the formal one first, then the spoken ones lib/lang/fa.spoken.verbs.tsv gives
+    (اومد for آمد, تونست, خوند) and the rule's (-ān → -un: رسوند; -st without its t: خواس)."""
+    global _FA_PASTS
+    if _FA_PASTS is None:
+        got = {}
+        try:
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang", "fa.spoken.verbs.tsv")
+            with open(path, encoding="utf-8") as f:
+                rows = [ln.rstrip("\n").split("\t") for ln in f if ln.strip() and not ln.startswith("#")]
+            for r in rows[1:]:
+                if len(r) > 4 and r[4]:
+                    got.setdefault(r[0], []).extend(x for x in r[4].split("|") if x)
+        except OSError:
+            pass
+        _FA_PASTS = got
+    past = head[:-1]
+    out = [past] + _FA_PASTS.get(head, [])
+    if past.endswith("اند"):
+        out.append(past[:-3] + "وند")
+    if past.endswith("ست"):
+        out.append(past[:-1])
+    # (after می a stem's first ا is often not written: میومد, میوفتاد; the stems here stand only after می)
+    out += [x[1:] for x in out if x[:1] in ("ا", "آ") and len(x) > 3]
+    return list(dict.fromkeys(x for x in out if len(x) > 1))
+
+
 def _fa_tense_by_shape(word, head):
     """THE TENSE A PERSIAN VERB'S SHAPE SAYS, or None: the dictionary's form note merges every reading of one
     spelling (گرفتم is the past, and also a colloquial perfect; نمی‌کنم the present, and also an aorist and a
@@ -408,7 +439,8 @@ def _fa_tense_by_shape(word, head):
     if w.startswith("می"):
         if w[2:] == past and past.endswith("د"):
             return None                                # می‌خواند: he reads, or he was reading (خوان + د)
-        return "past continuous" if w[2:].startswith(past) else "present"
+        # (a spoken past stem too: می‌اومدم, می‌تونستم, می‌خوندن)
+        return "past continuous" if any(w[2:].startswith(p) for p in _fa_past_stems(head)) else "present"
     if w.startswith("خواه"):
         return "future"
     if w.startswith(past):
@@ -605,12 +637,16 @@ def _persian(L, w, table):
         sw = shape.replace(ZWNJ, "")
         sw = sw[1:] if sw.startswith("نمی") else sw
         hv = lookup._fold(h.get("headword") or "", L)
-        if form and not two and not prog and sw.startswith("می") and len(hv) > 2 and sw[2:].startswith(hv[:-1]) and \
-                sw[2:][len(hv) - 1:] in ("", "م", "ی", "یم", "ید", "ند", "ین") and "past continuous" not in form and \
-                form.endswith(table.get("past", "past")):
+        stem = next((p for p in (_fa_past_stems(hv) if len(hv) > 2 else ()) if sw[2:].startswith(p)), None)
+        if form and not two and not prog and sw.startswith("می") and stem and \
+                sw[2:][len(stem):] in ("", "م", "ی", "یم", "ید", "ند", "ین", "ن") and \
+                "past continuous" not in form and table.get("present", "present") not in form and \
+                form.split(";")[0].endswith(table.get("past", "past")):
             # (ن)می + THE PAST STEM is the past continuous where no present shares the shape (می‌شد: شو is شدن's
             # present stem), whatever the dictionary's merged note says
-            form = form[:-len(table.get("past", "past"))] + table.get("past continuous", "past continuous")
+            head_, _sep, tail_ = form.partition(";")
+            form = head_[:-len(table.get("past", "past"))] + table.get("past continuous", "past continuous") + \
+                (_sep + tail_ if _sep else "")
         if form and table.get("past continuous", "past continuous") in form and _fa_unreal(L, w):
             # A PAST CONTINUOUS IN A SENTENCE WITH اگر OR کاش is the unreal condition's, in its if-clause and its
             # main clause alike (اگر می‌دانستم، می‌گفتم: if I knew, I would say)

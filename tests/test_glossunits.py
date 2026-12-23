@@ -2708,3 +2708,17 @@ class PersianWordForms(Base):
                            if w["word"].startswith("می")]
         self.assertEqual(forms("اگر می\u200cدانستم، می\u200cگفتم"), ["I, past continuous; here: would …"] * 2)
         self.assertEqual(forms("می\u200cدانستم، می\u200cگفتم"), ["I, past continuous"] * 2)
+
+    def test_a_spoken_past_stem_after_mi(self):
+        # spoken می‌اومدم is می‌آمدم, «I was coming» (the spoken stem اومد for آمد), never «I, present»
+        _add("fa", [(815, "آمدن", "verb", "to come", ["آمدم"], "first-person indicative past singular")])
+        import lookup as _lk
+        db = sqlite3.connect(_lk.path_for("fa"))
+        db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)",
+                   ("می\u200cاومدم", 815, "first-person indicative past singular"))
+        db.commit()
+        db.close()
+        _lk._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        w = glossunits.read("fa", "می\u200cاومدم", analysis=False)["words"][0]
+        self.assertTrue(w["endings"]["form"].startswith("I, past continuous"))

@@ -541,8 +541,9 @@ full of, بی without, کم little, هم same) before a noun of the dictionary (
 the whole, or two nouns joined by و) is that noun, its endings naming the prefix and `composed`, the unit's `sort`
 "composed": never an entry of its own. A verb written with a joiner that the dictionary lists under one verb, and
 without it under more (می‌کنم: کردن; میکنم: also کندن), carries the others' readings after its own. One verb's past
-before another's present subjunctive of the same spelling (برد: بردن, not رفتن). (ن)می + the past stem is the past continuous
-where no present shares the shape (می‌شد), whatever the dictionary's merged note says; a past continuous in a
+before another's present subjunctive of the same spelling (برد: بردن, not رفتن). (ن)می + the past stem, formal or spoken (the
+colloquial table's اومد, تونست, دونست, خوند; -ān → -un; -st without its t; the ا after می unwritten: میومد), is the past
+continuous where no present shares the shape (می‌شد, می‌اومدم), whatever the dictionary's merged note says; a past continuous in a
 sentence holding اگر, اگه, کاش or کاشکی carries «here: would …» (key "unreal") in both clauses, except after اگر چه
 (although) or beside a present subjunctive (a real condition: اگر فرار بکنم). The contract's kinds are mapped: a compound
 verb whose pieces stand apart is `split-verb`; a set phrase, a compound noun, a name and a fixed expression are
