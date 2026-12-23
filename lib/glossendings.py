@@ -233,6 +233,28 @@ def _fa_peel(rest):
 
 
 FA_SPOKEN_OWNERS = ("مون", "تون", "شون")
+FA_BE_IMPERATIVE = {"باش": "you", "باشید": "you-pl", "باشین": "you-pl"}
+FA_SUBJUNCTIVE_ASKERS = ("باید", "نباید", "بایست", "بایستی", "شاید", "اگر", "اگه", "تا", "که", "کاش", "کاشکی",
+                         "مبادا", "بگذار", "بذار", "ممکن", "امیدوارم", "بهتر", "لازم", "قبل", "پیش", "بی‌آنکه",
+                         "بدون", "مگر")
+
+
+def _fa_wants_subjunctive(L, w):
+    """Does a word before `w` in its clause ask for a subjunctive (باید, اگر, که, a form of خواستن)?"""
+    b, n = w.get("_before"), 0
+    if b is not None:
+        f = lookup._fold(b.get("word") or "", L).replace(ZWNJ, "")
+        if f.endswith("ه") and f not in ("داشته", "نداشته") and any(
+                (h.get("pos") or "") == "verb" for h in b.get("_hits") or ()):
+            return True         # after a participle: the perfect's subjunctive (لذت برده باشین: that you enjoyed)
+    while b is not None and n < 8:
+        f = lookup._fold(b.get("word") or "", L).replace(ZWNJ, "")
+        if f in FA_SUBJUNCTIVE_ASKERS or re.match(r"(ن|نمی|می|ب)?(خواه|توان)|(ن)?(خواست|توانست)", f):
+            return True
+        b, n = b.get("_before"), n + 1
+    return False
+
+
 FA_TWO = {"هایی": [("ها", ("plural",)), ("یی", ("indefinite",))]}
 
 
@@ -279,11 +301,11 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
             w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
             rest = w[len(head) - 1:] if w.startswith(head[:-1]) else None
             who = {"": "he", "م": "I", "ی": "you", "یم": "we", "ید": "you-pl", "ند": "they"}.get(rest, who)
-    m = re.fullmatch(r"(ن)?باش(یم|ید|ند|م|ی|د)", word or "") if head == "بودن" else None
+    m = re.fullmatch(r"(ن)?باش(یم|ید|ین|ند|م|ی|د)", word or "") if head == "بودن" else None
     if m:
         # بودن's subjunctive is باش + the person (باشند: they be), whatever the note says (the dictionary: «past»)
         tense = "subjunctive"
-        who = {"م": "I", "ی": "you", "د": "he", "یم": "we", "ید": "you-pl", "ند": "they"}[m.group(2)]
+        who = {"م": "I", "ی": "you", "د": "he", "یم": "we", "ید": "you-pl", "ین": "you-pl", "ند": "they"}[m.group(2)]
     if tense is None and head == "داشتن" and word and not word.startswith(("داشت", "نداشت", "بدار")):
         # داشتن'S PRESENT IS WRITTEN WITHOUT می (دارند, دارم, داره: they have, I have, he has), and its
         # subjunctive is داشته باشد: the dictionary calls دار- the aorist and merges a «past» into its note.  (Any
@@ -294,6 +316,11 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
         said = set(re.findall(r"[\w-]+", note))
         tense = next((k for a, k in FA_TENSE_NOTE if a in said), None)
+    if tense == "present" and word and head.endswith("ن") and head not in ("داشتن", "بودن") and \
+            "aorist" in re.findall(r"[\w-]+", note) and not (word[1:] if word.startswith("ن") else word).startswith("می"):
+        # A FORM WITHOUT می THE NOTE CALLS BOTH AORIST AND PRESENT (شوم: aorist …, present) is the subjunctive, as
+        # every verb but داشتن makes its present with می (بلند شوم: that I get up)
+        tense = "subjunctive"
     if tense == "subjunctive" and "imperative" in note and word and head:
         # THE IMPERATIVE: ب and the present stem with no person's ending (بگیر, بخوان); the dictionary's note
         # merges it with the subjunctive, the shape tells them apart
@@ -392,6 +419,11 @@ def _persian(L, w, table):
         shape, obj = _fa_verb_object(L, w, word.replace(ZWNJ, ""), spoken)
         form = _fa_verb_form(h.get("note"), table, shape, lookup._fold(h.get("headword") or "", L),
                              tense=prog if prog in ("progressive", "past progressive") else None)
+        if lookup._fold(h.get("headword") or "", L) == "بودن" and shape in FA_BE_IMPERATIVE and \
+                not _fa_wants_subjunctive(L, w):
+            # بودن'S IMPERATIVE is its subjunctive's shape (زود باشین!: be quick): where nothing before it in its
+            # clause asks for a subjunctive (باید, اگر, تا, که, شاید, a form of خواستن)
+            form = ", ".join(table.get(x, x) for x in (FA_BE_IMPERATIVE[shape], "imperative"))
         if obj:
             out["pieces"].append(_piece(FA_SOUND.get(obj, "-" + obj), FA_OBJECT[obj], table, written=obj))
         if spoken:

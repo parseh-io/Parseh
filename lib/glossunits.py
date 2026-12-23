@@ -2480,6 +2480,13 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 any(p and head0.startswith(p) and head0 != p for p in plem):
             # the parse's lemma only the first letters of the dictionary's spoken reading (بر of برات: برای + ت)
             by_lemma = [hits[0]]
+        if upos == "ADP" and not by_lemma and by_pos and all(lookup._fold(h.get("headword") or "", L) != w["fold"]
+                                                            for h in by_pos) and \
+                lookup._fold(hits[0].get("headword") or "", L) == w["fold"]:
+            # A NOUN THE PARSE TAKES FOR A PREPOSITION (پی خیالات: «after his fancies») is the word as written, never
+            # another headword's preposition reached by its spelling (پا «with», used only before a possessive)
+            by_pos = []
+            by_lemma = [hits[0]]
         pick = (by_lemma or by_pos or [None])[0]
         if pick is not None:
             if pick is not hits[0]:
@@ -2895,6 +2902,25 @@ def _light_verbs(L):
 KASRA = "ِ"
 
 
+FA_OWNER_CLITICS = ("شان", "تان", "مان", "شون", "تون", "مون", "ش", "ت", "م")
+
+
+def _owner_clitic_on(w):
+    """Does the word end in a possessive clitic past its noun (پسرشون: پسر + شون)?  By its first reading's
+    headword, the rest of the word a clitic and nothing else."""
+    hits = w.get("_hits") or ()
+    if not hits or (hits[0].get("pos") or "") not in ("noun", "adj"):
+        return False
+    head = lookup._fold(hits[0].get("headword") or "", languages.get_or_default("fa")).replace("\u200c", "")
+    f = w["fold"].replace("\u200c", "")
+    if not f.startswith(head) or f == head:
+        return False
+    rest = f[len(head):]
+    if rest == "ات" and "plural" in (hits[0].get("note") or ""):
+        return False            # -ات the plural (تغییرات, اطلاعات), not «your»
+    return rest in FA_OWNER_CLITICS or (rest[:1] in ("ا", "ی") and rest[1:] in FA_OWNER_CLITICS)
+
+
 def _ezafe_groups(code, sentence, words, res):
     """PERSIAN'S EZAFE GROUP: a head and the modifiers it holds by the ezafe (خانه‌ی بزرگ پدرش), as one phrase.
     The places come from lib/wordezafe.py's rules over the parse where it is installed (`check` parse), else from
@@ -2952,6 +2978,9 @@ def _ezafe_groups(code, sentence, words, res):
                                 # نظاره‌گرِ ناتوانی)
         if how == "parse" and nxt.get("_lv_noun"):
             return False        # the noun of a compound verb is the verb's, never another noun's modifier
+        if how == "parse" and _owner_clitic_on(w):
+            return False        # A POSSESSIVE ENDING CLOSES THE NOUN: no ezafe after it (پسرشون هری: their son,
+                                # Harry; the ezafe stands before the clitic, پسرِ آنها)
         if how == "parse" and not _held_by(k, k + 1):
             return False        # THE PARSE'S EZAFE, BELIEVED only where the word after hangs from this one
         return True
@@ -3164,6 +3193,11 @@ def _progressive(code, words, gram):
     if languages.get_or_default(code).code != "fa":
         return []
     out = []
+    ents = _entries(code)
+    light = getattr(ents, "_have_nouns", None)
+    if light is None:
+        light = ents._have_nouns = {(p[0], p[1]) for eid, (h, pos, p) in ents.entry.items()
+                                    if pos == "verb" and len(p) == 2 and p[1] == "داشتن"}
     for w in words:
         if not any((h.get("headword") or "") == "داشتن" for h in w.get("_hits") or ()):
             continue
@@ -3172,9 +3206,13 @@ def _progressive(code, words, gram):
         if tense is None or f.startswith("ن"):
             continue
         i = w["i"]
+        if i > 0 and not words[i - 1]["_stop"] and (words[i - 1]["fold"], "داشتن") in light:
+            continue            # the light verb of a compound (دوست دارن: to love), no auxiliary
         for k in range(i + 1, min(i + 7, len(words))):
-            if words[k - 1]["_stop"] or (k - 1 > i and words[k - 1]["fold"] in ("و", "که")):
-                break       # (its object and more may stand between, داشت نامه را باز می‌کرد; never a clause's end)
+            if words[k - 1]["_stop"] or (k - 1 > i and (words[k - 1]["fold"] in ("و", "که") or (
+                    words[k - 1].get("grammar") or "") in ("CONJ", "CCONJ", "SCONJ"))):
+                break       # (its object and more may stand between, داشت نامه را باز می‌کرد; never a clause's end:
+                            # و, که, چون, اما)
             g = words[k]["fold"].replace("\u200c", "")
             if g.startswith("می") and any((h.get("pos") or "") == "verb" for h in words[k].get("_hits") or ()):
                 w["_prog"] = "aux"
