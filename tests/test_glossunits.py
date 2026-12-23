@@ -2489,3 +2489,11 @@ class VocabularyLineFaults(Base):
         w = r["words"][1]
         self.assertEqual(w["pos"], "noun")
         self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["your-pl"])
+
+    def test_both_is_no_count(self):
+        # هر دو is «both», a pronoun: جا خوردن in «هر دو جا بخورند» stays a compound (they were both startled)
+        _add("fa", [(730, "جا", "noun", "place", []), (731, "جا خوردن", "verb", "to be startled", []),
+                    (732, "خوردن", "verb", "to eat", ["بخورند"], "subjunctive plural third-person")])
+        glossunits._ENTRIES.clear()
+        self.assertIn("جا خوردن", [u["lemma"] for u in glossunits.units("fa", "هر دو جا بخورند", analysis=False)])
+        self.assertNotIn("جا خوردن", [u["lemma"] for u in glossunits.units("fa", "دو جا بخورند", analysis=False)])
