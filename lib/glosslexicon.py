@@ -38,8 +38,8 @@ LEXICON_DIR = os.path.join(ROOT, "lexicon")
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
 PIVOTRANK = False   # pivotrank's order for a pair through English: off since step 4b2 (written fa-it glosses worse)
-RULES = 8 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
-# lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum); pivotrank's order for a pair reached through English
+RULES = 9 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
+# lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps; pivotrank's order for a pair reached through English
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7}
@@ -334,21 +334,35 @@ def _own_rows(w, entries, G):
 
 
 def _corpus_lemma(lang, word, pos, held=None):
-    """A word the collection aligned ("pulled", "tools", "donne") as the lemma of the source's part of speech the
-    gloss language's dictionary names for it ("pull", "tool", "donna"), else as it came: the phrase rules inflect an
-    equivalent themselves (never "had pulleded")."""
-    if " " in (word or "").strip() or not pos:
+    """The lemma a word of a translation the collection aligned stands for ("pulled" pull, "came" come), one rule for
+    every pair: 1. the word itself or one of its lemmas that the unit's own senses already hold (`held`); 2. else the
+    word or a lemma of the source's part of speech, the word itself first (a verb's "waited" is wait); 3. else the
+    word where it is a headword (name, good); 4. else the first lemma lookup gives.  A phrase, or a unit with no part
+    of speech, stays as it came: the phrase rules inflect an equivalent themselves (never "had pulleded")."""
+    w = (word or "").strip()
+    if " " in w or not pos:
         return word
     import lookup
     try:
         hs = lookup.headwords(lang, word)
     except Exception:                   # noqa: BLE001  no dictionary of that language
         return word
-    if any((h.get("pos") or "") in pos and h["headword"].casefold() == word.casefold() for h in hs):
-        return word                     # a headword itself (name, come, good): never an entry naming it as a form
-    lemmas = [h["headword"] for h in hs if (h.get("pos") or "") in pos and h["headword"].casefold() != word.casefold()]
-    if held is not None:                # came -> cum, come: the lemma the word's senses already hold first
-        lemmas = [x for x in lemmas if held(x)] + [x for x in lemmas if not held(x)]
+    self_ = [h for h in hs if h["headword"].casefold() == w.casefold()]
+    lemmas = []
+    for h in hs:
+        if h["headword"].casefold() != w.casefold() and h["headword"] not in lemmas:
+            lemmas.append(h["headword"])
+    if held is not None:
+        for x in [word] + lemmas:
+            if held(x):
+                return x
+    if any((h.get("pos") or "") in pos for h in self_):
+        return word
+    for h in hs:
+        if (h.get("pos") or "") in pos and h["headword"].casefold() != w.casefold():
+            return h["headword"]
+    if self_:
+        return word
     return lemmas[0] if lemmas else word
 
 
