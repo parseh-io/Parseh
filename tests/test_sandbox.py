@@ -94,6 +94,17 @@ class InAChild(unittest.TestCase):
         self.assertTrue(all(s.startswith(root + os.sep) for s in got["shelves"]), got["shelves"])
         self.assertEqual(got["lib"], str(ROOT), "the checkout's root itself is not a place: code is found by it")
 
+    def test_a_module_put_off_stays_put_off(self):
+        # phase 2a: test_responsive's import budget went red in the sandbox only -- reading the globals of serve to
+        # repoint them asked each lazy module its __class__ (isinstance does), and that ran it
+        got = child("""
+            import json, sys
+            sys.path.insert(0, %r)
+            import serve, lazymod
+            print(json.dumps({"decks": lazymod.pending(sys.modules["decks"]), "store": lazymod.pending(serve.store)}))
+        """ % str(ROOT), self.sb)
+        self.assertEqual(got, {"decks": True, "store": True})
+
     def test_no_place_of_any_module_is_left_in_the_checkout(self):
         """Every module of the product imported, every module-level path read: none of them is a person's or an
         installed part's place inside the checkout.  The list is found, not kept: a store added next year is

@@ -25,6 +25,7 @@ what they write.
 import atexit
 import importlib.abc
 import importlib.machinery
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -114,24 +115,30 @@ def _target(path, root, known):
 
 def repoint(value, root, known=None):
     """`value` moved under `root`, keeping its type; None when it is not a data place of the checkout."""
-    if isinstance(value, PurePath):
+    if _is(value, PurePath):
         t = _target(value, root, known)
         return type(value)(t) if t is not None else None
-    if isinstance(value, str):
+    if _is(value, str):
         if not value.startswith(str(ROOT)):
             return None
         return _target(value, root, known)
     return None
 
 
+def _is(value, kinds):
+    """isinstance by the value's own type, never asking the value: isinstance falls back on `value.__class__`, and a
+    module put off (lib/lazymod.py) runs the moment anything of it is read -- the sandbox must not run it."""
+    return issubclass(type(value), kinds)
+
+
 def paths_in(value):
     """The paths a module-level value holds: itself, or one level inside a dict, list or tuple."""
-    if isinstance(value, (str, PurePath)):
+    if _is(value, (str, PurePath)):
         return [value]
-    if isinstance(value, dict):
-        return [v for v in value.values() if isinstance(v, (str, PurePath))]
-    if isinstance(value, (list, tuple)):
-        return [v for v in value if isinstance(v, (str, PurePath))]
+    if _is(value, dict):
+        return [v for v in value.values() if _is(v, (str, PurePath))]
+    if _is(value, (list, tuple)):
+        return [v for v in value if _is(v, (str, PurePath))]
     return []
 
 
@@ -142,21 +149,21 @@ def _repoint_module(module, root, known):
     for k, v in list(g.items()):
         if k.startswith("__"):
             continue
-        if isinstance(v, (str, PurePath)):
+        if _is(v, (str, PurePath)):
             n = repoint(v, root, known)
             if n is not None:
                 g[k] = n
-        elif isinstance(v, dict):
+        elif _is(v, dict):
             for dk, dv in list(v.items()):
                 n = repoint(dv, root, known)
                 if n is not None:
                     v[dk] = n
-        elif isinstance(v, list):
+        elif _is(v, list):
             for i, item in enumerate(v):
                 n = repoint(item, root, known)
                 if n is not None:
                     v[i] = n
-        elif isinstance(v, tuple) and not hasattr(v, "_fields"):
+        elif _is(v, tuple) and not hasattr(v, "_fields"):
             new = tuple(repoint(x, root, known) or x for x in v)
             if new != v:
                 g[k] = new
@@ -197,6 +204,7 @@ class _Finder(importlib.abc.MetaPathFinder):
 
 
 _installed = None
+_LAZY = getattr(importlib.util, "_LazyModule", None)
 
 
 def install(root):
@@ -209,6 +217,8 @@ def install(root):
     sys.meta_path.insert(0, _installed)
     known = tracked()
     for m in list(sys.modules.values()):
+        if type(m) is _LAZY:
+            continue                    # put off and not run yet: reading anything of it would run it
         if _is_product(getattr(m, "__file__", None)):
             _repoint_module(m, root, known)
     return root
