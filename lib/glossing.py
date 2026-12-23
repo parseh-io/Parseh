@@ -426,6 +426,9 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
     return cands
 
 
+ALTS_MAX = 4        # the other meanings a word keeps beside its chosen one (the writing model is shown at most four)
+
+
 def _own_form(u, best, cands):
     """A phrase or idiom whose chosen word is, in another form, the word its own entry gives (the collections'
     "waited", the entry's "waiting"): the entry's form, as the collections count words as they stood elsewhere."""
@@ -1210,7 +1213,7 @@ def _word(u, best, cands, chose, endings, upos):
             continue
         seen.add(k)
         alts.append({"equivalent": c["eq"]["text"], "sense": c["sense"]["id"], "votes": round(c["score"], 3)})
-        if len(alts) >= 4:
+        if len(alts) >= ALTS_MAX:
             break
     kinds = {w["w"] for w in wit}
     proofs = {p["kind"] for p in best["eq"]["proof"]} if best else set()
