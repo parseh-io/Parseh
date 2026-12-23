@@ -572,7 +572,19 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(self.en("tr", "O bir doktordu.")["en"], "he/she was a doctor.")
         self.assertIn("apparently ill", self.en("tr", "Adam hastaymış.")["en"])
         self.assertIn("if in", self.en("tr", "Ali evdeyse gel.")["en"])
-        self.assertIn("ero molto stanco", it("tr", "Ben çok yorgundum."))      # the sense's first word (read blind: molto)
+        # çok: the readers chose "molto" WITH pivotrank's order; today's default (pivotrank off, e5cea479) gives
+        # "estremamente": the Italian block decides the default. Each compiled into its own folder, never the
+        # worktree's lexicon/ (a stale compile once hid the change)
+        import glosslexicon
+        keep = (glosslexicon.LEXICON_DIR, glosslexicon.PIVOTRANK)
+        self.addCleanup(lambda: (setattr(glosslexicon, "LEXICON_DIR", keep[0]),
+                                 setattr(glosslexicon, "PIVOTRANK", keep[1])))
+        for pivot, want in ((True, "ero molto stanco"), (False, "ero estremamente stanco")):
+            glosslexicon.LEXICON_DIR, glosslexicon.PIVOTRANK = tempfile.mkdtemp(), pivot
+            clear_read_caches()
+            self.assertIn(want, it("tr", "Ben çok yorgundum."), "pivotrank %s" % pivot)
+        glosslexicon.LEXICON_DIR, glosslexicon.PIVOTRANK = keep
+        clear_read_caches()
         self.assertEqual(self.en("tr", "Gelmişti.")["en"], "had come.")
 
     def chunks(self, code, s, spans, translation):
