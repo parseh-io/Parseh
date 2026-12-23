@@ -259,7 +259,7 @@ class Compile(unittest.TestCase):
         self.assertNotIn("roar", [e["text"] for s in ss for e in s["equivalents"]])
 
     def test_an_english_word_s_commonest_entry_first_and_a_marked_row_its_forms(self):
-        # en -> it: "over" by the entry with most Italian rows (the preposition's), never the adjective's "Hopeless"
+        # en -> it: "over" by its function word's entry first (the preposition's), never the adjective's "Hopeless"
         # (disperato) first because its entry came first; "tuo m tua f tuoi m pl tue" is its forms (dict's
         # glossline.table_items), never one equivalent
         c = sqlite3.connect(os.path.join(lookup.DICT_DIR, "en.db"))

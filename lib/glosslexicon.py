@@ -346,6 +346,9 @@ class _Word(object):
         return [s for s in self.senses if k in s["eq"]]
 
 
+_FUNCTION_POS = ("prep", "postp", "conj", "det", "article", "pron", "particle", "adv")   # in this order, then the rest
+
+
 def _compile(code, gloss, text):
     L = languages.get_or_default(code)
     G = languages.gloss_or_default(gloss).code
@@ -353,13 +356,12 @@ def _compile(code, gloss, text):
     pos_of = {}
     # 3. the bilingual dictionary's own senses (in English: the learner's words through the English tables)
     entries = _bilingual_entries(code, text)
-    if L.code == "en" and G != "en":
-        # an English word's entries by how many of their translation rows the learner's language has (over: the
-        # preposition's four before the adjective's two, never "disperato" first), else in the dictionary's order
-        rows_of = {}
-        for e in entries:
-            rows_of[e[0]] = sum(1 for r in _en_rows(e[1], G) if r[0] == e[0])
-        entries = sorted(entries, key=lambda e: -rows_of[e[0]])
+    if L.code == "en" and G != "en" and any((e[2] or "") in _FUNCTION_POS for e in entries):
+        # an English word with a function word's entry: those entries first, each kind in the dictionary's order
+        # (over: the preposition's sopra, never the adjective's "Hopeless", disperato; that: the conjunction's che).
+        # Ordering by the translation rows was measured worse (that: the pronoun's cosa, persona first)
+        entries = sorted(entries, key=lambda e: _FUNCTION_POS.index(e[2]) if (e[2] or "") in _FUNCTION_POS
+                         else len(_FUNCTION_POS))
     for eid, head, pos, lines in entries:
         pos_of.setdefault("bi", pos)
         for i, (ln, tags) in enumerate(lines):
