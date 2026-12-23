@@ -805,6 +805,26 @@ class OnTheInstalledDictionary(unittest.TestCase):
         m4 = {"got": {"strength": [[1.0, 0.0]] * 2 + [[0.0, 1.0]] * 2, "unexpressed": []}}
         self.assertEqual(G._grow_span(t4, sp4, tw4, 0, "Hermione", {}, {0}, m4, meant=set(), names=True),
                          "Hermione Granger")
+        # a small word attribute gives no chunk, between the span and a word of the chunk, is the chunk's (fa-en 69:
+        # "she was waiting" + "for" (nobody's) + "someone" (the chunk's) -> "she was waiting for someone")
+        t5 = "Like she was waiting for someone."
+        sp5 = [list(x) for x in glosstranslate.words(t5)]
+        tw5 = [t5[a:b].casefold() for a, b in sp5]
+        m5 = {"got": {"strength": [[1.0, 0.0]] + [[0.0, 1.0]] * 3 + [[0.0, 0.0], [0.0, 1.0]], "unexpressed": []}}
+        self.assertEqual(G._grow_span(t5, sp5, tw5, 1, "she was waiting", {}, {1}, m5, meant={"someone"}),
+                         "she was waiting for someone")
+        m5b = {"got": {"strength": [[1.0, 0.0]] + [[0.0, 1.0]] * 3 + [[0.0, 0.0], [1.0, 0.0]], "unexpressed": []}}
+        self.assertIsNone(G._grow_span(t5, sp5, tw5, 1, "she was waiting", {}, {1}, m5b, meant={"someone"}),
+                          "no word of the chunk after it: the small word stays nobody's")
+        # the chunk's own person: a reflexive where the chunk has خود, a possessive where it has the ending, taken
+        # though attribute gives it to another chunk or to none (fa-en 11: talking -> talking to myself)
+        t6 = "I was tired, talking to myself."
+        sp6 = [list(x) for x in glosstranslate.words(t6)]
+        tw6 = [t6[a:b].casefold() for a, b in sp6]
+        m6 = {"got": {"strength": [[1.0, 0.0]] * 3 + [[0.0, 1.0]] + [[0.0, 0.0]] + [[1.0, 0.0]], "unexpressed": []}}
+        self.assertEqual(G._grow_span(t6, sp6, tw6, 1, "talking", {}, {1}, m6, meant=set(), own={"myself"}),
+                         "talking to myself")
+        self.assertIsNone(G._grow_span(t6, sp6, tw6, 1, "talking", {}, {1}, m6, meant=set()))
 
     def test_a_second_translation_s_span_is_completed_too(self):
         # A2 needs no translation: a span the second translator gave is completed like the first's (fa-en 104: "the
@@ -824,6 +844,17 @@ class OnTheInstalledDictionary(unittest.TestCase):
         two = [c for c in got["chunks"] if c["evidence"]["en"].get("translator") == "two"]
         self.assertTrue(two, [c["evidence"]["en"] for c in got["chunks"]])
         self.assertIn(two[0]["en"], seen)
+
+    def test_an_idiom_keeps_its_own_entry_s_form_of_the_word_the_collections_chose(self):
+        # fa-en 95 «دایم چشم به‌راه»: the collections' "waited" (a word as it stood in another sentence) beat the own
+        # entry's "waiting"; the same English word, so the idiom's own entry gives its form. Another word stands.
+        c = lambda t, w: {"eq": {"text": t}, "witnesses": w, "sense": {"n": 0}}
+        best, own = c("waited", [("frequency", 2.0)]), c("waiting", [("unit", 1.0)])
+        self.assertEqual(G._own_form({"kind": "idiom"}, best, [best, own])["eq"]["text"], "waiting")
+        other = c("expecting", [("unit", 1.0)])
+        self.assertEqual(G._own_form({"kind": "idiom"}, best, [best, other])["eq"]["text"], "waited")
+        self.assertEqual(G._own_form({"kind": "word"}, best, [best, own])["eq"]["text"], "waited",
+                         "a one-word unit is put in its form by its endings")
 
     def test_a_sentence_reads_with_the_span_switches_on(self):
         # the first fa-en pass with A1's guards failed on every chunk (a loop name took the chunk's end): read a

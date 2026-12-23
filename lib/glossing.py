@@ -426,6 +426,25 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
     return cands
 
 
+def _own_form(u, best, cands):
+    """A phrase or idiom whose chosen word is, in another form, the word its own entry gives (the collections'
+    "waited", the entry's "waiting"): the entry's form, as the collections count words as they stood elsewhere."""
+    if u.get("kind") in ("word", "grammar", "name") or not best or any(x[0] == "unit" for x in best["witnesses"]):
+        return best
+    import glossagree
+    t = (best.get("eq") or {}).get("text") or ""
+    if not t or " " in t.strip():
+        return best
+    mine = set(glossagree._en_lemmas(t))
+    for c in cands:
+        o = (c.get("eq") or {}).get("text") or ""
+        if c is not best and o and o != t and " " not in o.strip() and any(x[0] == "unit" and x[1] > 0
+                                                                           for x in c["witnesses"]) \
+                and mine & set(glossagree._en_lemmas(o)):
+            return dict(best, eq=dict(best["eq"], text=o))
+    return best
+
+
 def _choose(code, gloss, variety, u, ctx):
     """One unit chosen -> (WordChoice, its endings)."""
     import glossendings
@@ -496,6 +515,7 @@ def _choose(code, gloss, variety, u, ctx):
         best, cands = _ask_writing(code, gloss, sentence, u, best, cands, strong)
     if best.get("written"):
         u = dict(u, lemma=best["written"], entry=None)
+    best = _own_form(u, best, cands)
     chose = "grammar" if u["kind"] == "grammar" else ("unit" if u["kind"] != "word" else "sense")
     if not best["witnesses"]:
         chose = "first" if chose == "sense" else chose
@@ -691,7 +711,8 @@ _CLOSED = {"the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "from"
            "might", "must", "not", "and", "or", "but"} | set().union(*_PRON)
 
 
-def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, neighbour_persons=(), names=False):
+def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, neighbour_persons=(), names=False,
+               own=()):
     """A1: the span `en` grown at its edges to the adjacent translation words attribute (memo["got"]) gives chunk j
     and no neighbour's unit claims (`settled` {word: units}, `mine` this chunk's units) -> the grown span, or None."""
     import glossscore
@@ -705,6 +726,8 @@ def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, 
 
     def mine_k(k):
         row = got["strength"][k]
+        if tw[k] in own and not (settled.get(k) and not settled[k] & mine):
+            return True                 # the chunk's own person: its خود, its possessive ending
         if not (j < len(row) and row[j] >= glossscore.ATTRIBUTE_STRONG and row[j] == max(row)
                 and not (settled.get(k) and not settled[k] & mine)):
             return False
@@ -716,14 +739,48 @@ def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, 
             return False                # an interjection, a vocative: no unit of the chunk means it (a name's
             #                             capitalised words are the name unit's own where `names`)
         return True
+    def nobodys(k):                     # a small word attribute gives no chunk
+        row = got["strength"][k]
+        return tw[k] in _CLOSED and max(row or [0.0]) < glossscore.ATTRIBUTE_STRONG
+
     lo, hi = S[0], S[-1]
-    while lo - 1 >= 0 and mine_k(lo - 1):
-        lo -= 1
-    while hi + 1 < len(tspans) and mine_k(hi + 1):
-        hi += 1
+    while lo - 1 >= 0 and (mine_k(lo - 1) or lo - 2 >= 0 and nobodys(lo - 1) and mine_k(lo - 2)):
+        lo -= 1 if mine_k(lo - 1) else 2
+    while hi + 1 < len(tspans) and (mine_k(hi + 1) or hi + 2 < len(tspans) and nobodys(hi + 1) and mine_k(hi + 2)):
+        hi += 1 if mine_k(hi + 1) else 2
     if (lo, hi) == (S[0], S[-1]):
         return None
     return translation[tspans[lo][0]:tspans[hi][1]]
+
+
+_OWN_POSSESSIVE = {"my": {"my"}, "your": {"your"}, "his": {"his", "her", "its"}, "our": {"our"}, "your-pl": {"your"},
+                   "their": {"their"}}
+_OWN_REFLEXIVE = {"my": {"myself"}, "your": {"yourself"}, "his": {"himself", "herself", "itself"}, "our": {"ourselves"},
+                  "your-pl": {"yourselves"}, "their": {"themselves"},
+                  "i": {"myself"}, "you": {"yourself", "yourselves"}, "he": {"himself", "herself", "itself"},
+                  "he/she": {"himself", "herself", "itself"}, "we": {"ourselves"}, "they": {"themselves"}}
+_SELF = {"خود", "خویش", "خویشتن", "kendi"}
+
+
+def _own_person(words, mine):
+    """A1, the chunk's own person: the possessives its possessive endings name, and the reflexives of its خود (by
+    خود's own ending, else by the person its verb's ending names) -> a set of English words."""
+    out, selfs, person = set(), [], None
+    for i in mine:
+        w = words[i]
+        keys = [e.get("key") for e in w.get("endings") or ()]
+        if w.get("lemma") in _SELF:
+            selfs.append(next((k for k in keys if k in _OWN_POSSESSIVE), None))
+            continue
+        for k in keys:
+            out |= _OWN_POSSESSIVE.get(k, set())
+        for e in w.get("endings") or ():
+            head = (e.get("name") or "").split(",")[0].strip().casefold()
+            if head in _OWN_REFLEXIVE and head not in _OWN_POSSESSIVE:
+                person = person or head
+    for k in selfs:
+        out |= _OWN_REFLEXIVE.get(k or person or "", set())
+    return out
 
 
 _SAME_SMALL = [{"that", "which", "who", "whom", "whose"}, {"this", "that", "these", "those", "it"}]
@@ -3466,7 +3523,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             en = _grow_span(translation, tspans, tw, j, en, settled if plan is not None else {}, set(mine),
                             flag_memo, meant, persons,
                             any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
-                                for i3 in mine)) or en
+                                for i3 in mine), _own_person(words, mine)) or en
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
             en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])
