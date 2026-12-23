@@ -2093,6 +2093,7 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
 
 
 DIVIDE = False          # L1: the whole translation divided among the chunks at once (docs/glossing.md): off until measured
+REFUSED_PIECES = []     # the pieces the division gave and the span's rule refused: read by the drives, never by a page
 DIVIDE_MAX = 10         # chunks in one sentence the search takes; more and the chunk-by-chunk span stands
 
 
@@ -2529,10 +2530,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 except Exception:       # noqa: BLE001  no second witness
                     return ""
             if plan is not None:        # the piece the division gave this chunk, under the span's rule
+                before = collections.Counter(WHY_NO_SPAN)
                 got = _span_accept(gloss, words, mine, j, *plan[j], claimed_div, translation, tspans, tw, en,
                                    second if "translator" in use else None) if j in plan else None
                 if j not in plan:
                     WHY_NO_SPAN["no piece in the division"] += 1
+                elif got is None:       # what the rule refused, for the drives (never a page's)
+                    lo, hi = plan[j]
+                    REFUSED_PIECES.append({"chunk": j, "piece": translation[tspans[lo][0]:tspans[hi][1]],
+                                           "why": sorted(k for k in WHY_NO_SPAN if WHY_NO_SPAN[k] > before[k])})
                 got2 = _span_accept(gloss, two["words"], mine, j, *plan2[j], claimed_two, two["t"], two["spans"],
                                     two["tw"], en, None) if two is not None and plan2 and j in plan2 else None
             else:
