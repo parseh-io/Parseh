@@ -303,7 +303,81 @@ def same_meaning(phrase, smoothed, gloss):
 # (articles, prepositions, auxiliaries, pronouns: glossing.STOP, a closed list) are free.  So the rule of
 # docs/glossing.md section 3 holds: what is written is what sources agree on, in an order and a form a person writes.
 
-WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0}
+WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0}
+# the version of write_check and of what it reads (_sources_of, WRITE_MORE, the free words): raised with any change to
+# them, so a written gloss kept with the old check's verdict is asked again.  The check judges a kept gloss again on
+# the way out anyway (write); this keeps the verdict stored beside it true.
+WRITE_CHECK_VERSION = 1
+_IDENT = {}
+
+
+def _model_identity():
+    """{"name", "size", "header_sha256", "chat"} of the writing model's file, without loading it, or None (no
+    record, no file, not a GGUF file).  Read again only when the file's size or time changes."""
+    rec = writing_record()
+    path = (rec or {}).get("path")
+    if not path:
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    stamp = (path, st.st_size, st.st_mtime_ns)
+    if _IDENT.get("stamp") != stamp:
+        try:
+            import lmgguf
+            import glossmodelwrite
+            ident = lmgguf.identity(path)
+            chat = glossmodelwrite.chat_format(lmgguf.inspect(path).get("chat_template"))
+            got = {"name": os.path.basename(ident["path"]), "size": ident["size"],
+                   "header_sha256": ident["header_sha256"], "chat": chat}
+        except Exception:               # noqa: BLE001  not a model file: nothing is kept
+            got = None
+        _IDENT.update(stamp=stamp, ident=got)
+    return _IDENT.get("ident")
+
+
+def _kept_stamp(code, gloss, model=None):
+    """What every question of this pair is made of, apart from the chunk: the model file, the record and the pair's
+    entry in it, the check's version and the question's own parts (its switches, its instructions, its examples, its
+    letters).  glossmodelkept empties the pair's file where it was written under another stamp."""
+    import hashlib
+    import glossmodelwrite as gw
+    model = model or _model_identity()
+    rec = writing_record() or {}
+    one = ((((rec.get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))) or {}
+    lang, glang = gw.name_of(code), gw.name_of(gloss)
+    whole = {"model": model, "record": rec.get("asked"), "pair": one, "check": WRITE_CHECK_VERSION,
+             "more": WRITE_MORE, "faithful": gw._faithful(gloss), "meanings": gw.WRITE_MEANINGS,
+             "most": gw.WRITE_MOST_WORDS, "close": gw.WRITE_CLOSE, "letters": gw.WRITE_LETTERS.get(_base(gloss)),
+             "examples": [gw.WRITE_EXAMPLE.get(_base(gloss)), gw.WRITE_EXAMPLE_FAITHFUL.get(_base(gloss))],
+             "instructions": [gw._instruction(lang, glang, t, f, one=o)
+                              for t in (True, False) for f in (True, False) for o in (True, False)]}
+    return hashlib.sha256(json.dumps(whole, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def close_all():
+    """The kept writings' files let go (as glosstranslate.close_all and glossscore.close_all)."""
+    import glossmodelkept
+    glossmodelkept.close_all()
+
+
+def _kept_key(code, gloss, job, sentence, translation, chunk, units):
+    """The key a written gloss is kept by: everything that can change what the model writes or what the check says
+    of it.  None where there is no model file to name."""
+    import hashlib
+    import glossmodelwrite
+    model = _model_identity()
+    if model is None:
+        return None
+    rec = writing_record() or {}
+    one = ((((rec.get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))) or {}
+    body = glossmodelwrite.write_request(code, gloss, sentence, translation, chunk, units, model["chat"])
+    whole = {"model": model, "record": rec.get("asked"), "pair": one, "job": job, "ask": write_question(code, gloss),
+             "request": body, "check": WRITE_CHECK_VERSION, "more": WRITE_MORE, "units": units}
+    return hashlib.sha256(json.dumps(whole, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
 WRITE_MORE = 1             # words of meaning a written gloss may have beyond its chunk's units
 
 
@@ -421,14 +495,33 @@ def write(code, gloss, sentence, translation, chunk, units):
         job, translation = "write_alone", None      # this pair writes better without it (WRITE_ALONE_BY)
     if job not in earned_jobs(code, gloss):
         return None
+    import glossmodelkept
     t0 = time.monotonic()
-    got = _ask(job, code, gloss, lambda w: w.write(code, gloss, sentence, translation, chunk, units))
-    WRITE_TALLY["asked"] += 1
+    key = _kept_key(code, gloss, job, sentence, translation, chunk, units)
+    stamp = _kept_stamp(code, gloss) if key else None
+    kept = glossmodelkept.get(code, gloss, key, stamp) if key else None
+    if kept is not None:                # written before for this very question: not asked again (glossmodelkept)
+        got = kept["text"]
+        WRITE_TALLY["cached"] = WRITE_TALLY.get("cached", 0) + 1
+    else:
+        answered = []
+
+        def call(w):
+            t = w.write(code, gloss, sentence, translation, chunk, units)
+            answered.append(True)       # the model answered (a failure raises): what it wrote may be kept
+            return t
+        got = _ask(job, code, gloss, call)
+        WRITE_TALLY["asked"] += 1
+        if not answered:
+            key = None                  # no answer: nothing to keep, asked again next time
     WRITE_TALLY["seconds"] += time.monotonic() - t0
+    # judged here every time, kept or not: the check of now decides, so a refused gloss is never served
+    ok, why = write_check(code, gloss, got, translation, units) if got else (False, "nothing written")
+    if key and kept is None and got and str(got).strip():     # no empty or failed answer is kept
+        glossmodelkept.put(code, gloss, key, got, ok, why, stamp)
     if not got:
         WRITE_TALLY["none"] += 1
         return None
-    ok, _why = write_check(code, gloss, got, translation, units)
     WRITE_TALLY["kept" if ok else "thrown"] += 1
     return got if ok else None
 
