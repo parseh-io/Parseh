@@ -197,34 +197,18 @@ def short_items(line, n=3):
     """The first equivalents an English (or learner's language) dictionary line gives: "hand (side; part, camp)" ->
     ["hand"]; "to grab, to grip" -> ["to grab", "to grip"].  A line that is a sentence of explanation gives none."""
     t = _PAREN.sub("", line or "").strip()
-    if _FORM_OF.search(t) or _POINTS.search(t) or _LETTER.search(t):
-        return []                       # "plural of X"; "…: see live, in" (the sum of its words); a letter's name
+    if _FORM_OF.search(t):
+        return []                       # "plural of X", "unhamzated form of Y": a form, not a meaning
     out = []
-    for seg in t.split(";"):
-        pieces = [re.sub(r"^(e\.g\.|i\.e\.|esp\.|usually|often)\s+", "", x.strip()).strip(".:").strip()
-                  for x in seg.split(",")]
-        pieces = [x for x in pieces if x]
-        if len(pieces) > 1 and any(len(x.split()) > 4 for x in pieces):
-            continue                    # "God, seen as self-sufficient…": a sentence of explanation, no list
-        pieces = [re.sub(r"^(or|and)\s+", "", x) for x in pieces]      # "…, trust, or expect": expect
-        if pieces and re.match(r"(?i)to\s", pieces[0]):
-            pieces = [pieces[0][:1].lower() + pieces[0][1:]] + [
-                x if re.match(r"(?i)to\s", x) or len(x.split()) > 2 else "to " + x for x in pieces[1:]]
-        for p in pieces:
-            if not p or len(p.split()) > 4 or any(ch in p for ch in "=\"“”"):
-                continue
-            if p.lower() not in [o.lower() for o in out]:
-                out.append(p)
-            if len(out) >= n:
-                return out
+    for part in re.split(r"[;,]", t):
+        p = re.sub(r"^(e\.g\.|i\.e\.|esp\.|usually|often)\s+", "", part.strip()).strip(".:").strip()
+        if not p or len(p.split()) > 4 or any(ch in p for ch in "=\"“”"):
+            continue
+        if p.lower() not in [o.lower() for o in out]:
+            out.append(p)
+        if len(out) >= n:
+            break
     return out
-
-
-# a line that points to the entries of its words: "Used other than figuratively or idiomatically: see live, in."
-_POINTS = re.compile(r"(?i)^(used other than\b[^:]*:\s*)?see\s|^used other than (figuratively|idiomatically|with a "
-                     r"figurative|with an idiomatic)")
-_LETTER = re.compile(r"(?i)\bname of the\b.{0,30}\bletter\b|^the (\S+ )?letter\b|\bletter of the\b.{0,30}"
-                     r"\balphabet\b")
 
 
 def _bare_verb(text):
@@ -430,8 +414,7 @@ def _compile(code, gloss, text):
                         headword=e.get("headword") or text, kind=e.get("kind") or "word")
             words = list(s["synonyms"])
             d = re.sub(r"[.。]$", "", s["definition"].strip())
-            pieces = [] if _POINTS.search(d) or _LETTER.search(d) else [   # a pointer, a letter's name: none
-                x.strip() for x in re.split(r"[،,؛;]", d) if x.strip()]
+            pieces = [x.strip() for x in re.split(r"[،,؛;]", d) if x.strip()]
             if pieces and all(len(x.split()) <= 2 for x in pieces):
                 words += pieces             # a definition that is a list of synonyms
             for syn in words[:8]:

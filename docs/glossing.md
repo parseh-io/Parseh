@@ -541,12 +541,8 @@ How each rung is read, for one headword (a word, or a unit's lemma):
 3. **bilingual**: each line of the bilingual entry, its first items (`short_items`: no parentheses, no "e.g.", no
    line that says "form of", "plural of"); for a learner whose language is not English, each item through
    `dict/en.db`'s tables into that language, the table whose heading shares most words with the line, a verb's
-   ("to trust") among the verb's tables only (fidarsi, never the noun's fiducia). A line gives NO item where it
-   points to its parts ("Used other than figuratively or idiomatically: see live, in.", "See …": the unit is then
-   the sum of its words, which the composition writes), where it names a letter ("name of the letter K, k"), or
-   where a comma piece of it is a sentence of explanation ("God, seen as self-sufficient…": no "God"); a list's
-   last piece loses its or/and and a list opened by "to" keeps it ("To rely on, trust, or expect": to rely on, to
-   trust, to expect). `RULES` 2 (turn 9): words compiled before are compiled again.
+   ("to trust") among the verb's tables only (fidarsi, never the noun's fiducia). `RULES` 2 (turn 9): words compiled
+   before are compiled again. (How a line is cut is lane dict's `glossline`, wired here when it lands.)
 4. **definition**: an own sense's synonyms, or a definition that is a short list of words (دسته، جناح، لشکر), each
    looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
    equivalent another rung gives is `matched`: it carries that rung's proofs too.
