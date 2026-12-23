@@ -480,6 +480,33 @@ class OnTheInstalledDictionary(unittest.TestCase):
         with mock.patch.object(G, "_table_meanings", return_value=["can't wait"]):
             self.assertIsNone(G._table_confirmed("de", "en", "x y", ["She could wait."]), "the negation is a word")
 
+    def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
+        # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
+        # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near
+        for said, word in (("hāgrid", "Hagrid"), ("makgonagāl", "McGonagall"), ("flitvik", "Fleetwick"),
+                           ("dādli", "Dudley"), ("suren", "Soren"), ("hermyun", "Hermione")):
+            self.assertTrue(G._sound_agrees(said, word), (said, word))
+        for said, word in (("mašang", "Ming"), ("suren", "Severn")):
+            self.assertFalse(G._sound_agrees(said, word), (said, word))
+        s = "خیلی از بهترین جادوگرا از خانواده‌های مشنگ بودن."
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "Many of the best magicians were from Ming families."})
+        w = next(w for w in r["words"] if w["lemma"] == "مشنگ")
+        self.assertNotEqual(w["evidence"]["chose"], "name")
+        # fa-en 113 «نقشه یا تابلو بخونن» "maps or Tāblo": units guessed تابلو a name beside the analyzer's reading, with
+        # no sign of one (no name entry, no title, no PROPN, no translation's word): it is the word it is
+        s = "ولی گربه‌ها که نمی‌تونن نقشه یا تابلو بخونن.»"
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])
+        w = next(w for w in r["words"] if w["lemma"] == "تابلو")
+        self.assertNotEqual(w["evidence"]["chose"], "name")
+        self.assertNotIn("Tāblo", r["chunks"][0]["en"])
+        # a name with a sign keeps it, and says which
+        s = "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت."
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "Then he went back to Professor McGonagall and Hagrid."})
+        signs = {w["lemma"]: w.get("name_sign") for w in r["words"] if w["evidence"]["chose"] == "name"}
+        self.assertEqual(signs.get("هاگرید") and signs.get("مک‌گونگال") and True, True, signs)
+
     def test_how_never_contradicts_the_choice(self):
         # بود "to be (past)" was "nothing in the dictionaries": a grammar word or an auxiliary says it is one, a meaning
         # chosen by nothing but the dictionary says so in a reader's words

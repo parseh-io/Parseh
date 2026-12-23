@@ -492,8 +492,13 @@ def _choose(code, gloss, variety, u, ctx):
         w = _word(u, None, [], "grammar", endings, upos)
         w["marker"] = mark
         return w, endings
+    sign = None
     if u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word"):
-        return _word(u, None, [], "name", endings, upos), endings
+        sign = _name_sign(code, gloss, u, upos, ctx, surface) if NAMES else "units"
+        if sign:
+            w = _word(u, None, [], "name", endings, upos)
+            w["name_sign"] = sign
+            return w, endings
     cands = _candidates(code, gloss, variety, u)
     u_subj = _has_subject(analysis, u["span"])
     cands = [c for c in cands if c["eq"]["text"]]
@@ -504,7 +509,7 @@ def _choose(code, gloss, variety, u, ctx):
     _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)
     cands.sort(key=lambda c: -c["score"])
     best = cands[0]
-    if _spelt_as_name(surface, u, cands, ctx.get("translation") or ""):
+    if _spelt_as_name(surface, u, cands, ctx.get("translation") or "", code):
         return _word(u, None, [], "name", endings, upos), endings
     strong = {x[0] for x in best["witnesses"] if x[1] > 0} - {"pos", "first"}
     if not strong and best["sense"]["n"] > 1:
@@ -2450,6 +2455,52 @@ def _name_like(said, word, strict=False):
     return near(a, b) or near(a[:1] + a[1:].replace("v", ""), b[:1] + b[1:].replace("v", ""))   # و a vowel
 
 
+NAMES = True   # a name is one by a sign (docs/glossing.md "Names"): a word with meanings is a name of the translation
+#               only where the consonants of its sound agree with the capitalised word (مشنگ is no Ming)
+
+
+def _name_sign(code, gloss, u, upos, ctx, surface):
+    """Why a unit units or the analyzer call a name is one, or None where nothing says so: "analyzer" (PROPN),
+    "units" (units sure of it: the dictionary's name entry, a title before it, a name beside it), "translation" (a
+    capitalised word of the translation, not first in it only, whose consonants agree with its sound)."""
+    if upos == "PROPN":
+        return "analyzer"
+    if u.get("sure"):
+        return "units"
+    t = ctx.get("translation") or ""
+    said = _head_sound(code, u.get("lemma") or surface) or surface.translate(_LATIN)
+    if any(_sound_agrees(said, c) for c in _latin_names(gloss, t, code, ctx.get("sentence") or "")):
+        return "translation"
+    return None
+
+
+def _consonants(x):
+    """A spelling's consonants by class, doubled ones once, vowels out (Hagrid, hāgrid: hgrd; McGonagall: mkgngl)."""
+    import unicodedata
+    x = x.casefold().replace("š", "sh").replace("č", "ch").replace("ž", "zh")
+    x = unicodedata.normalize("NFKD", x)
+    x = "".join(ch for ch in x if ch.isalpha() and not unicodedata.combining(ch))
+    x = x.replace("sh", "s").replace("ch", "c").replace("kh", "h").replace("ph", "f").replace("gh", "g")
+    x = x.translate(str.maketrans("cqzwx", "kksvh"))
+    x = re.sub(r"[aeiouyāēīōū']", "", x)
+    return re.sub(r"(.)\1+", r"\1", x)
+
+
+def _sound_agrees(said, word):
+    """Do the consonants of a name's sound agree with a translation word's (hāgrid ~ Hagrid, flitvik ~ Fleetwick):
+    the same, or one apart where both have four or more (mašang is no Ming, suren no Severn)."""
+    import difflib
+    a, b = _consonants(said or ""), _consonants(word or "")
+    if not (a and b):
+        return False
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1 or a[0] != b[0]:
+        return False
+    ops = [o for o in difflib.SequenceMatcher(None, a, b).get_opcodes() if o[0] != "equal"]
+    return len(ops) == 1 and max(o[2] - o[1], o[4] - o[3]) == 1
+
+
 def _claims(gloss, w, tw, tcase):
     """The translation's words a chosen word stands for: its chosen equivalent where the links or the translation
     show it, else an alternative the links show; a name, the capitalised word that sounds like it."""
@@ -3254,7 +3305,7 @@ def _to_bare_spans(x, to_bare):
     return x
 
 
-def _spelt_as_name(surface, u, cands, translation):
+def _spelt_as_name(surface, u, cands, translation, code=None):
     """A one-word unit the translation spells as a name (سامي: "Sami", whose dictionary says "Semitic"): its letters
     like exactly one capitalised word of the translation, that word none of its meanings, and no meaning of it
     witnessed by the translation or the links. Two witnesses: the spelling and the silence of every meaning."""
@@ -3262,6 +3313,9 @@ def _spelt_as_name(surface, u, cands, translation):
         return False
     caps = sorted({w for w in re.findall(r"[^\W\d_]+", translation) if w[:1].isupper()})
     hits = [c for c in caps if _name_like(surface, c, strict=True)]
+    if NAMES and code:              # a word with meanings: the consonants of its sound agree with the name's
+        said = _head_sound(code, u.get("lemma") or surface) or surface.translate(_LATIN)
+        hits = [c for c in hits if _sound_agrees(said, c)]
     if len(hits) != 1:
         return False
     if any(x[0] in ("translation", "links") and x[1] > 0 for c in cands for x in c["witnesses"]):
