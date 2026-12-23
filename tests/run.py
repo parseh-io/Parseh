@@ -210,6 +210,12 @@ def main(argv=None):
     code = testrecord.exit_code(rec)
     for line in testrecord.summary(rec):
         print(line)
+        if line.startswith(("skipped in part:", "skipped whole:")):
+            want = "partial" if line.startswith("skipped in part") else "skip"
+            for i in rec["items"]:
+                if i["status"] == want:
+                    for sk in i["skips"]:
+                        print("    %s%s: %s" % (i["name"], (" " + sk["test"]) if sk["test"] else "", sk["reason"]))
     print("%s  in %.0f s  record %s" % ({0: "GREEN", 1: "RED", 77: "SKIPPED"}[code], rec["seconds"], record))
     return code
 

@@ -180,6 +180,7 @@ class Runner(unittest.TestCase):
         it = self.item(doc, "test_m_pass.py")
         self.assertEqual((it["status"], it["exit"]), ("partial", 77))
         self.assertIn("skipped in part: 1  tests/test_m_pass.py", r.stdout)
+        self.assertIn("    tests/test_m_pass.py A.test_two: no ffmpeg here", r.stdout)
         self.assertEqual(it["counts"], {"run": 2, "failures": 0, "errors": 0, "skipped": 1})
         self.assertEqual(it["skips"], [{"test": "A.test_two", "reason": "no ffmpeg here"}])
         self.assertEqual(doc["python"], "%d.%d.%d" % sys.version_info[:3])
