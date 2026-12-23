@@ -672,6 +672,20 @@ class PlainRead87(unittest.TestCase):
                 mock.patch.object(G, "_reads_alone", lambda code, w: "pičid"):
             self.assertEqual(G.fa_hyphens("fa", "پیچیدم", "pičidam"), "pičidam", "a verb: the person is no clitic")
 
+    def test_an_interjection_s_entry_does_not_weigh_beside_another_part_of_speech(self):
+        # چپ alone read čup: čap "left" (adj) against čup (adj, and an interjection), the interjection's entry tipping
+        # the sum; باشه bāša (intj) and bāše (noun) likewise. Over the shelf's three books (27,842 chunks) this changes
+        # 56 choices, all باشه, each to the shelf's bāše
+        import wordsound
+        ids = iter(range(100))
+        c = lambda snd, pos: {"sound": snd, "pos": pos, "own": True, "lines": 1, "rank": 1267,   # noqa: E731
+                              "entry": next(ids)}
+        self.assertEqual(wordsound.choose([c("čap", "adj"), c("čup", "adj"), c("čup", "intj")], code="fa")["sound"],
+                         "čap")
+        self.assertEqual(wordsound.choose([c("bāša", "intj"), c("bāše", "noun")], code="fa")["sound"], "bāše")
+        self.assertEqual(wordsound.choose([c("āx", "intj"), c("ox", "intj")], code="fa")["sound"], "āx",
+                         "interjections alone: as before")
+
     def test_a_written_page_says_the_object_marker_where_units_read_it_so(self):
         # 9: «پس حالا منو سر کن» on a book page read menu; units reads منو as مرا (me), and the line says what units
         # reads: man-o.  Where units reads it as its own headword (the noun), the dictionary's reading stays
