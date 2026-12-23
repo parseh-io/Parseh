@@ -9,7 +9,10 @@ Why: the joiner (lib/glossunits.py) makes a unit only of what an entry table hol
 already reads its English backwards from the same tables once it is a unit.  It fills an ABSENCE only: a head an
 entry table holds is never listed.
 
-Left out: a head whose first word is a degree word (SKIP_FIRST: çok sıcak "sweltering", خیلی گرم) -- the table's
+Left out, as plain sums: a head that is a word plus only the copula (جالب بودن "to be interesting") or the
+article or numeral one plus a noun (یک روز "one day") -- the copula and the articles as the tables themselves
+give them (_sum_words) -- where the English side says the same shape (a sense line "to be ...", an English head
+"one ...") or one English entry gives two or more such heads; a head whose first word is a degree word (SKIP_FIRST: çok sıcak "sweltering", خیلی گرم) -- the table's
 way of saying an English word the language has no single word for, a plain sum whose parts gloss it better;
 heads of more than five words, and any with brackets, slashes, commas or an ellipsis, or that opens on a
 note's word ("but see Kuchen"): a note, not a head.
@@ -26,7 +29,7 @@ import owndict
 
 TABLE_HEADS = False
 # Raise by hand when what heads() gives changes (another filter, another field): a cache keyed on stamp() is redone.
-RULES = 1
+RULES = 2
 MAX_WORDS = 5
 SKIP_FIRST = {
     "fa": {"خیلی", "بسیار", "کمی", "یه کم", "زیاد"},
@@ -74,6 +77,25 @@ def stamp(code):
     return "th%d:" % RULES + ",".join(_stamp(p) for p in _files(code))
 
 
+def _sum_words(en, code):
+    """The language's copula and its articles and numeral one, as the English dictionary's own tables give them: the
+    one-word translations of "be" on its linking senses ("used to indicate that the subject ...", "used to declare
+    ..."), of "a", "an", "the" as articles and of "one" as a numeral."""
+    f = lambda x: owndict.fold(x, code)
+    try:
+        cop = {f(w) for (w,) in en.execute(
+            "SELECT t.word FROM translation t JOIN entry e ON e.id = t.entry_id WHERE e.headword = 'be' AND "
+            "e.pos = 'verb' AND t.lang = ? AND (t.sense LIKE 'used to indicate that the subject%' OR "
+            "t.sense LIKE 'used to declare%')", (code,)) if len(w.split()) == 1}
+        art = {f(w) for (w,) in en.execute(
+            "SELECT t.word FROM translation t JOIN entry e ON e.id = t.entry_id WHERE t.lang = ? AND "
+            "((e.headword IN ('a', 'an', 'the') AND e.pos = 'article') OR (e.headword = 'one' AND e.pos = 'num'))",
+            (code,)) if len(w.split()) == 1}
+    except sqlite3.Error:
+        return set(), set()
+    return cop, art
+
+
 def _held(code, words, d, owns):
     """Does an entry table of the language hold this head, spelt with spaces, a joiner or as one word?"""
     spellings = {" ".join(words), "\u200c".join(words), "".join(words)}
@@ -114,15 +136,28 @@ def heads(code):
     skip = SKIP_FIRST.get(code, set())
     out = {}
     try:
-        rows = en.execute("SELECT t.word, e.headword, t.sense FROM translation t JOIN entry e ON e.id = t.entry_id "
+        rows = en.execute("SELECT t.word, e.headword, t.sense, e.id FROM translation t JOIN entry e ON e.id = t.entry_id "
                           "WHERE t.lang = ? ORDER BY t.rowid", (code,)).fetchall()
     except sqlite3.Error:
         rows = []
+    cop, art = _sum_words(en, code)
+    fw = lambda x: owndict.fold(x, code)
+    shape = {}
+    per_entry = {}
+    for word, ehead, sense, eid in rows:
+        ws = re.sub(r"\s+", " ", (word or "").strip()).split(" ")
+        sh = (len(ws) >= 2 and fw(ws[-1]) in cop) or (len(ws) == 2 and fw(ws[0]) in art)
+        shape[word] = sh
+        if sh:
+            per_entry[eid] = per_entry.get(eid, 0) + 1
     seen_no = set()
-    for word, ehead, sense in rows:
+    for word, ehead, sense, eid in rows:
         w = re.sub(r"\s+", " ", (word or "").strip())
         words = w.split(" ")
         if not (2 <= len(words) <= MAX_WORDS) or _NOTE.search(w) or words[0] in skip or " ".join(words[:2]) in skip:
+            continue
+        if shape.get(word) and (re.match(r"(?:to )?be ", (sense or "").strip(), re.I)
+                                or re.match(r"(?:one|a|an|the) ", (ehead or ""), re.I) or per_entry.get(eid, 0) >= 2):
             continue
         k = owndict.fold(w, code)
         if k in seen_no:
