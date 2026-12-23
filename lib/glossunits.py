@@ -3022,3 +3022,206 @@ def _cli(argv):
 if __name__ == "__main__":
     import sys
     sys.exit(_cli(sys.argv))
+
+
+# ------------------------------------------------------------------------------------------------------------ clauses
+# THE SENTENCE CUT INTO ITS CLAUSES (a0.8.7 6.M.1): a stretch a translator can take alone comes out shorter and closer
+# to the source's words, and core takes a chunk's piece from it.  At the analyzer level by the parse, at the
+# dictionary level by punctuation and the language's conjunctions; never through a unit or a group, only at a chunk
+# boundary where the chunks are given, and a clause with no verb, or of one or two words, joins its neighbour.
+
+CLAUSE_RELATIONS = ("root", "ccomp", "advcl", "acl", "csubj", "parataxis", "conj", "list")
+CLAUSE_MARKS = ",;:—–،؛、，；：()（）"
+OPEN_QUOTES = "«“„\"'‘「『（("
+CLOSE_QUOTES = "»”\"'’」』）)"
+# the words that open a clause at the dictionary level, beyond the grammar tables' CCONJ and SCONJ (a word the
+# table names otherwise, or a table that names none)
+CLAUSE_OPENERS = {
+    "fa": ("که", "و", "ولی", "اما", "اگر", "وقتی", "چون", "زیرا", "تا", "یا", "پس", "بلکه", "چونکه", "درحالیکه"),
+    "tr": ("ve", "ama", "fakat", "çünkü", "ki", "ya", "veya", "ancak", "eğer", "oysa", "yoksa", "halbuki"),
+    "hi": ("कि", "और", "लेकिन", "पर", "क्योंकि", "जब", "अगर", "तो", "या", "जो", "जिसे", "जिसने", "जहाँ"),
+    "ar": ("و", "ثم", "لكن", "لكنّ", "أن", "أنّ", "إن", "إنّ", "لأن", "لأنّ", "إذا", "عندما", "الذي", "التي", "حتى", "أو"),
+    "fr": ("et", "mais", "ou", "car", "donc", "que", "qu'", "qui", "quand", "si", "parce", "lorsque", "puisque", "dont"),
+    "es": ("y", "pero", "o", "que", "porque", "cuando", "si", "aunque", "donde", "pues", "mientras"),
+    "ca": ("i", "però", "o", "que", "perquè", "quan", "si", "encara", "on", "mentre"),
+    "it": ("e", "ma", "o", "che", "perché", "quando", "se", "anche", "dove", "mentre", "però"),
+    "en": ("and", "but", "or", "that", "because", "when", "if", "although", "while", "which", "who", "where", "so"),
+    "de": ("und", "aber", "oder", "dass", "weil", "wenn", "als", "ob", "obwohl", "denn", "sondern", "der", "die",
+           "das", "wo"),
+    "zh": ("但是", "但", "可是", "因为", "所以", "如果", "虽然", "而且", "然后", "或者", "并且", "要是", "因此"),
+}
+# Japanese: a clause ends AFTER these, where a predicate stands before them (読むから, 高いけど, 来たので)
+JA_CLAUSE_ENDERS = ("から", "ので", "けど", "けれど", "けれども", "が", "のに", "し", "ば", "たら", "なら", "と")
+
+
+def clauses(code, text, cuts=None, variety=None, analysis="auto"):
+    """THE SENTENCE'S CLAUSES as character ranges [(start, end)] that cover `text` in order, each a stretch that can
+    be translated alone.  `cuts`: the chunks' boundaries as character offsets (where each chunk starts, or ends):
+    a clause is cut only where one lies between two words, so every chunk is whole in one clause.  `analysis` as
+    read's ("auto": the installed analyzer; False: the dictionary alone).  A sentence of one clause answers
+    [(0, len(text))]; a language with no dictionary too."""
+    text = text or ""
+    whole = [(0, len(text))]
+    if not text.strip():
+        return whole
+    key = _key_of(code, variety)
+    got = _kept(code, text, analysis, variety, None, None, None)
+    if not got or len(got["words"]) < 3:
+        return whole
+    L = languages.get_or_default(key)
+    words, lex = got["words"], got["units"]
+    n = len(words)
+    # (1) where a cut may fall: before word k, never through a unit, a group or a stop's other side
+    tied = set()
+    for u in lex:
+        ps = sorted(u["pieces"])
+        tied |= set(range(ps[0] + 1, ps[-1] + 1))
+    for k in range(1, n):
+        if set(words[k - 1].get("groups") or ()) & set(words[k].get("groups") or ()):
+            tied.add(k)
+
+    def gap(k):
+        return text[words[k - 1]["at"] + words[k - 1]["len"]:words[k]["at"]]
+
+    def at_cut(k):
+        if cuts is None:
+            return True
+        lo, hi = words[k - 1]["at"] + words[k - 1]["len"], words[k]["at"]
+        return any(lo <= c <= hi for c in cuts)
+    allowed = {k for k in range(1, n) if k not in tied and at_cut(k)}
+    # (2) the cuts the parse or the dictionary propose
+    parsed = sum(1 for w in words if w.get("_parse")) >= n * 0.7
+    want = _clause_cuts_parsed(words) if parsed else _clause_cuts_listed(code, L, words, gap)
+    for k in range(1, n if not parsed else 1):
+        # (the dictionary level only: with a parse, a comma inside a clause is no boundary -- مردی که دیروز آمد،
+        # دوست من است keeps its relative clause with its noun)
+        g = gap(k)
+        if any(c in g for c in CLAUSE_MARKS) or any(c in OPEN_QUOTES for c in g.strip()[-1:]) or \
+                any(c in CLOSE_QUOTES for c in g.strip()[:1]) and g.strip()[:1] not in ("'",):
+            want.add(k)         # punctuation between clauses, a quotation apart from its «he said»
+    ks = sorted(k for k in want if k in allowed)
+    # (3) the stretches, and those too small or with no verb joined to a neighbour
+    spans = [[a, b] for a, b in zip([0] + ks, ks + [n])]
+
+    def verbal(s):
+        return any(_clause_verb(words[i]) for i in range(s[0], s[1]))
+    changed = True
+    while changed and len(spans) > 1:
+        changed = False
+        for j, s in enumerate(spans):
+            if s[1] - s[0] <= 2 or not verbal(s):
+                # into the next where the language puts its verb last (a verbless stretch waits for its verb),
+                # else into the one before; the last always into the one before
+                nxt_first = L.code in ("fa", "tr", "hi", "ja", "ko", "ur", "ps") and not verbal(s)
+                t = j + 1 if (j + 1 < len(spans) and (nxt_first or j == 0)) else j - 1
+                a, b = sorted((j, t))
+                spans[a:b + 1] = [[spans[a][0], spans[b][1]]]
+                changed = True
+                break
+    if len(spans) < 2:
+        return whole
+    out, start = [], 0
+    for s in spans[:-1]:
+        end = _clause_end(text, words, s[1])
+        out.append((start, end))
+        start = end
+    out.append((start, len(text)))
+    return out
+
+
+def _clause_end(text, words, k):
+    """Where the clause ending before word k ends: after word k-1 and the marks that close it (the comma, a closing
+    quote), and the space after them; an opening quote stays with the next clause."""
+    p = words[k - 1]["at"] + words[k - 1]["len"]
+    stop = words[k]["at"]
+    while p < stop and (text[p] in CLAUSE_MARKS or text[p] in CLOSE_QUOTES or text[p] in ".!?…؟।") and \
+            text[p] not in OPEN_QUOTES.replace('"', "").replace("'", ""):
+        p += 1
+    while p < stop and text[p].isspace():
+        p += 1
+    return p
+
+
+def _clause_verb(w):
+    """A word that can carry a clause: a verb or an auxiliary by the parse or the dictionary (Japanese: an adjective
+    ending a clause too)."""
+    p = (w.get("_parse") or [None])[0]
+    if p is not None and (p.upos or "") in ("VERB", "AUX"):
+        return True
+    pos = w.get("pos") or ""
+    hits = (w.get("_hits") or ())[:2]
+    if pos in ("verb", "aux") or any((h.get("pos") or "") in ("verb", "aux") for h in hits):
+        return True
+    # a character dictionary names no part of speech: its first sense says it (下雨 «to rain», 去 «to go»)
+    return any((h.get("pos") or "") == "character" and re.match(r"(\([^)]*\) )?to \w", str(
+        (h.get("senses") or [""])[0] or "").strip()) for h in hits)
+
+
+def _clause_cuts_parsed(words):
+    """BY THE PARSE: each word belongs to the nearest clause head above it (a verb heading the root, a complement, an
+    adverbial or relative clause, a conjunct, a parataxis), its subordinator and its «and» with it; a cut where the
+    clause changes and neither side comes back later (an embedded clause stays inside the one around it)."""
+    at = {}
+    for i, w in enumerate(words):
+        for p in w.get("_parse") or ():
+            at[p.id] = i
+    head = {}
+    for i, w in enumerate(words):
+        p = (w.get("_parse") or [None])[0]
+        head[i] = (at.get(p.head) if p is not None and p.head else None,
+                   ((p.relation or "") if p is not None else "").split(":")[0],
+                   (p.upos or "") if p is not None else "")
+
+    def is_head(i):
+        h, rel, upos = head[i]
+        return rel in CLAUSE_RELATIONS and (upos in ("VERB", "AUX") or rel == "root" or
+                                            (rel != "conj" and upos in ("ADJ", "NOUN", "PROPN")) and
+                                            any(head[j][0] == i and head[j][1] in ("cop", "nsubj") for j in head))
+
+    def owner(i):
+        seen = 0
+        while seen < 40:
+            if is_head(i):
+                return i
+            h = head[i][0]
+            if h is None:
+                return i
+            i, seen = h, seen + 1
+        return i
+    lab = [owner(i) for i in range(len(words))]
+    runs = []
+    for i, x in enumerate(lab):
+        if not runs or runs[-1][0] != x:
+            runs.append([x, i])
+    out = set()
+    for r in range(1, len(runs)):
+        left, right = runs[r - 1][0], runs[r][0]
+        later = {x for x, _i in runs[r:]}
+        earlier = {x for x, _i in runs[:r]}
+        if left not in later and right not in earlier:
+            out.add(runs[r][1])
+    return out
+
+
+def _clause_cuts_listed(code, L, words, gap):
+    """BY THE DICTIONARY: before a conjunction or subordinator (the language's list and its grammar table's CCONJ
+    and SCONJ); Japanese after a clause-ending particle that follows a predicate, Chinese before its own."""
+    base = code.split(".")[0]
+    gram = grammar_words(code)
+    opens = {lookup._fold(x, L) for x in CLAUSE_OPENERS.get(base, ())}
+    out = set()
+    for k in range(1, len(words)):
+        w = words[k]
+        if base == "ja":
+            prev = words[k - 1]
+            if prev["word"] in JA_CLAUSE_ENDERS and k >= 2 and (
+                    _clause_verb(words[k - 2]) or (words[k - 2].get("pos") or "") == "adj" or
+                    re.search(r"[いただすくるうつむぶぬぐ]$", words[k - 2]["word"])):
+                out.add(k)
+            elif re.search(r"[てで]$", prev["word"]) and _clause_verb(prev) and "、" in gap(k):
+                out.add(k)
+            continue
+        cls = (gram.get(w["fold"]) or {}).get("class") or ""
+        if w["fold"] in opens or cls in ("CCONJ", "SCONJ"):
+            out.add(k)
+    return out
