@@ -1,0 +1,144 @@
+"""Heads from the translation tables (a0.8.7): a language's heads of two or more words that the English dictionary's
+translation tables give (en.db `translation`: به نظر رسیدن under "seem" and "look", gibi görünmek under "seem") and
+that no entry table of the language holds (its dictionary's headwords and forms, its own dictionaries' entries and
+forms).  A SOURCE, not written by anyone here: the head, the English headwords it translates (its meanings, in the
+table's order) and the table's sense line (its gloss).
+
+Why: the joiner (lib/glossunits.py) makes a unit only of what an entry table holds, so به نظر رسیدن -- side by side
+2,268 times in the Persian collections -- was never one, though the lexicon (lib/glosslexicon.py, "en-tables")
+already reads its English backwards from the same tables once it is a unit.  It fills an ABSENCE only: a head an
+entry table holds is never listed.
+
+Left out: a head whose first word is a degree word (SKIP_FIRST: çok sıcak "sweltering", خیلی گرم) -- the table's
+way of saying an English word the language has no single word for, a plain sum whose parts gloss it better;
+heads of more than five words, and any with brackets, slashes, commas or an ellipsis, or that opens on a
+note's word ("but see Kuchen"): a note, not a head.
+Languages written without spaces (zh, ja) have next to none.
+
+OFF by default (TABLE_HEADS).  `stamp(code)` is "" when off, so a cache keyed on it is the same as before; on, it
+changes with RULES and with the files read, and whatever caches the joiner's units must be made again."""
+import os
+import re
+import sqlite3
+
+import lookup
+import owndict
+
+TABLE_HEADS = False
+# Raise by hand when what heads() gives changes (another filter, another field): a cache keyed on stamp() is redone.
+RULES = 1
+MAX_WORDS = 5
+SKIP_FIRST = {
+    "fa": {"خیلی", "بسیار", "کمی", "یه کم", "زیاد"},
+    "tr": {"çok", "daha", "en", "pek", "biraz", "fazla", "gayet"},
+    "ar": {"جدا", "جدًا", "أكثر", "اكثر"},
+    "hi": {"बहुत", "ज़्यादा", "ज्यादा", "थोड़ा"},
+    "de": {"sehr", "ganz", "ziemlich", "zu", "mehr", "etwas"},
+    "fr": {"très", "trop", "plus", "assez", "peu"},
+    "es": {"muy", "más", "demasiado", "bastante", "poco"},
+    "it": {"molto", "troppo", "più", "abbastanza", "poco"},
+    "ca": {"molt", "massa", "més", "força", "poc"},
+}
+_NOTE = re.compile(r"[()\[\]/,;…]|\.\.\.|^(?:but|see|also|cf\.?|e\.g\.|i\.e\.|compare) ", re.I)
+_cache = {}
+
+
+def _stamp(p):
+    try:
+        st = os.stat(p)
+        return "%d.%d" % (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return ""
+
+
+def _ro(p):
+    return sqlite3.connect("file:%s?mode=ro" % os.path.abspath(p), uri=True)
+
+
+def _own_paths(code):
+    try:
+        return [owndict.path_for("%s.%s" % (code, x["key"])) for x in owndict.installed_sources(code)
+                if x.get("format") != "bilingual"]
+    except Exception:
+        return []
+
+
+def _files(code):
+    return [lookup.path_for("en"), lookup.path_for(code)] + _own_paths(code)
+
+
+def stamp(code):
+    """What a cache of the joiner's units for `code` must be keyed on: "" when the switch is off."""
+    if not TABLE_HEADS:
+        return ""
+    return "th%d:" % RULES + ",".join(_stamp(p) for p in _files(code))
+
+
+def _held(code, words, d, owns):
+    """Does an entry table of the language hold this head, spelt with spaces, a joiner or as one word?"""
+    spellings = {" ".join(words), "\u200c".join(words), "".join(words)}
+    if d is not None:
+        for s in spellings:
+            for q in ("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", "SELECT 1 FROM form WHERE form = ? LIMIT 1"):
+                try:
+                    if d.execute(q, (s,)).fetchone():
+                        return True
+                except sqlite3.Error:
+                    pass
+    k = owndict.fold(" ".join(words), code)
+    for o in owns:
+        for q in ("SELECT 1 FROM entry WHERE folded = ? LIMIT 1", "SELECT 1 FROM form WHERE folded = ? LIMIT 1"):
+            try:
+                if o.execute(q, (k,)).fetchone():
+                    return True
+            except sqlite3.Error:
+                pass
+    return False
+
+
+def heads(code):
+    """{folded head: [{head, meanings (the English headwords), gloss (the table's sense line), source
+    "translation table"}]} for language `code`, or {} when the switch is off or there is no English dictionary."""
+    if not TABLE_HEADS:
+        return {}
+    en_p = lookup.path_for("en")
+    if not os.path.isfile(en_p):
+        return {}
+    key = (code, stamp(code))
+    if key in _cache:
+        return _cache[key]
+    en = _ro(en_p)
+    d_p = lookup.path_for(code)
+    d = _ro(d_p) if os.path.isfile(d_p) else None
+    owns = [_ro(p) for p in _own_paths(code) if os.path.isfile(p)]
+    skip = SKIP_FIRST.get(code, set())
+    out = {}
+    try:
+        rows = en.execute("SELECT t.word, e.headword, t.sense FROM translation t JOIN entry e ON e.id = t.entry_id "
+                          "WHERE t.lang = ? ORDER BY t.rowid", (code,)).fetchall()
+    except sqlite3.Error:
+        rows = []
+    seen_no = set()
+    for word, ehead, sense in rows:
+        w = re.sub(r"\s+", " ", (word or "").strip())
+        words = w.split(" ")
+        if not (2 <= len(words) <= MAX_WORDS) or _NOTE.search(w) or words[0] in skip or " ".join(words[:2]) in skip:
+            continue
+        k = owndict.fold(w, code)
+        if k in seen_no:
+            continue
+        if k not in out:
+            if _held(code, words, d, owns):
+                seen_no.add(k)
+                continue
+            out[k] = [{"head": w, "meanings": [], "gloss": (sense or "").strip(), "source": "translation table"}]
+        r = out[k][0]
+        if ehead and ehead not in r["meanings"]:
+            r["meanings"].append(ehead)
+    for c in [en, d] + owns:
+        if c is not None:
+            c.close()
+    for k in [k for k in _cache if k[0] == code]:
+        del _cache[k]
+    _cache[key] = out
+    return out

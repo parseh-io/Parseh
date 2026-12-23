@@ -568,6 +568,21 @@ verbs, 11,505 written pronunciations.
 
 **Rules.** `OWN_RULES` is written to `meta.rules`; a file of lower rules says so on its row, with Get it again.
 
+**Heads from the translation tables (`lib/tableheads.py`, OFF: `TABLE_HEADS`).** A source, not a trial: a
+language's heads of two or more words that the English dictionary's translation tables give (به نظر رسیدن under
+"seem" and "look", gibi görünmek under "seem") and that no entry table of the language holds. Their meanings are
+the English headwords they translate, in the table's order, and the table's sense line is their gloss. The joiner
+makes a unit only of what an entry table holds, so these were never units, though the lexicon already reads their
+English backwards ("en-tables") once they are. `tableheads.heads(code)` gives {folded head: [rows]}, the shape of
+`written.heads`, or {} when off. Left out: a head opening on a degree word (`SKIP_FIRST`: çok sıcak "sweltering", a
+plain sum whose parts gloss it better), over five words, or a note ("but see Kuchen"). Counted on the files as
+built: Persian 4,085 heads, Turkish 6,269, German 10,449, Spanish 17,930; Chinese and Japanese, written without
+spaces, have next to none. Read against collection sentences, thirty each: Persian 24 right, 5 usable, 1 wrong;
+Turkish 21, 8, 1. THE REBUILD RULE: nothing is rebuilt to make the list; it is read from en.db and the language's
+dictionaries when asked, and cached on their stamps. `tableheads.stamp(code)` is "" when off and changes with
+`RULES` and those files when on, so whatever caches the joiner's units (and the lexicon compiled from them) keys on
+it and is made again. `tests/test_tableheads.py`.
+
 **Written entries (a trial, `lib/written.py`, OFF: `WRITTEN_ENTRIES`).** The one exception to "a meaning comes
 from a source, never from us", reopened by the owner on condition it is measured before anything is kept: entries
 an LLM wrote ONCE, for heads no source on the computer gives in English, shipped as plain data. Two classes: (a) a
