@@ -11,6 +11,7 @@
     write_units(sentence, words, idxs)           the units write() is given, from the chooser's words
     write_check(code, gloss, text, translation, units)        (kept, why): what write() keeps a written gloss by
     divide(code, gloss, sentence, translation, chunks, meanings)  the translation's words given to the chunks
+    literal(code, gloss, sentence, translations, chunks, allowed)  the translation rewritten chunk by chunk, or None
 
 Every call answers None where no model is here, the language is not one it knows, or the job was not EARNED on this
 computer for this language (lib/glossmodelearn.py).  Nothing here raises for "not installed"; nothing here loads a
@@ -431,6 +432,7 @@ def write_cost(code, gloss):
 
 DIVIDE_LANGUAGE = "en"      # the question in English ("en") or in the learner's language ("learner"): measured
 DIVIDE_MEANINGS = False     # the chunks' dictionary meanings in the question: measured
+DIVIDE_CONTIGUOUS = False   # each chunk's words one unbroken run of the translation: measured
 
 
 def divide(code, gloss, sentence, translation, chunks, meanings=None):
@@ -448,7 +450,7 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
             return None
         try:
             raw = w.divide(code, gloss, sentence, translation, list(chunks),
-                           meanings if DIVIDE_MEANINGS else None, DIVIDE_LANGUAGE)
+                           meanings if DIVIDE_MEANINGS else None, DIVIDE_LANGUAGE, DIVIDE_CONTIGUOUS)
         except Exception:
             close_writer()
             return None
@@ -458,3 +460,63 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
     got["words"] = glossmodelwrite.translation_words(translation)
     got["chunk_of"] = {i: j for j, p in enumerate(got["pieces"]) for i in p}
     return got
+
+
+
+# ------------------------------------------------------------------ the translation rewritten literally (6.M.1b)
+
+LITERAL_NEAR = 0.96         # without glossscore.keeps: the sentence model's nearness the rewriting must keep (sound's
+                            # MEANING_NEAR, measured there by two readers)
+
+
+def _keeps(code, gloss, sentence, translation, reshaped):
+    """Lane sound's meaning check where it is here: True / False, or None (not here, or it cannot tell)."""
+    try:
+        import glossscore
+        fn = getattr(glossscore, "keeps", None)
+    except Exception:
+        fn = None
+    if fn is None:
+        return None
+    try:
+        got = fn(code, gloss, sentence, translation, reshaped)
+    except Exception:
+        return None
+    if isinstance(got, dict):
+        got = got.get("ok")
+    return None if got is None else bool(got)
+
+
+def literal(code, gloss, sentence, translations, chunks, allowed):
+    """-> one gloss a chunk, in the source's order, written from `allowed` (per chunk: its units' equivalents) and the
+    translations' words and the small words only; None where no writing model, no answer, or the meaning did not
+    hold (thrown away whole)."""
+    import glossmodelwrite
+    translations = [t for t in (translations or ()) if str(t or "").strip()]
+    if not translations or not chunks or len(allowed or ()) != len(chunks):
+        return None
+    rec = writing_record()
+    if not rec or not rec.get("path") or not os.path.isfile(rec["path"]):
+        return None
+    with _W_LOCK:
+        w = _writer()
+        if w is None:
+            return None
+        try:
+            raw = w.literal(code, gloss, sentence, translations, list(chunks), [list(a or ()) for a in allowed])
+        except Exception:
+            close_writer()
+            return None
+    got = glossmodelwrite.read_literal(len(chunks), raw)
+    if got is None:
+        return None
+    text = " ".join(got)
+    ok = _keeps(code, gloss, sentence, translations[0], text)
+    if ok is None:
+        try:
+            m = globals()["sentence"](code)     # the argument `sentence` hides the module's function
+            near = max(float(x) for t in translations for x in m.near(t, [text])) if m is not None else None
+        except Exception:
+            near = None
+        ok = near is not None and near >= LITERAL_NEAR
+    return got if ok else None

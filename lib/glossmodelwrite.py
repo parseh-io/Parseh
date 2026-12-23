@@ -347,14 +347,23 @@ def _gbnf_literal(t):
     return '"%s"' % t.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def divide_grammar(translation, n):
+def divide_grammar(translation, n, contiguous=False):
     """The GBNF grammar of a division: n lines "k:" each followed by words of the translation only, at most as many
-    as it has."""
+    as it has; with `contiguous`, each line one unbroken run of the translation's words (rule r<i>: the run that
+    starts at word i), as a piece of a translation is."""
     words = [translation[a:b] for a, b in translation_words(translation)]
     uniq = list(dict.fromkeys(words))
     root = "root ::= " + " ".join('"%d:" line "\\n"' % (k + 1) for k in range(n))
     if not uniq:
         return root + "\nline ::= \"\"\n"
+    if contiguous:
+        out = [root, "line ::= \"\" | " + " | ".join('" " r%d' % i for i in range(len(words)))]
+        for i in range(len(words)):
+            rest = ""
+            for w in reversed(words[i + 1:]):
+                rest = ' (" " %s%s)?' % (_gbnf_literal(w), rest)
+            out.append("r%d ::= %s%s" % (i, _gbnf_literal(words[i]), rest))
+        return "\n".join(out) + "\n"
     return (root + "\nline ::= (\" \" word){0,%d}\nword ::= %s\n"
             % (len(words), " | ".join(_gbnf_literal(w) for w in uniq)))
 
@@ -461,6 +470,81 @@ def read_division(translation, n, raw):
     pieces = [sorted(p) for p in pieces]
     given = {i for p in pieces for i in p}
     return {"pieces": pieces, "left": [i for i in range(len(words)) if i not in given]}
+
+
+
+# ------------------------------------------------------------------ the translation rewritten literally (6.M.1b)
+#
+# The writing model rewrites the translation so that it follows the source chunk by chunk, one line a chunk in the
+# SOURCE's order, from words it is given only: the translations' own words (the pool), the dictionary's equivalents
+# for that chunk's units (each line its own), and the learner's language's small words.
+
+def _small(gloss):
+    try:
+        import glossing
+        got = glossing.STOP.get(str(gloss or "").split(".")[0])
+    except Exception:
+        got = None
+    return sorted(got) if got else list(SMALL.get(str(gloss or "").split(".")[0], ()))
+
+
+def literal_grammar(gloss, translations, allowed, small=None):
+    """The GBNF grammar of a literal rewriting: n lines "k:", line k of words from the pool (every word of the
+    translations, also lower-cased, and the small words) or from allowed[k] (that chunk's equivalents, word by word)."""
+    pool = []
+    for t in translations or ():
+        for a, b in translation_words(t):
+            pool += [t[a:b], t[a:b].lower()]
+    pool += list(small if small is not None else _small(gloss))
+    pool = list(dict.fromkeys(w for w in pool if w))
+    n = len(allowed)
+    most = max(4, max([len(translation_words(t)) for t in translations or ()] or [4]))
+    out = ["root ::= " + " ".join('"%d:" l%d "\\n"' % (k + 1, k + 1) for k in range(n)),
+           "pool ::= " + (" | ".join(_gbnf_literal(w) for w in pool) or '"_"')]
+    for k in range(n):
+        mine = list(dict.fromkeys(w for e in allowed[k] or () for a, b in translation_words(e) for w in [e[a:b]]))
+        if mine:
+            out.append("c%d ::= %s" % (k + 1, " | ".join(_gbnf_literal(w) for w in mine)))
+            out.append('l%d ::= (" " (pool | c%d)){1,%d}' % (k + 1, k + 1, most))
+        else:
+            out.append('l%d ::= (" " pool){1,%d}' % (k + 1, most))
+    return "\n".join(out) + "\n"
+
+
+def literal_question(code, gloss, sentence, translations, chunks, allowed, chat=None):
+    """The prompt of a literal rewriting: the sentence, its translations numbered, the parts with their equivalents."""
+    g = str(gloss or "").split(".")[0]
+    system = ("You rewrite a translation so that a learner can read it under the sentence, part by part. For each "
+              "numbered part, write on its line what that part says, using the words of the translations and the "
+              "part's own dictionary words, in the order of the parts, not the order of the translation. Keep the "
+              "meaning of the translation. Write every line.")
+    lines = ["%s sentence: %s" % (name_of(code), " ".join(str(sentence).split()))]
+    for k, t in enumerate(translations):
+        lines.append("%s translation %d: %s" % (name_of(g), k + 1, " ".join(str(t).split())))
+    lines.append("Parts:")
+    for k, c in enumerate(chunks):
+        line = "%d. %s" % (k + 1, " ".join(str(c).split()))
+        if allowed[k]:
+            line += " (%s)" % "; ".join(allowed[k][:6])
+        lines.append(line)
+    q = "\n".join(lines)
+    if chat in ("chatml", "chatml-think"):
+        out = "<|im_start|>system\n%s<|im_end|>\n<|im_start|>user\n%s<|im_end|>\n<|im_start|>assistant\n" % (system, q)
+        return out + ("<think>\n\n</think>\n\n" if chat == "chatml-think" else "")
+    if chat == "phi":
+        return "<|system|>%s<|end|><|user|>%s<|end|><|assistant|>" % (system, q)
+    return "%s\n\n%s\nAnswer:\n" % (system, q)
+
+
+def read_literal(n, raw):
+    """The model's lines -> one text a chunk, or None where a line is missing or empty."""
+    lines = {}
+    for line in str(raw or "").splitlines():
+        m = re.match(r"^\s*(\d+)\s*:(.*)$", line)
+        if m:
+            lines.setdefault(int(m.group(1)), " ".join(m.group(2).split()))
+    got = [lines.get(k + 1) for k in range(n)]
+    return None if any(not x for x in got) else got
 
 
 # ------------------------------------------------------------------ the program
@@ -635,16 +719,31 @@ class Writer:
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 
-    def divide(self, code, gloss, sentence, translation, chunks, meanings=None, language="en"):
+    def divide(self, code, gloss, sentence, translation, chunks, meanings=None, language="en", contiguous=False):
         """The model's division of the translation among the chunks, as it wrote it (read_division reads it)."""
-        return self.divide_detail(code, gloss, sentence, translation, chunks, meanings, language)["text"]
+        return self.divide_detail(code, gloss, sentence, translation, chunks, meanings, language, contiguous)["text"]
 
-    def divide_detail(self, code, gloss, sentence, translation, chunks, meanings=None, language="en"):
+    def divide_detail(self, code, gloss, sentence, translation, chunks, meanings=None, language="en",
+                      contiguous=False):
         n_words = len(translation_words(translation))
         t0 = time.monotonic()
         got = self._ask({"op": "write", "prompt": divide_question(code, gloss, sentence, translation, chunks, meanings,
                                                                   language, self.chat),
-                         "grammar": divide_grammar(translation, len(chunks)), "most": 3 * n_words + 6 * len(chunks) + 10,
+                         "grammar": divide_grammar(translation, len(chunks), contiguous), "most": 3 * n_words + 6 * len(chunks) + 10,
+                         "stop": "", "special": self.chat is not None}, CALL_SECONDS)
+        return {"text": str(got.get("text") or ""), "tokens": int(got.get("tokens") or 0),
+                "seconds": time.monotonic() - t0}
+
+    def literal(self, code, gloss, sentence, translations, chunks, allowed):
+        """The model's literal rewriting, as it wrote it (read_literal reads it)."""
+        return self.literal_detail(code, gloss, sentence, translations, chunks, allowed)["text"]
+
+    def literal_detail(self, code, gloss, sentence, translations, chunks, allowed):
+        most = max([len(translation_words(t)) for t in translations] or [8])
+        t0 = time.monotonic()
+        got = self._ask({"op": "write", "prompt": literal_question(code, gloss, sentence, translations, chunks, allowed,
+                                                                   self.chat),
+                         "grammar": literal_grammar(gloss, translations, allowed), "most": 3 * most + 8 * len(chunks) + 10,
                          "stop": "", "special": self.chat is not None}, CALL_SECONDS)
         return {"text": str(got.get("text") or ""), "tokens": int(got.get("tokens") or 0),
                 "seconds": time.monotonic() - t0}
