@@ -417,7 +417,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         def note(s, t, lemma):
             r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
                                 context={"translation": t} if t is not None else None)
-            w = next(w for w in r["words"] if w["lemma"] == lemma)
+            w = next(w for w in r["words"] if w["lemma"].split()[-1:] == [lemma])   # به نظر رسیدن, table heads on
             return [e["name"] for e in w["endings"] if e.get("key") == "form"], r["chunks"][0]["en"]
         s = "او غذا نمی‌خورد."
         got, en = note(s, "He was not eating food.", "خوردن")

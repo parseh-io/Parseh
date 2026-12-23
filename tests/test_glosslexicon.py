@@ -236,7 +236,9 @@ class Compile(unittest.TestCase):
         # when it changes; off, the stamp is as it was
         import tableheads
         from unittest import mock
-        off = LX.sources_stamp("fa", "en")
+        with mock.patch.object(tableheads, "stamp", return_value=""):     # off (on by default for fa since 1307dfde)
+            off = LX.sources_stamp("fa", "en")
+        self.assertNotIn("tableheads", off)
         with mock.patch.object(tableheads, "stamp", return_value="rules=1;fa=9:9"):
             self.assertIn("tableheads=rules=1;fa=9:9", LX.sources_stamp("fa", "en"))
         with mock.patch.object(tableheads, "stamp", return_value=""):
