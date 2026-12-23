@@ -987,6 +987,15 @@ class ConfirmedMeaning(unittest.TestCase):
         self.assertIn("several meanings", q)
         self.assertIn("hundred / face", q)
 
+    def test_confirmed_is_the_default(self):
+        # core's blind A/B on fa-en's 150 at the top level: 10 changed, better 5 / worse 1 / same 4 against None
+        self.assertEqual(glossmodelwrite.WRITE_MEANINGS, "confirmed")
+        q = glossmodelwrite.write_question("fa", "en", "x", "The package.", "c",
+                                           [{"text": "A", "meanings": ["package", "closed"], "confirmed": True},
+                                            {"text": "B", "meanings": ["on", "head"]}])
+        self.assertIn("\u201cA\u201d: package\n", q)
+        self.assertIn("\u201cB\u201d: one of: on / head", q)
+
     def test_all_confirmed_says_nothing_of_several(self):
         q = self.ask([{"text": "A", "meanings": ["package", "closed"], "confirmed": True}])
         self.assertNotIn("several meanings", q)

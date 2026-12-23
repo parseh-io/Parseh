@@ -283,8 +283,10 @@ def _ask_text(lang, glang, sentence, translation, chunk, units, equals=False):
 
 # how many of a unit's meanings the write question lists, the chooser's first first (None: as many as it is given, up
 # to four).  1: the chooser's own meaning alone, and the faithful question then says nothing of several meanings.
-# "confirmed": a unit core confirmed (write_units' "confirmed") with its meaning alone, the others as they are
-WRITE_MEANINGS = None
+# "confirmed" (the default, at every level with a writing model): a unit core confirmed (write_units' "confirmed")
+# with its meaning alone, the others as they are (core's blind A/B, fa-en's 150 at the top level, against None: 10
+# changed, better 5 / worse 1 / same 4).  None and 1 stay reachable for measuring
+WRITE_MEANINGS = "confirmed"
 
 
 def _cut(units, n):

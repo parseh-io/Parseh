@@ -1251,6 +1251,13 @@ glosses that changed): right 8 → 15.5 of 36 fa-en, 4 → 10 of 17 it-en, 6 →
 Naming the parts before and after in the question made the model take their words (fa-en right 11.5 → 6.5 of 32)
 and was dropped. A gloss into another language keeps the earlier question until it is measured.
 
+A unit whose chosen meaning core confirmed is listed with that meaning alone, any other with up to four as equals
+(`WRITE_MEANINGS = "confirmed"`, the default at every level with a writing model); the sentence about several
+meanings, and the worked example's several meanings, stay only where some unit of the question has more than one.
+Against four as equals (fa-en's 150 at the top level, two readers, blind): 10 glosses changed, better 5, worse 1,
+same 4. One meaning for every unit (`1`) changed 19 and was better 7, worse 5; every meaning listed changed 40 and
+was worse 26, so neither is a default. A changed value empties the kept writings by their stamp.
+
 Measured on core's working samples (the chunks glossed as composed today: fa-en 70, fa-it 67, tr-en 51, it-en 51),
 two low-effort readers, blind: the check keeps 70 % of small's glosses, 79 % of medium's, 93 % of large's (with a
 translation). Read against the composed gloss, large with a translation is better on every pair (better 100 of 203,
