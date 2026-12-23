@@ -637,6 +637,234 @@ def attribute(code, gloss, sentence, chunks, translation, tspans=None, provider=
     return None if f is None else strengths(f)
 
 
+# ================================================================ 6.M 3: a cut that gives each chunk a clean piece
+#
+#   glossscore.cuts(code, gloss, sentence, units, translation, provider=None, tspans=None)
+#       -> {"chunks": [[start, end]], "texts", "words": [n per chunk], "clean": [bool], "pieces": [[a, b] or None],
+#           "clean_words", "all_words", "atoms", "candidates"} or None
+#   glossscore.clean_share(code, gloss, sentence, chunks, translation, provider=None, tspans=None)
+#       -> [(clean, piece)] for chunks given (the shelf's), by the same rule
+#
+# CLEAN.  A chunk is clean where the translation words attribute gives it (strength >= ATTRIBUTE_STRONG) lie in one
+# run of the translation that no other chunk claims a word of (a word nobody claims, an article, may sit inside):
+# that run is then the chunk's piece of the translation, its gloss.  Where a chunk's piece is clean the gloss reads at
+# the level of the owner's own books (STATE round 60: 38 such chunks, none wrong); the rest is composed or written.
+# THE ATOMS.  The smallest groups units allow (`units` is glossunits.read's answer): a word, a unit of the layer
+# "lexical" or "word" (a compound verb, a word written in two), and a "phrase" unit (an ezafe group, a verb group) of
+# at most CUT_MAX_WORDS words: a boundary is never inside one.
+# HOW.  Every run of atoms of at most CUT_MAX_WORDS words is a candidate chunk, and attribute's falls are asked for
+# all of them at once (one ask: the sentence with each candidate put out).  A chunk's falls do not depend on the
+# other chunks, so attribute's answer for ANY grouping is then exact and free (its columns, through strengths()):
+# the grouping is searched on that.  Each chunk scores its words if clean, minus CUT_CHUNK_COST (more cost, longer
+# chunks), and a chunk that is not clean pays CUT_DIRTY_JOIN for every atom beyond its first (it stays as small as
+# the units allow, so the damage is one chunk, not two).  The search: from the atoms, and from the dynamic
+# programme on the atoms' own claims, the best single move (join two chunks, split one, move a boundary by an atom)
+# while one gains.  `provider` a list (both translators): clean only where every one gives the chunk the same clean
+# run.  What it returns ("clean", "pieces") is attribute's answer for the chosen chunks, as chunks.
+# MEASURED (TODOs/IMPLEMENTED-a0.8.7-sound.md turn 14), books only, quickmt: the share of words in clean chunks
+# rises from the shelf's cut to this one (fa-en 57 -> 90 %, tr-en 62 -> 94 %, the mean length held), but read blind
+# the pieces of chunks cut to be clean are wrong 30 % (fa-en) and 20 % (tr-en), against 10 % and 15 % for clean
+# chunks of the shelf's cut: choosing the cut fits the signal, and clean stops meaning right.  At its best (turn
+# 15): NLLB alone 23 % / 28 % wrong, the better translator per sentence 29 % / 36 %; BOTH translators giving the
+# same clean run 14 % (fa-en, 72 % of words; its shelf-cut control 15 %) / 25 % (tr-en, 89 %; control 15 %).
+# Not wired: in fa-en the agreed form reads like the control, which is itself not the level of core's agreed spans.
+CUT_MAX_WORDS = 5
+CUT_CHUNK_COST = 0.5
+CUT_DIRTY_JOIN = 1.0
+
+
+def _atoms(units):
+    """[(first word, last word)] in order: the words joined by the units a boundary may not cross."""
+    words = units.get("words") or []
+    n = len(words)
+    join = list(range(n))                       # join[i]: the last word i's atom reaches, at least
+    for u in units.get("units") or []:
+        p = sorted(u.get("pieces") or [])
+        if len(p) < 2:
+            continue
+        if u.get("layer") == "phrase" and p[-1] - p[0] + 1 > CUT_MAX_WORDS:
+            continue
+        for i in range(p[0], p[-1] + 1):
+            join[i] = max(join[i], p[-1])
+    out, i = [], 0
+    while i < n:
+        j = join[i]
+        k = i
+        while k <= j:                           # a unit inside reaching further stretches the atom
+            j = max(j, join[k])
+            k += 1
+        out.append((i, j))
+        i = j + 1
+    return out
+
+
+def _span(sentence, words, f, l):
+    """The characters of words f..l as a chunk: from the space after word f-1 to the space after word l (a word's
+    punctuation stays with it; an opening quote goes with the next word), trimmed."""
+    if f == 0:
+        a = 0
+    else:
+        end = words[f - 1]["at"] + words[f - 1]["len"]
+        sp = sentence.find(" ", end, words[f]["at"])
+        a = sp if sp >= 0 else words[f]["at"]
+    if l + 1 >= len(words):
+        b = len(sentence)
+    else:
+        end = words[l]["at"] + words[l]["len"]
+        sp = sentence.find(" ", end, words[l + 1]["at"])
+        b = sp if sp >= 0 else words[l + 1]["at"]
+    while a < b and sentence[a].isspace():
+        a += 1
+    while b > a and sentence[b - 1].isspace():
+        b -= 1
+    return [a, b]
+
+
+def _claims(att, strong):
+    """Per translation word, the set of chunks it is strong for."""
+    return [frozenset(j for j, s in enumerate(row) if s >= strong) for row in att["strength"]]
+
+
+def _clean_run(claims, inside):
+    """(first, last) translation word of the run the chunks `inside` claim, where it is clean; else None."""
+    mine = [w for w, c in enumerate(claims) if c & inside]
+    if not mine:
+        return None
+    for w in range(mine[0], mine[-1] + 1):
+        if claims[w] and not claims[w] <= inside:
+            return None
+    return mine[0], mine[-1]
+
+
+def clean_share(code, gloss, sentence, chunks, translation, provider=None, tspans=None, cancel=None):
+    """For chunks given (the shelf's): [(clean, piece [a, b] or None)] by the rule above (`provider` a list: clean
+    where every translator gives the chunk the same clean run)."""
+    if tspans is None:
+        import glosstranslate
+        tspans = glosstranslate.words(translation)
+    per = []
+    for pid in (provider if isinstance(provider, (list, tuple)) else [provider]):
+        att = attribute(code, gloss, sentence, chunks, translation, tspans, pid, cancel)
+        if att is None:
+            return None
+        per.append(_claims(att, ATTRIBUTE_STRONG))
+    out = []
+    for k in range(len(chunks)):
+        got = {_clean_run(claims, frozenset([k])) for claims in per}
+        r = got.pop() if len(got) == 1 else None
+        out.append((r is not None, None if r is None else [tspans[r[0]][0], tspans[r[1]][1]]))
+    return out
+
+
+def cuts(code, gloss, sentence, units, translation, provider=None, tspans=None, cost=None, dirty=None,
+         max_words=None, cancel=None):
+    """The grouping of a sentence's units into chunks whose pieces of the translation are clean (see above)."""
+    cost = CUT_CHUNK_COST if cost is None else cost
+    dirty = CUT_DIRTY_JOIN if dirty is None else dirty
+    most = CUT_MAX_WORDS if max_words is None else max_words
+    words = (units or {}).get("words") or []
+    if not words or not (translation or "").strip():
+        return None
+    if tspans is None:
+        import glosstranslate
+        tspans = glosstranslate.words(translation)
+    atoms = _atoms(units)
+    m = len(atoms)
+    size = [l - f + 1 for f, l in atoms]
+    cand = {}                                   # (first atom, end atom) -> column
+    for i in range(m):
+        n = 0
+        for j in range(i + 1, m + 1):
+            n += size[j - 1]
+            if n > most and j > i + 1:
+                break
+            cand[(i, j)] = len(cand)
+    spans = [None] * len(cand)
+    for (i, j), c in cand.items():
+        spans[c] = _span(sentence, words, atoms[i][0], atoms[j - 1][1])
+    several = isinstance(provider, (list, tuple))
+    table = []
+    for pid in (provider if several else [provider]):
+        rows = falls(code, gloss, sentence, spans, translation, tspans, pid, ATTRIBUTE_FILLER, cancel)
+        if rows is None:
+            return None
+        table.append(rows)
+
+    def agreed(cols, inside):
+        """The run every translator gives the chunks `inside` (columns cols), where all give the same clean one."""
+        got = {_clean_run(_claims(strengths([[r[c] for c in cols] for r in rows]), ATTRIBUTE_STRONG), inside)
+               for rows in table}
+        return got.pop() if len(got) == 1 else None
+
+    def judge(bounds):
+        """bounds [0, .., m] -> (score, runs per chunk)."""
+        cols = [cand[(bounds[k], bounds[k + 1])] for k in range(len(bounds) - 1)]
+        per = [_claims(strengths([[r[c] for c in cols] for r in rows]), ATTRIBUTE_STRONG) for rows in table]
+        runs, score = [], 0.0
+        for k in range(len(cols)):
+            got = {_clean_run(claims, frozenset([k])) for claims in per}
+            r = got.pop() if len(got) == 1 else None
+            runs.append(r)
+            i, j = bounds[k], bounds[k + 1]
+            score += (sum(size[i:j]) if r is not None else -dirty * (j - i - 1)) - cost
+        return score, runs
+
+    def ok(bounds):
+        return all((bounds[k], bounds[k + 1]) in cand for k in range(len(bounds) - 1))
+
+    # the dynamic programme on the atoms' own claims, a start for the search
+    acols = [cand[(i, i + 1)] for i in range(m)]
+    best = [0.0] + [float("-inf")] * m
+    back = [0] * (m + 1)
+    for j in range(1, m + 1):
+        for i in range(j - 1, -1, -1):
+            if (i, j) not in cand:
+                break
+            run = agreed(acols, frozenset(range(i, j)))
+            sc = (sum(size[i:j]) if run is not None else -dirty * (j - i - 1)) - cost
+            if best[i] + sc > best[j]:
+                best[j], back[j] = best[i] + sc, i
+    dp, j = [m], m
+    while j > 0:
+        j = back[j]
+        dp.append(j)
+    starts = [list(range(m + 1)), dp[::-1]]
+    top = None
+    for b in starts:
+        cur = judge(b)[0]
+        while True:
+            moves = []
+            inner = set(b[1:-1])
+            for x in range(1, m):
+                nb = sorted(inner ^ {x})
+                moves.append([0] + nb + [m])
+                if x in inner:
+                    for y in (x - 1, x + 1):
+                        if 0 < y < m and y not in inner:
+                            moves.append([0] + sorted((inner - {x}) | {y}) + [m])
+            gain = None
+            for nb in moves:
+                if ok(nb):
+                    sc = judge(nb)[0]
+                    if sc > cur + 1e-9 and (gain is None or sc > gain[0]):
+                        gain = (sc, nb)
+            if gain is None:
+                break
+            cur, b = gain
+        if top is None or cur > top[0]:
+            top = (cur, b)
+    b = top[1]
+    _, runs = judge(b)
+    groups = [(atoms[b[k]][0], atoms[b[k + 1] - 1][1]) for k in range(len(b) - 1)]
+    chunks = [spans[cand[(b[k], b[k + 1])]] for k in range(len(b) - 1)]
+    nwords = [l - f + 1 for f, l in groups]
+    pieces = [None if r is None else [tspans[r[0]][0], tspans[r[1]][1]] for r in runs]
+    return {"chunks": chunks, "texts": [sentence[x:y] for x, y in chunks], "words": nwords,
+            "clean": [r is not None for r in runs], "pieces": pieces,
+            "clean_words": sum(n for n, r in zip(nwords, runs) if r is not None), "all_words": sum(nwords),
+            "atoms": m, "candidates": len(cand)}
+
+
 # ================================================================ 6.M 1b: the swap
 #
 #   glossscore.swap(code, gloss, sentence, translation, chunks, j, equivalents, tspans=None, provider=None)

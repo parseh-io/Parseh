@@ -612,6 +612,83 @@ class SpokenObject(unittest.TestCase):
                              "man-o")
 
 
+class PlainRead87(unittest.TestCase):
+    """a0.8.7, core's first plain read of fa-en's 150 book chunks (the transliteration 141.5 right, 8.5 wrong): the
+    causes that are the sound line's own."""
+
+    def choice(self, word, hits, ways):
+        import wordgen
+        import wordsound
+        with mock.patch.multiple(wordgen, own_sound=lambda w, h, code: h["s"], entry_stale=lambda c, e: False,
+                                 entry_lines=lambda c, e: (None, 1), headword_rank=lambda c, h: 125,
+                                 _entry_facts=lambda c, e: {"pos": "noun", "headword": "سر", "senses": "head"}), \
+                mock.patch.object(wordsound, "affix_ways", ways):
+            return wordgen.word_choice("fa", word, 0, {"word": word, "hits": hits})[0]
+
+    def test_a_doubled_letter_the_text_does_not_write_competes_with_the_stem_and_its_ending(self):
+        # 65: دور سرم پیچیدم read serram, the form of سرّ "secret" + -am, which the dictionary lists as a form; سر
+        # "head" + -am (saram), its four entries, was never asked, the form's own entries holding the word
+        def ways(code, word, entries=None, own_by=None):
+            return {} if entries else {"saram": {"path": [{"suffix": "م", "sound": "am"}], "entries": [1, 2, 3, 4]}}
+        hits = [{"entry": 9, "pos": "noun", "headword": "سر", "s": "serram", "senses": "my secret"}]
+        self.assertEqual(self.choice("سرم", hits, ways), "saram")
+        import wordsound
+        self.assertTrue(wordsound.fa_unwritten_double("سرم", "serram"))
+        self.assertFalse(wordsound.fa_unwritten_double("سرّم", "serram"), "the tashdid written")
+        self.assertFalse(wordsound.fa_unwritten_double("دوست", "dust"))
+        self.assertFalse(wordsound.fa_unwritten_double("ممنون", "mamnun"), "two letters written")
+        single = [{"entry": 9, "pos": "noun", "headword": "کتاب", "s": "ketāb", "senses": "book"}]
+        self.assertEqual(self.choice("کتاب", single, lambda *a, **k: {"x": {"path": [], "entries": [1]}}), "ketāb",
+                         "a form the dictionary lists and the text writes as it is: its sound, nothing asked")
+
+    def test_no_personal_ending_on_an_interjection(self):
+        # 79: دست چپش read čup-aš: چپ is čap "left" (an adjective) and čup (an adjective, and an interjection), and
+        # the interjection's entry tipped the weights; an interjection, a conjunction, a particle takes no ending
+        import lookup
+        rules = lookup.rules(languages_get("fa")).get("affix_sounds")
+        endings = [r for r in rules if r.get("suffix") in ("م", "ت", "ش", "ام", "ات", "اش", "مان", "تان", "شان")
+                   and not r.get("pos")]
+        self.assertTrue(endings)
+        for r in endings:
+            self.assertTrue({"intj", "conj", "particle"} <= set(r.get("not_pos") or ()), r)
+
+    def test_the_ending_is_hyphenated_where_the_sound_is_not_the_verb_s_and_the_stem_is_any_of_its_sounds(self):
+        # 65 and 79 mended said saram and čapaš: سرم is also a form of سریدن (soram), whose guard took every ending
+        # off; چپ alone reads čup, so čap + aš was not seen as its stem
+        verb = [{"headword": "سریدن", "pos": "verb", "of_form": "soram"}]
+        with mock.patch.object(G, "_verb_hits", lambda code, w: verb if w == "سرم" else []), \
+                mock.patch.object(G, "_own_headword", lambda code, w: False), \
+                mock.patch.object(G, "_noun_like", lambda code, w: True), \
+                mock.patch.object(G, "_reads_alone", lambda code, w: {"سر": "sar", "چپ": "čup"}.get(w, "")), \
+                mock.patch.object(G, "_alone_sounds", lambda code, w: {"چپ": {"čup", "čap"}}.get(w, set())):
+            self.assertEqual(G.fa_hyphens("fa", "سرم", "saram"), "sar-am")
+            self.assertEqual(G.fa_hyphens("fa", "سرم", "soram"), "soram", "the verb's own reading keeps its ending")
+            self.assertEqual(G.fa_hyphens("fa", "چپش", "čapaš"), "čap-aš")
+            self.assertEqual(G.fa_hyphens("fa", "چپش", "čupaš"), "čup-aš")
+        pv = [{"headword": "پیچیدن", "pos": "verb", "of_form": "pēčīdam"}]
+        with mock.patch.object(G, "_verb_hits", lambda code, w: pv), \
+                mock.patch.object(G, "_own_headword", lambda code, w: False), \
+                mock.patch.object(G, "_noun_like", lambda code, w: False), \
+                mock.patch.object(G, "_reads_alone", lambda code, w: "pičid"):
+            self.assertEqual(G.fa_hyphens("fa", "پیچیدم", "pičidam"), "pičidam", "a verb: the person is no clitic")
+
+    def test_a_written_page_says_the_object_marker_where_units_read_it_so(self):
+        # 9: «پس حالا منو سر کن» on a book page read menu; units reads منو as مرا (me), and the line says what units
+        # reads: man-o.  Where units reads it as its own headword (the noun), the dictionary's reading stays
+        words = [{"at": 0, "end": 3, "w": "منو", "sound": "menu", "gap": False, "how": "sentence"}]
+        unit = {"span": [0, 3], "words": ["منو"], "lemma": "مرا", "entry": {"headword": "مرا"}}
+        with mock.patch.object(G, "_windows", lambda *a, **k: ([dict(x) for x in words], {"analyzer": False})):
+            self.assertEqual(G.line("fa", "منو", units=[unit], analysis=False)["tr"], "man-o")
+            self.assertEqual(G.line("fa", "منو", units=[dict(unit, lemma="منو", entry={"headword": "منو"})],
+                                    analysis=False)["tr"], "menu")
+            self.assertEqual(G.line("fa", "منو", analysis=False)["tr"], "menu", "no units: the dictionary's")
+
+
+def languages_get(code):
+    import languages
+    return languages.get_or_default(code)
+
+
 class DialectVerbs(unittest.TestCase):
     """a0.8.7: a variety's verb is read through its peeled stem, the affixes in their own sounds."""
 
