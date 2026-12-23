@@ -635,3 +635,155 @@ def attribute(code, gloss, sentence, chunks, translation, tspans=None, provider=
     """Which chunk each translation word is from, by leaving the chunk out: core's aligner plug-in (see above)."""
     f = falls(code, gloss, sentence, chunks, translation, tspans, provider, ATTRIBUTE_FILLER, cancel)
     return None if f is None else strengths(f)
+
+
+# ================================================================ 6.M 1b: the swap
+#
+#   glossscore.swap(code, gloss, sentence, translation, chunks, j, equivalents, tspans=None, provider=None)
+#       -> {"translation", "piece", "word", "place", "margin", "keeps"} where the translator accepts one of the
+#          chunk's listed equivalents in the translation, or {"accepted": False, "why": ...}, or None (cannot here)
+#
+# WHERE.  The translation words `places` names (the unit's links to words no dictionary lists for it), else chunk
+# j's places in the translation: each content word attribute gives it (strength >= 0.5) is a place to
+# put an equivalent INSTEAD; where it gives none (the translation dropped the chunk's word), the gaps between the last
+# word of the chunk before and the first word of the chunk after are places to put one IN (at most SWAP_GAPS).
+# WHAT.  Each listed equivalent's content word (the first SWAP_EQUIVALENTS of `equivalents`, the chooser's order), in
+# each of its forms (the learner's language's own dictionary's form table; no guessed endings), at most SWAP_FORMS.
+# ACCEPTED.  Every swapped translation is scored by the translator as a whole translation of the sentence (one ask
+# for the chunk), the best one against the translator's own: accepted where it falls behind by at most SWAP_MARGIN
+# a piece AND keeps() says the meaning stayed (the sentence model near); a reshaping that fails is thrown away whole.
+# THE PIECE.  The chunk's words in the swapped translation by attribute (the run from the first to the last word of
+# strength >= 0.5), the dictionary's word among them: the dictionary and the translator then agree.
+
+# MEASURED (TODOs/IMPLEMENTED-a0.8.7-sound.md turn 13 (3)), on the chunks composed without a writing model: the
+# swap's piece reads WORSE than the composed gloss in fa-en and tr-en and worse than the translation's own words
+# (attribute's piece) everywhere: not to be wired.  Kept for a better form-and-place finder.
+SWAP_MARGIN = 0.15
+SWAP_EQUIVALENTS = 3
+SWAP_FORMS = 8
+SWAP_GAPS = 4
+
+
+def forms(gloss, word):
+    """A content word of the learner's language and the forms its own dictionary's form table lists, the word first
+    (no guessed endings: a form the table lacks is never written)."""
+    w = (word or "").strip()
+    if not w:
+        return []
+    out = [w]
+    try:
+        import glossing
+        if gloss == "en":
+            for want in ({"past"}, {"plural"}, {"present", "third-person", "singular"}, {"present", "participle"},
+                         {"past", "participle"}):
+                for pos in ("verb", "noun"):
+                    f = glossing._form(gloss, w, pos, want, default=None)
+                    if f and f not in out:
+                        out.append(f)
+        else:
+            import lookup
+            c = lookup._conn(gloss)
+            if c is not None:
+                for (f,) in c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE "
+                                      "e.headword = ? AND f.note NOT LIKE '%auxiliary%' LIMIT 200", (w,)):
+                    if f and " " not in f and f not in out:
+                        out.append(f)
+    except Exception:                   # noqa: BLE001
+        pass
+    return out[:SWAP_FORMS]
+
+
+def _content_word(gloss, text):
+    try:
+        import glossing
+        got = glossing._content(gloss, text)
+    except Exception:                   # noqa: BLE001
+        got = [x for x in _re.findall(r"[^\W_]+", (text or "").casefold())]
+    return got[-1] if len(got) == 1 else (got[0] if got else None)
+
+
+def _stopwords(gloss):
+    try:
+        import glossing
+        return glossing._stop(gloss)
+    except Exception:                   # noqa: BLE001
+        return set()
+
+
+def _run(text, tspans, strength, j, strong):
+    ks = [k for k, row in enumerate(strength) if row[j] >= strong]
+    if not ks:
+        return ""
+    return text[tspans[min(ks)][0]:tspans[max(ks)][1]]
+
+
+def swap(code, gloss, sentence, translation, chunks, j, equivalents, tspans=None, provider=None, places=None,
+         cancel=None):
+    """See above.  `places`: the translation word indexes to put the equivalents in (a unit's linked words, the ones
+    no dictionary lists for it); None: the chunk's words by attribute, or the gaps where it has none."""
+    pid = _pick_provider(code, gloss, provider)
+    if not pid or not (translation or "").strip() or not chunks or not 0 <= j < len(chunks):
+        return None
+    import glosstranslate
+    tspans = tspans if tspans is not None else glosstranslate.words(translation)
+    at = attribute(code, gloss, sentence, chunks, translation, tspans, provider=pid, cancel=cancel)
+    if at is None:
+        return None
+    stop = _stopwords(gloss)
+    st = at["strength"]
+    mine = [k for k, row in enumerate(st) if row[j] >= ATTRIBUTE_STRONG
+            and translation[tspans[k][0]:tspans[k][1]].casefold() not in stop]
+    if places:
+        mine = [k for k in places if 0 <= k < len(tspans)
+                and translation[tspans[k][0]:tspans[k][1]].casefold() not in stop]
+    if mine:
+        places = [tuple(tspans[k]) for k in mine]
+    else:
+        before = [k for k, row in enumerate(st) if any(row[i] >= ATTRIBUTE_STRONG for i in range(j))]
+        after = [k for k, row in enumerate(st) if any(row[i] >= ATTRIBUTE_STRONG for i in range(j + 1, len(chunks)))]
+        lo = max(before) + 1 if before else 0
+        hi = min(after) if after else len(tspans)
+        if hi < lo:
+            lo, hi = hi, lo
+        gaps = [tspans[k][0] for k in range(lo, min(hi, len(tspans)) + 1) if k < len(tspans)]
+        if hi >= len(tspans):
+            gaps.append(len(translation.rstrip(" .!?;:\"”’»")))
+        places = [(g, g) for g in dict.fromkeys(gaps)][:SWAP_GAPS]
+    words = []
+    for e in (equivalents or [])[:SWAP_EQUIVALENTS]:
+        w = _content_word(gloss, e)
+        if w and w not in words:
+            words.append(w)
+    texts, how = [], []
+    for a, b in places:
+        here = translation[a:b].casefold()
+        for w in words:
+            for f in forms(gloss, w):
+                if f.casefold() == here:
+                    continue
+                t = translation[:a] + (f if a < b else f + " ") + translation[b:]
+                t = " ".join(t.split())
+                texts.append(t)
+                how.append((f, (a, b)))
+    if not texts:
+        return {"accepted": False, "why": "no equivalent to put in"}
+    got = score(code, gloss, sentence, [translation] + texts, provider=pid, whole=True, cancel=cancel)
+    if got is None or got[0] is None:
+        return None
+    best = max(range(len(texts)), key=lambda k: got[k + 1] if got[k + 1] is not None else -1e9)
+    margin = got[0] - got[best + 1]
+    if margin > SWAP_MARGIN:
+        return {"accepted": False, "why": "the translator accepts none", "margin": round(margin, 4),
+                "best": texts[best]}
+    new = texts[best]
+    k = keeps(code, gloss, sentence, translation, new, provider=pid, cancel=cancel)
+    if not k or not k["ok"]:
+        return {"accepted": False, "why": "the meaning moved", "margin": round(margin, 4), "keeps": k, "best": new}
+    nsp = glosstranslate.words(new)
+    at2 = attribute(code, gloss, sentence, chunks, new, nsp, provider=pid, cancel=cancel)
+    piece = _run(new, nsp, at2["strength"], j, ATTRIBUTE_STRONG) if at2 else ""
+    word = how[best][0]
+    if word.casefold() not in piece.casefold():
+        piece = word if not piece else piece
+    return {"translation": new, "piece": piece, "word": word, "place": list(how[best][1]),
+            "margin": round(margin, 4), "keeps": k}

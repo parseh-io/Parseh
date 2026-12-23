@@ -351,6 +351,27 @@ class Scoring(T.Tree):
         self.assertEqual(f, [[0.0, 1.0], [1.0, 0.0]])
         self.assertTrue(all(a["offset"] == 1 for a in self.scores()), "the target's code left out")
 
+    def test_swap_puts_a_listed_equivalent_where_the_translator_accepts_it(self):
+        self.quickmt("fa", "en")
+        s = "asb ra bord"
+        chunks = [[0, 6], [7, 11]]
+        tr = "horse took"                          # the stand-in: a word the source holds is likelier
+        with mock.patch.object(glossscore, "_near_model", lambda g: type("N", (), {"near": lambda self, a, b: [0.99]})()), \
+                mock.patch.object(glossscore, "forms", lambda gloss, w: [w]), \
+                mock.patch.object(glossscore, "UNEXPRESSED_FALL", 0.0):
+            got = glossscore.swap("fa", "en", s, tr, chunks, 1, ["bord"], places=[1], provider="quickmt")
+            self.assertEqual((got["translation"], got["word"]), ("horse bord", "bord"), "the source's word is likelier")
+            self.assertLessEqual(got["margin"], 0)
+            none = glossscore.swap("fa", "en", s, "horse bord", chunks, 1, ["zzz"], places=[1], provider="quickmt")
+            self.assertEqual(none["accepted"], False)
+            self.assertEqual(none["why"], "the translator accepts none")
+        far = type("N", (), {"near": lambda self, a, b: [0.5]})()
+        with mock.patch.object(glossscore, "_near_model", lambda g: far), \
+                mock.patch.object(glossscore, "forms", lambda gloss, w: [w]):
+            moved = glossscore.swap("fa", "en", s, tr, chunks, 1, ["bord"], places=[1], provider="quickmt")
+        self.assertEqual(moved["why"], "the meaning moved")
+        self.assertIsNone(glossscore.swap("de", "en", s, tr, chunks, 1, ["bord"]), "no translator")
+
     def test_the_worker_refuses_a_malformed_score_ask(self):
         import ct2worker
         import io
