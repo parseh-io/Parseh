@@ -3424,9 +3424,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                         flag_memo["got"] = None
                     ATTRIBUTE_SECONDS.append(time.time() - t0)
                 meant = set()
-                for i in mine:
-                    for x in [words[i].get("equivalent") or ""] + [a.get("equivalent") or "" for a in
-                                                                   words[i].get("alts") or ()]:
+                for i3 in mine:
+                    for x in [words[i3].get("equivalent") or ""] + [a3.get("equivalent") or "" for a3 in
+                                                                    words[i3].get("alts") or ()]:
                         meant |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
                 persons = set()
                 for i2, w2 in enumerate(words):
