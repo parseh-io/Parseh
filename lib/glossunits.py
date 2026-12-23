@@ -805,7 +805,7 @@ def _lemmas(code, w, register):
         lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
         if hits:
             got = dict(got, via="with its circumflexes")
-    if len(hits) > 1 and any("obsolete" in (h.get("note") or "") for h in hits):
+    if code == "fa" and len(hits) > 1 and any("obsolete" in (h.get("note") or "") for h in hits):
         # an obsolete reading never stands beside a living one (بهتر: خوب's comparative, no obsolete به's)
         live = [h for h in hits if "obsolete" not in (h.get("note") or "")]
         if live:
