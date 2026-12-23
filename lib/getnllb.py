@@ -71,6 +71,9 @@ PROVIDER = {
     "sentences": True,
     "shared": True,
     "memory": MEMORY,
+    # ITS SCORE IS A WITNESS OF THE CHOOSER for the pairs where the glosses it chose were read and kept (lib/glossscore.py
+    # EARNED, 2026-12-23)
+    "scorer": True,
     # WHAT A READER SHOULD KNOW OF ITS RELIABILITY: only what is known (the brief's default 10)
     # the owner, 2026-12-11: "remove the "and Parseh has not measured how often is wrong" as well as "Parseh has not
     # measured this translator"" -- the line says only that a machine made it and no person checked it

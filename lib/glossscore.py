@@ -6,6 +6,8 @@ computer finds a GIVEN phrase for a source sentence, a witness for the chooser w
     glossscore.providers(code, gloss)                                  # [ids] that can score code -> gloss here
     glossscore.score(code, gloss, source, candidates, provider=None)   # [float] one per candidate, or None
     glossscore.score(code, gloss, source, translations, whole=True)    # the same, each a whole translation
+    glossscore.earned(code, gloss)                                     # the provider it earned its place with, or None
+    glossscore.in_place(code, gloss, source, translation, (a, b), candidates)   # (b): each in the translation's place
 
 WHAT IS ASKED.  CTranslate2's Translator.score_batch, through the worker that translates (lib/ct2worker.py, the
 "score" request): the same program, the same model loaded once, one ask at a time.  The worker gives back, for
@@ -41,7 +43,19 @@ if HERE not in sys.path:
 import languages                                                # noqa: E402
 
 BATCH = 64                      # (source, target) pairs per ask of the worker
-SCORERS = ("nllb", "quickmt")   # the providers whose module has score(a, b, items, eos)
+# WHERE IT EARNED ITS PLACE (measured 2026-12-23 on core's working samples, the readers on the changed chunks only;
+# TODOs/IMPLEMENTED-a0.8.7-sound.md, turn 11): use (b), a word's candidates put into the sentence's own translation
+# at the place the sentence model links it to, scored by NLLB.  Use (a), a composed chunk's phrases scored alone
+# given the sentence, made the changed chunks read worse for every pair: never used.  The glosses chosen by the
+# other translator's scores read worse or the same: it is not a scorer.  fa-en's read the same or worse: off.  Every
+# other pair: not measured, so off.  The provider whose scores earned it says so in its own module (PROVIDER["scorer"]: NLLB's); a
+# provider is never named here (the seam, tests/test_translators.py).
+EARNED = {("fa", "it"), ("tr", "en"), ("it", "en")}
+# THE LEVER'S SWITCH (section 6.L: a switch of its own, off until measured, kept where it earns its place): OFF.
+# Where it reads better it does so a little (of 150 chunks, 3 to 7 fewer wrong), and NLLB's scores cost 1 to 2 s a
+# sentence on a loaded computer, about what its translation costs again; on, earned() names NLLB for EARNED's pairs.
+RULE_SCORE = False
+PLACE_WORDS = 3                 # (b): a place of at most this many of the translation's words
 _LOCK = threading.Lock()
 _CONNS = {}
 ASKED = {"pairs": 0, "asks": 0}     # what was asked of the worker (the drives read it)
@@ -68,7 +82,33 @@ def providers(code, gloss):
         ids = ([first] if first else []) + glosstranslate.others(code, gloss, besides=first)
     except Exception:                   # noqa: BLE001
         return []
-    return [i for i in ids if i in SCORERS and _module(i) is not None]
+    return [i for i in ids if _module(i) is not None]
+
+
+def earned(code, gloss):
+    """The provider whose score earned its place for code -> gloss (a pair of EARNED, a provider that says it is a
+    `scorer`) where it can score here now, else None."""
+    if not RULE_SCORE or (_base(code), gloss) not in EARNED:
+        return None
+    for pid in providers(code, gloss):
+        m = _module(pid)
+        if m is not None and m.PROVIDER.get("scorer"):
+            return pid
+    return None
+
+
+def in_place(code, gloss, source, translation, place, candidates, provider=None, cancel=None):
+    """Use (b): the sentence's `translation` with its characters place = (start, end) (the words the sentence model
+    links the unit to, at most PLACE_WORDS of them) given in turn to each candidate, each whole translation scored.
+    -> one number per candidate, higher likelier, or None (no place, no translator, a failure, a stop)."""
+    pid = provider or earned(code, gloss)       # named, or where it earned its place: never any other
+    if not pid or not translation or not place:
+        return None
+    a, b = place
+    if not (0 <= a < b <= len(translation)) or len(translation[a:b].split()) > PLACE_WORDS:
+        return None
+    targets = [(translation[:a] + c.strip() + translation[b:]) if (c or "").strip() else "" for c in candidates]
+    return score(code, gloss, source, targets, provider=pid, whole=True, cancel=cancel)
 
 
 def path_for(code, gloss):

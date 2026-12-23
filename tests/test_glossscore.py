@@ -150,6 +150,39 @@ class Scoring(T.Tree):
         self.assertIsNotNone(got[1])
         self.assertIsNone(glossscore.score("fa", "en", "", ["asb"]))
 
+    def test_off_it_is_earned_nowhere(self):
+        self.nllb()
+        self.assertFalse(glossscore.RULE_SCORE)
+        self.assertIsNone(glossscore.earned("fa", "it"))
+        self.assertIsNone(glossscore.in_place("fa", "it", "asb", "he put asb", (7, 10), ["asb"]))
+        self.assertIsNotNone(glossscore.in_place("fa", "it", "asb", "he put asb", (7, 10), ["asb"], provider="nllb"),
+                             "a provider named is asked: the measure's own way")
+
+    @mock.patch.object(glossscore, "RULE_SCORE", True)
+    def test_it_is_earned_only_where_measured_and_with_nllb(self):
+        self.nllb()
+        self.quickmt("fa", "en")
+        self.assertEqual(glossscore.earned("fa", "it"), "nllb")
+        self.assertEqual(glossscore.earned("tr", "en"), "nllb")
+        self.assertIsNone(glossscore.earned("fa", "en"), "fa-en: no better")
+        self.assertIsNone(glossscore.earned("de", "en"), "not measured: off")
+        with mock.patch.object(glossscore, "EARNED", glossscore.EARNED | {("fa", "en")}):
+            self.assertEqual(glossscore.earned("fa", "en"), "nllb", "the scorer, never quickmt")
+
+    @mock.patch.object(glossscore, "RULE_SCORE", True)
+    def test_in_place_puts_each_candidate_in_the_translation_s_place(self):
+        self.nllb()
+        tr = "he put asb on table"
+        got = glossscore.in_place("fa", "it", "asb ra bord", tr, (7, 10), ["asb", "sib", ""])
+        self.assertIsNotNone(got)
+        self.assertIsNone(got[2])
+        self.assertGreater(got[0], got[1])
+        targets = [a["tgt"] for a in self.scores()]
+        self.assertIn(["ita_Latn", "he", "put", "sib", "on", "table"], targets)
+        self.assertIsNone(glossscore.in_place("fa", "it", "x", tr, (0, len(tr)), ["a"]), "a place of five words")
+        self.assertIsNone(glossscore.in_place("fa", "it", "x", "", (0, 1), ["a"]))
+        self.assertIsNone(glossscore.in_place("fa", "en", "asb", tr, (7, 10), ["a"]), "fa-en has not earned it")
+
     def test_the_worker_refuses_a_malformed_score_ask(self):
         import ct2worker
         import io
