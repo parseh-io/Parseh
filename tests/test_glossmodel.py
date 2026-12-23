@@ -595,6 +595,33 @@ class Writing(unittest.TestCase):
         self.assertIn("other; any more; else", it, "a gloss in Italian keeps the prompt it was measured with")
         self.assertNotIn("Say every word of the part", it)
 
+    def test_a_pair_with_no_sentences_here_says_it_was_not_tested_and_where_to_fetch_them(self):
+        # the earning asks its questions from the pair's translated sentences: a language with a dictionary and no
+        # sentences for the pair was asked nothing, and the row must say why the model does nothing there
+        import tempfile
+        import corpus
+        import glossmodelwriteget
+        import lookup
+        import sentmodelpage
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "dict")); os.makedirs(os.path.join(d, "corpus"))
+        for c in ("fa", "fr", "en"):
+            open(os.path.join(d, "dict", "%s.db" % c), "w").close()
+        open(os.path.join(d, "corpus", "fa-en.db"), "w").close()
+        rec = {"path": "x.gguf", "earned_write": {"en": {"sources": {"fa": {"write": {"ok": True, "why": "x"},
+                                                                          "write_alone": {"ok": False, "why": "y"}}}}}}
+        with mock.patch.object(glossmodelwriteget, "status", return_value={"record": rec}), \
+                mock.patch.object(lookup, "DICT_DIR", os.path.join(d, "dict")), \
+                mock.patch.object(corpus, "CORPUS_DIR", os.path.join(d, "corpus")):
+            got = sentmodelpage._writing()["write_list"]
+        rows = {(x["code"], x["source"]): x for x in got}
+        self.assertTrue(rows[("en", "fr")]["untested"], "French has a dictionary and no sentences for the pair")
+        self.assertFalse(rows[("en", "fa")].get("untested"))
+        self.assertNotIn(("en", "en"), rows)
+        page = open(os.path.join(ROOT, "lib", "sentmodelpage.py"), encoding="utf-8").read()
+        self.assertIn("not tested: no sentences people translated are here for this pair", page)
+        self.assertIn('href="/settings/reading-help/"', page, "the way to the door where they are fetched")
+
     def test_the_page_says_per_pair_what_it_writes_and_where_it_divides_in_one_row(self):
         import glossmodelwriteget
         import sentmodelpage
