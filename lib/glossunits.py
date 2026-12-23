@@ -52,6 +52,7 @@ imports no analyzer: lib/analyzer.py is asked through its own door, and a refusa
 level.
 """
 import collections
+import contextvars
 import json
 import os
 import re
@@ -292,7 +293,7 @@ def grammar_words(code):
 class _Entries:
     """The dictionary's entries of several words, indexed by their pieces (folded), read once per language."""
 
-    def __init__(self, code):
+    def __init__(self, code, table=False):
         L = languages.get_or_default(code)
         self.L = L
         self.entry = {}                         # id -> (headword, pos, pieces folded)
@@ -326,7 +327,7 @@ class _Entries:
         # TRANSLATION-TABLE HEADS (lane `dict`, lib/tableheads.py): the language's heads of several words English
         # Wiktionary's translation tables give and no entry table holds (به نظر رسیدن), keyed ("table", head); a head
         # ending in a verb of the dictionary's is a compound verb, the rest a phrase; nothing while its switch is off
-        for head in _table_multiword(code):
+        for head in (_table_multiword(code) if table else ()):
             self._add(("table", head), head, "verb" if _ends_in_verb(code, head) else "phrase", seen,
                       split=OWN_SPLIT)
 
@@ -551,15 +552,23 @@ def _sources_stamp(code):
     return tuple(out)
 
 
+# THE TRANSLATION GUARD: a translation-table head joins only in a read whose caller confirms each such unit against
+# a translation of the sentence (core's guard, translation_guard=True); a bare read joins none, whatever
+# tableheads.READ says, and is the same byte for byte as with the switch off
+_GUARD = contextvars.ContextVar("glossunits_translation_guard", default=False)
+
+
 def _entries(code):
     """THE SEAM for every list of entries of several words: today the bilingual dictionary's (dict/<code>.db).
     Lane `dict`'s own-language dictionary adds its idioms and compound verbs here, keyed the same way."""
     L = languages.get_or_default(code)
+    table = _GUARD.get()
     with _ENTRIES_LOCK:
-        key = (L.key,) + _sources_stamp(code)
+        stamp = _sources_stamp(code)
+        key = (L.key,) + ((stamp[0] if table else ""),) + stamp[1:]
         got = _ENTRIES.get(key)
         if got is None:
-            got = _ENTRIES[key] = _Entries(code)
+            got = _ENTRIES[key] = _Entries(code, table=bool(table and stamp[0]))
         return got
 
 
@@ -1307,7 +1316,18 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
 
 
 def read(code, sentence, analysis="auto", register=None, gloss="en", endings=True, _keep=False, names=None,
-         bounds=None):
+         bounds=None, translation_guard=False):
+    """(`translation_guard`: the caller confirms every translation-table unit against a translation of the
+    sentence, so those heads may join; without it none does.)"""
+    token = _GUARD.set(bool(translation_guard))
+    try:
+        return _read(code, sentence, analysis, register, gloss, endings, _keep, names, bounds)
+    finally:
+        _GUARD.reset(token)
+
+
+def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=True, _keep=False, names=None,
+          bounds=None):
     """The sentence's words, its units and each word's endings.  `analysis`: "auto" (the installed analyzer, if
     any), False (the dictionary alone), or an analyzer.Result already made for this sentence.  `register` is the
     page's ("spoken" for a video's subtitles: lib/lookup.py).  `gloss` the learner's language, for the endings'
@@ -3463,18 +3483,18 @@ def _key_of(code, variety):
     return code
 
 
-def _kept(code, sentence, analysis, variety=None, register=None, names=None, bounds=None):
+def _kept(code, sentence, analysis, variety=None, register=None, names=None, bounds=None, guard=False):
     """read() with its insides kept, once per sentence and analysis (the last _READS_MAX)."""
     key = _key_of(code, variety)
     sentence = unicodedata.normalize("NFC", sentence or "")
     k = (key, sentence, id(analysis) if analysis is not None else None, register or "",
-         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()))
+         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), bool(guard))
     with _READS_LOCK:
         if k in _READS:
             _READS.move_to_end(k)
             return _READS[k]
     got = read(key, sentence, analysis=analysis if analysis is not None else False, register=register,
-               endings=True, _keep=True, names=names, bounds=bounds)
+               endings=True, _keep=True, names=names, bounds=bounds, translation_guard=guard)
     if got is not None:
         got["_analysis"] = analysis
         with _READS_LOCK:
@@ -3507,7 +3527,8 @@ def _single_kind(L, w):
     return "word"
 
 
-def units(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None):
+def units(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None,
+          translation_guard=False):
     """THE SENTENCE AS UNITS, every word in exactly one (docs/glossing.md "What units gives").  `analysis` is
     lib/analyzer.py's Result for the sentence, or None: the dictionary alone, less surely (`checked` and `sure`
     say so).  -> [Unit] in the order of their first piece; [] where the language has no dictionary.
@@ -3518,7 +3539,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
     (dictionary | parse | parse+dictionary | rule), "relation" (the parse's, where it linked them), "attested" (a
     pack's sentences hold it).  `bounds`: the chunks' [start, end], where the seam has cut the sentence already: no
     unit crosses one (a unit that would is read in its words); a unit never crosses a stop either."""
-    got = _kept(code, sentence, analysis, variety, register, names, bounds)
+    got = _kept(code, sentence, analysis, variety, register, names, bounds, translation_guard)
     if not got:
         return []
     L = languages.get_or_default(_key_of(code, variety))
@@ -3555,12 +3576,13 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
     return out
 
 
-def groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None):
+def groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None,
+           translation_guard=False):
     """THE PHRASES above the units, glossed word by word with the order and the endings they give: the Persian
     ezafe group (خانه‌ی بزرگ پدرش), the verb group of an auxiliary and its participle (شده بود, ha detto).
     -> [{"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}].
     A group is never a Unit: its words are each a unit of their own, and a group may hold a unit."""
-    got = _kept(code, sentence, analysis, variety, register, names, bounds)
+    got = _kept(code, sentence, analysis, variety, register, names, bounds, translation_guard)
     if not got:
         return []
     us = units(code, sentence, analysis, variety, register, names, bounds)

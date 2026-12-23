@@ -2586,3 +2586,32 @@ class VocabularyLineFaults(Base):
         self.assertEqual(form("آمد تکان نمی\u200cخورد"), "he, she, past continuous")
         self.assertEqual(form("می\u200cرود تکان نمی\u200cخورد"), "he, she, present")
         self.assertEqual(form("تکان نمی\u200cخورد"), "he, she, past continuous or present")
+
+    def test_a_bare_call_joins_no_translation_table_head(self):
+        # a table head is kept only where the caller confirms it against a translation (core's guard): a bare call
+        # joins none, whatever tableheads.READ says
+        import sys
+        import types
+        try:
+            import tableheads
+        except ImportError:                 # lane dict's file, absent from this branch: a stand-in that is on
+            tableheads = sys.modules["tableheads"] = types.ModuleType("tableheads")
+            tableheads.heads = tableheads.stamp = None
+        _add("fa", [(780, "نظر", "noun", "view", []), (781, "رسیدن", "verb", "to arrive", ["می\u200cرسید"],
+                                                              "imperfect, third-person singular")])
+        old = (tableheads.heads, tableheads.stamp, getattr(tableheads, "on", None))
+        tableheads.heads = lambda code: {"به نظر رسیدن": [{"head": "به نظر رسیدن", "pos": "verb"}]} \
+            if code == "fa" else {}
+        tableheads.stamp = lambda code: "test-on" if code == "fa" else ""
+        try:
+            glossunits._ENTRIES.clear()
+            glossunits._READS.clear()
+            s = "به نظر می\u200cرسید"
+            joined = lambda **k: [u["lemma"] for u in glossunits.units("fa", s, analysis=None, **k)
+                                  if len(u["pieces"]) > 1]
+            self.assertEqual(joined(), [])
+            self.assertEqual(joined(translation_guard=True), ["به نظر رسیدن"])
+        finally:
+            tableheads.heads, tableheads.stamp = old[0], old[1]
+            glossunits._ENTRIES.clear()
+            glossunits._READS.clear()
