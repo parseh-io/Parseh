@@ -337,6 +337,31 @@ def _model_identity():
     return _IDENT.get("ident")
 
 
+def _kept_stamp(code, gloss, model=None):
+    """What every question of this pair is made of, apart from the chunk: the model file, the record and the pair's
+    entry in it, the check's version and the question's own parts (its switches, its instructions, its examples, its
+    letters).  glossmodelkept empties the pair's file where it was written under another stamp."""
+    import hashlib
+    import glossmodelwrite as gw
+    model = model or _model_identity()
+    rec = writing_record() or {}
+    one = ((((rec.get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))) or {}
+    lang, glang = gw.name_of(code), gw.name_of(gloss)
+    whole = {"model": model, "record": rec.get("asked"), "pair": one, "check": WRITE_CHECK_VERSION,
+             "more": WRITE_MORE, "faithful": gw._faithful(gloss), "meanings": gw.WRITE_MEANINGS,
+             "most": gw.WRITE_MOST_WORDS, "close": gw.WRITE_CLOSE, "letters": gw.WRITE_LETTERS.get(_base(gloss)),
+             "examples": [gw.WRITE_EXAMPLE.get(_base(gloss)), gw.WRITE_EXAMPLE_FAITHFUL.get(_base(gloss))],
+             "instructions": [gw._instruction(lang, glang, t, f, one=o)
+                              for t in (True, False) for f in (True, False) for o in (True, False)]}
+    return hashlib.sha256(json.dumps(whole, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def close_all():
+    """The kept writings' files let go (as glosstranslate.close_all and glossscore.close_all)."""
+    import glossmodelkept
+    glossmodelkept.close_all()
+
+
 def _kept_key(code, gloss, job, sentence, translation, chunk, units):
     """The key a written gloss is kept by: everything that can change what the model writes or what the check says
     of it.  None where there is no model file to name."""
@@ -473,7 +498,8 @@ def write(code, gloss, sentence, translation, chunk, units):
     import glossmodelkept
     t0 = time.monotonic()
     key = _kept_key(code, gloss, job, sentence, translation, chunk, units)
-    kept = glossmodelkept.get(code, gloss, key) if key else None
+    stamp = _kept_stamp(code, gloss) if key else None
+    kept = glossmodelkept.get(code, gloss, key, stamp) if key else None
     if kept is not None:                # written before for this very question: not asked again (glossmodelkept)
         got = kept["text"]
         WRITE_TALLY["cached"] = WRITE_TALLY.get("cached", 0) + 1
@@ -491,8 +517,8 @@ def write(code, gloss, sentence, translation, chunk, units):
     WRITE_TALLY["seconds"] += time.monotonic() - t0
     # judged here every time, kept or not: the check of now decides, so a refused gloss is never served
     ok, why = write_check(code, gloss, got, translation, units) if got else (False, "nothing written")
-    if key and kept is None:
-        glossmodelkept.put(code, gloss, key, got or None, ok, why)
+    if key and kept is None and got and str(got).strip():     # no empty or failed answer is kept
+        glossmodelkept.put(code, gloss, key, got, ok, why, stamp)
     if not got:
         WRITE_TALLY["none"] += 1
         return None

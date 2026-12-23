@@ -1237,8 +1237,11 @@ A written gloss is KEPT (`lib/glossmodelkept.py`, `lexicon/<key>-<gloss>.write.d
 change the answer: the model file (its name, size and the hash of its first 64 KB, its chat format), the record's
 date and the pair's entry (its `ask`), the whole request the program is sent (the question, its grammar, the most
 tokens), the units and the check's version (`WRITE_CHECK_VERSION`). What the model wrote is kept with the check's
-verdict, and the check judges it again each time it is read back, so a refused gloss is never served. A failure is
-not kept. A pair keeps at most `MOST` (50,000) rows; past that the least used tenth goes.
+verdict, and the check judges it again each time it is read back, so a refused gloss is never served. No failure
+and no empty answer is kept. The file is stamped with what every question of the pair is made of (the model, the
+record, the switches, instructions and examples, the check's version): under another stamp it is emptied first. A
+pair keeps at most `MOST` (50,000) rows; past that the least used tenth goes. `glossmodel.close_all()` lets the
+files go, as `glosstranslate.close_all()` and `glossscore.close_all()` do.
 
 Into English the question is the FAITHFUL one (`WRITE_FAITHFUL`): a unit's meanings as equals ("one of: other / any
 more / else", the one the sentence means taken, not the first listed), every word of the part said and each verb in

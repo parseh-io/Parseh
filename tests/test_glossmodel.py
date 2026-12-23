@@ -1186,11 +1186,16 @@ class KeptWritings(unittest.TestCase):
             self.assertIsNone(self.write(), "the check of now decides, not the one kept")
         self.assertEqual(len(self.asked), 1)
 
-    def test_nothing_written_is_kept_too_but_a_failure_is_not(self):
+    def test_neither_nothing_written_nor_a_failure_is_kept(self):
+        # core, 2026-12-23: keep no empty or failed answer (.mt.db had kept a failure as '' for good, 35ac42a7)
         self.answer = None
         self.assertIsNone(self.write())
         self.assertIsNone(self.write())
-        self.assertEqual(len(self.asked), 1, "the model wrote nothing: kept, not asked again")
+        self.assertEqual(len(self.asked), 2, "the model wrote nothing: not kept, asked again")
+        self.assertEqual(self.kept.rows("fa", "en"), [])
+        self.answer = ""
+        self.assertIsNone(self.write())
+        self.assertEqual(self.kept.rows("fa", "en"), [], "an empty answer is not kept")
 
         class Broken(object):
             chat = "phi"
@@ -1201,7 +1206,32 @@ class KeptWritings(unittest.TestCase):
                 mock.patch.object(glossmodel, "close_writer"):
             self.assertIsNone(self.write(translation="Another one."))
         self.assertIsNone(self.write(translation="Another one."))
-        self.assertEqual(len(self.asked), 2, "a failure was not kept: asked again")
+        self.assertEqual(len(self.asked), 4, "a failure was not kept: asked again")
+
+    def test_a_changed_question_empties_the_file(self):
+        # the file is stamped with everything a question of this pair is made of: what an older question wrote is
+        # thrown away, not left to linger until the bound
+        self.write()
+        self.write(translation="Another one.")
+        self.assertEqual(len(self.kept.rows("fa", "en")), 2)
+        ex = dict(glossmodelwrite.WRITE_EXAMPLE_FAITHFUL)
+        ex["en"] = tuple(ex["en"][:5]) + ("had washed his own face",)
+        for patch in (mock.patch.object(glossmodelwrite, "WRITE_MEANINGS", 1),
+                      mock.patch.object(glossmodelwrite, "WRITE_EXAMPLE_FAITHFUL", ex),
+                      mock.patch.object(glossmodelwrite, "_instruction", lambda *a, **k: "Another instruction.")):
+            with patch:
+                self.write()
+                self.assertEqual(len(self.kept.rows("fa", "en")), 1, patch.attribute)
+        self.write()
+        self.write()
+        self.assertEqual(len(self.kept.rows("fa", "en")), 1, "back to today's question: one row, asked once more")
+
+    def test_close_all_lets_the_files_go(self):
+        self.write()
+        self.assertTrue(self.kept._CONNS)
+        glossmodel.close_all()
+        self.assertEqual(self.kept._CONNS, {})
+        self.assertEqual(self.write(), "I was talking to myself")
 
     def test_no_model_file_keeps_nothing(self):
         with mock.patch.object(glossmodel, "_model_identity", return_value=None):

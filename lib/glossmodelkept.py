@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The written glosses KEPT between runs (a0.8.7): a page glossed again does not ask the writing model again.
 
-    get(code, gloss, key)                   {"text", "ok", "why"} or None
-    put(code, gloss, key, text, ok, why)    kept; the least used go once the file holds more than MOST
+    get(code, gloss, key, stamp)            {"text", "ok", "why"} or None
+    put(code, gloss, key, text, ok, why, stamp)   kept; the least used go once the file holds more than MOST
     rows(code, gloss)                       every row (for the tests and a look)
     remove(code, gloss)                     the file gone (the door that empties the pair's other caches)
     close_all()
@@ -11,7 +11,9 @@ One file a pair, `lexicon/<key>-<gloss>.write.db`, beside the translations' .mt.
 scores' .score.db (lib/glossscore.py).  The key is glossmodel's (glossmodel._kept_key): the model file's identity,
 the record's question for the pair, the question's whole text as the model is sent it, and the check's version.
 What the model wrote is kept with the check's verdict; glossmodel judges it again on the way out, so a refused
-gloss is never served.  Never synced: a cache, rebuilt by asking again.
+gloss is never served.  No empty or failed answer is kept.  The file is STAMPED (glossmodel._kept_stamp: the model,
+the record, the question's parts, the check's version): read or written under another stamp, it is emptied first, so
+what an older question wrote does not linger.  Never synced: a cache, rebuilt by asking again.
 """
 import os
 import sqlite3
@@ -60,10 +62,21 @@ def _conn(code, gloss):
         return c
 
 
-def get(code, gloss, key):
+def _stamped(c, stamp):
+    if stamp is None:
+        return
+    got = c.execute("SELECT value FROM meta WHERE key = 'stamp'").fetchone()
+    if got is None or got[0] != stamp:
+        c.execute("DELETE FROM written")
+        c.execute("INSERT OR REPLACE INTO meta VALUES ('stamp', ?)", (stamp,))
+        c.commit()
+
+
+def get(code, gloss, key, stamp=None):
     try:
         with _LOCK:
             c = _conn(code, gloss)
+            _stamped(c, stamp)
             row = c.execute("SELECT text, ok, why FROM written WHERE key = ?", (key,)).fetchone()
             if row is None:
                 return None
@@ -74,10 +87,13 @@ def get(code, gloss, key):
     return {"text": row[0], "ok": bool(row[1]), "why": row[2]}
 
 
-def put(code, gloss, key, text, ok, why):
+def put(code, gloss, key, text, ok, why, stamp=None):
+    if not str(text or "").strip():
+        return                          # nothing written is no answer to keep: asked again
     try:
         with _LOCK:
             c = _conn(code, gloss)
+            _stamped(c, stamp)
             c.execute("INSERT OR REPLACE INTO written (key, text, ok, why, used) VALUES (?, ?, ?, ?, ?)",
                       (key, text, int(bool(ok)), str(why or ""), time.time_ns()))
             n = c.execute("SELECT COUNT(*) FROM written").fetchone()[0]
