@@ -425,9 +425,10 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("was not eating", en)
         got, en = note(s, "He does not eat food.", "خوردن")
         self.assertEqual(got, ["he, she, present"])
-        self.assertEqual(note(s, "", "خوردن")[0], ["he, she, present or past continuous"], "nothing settles it")
+        # units name the likelier tense first (units 698477b6: past continuous)
+        self.assertEqual(note(s, "", "خوردن")[0], ["he, she, past continuous or present"], "nothing settles it")
         self.assertEqual(note(s, "He was hungry but he does not eat.", "خوردن")[0],
-                         ["he, she, present or past continuous"], "a translation of both tenses settles nothing")
+                         ["he, she, past continuous or present"], "a translation of both tenses settles nothing")
         s = "آن روز بعد از ظهر تمرکز روی کارش دشوار به نظر می‌رسید."
         self.assertEqual(note(s, "It seemed difficult to concentrate on her work that afternoon.", "رسیدن")[0],
                          ["he, she, past continuous"])
