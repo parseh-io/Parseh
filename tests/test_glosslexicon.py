@@ -50,6 +50,22 @@ class Schema(unittest.TestCase):
                          {"headword": "come", "pos": "verb"}]
         self.assertEqual(LX._corpus_lemma("en", "came", {"verb"}, held=lambda t: t == "come"), "come")
         self.assertEqual(LX._corpus_lemma("en", "came", {"verb"}, held=lambda t: False), "cum")
+        # the whole rule (coordinator, 2026-12-23), one for every pair: 1. the word or a lemma of it the unit's own
+        # senses already hold; 2. else the source's part of speech (the word itself first); 3. else the word where it
+        # is a headword; 4. else the first lemma
+        table.update({"these": [{"headword": "this", "pos": "det"}, {"headword": "this", "pos": "pron"}],
+                      "better": [{"headword": "better", "pos": "adj"}, {"headword": "good", "pos": "adj"},
+                                 {"headword": "better", "pos": "verb"}],
+                      "waited": [{"headword": "waited", "pos": "adj"}, {"headword": "wait", "pos": "verb"}],
+                      "Männer": [{"headword": "Mann", "pos": "noun"}]})
+        self.assertEqual(LX._corpus_lemma("en", "these", {"pron"}, held=lambda t: t == "these"), "these")
+        self.assertEqual(LX._corpus_lemma("en", "these", {"pron"}, held=lambda t: False), "this")
+        self.assertEqual(LX._corpus_lemma("en", "waited", {"verb"}, held=lambda t: False), "wait")
+        self.assertEqual(LX._corpus_lemma("en", "waited", {"noun"}, held=lambda t: False), "waited")
+        self.assertEqual(LX._corpus_lemma("en", "better", {"adj"}, held=lambda t: False), "better")
+        self.assertEqual(LX._corpus_lemma("en", "better", {"adj"}, held=lambda t: t == "good"), "good")
+        self.assertEqual(LX._corpus_lemma("de", "Männer", {"noun"}, held=lambda t: False), "Mann")
+        self.assertEqual(LX._corpus_lemma("en", "name", {"noun"}, held=lambda t: False), "name")
 
     def test_the_schema_is_the_contracts(self):
         with tempfile.TemporaryDirectory() as td:
