@@ -18,6 +18,7 @@ computer's Settings pages, and its routes here refuse every change; the phone fo
 door as it hides LM likelihood's (lib/settingspage.py settings_doors).
 """
 import html
+import os
 
 import download
 import getsentmodel
@@ -88,6 +89,7 @@ def _languages_of(test):
 
 
 def _writing():
+    import glossmodel
     import glossmodelwriteget
     st = glossmodelwriteget.status()
     rec = st.get("record") or {}
@@ -109,11 +111,31 @@ def _writing():
         for src, one in (v.get("sources") or {}).items():
             pairs.setdefault((c, src), {})["with"] = bool((one.get("write") or {}).get("ok"))
             pairs[(c, src)]["alone"] = bool((one.get("write_alone") or {}).get("ok"))
+            pairs[(c, src)]["instead"] = glossmodel.write_question_of(one) == "write_alone" and \
+                bool((one.get("write") or {}).get("ok") or (one.get("write_alone") or {}).get("ok"))
     for c, v in (rec.get("earned_divide") or {}).items():
         for src, one in (v.get("sources") or {}).items():
             pairs.setdefault((c, src), {})["divide"] = bool(one.get("ok"))
+    # a language with a dictionary here and no sentences people translated for the pair was asked nothing (the
+    # earning asks from those sentences): its row says so, and where they are fetched
+    if rec.get("path"):
+        import corpus
+        import lookup
+        glosses = set((rec.get("earned_write") or {}).keys()) | set((rec.get("earned_divide") or {}).keys()) | {"en"}
+        for c in languages.CODES:
+            try:
+                if not os.path.isfile(lookup.path_for(c)):
+                    continue
+            except Exception:           # noqa: BLE001  a language the dictionary door cannot name
+                continue
+            for g in sorted(glosses):
+                if g == c or (g, c) in pairs:
+                    continue
+                if not (os.path.isfile(corpus.path_for(c, g)) or os.path.isfile(corpus.path_for(g, c))):
+                    pairs[(g, c)] = {"untested": True}
     st["write_list"] = [{"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
-                         "with": x.get("with", False), "alone": x.get("alone", False), "divide": x.get("divide", False)}
+                         "with": x.get("with", False), "alone": x.get("alone", False), "divide": x.get("divide", False),
+                         "untested": x.get("untested", False), "instead": x.get("instead", False)}
                         for (c, src), x in sorted(pairs.items())]
     return st
 
@@ -417,13 +439,17 @@ SCRIPT = r"""
         '</dt><dd data-wm-smooth="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' + (x.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
       rows = rows.concat((W.write_list || []).map(function (x) {
         var did = [];
-        if (x['with'] && x.alone) did.push('glosses written, with a translation or without one');
+        if (x.instead) did.push('glosses written without the translation, even where one is there: so it kept more');
+        else if (x['with'] && x.alone) did.push('glosses written, with a translation or without one');
         else if (x['with']) did.push('glosses written where a translation is there');
         else if (x.alone) did.push('glosses written where no translation is there');
         if (x.divide) did.push('the translation shared out among the parts of a sentence');
         return '<dt>Glosses in ' + esc(x.name) + ', from ' + esc(x.from) + '</dt><dd data-wm-write="' + esc(x.code) +
           '" data-wm-from="' + esc(x.source) + '"' + (x.divide ? ' data-wm-divide' : '') + '>' +
-          (did.length ? did.join('; ') + '; the rest made word by word' : 'nothing: made word by word') + '</dd>'; }));
+          (x.untested ? 'not tested: no sentences people translated are here for this pair, so it was asked nothing ' +
+           'and the gloss is made word by word. Fetch them in <a href="/settings/reading-help/#sentences-' + esc(x.source) + '-' + esc(x.code) + '">Settings → Reading help</a>' +
+           ', then ask it again.'
+           : did.length ? did.join('; ') + '; the rest made word by word' : 'nothing: made word by word') + '</dd>'; }));
       h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
       var sec = rec.seconds || {};
       if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +

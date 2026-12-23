@@ -1373,6 +1373,11 @@ this computer at the size installed. The job is earned per computer, per source 
 size, with a translation ("write") and without ("write_alone"): 30 windows of 2–3 words from corpus pairs, judged by
 the sentence model's nearness to the human translation's words for the window; earned where the written gloss is
 kept ≥ 30 %, nearer than the composed one at least twice as often as farther, and the gain is ≥ 15 % of what is kept.
+A pair whose question without the translation kept `WRITE_ALONE_BY` (5) or more of 30 than the one with it writes
+without it even where one is there (the record's `ask`; Settings → Models says so in the pair's row): with the
+translation, medium copied the source's words (de-en kept 13 against 27, fr-en 18 against 25; all 29 thrown were
+the German or French words left as they were, none a right gloss the check refused). Large and the other 11 pairs
+keep the question with the translation (the difference 3 or fewer).
 
 Into English the question is the FAITHFUL one (`WRITE_FAITHFUL`): a unit's meanings as equals ("one of: other / any
 more / else", the one the sentence means taken, not the first listed), every word of the part said and each verb in
@@ -1400,7 +1405,8 @@ line is read where it stands in the translation. It returns `{"pieces", "left", 
 chunk), and answers only where the job was EARNED on this computer for the source and learner's language: 20 of the
 person's sentences cut into chunks of 1–3 words, judged on the words whose chunk two witnesses agree on (the
 sentence model's link and the word's dictionary meanings); earned at ≥ 60 % of them given to their part and ≤ 20 % to
-another. Calibrated here: large 75 / 18 % (it-en), 62 / 19 % (tr-en), 47–49 / 27 % (Persian); small 74 / 10 % (it-en),
+another; a pair within one question's worth of that line (it flipped between two installs at 20) is asked 20 more
+and judged on 40, about 30 s more with small and 75 s with large for each such pair. Calibrated here: large 75 / 18 % (it-en), 62 / 19 % (tr-en), 47–49 / 27 % (Persian); small 74 / 10 % (it-en),
 25–52 % right elsewhere. The question is in English;
 the chunks' dictionary meanings go in it only where the learner's language is English (they helped fa-en and it-en
 and hurt fa-it; a question in Italian divided no better). On chunks whose gloss is a span today, large gives exactly
