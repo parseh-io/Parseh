@@ -706,6 +706,17 @@ def _looked_up(code, word, register):
     if got is None and res.get("words"):
         got = res["words"][0]
     got = got or {"word": word, "hits": [], "via": "", "kind": ""}
+    if languages.get_or_default(code).code == "fa" and not got.get("hits") and word.count("\u200c") == 1:
+        # A PARTICIPLE AND A PERFECT'S ENDING WRITTEN APART that the dictionary does not list (اومده‌ن, گفته‌ن): the
+        # participle's verb
+        left, right = word.split("\u200c")
+        if lookup._fold(right, V) in ("ام", "م", "ای", "است", "ایم", "یم", "اید", "ید", "ین", "اند", "ن") and \
+                lookup._fold(left, V).endswith("ه"):
+            part = _looked_up(code, left, register)
+            hv = [h for h in part.get("hits") or () if (h.get("pos") or "") == "verb" and
+                  "participle" in (h.get("note") or "")]
+            if hv:
+                got = dict(part, word=word, hits=hv, via="a participle and the perfect's -%s" % lookup._fold(right, V))
     if languages.get_or_default(code).code == "fa" and (not got.get("hits") or (
             "written together" in (got.get("via") or "") and
             lookup._fold(((got["hits"][0].get("spoken") or {}).get("parts") or [""])[0], V) in
@@ -1533,6 +1544,18 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         if not w.get("_name"):
             _choose_lemma(code, w, words, R, L, gram, register)
     if L.code == "fa":
+        for w in words[:-1]:
+            nxt = words[w["i"] + 1]
+            if nxt["at"] == w["at"] + w["len"] and any(
+                    (h.get("headword") or "") in FA_LIGHT_GLUED for h in nxt.get("_hits") or ()):
+                # THE NOUN OR ADJECTIVE CUT FROM ITS LIGHT VERB (کندشده: کند, blunt, + شده) stays the headword the
+                # cut found, whatever the parse makes of the first piece (کند as کردن's aorist)
+                own = [h for h in w.get("_hits") or () if (h.get("pos") or "") in ("noun", "adj") and
+                       lookup._fold(h.get("headword") or "", L) == w["fold"]]
+                if own:
+                    w["_hits"] = own + [h for h in w["_hits"] if h not in own]
+                    w["lemmas"] = list(dict.fromkeys([own[0]["headword"]] + list(w.get("lemmas") or ())))
+                    w["pos"] = own[0].get("pos") or w.get("pos")
         _fa_glide_nouns(code, words, register)
     for w in words:
         if w["never_gloss"] and L.code == "fa" and w["fold"] == "دیگر" and any(

@@ -265,6 +265,10 @@ FA_TWO = {"هایی": [("ها", ("plural",)), ("یی", ("indefinite",))]}
 
 FA_EZAFE_SIGNS = ("\u0650", "ۀ", "هٔ", "\u0654")      # a kasra, the ezafe's hamza on ه: the ezafe, written
 FA_PERFECT_ENDS = ("ام", "ای", "است", "ایم", "اید", "اند", "ه")
+# the person a perfect's ending says, written apart by a joiner (رفته‌اند), formal and spoken (رفته‌ن, اومده‌م)
+# (no lone ی: شکسته‌ی is the participle with its ezafe, «the broken … of»)
+FA_PERFECT_PERSON = {"ام": "I", "م": "I", "ای": "you", "است": "he", "ایم": "we", "یم": "we",
+                     "اید": "you-pl", "ید": "you-pl", "ین": "you-pl", "اند": "they", "ن": "they"}
 
 
 def _fa_form_hit(code, w, verb):
@@ -634,6 +638,12 @@ def _persian(L, w, table):
             # A PARTICIPLE WRITTEN ONTO THE NOUN BEFORE IT (کرم‌خورده: worm-eaten, دل‌شکسته) is the compound
             # adjective's participle, no person's perfect
             form = table.get("participle", "participle")
+        joined = [lookup._fold(x, L) for x in w["word"].split(ZWNJ)]
+        if len(joined) == 2 and joined[1] in FA_PERFECT_PERSON and joined[0].endswith("ه") and not prog and \
+                not w.get("_ezafe") and \
+                any(joined[0].lstrip("ن")[:-1] == p for p in _fa_past_stems(lookup._fold(h.get("headword") or "", L))):
+            # A PERFECT WRITTEN WITH ITS ENDING APART (رفته‌اند, spoken اومده‌م, گفته‌ن): the ending's person, perfect
+            form = ", ".join(table.get(x, x) for x in (FA_PERFECT_PERSON[joined[1]], "perfect"))
         sw = shape.replace(ZWNJ, "")
         sw = sw[1:] if sw.startswith("نمی") else sw
         hv = lookup._fold(h.get("headword") or "", L)

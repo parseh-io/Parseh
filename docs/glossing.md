@@ -741,7 +741,7 @@ before another's present subjunctive of the same spelling (برد: بردن, not
 colloquial table's اومد, تونست, دونست, خوند; -ān → -un; -st without its t; the ا after می unwritten: میومد), is the past
 continuous where no present shares the shape (می‌شد, می‌اومدم), whatever the dictionary's merged note says; a past continuous in a
 sentence holding اگر, اگه, کاش or کاشکی carries «here: would …» (key "unreal") in both clauses, except after اگر چه
-(although) or beside a present subjunctive (a real condition: اگر فرار بکنم). The contract's kinds are mapped: a compound
+(although) or beside a present subjunctive (a real condition: اگر فرار بکنم). A past participle and a perfect's ending written apart (انداخته اند) are one verb group, the participle's verb, "they, perfect", the ending naming nothing; written with a joiner (رفته‌م, spoken اومده‌ن, گفته‌ن) the ending after the joiner names the person (no lone ‌ی: شکسته‌ی is the ezafe). Participle or adjective is told by the dictionary: a word whose own entry is an adjective (خسته, ممنوع) stays the adjective with «is»; a verb's participle is the perfect. The noun or adjective cut from its light verb (کندشده: کند) keeps the cut's headword under a parse that reads the piece as a verb. The contract's kinds are mapped: a compound
 verb whose pieces stand apart is `split-verb`; a set phrase, a compound noun, a name and a fixed expression are
 `phrase`; a doubled word is `idiom`; an ending or prefix written apart, and an Italian verb with its pronouns written
 as one (cantarla), are `clitic`; a Turkish word with endings is `suffix-chain`; a word of the closed lists or the
