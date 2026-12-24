@@ -358,6 +358,31 @@ NOTE_NOT_MEANING = re.compile(r"\b(form|spelling|variant|misspelling|abbreviatio
                               r"transliteration) of\b|\b(forma|grafia|variante) di\b", re.I)
 
 
+SENSES_ANY = True       # the span lane's seam: every candidate of every installed source on the word, uncapped
+SPAN_WORD = True        # the span lane's seam: the vocabulary line says w["span_word"] where the span set it
+
+
+def _senses_any(code, gloss, variety, u):
+    """Every candidate _candidates gives the unit, uncapped and as written (never clean()): [{"text", "source",
+    "sense"}], "filtered": True where _choose sets it aside for a grammar word (more than two words, trust over 4).
+    A grammar word, an auxiliary or a name returned early keeps them too (en-fr «my»: mon, ma, mes)."""
+    try:
+        cands = _candidates(code, gloss, variety, u)
+    except Exception:                   # noqa: BLE001  a word with no candidates
+        return []
+    out, seen = [], set()
+    for c in cands:
+        t = c["eq"].get("text") or ""
+        if not t or (t, c["sense"].get("id")) in seen:
+            continue
+        seen.add((t, c["sense"].get("id")))
+        d = {"text": t, "source": c["sense"].get("origin") or "", "sense": c["sense"].get("id")}
+        if u.get("kind") == "grammar" and (len(clean(t).split()) > 2 or c["eq"].get("trust", 0) > 4):
+            d["filtered"] = True
+        out.append(d)
+    return out
+
+
 def _candidates(code, gloss, variety, u):
     import glosslexicon
     kind = u["kind"] if u["kind"] in glosslexicon.KINDS else None
@@ -2079,7 +2104,9 @@ def _listed_meanings(code, gloss, w, variety=None):
 def _voc_meaning(gloss, w, en, others, listed, en_lemma=None):
     """The meaning the word's vocabulary line shows: its chosen equivalent, or the sense the gloss `en` used among
     `listed` (VOC_SENSE), or a verb's dictionary form (VOC_DICT_FORM, English only)."""
-    eq = clean(w["equivalent"])
+    if SPAN_WORD and (w.get("span_word") or "").strip():
+        return w["span_word"].strip()   # the span lane: the translation's word that stands for the unit where the
+    eq = clean(w["equivalent"])         # span corrects its chosen meaning
     if gloss != "en":
         return eq
     verb = w["unit"]["kind"] in ("compound-verb", "split-verb") or w["upos"] in ("VERB", "AUX")
@@ -3751,6 +3778,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])
               for g in groups]          # a unit read in its words is its words in the group
     for w in words:
+        w["code"] = code                # the span lane: the text's language on every word
+        if SENSES_ANY:
+            w["senses_any"] = _senses_any(code, gloss, variety, w["unit"])
         w["deprel"] = _deprel_at(analysis, w["span"])
         w["_ud"] = [sorted(x, key=str) for x in _ud_at(analysis, w["span"])]   # lists: the word goes out as JSON
     _verb_groups(code, gloss, variety, words, groups, ctx)

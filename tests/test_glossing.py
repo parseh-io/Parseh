@@ -1018,6 +1018,19 @@ class OnTheInstalledDictionary(unittest.TestCase):
         G._vote(cands, {"lemma": "take", "words": ["took"]}, "VERB", set(), t.split(), {}, None, "fa", t)
         self.assertGreater(cands[1]["score"], cands[0]["score"])
 
+    def test_every_word_carries_its_language_and_every_candidate_for_the_span_rules(self):
+        # the span lane's seams: w["code"], w["senses_any"] uncapped and as written (a grammar word returned with a
+        # marker keeps its candidates: en-fr «my» mon / ma / mes), w["span_word"] on the vocabulary line
+        r = G.read_sentence("en", "fr", "my curiosity.", None, levels=["dictionary", "analyzer"])
+        my = next(w for w in r["words"] if w["lemma"].casefold() == "my")
+        self.assertEqual(my["code"], "en")
+        self.assertTrue({"mon", "ma", "mes"} & {c["text"] for c in my["senses_any"]}, my["senses_any"])
+        cur = next(w for w in r["words"] if w["lemma"] == "curiosity")
+        self.assertGreaterEqual(len(cur["senses_any"]), len(cur["alts"]) + 1)
+        self.assertTrue(all({"text", "source", "sense"} <= set(c) for c in cur["senses_any"]))
+        w = dict(cur, span_word="curiosité")
+        self.assertEqual(G._voc_meaning("fr", w, "", [], []), "curiosité")
+
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
         for core in ("you", "who"):
