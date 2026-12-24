@@ -72,7 +72,8 @@ WHEN (keys of a reading's `when`; a list means any of them):
     next_ends           the next word ends with one of these (Japanese に before 叱られた: "by")
     next_pre            the next word starts with one of these (Japanese に before 行きました, 来る: "to")
     phrase_next         the words that follow, joined by one space, start with this (um so, ما لك)
-    fin_pre             a verb of the clause as written (the verb, its auxiliaries, the verb it depends on) begins with this (fa ن, نمی: negation read from the written verb)
+    neg_prefix          a verb of the clause (the verb, its auxiliaries, the verb it depends on) is written negative: it begins
+                        with this and its own stem does not (fa ن, نمی: negation read from the written verb, not the parse)
     phrase_prev         the words right before, joined by one space, end with this (a meno: «fare a meno di» is no comparison)
 
 Without ctx (no parse) only the readings without `when` hold: what the closed list said before, byte-equal for fa,
@@ -228,8 +229,9 @@ def context(analysis, span, sentence=None, lemma=None):
         fin = min(aux + [vw], key=lambda x: (x.start if x.start is not None else 10 ** 9))
         ctx["fin"] = fold(fin.surface or "")
         hv = words.get(vw.head)
-        ctx["verbs_written"] = [fold(x.surface or "") for x in aux + [vw]] + (
-            [fold(hv[0].surface or "")] if hv and hv[0].upos in ("VERB", "AUX") else [])   # نمی‌توانی ببینی: the verb above
+        ctx["verbs_written"] = [(fold(x.surface or ""), [fold(y) for y in (x.lemma or "").split("#") if y])
+                                for x in aux + [vw] + ([hv[0]] if hv and hv[0].upos in ("VERB", "AUX") else [])]
+        #                         (each verb of the clause as written, with its lemma's stems: نمی‌توانی ببینی, the verb above)
         first_word = next((x for x, tt in order if any(c.isalnum() for c in (tt.surface or ""))
                            and tt.sentence == t.sentence), None)
         ctx["imperative"] = dict(lead.feats or {}).get("Mood") == "Imp" or (
@@ -376,10 +378,13 @@ def _holds(when, ctx, tab):
             vs = v if isinstance(v, list) else [v]
             if not fin or not any(fin.endswith(fold(x)) for x in vs):
                 return False
-        elif k == "fin_pre":                # a verb of the clause AS WRITTEN (the verb, its auxiliaries, the verb above) begins so (fa ن / نمی: the negation the
-            #                                 parse's Polarity=Neg alone does not prove: ببینی, شوید are marked Neg)
+        elif k == "neg_prefix":             # a verb of the clause (the verb, its auxiliaries, the verb above) is WRITTEN
+            #                                 negative: it begins with one of these and its own stem does not (fa ندیدم,
+            #                                 نمی‌توانی; not نوشتم, whose stem نوشت begins so) -- read in place of the parse's
+            #                                 Polarity=Neg, which marks ببینی, شوید Neg and misses ندارد
             vs = [fold(x) for x in (v if isinstance(v, list) else [v])]
-            if not any(w.startswith(x) for w in (ctx.get("verbs_written") or [ctx.get("fin") or ""]) for x in vs):
+            if not any(sw.startswith(x) and not any(st.startswith(x) for st in stems)
+                       for sw, stems in (ctx.get("verbs_written") or ()) for x in vs):
                 return False
         elif k == "fin":
             if ctx.get("fin") not in [fold(x) for x in (v if isinstance(v, list) else [v])]:

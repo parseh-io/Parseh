@@ -55,7 +55,7 @@ class Files(unittest.TestCase):
                         self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
 
     def test_every_condition_is_one_the_loader_knows(self):
-        known = {"none_of", "phrase_prev", "fin_pre", "lemma", "verb_lemma_ends", "subj_upos", "after_punct", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+        known = {"none_of", "phrase_prev", "neg_prefix", "lemma", "verb_lemma_ends", "subj_upos", "after_punct", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
                  "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
@@ -636,11 +636,12 @@ class TracedMends(unittest.TestCase):
         self.assertNotEqual(G.grammar("ca", "en", "que", "que", "SCONJ", {"prev": "menys", "before": ["a", "menys"]}), "than")
 
     def test_persian_negation_is_read_from_the_written_verb(self):
-        neg = {"Polarity": "Neg"}
-        self.assertEqual(G.grammar("fa", "en", "چیزی", "چیزی", "PRON",
-                                   {"verb_feats": neg, "verbs_written": ["نمی\u200cتوانی", "ببینی"], "rel": "obj"}), "anything")
-        self.assertNotEqual(G.grammar("fa", "en", "چیزی", "چیزی", "PRON",
-                                      {"verb_feats": neg, "verbs_written": ["می\u200cتوانی", "ببینی"], "rel": "obj"}), "anything")
+        def say(verbs, feats=None):
+            return G.grammar("fa", "en", "چیزی", "چیزی", "NOUN", {"verb_feats": feats or {}, "rel": "obj", "verbs_written": verbs})
+        self.assertEqual(say([("ندیدم", ["دید", "بین"])]), "anything")                     # the parse misses its Neg
+        self.assertEqual(say([("نمی‌توانی", ["توانست", "توان"]), ("ببینی", ["دید", "بین"])]), "anything")
+        self.assertNotEqual(say([("ببینی", ["دید", "بین"])], {"Polarity": "Neg"}), "anything")   # the parse's false Neg
+        self.assertNotEqual(say([("نوشتم", ["نوشت", "نویس"])]), "anything")                # its own stem begins with ن
 
     def test_a_none_reading_keeps_glossphrases_mark_unless_it_names_another_word(self):
         import glossphrase
