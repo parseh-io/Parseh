@@ -21,6 +21,7 @@ import re
 import unicodedata
 
 GAP = 2                 # words that may stand between an equivalent's pieces («جلب کرد», «همدردی می کردند»)
+SHORT = 2               # a translation's word of at most this many letters gives the dictionary's lemmas only weakly
 
 _FA_LETTERS = str.maketrans({"\u064a": "\u06cc", "\u0649": "\u06cc", "\u0643": "\u06a9", "\u0629": "\u0647",
                              "\u0623": "\u0627", "\u0625": "\u0627", "\u0671": "\u0627"})
@@ -54,6 +55,9 @@ def _fa_keys(word):
     for k in list(keys):
         if k.endswith(("\u062f", "\u062a")) and len(k) > 1:           # a past stem: its infinitive
             keys.add(k + "\u0646")
+        i = k.rfind("\u0648\u0646")                                  # colloquial ـون for ـان: تکون تکان, خونه خانه
+        if i > 0:
+            keys.add(k[:i] + "\u0627\u0646" + k[i + 2:])
     return keys
 
 
@@ -88,12 +92,13 @@ def _words(gloss, text):
     looked = _dictionary_lemmas(gloss, text)
     out = []
     for a, b in spans:
-        keys = set(_keys(gloss, text[a:b]))
+        keys, weak = set(_keys(gloss, text[a:b])), set()
+        short = len(_plain(text[a:b])) <= SHORT
         for (x, y), lemmas in looked.items():
             if x <= a and b <= y:                       # the look-up read «می کردند» as one word: کردن
-                for lem in lemmas:
-                    keys |= _keys(gloss, lem)
-        out.append([a, b, keys])
+                for lem in lemmas:                      # «رو» (the colloquial را) read as رفتن's stem: weak
+                    (weak if short else keys).update(_keys(gloss, lem))
+        out.append([a, b, keys, weak - keys])
     if gloss == "fa":                                   # «می کردند», «ضربه ها»: one word written apart
         joined = []
         for w in out:
@@ -103,43 +108,75 @@ def _words(gloss, text):
                 continue
             if joined and _plain(text[joined[-1][0]:joined[-1][1]]).translate(_FA_LETTERS) in _FA_PREFIX:
                 prefix = joined.pop()
-                w = [prefix[0], w[1], w[2] | _keys(gloss, text[prefix[0]:w[1]].replace(" ", "\u200c"))]
+                w = [prefix[0], w[1], w[2] | _keys(gloss, text[prefix[0]:w[1]].replace(" ", "\u200c")), w[3]]
             joined.append(w)
         out = joined
-    return [(a, b, keys) for a, b, keys in out]
+    return [tuple(w) for w in out]
 
 
 def uses(gloss, equivalents, translation):
     """Which of `equivalents` (texts in the learner's language) the `translation` uses -> [(equivalent, [start,
-    end])], by lemma (see the module's note); [] where none."""
+    end])], by lemma (see the module's note); [] where none.  In the order given, except that a match found only
+    through a short word's dictionary lemma («رو», the colloquial را, as رفتن's stem) comes after every other."""
     gloss = (gloss or "").split(".")[0]
     if not equivalents or not (translation or "").strip():
         return []
     words = _words(gloss, translation)
-    out = []
+    strong, weak = [], []
     for eq in equivalents:
         pieces = [p for p in re.split(r"[\s\u200c]+", eq or "") if p and p not in ("...", "\u2026")]
         if not pieces:
             continue
         need = [_keys(gloss, p) for p in pieces]
-        found = _find(words, need)
+        found = _find(words, need, False)
         if found:
-            out.append((eq, found))
-    return out
+            strong.append((eq, found))
+            continue
+        found = _find(words, need, True)
+        if found:
+            weak.append((eq, found))
+    return strong + weak
 
 
-def _find(words, need):
+def _find(words, need, weak):
     """The first stretch of `words` holding every piece of `need` in order, at most GAP words between two."""
-    for i, (a, _b, keys) in enumerate(words):
-        if not keys & need[0]:
+    def has(j, want):
+        return bool(words[j][2] & want or weak and words[j][3] & want)
+    for i in range(len(words)):
+        if not has(i, need[0]):
             continue
         at, end, ok = i, words[i][1], True
         for want in need[1:]:
-            nxt = next((j for j in range(at + 1, min(len(words), at + 2 + GAP)) if words[j][2] & want), None)
+            nxt = next((j for j in range(at + 1, min(len(words), at + 2 + GAP)) if has(j, want)), None)
             if nxt is None:
                 ok = False
                 break
             at, end = nxt, words[nxt][1]
         if ok:
-            return [a, end]
+            return [words[i][0], end]
+    return None
+
+
+def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None):
+    """THE SEAM FOR CORE, where it votes: should the translation's word replace the meaning chosen?  -> None (keep
+    `chosen`) or {"equivalent", "span", "by"}.
+    - `chosen` used by the translation, or no translation: None;
+    - else another of the head's `equivalents` the translation uses ("by": "equivalent"), a whole compound before a
+      short form's (uses' order);
+    - else, GUARDED, a head of the learner's own dictionary whose English gloss is `lemma` (glossback), only where the
+      translation uses it ("by": "backwards", with its "ref"); never first by itself."""
+    if not (translation or "").strip() or not lemma:
+        return None
+    eqs = [e for e in equivalents or () if e]
+    if chosen and uses(gloss, [chosen], translation):
+        return None
+    found = uses(gloss, [e for e in eqs if e != chosen], translation)
+    if found:
+        return {"equivalent": found[0][0], "span": found[0][1], "by": "equivalent"}
+    import glossback
+    back = glossback.candidates(gloss, lemma, upos, feats)
+    found = uses(gloss, [c["head"] for c in back], translation)
+    if found:
+        ref = next(c["ref"] for c in back if c["head"] == found[0][0])
+        return {"equivalent": found[0][0], "span": found[0][1], "by": "backwards", "ref": ref}
     return None

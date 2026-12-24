@@ -614,5 +614,82 @@ class TranslationUses(unittest.TestCase):
         self.assertEqual(glossuses.uses("fa", [], "پر"), [])
 
 
+class LearnerDictionaryBackwards(unittest.TestCase):
+    """The learner language's own dictionary read backwards (en-fa group B: in 12 of 16 wrong senses the
+    translation's word was no meaning of the head at all): its heads whose English gloss IS the lemma, a whole gloss
+    or a whole item, the part of speech agreeing -- GUARDED: offered only where the translation uses it, never first
+    by itself."""
+
+    ROWS = [  # headword, pos, sense lines, tags
+        ("جلب کردن", "verb", "to attract\nto draw (attention)", ""),
+        ("جلب", "noun", "attraction", ""),
+        ("گیج", "adj", "dizzy\nconfused, bewildered", ""),
+        ("تکان", "noun", "jerk, jolt\nshake", ""),
+        ("تکان دادن", "verb", "to shake; to jerk", ""),
+        ("پر کردن", "verb", "to fill\nto fill up", ""),
+        ("جاذبه", "noun", "the force that tends to attract bodies", ""),   # a word inside a definition: never
+    ]
+
+    def setUp(self):
+        import sqlite3
+        import lookup
+        import glossback
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        db.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT, sense_tags TEXT)")
+        db.executemany("INSERT INTO entry (headword, pos, sense, sense_tags) VALUES (?, ?, ?, ?)", self.ROWS)
+        for p in (mock.patch.object(glossback, "_conn", lambda gloss: db if gloss == "fa" else None),
+                  mock.patch.object(lookup, "available", lambda code, *a, **k: False)):
+            p.start()
+            self.addCleanup(p.stop)
+        glossback.index.cache_clear()
+        self.addCleanup(glossback.index.cache_clear)
+
+    def better(self, lemma, upos, chosen, eqs, translation, gloss="fa"):
+        import glossuses
+        got = glossuses.better(gloss, lemma, upos, chosen, eqs, translation)
+        return got and got["equivalent"]
+
+    def test_attract(self):                                      # 10: تعمیر کردن (via "to fix")
+        t = "توجه زیادی را به خود جلب کرد"
+        self.assertEqual(self.better("attract", "VERB", "تعمیر کردن", ["تعمیر کردن", "درست کردن"], t), "جلب کردن")
+
+    def test_confused(self):                                     # 24: مشنگ, en.db's only row
+        t = "صداهای گیج کننده و جذاب"
+        self.assertEqual(self.better("confused", "ADJ", "مشنگ", ["مشنگ"], t), "گیج")
+
+    def test_jerk(self):                                         # 119: جلق زدن
+        t = "طناب داره تکون ميخوره"
+        self.assertEqual(self.better("jerk", "NOUN", "جلق زدن", ["جلق", "جلق زدن", "زدن"], t), "تکان")
+
+    def test_fill(self):                                         # 28: وارد کردن (via "to enter")
+        t = "او آن را با تنفس پر کرد"
+        self.assertEqual(self.better("fill", "VERB", "وارد کردن", ["وارد کردن", "قانع کردن"], t), "پر کردن")
+
+    def test_guarded_never_without_the_translation(self):
+        self.assertIsNone(self.better("attract", "VERB", "تعمیر کردن", ["تعمیر کردن"], "او را دید"))
+        self.assertIsNone(self.better("attract", "VERB", "تعمیر کردن", ["تعمیر کردن"], ""))
+
+    def test_the_chosen_kept_where_the_translation_uses_it(self):
+        self.assertIsNone(self.better("fill", "VERB", "پر کردن", ["پر کردن"], "او آن را پر کرد"))
+
+    def test_a_whole_gloss_never_a_word_inside_a_definition(self):
+        import glossback
+        self.assertNotIn("جاذبه", [c["head"] for c in glossback.candidates("fa", "attract", "VERB")])
+        self.assertNotIn("جاذبه", [c["head"] for c in glossback.candidates("fa", "attract", "NOUN")])
+
+    def test_the_part_of_speech_agrees(self):
+        import glossback
+        self.assertEqual([c["head"] for c in glossback.candidates("fa", "attract", "VERB")], ["جلب کردن"])
+        self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "NOUN")], ["تکان"])
+        self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "VERB")], ["تکان دادن"])
+
+    def test_a_language_without_one_says_nothing(self):
+        self.assertIsNone(self.better("attract", "VERB", "çözmek", ["çözmek"], "dikkat çekti", gloss="tr"))
+
+    def test_a_whole_compound_beats_a_short_form(self):         # 57: رفتن through «رو» (the colloquial را)
+        t = "نصف وقتش طول کشيد تا اشتباهاتشون رو اصلاح کنه"
+        self.assertEqual(self.better("take", "VERB", "رفتن", ["گرفتن", "طول کشیدن", "رفتن"], t), "طول کشیدن")
+
+
 if __name__ == "__main__":
     unittest.main()
