@@ -1859,6 +1859,85 @@ def _tr_same_shape(w, f, piece, L):
     return False
 
 
+# THE PIECES THAT STAND FOR THE SENTENCE'S OWN PRONOUN (a reflexive agrees with its subject: sich is mich, se is me):
+# matched by their lemma like a content word
+_REFLEXIVE_PIECES = {"sich", "se", "s'", "s’", "si", "es", "s", "oneself", "himself", "herself", "itself",
+                     "themselves", "myself", "yourself", "kendi", "kendini", "خود", "خودش", "خویش", "نفسه", "अपना",
+                     "अपने", "अपनी", "खुद", "ख़ुद"}
+
+
+# THE PARTS OF SPEECH THAT DO NOT INFLECT: an entry of one of them (de nouveau, en grande, amb tot, dire que) is
+# written in the sentence as the dictionary writes it, every piece; an adjective opened by a preposition too (a juego)
+_FIXED_POS = {"adv", "prep", "conj", "intj", "prep_phrase", "pron", "det", "particle"}
+_CLOSED_PIECE = {}
+
+
+def _closed_piece(code, piece):
+    """The dictionary's first entry for the piece is a closed word (todo, suyo: a determiner, a pronoun)."""
+    if not code:
+        return False
+    key = (code, piece)
+    if key not in _CLOSED_PIECE:
+        hits = (_looked_up(code, piece, None) or {}).get("hits") or []
+        _CLOSED_PIECE[key] = bool(hits) and (hits[0].get("pos") or "") in CLOSED_POS and \
+            lookup._fold(hits[0].get("headword") or "", languages.get_or_default(code)) == piece
+    return _CLOSED_PIECE[key]
+
+
+def _as_the_entry_writes(head, pieces, words, L):
+    """The unit's words are the headword's, written as it writes them and side by side (no gap): «por supuesto»,
+    «fin de semana»; not «fines de semana» (a lemma), not «se fue … cuenta»."""
+    hp = [lookup._fold(x, L) for x in re.split(r"[\s]+", head or "") if x]
+    return len(hp) == len(pieces) > 1 and all(b - a == 1 for a, b in zip(pieces, pieces[1:])) and \
+        all(words[p]["fold"] == h for p, h in zip(pieces, hp))
+
+
+def _grammar_as_written(chosen, pieces, words, R, pos=""):
+    """THE SURFACE RULE for an entry of several words: a grammar word among its pieces (an article, a preposition, a
+    possessive, a conjunction, a pronoun) stands in the sentence as the entry writes it; only a content word may
+    match by its lemma.  «de su» is no «de suyo», «de todos» no «de todo», «Uno de» no «una de», «is thinking» no
+    «I think».  In an entry of a part of speech that does not inflect every piece stands as written: «de nouvelles»
+    is no «de nouveau», «en gran» no «en grande», «dis que» no «dire que».  A reflexive agrees (sich: mich), a
+    placeholder is a slot, an elision is its full word (d' for de, l' for le), a contraction its two words (à cause
+    du bruit: à cause de) in a prepositional entry only (histoire du is no «histoire de», a conjunction)."""
+    gram = R.get("_gram_all") or R.get("_entry_gram") or {}
+    place = R.get("_place", ())
+    slots = R.get("slots") or {}
+    code = R.get("_code") or ""
+    fixed = pos in _FIXED_POS or (pos == "adj" and bool(pieces) and pieces[0] in gram)
+    if pos == "verb" and chosen and not any(p in _REFLEXIVE_PIECES for p in pieces):
+        w0, p0 = words[chosen[0]]["fold"], pieces[0]
+        if w0 != p0 and (w0 in (p0 + "se", p0 + "-se", p0 + "'s", p0 + "’s") or
+                         (p0.endswith("e") and w0 == p0[:-1] + "si")):
+            return False        # darse is the pronominal verb's (darse cuenta), never «dar cuenta de»'s; lavarsi
+    contract_ok = pos != "conj"     # (bisogno della: avere bisogno di; histoire du is no «histoire de»)
+    clitics = tuple(R.get("clitics") or ()) + (tuple(c for c in AR_ENCLITICS if c) if R.get("_code") == "ar" else ())
+    for k, piece in zip(chosen, pieces):
+        if piece in place or piece in slots or piece in _REFLEXIVE_PIECES:
+            continue
+        if (gram.get(piece) or {}).get("class") in ("AUX", "VERB") or (pos == "verb" and k == chosen[0]):
+            continue            # a verb matches by its lemma, an auxiliary too (wasn't able to: be able to)
+        if piece not in gram and not fixed and not _closed_piece(code, piece):
+            continue
+        w = words[k]
+        written = w["fold"]
+        if written == piece or piece in w.get("_exact", ()):
+            continue
+        if written.endswith(("'", "’")) and piece.startswith(written[:-1]) and len(piece) - len(written) <= 2:
+            continue            # d' de, l' le, qu' que
+        if any(written == piece + c for c in clitics):
+            continue            # the grammar word with its pronoun (أنهم: أن + هم; همش: هم + ش)
+        if contract_ok and piece in gram:
+            tok = w.get("_token")
+            parts = list(getattr(tok, "words", None) or ()) if tok is not None else []
+            if len(parts) > 1 and any((pw.lemma or "").casefold() == piece for pw in parts):
+                continue        # a contraction the parse splits: au is à + le, vom von + dem, del de + el
+            if (R.get("contractions") or {}).get(written) == piece:
+                continue        # (the same with no parse: the recipe's contractions, alle a, du de, zum zu)
+        return False
+    return True
+
+
 def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     """The entry's pieces over the sentence's words, in order: [(pieces, gaps, linked, rels)] -- each piece a word
     whose folded spelling or one of whose lemmas is the piece; a placeholder any one word."""
@@ -1924,6 +2003,8 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
                 any((h.get("pos") or "") == "article" for h in words[k].get("_hits") or ())
                 for k in range(chosen[0], chosen[-1] + 1) if k not in chosen):
             continue            # an article between the pieces of a phrase is no phrase of it (a la casa: no a casa)
+        if not _grammar_as_written(chosen, pieces, words, R, pos):
+            continue            # de su is no «de suyo», de todos no «de todo», histoire du no «histoire de»
         biggest = max(gaps[1:]) if len(gaps) > 1 else 0
         linked, rels = _links(list(chosen), words, by_id) if parsed else (None, [])
         if biggest > gap and not (parsed and linked and biggest <= gap_p):
@@ -1958,6 +2039,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
     ents = _entries(code)
     R["_place"] = ents.place if hasattr(ents, "place") else set()
     R["_entry_gram"] = grammar_words(code, files=False)
+    R["_gram_all"] = grammar_words(code)     # (the closed lists with the language's files: the surface rule)
+    R["_code"] = code
     words = _words_of(code, sentence, names)
     res = _analysis(code, sentence, analysis) if L.spaced else None
     by_id = _attach(words, res)
@@ -2109,6 +2192,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             head = written[:1].lower() + written[1:] if written[1:2].islower() or len(written) < 2 else written
         linked, rels = _links(pieces, words, by_id) if parsed else (None, [])
         check = ("parse" if linked else "split") if parsed and linked is not None else "none"
+        if check == "none" and _as_the_entry_writes(head, pieces, words, L):
+            check = "written"   # no parse to link it, but every piece written as the entry writes it, side by side
         if not multi:
             # one verb's form of several words: a verb group (شده بود, خواهند ماند), a pronominal verb (me ne vado),
             # or a converb said twice (ağlaya ağlaya)
@@ -2252,6 +2337,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                    words[p]["fold"] not in {lookup._fold(x, L) for x in _pieces} for p in chosen):
                 continue        # an articled preposition inside an entry is no preposition: «dei nuovi» no di nuovo
             check = ("parse" if linked else "split") if parsed and linked is not None else "none"
+            if check == "none" and _as_the_entry_writes(head, list(chosen), words, L):
+                check = "written"   # (no parse, but written as the entry writes it, side by side)
             lvc = "compound:lvc" in rels
             u = _unit(_kind(pos), "lexical", chosen, words, head=head, entry=eid, pos=pos, source="dictionary",
                       check=check, relation=",".join(r for r in rels if r), sure=bool(linked) if parsed else False,
@@ -2783,53 +2870,105 @@ def _en_common_capital(code, words, i, L):
 
 
 # ---------------------------------------------------------------------------------- the book's own names list
-# THE VERBS ONLY A PERSON DOES (saying, asking, thinking, teasing, laughing, crying, running, looking), by language:
-# the book's names are the words that do them (book_names).  Hindi: the stems (कह: कहा, कही, कहने; बोल: बोली);
-# Persian: the past and present stems (گفت, گو); Arabic: the past, as the dictionary writes it (قال: قالت).
-BOOK_NAME_VERBS = {
-    "hi": ("कह", "बोल", "पूछ", "सोच", "छेड़", "दौड़", "हँस", "हंस", "रो", "मुस्कुरा", "मुस्करा", "चिल्ला", "देख", "सुन",
-           "समझ", "लग", "पुकार", "डाँट", "डांट", "झिड़क", "मना", "रुला"),
-    "ur": ("کہ", "بول", "پوچھ", "سوچ", "چھیڑ", "دوڑ", "ہنس", "رو", "مسکرا", "چلا", "دیکھ", "سن", "سمجھ"),
-    "fa": ("گفت", "گو", "پرسید", "پرس", "اندیشید", "اندیش", "خندید", "خند", "گریست", "گری", "دوید", "دو", "نگریست",
-           "نگر", "فریاد", "داد", "جواب", "نالید", "نال", "زمزمه"),
-    "ar": ("قال", "سأل", "ظن", "فكر", "ضحك", "بكى", "صاح", "صرخ", "أجاب", "ابتسم", "همس", "ركض", "جرى", "نادى", "رد"),
+# THE BOOK'S NAMES, ONE MECHANISM FOR EVERY LANGUAGE, the differences as data (BOOK_NAME_SIGNS):
+#   verbs     the verbs only a person does (saying, asking, thinking, teasing, laughing, crying, running, shouting,
+#             smiling, answering, whispering), as the parse gives their lemma; the parse's subject of one of them acts
+#   stems     (written forms, where the parse is not to be relied on) the verbs' stems a written form begins with,
+#             followed by `endings` (Hindi कह: कहा, कही, कहने; Persian گفت: گفتند)
+#   marker    the word written after a subject that acts (Hindi and Urdu ने)
+#   opens     a word opening the clause (or after one of `openers`) with a verb of `stems` in the next words acts
+#   verb_first  the verb stands before its subject (Arabic قالت لولو)
+# What every language shares: the translation's capital inside a sentence that sounds as the word (_sounds_as: a
+# Latin-script text by its letters, Devanagari by its romanisation, an Arabic script by its consonants, Japanese and
+# Chinese by the analyzer's reading where it gives one), two acts and one capital.
+_HI_ENDINGS = ("ा", "ी", "े", "ीं", "ता", "ती", "ते", "तीं", "ना", "नी", "ने", "कर", "ो", "ें", "ूँ", "ूं", "ेगा",
+               "ेगी", "ेंगे", "ोगे", "ोगी", "या", "यी", "ये", "ई", "ए", "")
+_HI_VERBS = ("कह", "बोल", "पूछ", "सोच", "छेड़", "दौड़", "हँस", "हंस", "रो", "मुस्कुरा", "मुस्करा", "चिल्ला", "देख", "सुन",
+             "समझ", "लग", "पुकार", "डाँट", "डांट", "झिड़क", "मना", "रुला")
+_FA_VERBS = ("گفت", "گو", "پرسید", "پرس", "اندیشید", "اندیش", "خندید", "خند", "گریست", "گری", "دوید", "دو",
+             "نگریست", "نگر", "نالید", "نال", "فریاد", "جواب", "زمزمه")
+BOOK_NAME_SIGNS = {
+    "hi": {"verbs": _HI_VERBS, "stems": _HI_VERBS, "endings": _HI_ENDINGS, "marker": ("ने",),
+           "opens": True, "openers": ("और", "तो", "फिर", "पर", "तब"),
+           "not_before": ("का", "के", "की", "को", "से", "में", "पर", "तक", "वाला", "वाली", "वाले")},
+    "ur": {"verbs": ("کہ", "بول", "پوچھ", "سوچ", "چھیڑ", "دوڑ", "ہنس", "رو", "مسکرا", "چلا", "دیکھ", "سن", "سمجھ"),
+           "stems": ("کہ", "بول", "پوچھ", "سوچ", "چھیڑ", "دوڑ", "ہنس", "رو", "مسکرا", "چلا", "دیکھ", "سن", "سمجھ"),
+           "endings": ("ا", "ی", "ے", "یں", "تا", "تی", "تے", "نا", "نی", "نے", "کر", "و", "یا", "ئی", "ئے", ""),
+           "marker": ("نے",), "opens": True, "openers": ("اور", "تو", "پھر", "تب"),
+           "not_before": ("کا", "کے", "کی", "کو", "سے", "میں", "پر", "تک", "والا", "والی", "والے")},
+    "fa": {"verbs": _FA_VERBS, "stems": _FA_VERBS, "prefixes": ("نمی\u200c", "می\u200c", "نمی", "می", "ن", "ب"),
+           "endings": ("", "م", "ی", "یم", "ید", "ند", "د", "ه"), "opens": True, "openers": ("و",), "within": 4},
+    "ar": {"verbs": ("قال", "سأل", "ظن", "فكر", "ضحك", "بكى", "صاح", "صرخ", "أجاب", "ابتسم", "همس", "ركض", "جرى",
+                     "نادى", "رد"), "verb_first": True},
+    "en": {"verbs": ("say", "ask", "think", "tease", "laugh", "cry", "weep", "run", "shout", "smile", "answer", "reply",
+                     "whisper", "murmur", "exclaim", "sigh", "nod", "grin")},
+    "de": {"verbs": ("sagen", "fragen", "denken", "necken", "lachen", "weinen", "laufen", "rennen", "rufen",
+                     "schreien", "lächeln", "antworten", "flüstern", "murmeln", "seufzen", "nicken")},
+    "fr": {"verbs": ("dire", "demander", "penser", "taquiner", "rire", "pleurer", "courir", "crier", "sourire",
+                     "répondre", "murmurer", "chuchoter", "soupirer", "s'écrier")},
+    "es": {"verbs": ("decir", "preguntar", "pensar", "bromear", "reír", "llorar", "correr", "gritar", "sonreír",
+                     "responder", "contestar", "susurrar", "murmurar", "suspirar")},
+    "ca": {"verbs": ("dir", "preguntar", "pensar", "riure", "plorar", "córrer", "cridar", "somriure", "respondre",
+                     "contestar", "xiuxiuejar", "murmurar", "sospirar")},
+    "it": {"verbs": ("dire", "chiedere", "domandare", "pensare", "ridere", "piangere", "correre", "gridare", "urlare",
+                     "sorridere", "rispondere", "sussurrare", "mormorare", "sospirare")},
+    "tr": {"verbs": ("de", "demek", "söyle", "söylemek", "sor", "sormak", "düşün", "düşünmek", "gül", "gülmek", "ağla",
+                     "ağlamak", "koş", "koşmak", "bağır", "bağırmak", "gülümse", "gülümsemek", "yanıtla", "yanıtlamak",
+                     "fısılda", "fısıldamak")},
+    "ja": {"verbs": ("言う", "いう", "聞く", "尋ねる", "思う", "考える", "笑う", "泣く", "走る", "叫ぶ", "答える", "微笑む",
+                     "ささやく", "囁く")},
+    "zh": {"verbs": ("说", "說", "问", "問", "想", "笑", "哭", "跑", "喊", "叫", "回答", "答", "微笑", "低声")},
 }
-_HI_AFTER = ("ा", "ी", "े", "ीं", "ता", "ती", "ते", "तीं", "ना", "नी", "ने", "कर", "ो", "ें", "ूँ", "ूं", "ेगा", "ेगी",
-             "ेंगे", "ोगे", "ोगी", "या", "यी", "ये", "ई", "ए", "")
-_HI_POSTPOSITIONS = {"का", "के", "की", "को", "से", "में", "पर", "तक", "ने", "वाला", "वाली", "वाले"}
 
 
-def _human_verb(L, token, verbs):
-    """A written verb form of one of the book's human verbs (कहा, बोली, پرسید, قالت)."""
+def _book_tokens(L, sentence, a):
+    """The sentence's words: the analyzer's where it gives them (a script with no spaces), else by the spaces."""
+    if a is not None and getattr(a, "tokens", None):
+        return [t.surface for t in a.tokens if re.search(r"\w", t.surface or "")]
+    return re.findall(r"[^\s\-–—.,;:!?؟،\"“”«»()\[\]।|‘’]+", sentence)
+
+
+def _stem_form(sign, L, token):
+    """A written form of one of the signs' verbs (कहा, بولی, گفتند, قالت)."""
     f = lookup._fold(token, L)
-    if L.code in ("hi", "ur"):
-        return any(f == v + e for v in verbs for e in _HI_AFTER)
     if L.code == "ar":
         f = re.sub("^[وف]", "", lookup._bare(f, L))
-        return any(f in (v, v + "ت", v + "وا", "ي" + v[1:] if len(v) == 3 else v) for v in verbs) or \
-            any(f == "ت" + v[1:] for v in verbs if len(v) == 3)
-    stem = re.sub("^(ن?می\u200c?|ب)", "", f)
-    return any(stem == v or (stem.startswith(v) and len(stem) - len(v) <= 3) for v in verbs)
+        return any(f in (v, v + "ت", v + "وا", v + "ت") or (len(v) == 3 and f in ("ي" + v[1:], "ت" + v[1:]))
+                   for v in sign.get("verbs", ()))
+    for pre in sorted(sign.get("prefixes", ()), key=len, reverse=True) + [""]:
+        if pre and not f.startswith(pre):
+            continue
+        g = f[len(pre):]
+        if any(g == v + e for v in sign.get("stems", ()) for e in sign.get("endings", ("",))):
+            return True
+    return False
 
 
-def _sounds_as(L, word, latin):
-    """The text's word sounds as the translation's Latin name: Devanagari by its consonants in order (सोना: Sona;
-    विश्वमोहन: Vishwamohan, Vishwasmohan or Vishwamon: one consonant of slack on a name of four or more, ś as sh),
-    an Arabic script as the names' rule hears it (_heard)."""
+def _sounds_as(L, word, latin, reading=""):
+    """The text's word sounds as the translation's Latin name, the same for every language by its consonants in
+    order: a Latin-script word by its own letters, Devanagari by its romanisation, Japanese and Chinese by the
+    analyzer's reading (romanised) where it gives one, an Arabic script as the names' rule hears it (_heard).  One
+    consonant of slack on a name of four or more (विश्वमोहन: Vishwamohan, Vishwasmohan, Vishwamon)."""
+    if L.script in ("arabic",) or (L.dir == "rtl" and L.script != "hebrew"):
+        return _heard(lookup._fold(word, L), latin)
     if L.script == "devanagari":
         import translit
-        a = [c.lower() for c in _latin_sound(translit.deva_to_iast(word) or "")]
-        b = [c.lower() for c in _latin_sound(latin)]
-        if len(a) < 2 or not b:
-            return False
-        if a == b:
-            return True
-        if min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1:
-            return False
-        import difflib
-        m = difflib.SequenceMatcher(None, a, b)
-        return sum(x.size for x in m.get_matching_blocks()) >= max(len(a), len(b)) - 1
-    return _heard(lookup._fold(word, L), latin)
+        rom = translit.deva_to_iast(word) or ""
+    elif re.search(r"[A-Za-zÀ-ɏ]", word):
+        rom = word
+    else:
+        rom = reading or ""
+    a = [c.lower() for c in _latin_sound(rom)]
+    b = [c.lower() for c in _latin_sound(latin)]
+    if len(a) < 2 or not b:
+        return False
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1:
+        return False
+    import difflib
+    m = difflib.SequenceMatcher(None, a, b)
+    return sum(x.size for x in m.get_matching_blocks()) >= max(len(a), len(b)) - 1
 
 
 def _mid_capitals(translation):
@@ -2845,63 +2984,107 @@ def _mid_capitals(translation):
     return out
 
 
+def _acts(L, sign, toks, folds, a, verbs, gram):
+    """The words of one sentence that do what only a person does, by the parse and by the signs' places."""
+    did = set()
+    if a is not None:
+        ids = {x.id: x for t in a.tokens for x in (list(t.syntax or ()) or list(t.words or ()))}
+        for t in a.tokens:
+            for x in list(t.syntax or ()) or list(t.words or ()):
+                h = ids.get(x.head)
+                if (x.relation or "").startswith("nsubj") and (x.upos or "") in ("NOUN", "PROPN", "X") and h is not None \
+                        and any(lookup._fold(p, L) in verbs for p in re.split("#", lookup._bare(h.lemma or "", L))):
+                    did.add(lookup._fold(t.surface, L))
+    markers = {lookup._fold(m, L) for m in sign.get("marker", ())}
+    not_before = {lookup._fold(m, L) for m in sign.get("not_before", ())}
+    openers = {lookup._fold(m, L) for m in sign.get("openers", ())}
+    within = sign.get("within", 7)
+    for k, f in enumerate(folds):
+        if f in gram or len(f) < 2:
+            continue
+        nxt = folds[k + 1] if k + 1 < len(folds) else ""
+        later = toks[k + 1:k + 1 + within]
+        if sign.get("verb_first") and k and _stem_form(sign, L, toks[k - 1]):
+            did.add(f)
+        if (markers and nxt in markers) or (sign.get("opens") and (k == 0 or folds[k - 1] in openers)
+                                             and nxt not in not_before):
+            if any(_stem_form(sign, L, x) for x in later):
+                did.add(f)
+    return did
+
+
 def book_names(code, sentences, analysis="auto", evidence=False):
     """THE BOOK'S OWN NAMES LIST, written by one pass over the book before it is glossed (the coordinator's rule after
-    the Hindi read on 21a766a2: सोना is Sona, not «gold», through the whole book).  `sentences`: the book's sentences,
-    each a string or (sentence, its translation).  A word is a name for the whole book where, in two sentences or
-    more, it does what only a person does (the subject of ने with a verb of saying, asking, thinking or teasing; a
-    human verb agreeing with it: सोना … दौड़ी, बोली; Persian and Arabic: the subject of such a verb, by the parse or by
-    the place: هری گفت, قالت لولو) AND in one sentence or more the translation writes it with a capital inside a
-    sentence in a spelling that sounds as it.  A vocative is no evidence (भौजी, a kinship term in address).
-    The list goes to `units(..., names=)` for every sentence of the book; it is the caller's to keep per book and per
-    video.  Returns the names in the text's script (evidence=True: every word with a sign, {word: {"acts": n,
+    the Hindi read on 21a766a2: सोना is Sona, not «gold», through the whole book), the same mechanism for every
+    language with the differences as data (BOOK_NAME_SIGNS).  `sentences`: the book's sentences, each a string or
+    (sentence, its translation).  A word is a name for the whole book where, in two sentences or more, it does what
+    only a person does (the parse's subject of a verb of saying, asking, thinking, laughing, running...; the language's
+    own places: Hindi's ने, the verb before its subject in Arabic) AND in one sentence or more the translation writes
+    it with a capital inside a sentence in a spelling that sounds as it.  A vocative is no evidence (भौजी).  The list
+    goes to `units(..., names=)` for every sentence of the book; it is the caller's to keep per book and per video.
+    Returns the names as the text writes them, folded (evidence=True: every word with a sign, {word: {"acts": n,
     "heard": n, "name": bool}})."""
     L = languages.get_or_default(code)
-    verbs = {lookup._fold(v, L) for v in BOOK_NAME_VERBS.get(L.code, ())}
+    sign = BOOK_NAME_SIGNS.get(L.code, {})
+    verbs = {lookup._fold(v, L) for v in sign.get("verbs", ())}
     gram = grammar_words(code)
     acts, heard = {}, {}
     for item in sentences:
         sentence, translation = (item, None) if isinstance(item, str) else (item[0], item[1] if len(item) > 1 else None)
         if not sentence:
             continue
-        toks = re.findall(r"[^\s\-–—.,;:!?؟،\"“”«»()\[\]।|‘’']+", sentence)
+        a = _analysis(code, sentence, analysis)
+        toks = _book_tokens(L, sentence, a)
         folds = [lookup._fold(t, L) for t in toks]
-        did = set()
-        a = _analysis(code, sentence, analysis) if verbs else None
-        if a is not None:
-            ids = {x.id: x for t in a.tokens for x in (list(t.syntax or ()) or list(t.words or ()))}
-            for t in a.tokens:
-                for x in list(t.syntax or ()) or list(t.words or ()):
-                    h = ids.get(x.head)
-                    if (x.relation or "").startswith("nsubj") and (x.upos or "") in ("NOUN", "PROPN", "X") and h is not None \
-                            and any(lookup._fold(p, L) in verbs for p in re.split("#", lookup._bare(h.lemma or "", L))):
-                        did.add(lookup._fold(t.surface, L))
-        for k, f in enumerate(folds):
-            if f in gram or len(f) < 2:
-                continue
-            later = [x for x in toks[k + 1:k + 8]]
-            if L.code in ("hi", "ur"):
-                nxt = folds[k + 1] if k + 1 < len(folds) else ""
-                if (nxt in ("ने", "نے") or nxt not in _HI_POSTPOSITIONS) and any(_human_verb(L, x, verbs) for x in later):
-                    if nxt in ("ने", "نے") or k == 0 or folds[k - 1] in ("और", "तो", "फिर", "पर", "तब"):
-                        did.add(f)
-            elif L.code == "ar":
-                if k and _human_verb(L, toks[k - 1], verbs):
-                    did.add(f)          # قالت لولو: the verb before its subject
-            elif L.code == "fa":
-                if (k == 0 or folds[k - 1] == "و") and any(_human_verb(L, x, verbs) for x in later[:4]):
-                    did.add(f)
-        for f in did:
+        for f in _acts(L, sign, toks, folds, a, verbs, gram):
             acts[f] = acts.get(f, 0) + 1
         if translation:
             caps = _mid_capitals(translation)
-            for t in toks:
-                f = lookup._fold(t, L)
-                if f not in gram and any(_sounds_as(L, t, c) for c in caps):
+            readings = {}
+            if a is not None:
+                for t in a.tokens:
+                    r = getattr(t, "reading", "") or ""
+                    readings[t.surface] = r
+            for t, f in zip(toks, folds):
+                if f not in gram and any(_sounds_as(L, t, c, readings.get(t, "")) for c in caps):
                     heard[f] = heard.get(f, 0) + 1
     every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0),
                  "name": acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1} for f in set(acts) | set(heard)}
     return every if evidence else sorted(f for f, e in every.items() if e["name"])
+
+
+# A CAPITAL WITH A COMMON MEANING (S-day-names): the dictionary's first sense for it names a day, a month, a language,
+# a people or a festival.  Every dictionary's senses are written in English, so the one list serves every language.
+_COMMON_REFERENT = re.compile(
+    r"\b(day of the week|month of the|(the )?\w+ month\b|\blanguage\b|\bdialect\b|festival|holiday|\bfeast\b|"
+    r"\bfeast day\b|christmas|easter|ramadan|nowruz|diwali|\b(native|inhabitant|citizen|resident)s? of\b|"
+    r"\bpeople of\b|\bperson from\b|of or (pertaining|relating) to (the )?\w+ (people|language)|"
+    r"\bnationality\b|weekday|new year)", re.I)
+_PERSON_OR_PLACE = re.compile(r"(given name|surname|family name|nickname|\bcity\b|\btown\b|\bcountry\b|"
+                              r"\bcapital\b|\bisland\b|\briver\b|\bstate\b|\bprovince\b|\bregion\b)", re.I)
+
+
+def _common_referent(hits, word, L):
+    """The word's first entry spelled as it (case aside) gives a common meaning first: January, June (the month
+    before the girl's name), English, Monday, Navidad, Natale.  A person or a place stays a name (Mary, Paris)."""
+    exact = [h for h in hits if (h.get("headword") or "") == word]     # Natale's own entry, after natale's
+    if exact:
+        first = ((exact[0].get("senses") or [""])[0] or "")
+        if _PERSON_OR_PLACE.search(first.split(",")[0].split(";")[0]) or \
+                re.match(r"(alternative|obsolete|archaic)?\s*(form|spelling) of\b", first, re.I):
+            return False        # its first entry a person or a place (Green, a surname), or a pointer (Miami)
+    if word[:1].isupper() and any((h.get("pos") or "") == "adj" for h in exact):
+        return True             # a capitalised adjective: a people's, a language's (English, French)
+    for h in exact[:3] or hits[:2]:
+        if lookup._fold(h.get("headword") or "", L) != lookup._fold(word, L):
+            continue
+        senses = h.get("senses") or []
+        first = senses[0] if senses else ""
+        if _PERSON_OR_PLACE.search(first.split(",")[0].split(";")[0]):
+            return False
+        if any(_COMMON_REFERENT.search(x) for x in senses[:2]):
+            return True         # (Navidad: «Nativity» first, «Christmas; the feast day» second)
+    return False
 
 
 def _names(code, words, R, L, gram, known=None):
@@ -2996,6 +3179,8 @@ def _names(code, words, R, L, gram, known=None):
                 continue        # a name in a cased script has its capital
         if w["fold"] in gram and not orphan:
             continue
+        if w["fold"] not in known and _common_referent(hits, w["word"], L):
+            continue            # a day, a month, a language, a people, a festival: a word with its meaning (June)
         # in a cased script, a capital inside the sentence that the dictionary has as a name, spelled so (Roma,
         # Rossi): its name entry, whatever comes first in the look-up's order
         cap_named = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and \
