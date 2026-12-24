@@ -247,5 +247,114 @@ class BorrowedLeadSaysIt(unittest.TestCase):
                          self.parts(False, "She held the child in bosom.", self.seno(), said))
 
 
+class JudgeRedRows(unittest.TestCase):
+    """judge()'s red rows, written before it exists (expected failures until it is built), from the reference:
+    lane A's Italian shares that lack or add only an EDGE word against the reader's copy
+    (~/.cache/parseh-a087-distribute/work/detail-it-en.json) and diag-a's es-en K rows. The share is given in the
+    form agreed with lane A (design page, section 12): stretches as word places, per word its strength and runner-up
+    chunk, per unit the share words that answer it, the unowned words touching the edges, "unexpressed"."""
+
+    def w(self, lemma, eq, kind, upos, code="it", feats=None):
+        return {"span": [0, 1], "unit": {"kind": kind, "words": [lemma], "lemma": lemma}, "lemma": lemma,
+                "upos": upos, "equivalent": eq, "evidence": {"chose": "translation"}, "alts": [], "endings": [],
+                "code": code, "marker": None, "feats": feats}
+
+    def tr(self, by, text):
+        sp = G._tspans(text)
+        return {"by": by, "text": text, "spans": sp, "tw": [text[a:b].casefold() for a, b in sp]}
+
+    def share(self, t, lo, hi, units, strength=0.5, words=None, edges=(), unexpressed=False):
+        return {"j": 0, "stretches": [[lo, hi]] if lo is not None else [],
+                "text": t["text"][t["spans"][lo][0]:t["spans"][hi][1]] if lo is not None else "",
+                "strength": strength, "unexpressed": unexpressed, "units": units, "edges": list(edges),
+                "words": words if words is not None else [{"k": k, "strength": strength, "runner_up": None}
+                                                          for k in range(lo, hi + 1)] if lo is not None else []}
+
+    def judge(self, code, chunk, words, shares, trs):
+        return G.judge(code, "en", chunk, words, shares, trs)
+
+    @unittest.expectedFailure
+    def test_it_29_the_subject_the_verb_says_joins_from_the_edge(self):
+        # «fosse stato la colpa»: the share "were the fault" lacks "it", the unowned word before it; the verb's
+        # third person singular says it
+        t = self.tr("nllb", "As I ran home, I also had the courage to attack the social order, as if it were the "
+                            "fault of my past.")
+        k = t["tw"].index("were")
+        ws = [self.w("essere", "to be", "word", "AUX", feats={"person": 3, "number": "sing"}),
+              self.w("il", "the", "grammar", "DET"), self.w("colpa", "fault", "word", "NOUN")]
+        got = self.judge("it", "fosse stato la colpa", ws,
+                         {"nllb": self.share(t, k, k + 2, {0: [k], 1: [k + 1], 2: [k + 2]}, edges=[k - 1])}, [t])
+        self.assertEqual((got["line"], got["outcome"]), ("it were the fault", "repair"))
+
+    @unittest.expectedFailure
+    def test_it_67_the_first_person_joins_from_the_edge(self):
+        t = self.tr("nllb", "For me, this was obvious, because I saw him clearly outside, living in others and not in "
+                            "me, that usurer Vitangelo Moscarda.")
+        k = t["tw"].index("saw")
+        ws = [self.w("lo", "him", "grammar", "PRON"),
+              self.w("vedere", "to see", "word", "VERB", feats={"person": 1, "number": "sing"}),
+              self.w("bene", "well", "word", "ADV"), self.w("fuori", "outside", "word", "ADV")]
+        got = self.judge("it", "lo vedevo bene fuori,", ws,
+                         {"nllb": self.share(t, k, k + 3, {0: [k + 1], 1: [k], 2: [k + 2], 3: [k + 3]},
+                                             edges=[k - 1])}, [t])
+        self.assertEqual(got["line"], "I saw him clearly outside")
+
+    @unittest.expectedFailure
+    def test_it_136_the_possessive_for_the_chunks_article(self):
+        # «la chitarra»: quickmt's share "guitar"; the unowned "her" before it stands where the chunk has its article
+        t = self.tr("quickmt", "Nuto had brought her guitar and instead of flipping, she played.")
+        k = t["tw"].index("guitar")
+        ws = [self.w("il", "the", "grammar", "DET"), self.w("chitarra", "guitar", "word", "NOUN")]
+        got = self.judge("it", "la chitarra", ws, {"quickmt": self.share(t, k, k, {1: [k]}, edges=[k - 1])}, [t])
+        self.assertEqual(got["line"], "her guitar")
+
+    @unittest.expectedFailure
+    def test_it_100_a_neighbours_verb_at_a_weak_edge_is_trimmed(self):
+        # «come un cane.»: NLLB's share "followed like a dog"; "followed" is answered by no unit of the chunk and
+        # its runner-up chunk (1, «e la cognata dietro») holds it more strongly
+        t = self.tr("nllb", "I walked out almost immediately, and the sister-in-law followed like a dog.")
+        k = t["tw"].index("followed")
+        ws = [self.w("come", "like", "grammar", "ADP"), self.w("un", "a", "grammar", "DET"),
+              self.w("cane", "dog", "word", "NOUN")]
+        words = [{"k": k, "strength": 0.2, "runner_up": [1, 0.7]}] + \
+            [{"k": x, "strength": 0.8, "runner_up": None} for x in range(k + 1, k + 4)]
+        got = self.judge("it", "come un cane.", ws,
+                         {"nllb": self.share(t, k, k + 3, {0: [k + 1], 1: [k + 2], 2: [k + 3]}, words=words)}, [t])
+        self.assertEqual(got["line"], "like a dog")
+
+    @unittest.expectedFailure
+    def test_es_12_2_a_sure_unit_against_a_weak_share_is_repaired(self):
+        # K row «consigo misma»: quickmt's share «himself» (NLLB: unexpressed); misma is feminine, so the reflexive
+        # consigo says is "herself" (constructed translation around the recorded share)
+        t = self.tr("quickmt", "It always cost him a terrible struggle himself to overcome this disgust.")
+        k = t["tw"].index("himself")
+        ws = [self.w("consigo", "with himself", "word", "PRON", code="es"),
+              self.w("mismo", "itself", "word", "ADJ", code="es", feats={"gender": "fem"})]
+        got = self.judge("es", "consigo misma", ws,
+                         {"quickmt": self.share(t, k, k, {0: [k]}, strength=0.2),
+                          "nllb": self.share(t, None, None, {}, unexpressed=True)}, [t])
+        self.assertEqual((got["line"], got["outcome"]), ("with herself", "repair"))
+
+    @unittest.expectedFailure
+    def test_es_103_8_unexpressed_by_both_goes_on(self):
+        # K row «para ello»: neither translation says it: no line here (lane B, then the composed line)
+        t = self.tr("nllb", "To end the division of the Church, he had decided to go in search of his adversary.")
+        ws = [self.w("para", "for", "grammar", "ADP", code="es"), self.w("ello", "it", "word", "PRON", code="es")]
+        got = self.judge("es", "para ello", ws, {"nllb": self.share(t, None, None, {}, unexpressed=True)}, [t])
+        self.assertEqual((got["line"], got["outcome"]), (None, "refuse"))
+
+    @unittest.expectedFailure
+    def test_es_22_1_a_doubtful_unit_never_overrules_the_share(self):
+        # K row hospiciana: no English sense, so the unit is doubtful and the share stands (votes never veto)
+        t = self.tr("nllb", "And those expressions of gratitude were repeated by the hospice nurse like a lesson.")
+        lo, hi = t["tw"].index("of"), t["tw"].index("nurse")
+        ws = [self.w("de", "of", "grammar", "ADP", code="es"), self.w("gratitud", "gratitude", "word", "NOUN", code="es"),
+              self.w("repetir", "to repeat", "word", "VERB", code="es"), self.w("el", "the", "grammar", "DET", code="es"),
+              self.w("hospiciano", "", "word", "NOUN", code="es")]
+        got = self.judge("es", "de gratitud repetíalas la hospiciana", ws,
+                         {"nllb": self.share(t, lo, hi, {1: [lo + 1], 2: [lo + 3]}, strength=0.6)}, [t])
+        self.assertEqual((got["line"], got["outcome"]), (t["text"][t["spans"][lo][0]:t["spans"][hi][1]], "stand"))
+
+
 if __name__ == "__main__":
     unittest.main()
