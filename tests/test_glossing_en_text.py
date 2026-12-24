@@ -849,6 +849,20 @@ class TranslationUses(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def test_better_takes_only_an_equivalent_of_the_parse_s_part_of_speech(self):
+        # en-de 1 «she exclaimed in surprise»: the noun's Überraschung kept, never the verb's überraschen
+        import glossuses
+        t = "rief sie überrascht aus, sie wollte ihn überraschen"
+        eqs = [("Überraschung", "noun"), ("überraschen", "verb")]
+        self.assertIsNone(glossuses.better("de", "surprise", "NOUN", "Überraschung", eqs, t))
+        self.assertEqual(glossuses.better("de", "surprise", "VERB", "Überraschung", eqs, t)["equivalent"],
+                         "überraschen")
+        # a sense with no part of speech stays a candidate; plain strings as before
+        self.assertEqual(glossuses.better("de", "surprise", "NOUN", "Staunen", [("überrascht", "")], t)["equivalent"],
+                         "überrascht")
+        self.assertEqual(glossuses.better("de", "surprise", "NOUN", "Staunen", ["überrascht"], t)["equivalent"],
+                         "überrascht")
+
     def uses(self, gloss, eqs, translation):
         import glossuses
         return [e for e, _span in glossuses.uses(gloss, eqs, translation)]

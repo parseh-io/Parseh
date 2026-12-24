@@ -188,18 +188,35 @@ def _fit(gloss, lemma, eq):
         return True
 
 
+def _agreeing(equivalents, upos, feats=None):
+    """The equivalents of a sense whose part of speech agrees with the parse's `upos` (glossback's table; a
+    participle also an adjective's): each a string (kept: no part of speech known) or (text, sense's pos), '' for a
+    sense without one (kept).  en-de 1 «in surprise»: the noun's Überraschung, never the verb's überraschen."""
+    import glossback
+    want = set(glossback._POS.get(upos or "", ()))
+    if want and upos == "VERB" and (feats or {}).get("VerbForm") == "Part":
+        want |= glossback._PARTICIPLE_ALSO
+    out = []
+    for e in equivalents or ():
+        text, pos = (e, "") if isinstance(e, str) else (e[0], (e[1] or "").casefold())
+        if text and (not want or not pos or pos in want) and text not in out:
+            out.append(text)
+    return out
+
+
 def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None, others=()):
     """THE SEAM FOR CORE, where it votes: should the translation's word replace the meaning chosen?  -> None (keep
     `chosen`) or {"equivalent", "span", "by"}.
     - `chosen` used by the translation, or no translation: None;
-    - else another of the head's `equivalents` the translation uses ("by": "equivalent"), never through a short
+    - else another of the head's `equivalents` (strings, or (text, its sense's pos): then only a part of speech
+      agreeing with `upos`) the translation uses ("by": "equivalent"), never through a short
       form's dictionary lemma alone, never in a stretch the sentence's `others` (the meanings chosen for its other
       words) use;
     - else, GUARDED, a head of the learner's own dictionary whose English gloss is `lemma` (glossback), only where the
       translation uses it ("by": "backwards", with its "ref"); never first by itself."""
     if not (translation or "").strip() or not lemma:
         return None
-    eqs = [e for e in equivalents or () if e]
+    eqs = _agreeing(equivalents, upos, feats)
     if chosen and uses(gloss, [chosen], translation, weak=False):
         return None                     # used, and not only through a short form («رو» as رفتن)
     gloss = (gloss or "").split(".")[0]
