@@ -2481,8 +2481,10 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                 if h == w["i"]:
                     continue
                 pieces = sorted({w["i"], h})
-                if pieces[1] - pieces[0] - 1 > R["gap_parse"]:
-                    continue
+                split = _split_verb_spec(code) if pw.relation == "compound:prt" else {}
+                if pieces[1] - pieces[0] - 1 > R["gap_parse"] and not (split and split.get("reach") is None):
+                    continue            # (a particle the parse itself gives its verb is no guess across words:
+                                        # «gab meiner Denkfähigkeit die … Sicherheit zurück», where the data says so)
                 if pw.relation == "compound:lvc":
                     verb, other = (words[h], w) if h != w["i"] else (w, words[h])
                     if light and not any(rx.match(lookup._fold(verb["word"], L)) for rx in light):
@@ -2510,6 +2512,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                         continue        # ... nor by the shape of its ending, where the parse says nothing
                 kind = JOINING.get(pw.relation, "compound")
                 head, eid = _parse_head(code, words, pieces, by_id)
+                if split and eid is None:
+                    head, eid = _split_verb_headword(code, words, h, w["i"], by_id, split, (head, eid))
                 if pw.relation == "compound:lvc" and eid is None and L.code == "fa" and \
                         not _fa_light_partner(code, head):
                     continue            # the parse's light verb no dictionary knows with that noun (گل داشتن)
@@ -4670,6 +4674,26 @@ def _parse_head(code, words, pieces, by_id):
                 head, eid = x, row[0]
                 break
     return head, eid
+
+
+def _split_verb_spec(code):
+    """THE HEADWORD OF A SEPARABLE VERB as the language's dictionary writes it: `"split_verb"` in
+    lib/lang/<code>.lookup.json, {"headword": a template of {verb} (the infinitive) and {particle}, "reach": null
+    where no count of words between the two parts them, the parse having given the particle its verb}.  German:
+    "{particle}{verb}", fauchte … an is anfauchen.  A language whose file says nothing gets nothing."""
+    return lookup.rules(code).get("split_verb") or {}
+
+
+def _split_verb_headword(code, words, verb_i, prt_i, by_id, spec, before):
+    """(head, entry id) of the verb at `verb_i` and its particle at `prt_i` under the spelling `spec` gives, where
+    the dictionary has that headword; else `before`, the parse's own naming, unchanged."""
+    c = lookup._conn(code)
+    if c is None or not spec.get("headword"):
+        return before
+    verb, _ = _parse_head(code, words, [verb_i], by_id)
+    form = spec["headword"].format(verb=verb, particle=words[prt_i]["fold"])
+    row = c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY pos != 'verb' LIMIT 1", (form,)).fetchone()
+    return (form, row[0]) if row else before
 
 
 _LIGHT = {}
