@@ -10,6 +10,7 @@ import io
 import json
 import os
 import sys
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -114,6 +115,7 @@ class NothingInstalled(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory()
         self.p = [mock.patch.object(glossmodel, "WRITING", os.path.join(self.d.name, "writing.json")),
+                  mock.patch.object(glossmodel, "FOLDER", self.d.name),     # nothing made in the install's own
                   mock.patch.object(glossmodelsent, "FOLDER", os.path.join(self.d.name, "glossmodel")),
                   mock.patch.object(glossmodel, "_sentence_info", lambda code: None)]
         for p in self.p:
@@ -433,6 +435,18 @@ class Writing(unittest.TestCase):
     UNITS = [{"text": "با", "lemma": "با", "meanings": ["with"]},
              {"text": "خودم", "lemma": "خود", "meanings": ["self", "myself"], "form": "my"},
              {"text": "حرف می‌زدم", "lemma": "حرف زدن", "meanings": ["to talk", "to speak"], "form": "I, past"}]
+
+    def setUp(self):
+        # never the install's writing record nor its kept writings (a checkout with glossmodel/writing.json served
+        # one test's kept answer to the next, and wrote lexicon/fa-en.write.db): a record and a lexicon of the test's
+        import glosslexicon
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        for target, name, value in ((glossmodel, "WRITING", os.path.join(d, "writing.json")),
+                                    (glosslexicon, "LEXICON_DIR", d)):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
 
     def check(self, text, translation=None, units=None, senses=()):
         import glosslexicon
@@ -1548,12 +1562,18 @@ class OtherGlossLanguages(unittest.TestCase):
             ok, why = glossmodel.write_check(code, g, answer, tr, units)
             self.assertTrue(ok, "%s: %s" % (g, why))
 
-    def test_an_unspaced_gloss_is_kept_only_as_a_whole_run_of_its_sources(self):
-        # the check reads a run of Chinese letters as ONE word: 去了他家 is not a run of 阿里昨天晚上去了他家, so a
-        # Chinese gloss is thrown unless it stands whole between the translation's stops (Japanese: 、 and 。)
+    def test_an_unspaced_gloss_is_kept_only_as_a_whole_run_where_the_engine_reads_a_run_as_one_word(self):
+        # where glosstranslate.words reads a run of Chinese letters as ONE word (no cutter installed: before
+        # entext's 749e7ce4 always), 去了他家 is not a run of 阿里昨天晚上去了他家: a Chinese gloss is thrown unless it
+        # stands whole between the translation's stops
+        import re
+        import glosstranslate
+        runs = lambda t: [[m.start(), m.end()] for m in re.finditer(r"[^\W\d_]+", t or "")]
         lang, sent, tr, chunk, units, answer = glossmodelwrite.WRITE_EXAMPLE["zh"]
-        self.assertFalse(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
-        self.assertTrue(glossmodel.write_check("tr", "zh", answer, "\u6628\u5929\u665a\u4e0a\uff0c" + answer, units)[0])
+        with mock.patch.object(glosstranslate, "words", side_effect=runs):
+            self.assertFalse(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
+            self.assertTrue(glossmodel.write_check("tr", "zh", answer, "\u6628\u5929\u665a\u4e0a\uff0c" + answer,
+                                                   units)[0])
 
 
 class CheckReadsWords(unittest.TestCase):
@@ -1561,7 +1581,7 @@ class CheckReadsWords(unittest.TestCase):
     (خانه‌اش is one), (2) the learner's language's grammar words, from the closed lists Parseh already holds
     (glossunits.grammar_words: lib/lang/<key>.chunk.json's function words, the look-up's grammar table, docs/lang's
     never-gloss list), are no words of meaning, (3) a run of Chinese or Japanese letters is cut into words by
-    glosstranslate.words (waiting: the engine lane mends it for those scripts)."""
+    glosstranslate.words (entext's 749e7ce4 cuts Chinese with pkuseg)."""
 
     U2 = [{"text": "evine", "meanings": ["x"]}, {"text": "gitti", "meanings": ["y"]}]
 
@@ -1608,12 +1628,23 @@ class CheckReadsWords(unittest.TestCase):
             self.assertEqual(glossmodel._words_of("\u53bb\u4e86\u4ed6\u5bb6", "zh"), ["\u53bb\u4e86", "\u4ed6\u5bb6"])
             words.assert_called()
 
-    @unittest.expectedFailure
-    def test_a_chinese_gloss_is_read_in_words_WAITING_for_the_engine(self):
-        # WAITING: glosstranslate.words cuts a run of Chinese letters as one word today; the engine lane's second
-        # pass mends it for these scripts, and this test then passes (and its mark comes off)
+    def test_a_chinese_gloss_is_read_in_the_engine_s_words(self):
+        # entext's 749e7ce4: glosstranslate.words cuts Chinese into words (pkuseg); the check reads them, so 去了他家
+        # is kept for its words 去 了 他家, every one of them in the translation
+        import glosstranslate
+        known = ("\u963f\u91cc", "\u6628\u5929", "\u6628\u665a", "\u665a\u4e0a", "\u4ed6\u5bb6")
+
+        def words(t):                   # a cutter's words: the longest known word at each place, else one letter
+            out, i, t = [], 0, t or ""
+            while i < len(t):
+                n = next((len(k) for k in known if t.startswith(k, i)), 1)
+                if t[i:i + n].strip() and t[i].isalpha():
+                    out.append([i, i + n])
+                i += n
+            return out
         lang, sent, tr, chunk, units, answer = glossmodelwrite.WRITE_EXAMPLE["zh"]
-        self.assertTrue(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
+        with mock.patch.object(glosstranslate, "words", side_effect=words):
+            self.assertTrue(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
 
 
 class SaysItsUnits(unittest.TestCase):
