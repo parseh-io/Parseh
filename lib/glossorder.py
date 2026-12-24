@@ -143,9 +143,155 @@ def _is_subject(w):
     return w["evidence"]["chose"] == "name" or bool(w.get("named")) or (w.get("deprel") or "").startswith("nsubj")
 
 
+# ---------------------------------------------------------------------------------------------- the order lane's rules
+# Each behind its own switch, OFF until the A/B on its languages says it is better (TODOs/IMPLEMENTED-a0.8.7-order.md).
+
+LEFTOVERS_BY_HEAD = False   # (a) a case word that follows its noun said before it, never doubled beside the span's own
+#                             preposition (tr 43 "would rub against the animal onto")
+
+# The languages whose case words follow their noun (hayvanın üstüne, घर पर, 家の前に): said before it in English
+CASE_AFTER = {"tr", "hi", "ja", "ko"}
+# What the English gloss says for a case word: a preposition, alone or as a fixed group
+PREP_EN = {"on", "onto", "in", "into", "over", "under", "behind", "before", "after", "near", "beside", "inside",
+           "above", "below", "between", "among", "across", "around", "against", "through", "with", "for", "like",
+           "until", "till", "since", "toward", "towards", "without", "about", "from", "to", "at", "by", "despite",
+           "along", "beyond", "upon", "within", "of", "according to", "because of", "instead of", "in front of",
+           "next to", "as far as", "up to", "out of", "on top of", "as", "than"}
+
+
+def _prep_part(part):
+    """Is what the gloss says for a word an English preposition (or a fixed group of them)?"""
+    p = (part or "").strip().casefold().strip(".,;:!?…\"”»")
+    return p in PREP_EN
+
+
+def _ends_in_prep(part):
+    ws = re_words(part)
+    return bool(ws) and (ws[-1] in PREP_EN or " ".join(ws[-2:]) in PREP_EN or " ".join(ws[-3:]) in PREP_EN)
+
+
+def re_words(text):
+    import re
+    return re.findall(r"[\w']+", (text or "").casefold())
+
+
+def _nominal(w):
+    """A word a case word can govern: nothing in it said as a verb (its English is no "to …", it has no tense or
+    person: the parse's VERB alone is not trusted, gümüş "silver" is parsed one), not a grammar word that marks
+    something."""
+    import glossphrase
+    if w.get("absorbed") is not None or w.get("marker") not in (None, "") or w.get("aux") or \
+            w["upos"] in ("ADP", "SCONJ", "CCONJ", "AUX"):
+        return False
+    f = w.get("feats")
+    if f is None:
+        f = glossphrase.features(w["endings"])
+    return not ((w["equivalent"] or "").startswith("to ") or f.get("tense") or f.get("person"))
+
+
+def _case_words_first(code, gloss, order, words, parts):
+    """(a) In a language whose case words follow their noun, a word the gloss says as an English preposition (üstüne
+    "onto") that stands right after a nominal word is said before that word and the nominal words said before it
+    (hayvanın üstüne: "onto the animal"); never a verb's (geldikten sonra), never across a verb or another case word."""
+    out = list(order)
+    for i in list(order):
+        w = words[i]
+        if not _prep_part(parts.get(i)) or _verbish(w) or (w["unit"].get("kind") == "grammar" and
+                                                           w.get("marker") not in (None, "")):
+            continue                    # (a grammar word with its marker: _postpositions' own)
+        k = out.index(i)
+        start = k
+        while start > 0:
+            j = out[start - 1]
+            if not parts.get(j) or not _nominal(words[j]) or _prep_part(parts.get(j)):
+                break
+            start -= 1
+        if start < k and not parts[out[start]].casefold().startswith("of "):
+            out = out[:start] + [i] + out[start:k] + out[k + 1:]
+        #                                 (yalağın içinde "of trough in": its "of" is the case word's; never "in of")
+    return out
+
+
+def _no_doubled_prep(moved, seq, parts):
+    """(a) A case word moved before its noun is not said where the part just before it already ends on a preposition
+    (the translation's "would rub against" + "onto the animal": "would rub against the animal")."""
+    said = [i for i in seq if parts.get(i)]
+    drop = {i for n, i in enumerate(said) if i in moved and n and _ends_in_prep(parts[said[n - 1]])}
+    return [i for i in seq if i not in drop]
+
+
+POSSESSOR_AFTER = False     # (b) a possessor said with "of" stands after what it possesses (tr 94 "of currycomb the
+#                             steady" -> "the steady … of currycomb"); Persian's ezafe is never touched
+
+GEN_FIRST = {"tr", "hi", "ja", "ko"}    # the possessor before the possessed (kaşağının tıkırtısı, राम का घर, 父の家)
+
+
+def _own_id(w):
+    ud = w.get("_ud") or ([], [])
+    return set(x for x in ud[0] if x)
+
+
+def _heads(w):
+    ud = w.get("_ud") or ([], [])
+    return set(x for x in (ud[1] if len(ud) > 1 else []) if x)
+
+
+def _possessor_after(seq, words, parts):
+    """(b) Each group said "of …" (the genitive's own "of currycomb", or a separate "of" with the words it takes, as
+    _postpositions gives राम का: "of Ram") moved after the word it possesses: its head by the parse where the head is
+    in the chunk and said as no verb, else the run of nominal words that follows it."""
+    out = list(seq)
+    for i in list(seq):
+        p = (parts.get(i) or "").strip().casefold()
+        if not (p.startswith("of ") or p == "of"):
+            continue
+        k = out.index(i)
+        grp = [i]
+        if p == "of":                   # a separate "of": it takes the nominal words said after it
+            n = k + 1
+            while n < len(out) and (not parts.get(out[n]) or _nominal(words[out[n]]) and
+                                    not _prep_part(parts.get(out[n]))):
+                grp.append(out[n])
+                n += 1
+                if parts.get(out[n - 1]):
+                    break               # one word: राम का घर "of Ram" + "house"
+            if len(grp) == 1:
+                continue
+        end = k + len(grp)
+        hs = set().union(*(_heads(words[g]) for g in grp))
+        head = next((j for j in out[end:] if _own_id(words[j]) & hs), None)
+        if head is not None:
+            if not _nominal(words[head]) or _prep_part(parts.get(head)):
+                continue                # kimin yaptığı "of who" + a verb: a clause; yalağın içinde "of trough" + "in":
+                #                         the case word's own (never "in of trough"); left as they stand
+            last = out.index(head)
+        else:
+            last = end - 1
+            while last + 1 < len(out) and (not parts.get(out[last + 1]) or _nominal(words[out[last + 1]]) and
+                                           not _prep_part(parts.get(out[last + 1])) and
+                                           not (parts.get(out[last + 1]) or "").casefold().startswith("of")):
+                last += 1
+        if last < end:
+            continue
+        out = out[:k] + out[end:last + 1] + grp + out[last + 1:]
+    return out
+
+
 def order(code, gloss, order, words, parts):
     """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring)."""
-    return _english_order(code, gloss, _postpositions(code, gloss, order, words, parts), words, parts)
+    bc = languages.get_or_default(code).code.split(".")[0]
+    first = _postpositions(code, gloss, order, words, parts)
+    moved = set()
+    if LEFTOVERS_BY_HEAD and bc in CASE_AFTER and gloss == "en":
+        again = _case_words_first(code, gloss, first, words, parts)
+        moved = {i for i in again if again.index(i) < first.index(i)}
+        first = again
+    out = _english_order(code, gloss, first, words, parts)
+    if moved:
+        out = _no_doubled_prep(moved, out, parts)
+    if POSSESSOR_AFTER and bc in GEN_FIRST and gloss == "en":
+        out = _possessor_after(out, words, parts)
+    return out
 
 
 def around_span(code, gloss, pre, toks, post, units):

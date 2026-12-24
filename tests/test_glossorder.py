@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The order of a composed or part gloss (lib/glossorder.py, the order lane of a0.8.7).
+
+    python3 -m unittest tests.test_glossorder
+
+Each rule has its own switch, off until measured.  Each test gives the seam the words of a real chunk as glossing
+recorded them when the evaluation's sample was run (the parse, the unit, the endings, what the gloss says for each
+word), trimmed to what the rules read, and checks the order with the switch on, and that with it off the order is
+the one glossorder gave before the rule.  Standard library only.
+"""
+import os
+import sys
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+import glossorder as GO      # noqa: E402
+
+
+def W(lemma, upos, deprel, eq="", kind="word", endings=(), ud=None, **kw):
+    """One of glossing's word records, with what the order rules read."""
+    w = {"lemma": lemma, "upos": upos, "deprel": deprel, "equivalent": eq,
+         "unit": {"kind": kind}, "endings": [{"key": e, "name": e} for e in endings],
+         "evidence": {"chose": kw.pop("chose", "sense")}}
+    if ud:
+        w["_ud"] = [[ud[0]], [ud[1]]]
+    w.update(kw)
+    return w
+
+
+def said(code, words, parts, gloss="en"):
+    """The gloss's words in the order the seam gives, as _compose_parts joins them."""
+    idx = sorted(words)
+    seq = GO.order(code, gloss, idx, words, parts)
+    return " ".join(parts[i] for i in seq if parts.get(i))
+
+
+class LeftoversByHead(unittest.TestCase):
+    """(a) A case word said before the noun it follows, never beside the span's own preposition."""
+
+    # tr 43 «hayvanın üstüne sürter,» "would rub against the animal" (the translation's "would rub against" borrowed)
+    TR43 = ({3: W("hayvan", "NOUN", "nmod:poss", "animal", "suffix-chain", ["of"], ("s0.w4", "s0.w5")),
+             4: W("üstüne", "ADJ", "amod", "onto", ud=("s0.w5", "s0.w6")),
+             5: W("sürtmek", "VERB", "root", "to rub against", "suffix-chain", ["aorist"], ("s0.w6", None))},
+            {3: "the animal", 4: "onto", 5: "would rub against"})
+
+    def test_tr43_onto_not_doubled(self):
+        words, parts = self.TR43
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("tr", words, parts), "would rub against the animal")
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
+            self.assertEqual(said("tr", words, parts), "would rub against the animal onto")
+
+    def test_case_word_before_its_noun(self):
+        # «evin önünde durdu» "stood in front of the house": the verb first, then the case word before its noun
+        words = {0: W("ev", "NOUN", "obl", "house", "suffix-chain", ["of"]),
+                 1: W("ön", "NOUN", "nmod", "in front of"),
+                 2: W("durmak", "VERB", "root", "to stand", "suffix-chain", ["past"])}
+        parts = {0: "the house", 1: "in front of", 2: "stood"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("tr", words, parts), "stood in front of the house")
+
+    def test_never_a_verbs_case_word(self):
+        # «annem geldikten sonra» "after my mother came": sonra follows a verb, not a noun; left as it was
+        words = {0: W("anne", "NOUN", "nsubj", "mother"), 1: W("gelmek", "VERB", "root", "to come"),
+                 2: W("sonra", "ADP", "case", "after")}
+        parts = {0: "my mother", 1: "came", 2: "after"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
+            before = said("tr", words, parts)
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("tr", words, parts), before)
+
+    def test_persian_untouched(self):
+        # Persian's prepositions stand before their noun already: the rule never runs on fa
+        words = {0: W("خانه", "NOUN", "obl", "house"), 1: W("در", "ADP", "case", "in")}
+        parts = {0: "house", 1: "in"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            on = said("fa", words, parts)
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
+            self.assertEqual(said("fa", words, parts), on)
+
+
+class PossessorAfter(unittest.TestCase):
+    """(b) A possessor said with "of" after what it possesses; Persian untouched."""
+
+    # tr 94 «Sanki kaşağının muntazam tıkırtısı» "as if the currycomb's steady clicking" (tıkırtı has no English)
+    TR94 = ({0: W("sanki", "ADV", "advmod", "like", ud=("s0.w1", "s0.w7")),
+             1: W("kaşağı", "NOUN", "nmod:poss", "currycomb", "suffix-chain", ["of"], ("s0.w2", "s0.w4")),
+             2: W("muntazam", "NOUN", "nmod:poss", "steady", ud=("s0.w3", "s0.w4")),
+             3: W("tıkırtı", "NOUN", "flat", "", "suffix-chain", ["compound"], ("s0.w4", "s0.w5"))},
+            {0: "like", 1: "of currycomb", 2: "the steady", 3: ""})
+
+    def test_tr94(self):
+        words, parts = self.TR94
+        with mock.patch.object(GO, "POSSESSOR_AFTER", True):
+            self.assertEqual(said("tr", words, parts), "like the steady of currycomb")
+        with mock.patch.object(GO, "POSSESSOR_AFTER", False):
+            self.assertEqual(said("tr", words, parts), "like of currycomb the steady")
+
+    def test_case_word_keeps_its_genitive(self):
+        # tr 41 «yalağın içinde»: the genitive is the case word's; never "in of trough"
+        words = {0: W("yalak", "NOUN", "nmod:poss", "trough", "suffix-chain", ["of"], ("s0.w1", "s0.w2")),
+                 1: W("içinde", "ADJ", "amod", "in", ud=("s0.w2", "s0.w3"))}
+        parts = {0: "of trough", 1: "in"}
+        with mock.patch.object(GO, "POSSESSOR_AFTER", True):
+            self.assertEqual(said("tr", words, parts), "of trough in")
+
+    def test_persian_untouched(self):
+        words = {0: W("کتاب", "NOUN", "nsubj", "book", ud=("s0.w1", "s0.w3")),
+                 1: W("مرد", "NOUN", "nmod", "man", ud=("s0.w2", "s0.w1"))}
+        parts = {0: "the book", 1: "of the man"}
+        with mock.patch.object(GO, "POSSESSOR_AFTER", True):
+            self.assertEqual(said("fa", words, parts), "the book of the man")
+
+
+if __name__ == "__main__":
+    unittest.main()
