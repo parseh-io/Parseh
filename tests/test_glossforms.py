@@ -92,6 +92,9 @@ class _Dicts(unittest.TestCase):
         self.addCleanup(G._ENTRY_CACHE.clear)
         self.addCleanup(G._FORMS_CACHE.clear)
         self.addCleanup(G._FORMSET_CACHE.clear)
+        k = mock.patch.object(G, "MARKER_KEY", "marker")   # the forms as apply chooses them (FormedApart: the key)
+        k.start()
+        self.addCleanup(k.stop)
 
     def assertForm(self, got, want, sure=True):
         self.assertEqual(got.form, want, got)
@@ -1038,6 +1041,196 @@ class AgainstTheComputersDictionaries(unittest.TestCase):
             self.assertEqual((got.form, got.sure, got.source), (want, True, "rule+table"), lemma)
 
 
+
+
+class FormedApart(_Dicts):
+    """core, 12-24: apply's forms go to w["formed_marker"]; w["marker"] stays as agree left it, so the span rules,
+    the claims and the share see the words unformed (tr: «Gatsby'nin evini aradım» lost «aradım» when apply's
+    marker made the verb a grammar word)."""
+
+    def setUp(self):
+        super().setUp()
+        k = mock.patch.object(G, "MARKER_KEY", "formed_marker")
+        k.start()
+        self.addCleanup(k.stop)
+
+    def test_marker_as_agree_left_it(self):
+        ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0, Tense="Past", VerbForm="Fin",
+              Mood="Ind", Number="Sing", Person="3"), _w(3, "man", "NOUN", "nsubj", 2, Number="Sing")]
+        a = Apply._analysis(*ws)
+        words = Apply._words(("There", ""), ("was", "olmak"), ("man", "adam"))
+        for x, wd in zip(ws, words):
+            wd["_ud"] = [[x.id]]
+        words[0]["marker"] = words[1]["marker"] = ""             # as agree leaves them
+        G.apply("tr", words, a)
+        self.assertEqual([w.get("marker") for w in words], ["", "", None])          # agree's, untouched
+        self.assertEqual(words[1].get("formed_marker"), "vardı")
+        self.assertEqual(words[1]["formed"], {"existential": "past"})
+        self.assertNotIn("formed_marker", words[2])                                  # a word apply left alone
+
+    def test_old_key(self):
+        with mock.patch.object(G, "MARKER_KEY", "marker"):
+            ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0, Tense="Past", VerbForm="Fin",
+                  Mood="Ind", Number="Sing", Person="3"), _w(3, "man", "NOUN", "nsubj", 2, Number="Sing")]
+            a = Apply._analysis(*ws)
+            words = Apply._words(("There", ""), ("was", "olmak"), ("man", "adam"))
+            for x, wd in zip(ws, words):
+                wd["_ud"] = [[x.id]]
+            G.apply("tr", words, a)
+            self.assertEqual(words[1]["marker"], "vardı")
+            self.assertNotIn("formed_marker", words[1])
+
+
+class FormedDriven(unittest.TestCase):
+    """The forms never take a line from the translation (core 12-24, the coordinator): driven through
+    glossing.read_sentence (dictionary, analyzer, translator, sentence), each row's chunk line is the same with FORMS
+    on as off, its source included.  Red at c530a466, where apply's marker made a formed verb or noun a grammar word
+    that claimed nothing («Gatsby'nin evini aradım» -> «Gatsby'nin evini»).  Rows: the second fresh draw.  Needs the
+    engine's seam, the dictionaries and a translator; PARSEH_FORMS_DRIVE_LEX names a folder of lex-<gloss> lexicons
+    holding the cached translations (skipped without)."""
+    ROWS = [
+        [
+                "tr",
+                1,
+                "I called Gatsby’s house a few minutes later, but the line was busy.",
+                [
+                        "I called Gatsby’s house",
+                        "a few minutes later,",
+                        "but the line",
+                        "was busy."
+                ],
+                0
+        ],
+        [
+                "tr",
+                78,
+                "The solitary traveller, haunter of lanes, disturber of ferns, and devastator of great hemlock plants, looking up, suddenly sees the giant figure at the end of the ride.",
+                [
+                        "The solitary traveller,",
+                        "haunter of lanes,",
+                        "disturber of ferns,",
+                        "and devastator",
+                        "of great hemlock plants,",
+                        "looking up,",
+                        "suddenly sees the giant figure",
+                        "at the end",
+                        "of the ride."
+                ],
+                4
+        ],
+        [
+                "tr",
+                90,
+                "Dalloway would marry Clarissa.",
+                [
+                        "Dalloway would marry Clarissa."
+                ],
+                0
+        ],
+        [
+                "tr",
+                111,
+                "I remember the old beer, the good Thames Valley beer that used to have a bit of taste in it because it was made out of chalky water.",
+                [
+                        "I remember the old beer,",
+                        "the good",
+                        "Thames Valley beer",
+                        "that used to have",
+                        "a bit of taste",
+                        "in it",
+                        "because it was made out",
+                        "of chalky water."
+                ],
+                0
+        ],
+        [
+                "fa",
+                1,
+                "I called Gatsby’s house a few minutes later, but the line was busy.",
+                [
+                        "I called Gatsby’s house",
+                        "a few minutes later,",
+                        "but the line",
+                        "was busy."
+                ],
+                0
+        ],
+        [
+                "es",
+                9,
+                "His movements—he was on foot all the time—were afterward traced to Port Roosevelt and then to Gad’s Hill, where he bought a sandwich that he didn’t eat, and a cup of coffee.",
+                [
+                        "His movements—he was",
+                        "on foot",
+                        "all the time—were afterward traced",
+                        "to Port Roosevelt",
+                        "and then",
+                        "to Gad’s Hill,",
+                        "where he bought a sandwich",
+                        "that he didn’t eat,",
+                        "and a cup of coffee."
+                ],
+                0
+        ],
+        [
+                "de",
+                9,
+                "His movements—he was on foot all the time—were afterward traced to Port Roosevelt and then to Gad’s Hill, where he bought a sandwich that he didn’t eat, and a cup of coffee.",
+                [
+                        "His movements—he was",
+                        "on foot",
+                        "all the time—were afterward traced",
+                        "to Port Roosevelt",
+                        "and then",
+                        "to Gad’s Hill,",
+                        "where he bought a sandwich",
+                        "that he didn’t eat,",
+                        "and a cup of coffee."
+                ],
+                0
+        ],
+        [
+                "fr",
+                1,
+                "I called Gatsby’s house a few minutes later, but the line was busy.",
+                [
+                        "I called Gatsby’s house",
+                        "a few minutes later,",
+                        "but the line",
+                        "was busy."
+                ],
+                0
+        ]
+]
+
+    def test_rows(self):
+        lex = os.environ.get("PARSEH_FORMS_DRIVE_LEX")
+        if not lex:
+            self.skipTest("PARSEH_FORMS_DRIVE_LEX not set")
+        import glossing
+        import glosslexicon
+        if not getattr(glossing, "FORMS_SEAM", False):
+            self.skipTest("the engine has no forms seam")
+        old, old_dir = G.FORMS, glosslexicon.LEXICON_DIR
+        try:
+            for g, row, s, chunks, me in self.ROWS:
+                if g not in G.APPLY:
+                    continue
+                glosslexicon.LEXICON_DIR = os.path.join(lex, "lex-" + g)
+                spans, p = [], 0
+                for c in chunks:
+                    a = s.index(c, p)
+                    spans.append([a, a + len(c)])
+                    p = a + len(c)
+                got = []
+                for v in (False, True):
+                    G.FORMS = v
+                    c = glossing.read_sentence("en", g, s, spans, levels=["dictionary", "analyzer", "translator",
+                                                                          "sentence"])["chunks"][me]
+                    got.append((c["en"], c["evidence"]["en"]["from"]))
+                self.assertEqual(got[1], got[0], (g, row, chunks[me]))
+        finally:
+            G.FORMS, glosslexicon.LEXICON_DIR = old, old_dir
 
 class DrivenThere(unittest.TestCase):
     """there is / was DRIVEN through glossing.read_sentence (the engine's own seam, core e78b6c51): with FORMS on,

@@ -2646,7 +2646,33 @@ _EN_POSSESSOR = {"my": (1, "sg"), "your": (2, "sg"), "his": (3, "sg"), "her": (3
 _LEMMA_LIKE = re.compile(r"^[^\d\s.,;:!?«»\"“”()\[\]]+( [^\d\s.,;:!?«»\"“”()\[\]]+){0,2}$")
 
 
+# Where apply's forms go (core, 12-24): "formed_marker", so w["marker"] stays as agree left it and the span rules,
+# the claims and the share see the words unformed; the engine gives the formed markers to a composed or part line
+# and to the existential.  "marker" = the old behaviour (apply's forms on every line, the span rules included).
+MARKER_KEY = "formed_marker"
+
+
 def apply(gloss, words, analysis, chunks=None, translation=None):
+    """apply_forms() with its forms kept apart: every marker apply writes or changes goes to w[MARKER_KEY], and
+    w["marker"] is given back as agree left it (a word apply did not touch has no MARKER_KEY)."""
+    if MARKER_KEY == "marker":
+        return apply_forms(gloss, words, analysis, chunks=chunks, translation=translation)
+    before = [(("marker" in w), w.get("marker")) for w in words]
+    for w in words:
+        w.pop(MARKER_KEY, None)
+    n = apply_forms(gloss, words, analysis, chunks=chunks, translation=translation)
+    for (had, m0), w in zip(before, words):
+        m1 = w.get("marker")
+        if m1 != m0 or (w.get("formed") and m1 is not None):
+            w[MARKER_KEY] = m1
+            if had:
+                w["marker"] = m0
+            else:
+                w.pop("marker", None)
+    return n
+
+
+def apply_forms(gloss, words, analysis, chunks=None, translation=None):
     """English as the text, after glossphrase.agree: each English verb whose chosen equivalent is still the learner
     language's dictionary form takes its finite form (its auxiliaries and «not» then say nothing: the form holds
     them); a noun takes the case its unsaid preposition becomes (tr), the possessive suffix its my / her becomes
