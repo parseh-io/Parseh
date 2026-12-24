@@ -12,6 +12,7 @@ import sqlite3
 import shutil
 import sys
 import tempfile
+import json
 import unittest
 from unittest import mock
 
@@ -1361,6 +1362,49 @@ class DictsFourJoins(Base):
         s = "پخته شده"
         got = self.lemmas(s, [("پخته", "پخته", "ADJ", None, "root"), ("شده", "کرد#کن", "AUX", 0, "cop")])
         self.assertNotIn("پخته کردن", got)
+
+
+class BookNames(unittest.TestCase):
+    """The book's own names list (the Hindi read on 21a766a2): a word the dictionary has is a name for the whole book
+    where in two sentences it does what a person does and the translation writes it capitalised inside a sentence,
+    sounding as it (सोना Sona, not «gold»); a vocative or a kinship term is no evidence (भौजी, लहू stay words)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import analyzer
+        if not analyzer.available("hi", syntax=True):
+            raise unittest.SkipTest("no Hindi analyzer here")
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "hi-book-names.json"),
+                  encoding="utf-8") as f:
+            cls.book = [tuple(x) for x in json.load(f)["sentences"]]
+        cls.names = glossunits.book_names("hi", cls.book)
+
+    def test_the_list(self):
+        self.assertEqual(sorted(self.names), ["विश्वमोहन", "सोना"])
+
+    def unit(self, start, word):
+        s = next(x for x, _ in self.book if x.lstrip("\u200b ").startswith(start))
+        return next(u for u in glossunits.units("hi", s, analysis=glossunits._analysis("hi", s, "auto"),
+                                                names=self.names) if word in " ".join(u["words"]))
+
+    def test_the_names_through_the_book(self):
+        # (the r21 rows: 105, 113, 115, 119, 141 सोना; 107, 117 (two words), 145 विश्वमोहन)
+        for start, word in (("फैजू वहीं", "सोना"), ("सोना से पति", "सोना"), ("सोना ने स्वप्न", "सोना"),
+                            ("सोना ने फिर", "सोना"), ("सोना ने भय", "सोना"), ("विश्वमोहन ने सोचा", "विश्वमोहन"),
+                            ("विश्व मोहन ने", "विश्व"), ("निभाया कर", "विश्वमोहन")):
+            with self.subTest(start=start):
+                self.assertEqual(self.unit(start, word)["kind"], "name")
+
+    def test_the_words_stay_words(self):
+        # (126 लहू «blood»; 102 भौजी, भौजाई's spelling «sister-in-law», in address: no name for the parse's PROPN)
+        self.assertEqual(self.unit("पढ़ने के नाम", "लहू")["kind"], "word")
+        self.assertEqual(self.unit("फैजू ने मुस्कुरा", "भौजी")["kind"], "word")
+
+    def test_an_abbreviation_stays_whole(self):
+        # (the unseen count's: डी० एस पी, D.S.P., keeps its पी, never पीना «drink»)
+        s = "डी० एस पी साहब आ गए।"
+        us = glossunits.units("hi", s, analysis=glossunits._analysis("hi", s, "auto"))
+        self.assertTrue(all(u["kind"] == "name" for u in us if "पी" in u["words"]))
 
 
 class ArabicTextVowels(unittest.TestCase):

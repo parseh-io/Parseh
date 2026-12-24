@@ -2782,6 +2782,128 @@ def _en_common_capital(code, words, i, L):
     return True
 
 
+# ---------------------------------------------------------------------------------- the book's own names list
+# THE VERBS ONLY A PERSON DOES (saying, asking, thinking, teasing, laughing, crying, running, looking), by language:
+# the book's names are the words that do them (book_names).  Hindi: the stems (कह: कहा, कही, कहने; बोल: बोली);
+# Persian: the past and present stems (گفت, گو); Arabic: the past, as the dictionary writes it (قال: قالت).
+BOOK_NAME_VERBS = {
+    "hi": ("कह", "बोल", "पूछ", "सोच", "छेड़", "दौड़", "हँस", "हंस", "रो", "मुस्कुरा", "मुस्करा", "चिल्ला", "देख", "सुन",
+           "समझ", "लग", "पुकार", "डाँट", "डांट", "झिड़क", "मना", "रुला"),
+    "ur": ("کہ", "بول", "پوچھ", "سوچ", "چھیڑ", "دوڑ", "ہنس", "رو", "مسکرا", "چلا", "دیکھ", "سن", "سمجھ"),
+    "fa": ("گفت", "گو", "پرسید", "پرس", "اندیشید", "اندیش", "خندید", "خند", "گریست", "گری", "دوید", "دو", "نگریست",
+           "نگر", "فریاد", "داد", "جواب", "نالید", "نال", "زمزمه"),
+    "ar": ("قال", "سأل", "ظن", "فكر", "ضحك", "بكى", "صاح", "صرخ", "أجاب", "ابتسم", "همس", "ركض", "جرى", "نادى", "رد"),
+}
+_HI_AFTER = ("ा", "ी", "े", "ीं", "ता", "ती", "ते", "तीं", "ना", "नी", "ने", "कर", "ो", "ें", "ूँ", "ूं", "ेगा", "ेगी",
+             "ेंगे", "ोगे", "ोगी", "या", "यी", "ये", "ई", "ए", "")
+_HI_POSTPOSITIONS = {"का", "के", "की", "को", "से", "में", "पर", "तक", "ने", "वाला", "वाली", "वाले"}
+
+
+def _human_verb(L, token, verbs):
+    """A written verb form of one of the book's human verbs (कहा, बोली, پرسید, قالت)."""
+    f = lookup._fold(token, L)
+    if L.code in ("hi", "ur"):
+        return any(f == v + e for v in verbs for e in _HI_AFTER)
+    if L.code == "ar":
+        f = re.sub("^[وف]", "", lookup._bare(f, L))
+        return any(f in (v, v + "ت", v + "وا", "ي" + v[1:] if len(v) == 3 else v) for v in verbs) or \
+            any(f == "ت" + v[1:] for v in verbs if len(v) == 3)
+    stem = re.sub("^(ن?می\u200c?|ب)", "", f)
+    return any(stem == v or (stem.startswith(v) and len(stem) - len(v) <= 3) for v in verbs)
+
+
+def _sounds_as(L, word, latin):
+    """The text's word sounds as the translation's Latin name: Devanagari by its consonants in order (सोना: Sona;
+    विश्वमोहन: Vishwamohan, Vishwasmohan or Vishwamon: one consonant of slack on a name of four or more, ś as sh),
+    an Arabic script as the names' rule hears it (_heard)."""
+    if L.script == "devanagari":
+        import translit
+        a = [c.lower() for c in _latin_sound(translit.deva_to_iast(word) or "")]
+        b = [c.lower() for c in _latin_sound(latin)]
+        if len(a) < 2 or not b:
+            return False
+        if a == b:
+            return True
+        if min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1:
+            return False
+        import difflib
+        m = difflib.SequenceMatcher(None, a, b)
+        return sum(x.size for x in m.get_matching_blocks()) >= max(len(a), len(b)) - 1
+    return _heard(lookup._fold(word, L), latin)
+
+
+def _mid_capitals(translation):
+    """The capitalised words inside the translation's sentences, never one opening a sentence or a quotation
+    (Faizhu is sitting next to Sona: Sona; «Visva - mohan» is one name)."""
+    t = re.sub(r"\b([A-Z][a-z]+)\s*-\s*([a-z]+)\b", r"\1\2", translation or "")
+    out = []
+    for m in re.finditer(r"[A-Z][A-Za-z'’]+", t):
+        before = t[:m.start()].rstrip()
+        if not before or before[-1] in ".!?\"“”«»‘'(:;—–-":
+            continue
+        out.append(m.group(0))
+    return out
+
+
+def book_names(code, sentences, analysis="auto", evidence=False):
+    """THE BOOK'S OWN NAMES LIST, written by one pass over the book before it is glossed (the coordinator's rule after
+    the Hindi read on 21a766a2: सोना is Sona, not «gold», through the whole book).  `sentences`: the book's sentences,
+    each a string or (sentence, its translation).  A word is a name for the whole book where, in two sentences or
+    more, it does what only a person does (the subject of ने with a verb of saying, asking, thinking or teasing; a
+    human verb agreeing with it: सोना … दौड़ी, बोली; Persian and Arabic: the subject of such a verb, by the parse or by
+    the place: هری گفت, قالت لولو) AND in one sentence or more the translation writes it with a capital inside a
+    sentence in a spelling that sounds as it.  A vocative is no evidence (भौजी, a kinship term in address).
+    The list goes to `units(..., names=)` for every sentence of the book; it is the caller's to keep per book and per
+    video.  Returns the names in the text's script (evidence=True: every word with a sign, {word: {"acts": n,
+    "heard": n, "name": bool}})."""
+    L = languages.get_or_default(code)
+    verbs = {lookup._fold(v, L) for v in BOOK_NAME_VERBS.get(L.code, ())}
+    gram = grammar_words(code)
+    acts, heard = {}, {}
+    for item in sentences:
+        sentence, translation = (item, None) if isinstance(item, str) else (item[0], item[1] if len(item) > 1 else None)
+        if not sentence:
+            continue
+        toks = re.findall(r"[^\s\-–—.,;:!?؟،\"“”«»()\[\]।|‘’']+", sentence)
+        folds = [lookup._fold(t, L) for t in toks]
+        did = set()
+        a = _analysis(code, sentence, analysis) if verbs else None
+        if a is not None:
+            ids = {x.id: x for t in a.tokens for x in (list(t.syntax or ()) or list(t.words or ()))}
+            for t in a.tokens:
+                for x in list(t.syntax or ()) or list(t.words or ()):
+                    h = ids.get(x.head)
+                    if (x.relation or "").startswith("nsubj") and (x.upos or "") in ("NOUN", "PROPN", "X") and h is not None \
+                            and any(lookup._fold(p, L) in verbs for p in re.split("#", lookup._bare(h.lemma or "", L))):
+                        did.add(lookup._fold(t.surface, L))
+        for k, f in enumerate(folds):
+            if f in gram or len(f) < 2:
+                continue
+            later = [x for x in toks[k + 1:k + 8]]
+            if L.code in ("hi", "ur"):
+                nxt = folds[k + 1] if k + 1 < len(folds) else ""
+                if (nxt in ("ने", "نے") or nxt not in _HI_POSTPOSITIONS) and any(_human_verb(L, x, verbs) for x in later):
+                    if nxt in ("ने", "نے") or k == 0 or folds[k - 1] in ("और", "तो", "फिर", "पर", "तब"):
+                        did.add(f)
+            elif L.code == "ar":
+                if k and _human_verb(L, toks[k - 1], verbs):
+                    did.add(f)          # قالت لولو: the verb before its subject
+            elif L.code == "fa":
+                if (k == 0 or folds[k - 1] == "و") and any(_human_verb(L, x, verbs) for x in later[:4]):
+                    did.add(f)
+        for f in did:
+            acts[f] = acts.get(f, 0) + 1
+        if translation:
+            caps = _mid_capitals(translation)
+            for t in toks:
+                f = lookup._fold(t, L)
+                if f not in gram and any(_sounds_as(L, t, c) for c in caps):
+                    heard[f] = heard.get(f, 0) + 1
+    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0),
+                 "name": acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1} for f in set(acts) | set(heard)}
+    return every if evidence else sorted(f for f, e in every.items() if e["name"])
+
+
 def _names(code, words, R, L, gram, known=None):
     """WHICH WORDS ARE NAMES (هری, دامبلدور, Maria): marked `_name` "sure" or "guess", their lemma the word itself,
     their look-up's peel dropped.  A word that is whole in no dictionary and peels only to a grammar word plus an
@@ -2808,6 +2930,11 @@ def _names(code, words, R, L, gram, known=None):
                 known.add(w["fold"])
     cased = L.code not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
     nouns_capped = bool(R.get("capital_nouns"))     # German: every noun has its capital, no name's witness
+    for i in range(len(words) - 1):
+        # (a name of the book's list written in two words: विश्व मोहन is the book's विश्वमोहन)
+        a, b = words[i], words[i + 1]
+        if not a["_stop"] and a["fold"] + b["fold"] in known and a["fold"] not in known:
+            known |= {a["fold"], b["fold"]}
     for i, w in enumerate(words):
         if L.code == "en" and w["fold"] not in known and _en_common_capital(code, words, i, L):
             continue
@@ -2881,7 +3008,10 @@ def _names(code, words, R, L, gram, known=None):
         cap_named = cap_named or (cased and w["word"][:1].isupper() and hits and named and not nouns_capped and
                                   (hits[0].get("headword") or "").casefold() != w["word"].casefold() and
                                   any((h.get("headword") or "") == w["word"] for h in named))
-        sure = (propn and (not same or bool(named))) or (titled and unknown) or cap_named or \
+        # (where there are no capitals, the parse's PROPN alone never makes a name of a word the dictionary has as
+        # written, its own headword or another's spelling: भौजी, भौजाई's, is «sister-in-law»; the book's list does)
+        dict_word = bool(same) or (not cased and whole)
+        sure = (propn and (not dict_word or bool(named))) or (titled and unknown) or cap_named or \
             bool(named and named[0] is hits[0] and ((cased and not nouns_capped) or len(named) == len(hits))) or \
             w["fold"] in known
         # (with no capitals a name entry first is a witness only where the dictionary has nothing else: آمد is
@@ -2893,15 +3023,18 @@ def _names(code, words, R, L, gram, known=None):
         # analyzer, beside another name, the caller's names (the translation's capitals), else a guess
         why = "entry" if (cap_named or bool(named and named[0] is hits[0] and
                                             ((cased and not nouns_capped) or len(named) == len(hits)))) else \
-            "title" if titled else "propn" if (propn and (not same or bool(named))) else ""
+            "title" if titled else "propn" if (propn and (not dict_word or bool(named))) else ""
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
         plain = "\u200c" not in w["word"] and not w["word"].endswith(("\u0650", "\u0654"))
         if w["fold"] in titles or re.split(r"['’]", w["fold"])[0] in titles | after:
             continue            # a title is none (Sayın, Bey'e)
+        # (a letter's short name after an abbreviation written with its sign: डी० एस पी, D.S.P., no पीना «drink»)
+        abbrev = beside and not cased and len(w["word"]) <= 2 and any("\u0970" in x["word"] or "०" in x["word"]
+                                                                      for x in words[max(0, i - 3):i])
         if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
-                       or inner_cap):
+                       or inner_cap or abbrev):
             sure = sure or prev["_name"] == "sure"
             why = why or "beside"
         elif inner_cap and titled:

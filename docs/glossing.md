@@ -589,6 +589,26 @@ language gets English and the word answer says `names_in`).
 A piece the word does not spell (a verb's person and tense, an unwritten ezafe) spans the whole word with `piece`
 "". `feature` is the Universal Dependencies feature where one fits, else "".
 
+**The book's own names list (`book_names`).** In a script without capitals the parse's proper noun alone never
+makes a name of a word the dictionary has as written, its own headword or another's spelling (भौजी, भौजाई's
+spelling, is «sister-in-law»; लहू «blood»). A character whose name is a dictionary word (सोना Sona, «gold»; गोबर
+Gobar, «cow dung»; विश्वमोहन, which hi.own glosses «Vishnu») is a name through the book's list. `book_names(code,
+sentences)` writes it in one pass over the whole book before it is glossed: a word is a name for the book where, in
+two sentences or more, it does what only a person does (`BOOK_NAME_VERBS`: saying, asking, thinking, teasing,
+laughing, crying, running, looking) and the translation writes it in one sentence or more with a capital inside the
+sentence, in a spelling that sounds as it (Sona; Vishwamohan, Vishwasmohan or Vishwamon; «Visva - mohan» joined).
+What a person does, by language: Hindi, the subject of ने with such a verb, or the word at the clause's head
+followed by no postposition with such a verb after it (सोना … दौड़ी, बोली); Persian, the parse's subject of such a
+verb (its lemma's stems: گفت#گو), or the word opening the clause with one after it (هری گفت); Arabic, the verb
+standing before its subject (قالت لولو), or the parse's subject. A vocative or a kinship term in address is no
+evidence. `evidence=True` gives every word with a sign and its counts. Neither half is enough alone: on prasad's
+703 sentences with no translation, the acts give Laila, Prajnasarathi and Rameshwar, but also मन «mind», युवक
+«youth» and पत्नी «wife». A name of the list written in two words is the same name (विश्व मोहन). **For core (the
+seam):** call `book_names` once per book or video, with each sentence's translation (the one the gloss uses), before
+glossing; keep the list with the book or video and pass it to every `units(..., names=)` of it, adding the
+translation's own Latin names as before. Run it again when sentences are added. A word taken as a name so is a name
+in every sentence of that book, also where the translation does not capitalise it.
+
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
 (İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).
