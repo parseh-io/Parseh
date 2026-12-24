@@ -434,6 +434,76 @@ class GlossJob(unittest.TestCase):
         self.assertIn("%s#0" % before[1]["key"], rec["chunks"])
 
 
+class StoredDoubt(unittest.TestCase):
+    """THE STORED FORM OF THE DOUBT RECORD (TODOs/a0.8.7-lanes/SEAM-joint-division.md): note_landing writes
+    glossing.json's evidence.en.doubt in the contract's form (glossing.evidence_stored), read back from a temp tree;
+    with JOINT off the file is what it was."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(prefix="parseh-doubt-")
+        self.addCleanup(shutil.rmtree, self.d, True)
+
+    def read(self, joint, fail=False):
+        import types
+        s = "Most of the remaining women were quarrelling."
+        tr = "بيشتر زن هاي باقيمانده با هم دعوا ميکردن"
+
+        def distribute(code, gloss, sentence, chunks, translations, votes=None, **k):
+            if fail:
+                raise ZeroDivisionError
+            return {"per": {}, "proposals": [
+                {"provider": "nllb", "text": "بيشتر زن هاي باقيمانده", "stretches": [[0, 22]], "strength": 0.8,
+                 "agreed": False, "unexpressed": False, "doubt": {"margin": 0.3, "sources": {"falls": 1.0},
+                                                                   "translators": "one translator"}},
+                {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False,
+                 "unexpressed": True, "doubt": {"translators": "neither says it"}}]}
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = distribute
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(glossing, "JOINT", joint), \
+                mock.patch.object(glossing, "JUDGE", False):
+            r = glossing.read_sentence("en", "fa", s, [[0, 27], [27, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"], context={"translation": tr})
+        return r
+
+    def land(self, units):
+        glossed = [{"key": k, "chunks": [dict(c, j=j) for j, c in enumerate(r["chunks"])], "words": r["words"]}
+                   for k, r in units]
+        written = [(k, j) for k, r in units for j in range(len(r["chunks"]))]
+        glossjob.note_landing("book", self.d, written, "parseh", ["dictionary"], glossed, 1)
+        with open(os.path.join(self.d, glossjob.RECORD), encoding="utf-8") as f:
+            return json.load(f), open(os.path.join(self.d, glossjob.RECORD), "rb").read()
+
+    def test_a_share_a_fell_back_chunk_and_one_the_division_did_not_make(self):
+        on, failed, off = self.read(True), self.read(True, fail=True), self.read(False)
+        rec, _raw = self.land([("ch1:1", on), ("ch1:2", failed), ("ch1:3", off)])
+        doubt = lambda a: rec["chunks"][a]["evidence"]["en"].get("doubt")
+        share = doubt("ch1:1#0")
+        self.assertEqual((share["dv"], share["joint"], share["spoke"]), (1, "whole", "share"))
+        self.assertEqual(share["share"], {"by": "nllb", "strength": 0.8, "margin": 0.3, "stretches": 1,
+                                          "unexpressed": False, "translators": "one translator",
+                                          "sources": {"falls": 1.0}})
+        self.assertNotIn("text", json.dumps(share))                   # the memory form is never stored
+        left = doubt("ch1:1#1")                                       # the share left it to the old path
+        self.assertIn(left["spoke"], ("written", "composed"))
+        self.assertTrue(left["share"]["unexpressed"])
+        self.assertEqual(doubt("ch1:2#0"), {"dv": 1, "joint": "fell back", "fell": "ZeroDivisionError"})
+        self.assertIsNone(doubt("ch1:3#0"))                           # JOINT off: no doubt, never "sure"
+        self.assertIsNone(doubt("ch1:3#1"))
+
+    def test_with_joint_off_the_file_is_what_it_was(self):
+        off = self.read(False)
+        _rec, raw = self.land([("ch1:1", off)])
+        os.remove(os.path.join(self.d, glossjob.RECORD))
+        with mock.patch.object(glossing, "evidence_stored", None):      # the landing before the stored form
+            _rec, before = self.land([("ch1:1", off)])
+        self.assertEqual(json.loads(raw)["chunks"], json.loads(before)["chunks"])
+        a, b = json.loads(raw), json.loads(before)
+        for x in (a, b):
+            for o in x.get("chapters", {}).values():
+                o.pop("at", None)
+        self.assertEqual(a, b)
+
+
 class NotSynced(unittest.TestCase):
     """glossing.json is this computer's evidence (about 3.5 KB a chunk, so tens of MB for a novel): no part of the
     book's or the video's unit, so sync never carries it to another computer or a device; nor does a bundle (its
