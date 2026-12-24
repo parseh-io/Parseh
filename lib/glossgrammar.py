@@ -36,6 +36,8 @@ A ROW (`rows` in the file):
 
 WHEN (keys of a reading's `when`; a list means any of them):
     upos, native        the word's part of speech, the analyzer's own tag (KOKOM, APPR)
+    tag, next_tag       the word's / the next word's own tag starts with one of these (Arabic VP: a past verb)
+    proclitic           one of these clitics leads the word's own token (وما: و; فلا: ف)
     feats               {feature: value or [values]}: the word's own features (Case, PronType, Reflex)
     rel, head_rel       the dependency relation of the word, of its head (a prefix: "obl" holds for obl:arg)
     under_prep          true: the word's head has a preposition (der Häuser "of the", but wegen der Häuser "the")
@@ -58,6 +60,7 @@ WHEN (keys of a reading's `when`; a list means any of them):
     question            true: the sentence ends in a question mark
     later, not_later    one of these words comes / none comes in the next eight of the sentence (ne … que)
     prev_any            one of these words is among the five before (plus … que: "than")
+    tag, prev_tag       (see above) the previous word's own tag starts with one of these
     phrase_next         the words that follow, joined by one space, start with this (um so, ما لك)
 
 Without ctx (no parse) only the readings without `when` hold: what the closed list said before, byte-equal for fa,
@@ -79,8 +82,23 @@ CASE_LABEL = {"Nom": "nom.", "Acc": "acc.", "Dat": "dat.", "Gen": "gen.", "Ins":
               "Abl": "abl.", "Voc": "voc.", "Ess": "ess.", "Equ": "equ."}
 
 
+_MARKS = dict.fromkeys(list(range(0x064B, 0x0653)) + [0x0670, 0x0640])     # Arabic short vowels, shadda, tatweel
+
+
 def fold(word):
-    return (word or "").replace("\u2019", "'").replace("\u02bc", "'").strip().casefold()
+    return (word or "").replace("\u2019", "'").replace("\u02bc", "'").strip().casefold().translate(_MARKS)
+
+
+AR_PROCLITICS = ("و", "ف", "ب", "ل", "ك", "س")          # a token's leading clitics (وما, فلا): the word is the next
+
+
+def _main(t):
+    """A token's first syntax word past its leading Arabic proclitics (وقال -> قال); the first word elsewhere."""
+    ws = [w for w in t.parsed() if w.upos]
+    k = 0
+    while k < len(ws) - 1 and fold(ws[k].lemma) in AR_PROCLITICS:
+        k += 1
+    return ws[k] if ws else None
 
 
 def _path(code):
@@ -120,8 +138,9 @@ def clear():
 _QUOTES = set("\"'«»„“”‚‘’‹›-–—([¿¡")
 
 
-def context(analysis, span, sentence=None):
-    """The parse around the word over `span` -> ctx (the keys WHEN reads); {} without a parse."""
+def context(analysis, span, sentence=None, lemma=None):
+    """The parse around the word over `span` -> ctx (the keys WHEN reads); {} without a parse.  With `lemma`, the
+    syntax word of that lemma inside the span's token (ما in وما), else its first word past leading proclitics."""
     if analysis is None or not getattr(analysis, "tokens", None):
         return {}
     words, order = {}, []
@@ -137,9 +156,14 @@ def context(analysis, span, sentence=None):
     if me is None:
         return {}
     w, t = me
+    own = [x for x in t.parsed() if x.upos]
+    pick = next((x for x in own if lemma and fold(x.lemma) == fold(lemma)), None) or _main(t) or w
+    if pick is not w and len(own) > 1:
+        w = pick
+    procl = [fold(x.lemma) for x in own[:own.index(w)] if fold(x.lemma) in AR_PROCLITICS] if w in own else []
     feats = dict(w.feats or {})
     ctx = {"upos": w.upos or "", "native": w.native or "", "feats": feats, "rel": w.relation or "",
-           "lemma": fold(w.lemma)}
+           "lemma": fold(w.lemma), "proclitic": procl}
     head = words.get(w.head) if w.head else None
     if head:
         ctx["head_lemma"], ctx["head_upos"] = fold(head[0].lemma), head[0].upos or ""
@@ -207,14 +231,16 @@ def context(analysis, span, sentence=None):
         nxt = [x for x in toks[i + 1:] if any(c.isalnum() for c in x.surface)]
         if prev:
             ctx["prev"] = fold(prev[-1].surface)
-            pw = prev[-1].parsed()
-            ctx["prev_upos"] = pw[0].upos if pw else ""
-            ctx["prev_feats"] = dict(pw[0].feats or {}) if pw else {}
+            pw = _main(prev[-1])
+            ctx["prev_upos"] = pw.upos if pw else ""
+            ctx["prev_feats"] = dict(pw.feats or {}) if pw else {}
+            ctx["prev_tag"] = pw.native or "" if pw else ""
         if nxt:
             ctx["next"] = fold(nxt[0].surface)
-            nw = nxt[0].parsed()
-            ctx["next_upos"] = nw[0].upos if nw else ""
-            ctx["next_feats"] = dict(nw[0].feats or {}) if nw else {}
+            nw = _main(nxt[0])
+            ctx["next_upos"] = nw.upos if nw else ""
+            ctx["next_feats"] = dict(nw.feats or {}) if nw else {}
+            ctx["next_tag"] = nw.native or "" if nw else ""
             ctx["after"] = " ".join(fold(x.surface) for x in nxt[:4])
             ctx["later"] = [fold(x.surface) for x in nxt[:8] if x.sentence == t.sentence]
         if prev:
@@ -264,6 +290,13 @@ def _holds(when, ctx, tab):
                 return False
             if not _feats_hold(v, ctx.get(k)):
                 return False
+        elif k in ("tag", "next_tag", "prev_tag"):
+            have = ctx.get("native" if k == "tag" else k) or ""
+            if not any(have.startswith(x) for x in (v if isinstance(v, list) else [v])):
+                return False
+        elif k == "proclitic":
+            if not set(fold(x) for x in (v if isinstance(v, list) else [v])) & set(ctx.get("proclitic") or ()):
+                return False
         elif k == "gov":
             if not _any(v, ctx.get("gov")):
                 return False
@@ -306,7 +339,12 @@ def _holds(when, ctx, tab):
 def _rows_for(code, word, lemma, upos):
     tab = table(code)
     out = []
-    for k in (fold(word), fold(lemma)):
+    keys = [fold(word)]
+    for pre in tab["data"].get("proclitics") or ():      # وفيه, فلا: the word past a leading clitic, if it has no row of its own
+        w = keys[-1]
+        if w.startswith(pre) and len(w) > len(pre) + 1 and not tab["by"].get(w):
+            keys.append(w[len(pre):])
+    for k in keys + [fold(lemma)]:
         for r in tab["by"].get(k, ()) if k else ():
             if r in out:
                 continue
