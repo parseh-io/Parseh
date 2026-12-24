@@ -751,6 +751,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         two = dict(w, alts=[{"equivalent": "spoon", "sense": 2}])
         self.assertFalse(G._only_sense_lost([two], [0], 0, 3, {3: {0}}, tw), "two meanings: the translation chooses")
 
+    def test_english_as_the_text_says_its_sound_in_the_vocabulary(self):
+        # sound's aab88c5a gives English a sound line from en.db's IPA: the vocabulary line says it (door: dɔr)
+        r = G.read_sentence("en", "fa", "She opened the door.", None, levels=["dictionary", "analyzer"])
+        if not r["chunks"][0]["tr"]:
+            self.skipTest("no English sound line installed")
+        self.assertRegex(r["chunks"][0]["voc"], r"\\dw\{door\}\{[^}]+\}")
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)

@@ -523,7 +523,7 @@ def _choose(code, gloss, variety, u, ctx):
             return w, endings
     function = u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
         base_code == "tr" and u["lemma"].casefold() == "o")      # o, onu, onunla: the pronoun, parsed or not
-    mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"]) if function else None
+    mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"], upos=upos) if function else None
     if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and gloss == "en" and (
             upos == "PRON" or any(e.get("key") == "with" for e in endings or ())):   # onunla: units' pronoun + -lA
         mark = "he/she"                 # o, onu, ona: the pronoun (him/her as the object), never "that"
@@ -2426,6 +2426,16 @@ def _empty_span(gloss, en, got2, words, mine):
     return "second" if got2 and _span_content(got2) else "composed"
 
 
+EN_SOUND = True     # English as the text: its sound line and head sounds from en.db's IPA (sound's aab88c5a)
+
+
+def _says_sound(code):
+    """Does the chunk's line and the vocabulary say how the word sounds: a language with a transliteration, and
+    English as the text under EN_SOUND."""
+    L = languages.get_or_default(code)
+    return bool(L.require_tr) or (EN_SOUND and L.code.split(".")[0] == "en")
+
+
 def _word_sound(code, w):
     """The sound of the word's head in its vocabulary entry: the one the chunk's line said (glosssound.head_sound:
     سرم sar-am gives سر sar, never the dictionary's sirr), else the dictionary's head sound -- the same for the
@@ -2445,7 +2455,7 @@ def _voc(code, w, sound, meaning=None):
         return ""
     esc = getattr(texesc, "escape", None) or (lambda s: s)
     head = w["lemma"]
-    said = sound if languages.get_or_default(code).require_tr else ""
+    said = sound if _says_sound(code) else ""
     line = "\\dw{%s}{%s} %s" % (head, said, esc(meaning or clean(w["equivalent"])))
     for e in w["endings"]:
         lab = (e.get("label") or e.get("piece") or "").strip()
@@ -4321,11 +4331,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                                 claimed_all)
             finally:
                 BORROW = keep_b
-        sounds = {i: _word_sound(code, words[i]) if languages.get_or_default(code).require_tr else "" for i in mine}
+        sounds = {i: _word_sound(code, words[i]) if _says_sound(code) else "" for i in mine}
         if VOC_LINE_SOUND and written is None:  # (d) 95 دایم: no head sound (the dictionary says دائم), the word as
             for i in mine:                      # the chunk's line said it, where the lemma is the word itself
                 w = words[i]
-                if not sounds[i] and languages.get_or_default(code).require_tr and \
+                if not sounds[i] and _says_sound(code) and \
                         " ".join(w["unit"].get("words") or ()) == w["lemma"]:
                     sounds[i] = next((p.get("sound") or p.get("tr") or "" for p in line.get("pieces") or ()
                                       if list(p.get("span") or ()) == list(w["span"])), "")
@@ -4682,7 +4692,7 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
                 for f in fields:
                     if f == "kana" and not L.reading:
                         continue
-                    if f == "tr" and not L.require_tr and not g["tr"]:
+                    if f == "tr" and not _says_sound(code) and not g["tr"]:
                         continue
                     d[f] = g[f]
                 d["evidence"] = g["evidence"]
