@@ -135,6 +135,7 @@ class EnglishLexicon(unittest.TestCase):
             (10644, "manifest", "noun", "A list of cargo."),
             (10645, "manifest", "verb", "To show plainly."),
             (900, "door", "noun", "A portal of entry into a building."),
+            (950, "go", "verb", "To move.\nTo leave; to move away."), (951, "move", "verb", "To change place."),
             (901, "portal", "noun", "An entrance.")])
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
                       "VALUES (?, ?, 0, ?, ?, ?, ?)", [
@@ -153,6 +154,9 @@ class EnglishLexicon(unittest.TestCase):
                            "\u0645\u0627\u0646\u06cc\u0641\u0633\u062a"),
                           (10645, 0, "to show plainly", "tr", "belli etmek", "belli etmek"),
                           (900, 0, "portal of entry", "fa", "\u062f\u0631", "\u062f\u0631"),
+                          (950, -1, "to depart", "fa", "\u0631\u0641\u062a\u0646", "\u0631\u0641\u062a\u0646"),
+                          (951, 0, "to change place", "fa", "\u062d\u0631\u06a9\u062a \u06a9\u0631\u062f\u0646",
+                           "\u062d\u0631\u06a9\u062a \u06a9\u0631\u062f\u0646"),
                           (901, 0, "entrance", "fa", "\u062f\u0631\u0648\u0627\u0632\u0647",
                            "\u062f\u0631\u0648\u0627\u0632\u0647")])
         c.commit()
@@ -177,6 +181,10 @@ class EnglishLexicon(unittest.TestCase):
         _first, ss = self.first("fa", "the")
         eqs = [e["text"] for s in ss for e in s["equivalents"]]
         self.assertFalse([e for e in eqs if re.search("[A-Za-z]", e)], eqs)
+
+    def test_an_entry_s_sense_with_its_own_row_before_a_sense_of_pivots(self):
+        # go: sense 0 reaches حرکت کردن only through "move"; the table's own رفتن (line -1, no label shared) first
+        self.assertEqual(self.first("fa", "go")[0], "\u0631\u0641\u062a\u0646")
 
     def test_a_sense_s_own_table_row_keeps_its_place(self):
         # door: the table row under its sense (en-tables) stays first, the pivot through "portal" after it

@@ -49,7 +49,8 @@ RULES += 1  # 11 (entext) English as the text: the article's entry first (the: n
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
 #                             line -1) before a learner's word reached through a definition's words (explain: توضیح
-#                             دادن before مانیفست, the noun "manifest"'s)
+#                             دادن before مانیفست, the noun "manifest"'s); within an entry, the senses holding such a
+#                             row before those its definitions' words alone reach (go: رفتن, not حرکت کردن)
 EN_NOTE_CUT = True          # (c) a row's English note is no equivalent ("را for definite direct object": را), until
 #                             en.db is built again by the dict lane's getdict, which cuts the note itself
 
@@ -376,6 +377,18 @@ def _note_cut(word):
     return re.sub(r"\s+", " ", _LATIN_WORD.sub(" ", word)).strip(" ,;:()")
 
 
+def _own_senses_first(w):
+    """English as the text: within each entry, its senses that hold a row of the entry's own translation table before
+    those its definitions' words alone reach (go: the table's رفتن, not حرکت کردن through "move"); the entries keep
+    their order, and so do the senses on each side."""
+    order = []
+    for s in w.senses:
+        if s["entry"] not in order:
+            order.append(s["entry"])
+    w.senses = [s for e in order for own in (True, False) for s in w.senses
+                if s["entry"] == e and own == any(_own_row(p) for x in s["eq"].values() for p in x["proof"])]
+
+
 def _own_row(proof):
     """A proof that is a row of the entry's own translation table (`_own_rows`), not a definition's word pivoted."""
     return proof[0] in ("en-tables", "bilingual") and str(proof[1] or "").startswith("en:") and " via " not in proof[1]
@@ -483,9 +496,13 @@ def _compile(code, gloss, text):
             s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
             for item in r["equivalents"]:
                 for eq in _pivot(item, G, ln):
+                    if L.code == "en" and G != "en" and EN_NOTE_CUT:
+                        eq = _note_cut(eq)      # "را for definite direct object" through "them"'s table
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
     if L.code == "en" and G != "en":
         _own_rows(w, entries, G)
+        if EN_OWN_ROWS_FIRST:
+            _own_senses_first(w)
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
     import lookup
     en = lookup._conn("en")
