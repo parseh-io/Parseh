@@ -745,6 +745,21 @@ class Apply(_Dicts):
         self.assertForm(G.existential("fr", {"tense": "past"}, "Il y eut un cri."), "il y eut")
         self.assertForm(G.existential("de", {"tense": "past"}), "es gab")
         self.assertEqual(G.existential("de", {"tense": "past", "neg": True}).sure, False)
+
+    def test_there_was_after_agree(self):     # core 74685209: agree stands down and leaves be's marker ''
+        ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0, Tense="Past", VerbForm="Fin",
+              Mood="Ind", Number="Sing", Person="3"), _w(3, "a", "DET", "det", 4), _w(4, "cat", "NOUN", "nsubj", 2,
+              Number="Sing")]
+        a = self._analysis(*ws)
+        for g, eqs, want in (("fr", ("", "être", "un", "chat"), "il y avait"), ("tr", ("", "olmak", "bir", "kedi"),
+                                                                                 "vardı"),
+                             ("de", ("", "sein", "eine", "Katze"), "es gab"), ("es", ("", "ser", "un", "gato"), "había")):
+            words = self._words(*zip(("There", "was", "a", "cat"), eqs))
+            for x, wd in zip(ws, words):
+                wd["_ud"] = [[x.id]]
+            words[0]["marker"] = words[1]["marker"] = ""              # as agree leaves them
+            G.apply(g, words, a)
+            self.assertEqual(words[1]["marker"], want, g)
         self.assertEqual(G.existential("tr", {"tense": "past", "clause": "rel-subj"}).sure, False)
 
     def test_witness_an_unconfirmed_lemma_stays_bare(self):  # eval-c tr 10 «hangi onaran», tr 62 «diledi»
@@ -1022,6 +1037,37 @@ class AgainstTheComputersDictionaries(unittest.TestCase):
             got = G.finite("fa", lemma, f)
             self.assertEqual((got.form, got.sure, got.source), (want, True, "rule+table"), lemma)
 
+
+
+class DrivenThere(unittest.TestCase):
+    """there is / was DRIVEN through glossing.read_sentence (the engine's own seam, core e78b6c51): with FORMS on,
+    agree stands down and apply must say it (74685209 said «un félin dans le jardin.»).  Needs the engine's seam
+    and the real dictionaries; skipped where either is missing."""
+    WANT = {"fr": ("il y avait", "il y a", "il y avait"), "de": ("es gab", "es gibt", "es gab"),
+            "tr": ("vardı", "var", "vardı"), "es": ("había", "hay", "había"), "fa": ("بود", "هست", "بود")}
+    S = ("There was a cat in the garden.", "There is a man at the door.", "There were no letters for him.")
+
+    def test_driven(self):
+        try:
+            import glossing
+        except Exception as e:                      # noqa: BLE001
+            self.skipTest("no engine: %s" % e)
+        if not getattr(glossing, "FORMS_SEAM", False):
+            self.skipTest("the engine has no forms seam")
+        import lookup
+        if not os.path.exists(os.path.join(lookup.DICT_DIR, "en.db")):
+            self.skipTest("no dictionaries")
+        old = G.FORMS
+        G.FORMS = True
+        try:
+            for g, want in self.WANT.items():
+                if g not in G.APPLY:
+                    continue
+                for s, w in zip(self.S, want):
+                    line = glossing.read_sentence("en", g, s, levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+                    self.assertTrue(line.startswith(w + " "), (g, s, line))
+        finally:
+            G.FORMS = old
 
 if __name__ == "__main__":
     unittest.main()
