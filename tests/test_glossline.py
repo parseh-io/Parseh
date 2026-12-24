@@ -128,14 +128,33 @@ class Synonyms(unittest.TestCase):
         self.assertEqual(S("Hund, Köter", "de"), ["Hund", "Köter"])
         self.assertEqual(S("an Zahl oder Intensität zunehmen", "de"), [])
         self.assertEqual(S("bello o grazioso", "it"), ["bello", "grazioso"])
-        self.assertEqual(S("vedi casa", "it"), [])
+        self.assertEqual(S("vedi casa", "it"), ["casa"])      # a pointer is followed one step (a0.8.7, kuşpalazı)
         self.assertEqual(S("仅按字面意思，并无比喻或俗语义；参见炒、魷魚。", "zh"), [])
         self.assertEqual(S("Action d’encocher.", "fr"), [])
         self.assertEqual(S("Apellido.", "es"), [])
         self.assertEqual(S("deutscher Nachname, Familienname", "de"), [])
-        self.assertEqual(S("दे॰ 'मृग' ।", "hi"), [])
         self.assertEqual(S("गैल । मार्ग । रास्ता ।", "hi"), ["गैल", "मार्ग", "रास्ता"])
         self.assertEqual(S("姓氏", "zh"), [])
+
+    def test_a_pointer_names_its_head(self):
+        """kuşpalazı «Difteri» (tr-en diagnosis): one word, a "see X" or a "synonym of X" names the head whose
+        English it takes, one step only; a definition with other words of its own gives none."""
+        S = glossline.synonyms
+        self.assertEqual(S("Difteri", "tr"), ["Difteri", "difteri"])        # the sentence's capital, and the word
+        self.assertEqual(S("Irmak", "tr"), ["Irmak", "ırmak"])              # Turkish's dotless i
+        self.assertEqual(S("Hund", "de"), ["Hund"])                         # a German noun keeps its capital
+        self.assertEqual(S("bkz. difteri", "tr"), ["difteri"])
+        self.assertEqual(S("oda kelimesinin eş anlamlısı", "tr"), ["oda"])
+        self.assertEqual(S("Sinonimo di casa.", "it"), ["casa"])
+        self.assertEqual(S("Synonyme de maison.", "fr"), ["maison"])
+        self.assertEqual(S("Sinónimo de casa.", "es"), ["casa"])
+        self.assertEqual(S("نک شکوه.", "fa"), ["شکوه"])
+        self.assertEqual(S("दे॰ 'मृग' ।", "hi"), ["मृग"])
+        self.assertEqual(S("vedi casa di campagna, villa", "it"), [])       # the target is no head-sized word
+        self.assertEqual(S("siehe unten", "de"), [])                        # where to look, not what it means
+        self.assertEqual(S("siehe auch", "de"), [])
+        self.assertEqual(S("نک‌ اجرا.", "fa"), ["اجرا"])               # the joiner after نک is no part of it
+        self.assertEqual(S("Çoğunlukla çocuklarda görülen bulaşıcı hastalık", "tr"), [])
 
 
 

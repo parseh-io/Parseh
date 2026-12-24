@@ -169,6 +169,84 @@ class Translations(Case):
         self.assertEqual(lookup.translations("en", 1), [])
 
 
+EN_GREY = [
+    {"word": "gray", "pos": "adj", "senses": [{"glosses": ["Of a color between black and white."]}],
+     "forms": [{"form": "grey", "tags": ["alternative"]}, {"form": "graye", "tags": ["misspelling"]}],
+     "translations": [{"lang": "Persian", "code": "fa", "sense": "colour", "word": "خاکستری", "roman": "xâkestari"},
+                      {"lang": "Italian", "code": "it", "sense": "colour", "word": "grigio"}]},
+    {"word": "grey", "pos": "adj", "senses": [{"glosses": ["Commonwealth standard spelling of gray."]}],
+     "forms": [{"form": "gray", "tags": ["alternative", "US"]}],
+     "translations": [{"lang": "Italian", "code": "it", "sense": "colour", "word": "bigio"}]},
+    {"word": "graye", "pos": "adj", "senses": [{"glosses": ["Misspelling of gray."]}]},
+    {"word": "gray", "pos": "noun", "senses": [{"glosses": ["The SI unit of absorbed dose."]}],
+     "translations": [{"lang": "Persian", "code": "fa", "sense": "unit", "word": "گری"}]},
+    # a page that lists a clipping as its form gives the clipping nothing: stop is no spelling of full stop
+    {"word": "full stop", "pos": "noun", "senses": [{"glosses": ["The punctuation mark ."]}],
+     "forms": [{"form": "stop", "tags": ["alternative"]}],
+     "translations": [{"lang": "Turkish", "code": "tr", "sense": "mark", "word": "nokta"}]},
+    {"word": "stop", "pos": "noun", "senses": [{"glosses": ["A place where a bus halts."]}]},
+    # a head whose rows sit on another entry of its part of speech has rows of its own
+    {"word": "cat", "pos": "noun", "senses": [{"glosses": ["A small feline."]}],
+     "forms": [{"form": "car", "tags": ["misspelling"]}],
+     "translations": [{"lang": "German", "code": "de", "sense": "animal", "word": "Katze"}]},
+    {"word": "car", "pos": "noun", "senses": [{"glosses": ["A wheeled vehicle."]}],
+     "translations": [{"lang": "German", "code": "de", "sense": "vehicle", "word": "Auto"}]},
+    {"word": "car", "pos": "noun", "senses": [{"glosses": ["Misspelling of cat."]}]},
+    # the rows belong to the sense that points, not to the whole entry (race, verb: "Obsolete spelling of raze")
+    {"word": "raze", "pos": "verb", "senses": [{"glosses": ["To demolish."]}], "forms": [{"form": "race", "tags": ["obsolete", "alternative"]}],
+     "translations": [{"lang": "Catalan", "code": "ca", "sense": "demolish", "word": "arrasar"}]},
+    {"word": "race", "pos": "verb", "senses": [{"glosses": ["To compete in a race."]},
+                                               {"glosses": ["Obsolete spelling of raze."]}]},
+]
+
+
+class Spelling(Case):
+    """A head the dictionary files as another spelling of a head takes that head's rows in a learner's language
+    it has none of its own in (en-fa chunk 51: grey had no Persian row, gray has خاکستری)."""
+
+    def rows(self, head, lang):
+        db = lookup.path_for("en")
+        c = sqlite3.connect(db)
+        got = c.execute("SELECT t.word, t.tags FROM translation t JOIN entry e ON e.id = t.entry_id "
+                        "WHERE e.headword = ? AND t.lang = ? ORDER BY t.rowid", (head, lang)).fetchall()
+        c.close()
+        return got
+
+    def test_grey_takes_grays_persian_with_its_part_of_speech(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("grey", "fa"), [("خاکستری", "spelling of gray")])   # the adjective's, not the unit's
+
+    def test_its_own_rows_first_and_alone(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("grey", "it"), [("bigio", "")])
+
+    def test_a_misspelling_says_so(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("graye", "fa"), [("خاکستری", "misspelling of gray")])
+
+    def test_the_head_must_say_it_is_a_spelling(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("stop", "tr"), [])
+
+    def test_rows_on_another_entry_of_the_head_are_its_own(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("car", "de"), [("Auto", "")])
+
+    def test_on_the_line_that_points(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        c = sqlite3.connect(lookup.path_for("en"))
+        got = c.execute("SELECT t.line, t.word, t.tags FROM translation t JOIN entry e ON e.id = t.entry_id "
+                        "WHERE e.headword = 'race' AND t.lang = 'ca'").fetchall()
+        c.close()
+        self.assertEqual(got, [(1, "arrasar", "obsolete form of raze")])
+
+    def test_counted_in_meta(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        c = sqlite3.connect(lookup.path_for("en"))
+        self.assertEqual(dict(c.execute("SELECT key, value FROM meta"))["spelling_rows"], "4")
+        c.close()
+
+
 class Pages(Case):
     """What a page of Wiktionary is filed under (3.6 and 4.2 of the Words improvements brief)."""
 

@@ -628,7 +628,14 @@ def synonyms(definition, lang):
     (two words; in Chinese and Japanese four characters and no particle) and none a sentence."""
     import owndict
     d = owndict.unpoint((definition or "").strip())
-    if not d or _SEE.match(d):
+    if not d:
+        return []
+    # A POINTER NAMES ITS HEAD, followed one step (a0.8.7, the tr-en diagnosis: kuşpalazı «Difteri»): "see X",
+    # "synonym of X" -- X a word or two, else nothing (a pointer with words of its own is a definition)
+    to = _pointed(d, lang)
+    if to is not None:
+        return to
+    if _SEE.match(d):
         return []
     d = _strip_notes(d)
     d = re.sub(r"^[\s:：·•\-–—]+", "", d)
@@ -661,4 +668,47 @@ def synonyms(definition, lang):
         elif (len(p.split()) > 2 or _BARE_JUNK.search(p) or re.search(r"[:：]", p)
               or len(re.sub(r"[\u064b-\u065f\u0670\u0900-\u0903\u093c-\u094d]", "", p)) < 2):
             return []
+    # a one-word definition written with the sentence's capital is that word (Difteri: difteri); German writes its
+    # nouns so, and a script with no case has none
+    if len(pieces) == 1 and lang != "de" and not cjk and " " not in pieces[0]:
+        w = pieces[0]
+        if w[:1].isupper() and w[1:] == w[1:].lower():
+            low = ({"I": "ı", "İ": "i"}.get(w[0], w[0].lower()) if lang in ("tr", "az") else w[0].lower()) + w[1:]
+            pieces.append(low)
     return list(dict.fromkeys(pieces))[:8]
+
+
+# "X kelimesinin eş anlamlısı", "sinonimo di X": each language's "synonym of", the target captured
+_SYN_OF = {"tr": r"^(.+?)\s+(?:kelimesinin|sözcüğünün)\s+eş\s+anlamlısı$",
+           "it": r"^sinonimo\s+di\s+(.+)$", "fr": r"^synonyme\s+de\s+(.+)$", "es": r"^sinónimo\s+de\s+(.+)$",
+           "ca": r"^sinònim\s+de\s+(.+)$", "de": r"^(?:Synonym|sinnverwandt)\s+(?:zu|von|für)\s+(.+)$",
+           "fa": r"^(?:مترادف|هم‌معنی|هم معنی|هم‌معنای)\s+(.+)$", "ar": r"^(?:مرادف|بمعنى)\s+(.+)$",
+           "en": r"^synonym\s+of\s+(.+)$"}
+_SEE_TO = re.compile(r"^\s*(?:see|cf\.?|vedi|v\.|voir|siehe|s\.|véase|vegeu també|vegeu|bkz\.?|bakınız|انظر|"
+                     r"نگاه کنید به|نگاه کنید|ببینید|رجوع شود به|رجوع به|رجوع|نک\.?|دے॰|दे॰|देखें|देखिए|→)\s*:?\s*(.+)$", re.I)
+
+
+# a pointer that says where to look, not what the word means ("siehe unten", "voir aussi", "vedi sopra")
+_WHERE = frozenset(("unten", "oben", "auch", "dort", "da", "dies", "ci-dessous", "ci-dessus", "aussi", "plus haut",
+                    "sotto", "sopra", "anche", "abajo", "arriba", "también", "més avall", "amunt", "below", "above",
+                    "also", "aşağı", "yukarı", "aşağıya", "yukarıya", "ayrıca"))
+
+
+def _pointed(d, lang):
+    """The heads a pointer definition names ("bkz. difteri" -> [difteri]), [] when what it names is no word or two,
+    None when `d` is no pointer."""
+    d = _DOT.sub("", d.strip()).strip()
+    m = _SEE_TO.match(d)
+    syn = _SYN_OF.get(lang)
+    m = m or (re.match(syn, d, re.I) if syn else None)
+    if not m:
+        return None
+    out = []
+    for p in re.split(_SEP.get(lang, r"[;,]"), m.group(1)):
+        p = p.strip().strip("「」『』\"'“”«»‘’").strip(" .।\u200c")
+        if not p:
+            continue
+        if len(p.split()) > 2 or _BARE_JUNK.search(p) or p.casefold() in _WHERE:
+            return []
+        out.append(p)
+    return list(dict.fromkeys(out))[:8]
