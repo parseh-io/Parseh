@@ -322,13 +322,13 @@ class UnitsHold(unittest.TestCase):
             return chunker.phrase(s, code, a)
 
     @staticmethod
-    def unit(s, *words, sure=True, kind='compound-verb'):
+    def unit(s, *words, sure=True, kind='compound-verb', checked='parse'):
         pieces, at = [], 0
         for w in words:
             at = s.index(w, at)
             pieces.append([at, at + len(w)])
             at += len(w)
-        return {'pieces': pieces, 'sure': sure, 'kind': kind}
+        return {'pieces': pieces, 'sure': sure, 'kind': kind, 'checked': checked}
 
     def test_a_compound_verb_is_not_cut(self):
         s = 'Non posso fare a meno di pensare a lei.'
@@ -344,8 +344,33 @@ class UnitsHold(unittest.TestCase):
         s = 'Non posso fare a meno di pensare a lei.'
         self.assertEqual(self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno', sure=False)]), self.cut(s, 'it', []))
 
+    def test_a_phrase_the_parse_does_not_join_holds_nothing(self):
+        s = 'Une indiscrète lueur décelait celle qui veut parvenir et qui n’a connu encore que le succès.'
+        self.assertEqual(self.cut(s, 'fr', [self.unit(s, 'encore', 'que', kind='phrase', checked='dictionary')]),
+                         self.cut(s, 'fr', []))
+
     def test_a_unit_beyond_the_reach_or_across_a_mark_holds_nothing(self):
         s = 'Non posso fare, credo, a meno di pensare a lei.'
         self.assertEqual(self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno')]), self.cut(s, 'it', []))
         s = 'Er fing gestern am frühen Abend mit der langen Arbeit an.'
         self.assertEqual(self.cut(s, 'de', [self.unit(s, 'fing', 'an', kind='split-verb')]), self.cut(s, 'de', []))
+
+
+class SeamsFromTheParse(unittest.TestCase):
+    """Every language: a negation particle is its verb's; a mark after its head (a postposition the parse calls
+    mark) closes on it.  Development rows (class D of the diagnosis): ar 24, hi 54."""
+
+    def cut(self, s, code):
+        import analyzer
+        a = analyzer.analyze(code, s, syntax=True)
+        if not (a.ok and any(w.relation for t in a.tokens for w in t.parsed())):
+            self.skipTest('no %s syntax here' % code)
+        return chunker.phrase(s, code, a)
+
+    def test_a_negation_stays_with_its_verb(self):
+        got = self.cut('فقالت زوجتي لسليم: (بل أكون أنا معك فإني لا أكاد أطيق مزحه في هذه الساعات.', 'ar')
+        self.assertFalse(any(c.endswith(' لا') for c in got), got)
+
+    def test_a_postposition_closes_on_its_word(self):
+        got = self.cut('उसने कहा—आपको आने में देर हुई, इसलिए मैं आया हूँ।', 'hi')
+        self.assertFalse(any(c.startswith('में') for c in got), got)

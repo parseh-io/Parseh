@@ -863,7 +863,12 @@ the first and last piece of a multi-word unit that units are sure of is held: a 
 language. What differs is data: the units each language's dictionaries and recipe find, and `unit_reach` in
 `lib/lang/<code>.chunk.json` (UNIT_REACH, 5 tokens, where it says nothing). A unit longer than the reach, or one
 with a mark of the writer's inside it, holds nothing (Er fing … an over a whole clause; that one is the gloss's to
-say on one chunk). `chunker.UNITS_HOLD` switches it off. It costs one `units()` call a sentence at the assisted cut.
+say on one chunk). `chunker.UNITS_HOLD` switches it off. It costs one `units()` call a sentence at the assisted cut. A unit holds only where the parse joins its pieces (a
+name of several words needs no parse): «n’a connu encore que le succès» is ne … que, not encore que «although».
+
+**Two more seams from the parse, every language.** A negation particle stays with the verb it negates, one or two
+words on (لا أكاد, non vedevano). A mark or conjunction opens a cut only before what it introduces. One that comes
+after its head is a postposition, which the parse calls a mark, and it closes on that head (Hindi आने में).
 
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it

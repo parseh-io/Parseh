@@ -709,7 +709,8 @@ def _assist(toks, analysis):
       - an elided pronoun (s’, t’, m’) is its verb's, as a clitic is (s’était servie, t’en ailles);
       - a subject pronoun and its verb (or its predicate's copula) are one where only clitics, auxiliaries and the
         negation stand between them (que tu t’en ailles, que ce n’était, il ne le sait);
-      - a relative pronoun is the pronoun's it follows (ce qu’, ce que, ciò che)."""
+      - a relative pronoun is the pronoun's it follows (ce qu’, ce que, ciò che).
+    And in every language: a negation particle is its verb's (لا أكاد); a mark that follows its head closes on it."""
     seams, classes = {}, {}
     at = _token_at(toks, analysis.tokens)
     words = {}
@@ -746,7 +747,13 @@ def _assist(toks, analysis):
         if rel.startswith("nsubj") and w.upos == "PRON" and verb is not None and i < verb <= i + 3 \
                 and all(all(bound(x) for x in inside[k]) for k in range(i + 1, verb)):
             subject, lo, hi = True, i, verb
-        if rel in _DEP_JOIN and hi - lo <= _DEP_REACH or clitic or subject:
+        # a negation before its verb is the verb's (لا أكاد, non vedevano, न दो)
+        negation = w.upos == "PART" and (_feat(w, "Polarity") == "Neg" or rel.startswith("advmod")) and \
+            target[1].upos in ("VERB", "AUX", "X") and i < target[0] <= i + 2
+        # a mark or conjunction opens only what comes AFTER it; one after its head is a postposition and closes on it
+        # (Hindi आने में: «in coming», UD's mark after the infinitive)
+        closing = rel in _DEP_OPENS and target[0] < i and hi - lo <= _DEP_REACH
+        if rel in _DEP_JOIN and hi - lo <= _DEP_REACH or clitic or subject or negation or closing:
             for seam in range(lo + 1, hi + 1):
                 seams[seam] = "join"
         elif rel in _DEP_OPENS and seams.get(i) != "join":
@@ -761,9 +768,10 @@ def _assist(toks, analysis):
 
 # A UNIT IS NEVER CUT (every language; what differs is data): the units lib/glossunits.py finds in the sentence -- a
 # compound verb (make up one's mind, fare a meno, تصمیم گرفتن, karar vermek), a dictionary phrase (at once, de que),
-# an idiom, a split verb, an ezafe chain -- hold every seam between their first and last piece, where they span no
-# more than a language's `unit_reach` tokens (lib/lang/<code>.chunk.json; UNIT_REACH where it says nothing) and no
-# mark of the writer's stands between.  A unit units are not sure of holds nothing.  Asked only beside an analysis
+# an idiom, a split verb, a name of several words -- hold every seam between their first and last piece, where they
+# span no more than a language's `unit_reach` tokens (lib/lang/<code>.chunk.json; UNIT_REACH where it says nothing)
+# and no mark of the writer's stands between.  A unit units are not sure of holds nothing, nor one the parse does
+# not join (a name needs no parse): «n’a connu encore que le succès» is ne … que, no encore que «although».  Asked only beside an analysis
 # (the assisted cut), and anything that goes wrong there leaves the cut as it would have been.
 UNITS_HOLD = True
 UNIT_REACH = 5
@@ -785,6 +793,9 @@ def _unit_seams(toks, text, L, R, analysis):
         pieces = u.get("pieces") or []
         if len(pieces) < 2 or not u.get("sure") or u.get("kind") in ("word", "grammar"):
             continue
+        if u.get("checked") != "parse" and u.get("kind") != "name":
+            continue            # a phrase the parse does not join holds nothing: «n’a connu encore que le succès»
+                                # is ne … que, no encore que «although»
         first = bisect.bisect_right(starts, pieces[0][0]) - 1
         last = bisect.bisect_right(starts, pieces[-1][0]) - 1
         if first < 0 or last <= first or last - first + 1 > reach:
