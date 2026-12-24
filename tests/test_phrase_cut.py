@@ -264,3 +264,41 @@ class Spaced(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ElidedPieces(unittest.TestCase):
+    """The analyzer reads French with the straight apostrophe since a0.8.7 (qu’ s’ t’ n’ its own words).  A cut follows
+    the token as written: its elided piece is its host's.  Development rows, eval-b's French read (draw-fr17)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import analyzer
+        cls.analyzer = analyzer
+        a = analyzer.analyze('fr', 'Il faut que tu partes.', syntax=True)
+        if not (a.ok and any(w.relation for t in a.tokens for w in t.parsed())):
+            raise unittest.SkipTest('no French syntax here')
+
+    def cut(self, s):
+        return chunker.phrase(s, 'fr', self.analyzer.analyze('fr', s, syntax=True))
+
+    def test_an_elided_pronoun_stays_with_its_subject_and_verb(self):
+        got = self.cut('« Il faut que tu t’en ailles, ne plus jamais revenir.')
+        self.assertIn('que tu t’en ailles,', got)
+
+    def test_a_relative_stays_with_the_pronoun_it_follows(self):
+        got = self.cut('Les domestiques et Chéri redoutaient ce qu’en Edmée ils pressentaient plus bas qu’eux.')
+        self.assertFalse(any(c.endswith(' ce') for c in got), got)
+
+    def test_a_pronoun_subject_is_not_cut_from_its_copula(self):
+        got = self.cut('et j’ai compris que ce n’était que l’ombre portée par un fleuron de la balustrade.')
+        self.assertNotIn('que ce', got)
+
+    def test_an_inverted_subject_does_not_end_a_chunk_before_its_participle(self):
+        got = self.cut('Sans doute ces enfantillages n’eussent-ils jamais pris fin, car elle voulait m’accompagner encore.')
+        self.assertFalse(any(c.endswith('n’eussent-ils') for c in got), got)
+
+    def test_a_reflexive_verb_keeps_its_elided_pronoun(self):
+        # (a name subject is not joined to its verb: the readers preferred «Y Eva | le trajo» in Spanish)
+        got = self.cut('De la beauté d’empoisonneuse, rousse, blanche, impudente, dont Marie-Laure s’était servie '
+                       'pendant sa carrière comme d’un piège.')
+        self.assertTrue(any(c.startswith('s’était servie') or ' s’était servie' in c for c in got), got)

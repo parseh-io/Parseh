@@ -1374,7 +1374,10 @@ class Certainty(unittest.TestCase):
         self.assertEqual(u["fin de semana"]["certainty"], "exact")
         self.assertEqual(u["darse cuenta"]["certainty"], "form")
         self.assertTrue(u["fin de semana"]["senses_one"])
-        u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=glossunits._analysis("es", s, "auto"))}
+        a = analyzer.analyze("es", s, syntax=True)
+        if not (a.ok and any(w.relation for t in a.tokens for w in t.parsed())):
+            self.skipTest("no Spanish syntax here")
+        u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=a)}
         self.assertEqual(u["darse cuenta"]["certainty"], "parse")
         s = "کتاب‌ها را روی میز گذاشت."
         u = {x["lemma"]: x for x in glossunits.units("fa", s, analysis=glossunits._analysis("fa", s, "auto"))}
