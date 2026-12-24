@@ -67,6 +67,8 @@ def _english_order(code, gloss, order, words, parts):
     while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
                                 parts[rest[head]].casefold() in BEFORE_VERB.get(gloss, ()) or
                                 _is_subject(words[rest[head]]) or
+                                SUBJECT_QUANT and head == 0 and _lone_quantifier(words[rest[0]], parts[rest[0]],
+                                                                                 words, order) or
                                 head and _is_subject(words[rest[head - 1]]) and
                                 words[rest[head]].get("deprel") in SUBJECT_KIN and _hangs_on(words[rest[head]],
                                                                                             words[rest[head - 1]])):
@@ -665,6 +667,16 @@ def order(code, gloss, order, words, parts, borrowed=None):
         out = _possessor_after(out, words, parts, editable if POSSESSOR_TEXT else None)
     if PARTICIPLE_TEXT and bc in PARTICIPLE_FIRST and gloss == "en" and editable:
         out = _participle_after(out, words, parts, editable)
+    import glossphrase
+    if gloss == "en" and bc in glossphrase.VERB_FINAL:
+        if BE_IMPERATIVE:
+            out = _be_imperative(out, words, parts, editable)
+        if MANNER_AFTER:
+            out = _manner_after(out, words, parts)
+        if GEN_PRON_CASE and editable:
+            out = _gen_pron_case(out, words, parts, editable)
+        if VERBAL_NOUN_CASE and editable:
+            out = _verbal_noun_case(out, words, parts, editable)
     return out
 
 
@@ -741,3 +753,142 @@ def around_span(code, gloss, pre, toks, post, units):
             bare = bare[:1].upper() + bare[1:]
         toks.insert(at, bare)
     return pre, toks, post
+
+
+# ------------------------------------------------------------------ the verb-final rules (Hindi diagnosis, hi 24-137)
+# General for every VERB_FINAL text language; each behind its own switch, off until read.
+SUBJECT_QUANT = False       # (i) a lone quantifier first in the chunk (कितने ही "many") is the subject, before the verb
+MANNER_AFTER = False        # (ii) a manner participle said before the main verb after it (दौड़ा हुआ आया "came running")
+GEN_PRON_CASE = False       # (iii, wording) a case word after a genitive pronoun: "by their grace", "above you"
+VERBAL_NOUN_CASE = False    # (iv, wording) a case word after a verbal noun: "from drinking it"
+BE_IMPERATIVE = False       # (v) a negated "be" with its predicate before it: "not be angry" ("do not" with the wording)
+
+QUANT_EN = {"many", "some", "all", "several", "few", "most", "both", "each", "everyone", "everybody", "someone",
+            "somebody", "nobody", "none", "others"}
+MANNER_VERBS = {"came", "come", "comes", "coming", "went", "go", "goes", "going", "arrived", "returned", "ran", "run",
+                "left", "fled", "rushed", "walked", "started", "start", "began", "begin", "kept", "keep", "set off"}
+POSS_OBJ = {"my": "me", "your": "you", "his": "him", "her": "her", "its": "it", "our": "us", "their": "them",
+            "his/her": "him/her"}
+
+
+def _ud_ids(w):
+    mine, heads = w.get("_ud") or ([], [])
+    return set(x for x in mine if x), set(x for x in heads if x)
+
+
+def _lone_quantifier(w, part, words, order):
+    """(i) A quantifier (कितने ही "many") first in the chunk that the parse hangs on no noun of the chunk: the noun it
+    would count is left out, it is the subject itself."""
+    ws = re_words(part)
+    if not ws or ws[0] not in QUANT_EN or w.get("upos") not in ("DET", "NUM", "PRON", "ADJ") or \
+            (w.get("deprel") or "").split(":")[0] in ("obj", "iobj", "obl", "advmod", "xcomp"):
+        return False                    # (बहुत "much", the object: never the subject)
+    _m, heads = _ud_ids(w)
+    nouns = set().union(*[_ud_ids(words[k])[0] for k in order if words[k].get("upos") in ("NOUN", "PROPN")] or [set()])
+    return not (heads & nouns)
+
+
+def _manner_after(seq, words, parts):
+    """(ii) A participle said as one -ing word right before the verb it goes with, and not before a noun, after that
+    verb: "running came" -> "came running"."""
+    said = [i for i in seq if parts.get(i)]
+    for a, b in zip(said, said[1:]):
+        ws = re_words(parts[a])
+        if len(ws) == 1 and ws[0].endswith("ing") and words[a].get("upos") == "VERB" and \
+                _verbish(words[b]) and words[b].get("upos") in ("VERB", "AUX") and \
+                (re_words(parts[b])[-1:] and re_words(parts[b])[-1] in MANNER_VERBS):
+            #                             (a verb of going or starting: came running, started crying; never
+            #                              "do Arriving", a converb before its verb)
+            out = [i for i in seq if i != a]
+            out.insert(out.index(b) + 1, a)
+            return out
+    return seq
+
+
+def _object_form(part):
+    p = (part or "").strip()
+    return POSS_OBJ.get(p.casefold())
+
+
+def _gen_pron_case(seq, words, parts, editable):
+    """(iii, wording) A genitive pronoun said right before the case word that governs it: "their" + "by the grace" ->
+    "by their grace"; "your" + "above" -> "above you"."""
+    out = list(seq)
+    said = [i for i in out if parts.get(i)]
+    for p, a in zip(said, said[1:]):
+        if words[p].get("upos") != "PRON" or _object_form(parts[p]) is None or words[a].get("upos") != "ADP":
+            continue
+        if not (_may_reword(p, words, editable) and _may_reword(a, words, editable)):
+            continue
+        if not (_ud_ids(words[a])[1] & _ud_ids(words[p])[0]):
+            continue                    # the case word hangs on another noun (उनके हाथ में "in their hand")
+        k = said.index(a)
+        if k + 1 < len(said) and words[said[k + 1]].get("upos") in ("NOUN", "PROPN"):
+            continue                    # a noun after it is the pronoun's (उसकी याद के बाद "after his memory")
+        ws = parts[a].split()
+        if len(ws) >= 3 and ws[0].casefold() in PREP_EN and ws[1].casefold() == "the":
+            _say(parts, a, " ".join([ws[0], parts[p].strip()] + ws[2:]))
+            _say(parts, p, "")
+        elif _prep_part(parts[a]):
+            _say(parts, p, _object_form(parts[p]))
+            out.remove(a)
+            out.insert(out.index(p), a)
+    return out
+
+
+def _gerund(verb):
+    v = verb.casefold()
+    if v.endswith("ie"):
+        return verb[:-2] + "ying"
+    if v.endswith("e") and not v.endswith(("ee", "ye", "oe")) and v != "be":
+        return verb[:-1] + "ing"
+    if len(v) <= 4 and re.fullmatch(r"[^aeiou]*[aeiou][^aeiouwxy]", v):
+        return verb + verb[-1] + "ing"
+    return verb + "ing"
+
+
+def _verbal_noun_case(seq, words, parts, editable):
+    """(iv, wording) A case word after a verbal noun ("to drink" + "from"), with the genitive pronoun before it
+    ("its"): "from drinking it"."""
+    out = list(seq)
+    said = [i for i in out if parts.get(i)]
+    for v, a in zip(said, said[1:]):
+        pv = parts[v].strip()
+        if not (pv.casefold().startswith("to ") and len(pv.split()) == 2 and words[v].get("upos") == "VERB" and
+                words[a].get("upos") == "ADP" and _prep_part(parts[a])):
+            continue
+        if not _may_reword(v, words, editable):
+            continue
+        k = said.index(v)
+        p = said[k - 1] if k and words[said[k - 1]].get("upos") == "PRON" and _object_form(parts[said[k - 1]]) else None
+        if p is not None and not _may_reword(p, words, editable):
+            continue
+        _say(parts, v, _gerund(pv.split()[1]))
+        grp = [a, v] + ([p] if p is not None else [])
+        if p is not None:
+            _say(parts, p, _object_form(parts[p]))
+        first = min(out.index(x) for x in grp)
+        rest = [x for x in out if x not in grp]
+        out = rest[:first] + grp + rest[first:]
+        return out
+    return out
+
+
+def _be_imperative(seq, words, parts, editable):
+    """(v) A chunk said as its predicate, a negation and a bare "be" (नाराज़ न होओ, the parse making the predicate a
+    subject): the negation and "be" first, the predicate after: "not be angry"; with the wording, "do not be"."""
+    said = [i for i in seq if parts.get(i)]
+    bes = [i for i in said if (parts[i].strip().casefold().strip(".,;:!?…\"”»'’") == "be" and _verbish(words[i]))]
+    negs = [i for i in said if _neg_word(words[i], parts[i])]
+    if len(bes) != 1 or len(negs) != 1:
+        return seq
+    be, n = bes[0], negs[0]
+    others = [i for i in said if i not in (be, n)]
+    if not others or any(_verbish(words[i]) or words[i].get("marker") in ("I", "you", "he/she", "we", "they")
+                         for i in others) or said.index(be) < said.index(others[-1]):
+        return seq
+    if _may_reword(n, words, editable) and re_words(parts[n]) == ["not"]:
+        _say(parts, n, "do " + parts[n].strip())
+    rest = [i for i in seq if i not in (be, n)]
+    at = rest.index(others[0])
+    return rest[:at] + [n, be] + rest[at:]
