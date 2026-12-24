@@ -385,6 +385,22 @@ class Chinese(unittest.TestCase):
         self.assertEqual(self.say("在", next_tag="n"), "at")
 
 
+class HindiTurkish(unittest.TestCase):
+    """Readings by place put before the byte-equal rows (hi-en census of diag-b, tr-en census of diag-a)."""
+
+    def test_hindi_postpositions_by_place(self):
+        self.assertEqual(G.grammar("hi", "en", "से", "से", "ADP", {"prev": "दिन"}), "for")
+        self.assertEqual(G.grammar("hi", "en", "से", "से", "ADP", {}), "from")            # the no-parse reading, byte-equal
+        self.assertEqual(G.grammar("hi", "en", "के", "का", "ADP", {"next": "लिए"}), "")
+        self.assertEqual(G.grammar("hi", "en", "में", "में", "ADP", {"prev": "बारे"}), "")
+        self.assertEqual(G.grammar("hi", "en", "मेरे", "मैं", "PRON", {"next": "पास", "later": ["है"]}), "I")
+
+    def test_turkish_by_place(self):
+        self.assertEqual(G.grammar("tr", "en", "önce", "önce", None, {"prev": "hafta"}), "ago")
+        self.assertEqual(G.grammar("tr", "en", "önce", "önce", None, {}), "before")
+        self.assertEqual(G.grammar("tr", "en", "değil", "değil", None, {}), "not")
+
+
 class Context(unittest.TestCase):
     """glossgrammar.context over a parse made here (the shape of analyzer.Result)."""
 
