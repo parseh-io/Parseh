@@ -504,7 +504,9 @@ def _choose(code, gloss, variety, u, ctx):
             w["label"] = True           # a closed list's label (را: "(obj.)"), not a name units give (は: (topic))
         return w, endings
     sign = None
-    if u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word"):
+    frequent = NAMES and NAME_FREQUENT and u["kind"] == "word" and ctx.get("frequent") and \
+        lookup_fold(surface, languages.get_or_default(code)) in ctx["frequent"]     # part 2: Ron, not "thigh"
+    if u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word") or frequent:
         sign = _name_sign(code, gloss, u, upos, ctx, surface) if NAMES and NAME_STRICT else "units"
         if sign:
             w = _word(u, None, [], "name", endings, upos)
@@ -2528,6 +2530,8 @@ REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
+NAME_FREQUENT = True    # part 2: a dictionary word the book's translations spell as one name, 3+ times, 2 in 3
+FREQUENT_MIN, FREQUENT_SHARE = 3, 2 / 3
 NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
 #                         each name is spelt everywhere in the book as its translations spell it most often
 
@@ -2540,6 +2544,8 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
         return "analyzer"
     if u.get("sure") and u.get("name_by", "entry") in ("entry", "title", "beside", "propn"):
         return "units"        # a name heard from the translation (name_by "names") must agree by its sound, below
+    if NAME_FREQUENT and lookup_fold(surface, languages.get_or_default(code)) in ctx.get("frequent", ()):
+        return "book"         # part 2: the book's translations spell this word of the dictionary as one name (Ron)
     if NAME_STRICT and _ordinary_meanings(code, gloss, u.get("lemma") or surface):
         return None
     if NAME_BOOK and ctx.get("region") and lookup_fold(surface, languages.get_or_default(code)) in ctx["region"]:
@@ -2569,7 +2575,7 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
     lexicon, never across books."""
     L = languages.get_or_default(code)
     region = _repeated_names(code, variety, units) if region is None else region
-    count, first, sounds = {}, {}, {}
+    count, first, sounds, texts = {}, {}, {}, []
     for u in units:
         sentence = _bare(code, u["sentence"])[0]
         t = (translation or {}).get(u["sentence"]) or (translation or {}).get(sentence)
@@ -2579,6 +2585,7 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 t = glosstranslate.translate(code, gloss, [sentence])[0]
             except Exception:           # noqa: BLE001  no translator: the book's names have no spelling yet
                 t = ""
+        texts.append((sentence, t or ""))
         caps = [c for c in re.findall(r"[^\W\d_]+", t or "") if c[:1].isupper()]
         have = {lookup_fold(x, L) for x in re.findall(r"[^\s.,!?:;،؟؛«»()]+", sentence)}
         for n in region:
@@ -2596,7 +2603,58 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 c = count.setdefault(n, collections.Counter())
                 c[hits[0]] += 1
                 first.setdefault((n, hits[0]), len(first))
-    return {n: max(c, key=lambda x: (c[x], -first[(n, x)])) for n, c in count.items()}
+    out = {n: max(c, key=lambda x: (c[x], -first[(n, x)])) for n, c in count.items()}
+    if NAME_FREQUENT:
+        out.update(_frequent_names(code, units, texts, set(out) | set(region), L))
+    return out
+
+
+def _frequent_names(code, units, texts, known, L):
+    """Part 2 (the owner's names, by their frequency in the book): a word of the dictionary that the book's
+    translations spell as one name -> {as written: spelling}.  A word is a name OF THIS BOOK where, in at least
+    FREQUENT_MIN of its sentences and FREQUENT_SHARE of those with a translation, exactly one capitalised word of
+    the translation agrees with its sound, the same one; and that word stands capitalised away from a sentence's
+    start at least once (Then, Rain at a sentence's head are no names).  ران: Ron in harry-potter-1 only."""
+    import glossunits
+    try:
+        grammar = {lookup_fold(g, L) for g in glossunits.grammar_words(code)}
+    except Exception:                   # noqa: BLE001
+        grammar = set()
+    known = {lookup_fold(k, L) for k in known}
+    uses, written = collections.defaultdict(list), {}
+    for sentence, t in texts:
+        if not t:
+            continue
+        for x in re.findall(r"[^\s.,!?:;،؟؛«»()\"“”]+", sentence):
+            k = lookup_fold(x, L)
+            if len(k) < 2 or k in grammar or k in known or re.search(r"[\d\W_]", k):
+                continue
+            if not uses[k] or uses[k][-1] is not t:
+                uses[k].append(t)
+                written.setdefault(k, x)
+    out = {}
+    for k, ts in uses.items():
+        if len(ts) < FREQUENT_MIN:
+            continue
+        said = _head_sound(code, written[k])
+        if not said:
+            continue
+        hit, inner = collections.Counter(), collections.Counter()
+        for t in ts:
+            caps = [(m.group(0), m.start()) for m in re.finditer(r"[^\W\d_]+", t) if m.group(0)[:1].isupper()]
+            agree = {c for c, _ in caps if _sound_agrees(said, c)}
+            if len(agree) != 1:
+                continue
+            c = agree.pop()
+            hit[c] += 1
+            if any(c2 == c and not re.search(r"(^|[.!?…:]['\"“”’]?)\s*['\"“‘]?$", t[:at]) for c2, at in caps):
+                inner[c] += 1
+        if not hit:
+            continue
+        c, n = hit.most_common(1)[0]
+        if n >= FREQUENT_MIN and n >= FREQUENT_SHARE * len(ts) and inner[c]:
+            out[written[k]] = c
+    return out
 
 
 NEG_EQ = re.compile(r"(?i)\b(not|no|never|none|nothing|nobody|nowhere|neither|nor|without)\b|n't\b")
@@ -3939,6 +3997,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
            "translation": translation, "tw": tw,
            "earlier": earlier if earlier is not None else {},
            "region": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("names") or ()},
+           "frequent": {lookup_fold(n, languages.get_or_default(code)) for n in context.get("book_names") or ()},
            "units": us}
     words, of_unit = [], []
     table_ts = None

@@ -634,6 +634,21 @@ class OnTheInstalledDictionary(unittest.TestCase):
                          "a meaningful song")
         self.assertIsNone(G._span_end_trim("a song that", ["song", "that"]), "a word the chunk says stays")
 
+    def test_a_dictionary_word_the_books_translations_spell_as_one_name_is_a_name_of_that_book(self):
+        # fa-en 134 ران: "thigh" in the dictionary, Ron in harry-potter-1; at least 3 sentences, 2 in 3 of its
+        # uses, and once capitalised away from a sentence's start
+        S = ["ران گفت نه.", "هری و ران رفتند.", "ران خندید.", "ران خسته بود.", "ران آمد.", "پای ران درد می‌کرد."]
+        T = ["Ron said no.", "Harry and Ron went.", "Ron laughed.", "Ron was tired.", "Ron came.", "His thigh hurt."]
+        units = [{"sentence": x, "key": str(i), "chunks": []} for i, x in enumerate(S)]
+        book = G.book_names("fa", "en", units, translation=dict(zip(S, T)), region=[])
+        self.assertEqual(book.get("ران"), "Ron")
+        T2 = ["Ron said no.", "Then they went.", "Ron laughed.", "Ron was tired.", "Ron came.", "His thigh hurt."]
+        self.assertNotIn("ران", G.book_names("fa", "en", units, translation=dict(zip(S, T2)), region=[]),
+                         "a capital only at a sentence's head is no name")
+        r = G.read_sentence("fa", "en", "ران خندید.", [[0, 3]], levels=["dictionary", "analyzer"],
+                            context={"translation": "Ron laughed.", "book_names": book})
+        self.assertEqual(r["words"][0]["evidence"]["chose"], "name")
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)
