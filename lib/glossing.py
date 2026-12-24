@@ -728,7 +728,36 @@ def _own_form(u, best, cands):
     return best
 
 
+GLOSSGRAMMAR = False    # the grammar lane's tables say a grammar word's mark (glossgrammar.grammar); off by default;
+#                         PARSEH_GLOSSGRAMMAR=1 in the environment turns it on as well (the lane's drivers and tests)
+GRAMMAR_VOC = False     # a grammar word's vocabulary line by the grammar lane's
+#                         rule (glossgrammar.vocabulary): none only for its language's "Never gloss" list, else the
+#                         table's gloss or the dictionary's; off: the line as before (none for a grammar word);
+#                         PARSEH_GRAMMAR_VOC=1 turns it on as well
+
+
+def _on(name):
+    return bool(globals()[name]) or os.environ.get("PARSEH_" + name) == "1"
+
+
 def _choose(code, gloss, variety, u, ctx):
+    """_choose_word, then the vocabulary rule for a function word where GRAMMAR_VOC is on (w["voc_rule"]: None no
+    entry, else {"gloss", "base", "label"})."""
+    ctx.pop("_function", None)
+    w, endings = _choose_word(code, gloss, variety, u, ctx)
+    f = ctx.pop("_function", None)
+    if f is not None and _on("GRAMMAR_VOC") and w is not None:
+        try:
+            import glossgrammar
+            base_code, surface, upos = f
+            w["voc_rule"] = glossgrammar.vocabulary(base_code, gloss, surface, u["lemma"], upos, ctx=glossgrammar.context(
+                ctx["analysis"], u["span"], ctx["sentence"], lemma=u["lemma"]))
+        except (ImportError, AttributeError):
+            pass
+    return w, endings
+
+
+def _choose_word(code, gloss, variety, u, ctx):
     """One unit chosen -> (WordChoice, its endings)."""
     import glossendings
     sentence, analysis, use = ctx["sentence"], ctx["analysis"], ctx["use"]
@@ -761,7 +790,9 @@ def _choose(code, gloss, variety, u, ctx):
         glossphrase.periphrastic(surface, u["lemma"]) is not None    # be going to, used to: one auxiliary
     function = periph or u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
         base_code == "tr" and u["lemma"].casefold() == "o")      # o, onu, onunla: the pronoun, parsed or not
-    if function and os.environ.get("PARSEH_GLOSSGRAMMAR") == "1":     # the grammar tables (lib/glossgrammar.py), off by default
+    if function and _on("GRAMMAR_VOC"):     # the vocabulary rule (glossgrammar.vocabulary): read by the caller, _choose
+        ctx["_function"] = (base_code, surface, upos)
+    if function and _on("GLOSSGRAMMAR"):    # the grammar tables (lib/glossgrammar.py), off by default
         import glossgrammar
         mark = glossgrammar.grammar(base_code, gloss, surface, u["lemma"], upos,
                                     ctx=glossgrammar.context(analysis, u["span"], sentence, lemma=u["lemma"]))
@@ -2288,9 +2319,18 @@ def _voc(code, w, sound, meaning=None):
     """One unit's \\dw line: the lemma, how the lemma is said (a language with a transliteration), its meaning, and the
     endings named after it -- '' for a grammar word, a name, or a word nothing explained."""
     import texesc
+    esc = getattr(texesc, "escape", None) or (lambda s: s)
+    if "voc_rule" in w:                 # GRAMMAR_VOC: the grammar lane's rule for a function word
+        rule = w["voc_rule"]
+        if rule is None:
+            return ""                   # on its language's Never gloss list
+        said_g = rule.get("gloss") or meaning or clean(w["equivalent"] or "") or next(
+            (clean(x.get("text") or "") for x in w.get("senses_any") or () if clean(x.get("text") or "")), "")
+        if not said_g:
+            return ""
+        return "\\dw{%s}{%s} %s" % (w["lemma"], sound if _says_sound(code) else "", esc(said_g))
     if w["unit"]["kind"] == "grammar" or not w["equivalent"] or w.get("grammar_word"):
         return ""
-    esc = getattr(texesc, "escape", None) or (lambda s: s)
     head = w["lemma"]
     said = sound if _says_sound(code) else ""
     line = "\\dw{%s}{%s} %s" % (head, said, esc(meaning or clean(w["equivalent"])))

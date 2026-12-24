@@ -1102,6 +1102,32 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
         self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
 
+    def test_a_grammar_words_vocabulary_line_follows_the_never_gloss_list(self):
+        # coordinator 12-24: with the grammar lane's tables on, the rule "a grammar word has no vocabulary line" dropped
+        # 83 entries, 73 right (de falls, ca quan, res).  GRAMMAR_VOC: none only for the language's Never gloss list
+        from unittest import mock
+        try:
+            import glossgrammar
+        except ImportError:
+            self.skipTest("no grammar tables")
+        import analyzer
+        if not (analyzer.available("ca", syntax=True) and analyzer.available("de", syntax=True)):
+            self.skipTest("no parse here")
+        self.assertFalse(G.GLOSSGRAMMAR or G.GRAMMAR_VOC, "both off by default")
+        voc = lambda code, s: G.read_sentence(code, "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])[
+            "chunks"][0]["voc"]
+        ca, de = "Quan arribis, no diguis res.", "Niemand kam, falls er nicht rief."
+        with mock.patch.object(G, "GLOSSGRAMMAR", True):
+            self.assertNotIn("\\dw{quan}", voc("ca", ca))            # the tables alone: no entry, as before
+            with mock.patch.object(G, "GRAMMAR_VOC", True):
+                v_ca, v_de = voc("ca", ca), voc("de", de)
+        self.assertIn("\\dw{quan}{} when", v_ca)
+        self.assertIn("\\dw{res}{}", v_ca)
+        self.assertNotIn("\\dw{no}", v_ca)                         # on Catalan's Never gloss list
+        self.assertIn("\\dw{falls}{} in case", v_de)               # the table's gloss
+        self.assertNotIn("\\dw{er}", v_de)
+        self.assertNotIn("\\dw{und}", v_de)
+
     def test_a_form_of_a_headword_with_marks_is_the_same_word(self):
         # a04284d9 (core): _same unaccented the headword BEFORE reading its forms, so «açmak» was asked as "acmak"
         # and none of its 977 forms were read (the span lane, 12-24); glossagree._is_form had the same order.  Now
