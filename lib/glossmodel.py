@@ -68,6 +68,67 @@ def writing_record():
     return _READ.get("data")
 
 
+def _pin_write(rec):
+    """The write verdicts the record's size's pin carries (glossmodelwrite.SIZES[size]["earned_write"]), or {}."""
+    try:
+        import glossmodelwrite
+        return (glossmodelwrite.SIZES.get((rec or {}).get("size")) or {}).get("earned_write") or {}
+    except Exception:                   # noqa: BLE001
+        return {}
+
+
+def write_entry(code, gloss, record=None):
+    """(the pair's write verdicts in force {"write", "write_alone", "ask"}, {job: "here" | "pin"}): per job, the one
+    earned on this computer, else the one the size's pin carries (earned on the makers' computer,
+    glossmodelwrite.PIN_WRITE_ON); "ask" read again from the two.  ({}, {}) where neither has the pair."""
+    rec = record if record is not None else (writing_record() or {})
+    here = ((((rec or {}).get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) \
+        or {}
+    pin = ((_pin_write(rec).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) or {}
+    one, src = {}, {}
+    for job in ("write", "write_alone"):
+        if here.get(job):
+            one[job], src[job] = here[job], "here"
+        elif pin.get(job):
+            one[job], src[job] = pin[job], "pin"
+    if not one:
+        return {}, {}
+    if set(src.values()) == {"here"} and here.get("ask"):
+        one["ask"] = here["ask"]
+    elif set(src.values()) == {"pin"} and pin.get("ask"):
+        one["ask"] = pin["ask"]
+    else:
+        one["ask"] = write_question_of(one)
+    return one, src
+
+
+def _write_glosses(rec):
+    return sorted(set((rec.get("earned_write") or {})) | set(_pin_write(rec)))
+
+
+def write_from(record=None):
+    """{"<source>-<learner's language>": {job: "here" | "pin"}} for every pair a verdict is in force for: which of
+    this computer's earning and the size's pin (earned on the makers' computer) it is."""
+    rec = record if record is not None else (writing_record() or {})
+    out = {}
+    for gloss in _write_glosses(rec):
+        codes = set((((rec.get("earned_write") or {}).get(gloss) or {}).get("sources") or {})) | \
+            set(((_pin_write(rec).get(gloss) or {}).get("sources") or {}))
+        for code in sorted(codes):
+            src = write_entry(code, gloss, rec)[1]
+            if src:
+                out["%s-%s" % (code, gloss)] = src
+    return out
+
+
+def _poke():
+    try:
+        import glossmodelwriteget
+        glossmodelwriteget.poke()
+    except Exception:                   # noqa: BLE001  a pair's own earning is a help, never in the way
+        pass
+
+
 def write_record(data):
     os.makedirs(FOLDER, exist_ok=True)
     tmp = WRITING + ".tmp"
@@ -93,15 +154,16 @@ def earned_jobs(code, gloss=None, record=None):
         jobs.append("smooth")
     # writing a chunk's gloss (L5): per learner's language and source, with a translation ("write") and without
     # one ("write_alone"), each its own case
-    wr = rec.get("earned_write") or {}
+    # (the verdict earned here, else the one the size's pin carries: write_entry)
+    if gloss is not None:
+        one, src = write_entry(code, gloss, rec)
+        if "here" not in src.values():
+            _poke()                     # a job of this pair not earned here: may it be now? (in the background)
+        entries = [one]
+    else:
+        entries = [write_entry(code, g, rec)[0] for g in _write_glosses(rec)]
     for job in ("write", "write_alone"):
-        if gloss is not None:
-            one = ((wr.get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) or {}
-            ok = (one.get(job) or {}).get("ok")
-        else:
-            ok = any(((v or {}).get("sources") or {}).get(_base(code), {}).get(job, {}).get("ok")
-                     for v in wr.values())
-        if ok:
+        if any((e.get(job) or {}).get("ok") for e in entries):
             jobs.append(job)
     # dividing a translation (6.M.2): per learner's language and source
     dv = rec.get("earned_divide") or {}
@@ -244,6 +306,7 @@ def _ask(job, code, gloss, call):
         w = _writer()
         if w is None:
             return None
+        _W["glossed"] = time.monotonic()   # a pair's own earning gives way (glossmodelwriteget._glossing)
         try:
             return call(w)
         except Exception:
@@ -345,9 +408,9 @@ def _kept_stamp(code, gloss, model=None):
     import glossmodelwrite as gw
     model = model or _model_identity()
     rec = writing_record() or {}
-    one = ((((rec.get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))) or {}
+    one, came = write_entry(code, gloss, rec)
     lang, glang = gw.name_of(code), gw.name_of(gloss)
-    whole = {"model": model, "record": rec.get("asked"), "pair": one, "check": WRITE_CHECK_VERSION,
+    whole = {"model": model, "record": rec.get("asked"), "pair": one, "from": came, "check": WRITE_CHECK_VERSION,
              "more": WRITE_MORE, "faithful": gw._faithful(gloss), "meanings": write_meanings(rec),
              "most": gw.WRITE_MOST_WORDS, "close": gw.WRITE_CLOSE, "letters": gw.WRITE_LETTERS.get(_base(gloss)),
              "examples": [gw.WRITE_EXAMPLE.get(_base(gloss)), gw.WRITE_EXAMPLE_FAITHFUL.get(_base(gloss))],
@@ -384,7 +447,7 @@ def _kept_key(code, gloss, job, sentence, translation, chunk, units):
     if model is None:
         return None
     rec = writing_record() or {}
-    one = ((((rec.get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))) or {}
+    one = write_entry(code, gloss, rec)[0]
     body = glossmodelwrite.write_request(code, gloss, sentence, translation, chunk, units, model["chat"],
                                          write_meanings(rec))
     whole = {"model": model, "record": rec.get("asked"), "pair": one, "job": job, "ask": write_question(code, gloss),
@@ -491,7 +554,7 @@ def write_question(code, gloss, record=None):
     """"write" or "write_alone": the question a chunk with a translation is asked, for this source and learner's
     language (write_question_of on its record)."""
     rec = record if record is not None else writing_record()
-    one = ((((rec or {}).get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code))
+    one = write_entry(code, gloss, rec or {})[0]
     if not one:
         return "write"
     return one.get("ask") or write_question_of(one)
