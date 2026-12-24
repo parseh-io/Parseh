@@ -108,7 +108,7 @@
   {"word": "cualquier", "class": "indefinite", "forms": ["cualquiera", "cualesquiera"], "say": [{"en": ["any", "whatever"]}], "claims": ["any", "whatever", "anyone", "anybody", "either"]},
   {"word": "tal", "class": "indefinite", "forms": ["tales"], "say": [{"en": ["such", "such a", "so"]}], "claims": ["such", "such a", "so", "like that", "maybe"]},
   {"word": "ambos", "class": "indefinite", "forms": ["ambas"], "say": [{"en": ["both"]}], "claims": ["both", "either"]},
-  {"word": "no", "class": "negation", "say": [{"en": ["not", "no", "don't"]}], "claims": ["not", "no", "don't", "n't", "doesn't", "didn't", "never"]},
+  {"word": "no", "class": "negation", "say": [{"when": {"next": ["sólo", "solo", "solamente", "únicamente"]}, "en": ["not only"], "negates": false, "frame": "no solo"}, {"en": ["not", "no", "don't"]}], "claims": ["not", "no", "don't", "n't", "doesn't", "didn't", "never"]},
   {"word": "nunca", "class": "negation", "forms": ["jamás"], "say": [{"when": {"prev_any": ["no"]}, "en": ["ever"]}, {"en": ["never", "ever"]}], "claims": ["never", "ever", "not ever"]},
   {"word": "nada", "class": "negation", "say": [{"when": {"upos": ["VERB", "AUX"]}, "none": true}, {"when": {"prev_any": ["no"]}, "en": ["anything"]}, {"en": ["nothing", "anything", "at all"]}], "claims": ["nothing", "anything", "at all", "not anything"]},
   {"word": "nadie", "class": "negation", "say": [{"when": {"prev_any": ["no"]}, "en": ["anyone"]}, {"en": ["nobody", "no one", "anyone"]}], "claims": ["nobody", "no one", "anyone", "anybody"]},

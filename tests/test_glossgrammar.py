@@ -401,6 +401,29 @@ class HindiTurkish(unittest.TestCase):
         self.assertEqual(G.grammar("tr", "en", "değil", "değil", None, {}), "not")
 
 
+class Negates(unittest.TestCase):
+    """The negation column, for core's guard: does the word make its clause negative in this frame?"""
+
+    def test_french_frames(self):
+        self.assertTrue(G.negates("fr", "ne", "ne", "ADV", {"later": ["pas"]}))
+        self.assertFalse(G.negates("fr", "ne", "ne", "ADV", {"later": ["que"]}))                  # ne … que: only
+        self.assertFalse(G.negates("fr", "ne", "ne", "ADV", {"before": ["avant", "que"]}))             # expletive
+        self.assertTrue(G.negates("fr", "ne", "ne", "ADV", {"later": ["rien"]}))
+        r = G.reading("fr", "n'", "ne", "ADV", {"next": "est", "later": ["-ce", "pas"]})
+        self.assertEqual((r["negates"], r["frame"]), (False, "tag"))
+        self.assertFalse(G.negates("fr", "pas", "pas", "ADV", {"prev": "-ce"}))
+        self.assertFalse(G.negates("fr", "plus", "plus", "ADV", {}))                               # 'more'
+
+    def test_other_languages(self):
+        self.assertFalse(G.negates("de", "nicht", "nicht", "PART", {"next": "nur"}))
+        self.assertTrue(G.negates("de", "nicht", "nicht", "PART", {}))
+        self.assertFalse(G.negates("it", "non", "non", "ADV", {"next": "solo"}))
+        self.assertTrue(G.negates("ar", "ما", "ما", None, {"later": ["إلا"]}))
+        self.assertFalse(G.negates("ar", "ما", "ما", None, {"next": "زال"}))
+        self.assertFalse(G.negates("hi", "नहीं", "नहीं", "PART", {"next": "तो"}))
+        self.assertIsNone(G.negates("de", "und", "und", "CCONJ", {}))
+
+
 class Context(unittest.TestCase):
     """glossgrammar.context over a parse made here (the shape of analyzer.Result)."""
 

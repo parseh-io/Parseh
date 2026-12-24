@@ -115,7 +115,7 @@
   {"word": "qualsevol", "class": "indefinite", "say": [{"en": ["any", "whatever", "anyone"]}], "claims": ["any", "whatever", "anyone", "either"]},
   {"word": "tal", "class": "indefinite", "forms": ["tals"], "say": [{"en": ["such", "such a"]}], "claims": ["such", "such a", "so"]},
   {"word": "ambdós", "class": "indefinite", "forms": ["ambdues", "tots dos"], "say": [{"en": ["both"]}], "claims": ["both"]},
-  {"word": "no", "class": "negation", "say": [{"en": ["not", "no", "don't"]}], "claims": ["not", "no", "don't", "n't", "doesn't", "didn't"]},
+  {"word": "no", "class": "negation", "say": [{"when": {"next": ["només", "sols", "solament", "únicament"]}, "en": ["not only"], "negates": false, "frame": "no només"}, {"en": ["not", "no", "don't"]}], "claims": ["not", "no", "don't", "n't", "doesn't", "didn't"]},
   {"word": "gens", "class": "negation", "say": [{"when": {"prev_any": ["no"]}, "en": ["at all", "any"]}, {"en": ["at all", "any", "none"]}], "claims": ["at all", "any", "none", "not at all"]},
   {"word": "pas", "class": "negation", "say": [{"when": {"prev_any": ["no"]}, "en": [], "unsaid": true, "note": "no … pas: the negation's second half; the verb's negation says it"}, {"en": ["not", "step"]}], "claims": ["not", "step", "pace"]},
   {"word": "mai", "class": "negation", "say": [{"when": {"prev_any": ["no"]}, "en": ["ever"]}, {"en": ["never", "ever"]}], "claims": ["never", "ever"]},

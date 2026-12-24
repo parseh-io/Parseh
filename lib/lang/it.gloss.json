@@ -65,7 +65,7 @@
   {"word": "o", "class": "coordinating", "say": [{"en": ["or"]}]},
   {"word": "ma", "class": "coordinating", "say": [{"en": ["but"]}]},
   {"word": "che", "class": "subordinating", "say": [{"when": {"next": ["cosa"]}, "en": ["what"]}, {"when": {"question": true, "first": true}, "en": ["what"]}, {"when": {"prev": ["più", "meno", "piuttosto"]}, "en": ["than"]}, {"en": ["that"]}]},
-  {"word": "non", "class": "negation", "say": [{"en": ["not"]}]},
+  {"word": "non", "class": "negation", "say": [{"when": {"next": ["solo", "soltanto", "solamente"]}, "en": ["not only"], "negates": false, "frame": "non solo"}, {"en": ["not"]}]},
   {"word": "se", "class": "subordinating", "say": [{"when": {"upos": "PRON"}, "en": [], "unsaid": true, "note": "the pronoun se (se ne va: he goes away): English says it in the verb"}, {"en": ["if"]}]},
   {"word": "come", "class": "subordinating", "say": [{"when": {"question": true, "first": true}, "en": ["how"]}, {"when": {"next_upos": "DET", "not": {"question": true}}, "en": ["like"]}, {"en": ["as"]}]},
   {"word": "quando", "class": "subordinating", "say": [{"en": ["when"]}]},

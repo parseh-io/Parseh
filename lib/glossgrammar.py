@@ -387,7 +387,7 @@ def _voc(row, rd, word, ctx):
 
 def reading(code, word, lemma=None, upos=None, ctx=None):
     """The reading the table gives the word in its use -> {"say": English or "", "en": [...], "unsaid": bool,
-    "label", "note", "voc", "claims", "row", "class"}, or None where no row holds it.  The surface's rows first,
+    "label", "note", "voc", "claims", "row", "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
     then the lemma's; within a row its readings in order, the first whose `when` holds."""
     tab = table(code)
     if not tab["rows"]:
@@ -401,10 +401,23 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
             en = list(rd.get("en") or [])
             unsaid = bool(rd.get("unsaid"))
             say = rd.get("label") if rd.get("label") is not None else ("" if unsaid or not en else en[0])
+            neg = rd.get("negates")
+            if neg is None and row.get("class") == "negation":
+                neg = True
             return {"say": say, "en": en, "unsaid": unsaid, "label": rd.get("label"), "note": rd.get("note") or "",
                     "voc": _voc(row, rd, word, ctx), "claims": list(row.get("claims") or en), "row": row["word"],
-                    "class": row.get("class") or ""}
+                    "class": row.get("class") or "", "negates": neg, "frame": rd.get("frame") or ""}
     return None
+
+
+def negates(code, word, lemma=None, upos=None, ctx=None):
+    """Whether the word makes its clause negative in this frame, for a guard that checks a gloss kept the negation:
+    True (ne … pas, ne … rien, nicht, kein, non … mai: the clause is negative, whichever word English says it on),
+    False (ne … que 'only', the expletive ne, n'est-ce pas, nicht nur 'not only', non … che, ما 'what'; the reading's
+    `frame` names the construction), None (not a negation word here, or no row).  A row of class negation negates
+    unless its reading says `"negates": false`; another row negates only where its reading says `"negates": true`."""
+    r = reading(code, word, lemma, upos, ctx)
+    return None if r is None else r["negates"]
 
 
 def grammar(code, gloss, word, lemma, upos=None, ctx=None):

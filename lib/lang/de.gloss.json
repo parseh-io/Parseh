@@ -152,7 +152,7 @@
   {"word": "irgendwo", "class": "indefinite", "say": [{"en": ["somewhere", "anywhere"]}], "claims": ["somewhere", "anywhere"]},
   {"word": "nichts", "class": "indefinite", "say": [{"en": ["nothing", "anything", "not anything"]}], "claims": ["nothing", "anything", "not anything", "none", "nought"]},
   {"word": "niemand", "class": "indefinite", "forms": ["niemanden", "niemandem"], "say": [{"en": ["nobody", "no one", "anyone"]}], "claims": ["nobody", "no one", "anyone", "anybody", "none"], "inflects": {"base": "niemand", "by": ["Case"]}},
-  {"word": "nicht", "class": "negation", "forms": ["nich"], "say": [{"en": ["not", "no", "don't"]}], "claims": ["not", "no", "n't", "don't", "doesn't", "didn't", "never"]},
+  {"word": "nicht", "class": "negation", "forms": ["nich"], "say": [{"when": {"next": ["nur", "bloß", "allein"]}, "en": ["not only"], "negates": false, "frame": "nicht nur"}, {"en": ["not", "no", "don't"]}], "claims": ["not", "no", "n't", "don't", "doesn't", "didn't", "never"]},
   {"word": "nie", "class": "negation", "forms": ["niemals"], "say": [{"en": ["never", "not ever", "ever"]}], "claims": ["never", "ever", "not ever", "at no time"]},
   {"word": "nirgends", "class": "negation", "forms": ["nirgendwo"], "say": [{"en": ["nowhere", "anywhere"]}], "claims": ["nowhere", "anywhere", "not anywhere"]},
   {"word": "weder", "class": "negation", "say": [{"en": ["neither", "either"]}], "claims": ["neither", "either", "nor"]},
