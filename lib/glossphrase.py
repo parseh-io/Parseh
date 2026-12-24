@@ -570,6 +570,25 @@ PERIPHRASTIC = {
 for _p, _w in PERIPHRASTIC.items():
     for _g, _t in GRAMMAR["en"].items():
         _t[_p] = _w[_g] if _g in _w else _t[_w["like"]]
+# WORDS OF THEIR OWN (diag-d S-grammar-keys: en-fa 46, 109 «about an hour» -> درباره, 133 «much doubt» -> اغلب, 137 «we
+# were out» -> فرار, 46 «Why,», 54 «How long»): each language's word, over the table's
+WORD_KEYS = {
+    "about|ADV": dict(fa="حدود", tr="yaklaşık", ar="حوالي", hi="लगभग", de="etwa", fr="environ", es="unos", ca="uns",
+                      ja="約", zh="大约"),      # about an hour, about two hours: before a number
+    "much": dict(fa="زیاد", tr="çok", ar="كثير", hi="बहुत", de="viel", fr="beaucoup de", es="mucho", ca="molt",
+                 ja="多く", zh="很多"),
+    "much|ADV": dict(fa="خیلی", tr="çok", ar="كثيرًا", hi="बहुत", de="viel", fr="beaucoup", es="mucho", ca="molt",
+                     ja="とても", zh="很"),
+    "out|ADV": dict(fa="بیرون", tr="dışarı", ar="خارج", hi="बाहर", de="draußen", fr="dehors", es="fuera", ca="fora",
+                    ja="外", zh="外面"),
+    "why|INTJ": dict(fa="", tr="", ar="", hi="", de="", fr="", es="", ca="", ja="", zh=""),
+    "how long": dict(fa="چه مدت", tr="ne kadar", ar="كم من الوقت", hi="कितनी देर", de="wie lange",
+                     fr="combien de temps", es="cuánto tiempo", ca="quant de temps", ja="どのくらい", zh="多久"),
+}
+for _k, _w in WORD_KEYS.items():
+    for _g, _t in GRAMMAR["en"].items():
+        if _g in _w:
+            _t[_k] = _w[_g]
 _BE_FORMS = r"(?:be|am|is|are|was|were|been|being|'m|'s|'re|ain't|isn't|aren't|wasn't|weren't)"
 _PERIPHRASTIC_FORMS = [(re.compile(r"(?:%s )?(?:going to|gonna)" % _BE_FORMS), "be going to"),
                        (re.compile(r"(?:have|has|had|having|hafta|hasta) to|hafta|hasta|gotta|ha(?:ve|s|d) got to"),
@@ -745,6 +764,23 @@ _CONJ = {
            "have": {"Pres": ("tinc", "tens", "té", "tenim", "teniu", "tenen"),
                     "Past": ("tenia", "tenies", "tenia", "teníem", "teníeu", "tenien")}},
 }
+# there is / there was where the language has no _CONJ "there" (diag-d S-there-is); with a negation the
+# language's negative existential, and the not says nothing (en-tr 133 «değil sık şüphe»: yoktu)
+_THERE = {"tr": ("var", "vardı", "yok", "yoktu"), "fa": ("هست", "بود", "نیست", "نبود"),
+          "ar": ("يوجد", "كان هناك", "لا يوجد", "لم يكن هناك"), "hi": ("है", "था", "नहीं है", "नहीं था"),
+          "ja": ("ある", "あった", "ない", "なかった"), "zh": ("有", "有", "没有", "没有")}
+# a reflexive object (kill himself, hold myself; diag-d S-reflexive), by person and number
+_REFLEX = {"fa": ("خودم را", "خودت را", "خودش را", "خودمان را", "خودتان را", "خودشان را"),
+           "tr": ("kendimi", "kendini", "kendini", "kendimizi", "kendinizi", "kendilerini"),
+           "de": ("mich", "dich", "sich", "uns", "euch", "sich"), "fr": ("me", "te", "se", "nous", "vous", "se"),
+           "es": ("me", "te", "se", "nos", "os", "se"), "ca": ("em", "et", "es", "ens", "us", "es"),
+           "ar": ("نفسي", "نفسك", "نفسه", "أنفسنا", "أنفسكم", "أنفسهم"), "hi": ("खुद को",) * 6,
+           "ja": ("自分を",) * 6, "zh": ("自己",) * 6}
+_REFLEX_PERSON = {"myself": (1, "sg"), "yourself": (2, "sg"), "himself": (3, "sg"), "herself": (3, "sg"),
+                  "itself": (3, "sg"), "oneself": (3, "sg"), "ourselves": (1, "pl"), "yourselves": (2, "pl"),
+                  "themselves": (3, "pl")}
+_DET_GLOSSES = ("fr", "es", "ca", "de", "ar")
+_PRO_VERB_KEEP = ("obj", "iobj", "xcomp", "ccomp", "csubj", "obl")    # did it, did so well: a verb of its own
 _PERSON = {"i": (1, "sg"), "you": (2, "sg"), "he": (3, "sg"), "she": (3, "sg"), "it": (3, "sg"), "we": (1, "pl"),
            "they": (3, "pl")}
 
@@ -783,11 +819,13 @@ def _de_case(noun, kids, said):
 
 def agree(gloss, words, analysis):
     """English as the text, after every word is chosen (glossing._read_bare): the determiners agreed with their
-    nouns and be / have conjugated where they are the clause's own verb, in place on `words` (each word's "marker").
-    French, Spanish, Catalan, German, Arabic (its demonstratives); nothing elsewhere or without a parse."""
+    nouns and be / have conjugated where they are the clause's own verb, in place on `words` (each word's "marker"):
+    the determiners in French, Spanish, Catalan, German, Arabic (its demonstratives); in every language there is
+    (its negation too), a reflexive object (kill himself: خودش را, kendini, se) and a pro-verb do (he did,: nothing).
+    Nothing without a parse."""
     import glosslexicon
     g = gloss.split(".")[0]
-    if not EN_AGREE or analysis is None or g not in ("fr", "es", "ca", "de", "ar"):
+    if not EN_AGREE or analysis is None:
         return
     P, kids, at = {}, {}, {}
     for t in analysis.tokens:
@@ -812,7 +850,22 @@ def agree(gloss, words, analysis):
         if len(ids) != 1 or " " in surface or ids[0] not in P:
             continue
         pw = P[ids[0]]
-        if surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss", "det:poss"):
+        rel = (pw.relation or "").split(":")[0]
+        if surface in _REFLEX_PERSON and rel in ("obj", "iobj") and g in _REFLEX:
+            person, number = _REFLEX_PERSON[surface]
+            form = _REFLEX[g][(person - 1) + (3 if number == "pl" else 0)]
+            if g == "ar" and surface == "herself":
+                form = "نفسها"
+            w["marker"], w["agreed"] = form, {"reflexive": True}
+            continue
+        if (pw.lemma or "").casefold() == "do" and pw.upos in ("VERB", "AUX") and not rel.startswith("aux") \
+                and not any((k.relation or "").split(":")[0] in _PRO_VERB_KEEP for k in kids.get(pw.id, ())):
+            w["marker"], w["agreed"] = "", {"pro_verb": True}     # he did, / did he: the verb before it, unsaid
+            continue
+        if g not in _DET_GLOSSES:
+            pass
+        elif surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss",
+                                                                                     "det:poss"):
             noun = P.get(pw.head)
             if noun is None or noun.upos not in ("NOUN", "PROPN") or at.get(noun.id) is None:
                 continue
@@ -862,6 +915,15 @@ def agree(gloss, words, analysis):
                 person, number = int(f["Person"]), "pl" if f["Number"] == "Plur" else "sg"
             if there:
                 person, number = 3, "sg"    # il y a, es gibt: one form
+            if there and g in _THERE:
+                neg = [k for k in kids.get((head or pw).id, ()) if (k.feats or {}).get("Polarity") == "Neg"
+                       or (k.lemma or "").casefold() == "not"]
+                form = _THERE[g][(tense == "Past") + 2 * bool(neg)]
+                for k in neg:
+                    if at.get(k.id) is not None:
+                        words[at[k.id]]["marker"] = ""
+                w["marker"], w["agreed"] = form, {"tense": tense, "there": True, "neg": bool(neg)}
+                continue
             if person is None:
                 continue
             form = conjugate(g, lemma, tense, person, number, there=there)

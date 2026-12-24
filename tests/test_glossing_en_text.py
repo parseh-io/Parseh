@@ -382,6 +382,33 @@ class EnglishPeriphrasticAuxiliaries(unittest.TestCase):
         self.assertIsNone(glossphrase.periphrastic("go back", "go back"))
 
 
+class EnglishGrammarKeys(unittest.TestCase):
+    """diag-d S-grammar-keys (en-fa 46, 109 «about an hour», 133 «much doubt», 137 «we were out», 46 «Why,», 54 «How
+    long»; en-tr, en-fr, en-es the same chunks): the words' own keys, in all ten languages."""
+
+    GLOSSES = ("fa", "tr", "ar", "hi", "de", "fr", "es", "ca", "ja", "zh")
+
+    def g(self, gloss, w, upos=None):
+        import glossphrase
+        return glossphrase.grammar("en", gloss, w, w, upos=upos)
+
+    def test_about_before_a_number_is_about_so_many(self):
+        want = dict(fa="حدود", tr="yaklaşık", de="etwa", fr="environ", es="unos", zh="大约")
+        for gloss, word in want.items():
+            self.assertEqual(self.g(gloss, "about", "ADV"), word, gloss)
+        self.assertEqual(self.g("fa", "about", "ADP"), "درباره")      # about the war: as before
+
+    def test_much_out_why_how_long_in_every_language(self):
+        for gloss in self.GLOSSES:
+            for w, upos in (("much", "ADJ"), ("much", "ADV"), ("out", "ADV"), ("how long", None)):
+                self.assertTrue(self.g(gloss, w, upos), (gloss, w))
+            self.assertEqual(self.g(gloss, "why", "INTJ"), "", gloss)   # «Why, about an hour.»: no question
+        self.assertEqual(self.g("fa", "out", "ADV"), "بیرون")
+        self.assertEqual(self.g("fr", "much", "ADJ"), "beaucoup de")
+        self.assertEqual(self.g("de", "how long"), "wie lange")
+        self.assertEqual(self.g("fa", "why", "ADV"), "چرا")              # a question's why: as before
+
+
 class _PW:
     def __init__(self, id, word, lemma, upos, head, relation, feats=None):
         self.id, self.word, self.lemma, self.upos, self.head, self.relation = id, word, lemma, upos, head, relation
@@ -536,6 +563,43 @@ class EnglishAgreement(unittest.TestCase):
                 _PW(3, "dinner", "dinner", "NOUN", 2, "obj")]
         self.assertEqual(self._agree("fr", rows, {"We": ("nous",), "had": ("avoir",), "dinner": "d\u00eener"}),
                          ["nous", "avions", "d\u00eener"])
+
+    def test_there_is_in_every_language_and_its_negation(self):   # diag-d S-there-is
+        was = {"Tense": "Past", "Number": "Sing", "Person": "3", "VerbForm": "Fin"}
+        rows = [_PW(1, "there", "there", "PRON", 2, "expl"), _PW(2, "was", "be", "VERB", 0, "root", was)]
+        said = {"there": ("",), "was": ("",)}
+        for gloss, form in (("tr", "vardı"), ("fa", "بود"), ("ja", "あった"), ("zh", "有"), ("es", "había")):
+            self.assertEqual(self._agree(gloss, rows, said), ["", form], gloss)
+        rows = [_PW(1, "There", "there", "PRON", 2, "expl"), _PW(2, "was", "be", "VERB", 0, "root", was),
+                _PW(3, "n't", "not", "PART", 2, "advmod", {"Polarity": "Neg"})]
+        said = {"There": ("",), "was": ("",), "n't": ("değil",)}
+        self.assertEqual(self._agree("tr", rows, said), ["", "yoktu", ""])        # en-tr 133 «değil sık şüphe»
+        self.assertEqual(self._agree("fa", rows, dict(said, **{"n't": ("نه",)})), ["", "نبود", ""])
+        self.assertEqual(self._agree("fr", rows, dict(said, **{"n't": ("ne pas",)})), ["", "il y avait", "ne pas"])
+
+    def test_a_reflexive_object(self):                              # diag-d S-reflexive: en-fa 83, en-es 83, 113
+        rows = [_PW(1, "He", "he", "PRON", 2, "nsubj"), _PW(2, "kill", "kill", "VERB", 0, "root"),
+                _PW(3, "himself", "himself", "PRON", 2, "obj", {"Reflex": "Yes"})]
+        said = {"He": ("",), "kill": "x", "himself": ("",)}
+        for gloss, form in (("fa", "خودش را"), ("tr", "kendini"), ("es", "se"), ("fr", "se"), ("de", "sich"),
+                            ("ca", "es")):
+            self.assertEqual(self._agree(gloss, rows, said)[2], form, gloss)
+        rows = [_PW(1, "I", "I", "PRON", 2, "nsubj"), _PW(2, "hold", "hold", "VERB", 0, "root"),
+                _PW(3, "myself", "myself", "PRON", 2, "obj", {"Reflex": "Yes"})]
+        said = {"I": ("",), "hold": "x", "myself": ("",)}
+        self.assertEqual(self._agree("es", rows, said)[2], "me")
+        self.assertEqual(self._agree("tr", rows, said)[2], "kendimi")
+        rows = [_PW(1, "He", "he", "PRON", 0, "root"), _PW(2, "himself", "himself", "PRON", 1, "appos")]
+        self.assertEqual(self._agree("es", rows, {"He": ("él",), "himself": ("él mismo",)}), ["él", "él mismo"])
+
+    def test_a_pro_verb_do_says_nothing(self):                      # diag-d S-pro-verb: «he did,» -> «او کردن»
+        rows = [_PW(1, "he", "he", "PRON", 2, "nsubj"), _PW(2, "did", "do", "VERB", 0, "root",
+                                                            {"Tense": "Past", "VerbForm": "Fin"})]
+        for gloss in ("fa", "tr", "de", "fr", "es", "ca", "ar", "hi", "ja", "zh"):
+            self.assertEqual(self._agree(gloss, rows, {"he": ("x",), "did": ("y",)})[1], "", gloss)
+        rows = [_PW(1, "he", "he", "PRON", 2, "nsubj"), _PW(2, "did", "do", "VERB", 0, "root"),
+                _PW(3, "it", "it", "PRON", 2, "obj")]
+        self.assertEqual(self._agree("fr", rows, {"he": ("il",), "did": ("faire",), "it": ("le",)})[1], "faire")
 
     def test_no_plain_person_no_form(self):        # en-fr 132 «'What are you boys doing»: the parse's are, no subject
         rows = [_PW(1, "What", "what", "PRON", 0, "root"),
