@@ -278,7 +278,18 @@ WRITE_LETTERS = {"en": "A-Za-z", "it": "A-Za-z\u00c0\u00c8\u00c9\u00cc\u00d2\u00
                  "de": "A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df",
                  "es": "A-Za-z\u00c1\u00c9\u00cd\u00d1\u00d3\u00da\u00dc\u00e1\u00e9\u00ed\u00f1\u00f3\u00fa\u00fc",
                  "ca": "A-Za-z\u00c0\u00c7\u00c8\u00c9\u00cd\u00cf\u00d2\u00d3\u00da\u00dc\u00e0\u00e7\u00e8\u00e9"
-                       "\u00ed\u00ef\u00f2\u00f3\u00fa\u00fc"}
+                       "\u00ed\u00ef\u00f2\u00f3\u00fa\u00fc",
+                 # the learner's languages of other scripts (eval-c: into Persian and Hindi the model wrote English
+                 # back half the time, the generic grammar letting it): their own letters only
+                 "tr": "A-Za-z\u00c7\u00d6\u00dc\u00e7\u00f6\u00fc\u011e\u011f\u0130\u0131\u015e\u015f\u00c2\u00e2"
+                       "\u00ce\u00ee\u00db\u00fb",
+                 "fa": "\u0621-\u064a\u067e\u0686\u0698\u06a9\u06af\u06c0\u06cc\u064b-\u0652\u0654\u0670",
+                 "ar": "\u0621-\u064a\u064b-\u0652\u0654\u0670\u0671",
+                 "hi": "\u0900-\u0963\u0971-\u097f",
+                 "ja": "\u3041-\u3096\u30a1-\u30fa\u30fc\u3005\u4e00-\u9fff",
+                 "zh": "\u4e00-\u9fff\u3400-\u4dbf"}
+# what may stand INSIDE a word beside the letters, never first: Persian's half space (خانه‌اش)
+WRITE_INNER = {"fa": "\u200c"}
 WRITE_MOST_WORDS = 10      # a chunk's gloss is a few words: never more than this
 WRITE_CLOSE = "\u201d"
 
@@ -291,9 +302,10 @@ def write_words(units):
 def write_grammar(gloss, most_words):
     """The GBNF grammar of a written gloss: one to `most_words` words of the learner's letters (an apostrophe, a
     hyphen, a slash inside), a comma after a word at most, ended by the closing quote."""
-    letters = WRITE_LETTERS.get(str(gloss or "").split(".")[0])
+    g = str(gloss or "").split(".")[0]
+    letters = WRITE_LETTERS.get(g)
     if letters:
-        word = "[%s] [%s'\u2019/\\x2D]{0,23}" % (letters, letters)
+        word = "[%s] [%s%s'\u2019/\\x2D]{0,23}" % (letters, letters, WRITE_INNER.get(g, ""))
     else:
         word = '[^ \\x0A\\x0D"\u201c\u201d,.] [^ \\x0A\\x0D"\u201c\u201d,.]{0,23}'
     return ('root ::= word ("," ? " " word){0,%d} "%s"\nword ::= %s\n'
@@ -410,6 +422,49 @@ WRITE_EXAMPLE = {
     "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.", "evine gitti",
            [{"text": "evine", "meanings": ["casa"], "form": "suo, a"},
             {"text": "gitti", "meanings": ["andare"], "form": "lui/lei, passato"}], "\u00e8 andato a casa sua"),
+    # the other learner's languages (eval-c, English as the text: without an example the model wrote English back)
+    "de": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ali ging gestern Abend zu seinem Haus.", "evine gitti",
+           [{"text": "evine", "meanings": ["Haus", "Zuhause"], "form": "sein, zu"},
+            {"text": "gitti", "meanings": ["gehen"], "form": "er/sie, Vergangenheit"}], "ging zu seinem Haus"),
+    # French, Spanish and Catalan: a present tense, as the check counts their words (a compound past, «est all\u00e9
+    # chez lui», is one word of meaning more than two units allow: their small words are only de, du, el)
+    "fr": ("Turkish", "Ali her ak\u015fam evine gider.", "Ali va chez lui tous les soirs.", "evine gider",
+           [{"text": "evine", "meanings": ["maison", "chez soi"], "form": "son, \u00e0"},
+            {"text": "gider", "meanings": ["aller"], "form": "il/elle, pr\u00e9sent"}], "va chez lui"),
+    "es": ("Turkish", "Ali her ak\u015fam evine gider.", "Ali va a casa cada noche.", "evine gider",
+           [{"text": "evine", "meanings": ["casa", "hogar"], "form": "su, a"},
+            {"text": "gider", "meanings": ["ir"], "form": "\u00e9l/ella, presente"}], "va a casa"),
+    "ca": ("Turkish", "Ali her ak\u015fam evine gider.", "L'Ali va a casa cada vespre.", "evine gider",
+           [{"text": "evine", "meanings": ["casa", "llar"], "form": "seu, a"},
+            {"text": "gider", "meanings": ["anar"], "form": "ell/ella, present"}], "va a casa"),
+    # Persian: «به خانه رفت», not «به خانه‌اش رفت»: the check reads the half space as a word's end, so ‌اش would count
+    # as one more word of meaning than the chunk's units allow
+    "fa": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0639\u0644\u06cc \u062f\u06cc\u0634\u0628 \u0628\u0647 \u062e\u0627\u0646\u0647 \u0631\u0641\u062a.", "evine gitti",
+           [{"text": "evine", "meanings": ["\u062e\u0627\u0646\u0647"], "form": "\u0628\u0647"},
+            {"text": "gitti", "meanings": ["\u0631\u0641\u062a\u0646"], "form": "\u0627\u0648\u060c \u06af\u0630\u0634\u062a\u0647"}],
+           "\u0628\u0647 \u062e\u0627\u0646\u0647 \u0631\u0641\u062a"),
+    "ar": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0630\u0647\u0628 \u0639\u0644\u064a \u0625\u0644\u0649 \u0628\u064a\u062a\u0647 \u0645\u0633\u0627\u0621 \u0623\u0645\u0633.", "evine gitti",
+           [{"text": "evine", "meanings": ["\u0628\u064a\u062a", "\u0645\u0646\u0632\u0644"], "form": "\u0647\u060c \u0625\u0644\u0649"},
+            {"text": "gitti", "meanings": ["\u0630\u0647\u0628"], "form": "\u0647\u0648/\u0647\u064a\u060c \u0645\u0627\u0636"}],
+           "\u0630\u0647\u0628 \u0625\u0644\u0649 \u0628\u064a\u062a\u0647"),
+    "hi": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0905\u0932\u0940 \u0915\u0932 \u0936\u093e\u092e \u0905\u092a\u0928\u0947 \u0918\u0930 \u0917\u092f\u093e\u0964", "evine gitti",
+           [{"text": "evine", "meanings": ["\u0918\u0930"], "form": "\u0905\u092a\u0928\u093e, \u0915\u094b"},
+            {"text": "gitti", "meanings": ["\u091c\u093e\u0928\u093e"], "form": "\u0935\u0939, \u092d\u0942\u0924\u0915\u093e\u0932"}],
+           "\u0905\u092a\u0928\u0947 \u0918\u0930 \u0917\u092f\u093e"),
+    "ja": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u30a2\u30ea\u306f\u6628\u6669\u3001\u81ea\u5206\u306e\u5bb6\u306b\u884c\u3063\u305f\u3002", "evine gitti",
+           [{"text": "evine", "meanings": ["\u5bb6"], "form": "\u5f7c\u306e\u3001\u3078"},
+            {"text": "gitti", "meanings": ["\u884c\u304f"], "form": "\u5f7c/\u5f7c\u5973\u3001\u904e\u53bb"}],
+           "\u81ea\u5206\u306e\u5bb6\u306b\u884c\u3063\u305f"),
+    "zh": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u963f\u91cc\u6628\u5929\u665a\u4e0a\u53bb\u4e86\u4ed6\u5bb6\u3002", "evine gitti",
+           [{"text": "evine", "meanings": ["\u5bb6", "\u623f\u5b50"], "form": "\u4ed6\u7684\uff0c\u5230"},
+            {"text": "gitti", "meanings": ["\u53bb"], "form": "\u4ed6/\u5979\uff0c\u8fc7\u53bb"}],
+           "\u53bb\u4e86\u4ed6\u5bb6"),
+    # into Turkish the example's source is English (a Turkish sentence glossed into Turkish says nothing)
+    "tr": ("English", "Ali went to his house last night.", "Ali d\u00fcn ak\u015fam evine gitti.", "went to his house",
+           [{"text": "went", "meanings": ["gitmek"], "form": "ge\u00e7mi\u015f zaman"},
+            {"text": "to", "meanings": ["-e"], "form": ""},
+            {"text": "his", "meanings": ["onun"], "form": ""},
+            {"text": "house", "meanings": ["ev", "konut"], "form": ""}], "evine gitti"),
 }
 
 
