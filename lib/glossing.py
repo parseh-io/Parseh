@@ -34,6 +34,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import languages                                                # noqa: E402
+import glossorder                                               # noqa: E402
+from glossorder import (VERB_FINAL_LEAD, BEFORE_VERB, SUBJECT_KIN, CONVERB_KEYS,  # noqa: E402,F401
+                        _english_order, _hangs_on, _converb, _postpositions, _verbish, _is_subject)
 
 # The witnesses of the chooser, by the names the record of evidence keeps (docs/glossing.md "The record").
 WITNESSES = ("unit", "grammar", "pos", "government", "neighbours", "translation", "links", "nearness", "field",
@@ -1054,6 +1057,7 @@ def _complete_span(gloss, en, units):
         if tail:
             toks[-1] = toks[-1][:tail.start()]
             post[-1] = post[-1] + tail.group(0)
+    pre, toks, post = glossorder.around_span(units[0].get("code") if units else None, gloss, pre, toks, post, units)
     out = pre + toks + post
     for k in range(len(out) - 1, 0, -1):       # never a doubled word
         if fold(out[k]) == fold(out[k - 1]):
@@ -1842,74 +1846,6 @@ def _participle_verb(code, gloss, variety, w, ctx):
             w[k] = v[k]
 
 
-VERB_FINAL_LEAD = ("and", "but", "or", "so", "then", "if", "when", "while", "because")
-# the adverbs English says before its verb when one leads the chunk (now must, how must, today is): a question word,
-# a time, a frequency
-BEFORE_VERB = {"en": {"now", "then", "how", "why", "where", "when", "today", "yesterday", "tomorrow", "always",
-                      "never", "already", "still", "just", "often", "sometimes", "perhaps", "maybe", "also", "soon",
-                      "once", "again and again", "at once", "suddenly", "finally"},
-               "it": {"ora", "adesso", "allora", "come", "perché", "dove", "quando", "oggi", "ieri", "domani",
-                      "sempre", "mai", "già", "ancora", "spesso", "forse", "anche", "subito"}}
-
-
-def _english_order(code, gloss, order, words, parts):
-    """Inside a chunk of a verb-final language, the verb said after its subject as English says it ("had gone down
-    to the stream", not "to the stream had gone down"); never across chunks."""
-    import glossphrase
-    bc = languages.get_or_default(code).code.split(".")[0]
-    if bc not in glossphrase.VERB_FINAL or gloss not in ("en", "it") or len(order) < 2:
-        return order
-    if not any(words[i].get("deprel") for i in order):
-        return order                    # no parse: which word is the subject is not known, the order stays
-    said = [i for i in order if parts.get(i)]
-    if len(said) < 2:
-        return order
-    last = said[-1]
-    w = words[last]
-    if not (w.get("feats") is not None or w.get("aux") or (w["equivalent"] or "").startswith("to ") or
-            w["upos"] in ("VERB", "AUX") or w["unit"]["kind"] in ("compound-verb", "split-verb")):
-        return order
-    run = [last]                        # the verbs said together at the end
-    for i in reversed(said[:-1]):
-        x = words[i]
-        if _converb(x):
-            break                       # ağlarken gördük: "while crying" is no part of "we saw"
-        if x.get("feats") is not None or x.get("aux") or (x["equivalent"] or "").startswith("to "):
-            run.insert(0, i)
-        else:
-            break
-    def person(k):
-        return (words[k].get("feats") or glossphrase.features(words[k]["endings"])).get("person")
-    inf = [i for i in run[:-1] if parts[i].startswith("to ") and not person(i)]
-    if inf and any(person(k) for k in run[run.index(inf[-1]) + 1:]):
-        run = [i for i in run if i not in inf] + inf      # çıkarmak istedim: "I wanted to remove"
-    rest = [i for i in said if i not in run]
-    if any(_verbish(words[i]) and not _converb(words[i]) for i in rest):
-        return order                    # two verbs in the chunk (انداخت و گفت: threw and said): as they stand
-    head = 0
-    while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
-                                parts[rest[head]].casefold() in BEFORE_VERB.get(gloss, ()) or
-                                _is_subject(words[rest[head]]) or
-                                head and _is_subject(words[rest[head - 1]]) and
-                                words[rest[head]].get("deprel") in SUBJECT_KIN and _hangs_on(words[rest[head]],
-                                                                                            words[rest[head - 1]])):
-        head += 1                       # a subject and what hangs on it (خاله پتونیا: Aunt Petunia wanted)
-    if head >= len(rest):
-        return order
-    tail = rest[head:]                  # after the verb, its object first (filling grass into the feeders)
-    tail = sorted(tail, key=lambda i: 0 if words[i].get("deprel") in ("obj", "iobj") and
-                  not _converb(words[i]) else 1)
-    return rest[:head] + run + tail
-
-
-def _hangs_on(w, on):
-    """Does the parse hang `w` on `on` (Petunia on خاله)? Without a parse's ids, as before: yes."""
-    mine, heads = w.get("_ud") or ([], [])
-    theirs, _h = on.get("_ud") or ([], [])
-    return not (mine and theirs) or bool(set(heads) & set(theirs))
-
-
-SUBJECT_KIN = ("nmod:poss", "flat", "flat:name", "compound", "amod", "det", "nummod", "appos", "nmod")
 EDGE_WORDS = True
 TWO_TRANSLATORS = True     # a second translator's translation as a span's witness (docs/glossing.md): measured
 # the small words of the learner's language an ending's key carries (the endings' own names say the rest)
@@ -1951,14 +1887,6 @@ SMALL_WORDS = {"en": {"like", "as", "of", "to", "for", "from", "by", "at", "with
                "it": {"come", "di", "a", "da", "per", "con", "su", "il", "la", "lo", "un", "una"}}
 SUB_WORDS = {"en": ("while", "by", "without", "when", "as soon as"), "it": ("mentre", "senza", "quando", "appena")}
 SUBORDINATORS = ("while", "by", "without", "when", "as soon as")     # a converb's ending said before the verb
-CONVERB_KEYS = {"while", "by", "and then", "when", "as soon as", "without", "which is", "who", "if"}
-
-
-def _converb(w):
-    """A verb a subordinator ends (ağlarken "while crying", büyüyüp "and then grows"): no second main verb."""
-    return any(e.get("key") in CONVERB_KEYS for e in w["endings"])
-
-
 def _negation(bc, words):
     """Ne touche pas, no és, non paga: the negation's words beside a finite verb make it negative and say nothing
     (glossphrase.NEG_BEFORE / NEG_AFTER); a clitic may stand between (ne le touche pas)."""
@@ -2040,54 +1968,6 @@ def _romance_verbs(bc, words):
             v["feats"] = f
             a["absorbed"] = m
             break
-
-
-def _postpositions(code, gloss, order, words, parts):
-    """Inside a chunk of a postpositional language (glossphrase.POSTPOSITIONAL), each grammar word that follows its
-    noun (घर पर, house on) said before the words it follows: "on house". It takes back the run of words said before
-    it, stopping at a verb, another grammar word or a word that is not a noun's (never across chunks)."""
-    import glossphrase
-    bc = languages.get_or_default(code).code.split(".")[0]
-    if bc not in glossphrase.POSTPOSITIONAL or gloss not in ("en", "it"):
-        return order
-    out = list(order)
-    for i in list(order):
-        w = words[i]
-        if not parts.get(i) or w.get("marker") in (None, "") or w["upos"] not in ("ADP", "") or \
-                w["unit"].get("kind") != "grammar":
-            continue
-        k = out.index(i)
-        start = k
-        while start > 0:
-            x = words[out[start - 1]]
-            if not parts.get(out[start - 1]) or _verbish(x) or x.get("marker") is not None or \
-                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ"):
-                break
-            start -= 1
-        if start < k:
-            out = out[:start] + [i] + out[start:k] + out[k + 1:]
-    return out
-
-
-def _verbish(w):
-    import glossphrase
-    if w.get("absorbed") is not None or w.get("marker") is not None:
-        return False
-    f = w.get("feats")
-    if f is None:
-        f = glossphrase.features(w["endings"])
-    return bool(w.get("aux") or (w["equivalent"] or "").startswith("to ") or w["upos"] in ("VERB", "AUX") or
-                f.get("tense") or f.get("person") and w["unit"]["kind"] != "grammar")
-
-
-def _is_subject(w):
-    import glossphrase
-    if (w.get("deprel") or "").split(":")[0] in ("obj", "iobj", "obl", "nmod") or \
-            any(e.get("key") in ("object", "his or object") for e in w["endings"]):
-        return False                    # Dadaruh'u, onu: what the parse or its ending makes the object
-    if w.get("marker") in ("I", "you", "he/she", "we", "they", "he", "she"):
-        return True
-    return w["evidence"]["chose"] == "name" or bool(w.get("named")) or (w.get("deprel") or "").startswith("nsubj")
 
 
 def _ordered(mine, words, groups):
@@ -3009,8 +2889,7 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
                            None)
                 if sub and not said[i].casefold().startswith(sub):
                     said[i] = sub + " " + said[i]       # uyurken: "while" + the translation's "was sleeping"
-    seq = [i for i in _english_order(code, gloss, _postpositions(code, gloss, order, words, said), words, said)
-           if said.get(i)]
+    seq = [i for i in glossorder.order(code, gloss, order, words, said) if said.get(i)]
     import glossphrase
     if borrowed and BORROW_ORDER and (len(borrowed) == len(seq) or
                                       languages.get_or_default(code).code.split(".")[0] not in glossphrase.VERB_FINAL):
@@ -4540,7 +4419,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                 for i3 in mine), _own_person(words, mine), _has_verb(words, mine)) or en
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
             en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or "",
-                                             "verb": _verbish(words[i])}
+                                             "verb": _verbish(words[i]), "word": words[i], "code": code}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])
         if SPAN_END and en_from == "span" and en:      # (7) 27, 126: the grown span keeps no next clause's first word
             en = _span_end_trim(en, [said.get(i) or "" for i in mine] + sorted(_own_said(words, mine))) or en
