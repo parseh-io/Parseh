@@ -795,6 +795,10 @@ class EnglishAgreement(unittest.TestCase):
             import glossphrase as G
             G.agree("fr", words, _Analysis(rows))
             self.assertEqual([w.get("agreed") for w in words], [None, None])      # nothing agreed: forms' to say
+            # core 12-24 at 74685209: the grammar table's be="" reached apply as a written marker and apply (which
+            # forms only a be whose marker is None) wrote nothing: «un félin dans le jardin»; agree leaves the be open
+            self.assertIsNone(words[1].get("marker"))
+            self.assertEqual(words[0].get("marker"), "")                        # there: still unsaid
             self.assertEqual(self._agree("de", rows, {"there": ("",), "was": ("",)}), ["", "es gab"])   # not served
             fake.FORMS = False
             self.assertEqual(self._agree("fr", rows, {"there": ("",), "was": ("",)}), ["", "il y avait"])
