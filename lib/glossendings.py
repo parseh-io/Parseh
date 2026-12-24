@@ -192,6 +192,7 @@ def _grammar_name(L, w, gloss):
 # the endings after a noun, in the order they stand (plural, degree, the indefinite or the ezafe glide, the
 # possessive clitic, the copula), each with its key; longest first in each place
 FA_SLOTS = (
+    (("انه", ("adverb",)),),        # (the adverb -āne on a word the dictionary lacks so: مشتاقانه, eagerly)
     (("هایی", ("plural", "indefinite")), ("های", ("plural",)), ("ها", ("plural",)), ("ان", ("plural",)),
      ("ات", ("plural",))),
     (("ترین", ("superlative",)), ("تر", ("comparative",))),
@@ -202,7 +203,7 @@ FA_SLOTS = (
      ("ش", ("his",))),
     (("است", ("copula",)), ("ست", ("copula",)), ("ه", ("copula", "colloquial"))),
 )
-FA_SOUND = {"هایی": "-hāyi", "های": "-hā", "ها": "-hā", "ان": "-ān", "ات": "-āt", "ترین": "-tarin", "تر": "-tar",
+FA_SOUND = {"انه": "-āne", "هایی": "-hāyi", "های": "-hā", "ها": "-hā", "ان": "-ān", "ات": "-āt", "ترین": "-tarin", "تر": "-tar",
             "ای": "-i", "یی": "-yi", "ی": "-i", "مان": "-emān", "تان": "-etān", "شان": "-ešān", "مون": "-emun",
             "تون": "-etun", "شون": "-ešun", "ام": "-am", "ات2": "-at", "اش": "-aš", "یم": "-yam", "یت": "-yat",
             "یش": "-yaš", "م": "-am", "ت": "-at", "ش": "-aš", "است": "ast", "ست": "-st", "ه": "-e"}

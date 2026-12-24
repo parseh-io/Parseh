@@ -1231,6 +1231,137 @@ class HindiReport(Base):
         self.assertIn((["दुलारे"], "दुलारे", "name"), self.got("कि दुलारे", names=["Dulaire"]))
 
 
+class ArabicHost(Base):
+    """The ar-en read's groups D and H (TODOs/a0.8.7-eval/ar-en/REPORT.md): the word under its clitics as the
+    analyzer reads it wins over a content word of the same bare letters (وهل: هل, never «to be weak»; قد the
+    particle; فسُرّ: سر; ألمَ: ألم «pain», no لم; نعم «yes», the dictionary's sixth entry); with no analyzer a
+    proclitic before a particle of the closed list is that particle; the hamza written without it is found (الا:
+    إلا)."""
+
+    def setUp(self):
+        super().setUp()
+        _add("ar", [(1101, "وهل", "verb", "to be weak", []), (1102, "هل", "particle", "is it?", []),
+                    (1103, "قد", "verb", "to cut into strips", []), (1104, "قد", "particle", "already", []),
+                    (1105, "فسر", "verb", "to explain", []), (1106, "سر", "verb", "to gladden", []),
+                    (1107, "ألم", "noun", "pain", []), (1108, "لم", "verb", "to gather", ["ألم"], "form"),
+                    (1109, "نعم", "verb", "to live in comfort", []), (1110, "نعم", "verb", "to be soft", []),
+                    (1111, "نعم", "verb", "to pulverize", []), (1112, "نعم", "noun", "cattle", []),
+                    (1113, "نعم", "adv", "yes", []), (1114, "إلا", "conj", "except", []),
+                    (1115, "فلا", "noun", "valley", []), (1116, "لا", "particle", "not", []),
+                    (1117, "لم", "particle", "did not", []), (1118, "أمامي", "adj", "frontal", []),
+                    (1119, "أمام", "prep", "in front of", []), (1120, "ذهب", "verb", "to go", []),
+                    (1121, "أذهب", "verb", "to make go", []), (1122, "كذلك", "adv", "likewise", []),
+                    (1123, "ذل", "noun", "humiliation", [])])
+
+    def lemma(self, s, rows=None):
+        a = parsed("ar", s, rows) if rows else None
+        u = glossunits.units("ar", s, analysis=a)[0]
+        head = glossunits.lookup._conn("ar").execute("SELECT sense FROM entry WHERE id = ?",
+                                                     ((u["entry"] or {}).get("id"),)).fetchone()
+        return u["lemma"], head[0] if head else None
+
+    def test_the_analyzers_host(self):
+        self.assertEqual(self.lemma("وهل", [("وهل", "هَلْ", "PART", None, "root")]), ("هل", "is it?"))
+        self.assertEqual(self.lemma("قد", [("قد", "قَدْ", "PART", None, "root")]), ("قد", "already"))
+        self.assertEqual(self.lemma("فسُرّ", [("فسُرّ", "سَرَّ", "VERB", None, "root")]), ("سر", "to gladden"))
+        self.assertEqual(self.lemma("ألمَ", [("ألمَ", "أَلَم", "NOUN", None, "root")]), ("ألم", "pain"))
+        self.assertEqual(self.lemma("نعم", [("نعم", "نَعَمْ", "PART", None, "root")]), ("نعم", "yes"))
+
+    def test_what_the_reader_found_wrong(self):
+        # the question's أ before لم, though the analyzer reads a verb; a reading that cuts the word (أمام + me) before
+        # the whole word's adjective; the imperative's alef of joining is no hamza; the dictionary's whole function
+        # word stands against a reading that splits it
+        self.assertEqual(self.lemma("ألم", [("ألم", "أَلِمَ", "VERB", None, "root")]), ("لم", "did not"))
+        import dataclasses
+        a = parsed("ar", "أمامي", [("أمامي", "أَمَامِيّ", "NOUN", None, "root")])
+        t = a.tokens[0]
+        cut = (dataclasses.replace(t.words[0], id="s0.w0", lemma="أَمَامَ", upos="ADP", end=t.start + 4),
+               dataclasses.replace(t.words[0], id="s0.w1", lemma="هُوَ", upos="PRON", start=t.start + 4))
+        a = dataclasses.replace(a, tokens=(dataclasses.replace(t, syntax=cut),))
+        u = glossunits.units("ar", "أمامي", analysis=a)[0]
+        self.assertEqual(u["lemma"], "أمام")
+        self.assertEqual(self.lemma("اذهب", [("اذهب", "ذَهَبَ", "VERB", None, "root")]), ("ذهب", "to go"))
+        self.assertEqual(self.lemma("كذلك", [("كذلك", "ذَلّ", "NOUN", None, "root")]), ("كذلك", "likewise"))
+
+    def test_with_no_analyzer_a_particle_after_its_clitic(self):
+        self.assertEqual(self.lemma("وهل"), ("هل", "is it?"))
+        self.assertEqual(self.lemma("فلا"), ("لا", "not"))
+
+    def test_the_hamza_written_without_it(self):
+        self.assertEqual(self.lemma("الا"), ("إلا", "except"))
+
+
+class PersianLeftovers(Base):
+    """کارِ with no analyzer was کشتن (the dictionary's note «present, stem» passed the bare-stem guard, and a word
+    with the ezafe's kasra is never a verb); اسلیترین was the own dictionary's noun اسلی + -tarin (the degree only on
+    an adjective or an adverb); مشتاقانه was مشتاق + the plural -ān + a copula (-āne is the adverb, «-ly»)."""
+
+    def test_kar_with_its_ezafe(self):
+        _add("fa", [(1401, "کار", "noun", "work", []), (1402, "کشتن", "verb", "to kill", ["کار"], "present, stem"),
+                    (1403, "خوب", "adj", "good", ["خوبی"])])
+        self.assertEqual(glossunits.units("fa", "کارِ خوبی", analysis=None)[0]["lemma"], "کار")
+        self.assertEqual(glossunits.units("fa", "کار خوبی", analysis=None)[0]["lemma"], "کار")
+
+    def test_the_degree_only_on_an_adjective(self):
+        from unittest import mock
+        import owndict
+        own = {"اسلی": [{"headword": "اسلی", "pos": "noun", "id": "fa.wiktionary:1", "via": ""}],
+               "زیبا": [{"headword": "زیبا", "pos": "adj", "id": "fa.wiktionary:2", "via": ""}]}
+        with mock.patch.object(owndict, "available", return_value=True), \
+                mock.patch.object(owndict, "entries", side_effect=lambda code, w, *a, **k: own.get(w, [])):
+            glossunits._LOOKED.clear()
+            self.assertEqual(glossunits.units("fa", "اسلیترین", analysis=None)[0]["lemma"], "اسلیترین")
+            self.assertEqual(glossunits.units("fa", "زیباترین", analysis=None)[0]["lemma"], "زیبا")
+
+    def test_ane_is_the_adverb(self):
+        import glossendings
+        self.assertEqual(glossendings._fa_peel("انه"), [("انه", ("adverb",))])
+
+
+class ShodanIsNoKardan(Base):
+    """A form of شدن is never read as کردن (the reuse lane's 300 sentences: خاموش شد, مجبور شده, تقویت شود came out
+    خاموش کردن, مجبور کردن, تقویت کردن, as the analyzer lemmatizes شد as کرد#کن): X شدن is one unit, the
+    dictionary's where it has it, else X شدن with `passive_of` the X کردن entry and a note for the gloss; a word no
+    dictionary has with either light verb stays itself."""
+
+    def setUp(self):
+        super().setUp()
+        _add("fa", [(1201, "خاموش", "adj", "silent, extinguished", []),
+                    (1202, "خاموش کردن", "verb", "to turn off", []),
+                    (1203, "مجبور", "adj", "forced", []), (1204, "مجبور کردن", "verb", "to force", []),
+                    (1205, "تقویت", "noun", "strengthening", []), (1206, "تقویت کردن", "verb", "to strengthen", []),
+                    (1207, "شدن", "verb", "to become", ["شد", "شود"]), (1208, "بیدار", "adj", "awake", []),
+                    (1209, "بیدار شدن", "verb", "to wake up", []), (1210, "معلم", "noun", "teacher", [])])
+
+    def units(self, s, rows):
+        return glossunits.units("fa", s, analysis=parsed("fa", s, rows))
+
+    def test_the_three_of_the_reuse_lane(self):
+        for s, rows, head in (
+                ("خاموش شد", [("خاموش", "خاموش", "ADJ", None, "root"), ("شد", "کرد#کن", "AUX", 0, "cop")],
+                 "خاموش"),
+                ("مجبور شده", [("مجبور", "مجبور", "ADJ", None, "root"), ("شده", "کرد#کن", "AUX", 0, "cop")],
+                 "مجبور"),
+                ("تقویت شود", [("تقویت", "تقویت", "NOUN", None, "root"), ("شود", "کرد#کن", "AUX", 0, "cop")],
+                 "تقویت")):
+            us = self.units(s, rows)
+            lemmas = [u["lemma"] for u in us]
+            self.assertNotIn(head + " کردن", lemmas, s)
+            u = next(u for u in us if u["lemma"] == head + " شدن")
+            self.assertEqual((u["kind"], u["entry"], u["passive_of"]["headword"]),
+                             ("compound-verb", None, head + " کردن"))
+            self.assertIn("passive", u["note"])
+
+    def test_the_dictionarys_own(self):
+        us = self.units("بیدار شد", [("بیدار", "بیدار", "ADJ", None, "root"), ("شد", "کرد#کن", "AUX", 0, "cop")])
+        self.assertEqual([(u["lemma"], (u["entry"] or {}).get("headword"), u.get("passive_of")) for u in us],
+                         [("بیدار شدن", "بیدار شدن", None)])
+
+    def test_become_stays(self):
+        us = self.units("معلم شد", [("معلم", "معلم", "NOUN", None, "root"), ("شد", "کرد#کن", "AUX", 0, "cop")])
+        self.assertEqual([u["lemma"] for u in us], ["معلم", "شدن"])
+
+
 class LightVerbNounWithItsOwnWord(Base):
     """The parse's light verb (rule 3) is no compound when the noun's own modifier stands between it and the verb:
     «دست بالا می کنیم» is دست بالا کردن, a phrase of three words no dictionary has, never دست کردن (dict's tally,
@@ -3204,10 +3335,49 @@ class EnglishPeriphrastic(Base):
             self.assertEqual(us[k][1:], (key, "grammar"), s)
             self.assertEqual(us[k + 1][0] if us[k + 1][0] != ["n't"] else us[k + 2][0], [verb], s)
 
+    def test_before_a_phrasal_verb(self):
+        # (en-de row 143: «had to go back to the brewery»; the verb opens a unit of its own, which stays whole)
+        _add("en", [(959, "go back", "verb", "to return", []), (960, "back", "adv", "back", [])])
+        s = "he had to go back"
+        rows = [("he", "he", "PRON", 1, "nsubj"), ("had", "have", "VERB", None, "root"), ("to", "to", "PART", 3, "mark"),
+                ("go", "go", "VERB", 1, "xcomp"), ("back", "back", "ADV", 3, "advmod")]
+        us = [(u["words"], u["lemma"], u["kind"]) for u in glossunits.units("en", s, analysis=parsed("en", s, rows))]
+        self.assertIn((["had", "to"], "have to", "grammar"), us)
+        self.assertIn((["go", "back"], "go back", "compound-verb"), us)
+
     def test_what_stays(self):
         for s in ("I am used to it", "it has to do with money", "she's going to the station", "I'd rather"):
             self.assertFalse([u for u in self.got(s) if u[2] == "grammar" and len(u[0]) > 1 or u[0] == ["gonna"]],
                              (s, self.got(s)))
+
+
+class FormOfAnotherPhrase(Base):
+    """en-de row 44: en.db files «for a moment» as an alternative form of «for a minute» (Wiktionary's line), and the
+    unit was named «for a minute», leaving «einen» of the translation unglossed.  A form of several words whose content
+    words are not the headword's is named as written, the entry it is filed under kept for its senses and said in the
+    note; a misspelling (do to: due to) gives no entry; «went to bed» is still go to bed.  (The readers: 14 of 20
+    changed places were «for a moment», whose sense «briefly» fits: the join stays, only the name changes.)"""
+
+    def setUp(self):
+        super().setUp()
+        _add("en", [(1301, "for a minute", "prep_phrase", "briefly", ["for a moment"], "alternative"),
+                    (1302, "moment", "noun", "moment", []), (1303, "go to bed", "verb", "to retire", ["went to bed"]),
+                    (1304, "go", "verb", "to go", ["went"], "past"), (1305, "bed", "noun", "bed", []),
+                    (1306, "due to", "prep", "because of", ["do to"], "misspelling"),
+                    (1307, "rain", "noun", "rain", [])])
+        glossunits._LOOKED.clear()
+
+    def test_named_as_written(self):
+        u = next(u for u in glossunits.units("en", "she lingered for a moment") if len(u["words"]) > 1)
+        self.assertEqual((u["lemma"], u["entry"]["headword"], u["entry"]["id"]), ("for a moment", "for a minute", 1301))
+        self.assertIn("for a minute", u["note"])
+
+    def test_a_misspelling_gives_no_entry(self):
+        self.assertNotIn("due to", [u["lemma"] for u in glossunits.units("en", "do to rain")])
+
+    def test_an_inflected_form_still_matches(self):
+        us = [u["lemma"] for u in glossunits.units("en", "he went to bed")]
+        self.assertIn("go to bed", us)
 
 
 class GermanCitationOverParse(Base):

@@ -878,6 +878,19 @@ because an unvowelled verb is often several (كتبت: I, you, she, past). The m
 the jussive is the past (لم يكتب: past (لم)), after أن, لن, كي the subjunctive, otherwise the present. A noun's
 plural and dual come from the note. Only a verb spelled as the word goes before a noun spelled so (يد is no ودى's
 jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
+**The word under its clitics** is the analyzer's where the bare letters would make a content word of it (`_ar_host`):
+of the analyzer's readings (the token's own and the syntax backend's, a reading that cuts the word first) the host,
+the first word that is no proclitic, is taken where the dictionary has its letters and the word is clitics, the
+article, the host and a pronoun ending (وهل: هل, never «to be weak»; وقد; فسُرّ: سر, no فسر «to explain»; بمثل;
+وفيها), or the host is the whole word (ألمَ الذبح: ألم «pain»; اذهب: ذهب, its alef no hamza), or an auxiliary
+(تكون: كان). Of the entries of those letters, the one the analyzer's vowelled lemma sounds as in the dictionary's
+transliteration (قَدْ qad, the particle; نَعَمْ naʕam «yes», the sixth entry; مَنْ man «who», no min «from»), else
+the part of speech the host's tag puts first. The dictionary's whole function word stands (لماذا, كذلك, ولكن, ولا,
+مما, كأنها: كأن), a preposition with its pronoun is the preposition (بهم: ب), a function word after و or ف is that
+word (فلما: لمّا), the question's أ before a negation is the negation (ألم أقل «didn't I say») unless the analyzer
+reads a noun; a ي written with its shadda or tanwin is the adjective's (جُنْديٌ «soldier»), and an article takes no
+pronoun ending. With no analyzer, a proclitic before a particle of a closed list is that particle (فلا: لا). A
+word written without its hamza is looked up with it, and one with it without (الا: إلا; الامي: الأمي).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
 the standard's endings hold for every standard word in them. The variety's look-up rules
@@ -1008,6 +1021,19 @@ after a noun (فکر خوبی). The parse's light verb stands with کردن, wit
 کردن, with any other only where the dictionary has the pair; two nouns the parse makes one (fixed, compound) and the
 کردن or شدن after them are one compound verb (ثبت نام کرد: ثبت‌نام کردن). The parse's ezafe is believed only where the
 next word hangs from this one, at once or through its own phrase, and never into a compound verb's noun.
+A bare verb stem is no word of its own, whether the dictionary notes it «present stem» or «present, stem» (کار is no
+کشتن), and a word written with the ezafe's kasra is never a verb (کارِ). The degree (-تر, -ترین) is peeled only onto
+an adjective or an adverb of the own dictionary (اسلیترین, Slytherin, is no اسلی + -tarin), and -انه on a word no
+dictionary has whole is the adverb, «-ly» (مشتاقانه: مشتاق + -āne, not the plural -ān).
+**A form of شدن is never کردن.** The analyzer lemmatizes شد, شده, شود as کرد#کن (the copula over an adjective or
+a noun); the look-up's own light verb wins over the parse's other one. A form of شدن right after the word its copula
+hangs on (an adjective or a noun the dictionary has) is one compound verb X شدن: the dictionary's entry where it has
+it (بیدار شدن, باز شدن, the own Wiktionary's included); where only X کردن is listed, the unit is still X شدن, with
+`passive_of` (the X کردن entry, `{dict, id, headword}`) and `note` («the passive of «X کردن»»), so that the gloss
+turns that entry's senses (خاموش شد: «went out / was turned off», never «turn off»). A word no dictionary has with
+either light verb stays itself, and شدن «become» (معلم شد). **For core:** where a unit carries `passive_of`, gloss
+the unit from that entry's senses made passive or intransitive (the model is told «the passive of X کردن»), and
+never show that entry's headword as the unit's.
 
 **Turkish from the readers** (turn 9). A noun the dictionary gives as its own nominative singular is neither a
 shorter word's possessive (sorun, kalem) nor, before its clause's end, a verb's form (Yardım istedi); with the parse,
@@ -1067,10 +1093,18 @@ open the run (fr ça, il y). So lo que, me gusta, es war einmal, il y a and ça 
 unit's is: «isn't» is be + not, «I'm» is I + be, «he'd gone» is he + have. The form spelled out (is, am, had) is in
 the unit's `expanded`, and the written word in `contraction`.
 
+**A form of several words filed under another phrase** is named as written. Where a content word of the headword
+is not among the written words, their lemmas or a near spelling of them (meters, metres), the unit keeps the entry
+for its senses, but its lemma is the written phrase and `note` says «an alternative form of «X»» (en.db files «for
+a moment» under «for a minute», «heaven knows» under «God knows»); a form the dictionary calls a misspelling (do to:
+due to) or a phrase cut short (when it's: when it's at home) gives no entry. «went to bed» is still go to bed.
+**For core:** the unit's `entry.headword` is then the phrase it is filed under; gloss the written lemma.
+
 **English auxiliaries of several words.** When a bare infinitive follows, be going to, have to, used to, be able to,
 ought to, would rather and be about to become one unit. Its kind is grammar and its lemma is the key of
 glossphrase.PERIPHRASTIC. The verb after it is a unit of its own («I had to go»: had to + go). The pieces the
-contraction split makes count among its words: 'm gonna, 'd rather, 's going to, gotta. A negation after its first
+contraction split makes count among its words: 'm gonna, 'd rather, 's going to, gotta. A verb that opens a unit
+of its own stays in it («had to go back»: have to + go back). A negation after its first
 word stays a unit of its own, inside its gap («isn't going to»). Without a bare infinitive after it, the matching
 stays as it was: «I am used to it», «has to do with», «going to the station».
 

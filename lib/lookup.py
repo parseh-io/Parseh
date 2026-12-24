@@ -659,6 +659,17 @@ def _folded_variants(word, L, fold):
                 out.append((w.replace("-", ""), "the hyphen taken out", "surface"))
             if "\u0945\u0902" in w:   # (a candra and an anusvara typed for the candrabindu: लगूॅंगा, लगूँगा)
                 out.append((w.replace("\u0945\u0902", "\u0901"), "with the candrabindu", "surface"))
+    if L.code == "ar" or L.key.startswith("ar"):
+        # THE HAMZA WRITTEN WITHOUT IT, both ways: الامي is الأمي, الا is إلا (the dictionary has the seat), and a
+        # seat the dictionary leaves off (أيضا where only ايضا is a page) is tried bare
+        for w, _why, _k in list(out):
+            pre = "ال" if w.startswith("ال") and len(w) > 3 else ""
+            rest = w[len(pre):]
+            if rest[:1] == "ا":
+                for seat in ("أ", "إ"):
+                    out.append((pre + seat + rest[1:], "with the hamza the dictionary writes", "surface"))
+            elif rest[:1] in "أإآ":
+                out.append((pre + "ا" + rest[1:], "without the hamza", "surface"))
     if fold == "deva-iast":
         for w, _why, _k in list(out):
             r = translit.deva_to_iast(w)
