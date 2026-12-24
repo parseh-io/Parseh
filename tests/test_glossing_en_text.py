@@ -270,6 +270,12 @@ class EnglishLexicon(unittest.TestCase):
         self.assertEqual(sense("fa", "attract", "To pull toward without touching."), ["\u06a9\u0634\u06cc\u062f\u0646"])
         self.assertEqual(sense("fa", "wallop", "A heavy blow, a punch."), ["ضربه"])
         self.assertEqual(sense("fa", "twitch", "To make a sudden movement."), [])       # make: no head of its own
+        # behind every sense with an equivalent of its own: the first meaning never comes by a head word
+        first, ss = self.first("fa", "jerk")
+        self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646", [(s["definition"], [e["text"] for e in s["equivalents"]])
+                                                              for s in ss])
+        self.assertIsNone(self.LX._definition_head("Plural of year.", "noun"))       # years: never «ساعت»
+        self.assertIsNone(self.LX._definition_head("Simple past of make.", "verb"))
 
     def test_no_affix_label_or_example_is_an_equivalent(self):    # diag-d S-equiv-clean, S-no-affix-gloss
         # en-de 45 «-ster», en-es 82 «rehusarse -ir», 77 «conditional tense ser», en-fr 70 «il modal parlerait»

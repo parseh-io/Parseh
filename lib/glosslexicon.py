@@ -499,6 +499,8 @@ def _definition_head(line, pos):
     the last word before the first modifier after it (A sudden, often uncontrolled movement, especially ...:
     movement; A heavy blow, a punch: blow) -> the word or None."""
     t = _PAREN.sub(" ", line or "").strip()
+    if _FORM_OF.search(t) or re.search(r"\b(past|present|plural|singular|tense|comparative|superlative)\b", t, re.I):
+        return None                     # "Plural of year.": a form, never «ساعت»
     if pos == "verb":
         m = re.match(r"\s*to\s+([a-z]+)\b", t, re.I)
         v = m.group(1).casefold() if m else ""
@@ -521,6 +523,15 @@ _UNFIT = frozenset(("vulgar", "offensive", "derogatory", "slur", "slang", "obsol
 def _unfit(s):
     """A sense the dictionary labels slang, vulgar, offensive or obsolete (jerk: "To masturbate.", US,slang,vulgar)."""
     return bool({t.strip().casefold() for t in (s.get("labels") or "").split(",")} & _UNFIT)
+
+
+def _head_behind(w):
+    """English as the text (RULES 17): a sense whose only equivalents came through its definition's head word goes
+    behind every sense with one of its own: the first meaning never comes by a head word."""
+    by_head = lambda s: s["eq"] and all(p[0] == "definition" and str(p[1]).startswith("head:")
+                                        for e in s["eq"].values() for p in e["proof"])
+    if any(s["eq"] and not by_head(s) for s in w.senses):
+        w.senses = [s for s in w.senses if not by_head(s)] + [s for s in w.senses if by_head(s)]
 
 
 def _plain_first(w):
@@ -722,6 +733,8 @@ def _compile(code, gloss, text):
             _own_senses_first(w)
         if EN_PLAIN_FIRST:
             _plain_first(w)
+        if EN_PIVOT_HEAD:
+            _head_behind(w)
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
     import lookup
     en = lookup._conn("en")
