@@ -535,3 +535,43 @@ class Context(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Seam(unittest.TestCase):
+    """The seam in glossing._choose: with PARSEH_GLOSSGRAMMAR=1 read_sentence asks the tables for a grammar word's mark;
+    unset, it asks glossphrase as before and the tables are never called.  The Persian fixture of test_glossing.py."""
+
+    def setUp(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        if here not in sys.path:
+            sys.path.insert(0, here)
+        import test_glossing
+        self.fix = test_glossing.Chooser("test_with_nothing_to_tell_the_first_sense_and_weak")
+        self.fix.setUp()
+        self.addCleanup(self.fix.doCleanups)
+        import glossing
+        self.glossing = glossing
+
+    def read(self, env):
+        from unittest import mock
+        calls = []
+
+        def table(code, gloss, word, lemma, upos=None, ctx=None):
+            calls.append(word)
+            return "TABLE" if word == "در" else None
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(G, "grammar", side_effect=table):
+            if not env:
+                os.environ.pop("PARSEH_GLOSSGRAMMAR", None)
+            r = self.glossing.read_sentence("fa", "en", "شیر در جنگل")
+        said = {w["unit"]["words"][0] if w["unit"].get("words") else w["lemma"]: w.get("marker") for w in r["words"]}
+        return calls, said
+
+    def test_on_the_tables_speak(self):
+        calls, said = self.read({"PARSEH_GLOSSGRAMMAR": "1"})
+        self.assertIn("در", calls)
+        self.assertEqual(said.get("در"), "TABLE")
+
+    def test_off_the_tables_are_never_called(self):
+        calls, said = self.read({})
+        self.assertEqual(calls, [])
+        self.assertNotEqual(said.get("در"), "TABLE")

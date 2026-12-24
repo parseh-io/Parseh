@@ -730,7 +730,12 @@ def _choose(code, gloss, variety, u, ctx):
         glossphrase.periphrastic(surface, u["lemma"]) is not None    # be going to, used to: one auxiliary
     function = periph or u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
         base_code == "tr" and u["lemma"].casefold() == "o")      # o, onu, onunla: the pronoun, parsed or not
-    mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"], upos=upos) if function else None
+    if function and os.environ.get("PARSEH_GLOSSGRAMMAR") == "1":     # the grammar tables (lib/glossgrammar.py), off by default
+        import glossgrammar
+        mark = glossgrammar.grammar(base_code, gloss, surface, u["lemma"], upos,
+                                    ctx=glossgrammar.context(analysis, u["span"], sentence, lemma=u["lemma"]))
+    else:
+        mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"], upos=upos) if function else None
     if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and gloss == "en" and (
             upos == "PRON" or any(e.get("key") == "with" for e in endings or ())):   # onunla: units' pronoun + -lA
         mark = "he/she"                 # o, onu, ona: the pronoun (him/her as the object), never "that"
