@@ -1,0 +1,5 @@
+{
+  "_unlisted": "A WORD NO DICTIONARY LISTS (glossunits._unlisted, after every other reading): a feminine or plural of a noun or adjective the dictionaries list only in its base form (hospiciana: hospiciano, in the own dictionary only)",
+  "unlisted": {"endings": [{"suffix": "as", "base": "o", "pos": ["adj"], "note": "the feminine plural"}, {"suffix": "a", "base": "o", "pos": ["adj"], "note": "the feminine"}, {"suffix": "os", "base": "o", "pos": ["adj"], "note": "the plural"}, {"suffix": "es", "base": "", "pos": ["adj"], "note": "the plural"}, {"suffix": "s", "base": "", "pos": ["adj"], "note": "the plural"}]},
+  "_comment": "Spanish's optional lookup rules (lib/lookup.py rules): only what lib/glossunits.py reads for a word no dictionary lists."
+}

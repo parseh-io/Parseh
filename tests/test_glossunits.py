@@ -3926,3 +3926,48 @@ class UnitLinks(unittest.TestCase):
         got = [(x["kind"], x["relation"], x["head"]["word"], x["head"]["chunk"], [o["chunk"] for o in x["others"]])
                for x in glossunits.unit_links("de", s, spans, analysis=a)]
         self.assertIn(("bound", "reflexive", "hielten", 2, [0]), got)
+
+
+class FormsNoDictionaryLists(unittest.TestCase):
+    """_unlisted: a word no dictionary lists, read as a form of a listed one by the language's data ("unlisted" in
+    lib/lang/<code>.lookup.json), after every other reading; and `voice` where the word is a passive."""
+
+    def one(self, code, s, word):
+        if not os.path.exists(lookup.path_for(code)):
+            self.skipTest("no %s dictionary here" % code)
+        a = analyzer.analyze(code, s, syntax=True)
+        return next(u for u in glossunits.units(code, s, analysis=a) if word in u["words"])
+
+    def test_a_feminine_of_a_base_listed_only_as_itself(self):
+        import owndict
+        if not owndict.entries("es", "hospiciano", via_forms=False):
+            self.skipTest("no hospiciano in the Spanish own dictionary here")
+        u = self.one("es", "La niña hospiciana lloraba.", "hospiciana")
+        self.assertEqual(u["lemma"], "hospiciano")
+
+    def test_a_separable_prefix_on_a_listed_verb(self):
+        import owndict
+        if not owndict.entries("de", "jazzen", via_forms=False):
+            self.skipTest("no jazzen in the German own dictionary here")
+        u = self.one("de", "Er wollte herüberjazzen.", "herüberjazzen")
+        self.assertEqual((u["lemma"], u.get("parts")), ("jazzen", ["herüber-", "jazzen"]))
+
+    def test_a_compound_of_listed_words(self):
+        u = self.one("de", "Das war ein Hinhaltezug des Gegners.", "Hinhaltezug")
+        self.assertEqual((u["lemma"], u.get("parts")), ("Zug", ["hinhalten", "Zug"]))
+        self.assertNotEqual(u["kind"], "name")
+
+    def test_a_listed_compound_is_itself(self):
+        u = self.one("de", "Die Tageszeit war spät.", "Tageszeit")
+        self.assertEqual((u["lemma"], u.get("parts")), ("Tageszeit", None))
+
+    def test_the_passive_reaches_the_unit(self):
+        self.assertEqual(self.one("ar", "ومن ذلك اسْتُطِيرَ قلبها.", "اسْتُطِيرَ").get("voice"), "passive")
+        self.assertIsNone(self.one("ar", "كَتَبَ الرجل رسالة.", "كَتَبَ").get("voice"))
+        self.assertEqual(self.one("de", "Das Haus wurde im Jahr 1900 gebaut.", "gebaut").get("voice"), "passive")
+        self.assertIsNone(self.one("de", "Das Haus wurde im Jahr 1900 gebaut.", "wurde").get("voice"))
+        self.assertIsNone(self.one("de", "Ich habe das Haus gebaut.", "gebaut").get("voice"))
+
+    def test_a_language_whose_parse_passive_was_measured_wrong(self):
+        # (Italian: passive_parse false in it.lookup.json; «dicevo» came out passive)
+        self.assertIsNone(self.one("it", "La casa fu costruita nel 1900.", "costruita").get("voice"))

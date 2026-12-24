@@ -899,6 +899,30 @@ lib/lang/<code>.lookup.json:
   (फैशन: फ़ैशन).
 - Turkish: â, î, û are read as a, i, u (dikkât: dikkat).
 A language whose file says nothing gets nothing.
+After the marks, an Arabic word is tried with the hamza seats `look_up` tries (`lookup.hamza_seats`, one rule
+for both). A word opening ال is read with the article first, then as a word of its own: اَلاف is آلاف.
+
+**A form no dictionary lists (`unlisted`).** When nothing else reads a word, units try it as a form of a listed
+one, by the language's data (`"unlisted"` in lib/lang/<code>.lookup.json). Each step runs only if the ones before
+found nothing:
+- `endings`: the feminine or plural ending of an adjective listed only in its base form (Spanish hospiciana:
+  hospiciano; Catalan tranquila: tranquil). This step is for adjectives only: the feminine of a noun was mostly a
+  noun of its own (saca, perola, censa).
+- `separable`: a prefix written onto a listed verb (German herüberjazzen: jazzen).
+- `compound`: two listed words, the last a noun and the head, with a linking element between them (German
+  Hinhaltezug: hinhalten + Zug; Gutsinspektor: Gut + Inspektor). An abbreviation is no part. An ending put back
+  makes a verb's stem.
+
+The unit then carries `parts` and a `note`. The gloss says the compound with its parts.
+
+**The passive (`voice`).** A word's unit says `"voice": "passive"` in three cases:
+- the parse marks the word Voice=Pass;
+- the parse links a child to the word as aux:pass, nsubj:pass, csubj:pass or expl:pass;
+- the text's own vowels show it (`passive_written`, Arabic فُعِلَ / يُفْعَل).
+An auxiliary is never the passive word. Where the entry is a passive verb itself (Turkish seçilmek «to be chosen»),
+`voice_in_entry` says that the gloss turns nothing. A language whose parser's passive was measured wrong says
+`"passive_parse": false` and is read by its writing alone: Hindi 1 right of 12, Italian 0 of 5, Arabic unvowelled
+4 of 12.
 
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it

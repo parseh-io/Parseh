@@ -659,21 +659,10 @@ def _folded_variants(word, L, fold):
                 out.append((w.replace("-", ""), "the hyphen taken out", "surface"))
             if "\u0945\u0902" in w:   # (a candra and an anusvara typed for the candrabindu: लगूॅंगा, लगूँगा)
                 out.append((w.replace("\u0945\u0902", "\u0901"), "with the candrabindu", "surface"))
-    if L.code == "ar" or L.key.startswith("ar"):
-        # THE HAMZA WRITTEN WITHOUT IT, both ways: الامي is الأمي, الا is إلا (the dictionary has the seat), and a
-        # seat the dictionary leaves off (أيضا where only ايضا is a page) is tried bare
-        # (the text's own vowel on the alef orders the seats: a fatha is no إ, a kasra is إ first: الاَباء is الآباء,
-        # never إباء)
-        m = re.search("ا([\u064e\u0650])", word)
-        seats = ("أ", "آ", "إ") if m and m.group(1) == "\u064e" else ("إ", "أ", "آ") if m else ("أ", "إ", "آ")
+    if _has_seats(L):
         for w, _why, _k in list(out):
-            pre = "ال" if w.startswith("ال") and len(w) > 3 else ""
-            rest = w[len(pre):]
-            if rest[:1] == "ا":
-                for seat in seats:      # (الاباء: الآباء, the madda too)
-                    out.append((pre + seat + rest[1:], "with the hamza the dictionary writes", "surface"))
-            elif rest[:1] in "أإآ":
-                out.append((pre + "ا" + rest[1:], "without the hamza", "surface"))
+            for v, why in hamza_seats(w, word):
+                out.append((v, why, "surface"))
     if fold == "deva-iast":
         for w, _why, _k in list(out):
             r = translit.deva_to_iast(w)
@@ -2690,7 +2679,12 @@ def headwords(code, word):
     rows = c.execute(q, (word,)).fetchall()
     if not rows:
         # THE TEXT'S MARKS, only once the spelling as written found nothing (text_marks below)
-        for w in text_marks_off(code, word):
+        L = languages.get_or_default(code)
+        tries = text_marks_off(L, word)
+        if _has_seats(L):
+            # then the hamza's seats, as look_up tries them (hamza_seats), on the word and on it with its marks off
+            tries += [v for w in [word] + tries for v, _why in hamza_seats(w, word)]
+        for w in dict.fromkeys(tries):
             rows = c.execute(q, (w,)).fetchall()
             if rows:
                 break
@@ -2706,6 +2700,29 @@ def headwords(code, word):
 
 
 _TEXT_MARKED = {}
+
+
+def _has_seats(L):
+    return L.code == "ar" or L.key.startswith("ar")
+
+
+def hamza_seats(w, written=None):
+    """THE HAMZA WRITTEN WITHOUT IT, both ways, for one spelling `w` of an Arabic word: الامي is الأمي, الا is إلا
+    (the dictionary has the seat), and a seat the dictionary leaves off (أيضا where only ايضا is a page) is tried
+    bare.  The text's own vowel on the alef (in `written`, the word as the text has it) orders the seats: a fatha
+    is no إ, a kasra is إ first (الاَباء is الآباء, never إباء).  A word opening ال is read with the article first
+    and then as a word of its own (اَلاف is آلاف, the madda's thousands: no article there).  -> [(spelling, why)]."""
+    m = re.search("ا([\u064e\u0650])", written or w)
+    seats = ("أ", "آ", "إ") if m and m.group(1) == "\u064e" else ("إ", "أ", "آ") if m else ("أ", "إ", "آ")
+    out = []
+    for pre in (("ال", "") if w.startswith("ال") and len(w) > 3 else ("",)):
+        rest = w[len(pre):]
+        if rest[:1] == "ا":
+            for seat in seats:      # (الاباء: الآباء, the madda too)
+                out.append((pre + seat + rest[1:], "with the hamza the dictionary writes"))
+        elif rest[:1] in "أإآ":
+            out.append((pre + "ا" + rest[1:], "without the hamza"))
+    return out
 
 
 def text_marks_off(code, word):

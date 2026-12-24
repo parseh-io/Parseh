@@ -49,7 +49,8 @@ class Whole(unittest.TestCase):
 
 
 AR = [(1, "استطار", "verb", "to agitate", ["اسْتَطَارَ"]), (2, "ميتة", "noun", "manner of death", []),
-      (3, "حسب", "noun", "sufficiency", ["حَسْب"]), (4, "حسبه", "noun", "his sufficiency", [])]
+      (3, "حسب", "noun", "sufficiency", ["حَسْب"]), (4, "حسبه", "noun", "his sufficiency", []),
+      (5, "ألف", "noun", "thousand", ["آلاف"]), (6, "أب", "noun", "father", ["الآباء"])]
 FA = [(1, "کتاب", "noun", "book", [])]
 HI2 = [(1, "फ़ैशन", "noun", "fashion", []), (2, "पीतल", "noun", "brass", [])]
 TR2 = [(1, "dikkat", "noun", "attention", []), (2, "kâğıt", "noun", "paper", ["kağıt"])]
@@ -81,6 +82,10 @@ class TextMarks(unittest.TestCase):
         self.assertEqual(self.heads("ar", "مِيتة"), ["ميتة"])
         self.assertEqual(self.heads("ar", "حَسْبُه"), ["حسبه"])
         self.assertEqual(self.heads("ar", "حَسَـــب"), ["حسب"])        # tatweel
+
+    def test_the_hamza_seat_after_the_marks(self):
+        self.assertEqual(self.heads("ar", "اَلاف"), ["ألف"])           # a fatha on a bare alef: the madda آلاف
+        self.assertEqual(self.heads("ar", "الاباء"), ["أب"])          # the article, then the seat: الآباء
 
     def test_the_exact_spelling_first(self):
         self.assertEqual(self.heads("ar", "حَسْب"), ["حسب"])           # a listed vowelled form, found as it is
