@@ -59,7 +59,9 @@ const rowOf = p => p.evaluate(s => {
 }, ROW);
 const MB = t => { const m = /([\d.]+)\s*MB/.exec(t || ''); return m ? parseFloat(m[1]) : 0; };
 
-if (!REAL) { console.log('SOUND_LIST_DB names no built list: the "here" state needs the real one'); Deno.exit(2); }
+// unset: the part is absent on this computer -- skipped whole, saying so.  Set but naming no readable file: red
+// (Deno.stat below throws).
+if (!REAL.trim()) { console.log('SKIP: SOUND_LIST_DB names no built list: the "here" state needs the real one'); Deno.exit(77); }
 const realMB = (await Deno.stat(REAL)).size / 1e6;
 
 for (const form of ['phone', 'tablet']) {

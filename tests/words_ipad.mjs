@@ -22,6 +22,17 @@
    Run: PLAYWRIGHT_BROWSERS_PATH=<webkit> PARSEH_PYTHON=… deno run --allow-all tests/words_ipad.mjs
    WORDS_SHOTS=<dir> keeps a screenshot of each. */
 import { webkit } from 'npm:playwright-core@1.52.0';
+// WebKit absent from this computer (Playwright's browsers are fetched one by one): skipped whole and saying so,
+// before anything is built or served.  Present but failing to launch stays a red, below.
+{
+  const wk = webkit.executablePath();
+  let here = false;
+  try { here = !!wk && Deno.statSync(wk).isFile; } catch (_) {}
+  if (!here) {
+    console.log(`SKIP: Playwright's WebKit is not installed on this computer (no ${wk || 'executable path'}; docs/releasing.md, "Before you start")`);
+    Deno.exit(77);
+  }
+}
 
 const root = new URL('..', import.meta.url).pathname;
 Deno.chdir(root);

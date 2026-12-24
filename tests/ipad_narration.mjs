@@ -27,6 +27,17 @@
    words where a seek really cannot land; f) a video's film, nothing preloaded, a line tapped. */
 import { webkit } from 'npm:playwright-core@1.52.0';
 import { gearOpen, gearClose } from './gear_driver.mjs';
+// WebKit absent from this computer (Playwright's browsers are fetched one by one): skipped whole and saying so,
+// before anything is built or served.  Present but failing to launch stays a red, below.
+{
+  const wk = webkit.executablePath();
+  let here = false;
+  try { here = !!wk && Deno.statSync(wk).isFile; } catch (_) {}
+  if (!here) {
+    console.log(`SKIP: Playwright's WebKit is not installed on this computer (no ${wk || 'executable path'}; docs/releasing.md, "Before you start")`);
+    Deno.exit(77);
+  }
+}
 
 const root = new URL('..', import.meta.url).pathname;
 const PY = Deno.env.get('PARSEH_PYTHON') || 'python3';
