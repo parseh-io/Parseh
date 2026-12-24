@@ -878,6 +878,14 @@ contraction split makes count among its words: 'm gonna, 'd rather, 's going to,
 word stays a unit of its own, inside its gap («isn't going to»). Without a bare infinitive after it, the matching
 stays as it was: «I am used to it», «has to do with», «going to the station».
 
+**The names of endings in Persian and Turkish.** `glossendings.NAMES` named an ending in English or Italian only; a
+Persian or Turkish learner now reads its name in their own language, from `lib/lang/fa.names.json` and
+`lib/lang/tr.names.json` (loaded at import; any `lib/lang/<code>.names.json` is read the same way). Every name is a word
+of English Wiktionary's translation tables for the key's English term (`dict/en.db`) or of the language's own
+Wiktionary as installed, chosen by a reader among those and checked against the dictionary's own definition; a suffix
+stays a suffix (-den, ـمان). A key with no fitting word keeps its English name, and `glossendings.ENGLISH_KEPT[code]`
+lists them: Persian names 101 of 127 keys, Turkish 113.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).

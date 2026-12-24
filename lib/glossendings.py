@@ -1929,3 +1929,30 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
             out.append({"span": whole, "piece": word, "name": " + ".join(x for x in got["parts"] if x),
                         "feature": "", "key": "parts"})
     return out
+
+
+# ------------------------------------------------------------------------------------------ the other learners' names
+# THE NAMES IN A LEARNER'S LANGUAGE BEYOND ENGLISH AND ITALIAN: lib/lang/<code>.names.json, each name a word of that
+# language's own Wiktionary as installed (owndict) or of English Wiktionary's translation tables (dict/en.db), chosen
+# by a reader among them (TODOs/a0.8.7-units/names).  A key a table does not hold keeps its English name, and
+# ENGLISH_KEPT[code] says which.
+ENGLISH_KEPT = {}
+
+
+def _load_names():
+    import json
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang")
+    for f in sorted(os.listdir(here)):
+        if not f.endswith(".names.json"):
+            continue
+        code = f[:-len(".names.json")]
+        try:
+            with open(os.path.join(here, f), encoding="utf-8") as fh:
+                own = {k: v for k, v in (json.load(fh).get("names") or {}).items() if v}
+        except (OSError, ValueError):
+            continue
+        NAMES[code] = dict(NAMES["en"], **{k: v for k, v in own.items() if k in NAMES["en"]})
+        ENGLISH_KEPT[code] = sorted(k for k in NAMES["en"] if k not in own)
+
+
+_load_names()

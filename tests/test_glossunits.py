@@ -403,6 +403,23 @@ class Endings(Base):
         self.assertEqual([p["name"] for p in e["pieces"]], ["plurale", "nostro", "da"])
         self.assertEqual(e["names_in"], "it")
 
+    def test_the_names_in_persian_and_turkish(self):
+        # lib/lang/<code>.names.json: the ending's name in the learner's language, where its tables have one;
+        # a key they do not hold stays English, and the module says which (glossendings.ENGLISH_KEPT)
+        got = glossunits.read("tr", "evlerimizden", analysis=False, gloss="fa")
+        e = got["words"][0]["endings"]
+        self.assertEqual([p["name"] for p in e["pieces"]], ["جمع", "ـمان", "از"])
+        self.assertEqual(e["names_in"], "fa")
+        got = glossunits.read("fa", "کتاب‌هایش", analysis=False, gloss="tr")
+        e = got["words"][0]["endings"]
+        self.assertEqual([p["name"] for p in e["pieces"]], ["çoğul", "onun"])
+        self.assertEqual(e["names_in"], "tr")
+        table, code = glossendings.names("tr")
+        self.assertEqual(code, "tr")
+        self.assertTrue(set(glossendings.NAMES["en"]) <= set(table))     # every key named, English where kept
+        for k in glossendings.ENGLISH_KEPT["tr"]:
+            self.assertEqual(table[k], glossendings.NAMES["en"][k])
+
     def test_persian_endings_peeled_off_the_headword(self):
         got = self.read("fa", "کتاب‌هایش")
         e = got["words"][0]["endings"]
