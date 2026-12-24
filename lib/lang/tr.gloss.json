@@ -7,7 +7,7 @@
   {"word": "da", "class": "particle", "say": [{"when": {"later": ["da", "de"]}, "en": ["both"]}, {"when": {"prev_upos": "PRON"}, "en": ["too", "also"]}, {"en": ["also"]}]},
   {"word": "bu", "class": "demonstrative", "say": [{"en": ["this"]}], "forms": ["bunu", "bunlar", "bunları", "bunun", "buna", "bunda", "bundan"]},
   {"word": "şu", "class": "preposition", "say": [{"when": {"next": ["ana", "an"]}, "en": [], "unsaid": true, "note": "şu ana kadar: so far (said on kadar)"}, {"en": ["that"]}], "forms": ["şunu", "şunlar", "şunları", "şunun", "şuna"]},
-  {"word": "o", "class": "demonstrative", "say": [{"when": {"upos": "PRON", "feats": {"Case": "Nom"}}, "en": ["he", "she", "it"]}, {"en": ["that"]}]},
+  {"word": "o", "class": "demonstrative", "say": [{"when": {"upos": "PRON", "feats": {"Case": "Nom"}}, "en": ["he/she/it", "he", "she", "it"]}, {"when": {"upos": "DET", "next_upos": ["NOUN", "ADJ", "PROPN", "NUM"]}, "en": ["that"]}, {"en": ["that"]}]},
   {"word": "ben", "class": "personal", "say": [{"en": ["I"]}]},
   {"word": "sen", "class": "personal", "say": [{"en": ["you"]}]},
   {"word": "biz", "class": "personal", "say": [{"en": ["we"]}]},

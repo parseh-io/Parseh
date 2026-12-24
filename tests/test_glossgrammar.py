@@ -686,3 +686,28 @@ class NoNarrowing(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertEqual(G.grammar(code, "en", w, w, "DET", {"next_upos": "NOUN", "feats": {"Number": "Sing"}}), "every")
                 self.assertEqual(G.grammar(code, "en", w, w, "DET", {"next_upos": "DET", "feats": {"Number": "Sing"}}), "all")
+
+
+class SeamSpeaksFirst(unittest.TestCase):
+    """The coordinator's ruling: glossphrase and glossing.py stay as they are (the seam off is byte-equal); with the seam
+    on the TABLE speaks for it suo and tr o, before glossphrase's key and before glossing.py's tr "he/she"."""
+
+    def setUp(self):
+        G.WHOLE = False
+        self.addCleanup(setattr, G, "WHOLE", True)
+
+    def test_italian_suo_the_full_form_or_the_possessor_the_sentence_gives(self):
+        for w in ("suo", "sua", "suoi", "sue"):
+            with self.subTest(w=w):
+                self.assertEqual(G.grammar("it", "en", w, "suo", "DET", {"upos": "DET"}), "his/her/its/your")
+                self.assertEqual(G.grammar("it", "en", w, "suo", "DET", {"upos": "DET", "subj_word": "lei"}), "her")
+                self.assertEqual(G.grammar("it", "en", w, "suo", "DET", {"upos": "DET", "subj_word": "lui"}), "his")
+
+    def test_italian_suo_with_no_parse_is_glossphrases(self):
+        import glossphrase
+        G.WHOLE = True
+        self.assertEqual(G.grammar("it", "en", "suo", "suo"), glossphrase.grammar("it", "en", "suo", "suo"))
+
+    def test_turkish_o_the_pronoun_he_she_it_the_determiner_that(self):
+        self.assertEqual(G.grammar("tr", "en", "o", "o", "PRON", {"upos": "PRON", "feats": {"Case": "Nom"}}), "he/she/it")
+        self.assertEqual(G.grammar("tr", "en", "o", "o", "DET", {"upos": "DET", "next_upos": "NOUN"}), "that")
