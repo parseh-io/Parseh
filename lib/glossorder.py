@@ -408,6 +408,98 @@ def _participle_after(seq, words, parts, editable):
     return out
 
 
+GERMAN_CLAUSE = False       # (e) German's verb-final clause (dass, weil, ob, wenn, a relative) and its verb bracket
+#                             (hat … gesehen) said in English order, by the parse: "who he immediately began to take
+#                             off", "the teacher had to come closer"
+
+VERB_LAST = {"de"}
+REL_LEMMAS = {"der", "die", "das", "welcher", "welche", "welches", "was", "wer", "wo", "wie", "warum", "wohin",
+              "woher", "womit", "worauf", "wofür", "wobei", "worüber"}
+ADV_BEFORE = ("ADV",)
+
+
+def _de_verb(w):
+    return w["upos"] in ("VERB", "AUX") and w.get("absorbed") is None
+
+
+def _german_clause(seq, words, parts):
+    """(e) Inside one chunk, never across chunks.  A chunk that opens a subordinate clause (a subordinator the parse
+    marks, or a relative pronoun first) with its verbs at the end: those verbs said finite-first (aufgesetzt hatte:
+    "had" + "drawn up") right after its subject and the adverbs that follow it (or after the opening word where the
+    subject is the relative itself).  A main clause with a finite auxiliary before the verb it belongs to at the
+    chunk's end (musste der Lehrer näher kommen): that verb said right after the auxiliary, the auxiliary left out
+    where the verb's part already says it (had to + had to come), the subject that follows the auxiliary said before
+    it (not in a question)."""
+    said = [i for i in seq if parts.get(i)]
+    if len(said) < 3:
+        return seq
+    out = list(seq)
+    tail = []
+    for i in reversed(said):
+        if _de_verb(words[i]):
+            tail.insert(0, i)
+        else:
+            break
+    lead = said[0]
+    lw = words[lead]
+    sub = (lw["upos"] == "SCONJ" or
+           lw["upos"] == "PRON" and (lw.get("lemma") or "").casefold() in REL_LEMMAS and
+           any((words[i].get("deprel") or "").startswith("acl") for i in tail))
+    question = (parts[said[-1]] or "").rstrip().endswith("?")
+    if sub and tail and len(tail) < len(said) - 1:
+        run = list(reversed(tail))      # German says the finite verb last: English first
+        rest = [i for i in out if i not in tail]
+        rs = [i for i in rest if parts.get(i)]
+        subj = next((k for k, i in enumerate(rs) if k and (words[i].get("deprel") or "").startswith("nsubj")), None)
+        at = subj if subj is not None else 0
+        while at + 1 < len(rs) and words[rs[at + 1]]["upos"] in ADV_BEFORE:
+            at += 1
+        pos = rest.index(rs[at]) + 1
+        return rest[:pos] + run + rest[pos:]
+    if not sub and not question and len(tail) == 1 and words[tail[0]]["upos"] == "VERB":
+        v = tail[0]
+        def bracket_aux(i):
+            w = words[i]
+            if w["upos"] != "AUX" or not (w.get("deprel") or "").startswith("aux") or \
+                    not set(re_words(parts[i])) <= AUX_EN | {"to", "going", "able", "been", "being", "not"}:
+                return False            # "they are", "he/she can": the part says a person, not an auxiliary alone
+            return not (_own_id(words[v]) and _heads(w)) or bool(_own_id(words[v]) & _heads(w))
+        aux = next((i for i in said[:-1] if bracket_aux(i)), None)
+        if aux is None or said.index(aux) + 1 == said.index(v):
+            return seq
+        out = [i for i in out if i != v]
+        k = out.index(aux)
+        aw, vw = set(re_words(parts[aux])), set(re_words(parts[v]))
+        out.insert(k + 1, v)
+        if aw and aw <= vw:
+            out.remove(aux)             # "had to" + "had to come": the verb's part says it
+            k -= 1
+        nxt = [i for i in out[k + 2:] if parts.get(i) and words[i]["upos"] not in ("DET", "ADJ", "NUM")]
+        before = said[:said.index(aux)]
+        if nxt and (words[nxt[0]].get("deprel") or "").startswith("nsubj") and \
+                not any((words[i].get("deprel") or "").startswith("nsubj") for i in before):
+            # the subject after the auxiliary (jetzt hat K gesehen; musste der Lehrer): before the verb, with its
+            # article and adjectives said before it
+            s0 = out.index(nxt[0])
+            lo = s0
+            while lo > k + 2 and words[out[lo - 1]]["upos"] in ("DET", "ADJ", "NUM") and parts.get(out[lo - 1]):
+                lo -= 1
+            grp = out[lo:s0 + 1]
+            out = [i for i in out if i not in grp]
+            vat = out.index(aux) if aux in out else out.index(v)
+            out = out[:vat] + grp + out[vat:]
+        return out
+    return seq
+
+
+def _no_twice(seq, words, parts):
+    """(e) Two verb parts side by side that say the same (ich unhöflich bin: "is" + "is") said once."""
+    said = [i for i in seq if parts.get(i)]
+    drop = {b for a, b in zip(said, said[1:]) if _de_verb(words[a]) and _de_verb(words[b]) and
+            parts[a].strip().casefold() == parts[b].strip().casefold()}
+    return [i for i in seq if i not in drop]
+
+
 def order(code, gloss, order, words, parts, borrowed=None):
     """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring).
     `borrowed` (the words whose part is the translation's own words), where the caller gives it, lets a rule change
@@ -423,6 +515,8 @@ def order(code, gloss, order, words, parts, borrowed=None):
     neg = _negation_placed(code, gloss, first, words, parts, editable) if NEGATION_PLACED and bc in NEG_BEFORE_VERB and \
         gloss == "en" else None
     out = neg if neg is not None else _english_order(code, gloss, first, words, parts)
+    if GERMAN_CLAUSE and bc in VERB_LAST and gloss == "en":
+        out = _no_twice(_german_clause(out, words, parts), words, parts)
     if NEGATION_PLACED and neg is None and bc in NEG_BEFORE_VERB and gloss == "en":
         out = _no_doubled_neg(out, words, parts)
     if moved:

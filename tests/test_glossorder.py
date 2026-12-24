@@ -195,5 +195,46 @@ class ParticipleAfter(unittest.TestCase):
             self.assertEqual(self.run_(parts, set()), "not seem stream the sad")
 
 
+class GermanClause(unittest.TestCase):
+    """(e) German's verb-final clause and its verb bracket in English order, inside the chunk."""
+
+    def test_relative_clause(self):
+        # de 0 «die er gleich auszuziehen begann,» "which he immediately began to take off"
+        words = {25: W("der", "PRON", "obj", "who", ud=("s0.w33", "s0.w37")),
+                 26: W("er", "PRON", "nsubj", "he", ud=("s0.w34", "s0.w37")),
+                 27: W("gleich", "ADV", "advmod", "immediately", ud=("s0.w35", "s0.w36")),
+                 28: W("ausziehen", "VERB", "xcomp", "to take off", ud=("s0.w36", "s0.w37")),
+                 29: W("beginnen", "VERB", "acl", "to begin", ud=("s0.w37", "s0.w2"))}
+        parts = {25: "who", 26: "he", 27: "immediately", 28: "to take off", 29: "began"}
+        with mock.patch.object(GO, "GERMAN_CLAUSE", True):
+            self.assertEqual(said("de", words, parts), "who he immediately began to take off")
+        with mock.patch.object(GO, "GERMAN_CLAUSE", False):
+            self.assertEqual(said("de", words, parts), "who he immediately to take off began")
+
+    def test_bracket(self):
+        # de 6 «mußte der Lehrer näher kommen» "the teacher had to come closer"
+        words = {10: W("müssen", "AUX", "aux", "must", ud=("s0.w12", "s0.w16")),
+                 11: W("der", "DET", "det", "the", ud=("s0.w13", "s0.w14")),
+                 12: W("Lehrer:in", "NOUN", "nsubj", "teacher", ud=("s0.w14", "s0.w16")),
+                 13: W("näher", "ADV", "advmod", "closer", ud=("s0.w15", "s0.w16")),
+                 14: W("kommen", "VERB", "root", "to come", ud=("s0.w16", None))}
+        parts = {10: "had to", 11: "the", 12: "the teacher", 13: "closer", 14: "had to come"}
+        with mock.patch.object(GO, "GERMAN_CLAUSE", True):
+            self.assertEqual(said("de", words, parts), "the the teacher had to come closer")
+        with mock.patch.object(GO, "GERMAN_CLAUSE", False):
+            self.assertEqual(said("de", words, parts), "had to the the teacher closer had to come")
+
+    def test_an_article_is_no_relative(self):
+        # de 0 «der neuen Tischdecke beschäftigt waren,»: der is the article here; nothing moves
+        words = {14: W("der", "DET", "det", "the", ud=("s0.w18", "s0.w20")),
+                 15: W("neu", "ADJ", "amod", "new", ud=("s0.w19", "s0.w20")),
+                 16: W("Tischdecke", "NOUN", "nmod", "tablecloth", ud=("s0.w20", "s0.w17")),
+                 17: W("beschäftigen", "VERB", "acl", "to occupy", ud=("s0.w21", "s0.w11")),
+                 18: W("sein", "AUX", "cop", "to be", ud=("s0.w22", "s0.w21"))}
+        parts = {14: "the", 15: "the new", 16: "tablecloth", 17: "occupies", 18: "were"}
+        with mock.patch.object(GO, "GERMAN_CLAUSE", True):
+            self.assertEqual(said("de", words, parts), "the the new tablecloth occupies were")
+
+
 if __name__ == "__main__":
     unittest.main()
