@@ -512,6 +512,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
                             context={"translation": "Haggard laughed.", "names": ["هاگرید"], "book_names": book})
         self.assertIn("Hagrid", r["chunks"][0]["en"])
         self.assertNotIn("Haggard", r["chunks"][0]["en"])
+        r = G.read_sentence("fa", "en", "چشم هاگرید", [[0, 10]], levels=["dictionary", "analyzer"],   # fa-en 12:
+                            context={"translation": "Haggard's eye", "names": ["هاگرید"], "book_names": book})
+        self.assertIn("Hagrid's", r["chunks"][0]["en"])          # "Filch's eyes", never "Filch eyes"
         w = next(x for x in r["words"] if x["unit"].get("words") == ["هاگرید"])
         self.assertEqual((w["evidence"]["chose"], w.get("name_sign"), w.get("spelt")), ("name", "book", "Hagrid"))
         r = G.read_sentence("fa", "en", "هاگرید آمد", [[0, 6], [7, 10]], levels=["dictionary", "analyzer"],

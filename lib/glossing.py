@@ -4269,8 +4269,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 w = words[i]
                 if w.get("spelt_by") == "book":
                     for k in sorted(_claims(gloss, w, tw, tcase)):
-                        if tcase[k] != w["spelt"]:
-                            en = re.sub(r"\b%s\b" % re.escape(tcase[k]), w["spelt"], en)
+                        said = re.sub(r"['’]s$", "", tcase[k])      # Filch's: the name, its 's kept
+                        if said != w["spelt"]:
+                            en = re.sub(r"\b%s\b" % re.escape(said), w["spelt"], en)
         # the chunk's own punctuation at its end, as an LLM's `en` keeps it
         tail = re.search(r"[.!?:;،؟؛…»”\"]+$", sentence[s:e].strip())
         if tail and en:
