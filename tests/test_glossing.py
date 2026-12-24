@@ -1031,6 +1031,19 @@ class OnTheInstalledDictionary(unittest.TestCase):
         w = dict(cur, span_word="curiosité")
         self.assertEqual(G._voc_meaning("fr", w, "", [], []), "curiosité")
 
+    def test_a_chunk_that_took_no_span_says_why_in_its_record(self):
+        # the coordinator's section 15: 93 wrong chunks could not be told apart because the reasons were only
+        # counted per run; the chunk's evidence keeps them
+        s = "Most of the remaining women were quarrelling."
+        r = G.read_sentence("en", "fa", s, [[0, 27], [27, len(s)]], levels=["dictionary", "analyzer", "translator"],
+                            context={"translation": "بيشتر زن هاي باقيمانده با هم دعوا ميکردن"})
+        for ch in r["chunks"]:
+            ev = ch["evidence"]["en"]
+            if ev["from"] != "span":
+                self.assertIn("no_span", ev)
+                self.assertIsInstance(ev["no_span"]["why"], dict)
+                self.assertIn("second", ev["no_span"])
+
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
         for core in ("you", "who"):

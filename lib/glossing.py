@@ -358,6 +358,20 @@ NOTE_NOT_MEANING = re.compile(r"\b(form|spelling|variant|misspelling|abbreviatio
                               r"transliteration) of\b|\b(forma|grafia|variante) di\b", re.I)
 
 
+NO_SPAN_RECORD = True   # the chunk's evidence keeps why no span was taken: the refusing rules counted while it ran,
+                        # whether a second translation was there, the units the rules blamed
+
+
+def _no_span(before, words, mine, two):
+    """Why chunk `mine` took no span: {"why": {reason: n}, "second": the second translator or None, "blamed": the
+    lemmas a rule named} -- read from WHY_NO_SPAN's growth while the chunk ran (the span file is not touched)."""
+    grown = collections.Counter(WHY_NO_SPAN)
+    grown.subtract(before)
+    return {"why": {k: v for k, v in sorted(grown.items()) if v > 0},
+            "second": two["by"] if two is not None else None,
+            "blamed": sorted({words[i]["lemma"] for i in mine if words[i].get("span_blamed")})}
+
+
 SENSES_ANY = True       # the span lane's seam: every candidate of every installed source on the word, uncapped
 SPAN_WORD = True        # the span lane's seam: the vocabulary line says w["span_word"] where the span set it
 
@@ -3851,6 +3865,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     flag_memo = {}                      # attribute's answer for this sentence, asked once (FLAGGED_WRITE)
     flag_memo2 = {}                     # the same on the second translation (FLAGGED_SECOND)
     for j, (s, e) in enumerate(spans):
+        why_before = collections.Counter(WHY_NO_SPAN)  # NO_SPAN_RECORD: the reasons counted while this chunk ran
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
         order = _ordered(mine, words, groups)
@@ -4140,7 +4155,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         **({"agreed": True} if agreed else {}),
                                         **({"divided": True} if plan is not None and en_from == "span" else {}),
                                         **({"confirmed": confirmed} if confirmed and en_from == "span" and
-                                           not from_two else {})},
+                                           not from_two else {}),
+                                        **({"no_span": _no_span(why_before, words, mine, two)}
+                                           if NO_SPAN_RECORD and translation and en_from != "span" else {}),
+                                        **({"span_judgement": [words[i]["span_judgement"] for i in mine
+                                                               if words[i].get("span_judgement")]}
+                                           if any(words[i].get("span_judgement") for i in mine) else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     if plan is not None and translation:    # elimination, counted only: both neighbours took their pieces and this
         stop = _stop(gloss)             # piece is all that is left between them (small words aside)
