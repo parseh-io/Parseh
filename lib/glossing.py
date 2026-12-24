@@ -3273,6 +3273,30 @@ def _span_whole(gloss, words, mine, lo, hi, tw):
     return True
 
 
+ONLY_SENSE = True   # (5) tr-en 139 kaşağı "currycomb", its one meaning: the translator's "spoon" is no span of it
+
+
+def _only_sense_lost(words, mine, lo, hi, claimed, tw):
+    """(5) A content unit of the chunk whose lexicon has ONE sense, claimed in the span only by words none of that
+    sense's equivalents say (the translator's "spoon" for kaşağı "currycomb") -> True."""
+    for i in mine:
+        w = words[i]
+        chose = (w.get("evidence") or {}).get("chose") or ""
+        if w["unit"]["kind"] == "grammar" or not chose.startswith("sense:") or not w.get("equivalent"):
+            continue
+        one = lambda x: re.sub(r"[\W_]+", "", clean(x)).casefold()
+        if any(one(a.get("equivalent") or "") != one(w["equivalent"]) for a in w.get("alts") or ()):
+            continue                    # more than one meaning (currycomb, curry comb: one): the translation may choose
+        ks = [k for k in range(lo, hi + 1) if i in claimed.get(k, set())]
+        if not ks:
+            continue
+        mean = {y.casefold() for x in [w["equivalent"]] + [a.get("equivalent") or "" for a in w.get("alts") or ()]
+                for y in re.findall(r"[^\W\d_]+", x)}
+        if not any(tw[k] in mean or tw[k].rstrip("s") in mean for k in ks):
+            return True
+    return False
+
+
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
                  taken=None, confirm=None):
     """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
@@ -3290,6 +3314,9 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             hi -= 1                                                                     # opens the next clause
     if VERB_FITS and gloss == "en" and not _verb_fits(gloss, words, mine, tw[lo:hi + 1]):
         WHY_NO_SPAN["the span contradicts the verb's endings"] += 1
+        return None
+    if ONLY_SENSE and _only_sense_lost(words, mine, lo, hi, claimed, tw):
+        WHY_NO_SPAN["a word of one meaning said otherwise"] += 1
         return None
     verbs = [i for i in mine if _verbish(words[i])]
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None

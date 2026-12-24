@@ -715,6 +715,17 @@ class OnTheInstalledDictionary(unittest.TestCase):
         for en, us, want in cases:
             self.assertEqual(G._complete_span("en", en, us), want)
 
+    def test_a_word_of_one_meaning_is_no_span_of_the_translators_other_word(self):
+        # tr-en 139 «Kaşağıyı ben kırmıştım»: kaşağı "currycomb" (and "curry comb"), its one meaning; the
+        # translator's "spoon" claimed for it is no span
+        w = {"unit": {"kind": "word"}, "evidence": {"chose": "sense:1"}, "equivalent": "currycomb",
+             "alts": [{"equivalent": "curry comb", "sense": 2}]}
+        tw = ["i", "broke", "the", "spoon"]
+        self.assertTrue(G._only_sense_lost([w], [0], 0, 3, {3: {0}}, tw))
+        self.assertFalse(G._only_sense_lost([w], [0], 0, 3, {3: {0}}, ["i", "broke", "the", "currycomb"]))
+        two = dict(w, alts=[{"equivalent": "spoon", "sense": 2}])
+        self.assertFalse(G._only_sense_lost([two], [0], 0, 3, {3: {0}}, tw), "two meanings: the translation chooses")
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)
