@@ -114,6 +114,19 @@ class Synonyms(unittest.TestCase):
     gives none (lib/glosslexicon.py cut ، , ؛ ; and took every piece of two words, so a Chinese or Japanese
     sentence, written without spaces, was one "word")."""
 
+    def setUp(self):
+        # NO INSTALLED DICTIONARY DECIDES THESE ANSWERS (core's checkout has tr.db, where Irmak is a name: the name
+        # rule then dropped it, and the test went red there only); a test that wants one builds its own
+        self.tmp = tempfile.mkdtemp(prefix="parseh-gl-syn-")
+        self.dirs = patch.object(lookup, "DICT_DIR", self.tmp)
+        self.dirs.start()
+        glossline._NAMES.clear()
+
+    def tearDown(self):
+        self.dirs.stop()
+        glossline._NAMES.clear()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
     def test_each_language(self):
         S = glossline.synonyms
         self.assertEqual(S("خوب، نیکو؛ پسندیده", "fa"), ["خوب", "نیکو", "پسندیده"])
