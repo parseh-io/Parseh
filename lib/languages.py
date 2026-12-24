@@ -1101,12 +1101,19 @@ def css():
     return "\n".join(out) + "\n"
 
 
+# Where write_css() puts the tokens: one place a harness (or the tests'
+# sandbox) can point, beside parseh.css by default.  /lib/langs.css is
+# answered from css() itself by the server, never from this file.
+CSS_FILE = os.path.join(HERE, "langs.css")
+
+
 def write_css(path=None):
-    """Write css() to lib/langs.css (or `path`), so a reader opened straight
-    off the disk -- or served as a plain file -- finds the tokens beside
-    parseh.css.  Idempotent: rewritten only when the text changed."""
-    path = path or os.path.join(HERE, "langs.css")
+    """Write css() to CSS_FILE, lib/langs.css (or `path`), so a reader opened
+    straight off the disk -- or served as a plain file -- finds the tokens
+    beside parseh.css.  Idempotent: rewritten only when the text changed."""
+    path = path or CSS_FILE
     text = css()
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     try:
         with open(path, encoding="utf-8") as f:
             if f.read() == text:

@@ -1181,7 +1181,8 @@ def test_books(pdf):
         if real:
             check('data-lang="%s"' % real[0].lang.code in page and "lang-head" in page,
                   "library page has a language heading and data-lang cards")
-        check(os.path.isfile(os.path.join(LIB, "langs.css")), "lib/langs.css exists on disk")
+        # languages.CSS_FILE: beside the code, the sandbox's lib/ under the runner
+        check(os.path.isfile(str(_sandbox.place("lib/langs.css"))), "lib/langs.css exists on disk")
     if pdf:
         section("books: LaTeX")
         osf = "%s/lib/fonts:/usr/share/fonts:/usr/local/share/fonts:%s/.local/share/fonts" % (
