@@ -1349,7 +1349,7 @@ def _how(chose, wit, best, cands=()):
 
 # --------------------------------------------------------------------- composing a chunk
 PREFIX_KEYS = ("my", "your", "his", "our", "your-pl", "their", "to", "in", "from", "of", "with", "without", "like",
-               "by", "when", "while", "if")
+               "by", "when", "while", "if", "full of", "little", "same")
 PERSON_KEYS = ("I", "you", "he", "we", "you-pl", "they")
 SUBJECTS = {"I", "you", "he, she", "we", "you (pl.)", "they", "io", "tu", "lui, lei", "noi", "voi", "loro"}
 

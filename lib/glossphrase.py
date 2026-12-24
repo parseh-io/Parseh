@@ -74,6 +74,7 @@ NOT_A_FORM = frozenset((
     "my", "your", "his", "our", "your-pl", "their", "its", "his-m", "her", "his or object", "him", "her-obj",
     "them", "us", "me", "obj-me", "obj-you", "obj-him", "obj-us", "obj-you-pl", "obj-them",
     "feminine", "diminutive", "adverb", "oblique", "agent", "compound", "dual",
+    "full of", "little", "same", "unreal",      # units' پر / کم / هم before a noun (said before it), اگر's "would"
     "or"))                              # joins the two forms of a shape of two tenses: the writer takes the first
 
 
