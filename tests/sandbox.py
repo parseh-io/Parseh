@@ -249,7 +249,6 @@ class Sandbox:
             "PARSEH_SANDBOX": str(self.root),
             "PARSEH_SANDBOX_TRACKED": str(self.tracked_file),
             "PYTHONPATH": os.pathsep.join([str(SITE)] + parts),
-            "PARSEH_BOOKS_DIR": str(self.root / "books"),
             "TMPDIR": str(self.root / "tmp"),
             "PYTHONPYCACHEPREFIX": str(self.pycache),
         })
@@ -285,7 +284,7 @@ def ensure():
         _own = make(root)
         atexit.register(shutil.rmtree, str(root), True)
         env = _own.env(os.environ)
-        for k in ("PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED", "PYTHONPATH", "PARSEH_BOOKS_DIR"):
+        for k in ("PARSEH_SANDBOX", "PARSEH_SANDBOX_TRACKED", "PYTHONPATH"):
             os.environ[k] = env[k]
     install(_own.root)
     return _own

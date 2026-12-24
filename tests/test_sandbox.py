@@ -174,7 +174,14 @@ class InAChild(unittest.TestCase):
         env = self.sb.env(dict(os.environ))
         self.assertTrue(env["PYTHONPYCACHEPREFIX"].startswith(str(self.sb.root)))
         self.assertTrue(env["TMPDIR"].startswith(str(self.sb.root)))
-        self.assertEqual(env["PARSEH_BOOKS_DIR"], str(self.sb.root / "books"))
+
+    def test_a_harness_s_own_shelf_is_not_overridden(self):
+        # phase 2a: the sandbox set PARSEH_BOOKS_DIR, which make_index.shelf_dir() puts before a harness's own tree:
+        # every test that writes the page of a shelf of its own (test_book_build, test_no_terminal, test_appmode,
+        # test_responsive, smoke.py) found it written in the sandbox's books/ instead.  The hook points books.BOOKS_DIR
+        # already, and serve.py hands its own to each make_index it starts.
+        env = self.sb.env({k: v for k, v in os.environ.items() if k != "PARSEH_BOOKS_DIR"})
+        self.assertNotIn("PARSEH_BOOKS_DIR", env)
 
     def test_the_site_file_hands_on_to_the_one_it_hides(self):
         other = self.tmp / "other-site"
