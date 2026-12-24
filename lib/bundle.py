@@ -393,7 +393,8 @@ SHAPE = {
         # somebody has taken charge of are decisions about the EDITION, not
         # about one machine, and the allowlist is read both ways -- a file not
         # named here is dropped on the way out and refused on the way in.
-        "files": ("book.json", "NOTES.md", "reading.json"),
+        # glossing.json too (a0.8.7): how Parseh glossed it, the doubt on each gloss, the book's own names
+        "files": ("book.json", "NOTES.md", "reading.json", "glossing.json"),
         "dirs": {"source": (".txt", ".json"), ANNOT_DIR: (".json",),
                  ORIGINAL_DIR: ORIGINAL_EXTS, NOTES_DIR: NOTES_EXTS},
     },
@@ -408,7 +409,7 @@ SHAPE = {
         # bundle cannot carry -- so making it again on the next machine is
         # an hour nobody should be asked to spend twice.
         "files": ("video.json", "annotations.json", "transcript.txt",
-                  "waveform.json", "wordtimes.json"),
+                  "waveform.json", "wordtimes.json", "glossing.json"),
         "dirs": {"parts": (".json",), NOTES_DIR: NOTES_EXTS},
     },
 }
@@ -555,6 +556,12 @@ def _narration(directory, meta):
     return got
 
 
+# glossing.json (lib/glossjob.py) is carried while it is smaller than this: about 5.5 KB a chunk Parseh glossed
+# (measured on a real Persian book, 2026-12-24), so a novel glossed whole would pass the text ceiling above alone.
+GLOSSING = "glossing.json"
+GLOSSING_MOST = 16 << 20
+
+
 def _carried(kind, directory, mode):
     """-> (paths to carry, paths left behind), both relative to `directory`,
     with forward slashes and in a stable order.
@@ -571,6 +578,9 @@ def _carried(kind, directory, mode):
             left.append(name + ("/" if os.path.isdir(path) else ""))
             continue
         if os.path.isfile(path):
+            if name == GLOSSING and os.path.getsize(path) > GLOSSING_MOST:
+                left.append(name)       # a record too big for a bundle stays here: a copy without it has no doubt
+                continue
             take.append(name)
             continue
         if not os.path.isdir(path):

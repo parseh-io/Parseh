@@ -256,6 +256,31 @@ class Doors(unittest.TestCase):
         self.assertEqual(st, 404)
 
 
+    def test_8_the_quiet_mark_on_a_book_and_a_video(self):
+        """THE QUIET MARK (lib/glossdoubt.py): the doors answer what glossing.json's stored doubt marks -- nothing
+        where there is no doubt (the stand-in seam writes none), the chunk's reader number once one is written."""
+        st, j = self.ask(self.reader + "__glossdoubt", {})
+        self.assertEqual((st, j.get("ok"), j.get("chunks")), (200, True, {}), j)
+        import glossland
+        import glossjob
+        book = self.made["book_dir"]
+        first, last = glossjob.whole("book", book)
+        _ctx, units = glossland._units("book", book, first, last)
+        u, c = next((u, c) for u in units for c in u["chunks"] if c["fa"].strip())
+        rec = glossjob.read_record(book)
+        rec.setdefault("chunks", {})["%s#%s" % (u["key"], c["j"])] = {
+            "fa": c["fa"], "en": c["vals"].get("en", ""), "words": [],
+            "evidence": {"en": {"from": "span", "doubt": {"dv": 1, "joint": "whole", "spoke": "share",
+                                                          "share": {"strength": 0.9, "unexpressed": True}}}}}
+        glossjob._write_record(book, rec)
+        st, j = self.ask(self.reader + "__glossdoubt", {})
+        self.assertEqual(list(j["chunks"]), [str(c["n"])], j)
+        st, j = self.ask("/youtube/api/glossdoubt", {"video": self.made["video"]})
+        self.assertEqual((st, j["ok"]), (200, True), j)
+        st, j = self.ask("/youtube/api/glossdoubt", {"video": "nope"})
+        self.assertEqual(st, 404)
+
+
 class Device(unittest.TestCase):
     """A device (the app mode) runs none of it: the doors say so, and the add pages are told nothing is there."""
 
@@ -273,9 +298,11 @@ class Device(unittest.TestCase):
             h._glossjob_video("state")
             h._glossjob_installed()
             h._choose("fa", "en", None, "book", {"text": "کتاب"})
+            h._glossdoubt("book", tempfile.mkdtemp(prefix="parseh-dz-"))   # the mark reads what sync brought
         finally:
             appmode.on = was
-        self.assertEqual([s for s, _o in said], [409, 409, 200, 200])
+        self.assertEqual([s for s, _o in said], [409, 409, 200, 200, 200])
+        self.assertTrue(said[4][1]["ok"], "a device shows the mark")
         self.assertEqual((said[3][1]["choices"], said[3][1]["device"]), ([], True), "the panel keeps its bare look-up")
         self.assertTrue(said[0][1]["device"])
         self.assertFalse(said[2][1]["installed"]["can"])

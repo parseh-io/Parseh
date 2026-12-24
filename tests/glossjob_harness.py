@@ -19,6 +19,7 @@ copies are read only from where they came.
                  made-up glosses, `seconds` a sentence, and glossjob.installed says a dictionary is there;
   --lexicon      where the compiled lexicon goes (default <tmp>/lexicon).
   --lan          every client is another device on the network (what a device let in sees and may do)
+  --joint        the joint division on (glossing.JOINT): a real job writes the doubt record, for the quiet mark's drive
   --sentences <dir>  the sentence collections the count of how common each meaning is reads (lib/glosscount.py,
                  the Reading help's row): glosscorpus reads them there and writes its counts beside the lexicon.
 """
@@ -207,6 +208,10 @@ if __name__ == "__main__":
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
             import appmode
             appmode.reload()
+        if "--joint" in a:
+            sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]
+            import glossing
+            glossing.JOINT = True
         if "--lan" in a:
             # every client is another device on the network (lib/network.py LAN): what a device let in sees
             sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "lib")]

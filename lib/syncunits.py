@@ -172,12 +172,14 @@ def _skip(name):
 # per kind, top-level names inside the unit that are built, not made
 _BOOK_BUILT_EXT = (".pdf", ".aux", ".log", ".out", ".toc", ".synctex.gz", ".fls",
                    ".fdb_latexmk", ".xdv", ".bbl", ".blg", ".idx", ".ind", ".ilg")
-# glossing.json (a0.8.7, lib/glossjob.py) is this computer's record of how Parseh glossed: which way and which level
-# wrote each chapter or caption, and each chunk's evidence -- about 3.5 KB a chunk, tens of MB for a novel, and
-# made from what this computer has installed.  It stays here: another computer keeps its own, a device needs none.
+# glossing.json (a0.8.7, lib/glossjob.py) is Parseh's record of how it glossed: which way and which level wrote each
+# chapter or caption, each chunk's evidence with its doubt in the stored form, and the book's own list of names.  It
+# travels with the book or the video, as reading.json does (the doubt record's contract, duty 5): another device
+# shows the quiet mark on the glosses Parseh was not sure of, a later review skips what was reviewed, and chapters
+# added on another computer are glossed with the same names.  A copy without it is a book without doubt.
 _DERIVED_TOP = {
-    "book": {"reader", "markdown", "review.json", "review.html", "build", "glossing.json"},
-    "video": {"markdown", "waveform.json", "parts", "build", "glossing.json"},
+    "book": {"reader", "markdown", "review.json", "review.html", "build"},
+    "video": {"markdown", "waveform.json", "parts", "build"},
     "note": {"build"},
     "doc": {"build"},
 }

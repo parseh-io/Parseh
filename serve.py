@@ -5125,6 +5125,7 @@ class Handler(SimpleHTTPRequestHandler):
                                      or "/__struct/" in path or "/__clip/" in path
                                      or "/__lookup" in path or "/__words/" in path
                                      or "/__glossjob/" in path or path.endswith("/__choose")
+                                     or path.endswith("/__glossdoubt")
                                      or path.endswith("/__variety")):
                 return self._books_post(path)
             if method == "GET" and path.rstrip("/").endswith("/__offline"):
@@ -6340,6 +6341,15 @@ class Handler(SimpleHTTPRequestHandler):
         if method == "POST":
             if sub.startswith("/api/glossjob/"):
                 return self._glossjob_video(sub.rsplit("/", 1)[1])
+            if sub == "/api/glossdoubt":
+                try:
+                    vid = self._json_body().get("video")
+                except Exception:                                # noqa: BLE001
+                    vid = None
+                d = self._video_dir(vid) if isinstance(vid, str) and vid else None
+                if not d:
+                    return self.send_json({"ok": False, "error": "no such video"}, 404)
+                return self._glossdoubt("video", d)
             if sub == "/api/subtitles":
                 return ytpages.api_subtitles(self)
             if sub == "/api/transcript":
@@ -7054,6 +7064,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(self._variety_changed(book, b, body, got))
         if "/__glossjob/" in p:
             return self._glossjob_book(p.rsplit("/", 1)[1])
+        if p.endswith("__glossdoubt"):
+            book = self._book_dir()
+            if not book:
+                return self.send_json({"ok": False, "error": "no book here"}, 404)
+            return self._glossdoubt("book", book)
         if p.endswith("__choose"):
             book = self._book_dir()
             if not book:
@@ -8310,6 +8325,16 @@ class Handler(SimpleHTTPRequestHandler):
             except KeyError as e:
                 return self.send_json({"ok": False, "error": str(e)}, 404)
         return self.send_json({"ok": True, "count": glosscount.state(code, gloss, device=device)})
+
+    def _glossdoubt(self, surface, where):
+        """THE QUIET MARK (lib/glossdoubt.py): which chunks of this book or video Parseh was not sure of, read from its
+        glossing.json alone -- on a computer and on a device alike, where the record came by sync."""
+        import glossdoubt
+        try:
+            return self.send_json(glossdoubt.marks(surface, where))
+        except Exception as e:                                   # noqa: BLE001 -- the page draws no mark
+            sys.stderr.write("glossdoubt: %s: %s\n" % (type(e).__name__, e))
+            return self.send_json({"ok": True, "chunks": {}, "pending": 0, "error": str(e)[:200]})
 
     def _glossjob_on_device(self):
         """A device runs none of it (the brief's 2.6): it shows what a computer made."""

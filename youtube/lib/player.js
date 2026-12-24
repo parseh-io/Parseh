@@ -946,10 +946,54 @@
     if (L.reading && ch.kana) h += '<div class="kana" lang="' + L.code + '">' + esc(ch.kana) + '</div>';
     if (ch.tr) h += '<div class="tr">' + esc(ch.tr) + '</div>';
     if (ch.voc) h += '<div class="voc"' + GATTRS + '>' + vocHTML(ch.voc) + '</div>';
-    if (ch.en) h += '<div class="en"' + GATTRS + '>' + glossHTML(ch.en) + '</div>';
+    if (ch.en) h += '<div class="en' + dzAttr(ch) + GATTRS + '>' + glossHTML(ch.en) + '</div>';
     if (ch.note) h += '<div class="note"' + GATTRS + '>' + glossHTML(ch.note) + '</div>';
     return h;
   }
+  /* THE QUIET MARK ON A GLOSS PARSEH WAS NOT SURE OF (a0.8.7, the owner 2026-12-23: "Yes, mark them";
+     lib/glossdoubt.py).  /youtube/api/glossdoubt reads the video's glossing.json -- the doubt record in its stored
+     form, nothing else -- and answers which phrases ("<caption>:<phrase>") are marked and why; their meaning is
+     underlined with dots and the cloud says why in words.  No record, no mark -- and no mark never means "sure".
+     A phrase edited since, or reviewed, is not marked.  Asked again after a caption is drawn again (an edit, a
+     landing), a moment later; on a device it reads the record sync brought. */
+  var DZ = {at: {}, map: new WeakMap(), asked: 0, painting: false, timer: 0};
+  function dzWhy(ch) { return ch && typeof ch === 'object' ? DZ.map.get(ch) || null : null; }
+  function dzAttr(ch) {
+    var why = dzWhy(ch);
+    return why ? ' pz-doubt" title="' + esc('Parseh was not sure of this gloss: ' + why.join('; ')) + '"' : '"';
+  }
+  function dzIndex() {
+    DZ.map = new WeakMap();
+    Object.keys(DZ.at).forEach(function (k) {
+      var p = k.split(':'), sg = segs[+p[0]], c = sg && sg.chunks && sg.chunks[+p[1]];
+      if (c && typeof c === 'object' && DZ.at[k] && DZ.at[k].why) DZ.map.set(c, DZ.at[k].why);
+    });
+  }
+  function dzLoad() {
+    if (location.protocol === 'file:' || !CFG.id) return;
+    var n = ++DZ.asked;
+    pAsk('/youtube/api/glossdoubt', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ video: CFG.id }) })
+      .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
+      .then(function (got) {
+        if (n !== DZ.asked || !got || !got.ok) return;
+        var touch = {};
+        Object.keys(DZ.at).concat(Object.keys(got.chunks || {})).forEach(function (k) { touch[k.split(':')[0]] = 1; });
+        var was = JSON.stringify(DZ.at);
+        DZ.at = got.chunks || {};
+        dzIndex();
+        if (was === JSON.stringify(DZ.at) && !DZ.first) return;
+        DZ.first = false;
+        DZ.painting = true;
+        try { Object.keys(touch).forEach(function (i) { redrawSeg(+i); }); } finally { DZ.painting = false; }
+      });
+  }
+  function dzSoon() {
+    if (DZ.painting) return;
+    clearTimeout(DZ.timer);
+    DZ.timer = setTimeout(dzLoad, 400);
+  }
+  DZ.first = true;
   function fillCloud(ch) {
     var h = '<div class="arrow"></div>';
     // with the transcript showing the reading alone, the text is here
@@ -957,6 +1001,9 @@
     // WITH THE GLOSSES BELOW THE LINE the cloud is the phrase's TOOLS and nothing it already shows: the
     // gloss is in the row it was opened from, and said twice it would only hide the row it is over
     if (!toolsOnly()) h += glossLines(ch);
+    // the quiet mark said in words, in the cloud, which a phone opens with a tap (it has no hover)
+    if (dzWhy(ch) && ch.en)
+      h += '<div class="pz-doubtsay">Parseh was not sure of this gloss: ' + esc(dzWhy(ch).join('; ')) + '.</div>';
     // a chunk nobody has glossed yet -- a phrase all the same, hoverable and
     // writable (segEl() says why): say so, rather than opening a cloud that
     // looks broken.  THE GLOSS ALONE decides, as it does for the checker
@@ -3947,6 +3994,7 @@
     markGlossed();
     pnPaint();
     laterPaint();
+    dzSoon();
   }
   // WHAT IS DRAWN BARE -- text, not a target: see segEl.  A chunk marked plain, or a run of the video's
   // own framing: a chunk with nothing written on it, of a language with a script of its own, holding none
@@ -3998,7 +4046,7 @@
     var h = '';
     if (L.reading && ch.kana) h += '<div class="kana" lang="' + L.code + '" dir="' + L.dir + '">' + esc(ch.kana) + '</div>';
     if (ch.tr) h += '<div class="tr" dir="ltr">' + esc(ch.tr) + '</div>';
-    if (ch.en) h += '<div class="en" lang="' + esc(G.code) + '" dir="' + GDIR + '">' + glossHTML(ch.en) + '</div>';
+    if (ch.en) h += '<div class="en' + dzAttr(ch) + ' lang="' + esc(G.code) + '" dir="' + GDIR + '">' + glossHTML(ch.en) + '</div>';
     return h;
   }
   // a phrase as it stands in its column, in words alone: without the readings hung over it
@@ -4206,6 +4254,7 @@
     markGlossed();
     pnPaint();
     laterPaint();
+    dzSoon();
   }
 
   // shift-click copies: the phrase under the cursor (the hoverable unit),

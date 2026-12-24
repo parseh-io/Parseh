@@ -1015,6 +1015,11 @@ html[data-theme=dark] .hl-green{color:#6fbf8b}
   font-size:calc(var(--rd-gl,12.5px) + 1.5px);text-align:start}
 .row .gl .voc{margin:1px 0}
 .row .gl .en{color:var(--dim)}
+/* THE QUIET MARK (a0.8.7, lib/glossdoubt.py): a gloss Parseh was not sure of is underlined with dots in the text's
+   own dim colour -- nothing that shouts, readable in light and dark, and said in words in the chunk's cloud */
+.row.pz-doubt .gl .en,.cloud .en.pz-doubt{text-decoration:underline dotted;text-decoration-thickness:1px;
+  text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 70%,transparent)}
+.cloud .pz-doubtsay{font-size:12px;color:var(--dim);margin:2px 0 4px;font-style:italic}
 .row .gl bdi.v{font-family:var(--tl-font,serif);font-size:calc(var(--rd-gl,12.5px) + 1px)}
 .w{border-radius:4px}
 .sub.on-air{background:var(--hl);box-shadow:0 0 0 6px var(--hl);border-radius:6px}
@@ -3467,6 +3472,7 @@ async function fillChapter(sec) {
   applyTimings(sec);
   paintNotes();                 // the seams of this chapter can hold notes now
   applyFold(sec);               // and its folded runs are folded here too
+  doubtPaint(sec);              // and the quiet mark on what Parseh was not sure of
   return true;
 }
 // A chapter LABEL may cover more than one section (a chapter written across
@@ -4622,7 +4628,13 @@ function fillCloud(d) {
   // the vocabulary keeps its markup (the bdi.v isolates), so it is cloned
   // as HTML -- it is this build's own output, not user input
   if (d.vocEl) glossed(el('voc')).innerHTML = d.vocEl.innerHTML;
-  if (d.en) glossed(el('en', d.en));
+  if (d.en) {
+    const e = glossed(el('en', d.en));
+    // the quiet mark, said in words where the reader looks at the gloss (a phone has no hover)
+    const dz = DOUBT && DOUBT.chunks[String(cloudC)];
+    if (dz) { e.classList.add('pz-doubt');
+              el('pz-doubtsay', 'Parseh was not sure of this gloss: ' + dz.why.join('; ') + '.'); }
+  }
   // The panel never appears where somebody has written a vocabulary line.
   // That is the whole rule: it exists for the chunk nobody has got to yet,
   // and a finished edition should look exactly as it looked before it was
@@ -8544,9 +8556,41 @@ async function repaintChunks(ns) {
   // it a saved Japanese chunk wore one ruby over the whole of it until the
   // next reload, and a worded one showed the readings of words it knows
   if (READINGS && any) READINGS.apply();
+  doubtLoad();                  // a write changes what is marked
   return missed;
 }
 async function repaintChunk(n) { return !(await repaintChunks([n])).length; }
+/* THE QUIET MARK ON A GLOSS PARSEH WAS NOT SURE OF (a0.8.7, the owner 2026-12-23: "Yes, mark them";
+   lib/glossdoubt.py).  The server reads the book's glossing.json -- the doubt record in its stored form, nothing
+   else -- and answers which chunks are marked and why; the page underlines their gloss with dots and says why in the
+   chunk's cloud.  Nothing is marked where there is no record (glossed by hand, by the LLM, or with the division
+   off): no mark never means "sure".  A chunk reviewed, or edited since, is not marked.  Asked again after every
+   repaint, since an edit or a landing changes what is marked; on a device it reads the record sync brought. */
+var DOUBT = {chunks: {}, asked: null};
+function doubtPaint(root) {
+  if (!DOUBT) return;
+  (root || document).querySelectorAll('.row.pz-doubt').forEach(r => {
+    if (!DOUBT.chunks[r.dataset.c]) { r.classList.remove('pz-doubt');
+      const e = r.querySelector('.gl .en'); if (e) e.removeAttribute('title'); } });
+  for (const n of Object.keys(DOUBT.chunks)) {
+    const r = (root || document).querySelector('.row[data-c="' + n + '"]');
+    if (!r) continue;
+    r.classList.add('pz-doubt');
+    const e = r.querySelector('.gl .en');
+    if (e) e.title = 'Parseh was not sure of this gloss: ' + DOUBT.chunks[n].why.join('; ');
+  }
+}
+async function doubtLoad() {
+  if (location.protocol === 'file:') return;
+  const ask = DOUBT.asked = fetch('__glossdoubt', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                   body: '{}'})
+    .then(r => r.ok ? r.json() : null, () => null);
+  const got = await ask;
+  if (ask !== DOUBT.asked || !got || !got.ok) return;
+  DOUBT.chunks = got.chunks || {};
+  doubtPaint(document);
+}
+doubtLoad();
 // One chunk's fields through __edit/chunk -> the server's answer, or, when
 // nothing answered at all, {ok: false} with the sentence that says so.
 // Relative, like __save/ and __narration/: the reader is served from

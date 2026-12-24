@@ -36,6 +36,7 @@ import os
 import sys
 import threading
 import time
+import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 YT_LIB = os.path.join(os.path.dirname(HERE), "youtube", "lib")
@@ -402,8 +403,66 @@ def note_landing(surface, where, written, by, level=None, glossed=None, rules=No
             mine = [words[i] for i in (ev.get("words") or []) if isinstance(i, int) and 0 <= i < len(words)]
             chunks[addr] = {"fa": c.get("fa", ""), "evidence": ev,
                             "words": [{k: v for k, v in w.items() if k != "voc"} for w in mine]}
+            if "doubt" in ((ev.get("en") or {}) if isinstance(ev.get("en"), dict) else {}):
+                # the line Parseh wrote, beside its doubt: the quiet mark goes once the line is not that one
+                # (edited by hand, kept from before by a per-field fill); a record without a doubt is as it was
+                chunks[addr]["en"] = c.get("en", "")
         else:
             chunks.pop(addr, None)          # written by another way now: Parseh's evidence is not its
+    # a sentence landed again: a record of it whose chunk is no longer there, or holds other text now (chunks cut
+    # again by hand), goes; the doubt goes with its chunk, never kept for a changed one (the contract's duty 2)
+    for key, u in by_key.items():
+        now = {x.get("j"): x.get("fa", "") for x in u.get("chunks") or ()}
+        for addr in [a for a in chunks if a.rsplit("#", 1)[0] == key]:
+            j = addr.rsplit("#", 1)[1]
+            if not j.isdigit() or int(j) not in now or chunks[addr].get("fa") != now[int(j)]:
+                chunks.pop(addr, None)
+    _write_record(where, doc)
+
+
+def _caption_text(sg):
+    """A caption's chunks as their text, in order: what says it is the same caption (None: no chunks)."""
+    chs = sg.get("chunks") if isinstance(sg, dict) else None
+    if not isinstance(chs, list):
+        return None
+    return tuple((c.get("fa") or "") if isinstance(c, dict) else "" for c in chs)
+
+
+def follow_captions(where, old_segments, new_segments):
+    """A video's captions written again (annwrite.write: the text moved between captions, captions joined or cut):
+    each caption's records follow it to its new number where its chunks are the same text, and every other record
+    goes (the contract's duty 3: never a record at a number that now holds another caption).  Called with the
+    video's lock held; nothing is done where the record does not exist or no caption moved."""
+    if not os.path.isfile(_record_path(where)):
+        return
+    old = [_caption_text(sg) for sg in old_segments or ()]
+    new = [_caption_text(sg) for sg in new_segments or ()]
+    if old == new:
+        return
+    places = {}
+    for i, txt in enumerate(old):
+        if txt is not None:
+            places.setdefault(txt, []).append(i)
+    moved = {}                          # new number -> old number
+    for i, txt in enumerate(new):
+        if txt is None:
+            continue
+        if i < len(old) and old[i] == txt:
+            moved[i] = i
+        elif len(places.get(txt) or ()) == 1:
+            moved[i] = places[txt][0]
+    doc = read_record(where)
+    was_c, was_o = doc.get("chunks") or {}, doc.get("captions") or {}
+    chunks, owners = {}, {}
+    for i, k in moved.items():
+        if str(k) in was_o:
+            owners[str(i)] = was_o[str(k)]
+        for a, rec in was_c.items():
+            if a.rsplit("#", 1)[0] == str(k):
+                chunks["%d#%s" % (i, a.rsplit("#", 1)[1])] = rec
+    if chunks == was_c and owners == was_o:
+        return
+    doc["chunks"], doc["captions"] = chunks, owners
     _write_record(where, doc)
 
 
@@ -517,6 +576,10 @@ def _work(t):
     if not total:
         return {"line": "Nothing here needs glossing", "empty": True}
 
+    if NAMES_KEPT and left:
+        t("Reading the names", done=done, total=total)
+        context.update(book_names_kept(surface, where, code, gloss, variety, todo, t.id))
+
     regloss = mode == "regloss"
     sig = _signature(code, gloss, variety)
     now = pace(sig)
@@ -572,6 +635,60 @@ def _work(t):
                                                                     L.get("replaced", 0))}
 
 
+NAMES_KEPT = True       # the book's own list of names: made once, kept in glossing.json, handed to every batch
+
+
+_NAMES_TO_KEEP = {}     # task id -> the list to keep with that job's next landing
+
+
+def _keep_names(tid, where, doc):
+    """The job's grown list into the record being written (with the lock held)."""
+    got = _NAMES_TO_KEEP.pop(tid, None)
+    if got is not None:
+        old = doc.get("names") or {}
+        spelt = dict(got["book_names"])
+        spelt.update(old.get("book_names") or {})          # a spelling kept meanwhile wins: never changed
+        doc["names"] = {"names": sorted(set(got["names"]) | set(old.get("names") or ())), "book_names": spelt}
+
+
+def book_names_kept(surface, where, code, gloss, variety, units, tid=None):
+    """THE BOOK'S OWN LIST OF NAMES (the owner, 2026-12-24: "a book should keep a own list of names and reuse it
+    across that book").  The list kept in the book's or video's glossing.json ("names": {"names": [the names in the
+    text's script], "book_names": {a name as written: its spelling}}), grown by what these units add, kept again,
+    and given back as gloss_units' context["names"] / ["book_names"], so every batch of the job, and every later job
+    on another stretch or on chapters added, is glossed with the same list.  glossing makes a list only where its
+    caller hands in none (an empty one counts as none there).  A spelling kept is never changed by a later job: the
+    same name is spelt the same way across the book.  The list grown is kept with the job's first landing (tid), so
+    a re-gloss writes nothing before it is confirmed."""
+    import glossing
+    with pathlock.held(where):
+        kept = read_record(where).get("names") or {}
+    names = set(kept.get("names") or ())
+    spelt = dict(kept.get("book_names") or {})
+    try:
+        _got, use = glossing._levels(code, gloss, variety, None)
+        region = set(glossing._repeated_names(code, variety, units))
+        if getattr(glossing, "BOOK_NAMES_UNITS", False):
+            region |= set(glossing._units_book_names(code, gloss, units, use, {}))
+        names |= region
+        if getattr(glossing, "NAMES", False) and getattr(glossing, "NAME_BOOK", False) and "translator" in use:
+            new = glossing.book_names(code, gloss, units, variety, None, sorted(names))
+            for n, sp in (new or {}).items():
+                spelt.setdefault(n, sp)
+    except Exception:                   # noqa: BLE001 -- no list grows: the one kept is used as it is
+        traceback.print_exc()
+    got = {"names": sorted(names), "book_names": spelt}
+    if tid is not None and got != {"names": sorted(kept.get("names") or ()),
+                                   "book_names": dict(kept.get("book_names") or {})}:
+        _NAMES_TO_KEEP[tid] = got       # kept with the job's first landing: nothing is written before (a re-gloss)
+    out = {}
+    if got["names"]:
+        out["names"] = got["names"]
+    if got["book_names"]:
+        out["book_names"] = got["book_names"]
+    return out
+
+
 def _whole(code, glossed):
     """WHOLE SENTENCES OR NONE: glossregion drops a chunk that would be left half glossed and lands the rest of its
     sentence; Parseh's answer is not let in so.  A sentence with any chunk to write that lacks a field every written
@@ -616,6 +733,10 @@ def _land(t, surface, where, a, mode, glossed, level, confirm):
         written = _changed(_snapshot(before), _snapshot(after))
         if written:
             note_landing(surface, where, written, "parseh", level, glossed, getattr(glossing, "RULES", 1))
+        if t.id in _NAMES_TO_KEEP and r.get("wrote"):
+            doc = read_record(where)
+            _keep_names(t.id, where, doc)
+            _write_record(where, doc)
         if r.get("wrote") and surface == "book" and REBUILD:
             rb = REBUILD(where)
             if rb and not rb.get("ok"):
