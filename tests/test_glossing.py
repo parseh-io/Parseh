@@ -696,6 +696,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("de", "en", "Mendel Singer kam.", None, levels=["dictionary", "analyzer"])
         self.assertEqual([w["evidence"]["chose"] for w in r["words"][:2]], ["name", "name"])
 
+    def test_a_completed_span_puts_the_chunks_small_word_where_english_puts_it(self):
+        # the evaluation's A2 faults: tr-en 59 «seni affeder» "you he forgives.", 99 «bana döndü» "me turned to",
+        # 76 "A week ago, my mother before", 147 "a an urge to"; it-en 14 "the his her forehead.", 36 "from the to
+        # my lawful wife?", 116 "that What does he want?", 101 "me She said she was old"
+        U = lambda *ps: [{"unit": {"kind": k}, "phrase": ph} for k, ph in ps]
+        cases = [("he forgives.", U(("word", "you"), ("word", "he forgives")), "he forgives you."),
+                 ("turned to", U(("word", "me"), ("word", "turned")), "turned to me"),
+                 ("A week ago, my mother", U(("word", "my mother"), ("word", "a week"), ("grammar", "before")),
+                  "A week ago, my mother"),
+                 ("an urge to", U(("grammar", "a"), ("word", "urge")), "an urge to"),
+                 ("her forehead.", U(("grammar", "the"), ("word", "his"), ("word", "forehead")), "her forehead."),
+                 ("to my lawful wife?", U(("grammar", "from the"), ("word", "my"), ("word", "wife")),
+                  "to my lawful wife?"),
+                 ("What does he want?", U(("grammar", "that"), ("word", "want")), "What does he want?"),
+                 ("She said she was old", U(("word", "me"), ("word", "answered"), ("word", "old")),
+                  "She said she was old")]
+        for en, us, want in cases:
+            self.assertEqual(G._complete_span("en", en, us), want)
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)

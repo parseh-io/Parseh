@@ -924,6 +924,13 @@ _SAME_SMALL = [{"that", "which", "who", "whom", "whose"}, {"this", "that", "thes
 _BE = {"is", "are", "was", "were", "be", "been", "being", "am", "'s", "'re", "'m"}
 
 
+COMPLETE_ORDER = True   # A2 in English's order: no article added, an object pronoun after its verb, a preposition
+#                         never doubled, nothing before a span that opens a sentence (tr-en, it-en evaluation)
+_ARTICLES = {"the", "a", "an"}
+_OBJECT_PRON = {"me", "him", "her", "us", "them", "you", "it"}
+_POSTPOSED = {"ago"}         # "a week ago": no trailing "before" beside it
+
+
 def _complete_span(gloss, en, units):
     """A2: the span `en` with the chunk's small words it does not say, from the composed gloss.  `units` the chunk's
     units in the source's order, each {"unit": {"kind"}, "phrase": what the composed gloss says for it}.  A unit
@@ -969,10 +976,41 @@ def _complete_span(gloss, en, units):
         return en
     first, last = said.index(True), len(said) - 1 - said[::-1].index(True)
     pre, post = [], []
+    capital_start = bool(toks) and toks[0][:1].isupper() and fold(toks[0]) in small and fold(toks[0]) != "i"
     for p, u in enumerate(units):
         ph = (u.get("phrase") or "").strip()
         if said[p] or not addable(u):
             continue
+        if COMPLETE_ORDER:              # the evaluation's A2 faults (tr 7, it 13 of the wrong chunks)
+            ws = [w for w in re.findall(r"[\w'/]+", ph.casefold()) if w not in _ARTICLES]
+            if not ws:
+                continue                # an article is never added: "the his forehead", "a an urge"
+            if all(w in _POSSESSIVE for w in ws) and any(f in _POSSESSIVE for f in folded()):
+                continue                # "his her forehead": the span has its possessive
+            if any(w in prep for w in ws):
+                ph = " ".join(ws)       # "from the" -> "from": a preposition, placed as one
+                if p < first and any(f in prep for f in folded()[:2]):
+                    continue            # "from the to my lawful wife": the span opens on its own preposition
+            elif len(ws) == 1 and ws[0] in _OBJECT_PRON:
+                nxt = p + 1 if p + 1 < len(units) and said[p + 1] else None    # its verb right after it
+                ow = [x for x in re.findall(r"[\w']+", (units[nxt]["phrase"] if nxt is not None else "").casefold())
+                      if x not in small]
+                at = max((k for k, f in enumerate(folded()) if f in ow), default=None)
+                if at is None:
+                    continue            # "me She said she was old": no verb of its own in the span to follow
+                if at + 1 < len(toks) and fold(toks[at + 1]) in prep and at + 2 == len(toks):
+                    at += 1             # "turned to" + me
+                tail = re.search(r"[.,!?;:…”»\"]+$", toks[at])
+                if tail:
+                    toks[at] = toks[at][:tail.start()]
+                    toks.insert(at + 1, ws[0] + tail.group(0))
+                else:
+                    toks.insert(at + 1, ws[0])
+                continue                # "you he forgives." -> "he forgives you."
+            else:
+                ph = " ".join(ws) if len(ws) < len(re.findall(r"[\w'/]+", ph)) else ph
+            if p < first and capital_start:
+                continue                # "that What does he want?", "as The way things": the span opens a sentence
         if is_self(ph):
             if reflexive():
                 continue
@@ -984,7 +1022,7 @@ def _complete_span(gloss, en, units):
         if is_prep:
             nxt = next((q for q in range(p + 1, len(units)) if said[q]), None)
             if nxt is None:             # trailing: only where the span has no preposition at all
-                if p > last and not any(f in prep for f in folded()):
+                if p > last and not any(f in prep or (COMPLETE_ORDER and f in _POSTPOSED) for f in folded()):
                     post.append(ph)
                 continue
             nu = units[nxt]
@@ -1006,6 +1044,11 @@ def _complete_span(gloss, en, units):
             pre.append(ph)
         elif p > last:
             post.append(ph)
+    if COMPLETE_ORDER and post and toks:       # a trailing word goes before the span's closing punctuation
+        tail = re.search(r"[.,!?;:…”»\"]+$", toks[-1])
+        if tail:
+            toks[-1] = toks[-1][:tail.start()]
+            post[-1] = post[-1] + tail.group(0)
     out = pre + toks + post
     for k in range(len(out) - 1, 0, -1):       # never a doubled word
         if fold(out[k]) == fold(out[k - 1]):
