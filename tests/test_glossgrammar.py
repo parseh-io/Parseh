@@ -55,7 +55,7 @@ class Files(unittest.TestCase):
                         self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
 
     def test_every_condition_is_one_the_loader_knows(self):
-        known = {"none_of", "phrase_prev", "neg_prefix", "lemma", "verb_lemma_ends", "subj_upos", "after_punct", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+        known = {"none_of", "cmp_before", "cmp_after", "phrase_prev", "neg_prefix", "lemma", "verb_lemma_ends", "subj_upos", "after_punct", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
                  "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
@@ -623,12 +623,13 @@ class TracedMends(unittest.TestCase):
         G.WHOLE = False
         self.addCleanup(setattr, G, "WHOLE", True)
 
-    def test_the_comparative_anywhere_before_stops_at_a_verbs_clause_in_every_language(self):
+    def test_the_comparative_earlier_in_the_phrase_stops_at_a_relative_clause_in_every_language(self):
         for code, more, que in (("ca", "més", "que"), ("fr", "plus", "que"), ("es", "más", "que")):
             with self.subTest(code=code):
                 ctx = {"upos": "SCONJ", "before": [more, "cura", "amb", "coses"], "prev": "coses", "prev_upos": "NOUN"}
-                self.assertEqual(G.grammar(code, "en", que, que, "SCONJ", dict(ctx, head_upos="NOUN")), "than")
-                self.assertNotEqual(G.grammar(code, "en", que, que, "SCONJ", dict(ctx, head_upos="VERB")), "than")
+                self.assertEqual(G.grammar(code, "en", que, que, "SCONJ", dict(ctx, head_upos="VERB", head_rel="advcl")), "than")
+                self.assertNotEqual(G.grammar(code, "en", que, que, "SCONJ", dict(ctx, head_upos="VERB", head_rel="acl:relcl")), "than")
+                self.assertNotEqual(G.grammar(code, "en", que, que, "PRON", dict(ctx, feats={"PronType": "Rel"})), "than")
 
     def test_a_fixed_phrase_is_no_comparison(self):
         self.assertEqual(G.grammar("it", "en", "di", "di", "ADP", {"prev": "più", "before": ["è", "più"]}), "than")
