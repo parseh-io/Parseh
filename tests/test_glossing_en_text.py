@@ -324,5 +324,202 @@ class EnglishPeriphrasticAuxiliaries(unittest.TestCase):
         self.assertIsNone(glossphrase.periphrastic("go back", "go back"))
 
 
+class _PW:
+    def __init__(self, id, word, lemma, upos, head, relation, feats=None):
+        self.id, self.word, self.lemma, self.upos, self.head, self.relation = id, word, lemma, upos, head, relation
+        self.feats = feats or {}
+
+
+class _Tok:
+    def __init__(self, start, end, pw):
+        self.start, self.end, self._pw = start, end, pw
+
+    def parsed(self):
+        return [self._pw]
+
+
+class _Analysis:
+    def __init__(self, rows):
+        self.tokens, at = [], 0
+        for pw in rows:
+            self.tokens.append(_Tok(at, at + len(pw.word), pw))
+            at += len(pw.word) + 1
+
+
+def _words(rows, said):
+    """glossing's words for a parse: each word's unit, its parse id, and what it says (marker for grammar words)."""
+    out, at = [], 0
+    for pw in rows:
+        w = {"span": [at, at + len(pw.word)], "unit": {"words": [pw.word], "kind": "word"}, "_ud": [[pw.id], []],
+             "equivalent": ""}             # glossing's words carry "marker" only where one was given
+        x = said.get(pw.word)
+        if isinstance(x, tuple):
+            w["marker"] = x[0]
+        elif x is not None:
+            w["equivalent"] = x
+        out.append(w)
+        at += len(pw.word) + 1
+    return out
+
+
+class EnglishAgreement(unittest.TestCase):
+    """en-fr's group A (REPORT.md): «le salle» (34), «les orchestre» (40), «un heure» (46), «les docteur» (69),
+    «être» unconjugated (15, 34), «y avoir» (98), «avoir» for were (137); en-de's «der Orchester» (6), «im der»
+    (71), «der Schläge» (139).  The article from the gender English Wiktionary's tables tag on the noun's row."""
+
+    def setUp(self):
+        import glosslexicon as LX
+        import lookup
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        d = os.path.join(td.name, "dict")
+        os.makedirs(d)
+        p = mock.patch.object(lookup, "DICT_DIR", d)
+        p.start()
+        self.addCleanup(p.stop)
+        LX.gender.cache_clear()
+        self.addCleanup(LX.gender.cache_clear)
+        c = sqlite3.connect(os.path.join(d, "en.db"))
+        c.executescript(lookup.SCHEMA)
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, 'noun', ?)", [
+            (1, "hall", "A corridor."), (2, "orchestra", "A group of musicians."), (3, "hour", "Sixty minutes."),
+            (4, "doctor", "A physician."), (5, "book", "A written work."), (6, "pound", "A unit of mass."),
+            (7, "room", "A part of a building."), (8, "question", "A sentence that asks."), (9, "law", "A rule."),
+            (10, "wallop", "A blow.")])
+        rows = [(1, "fr", "salle", "feminine"), (1, "de", "Halle", "feminine"), (2, "fr", "orchestre", "masculine"),
+                (2, "de", "Orchester", "neuter"), (3, "fr", "heure", "feminine"), (4, "fr", "docteur", "masculine"),
+                (4, "fr", "docteure", "feminine"), (5, "fr", "livre", "masculine"), (6, "fr", "livre", "feminine"),
+                (6, "fr", "livre", "feminine"), (7, "de", "Raum", "masculine"), (8, "de", "Frage", "feminine"),
+                (8, "fr", "question", "feminine"), (9, "de", "Gesetz", "neuter"), (9, "fr", "loi", "feminine"),
+                (10, "de", "Schlag", "masculine"), (10, "fr", "coup", "masculine"), (3, "es", "hora", "feminine")]
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
+                      "VALUES (?, 0, 0, '', ?, ?, ?, ?)", [(e, g, w, w.casefold(), t) for e, g, w, t in rows])
+        c.commit()
+        c.close()
+
+    def test_a_noun_s_gender_from_the_tables(self):
+        import glosslexicon as LX
+        self.assertEqual(LX.gender("fr", "salle"), "f")
+        self.assertEqual(LX.gender("de", "Orchester"), "n")
+        self.assertEqual(LX.gender("fr", "livre", "book"), "m")          # the English word's own rows first
+        self.assertEqual(LX.gender("fr", "livre", "pound"), "f")
+        self.assertIsNone(LX.gender("fr", "chose"))                       # no row: never guessed
+
+    def test_the_article_agrees(self):
+        import glossphrase as G
+        self.assertEqual(G.determiner("fr", "the", "f", "sg", before="salle"), "la")
+        self.assertEqual(G.determiner("fr", "the", "m", "sg", before="orchestre"), "l'")
+        self.assertEqual(G.determiner("fr", "the", "m", "sg", before="docteur"), "le")
+        self.assertEqual(G.determiner("fr", "an", "f", "sg", before="heure"), "une")
+        self.assertEqual(G.determiner("fr", "the", None, "pl"), "les")       # the plural says no gender
+        self.assertEqual(G.determiner("fr", "the", None, "sg"), "")          # unknown: left out
+        self.assertEqual(G.determiner("es", "the", None, "pl"), "")          # los or las: left out
+        self.assertEqual(G.determiner("es", "the", "f", "pl"), "las")
+        self.assertEqual(G.determiner("ca", "the", "f", "sg", before="hora"), "l'")
+        self.assertEqual(G.determiner("de", "the", "n", "sg"), "das")
+        self.assertEqual(G.determiner("de", "the", "m", "sg", "acc"), "den")
+        self.assertEqual(G.determiner("de", "the", "n", "sg", "dat"), "dem")
+        self.assertEqual(G.determiner("de", "a", "f", "sg", "dat"), "einer")
+        self.assertEqual(G.determiner("de", "the", None, "sg"), "")
+
+    def test_a_possessive_or_demonstrative_agrees_or_keeps_its_word(self):
+        import glossphrase as G
+        self.assertEqual(G.determiner("fr", "my", "f", "sg", before="maison"), "ma")
+        self.assertEqual(G.determiner("fr", "my", "f", "sg", before="heure"), "mon")
+        self.assertEqual(G.determiner("fr", "this", "m", "sg", before="homme"), "cet")
+        self.assertEqual(G.determiner("fr", "these", None, "sg"), "ces")
+        self.assertEqual(G.determiner("es", "my", None, "sg"), "mi")           # one form for both genders
+        self.assertIsNone(G.determiner("fr", "my", None, "sg"))                # the table's mon stays
+        self.assertEqual(G.determiner("de", "her", "f", "sg", "acc"), "ihre")
+        self.assertEqual(G.determiner("de", "our", "m", "sg", "dat"), "unserem")
+        self.assertEqual(G.determiner("de", "this", "n", "sg"), "dieses")
+        self.assertEqual(G.determiner("ar", "this", "f", "sg"), "\u0647\u0630\u0647")
+        self.assertIsNone(G.determiner("ar", "the", "f", "sg"))                # Arabic's article: the table's
+
+    def test_be_and_have_of_their_own_are_conjugated(self):
+        import glossphrase as G
+        self.assertEqual(G.conjugate("fr", "be", "Past", 3, "sg"), "\u00e9tait")
+        self.assertEqual(G.conjugate("fr", "be", "Past", 3, "sg", there=True), "il y avait")
+        self.assertEqual(G.conjugate("de", "be", "Past", 3, "sg", there=True), "es gab")
+        self.assertEqual(G.conjugate("fr", "have", "Past", 1, "pl"), "avions")
+        self.assertEqual(G.conjugate("de", "be", "Past", 1, "pl"), "waren")
+        self.assertIsNone(G.conjugate("es", "be", "Past", 3, "sg"))             # ser or estar: not guessed
+        self.assertEqual(G.conjugate("es", "be", "Past", 3, "sg", there=True), "hab\u00eda")
+
+    def _agree(self, gloss, rows, said):
+        import glossphrase as G
+        words = _words(rows, said)
+        G.agree(gloss, words, _Analysis(rows))
+        return [w["marker"] if w.get("marker") is not None else w["equivalent"] for w in words]
+
+    def test_the_hall_was_crowded(self):        # en-fr 34: «le salle être»
+        rows = [_PW(1, "The", "the", "DET", 2, "det"), _PW(2, "hall", "hall", "NOUN", 4, "nsubj", {"Number": "Sing"}),
+                _PW(3, "was", "be", "AUX", 4, "cop", {"Tense": "Past", "Person": "3", "Number": "Sing",
+                                                      "VerbForm": "Fin"}),
+                _PW(4, "crowded", "crowded", "ADJ", 0, "root")]
+        self.assertEqual(self._agree("fr", rows, {"The": ("",), "hall": "salle", "was": ("",), "crowded": "bondé"}),
+                         ["la", "salle", "\u00e9tait", "bond\u00e9"])
+
+    def test_an_auxiliary_of_another_verb_says_nothing(self):     # en-fr 15: «être tirer»
+        rows = [_PW(1, "He", "he", "PRON", 3, "nsubj"), _PW(2, "was", "be", "AUX", 3, "aux",
+                                                             {"Tense": "Past", "VerbForm": "Fin"}),
+                _PW(3, "attaching", "attach", "VERB", 0, "root")]
+        self.assertEqual(self._agree("fr", rows, {"He": ("il",), "was": ("",), "attaching": "attacher"}),
+                         ["il", "", "attacher"])
+
+    def test_there_was_and_we_had(self):         # en-fr 98 «y avoir», 146-like «avoir»
+        rows = [_PW(1, "there", "there", "PRON", 2, "expl"), _PW(2, "was", "be", "VERB", 0, "root",
+                                                                  {"Tense": "Past", "Number": "Sing",
+                                                                   "Person": "3", "VerbForm": "Fin"})]
+        self.assertEqual(self._agree("fr", rows, {"there": ("",), "was": ("",)}), ["", "il y avait"])
+        self.assertEqual(self._agree("de", rows, {"there": ("",), "was": ("",)}), ["", "es gab"])
+        rows = [_PW(1, "We", "we", "PRON", 2, "nsubj", {"Person": "1", "Number": "Plur"}),
+                _PW(2, "had", "have", "VERB", 0, "root", {"Tense": "Past", "VerbForm": "Fin"}),
+                _PW(3, "dinner", "dinner", "NOUN", 2, "obj")]
+        self.assertEqual(self._agree("fr", rows, {"We": ("nous",), "had": ("avoir",), "dinner": "d\u00eener"}),
+                         ["nous", "avions", "d\u00eener"])
+
+    def test_no_plain_person_no_form(self):        # en-fr 132 «'What are you boys doing»: the parse's are, no subject
+        rows = [_PW(1, "What", "what", "PRON", 0, "root"),
+                _PW(2, "are", "be", "AUX", 1, "cop", {"Tense": "Pres", "VerbForm": "Fin"})]
+        self.assertEqual(self._agree("fr", rows, {"What": ("ce que",), "are": ("",)}), ["ce que", ""])
+
+    def test_have_to_is_no_have_of_its_own(self):   # en-de 143 «had to go back»
+        rows = [_PW(1, "boy", "boy", "NOUN", 2, "nsubj", {"Number": "Sing"}),
+                _PW(2, "had", "have", "VERB", 0, "root", {"Tense": "Past", "VerbForm": "Fin"}),
+                _PW(3, "to", "to", "PART", 4, "mark"), _PW(4, "go", "go", "VERB", 2, "xcomp", {"VerbForm": "Inf"})]
+        self.assertEqual(self._agree("de", rows, {"boy": "Junge", "had": ("",), "to": ("",), "go": "gehen"}),
+                         ["Junge", "", "", "gehen"])
+
+    def test_an_article_before_another_noun_is_left_out(self):   # en-de 6 «of the orchestra [leader]»
+        rows = [_PW(1, "of", "of", "ADP", 4, "case"), _PW(2, "the", "the", "DET", 4, "det"),
+                _PW(3, "orchestra", "orchestra", "NOUN", 4, "compound", {"Number": "Sing"}),
+                _PW(4, "leader", "leader", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("de", rows, {"of": ("von",), "the": ("",), "orchestra": "Orchester",
+                                                  "leader": "Leiter"}), ["von", "", "Orchester", "Leiter"])
+
+    def test_german_case_and_the_preposition_that_holds_the_article(self):   # en-de 6, 71
+        rows = [_PW(1, "of", "of", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
+                _PW(3, "orchestra", "orchestra", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("de", rows, {"of": ("von",), "the": ("",), "orchestra": "Orchester"}),
+                         ["von", "dem", "Orchester"])
+        rows = [_PW(1, "in", "in", "ADP", 4, "case"), _PW(2, "the", "the", "DET", 4, "det"),
+                _PW(3, "next", "next", "ADJ", 4, "amod"), _PW(4, "room", "room", "NOUN", 0, "root",
+                                                             {"Number": "Sing"})]
+        self.assertEqual(self._agree("de", rows, {"in": ("im",), "the": ("",), "next": "n\u00e4chst",
+                                                  "room": "Raum"}), ["im", "", "n\u00e4chst", "Raum"])
+
+    def test_french_de_le_is_du_and_the_plural_needs_no_gender(self):        # en-fr 139: «depuis le un grand coup»
+        rows = [_PW(1, "of", "of", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
+                _PW(3, "law", "law", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("fr", rows, {"of": ("de",), "the": ("",), "law": "loi"}), ["de", "la", "loi"])
+        rows[2] = _PW(3, "wallops", "wallop", "NOUN", 0, "root", {"Number": "Plur"})
+        self.assertEqual(self._agree("fr", rows, {"of": ("de",), "the": ("",), "wallops": "coup"}),
+                         ["des", "", "coup"])
+        rows[2] = _PW(3, "things", "thing", "NOUN", 0, "root", {"Number": "Sing"})
+        self.assertEqual(self._agree("fr", rows, {"of": ("de",), "the": ("",), "things": "chose"}),
+                         ["de", "", "chose"])                                  # chose: no tagged row, left out
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -18,6 +18,7 @@ sense whose words give an equivalent another source gives is `matched` to it (th
 by a translator.  A corpus without a pack gives no human rung yet (the Words builder's alignment makes the pack).
 """
 import collections
+import functools
 import os
 import re
 import sqlite3
@@ -424,6 +425,46 @@ def _own_row(proof):
     """A proof that is a row of the entry's own translation table (`_own_rows`), not a definition's word pivoted."""
     return proof[0] in ("en-tables", "bilingual") and str(proof[1] or "").startswith("en:") and " via " not in proof[1]
 
+
+
+GENDER_SHARE = 0.8      # a gender is the word's where at least this share of its gendered rows name it
+
+
+@functools.lru_cache(maxsize=16384)
+def gender(gloss, word, english=None):
+    """English as the text: the gender a word of the learner's language has, by English Wiktionary's translation
+    tables (en.db's rows into `gloss` that spell it, tagged masculine / feminine / neuter) -> "m", "f", "n", or None
+    where no row tags it or the rows disagree (a gender is never guessed).  The rows of `english`, the English word
+    it stands for, first (book: le livre; pound: la livre), then every row that spells it."""
+    import lookup
+    word = (word or "").strip()
+    if " " in word:
+        word = word.split()[-1] if gloss == "de" else ""     # German: a compound's last word; French «salle de bain»: no
+    if not word:
+        return None
+    en = lookup._conn("en")
+    if en is None:
+        return None
+    fold = lookup._fold(word, languages.get_or_default(gloss))
+    asks = []
+    if english:
+        asks.append(("SELECT t.tags FROM translation t JOIN entry e ON e.id = t.entry_id WHERE t.lang = ? AND "
+                     "t.folded = ? AND e.headword = ? LIMIT 100", (gloss, fold, english)))
+    asks.append(("SELECT tags FROM translation WHERE lang = ? AND folded = ? LIMIT 400", (gloss, fold)))
+    for sql, args in asks:
+        try:
+            rows = en.execute(sql, args).fetchall()
+        except sqlite3.Error:
+            return None
+        count = collections.Counter()
+        for (tags,) in rows:
+            got = {t for t in (tags or "").split(",") if t in ("masculine", "feminine", "neuter")}
+            if len(got) == 1:
+                count[got.pop()[0]] += 1
+        if count:
+            best, n = count.most_common(1)[0]
+            return best if n >= GENDER_SHARE * sum(count.values()) else None
+    return None
 
 def _corpus_lemma(lang, word, pos, held=None):
     """The lemma a word of a translation the collection aligned stands for ("pulled" pull, "came" come), one rule for
