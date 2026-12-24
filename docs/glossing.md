@@ -825,6 +825,10 @@ after a noun (فکر خوبی). The parse's light verb stands with کردن, wit
 کردن, with any other only where the dictionary has the pair; two nouns the parse makes one (fixed, compound) and the
 کردن or شدن after them are one compound verb (ثبت نام کرد: ثبت‌نام کردن). The parse's ezafe is believed only where the
 next word hangs from this one, at once or through its own phrase, and never into a compound verb's noun.
+A bare verb stem is no word of its own, whether the dictionary notes it «present stem» or «present, stem» (کار is no
+کشتن), and a word written with the ezafe's kasra is never a verb (کارِ). The degree (-تر, -ترین) is peeled only onto
+an adjective or an adverb of the own dictionary (اسلیترین, Slytherin, is no اسلی + -tarin), and -انه on a word no
+dictionary has whole is the adverb, «-ly» (مشتاقانه: مشتاق + -āne, not the plural -ān).
 **A form of شدن is never کردن.** The analyzer lemmatizes شد, شده, شود as کرد#کن (the copula over an adjective or
 a noun); the look-up's own light verb wins over the parse's other one. A form of شدن right after the word its copula
 hangs on (an adjective or a noun the dictionary has) is one compound verb X شدن: the dictionary's entry where it has

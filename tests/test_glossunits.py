@@ -1291,6 +1291,33 @@ class ArabicHost(Base):
         self.assertEqual(self.lemma("الا"), ("إلا", "except"))
 
 
+class PersianLeftovers(Base):
+    """کارِ with no analyzer was کشتن (the dictionary's note «present, stem» passed the bare-stem guard, and a word
+    with the ezafe's kasra is never a verb); اسلیترین was the own dictionary's noun اسلی + -tarin (the degree only on
+    an adjective or an adverb); مشتاقانه was مشتاق + the plural -ān + a copula (-āne is the adverb, «-ly»)."""
+
+    def test_kar_with_its_ezafe(self):
+        _add("fa", [(1401, "کار", "noun", "work", []), (1402, "کشتن", "verb", "to kill", ["کار"], "present, stem"),
+                    (1403, "خوب", "adj", "good", ["خوبی"])])
+        self.assertEqual(glossunits.units("fa", "کارِ خوبی", analysis=None)[0]["lemma"], "کار")
+        self.assertEqual(glossunits.units("fa", "کار خوبی", analysis=None)[0]["lemma"], "کار")
+
+    def test_the_degree_only_on_an_adjective(self):
+        from unittest import mock
+        import owndict
+        own = {"اسلی": [{"headword": "اسلی", "pos": "noun", "id": "fa.wiktionary:1", "via": ""}],
+               "زیبا": [{"headword": "زیبا", "pos": "adj", "id": "fa.wiktionary:2", "via": ""}]}
+        with mock.patch.object(owndict, "available", return_value=True), \
+                mock.patch.object(owndict, "entries", side_effect=lambda code, w, *a, **k: own.get(w, [])):
+            glossunits._LOOKED.clear()
+            self.assertEqual(glossunits.units("fa", "اسلیترین", analysis=None)[0]["lemma"], "اسلیترین")
+            self.assertEqual(glossunits.units("fa", "زیباترین", analysis=None)[0]["lemma"], "زیبا")
+
+    def test_ane_is_the_adverb(self):
+        import glossendings
+        self.assertEqual(glossendings._fa_peel("انه"), [("انه", ("adverb",))])
+
+
 class ShodanIsNoKardan(Base):
     """A form of شدن is never read as کردن (the reuse lane's 300 sentences: خاموش شد, مجبور شده, تقویت شود came out
     خاموش کردن, مجبور کردن, تقویت کردن, as the analyzer lemmatizes شد as کرد#کن): X شدن is one unit, the

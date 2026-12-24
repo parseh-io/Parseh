@@ -1334,6 +1334,9 @@ def _fa_spellings(code, word, look, res, whole=False):
                 es = [e for e in owndict.entries(code, stem) if e.get("via") in ("", "redirect")]
             except Exception:           # a broken own dictionary is "not installed"
                 return res
+            if rest.startswith("تر"):
+                # the degree only on an adjective or an adverb (اسلیترین, Slytherin, is no اسلی «fair-faced» + -tarin)
+                es = [e for e in es if (e.get("pos") or "").lower() in ("", "adj", "adjective", "adv", "adverb")]
             if es:
                 e = es[0]
                 hit = {"headword": e["headword"], "pos": e.get("pos") or "", "entry": ("own", e["id"]), "note": "",
@@ -3543,8 +3546,11 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         hp = h.get("pos") or ""
         if not h.get("note"):
             continue
-        if hp == "verb" and L.code == "fa" and re.fullmatch(r"(present|past) stem", h.get("note") or ""):
-            continue            # (a bare stem is no word of its own: نام is the noun, not نامیدن's present stem)
+        if hp == "verb" and L.code == "fa" and re.fullmatch(r"(present|past),? stem", h.get("note") or ""):
+            continue            # (a bare stem is no word of its own: نام is the noun, not نامیدن's present stem;
+                                # the dictionary also writes «present, stem»: کار is no کشتن)
+        if hp == "verb" and L.code == "fa" and w["word"].endswith("\u0650"):
+            continue            # (a word written with the ezafe's kasra is a noun's or an adjective's: کارِ)
         if hp == "verb" and prev is not None and prev["fold"] in (R.get("verb_after") or ()):
             _front(w, h, L)     # after ne a verb (Ne touche pas: toucher, never la touche)
             return
