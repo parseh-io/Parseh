@@ -1364,6 +1364,98 @@ class DictsFourJoins(Base):
         self.assertNotIn("پخته کردن", got)
 
 
+class Certainty(unittest.TestCase):
+    """Every unit says how sure it is (the span lane reads it): certainty exact | parse | form | guessed, and
+    senses_one."""
+
+    def test_the_grades(self):
+        s = "Nos vemos el fin de semana y me di cuenta de todo."
+        u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=None)}
+        self.assertEqual(u["fin de semana"]["certainty"], "exact")
+        self.assertEqual(u["darse cuenta"]["certainty"], "form")
+        self.assertTrue(u["fin de semana"]["senses_one"])
+        a = analyzer.analyze("es", s, syntax=True)
+        if not (a.ok and any(w.relation for t in a.tokens for w in t.parsed())):
+            self.skipTest("no Spanish syntax here")
+        u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=a)}
+        self.assertEqual(u["darse cuenta"]["certainty"], "parse")
+        s = "کتاب‌ها را روی میز گذاشت."
+        u = {x["lemma"]: x for x in glossunits.units("fa", s, analysis=glossunits._analysis("fa", s, "auto"))}
+        self.assertEqual(u["میز"]["certainty"], "exact")
+        self.assertEqual(u["گذاشتن"]["certainty"], "parse")
+        for x in glossunits.units("fa", "زیبراخونگ آمد.", analysis=None):
+            self.assertIn(x["certainty"], glossunits._GRADE)
+            self.assertIn("senses_one", x)
+
+
+class SurfaceRule(unittest.TestCase):
+    """The surface rule (the pages lane's 24 rows, TODOs/a0.8.7-pages/panel-units/worse-rows-surface.md): in an entry of
+    several words a grammar word stands as written, and an entry of a part of speech that does not inflect stands
+    whole as written; with no analyzer too."""
+
+    REFUSED = [
+        ('es', 'De noche, y en las tardes muy oscuras de temporal, entraba la fábrica en gran movimiento.', 'en grande'),
+        ('ca', 'I les Xanguetes les corrien totes, armant garola amb tots els pescadors, planyent-se de la dissort dels que no duien res i celebrant amb grans aclamacions i rialles la fortuna dels que havien fet bona pesca.', 'amb tot'),
+        ('es', 'Apenas, fuera de la soberana, hubo abatimiento en aquel hogar, pues los niños eran incapaces de darse cuenta de lo que había pasado, y Manuela, la viuda casi sin saberlo, concentraba su vida y su ánimo todos en luchar, al modo de una planta, por la otra vida que llevaba en su seno y aun repitiendo, como un gemido de res herida, que se quería morir.', 'dar cuenta de'),
+        ('en', "For that matter it's what everybody else is thinking.", 'I think'),
+        ('fr', 'L’histoire du panier l’amusa bien.', 'histoire de'),
+        ('fr', 'Haineusement, je lui dis que je comprenais fort bien qu’elle avait des devoirs et que son mari était à la guerre.', 'dire que'),
+        ('es', 'En los primeros momentos de su soledad, Subercasaux había contado para criar a sus hijos con la ayuda de una excelente mujer, la misma cocinera que lloró y halló la casa demasiado sola a la muerte de su señora.', 'de suyo'),
+        ('es', 'En punto a juegos, las criaturas estaban acordes en reconocer en su padre a un maestro; — particularmente en su modo de correr en cuatro patas, tan extraordinario que los hacía en seguida gritar de risa.', 'a juego'),
+        ('es', 'Cuando en la casa temían por la pobre Manuela y todos los cuidados eran para ella, cayó de pronto en cama Ramiro, declarándosele desde luego una pulmonía.', 'y todo'),
+        ('es', 'Más allá del Puerto Viejo se extendía, siguiendo la costa, en un espacio de kilómetros y kilómetros, la sucesión de puertos nuevos, donde venían a anclar grandes transatlánticos y buques de carga de todos los mares del planeta.', 'de todo'),
+        ('es', 'Uno de los primeros en presentarse fue el duque de Orleáns, hermano del rey de Francia, amigo siempre fiel, que había favorecido su fuga del palacio sitiado.', 'una de'),
+        ('fr', 'Elle me dit que je ne m’y prends pas comme il faut ; que je ne fais rien pour les garder et encore moins pour en avoir de nouvelles.', 'de nouveau'),
+    ]
+
+    def test_refused(self):
+        for code, s, head in self.REFUSED:
+            with self.subTest(head=head):
+                self.assertNotIn(head, [u["lemma"] for u in glossunits.units(code, s, analysis=None)])
+
+    def test_kept(self):
+        for code, s, head in (("fr", "Il est parti à cause du bruit.", "à cause de"),
+                              ("es", "Me di cuenta de que llovía.", "darse cuenta"),
+                              ("es", "Nos vemos el fin de semana.", "fin de semana"),
+                              ("es", "Por supuesto que sí.", "por supuesto"),
+                              ("de", "Er kam zum Glück rechtzeitig.", "zum Glück"),
+                              ("en", "By the way, I saw him.", "by the way"),
+                              ("es", "De repente se fue.", "de repente")):
+            with self.subTest(head=head):
+                self.assertIn(head, [u["lemma"] for u in glossunits.units(code, s, analysis=None)])
+
+
+class DayNames(unittest.TestCase):
+    """S-day-names: a capital the dictionary gives a common meaning first (a day, a month, a language, a people, a
+    festival) is a word with its meaning, not a name; a person or a place stays a name, and the book's list wins."""
+
+    def kinds(self, code, s, names=None):
+        us = glossunits.units(code, s, analysis=glossunits._analysis(code, s, "auto"), names=names)
+        return {" ".join(u["words"]): u["kind"] for u in us}
+
+    def test_the_calendar_and_the_languages(self):
+        for code, s, word in (("en", "We met in January and married in June.", "January"),
+                              ("en", "We met in January and married in June.", "June"),
+                              ("en", "She speaks English and French.", "English"),
+                              ("en", "She speaks English and French.", "French"),
+                              ("en", "I'm looking forward to seeing you on Monday.", "Monday"),
+                              ("es", "Nos vemos en Navidad.", "Navidad"),
+                              ("it", "Ci vediamo a Natale.", "Natale")):
+            with self.subTest(word=word):
+                k = self.kinds(code, s)
+                self.assertNotEqual(next(v for w, v in k.items() if word in w.split()), "name")
+
+    def test_people_and_places_stay_names(self):
+        k = self.kinds("en", "Mary and John flew from London to Paris.")
+        for word in ("Mary", "John", "London", "Paris"):
+            with self.subTest(word=word):
+                self.assertEqual(next(v for w, v in k.items() if word in w.split()), "name")
+
+    def test_the_books_list_wins(self):
+        k = self.kinds("en", "June laughed and ran to the door.", names=["june"])
+        self.assertEqual(k["June"], "name")
+
+
 class BookNames(unittest.TestCase):
     """The book's own names list (the Hindi read on 21a766a2): a word the dictionary has is a name for the whole book
     where in two sentences it does what a person does and the translation writes it capitalised inside a sentence,
@@ -1399,6 +1491,35 @@ class BookNames(unittest.TestCase):
         # (126 लहू «blood»; 102 भौजी, भौजाई's spelling «sister-in-law», in address: no name for the parse's PROPN)
         self.assertEqual(self.unit("पढ़ने के नाम", "लहू")["kind"], "word")
         self.assertEqual(self.unit("फैजू ने मुस्कुरा", "भौजी")["kind"], "word")
+
+    def test_a_capitalising_language_takes_the_list(self):
+        # (German writes every noun with a capital, English opens a sentence with one: Rose the girl, not «rose»)
+        for code, s, word in (("de", "Rose lachte und lief zur Tür.", "Rose"), ("en", "Hope said nothing.", "Hope")):
+            with self.subTest(word=word):
+                us = glossunits.units(code, s, analysis=glossunits._analysis(code, s, "auto"), names=[word.lower()])
+                self.assertEqual(next(u for u in us if word in u["words"])["kind"], "name")
+
+    def test_a_language_with_no_signs_takes_the_translation_alone(self):
+        saved = glossunits.BOOK_NAME_SIGNS.pop("it")
+        try:
+            book = [("Dico che Tom è stanco.", "I say that Tom is tired."), ("Ho visto Tom ieri.", "I saw Tom yesterday."),
+                    ("Parlo con Tom.", "I talk with Tom."), ("Lui parla francese.", "He speaks French."),
+                    ("Studio il francese.", "I study French."), ("Il francese è difficile.", "So French is hard.")]
+            self.assertEqual(glossunits.book_names("it", book), ["tom"])
+        finally:
+            glossunits.BOOK_NAME_SIGNS["it"] = saved
+
+    def test_a_listed_name_takes_in_no_next_word(self):
+        # (the count's five worse rows: a word no dictionary has beside a listed name stays apart)
+        for code, s, name, nxt in (("ar", "ربح سامي المزيد من المال.", "سامي", "المزيد"),
+                                   ("fa", "ماری گقت که بدشانس است.", "ماری", "گقت"),
+                                   ("hi", "क्या टॉम मुझें देखना चाहते हैं?", "टॉम", "मुझें")):
+            with self.subTest(name=name):
+                us = glossunits.units(code, s, analysis=glossunits._analysis(code, s, "auto"), names=[name])
+                self.assertEqual(next(u for u in us if name in u["words"])["words"], [name])
+        s = "هری پاتر به خانه رفت."
+        us = glossunits.units("fa", s, analysis=glossunits._analysis("fa", s, "auto"), names=["هری", "پاتر"])
+        self.assertEqual(us[0]["words"], ["هری", "پاتر"])
 
     def test_an_abbreviation_stays_whole(self):
         # (the unseen count's: डी० एस पी, D.S.P., keeps its पी, never पीना «drink»)

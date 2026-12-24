@@ -787,23 +787,75 @@ A piece the word does not spell (a verb's person and tense, an unwritten ezafe) 
 
 **The book's own names list (`book_names`).** In a script without capitals the parse's proper noun alone never
 makes a name of a word the dictionary has as written, its own headword or another's spelling (भौजी, भौजाई's
-spelling, is «sister-in-law»; लहू «blood»). A character whose name is a dictionary word (सोना Sona, «gold»; गोबर
-Gobar, «cow dung»; विश्वमोहन, which hi.own glosses «Vishnu») is a name through the book's list. `book_names(code,
-sentences)` writes it in one pass over the whole book before it is glossed: a word is a name for the book where, in
-two sentences or more, it does what only a person does (`BOOK_NAME_VERBS`: saying, asking, thinking, teasing,
-laughing, crying, running, looking) and the translation writes it in one sentence or more with a capital inside the
-sentence, in a spelling that sounds as it (Sona; Vishwamohan, Vishwasmohan or Vishwamon; «Visva - mohan» joined).
-What a person does, by language: Hindi, the subject of ने with such a verb, or the word at the clause's head
-followed by no postposition with such a verb after it (सोना … दौड़ी, बोली); Persian, the parse's subject of such a
-verb (its lemma's stems: گفت#گو), or the word opening the clause with one after it (هری گفت); Arabic, the verb
-standing before its subject (قالت لولو), or the parse's subject. A vocative or a kinship term in address is no
-evidence. `evidence=True` gives every word with a sign and its counts. Neither half is enough alone: on prasad's
-703 sentences with no translation, the acts give Laila, Prajnasarathi and Rameshwar, but also मन «mind», युवक
-«youth» and पत्नी «wife». A name of the list written in two words is the same name (विश्व मोहन). **For core (the
-seam):** call `book_names` once per book or video, with each sentence's translation (the one the gloss uses), before
-glossing; keep the list with the book or video and pass it to every `units(..., names=)` of it, adding the
-translation's own Latin names as before. Run it again when sentences are added. A word taken as a name so is a name
-in every sentence of that book, also where the translation does not capitalise it.
+spelling, is «sister-in-law»; लहू «blood»). A character whose name is a dictionary word (सोना Sona, «gold»; سامي
+Sami, «lofty»; تام Tom, تا + م) is a name through the book's list. `book_names(code, sentences)` writes it in one
+pass over the whole book before it is glossed, ONE MECHANISM FOR EVERY LANGUAGE with the differences as data
+(`BOOK_NAME_SIGNS`): a word is a name for the book where, in two sentences or more, it does what only a person does
+and the translation writes it in one sentence or more with a capital inside the sentence, in a spelling that sounds
+as it (Sona; Vishwamohan, Vishwasmohan or Vishwamon; «Visva - mohan» joined). What a person does: the parse's
+subject of one of the language's `verbs` (saying, asking, thinking, teasing, laughing, crying, running, shouting,
+smiling, answering, whispering, given for hi ur fa ar en de fr es ca it tr ja zh); and the language's own places
+where the parse is not to be relied on: a `marker` after the subject (Hindi and Urdu ने), a word that `opens` the
+clause with a written form of the `stems` after it (Hindi सोना … दौड़ी; Persian هری گفت), the verb before its
+subject (`verb_first`, Arabic قالت لولو). Sounding as it: by its consonants in order, a Latin-script word by its
+letters, Devanagari by its romanisation, Japanese and Chinese by the analyzer's reading where it gives one, an Arabic
+script as the names' rule hears it. A vocative or a kinship term in address is no evidence. In every language, and alone where the language has
+no signs yet (`BOOK_NAME_HEARD_ALONE`), a word the translation capitalises inside a sentence in three sentences or
+more is a name too, never one the dictionary gives a common meaning first (francese, heard as French): Tatoeba's
+ماري, توم, مری act once each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times.
+Beside a listed name, where there are no capitals, only another listed name or the parse's proper noun joins it
+(هری پاتر; ماری گقت, سامي المزيد stay apart). `evidence=True` gives every word with a sign and its counts. A list from fewer than about fifty sentences is thin:
+a book repeats its names, a set of unrelated sentences (Tatoeba) does not, and two acts are rarely reached there.
+(Core's gloss_units runs `book_names` only when the caller hands in no names; a list handed in is used as it is.) Neither half is enough alone: on prasad's 703 sentences with no translation
+the acts give Laila, Prajnasarathi and Rameshwar but also मन «mind», युवक «youth», पत्नी «wife». A name of the list
+written in two words is the same name (विश्व मोहन). **For core (the seam):** call `book_names` once per book or
+video, with each sentence's translation (the one the gloss uses), before glossing; keep the list with the book or
+video and pass it to every `units(..., names=)` of it, adding the translation's own Latin names as before. Run it
+again when sentences are added. A word taken as a name so is a name in every sentence of that book.
+
+**A capital with a common meaning is a word (S-day-names).** A capitalised word whose dictionary entry, spelled so,
+gives first a day, a month, a language, a people or a festival (January, June, English, French, Christmas; Natale,
+Navidad, Noël, Fransızca, Noel) is a word with its meaning, not a name; so is a capitalised adjective the dictionary
+has spelled so (English, Canadian). Every dictionary's senses are written in English, so one list of the senses'
+words serves every language. Its first entry a person or a place (Green, a surname; Mary; Paris) or a pointer (Miami,
+«alternative form of Mayaimi») stays a name, and the book's list wins (June the girl).
+
+**The surface rule (an entry of several words).** A grammar word among an entry's pieces (an article, a preposition,
+a possessive, a conjunction, a pronoun: the language's closed lists, or a piece the dictionary has first as a
+pronoun or a determiner) stands in the sentence as the entry writes it; only a content word matches by its lemma.
+«de su» is no «de suyo», «de todos» no «de todo», «Uno de» no «una de», «is thinking» no «I think». An entry of a
+part of speech that does not inflect (adverb, preposition, conjunction, interjection, prepositional phrase, pronoun,
+determiner, particle; an adjective opened by a preposition) stands whole as written: «de nouvelles» is no «de
+nouveau», «en gran» no «en grande», «amb tots» no «amb tot», «dis que» no «dire que», «a juegos» no «a juego». A
+reflexive agrees (sich: mich), a placeholder is a slot, an elision is its full word (d' de), and a contraction its
+words (the recipe's `contractions`, or the parse's two words: à cause du bruit is «à cause de», fino alle «fino a»)
+in a prepositional or adverbial entry only («histoire du» is no «histoire de», a conjunction). A verb written with
+its reflexive (darse, lavarsi) is the pronominal verb's, never the plain verb's entry («dar cuenta de»). `check` is
+"written" where no parse links the unit but every piece stands side by side as the entry writes it («por supuesto»,
+«fin de semana»), "none" where a lemma or a contraction was needed («fines de semana», «à cause du»).
+
+**How sure a unit is (`certainty`, `senses_one`).** Every unit of `units()` carries one graded field,
+`certainty`: "exact" where the entry's headword is the text's word or words as written (case and vowel marks aside;
+for several words, `check` "written"), "parse" where the parse confirms it (its lemma is the unit's, its stems are
+the verb's, گذاشت#گذار for گذاشتن; or it links the unit's words), "form" where the dictionary's form table, a peeled
+ending or clitic, or a rule of the language found it (فروشنده's ‑ها, darse cuenta with no parse), "guessed" for a
+spoken reading, a composition, a name by guess, or no entry. A name is "exact" by its entry, the book's list or a
+title, "parse" by the parse's proper noun. Beside it `senses_one`: true where the unit's entry gives one sense, or
+senses whose first glosses are the same («to give», «to give (to someone)»). Together they are the span lane's
+"sure unit".
+
+**An elided piece belongs to the word it is written onto (the cut).** The analyzer reads the straight apostrophe, so
+one written token may hold several of the parse's words: s’était, qu’elle, n’eussent-ils, I'd. The chunker never cuts
+inside a token, and it reads the token as its host's, the word that is not the elided piece: its class, and what an
+elided pronoun says of it. In every language, from the parse alone:
+- an elided pronoun (s’, t’, m’) is its verb's, as a clitic is (s’était servie, t’en ailles);
+- a subject pronoun and its verb, or its predicate's copula, are one where only clitics, auxiliaries and the negation
+  stand between them (que tu t’en ailles, que ce n’était que l’ombre, n’eussent-ils jamais pris fin);
+- a relative pronoun stays with the pronoun before it (ce qu’en Edmée, ciò che, lo que).
+
+A name or a noun subject is not joined to its verb, and no clause opener is held open against a join. Readers
+preferred «Y Eva | le trajo» and «yo he de vivir» in Spanish. Read on unseen sentences, the cuts this changes were
+better 46 times, worse 6 times and the same 6 times (fr 18/0, es 5/0, de 4/0, ca 8/2, it 9/3, tr 2/1).
 
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it

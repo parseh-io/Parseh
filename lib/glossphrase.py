@@ -885,6 +885,113 @@ def _de_case(noun, kids, said):
     return {"obj": "acc", "iobj": "dat"}.get(rel, "nom")
 
 
+def _gloss_conn(g):
+    """The gloss language's own dictionary (kaikki's), or None."""
+    import lookup
+    try:
+        return lookup._conn(g)
+    except Exception:           # noqa: BLE001  no dictionary
+        return None
+
+
+def _entry_gender(g, word):
+    """The gender the gloss language's own dictionary tags its noun entry with (guerre: f), or None where none is
+    tagged or the tags disagree.  A phrase: German its last word, the others their first (salle de bain: salle)."""
+    words = (word or "").split()
+    if not words:
+        return None
+    word = words[-1] if g == "de" else words[0]
+    db = _gloss_conn(g)
+    if db is None:
+        return None
+    try:
+        rows = db.execute("SELECT sense_tags FROM entry WHERE headword = ? AND pos IN ('noun', 'name') LIMIT 50",
+                          (word,)).fetchall()
+        if not rows and word != word.casefold():
+            rows = db.execute("SELECT sense_tags FROM entry WHERE headword = ? AND pos IN ('noun', 'name') LIMIT 50",
+                              (word.casefold(),)).fetchall()
+    except Exception:           # noqa: BLE001
+        return None
+    import collections
+    count = collections.Counter()
+    for (tags,) in rows:
+        for line in (tags or "").replace(",", "\n").split("\n"):
+            got = {t.strip()[0] for t in line.split() if t.strip() in ("masculine", "feminine", "neuter")}
+            if len(got) == 1:
+                count[got.pop()] += 1
+    if not count:
+        return None
+    best, n = count.most_common(1)[0]
+    return best if n >= 0.8 * sum(count.values()) else None
+
+
+def _noun_gender(g, eq, english, translation):
+    """(gender, source) of the chosen noun `eq`: the gloss language's own dictionary entry ("dictionary"), else the
+    translation's article beside it ("translation"), else en.db's translation tables ("tables"); (None, None) leaves
+    the masculine to the caller."""
+    import glosslexicon
+    got = _entry_gender(g, eq)
+    if got:
+        return got, "dictionary"
+    got = _witness_gender(g, eq, translation) if translation else None
+    if got:
+        return got, "translation"
+    got = glosslexicon.gender(g, eq, english)
+    if got:
+        return got, "tables"
+    return None, None
+
+
+def _dictionary_words(g, english):
+    """The gloss language's words en.db's translation tables give for an English noun (war: guerre), at most 12."""
+    import lookup
+    if not english:
+        return []
+    try:
+        en = lookup._conn("en")
+        rows = en.execute("SELECT DISTINCT t.word FROM translation t JOIN entry e ON e.id = t.entry_id WHERE "
+                          "e.headword = ? AND e.pos = 'noun' AND t.lang = ? LIMIT 12", (english, g)).fetchall() \
+            if en is not None else []
+    except Exception:           # noqa: BLE001
+        return []
+    return [r[0] for r in rows if r[0]]
+
+
+def _forms_apply(g):
+    """Whether the forms lane's glossforms.apply runs for this gloss language after agree (its FORMS switch, its
+    APPLY set).  The existential (there is / was / is no: vardı, yoktu, il y a, es gibt, hay) is its own there (the
+    coordinator, 12-24); agree's _THERE and its conjugated there stay only for a head or a language apply does not
+    serve (no glossforms, FORMS off, or the gloss language outside APPLY)."""
+    try:
+        import glossforms
+    except ImportError:
+        return False
+    return bool(getattr(glossforms, "FORMS", False)) and g in getattr(glossforms, "APPLY", ())
+
+
+def _article_forms(g):
+    """Every article form of a gloss language (_DETS' def and indef, every gender, number and case; l')."""
+    out = set()
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, str) and v:
+            out.add(v.casefold())
+    for kind in ("def", "indef"):
+        walk(_DETS.get(g, {}).get(kind, {}))
+    if g in ("fr", "ca"):
+        out.add("l'")
+    return out
+
+
+def _idkey(pid):
+    """A parse id in the sentence's order: UDPipe's "s0.w10" by its numbers (as text it sorts before "s0.w2")."""
+    if isinstance(pid, (int, float)):
+        return (0, pid)
+    return tuple(int(n) for n in re.findall(r"\d+", str(pid))) or (0,)
+
+
 def _join_and_mark(g, words, i, w, form, agreed):
     """The article's form on `w`, joined with the word before it where the language does (de le: du; a el: al)."""
     prev = words[i - 1] if i else None
@@ -903,7 +1010,6 @@ def agree(gloss, words, analysis, translation=None):
     (its negation too), a reflexive object (kill himself: خودش را, kendini, se) and a pro-verb do (he did,: nothing).
     `translation`: the sentence's translation, the witness of a noun's gender the lexicon does not know (avec un
     homme).  Nothing without a parse."""
-    import glosslexicon
     g = gloss.split(".")[0]
     if not EN_AGREE or analysis is None:
         return
@@ -913,6 +1019,7 @@ def agree(gloss, words, analysis, translation=None):
             P[pw.id] = pw
     for pw in P.values():
         kids.setdefault(pw.head, []).append(pw)
+    order = sorted(P, key=_idkey)
     for i, w in enumerate(words):
         for pid in (w.get("_ud") or [[]])[0]:
             at.setdefault(pid, i)
@@ -948,20 +1055,25 @@ def agree(gloss, words, analysis, translation=None):
         elif surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss",
                                                                                      "det:poss"):
             article = _DET_KIND[surface] in ("def", "indef")
+            me = _idkey(pw.id)
+            first = re.split(r"[\s/]+", next((said(x) for x in order if _idkey(x) > me and said(x)), "").casefold())[0]
+            if article and first and first in _article_forms(g):
+                w["marker"], w["agreed"] = "", {"said_by_next": True}  # the most: «el/la/lo más» says it already
+                continue
             noun = head_noun = P.get(pw.head)
             if noun is None or noun.upos not in ("NOUN", "PROPN") or at.get(noun.id) is None:
                 if not (article and EN_ARTICLE_SAID):
                     continue
-                noun = next((P[x] for x in sorted(P) if x > pw.id and P[x].upos in ("NOUN", "PROPN")
+                noun = next((P[x] for x in order if _idkey(x) > me and P[x].upos in ("NOUN", "PROPN")
                              and at.get(x) is not None), None)    # of the orchestra [leader]: the line's next noun
                 if noun is None:            # to the other: the masculine, elided and joined
-                    nxt = next((said(x) for x in sorted(P) if x > pw.id and said(x)), "")
+                    nxt = next((said(x) for x in order if _idkey(x) > me and said(x)), "")
                     form = determiner(g, surface, None, "sg", None, nxt)
                     if form:
                         _join_and_mark(g, words, i, w, form, {"gender": None, "number": "sg", "case": None})
                     continue
             else:
-                between = [P[x] for x in sorted(P) if min(pw.id, noun.id) < x < max(pw.id, noun.id)
+                between = [P[x] for x in order if min(me, _idkey(noun.id)) < _idkey(x) < max(me, _idkey(noun.id))
                            and P[x].upos in ("NOUN", "PROPN")]
                 if between:
                     if not (article and EN_ARTICLE_SAID):
@@ -972,19 +1084,26 @@ def agree(gloss, words, analysis, translation=None):
             if head_noun is None or head_noun.upos not in ("NOUN", "PROPN"):
                 head_noun = noun
             eq = said(noun.id)
-            gender = glosslexicon.gender(g, eq, (noun.lemma or "").casefold()) if eq else None
-            if gender is None and EN_ARTICLE_SAID:
-                gender = _witness_gender(g, eq, translation)
+            lemma_n = (noun.lemma or "").casefold()
+            if eq:
+                gender, by = _noun_gender(g, eq, lemma_n, translation if EN_ARTICLE_SAID else "")
+            else:                           # a name glossed by nothing (in the War): its word in the translation
+                gender, by = None, None
+                for d in (_dictionary_words(g, lemma_n) if EN_ARTICLE_SAID and translation else ()):
+                    gender = _witness_gender(g, d, translation)
+                    if gender:
+                        by = "translation"
+                        break
             number = "pl" if (noun.feats or {}).get("Number") == "Plur" else "sg"
             case = _de_case(head_noun, kids, said) if g == "de" else None
             if case == "with":              # im, zum: the preposition holds the article
                 form = "" if _DET_KIND[surface] == "def" else determiner(g, surface, gender, number, "dat")
             else:
-                nxt = next((said(x) for x in sorted(P) if x > pw.id and said(x)), "")
+                nxt = next((said(x) for x in order if _idkey(x) > me and said(x)), "")
                 form = determiner(g, surface, gender, number, case, nxt)
             if form is None:
                 continue
-            _join_and_mark(g, words, i, w, form, {"gender": gender, "number": number, "case": case})
+            _join_and_mark(g, words, i, w, form, {"gender": gender, "number": number, "case": case, "by": by})
             continue
         lemma = (pw.lemma or "").casefold()
         if lemma in ("be", "have") and not (pw.relation or "").startswith("aux") and pw.upos in ("AUX", "VERB"):
@@ -998,6 +1117,8 @@ def agree(gloss, words, analysis, translation=None):
                    for k in kids.get(pw.id, ())):
                 continue                    # had to go, was able to: an auxiliary of several words
             there = lemma == "be" and any(k.relation == "expl" for k in kids.get((head or pw).id, ()))
+            if there and _forms_apply(g):
+                continue                    # there is / was: the forms lane's existential (glossforms.apply)
             subj = next((k for k in kids.get((head or pw).id, ()) if (k.relation or "").startswith("nsubj")), None)
             person = number = None          # only where the parse makes them plain: never guessed
             if subj is not None:

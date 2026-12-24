@@ -200,6 +200,56 @@ EN_GREY = [
 ]
 
 
+SU = [
+    # es «su» as kaikki writes it: a pointer sense (alt_of suyo) and a sub-sense repeating the pointer's gloss
+    {"word": "su", "pos": "det", "senses": [
+        {"glosses": ["apocopic form of suyo"], "alt_of": [{"word": "suyo"}], "tags": ["abbreviation", "alt-of", "apocopic"]},
+        {"glosses": ["apocopic form of suyo", "used to express an approximate number: about, approximately"],
+         "examples": [{"text": "Tendrá su treinta años.", "english": "He must be about thirty."}]}]},
+    {"word": "suyo", "pos": "det", "senses": [{"glosses": ["his, hers, its"]}, {"glosses": ["theirs, their"]}]},
+    {"word": "suyo", "pos": "pron", "senses": [{"glosses": ["his, hers, its (standing alone)"]}]},
+    {"word": "gafas", "pos": "noun", "senses": [
+        {"glosses": ["plural of gafa"], "form_of": [{"word": "gafa"}], "tags": ["form-of", "plural"]},
+        {"glosses": ["glasses, spectacles"]}]},
+    {"word": "gafa", "pos": "noun", "senses": [{"glosses": ["hook"]}]},
+    {"word": "tus", "pos": "det", "senses": [{"glosses": ["plural of tu"], "form_of": [{"word": "tu"}], "tags": ["form-of", "plural"]}]},
+]
+
+
+class PointerAmongMeanings(Case):
+    """es «su» (diag-a, L-ES-SU-SENSE): one sense, "apocopic form of suyo ... about", so «en su seno» read "in about
+    her bosom". A pointer among a page's meanings stands in its place for its target's meanings (same part of
+    speech), and a sub-sense never repeats the pointer's gloss as a meaning; a page of pointers only has no entry."""
+    def setUp(self):
+        super().setUp()
+        self.db = lookup.path_for("es")
+        build(self.db, SU, code="es")
+        self.c = sqlite3.connect(self.db)
+
+    def tearDown(self):
+        self.c.close()
+        super().tearDown()
+
+    def test_the_target_meanings_in_the_pointer_place(self):
+        sense, tags = self.c.execute("SELECT sense, sense_tags FROM entry WHERE headword = 'su'").fetchone()
+        self.assertEqual(sense.split("\n"), ["his, hers, its", "theirs, their",
+                                             "used to express an approximate number: about, approximately"])
+        self.assertEqual([("of:suyo" in t.split(",")) for t in tags.split("\n")], [True, True, False])
+
+    def test_an_inflection_brings_no_meaning_of_its_lemma(self):
+        self.assertEqual(self.c.execute("SELECT sense FROM entry WHERE headword = 'gafas'").fetchone()[0],
+                         "glasses, spectacles")
+
+    def test_the_example_stays_on_its_sense(self):
+        eid = self.c.execute("SELECT id FROM entry WHERE headword = 'su'").fetchone()[0]
+        self.assertEqual(self.c.execute("SELECT sense, text FROM example WHERE entry_id = ?", (eid,)).fetchall(),
+                         [(2, "Tendrá su treinta años.")])
+
+    def test_the_pointer_row_and_a_pointer_page(self):
+        self.assertIn("suyo", [h["headword"] for h in lookup.headwords("es", "su")])
+        self.assertEqual(self.c.execute("SELECT count(*) FROM entry WHERE headword = 'tus'").fetchone()[0], 0)
+        self.assertFalse(any("\x00" in (s or "") for (s,) in self.c.execute("SELECT sense FROM entry")))
+
 class Spelling(Case):
     """A head the dictionary files as another spelling of a head takes that head's rows in a learner's language
     it has none of its own in (en-fa chunk 51: grey had no Persian row, gray has خاکستری)."""
