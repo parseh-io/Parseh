@@ -111,10 +111,63 @@ class Census(unittest.TestCase):
                 mended += 1
         return mended, kept
 
+    def test_fr_en(self):
+        mended, kept = self._check("fr-en")
+        self.assertGreaterEqual(mended, 46)
+        self.assertGreaterEqual(kept, 136)
+
     def test_de_en(self):
         mended, kept = self._check("de-en")
         self.assertGreaterEqual(mended, 47)
         self.assertGreaterEqual(kept, 124)
+
+
+class French(unittest.TestCase):
+    """The rows the brief names (fr-en, TODOs/a0.8.7-eval/fr-en/REPORT.md and diag-c's census)."""
+
+    def say(self, word, lemma=None, **ctx):
+        return G.grammar("fr", "en", word, lemma or word, ctx.get("upos"), ctx)
+
+    def test_de_is_of_unless_it_says_otherwise(self):           # census: de 14 times "from"
+        self.assertEqual(self.say("de", upos="ADP", rel="case", prev_upos="NOUN"), "of")
+        self.assertEqual(self.say("de", upos="ADP", rel="mark"), "to")                     # 19.1 libre de + inf.
+        self.assertEqual(self.say("d'", "de", upos="ADP", head_lemma="façon"), "in")        # 44.2 d'une façon
+        self.assertEqual(self.say("de", upos="ADP", verb_lemma="sortir"), "from")
+        self.assertTrue(G.reading("fr", "d'", "de", "ADP", {"upos": "ADP", "next": "après"})["unsaid"])   # 27.0
+
+    def test_des_and_du_partitive_are_some(self):               # 20.2, 33.9 des "an"; REPORT: de l' "some"
+        self.assertEqual(self.say("des", "un", upos="DET"), "some")
+        self.assertEqual(self.say("des", "de", upos="ADP", prev_upos="NOUN"), "of the")
+
+    def test_le_la_as_object_pronouns(self):                    # 107.0, 122.2 l' "the"; REPORT: la "him"
+        self.assertEqual(self.say("la", "le", upos="PRON"), "her")
+        self.assertEqual(self.say("l’", "le", upos="DET", prev="ne"), "him")
+        self.assertEqual(self.say("le", upos="DET", next_upos="NOUN"), "the")
+
+    def test_que_by_its_place(self):                            # que "no sooner" 8 times
+        self.assertEqual(self.say("que", upos="SCONJ"), "that")                              # 122.2
+        self.assertEqual(self.say("qu’", "que", upos="SCONJ", before=["plus", "bas"]), "than")   # 31.3
+        self.assertTrue(G.reading("fr", "que", "que", "SCONJ", {"prev": "faut"})["unsaid"])   # 103.1 il faut que
+        self.assertEqual(self.say("n'", "ne", upos="ADV", later=["voit", "que", "lui"]), "only")  # 24.3 ne … que
+
+    def test_ce_is_never_ec(self):                              # 49.0, 53.0, 55.0, 74.0 C' "EC"
+        self.assertEqual(self.say("C’", "ce", upos="PRON"), "it")
+        self.assertEqual(self.say("ce", upos="PRON", next="que"), "what")                    # 93.0 ce que
+        self.assertEqual(self.say("ces", "ce", upos="DET"), "these")                         # 12.1
+
+    def test_ne_pas_is_the_verbs_and_ne_alone_is_not(self):
+        self.assertTrue(G.reading("fr", "ne", "ne", "ADV", {"later": ["sais", "pas"]})["unsaid"])
+        self.assertTrue(G.reading("fr", "pas", "pas", "ADV", {"before": ["je", "ne", "sais"]})["unsaid"])
+        self.assertEqual(self.say("ne", upos="ADV", first=False, later=["puis", "dire"]), "not")
+        self.assertEqual(G.grammar("fr", "en", "ne", "ne"), "")                              # no parse: as before
+
+    def test_impersonal_il(self):                               # 9.1 il s'agit, 94.2 il sera temps
+        self.assertEqual(self.say("il", upos="PRON", verb_lemma="agir"), "it")
+        self.assertEqual(self.say("il", upos="PRON", next="sera", later=["sera", "temps"]), "it")
+        self.assertEqual(self.say("il", upos="PRON", next="y"), "there")
+
+    def test_sa_by_the_subject(self):                           # 21.1 sa "his" for elle's
+        self.assertEqual(self.say("sa", "son", upos="DET", subj_word="elle"), "her")
 
 
 class German(unittest.TestCase):
