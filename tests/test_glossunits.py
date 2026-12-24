@@ -1318,6 +1318,114 @@ class PersianLeftovers(Base):
         self.assertEqual(glossendings._fa_peel("انه"), [("انه", ("adverb",))])
 
 
+class DictsFourJoins(Base):
+    """Lane dict's four wrong joins (TODOs/a0.8.7-units/from-dict-joins.md): راه‌اندازی کرد keeps the sentence's
+    joiner in its lemma (the dictionary writes راهاندازی کردن); «خاطر نشان کرد» is the dictionary's خاطرنشان کردن,
+    never نشان کردن; «عقب نشینی کرد», both nouns the verb's, is عقب‌نشینی کردن, never عقب کردن over نشینی;
+    «پخته شده» is no پخته کردن."""
+
+    def setUp(self):
+        super().setUp()
+        _add("fa", [(1501, "راهاندازی کردن", "verb", "to launch", []), (1502, "راه‌اندازی", "noun", "launch", []),
+                    (1503, "خاطرنشان کردن", "verb", "to point out", []), (1504, "خاطر", "noun", "mind", []),
+                    (1512, "خاطرنشان", "adj", "noted", []),
+                    (1505, "نشان", "noun", "sign", []), (1506, "نشان کردن", "verb", "to mark", []),
+                    (1507, "عقب", "noun", "back", []), (1508, "عقب‌نشینی", "noun", "retreat", []),
+                    (1509, "پخته", "adj", "cooked", []), (1510, "پخته کردن", "verb", "to cook", []),
+                    (1511, "شدن", "verb", "to become", ["شده"])])
+        getattr(glossunits, "_FA_HEADS", {}).clear()
+
+    def lemmas(self, s, rows):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis=parsed("fa", s, rows))]
+
+    def test_the_sentences_joiner(self):
+        s = "راه\u200cاندازی کرد"
+        self.assertIn("راه\u200cاندازی کردن", self.lemmas(s, [("راه\u200cاندازی", "راه\u200cاندازی", "NOUN", 1,
+                                                                   "compound:lvc"), ("کرد", "کرد#کن", "VERB", None, "root")]))
+
+    def test_a_closed_noun_written_apart(self):
+        s = "خاطر نشان کرد"
+        got = self.lemmas(s, [("خاطر", "خاطر", "NOUN", 1, "nmod:poss"), ("نشان", "نشان", "NOUN", 2, "compound:lvc"),
+                              ("کرد", "کرد#کن", "VERB", None, "root")])
+        self.assertIn("خاطرنشان کردن", got)
+        self.assertNotIn("نشان کردن", got)
+
+    def test_two_nouns_of_one_light_verb(self):
+        s = "عقب نشینی کرد"
+        got = self.lemmas(s, [("عقب", "عقب", "NOUN", 2, "compound:lvc"), ("نشینی", None, "NOUN", 2, "compound:lvc"),
+                              ("کرد", "کرد#کن", "VERB", None, "root")])
+        self.assertIn("عقب\u200cنشینی کردن", got)
+        self.assertNotIn("عقب کردن", got)
+
+    def test_a_participle_adjective(self):
+        s = "پخته شده"
+        got = self.lemmas(s, [("پخته", "پخته", "ADJ", None, "root"), ("شده", "کرد#کن", "AUX", 0, "cop")])
+        self.assertNotIn("پخته کردن", got)
+
+
+class ElidedIsNoName(unittest.TestCase):
+    """An elided word with the curly apostrophe (J’, s’, m’, t’, n’, jusqu’, C’) is its full word, never a name,
+    whatever the parse says (eval-b fr-en group N: «J’avais peur» "J' was afraid"; C’ the head CE "EC")."""
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("fr", syntax=True):
+            self.skipTest("no French analyzer here")
+
+    CASES = (("J’avais peur.", "J’", "je"), ("comme s’il m’avait dit", "s’", "se"),
+             ("comme s’il m’avait dit", "m’", "me"), ("il faut que tu t’en ailles", "t’", "te"),
+             ("Je n’ai jamais pu le dire.", "n’", "ne"), ("Il alla jusqu’à la maison.", "jusqu’", "jusque"),
+             ("Elle s’est déplacée.", "s’", "se"), ("C’est ma mère.", "C’", "ce"))
+
+    def test_the_eight_forms(self):
+        for s, word, full in self.CASES:
+            with self.subTest(s=s, word=word):
+                r = glossunits.read("fr", s)
+                w = next(x for x in r["words"] if x["word"] == word)
+                self.assertNotEqual(w.get("upos"), "PROPN")
+                self.assertNotIn(w.get("pos"), ("name", "propn"))
+                self.assertEqual(w["lemmas"][0], full)
+                u = next(x for x in glossunits.units("fr", s) if word in x["words"])
+                self.assertNotEqual(u.get("sort"), "name")
+                self.assertNotEqual(u["kind"], "name")
+
+    def test_whatever_the_parse_says(self):
+        import analyzer
+        import dataclasses
+        for s, word, full in (("J’avais peur.", "J’", "je"), ("C’est ma mère.", "C’", "ce")):
+            with self.subTest(s=s):
+                a = analyzer.analyze("fr", s, syntax=True)
+                forged = dataclasses.replace(a, tokens=tuple(
+                    dataclasses.replace(t, words=tuple(dataclasses.replace(w, upos="PROPN", lemma=t.surface)
+                                                       for w in t.words),
+                                        syntax=tuple(dataclasses.replace(w, upos="PROPN", lemma=t.surface)
+                                                     for w in t.syntax)) if t.surface == word else t
+                    for t in a.tokens))
+                r = glossunits.read("fr", s, analysis=forged)
+                w = next(x for x in r["words"] if x["word"] == word)
+                self.assertNotEqual(w.get("upos"), "PROPN")
+                self.assertEqual(w["lemmas"][0], full)
+                u = next(x for x in glossunits.units("fr", s, analysis=forged) if word in x["words"])
+                self.assertEqual(u["lemma"], full)
+                self.assertNotEqual(u.get("sort"), "name")
+
+
+class TranslationNameHeard(unittest.TestCase):
+    """A name of the translation heard in a Persian word no dictionary has (هاگرید: Hagrid): the consonant table of
+    the names is its own, not the Arabic transliteration's (19e90629 had shadowed it)."""
+
+    def test_the_names_table_is_persian_consonants(self):
+        self.assertEqual(glossunits._AR_SOUND.get("ه"), "h")
+        self.assertEqual(glossunits._AR_SOUND.get("گ"), "g")
+        self.assertEqual(glossunits._AR_SOUND.get("و"), "v")
+
+    def test_hagrid_heard(self):
+        self.assertTrue(glossunits._heard("هاگرید", "Hagrid"))
+        u = [x for x in glossunits.units("fa", "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.",
+                                          names=["Hagrid", "McGonagall", "Professor"]) if x["words"] == ["هاگرید"]]
+        self.assertEqual((u[0]["kind"], u[0].get("name_by")), ("name", "names"))
+
+
 class ShodanIsNoKardan(Base):
     """A form of شدن is never read as کردن (the reuse lane's 300 sentences: خاموش شد, مجبور شده, تقویت شود came out
     خاموش کردن, مجبور کردن, تقویت کردن, as the analyzer lemmatizes شد as کرد#کن): X شدن is one unit, the

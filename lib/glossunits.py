@@ -432,8 +432,25 @@ class _Entries:
                 continue
             atoms.append(a)
             cuts.append(bool(m.group(2)))
+        if L.code == "fa" and len(atoms) >= 2:
+            # A CLOSED NOUN THE TEXT WRITES IN TWO WORDS (خاطرنشان کردن: «خاطر نشان کرد»): each atom but a verb's
+            # last split where both halves are words of the dictionary
+            heads = _fa_headwords(L.code)
+            split = []
+            for k, a in enumerate(atoms):
+                if pos == "verb" and k == len(atoms) - 1:
+                    continue
+                if a not in heads:
+                    continue        # (only a closed noun the dictionary has as a word: خاطرنشان, never ازکسی)
+                for c in range(3, len(a) - 2):      # (halves of three letters at least: آشنا is no آش + نا)
+                    if a[:c] in heads and a[c:] in heads and not (self.gram.get(a[:c]) or self.gram.get(a[c:])) \
+                            and a[:c] not in self.place and a[c:] not in self.place:
+                        split.append(tuple(atoms[:k]) + (a[:c], a[c:]) + tuple(atoms[k + 1:]))
+            extra = [v for v in split if 2 <= len(v) <= MAX_PIECES]
+        else:
+            extra = []
         if len(atoms) < 2 or len(atoms) > MAX_PIECES + 2 or not all(cuts[:-1]):
-            return [pieces]
+            return [pieces] + [v for v in extra if v != pieces]
         n = len(atoms) - 1
         out = [pieces]
         for mask in range(1 << n):
@@ -450,7 +467,7 @@ class _Entries:
             v = tuple(v)
             if len(v) >= 2 and len(v) <= MAX_PIECES and v not in out:
                 out.append(v)
-        return out
+        return out + [v for v in extra if v not in out]
 
 
 def _form_keeps_words(head, pieces, words, gram, R, L):
@@ -474,6 +491,20 @@ def _form_keeps_words(head, pieces, words, gram, R, L):
             continue            # (another spelling of the same word: meters, metres; a spoken فک for فکر)
         return False
     return True
+
+
+_FA_HEADS = {}
+
+
+def _fa_headwords(code):
+    """The dictionary's headwords of one word, folded, made once (the halves a closed noun may be written as)."""
+    if code not in _FA_HEADS:
+        c = lookup._conn(code)
+        L = languages.get_or_default(code)
+        _FA_HEADS[code] = {lookup._fold(h, L) for (h,) in c.execute(
+            "SELECT DISTINCT headword FROM entry WHERE headword NOT LIKE '% %' AND length(headword) > 1")} \
+            if c is not None else set()
+    return _FA_HEADS[code]
 
 
 def _all_grammar(pieces, gram, also):
@@ -667,6 +698,14 @@ _LOOKED_LOCK = threading.Lock()
 _LOOKED_MAX = 20000
 
 
+def _contraction(hit):
+    """The dictionary's entry is a contraction of two words (n'ai: «contraction of ne + ai», s'est: «se + est»)."""
+    sense = (hit.get("senses") or [""])[0]
+    sense = sense if isinstance(sense, str) else str((sense or {}).get("definition") or sense)
+    return (hit.get("pos") or "") == "contraction" or "contraction" in (hit.get("note") or "") or \
+        bool(re.match(r"contraction of\b", sense))
+
+
 def _looked_up(code, word, register):
     key = (code, word, register or "")
     with _LOOKED_LOCK:
@@ -682,6 +721,11 @@ def _looked_up(code, word, register):
         # an elided word cut off its next (n', l', qu'): its full form's page (ne, le, que)
         got = dict(_looked_up(code, full, register))
         got["via"] = "elided (%s)" % full
+        hits = list(got.get("hits") or ())
+        # (its full word, never a name the same letters spell: C’ is ce, never the head CE «EC»)
+        hits = [h for h in hits if (h.get("pos") or "") not in NAME_POS] or hits
+        hits.sort(key=lambda h: (h.get("headword") or "") != full)
+        got["hits"] = hits
         with _LOOKED_LOCK:
             _LOOKED[key] = got
         return got
@@ -996,10 +1040,15 @@ def _words_of(code, sentence, names=None):
             low = lookup._fold(w, L).replace("’", "'")
             pre = next((e for e in sorted(eli, key=len, reverse=True)
                         if low.startswith(e) and len(low) > len(e) and low[len(e)].isalpha()), None)
-            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and not any(
-                    (h.get("pos") or "") == "verb" for h in (_looked_up(code, low, None).get("hits") or ())
-                    if "taken off" not in (_looked_up(code, low, None).get("via") or "taken off")):
-                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are cut)
+            whole = _looked_up(code, low, None)
+            hits = [h for h in whole.get("hits") or () if "taken off" not in (whole.get("via") or "taken off")]
+            own = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace("’", "'") == low]
+            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and (not any(
+                    (h.get("pos") or "") == "verb" for h in hits) or any(_contraction(h) for h in hits)) and not (
+                    own and not any(_contraction(h) for h in own) and "-" in low):
+                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are
+                # cut; so does a word of hyphens the dictionary has as its own headword: c’est-à-dire; one the dictionary calls a contraction is cut whatever its part of speech: n'ai «contraction of
+                # ne + ai», s'est «se + est»)
                 cut.append((w[:len(pre)], at, len(pre)))
                 cut.append((w[len(pre):], at + len(pre), n - len(pre)))
             else:
@@ -1792,6 +1841,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         w["never_gloss"] = bool(g and g["never_gloss"])
         if res is not None and w["_parse"]:
             w["upos"] = w["_parse"][0].upos or ""
+            if w["upos"] == "PROPN" and (w.get("_via") or "").startswith("elided ("):
+                w["upos"] = ""      # (an elided word the language's table knows is never a name: J’ is je,
+                                    # whatever the parse says)
     for w in words:
         w["_register"] = register or "written"
         pron = (R.get("with_pronoun") or {}).get(w["fold"].lower())
@@ -2046,6 +2098,16 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                 if L.code == "fa" and pw.relation in ("fixed", "compound") and pw.head in by_id:
                     u = _fa_noun_pair_verb(code, words, w["i"], by_id[pw.head][0], light, L, gram)
                     if u is not None:
+                        pool.append(((3, True, 1, 1, 0, True, False), u))
+                if L.code == "fa" and pw.relation == "compound:lvc" and pw.head in by_id and \
+                        by_id[pw.head][0] == w["i"] + 2 and any(
+                            x.relation == "compound:lvc" and x.head == pw.head for x in words[w["i"] + 1]["_parse"]):
+                    # (two nouns the parse gives the one light verb: عقب نشینی کرد is عقب‌نشینی کردن, never عقب کردن
+                    # over نشینی)
+                    u = _fa_noun_pair_verb(code, words, w["i"], w["i"] + 1, light, L, gram) if _fa_has_entry(
+                        code, words[w["i"]]["word"] + "\u200c" + words[w["i"] + 1]["word"]) else None
+                    if u is not None:   # (only a pair the dictionary has as one word: the parse gives many
+                                        # nouns the light verb, قصد اخراج کرد, باعث کم شد)
                         pool.append(((3, True, 1, 1, 0, True, False), u))
                 if pw.relation not in ("compound:lvc", "compound:prt") and not (
                         pw.relation == "fixed" and R.get("parse_fixed")):
@@ -2574,6 +2636,8 @@ def _names(code, words, R, L, gram, known=None):
     for i, w in enumerate(words):
         if L.code == "en" and w["fold"] not in known and _en_common_capital(code, words, i, L):
             continue
+        if (w.get("_via") or "").startswith("elided ("):
+            continue            # (an elided word the language's table knows is its full word, never a name: J’, C’)
         hits = w.get("_hits") or []
         same = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace(lookup.NUQTA, "") ==
                 w["fold"].replace(lookup.NUQTA, "")]       # (दिमाग is दिमाग़, the same word: no name for the nuqta)
@@ -3014,7 +3078,7 @@ def _ar_host(code, w, L, register):
     return False
 
 
-_AR_SOUND = {"ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z",
+_AR_TRANSLIT = {"ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z",
              "س": "s", "ش": "s", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "c", "غ": "g", "ف": "f", "ق": "q",
              "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ء": "'", "أ": "'", "إ": "'", "ؤ": "'", "ئ": "'"}
 
@@ -3055,8 +3119,8 @@ def _ar_sound(vowelled):
             if last == ("u" if ch == "و" else "i") and nxt not in "\u064e\u064f\u0650\u0651\u0652":
                 continue            # a long vowel
             out.append("w" if ch == "و" else "y"); last = ""
-        elif ch in _AR_SOUND:
-            out.append(_AR_SOUND[ch]); last = ""
+        elif ch in _AR_TRANSLIT:
+            out.append(_AR_TRANSLIT[ch]); last = ""
     return "".join(out)
 
 
@@ -3834,12 +3898,23 @@ def _parse_head(code, words, pieces, by_id):
                         None) if languages.get_or_default(code).code == "fa" else None
         if pick is None and w["fold"] in (recipe(code).get("contractions") or {}):
             pick = recipe(code)["contractions"][w["fold"]]      # prima del: prima di, the article off
+        if pick is None:
+            el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
+            if el and k == len(pieces) - 1:
+                pick = el.group(1)      # (an elided word closing the expression is its full word: c’est-à-dire que)
+            elif k == 0 and w["word"][:1].isupper() and (w.get("lemmas") or [""])[0] == w["word"].lower():
+                pick = w["word"].lower()        # (a capital that only opens the sentence: en va «in vain»)
         out[k] = pick or w["word"]
-    head = " ".join(out)
+    # (pieces the sentence writes together are joined so: l’on, never «l’ on»)
+    head = "".join(x if not k else ("" if words[p]["at"] == words[pieces[k - 1]]["at"] + words[pieces[k - 1]]["len"]
+                                    and pieces[k - 1] == p - 1 else " ") + x for k, (p, x) in enumerate(zip(pieces, out)))
     eid = None
     if c is not None:
-        row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (head,)).fetchone()
-        eid = row[0] if row else None
+        for x in dict.fromkeys((head, head.replace("’", "'"))):
+            row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (x,)).fetchone()
+            if row:
+                head, eid = x, row[0]
+                break
     return head, eid
 
 
@@ -3960,8 +4035,9 @@ def _fa_noun_pair_verb(code, words, i, j, light, L, gram):
     v = words[b + 1]
     if any(words[k]["_stop"] for k in (a, b)) or any(gram.get(words[k]["fold"]) for k in (a, b)):
         return None
-    if not (_a_word_of(words[a], L) and _a_word_of(words[b], L)):
-        return None
+    if not (_a_word_of(words[a], L) and _a_word_of(words[b], L)) and \
+            not _fa_has_entry(code, words[a]["word"] + "\u200c" + words[b]["word"]):
+        return None             # (a piece that is no word alone, where the two are one: عقب‌نشینی)
     verb = next((h.get("headword") for h in v.get("_hits") or () if (h.get("pos") or "") == "verb"
                  and (h.get("headword") or "") in ("کردن", "شدن")), None)
     if verb is None:
@@ -4445,6 +4521,15 @@ def _kept(code, sentence, analysis, variety=None, register=None, names=None, bou
     return got
 
 
+def _written_joiner(head, written, L):
+    """A Persian lemma with the zero-width joiner its sentence writes (راه‌اندازی کرد: راه‌اندازی کردن, where the
+    dictionary has راهاندازی کردن): a lemma word that is a written word less its joiners takes the written one."""
+    if L.code != "fa" or not head:
+        return head
+    joined = {x.replace("\u200c", ""): x for x in written or () if "\u200c" in x}
+    return " ".join(joined.get(t, t) for t in head.split(" ")) if joined else head
+
+
 def _entry_of(eid, head):
     if eid is None:
         return None
@@ -4499,7 +4584,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
             if kind == "compound-verb" and u["apart"]:
                 kind = "split-verb"
             out.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": kind,
-                        "lemma": u["head"], "entry": _entry_of(u["entry"], u["head"]),
+                        "lemma": _written_joiner(u["head"], u["words"], L), "entry": _entry_of(u["entry"], u["head"]),
                         "checked": "parse" if u["check"] == "parse" else "dictionary",
                         "words": list(u["words"]), "sort": u["kind"], "sure": u["sure"], "source": u["source"],
                         "relation": u["relation"], "attested": u["attested"]})
