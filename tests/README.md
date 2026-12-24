@@ -1,0 +1,70 @@
+# Parseh's tests
+
+The browser suites are `tests/*.mjs`. They run under Deno with `npm:playwright-core@1.52.0` and a Chromium named by
+`CHROME_BIN`. The runner is `tests/run_browser.py`, and its docstring has the details: where a suite runs, the
+slots, the verdicts and the record. The Python side has its own runner, `tests/run.py`.
+
+## The tiers
+
+The lists are in `tests/lib/tiers.json`.
+
+| tier | what runs | when |
+|---|---|---|
+| `lint` | `tests/lib/browserlint.py` over every suite | at every change, in seconds |
+| `gate` | the suites `tiers.json` names `gate`: a person's main path on each page and form | before a merge (about 15 minutes) |
+| `full` | every suite except the timing and installed ones | before a release, four at once |
+| `timing` | the suites that assert on seconds | alone on a quiet computer, one after another, with their numbers recorded |
+| `installed` | the suites that need a named real part (a model, the network) | where the parts are |
+
+```bash
+python3 tests/run_browser.py --tier gate
+```
+
+## Exit codes
+
+- 0 means green: everything ran.
+- 77 means skipped, with a `SKIP: <reason>` line. A skip is never green.
+- Anything else is red.
+
+A suite that is absent a part it needs (Playwright's WebKit, a built list, a model) exits 77 and names the part.
+
+## Real parts: kept copies, never a download
+
+A release's tests download nothing. The real parts the `installed` tier and the opt-in checks use come from the
+copies kept in `~/.cache/parseh-test-parts`. That covers models, dictionaries, packs, the
+`*_REAL` and `SOUND_LIST_DB` files and the like.
+
+- A copy is refreshed only when the part's pinned version changes, and then only that part.
+- The folder is permanent. No run, cleanup or end-of-work step deletes it.
+- A suite whose part is not there skips with 77 and says which part. It never fetches the part itself.
+
+## The toolchain
+
+These are the paths on the computer the suites were written on.
+
+- Deno 2.9, with `npm:playwright-core@1.52.0` in Deno's own cache.
+- Python: `PARSEH_PYTHON`, the conda environment the suites name.
+- Chromium: `CHROME_BIN=~/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome`, Chrome for Testing
+  151.0.7922.34. Beside it is `chromium_headless_shell-1234/chrome-headless-shell-linux64/`.
+- WebKit: none. Playwright 1.52 refuses it on Ubuntu 26.04 ("Playwright does not support webkit on
+  ubuntu26.04-x64"), so `ipad_narration` and `words_ipad` are skipped whole here and name the part.
+
+### The browsers are restored by hand, never by `playwright install`
+
+Never run `playwright install` in `~/.cache/ms-playwright`, by any version and in any form. Before it fetches
+anything, an install removes every browser that its own version has not registered under `.links/`, including the
+ones the suites use. On 2026-12-24, `playwright-core@1.52.0 install webkit` deleted `chromium-1234` and
+`chromium_headless_shell-1234`. It then failed, because WebKit is not offered for this system. Every browser suite
+on the computer stopped until the build was put back.
+
+To put a browser back, fetch the same build into a temporary folder and put it at the same path:
+
+1. Download from Playwright's CDN, with a plain client:
+   `https://cdn.playwright.dev/builds/cft/151.0.7922.34/linux64/chrome-linux64.zip` and
+   `.../chrome-headless-shell-linux64.zip`.
+2. Check that each archive opens whole (`unzip -l`).
+3. Unzip into `chromium-1234/` and `chromium_headless_shell-1234/`.
+4. Add the empty marker files `INSTALLATION_COMPLETE` and `DEPENDENCIES_VALIDATED` to each folder.
+5. Check with `chrome --version`.
+
+Leave nothing under `.links/`.

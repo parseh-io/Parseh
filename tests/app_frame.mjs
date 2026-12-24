@@ -108,7 +108,7 @@ async function look(page) {
       interfaceRow: [...document.querySelectorAll('.pg-panel *, .pg-sheet *')].filter(vis)
         .some(e => /^\s*Interface\s*$/.test(e.textContent) || /Browser or mobile/i.test(e.textContent)),
       bridge: !!window.ParsehBridge && !!window.ParsehPage,
-      text: document.body.innerText, said, links, regs,
+      text: document.body.innerText, said, links, regs, path: location.pathname,
     };
   });
 }
@@ -121,6 +121,25 @@ async function openGear(page) {
   try { await g.tap({timeout: 4000}); await sleep(700); return true; } catch (_) { return false; }
 }
 const owedSeen = new Map();
+/* A TRUE LINE THE OWNER KEPT (2026-12-24): the Licences page's entry for the optional sentence model says where its
+   files come from, and that model is fetched on a computer only (lib/notices.py, "The optional sentence model").
+   Exempt: that one entry's text, on /licences/ only -- not the page, not the phrase anywhere else.  Its line must
+   still be there, and no other line of the page may say "on a computer" (both checked where the walk reads it). */
+const KEPT = [{page: '/licences/',
+  line: /^In sentmodel\/models\/, when you ask for it under Sentence model, in Settings, on a computer: the model\u2019s files at one pinned revision, fetched from huggingface\.co\/sentence-transformers\/LaBSE\. /}];
+function kept(r, line) { return KEPT.some(k => r.path === k.page && k.line.test(line.trim())); }
+function keptProblems(r) {
+  const out = [];
+  for (const k of KEPT) if (r.path === k.page) {
+    const lines = r.text.split('\n').map(l => l.trim());
+    if (!lines.some(l => k.line.test(l))) out.push(`the kept line is gone from ${k.page}: drop it from KEPT`);
+    const other = lines.filter(l => /\bon a computer\b/i.test(l) && !k.line.test(l));
+    if (other.length) out.push(`another "on a computer" on ${k.page}: ` + other.map(l => l.slice(0, 100)).join(' | '));
+    const twice = lines.filter(l => k.line.test(l) && (l.match(/\bon a computer\b/gi) || []).length > 1);
+    if (twice.length) out.push(`the kept line says "on a computer" more than once on ${k.page}`);
+  }
+  return out;
+}
 function badLines(r) {
   const out = [];
   const take = (x, shown) => {
@@ -128,7 +147,8 @@ function badLines(r) {
     if (o) { owedSeen.set(o.who, shown.slice(0, 140)); return; }
     out.push(shown.slice(0, 140));
   };
-  for (const line of r.text.split('\n')) if (BAD.test(line) || ANKI.test(line)) take(line, line.trim());
+  for (const line of r.text.split('\n')) if ((BAD.test(line) && !kept(r, line)) || ANKI.test(line)) take(line, line.trim());
+  for (const p of keptProblems(r)) out.push(p);
   for (const s of r.said) if (BAD.test(s) || ANKI.test(s)) take(s, '[title/label] ' + s);
   return [...new Set(out)];
 }
