@@ -889,10 +889,72 @@ class Apply(_Dicts):
         keep = G.APPLY
         G.APPLY = keep | {"es"}             # es is off until measured: switched on for this test only
         try:
+            G.apply("es", ws, a, translation="Fue a una escuela estatal.")   # «public» not in it: no crossing
+        finally:
+            G.APPLY = keep
+        self.assertEqual([w.get("marker") for w in ws], [None, "una", None, "escuela"])
+        # «una escuela pública»: the adjective crosses its noun, so the take leaves the four to the line, which
+        # says them in the translation's order where it borrows them (es 79, 106: never «una pública escuela»)
+        ws = self._words(("to", "a"), ("a", "un"), ("public", "público"), ("school", "escuela"))
+        G.APPLY = keep | {"es"}
+        try:
             G.apply("es", ws, a, translation="Fue a una escuela pública.")
         finally:
             G.APPLY = keep
-        self.assertEqual([w.get("marker") for w in ws], [None, "una", "pública", "escuela"])
+        self.assertEqual([w.get("marker") for w in ws], [None, None, None, None])
+
+    def _take(self, code, ws_pairs, parse, tr):
+        a = self._analysis(*[_w(*p) for p in parse])
+        ws = self._words(*ws_pairs)
+        keep = G.APPLY
+        G.APPLY = keep | {code}
+        try:
+            G.apply(code, ws, a, translation=tr)
+        finally:
+            G.APPLY = keep
+        return [w.get("marker") for w in ws]
+
+    def test_noun_take_keeps_the_lines_order(self):  # es 79: «el solitario viajero» where the line said «viajero solitario»
+        # a take never changes the order of the words the line has: an adjective English says before the noun and
+        # the translation after it is left with its noun to the line (which says both in the translation's order)
+        for code, pairs, tr in (
+                ("es", (("the", "el"), ("solitary", "solitario"), ("traveller", "viajero")),
+                 "¿A quién teme el viajero solitario?"),
+                ("fr", (("the", "le"), ("solitary", "solitaire"), ("traveller", "voyageur")),
+                 "Qui craint le voyageur solitaire ?")):
+            got = self._take(code, pairs, ((1, "the", "DET", "det", 3), (2, "solitary", "ADJ", "amod", 3),
+                                           (3, "traveller", "NOUN", "nsubj", 0)), tr)
+            self.assertEqual(got, [None, None, None], code)
+        # the same order in both (German's adjective before its noun): taken as before
+        got = self._take("de", (("the", "der"), ("old", "alt"), ("man", "Mann")),
+                         ((1, "the", "DET", "det", 3), (2, "old", "ADJ", "amod", 3), (3, "man", "NOUN", "obj", 0)),
+                         "Sie sah den alten Mann.")
+        self.assertNotIn("alten dem", " ".join(x or "" for x in got))
+
+    def test_article_before_the_whole_noun_phrase(self):    # es 106: «con encrespado el pelo»
+        # an article the take lays back, where English has none, goes before the noun's adjective, never between
+        got = self._take("es", (("with", "con"), ("frizzed", "encrespado"), ("hair", "pelo")),
+                         ((1, "with", "ADP", "case", 3), (2, "frizzed", "ADJ", "amod", 3),
+                          (3, "hair", "NOUN", "obl", 0)), "Una mujer con el pelo rizado.")
+        line = " ".join(x for x in (m if m is not None else e for m, e in
+                                    zip(got, ("con", "encrespado", "pelo"))) if x)
+        self.assertNotIn("encrespado el", line)
+        self.assertIn("el encrespado pelo", line)
+
+    def _zu(self, head, head_eq, inf="see", inf_eq="sehen"):
+        a = self._analysis(_w(1, "I", "PRON", "nsubj", 2), _w(2, head, "VERB", "root", 0, VerbForm="Fin"),
+                           _w(3, "to", "PART", "mark", 4), _w(4, inf, "VERB", "xcomp", 2, VerbForm="Inf"))
+        ws = self._words(("I", "ich"), (head, head_eq), ("to", ""), (inf, inf_eq))
+        ws[2]["marker"] = "zu"          # the grammar table's «to|PART»
+        G.apply("de", ws, a)
+        return ws[2]["marker"]
+
+    def test_no_zu_after_a_bare_infinitive_verb(self):   # de 0: «ich will zu sehen»
+        self.assertIn("wollen", G.DE_BARE_INFINITIVE)
+        self.assertEqual(self._zu("want", "wollen"), "")
+        self.assertEqual(self._zu("let", "lassen", "go", "gehen"), "")
+        self.assertEqual(self._zu("try", "versuchen"), "zu")      # versuchen zu sehen: the zu stays
+        self.assertEqual(self._zu("help", "helfen"), "zu")        # with or without: left as the table says
 
     def test_adjective_as_the_translation_writes_it(self):   # the adjective agrees with the taken noun
         A = G.adjective_from_translation

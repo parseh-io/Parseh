@@ -1,0 +1,9 @@
+{
+ "_why": "Closed grammatical classes lib/glossforms.py writes German by, as data: change a line here, not the code.",
+ "bare_infinitive": {
+  "_pattern": "A German verb whose dependent infinitive takes no «zu» (ich will sehen, ich lasse ihn gehen, ich höre sie singen, wir gehen schwimmen, er bleibt sitzen, es wird regnen). English says «to» before the infinitive (I want to see); where the German head verb is one of these, the composed line's «zu» for that «to» is left unsaid.",
+  "_filled": "From the grammars' description of the infinitive without zu (Duden, Die Grammatik, the section on the infinitive's government; Helbig and Buscha, Deutsche Grammatik): the modal verbs (dürfen, können, mögen with its möchte, müssen, sollen, wollen), werden, lassen, the verbs of perception (sehen, hören, fühlen, spüren), the verbs of motion that take a purpose infinitive (gehen, kommen, fahren) and bleiben. Written from memory: no grammar is on this computer. Left out on purpose: helfen, lehren, lernen and brauchen, which take the infinitive with or without zu.",
+  "members": ["dürfen", "können", "mögen", "möchten", "müssen", "sollen", "wollen", "werden", "lassen",
+              "sehen", "hören", "fühlen", "spüren", "gehen", "kommen", "fahren", "bleiben"]
+ }
+}

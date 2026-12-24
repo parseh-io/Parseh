@@ -824,6 +824,8 @@ def _class(code, name):
 FA_EXPERIENCER = set(_class("fa", "experiencer_clitic"))
 # ENGLISH WORDS THAT ARE ONE VERB'S BASE AND ANOTHER'S PAST, decided by no object: en.forms.json past_is_base
 EN_PAST_IS_BASE = dict(_class("en", "past_is_base"))
+# GERMAN VERBS WHOSE INFINITIVE TAKES NO «zu» (ich will sehen, ich lasse ihn gehen): de.forms.json bare_infinitive
+DE_BARE_INFINITIVE = set(_class("de", "bare_infinitive"))
 
 # ENGLISH MODAL + PERFECT ("must have gone": an inference about the past), the gloss language's own form, as data:
 # how the perfect after the modal is made (the participle, then the auxiliary's form that follows it)
@@ -2279,6 +2281,32 @@ _DE_ENDINGS = ("", "e", "n", "en", "s", "es", "er", "ern", "ns", "ens", "nen")
 _ADJ_AGREE = {"fr", "es", "ca", "it", "de", "ar", "hi"}
 
 
+def _adjective_crosses(code, words, kids, alone, chunk, j, translation, st):
+    """True where an adjective of the noun at j, in its chunk, stands on one side of it in English and its agreeing
+    form on the other in the translation (the solitary traveller: el viajero solitario): a noun take would keep
+    English's order, which the line, saying the two as the translation does, had not."""
+    for k in kids:
+        if (k.relation or "") != "amod":
+            continue
+        ja = alone(k.id)
+        if ja is None or chunk(ja) != chunk(j):
+            continue
+        got_a = adjective_from_translation(code, words[ja].get("equivalent") or "", translation, st)
+        a = _near_at(translation, got_a, st) if got_a else None
+        if a and (ja < j) != (a[0] < st[0]):
+            return True
+    return False
+
+
+def _near_at(translation, text, near):
+    """Where `text` stands in the `translation`, the occurrence nearest the stretch `near`: [start, end] or None."""
+    hits = [m.start() for m in re.finditer(r"(?<!\w)" + re.escape(text) + r"(?!\w)", translation or "")]
+    if not hits:
+        return None
+    a = min(hits, key=lambda h: min(abs(h - near[0]), abs(h - near[1])))
+    return [a, a + len(text)]
+
+
 def adjective_from_translation(code, lemma, translation, near):
     """An adjective of a noun taken from the translation, as the translation writes it, so that it agrees with
     that noun in gender, number (and German case): the one word within three words of the noun's stretch `near`
@@ -3355,9 +3383,31 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
             if same and witness_spans(g, eq0, translation):
                 STATS["noun: another word has the lemma"] += 1     # the control: refused, not guessed
             heard = [x.id for x in ([ck] if ck is not None else []) + dk]
+            if got and together(j, heard) and _adjective_crosses(g, words, kids.get(pid, ()), alone, chunk, j,
+                                                                 translation, got[1]):
+                STATS["noun: its adjective on the other side, left to the line"] += 1
+                continue                # the line says the two in the translation's order (el viajero solitario);
+                                        # a take would freeze them in English's (never «el solitario viajero»)
             if got and together(j, heard):
                 text, st, info = got
                 jd = next((alone(k.id) for k in dk if alone(k.id) is not None), None)
+                pre = None
+                if info.get("art") and jd is None and not info.get("prep"):
+                    # an article English has not: before the noun's first word of its own phrase (con el
+                    # encrespado pelo, never «con encrespado el pelo»)
+                    pre = min((x for x in (alone(k.id) for k in kids.get(pid, ())
+                                           if (k.relation or "").split(":")[0] in ("amod", "nummod", "compound"))
+                               if x is not None and x < j and chunk(x) == chunk(j) and
+                               words[x].get("marker") is None and (words[x].get("equivalent") or "").strip()),
+                              default=None)
+                if pre is not None:
+                    art = translation[info["art"][0]:info["art"][1]]
+                    nn = translation[info["noun"][0]:info["noun"][1]]
+                    if not info.get("elided"):
+                        words[pre]["marker"] = art + " " + words[pre]["equivalent"].strip()
+                        words[pre]["formed"] = {"article before": art, "article of": nn}
+                        text = nn
+                        info = dict(info, det=False)
                 if info.get("art") and jd is not None and jd < j - 1 and chunk(jd) == chunk(j):
                     # a public school: the article on the English article's word, the noun on the noun, in the
                     # English order (una público escuela, never «público una escuela»)
@@ -3463,4 +3513,19 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
                 changed += 1
         if "possessor" in nf:
             silence(poss.id)
+    if g == "de":                       # English's «to» before an infinitive whose German head takes none
+        for pid, pw in P.items():
+            if (pw.lemma or "").casefold() != "to" or (pw.relation or "") != "mark" or pw.upos != "PART":
+                continue
+            j, inf = alone(pid), P.get(pw.head)
+            if j is None or inf is None or words[j].get("marker") != "zu" or \
+                    (inf.feats or {}).get("VerbForm") != "Inf":
+                continue
+            jh = alone(inf.head) if inf.head in P else None
+            head = _unmarked((words[jh].get("equivalent") or "") if jh is not None else "").strip()
+            if head in DE_BARE_INFINITIVE and (inf.relation or "").split(":")[0] == "xcomp":
+                words[j]["marker"] = ""
+                words[j]["formed"] = {"said by": "its head's government: %s takes no zu" % head}
+                STATS["de: zu left unsaid after a bare-infinitive verb"] += 1
+                changed += 1
     return changed
