@@ -603,8 +603,12 @@ where the parse is not to be relied on: a `marker` after the subject (Hindi and 
 clause with a written form of the `stems` after it (Hindi सोना … दौड़ी; Persian هری گفت), the verb before its
 subject (`verb_first`, Arabic قالت لولو). Sounding as it: by its consonants in order, a Latin-script word by its
 letters, Devanagari by its romanisation, Japanese and Chinese by the analyzer's reading where it gives one, an Arabic
-script as the names' rule hears it. A vocative or a kinship term in address is no evidence. `evidence=True` gives
-every word with a sign and its counts. Neither half is enough alone: on prasad's 703 sentences with no translation
+script as the names' rule hears it. A vocative or a kinship term in address is no evidence. In every language, and alone where the language has
+no signs yet (`BOOK_NAME_HEARD_ALONE`), a word the translation capitalises inside a sentence in three sentences or
+more is a name too, never one the dictionary gives a common meaning first (francese, heard as French): Tatoeba's
+ماري, توم, مری act once each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times.
+Beside a listed name, where there are no capitals, only another listed name or the parse's proper noun joins it
+(هری پاتر; ماری گقت, سامي المزيد stay apart). `evidence=True` gives every word with a sign and its counts. Neither half is enough alone: on prasad's 703 sentences with no translation
 the acts give Laila, Prajnasarathi and Rameshwar but also मन «mind», युवक «youth», पत्नी «wife». A name of the list
 written in two words is the same name (विश्व मोहन). **For core (the seam):** call `book_names` once per book or
 video, with each sentence's translation (the one the gloss uses), before glossing; keep the list with the book or

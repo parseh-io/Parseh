@@ -1468,6 +1468,35 @@ class BookNames(unittest.TestCase):
         self.assertEqual(self.unit("पढ़ने के नाम", "लहू")["kind"], "word")
         self.assertEqual(self.unit("फैजू ने मुस्कुरा", "भौजी")["kind"], "word")
 
+    def test_a_capitalising_language_takes_the_list(self):
+        # (German writes every noun with a capital, English opens a sentence with one: Rose the girl, not «rose»)
+        for code, s, word in (("de", "Rose lachte und lief zur Tür.", "Rose"), ("en", "Hope said nothing.", "Hope")):
+            with self.subTest(word=word):
+                us = glossunits.units(code, s, analysis=glossunits._analysis(code, s, "auto"), names=[word.lower()])
+                self.assertEqual(next(u for u in us if word in u["words"])["kind"], "name")
+
+    def test_a_language_with_no_signs_takes_the_translation_alone(self):
+        saved = glossunits.BOOK_NAME_SIGNS.pop("it")
+        try:
+            book = [("Dico che Tom è stanco.", "I say that Tom is tired."), ("Ho visto Tom ieri.", "I saw Tom yesterday."),
+                    ("Parlo con Tom.", "I talk with Tom."), ("Lui parla francese.", "He speaks French."),
+                    ("Studio il francese.", "I study French."), ("Il francese è difficile.", "So French is hard.")]
+            self.assertEqual(glossunits.book_names("it", book), ["tom"])
+        finally:
+            glossunits.BOOK_NAME_SIGNS["it"] = saved
+
+    def test_a_listed_name_takes_in_no_next_word(self):
+        # (the count's five worse rows: a word no dictionary has beside a listed name stays apart)
+        for code, s, name, nxt in (("ar", "ربح سامي المزيد من المال.", "سامي", "المزيد"),
+                                   ("fa", "ماری گقت که بدشانس است.", "ماری", "گقت"),
+                                   ("hi", "क्या टॉम मुझें देखना चाहते हैं?", "टॉम", "मुझें")):
+            with self.subTest(name=name):
+                us = glossunits.units(code, s, analysis=glossunits._analysis(code, s, "auto"), names=[name])
+                self.assertEqual(next(u for u in us if name in u["words"])["words"], [name])
+        s = "هری پاتر به خانه رفت."
+        us = glossunits.units("fa", s, analysis=glossunits._analysis("fa", s, "auto"), names=["هری", "پاتر"])
+        self.assertEqual(us[0]["words"], ["هری", "پاتر"])
+
     def test_an_abbreviation_stays_whole(self):
         # (the unseen count's: डी० एस पी, D.S.P., keeps its पी, never पीना «drink»)
         s = "डी० एस पी साहब आ गए।"

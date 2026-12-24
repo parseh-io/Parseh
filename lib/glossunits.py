@@ -2921,6 +2921,9 @@ BOOK_NAME_SIGNS = {
 }
 
 
+BOOK_NAME_HEARD_ALONE = 3     # the translation's capitals alone, for a language with no BOOK_NAME_SIGNS
+
+
 def _book_tokens(L, sentence, a):
     """The sentence's words: the analyzer's where it gives them (a script with no spaces), else by the spaces."""
     if a is not None and getattr(a, "tokens", None):
@@ -3048,8 +3051,18 @@ def book_names(code, sentences, analysis="auto", evidence=False):
             for t, f in zip(toks, folds):
                 if f not in gram and any(_sounds_as(L, t, c, readings.get(t, "")) for c in caps):
                     heard[f] = heard.get(f, 0) + 1
-    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0),
-                 "name": acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1} for f in set(acts) | set(heard)}
+    # A NAME: two acts and one capital heard; or, in every language (and alone where it has no signs yet), the
+    # translation's capital heard in three sentences or more, never on a word the dictionary gives a common meaning
+    # first (francese, «French», is heard as French in every sentence).  (Measured: Tatoeba's ماري, توم, مری act once
+    # each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times, so nothing is added there.)
+    def named(f):
+        if sign and acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1:
+            return True
+        if heard.get(f, 0) < BOOK_NAME_HEARD_ALONE:
+            return False
+        hits = (_looked_up(code, f, None) or {}).get("hits") or []
+        return not _common_referent(hits, f[:1].upper() + f[1:], L) and not _common_referent(hits, f, L)
+    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0), "name": named(f)} for f in set(acts) | set(heard)}
     return every if evidence else sorted(f for f, e in every.items() if e["name"])
 
 
@@ -3218,6 +3231,9 @@ def _names(code, words, R, L, gram, known=None):
         # (a letter's short name after an abbreviation written with its sign: डी० एस पी, D.S.P., no पीना «drink»)
         abbrev = beside and not cased and len(w["word"]) <= 2 and any("\u0970" in x["word"] or "०" in x["word"]
                                                                       for x in words[max(0, i - 3):i])
+        if beside and not cased and prev["fold"] in known and w["fold"] not in known and not propn and not abbrev:
+            beside = False      # beside a name of the book's list only another of its names or the parse's (هری پاتر
+                                # is heard in the translation's Harry Potter): ماری گقت, سامي المزيد stay apart
         if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
                        or inner_cap or abbrev):
             sure = sure or prev["_name"] == "sure"
