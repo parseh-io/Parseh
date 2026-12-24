@@ -500,6 +500,26 @@ def _lost_and_twice(per, props, key):
     return lost, twice
 
 
+def _hidden(per, props, key, lost):
+    """Words a translator labelled to a chunk whose share it then judges unexpressed, that no line shows (fewer
+    shown than that translator holds) and that are not orphans already: {chunk: [word]}.  Without this they would
+    vanish from the record."""
+    import collections
+    shown = collections.Counter(key.get(_fold(w), _fold(w)) for p in props for w in WORD.findall(p["text"] or ""))
+    orph = {(q, t) for xs in lost.values() for q, t, _w in xs}
+    out = collections.defaultdict(list)
+    for pid, ws in _held(per, key).items():
+        count = collections.Counter(k for _t, _w, k, _l in ws)
+        for t, w, k, lab in ws:
+            if lab is None or not per[pid]["chunks"][lab]["unexpressed"] or (pid, t) in orph:
+                continue
+            if props[lab]["provider"] == pid or shown[k] >= count[k]:
+                continue
+            if w not in out[lab]:
+                out[lab].append(w)
+    return out
+
+
 def _seams(per, key):
     """The stretches of chunks between SEAMS, boundaries where the two partitions agree: the words both translations
     hold fall on the same side in both.  [[first chunk, last chunk]]."""
@@ -541,7 +561,8 @@ def propose(gloss, per, p=None):
     (each translator's division is a partition of its own translation: inside a stretch nothing is lost and nothing
     said twice).  `give_back`: after the choice, an orphan goes back once to a chunk its translator gave it, before
     or after the line as it stood in its translation.  Whatever the arm, each proposal's doubt record names its
-    "orphan" words (both translations hold them, no line shows them) and its "doubled" ones."""
+    "orphan" words (both translations hold them, no line shows them), its "doubled" ones, and its "hidden" ones
+    (labelled to this chunk by a translator that judges its share of it unexpressed, shown by no line)."""
     p = p or DEFAULT
     C = len(next(iter(per.values()))["chunks"])
     agreed = []
@@ -578,9 +599,11 @@ def propose(gloss, per, p=None):
                 _proposal(pid, s, agreed[c], cand, said)
             props[c]["doubt"]["stretch"] = [a, b]
     lost, twice = _lost_and_twice(per, props, key)
+    hidden = _hidden(per, props, key, lost)
     for c, pr in enumerate(props):
         pr["doubt"]["orphan"] = sorted({w for _q, _t, w in lost.get(c, [])}, key=str.casefold)
         pr["doubt"]["doubled"] = twice.get(c, [])
+        pr["doubt"]["hidden"] = hidden.get(c, [])
     if p.get("give_back") and lost:
         _give_back(per, props, lost, key)
     return props
