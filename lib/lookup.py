@@ -2684,10 +2684,16 @@ def headwords(code, word):
     c = _conn(code)
     if c is None or not word:
         return []
-    rows = c.execute(
-        "SELECT e.id, e.headword, e.pos, e.sense, f.note FROM form f "
-        "JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
-        "ORDER BY (f.note = '') DESC, e.id", (word,)).fetchall()
+    q = ("SELECT e.id, e.headword, e.pos, e.sense, f.note FROM form f "
+         "JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
+         "ORDER BY (f.note = '') DESC, e.id")
+    rows = c.execute(q, (word,)).fetchall()
+    if not rows:
+        # THE TEXT'S MARKS, only once the spelling as written found nothing (text_marks below)
+        for w in text_marks_off(code, word):
+            rows = c.execute(q, (w,)).fetchall()
+            if rows:
+                break
     out, seen = [], set()
     for r in rows:
         if r[0] in seen:
@@ -2697,6 +2703,54 @@ def headwords(code, word):
                     "senses": [x for x in (r[3] or "").split("\n")],
                     "note": r[4] or ""})
     return out
+
+
+_TEXT_MARKED = {}
+
+
+def text_marks_off(code, word):
+    """The spellings of a text word with the marks its text may carry and its dictionary's headwords need not, in
+    order, without the word itself: what headwords() tries once the spelling as written finds nothing, never
+    before.  The language's part is data, `"text_marks"` in lib/lang/<code>.lookup.json:
+        "drop":    a character class taken out (Arabic and Persian: the harakat, the dagger alef, the tatweel;
+                   Devanagari: the nukta);
+        "map":     {letter: letter} put in place (Turkish â î û: a, i, u);
+        "restore": true -- the dictionary's own marked spellings of the bare form are tried after it (a Hindi
+                   text's फैशन is the dictionary's फ़ैशन): made once from the form table, so only for a mark the
+                   table carries rarely (the nukta), never the harakat.
+    A language whose file says nothing gets nothing."""
+    L = code if isinstance(code, languages.Lang) else languages.get_or_default(code)
+    spec = rules(L).get("text_marks") or {}
+    if not spec or not word:
+        return []
+    w = word
+    if spec.get("drop"):
+        w = re.sub(spec["drop"], "", w)
+    for a, b in (spec.get("map") or {}).items():
+        w = w.replace(a, b)
+    out = [w] if w and w != word else []
+    if spec.get("restore") and spec.get("drop"):
+        for v in _marked_spellings(L, spec["drop"]).get(w or word, ()):
+            if v != word and v not in out:
+                out.append(v)
+    return out
+
+
+def _marked_spellings(L, drop):
+    """{a spelling with `drop`'s marks out: the dictionary's spellings with them}, made once per language."""
+    got = _TEXT_MARKED.get(L.key)
+    if got is None:
+        got = collections.defaultdict(list)
+        c = _conn(L.code)
+        rx = re.compile(drop)
+        if c is not None:
+            for (w,) in c.execute("SELECT form FROM form UNION SELECT headword FROM entry"):
+                if w and rx.search(w):
+                    k = rx.sub("", w)
+                    if w not in got[k]:
+                        got[k].append(w)
+        got = _TEXT_MARKED[L.key] = dict(got)
+    return got
 
 
 def create(path):

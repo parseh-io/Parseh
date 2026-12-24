@@ -889,6 +889,17 @@ go to its head's chunk, and the other chunk's piece is "said with" it. Each link
   preposition its verb governs, where the dictionary has the two together (venir de; with the reflexive, sich
   handeln um).
 
+**A text word with marks its dictionary does not write (`text_marks`).** `lookup.headwords()`, which the lexicon
+store and units read, first looks for the spelling as written. Only if that finds nothing does it try the spelling
+without the marks its text may carry (`lookup.text_marks_off`). The marks are data, `"text_marks"` in
+lib/lang/<code>.lookup.json:
+- Arabic and Persian: the harakat, the dagger alef and the tatweel go. ar.db lists the full vowelling of half its
+  forms and the bare spelling of the rest, never a partial one, so حَسْبُه reached nothing.
+- Hindi: a nukta the dictionary does not write goes, and a bare spelling is tried with the one it writes
+  (फैशन: फ़ैशन).
+- Turkish: â, î, û are read as a, i, u (dikkât: dikkat).
+A language whose file says nothing gets nothing.
+
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
 (İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).
