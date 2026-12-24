@@ -499,6 +499,9 @@ class EnglishGrammarKeys(unittest.TestCase):
             self.assertEqual(self.g(gloss, "about", "ADV"), word, gloss)
         self.assertEqual(self.g("fa", "about", "ADP"), "درباره")      # about the war: as before
 
+    def test_spanish_on_is_en(self):            # census en-es 34 «on clean», 145 «on the water»: en, not sobre
+        self.assertEqual(self.g("es", "on", "ADP"), "en")
+
     def test_most_of_and_the_most(self):         # eval-c en-fr 31 «Most of the remaining women» -> «meilleur»
         for gloss in self.GLOSSES:
             self.assertTrue(self.g(gloss, "most", "ADJ"), gloss)

@@ -487,7 +487,7 @@ GRAMMAR["en"] = {
     "es": _en_table({"did|VERB": "hacer", "does|VERB": "hacer", "do|VERB": "hacer", "having|VERB": "tener",
         "had|VERB": "tener", "has|VERB": "tener", "have|VERB": "tener", "the": "el", "a": "un", "an": "un", "to": "",
         "to|PART": "", "to|ADP": "a", "of": "de", "at": "en",
-        "in": "en", "into": "en", "on": "sobre", "from": "de", "with": "con", "without": "sin", "for": "para",
+        "in": "en", "into": "en", "on": "en", "from": "de", "with": "con", "without": "sin", "for": "para",
         "about": "sobre", "before": "antes de", "after": "después de", "until": "hasta", "under": "bajo",
         "between": "entre", "behind": "detrás de", "near": "cerca de", "like": "como", "than": "que", "and": "y",
         "or": "o", "but": "pero", "if": "si", "because": "porque", "that": "que", "that|DET": "ese",
