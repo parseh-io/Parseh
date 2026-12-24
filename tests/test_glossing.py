@@ -593,6 +593,14 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("fa", "en", s, [[0, 8], [9, len(s)]], levels=["dictionary", "analyzer"])
         self.assertEqual([w.get("joined") for w in r["words"][:3]], ["دست کردن", "دست کردن", None])
 
+    def test_a_composed_gloss_has_no_label_of_ours_and_keeps_a_compound_nouns_plural(self):
+        # fa-en 45, 74 "… self (obj.)"; 103 «چوب‌دستی‌های» "walking stick": the label is no English, the endings'
+        # plural is said on the compound's last word
+        r = G.read_sentence("fa", "en", "او کتاب را خواند.", None, levels=["dictionary", "analyzer"])
+        self.assertNotIn("(obj.)", r["chunks"][0]["en"])
+        r = G.read_sentence("fa", "en", "وسط همه‌ی چوب‌دستی‌های اولیواندر", None, levels=["dictionary", "analyzer"])
+        self.assertIn("walking sticks", r["chunks"][0]["en"])
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near
@@ -848,7 +856,11 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
     def test_the_writers_forms_on_the_installed_dictionaries(self):
         # units name the group on its participle (شده بود: he, she, pluperfect) and the progressive's verb
-        self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"], "we had written the letter (obj.).")
+        self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"],         # (8): no label of ours inside
+                         "we had written the letter." if G.COMPOSED_CLEAN else "we had written the letter (obj.).")
+        from unittest import mock
+        with mock.patch.object(G, "COMPOSED_CLEAN", False):
+            self.assertEqual(self.en("fa", "ما نامه را نوشته بودیم.")["en"], "we had written the letter (obj.).")
         self.assertRegex(self.en("fa", "داره شروع می‌شه.")["en"], r"\bis (beginning|starting)\b")
         self.assertRegex(self.en("fa", "هوا تاریک شده بود.")["en"], r"\bhad become\b")
         it = lambda code, s: G.read_sentence(code, "it", s, levels=["dictionary", "analyzer"])["chunks"][0]["en"]

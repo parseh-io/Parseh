@@ -499,6 +499,8 @@ def _choose(code, gloss, variety, u, ctx):
     if mark is not None:
         w = _word(u, None, [], "grammar", endings, upos)
         w["marker"] = mark
+        if mark.startswith("(") and not named:
+            w["label"] = True           # a closed list's label (را: "(obj.)"), not a name units give (は: (topic))
         return w, endings
     sign = None
     if u.get("sort") == "name" or (upos == "PROPN" and u["kind"] == "word"):
@@ -515,6 +517,7 @@ def _choose(code, gloss, variety, u, ctx):
     if not cands and fallback is not None:
         w = _word(u, None, [], "grammar", endings, upos)
         w["marker"] = fallback
+        w["label"] = fallback.startswith("(")
         return w, endings
     if not cands:
         return _word(u, None, [], "none", endings, upos), endings
@@ -528,7 +531,8 @@ def _choose(code, gloss, variety, u, ctx):
                                  clean(best["eq"]["text"]).casefold() == fallback.casefold()):
         w = _word(u, None, [], "grammar", endings, upos)     # no meaning the translation confirms (its words or the
         w["marker"] = fallback                               # sentence model's links; the entry, the count and the
-        return w, endings                                    # words beside it chose "more" in 129): the list's word
+        w["label"] = fallback.startswith("(")                # words beside it chose "more" in 129): the list's word
+        return w, endings
     if not strong and best["sense"]["n"] > 1:
         # the analyzer's part of speech alone does not carry a late sense over the dictionary's order (yol: path,
         # not "contiguous"): it chooses among the first two senses only
@@ -1364,6 +1368,8 @@ def _phrase(gloss, w):
     if w.get("absorbed") is not None:
         return ""                       # an auxiliary said inside its verb
     if w.get("marker") is not None:
+        if COMPOSED_CLEAN and w.get("label"):
+            return ""                   # (8) 45, 74: a label of ours ("(obj.)") is no English of the meaning line
         return w["marker"]
     eq = clean(w["equivalent"])
     if not eq:
@@ -1407,6 +1413,9 @@ def _phrase(gloss, w):
         return " ".join(before + [glossphrase.verb(gloss, base, f, say, _form)]).strip()
     if "plural" in keys and gloss == "en" and " " not in core:
         core = _form("en", core, "noun", {"plural"})
+    elif COMPOSED_CLEAN and "plural" in keys and gloss == "en" and not set(core.casefold().split()) & STOP["en"]:
+        head, _, last = core.rpartition(" ")    # (8) 103 چوب‌دستی‌های: a compound noun's plural on its last word
+        core = head + " " + _form("en", last, "noun", {"plural"})
     if "indefinite" in keys:
         before.append("a" if gloss == "en" else "un")
     # the endings nearest the stem are said nearest the word: kenar-ı-na "to his edge", not "his to edge"
@@ -2486,6 +2495,7 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+COMPOSED_CLEAN = True    # (8) no label of ours inside a composed gloss ("(obj.)"); a compound noun keeps its plural
 JOINED_TOLD = True       # (6) 119: the pieces of a join no dictionary lists are marked `joined` for the writer
 POS_OVER_BARE = True     # (d) 95: a sense with no part of speech loses to one with the parse's
 VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes the chunk's line's sound of the word
