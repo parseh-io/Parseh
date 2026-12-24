@@ -670,6 +670,11 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("fa", "en", "ران خندید.", [[0, 3]], levels=["dictionary", "analyzer"],
                             context={"translation": "Ron laughed.", "book_names": book})
         self.assertEqual(r["words"][0]["evidence"]["chose"], "name")
+        S3 = ["رون گفت نه.", "هری و رون رفتند.", "رون خندید."]      # harry-potter-1 رون: a form with no head sound
+        T3 = ["Ron said no.", "Harry and Ron went.", "Ron laughed."]
+        self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
+                                                   enumerate(S3)], translation=dict(zip(S3, T3)), region=[]).get("رون"),
+                         "Ron")
 
     def test_the_parses_features_decide_a_pronouns_meaning_before_any_count(self):
         # de-en 3.3 «fragte er ihn» "ask it it" -> he asked him; 147.0 «Er trug» "it wore"; 78.1 «hatte sich»

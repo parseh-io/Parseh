@@ -2770,6 +2770,12 @@ def _frequent_names(code, units, texts, known, L):
         if len(ts) < FREQUENT_MIN:
             continue
         said = _head_sound(code, written[k])
+        if not said:                    # رون: a form with no head of its own, its sound as the sound line says it
+            try:
+                import glosssound
+                said = (glosssound.line(code, written[k]) or {}).get("tr") or ""
+            except Exception:           # noqa: BLE001
+                said = ""
         if not said:
             continue
         hit, inner = collections.Counter(), collections.Counter()
