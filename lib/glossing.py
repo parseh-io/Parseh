@@ -616,7 +616,9 @@ def _choose(code, gloss, variety, u, ctx):
         return w, endings
     if not cands:
         return _word(u, None, [], "none", endings, upos), endings
-    _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)
+    if PARSE_CLASS and upos in CLOSED_POS and any((c["sense"].get("pos") or "") in CLOSED_POS[upos] for c in cands):
+        cands = [c for c in cands if (c["sense"].get("pos") or "") in CLOSED_POS[upos]]   # de 117.1 «seiner» DET:
+    _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)  # "his", never "to be"
     cands.sort(key=lambda c: -c["score"])
     best = cands[0]
     if _spelt_as_name(surface, u, cands, ctx.get("translation") or "", code):
@@ -1024,8 +1026,17 @@ def _complete_span(gloss, en, units):
             return False
         if any(w in _BE or any(y in _BE for y in w.split("/")) for w in ws):
             return False                # a copula: the verb's form says it
+        if COMPLETE_OWN_MEANINGS and any(w in _AUX_EN for w in ws) and \
+                any(v.get("verb") and v is not u for v in units):
+            return False                # de 131.0 "overreacted had": the main verb's form says its auxiliary
         return is_self(ph) or all(w in small or all(y in small for y in w.split("/")) for w in ws)
     said = [says(u.get("phrase") or "") for u in units]
+    if COMPLETE_OWN_MEANINGS:           # de 118.5 «hörten sie» "they heard she": sie's "they" is in the span
+        for p, u in enumerate(units):
+            w = u.get("word") or {}
+            if not said[p] and (w.get("upos") in ("PRON", "DET") or w.get("unit", {}).get("kind") == "grammar"):
+                alts = [a.get("equivalent") or "" for a in w.get("alts") or ()]
+                said[p] = any(a and says(a) for a in alts if " " not in a.strip())
     if not any(said):
         return en
     first, last = said.index(True), len(said) - 1 - said[::-1].index(True)
@@ -1599,7 +1610,10 @@ def _phrase(gloss, w):
                 g["form"] = "gerund"
             return sub[1] + " " + glossphrase.verb(gloss, base, g, False, _form)
         return " ".join(before + [glossphrase.verb(gloss, base, f, say, _form)]).strip()
-    if "plural" in keys and gloss == "en" and " " not in core:
+    closed = CLOSED_NO_PLURAL and (core.casefold() in STOP["en"] or core.casefold() in CLOSED_EN)
+    if closed:
+        pass                            # de 23.2 «Ihren» "yous", 90.6 «deren» "whos": a closed class takes no -s
+    elif "plural" in keys and gloss == "en" and " " not in core:
         core = _form("en", core, "noun", {"plural"})
     elif COMPOSED_CLEAN and "plural" in keys and gloss == "en" and not set(core.casefold().split()) & STOP["en"]:
         head, _, last = core.rpartition(" ")    # (8) 103 چوب‌دستی‌های: a compound noun's plural on its last word
@@ -2600,9 +2614,20 @@ POS_OVER_BARE = True     # (d) 95: a sense with no part of speech loses to one w
 VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes the chunk's line's sound of the word
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
 WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
+WHOLE_MOSTLY = True      # ... and refuses only a span mostly made of that meaning's piece (de 23.2, 117.1, 120.0)
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
 PROPN_CASELESS = True    # (N) hi-en सामान "luggage", लहू "blood": PROPN alone names no dictionary word where no capital
 NOUNS_CAPITALISED = {"de", "lb"}     # languages that capitalise every noun: a capital or PROPN alone names nothing
+_AUX_EN = {"have", "has", "had", "having", "will", "would", "shall", "should", "do", "does", "did", "'ll", "'d",
+           "'ve"}
+COMPLETE_OWN_MEANINGS = True    # A2 adds no pronoun whose other meaning the span already says (they / she)
+CLOSED_NO_PLURAL = True  # a pronoun, article or relative of English takes no plural ending (yous, whos)
+CLOSED_EN = {"i", "you", "he", "she", "it", "we", "they", "he/she", "me", "him", "her", "us", "them", "who", "whom",
+             "whose", "which", "that", "this", "these", "those", "what", "my", "your", "his", "its", "our", "their",
+             "one", "each", "every", "some", "any", "all", "both", "none", "the", "a", "an", "such", "own", "whoever",
+             "myself", "yourself", "himself", "herself", "itself", "ourselves", "themselves", "oneself"}
+PARSE_CLASS = True       # a determiner or pronoun of the parse takes a sense of its class where the entry has one
+CLOSED_POS = {"DET": {"det", "article", "determiner", "pron", "pronoun"}, "PRON": {"pron", "pronoun", "det"}}
 PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or article's meaning by the parse's features
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
@@ -3429,14 +3454,22 @@ def _span_whole(gloss, words, mine, lo, hi, tw):
         sets = [[x for x in re.findall(r"[^\W\d_]+", clean(m).casefold()) if x not in small] for m in meanings]
         has = [[any(_same(gloss, x, t) for t in inside) for x in ws] for ws in sets if ws]
         if any(len(h) > 1 and any(h) for h in has) and not any(all(h) for h in has):
-            return False
+            if not WHOLE_MOSTLY:
+                return False
+            content = [t for t in inside if t not in small and t not in _stop(gloss)] or inside
+            piece = {t for ws, h in zip([ws for ws in sets if ws], has) if len(h) > 1 and not all(h)
+                     for x, hit in zip(ws, h) if hit for t in content if _same(gloss, x, t)}
+            if 2 * len(piece) >= len(content):   # 29: the span IS the piece ("right" of "right now"); de 23.2 «alle»
+                return False                     # "all and sundry" in "to follow you in all your ways" is not
     return True
 
 
+ONLY_SENSE_FORMS = True         # ... said in any of its forms (electric: electrically)
+ONLY_SENSE_NOT_VERBS = True     # ... for a thing's name only: a verb's one sense has its synonyms (follow)
 ONLY_SENSE = True   # (5) tr-en 139 kaşağı "currycomb", its one meaning: the translator's "spoon" is no span of it
 
 
-def _only_sense_lost(words, mine, lo, hi, claimed, tw):
+def _only_sense_lost(words, mine, lo, hi, claimed, tw, gloss="en"):
     """(5) A content unit of the chunk whose lexicon has ONE sense, claimed in the span only by words none of that
     sense's equivalents say (the translator's "spoon" for kaşağı "currycomb") -> True."""
     for i in mine:
@@ -3444,6 +3477,8 @@ def _only_sense_lost(words, mine, lo, hi, claimed, tw):
         chose = (w.get("evidence") or {}).get("chose") or ""
         if w["unit"]["kind"] == "grammar" or not chose.startswith("sense:") or not w.get("equivalent"):
             continue
+        if ONLY_SENSE_NOT_VERBS and (w.get("upos") in ("VERB", "AUX") or str(w["equivalent"]).startswith("to ")):
+            continue                    # de 23.2 nachlaufen "to run after": a verb's one sense, said as "follow"
         one = lambda x: re.sub(r"[\W_]+", "", clean(x)).casefold()
         if any(one(a.get("equivalent") or "") != one(w["equivalent"]) for a in w.get("alts") or ()):
             continue                    # more than one meaning (currycomb, curry comb: one): the translation may choose
@@ -3452,8 +3487,10 @@ def _only_sense_lost(words, mine, lo, hi, claimed, tw):
             continue
         mean = {y.casefold() for x in [w["equivalent"]] + [a.get("equivalent") or "" for a in w.get("alts") or ()]
                 for y in re.findall(r"[^\W\d_]+", x)}
-        if not any(tw[k] in mean or tw[k].rstrip("s") in mean for k in ks):
-            return True
+        if not any(tw[k] in mean or tw[k].rstrip("s") in mean or
+                   (ONLY_SENSE_FORMS and any(_same(gloss, m, tw[k]) or (len(m) >= 5 and tw[k].startswith(m))
+                                              for m in mean)) for k in ks):
+            return True                 # (de 105.1 «elektrisch» "electric": the translation's "electrically" says it)
     return False
 
 
@@ -3479,7 +3516,7 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     if SAME_CLAUSE and not _same_clause(gloss, words, mine, lo, hi, translation, tspans, tw):
         WHY_NO_SPAN["the span leaves the chunk's clause"] += 1
         return None
-    if ONLY_SENSE and _only_sense_lost(words, mine, lo, hi, claimed, tw):
+    if ONLY_SENSE and _only_sense_lost(words, mine, lo, hi, claimed, tw, gloss):
         WHY_NO_SPAN["a word of one meaning said otherwise"] += 1
         return None
     verbs = [i for i in mine if _verbish(words[i])]
@@ -3504,7 +3541,9 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             WHY_NO_SPAN["a word nothing explains"] += 1
             return None                 # a content word nothing of this chunk explains
     if confirmed:                       # a confirmed word stands for a unit of the chunk no listed equivalent says
-        left = [i for i in content_units if i not in covered and not (VERB_CLAIMED and i in verbs)]
+        left = [i for i in content_units if i not in covered and not (VERB_CLAIMED and i in verbs and
+                                                                      _content(gloss, words[i]["equivalent"] or ""))]
+        # (sein "to be": no content word to claim "was" with, so the confirmed word still stands for it: de 120.0)
         covered |= set(left[:len(confirmed)])
     if set(content_units) - covered and not _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]],
                                                            covered, content_units):
@@ -3514,7 +3553,7 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         WHY_NO_SPAN["the verb not in the span"] += 1
         return None                     # Doktor geldi.: never "The doctor's" (a span never loses the chunk's verb)
     if VERB_CLAIMED and any(not _verb_claimed(gloss, words, v, lo, hi, claimed, tw) for v in verbs
-                            if v in content_units):
+                            if v in content_units and _content(gloss, words[v]["equivalent"] or "")):
         WHY_NO_SPAN["the verb claimed only by a piece of it"] += 1
         return None                     # «sie überrascht aus»: ausrufen's aus without its rief
     text = translation[tspans[lo][0]:tspans[hi][1]]

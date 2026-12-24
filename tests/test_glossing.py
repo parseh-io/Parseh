@@ -561,6 +561,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertTrue(G._span_whole("en", [now, must], [0, 1], 0, 9, tw + ["now"]))
         tw2 = ["it", "must", "be", "right", "now"]
         self.assertTrue(G._span_whole("en", [now, must], [0, 1], 1, 4, tw2))
+        # de-en 23.2 «Ihnen auf allen Ihren Wegen nachzulaufen»: «alle»'s "all and sundry" is no reason to refuse
+        # "to follow you in all your ways", where its "all" is one word of five; 120.0 «der» "that one" likewise
+        alle = {"equivalent": "everybody", "alts": [{"equivalent": "all and sundry"}], "evidence": {"chose": "sense"}}
+        tw3 = ["to", "follow", "you", "in", "all", "your", "ways"]
+        self.assertTrue(G._span_whole("en", [alle], [0], 0, 6, tw3))
+        der = {"equivalent": "the", "alts": [{"equivalent": "that one"}], "evidence": {"chose": "sense"}}
+        self.assertTrue(G._span_whole("en", [der], [0], 0, 4, ["the", "second", "one", "was", "sam"]))
         if G.WHOLE_MEANING:
             words = [dict(now, unit={"kind": "word"}, span=[0, 4]), dict(must, unit={"kind": "grammar"}, span=[5, 9])]
             self.assertIsNone(G._span_accept("en", words, [0, 1], 0, 8, 8, {}, " ".join(tw),
@@ -889,6 +896,52 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.skipTest("units give no auxiliary with a note here")
         self.assertNotIn("seem", r["chunks"][0]["en"])
         self.assertIn("began", r["chunks"][0]["en"])
+
+    def test_the_spans_rules_refuse_no_whole_german_span_for_a_piece_of_another_meaning(self):
+        # de-en (58eb337a -> b875b8a4) four spans lost to a part: 23.2 «alle» "all and sundry" (WHOLE_MEANING),
+        # nachlaufen's one sense "to run after" said as "follow" (ONLY_SENSE), 120.0 sein "to be" claimed by
+        # nothing, its "be" a small word (VERB_CLAIMED)
+        for s, c, t, want in (
+                ("Ich werde nicht müde werden, Ihnen auf allen Ihren Wegen nachzulaufen.",
+                 "Ihnen auf allen Ihren Wegen nachzulaufen.",
+                 "I will not tire to follow you in all your ways.", "follow you in all your ways"),
+                ("Der erste sprach. Der zweite aber war Sam.", "Der zweite aber war Sam.",
+                 "The first one spoke. The second one was Sam.", "second one was Sam"),
+                # 117.1 «seiner» parsed DET: the entry's "his", never the verb's "to be" ("with is his old voice")
+                ("Der erste sprach mit seiner alten Stimme – nur die Stimme.", "mit seiner alten Stimme – ",
+                 "The first one spoke in his old voice, only the voice.", "his old voice"),
+                # 105.1 «elektrisch» "electric", one sense: the translation's "electrically" is a form of it
+                ("Weil er ist nur elektrisch beleuchtet.", "ist nur elektrisch beleuchtet.",
+                 "Because it's only electrically lit.", "only electrically lit")):
+            a = s.index(c)
+            spans = [x for x in ([0, a], [a, a + len(c)], [a + len(c), len(s)]) if x[1] > x[0]]
+            j = spans.index([a, a + len(c)])
+            r = G.read_sentence("de", "en", s, spans, levels=["dictionary", "analyzer", "translator", "sentence"],
+                                context={"translation": t})
+            self.assertIn(want, r["chunks"][j]["en"])
+            self.assertNotIn(" is ", " " + r["chunks"][j]["en"] + " ") if "seiner" in c else None
+
+    def test_completing_a_span_adds_no_pronoun_another_of_its_meanings_says(self):
+        # de-en 118.5 «und jetzt erst hörten sie»: the span "and now only they heard" says sie as "they"; A2 added
+        # its composed "she" ("they heard she")
+        sie = {"upos": "PRON", "alts": [{"equivalent": "they"}, {"equivalent": "her"}], "unit": {"kind": "word"}}
+        units = [{"unit": {"kind": "word"}, "phrase": p, "word": {"upos": "X", "unit": {"kind": "word"}}}
+                 for p in ("and", "now", "only", "heard")] + [{"unit": {"kind": "word"}, "phrase": "she", "word": sie}]
+        self.assertEqual(G._complete_span("en", "and now only they heard", units), "and now only they heard")
+        # 131.0 «Denn er hatte übertrieben.» "Because he overreacted had."
+        units = [{"unit": {"kind": "word"}, "phrase": p, "word": {"upos": "X", "unit": {"kind": "word"}},
+                  "verb": p in ("had", "exaggerated")} for p in ("because", "he", "had", "exaggerated")]
+        self.assertEqual(G._complete_span("en", "Because he overreacted", units), "Because he overreacted")
+
+    def test_a_closed_class_takes_no_plural_ending(self):
+        # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
+        for core in ("you", "who"):
+            w = {"equivalent": core, "endings": [{"span": [0, 1], "piece": "", "name": "plural", "key": "plural"}],
+                 "unit": {"kind": "word"}, "lemma": core, "upos": "PRON"}
+            self.assertEqual(G._phrase("en", w), core)
+        w = {"equivalent": "way", "endings": [{"span": [0, 1], "piece": "", "name": "plural", "key": "plural"}],
+             "unit": {"kind": "word"}, "lemma": "Weg", "upos": "NOUN"}
+        self.assertEqual(G._phrase("en", w), "ways")
 
     def test_a_span_keeps_the_chunks_negation(self):
         # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
