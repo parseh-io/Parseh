@@ -257,6 +257,11 @@ class EnglishGrammarWords(unittest.TestCase):
                 self.assertEqual(table[w], "", (gloss, w))      # German writes zu before its infinitive
             self.assertTrue(table["not"] and table["and"] and table["we"], gloss)
 
+    def test_would_is_not_will_in_german(self):
+        # en-de 77 «would be perfectly looked after» -> «werden perfekt sich kümmern um» (b875b8a4): würde, its own form
+        self.assertEqual(self.g("de", "would"), "w\u00fcrde")
+        self.assertEqual(self.g("de", "will"), "werden")
+
     def test_it_is_said_where_the_language_writes_it(self):
         # UDPipe on 1,813 paragraphs (gatsby, dalloway): it PRON 1114, expl 45 -- 96 % a thing referred to
         self.assertEqual(self.g("zh", "it"), "\u5b83")
