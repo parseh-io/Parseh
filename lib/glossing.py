@@ -92,6 +92,46 @@ def _upos_at(analysis, span):
     return ""
 
 
+def _feats_at(analysis, span):
+    """The parse's features of the first word over span -> {feature: value} ({} without a parse)."""
+    if analysis is None:
+        return {}
+    for t in analysis.tokens:
+        if t.start < span[1] and t.end > span[0]:
+            for w in t.parsed():
+                if w.upos:
+                    return dict(w.feats or {})
+    return {}
+
+
+_PRS = {("1", "Sing"): ("I", "me"), ("1", "Plur"): ("we", "us"), ("2", "Sing"): ("you", "you"),
+        ("2", "Plur"): ("you", "you"), ("3", "Plur"): ("they", "them")}
+_PRS3 = {"Masc": ("he", "him"), "Fem": ("she", "her"), "Neut": ("it", "it")}
+_REFL = {"myself", "yourself", "himself", "herself", "itself", "ourselves", "yourselves", "themselves", "oneself"}
+
+
+def _parse_wants(upos, feats):
+    """(2, de-en 3.3 «fragte er ihn»): the English a pronoun or an article must be, by the parse's features ->
+    {word} or None where the features say nothing (er Gender=Masc: he, ihn Case=Acc: him; der PronType=Art: the;
+    sich Reflex=Yes: himself; welche PronType=Int: which)."""
+    if upos not in ("PRON", "DET") or not feats:
+        return None
+    if feats.get("Reflex") == "Yes":
+        third = {"himself", "herself", "itself", "themselves", "oneself"}
+        return third if feats.get("Person", "3") == "3" else set(_REFL) - third
+    pt = feats.get("PronType")
+    if pt == "Art":
+        return {"the"} if feats.get("Definite") == "Def" else {"a", "an"} if feats.get("Definite") == "Ind" else None
+    if "Int" in (pt or "").split(","):       # welche PronType=Int,Rel
+        return {"which", "what", "who", "whom"}
+    if pt == "Prs" and feats.get("Person"):
+        obj = feats.get("Case") in ("Acc", "Dat")
+        p, n = feats["Person"], feats.get("Number", "Sing")
+        pair = _PRS3.get(feats.get("Gender")) if (p, n) == ("3", "Sing") else _PRS.get((p, n))
+        return {pair[1 if obj else 0]} if pair else None
+    return None
+
+
 def _content_folds(code, sentence):
     """The sentence's words a neighbour may be: not a grammar word, not one letter."""
     import glossunits
@@ -554,13 +594,22 @@ def _choose(code, gloss, variety, u, ctx):
     if best.get("written"):
         u = dict(u, lemma=best["written"], entry=None)
     best = _own_form(u, best, cands)
+    parse_object = False
     if NEG_SENSE:
         best = _negation_fits(best, cands, lambda: _negated(code, gloss, variety, ctx))
+    if PARSE_DECIDES and gloss == "en":     # (2) the parse's gender, case, article decide before any count
+        wants = _parse_wants(upos, _feats_at(analysis, u["span"]))
+        if wants and clean(best["eq"]["text"]).casefold() not in wants:
+            best = next((c for c in cands if clean(c["eq"]["text"]).casefold() in wants), best)
+        parse_object = bool(wants) and len(wants) == 1 and \
+            OBJECT_FORM.get(gloss, {}).get(clean(best["eq"]["text"])) in wants    # ihn: he -> him
     chose = "grammar" if u["kind"] == "grammar" else ("unit" if u["kind"] != "word" else "sense")
     if not best["witnesses"]:
         chose = "first" if chose == "sense" else chose
     ctx["earlier"][u["lemma"]] = best["eq"]["text"]
     w = _word(u, best, cands, chose, endings, upos)
+    if PARSE_DECIDES and gloss == "en" and parse_object:
+        w["parse_object"] = True
     w["has_subject"] = u_subj
     w["parsed"] = analysis is not None
     if fallback is not None:
@@ -2207,7 +2256,8 @@ def _learner_rules(code, gloss, order, words, said):
             nxt = words[seq[n + 1]] if n + 1 < len(seq) else None
             case = [e.get("name", "").split(",")[0].strip() for e in w["endings"] if e.get("key") in TR_CASE_KEYS]
             if (prev is not None and (prev["upos"] == "ADP" or (prev.get("deprel") or "") == "case") and
-                    not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)") or case:
+                    not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)") or case or \
+                    w.get("parse_object"):
                 said[i] = obj[said[i]]
                 pre = [c for c in case if c and c != "object"]
                 if pre:
@@ -2539,6 +2589,8 @@ VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes th
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
 WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
+NOUNS_CAPITALISED = {"de", "lb"}     # languages that capitalise every noun: a capital or PROPN alone names nothing
+PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or article's meaning by the parse's features
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
@@ -2552,9 +2604,14 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     """Why a unit units or the analyzer call a name is one, or None where nothing says so: "analyzer" (PROPN),
     "units" (units sure of it by the dictionary's name entry, a title before it, the parse or a name beside it), "translation" (a
     capitalised word of the translation, not first in it only, whose consonants agree with its sound)."""
-    if upos == "PROPN":
-        return "analyzer"
-    if u.get("sure") and u.get("name_by", "entry") in ("entry", "title", "beside", "propn"):
+    caps_nouns = languages.get_or_default(code).code.split(".")[0] in NOUNS_CAPITALISED
+    if upos == "PROPN" and not (NAME_STRICT and caps_nouns and _ordinary_meanings(code, gloss, u.get("lemma")
+                                                                                  or surface)
+                                and not _beside_a_name(code, gloss, u, ctx)):
+        return "analyzer"     # (4) German capitalises every noun: PROPN alone is no name the dictionary has (Schach)
+    if u.get("sure") and (u.get("sort") == "name" or u.get("kind") == "name") and \
+            u.get("name_by", "entry") in ("entry", "title", "beside", "propn") and not (
+            caps_nouns and u.get("name_by") == "propn" and _ordinary_meanings(code, gloss, u.get("lemma") or surface)):
         return "units"        # a name heard from the translation (name_by "names") must agree by its sound, below
     if NAME_FREQUENT and lookup_fold(surface, languages.get_or_default(code)) in ctx.get("frequent", ()):
         return "book"         # part 2: the book's translations spell this word of the dictionary as one name (Ron)
@@ -2567,6 +2624,20 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     if any(_sound_agrees(said, c) for c in _latin_names(gloss, t, code, ctx.get("sentence") or "")):
         return "translation"
     return None
+
+
+def _beside_a_name(code, gloss, u, ctx):
+    """(4) A PROPN next to a PROPN no dictionary has (Mendel Singer: Singer beside Mendel) -> True."""
+    sentence, analysis = ctx.get("sentence") or "", ctx.get("analysis")
+    a, b = u["span"][:2]
+    for v in ctx.get("units") or ():
+        c, d = v["span"][:2]
+        if v is u or not (0 <= a - d <= 1 or 0 <= c - b <= 1) or sentence[min(b, d):max(a, c)].strip():
+            continue
+        if _upos_at(analysis, v["span"]) == "PROPN" and not _ordinary_meanings(
+                code, gloss, v.get("lemma") or sentence[c:d]):
+            return True
+    return False
 
 
 def _book_spelling(code, w, book):

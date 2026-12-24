@@ -670,6 +670,31 @@ class OnTheInstalledDictionary(unittest.TestCase):
                             context={"translation": "Ron laughed.", "book_names": book})
         self.assertEqual(r["words"][0]["evidence"]["chose"], "name")
 
+    def test_the_parses_features_decide_a_pronouns_meaning_before_any_count(self):
+        # de-en 3.3 «fragte er ihn» "ask it it" -> he asked him; 147.0 «Er trug» "it wore"; 78.1 «hatte sich»
+        # "each other" -> himself
+        self.assertEqual(G._parse_wants("PRON", {"PronType": "Prs", "Person": "3", "Number": "Sing",
+                                                 "Gender": "Masc", "Case": "Nom"}), {"he"})
+        self.assertEqual(G._parse_wants("PRON", {"PronType": "Prs", "Person": "3", "Number": "Sing",
+                                                 "Gender": "Masc", "Case": "Acc"}), {"him"})
+        self.assertIn("himself", G._parse_wants("PRON", {"PronType": "Prs", "Person": "3", "Reflex": "Yes"}))
+        self.assertEqual(G._parse_wants("DET", {"PronType": "Art", "Definite": "Def"}), {"the"})
+        self.assertIsNone(G._parse_wants("NOUN", {"Gender": "Masc"}))
+        r = G.read_sentence("de", "en", "Ich spiele gegen ihn.", None, levels=["dictionary", "analyzer"])
+        if r["words"] and any(w["lemma"] == "er" for w in r["words"]):
+            self.assertIn("him", r["chunks"][0]["en"])
+            self.assertNotIn(" it", r["chunks"][0]["en"])
+
+    def test_in_a_language_that_capitalises_nouns_the_parses_propn_alone_names_no_dictionary_word(self):
+        # de-en: Schach "chess" and irgendwo kept as names by the analyzer's PROPN; Singer beside Mendel stays a name
+        r = G.read_sentence("de", "en", "Sie spielten Schach.", None, levels=["dictionary", "analyzer"])
+        w = next((w for w in r["words"] if w["lemma"] == "Schach"), None)
+        if w is None or w["upos"] != "PROPN":
+            self.skipTest("the parse does not call Schach a name here")
+        self.assertNotEqual(w["evidence"]["chose"], "name")
+        r = G.read_sentence("de", "en", "Mendel Singer kam.", None, levels=["dictionary", "analyzer"])
+        self.assertEqual([w["evidence"]["chose"] for w in r["words"][:2]], ["name", "name"])
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)
