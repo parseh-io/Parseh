@@ -82,7 +82,7 @@ CORPUS_DIR = os.path.join(ROOT, "corpus")
 LEXICON_DIR = os.path.join(ROOT, "lexicon")
 FORMAT = 1
 # RAISE IT when what is counted changes: a file made under other rules is made again when next compiled.
-RULES = 3
+RULES = 4
 # RAISE IT when how a sentence is READ changes (its units, the gloss side's keys): the work folder's chunks are read
 # again.  A change to what is counted from them (RULES alone) reuses them.
 READ_RULES = 2
@@ -134,6 +134,58 @@ PHRASE_FILLER_EN = frozenset((
 PHRASE_PREPOSITIONS_EN = frozenset("in on at of for with by from into onto about over under up down out off".split())
 NAME_CAPS = 0.8               # wordsense.find: written with a capital this share of the time inside a sentence: a name
 NOT_CONTENT_POS = frozenset(("propn", "name", "num", "punct", "sym", "x"))
+# AN EARNED MEANING IN THE WRONG WORD FORM (a0.8.7, from the 150's wrong glosses: تضرع "implored", حاکم "ruled",
+# بنا "built"): the sentences align a compound verb's noun (احضار of احضار کردن) with the English verb.  An English
+# that is ONLY a verb form (en.db: a verb headword or a form of verbs alone) does not enter for a head its dictionary
+# gives only as a noun, adjective or adverb: it is kept as a count, unearned, so nothing offers it.  A meaning the
+# dictionary names is never touched.  fa-en, measured on the built file: 262 of 6,980 such heads had one, 164 first.
+FORM_CHECK = True
+ONLY_NOMINAL = frozenset(("noun", "adj", "adv"))
+
+
+def _head_pos(code, text):
+    """The parts of speech the language's dictionary gives `text` (a headword, or a form of one): a set; None where
+    the dictionary is not installed."""
+    import lookup
+    c = lookup._conn(code)
+    if c is None:
+        return None
+    try:
+        got = {p for (p,) in c.execute("SELECT pos FROM entry WHERE headword = ?", (text,))}
+        got |= {p for (p,) in c.execute("SELECT e.pos FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
+                                        "LIMIT 20", (text,))}
+    except sqlite3.Error:
+        return None
+    return {p for p in got if p}
+
+
+def _verb_only(gloss, shown):
+    """True where the gloss word `shown` is only a verb form in English (slept, implored, strengthen); never for
+    another gloss language or a group of words."""
+    if gloss != "en" or " " in shown:
+        return False
+    import glossline
+    ps = glossline._en_pos(shown, exact=True)
+    if ps is None:
+        return False
+    if not ps:
+        ps = glossline._en_pos(shown) or set()
+    return bool(ps) and ps <= {"verb"}
+
+
+HEAD_POS = _head_pos            # the tests stand in for the dictionaries here
+VERB_ONLY = _verb_only
+
+
+def _form_checked(kept, head_pos, verb_only):
+    """`kept` (_earned's rows) with an earned, unnamed verb form made unearned where `head_pos` is noun, adjective
+    or adverb only; the earned stay first, each group in its order."""
+    if not FORM_CHECK or not head_pos or not head_pos <= ONLY_NOMINAL:
+        return kept
+    out = [r[:6] + (0,) if r[6] and not r[4] and verb_only(r[1]) else r for r in kept]
+    if out == kept:
+        return kept
+    return [r for r in out if r[6]] + [r for r in out if not r[6]]
 
 SCHEMA = """
 PRAGMA journal_mode = DELETE;
@@ -1125,6 +1177,8 @@ def compile(code, gloss, say=None, cancel=None, workers=None, force=False, keep=
         rows = []
         for t, (n, al, cs) in lem.items():
             kept = _earned(gx, common, al, list(cs.items()), nk_of(t), caps)
+            if kept and FORM_CHECK and any(r[6] and not r[4] for r in kept):
+                kept = _form_checked(kept, HEAD_POS(code, t), lambda w: VERB_ONLY(gloss, w))
             if kept:
                 rows.append((t, fold(code, t), n, al, kept))
         # 6b. PHRASES, under their own rule: what the parts say is no phrase

@@ -63,6 +63,7 @@ import translit                # noqa: E402  which reading, and how it is writte
 import lookup                                                  # noqa: E402
 import download       # noqa: E402  resumable, stoppable, and says how far
 import owndict                                                 # noqa: E402  unpoint: the pointer to the parts
+import glossline                                               # noqa: E402  the marks of gender and number a table row keeps
 
 # Wiktionary's text is CC BY-SA 4.0; the extraction is Tatu Ylönen's
 # wiktextract.  Both are named in every built file's meta table and printed
@@ -1257,18 +1258,162 @@ def _translation_rows(o, L, keep):
         name = (t.get("lang") or "").strip()
         if name and T is not None and name != T.name:
             tags.append(name)
-        for w in (t.get("word"), t.get("alt")):
-            w = (w or "").strip()
-            if not w or len(w) > 80:
+        for w0 in (t.get("word"), t.get("alt")):
+            w0 = (w0 or "").strip()
+            if not w0 or len(w0) > 80:
                 continue
-            k = (line, h, code, w)
-            if k in seen:
-                continue
-            seen.add(k)
-            folded = lookup._fold(lookup._bare(w, T), T) if T is not None else w.casefold()
-            out.append((line, h, sense, code, w, folded or w, (t.get("roman") or "").strip(),
-                        ",".join(tags)))
+            for w, tg in _table_words(code, w0, ",".join(tags), head=o.get("word") or ""):
+                k = (line, h, code, w)
+                if k in seen:
+                    continue
+                seen.add(k)
+                folded = lookup._fold(lookup._bare(w, T), T) if T is not None else w.casefold()
+                out.append((line, h, sense, code, w, folded or w, (t.get("roman") or "").strip(), tg))
     return out
+
+
+# A TABLE'S ROW AS THE LANGUAGE WRITES IT (en-AS-THE-TEXT.md G8, a0.8.7).  English Wiktionary's rows are written for
+# a reader of the table, not as the language's text is written: en.db's Persian rows had no ZWNJ (0 of 30,565) and
+# full vowel marks (لُغَتنَامَه, where fa.db's Persian headwords carry a vowel mark in 5 of 17,012 and a ZWNJ in 860);
+# its Chinese rows mixed Dungan in Cyrillic (цы, эр), Hokkien and Mandarin, and joined the two scripts ("時 /时"); a
+# row kept the table's English note ("را for definite direct object", "or implied", "conditional tense").
+_SCRIPT = {"fa": r"[\u0600-\u06ff\u0750-\u077f\ufb50-\ufdff\ufe70-\ufeff]", "ar": None, "hi": r"[\u0900-\u097f]",
+           "zh": r"[\u2e80-\u2fdf\u3005\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003134f]",
+           "ja": r"[\u3040-\u30ff\u3005\u3400-\u9fff\uf900-\ufaff]"}
+_SCRIPT["ar"] = _SCRIPT["fa"]
+_LATIN = re.compile(r"[A-Za-z\u00c0-\u024f\u1e00-\u1eff]")
+# Chinese varieties that are not Mandarin, as a table names them (the variety's name goes into the row's tags)
+_ZH_OTHER = frozenset(("Dungan", "Hokkien", "Cantonese", "Chinese Cantonese", "Xiamen", "Classical Chinese",
+                       "Literary Chinese", "Teochew", "Hakka", "Wu", "Shanghainese", "Min Dong", "Min Nan",
+                       "Eastern Min", "Jin", "Gan", "Xiang", "Taishanese", "Puxian Min", "Northern Min"))
+# a Persian vowel mark the language's text does not write (fatha, damma, kasra, their tanwin, sukun); shadda stays,
+# as it says a doubled consonant (سرّ)
+_FA_MARKS = re.compile(r"[\u064b-\u0650\u0652]")
+# the words of a note that is the whole row in a language written in Latin letters ("plural", "conditional tense",
+# "present tense form is often used"); kept where the row is the English headword itself (es plural for plural)
+_NOTE_WORDS = frozenset(("plural", "singular", "dual", "tense", "future", "past", "present", "perfect",
+                         "conditional", "imperative", "subjunctive", "implied", "form", "forms", "is", "are",
+                         "often", "usually", "used", "or", "also", "see", "the", "a", "of", "in", "only",
+                         "particle", "marker"))
+_GLUE = frozenset(("or", "the", "a", "of", "in", "is", "are", "see", "also", "only", "often", "usually", "used"))
+_FA_SPELL = None
+
+
+def _fa_spelling():
+    """{a Persian word without ZWNJ and vowel marks: its spelling with them}, from the installed fa.db's headwords and
+    forms and the own dictionary's entries, where the spelling is one; None where no Persian dictionary is installed."""
+    global _FA_SPELL
+    if _FA_SPELL is None:
+        import sqlite3
+        got, two = {}, set()
+
+        def add(w):
+            w = _FA_MARKS.sub("", (w or "").strip())
+            if "\u200c" not in w:
+                return
+            k = w.replace("\u200c", "")
+            if got.get(k, w) != w:
+                two.add(k)
+            got[k] = w
+        p = os.path.join(lookup.DICT_DIR, "fa.db")
+        try:
+            if os.path.exists(p):
+                c = sqlite3.connect("file:%s?mode=ro" % p, uri=True)
+                for (w,) in c.execute("SELECT headword FROM entry"):
+                    add(w)
+                for (w,) in c.execute("SELECT form FROM form"):
+                    add(w)
+                c.close()
+            for _k, c in owndict._open("fa") if owndict.available("fa") else ():
+                for (w,) in c.execute("SELECT word FROM entry"):
+                    add(w)
+        except Exception:               # a broken dictionary restores nothing
+            pass
+        _FA_SPELL = {k: v for k, v in got.items() if k not in two}
+    return _FA_SPELL.get if _FA_SPELL else None
+
+
+def _table_words(code, word, tags, head="", fa_spell=None):
+    """A translation table's row as the words the language writes: [(word, tags)], none where the row is a note or
+    another variety.  In a language not written in Latin letters the Latin words are the table's note (cut, and an
+    English label before a colon too), a template's own word is read out, and a row with none of the language's
+    letters left is no word; the marks of gender and number stay, for glossline.table_items.  Chinese: Mandarin
+    only, and "時候 /时候" two forms, Traditional-Chinese and Simplified-Chinese in their tags.  Persian: the vowel
+    marks off (shadda kept) and the ZWNJ restored by the Persian dictionary's spelling (`fa_spell`, the installed
+    one's by default).  In a language written in Latin letters a row that is only a note ("plural") goes."""
+    w = (word or "").strip()
+    m = re.search(r"\{\{t\+?\|[^{}]*?\|2=([^|{}]+)", w) or re.search(r"\{\{t\+?\|[a-z-]+\|([^|{}=]+)", w)
+    if m:
+        w = m.group(1).strip()
+    elif "{{" in w:
+        return []
+    script = _SCRIPT.get(code)
+    if script is None:
+        # in lower case only (German Form, Future and Marker are words), several words of a note or one of the three
+        # that are never a translation by themselves (French dual is a word)
+        ws = re.findall(r"[^\W\d_]+", w)
+        if ws and w == w.lower() and w.casefold() != (head or "").casefold() and all(x in _NOTE_WORDS for x in ws) \
+                and (len(ws) > 1 and any(x not in _GLUE for x in ws) or ws[0] in ("plural", "singular", "implied")):
+            return []
+        return [(w, tags)]
+    native = re.compile(script)
+    tl = [x for x in (tags or "").split(",") if x]
+    if code == "zh" and any(x in _ZH_OTHER for x in tl):
+        return []
+    # a note in brackets, or an unclosed one at the end ("فهرستخوراک(fehrest-e xorâk")
+    # (one in Latin letters, or one that opens with a Latin label: "(plural: أَقْوَاس m pl")
+    def bracket(x):
+        b = x.group(0)
+        return "" if _LATIN.search(b) and not native.search(b) or re.match(r"\s*[(（]\s*%s" % _LATIN.pattern, b) else b
+    w0 = w
+    w = re.sub(r"\s*[(（][^()（）]*[)）]", bracket, w)
+    w = re.sub(r"\s*[(（][^()（）]*$", bracket, w)
+    note = []
+    m = re.match(r"^([^:：]+)[:：]\s*(.+)$", w)
+    if m and not native.search(m.group(1)) and native.search(m.group(2)):
+        note.append(m.group(1).strip())
+        w = m.group(2)
+    keep, cut = [], w != w0
+    for x in w.split():
+        if _LATIN.search(x) and not native.search(x) and x not in glossline._MARK and \
+                not re.fullmatch(r"[A-Z0-9]{1,5}", x):        # an acronym is part of the word (QR कोड)
+            note.append(x)
+            cut = True
+        else:
+            keep.append(x)
+    w = " ".join(keep).strip(" ,;、，")
+    pieces = [p.strip() for p in re.split(r"\s*[,，、;；]\s*", w)] if cut else [w]
+    out = []
+    for p in pieces:
+        if cut:                         # a mark left at an end, once its word was the note's
+            marks = "|".join(map(re.escape, sorted(glossline._MARK, key=len, reverse=True)))
+            p = re.sub(r"^(?:%s)\s+|\s+(?:%s)$" % (marks, marks), "", p).strip()
+        if not p or not native.search(p) and (_LATIN.search(p) or not re.search(r"\d", p)) or \
+                cut and re.fullmatch(r"[\"“”«»'‘’].*[\"“”«»'‘’]", p):    # the example a note quotes
+            continue                    # no letter of the language's (digits alone stay: 11)
+        if code == "zh":
+            two = re.match(r"^(.+?)\s*[/／]\s*(.+)$", p)
+            if two and native.search(two.group(1)) and native.search(two.group(2)):
+                out += [(two.group(1), ",".join(tl + ["Traditional-Chinese"])),
+                        (two.group(2), ",".join(tl + ["Simplified-Chinese"]))]
+                continue
+        if code == "fa":
+            p = _FA_MARKS.sub("", p)
+            spell = fa_spell if fa_spell is not None else _fa_spelling()
+            if spell:
+                whole = spell(p.replace("\u200c", ""))
+                p = whole if whole else " ".join(spell(x.replace("\u200c", "")) or x for x in p.split())
+        out.append((p, tags))
+    return [(p, _with_note(t, note, code)) for p, t in out] if note else out
+
+
+def _with_note(tags, note, code):
+    """The row's tags with the cut note after them, where the reader may still want it (Persian, Arabic, Hindi);
+    Chinese's and Japanese's are the reading in Latin letters and English about the character, and go."""
+    if code in ("zh", "ja"):
+        return tags
+    n = " ".join(note).strip()
+    return ",".join([x for x in (tags or "").split(",") if x] + [n]) if n else tags
 
 
 _WANT = None

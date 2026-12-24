@@ -1090,13 +1090,40 @@ def entries(code, word, *, via_forms=True, usual_first=False):
         if via_forms:
             seen = {g["id"] for g in got}
             for lemma, ftags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
-                for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % _COLS, (lemma,)):
-                    e = _entry(c, r, code, x)
-                    if e["id"] not in seen:
-                        seen.add(e["id"])
-                        got.append(dict(e, via="form", of=lemma, tags=json.loads(ftags)))
+                for head in _form_heads(c, lemma):
+                    for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % _COLS, (head,)):
+                        e = _entry(c, r, code, x)
+                        if e["id"] not in seen:
+                            seen.add(e["id"])
+                            got.append(dict(e, via="form", of=head, tags=json.loads(ftags)))
         out.extend(got)
     return out
+
+
+# A FORM OF A FORM (a0.8.7): a form row's lemma may itself be only a form -- German bereitstehenden names
+# bereitstehend, which is a form of bereitstehen and no entry: 124,459 of the German own dictionary's 813,532 form
+# rows -- and is followed to the words that are entries, a few steps at most and never round a loop.
+_FORM_STEPS = 4
+
+
+def _form_heads(c, lemma):
+    """The entries' words a form row's `lemma` leads to: itself where it is an entry, else the lemmas of its own form
+    rows, followed (at most _FORM_STEPS, each word once)."""
+    heads, seen, todo = [], {lemma}, [lemma]
+    for _step in range(_FORM_STEPS):
+        nxt = []
+        for w in todo:
+            if c.execute("SELECT 1 FROM entry WHERE word = ? LIMIT 1", (w,)).fetchone():
+                heads.append(w)
+                continue
+            for (l2,) in c.execute("SELECT lemma FROM form WHERE form = ?", (w,)).fetchall():
+                if l2 not in seen:
+                    seen.add(l2)
+                    nxt.append(l2)
+        if not nxt:
+            break
+        todo = nxt
+    return heads
 
 
 def entry(code, eid, *, usual_first=False):
