@@ -2506,6 +2506,7 @@ GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
 AUX_NOTE = True             # units' auxiliary with a `note` (Hindi's closed set): the note is its meaning
 AUX_NOTE_SAID = {"can", "could", "already", "must", "may", "might", "should", "will", "would"}
+FORMS_SEAM = True           # English as the text: glossforms.apply after agree (the forms lane's seam, 2c701aca)
 EN_AGREE_SEAM = True        # English as the text: glossphrase.agree after the verb groups (entext's agreement.md)
 USES_VOTE = True        # en-fa 57 «It took» طول کشیدن: the translation's «طول کشيد» (Arabic yeh, a past stem) said
                         # by lemma (glossuses.uses, entext) counts as the translation's witness; a whole compound
@@ -3501,6 +3502,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if hasattr(glossphrase, "agree"):       # entext: an article, possessive or demonstrative takes its noun's
             glossphrase.agree(gloss, words, analysis, translation=translation or None)
             # gender and number (the translation the article's gender witness); be and have by the parse
+        if FORMS_SEAM:                  # the forms lane: each verb its finite form, a case, a possessive suffix,
+            try:                        # the existential (there is / was), only where sure; the languages in its
+                import glossforms       # APPLY (agree stands down there for the existential)
+            except ImportError:
+                glossforms = None
+            if glossforms is not None and hasattr(glossforms, "apply"):
+                glossforms.apply(gloss, words, analysis, chunks=[tuple(x) for x in spans],
+                                 translation=translation or None)
     if spans:
         words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
     level = [n for n in got.names() if n in use]

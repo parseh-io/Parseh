@@ -1044,6 +1044,21 @@ class OnTheInstalledDictionary(unittest.TestCase):
                 self.assertIsInstance(ev["no_span"]["why"], dict)
                 self.assertIn("second", ev["no_span"])
 
+    def test_an_english_texts_words_reach_the_forms_lanes_apply_after_agree(self):
+        # forms 2c701aca: agree stands down for there is / was where glossforms.apply serves the gloss language
+        # (FORMS, APPLY), so apply must be called, once per sentence, after agree, with the page's chunks
+        import glossforms
+        from unittest import mock
+        seen = []
+        s = "There was a cat in the garden."
+        with mock.patch.object(glossforms, "apply", lambda g, words, analysis, chunks=None, translation=None:
+                               seen.append((g, [w["lemma"] for w in words], chunks)) or 0):
+            G.read_sentence("en", "fr", s, [[0, 13], [13, len(s)]], levels=["dictionary", "analyzer"])
+        self.assertEqual(len(seen), 1, seen)
+        self.assertEqual(seen[0][0], "fr")
+        self.assertEqual(seen[0][2], [(0, 13), (13, len(s))])
+        self.assertIn("cat", seen[0][1])
+
     def test_the_joint_division_gives_each_chunk_its_share_and_keeps_a_doubt_record(self):
         # the seam page (TODOs/a0.8.7-lanes/SEAM-joint-division.md): with JOINT on, lane A's division is asked once
         # for the sentence; a chunk's share stands (no judge yet), an unexpressed chunk falls to the written or the
