@@ -710,6 +710,9 @@ class Apply(_Dicts):
         return [{"unit": {"words": [en]}, "equivalent": eq, "_ud": [["1.%d" % i]], "confirmed": True}
                 for i, (en, eq) in enumerate(pairs, 1)]
 
+    def test_de_9_going_glossed_werden(self):           # FORMS-TESTS de 9: «werden werden»
+        self.assertEqual(G.finite("de", "werden", F("fut", 1, "pl")).sure, False)
+
     def test_there_was(self):                           # eval-c: «there was» glossed oldu, «was» as olmak
         def run(g, tense="Past", neg=False, translation=None):
             ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0,

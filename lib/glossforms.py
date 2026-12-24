@@ -1702,6 +1702,9 @@ def finite(code, lemma, features):
     if code == "fa":
         return _fa_finite(lemma, features)
     lemma = lemma.strip()
+    if features.get("tense") in ("fut", "futpast") and lemma.casefold() in {"de": ("werden",), "fa": ("خواستن",),
+                                                                       "ca": ("anar",)}.get(code, ()):
+        return _unsure("the future's own auxiliary as the lemma (going to play: «werden werden»)")
     pk = features.get("past_kind")
     if pk and features.get("tense") == "past" and features.get("aspect", "simple") == "simple":
         features = dict(features, **{"ps": {"narrative": True}, "pret": {"narrative": True},
