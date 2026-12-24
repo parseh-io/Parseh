@@ -3055,6 +3055,52 @@ WHY_NO_SPAN = collections.Counter()     # why a span was refused, by reason: rea
 NEGATION = re.compile(r"(?i)\b(not|no|never|cannot|non|mai|nessun[oa]?)\b|n't\b")
 
 
+# Design 1, switch 4 (en-tr 50 «artık genç» for "no longer young", 84; en-de 133, 55): a chunk that negates takes a
+# span only where the span says a negation in the gloss's language; the translation's negation right after the span
+# is taken into it ("artık genç" + "değildi").  A gloss language that may negate inside its verb (tr -mA-, fa نـ)
+# passes where its translation shows no negation word at all.
+NEG_KEPT = True
+NEG_WORDS = {     # {language: (its negation words, the beginnings of its negating words)}
+    "en": ({"not", "no", "never", "nothing", "nobody", "none", "nowhere", "neither", "nor", "cannot", "without"},
+           ()),
+    "de": ({"nicht", "nie", "niemals", "nichts", "niemand", "nirgends", "nirgendwo", "weder", "ohne"}, ("kein",)),
+    "tr": ({"hiç", "asla", "hiçbir", "hiçbiri"}, ("değil", "yok")),
+    "it": ({"non", "mai", "niente", "nulla", "né", "senza"}, ("nessun",)),
+    "fr": ({"ne", "n'", "n’", "pas", "jamais", "rien", "personne", "ni", "sans"}, ("aucun",)),
+    "es": ({"no", "nunca", "nada", "nadie", "ni", "jamás", "tampoco", "sin"}, ("ningun", "ningún")),
+    "ca": ({"no", "mai", "res", "ningú", "cap", "sense"}, ()),
+    "fa": ({"نه", "هیچ", "هرگز", "بدون", "بی"}, ("نیست", "هیچ")),
+    "hi": ({"नहीं", "न", "मत", "बिना"}, ()),
+    "ar": ({"لا", "لم", "لن", "ما", "غير", "بدون", "بلا"}, ("ليس", "لست", "لسن")),
+}
+NEG_IN_VERB = {"tr", "fa", "ja", "ko", "hi"}    # a gloss language that may say its negation inside the verb
+
+
+def _says_negation(code, text):
+    """Does `text` hold a negation word of the language `code` (NEG_WORDS; English n't)?  None: no list for it."""
+    got = NEG_WORDS.get(languages.get_or_default(code).code.split(".")[0])
+    if not got:
+        return None
+    exact, starts = got
+    for t in re.findall(r"[^\s.,!?;:«»\"“”()]+", text or ""):
+        f = t.casefold()
+        if f in exact or (starts and f.startswith(starts)) or f.endswith(("n't", "n’t")) or \
+                f.split("'")[0] + "'" in exact or f.split("’")[0] + "’" in exact:
+            return True
+    return False
+
+
+def _mark_negations(code, words):
+    """Each word that negates in the source (its endings' "negative", the parse's Polarity=Neg, a negation word of
+    the source's own) carries "neg": True, read by the span's rule (NEG_KEPT)."""
+    for w in words:
+        f = w.get("feats") or {}
+        surface = " ".join(w["unit"].get("words") or ()) or w.get("lemma") or ""
+        if any(e.get("key") == "negative" for e in w.get("endings") or ()) or f.get("polarity") == "Neg" or \
+                f.get("Polarity") == "Neg" or (w["unit"].get("kind") != "name" and _says_negation(code, surface)):
+            w["neg"] = True
+
+
 LEARN = True            # two witnesses: the translation's linked word that the chunk translated alone says too
 
 
@@ -3306,6 +3352,15 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         WHY_NO_SPAN["the verb not in the span"] += 1
         return None                     # Doktor geldi.: never "The doctor's" (a span never loses the chunk's verb)
     text = translation[tspans[lo][0]:tspans[hi][1]]
+    if NEG_KEPT and any(words[i].get("neg") for i in mine) and _says_negation(gloss, text) is False:
+        nxt = translation[tspans[hi + 1][0]:tspans[hi + 1][1]] if hi + 1 < len(tw) else ""
+        if nxt and _says_negation(gloss, nxt) and not (claimed.get(hi + 1, set()) - mine_set) and \
+                not (taken and hi + 1 in taken):
+            hi += 1                     # artık genç + değildi: the translation's negation right after the span
+            text = translation[tspans[lo][0]:tspans[hi][1]]
+        elif not (gloss in NEG_IN_VERB and _says_negation(gloss, translation) is False):
+            WHY_NO_SPAN["the chunk's negation not in the span"] += 1
+            return None                 # «viel Zweifel» for "There wasn't much doubt": never the meaning reversed
     if composed and NEGATION.search(composed) and not NEGATION.search(text):
         WHY_NO_SPAN["a negation not in the span"] += 1
         return None                     # Non penso: never "think"
@@ -4135,6 +4190,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         of_unit.append(list(range(len(words), len(words) + (len(subs) or 1))))
         words.extend(subs or [w])
     _settle_two_tenses(gloss, words, translation)
+    if NEG_KEPT:
+        _mark_negations(code, words)
     pieces = line.get("pieces") or []
     for w in words:                     # each word's sound, for a name no source explains
         said = [p.get("tr") or p.get("sound") or "" for p in pieces

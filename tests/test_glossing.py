@@ -779,6 +779,19 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotEqual(w["evidence"]["chose"], "name")
         self.assertEqual(w["equivalent"], "luggage")
 
+    def test_a_span_keeps_the_chunks_negation(self):
+        # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
+        # «değildi» right after the span is taken into it
+        s = "Sir William himself was no longer young."
+        a = s.index("himself")
+        r = G.read_sentence("en", "tr", s, [[0, a], [a, len(s)]],
+                            levels=["dictionary", "analyzer", "translator", "sentence"],
+                            context={"translation": "Sör William'ın kendisi artık genç değildi."})
+        c = r["chunks"][1]
+        if c["evidence"]["en"]["from"] != "span":
+            self.skipTest("no span for the chunk with the installed dictionary")
+        self.assertIn("değil", c["en"])
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)
