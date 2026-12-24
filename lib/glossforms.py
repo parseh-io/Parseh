@@ -1,0 +1,1450 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The learner's language written correctly in a composed gloss (a0.8.7, lane `forms`).
+
+English as the text, glossed in the learner's own language: where no piece of a translation fits a chunk, the gloss
+is composed word by word, and a composed line used to say every verb as its infinitive and every noun bare
+(«و من دوست داشتن بزرگ مهمانی» for "And I like large parties.").  This module gives the learner language's FORM of
+a word the composer has already chosen:
+
+    finite(code, lemma, features)   a verb conjugated as the English parse asks (tense, aspect, person, number,
+                                    negation, ability, mood, voice); a compound or light-verb lemma on its verb
+    noun(code, lemma, features)     plural, the case an unsaid English preposition becomes, a possessive suffix,
+                                    the definite object where the language marks it
+    degree(code, lemma, degree)     comparative and superlative
+    article(code, noun, features)   the article agreeing with its noun (fr, es, ca, it, de)
+
+Each returns a `Form`: the form, whether it is SURE, where it came from, and its parts (an analytic form's words with
+their roles, for the word-order lane).  Unsure means the caller keeps today's line; a form is never a guess
+presented as sure.
+
+SOURCES, in this order, per language (the brief's 2):
+ (a) the form table of the learner language's own dictionary (`dict/<code>.db`, table `form`);
+ (b) regular rules where the language is regular (Turkish, Persian), written from the grammar: vowel harmony,
+     consonant softening, the buffer letters, the Persian present and past stems read from the dictionary;
+ (c) nothing: an irregular form no source gives answers unsure.
+Turkish and Persian are built by rule and CHECKED against the dictionary's forms of that lemma: tr.db's person tags
+are shifted by one row (gelirim is filed "aorist singular third-person") and fa.db files the colloquial forms under
+the same tags as the written ones (میرم beside میروم), so the tags are not read, the set of forms is: a rule's form
+that the set holds is sure; where the set holds the lemma's forms and not the rule's, the rule's softened or
+buffered variant the set does hold wins, else unsure.  French, Spanish, Catalan, Italian and German read the tags.
+
+Languages: tr, fa (rule + table), fr, es, ca, de (table + periphrasis), it (article only), zh (no finite form: the lemma is
+the form, said so), ja, ar, hi: not built, every call unsure, so their lines stay byte-equal.
+
+The seam (PROPOSED to the coordinator, not built here): where `glossphrase.agree` or the composer holds an English
+verb with its parse and the learner-language lemma chosen for it, it asks `finite(g, lemma, en_features(pw, P,
+kids))`; where an English preposition is left unsaid and a noun follows, `noun(g, lemma, {"case": ...})`."""
+import re
+import sqlite3
+import unicodedata
+from dataclasses import dataclass
+
+FORMS = True                     # the one switch: False, and every function answers unsure
+
+BUILT = {"tr", "fa", "fr", "es", "ca", "de"}
+# Italian is not built: it.db's rows carry the stress marks of a dictionary (partìto, hà) and archaic and dialect
+# forms under the same tags; its article is offered (a rule), its verb answers unsure
+INVARIANT = {"zh"}               # no finite form, no case: the lemma is the form
+
+
+@dataclass(frozen=True)
+class Form:
+    form: str = None             # None: no form
+    sure: bool = False
+    source: str = ""             # "table", "rule", "rule+table", "invariant"
+    parts: tuple = ()            # ((word, role), ...): finite, aux, participle, infinitive, neg, stem, light
+    why: str = ""
+
+    def __bool__(self):
+        return bool(self.sure and self.form)
+
+
+def _unsure(why, form=None, parts=()):
+    return Form(form, False, "", tuple(parts), why)
+
+
+ZWNJ = "\u200c"
+_PL = {"sg": 0, "pl": 3}
+
+
+def _slot(f):
+    p, n = f.get("person"), f.get("number")
+    if p not in (1, 2, 3) or n not in ("sg", "pl"):
+        return None
+    return (p - 1) + _PL[n]
+
+
+# ------------------------------------------------------------------------------------------------ the dictionary
+def _db(code):
+    try:
+        import lookup
+        return lookup._conn(code)
+    except Exception:            # noqa: BLE001  no lookup, no dictionary: rules only
+        return None
+
+
+_ENTRY_CACHE = {}
+
+
+def _entries(code, lemma, pos):
+    """[(entry id, head JSON)] of `lemma` with part of speech `pos` in dict/<code>.db, the dictionary's order."""
+    key = (code, lemma, pos)
+    if key in _ENTRY_CACHE:
+        return _ENTRY_CACHE[key]
+    c, out = _db(code), []
+    if c is not None:
+        try:
+            has_head = any(r[1] == "head" for r in c.execute("PRAGMA table_info(entry)"))
+            sql = "SELECT id, %s FROM entry WHERE headword = ? AND pos = ? ORDER BY id" % ("head" if has_head
+                                                                                           else "''")
+            out = c.execute(sql, (lemma, pos)).fetchall()
+        except sqlite3.Error:
+            out = []
+    if len(_ENTRY_CACHE) > 20000:
+        _ENTRY_CACHE.clear()
+    _ENTRY_CACHE[key] = out
+    return out
+
+
+_FORMS_CACHE = {}
+
+
+def _rows(code, eid):
+    key = (code, eid)
+    if key not in _FORMS_CACHE:
+        c = _db(code)
+        try:
+            _FORMS_CACHE[key] = c.execute("SELECT form, note FROM form WHERE entry_id = ? ORDER BY rowid",
+                                          (eid,)).fetchall() if c is not None else []
+        except sqlite3.Error:
+            _FORMS_CACHE[key] = []
+        if len(_FORMS_CACHE) > 20000:
+            _FORMS_CACHE.clear()
+    return _FORMS_CACHE[key]
+
+
+def _plain(s):
+    return unicodedata.normalize("NFC", (s or "").replace(ZWNJ, "").replace("\u200d", "")).strip()
+
+
+def _formset(code, lemma, pos):
+    """Every form the dictionary has for `lemma` (any of its entries of `pos`), without the joiners."""
+    out = set()
+    for eid, _h in _entries(code, lemma, pos):
+        for form, note in _rows(code, eid):
+            if "romanization" in note or "canonical" in note:
+                continue
+            out.add(_plain(form))
+    return out
+
+
+def _checked(code, lemma, pos, candidates, why_rule):
+    """A rule's candidates (most regular first) against the dictionary's set of forms of `lemma`:
+    -> (form, source, sure)."""
+    cands = [c for c in candidates if c]
+    if not cands:
+        return None, "", False
+    fs = _formset(code, lemma, pos)
+    if fs and len(fs) > 3:
+        for c in cands:
+            if all(_plain(w) in fs for w in c.split(" ")) or _plain(c) in fs:
+                return c, "rule+table", True
+        return cands[0], "rule", False          # the table has the word and not this form: an irregular one
+    return cands[0], "rule", why_rule
+
+
+# ------------------------------------------------------------------------------------------------ English parse
+_EN_PRON = {"i": (1, "sg", None), "you": (2, "sg", None), "he": (3, "sg", "m"), "she": (3, "sg", "f"),
+            "it": (3, "sg", None), "we": (1, "pl", None), "they": (3, "pl", None), "one": (3, "sg", None),
+            "this": (3, "sg", None), "that": (3, "sg", None), "these": (3, "pl", None), "those": (3, "pl", None),
+            "who": (3, None, None), "which": (3, None, None)}
+_EN_MODAL = {"can": ("can", "pres"), "could": ("can", "past"), "must": ("must", "pres"),
+             "should": ("should", "pres"), "may": ("may", "pres"), "might": ("may", "past")}
+
+
+def en_features(pw, P, kids, _going=False):
+    """The bundle an English verb's parse asks of the learner's verb, or None where the verb is not finite (a to-
+    infinitive, a participle or gerund with no auxiliary) or the parse does not say enough.  `pw`: the analyzer's
+    Word (id, lemma, upos, feats, relation, head); `P`: id -> Word; `kids`: head id -> [Word].
+    -> {"tense": pres|past|fut, "aspect": simple|prog|perf|perfprog, "mood": ind|cond|imp, "person", "number",
+        "gender", "neg", "never", "modal", "voice"}"""
+    if pw is None or pw.upos not in ("VERB", "AUX"):
+        return None
+    f = dict(pw.feats or {})
+    if (pw.relation or "").startswith("aux") or pw.relation == "cop":
+        return None
+    ks = kids.get(pw.id, ())
+    if not _going and (pw.lemma or "").casefold() == "go" and any(
+            k.relation == "xcomp" and any(m.relation == "mark" and (m.lemma or "").casefold() == "to"
+                                          for m in kids.get(k.id, ())) for k in ks):
+        return None                         # going to: says nothing of its own, its verb carries the future
+    auxes = sorted((k for k in ks if (k.relation or "") in ("aux", "aux:pass")), key=lambda k: _num(k.id))
+    out = {"tense": None, "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
+           "voice": "act"}
+    for k in ks:
+        lem = (k.lemma or "").casefold()
+        if (k.relation or "").startswith("advmod") and lem in ("not", "n't", "never"):
+            out["neg"] = True
+            out["never"] = out["never"] or lem == "never"
+    if any(k.relation == "mark" and (k.lemma or "").casefold() == "to" for k in ks):
+        go = P.get(pw.head) if pw.relation == "xcomp" else None
+        if go is not None and (go.lemma or "").casefold() == "go" and (go.feats or {}).get("VerbForm") in ("Ger",
+                                                                                                           "Part"):
+            g = en_features(go, P, kids, _going=True)              # are going to play: the play's future
+            if g and g.get("aspect") == "prog":
+                return dict(g, tense="fut" if g["tense"] == "pres" else "futpast", aspect="simple")
+        return None
+    finite_tense = None
+    has_be = has_have = False
+    for a in auxes:
+        lem, af = (a.lemma or "").casefold(), a.feats or {}
+        if a.relation == "aux:pass":
+            out["voice"] = "pass"
+            if af.get("VerbForm") in (None, "Fin") and finite_tense is None:
+                finite_tense = af.get("Tense")
+            continue
+        if lem in ("will", "shall"):
+            out["tense"] = "fut"
+        elif lem == "would":
+            out["mood"] = "cond"
+        elif lem in _EN_MODAL:
+            out["modal"], t = _EN_MODAL[lem]
+            finite_tense = finite_tense or ("Past" if t == "past" else "Pres")
+        elif lem == "be":
+            has_be = True
+        elif lem == "have":
+            has_have = True
+        elif lem == "do":
+            pass
+        else:
+            return None
+        if af.get("VerbForm") in (None, "Fin") and finite_tense is None and af.get("Tense"):
+            finite_tense = af.get("Tense")
+    vf = f.get("VerbForm")
+    if has_be and out["voice"] != "pass" and (vf == "Ger" or (vf == "Part" and f.get("Tense") == "Pres")):
+        out["aspect"] = "prog"
+    if has_have:
+        out["aspect"] = "perfprog" if out["aspect"] == "prog" else "perf"
+    if not auxes:
+        if vf not in (None, "Fin"):
+            return None
+        if f.get("Mood") == "Imp":
+            out["mood"], out["person"], out["number"] = "imp", 2, "sg"
+            out["tense"] = "pres"
+            return out
+        finite_tense = f.get("Tense")
+    if out["tense"] is None:
+        if out["mood"] == "cond":
+            out["tense"] = "pres"
+        elif finite_tense == "Past":
+            out["tense"] = "past"
+        elif finite_tense == "Pres":
+            out["tense"] = "pres"
+        else:
+            return None
+    subj = next((k for k in ks if (k.relation or "").startswith("nsubj")), None)
+    up = pw
+    while subj is None and up is not None and up.relation == "conj":   # reminded me … and had: the first verb's
+        up = P.get(up.head)
+        if up is not None:
+            subj = next((k for k in kids.get(up.id, ()) if (k.relation or "").startswith("nsubj")), None)
+    person = number = gender = None
+    if subj is not None:
+        person, number, gender = _EN_PRON.get((subj.lemma or "").casefold(), (None, None, None))
+        if person is None and subj.upos in ("NOUN", "PROPN", "PRON", "NUM", "DET"):
+            person = 3                      # something, nobody, Sir William: the third person
+            number = "pl" if (subj.feats or {}).get("Number") == "Plur" else "sg"
+        if person == 3 and number is None:
+            ante = P.get(pw.head) if pw.relation == "acl:relcl" else None     # the man who faced: the man's
+            src = ante if ante is not None else subj
+            number = "pl" if (src.feats or {}).get("Number") == "Plur" else "sg"
+    if person is None:
+        src = next((a for a in auxes if (a.feats or {}).get("Person")), pw)
+        sf = src.feats or {}
+        if sf.get("Person") and sf.get("Number"):
+            person, number = int(sf["Person"]), "pl" if sf["Number"] == "Plur" else "sg"
+    if person is None or number is None:
+        return None
+    out.update(person=person, number=number, gender=gender)
+    return out
+
+
+def _num(i):
+    try:
+        return tuple(int(x) for x in str(i).split("."))
+    except ValueError:
+        return (0,)
+
+
+# ------------------------------------------------------------------------------------------------ Turkish
+_TR_BACK, _TR_FRONT = set("aıou"), set("eiöü")
+_TR_VOWELS = _TR_BACK | _TR_FRONT | set("âîû")
+_TR_VOICELESS = set("fstkçşhp")
+_TR_SOFTEN_VERB = {"et": "ed", "git": "gid", "tat": "tad", "güt": "güd", "dit": "did"}
+# the thirteen monosyllables whose aorist is -Ir, not -Ar
+_TR_AOR_IR = {"al", "bil", "bul", "dur", "gel", "gör", "kal", "ol", "öl", "san", "var", "ver", "vur"}
+
+
+def _tr_last(s):
+    for ch in reversed(s):
+        if ch in _TR_VOWELS:
+            return {"â": "a", "î": "i", "û": "u"}.get(ch, ch)
+    return None
+
+
+def _A(s):
+    v = _tr_last(s)
+    return "e" if v in _TR_FRONT else "a"
+
+
+def _I(s):
+    v = _tr_last(s)
+    return {"a": "ı", "ı": "ı", "o": "u", "u": "u", "e": "i", "i": "i", "ö": "ü", "ü": "ü"}.get(v, "i")
+
+
+def _tr_endv(s):
+    return bool(s) and s[-1] in _TR_VOWELS
+
+
+def _tr_voiceless(s):
+    return bool(s) and s[-1] in _TR_VOICELESS
+
+
+def _tr_syllables(s):
+    return sum(1 for ch in s if ch in _TR_VOWELS)
+
+
+def _tr_D(s):
+    return "t" if _tr_voiceless(s) else "d"
+
+
+def _tr_vowel_suffix(stem):
+    """The stem before a suffix that begins with a vowel: et- ed-, git- gid- (and in a compound: temin et-)."""
+    head, _, last = stem.rpartition(" ")
+    soft = _TR_SOFTEN_VERB.get(last)
+    if soft:
+        return (head + " " if head else "") + soft
+    return stem
+
+
+# person endings: k-type (after -dI, -sA, and the -dI copula), z-type (after -yor, -AcAk, -mIş, the aorist)
+def _tr_k(base, slot):
+    I = _I(base)
+    return base + ("m", "n", "", "k", "n" + I + "z", "l" + _A(base) + "r")[slot]
+
+
+def _tr_z(base, slot):
+    I, A = _I(base), _A(base)
+    if slot == 0:
+        if base.endswith("k") and _tr_endv(base[:-1]):          # -acak-ım: -acağım
+            return base[:-1] + "ğ" + I + "m"
+        return base + ("y" if _tr_endv(base) else "") + I + "m"
+    if slot == 3:
+        if base.endswith("k") and _tr_endv(base[:-1]):
+            return base[:-1] + "ğ" + I + "z"
+        return base + ("y" if _tr_endv(base) else "") + I + "z"
+    return base + ("s" + I + "n", "", "", "", "s" + I + "n" + I + "z", "l" + A + "r")[slot]
+
+
+def _tr_iyor(stem):
+    """stem + -Iyor: a vowel at the stem's end falls (söyle: söylüyor, ara: arıyor, de: diyor)."""
+    if _tr_endv(stem):
+        cut = stem[:-1]
+        if _tr_last(cut.split(" ")[-1]) is None:                # de, ye: the fallen vowel's own narrow one
+            return cut + {"e": "i", "a": "ı"}.get(stem[-1], "i") + "yor"
+        return cut + _I(cut) + "yor"
+    s = _tr_vowel_suffix(stem)
+    return s + _I(s) + "yor"
+
+
+def _tr_y(stem):
+    return stem + "y" if _tr_endv(stem) else _tr_vowel_suffix(stem)
+
+
+def _tr_acak(stem):
+    if stem in ("de", "ye") or stem.endswith((" de", " ye")):
+        stem = stem[:-1] + "i"
+    s = _tr_y(stem)
+    A = _A(stem)
+    return s + A + "c" + A + "k"
+
+
+def _tr_aorist(stem, neg):
+    """-> the aorist stem and whether the rule is sure (a monosyllable not on the -Ir list may still be one)."""
+    if neg:
+        return stem + "m" + _A(stem) + "z", True
+    last = stem.split(" ")[-1]
+    if _tr_endv(stem):
+        return stem + "r", True
+    if _tr_syllables(last) == 1:
+        if last in _TR_AOR_IR:
+            s = _tr_vowel_suffix(stem)
+            return s + _I(s) + "r", True
+        s = _tr_vowel_suffix(stem)
+        return s + _A(s) + "r", False                         # most monosyllables: -Ar; the table confirms
+    s = _tr_vowel_suffix(stem)
+    return s + _I(s) + "r", True
+
+
+def _tr_stem(lemma):
+    if lemma.endswith(("mak", "mek")) and len(lemma) > 3:
+        return lemma[:-3]
+    return None
+
+
+def _tr_passive(stem):
+    last = stem.split(" ")[-1]
+    if last == "et" and " " in stem:
+        return stem[:-2] + "edil"                             # temin edilmek
+    if _tr_endv(stem):
+        return stem + "n"
+    I = _I(stem)
+    return stem + I + ("n" if stem.endswith("l") else "l")
+
+
+def _tr_finite(lemma, f):
+    stem = _tr_stem(lemma)
+    if stem is None:
+        return _unsure("not an infinitive in -mak / -mek")
+    slot = _slot(f)
+    mood = f.get("mood", "ind")
+    if slot is None and mood != "imp":
+        return _unsure("no person and number")
+    if f.get("voice") == "pass":
+        stem = _tr_passive(stem)
+    neg, modal, tense, aspect = bool(f.get("neg")), f.get("modal"), f.get("tense"), f.get("aspect", "simple")
+    sure_rule = True
+    if modal == "can":
+        if neg:
+            base = _tr_y(stem) + _A(stem) + "m" + _A(stem)            # tutama-, söyleyeme-
+        else:
+            base = _tr_y(stem) + _A(stem) + "bil"                     # tutabil-
+        neg = False
+    elif modal:
+        return _unsure("modal %s: a word of its own (lazım, gerek), not a suffix" % modal)
+    else:
+        base = stem + ("m" + _A(stem) if neg else "")
+    if mood == "imp":
+        if f.get("number") == "pl":
+            v = _tr_y(base)
+            form = v + _I(base) + "n"                                # gelin, söyleyin
+        else:
+            form = base
+        return _tr_done(lemma, [form], True, f)
+    if mood == "cond":                                                # would: the aorist's past (giderdi)
+        if modal == "can" and not f.get("neg"):
+            ao, ok = base + _I(base) + "r", True                     # tutabilirdi
+        elif modal == "can":
+            ao, ok = base + "z", True
+        else:
+            ao, ok = _tr_aorist(stem, neg)
+        d = _tr_D(ao)
+        return _tr_done(lemma, [_tr_k(ao + d + _I(ao), slot)], ok, f)
+    if tense == "futpast":                                            # was going to tell: söyleyecekti
+        b = _tr_acak(base)
+        b = b + "t" + _I(b)
+        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+    if tense == "fut":
+        b = _tr_acak(base)
+        return _tr_done(lemma, [_tr_z(b, slot)], True, f)
+    if tense == "pres" and aspect in ("simple", "prog"):
+        b = _tr_iyor(base)
+        return _tr_done(lemma, [_tr_z(b, slot)], True, f)
+    if tense == "pres" and aspect == "perf":                          # has done: the past in -dI
+        b = base + _tr_D(base) + _I(base)
+        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+    if tense == "past" and aspect == "simple":
+        b = base + _tr_D(base) + _I(base)
+        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+    if tense == "past" and aspect == "prog":
+        b = _tr_iyor(base) + "du"
+        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+    if tense == "past" and aspect == "perf":                          # had done: -mIştI
+        b = base + "m" + _I(base) + "ş"
+        b = b + "t" + _I(b)
+        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+    return _unsure("Turkish: no rule for %s %s" % (tense, aspect))
+
+
+def _tr_done(lemma, cands, sure_rule, f):
+    if f.get("voice") == "pass":
+        st = _tr_passive(_tr_stem(lemma))
+        plemma = st + ("mek" if _A(st) == "e" else "mak")
+        form, source, sure = _checked("tr", plemma, "verb", cands, sure_rule)
+        if source == "rule" and not _formset("tr", plemma, "verb"):
+            sure = sure_rule
+        return Form(form, bool(sure), source, ((form, "finite"),), "")
+    form, source, sure = _checked("tr", lemma, "verb", cands, sure_rule)
+    if " " in lemma and source == "rule":
+        sure = sure_rule                   # temin etmek: the table is the light verb's, not the compound's
+        light = lemma.split(" ")[-1]
+        lf, ls, lsure = _checked("tr", light, "verb", [form.split(" ")[-1]], sure_rule)
+        if ls == "rule+table":
+            source, sure = "rule+table", True
+    nonverb = lemma.rsplit(" ", 1)[0] if " " in lemma else ""
+    parts = ((nonverb, "stem"),) if nonverb else ()
+    parts += ((form.split(" ")[-1], "finite"),)
+    return Form(form, bool(sure), source, parts, "")
+
+
+# ------------------------------------------------------------------------------------------------ Persian
+_FA_END = ("م", "ی", "د", "یم", "ید", "ند")                       # present, after a consonant
+_FA_END_V = ("یم", "یی", "ید", "ییم", "یید", "یند")              # present, after a vowel (گو: گویم)
+_FA_PAST = ("م", "ی", "", "یم", "ید", "ند")
+_FA_PERF = (ZWNJ + "ام", ZWNJ + "ای", " است", ZWNJ + "ایم", ZWNJ + "اید", ZWNJ + "اند")
+_FA_BUDAN = ("بودم", "بودی", "بود", "بودیم", "بودید", "بودند")
+_FA_KHAH = ("خواهم", "خواهی", "خواهد", "خواهیم", "خواهید", "خواهند")
+_FA_TAVAN_PRES = tuple("می" + ZWNJ + "توان" + e for e in _FA_END)
+_FA_TAVAN_PAST = tuple("توانست" + e for e in _FA_PAST)
+_FA_HAST = ("هستم", "هستی", "است", "هستیم", "هستید", "هستند")
+# the light verbs and the commonest verbs, their stems, for a compound the dictionary does not hold whole and a
+# dictionary without the head column (present stem, its sound, past stem)
+_FA_STEMS = {"کردن": ("کن", "kon", "کرد"), "زدن": ("زن", "zan", "زد"), "شدن": ("شو", "šav", "شد"),
+             "داشتن": ("دار", "dâr", "داشت"), "دادن": ("ده", "deh", "داد"), "گرفتن": ("گیر", "gir", "گرفت"),
+             "آمدن": ("آ", "â", "آمد"), "خوردن": ("خور", "xor", "خورد"), "کشیدن": ("کش", "keš", "کشید"),
+             "بردن": ("بر", "bar", "برد"), "آوردن": ("آور", "âvar", "آورد"), "افتادن": ("افت", "oft", "افتاد"),
+             "گذاشتن": ("گذار", "gozâr", "گذاشت"), "رفتن": ("رو", "rav", "رفت"), "ساختن": ("ساز", "sâz", "ساخت"),
+             "یافتن": ("یاب", "yâb", "یافت"), "دیدن": ("بین", "bin", "دید"), "ماندن": ("مان", "mân", "ماند"),
+             "بستن": ("بند", "band", "بست"), "نمودن": ("نما", "nemâ", "نمود"), "گشتن": ("گرد", "gard", "گشت"),
+             "خواستن": ("خواه", "xâh", "خواست"), "گفتن": ("گو", "gu", "گفت"), "کشتن": ("کش", "koš", "کشت"),
+             "دانستن": ("دان", "dân", "دانست"), "توانستن": ("توان", "tavân", "توانست"),
+             "انداختن": ("انداز", "andâz", "انداخت"), "ریختن": ("ریز", "riz", "ریخت"),
+             "نشستن": ("نشین", "nešin", "نشست"), "شنیدن": ("شنو", "šenav", "شنید")}
+# a posture's "is / was doing" is its perfect: ایستاده بود, نشسته است (never می‌ایستاد)
+_FA_POSTURE = {"ایستادن", "نشستن", "خوابیدن", "لمیدن", "آرمیدن"}
+_FA_DROP_BE = {"کردن", "شدن", "نمودن", "داشتن"}               # a compound's subjunctive without ب: کار کنم
+
+
+def _fa_stems(lemma):
+    """(present stem, its romanisation, past stem) of a simple verb, from the dictionary's head line or its rows,
+    else the table above; None where neither knows."""
+    for eid, head in _entries("fa", lemma, "verb"):
+        prs = prs_tr = ps = None
+        if head:
+            try:
+                import json
+                h = json.loads(head)
+                prs, prs_tr, ps = h.get("prs"), h.get("prs_tr"), h.get("ps")
+            except ValueError:
+                pass
+        if not (prs and ps):
+            for form, note in _rows("fa", eid):
+                if note == "present stem" and not prs:
+                    prs = form
+                elif note == "past stem" and not ps:
+                    ps = form
+        if prs and ps:
+            if not prs_tr and lemma in _FA_STEMS:
+                prs_tr = _FA_STEMS[lemma][1]
+            return _plain(prs), prs_tr or "", _plain(ps)
+    if lemma in _FA_STEMS:
+        p, t, s = _FA_STEMS[lemma]
+        return p, t, s
+    if lemma.endswith(("دن", "تن")) and lemma[:-1].endswith(("د", "ت")):
+        return None
+    return None
+
+
+def _fa_vowel_end(prs, prs_tr):
+    if prs_tr:
+        return prs_tr.rstrip()[-1:] in ("a", "â", "e", "i", "o", "u", "ā", "ō", "ū", "ī", "ē")
+    return prs.endswith(("ا", "آ")) or (prs.endswith("و") and len(prs) <= 2 and prs not in ("رو", "شو"))
+
+
+def _fa_prefix(pfx, stem):
+    """ب or ن before a stem: before آ the prefix takes ی and آ is ا (بیا، نیامد); before ا, ی takes its place
+    (بیفتد، نیفتاد)."""
+    if stem.startswith("آ"):
+        return pfx + "یا" + stem[1:]
+    if stem.startswith("ا"):
+        return pfx + "ی" + stem[1:]
+    return pfx + stem
+
+
+def _fa_simple(lemma, f, compound):
+    st = _fa_stems(lemma)
+    if st is None:
+        return None, "no stems for %s" % lemma
+    prs, prs_tr, ps = st
+    slot = _slot(f)
+    mood, tense, aspect = f.get("mood", "ind"), f.get("tense"), f.get("aspect", "simple")
+    neg, modal, voice = bool(f.get("neg")), f.get("modal"), f.get("voice", "act")
+    endv = _fa_vowel_end(prs, prs_tr)
+    end = _FA_END_V if endv else _FA_END
+    mi = "می" + ZWNJ
+    if voice == "pass":
+        part = ps + "ه"
+        g = dict(f, voice="act")
+        sub, why = _fa_simple("شدن", g, True)
+        if sub is None:
+            return None, why
+        return part + " " + sub, ""
+    if slot is None and mood != "imp":
+        return None, "no person and number"
+    if modal == "can":
+        sub = _fa_subjunctive(lemma, prs, end, slot, False, compound)
+        tav = (_FA_TAVAN_PAST if tense == "past" else _FA_TAVAN_PRES)[slot]
+        if mood == "cond":
+            tav = mi + "توانست" + _FA_PAST[slot]
+        if neg:
+            tav = "ن" + tav
+        return tav + " " + sub, ""
+    if modal:
+        return None, "modal %s: باید / شاید, a word of its own" % modal
+    if mood == "imp":
+        if neg:
+            base = _fa_prefix("ن", prs)
+        else:
+            base = prs if compound and lemma in _FA_DROP_BE else _fa_prefix("ب", prs)
+        if lemma == "داشتن":
+            return None, "داشتن has no plain imperative"
+        return base + ("" if f.get("number") != "pl" else end[4]), ""
+    n = "ن" if neg else ""
+    if tense == "futpast":                                            # was going to tell: می‌خواست بگوید
+        sub = _fa_subjunctive(lemma, prs, end, slot, False, compound)
+        return n + mi + "خواست" + _FA_PAST[slot] + " " + sub, ""
+    if lemma in _FA_POSTURE and aspect == "prog":                     # was standing: ایستاده بود
+        if tense == "past":
+            return ps + "ه " + (n + _FA_BUDAN[slot] if neg else _FA_BUDAN[slot]), ""
+        if tense == "pres":
+            return ps + "ه" + _FA_PERF[slot], ""
+    if lemma == "بودن":
+        if tense == "pres" and aspect == "simple":
+            return ("نیست" + ("م", "ی", "", "یم", "ید", "ند")[slot]) if neg else _FA_HAST[slot], ""
+        if tense == "past" and aspect in ("simple", "prog"):
+            return n + _FA_BUDAN[slot], ""
+    if lemma == "داشتن" and aspect == "prog":
+        aspect = "simple"                                             # «having»: داشتن has no continuous
+    if tense == "fut" and mood == "ind":
+        return n + _FA_KHAH[slot] + " " + ps, ""
+    if mood == "cond":                                                # would: the past continuous (می‌رفت)
+        if lemma == "داشتن":
+            return n + ps + _FA_PAST[slot], ""
+        return n + mi + ps + _FA_PAST[slot], ""
+    if tense == "pres" and aspect in ("simple", "prog"):
+        if lemma == "داشتن":
+            return n + prs + end[slot], ""
+        return (n + mi if neg else mi) + prs + end[slot], ""
+    if tense == "pres" and aspect in ("perf", "perfprog"):
+        return _fa_prefix("ن", ps) + "ه" + _FA_PERF[slot] if neg else ps + "ه" + _FA_PERF[slot], ""
+    if tense == "past" and aspect == "simple":
+        return (_fa_prefix("ن", ps) if neg else ps) + _FA_PAST[slot], ""
+    if tense == "past" and aspect == "prog":
+        if lemma == "داشتن":
+            return n + ps + _FA_PAST[slot], ""
+        return n + mi + ps + _FA_PAST[slot], ""
+    if tense == "past" and aspect in ("perf", "perfprog"):
+        return (_fa_prefix("ن", ps) if neg else ps) + "ه " + _FA_BUDAN[slot], ""
+    return None, "Persian: no rule for %s %s %s" % (tense, aspect, mood)
+
+
+def _fa_subjunctive(lemma, prs, end, slot, neg, compound):
+    if lemma == "داشتن" and not compound:
+        return ("ن" if neg else "") + "داشته باش" + _FA_END[slot]
+    if lemma == "بودن":
+        return ("ن" if neg else "") + "باش" + _FA_END[slot]
+    if neg:
+        return _fa_prefix("ن", prs) + end[slot]
+    if compound and lemma in _FA_DROP_BE:
+        return prs + end[slot]
+    return _fa_prefix("ب", prs) + end[slot]
+
+
+def _fa_finite(lemma, f):
+    lemma = " ".join(_plain(lemma).split())
+    whole = _fa_stems(lemma) if " " in lemma else None
+    if " " in lemma and whole is None:
+        nonverb, light = lemma.rsplit(" ", 1)
+    else:
+        nonverb, light = "", lemma
+    if " " in lemma and whole is not None:
+        # the dictionary holds the compound whole (دوست داشتن: stems دوست دار, دوست داشت): conjugate its verb
+        nonverb, light = lemma.rsplit(" ", 1)
+    form, why = _fa_simple(light, f, bool(nonverb))
+    if form is None:
+        return _unsure(why)
+    if nonverb and f.get("modal") == "can":                     # نتوانستم نگه دارم: the modal before the compound
+        tav, sub = form.split(" ", 1)
+        full = tav + " " + nonverb + " " + sub
+        return Form(full, True, "rule", ((tav, "finite"), (nonverb, "stem"), (sub, "subjunctive")), "")
+    full = (nonverb + " " if nonverb else "") + form
+    # the check: the compound's own rows where the dictionary has them, else the light verb's
+    fs = _formset("fa", lemma, "verb")
+    target = full
+    if not (fs and len(fs) > 3):
+        fs, target = _formset("fa", light, "verb"), form
+    ok_table = bool(fs) and len(fs) > 3 and (_plain(target) in fs or _plain(target.replace(" ", "")) in fs)
+    sure = ok_table or _fa_stems(light) is not None
+    source = "rule+table" if ok_table else "rule"
+    parts = ((nonverb, "stem"),) if nonverb else ()
+    words = form.split(" ")
+    parts += tuple((w, "finite") for w in words)
+    return Form(full, bool(sure), source, parts, "" if ok_table else "not in the table's forms")
+
+
+# ------------------------------------------------------------------------------------------------ tables (fr es ca it de)
+_PERSON_TAG = {1: "first-person", 2: "second-person", 3: "third-person"}
+_NUMBER_TAG = {"sg": "singular", "pl": "plural"}
+_AVOID = ("archaic", "obsolete", "dialectal", "rare", "vos-form", "formal", "Rioplatense", "nonstandard",
+          "error", "alternative", "colloquial", "multiword-construction", "Valencia", "Balearic", "dated",
+          "poetic", "literary")
+_MOOD_OTHER = {"subjunctive", "imperative", "conditional", "subjunctive-i", "subjunctive-ii", "participle",
+               "gerund", "infinitive"}
+
+
+def _tags(note):
+    return frozenset(t for t in re.split(r"[,\s]+", note or "") if t)
+
+
+def _table_form(code, lemma, want, avoid=(), pos="verb"):
+    """The first row of `lemma`'s table whose tags hold every tag of `want` and none of `avoid` (and no mood the
+    bundle did not ask for); -> (form, distinct count) or (None, 0)."""
+    best = []
+    for eid, _h in _entries(code, lemma, pos):
+        for form, note in _rows(code, eid):
+            t = _tags(note)
+            if not want <= t:
+                continue
+            if t & set(avoid):
+                continue
+            if (t & _MOOD_OTHER) - want:
+                continue
+            if any(a in note for a in _AVOID):
+                continue
+            if form and " " not in form or code == "de":
+                best.append(form)
+        if best:
+            break
+    if not best:
+        return None, 0
+    return best[0], len(set(best))
+
+
+def _pp(code, lemma):
+    form, _n = _table_form(code, lemma, frozenset(("participle", "past")), ("feminine", "plural", "present"))
+    return form
+
+
+def _person_want(f, *tense):
+    return frozenset((_PERSON_TAG[f["person"]], _NUMBER_TAG[f["number"]]) + tense)
+
+
+_AUX = {"fr": {"have": "avoir", "be": "être"}, "es": {"have": "haber", "be": "ser"},
+        "ca": {"have": "haver", "be": "ser"}, "it": {"have": "avere", "be": "essere"},
+        "de": {"have": "haben", "be": "sein", "pass": "werden", "fut": "werden"}}
+_CAN = {"fr": "pouvoir", "es": "poder", "ca": "poder", "it": "potere", "de": "können"}
+_MUST = {"fr": "devoir", "es": "deber", "ca": "haver", "it": "dovere", "de": "müssen"}
+_NEG = {"fr": ("ne", "pas"), "es": ("no", None), "ca": ("no", None), "it": ("non", None), "de": (None, "nicht")}
+# tense name in each table: (simple past, imperfect, future, conditional, present)
+_T = {"fr": {"pres": ("indicative", "present"), "impf": ("imperfect", "indicative"),
+             "past": ("historic", "past"), "fut": ("future", "indicative"), "cond": ("conditional",)},
+      "es": {"pres": ("present",), "impf": ("imperfect", "indicative"), "past": ("preterite",),
+             "fut": ("future", "indicative"), "cond": ("conditional",)},
+      "ca": {"pres": ("present", "indicative"), "impf": ("imperfect", "indicative"), "past": ("preterite",),
+             "fut": ("future", "indicative"), "cond": ("conditional",)},
+      "it": {"pres": ("present", "indicative"), "impf": ("imperfect", "indicative"), "past": ("historic", "past"),
+             "fut": ("future", "indicative"), "cond": ("conditional",)},
+      "de": {"pres": ("present",), "impf": ("preterite",), "past": ("preterite",), "fut": None, "cond": None}}
+
+
+def _conj(code, lemma, f, tense):
+    """One synthetic form: the table row for `tense` (a key of _T) and the bundle's person and number."""
+    tags = _T[code].get(tense)
+    if tags is None:
+        return None
+    if code == "es" and tense == "pres":
+        avoid = ("subjunctive", "imperative", "informal") if f["person"] != 2 else ("subjunctive", "imperative")
+    else:
+        avoid = ("subjunctive",) if tense in ("pres", "impf", "past") else ()
+    if code == "de":
+        avoid = avoid + ("subordinate-clause", "dependent", "subjunctive-i", "subjunctive-ii")
+    form, _n = _table_form(code, lemma, _person_want(f, *tags), avoid)
+    return form
+
+
+def _aux_of(code, lemma, transitive=False):
+    """The perfect's auxiliary of a verb: the table's own word (de 'auxiliary' row; fr «être + past participle»),
+    else the language's default (avoir, haber, haver, avere, haben)."""
+    said = []
+    for eid, _h in _entries(code, lemma, "verb"):
+        for form, note in _rows(code, eid):
+            if code == "de" and note == "auxiliary" and form in ("haben", "sein"):
+                said.append(form)
+            if code == "fr" and "multiword-construction" in note and note.startswith("infinitive"):
+                if form.startswith("être"):
+                    said.append("être")
+                elif form.startswith("avoir"):
+                    said.append("avoir")
+    said = list(dict.fromkeys(said))
+    if len(said) == 1:
+        return said[0]
+    if len(said) > 1:                       # partir, sortir, monter: être when it takes no object
+        return _AUX[code]["have"] if transitive else _AUX[code]["be"]
+    return _AUX[code]["have"] if code != "es" else "haber"
+
+
+def _agree_pp(code, pp, f):
+    """A participle after être / essere (and every passive) agrees with its subject: fr allé allée allés, it andato
+    andata andati andate, es (passive only) escrito escrita escritos."""
+    g, n = f.get("gender"), f.get("number")
+    if code == "fr":
+        add = ("e" if g == "f" else "") + ("s" if n == "pl" and not pp.endswith(("s", "x")) else "")
+        return pp + add
+    if code in ("it", "es", "ca") and pp[-1:] == "o":
+        return pp[:-1] + {("m", "sg"): "o", ("f", "sg"): "a", ("m", "pl"): "i" if code == "it" else "os",
+                          ("f", "pl"): "e" if code == "it" else "as"}.get((g or "m", n), "o")
+    return pp
+
+
+_REFL = {"fr": ("me", "te", "se", "nous", "vous", "se"), "es": ("me", "te", "se", "nos", "os", "se"),
+         "ca": ("em", "et", "es", "ens", "us", "es")}
+
+
+def _reflexive_base(code, lemma):
+    """se jeter: jeter; contenerse: contener; queixar-se: queixar -> the verb without its pronoun, or None."""
+    if code == "fr":
+        for p in ("se ", "s'", "s’"):
+            if lemma.startswith(p) and _entries("fr", lemma[len(p):], "verb"):
+                return lemma[len(p):]
+    if code == "es" and lemma.endswith("se") and _entries("es", lemma[:-2], "verb"):
+        return lemma[:-2]
+    if code == "ca":
+        for p in ("-se", "'s", "’s"):
+            if lemma.endswith(p) and _entries("ca", lemma[:-len(p)], "verb"):
+                return lemma[:-len(p)]
+    return None
+
+
+def _romance(code, lemma, f):
+    """The table verb, a reflexive one with its pronoun: fr se jeta / s'est jeté / ne pouvais pas me retenir, es se
+    negaría / no podía contenerme, ca es va llançar."""
+    base = _reflexive_base(code, lemma) if code in _REFL else None
+    if f.get("tense") == "futpast":
+        go = {"fr": "aller", "es": "ir", "ca": "anar"}.get(code)
+        if go is None:
+            return _unsure("%s: was going to is not built" % code)
+        inner = _romance_finite(code, go, dict(f, tense="past", aspect="prog", modal=None))
+        if not inner.form:
+            return inner
+        tail = [("a", "particle")] if code in ("es", "ca") else []
+        verb = base or lemma
+        parts = list(inner.parts) + tail + [(verb, "infinitive")]
+        if base:
+            parts = _with_pronoun(code, parts, f, infinitive=True)
+        return Form(_join(parts), inner.sure, inner.source, tuple(parts), inner.why)
+    if base is None:
+        return _romance_finite(code, lemma, f)
+    inner = _romance_finite(code, base, dict(f, _refl=True))
+    if not inner.form:
+        return inner
+    parts = _with_pronoun(code, list(inner.parts), f, infinitive=bool(f.get("modal")))
+    return Form(_join(parts), inner.sure, inner.source, tuple(parts), inner.why)
+
+
+def _join(parts):
+    return " ".join(w for w, _ in parts).replace("' ", "'").replace("’ ", "’")
+
+
+def _with_pronoun(code, parts, f, infinitive=False):
+    slot = _slot(f)
+    pron = _REFL[code][slot if slot is not None else 2]
+    if infinitive:
+        i = max(i for i, (_w, r) in enumerate(parts) if r == "infinitive")
+        if code == "fr":
+            nxt = parts[i][0]
+            p = (pron[0] + "'") if pron in ("me", "te", "se") and re.match(r"^[aeiouyhéèêâîôû]", nxt, re.I) else pron
+            return parts[:i] + [(p, "pronoun")] + parts[i:]
+        w = parts[i][0] + ("-" + {"em": "me", "et": "te", "es": "se", "ens": "nos", "us": "vos"}[pron]
+                           if code == "ca" else pron)
+        return parts[:i] + [(w, "infinitive")] + parts[i + 1:]
+    i = next(i for i, (_w, r) in enumerate(parts) if r in ("finite", "aux"))
+    nxt = parts[i][0]
+    p = pron
+    if code in ("fr", "ca") and pron in ("me", "te", "se", "em", "et", "es") and \
+            re.match(r"^[aeiouyhéèêâîôûàòí]", nxt, re.I):
+        p = {"me": "m'", "te": "t'", "se": "s'", "em": "m'", "et": "t'", "es": "s'"}[pron]
+    return parts[:i] + [(p, "pronoun")] + parts[i:]
+
+
+def _romance_finite(code, lemma, f):
+    if _slot(f) is None and f.get("mood") != "imp":
+        return _unsure("no person and number")
+    tense, aspect, mood = f.get("tense"), f.get("aspect", "simple"), f.get("mood", "ind")
+    modal, voice, neg = f.get("modal"), f.get("voice", "act"), bool(f.get("neg"))
+    parts = []          # (word, role)
+    unsure_why = ""
+    lem = lemma
+    if " " in lemma:
+        head, _, rest = lemma.partition(" ")
+        if not _entries(code, lemma, "verb"):
+            lem, tail = head, rest                               # faire attention: faire conjugated
+        else:
+            tail = ""
+    else:
+        tail = ""
+    if modal in ("can", "must"):
+        mv = (_CAN if modal == "can" else _MUST)[code]
+        g = dict(f, modal=None, voice="act")
+        if modal == "can" and tense == "past" and code != "de":
+            g["aspect"] = "prog"                                 # could: pouvait, podía
+        inner = _romance_finite(code, mv, g)
+        if not inner.form:
+            return _unsure("no form of %s" % mv)
+        inf = lemma
+        if code == "de":
+            parts = list(inner.parts) + [(inf, "infinitive")]
+        else:
+            parts = list(inner.parts) + [(inf, "infinitive")]
+        return Form(" ".join(w for w, _ in parts), inner.sure, inner.source, tuple(parts))
+    if modal:
+        return _unsure("modal %s not built" % modal)
+    if mood == "imp":
+        tags = frozenset(("imperative", _PERSON_TAG[2], _NUMBER_TAG[f.get("number", "sg")]))
+        form, _n = _table_form(code, lem, tags, ("formal",))
+        if not form:
+            return _unsure("no imperative row")
+        parts = [(form, "finite")]
+    elif voice == "pass":
+        aux = _AUX[code]["pass" if code == "de" else "be"]
+        pp = _pp(code, lem)
+        if not pp:
+            return _unsure("no past participle row")
+        inner = _romance_finite(code, aux, dict(f, voice="act"))
+        if not inner.form:
+            return _unsure("no form of %s" % aux)
+        if code == "de":
+            pp_w = pp
+            if aspect in ("perf",):
+                return _unsure("German perfect passive (ist … worden) not built")
+        else:
+            pp_w = _agree_pp(code, pp, f)
+            if f.get("gender") is None and code != "de":
+                unsure_why = "the participle's gender is the subject's, unknown"
+        parts = list(inner.parts) + [(pp_w, "participle")]
+    elif aspect in ("perf", "perfprog") or (tense == "past" and aspect == "simple" and code in ("fr", "it", "ca")
+                                            and False):
+        aux = "être" if code == "fr" and f.get("_refl") else _aux_of(code, lem, bool(f.get("transitive")))
+        pp = _pp(code, lem)
+        if not pp:
+            return _unsure("no past participle row")
+        at = "impf" if tense == "past" else "pres"
+        if tense == "fut" or mood == "cond":
+            at = "fut" if mood != "cond" else "cond"
+        af = _conj(code, aux, f, at)
+        if not af:
+            return _unsure("no %s row of %s" % (at, aux))
+        if aux in ("être", "essere"):
+            pp = _agree_pp(code, pp, f)
+            if f.get("gender") is None and not (f.get("person") in (1, 2) and False):
+                unsure_why = "the participle agrees with the subject, whose gender is unknown"
+        parts = [(af, "aux"), (pp, "participle")]
+    elif mood == "cond":
+        if code == "de":
+            w = _conj("de", "werden", f, "impf")
+            sub = {"wurde": "würde", "wurdest": "würdest", "wurden": "würden", "wurdet": "würdet"}.get(w)
+            if not sub:
+                return _unsure("no würde form")
+            parts = [(sub, "aux"), (lem, "infinitive")]
+        else:
+            c = _conj(code, lem, f, "cond")
+            if not c:
+                return _unsure("no conditional row")
+            parts = [(c, "finite")]
+    elif tense == "fut":
+        if code == "de":
+            w = _conj("de", "werden", f, "pres")
+            if not w:
+                return _unsure("no werden form")
+            parts = [(w, "aux"), (lem, "infinitive")]
+        else:
+            c = _conj(code, lem, f, "fut")
+            if not c:
+                return _unsure("no future row")
+            parts = [(c, "finite")]
+    elif tense == "pres":
+        c = _conj(code, lem, f, "pres")
+        if not c:
+            return _unsure("no present row")
+        parts = [(c, "finite")]
+    elif tense == "past":
+        if aspect == "prog" or code == "de":
+            c = _conj(code, lem, f, "impf")
+            if not c:
+                return _unsure("no imperfect row")
+            parts = [(c, "finite")]
+        elif code in ("fr", "it", "ca"):
+            # the spoken narrative past: passé composé / passato prossimo / perfet perifràstic (fr: also the
+            # passé simple, the books' own; the composed tense is what a learner says)
+            if code == "ca":
+                go = _conj("ca", "anar", f, "pres")
+                vad = {"vaig": "vaig", "vas": "vas", "va": "va", "anem": "vam", "aneu": "vau", "van": "van"}.get(go)
+                if not vad:
+                    return _unsure("no anar row")
+                parts = [(vad, "aux"), (lem, "infinitive")]
+            elif code == "fr" and f.get("narrative"):
+                c = _conj(code, lem, f, "past")                  # a book's narrative: the passé simple (assura)
+                if not c:
+                    return _unsure("no passé simple row")
+                parts = [(c, "finite")]
+            else:
+                return _romance_finite(code, lemma, dict(f, tense="pres", aspect="perf"))
+        else:
+            c = _conj(code, lem, f, "past")
+            if not c:
+                return _unsure("no preterite row")
+            parts = [(c, "finite")]
+    else:
+        return _unsure("no tense")
+    if code == "de" and " " in parts[0][0]:
+        w, sep = parts[0][0].split(" ", 1)                        # fängt an: the particle goes last
+        parts = [(w, parts[0][1])] + parts[1:] + [(sep, "particle")]
+    if neg:
+        before, after = _NEG[code]
+        if before:
+            nb = "n'" if code == "fr" and re.match(r"^[aeiouyhéèêâîôû]", parts[0][0], re.I) else before
+            parts = [(nb, "neg")] + parts
+        if after:
+            if code == "fr" and f.get("never"):
+                after = "jamais"
+            i = 2 if code == "fr" else len(parts)
+            if code == "de":
+                i = 1 if len(parts) == 1 else len(parts) - 1
+            parts = parts[:i] + [(after, "neg")] + parts[i:]
+        elif f.get("never") and code in ("es", "ca", "it"):
+            parts = [({"es": "nunca", "ca": "mai", "it": "mai"}[code], "neg") if r == "neg" else (w, r)
+                     for w, r in parts]
+            if code in ("ca", "it"):
+                parts = [(w, r) for w, r in parts] if code == "it" else parts
+    if tail:
+        parts.append((tail, "stem"))
+    form = " ".join(w for w, _ in parts).replace("' ", "'")
+    return Form(form, not unsure_why, "table", tuple(parts), unsure_why)
+
+
+# ------------------------------------------------------------------------------------------------ nouns
+_TR_CASE = {"acc", "dat", "loc", "abl", "gen", "ins", "nom"}
+_TR_POSS = {(1, "sg"): "1s", (2, "sg"): "2s", (3, "sg"): "3s", (1, "pl"): "1p", (2, "pl"): "2p", (3, "pl"): "3p"}
+
+
+def _tr_noun_soft(stem):
+    """The noun's stem before a vowel: the polysyllable's k after a vowel is ğ (çocuk: çocuğu), nk is ng (renk);
+    p ç t: b c d, which loans refuse (saat: saati) and the table decides."""
+    if not stem or _tr_syllables(stem) < 2 and not stem.endswith("nk"):
+        return [stem]
+    if stem.endswith("nk"):
+        return [stem[:-1] + "g", stem]
+    last = stem[-1]
+    if last == "k" and _tr_endv(stem[:-1]):
+        return [stem[:-1] + "ğ", stem]
+    if last in "pçt":
+        return [stem[:-1] + {"p": "b", "ç": "c", "t": "d"}[last], stem]
+    return [stem]
+
+
+_TR_FRONTED = str.maketrans("ıaou", "ieöü")
+
+
+def _tr_variants(lemma, out):
+    """What only the table may choose: su and ne take y before a vowel (suyun, neyi), and a loan keeps its front
+    vowels after a back one (saat: saati, saatler; rol: rolü)."""
+    more = []
+    for o in out:
+        if lemma in ("su", "ne") and o.startswith(lemma) and len(o) > len(lemma) and (o[len(lemma)] in _TR_VOWELS or o[len(lemma)] == "n"):
+            rest = o[len(lemma):]
+            if rest.startswith("n") and lemma == "su" and rest[1:2] in _TR_VOWELS:
+                rest = rest[1:]                                  # sunun: suyun
+            more.append(lemma + "y" + rest)
+        if o.startswith(lemma):
+            more.append(lemma + o[len(lemma):].translate(_TR_FRONTED))
+    return [m for m in dict.fromkeys(more) if m not in out]
+
+
+def _tr_noun(lemma, f):
+    if " " in lemma:
+        head, _, last = lemma.rpartition(" ")
+        r = _tr_noun(last, f)
+        return Form(head + " " + r.form, r.sure, r.source, ((head, "stem"),) + r.parts, r.why) if r.form else r
+    n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
+    if case not in _TR_CASE:
+        return _unsure("case %s" % case)
+    cands = [lemma]
+    if n == "pl":
+        cands = [lemma + "l" + _A(lemma) + "r"]
+    if poss:
+        pk = _TR_POSS.get(tuple(poss)) if isinstance(poss, (tuple, list)) else None
+        if pk is None:
+            return _unsure("possessor %r" % (poss,))
+        new = []
+        for b in cands:
+            I = _I(b)
+            if pk == "3p":                                            # evleri: their house(s)
+                new.append(b + _I(b) if n == "pl" else b + "l" + _A(b) + "r" + _I(b + "a" if _A(b) == "a" else b + "e"))
+                continue
+            elif _tr_endv(b):
+                suf = {"1s": "m", "2s": "n", "3s": "s" + I, "1p": "m" + I + "z", "2p": "n" + I + "z"}[pk]
+                new.append(b + suf)
+            else:
+                suf = {"1s": I + "m", "2s": I + "n", "3s": I, "1p": I + "m" + I + "z", "2p": I + "n" + I + "z"}[pk]
+                for s in _tr_noun_soft(b) if n != "pl" else [b]:
+                    new.append(s + suf)
+        cands = new
+    out = []
+    third = bool(poss) and tuple(poss)[0] == 3
+    for b in cands:
+        I, A, D = _I(b), _A(b), _tr_D(b)
+        v = _tr_endv(b)
+        if case == "nom":
+            out.append(b)
+            continue
+        if case in ("loc", "abl"):
+            suf = D + A + ("" if case == "loc" else "n")
+            out.append(b + ("n" if third else "") + suf)
+            continue
+        if case == "ins":
+            out.append(b + ("y" if v else "") + "l" + A)
+            continue
+        buf = "n" if third else ("y" if v else "")
+        if case == "gen":
+            buf = "n" if v else ""
+        vowel = {"acc": I, "dat": A, "gen": I + "n"}[case]
+        if v or third:
+            out.append(b + buf + vowel)
+        else:
+            for s in (_tr_noun_soft(b) if not poss and n != "pl" else [b]):
+                out.append(s + vowel)
+    # a final p ç t before a vowel: kitap kitabı but saat saati; with no table to say, not sure
+    ambiguous = len(set(out)) > 1 and lemma[-1:] in "pçt"
+    out += _tr_variants(lemma, out)
+    form, source, sure = _checked("tr", lemma, "noun", out, not ambiguous)
+    return Form(form, bool(sure), source, ((form, "noun"),), "")
+
+
+def _fa_noun(lemma, f):
+    lemma = _plain(lemma)
+    n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
+    b = lemma
+    if n == "pl":
+        b = lemma + ZWNJ + "ها"
+    if poss:
+        pk = _TR_POSS.get(tuple(poss)) if isinstance(poss, (tuple, list)) else None
+        if pk is None:
+            return _unsure("possessor %r" % (poss,))
+        end = {"1s": "م", "2s": "ت", "3s": "ش", "1p": "مان", "2p": "تان", "3p": "شان"}[pk]
+        one = pk[1] == "s"
+        if b.endswith("ه") and not b.endswith(("اه", "وه")):
+            b = b + ZWNJ + ("ا" if one else "") + end                # خانه‌ام، خانه‌مان
+        elif b.endswith(("ا", "و")):
+            b = b + "ی" + end                                          # موهایم، پایش
+        elif b.endswith("ی"):
+            b = b + ZWNJ + ("ا" if one else "") + end                # صندلی‌ام، صندلی‌مان
+        else:
+            b = b + end                                                # کتابم، شوهرش
+    if case == "acc":
+        b = b + " را"
+    elif case not in ("nom",):
+        return _unsure("Persian marks no %s on the noun: a preposition does" % case)
+    if f.get("definite") is False and not poss and case == "nom":
+        b = b + (ZWNJ + "ای" if b.endswith("ه") else "ی")
+    fs = _formset("fa", lemma, "noun")
+    sure = True
+    src = "rule"
+    if fs and _plain(b.split(" ")[0]) in fs:
+        src = "rule+table"
+    return Form(b, sure, src, ((b, "noun"),), "")
+
+
+def _table_noun(code, lemma, f):
+    n, case = f.get("number", "sg"), f.get("case", "nom")
+    if code == "de":
+        if n == "sg" and case in ("nom", "acc"):
+            return Form(lemma, True, "table", ((lemma, "noun"),))
+        want = {"gen": "genitive", "dat": "dative", "nom": "nominative", "acc": "accusative"}.get(case)
+        if want is None:
+            return _unsure("case %s" % case)
+        tags = frozenset((want, "plural" if n == "pl" else "singular"))
+        form, _k = _table_form("de", lemma, tags, ("diminutive",), pos="noun")
+        if not form and n == "sg" and case == "dat":
+            return Form(lemma, True, "rule", ((lemma, "noun"),))
+        if not form and n == "pl" and case in ("nom", "acc", "gen"):
+            form, _k = _table_form("de", lemma, frozenset(("plural",)), ("diminutive", "dative"), pos="noun")
+        if not form and case == "gen" and n == "sg":
+            form, _k = _table_form("de", lemma, frozenset(("genitive",)), ("diminutive", "plural"), pos="noun")
+        if not form:
+            return _unsure("no %s row" % case)
+        return Form(form, True, "table", ((form, "noun"),))
+    if case not in ("nom", "acc"):
+        return _unsure("%s marks case with a preposition" % code)
+    if n == "sg":
+        return Form(lemma, True, "table", ((lemma, "noun"),))
+    form, _k = _table_form(code, lemma, frozenset(("plural",)), ("diminutive", "augmentative"), pos="noun")
+    if not form:
+        return _unsure("no plural row")
+    return Form(form, True, "table", ((form, "noun"),))
+
+
+# ------------------------------------------------------------------------------------------------ articles
+def _sense_gender(code, noun_lemma):
+    """The gender the noun's senses are tagged with (de.db Welt: feminine; Bett: mixed,neuter), where every tagged
+    sense of its first entry that has one says the same -> m, f, n or None."""
+    c = _db(code)
+    if c is None:
+        return None
+    try:
+        rows = c.execute("SELECT sense_tags FROM entry WHERE headword = ? AND pos = 'noun' ORDER BY id LIMIT 1",
+                         (noun_lemma,)).fetchall()
+    except sqlite3.Error:
+        return None
+    seen = set()
+    for (tags,) in rows:
+        for line in (tags or "").split("\n"):
+            g = {t for t in line.split(",") if t in ("masculine", "feminine", "neuter")}
+            if len(g) == 1:
+                seen.add(next(iter(g))[0])
+            elif len(g) > 1:
+                return None
+    return next(iter(seen)) if len(seen) == 1 else None
+
+
+def gender(code, noun_lemma):
+    """The noun's gender by the learner language's own dictionary (the gender its plural row is filed under: fr
+    «maisons: feminine, plural», de «Teichen: dative, masculine, plural»), else en.db's translation rows
+    (glosslexicon.gender) -> m, f, n or None; both sources must agree where both speak.  First of all the gender its
+    senses are tagged with (de.db's sense_tags)."""
+    tagged = _sense_gender(code, noun_lemma)
+    if tagged:
+        return tagged
+    own = set()
+    for eid, _h in _entries(code, noun_lemma, "noun"):
+        for form, note in _rows(code, eid):
+            t = _tags(note)
+            if "plural" in t and not (t & {"diminutive", "augmentative", "slang", "obsolete"}):
+                g = t & {"masculine", "feminine", "neuter"}
+                if len(g) == 1:
+                    own.add(next(iter(g))[0])
+                elif len(g) > 1:
+                    own.update(x[0] for x in g)
+    other = None
+    try:
+        import glosslexicon
+        other = glosslexicon.gender(code, noun_lemma)
+    except Exception:          # noqa: BLE001  no en.db: the own dictionary alone
+        other = None
+    if len(own) == 1:
+        g = next(iter(own))
+        return g if other in (None, g) else None
+    if len(own) > 1:
+        return other if other in own else None
+    return other
+
+
+def article(code, noun_lemma, features):
+    """The article of `noun_lemma` in the learner's language: features {"definite": True|False, "number": sg|pl,
+    "case": nom|acc|dat|gen (de), "before": the word it stands before (elision), "gender": given}."""
+    if not FORMS:
+        return _unsure("FORMS is off")
+    code = code.split(".")[0]
+    if code not in ("fr", "es", "ca", "it", "de"):
+        return _unsure("%s: no article here" % code)
+    import glossphrase
+    g = features.get("gender") or gender(code, noun_lemma)
+    n = features.get("number", "sg")
+    key = "the" if features.get("definite", True) else "a"
+    if code == "it":
+        r = _it_article(noun_lemma, g, n, key == "the", features.get("before") or noun_lemma)
+        return _it_article_after(r.form, features.get("after")) if r.form else r
+    form = glossphrase.determiner(code, key, g, n, features.get("case"), features.get("before") or noun_lemma)
+    if form is None or (form == "" and not (code == "de" and key == "a" and n == "pl")):
+        return _unsure("the noun's gender is not known")
+    return _contracted(code, form, features.get("after"))
+
+
+# a preposition and the article written as one word: the Form's one part stands for both
+_JOIN = {"fr": {("de", "le"): "du", ("de", "les"): "des", ("à", "le"): "au", ("à", "les"): "aux"},
+         "es": {("de", "el"): "del", ("a", "el"): "al"},
+         "ca": {("de", "el"): "del", ("de", "els"): "dels", ("a", "el"): "al", ("a", "els"): "als",
+                ("per", "el"): "pel", ("per", "els"): "pels"},
+         "de": {("in", "dem"): "im", ("in", "das"): "ins", ("an", "dem"): "am", ("an", "das"): "ans",
+                ("zu", "dem"): "zum", ("zu", "der"): "zur", ("von", "dem"): "vom", ("bei", "dem"): "beim"},
+         "it": {(p, a): j + s for p, j in (("di", "de"), ("a", "a"), ("da", "da"), ("in", "ne"), ("su", "su"))
+                for a, s in (("il", "l"), ("lo", "llo"), ("la", "lla"), ("l'", "ll'"), ("i", "i"), ("gli", "gli"),
+                             ("le", "lle"))}}
+
+
+def _contracted(code, form, after):
+    if after:
+        j = _JOIN.get(code, {}).get(((after or "").casefold(), form))
+        if j:
+            return Form(j, True, "rule", ((j, "preposition+article"),), "the preposition %s holds it" % after)
+        a = (after or "").casefold()
+        return Form(a + " " + form, True, "table", ((a, "preposition"), (form, "article")))
+    return Form(form, True, "table", ((form, "article"),))
+
+
+def _it_article(noun, g, n, definite, before):
+    if g is None:
+        return _unsure("the noun's gender is not known")
+    s_imp = re.match(r"^(s[bcdfgklmnpqrstvz]|z|gn|ps|pn|x|y|i[aeiou])", before, re.I)
+    vow = re.match(r"^[aeiouhàèéìòù]", before, re.I)
+    if definite:
+        if g in ("m", "n"):
+            f = ("gli" if n == "pl" and (s_imp or vow) else "i" if n == "pl" else
+                 "l'" if vow else "lo" if s_imp else "il")
+        else:
+            f = "le" if n == "pl" else ("l'" if vow else "la")
+    else:
+        if n == "pl":
+            f = ("degli" if (s_imp or vow) else "dei") if g in ("m", "n") else "delle"
+        elif g in ("m", "n"):
+            f = "uno" if s_imp else "un"
+        else:
+            f = "un'" if vow else "una"
+    return Form(f, True, "rule", ((f, "article"),))
+
+
+def _it_article_after(form, after):
+    return _contracted("it", form, after)
+
+
+# ------------------------------------------------------------------------------------------------ the public calls
+def finite(code, lemma, features):
+    """The learner language's verb `lemma` in the form `features` asks (see en_features) -> Form."""
+    if not FORMS:
+        return _unsure("FORMS is off")
+    code = (code or "").split(".")[0]
+    if not lemma or not features:
+        return _unsure("no lemma or no features")
+    if code in INVARIANT:
+        return Form(lemma, True, "invariant", ((lemma, "finite"),), "Chinese has no finite form; aspect is a word")
+    if code not in BUILT:
+        return _unsure("%s is not built" % code)
+    if code == "tr":
+        return _tr_finite(lemma.strip(), features)
+    if code == "fa":
+        return _fa_finite(lemma, features)
+    return _romance(code, lemma.strip(), features)
+
+
+def noun(code, lemma, features):
+    """The noun `lemma` in the number, case and possessor `features` asks: {"number": sg|pl, "case": nom|acc|dat|
+    loc|abl|gen|ins, "possessor": (person, number), "definite": bool} -> Form."""
+    if not FORMS:
+        return _unsure("FORMS is off")
+    code = (code or "").split(".")[0]
+    if not lemma:
+        return _unsure("no lemma")
+    features = features or {}
+    if code in INVARIANT:
+        return Form(lemma, True, "invariant", ((lemma, "noun"),), "Chinese marks no number or case on the noun")
+    if code == "tr":
+        return _tr_noun(lemma.strip(), features)
+    if code == "fa":
+        return _fa_noun(lemma, features)
+    if code in ("fr", "es", "ca", "it", "de"):
+        if features.get("possessor"):
+            return _unsure("%s: the possessive is a determiner (glossphrase.determiner)" % code)
+        return _table_noun(code, lemma.strip(), features)
+    return _unsure("%s is not built" % code)
+
+
+# English preposition -> the Turkish case that says it (the brief: of -in, on -de, to -e, from -den, with -le)
+TR_CASE_OF = {"of": "gen", "in": "loc", "at": "loc", "on": "loc", "to": "dat", "into": "dat", "from": "abl",
+              "with": "ins", "by": "ins"}
+DE_CASE_OF = {"of": "gen"}
+
+
+def case_of(code, preposition):
+    """The case an English preposition becomes on its noun where the learner's language says it so, or None."""
+    code = (code or "").split(".")[0]
+    p = (preposition or "").casefold()
+    if code == "tr":
+        return TR_CASE_OF.get(p)
+    if code == "de":
+        return DE_CASE_OF.get(p)
+    return None
+
+
+def copula(code, predicate, features):
+    """be with a predicate (an adjective or a noun) where the learner's language writes it on the predicate or
+    beside it: tr emin + was: emindi, değildi; fa خسته + was: خسته بود, نیست.  fr, es, ca, de: glossphrase.agree's
+    conjugate already says be; elsewhere unsure."""
+    if not FORMS:
+        return _unsure("FORMS is off")
+    code = (code or "").split(".")[0]
+    slot, tense, neg = _slot(features or {}), (features or {}).get("tense"), bool((features or {}).get("neg"))
+    if slot is None or not predicate:
+        return _unsure("no person and number")
+    if code == "tr":
+        p = predicate.strip()
+        if neg:
+            base, word = "değil", p + " "
+        else:
+            base, word = p, ""
+        y = "y" if _tr_endv(base) else ""
+        if tense == "pres":
+            I = _I(base)
+            suf = (y + I + "m", "s" + I + "n", "", y + I + "z", "s" + I + "n" + I + "z", "l" + _A(base) + "r")[slot]
+            form = word + base + suf
+        elif tense == "past":
+            b = base + y + _tr_D(base) + _I(base)
+            form = word + _tr_k(b, slot)
+        elif tense == "fut":
+            form = p + " " + _tr_z(("olm" + "a" + "y" if neg else "ol") + "acak", slot)
+        else:
+            return _unsure("tense %s" % tense)
+        return Form(form, True, "rule", ((form, "predicate"),))
+    if code == "fa":
+        p = predicate.strip()
+        if tense == "pres":
+            v = ("نیست" + ("م", "ی", "", "یم", "ید", "ند")[slot]) if neg else _FA_HAST[slot]
+        elif tense == "past":
+            v = ("ن" if neg else "") + _FA_BUDAN[slot]
+        elif tense == "fut":
+            v = ("ن" if neg else "") + _FA_KHAH[slot] + " بود"
+        else:
+            return _unsure("tense %s" % tense)
+        return Form(p + " " + v, True, "rule", ((p, "predicate"), (v, "finite")))
+    return _unsure("%s: be is glossphrase.conjugate's" % code)
+
+
+def degree(code, lemma, deg):
+    """`deg`: "cmp" or "sup" -> Form: tr daha X / en X, fa Xتر / Xترین, fr plus X / le plus X, es más X, de the
+    table's comparative row, ca més X, it più X."""
+    if not FORMS:
+        return _unsure("FORMS is off")
+    code = (code or "").split(".")[0]
+    if deg not in ("cmp", "sup") or not lemma:
+        return _unsure("no degree")
+    if code == "tr":
+        w = ("daha " if deg == "cmp" else "en ") + lemma
+        return Form(w, True, "rule", ((w.split()[0], "degree"), (lemma, "adj")))
+    if code == "fa":
+        lem = _plain(lemma)
+        irr = {"خوب": ("بهتر", "بهترین")}
+        if lem in irr:
+            w = irr[lem][deg == "sup"]
+        else:
+            w = lem + ("تر" if deg == "cmp" else "ترین")
+        return Form(w, True, "rule", ((w, "adj"),))
+    if code == "zh":
+        w = ("更" if deg == "cmp" else "最") + lemma
+        return Form(w, True, "rule", ((w, "adj"),))
+    if code == "de":
+        want = frozenset(("comparative",) if deg == "cmp" else ("superlative",))
+        form, _n = _table_form("de", lemma, want, (), pos="adj")
+        if not form:
+            return _unsure("no comparative row")
+        if deg == "sup" and not form.startswith("am "):
+            form = "am " + form + ("n" if form.endswith("e") else "en") if not form.endswith("en") else "am " + form
+        return Form(form, True, "table", ((form, "adj"),))
+    word = {"fr": "plus", "es": "más", "ca": "més", "it": "più"}.get(code)
+    if word is None:
+        return _unsure("%s is not built" % code)
+    irr = {"fr": {"bon": ("meilleur", "le meilleur")}, "es": {"bueno": ("mejor", "el mejor"),
+                                                              "malo": ("peor", "el peor")},
+           "it": {"buono": ("migliore", "il migliore")}, "ca": {"bo": ("millor", "el millor")}}
+    if lemma in irr.get(code, {}):
+        w = irr[code][lemma][deg == "sup"]
+    else:
+        w = word + " " + lemma if deg == "cmp" else {"fr": "le plus ", "es": "el más ", "ca": "el més ",
+                                                     "it": "il più "}[code] + lemma
+    return Form(w, True, "rule", ((w, "adj"),))

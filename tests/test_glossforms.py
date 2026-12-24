@@ -1,0 +1,557 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""lib/glossforms.py: the learner's language written correctly in a composed gloss (a0.8.7, lane forms).
+
+Every case names the diagnosis chunk it comes from (lane a087-diag-d's rows: «en-tr 40» is chunk 40 of the English
+text glossed in Turkish), today's line and the form it lacked.  The rules need no dictionary; the table languages
+read a fixture of rows copied from the computer's dictionaries (tests/fixtures/glossforms_rows.json); a last class
+runs the same chunks against the computer's own dictionaries when PARSEH_FORMS_DICT names their folder."""
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace as W
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import glossforms as G  # noqa: E402
+import lookup  # noqa: E402
+
+Z = "\u200c"
+
+
+def F(tense, person, number, **k):
+    d = dict(tense=tense, person=person, number=number, aspect="simple", mood="ind", neg=False, modal=None,
+             voice="act")
+    d.update(k)
+    return d
+
+
+SCHEMA = """CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT NOT NULL, translit TEXT NOT NULL DEFAULT '',
+  ipa TEXT NOT NULL DEFAULT '', reading TEXT NOT NULL DEFAULT '', pos TEXT NOT NULL DEFAULT '',
+  sense TEXT NOT NULL DEFAULT '', sense_tags TEXT NOT NULL DEFAULT '', head TEXT NOT NULL DEFAULT '');
+CREATE TABLE form (form TEXT NOT NULL, entry_id INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
+  roman TEXT NOT NULL DEFAULT '', ipa TEXT NOT NULL DEFAULT '');
+CREATE TABLE translation (entry_id INTEGER NOT NULL, line INTEGER NOT NULL, heading INTEGER NOT NULL,
+  sense TEXT NOT NULL, lang TEXT NOT NULL, word TEXT NOT NULL, folded TEXT NOT NULL, roman TEXT NOT NULL DEFAULT '',
+  tags TEXT NOT NULL DEFAULT '');
+CREATE INDEX form_entry_ix ON form(entry_id);
+CREATE INDEX entry_ix ON entry(headword);"""
+
+# Persian verbs: the head line's stems as fa.db writes them (lib/getdict.py _head)
+FA_HEADS = [("شنیدن", {"prs": "شنو", "prs_tr": "šenav", "ps": "شنید"}),
+            ("اندیشیدن", {"prs": "اندیش", "prs_tr": "andiš", "ps": "اندیشید"}),
+            ("چسباندن", {"prs": "چسبان", "prs_tr": "časbân", "ps": "چسباند"}),
+            ("ایستادن", {"prs": "ایست", "prs_tr": "ist", "ps": "ایستاد"}),
+            ("نوشتن", {"prs": "نویس", "prs_tr": "nevis", "ps": "نوشت"}),
+            ("دوست داشتن", {"prs": "دوست دار", "prs_tr": "dust dâr", "ps": "دوست داشت"}),
+            ("نواختن", {"prs": "نواز", "prs_tr": "navâz", "ps": "نواخت"})]
+
+
+class _Dicts(unittest.TestCase):
+    """A dict/ folder made here: the fixture's rows, the Persian heads; nothing else."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="glossforms-")
+        rows = json.load(open(os.path.join(HERE, "fixtures", "glossforms_rows.json"), encoding="utf-8"))
+        rows["fa"] = [[w, "verb", json.dumps(h, ensure_ascii=False), [], ""] for w, h in FA_HEADS]
+        for code, ents in rows.items():
+            c = sqlite3.connect(os.path.join(cls.tmp, code + ".db"))
+            c.executescript(SCHEMA)
+            for w, pos, head, forms, tags in ents:
+                eid = c.execute("INSERT INTO entry (headword, pos, head, sense_tags) VALUES (?, ?, ?, ?)",
+                                (w, pos, head or "", tags or "")).lastrowid
+                c.execute("INSERT INTO form (form, entry_id, note) VALUES (?, ?, '')", (w, eid))
+                c.executemany("INSERT INTO form (form, entry_id, note) VALUES (?, ?, ?)",
+                              [(f, eid, n) for f, n in forms])
+            c.commit()
+            c.close()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def setUp(self):
+        G._ENTRY_CACHE.clear()
+        G._FORMS_CACHE.clear()
+        p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(G._ENTRY_CACHE.clear)
+        self.addCleanup(G._FORMS_CACHE.clear)
+
+    def assertForm(self, got, want, sure=True):
+        self.assertEqual(got.form, want, got)
+        self.assertEqual(got.sure, sure, got)
+
+
+class TurkishVerb(_Dicts):
+    """S-tr-finite: the verb stayed an infinitive in English order."""
+
+    def test_en_tr_40_the_orchestra_left(self):          # «Orkestra bırakmak yarım»
+        self.assertForm(G.finite("tr", "bırakmak", F("past", 3, "sg")), "bıraktı")
+        self.assertForm(G.finite("tr", "ayrılmak", F("past", 3, "sg")), "ayrıldı")
+
+    def test_en_tr_43_tightened_abruptly(self):          # «sıkmak aniden»
+        self.assertForm(G.finite("tr", "sıkmak", F("past", 3, "sg")), "sıktı")
+        self.assertForm(G.finite("tr", "dönüşmek", F("past", 3, "sg")), "dönüştü")
+
+    def test_en_tr_47_she_repeated(self):                # «o tekrarlamak ayrı ayrı»
+        self.assertForm(G.finite("tr", "tekrarlamak", F("past", 3, "sg")), "tekrarladı")
+
+    def test_en_tr_66_sir_william_murmured(self):        # «Sir William homurdanma»
+        self.assertForm(G.finite("tr", "mırıldanmak", F("past", 3, "sg")), "mırıldandı")
+
+    def test_en_tr_69_rezia_assured_a_compound(self):    # «Rezia temin etmek doktora»: et- conjugated, softened
+        self.assertForm(G.finite("tr", "temin etmek", F("past", 3, "sg")), "temin etti")
+        self.assertForm(G.finite("tr", "güvence vermek", F("past", 3, "sg")), "güvence verdi")
+        self.assertForm(G.finite("tr", "temin etmek", F("pres", 1, "sg")), "temin ediyorum")
+        self.assertForm(G.finite("tr", "temin etmek", F("fut", 1, "sg")), "temin edeceğim")
+
+    def test_en_tr_74_he_did(self):                      # «o yapmak»
+        self.assertForm(G.finite("tr", "yapmak", F("past", 3, "sg")), "yaptı")
+
+    def test_en_tr_113_i_could_not_hold_myself(self):    # «ben tutmak kendim»: -ama + past + person
+        self.assertForm(G.finite("tr", "tutmak", F("past", 1, "sg", neg=True, modal="can")), "tutamadım")
+        self.assertForm(G.finite("tr", "tutmak", F("pres", 1, "sg", modal="can")), "tutabiliyorum")
+
+    def test_en_tr_116_yelled_sid(self):                 # «Sıçanlar bağırmak Sid»
+        self.assertForm(G.finite("tr", "bağırmak", F("past", 3, "sg")), "bağırdı")
+
+    def test_en_tr_123_he_had_fallen(self):              # «ama hid düşmek»: -mIştI
+        self.assertForm(G.finite("tr", "düşmek", F("past", 3, "sg", aspect="perf")), "düşmüştü")
+
+    def test_en_tr_124_joe_flung_himself(self):          # «Joe fırlatmak o»
+        self.assertForm(G.finite("tr", "fırlatmak", F("past", 3, "sg")), "fırlattı")
+        self.assertForm(G.finite("tr", "atmak", F("past", 3, "sg")), "attı")
+
+    def test_en_tr_9_are_going_to_play(self):            # «kalkış oyun»: the future, -AcAk + person
+        self.assertForm(G.finite("tr", "çalmak", F("fut", 1, "pl")), "çalacağız")
+
+    def test_en_tr_138_was_going_to_tell(self):          # «ve kalkış söylemek»: the future in the past
+        self.assertForm(G.finite("tr", "söylemek", F("futpast", 3, "sg")), "söyleyecekti")
+
+    def test_en_tr_15_was_drawn(self):                   # «çekmek …»: the passive, -Il
+        self.assertForm(G.finite("tr", "çekmek", F("past", 3, "sg", voice="pass")), "çekildi")
+
+    def test_harmony_and_the_falling_vowel(self):
+        self.assertForm(G.finite("tr", "söylemek", F("pres", 3, "sg")), "söylüyor")
+        self.assertForm(G.finite("tr", "aramak", F("pres", 1, "sg")), "arıyorum")
+        self.assertForm(G.finite("tr", "demek", F("pres", 3, "sg")), "diyor")
+        self.assertForm(G.finite("tr", "gitmek", F("pres", 1, "pl")), "gidiyoruz")
+        self.assertForm(G.finite("tr", "bakmak", F("past", 3, "pl", neg=True)), "bakmadılar")
+        self.assertForm(G.finite("tr", "okumak", F("past", 3, "sg", aspect="prog")), "okuyordu")
+        self.assertForm(G.finite("tr", "sevmek", F("pres", 1, "sg")), "seviyorum")
+        self.assertForm(G.finite("tr", "gelmek", F("pres", 3, "sg", mood="cond")), "gelirdi")
+
+    def test_a_monosyllable_off_the_list_is_unsure_without_its_table(self):
+        # the aorist of a monosyllable is -Ar except thirteen verbs: without the table it is not said as sure
+        got = G.finite("tr", "yapmak", F("pres", 3, "sg", mood="cond"))
+        self.assertEqual(got.form, "yapardı")
+        self.assertFalse(got.sure)
+
+    def test_not_an_infinitive_is_unsure(self):
+        self.assertFalse(G.finite("tr", "ev", F("past", 3, "sg")))
+
+
+class TurkishNoun(_Dicts):
+    """S-tr-case-suffix: an English preposition the table left unsaid becomes its case suffix."""
+
+    def test_en_tr_6_of_the_orchestra(self):             # «orkestra»: the genitive after a vowel, -nIn
+        self.assertForm(G.noun("tr", "orkestra", {"case": "gen"}), "orkestranın")
+
+    def test_en_tr_49_in_my_face(self):                  # «içinde benim yüz»: the possessive, then the case
+        self.assertForm(G.noun("tr", "yüz", {"case": "dat", "possessor": (1, "sg")}), "yüzüme")
+        self.assertForm(G.noun("tr", "yüz", {"case": "loc", "possessor": (1, "sg")}), "yüzümde")
+
+    def test_en_tr_86_in_bed(self):                      # «yatağa»: the locative, -DA after a voiceless k
+        self.assertForm(G.noun("tr", "yatak", {"case": "loc"}), "yatakta")
+
+    def test_en_tr_81_of_madness(self):                  # «delilik»»: the ablative, -DAn
+        self.assertForm(G.noun("tr", "delilik", {"case": "abl"}), "delilikten")
+
+    def test_en_tr_139_of_the_wallops(self):             # «yumruk»: plural then genitive
+        self.assertForm(G.noun("tr", "yumruk", {"case": "gen", "number": "pl"}), "yumrukların")
+
+    def test_en_tr_20_in_surprise(self):                 # «içinde sürpriz»: the instrumental, -lA
+        self.assertForm(G.noun("tr", "şaşkınlık", {"case": "ins"}), "şaşkınlıkla")
+
+    def test_possessive_and_softening(self):
+        self.assertForm(G.noun("tr", "ev", {"number": "pl", "possessor": (1, "sg")}), "evlerim")
+        self.assertForm(G.noun("tr", "çocuk", {"case": "acc"}), "çocuğu")
+        self.assertForm(G.noun("tr", "ev", {"case": "dat", "possessor": (3, "sg")}), "evine")
+
+    def test_a_softening_no_table_decides_is_unsure(self):
+        # kitap: kitabı, but saat: saati: a final p ç t is the table's to decide
+        got = G.noun("tr", "kitap", {"case": "acc"})
+        self.assertEqual(got.form, "kitabı")
+        self.assertFalse(got.sure)
+
+    def test_case_of_the_english_preposition(self):
+        self.assertEqual([G.case_of("tr", p) for p in ("of", "in", "on", "to", "from", "with", "about")],
+                         ["gen", "loc", "loc", "dat", "abl", "ins", None])
+
+    def test_en_tr_99_he_was_quite_certain(self):        # «o tam emin»: be on the predicate
+        self.assertForm(G.copula("tr", "emin", F("past", 3, "sg")), "emindi")
+        self.assertForm(G.copula("tr", "hasta", F("pres", 1, "sg")), "hastayım")
+        self.assertForm(G.copula("tr", "emin", F("past", 1, "sg", neg=True)), "emin değildim")
+
+
+class PersianVerb(_Dicts):
+    """S-fa-finite: present stem + می + ending, past stem + ending, ن, the light verb of a compound conjugated."""
+
+    def test_en_fa_4_i_like(self):                       # «و من دوست داشتن بزرگ مهمانی»
+        self.assertForm(G.finite("fa", "دوست داشتن", F("pres", 1, "sg")), "دوست دارم")
+
+    def test_en_fa_28_she_filled_it(self):               # «او وارد کردن»
+        self.assertForm(G.finite("fa", "پر کردن", F("past", 3, "sg")), "پر کرد")
+        self.assertForm(G.finite("fa", "پر کردن", F("past", 3, "sg", aspect="prog")), "پر می" + Z + "کرد")
+
+    def test_en_fa_37_never_heard(self):                 # «هیچ‌وقت شنیدن کردن»: the pluperfect, negative
+        self.assertForm(G.finite("fa", "شنیدن", F("past", 1, "sg", aspect="perf", neg=True)), "نشنیده بودم")
+
+    def test_en_fa_56_thought_sir_william(self):         # «اندیشیدن Sər ˈwɪliəm»
+        self.assertForm(G.finite("fa", "اندیشیدن", F("past", 3, "sg")), "اندیشید")
+        self.assertForm(G.finite("fa", "فکر کردن", F("past", 3, "sg")), "فکر کرد")
+
+    def test_en_fa_82_he_would_refuse(self):             # «او رفتن امتناع آنجا»: would, the past continuous
+        self.assertForm(G.finite("fa", "امتناع کردن", F("pres", 3, "sg", mood="cond")), "امتناع می" + Z + "کرد")
+
+    def test_en_fa_113_i_could_not_hold_myself(self):    # «خود نتوانستن نگه دارم خودم»
+        self.assertForm(G.finite("fa", "نگه داشتن", F("past", 1, "sg", modal="can", neg=True)),
+                        "نتوانستم نگه دارم")
+
+    def test_en_fa_116_yelled_sid(self):                 # «موش فریاد کردن Sid»
+        self.assertForm(G.finite("fa", "فریاد زدن", F("past", 3, "sg")), "فریاد زد")
+
+    def test_en_fa_114_i_yelled(self):                   # «من فریاد کردن»
+        self.assertForm(G.finite("fa", "فریاد زدن", F("past", 1, "sg")), "فریاد زدم")
+
+    def test_en_fa_123_he_had_fallen(self):              # «که hid افتادن»
+        self.assertForm(G.finite("fa", "افتادن", F("past", 3, "sg", aspect="perf")), "افتاده بود")
+
+    def test_en_fa_83_he_had_threatened(self):           # «او تهدید کرده کشتن او»
+        self.assertForm(G.finite("fa", "تهدید کردن", F("past", 3, "sg", aspect="perf")), "تهدید کرده بود")
+
+    def test_en_fa_93_sneered_septimus(self):            # «دهنکجی کردن Septimus»
+        self.assertForm(G.finite("fa", "پوزخند زدن", F("past", 3, "sg")), "پوزخند زد")
+
+    def test_en_fa_18_was_suddenly_standing(self):       # «ناگهان ایستادن»: a posture's continuous is its perfect
+        self.assertForm(G.finite("fa", "ایستادن", F("past", 3, "sg", aspect="prog")), "ایستاده بود")
+
+    def test_en_fa_60_he_was_attaching(self):            # «او بستن معنی»
+        self.assertForm(G.finite("fa", "چسباندن", F("past", 3, "sg", aspect="prog")), "می" + Z + "چسباند")
+
+    def test_en_fa_65_they_have(self):                   # «و آن‌ها داشتن خیلی»: داشتن takes no می
+        self.assertForm(G.finite("fa", "داشتن", F("pres", 3, "pl")), "دارند")
+
+    def test_en_fa_9_are_going_to_play(self):            # «عزیمت بازی کردن»: the future
+        self.assertForm(G.finite("fa", "نواختن", F("fut", 1, "pl")), "خواهیم نواخت")
+
+    def test_stems_prefixes_and_endings(self):
+        self.assertForm(G.finite("fa", "رفتن", F("pres", 1, "sg")), "می" + Z + "روم")
+        self.assertForm(G.finite("fa", "گفتن", F("pres", 3, "sg")), "می" + Z + "گوید")       # گو + ید
+        self.assertForm(G.finite("fa", "آمدن", F("past", 3, "sg", neg=True)), "نیامد")
+        self.assertForm(G.finite("fa", "آمدن", F("pres", 1, "sg")), "می" + Z + "آیم")
+        self.assertForm(G.finite("fa", "رفتن", F("pres", 3, "sg", aspect="perf")), "رفته است")
+        self.assertForm(G.finite("fa", "نوشتن", F("past", 3, "sg", voice="pass")), "نوشته شد")
+        self.assertForm(G.finite("fa", "گفتن", F("futpast", 3, "sg")), "می" + Z + "خواست بگوید")
+
+    def test_a_verb_with_no_stems_is_unsure(self):
+        self.assertFalse(G.finite("fa", "نوشیدن", F("past", 3, "sg")))
+
+    def test_copula(self):
+        self.assertForm(G.copula("fa", "خسته", F("past", 1, "sg")), "خسته بودم")
+        self.assertForm(G.copula("fa", "خسته", F("pres", 3, "sg", neg=True)), "خسته نیست")
+
+
+class PersianNoun(_Dicts):
+    def test_en_fa_possessive_suffix(self):              # her husband: شوهرش, never «شوهر او»
+        self.assertForm(G.noun("fa", "شوهر", {"possessor": (3, "sg")}), "شوهرش")
+        self.assertForm(G.noun("fa", "خانه", {"possessor": (1, "sg")}), "خانه" + Z + "ام")
+        self.assertForm(G.noun("fa", "مو", {"number": "pl", "possessor": (3, "sg")}), "مو" + Z + "هایش")
+
+    def test_en_fa_4_large_parties(self):                # «بزرگ مهمانی»: the plural
+        self.assertForm(G.noun("fa", "مهمانی", {"number": "pl"}), "مهمانی" + Z + "ها")
+        self.assertForm(G.noun("fa", "مهمانی", {"number": "pl", "case": "acc"}), "مهمانی" + Z + "ها را")
+
+    def test_a_case_persian_says_with_a_preposition(self):
+        self.assertFalse(G.noun("fa", "خانه", {"case": "loc"}))
+
+
+class French(_Dicts):
+    """S-finite-fr-es, S-article-agree: from fr.db's rows."""
+
+    def test_en_fr_40_the_orchestra_left(self):          # «les orchestre partir demi»: être, agreeing
+        self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="m")), "est parti")
+        self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="f")), "est partie")
+
+    def test_a_participle_after_etre_with_no_gender_is_unsure(self):
+        self.assertFalse(G.finite("fr", "partir", F("past", 1, "sg")))
+
+    def test_en_fr_69_rezia_assured(self):               # «Rezia assuré les docteur»: the narrative's passé simple
+        self.assertForm(G.finite("fr", "assurer", F("past", 3, "sg", narrative=True)), "assura")
+        self.assertForm(G.finite("fr", "assurer", F("past", 3, "sg")), "a assuré")
+
+    def test_en_fr_4_i_like(self):                       # «et je jouir de grandes fêtes»
+        self.assertForm(G.finite("fr", "aimer", F("pres", 1, "sg")), "aime")
+        self.assertForm(G.finite("fr", "aimer", F("pres", 1, "sg", neg=True)), "n'aime pas")
+
+    def test_en_fr_28_she_filled(self):                  # «elle remplie il»
+        self.assertForm(G.finite("fr", "remplir", F("past", 3, "sg")), "a rempli")
+
+    def test_en_fr_56_76_thought_said(self):             # «pensé Sir William», «dire Sir William»
+        self.assertForm(G.finite("fr", "penser", F("past", 3, "sg", narrative=True)), "pensa")
+        self.assertForm(G.finite("fr", "dire", F("past", 3, "sg", narrative=True)), "dit")
+
+    def test_en_fr_113_i_could_not_hold_myself(self):    # «je retenir je»: pouvoir, the reflexive's pronoun
+        self.assertForm(G.finite("fr", "se retenir", F("past", 1, "sg", modal="can", neg=True)),
+                        "ne pouvais pas me retenir")
+
+    def test_en_fr_124_joe_flung_himself(self):          # «Joe jeté lui-même»
+        self.assertForm(G.finite("fr", "se jeter", F("past", 3, "sg", narrative=True)), "se jeta")
+
+    def test_en_fr_128_had_fallen(self):                 # «tombait»
+        self.assertForm(G.finite("fr", "tomber", F("past", 3, "sg", aspect="perf", gender="m")), "était tombé")
+
+    def test_en_fr_15_was_drawn(self):                   # «être tirer serré»: the passive
+        self.assertForm(G.finite("fr", "tirer", F("past", 3, "sg", aspect="prog", voice="pass", gender="f")),
+                        "était tirée")
+
+    def test_conditional(self):                          # en-fr 70 «il modal parlerait» (entext mended it)
+        self.assertForm(G.finite("fr", "parler", F("pres", 3, "sg", mood="cond")), "parlerait")
+
+    def test_en_fr_6_140_articles(self):                 # «de le orchestre», «à les deuxième»
+        self.assertForm(G.article("fr", "orchestre", {"after": "de"}), "de l'")
+        self.assertForm(G.article("fr", "monde", {"after": "de"}), "du")
+        self.assertForm(G.article("fr", "coup", {"number": "pl", "after": "de"}), "des")
+        self.assertForm(G.article("fr", "souris", {"definite": False}), "une")       # en-fr 107 «un souris»
+        self.assertForm(G.article("fr", "salle", {}), "la")                          # en-fr 34 «le salle»
+
+    def test_plural(self):
+        self.assertForm(G.noun("fr", "fête", {"number": "pl"}), "fêtes")
+
+
+class Spanish(_Dicts):
+    def test_en_es_40_the_orchestra_left(self):          # «el orquesta dejar media»
+        self.assertForm(G.finite("es", "salir", F("past", 3, "sg")), "salió")
+
+    def test_en_es_113_i_could_not_hold_myself(self):    # «yo contenerme mismo»
+        self.assertForm(G.finite("es", "contenerse", F("past", 1, "sg", modal="can", neg=True)),
+                        "no podía contenerme")
+
+    def test_en_es_82_he_would_refuse(self):             # «él conditional tense rehusarse»
+        self.assertForm(G.finite("es", "negarse", F("pres", 3, "sg", mood="cond")), "se negaría")
+
+    def test_en_es_94_made(self):                        # «construir uno impresión»
+        self.assertForm(G.finite("es", "causar", F("past", 3, "sg")), "causó")
+
+    def test_en_es_37_never_heard(self):                 # «nunca oír»
+        self.assertForm(G.finite("es", "oír", F("past", 1, "sg")), "oí")
+
+    def test_en_es_146_we_had_our_dinner(self):          # «nosotros tener de cena»
+        self.assertForm(G.finite("es", "cenar", F("past", 1, "pl")), "cenamos")
+
+    def test_en_es_77_would_be_looked_after(self):       # «conditional tense ser cuidado»
+        self.assertForm(G.finite("es", "cuidar", F("pres", 3, "sg", mood="cond", voice="pass", gender="m")),
+                        "sería cuidado")
+
+    def test_perfect(self):
+        self.assertForm(G.finite("es", "caer", F("past", 3, "sg", aspect="perf")), "había caído")
+
+    def test_en_es_articles(self):                       # en-es 12 «de el mundo», 30 «con uno hombre», 104
+        self.assertForm(G.article("es", "mundo", {"after": "de"}), "del")
+        self.assertForm(G.article("es", "hombre", {"definite": False}), "un")
+        self.assertForm(G.article("es", "golpe", {"number": "pl"}), "los")           # en-es 139 «de el zurra»
+        self.assertForm(G.noun("es", "golpe", {"number": "pl"}), "golpes")
+
+
+class German(_Dicts):
+    """S-de-finite, S-de-case: from de.db's rows."""
+
+    def test_en_de_28_she_filled(self):                  # «sie füllen es»: the Präteritum
+        self.assertForm(G.finite("de", "füllen", F("past", 3, "sg")), "füllte")
+
+    def test_en_de_48_i_swore(self):                     # «aber nicht ich schwören»: a strong verb's row
+        self.assertForm(G.finite("de", "schwören", F("past", 1, "sg")), "schwor")
+
+    def test_en_de_70_he_would_speak(self):              # «er werden sprechen»
+        self.assertForm(G.finite("de", "sprechen", F("pres", 3, "sg", mood="cond")), "würde sprechen")
+
+    def test_en_de_94_made(self):                        # «machen unangenehmen Eindruck»
+        self.assertForm(G.finite("de", "machen", F("past", 3, "sg")), "machte")
+
+    def test_en_de_112_when_you_twitch(self):            # «wenn man zucken»
+        self.assertForm(G.finite("de", "zucken", F("pres", 3, "sg")), "zuckt")
+
+    def test_en_de_113_i_could_not_hold(self):           # «ich nicht können halten mich»
+        got = G.finite("de", "halten", F("past", 1, "sg", modal="can", neg=True))
+        self.assertForm(got, "konnte nicht halten")
+        self.assertEqual([r for _w, r in got.parts], ["finite", "neg", "infinitive"])
+
+    def test_en_de_40_the_orchestra_left(self):          # «Orchester lassen halben»: Perfekt with sein
+        self.assertForm(G.finite("de", "gehen", F("pres", 3, "sg", aspect="perf")), "ist gegangen")
+        self.assertForm(G.finite("de", "fallen", F("past", 3, "sg", aspect="perf")), "war gefallen")
+
+    def test_a_separable_verb_gives_its_particle_last(self):
+        got = G.finite("de", "anfangen", F("pres", 3, "sg"))
+        self.assertForm(got, "fängt an")
+        self.assertEqual(got.parts[-1], ("an", "particle"))
+
+    def test_en_de_6_104_85_the_genitive(self):          # «über Orchester», «seitdem Pfütze», «Frage von Gesetz»
+        self.assertForm(G.noun("de", "Orchester", {"case": "gen"}), "Orchesters")
+        self.assertForm(G.noun("de", "Teich", {"case": "gen"}), "Teichs")
+        self.assertForm(G.article("de", "Orchester", {"case": "gen"}), "des")
+        self.assertForm(G.article("de", "Welt", {"case": "gen"}), "der")             # en-de 12 «Geschichte von Erde»
+
+    def test_en_de_64_69_the_dative(self):               # «Rezia versicherte Doktor»
+        self.assertForm(G.article("de", "Mann", {"case": "dat"}), "dem")
+        self.assertForm(G.noun("de", "Mann", {"case": "dat", "number": "pl"}), "Männern")
+
+    def test_en_de_86_in_bed(self):                      # «in Bett»: im
+        self.assertForm(G.article("de", "Bett", {"case": "dat", "after": "in"}), "im")
+
+    def test_degree(self):
+        self.assertForm(G.degree("de", "schön", "cmp"), "schöner")
+
+
+class Catalan(_Dicts):
+    def test_the_periphrastic_past(self):
+        self.assertForm(G.finite("ca", "sortir", F("past", 3, "sg")), "va sortir")
+        self.assertForm(G.finite("ca", "llançar-se", F("past", 3, "sg")), "es va llançar")
+
+
+class NotBuilt(_Dicts):
+    """A language not built answers unsure, so its line stays byte-equal; Chinese has no finite form."""
+
+    def test_unbuilt_languages_answer_unsure(self):
+        for code in ("ja", "ar", "hi", "it", "ko"):
+            self.assertFalse(G.finite(code, "x", F("past", 3, "sg")), code)
+            self.assertFalse(G.noun(code, "x", {"case": "gen"}), code)
+
+    def test_chinese_has_no_finite_form(self):
+        got = G.finite("zh", "去", F("past", 3, "sg"))
+        self.assertEqual((got.form, got.sure, got.source), ("去", True, "invariant"))
+
+    def test_italian_article(self):
+        self.assertEqual(G._it_article("zio", "m", "sg", True, "zio").form, "lo")
+        self.assertEqual(G._it_article("amica", "f", "sg", True, "amica").form, "l'")
+        self.assertEqual(G._contracted("it", "il", "di").form, "del")
+
+    def test_the_switch(self):
+        with mock.patch.object(G, "FORMS", False):
+            self.assertFalse(G.finite("tr", "yapmak", F("past", 3, "sg")))
+            self.assertFalse(G.noun("tr", "orkestra", {"case": "gen"}))
+            self.assertFalse(G.article("fr", "salle", {}))
+            self.assertFalse(G.degree("fa", "بزرگ", "cmp"))
+
+
+def _w(i, lemma, upos, rel, head, **feats):
+    return W(id="1.%d" % i, lemma=lemma, upos=upos, relation=rel, head="1.%d" % head if head else None,
+             feats=feats)
+
+
+def _sent(*words):
+    P = {w.id: w for w in words}
+    kids = {}
+    for w in words:
+        kids.setdefault(w.head, []).append(w)
+    return P, kids
+
+
+class EnglishParse(unittest.TestCase):
+    """en_features: the bundle an English verb's parse asks for (UD words as lib/analyzer.py gives them)."""
+
+    def test_en_tr_113_i_could_not_hold(self):
+        P, k = _sent(_w(1, "I", "PRON", "nsubj", 4), _w(2, "could", "AUX", "aux", 4, VerbForm="Fin"),
+                     _w(3, "not", "PART", "advmod", 4), _w(4, "hold", "VERB", "root", 0, VerbForm="Inf"))
+        f = G.en_features(P["1.4"], P, k)
+        self.assertEqual((f["tense"], f["person"], f["number"], f["neg"], f["modal"]), ("past", 1, "sg", True, "can"))
+
+    def test_en_fa_123_he_had_fallen(self):
+        P, k = _sent(_w(1, "he", "PRON", "nsubj", 3), _w(2, "have", "AUX", "aux", 3, VerbForm="Fin", Tense="Past"),
+                     _w(3, "fall", "VERB", "root", 0, VerbForm="Part", Tense="Past"))
+        f = G.en_features(P["1.3"], P, k)
+        self.assertEqual((f["tense"], f["aspect"], f["gender"]), ("past", "perf", "m"))
+
+    def test_en_fa_18_was_standing(self):
+        P, k = _sent(_w(1, "butler", "NOUN", "nsubj", 3, Number="Sing"),
+                     _w(2, "be", "AUX", "aux", 3, VerbForm="Fin", Tense="Past"),
+                     _w(3, "stand", "VERB", "root", 0, VerbForm="Part", Tense="Pres"))
+        f = G.en_features(P["1.3"], P, k)
+        self.assertEqual((f["tense"], f["aspect"], f["person"], f["number"]), ("past", "prog", 3, "sg"))
+
+    def test_en_fa_82_he_would_refuse(self):
+        P, k = _sent(_w(1, "he", "PRON", "nsubj", 3), _w(2, "would", "AUX", "aux", 3, VerbForm="Fin"),
+                     _w(3, "refuse", "VERB", "root", 0, VerbForm="Inf"))
+        self.assertEqual(G.en_features(P["1.3"], P, k)["mood"], "cond")
+
+    def test_en_tr_9_are_going_to_play(self):
+        P, k = _sent(_w(1, "we", "PRON", "nsubj", 3), _w(2, "be", "AUX", "aux", 3, VerbForm="Fin", Tense="Pres"),
+                     _w(3, "go", "VERB", "root", 0, VerbForm="Ger"), _w(4, "to", "PART", "mark", 5),
+                     _w(5, "play", "VERB", "xcomp", 3, VerbForm="Inf"))
+        self.assertIsNone(G.en_features(P["1.3"], P, k))                    # going says nothing of its own
+        f = G.en_features(P["1.5"], P, k)
+        self.assertEqual((f["tense"], f["person"], f["number"]), ("fut", 1, "pl"))
+
+    def test_en_tr_89_a_participle_is_not_finite(self):  # «the victim exposed»: no finite form is asked
+        P, k = _sent(_w(1, "victim", "NOUN", "root", 0, Number="Sing"),
+                     _w(2, "expose", "VERB", "acl", 1, VerbForm="Part", Tense="Past"))
+        self.assertIsNone(G.en_features(P["1.2"], P, k))
+
+    def test_a_conjunct_takes_the_first_verbs_subject(self):
+        P, k = _sent(_w(1, "something", "PRON", "nsubj", 2),
+                     _w(2, "remind", "VERB", "root", 0, VerbForm="Fin", Tense="Past"),
+                     _w(3, "have", "VERB", "conj", 2, VerbForm="Fin", Tense="Past"))
+        f = G.en_features(P["1.3"], P, k)
+        self.assertEqual((f["tense"], f["person"], f["number"]), ("past", 3, "sg"))
+
+    def test_a_passive(self):                            # en-tr 15 «was drawn»
+        P, k = _sent(_w(1, "skin", "NOUN", "nsubj:pass", 3, Number="Sing"),
+                     _w(2, "be", "AUX", "aux:pass", 3, VerbForm="Fin", Tense="Past"),
+                     _w(3, "draw", "VERB", "root", 0, VerbForm="Part", Tense="Past"))
+        f = G.en_features(P["1.3"], P, k)
+        self.assertEqual((f["tense"], f["voice"]), ("past", "pass"))
+
+
+@unittest.skipUnless(os.environ.get("PARSEH_FORMS_DICT"), "PARSEH_FORMS_DICT names no folder of dictionaries")
+class AgainstTheComputersDictionaries(unittest.TestCase):
+    """The same chunks against dict/<code>.db as built on this computer: each rule's form is one the table holds."""
+
+    def setUp(self):
+        G._ENTRY_CACHE.clear()
+        G._FORMS_CACHE.clear()
+        p = mock.patch.object(lookup, "DICT_DIR", os.environ["PARSEH_FORMS_DICT"])
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_turkish(self):
+        for lemma, f, want in [("bırakmak", F("past", 3, "sg"), "bıraktı"), ("temin etmek", F("past", 3, "sg"),
+                                                                             "temin etti"),
+                               ("tutmak", F("past", 1, "sg", neg=True, modal="can"), "tutamadım"),
+                               ("düşmek", F("past", 3, "sg", aspect="perf"), "düşmüştü"),
+                               ("yazmak", F("past", 3, "sg", voice="pass"), "yazıldı"),
+                               ("yapmak", F("pres", 3, "sg", mood="cond"), "yapardı")]:
+            got = G.finite("tr", lemma, f)
+            self.assertEqual((got.form, got.sure, got.source), (want, True, "rule+table"), lemma)
+        for lemma, f, want in [("su", {"case": "gen"}, "suyun"), ("saat", {"case": "acc"}, "saati"),
+                               ("kitap", {"case": "acc"}, "kitabı")]:
+            got = G.noun("tr", lemma, f)
+            self.assertEqual((got.form, got.sure), (want, True), lemma)
+
+    def test_persian(self):
+        for lemma, f, want in [("دوست داشتن", F("pres", 1, "sg"), "دوست دارم"),
+                               ("رفتن", F("pres", 1, "sg"), "می" + Z + "روم"),
+                               ("فریاد زدن", F("past", 3, "sg"), "فریاد زد")]:
+            got = G.finite("fa", lemma, f)
+            self.assertEqual((got.form, got.sure, got.source), (want, True, "rule+table"), lemma)
+
+
+if __name__ == "__main__":
+    unittest.main()
