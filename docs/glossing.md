@@ -661,6 +661,14 @@ A name or a noun subject is not joined to its verb, and no clause opener is held
 preferred «Y Eva | le trajo» and «yo he de vivir» in Spanish. Read on unseen sentences, the cuts this changes were
 better 46 times, worse 6 times and the same 6 times (fr 18/0, es 5/0, de 4/0, ca 8/2, it 9/3, tr 2/1).
 
+**A unit is never cut.** With an analysis beside it, the chunker asks `units()` for the sentence. Every seam between
+the first and last piece of a multi-word unit that units are sure of is held: a compound verb (fare a meno, تصمیم
+گرفتن, karar vermek), a dictionary phrase (de que, at once), an idiom, a split verb. This is one mechanism for every
+language. What differs is data: the units each language's dictionaries and recipe find, and `unit_reach` in
+`lib/lang/<code>.chunk.json` (UNIT_REACH, 5 tokens, where it says nothing). A unit longer than the reach, or one
+with a mark of the writer's inside it, holds nothing (Er fing … an over a whole clause; that one is the gloss's to
+say on one chunk). `chunker.UNITS_HOLD` switches it off. It costs one `units()` call a sentence at the assisted cut.
+
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
 (İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).

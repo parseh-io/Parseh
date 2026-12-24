@@ -3878,3 +3878,16 @@ class GrammarFilesSwitch(Base):
                     (985, "suo", "det", "his", ["suoi"])])
         glossunits._LOOKED.clear()
         self.assertNotIn(["i", "suoi"], [u["words"] for u in glossunits.units("it", "i suoi")])
+
+
+class SameSpelling(unittest.TestCase):
+    """A light verb's noun written another way is still its bare noun (the recipe's same_spelling): دلجوئی می‌کرد is
+    دلجویی کردن.  Development row fa-en 15 (diag-c)."""
+
+    def test_the_hamza_seat_is_the_same_noun(self):
+        s = "تنها چیزی که از من دلجوئی می‌کرد امید نیستی پس از مرگ بود."
+        a = analyzer.analyze("fa", s, syntax=True)
+        if not (a.ok and any(w.relation == "compound:lvc" for t in a.tokens for w in t.parsed())):
+            self.skipTest("no Persian syntax here")
+        got = [u for u in glossunits.units("fa", s, analysis=a) if u["kind"] == "compound-verb"]
+        self.assertEqual([[s[p:q] for p, q in u["pieces"]] for u in got], [["دلجوئی", "می‌کرد"]])

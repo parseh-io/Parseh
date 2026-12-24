@@ -302,3 +302,50 @@ class ElidedPieces(unittest.TestCase):
         got = self.cut('De la beauté d’empoisonneuse, rousse, blanche, impudente, dont Marie-Laure s’était servie '
                        'pendant sa carrière comme d’un piège.')
         self.assertTrue(any(c.startswith('s’était servie') or ' s’était servie' in c for c in got), got)
+
+
+class UnitsHold(unittest.TestCase):
+    """A unit is never cut, in any language: the seams between a unit's first and last piece hold, within the
+    language's reach, where no mark stands between and units are sure of it (chunker._unit_seams)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import analyzer
+        cls.analyzer = analyzer
+
+    def cut(self, s, code, units):
+        import glossunits
+        a = self.analyzer.analyze(code, s, syntax=True)
+        if not a.ok:
+            self.skipTest('no analyzer for %s' % code)
+        with patch.object(glossunits, 'units', lambda *_a, **_k: units):
+            return chunker.phrase(s, code, a)
+
+    @staticmethod
+    def unit(s, *words, sure=True, kind='compound-verb'):
+        pieces, at = [], 0
+        for w in words:
+            at = s.index(w, at)
+            pieces.append([at, at + len(w)])
+            at += len(w)
+        return {'pieces': pieces, 'sure': sure, 'kind': kind}
+
+    def test_a_compound_verb_is_not_cut(self):
+        s = 'Non posso fare a meno di pensare a lei.'
+        got = self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno')])
+        self.assertTrue(any('fare a meno' in c for c in got), got)
+
+    def test_a_phrase_is_not_cut(self):
+        s = 'Se dio cuenta de que había perdido las llaves.'
+        got = self.cut(s, 'es', [self.unit(s, 'de', 'que', kind='phrase')])
+        self.assertTrue(any('de que' in c for c in got), got)
+
+    def test_a_unit_units_are_not_sure_of_holds_nothing(self):
+        s = 'Non posso fare a meno di pensare a lei.'
+        self.assertEqual(self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno', sure=False)]), self.cut(s, 'it', []))
+
+    def test_a_unit_beyond_the_reach_or_across_a_mark_holds_nothing(self):
+        s = 'Non posso fare, credo, a meno di pensare a lei.'
+        self.assertEqual(self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno')]), self.cut(s, 'it', []))
+        s = 'Er fing gestern am frühen Abend mit der langen Arbeit an.'
+        self.assertEqual(self.cut(s, 'de', [self.unit(s, 'fing', 'an', kind='split-verb')]), self.cut(s, 'de', []))

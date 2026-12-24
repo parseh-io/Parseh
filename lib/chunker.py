@@ -89,6 +89,7 @@ whole toolbox rests on a chunk sequence reproducing what it came from, so a
 chunker that cannot promise that returns one chunk and says nothing clever.
 """
 import json
+import bisect
 import collections
 import os
 import re
@@ -758,6 +759,43 @@ def _assist(toks, analysis):
     return seams, classes
 
 
+# A UNIT IS NEVER CUT (every language; what differs is data): the units lib/glossunits.py finds in the sentence -- a
+# compound verb (make up one's mind, fare a meno, تصمیم گرفتن, karar vermek), a dictionary phrase (at once, de que),
+# an idiom, a split verb, an ezafe chain -- hold every seam between their first and last piece, where they span no
+# more than a language's `unit_reach` tokens (lib/lang/<code>.chunk.json; UNIT_REACH where it says nothing) and no
+# mark of the writer's stands between.  A unit units are not sure of holds nothing.  Asked only beside an analysis
+# (the assisted cut), and anything that goes wrong there leaves the cut as it would have been.
+UNITS_HOLD = True
+UNIT_REACH = 5
+
+
+def _unit_seams(toks, text, L, R, analysis):
+    """{seam index: "join"} for the seams inside a unit of units() (above)."""
+    if not UNITS_HOLD or analysis is None:
+        return {}
+    try:
+        import glossunits
+        got = glossunits.units(L.key, text, analysis=analysis)
+    except Exception:
+        return {}
+    reach = int(R.get("unit_reach") or UNIT_REACH)
+    starts = [t[1] for t in toks]
+    out = {}
+    for u in got or ():
+        pieces = u.get("pieces") or []
+        if len(pieces) < 2 or not u.get("sure") or u.get("kind") in ("word", "grammar"):
+            continue
+        first = bisect.bisect_right(starts, pieces[0][0]) - 1
+        last = bisect.bisect_right(starts, pieces[-1][0]) - 1
+        if first < 0 or last <= first or last - first + 1 > reach:
+            continue
+        if any(_mark_gap(toks[k][0]) is not None for k in range(first, last)):
+            continue
+        for seam in range(first + 1, last + 1):
+            out[seam] = "join"
+    return out
+
+
 def _spaced(text, L, R, have_dict, analysis=None):
     """A sentence cut at the seams between its tokens -> [chunk]: its
     punctuation, the language's function words, and -- where a dictionary is
@@ -797,6 +835,7 @@ def _spaced(text, L, R, have_dict, analysis=None):
         nxt = guess[i + 1] if i + 1 < len(cands) else None
         cls.append(_in_context(c, cls[i - 1] if i else None, nxt, after, parts[i]))
     seams, known = _assist(toks, analysis) if analysis is not None else ({}, {})
+    seams.update(_unit_seams(toks, text, L, R, analysis))
     cls = [known.get(i, c) if c == "OTHER" else c for i, c in enumerate(cls)]
     left, right, lead = list(cls), list(cls), []
     for i, (pre, post, key) in enumerate(pieces):

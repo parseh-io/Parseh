@@ -112,7 +112,7 @@ RECIPES = {
                placeholders=("کسی", "چیزی", "کسیرا", "جایی", "فلان"),
                apart=("ها", "های", "هایی", "هایم", "هایت", "هایش", "هایمان", "هایتان", "هایشان", "ای", "ام", "ات",
                       "اش", "تر", "ترین", "شان", "مان", "تان", "ست", "اند", "ایم", "اید"),
-               prefix_apart=("می", "نمی"), verb_group=True, ezafe=True, lvc_strict=True,
+               prefix_apart=("می", "نمی"), verb_group=True, ezafe=True, lvc_strict=True, same_spelling=(("ئی", "یی"),),
                object_markers=("را", "رو"), auxiliaries=("بودن", "است", "هست", "نیست"), participle=("ه", "ن"),
                stem_fit=True,
                clitics=("مان", "تان", "شان", "مون", "تون", "شون", "ام", "ات", "اش", "م", "ت", "ش"),
@@ -2398,8 +2398,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                         continue        # nor a noun whose own modifier stands between it and the verb: «دست بالا
                                         # می کنیم» is a phrase of three, no دست کردن (its complement between is
                                         # the compound's: «تسلیم وی کنم», surrender to him)
-                    heads = {lookup._fold(h.get("headword") or "", L) for h in other.get("_hits") or ()}
-                    if R.get("lvc_strict") and heads and other["fold"] not in heads:
+                    heads = {_same_spelling(lookup._fold(h.get("headword") or "", L), R)
+                             for h in other.get("_hits") or ()}
+                    if R.get("lvc_strict") and heads and _same_spelling(other["fold"], R) not in heads:
                         continue        # nor a noun with an ending on it (خانه‌ام کردم: the light verb's noun is bare)
                     if any((x.feats or {}).get("Case") not in (None, "Nom") for x in other["_parse"]):
                         continue        # a light verb's noun carries no case: «ahıra koşuyorduk» is no compound
@@ -4580,7 +4581,7 @@ def _a_word_of(w, L):
         if h.get("pos") not in ("noun", "adj", "adv"):
             continue
         hf = lookup._fold(h.get("headword") or "", L)
-        if hf == fold:
+        if hf == fold or _same_spelling(hf, RECIPES.get(L.code) or {}) == _same_spelling(fold, RECIPES.get(L.code) or {}):
             return True
         if L.code == "fa" and fold.startswith(hf):
             import glossendings
@@ -4661,6 +4662,15 @@ def _fa_shodan(code, words, by_id, L, gram):
                   sure=eid is not None)
         out.append(_fa_passive_of(code, u))
     return out
+
+
+def _same_spelling(fold, R):
+    """A spelling as its language's ways of writing the same letters make it one (`same_spelling`, a recipe's pairs:
+    Persian دلجوئی and دلجویی, the hamza's seat), its spaces and joiners gone (دل جویی): the bare noun of a compound
+    verb is still bare when written another way."""
+    for a, b in R.get("same_spelling") or ():
+        fold = fold.replace(a, b)
+    return fold.replace("\u200c", "").replace(" ", "")
 
 
 def _fa_light_partner(code, head):
