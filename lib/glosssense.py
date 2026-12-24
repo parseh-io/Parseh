@@ -36,9 +36,50 @@ _LEADS = {"to", "a", "an", "the", "be", "become", "get", "one's", "oneself", "so
 _SYN = {}
 
 
+SENSE_LY = True             # an adverb in -ly agrees with an adjective sense (angrily: angry); derivation, not inflection
+_INFLECTION = re.compile(r"\b(?:plural|past|participle|third-person|gerund|comparative|superlative)\b")
+_HEADS = {}
+
+
 def _stem(word):
     import getsyn
     return getsyn.stem(word)
+
+
+def _en_conn():
+    import lookup
+    return lookup._conn("en")
+
+
+def _en_heads(word):
+    """The English headwords `word` is an inflection of, by English's own dictionary on this computer (was: be,
+    hypotheses: hypothesis); none where it is not here."""
+    w = word.casefold()
+    if w not in _HEADS:
+        out = set()
+        try:
+            c = _en_conn()
+            if c is not None:
+                for h, note in c.execute("SELECT DISTINCT e.headword, f.note FROM form f JOIN entry e ON "
+                                         "e.id = f.entry_id WHERE f.form = ? LIMIT 40", (w,)):
+                    if _INFLECTION.search(note or "") and not re.search(r"spelling|abbreviation|obsolete|archaic|"
+                                                                        r"misspelling|dialectal|nonstandard", note):
+                        out.add(h.casefold())
+        except Exception:               # noqa: BLE001  no English dictionary: the stem alone
+            pass
+        _HEADS[w] = out
+    return _HEADS[w]
+
+
+def lemmas(word):
+    """The keys an English word of the span is matched by: its stem and its dictionary headwords' stems."""
+    w = re.sub(r"^[^\w']+|[^\w']+$", "", word.casefold())
+    out = {_stem(w)} | {_stem(h) for h in _en_heads(w)}
+    if SENSE_LY and len(w) > 4 and w.endswith("ly"):
+        base = w[:-1] + "e" if w.endswith("bly") else (w[:-4] if w.endswith("ically") else
+                                                         (w[:-3] + "y" if w.endswith("ily") else w[:-2]))
+        out.add(_stem(base))
+    return out
 
 
 def _syn(stem):
@@ -92,12 +133,12 @@ def agrees(sense_list, word, synonyms=None):
     """Does an English word of the span say one of the senses, by lemma (inflections; a sense of several words by
     its head; synonyms where asked and on disk)?"""
     synonyms = SENSE_SYNONYMS if synonyms is None else synonyms
-    s = _stem(word)
+    ks = lemmas(word)
     heads = {_stem(head(x)) for x in sense_list if head(x)}
     whole = {_stem(x) for x in sense_list if " " not in x.strip()}
-    if s in heads or s in whole:
+    if ks & (heads | whole):
         return True
-    return bool(synonyms and _syn(s) & heads)
+    return bool(synonyms and any(_syn(k) & heads for k in ks))
 
 
 def verdict(gloss, w, linked_words, synonyms=None):

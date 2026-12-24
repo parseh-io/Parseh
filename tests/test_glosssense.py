@@ -69,6 +69,21 @@ class Check(unittest.TestCase):
         w = {0: U("pırıl", "ADV", "")}
         self.assertEqual(self.run_on(w, ["brightly"], {0: {0}}), ("keep",))
 
+    def test_an_irregular_form_by_the_english_dictionary(self):
+        # «Era una dichiarazione» "It was a declaration": was is a form of be (English's own dictionary)
+        w = {0: U("essere", "VERB", "to be", ["to exist"])}
+        heads = {"was": {"be"}, "hypotheses": {"hypothesis"}}
+        with mock.patch.object(GS, "_en_heads", lambda x: heads.get(x.casefold(), set())):
+            self.assertEqual(self.run_on(w, ["It", "was"], {1: {0}}), ("keep",))
+            h = {0: U("Hypothese", "NOUN", "hypothesis")}
+            self.assertEqual(self.run_on(h, ["the", "hypotheses"], {1: {0}}), ("keep",))
+
+    def test_an_adverb_for_an_adjective(self):
+        # it 113 «disse rabbioso.» "he said angrily."
+        w = {0: U("rabbioso", "ADJ", "furious", ["angry", "rabid"])}
+        with mock.patch.object(GS, "_en_heads", lambda x: set()):
+            self.assertEqual(self.run_on(w, ["angrily."], {0: {0}}), ("keep",))
+
     def test_another_gloss_language_keeps(self):
         with mock.patch.object(GS, "SENSE_CHECK", True):
             self.assertEqual(GS.check("it", self.SOFA, [0], ["divano"], {0: {0}}), ("keep",))
