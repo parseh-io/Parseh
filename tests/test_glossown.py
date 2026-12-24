@@ -218,6 +218,36 @@ class Module(Door):
             self.assertTrue(all(c["in_place"] is None for c in got["candidates"]))
         self.assertFalse(glossown.IN_PLACE, "measured: the score in place does not choose better (hand-over)")
 
+    def test_own_the_seam_call_english_as_the_text_only(self):
+        self.quickmt("en", "tr")
+        S = "The old man opened the door slowly."
+        s, e = S.index("opened the door"), S.index("opened the door") + len("opened the door")
+        self.assertIsNone(glossown.own("en", "tr", S, [s, e], None, {"quickmt": "x"}, []), "off by default")
+        with mock.patch.object(glossown, "RULE_OWN", True):
+            got = glossown.own("en", "tr", S, [s, e], {"provider": "quickmt", "unexpressed": True},
+                               {"quickmt": "YASLI ADAM KAPIYI YAVAŞÇA AÇTI."}, [])
+            self.assertIsNotNone(got)
+            self.assertIsInstance(got["line"], str)
+            self.assertIn(got["way"], glossown.WAYS)
+            self.assertTrue(0.0 <= got["strength"] <= 1.0)
+            self.assertIn("candidates", got)
+        self.quickmt("tr", "en")
+        with mock.patch.object(glossown, "RULE_OWN", True):
+            self.assertIsNone(glossown.own("tr", "en", Asks.S, glossown.spans(Asks.S, Asks.C)[1], None,
+                                           {"quickmt": "x"}, []), "into English: measured worse than lane A's share")
+
+    def test_own_finds_the_proposals_share_in_its_translation(self):
+        self.assertEqual(glossown.share_of({"provider": "quickmt", "text": "kapıyı açtı"},
+                                           {"quickmt": "Yaşlı adam kapıyı açtı."}), {"quickmt": [11, 22]})
+        self.assertEqual(glossown.share_of({"provider": "quickmt", "unexpressed": True, "text": ""},
+                                           {"quickmt": "Yaşlı adam."}), {})
+
+    def test_own_pieces_keep_the_clause(self):
+        S = "He came in, sat down and slowly opened the door."
+        s = S.index("slowly")
+        pieces, j = glossown.pieces(S, [s, len(S)])
+        self.assertEqual(glossown.clause_start(S, glossown.spans(S, pieces), j), S.index("sat"))
+
     def test_evidence_agree_with_the_share(self):
         self.quickmt("tr", "en")
         tr = "Hasan and Dadaruh INMIŞLERDI. down"

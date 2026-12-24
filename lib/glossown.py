@@ -413,3 +413,65 @@ def wanted(code, gloss, chunk):
     chunk whose line is no whole share of the translation (composed, or a refused piece recomposed)."""
     frm = (chunk or {}).get("from") or (chunk or {}).get("en_from")
     return frm in ("composed", "part")
+
+
+# ---------------------------------------------------------------- the seam (core's JOINT, step 2)
+# Where own() answers, measured: English as the text (fresh 355, own on top of lane A's share: wrong 26 -> 22 over
+# en-fr, en-de, en-es, en-tr, en-it, rising in none).  Into English it reads worse than lane A's share (de-en 4 -> 6,
+# es-en 0 -> 2, tr-en 1 -> 6), so there it answers nothing.
+OWN_TEXT_CODES = ("en",)
+_STOP_IN = re.compile(r"[,;:.!?…»”\"—–)\]](?=\s)")
+
+
+def pieces(sentence, span):
+    """(chunks as spans, j) for a chunk given only as [s, e]: the text before it cut after each stop mark (where the
+    sentence's chunks end), so that a clause starts where it would among the real chunks."""
+    s, e = span
+    out, at = [], 0
+    def lead(k):
+        while k < len(sentence) and sentence[k].isspace():
+            k += 1
+        return k
+    for m in _STOP_IN.finditer(sentence, 0, s):
+        if m.end() > at and sentence[at:m.end()].strip():
+            out.append([lead(at), m.end()])
+            at = m.end()
+    if sentence[at:s].strip():
+        out.append([lead(at), s])
+    j = len(out)
+    out.append([s, e])
+    if sentence[e:].strip():
+        out.append([e, len(sentence)])
+    return out, j
+
+
+def share_of(proposal, translations):
+    """{provider: [start, end]} of lane A's proposal in its translator's text; {} when unexpressed or not found."""
+    if not proposal or proposal.get("unexpressed"):
+        return {}
+    pid, text = proposal.get("provider") or proposal.get("by"), (proposal.get("text") or "").strip()
+    tr = (translations or {}).get(pid) or ""
+    if not text or not tr:
+        return {}
+    k = tr.find(text)
+    if k < 0:
+        k = tr.lower().find(text.lower())
+    return {pid: [k, k + len(text)]} if k >= 0 else {}
+
+
+def own(code, gloss, sentence, span, proposal, translations, words=None, cancel=None):
+    """Core's call for a chunk whose share the judgement refused or that is unexpressed (JOINT, step 2).
+    -> {"line", "way", "by", "agree", "strength", "why", "candidates"} or None.  `strength` (0..1): the agreement
+    with the share where there is one, else the share of the other ways that said the same content words."""
+    if not RULE_OWN or _base(code) not in OWN_TEXT_CODES:
+        return None
+    chunks, j = pieces(sentence, span)
+    got = candidates(code, gloss, sentence, chunks, j, translations=translations,
+                     shares=share_of(proposal, translations), cancel=cancel)
+    if not got or got["pick"] is None:
+        return None
+    c = got["candidates"][got["pick"]]
+    others = max(1, len(ways_for(code, gloss)) - 1)
+    strength = c["agree"] if c.get("agree") is not None else min(1.0, c.get("consensus", 0) / others)
+    return {"line": c["text"], "way": c["way"], "by": c["by"], "agree": c.get("agree"),
+            "strength": round(float(strength), 4), "why": got["why"], "candidates": len(got["candidates"])}
