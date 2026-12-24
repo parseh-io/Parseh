@@ -1109,6 +1109,8 @@ class ItalianClitics(Base):
 
     def test_c_e_is_esserci(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("it", "c'è")], ["esserci"])
+        # it-en 40 «c’era»: a curly apostrophe is the dictionary's c'era (esserci), never era "age"
+        self.assertEqual([u["lemma"] for u in glossunits.units("it", "c\u2019è")], ["esserci"])
 
     def test_a_phrase_ending_on_a_preposition_takes_its_contraction(self):
         us = glossunits.units("it", "fino alle otto")
@@ -1450,8 +1452,9 @@ class OtherLanguages(Base):
     def test_an_elided_word_is_its_own(self):
         words = [w["word"] for w in glossunits._words_of("fr", "Je n'ai pas l'homme qu'il jusqu'à")]
         self.assertEqual(words, ["Je", "n'", "ai", "pas", "l'", "homme", "qu'", "il", "jusqu'", "à"])
-        self.assertEqual([w["word"] for w in glossunits._words_of("it", "c'era dell'anno")],
-                         ["c'era", "dell'", "anno"])
+        # (a whole the dictionary lists as a verb's form stays one: c'è, esserci; v'era is cut)
+        self.assertEqual([w["word"] for w in glossunits._words_of("it", "c'è dell'anno v'era")],
+                         ["c'è", "dell'", "anno", "v'", "era"])
         self.assertEqual([w["word"] for w in glossunits._words_of("ca", "l'home")], ["l'", "home"])
         self.assertEqual(glossunits._looked_up("fr", "n'", None).get("via"), "elided (ne)")
 
@@ -2755,3 +2758,18 @@ class LongSentences(Base):
         s = " ".join(["la casa"] * 200) + " la fine"
         us = glossunits.units("it", s)
         self.assertEqual(max(u["span"][1] for u in us), len(s))
+
+
+class Elision(Base):
+    """An elided clitic, article or conjunction written onto the next word is a word of its own, in every language
+    whose recipe lists elisions (it-en 37 «m'ero» read as ero "heroin", 40 «c'era» as era "age")."""
+
+    def test_an_elided_clitic_and_its_verb_are_two_words(self):
+        for s, want in (("non m'ero sentito", ["non", "m'", "ero", "sentito"]),
+                        ("v'era l\u2019ombra", ["v'", "era", "l\u2019", "ombra"]),
+                        ("ch'io sappia", ["ch'", "io", "sappia"])):
+            self.assertEqual([w["word"] for w in glossunits.read("it", s, analysis=False)["words"]], want)
+
+    def test_a_curly_apostrophe_is_the_closed_lists_straight_one(self):
+        self.assertEqual(glossunits._words_of("it", "l\u2019ombra")[0]["fold"], "l'")
+        self.assertEqual(glossunits.units("it", "l\u2019ombra")[0]["kind"], "grammar")

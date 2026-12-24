@@ -181,8 +181,12 @@ RECIPES = {
                ar_maz=True),
     "it": dict(DEFAULT, elisions={"l'": "il", "un'": "uno", "dell'": "della", "all'": "alla", "dall'": "dalla", "nell'": "nella",
                          "sull'": "sulla", "coll'": "colla", "quest'": "questo", "quell'": "quello", "d'": "di",
-                         "bell'": "bello", "sant'": "santo", "dov'": "dove", "com'": "come", "anch'": "anche"},
-               elisions_kept=("c'",),
+                         "bell'": "bello", "sant'": "santo", "dov'": "dove", "com'": "come", "anch'": "anche",
+                         # the elided clitics (m'ero: mi + ero, c'era: ci + era, s'alzò, v'era, n'ebbe) and conjunctions
+                         "m'": "mi", "t'": "ti", "s'": "si", "c'": "ci", "v'": "vi", "n'": "ne", "ch'": "che",
+                         "quand'": "quando", "cos'": "cosa", "tutt'": "tutto", "senz'": "senza", "mezz'": "mezzo",
+                         "quand’": "quando", "quegl'": "quegli", "begl'": "begli", "degl'": "degli", "agl'": "agli",
+                         "dagl'": "dagli", "negl'": "negli", "sugl'": "sugli", "gl'": "gli"},
                gap=2, gap_parse=3, gap_other=(0, 1), parse_fixed=True,
                placeholders=("qualcuno", "qualcosa", "qualche", "qlcu", "qlco", "qualcun", "qualcuna"),
                verb_group=True, stressed_forms=True, auxiliaries=("essere", "avere", "stare"), plural_beats=True,
@@ -887,7 +891,10 @@ def _words_of(code, sentence, names=None):
             low = lookup._fold(w, L).replace("’", "'")
             pre = next((e for e in sorted(eli, key=len, reverse=True)
                         if low.startswith(e) and len(low) > len(e) and low[len(e)].isalpha()), None)
-            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()):
+            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and not any(
+                    (h.get("pos") or "") == "verb" for h in (_looked_up(code, low, None).get("hits") or ())
+                    if "taken off" not in (_looked_up(code, low, None).get("via") or "taken off")):
+                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are cut)
                 cut.append((w[:len(pre)], at, len(pre)))
                 cut.append((w[len(pre):], at + len(pre), n - len(pre)))
             else:
@@ -902,7 +909,10 @@ def _words_of(code, sentence, names=None):
         spans = cut
     for i, (w, at, n) in enumerate(spans):        # (a sentence of any length, whole: the cost is linear, ~1.3 s a
                                                   # thousand Persian words on the dictionary alone)
-        out.append({"i": i, "at": at, "len": n, "word": w, "fold": lookup._fold(w, L)})
+        f = lookup._fold(w, L)
+        if eli:
+            f = f.replace("’", "'")     # (a curly apostrophe is the closed lists' and the dictionary's straight one)
+        out.append({"i": i, "at": at, "len": n, "word": w, "fold": f})
     return out
 
 
@@ -1132,6 +1142,11 @@ def _fa_spellings(code, word, look, res, whole=False):
 def _lemmas(code, w, register):
     L0 = languages.get_or_default(code)
     got = _looked_up(code, w["word"], register)
+    if "’" in w["word"] and recipe(code).get("elisions"):
+        # (a curly apostrophe looked up as the dictionary writes it, where that finds the word whole: c’era, c'era)
+        straight = _looked_up(code, w["word"].replace("’", "'"), register)
+        if straight.get("hits") and "taken off" not in (straight.get("via") or "taken off") or not got.get("hits"):
+            got = straight
     hits = got.get("hits") or []
     lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if any((h.get("pos") or "") == "character" for h in hits):
@@ -2621,8 +2636,11 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             hits = w["_hits"]
     prons = [h for h in hits if (h.get("pos") or "") == "pron"]
     if w["fold"] in gram and len({h.get("headword") for h in prons}) > 1 and hits and hits[0] is prons[0]:
+        el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
+        mine = lookup._fold(el.group(1), L) if el else w["fold"]      # (m': mi's own table, never io's)
+
         def own(h):
-            if lookup._fold(h.get("headword") or "", L) == w["fold"]:
+            if lookup._fold(h.get("headword") or "", L) == mine:
                 return 1000
             extra = [r for r in (h.get("note") or "").split(", ")[1:]
                      if not re.search(r"alternative|colloquial|dialectal|error-unrecognized|spelling", r)]
@@ -2931,7 +2949,10 @@ def _lemma_of_class(w, cls):
     hits = w.get("_hits") or []
     best = [h for h in hits if (h.get("pos") or "") in want]
     # of the class's readings, the word's own first (the: the article, never thee)
-    best.sort(key=lambda h: (h.get("headword") or "").casefold() != (w.get("word") or "").casefold())
+    # (an elided word's own is its full form's: m' is mi, never io)
+    el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
+    own = (el.group(1) if el else w.get("word") or "").casefold()
+    best.sort(key=lambda h: (h.get("headword") or "").casefold() != own)
     if not best or best[0] is (hits[0] if hits else None):
         return
     w["_hits"] = best + [h for h in hits if h not in best]
