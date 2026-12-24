@@ -685,6 +685,73 @@ def _tr_finite(lemma, f):
     return _unsure("Turkish: no rule for %s %s" % (tense, aspect))
 
 
+# ENGLISH MODAL + PERFECT ("must have gone": an inference about the past), the gloss language's own form, as data:
+# how the perfect after the modal is made (the participle, then the auxiliary's form that follows it)
+MODAL_PERFECT = {
+    "fa": {"must": ("باید", "participle", "باش-subjunctive")},   # باید رفته باشی
+    "tr": {"must": (None, "participle-mIş", "olmalı")},          # gitmiş olmalısın
+    "fr": {"must": ("devoir", "aux-infinitive", "participle")},  # dois être allé, dois avoir mangé
+    "es": {"must": ("deber", "aux-infinitive", "participle")},   # debes haber ido
+    "it": {"must": ("dovere", "aux-infinitive", "participle")},  # devi essere andato
+    "de": {"must": ("müssen", "participle", "aux-infinitive")},  # musst gegangen sein
+}
+_FA_BASH = ("باشم", "باشی", "باشد", "باشیم", "باشید", "باشند")
+
+
+def modal_perfect(code, lemma, f):
+    """English modal + perfect by MODAL_PERFECT; unsure for a modal or a language it does not hold, for a
+    negation outside Persian, and wherever a piece is missing.  -> Form."""
+    code = (code or "").split(".")[0]
+    how = MODAL_PERFECT.get(code, {}).get(f.get("modal"))
+    if not how:
+        return _unsure("%s + perfect not built for %s" % (f.get("modal"), code))
+    if f.get("tense") not in (None, "pres") or f.get("voice") == "pass":
+        return _unsure("modal + perfect: only the present active is built")
+    slot = _slot(f)
+    if slot is None:
+        return _unsure("no person and number")
+    neg = bool(f.get("neg"))
+    plain = dict(f, modal=None, neg=False)
+    if code == "fa":
+        base = _fa_finite(lemma, dict(plain, tense="pres", aspect="perf", person=3, number="sg"))
+        if not base.sure or not base.form:
+            return _unsure("no Persian perfect of %s" % lemma)
+        part = base.form.rsplit(" ", 1)[0] if base.form.endswith(" است") else re.sub(r"\s*است$", "", base.form)
+        part = part.replace("\u200cاست", "")
+        if part.startswith("ن") and not lemma.startswith("ن"):
+            return _unsure("a negative participle")
+        form = ("نباید " if neg else "باید ") + part + " " + _FA_BASH[slot]
+        return Form(form, True, "rule", ((form.split(" ")[0], "modal"), (part, "participle"),
+                                          (_FA_BASH[slot], "aux")), "")
+    if neg:
+        return _unsure("a negated modal + perfect is not built for %s" % code)
+    if code == "tr":
+        st = _tr_stem(lemma.strip())
+        if not st:
+            return _unsure("no Turkish stem")
+        last = st.split(" ")[-1]
+        part = st + "m" + _I(last) + "ş"
+        form = part + " " + _tr_z("olmalı", slot)
+        return Form(form, True, "rule", ((part, "participle"), (form.split(" ")[-1], "aux")), "")
+    mv = how[0]
+    inner = _romance_finite(code, mv, dict(plain, aspect="simple", tense="pres", mood="ind", voice="act"))
+    if not inner.form:
+        return _unsure("no form of %s" % mv)
+    lem = lemma.strip()
+    aux = _aux_of(code, lem, bool(f.get("transitive")))
+    pp = _pp(code, lem)
+    if not pp:
+        return _unsure("no past participle row")
+    sure, why = inner.sure, ""
+    if aux in ("être", "essere"):
+        pp = _agree_pp(code, pp, f)
+        if f.get("gender") is None:
+            sure, why = False, "the participle agrees with the subject, whose gender is unknown"
+    parts = list(inner.parts) + ([(pp, "participle"), (aux, "infinitive")] if code == "de"
+                                 else [(aux, "infinitive"), (pp, "participle")])
+    return Form(_join(parts), sure, inner.source, tuple(parts), why)
+
+
 def _tr_done(lemma, cands, sure_rule, f):
     if f.get("voice") == "pass":
         st = _tr_passive(_tr_stem(lemma))
@@ -1744,6 +1811,8 @@ def finite(code, lemma, features):
             features = dict(features, tense="futpres")                # was going to tell: می‌خواهد بگوید
         elif t == "past" and a == "perf":
             features = dict(features, tense="pres")                   # they'd got: گرفته‌اند
+    if features.get("modal") and features.get("aspect") in ("perf", "perfprog"):
+        return modal_perfect(code, lemma, features)       # must have gone: never «must go»
     if code == "tr":
         return _tr_finite(lemma.strip(), features)
     if code == "fa":
@@ -2048,7 +2117,44 @@ def adjective_from_translation(code, lemma, translation, near):
     return translation[toks[hits[0]][0]:toks[hits[0]][1]]
 
 
-def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=None):
+# WHAT A CASE ENDING (or a postposition, a prefix) SAYS of the English prepositions: a taken noun silences the
+# English preposition only where its own marking says that preposition's meaning (akıntıya says no «against»)
+CASE_SAYS = {
+    "tr": {"dat": {"to", "into", "onto", "toward", "towards", "for"}, "loc": {"in", "at", "on", "inside", "within",
+           "during", "among"}, "abl": {"from", "out", "off", "than", "through", "of"}, "ins": {"with", "by"}},
+    "hi": {"में": {"in", "into", "inside", "at", "among", "within"}, "पर": {"on", "at", "upon", "onto"},
+           "से": {"from", "with", "by", "than", "since", "through"}, "को": {"to"}, "तक": {"until", "till", "to"},
+           "का": {"of"}, "के": {"of"}, "की": {"of"}},
+    "ar": {"ب": {"with", "by", "in", "at"}, "ل": {"for", "to"}, "ك": {"like", "as"}},
+}
+_OBJECT_MARKER = {"fa": "را"}          # an object marker belongs to the verb's object only
+_ELIDED_FULL = {"fr": {"m": "le", "f": "la"}, "ca": {"m": "el", "f": "la"}, "it": {"m": "il", "f": "la"}}
+_VOWEL_START = re.compile(r"^[aeiouyhàâäéèêëîïôöùûüœæíóúAEIOUYHÀÂÉÈÊÎÔÛÍÓÚ]")
+
+
+def _tr_case_of(text):
+    low = _unmarked(text).casefold()
+    if re.search(r"(d[ae]n|t[ae]n)$", low):
+        return "abl"
+    if re.search(r"y?l[ae]$", low):
+        return "ins"
+    if re.search(r"(d[ae]|t[ae])$", low):
+        return "loc"
+    return "dat"
+
+
+def case_says(code, mark, en_prep):
+    """Does the gloss language's case / postposition / prefix `mark` say the English preposition `en_prep`?
+    None of English (no preposition) -> True; a language or mark without data -> True (today's rule)."""
+    if not en_prep:
+        return True
+    table = CASE_SAYS.get(code)
+    if not table or mark not in table:
+        return True
+    return en_prep.casefold() in table[mark]
+
+
+def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=None, en_prep=None, role=None):
     """THE NOUN AS THE TRANSLATION WRITES IT, the one mechanism for every gloss language that marks its nouns:
     the translation's stretch holding `lemma` once (witnessed by lemma) with what marks it there --
     tr: the word's case ending (-DAn, -(y)A, -DA, -(y)lA; a genitive or bare noun is no answer);
@@ -2062,14 +2168,17 @@ def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=No
     translation's preposition's: it is taken only where that preposition is the English one's gloss (zu einem,
     never «zu einen» from an «an einen»), or a genitive article says the «of» (des Hauses); an English «a»
     never takes «le», «the» never «un»; a German noun only as itself with its ending (Whisky, never
-    «Whiskyflasche»)."""
+    «Whiskyflasche»).  `en_prep`: the English preposition itself (the case silences it only where CASE_SAYS has
+    it); `role`: the English noun's relation (an object marker only on an object); the English determiner's kind
+    and the translation's must agree (never «seinem dem Gesicht»); an elided article keeps its apostrophe."""
     code = (code or "").split(".")[0]
     if code == "tr":
         got = tr_case_from_translation(lemma, translation, taken)
         if not got:
             return None
         text, st = got
-        return text, st, {"prep": True, "det": False, "poss": bool(_TR_POSS_CASE.search(_unmarked(text).casefold()))}
+        return text, st, {"prep": case_says("tr", _tr_case_of(text), en_prep), "det": False,
+                          "poss": bool(_TR_POSS_CASE.search(_unmarked(text).casefold()))}
     if code not in NOUN_TAKE or " " in (lemma or "").strip() or not translation:
         return None
     spans = [st for st in witness_spans(code, lemma, translation)
@@ -2093,7 +2202,11 @@ def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=No
             i -= 1
         a = toks[i - 1][2]
         s0 = toks[i - 1][0]
-        info["art"] = (toks[i - 1][0], toks[i - 1][1])     # the article's own stretch, and the noun's
+        ae = toks[i - 1][1]
+        if translation[ae:ae + 1] in ("'", "\u2019"):
+            ae += 1                                         # l'infirmière: the article keeps its apostrophe
+            info["elided"] = True
+        info["art"] = (toks[i - 1][0], ae)                 # the article's own stretch, and the noun's
         info["noun"] = spans[0]
         info["det"] = True
         info["prep"] = a in _CONTRACTED.get(code, ())
@@ -2117,26 +2230,29 @@ def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=No
         if det in ("a", "the") and not info["poss"] and not info["prep"]:
             if (det == "a") != a.startswith(_INDEF.get(code, ("\0",))):
                 return None                                 # a mist is never «le brouillard»
+        if (det == "poss") != info["poss"] and det is not None:
+            return None                                     # his face is never «seinem dem Gesicht»
     elif code == "fa":
         lem = _unmarked(lemma).replace(ZWNJ, "")
         rest = word.replace(ZWNJ, "")[len(lem):] if word.replace(ZWNJ, "").startswith(lem) else ""
         info["poss"] = bool(rest) and rest.endswith(_FA_POSS) and not rest.endswith(("ها", "های"))
-        if i + 1 < len(toks) and toks[i + 1][2] == "را":
-            e0 = toks[i + 1][1]
+        if i + 1 < len(toks) and toks[i + 1][2] == "را" and (role is None or role in ("obj", "iobj")):
+            e0 = toks[i + 1][1]                              # را on the verb's object only
             info["det"] = True
         if not (info["poss"] or info["det"]):
             return None
     elif code == "hi":
         if i + 1 < len(toks) and toks[i + 1][2] in _HI_POST:
             e0 = toks[i + 1][1]
-            info["prep"] = True
+            info["prep"] = case_says("hi", toks[i + 1][2], en_prep)
         else:
             return None
     elif code == "ar":
         if word == _unmarked(lemma).casefold():
             return None
         info["det"] = word.startswith(("ال", "وال", "بال", "لل", "فال", "كال"))
-        info["prep"] = word[:1] in ("ب", "ل", "ك") and not word.startswith("ال")
+        info["prep"] = word[:1] in ("ب", "ل", "ك") and not word.startswith("ال") and \
+            case_says("ar", word[:1], en_prep)
     text = translation[s0:e0]
     if text[:1].isupper() and not lemma[:1].isupper() and code != "de":
         text = text[0].lower() + text[1:]
@@ -2202,6 +2318,32 @@ def check_verb(code, lemma, features, share):
     if re.search(r"(?<!\w)" + re.escape(want) + r"(?!\w)", seen):
         return True, own.form, got
     return False, own.form, got
+
+
+_FA_CLITICS = {(1, "sg"): "م", (2, "sg"): "ت", (3, "sg"): "ش", (1, "pl"): "مان", (2, "pl"): "تان", (3, "pl"): "شان"}
+
+
+def experiencer(code, lemma, text):
+    """A Persian compound whose person sits on its first piece as a clitic and whose verb stays third person
+    (یادم می‌آید, خوشم می‌آید, سردم است): the translation's own stretch shows it.  -> True / False."""
+    if code != "fa" or " " not in (lemma or "") or not text:
+        return False
+    first, tw = lemma.split(" ")[0], text.split(" ")
+    if len(tw) < 2 or not tw[0].startswith(first) or tw[0] == first:
+        return False
+    rest = tw[0][len(first):].replace(ZWNJ, "")
+    return rest in _FA_CLITICS.values() and tw[-1].endswith(("د", "است"))
+
+
+def _fa_clitic(form, f):
+    """English's person as a clitic on the compound's first piece: یاد می‌آید + I -> یادم می‌آید."""
+    c = _FA_CLITICS.get((f.get("person"), f.get("number")))
+    parts = form.split(" ")
+    i = 1 if parts[0] in ("باید", "نباید") else 0
+    if not c or len(parts) < i + 2:
+        return form
+    parts[i] = parts[i] + c
+    return " ".join(parts)
 
 
 def from_translation(code, english, lemma, translation, taken=()):
@@ -2661,7 +2803,10 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                     ff = dict(f, transitive=any((k.relation or "") == "obj" for k in kids.get(pid, ())))
                     if g in ("fr", "es", "ca", "de"):
                         ff["narrative"] = narrative(pid)
-                    own = finite(g, lem, ff)
+                    exp = experiencer(g, lem, text)
+                    own = finite(g, lem, dict(ff, person=3, number="sg") if exp else ff)
+                    if own and own.sure and exp:
+                        own = Form(_fa_clitic(own.form, ff), own.sure, own.source, own.parts, own.why)
                     if own and own.sure:
                         text = own.form
                     elif ff.get("modal") or ff.get("aspect") not in (None, "simple", "prog") or \
@@ -2765,7 +2910,9 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                                            else words[jc0].get("equivalent")) or "" if jc0 is not None else "")
             dw = next((("poss" if said(k) in _EN_POSSESSOR else "a" if said(k) in ("a", "an") else "the")
                        for k in dk), None)
-            got = noun_from_translation(g, eq0, translation, taken, prep=pg, det=dw) if not same else None
+            got = noun_from_translation(g, eq0, translation, taken, prep=pg, det=dw,
+                                        en_prep=(ck.lemma or "") if ck is not None else None,
+                                        role=pw.relation) if not same else None
             if same and witness_spans(g, eq0, translation):
                 STATS["noun: another word has the lemma"] += 1     # the control: refused, not guessed
             heard = [x.id for x in ([ck] if ck is not None else []) + dk]
@@ -2798,7 +2945,22 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                     if got_a:
                         words[ja]["marker"] = got_a
                         words[ja]["formed"] = {"taken": got_a, "agrees with": text}
-                if ck is not None and (info["prep"] or g == "tr"):
+                if info.get("elided") and jd is not None and words[jd].get("formed", {}).get("article of"):
+                    # l' kept before a vowel; before a consonant its full form by the noun's gender, else
+                    # the article back on its noun (never a bare «l»)
+                    nxt = next((x.get("marker") if x.get("marker") not in (None, "") else x.get("equivalent")
+                                for x in words[jd + 1:j + 1]
+                                if (x.get("marker") if x.get("marker") not in (None, "") else x.get("equivalent"))),
+                               "")
+                    if not _VOWEL_START.match(nxt or ""):
+                        full = _ELIDED_FULL.get(g, {}).get(gender(g, eq0) or "")
+                        if full:
+                            words[jd]["marker"] = full
+                            words[jd]["formed"] = dict(words[jd]["formed"], taken=full)
+                        else:
+                            w["marker"] = words[jd]["marker"] + w["marker"]
+                            words[jd]["marker"] = ""
+                if ck is not None and info["prep"]:
                     silence(ck.id)
                 for k in dk:
                     poss = said(k) in _EN_POSSESSOR

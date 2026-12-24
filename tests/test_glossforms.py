@@ -852,6 +852,56 @@ class Apply(_Dicts):
         self.assertIsNone(A("es", "rojo", "Fue a una escuela pública.", near("Fue a una escuela pública.", "escuela")))
         self.assertIsNone(A("tr", "genel", "genel okul", (6, 10)))       # Turkish adjectives do not agree
 
+    def test_classes_from_the_second_fresh_set(self):   # six faults, mended as classes
+        N = G.noun_from_translation
+        # a case ending silences only a preposition whose meaning it says (tr 39: akıntıya says no «against»)
+        t = "Akıntıya karşı kürek çeken kayıklar."
+        self.assertFalse(N("tr", "akıntı", t, en_prep="against")[2]["prep"])
+        self.assertTrue(N("tr", "akıntı", t, en_prep="to")[2]["prep"])
+        self.assertTrue(N("tr", "kapı", "Kapıdan çıktı.", en_prep="from")[2]["prep"])
+        self.assertFalse(N("tr", "kapı", "Kapıdan çıktı.", en_prep="into")[2]["prep"])
+        self.assertFalse(G.case_says("hi", "में", "from"))
+        self.assertTrue(G.case_says("hi", "में", "in"))
+        # modal + perfect: the language's own form, as data (fa 3: باید رفته باشی, never «باید بروی»)
+        f = {"tense": "pres", "aspect": "perf", "mood": "ind", "neg": False, "never": False, "modal": "must",
+             "voice": "act", "person": 2, "number": "sg", "gender": None, "clause": None}
+        self.assertEqual(G.finite("fa", "رفتن", f).form, "باید رفته باشی")
+        self.assertEqual(G.finite("tr", "gitmek", f).form, "gitmiş olmalısın")
+        self.assertEqual(G.finite("es", "ir", f).form, "debes haber ido")
+        self.assertEqual(G.finite("de", "gehen", f).form, "musst gegangen sein")
+        self.assertEqual(G.finite("fr", "manger", dict(f, transitive=True)).form, "dois avoir mangé")
+        self.assertFalse(G.finite("fr", "aller", f).sure)              # être: the subject's gender unknown
+        self.assertFalse(G.finite("fa", "رفتن", dict(f, modal="can")).sure)   # could have: not built
+        # no object marker on a noun that is not the verb's object (fa 100)
+        t = "او در گوشه میدان را دید."
+        self.assertIsNone(N("fa", "میدان", t, role="nmod"))
+        self.assertTrue(N("fa", "میدان", t, role="obj")[2]["det"])
+        # an experiencer compound: English's person on its clitic, its verb third person (fa 111)
+        self.assertTrue(G.experiencer("fa", "یاد آمدن", "یادم می‌آید"))
+        self.assertFalse(G.experiencer("fa", "یاد گرفتن", "یاد گرفتم"))
+        self.assertEqual(G._fa_clitic("یاد می‌آید", {"person": 1, "number": "sg"}), "یادم می‌آید")
+        # a determiner taken never beside a determiner kept (de 7; fr, es alike)
+        self.assertIsNone(N("de", "Gesicht", "mit dem Gesicht nach unten", prep="mit", det="poss"))
+        self.assertIsNone(N("fr", "visage", "avec le visage pressé", prep="avec", det="poss"))
+        self.assertIsNone(N("es", "cara", "con la cara apretada", prep="con", det="poss"))
+        self.assertEqual(N("de", "Gesicht", "mit seinem Gesicht", prep="mit", det="poss")[0], "seinem Gesicht")
+        # an elided article keeps its apostrophe (fr 80; ca, it alike)
+        got = N("fr", "infirmière", "Alors l'infirmière âgée", det="the")
+        self.assertEqual(got[0], "l'infirmière")
+        self.assertTrue(got[2].get("elided"))
+
+    def test_elided_article_before_a_consonant(self):   # fr 80 «l vieux infirmière»
+        a = self._analysis(_w(1, "the", "DET", "det", 3), _w(2, "elderly", "ADJ", "amod", 3),
+                           _w(3, "nurse", "NOUN", "nsubj", 0))
+        ws = self._words(("the", "le"), ("elderly", "vieux"), ("nurse", "infirmière"))
+        with mock.patch.object(G, "gender", lambda code, lemma: "f"):
+            G.apply("fr", ws, a, translation="Alors l'infirmière âgée est partie.")
+        self.assertEqual([w.get("marker") for w in ws], ["la", None, "infirmière"])
+        ws = self._words(("the", "le"), ("elderly", "vieux"), ("nurse", "infirmière"))
+        with mock.patch.object(G, "gender", lambda code, lemma: None):     # gender unknown: back on its noun
+            G.apply("fr", ws, a, translation="Alors l'infirmière âgée est partie.")
+        self.assertEqual([w.get("marker") for w in ws], ["", None, "l'infirmière"])
+
     def test_check_a_share(self):          # the distributed translation's share, checked by the sure fact
         f = {"tense": "past", "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
              "voice": "act", "person": 1, "number": "sg", "gender": None, "clause": None}
