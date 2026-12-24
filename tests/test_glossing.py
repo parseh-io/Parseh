@@ -628,6 +628,24 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertTrue(w.get("offered"))
         self.assertIn("anymore", [a["equivalent"] for a in w["alts"]])
 
+    def test_a_gloss_against_the_verbs_endings_is_composed_from_the_chunks_own_words(self):
+        # fa-en 25 «انداخته اند؟» (they, perfect): never the translation's "have we been thrown?" nor its borrowed
+        # "been thrown", whether a span or a composed gloss carries it
+        s = "چرا ما را به این زندان مرگ انداخته اند؟"
+        i = s.index("انداخته")
+        tr = "Why have we been thrown into this prison of death?"
+        real = G._borrow
+
+        def borrow(gloss, words, k, *a):            # the sentence model's links borrow the translation's verb
+            if words[k]["lemma"] == "انداختن" and G.BORROW:
+                return "been thrown", (tr.index("been"), tr.index("into") - 1)
+            return real(gloss, words, k, *a)
+        with mock.patch.object(G, "_borrow", borrow):
+            r = G.read_sentence("fa", "en", s, [[0, i], [i, len(s)]], levels=["dictionary", "analyzer"],
+                                context={"translation": tr})
+        self.assertNotIn("been", r["chunks"][1]["en"])
+        self.assertIn("thrown", r["chunks"][1]["en"])
+
     def test_a_span_ends_on_the_chunks_own_words_not_the_next_clauses_first(self):
         # fa-en 126 «آهنگ پرمعنی که»: "a meaningful song in" (in which ...): the "in" is the next clause's
         self.assertEqual(G._span_end_trim("a meaningful song in", ["song", "full of meaning", "that"]),
