@@ -54,7 +54,7 @@ async function timed(act, want) {
   const went = p.waitForURL(u => u.href !== from, {waitUntil: 'commit', timeout: 15000}).then(() => true, () => false);
   const r = await act();
   const moved = await went;
-  return {ms: Date.now() - t0, moved, to: moved ? path() : null, answer: r, want};
+  return {ms: Date.now() - t0, moved, to: moved ? path() : null, search: moved ? new URL(p.url()).search : null, answer: r, want};
 }
 
 /* the server's answers held: the request goes to the server (it does its work), its answer is kept back 60 s */
@@ -91,9 +91,11 @@ const PAGES = [
   ['the documents', '/studio/', '/'],
   ['Settings', '/m/settings/', '/'],
   ['Review later', '/later/', '/'],
-  // the Words door (a0.8.0): the door lands on a pair, so a pair's parent is the hub, and studying's is its pair
+  /* the Words door (a0.8.0): its list of every language (?all) goes up to the hub.  A pair's parent is that list
+     since a0.8.5 (10b9eab6, the UI review H2, lib/appbar.js wordpair): ← up one step to /words/?all -- /words/ alone
+     would send the chosen language straight back to the pair.  Studying's parent is its pair */
   ['the words door', '/words/?all', '/'],
-  ['a pair of words', '/words/it-en/', '/'],
+  ['a pair of words', '/words/it-en/', '/words/?all'],
   ['studying words', '/words/it-en/study', '/words/it-en/'],
   ['add a book', '/m/books/add/', '/m/books/'],
   ['add a video', '/m/videos/add/', '/m/videos/'],
@@ -116,7 +118,9 @@ for (const [name, at, parent] of PAGES) {
     check(`${name}: back answers false (the app goes to the background), the page stays`, r.answer === false && !r.moved,
           JSON.stringify(r));
   } else {
-    check(`${name}: back goes to its parent ${parent}`, r.answer === true && r.moved && norm(r.to) === norm(parent),
+    // a parent with a query (the Words door's ?all) is reached only with it: the path alone would be another page
+    const got = r.to === null ? null : norm(r.to) + (parent.includes('?') ? r.search : '');
+    check(`${name}: back goes to its parent ${parent}`, r.answer === true && r.moved && got === norm(parent),
           JSON.stringify(r));
     check(`${name}: within ${LIMIT} ms`, r.ms <= LIMIT, r.ms + ' ms');
   }
@@ -146,8 +150,9 @@ check('... and its ← too', bb.moved && bb.to === '/exercises/', JSON.stringify
 
 /* ---------------- C. ⌂ on every page that is not a shelf */
 console.log('C. ⌂ on every page that is not a shelf');
-// the pages whose ← goes to the hub (or that are it): ⌂ there would say the same twice
-const SHELVES = new Set(['/', '/m/books/', '/m/videos/', '/exercises/', '/studio/', '/m/settings/', '/later/', '/words/?all', '/words/it-en/', S.unbuilt + '/']);
+// the pages whose ← goes to the hub (or that are it): ⌂ there would say the same twice.  A pair of words is not one
+// since a0.8.5 (10b9eab6, H2): its ← goes up to the door's list, so ⌂ stands beside it as on every page under a pair
+const SHELVES = new Set(['/', '/m/books/', '/m/videos/', '/exercises/', '/studio/', '/m/settings/', '/later/', '/words/?all', S.unbuilt + '/']);
 for (const [name, at] of PAGES) {
   await open(at);
   const h = await p.evaluate(() => {

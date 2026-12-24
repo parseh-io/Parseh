@@ -522,8 +522,11 @@ async function barWalk(p, form) {
       check(`${where}: UX finding 1, no page's own Parseh bar or theme button beside the app's bar (decision 1 of 2026-12-05)`,
             !m.own.length, JSON.stringify(m.own));
       check(`${where}: UX finding 1, no second way back beside the bar's ← (the study head's ‹)`, !m.backs.length, JSON.stringify(m.backs));
+      /* since a0.8.5 (10b9eab6, the UI review H1, lib/appbar.js) the bar names each Words page: "Words · Italian" on a
+         pair only; a word's page is titled with the word itself as its page writes it (/words/it-en/word/cane:
+         "cane"), studying with "Study" (cramming "Cram"), Your words with "Your words" */
       const WT = {'the words': 'Words', 'the words, every language': 'Words', 'a pair of words': 'Words · Italian',
-                  'a word': 'Words · Italian', 'studying words': 'Words · Italian', 'Your words': 'Words · Italian'}[name];
+                  'a word': 'cane', 'studying words': 'Study', 'Your words': 'Your words'}[name];
       if (WT) {
         check(`${where}: UX finding 1, the bar says the page's title, "${WT}", at once`, m.title === WT && m.titleShown,
               JSON.stringify({title: m.title, shown: m.titleShown}));

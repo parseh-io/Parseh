@@ -279,6 +279,21 @@ async function answer(page, r, phone) {
 async function wordsRefusal(ctx, label, phone, href, next, smaller) {
   for await (const e of Deno.readDir(`${TMP}/words`)) if (e.isDirectory)
     await Deno.remove(`${TMP}/words/${e.name}/schedule`, {recursive: true}).catch(() => {});
+  /* THE NEW WORD IS DRAWN (a0.8.5, 9e52b58f: seeded by the day and the pair's answers), so the topic's first new word
+     is no longer forno every time.  As tests/mt_choice.mjs does (64fb2958): another word of the topic, written as a
+     review due far ahead with k answers behind it, moves the pair's seed until the server's own `next` names forno */
+  const old = '2026-01-10T09:00:00+00:00';
+  const later = k => ({head: 'riva', trans: '', level: 1, rank: 40, introduced: old,
+    state: {state: 'review', due: '2099-01-01T09:00:00+00:00', step: 0, interval: 40, ease: 2.5, reps: 6, lapses: 0, last_review: old},
+    history: Array.from({length: k + 1}, () => ({at: old, rating: 'good', result: 'right', before: 'review', form: 2, ref: '', trans: ''}))});
+  await Deno.mkdir(`${TMP}/words/it-en/schedule`, {recursive: true});
+  for (let k = 0; k < 60; k++) {
+    await Deno.writeTextFile(`${TMP}/words/it-en/schedule/riva.json`, JSON.stringify(later(k)));
+    // asked through the context, with its cookies: the app's server answers only its own key
+    const n = await (await ctx.request.post(B + '/words/api/next',
+      {data: {code: 'it', gloss: 'en', filter: {topic: 'noun.artifact'}}})).json();
+    if (n && n.unit === 'forno') break;
+  }
   const st = await open(ctx, '/words/it-en/study?topic=noun.artifact', label);
   await until(async () => (await cur(st)) || await st.locator('#study-done').isVisible(), 10000, 'an exercise');
   const r = await cur(st);
@@ -432,7 +447,10 @@ try {
   const pairRows = rh.locator('#translators-fa-en');
   await pairRows.waitFor({timeout: 15000});
   eq(await rh.locator('select[data-gloss="fa"]').inputValue(), 'en', 'Persian is open, glossed in English');
-  await until(() => pairRows.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }),
+  /* in view: its top on the screen.  Less than one CSS px above 0 is allowed: the browser's jump to the #anchor
+     scrolls by device pixels and a fractional layout, so the row's top was seen at -0.3125 px (a fifth to a third of
+     a px is sub-pixel rounding, never a row scrolled past).  A whole pixel or more above the screen stays a fail */
+  await until(() => pairRows.evaluate(el => { const r = el.getBoundingClientRect(); return r.top > -1 && r.top < innerHeight; }),
               5000, 'the pair\'s translators in view');
   passed++; console.log('  ok', 'the pair\'s translators in view');
   const rows = await rh.evaluate(() => Object.fromEntries([...document.querySelectorAll('#lang-fa [data-row^="model:fa-en~"]')]

@@ -250,9 +250,14 @@ try {
   await lib.bringToFront();
   await lib.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await until(async () => await tagOf(lib, deRel) === `1 of ${n} chunks glossed`, 'the library page come back to counts the chunk glossed in the reader');
-  assert(true, `the library page, come back to: "1 of ${n} chunks glossed" (asked of the server; the file was not rewritten)`);
+  assert(true, `the library page, come back to: "1 of ${n} chunks glossed"`);
+  /* Since a0.8.5 (e1611708, e792f9be) the Books page is never stale: saving the chunk rewrote the German reader, so
+     the shelf's stamp moved; the page, shown again, saw /books/__glossing name another shelf and was drawn again,
+     and the server wrote books/index.html before serving /books/ (serve.py books_page_fresh).  So the file on the
+     disk -- what a person opening it off the disk sees -- says the new count too, and carries the shelf's new stamp. */
   const libFile = await Deno.readTextFile(TMP + '/root/books/index.html');
-  assert(libFile.includes(`0 of ${n} chunks glossed`), 'the page file itself still says what it was written with: the count came from the server');
+  const fileTag = (/<span[^>]*data-book="german\/zwei-tage"[^>]*>([^<]*)<\/span>/.exec(libFile) || [])[1];
+  eq(fileTag, `1 of ${n} chunks glossed`, 'the page file itself was written again for the shelf as it is now: its German card says the new count too');
   const phone = await newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true});
   const shelf = await open(phone, '/m/books/', 'phone-shelf');
   await shelf.waitForSelector('[data-reader-tags] [data-glossed]');
