@@ -100,6 +100,27 @@ class Schema(unittest.TestCase):
             c.close()
         self.assertEqual(have, contract_tables())
 
+    def test_the_stamp_sees_the_languages_lookup_rules(self):
+        # units 05b4d46d: lookup.headwords tries the text's marks off by lib/lang/<code>.lookup.json; a store compiled
+        # before kept its empty heads (حَسْبُه), for the stamp did not see those rules
+        import tempfile, shutil, lookup
+        from unittest import mock
+        d = tempfile.mkdtemp()
+        try:
+            src = os.path.join(lookup.LANG_DIR, "ar.lookup.json")
+            shutil.copy(src, os.path.join(d, "ar.lookup.json"))
+            with mock.patch.object(lookup, "LANG_DIR", d):
+                before = LX.sources_stamp("ar", "en")
+                with open(os.path.join(d, "ar.lookup.json"), "a") as f:
+                    f.write(" ")
+                after = LX.sources_stamp("ar", "en")
+                self.assertNotEqual(before, after)
+                shutil.copy(src, os.path.join(d, "ar.egy.lookup.json"))      # a variety's own rules too
+                self.assertNotEqual(after, LX.sources_stamp("ar", "en"))
+                self.assertEqual(LX.sources_stamp("ar", "en"), LX.sources_stamp("ar", "en"))
+        finally:
+            shutil.rmtree(d)
+
     def test_a_head_by_its_text_and_a_senses_neighbours_are_read_by_an_index(self):
         # dict, 2026-12-24 (CORE-ORDER 26): "SELECT compiled, kind FROM head WHERE text = ?" (once per word compiled)
         # and "... FROM neighbour WHERE sense_id = ?" (once per sense read) scanned the whole table, which grows with

@@ -181,6 +181,23 @@ def _pack_path(code, gloss):
     return p if os.path.isfile(p) else None
 
 
+def _lookup_rules_digest(code):
+    """A digest of lib/lang/<code>.lookup.json and its varieties' (<code>.<variety>.lookup.json), the rules
+    lookup.headwords reads a word by: "" where the language has none."""
+    import glob, hashlib, lookup
+    base = languages.get_or_default(code).code.split(".")[0]
+    files = sorted(glob.glob(os.path.join(lookup.LANG_DIR, "%s.lookup.json" % base)) +
+                   glob.glob(os.path.join(lookup.LANG_DIR, "%s.*.lookup.json" % base)))
+    if not files:
+        return ""
+    h = hashlib.sha1()
+    for f in files:
+        h.update(os.path.basename(f).encode() + b"\0")
+        with open(f, "rb") as fh:
+            h.update(fh.read() + b"\0")
+    return h.hexdigest()[:16]
+
+
 def sources_stamp(code, gloss):
     """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
     made, an own dictionary added) or under other RULES is compiled again when next asked."""
@@ -193,6 +210,9 @@ def sources_stamp(code, gloss):
             parts.append("own:%s=%s" % (k, _stamp(owndict.path_for(k))))
     except ImportError:
         pass
+    marks = _lookup_rules_digest(code)      # units 05b4d46d: the text's marks headwords() tries off are lookup's data
+    if marks:
+        parts.append("lookup=" + marks)
     pk = _pack_path(code, gloss)
     parts.append("pack=" + (_stamp(pk) if pk else ""))
     try:
