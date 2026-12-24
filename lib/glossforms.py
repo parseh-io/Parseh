@@ -359,7 +359,17 @@ def _tr_z(base, slot):
         if base.endswith("k") and _tr_endv(base[:-1]):
             return base[:-1] + "ğ" + I + "z"
         return base + ("y" if _tr_endv(base) else "") + I + "z"
-    return base + ("s" + I + "n", "", "", "", "s" + I + "n" + I + "z", "l" + A + "r")[slot]
+    return base + ("", "s" + I + "n", "", "", "s" + I + "n" + I + "z", "l" + A + "r")[slot]
+
+
+def _tr_pastk(stem_tense, slot):
+    """A tense stem with the past copula -DI and the person: -iyordu-m; the third plural puts -lAr before the
+    copula (-iyorlardı, -mışlardı, -eceklerdi, -ırlardı), never after it (-mıştılar)."""
+    if slot == 5:
+        b = stem_tense + "l" + _A(stem_tense) + "r"
+        return b + "d" + _I(b)
+    b = stem_tense + _tr_D(stem_tense) + _I(stem_tense)
+    return _tr_k(b, slot)
 
 
 def _tr_iyor(stem):
@@ -427,6 +437,8 @@ def _tr_finite(lemma, f):
     if slot is None and mood != "imp":
         return _unsure("no person and number")
     if f.get("voice") == "pass":
+        if " " in stem and not stem.endswith(" et"):
+            return _unsure("a compound's passive (ilaç yazmak): its noun is the object, not a part of the verb")
         stem = _tr_passive(stem)
     neg, modal, tense, aspect = bool(f.get("neg")), f.get("modal"), f.get("tense"), f.get("aspect", "simple")
     if modal == "can":
@@ -454,11 +466,9 @@ def _tr_finite(lemma, f):
         else:
             ao, ok = _tr_aorist(stem, neg)
         d = _tr_D(ao)
-        return _tr_done(lemma, [_tr_k(ao + d + _I(ao), slot)], ok, f)
+        return _tr_done(lemma, [_tr_pastk(ao, slot)], ok, f)
     if tense == "futpast":                                            # was going to tell: söyleyecekti
-        b = _tr_acak(base)
-        b = b + "t" + _I(b)
-        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+        return _tr_done(lemma, [_tr_pastk(_tr_acak(base), slot)], True, f)
     if tense == "fut":
         b = _tr_acak(base)
         return _tr_done(lemma, [_tr_z(b, slot)], True, f)
@@ -472,12 +482,9 @@ def _tr_finite(lemma, f):
         b = base + _tr_D(base) + _I(base)
         return _tr_done(lemma, [_tr_k(b, slot)], True, f)
     if tense == "past" and aspect == "prog":
-        b = _tr_iyor(base) + "du"
-        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+        return _tr_done(lemma, [_tr_pastk(_tr_iyor(base), slot)], True, f)
     if tense == "past" and aspect == "perf":                          # had done: -mIştI
-        b = base + "m" + _I(base) + "ş"
-        b = b + "t" + _I(b)
-        return _tr_done(lemma, [_tr_k(b, slot)], True, f)
+        return _tr_done(lemma, [_tr_pastk(base + "m" + _I(base) + "ş", slot)], True, f)
     return _unsure("Turkish: no rule for %s %s" % (tense, aspect))
 
 
@@ -1106,6 +1113,8 @@ def _tr_compound(lemma, head, last, base, f):
     (merkezinde), the plural before the possessive (ayak izleri)."""
     n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
     if poss:
+        if tuple(poss) == (3, "sg") and case == "nom" and n == "sg":
+            return Form(lemma, True, "rule", ((head, "stem"), (last, "noun")), "already its possessive")
         return _unsure("a compound's own possessor")
     w = base + "l" + _A(base) + "r" + _I(base + "l" + _A(base) + "r") if n == "pl" else last
     if case != "nom":
@@ -1130,7 +1139,9 @@ def _tr_noun(lemma, f):
                 if x is not None and x.form and _plain(x.form) in fs:
                     return Form(x.form, True, "rule+table", x.parts, "")
             return _unsure("the compound's rows hold neither reading", (c or plain).form)
-        return c if c is not None and c.form else plain
+        if base is not None:
+            return c                     # never the plain reading: göt deliği + -sI is «deliğisi»
+        return plain
     n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
     if case not in _TR_CASE:
         return _unsure("case %s" % case)

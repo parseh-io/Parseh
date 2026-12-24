@@ -152,6 +152,14 @@ class TurkishVerb(_Dicts):
         self.assertForm(G.finite("tr", "sevmek", F("pres", 1, "sg")), "seviyorum")
         self.assertForm(G.finite("tr", "gelmek", F("pres", 3, "sg", mood="cond")), "gelirdi")
 
+    def test_the_second_readers_faults(self):            # sample 2: 4 wrong of 100
+        self.assertForm(G.finite("tr", "takas etmek", F("pres", 2, "sg")), "takas ediyorsun")
+        self.assertForm(G.finite("tr", "beyan etmek", F("past", 3, "pl", aspect="perf")), "beyan etmişlerdi")
+        self.assertForm(G.finite("tr", "okumak", F("past", 3, "pl", aspect="prog")), "okuyorlardı")
+        self.assertForm(G.finite("tr", "söylemek", F("futpast", 3, "pl")), "söyleyeceklerdi")
+        self.assertForm(G.finite("tr", "okumak", F("past", 2, "sg", aspect="prog")), "okuyordun")
+        self.assertFalse(G.finite("tr", "ilaç yazmak", F("past", 3, "pl", voice="pass")))
+
     def test_a_monosyllable_off_the_list_is_unsure_without_its_table(self):
         # the aorist of a monosyllable is -Ar except thirteen verbs: without the table it is not said as sure
         got = G.finite("tr", "yapmak", F("pres", 3, "sg", mood="cond"))
@@ -195,6 +203,8 @@ class TurkishNoun(_Dicts):
             self.assertForm(G.noun("tr", "alışveriş merkezi", {"case": "loc"}), "alışveriş merkezinde")
             self.assertForm(G.noun("tr", "ev sahibi", {"case": "abl"}), "ev sahibinden")
             self.assertForm(G.noun("tr", "ayak izi", {"case": "gen", "number": "pl"}), "ayak izlerinin")
+            self.assertForm(G.noun("tr", "ayak izi", {"possessor": (3, "sg")}), "ayak izi")
+            self.assertFalse(G.noun("tr", "ayak izi", {"possessor": (1, "sg")}))
 
     def test_a_softening_no_table_decides_is_unsure(self):
         # kitap: kitabı, but saat: saati: a final p ç t is the table's to decide
