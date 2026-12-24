@@ -1216,6 +1216,37 @@ class PinnedVerdicts(unittest.TestCase):
             self.assertNotEqual(glossmodel._kept_stamp("de", "en"), pinned)
 
 
+class EarningIntoUnspaced(unittest.TestCase):
+    """en-zh earned 1 question of 30 (2026-12-24): the people's translation was cut with no language, a Chinese
+    sentence one run of letters, every row skipped.  The translation side is cut as its language cuts it."""
+
+    def test_the_translation_is_cut_in_its_own_language(self):
+        import sqlite3
+        c = sqlite3.connect(":memory:")
+        c.execute("CREATE TABLE pair (id INTEGER PRIMARY KEY, src TEXT, dst TEXT)")
+        for i in range(40):
+            c.execute("INSERT INTO pair (src, dst) VALUES (?, ?)", ("Ali went to his house last night %d" % i,
+                                                                    "\u963f\u91cc\u6628\u665a\u56de\u4e86\u4ed6\u7684\u5bb6"))
+        seen = []
+        real = glossmodelearn.word_spans
+
+        def spans(text, code=None):
+            seen.append(code)
+            if code == "zh":
+                return [[0, 2], [2, 4], [4, 5], [5, 6], [6, 8], [8, 9]]
+            return real(text, code)
+
+        class Scorer(object):
+            def links(self, items):
+                return [[(i, j, 0.9) for i, j in ((0, 0), (1, 4), (2, 2), (3, 5), (4, 5), (5, 1))] for _ in items]
+        with mock.patch.object(glossmodelearn, "_corpus", return_value=(c, ("src", "dst"))), \
+                mock.patch.object(glossmodelearn, "word_spans", side_effect=spans), \
+                mock.patch.object(glossmodelearn, "_equivalents", return_value=["x"]):
+            got = glossmodelearn.write_items("en", "zh", 5, Scorer())
+        self.assertIn("zh", seen)
+        self.assertTrue(got, "rows of a Chinese translation give questions")
+
+
 class PairEarning(unittest.TestCase):
     """A pair whose corpus or sentence model arrived after the model earns its own write verdicts in the background:
     one pair at a time, never while a book is being glossed, stoppable, and an interrupted earning leaves the record
