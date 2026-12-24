@@ -1039,6 +1039,10 @@ JUDGE_AGREE = {"en": {("is", "I"): "am", ("is", "we"): "are", ("is", "you"): "ar
 JUDGE_AUX = {"en": {"could", "would", "can", "will", "shall", "should", "may", "might", "must", "do", "does", "did",
                     "was", "were", "is", "are", "am", "has", "have", "had", "used"}}
 JUDGE_ARTICLES = {"en": {"the", "a", "an", "my", "your", "his", "her", "its", "our", "their"}}
+JUDGE_CHOOSE_SCORE = False      # (d') the choice's count less the share's words no unit names, a word said twice,
+#                                 a name said as a common word (traced from the ten worse chunks, 2026-12-24)
+JUDGE_CHOOSE_NEAR = 0.0         # (d') the other translator chosen only within this much of the stronger's strength
+#                                 (hi 60, 73, 85: 0.83 against 0.38, 0.48, 0.33); 0 = no bound
 JUDGE_SUBJECTS = {"en": {"i": ("1", "sing"), "we": ("1", "plur"), "you": ("2", None), "he": ("3", "sing"),
                          "she": ("3", "sing"), "it": ("3", "sing"), "they": ("3", "plur")}}
 
@@ -1258,6 +1262,13 @@ def judge(code, gloss, chunk, words, shares, translations):
         content = [i for i, w in enumerate(words) if w.get("upos") not in ("PUNCT", "DET", "AUX", "ADP", "CCONJ",
                                                                           "SCONJ", "PART")]
         said = sum(1 for i in content if ans[i] & have)
+        if JUDGE_CHOOSE_SCORE:      # a literal or padded share must not win by counting: words no unit names and a
+            named = set().union(*[a for a in ans.values()]) if ans else set()   # content word said twice cost
+            cw = [tw[k] for k in have if tw[k] not in _stop(gloss) and re.match(r"[^\W\d_]", tw[k])]
+            said -= sum(1 for k in have if tw[k] not in _stop(gloss) and re.match(r"[^\W\d_]", tw[k])
+                        and k not in named) + (len(cw) - len(set(cw)))
+            said -= sum(1 for i in content if words[i].get("upos") == "PROPN" and ans[i] & have and not any(
+                tcase[k][:1].isupper() for k in ans[i] & have))     # a name said as a common word (Sona: gold)
         if not said and content:
             why.append("no unit of the chunk named")
         cands.append({"by": by, "line": line, "said": said, "strength": sh.get("strength") or 0.0,
@@ -1266,9 +1277,10 @@ def judge(code, gloss, chunk, words, shares, translations):
     if not cands:
         return {"line": None, "outcome": "refuse", "by": None, "share": None, "strength": None,
                 "why": ["no translator says the chunk"], "repairs": [], "blamed": []}
-    key = (lambda c: (c["said"], c["strength"])) if JUDGE_CHOOSE else (lambda c: c["strength"])
-    best = max(cands, key=key)
     top = max(cands, key=lambda c: c["strength"])
+    key = (lambda c: (c["said"], c["strength"])) if JUDGE_CHOOSE else (lambda c: c["strength"])
+    near = [c for c in cands if not JUDGE_CHOOSE_NEAR or top["strength"] - c["strength"] <= JUDGE_CHOOSE_NEAR]
+    best = max(near, key=key)
     out = "repair" if best["repairs"] else "stand"
     why = best["why"] + (["%s names more of the chunk than %s" % (best["by"], top["by"])] if best is not top else [])
     return {"line": best["line"], "outcome": out, "by": best["by"], "share": best["share"],
