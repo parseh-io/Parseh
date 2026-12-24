@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 import sys
+import shutil
 import tempfile
 import unittest
 
@@ -98,6 +99,49 @@ class Schema(unittest.TestCase):
                     for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
             c.close()
         self.assertEqual(have, contract_tables())
+
+    def test_a_head_by_its_text_and_a_senses_neighbours_are_read_by_an_index(self):
+        # dict, 2026-12-24 (CORE-ORDER 26): "SELECT compiled, kind FROM head WHERE text = ?" (once per word compiled)
+        # and "... FROM neighbour WHERE sense_id = ?" (once per sense read) scanned the whole table, which grows with
+        # every word glossed. A file opened, new or made before, reads both through an index: its plan says so, and
+        # on 40,000 heads it is many times faster than the same question forced to scan (NOT INDEXED)
+        keep = LX.LEXICON_DIR
+        self.addCleanup(setattr, LX, "LEXICON_DIR", keep)
+        self.addCleanup(LX.close_all)
+        for made_before in (False, True):
+            LX.close_all()
+            LX.LEXICON_DIR = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, LX.LEXICON_DIR, True)
+            if made_before:             # a file of before the index: the schema without it
+                c = sqlite3.connect(LX.path_for("fa", "en"))
+                c.executescript(LX.SCHEMA.replace("CREATE INDEX IF NOT EXISTS head_text_ix", "-- ")
+                                .replace("CREATE INDEX IF NOT EXISTS neighbour_sense_ix", "-- "))
+                c.execute("DROP INDEX IF EXISTS head_text_ix")
+                c.execute("DROP INDEX IF EXISTS neighbour_sense_ix")
+                c.executemany("INSERT INTO meta VALUES (?, ?)", [("format", str(LX.LEXICON_FORMAT)),
+                                                                ("language", "fa"), ("gloss", "en")])
+                c.commit()
+                c.close()
+            c = LX._open("fa", "en")
+            c.executemany("INSERT INTO head (text, folded) VALUES (?, ?)",
+                          [("w%d" % i, "w%d" % i) for i in range(40000)])
+            c.executemany("INSERT INTO neighbour (sense_id, folded, count) VALUES (?, ?, 1)",
+                          [(i // 2, "n%d" % i) for i in range(80000)])
+            c.commit()
+            for q in ("SELECT compiled, kind FROM head WHERE text = ?", "SELECT id FROM head WHERE text = ?",
+                      "SELECT folded, count FROM neighbour WHERE sense_id = ?"):
+                plan = " ".join(r[3] for r in c.execute("EXPLAIN QUERY PLAN " + q, ("w1",)))
+                self.assertNotIn("SCAN", plan, (made_before, q))
+            asks = ["w%d" % (i * 79) for i in range(400)]
+
+            def took(q):
+                t = time.perf_counter()
+                got = [c.execute(q, (x,)).fetchone()[0] for x in asks]
+                return time.perf_counter() - t, got
+            fast, a = took("SELECT kind FROM head WHERE text = ?")
+            slow, b = took("SELECT kind FROM head NOT INDEXED WHERE text = ?")
+            self.assertEqual(a, b, "the same answers")
+            self.assertLess(fast * 5, slow, (made_before, fast, slow))
 
     def test_a_file_per_language_variety_and_learner(self):
         self.assertEqual(os.path.basename(LX.path_for("fa", "it")), "fa-it.db")

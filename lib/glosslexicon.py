@@ -151,6 +151,9 @@ CREATE INDEX explanation_ix ON explanation(sense_id);
 -- WHICH MEANING BESIDE WHICH NEIGHBOUR, counted from the aligned corpora.
 CREATE TABLE neighbour (sense_id INTEGER NOT NULL, folded TEXT NOT NULL, count INTEGER NOT NULL);
 CREATE INDEX neighbour_ix ON neighbour(folded);
+-- a head by its text (once per word compiled) and a sense's neighbours (once per sense read): CORE-ORDER 26
+CREATE INDEX IF NOT EXISTS head_text_ix ON head(text);
+CREATE INDEX IF NOT EXISTS neighbour_sense_ix ON neighbour(sense_id);
 """
 
 
@@ -218,6 +221,12 @@ _LOCK = threading.RLock()
 _CONNS = {}
 
 
+INDEXES = """
+CREATE INDEX IF NOT EXISTS head_text_ix ON head(text);
+CREATE INDEX IF NOT EXISTS neighbour_sense_ix ON neighbour(sense_id);
+"""
+
+
 def _open(code, gloss):
     """The lexicon's file, made where it is not there: one connection per file, used under _LOCK."""
     path = path_for(code, gloss)
@@ -240,6 +249,8 @@ def _open(code, gloss):
             c.close()                   # another shape: made again, it is only a cache of the sources
             os.unlink(path)
             return _open(code, gloss)
+        if not new:                     # a file of before the two indexes gets them once (seconds on a big one)
+            c.executescript(INDEXES)
         _CONNS[path] = c
         return c
 
