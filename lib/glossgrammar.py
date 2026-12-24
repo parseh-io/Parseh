@@ -598,7 +598,7 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
     return _read(code, word, lemma, upos, ctx)[0]
 
 
-def _read(code, word, lemma=None, upos=None, ctx=None):
+def _read(code, word, lemma=None, upos=None, ctx=None, default=False):
     """The reading the table gives the word in its use -> {"say": English or "", "en": [...], "unsaid": bool,
     "label", "note", "voc", "claims" (this frame's: see _frame_claims), "row_claims" (the row's, over all its frames), "row",
     "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
@@ -613,7 +613,7 @@ def _read(code, word, lemma=None, upos=None, ctx=None):
     for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos"), ):
         say = row.get("say") or ()
         for k, rd in enumerate(say):
-            if sure and k == len(say) - 1 and not rd.get("when") and (k > 0 or row.get("class") in FRAMED):
+            if sure and not default and k == len(say) - 1 and not rd.get("when") and (k > 0 or row.get("class") in FRAMED):
                 break                   # "sure": a row of several readings, or of one in a FRAMED class, speaks only in a frame it names
             if not _holds(rd.get("when"), ctx, tab):
                 continue
@@ -711,8 +711,8 @@ def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     out = {"gloss": None, "base": None, "label": ""}
     if gloss != "en":
         return out
-    rd = reading(code, word, lemma, upos, ctx)
-    if rd is None:
+    rd = _read(code, word, lemma, upos, ctx, default=True)[0]   # a row's default reading speaks for the entry: "sure"
+    if rd is None:                                          # keeps it from the LINE only (the dictionary's sense the exception)
         return out
     if rd.get("entry"):
         out["gloss"] = rd["entry"]      # the reading's own entry (an unsaid word's job: 个 measure word)

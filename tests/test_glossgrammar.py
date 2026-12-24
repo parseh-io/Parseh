@@ -743,6 +743,16 @@ class ChineseEntries(unittest.TestCase):
     """An unlisted Chinese grammar word gets the table's entry, never the dictionary's sense (把 'have', 在 'be', 個 'this',
     嗎 'what' in sample 4): what a reading rightly unsaid in the line does is still told in the entry (docs/lang/zh.md)."""
 
+    def setUp(self):                    # as in use: WHOLE off, the tables "sure"
+        old = G.WHOLE
+        G.WHOLE = False
+        self.addCleanup(setattr, G, "WHOLE", old)
+
+    def test_the_default_reading_gives_the_entry_where_no_frame_holds(self):
+        self.assertEqual(self.g("把", {}), "puts the object before the verb, of doing something to it")
+        self.assertEqual(self.g("被", {}), "by")         # its said reading; the entry is for its unsaid passive
+        self.assertEqual(G.grammar("zh", "en", "把", "把", None, {}), None)     # the line: "sure" as before, the default unsaid
+
     def g(self, w, ctx=None):
         v = G.vocabulary("zh", "en", w, w, None, ctx or {})
         return v and v["gloss"]
