@@ -12,6 +12,8 @@ so that its rules can grow on their own.  glossing.py calls it in two places onl
       Today it returns them unchanged.
 
 Never imports glossing (glossing imports it)."""
+import re
+
 import languages
 
 
@@ -247,14 +249,14 @@ def _possessor_after(seq, words, parts):
             continue
         k = out.index(i)
         grp = [i]
-        if p == "of":                   # a separate "of": it takes the nominal words said after it
-            n = k + 1
+        if p == "of":                   # a separate "of": it takes the nominal words said after it, up to a noun
+            n = k + 1                   # (सामाजिक रूढ़ियों का "of social conventions")
             while n < len(out) and (not parts.get(out[n]) or _nominal(words[out[n]]) and
                                     not _prep_part(parts.get(out[n]))):
                 grp.append(out[n])
                 n += 1
-                if parts.get(out[n - 1]):
-                    break               # one word: राम का घर "of Ram" + "house"
+                if parts.get(out[n - 1]) and words[out[n - 1]]["upos"] in ("NOUN", "PROPN", "PRON"):
+                    break
             if len(grp) == 1:
                 continue
         end = k + len(grp)
@@ -277,8 +279,84 @@ def _possessor_after(seq, words, parts):
     return out
 
 
-def order(code, gloss, order, words, parts):
-    """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring)."""
+NEGATION_PLACED = False     # (d) a negation word said where English says it: after the verb's first auxiliary (hi 21
+#                             "last not is" -> "is not last"), never twice (घर नहीं भेजा "did not send home not")
+
+NEG_BEFORE_VERB = {"hi"}    # a separate negation before the verb (न, नहीं, मत)
+NEG_EN = {"not", "no"}
+NEVER_EN = {"never", "not", "n't", "nothing", "nobody", "none", "no"}
+AUX_EN = {"is", "am", "are", "was", "were", "be", "been", "will", "would", "can", "could", "shall", "should", "may",
+          "might", "must", "has", "have", "had", "do", "does", "did"}
+
+
+def _neg_word(w, part):
+    return (part or "").strip().casefold() in NEG_EN and not _verbish(w) and \
+        (w.get("marker") in ("not", "no") or w["upos"] in ("PART", "ADV", ""))
+
+
+def _negation_placed(code, gloss, order, words, parts, editable=None):
+    """(d) The chunk's separate negation (Hindi न / नहीं) taken out before the verbs are ordered, so the verb run stays
+    one (टिकते ही न थे: "last" + "is"), and set back where English says it: after the run's auxiliary where one is
+    said alone (is not last), else before the verb it stood before.  A negation the verb's own part already says, or
+    a "never" beside it, is not said again.  Without a verb after it (क्यों नहीं "why not") it stays."""
+    said = [i for i in order if parts.get(i)]
+    negs = [i for i in said if _neg_word(words[i], parts[i])]
+    if not negs:
+        return None
+    rest = [i for i in order if i not in negs]
+    out = _english_order(code, gloss, rest, words, parts)
+    for n in negs:
+        k = order.index(n)
+        verb = next((i for i in order[k + 1:] if parts.get(i) and _verbish(words[i])), None)
+        others = [parts[i] for i in said if i != n]
+        if any(set(re_words(p)) & NEVER_EN for p in others):
+            continue                    # said already: "did not send", "never"
+        if verb is None:
+            return None                 # no verb after it: as the chunk stands (why not)
+        # the verb run in the output that holds that verb
+        at = out.index(verb)
+        lo = at
+        while lo > 0 and (not parts.get(out[lo - 1]) or _verbish(words[out[lo - 1]])):
+            lo -= 1
+        while lo < at and not parts.get(out[lo]):
+            lo += 1                     # (a word that says nothing, ही, at the run's edge is not the run's)
+        hi_ = at
+        while hi_ + 1 < len(out) and (not parts.get(out[hi_ + 1]) or _verbish(words[out[hi_ + 1]])):
+            hi_ += 1
+        run = out[lo:hi_ + 1]
+        aux = next((i for i in run if parts.get(i) and len(re_words(parts[i])) == 1 and
+                    re_words(parts[i])[0] in AUX_EN), None)
+        lead = [i for i in ([verb] + run) if parts.get(i) and len(re_words(parts[i])) > 1 and
+                re_words(parts[i])[0] in AUX_EN]
+        if aux is None and lead and lead[0] in (editable or ()):
+            parts[lead[0]] = re.sub(r"^(\W*\w+)", r"\1 not", parts[lead[0]], count=1)   # was able: was not able
+            continue                    # (the run as it stands, the negation said inside its part)
+        if aux is None and lead:
+            return None                 # "will give" may not be reworded here: never "not will give", as it stood
+        if aux is not None:
+            run = [aux, n] + [i for i in run if i != aux]       # last is -> is not last
+        else:
+            run.insert(run.index(verb), n)                        # not live: before the verb it stood before
+        out = out[:lo] + run + out[hi_ + 1:]
+    return out
+
+
+def _no_doubled_neg(seq, words, parts):
+    """(d) A separate "not" is left out where another part already says the negation (did not send, never)."""
+    said = [i for i in seq if parts.get(i)]
+    drop = set()
+    for n in said:
+        if _neg_word(words[n], parts[n]) and any(set(re_words(parts[i])) & NEVER_EN for i in said if i != n and
+                                                 i not in drop):
+            drop.add(n)
+    return [i for i in seq if i not in drop]
+
+
+def order(code, gloss, order, words, parts, borrowed=None):
+    """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring).
+    `borrowed` (the words whose part is the translation's own words), where the caller gives it, lets a rule change
+    the wording of a part that is not borrowed (was able -> was not able); without it no part's text is changed."""
+    editable = None if borrowed is None else {i for i in order if i not in borrowed}
     bc = languages.get_or_default(code).code.split(".")[0]
     first = _postpositions(code, gloss, order, words, parts)
     moved = set()
@@ -286,7 +364,11 @@ def order(code, gloss, order, words, parts):
         again = _case_words_first(code, gloss, first, words, parts)
         moved = {i for i in again if again.index(i) < first.index(i)}
         first = again
-    out = _english_order(code, gloss, first, words, parts)
+    neg = _negation_placed(code, gloss, first, words, parts, editable) if NEGATION_PLACED and bc in NEG_BEFORE_VERB and \
+        gloss == "en" else None
+    out = neg if neg is not None else _english_order(code, gloss, first, words, parts)
+    if NEGATION_PLACED and neg is None and bc in NEG_BEFORE_VERB and gloss == "en":
+        out = _no_doubled_neg(out, words, parts)
     if moved:
         out = _no_doubled_prep(moved, out, parts)
     if POSSESSOR_AFTER and bc in GEN_FIRST and gloss == "en":

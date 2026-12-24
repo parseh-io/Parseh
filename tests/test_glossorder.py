@@ -115,5 +115,57 @@ class PossessorAfter(unittest.TestCase):
             self.assertEqual(said("fa", words, parts), "the book of the man")
 
 
+class NegationPlaced(unittest.TestCase):
+    """(d) Hindi's separate negation said where English says it, never twice."""
+
+    # hi 21 «टिकते ही न थे।» "(money) would never stay": the verb run is टिकते … थे, न inside it
+    HI21 = ({4: W("टिकना", "VERB", "root", "to last", endings=["form"]),
+             5: W("ही", "PART", "dep", "", "grammar", marker=""),
+             6: W("न", "PART", "advmod", "", "grammar", marker="not"),
+             7: W("होना", "AUX", "cop", "to be", aux="होना")},
+            {4: "last", 5: "", 6: "not", 7: "is"})
+
+    def test_hi21_after_the_auxiliary(self):
+        words, parts = self.HI21
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            self.assertEqual(said("hi", words, parts), "is not last")
+        with mock.patch.object(GO, "NEGATION_PLACED", False):
+            self.assertEqual(said("hi", words, parts), "last not is")
+
+    def test_hi6_never_twice(self):
+        # hi 6 «घर नहीं भेजा» "did not send home": the verb's part says the negation already
+        words = {7: W("घर", "NOUN", "obl", "home"), 8: W("नहीं", "PART", "advmod", "", "grammar", marker="not"),
+                 9: W("भेजना", "VERB", "root", "to send", endings=["form"])}
+        parts = {7: "home", 8: "not", 9: "did not send"}
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            self.assertEqual(said("hi", words, parts), "did not send home")
+
+    def test_inside_the_part_only_where_the_caller_lets(self):
+        # hi 23 «मैं रुपया न दूँगा» "I will not give money": "not" goes inside "will give" only where the seam says
+        # the part is not the translation's own; else the order as it stood (never "not will give")
+        words = {0: W("मैं", "PRON", "nsubj", "", "grammar", marker="I"), 1: W("रुपया", "NOUN", "obj", "money"),
+                 2: W("न", "PART", "advmod", "", "grammar", marker="not"),
+                 3: W("देना", "VERB", "obj", "to give", endings=["form"])}
+        parts = {0: "I", 1: "money", 2: "not", 3: "will give"}
+        with mock.patch.object(GO, "NEGATION_PLACED", False):
+            before = said("hi", words, dict(parts))
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            self.assertEqual(said("hi", words, dict(parts)), before)
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "I will not give money")
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed={3})
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), before)
+
+    def test_persian_untouched(self):
+        words = {0: W("نه", "PART", "advmod", "", "grammar", marker="not"), 1: W("رفتن", "VERB", "root", "to go")}
+        parts = {0: "not", 1: "went"}
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            on = said("fa", words, parts)
+        with mock.patch.object(GO, "NEGATION_PLACED", False):
+            self.assertEqual(said("fa", words, parts), on)
+
+
 if __name__ == "__main__":
     unittest.main()
