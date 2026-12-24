@@ -1118,12 +1118,7 @@ def agree(gloss, words, analysis, translation=None):
                 continue                    # had to go, was able to: an auxiliary of several words
             there = lemma == "be" and any(k.relation == "expl" for k in kids.get((head or pw).id, ()))
             if there and _forms_apply(g):
-                # there is / was: the forms lane's existential (glossforms.apply, after agree).  apply forms only a
-                # be whose marker is None, and the grammar table's be="" is a written marker: the be is left open
-                # (core 12-24 at 74685209, «un félin dans le jardin»); there keeps its "", which apply silences too
-                if w.get("marker") == "":
-                    w["marker"] = None
-                continue
+                continue                    # there is / was: the forms lane's existential (glossforms.apply)
             subj = next((k for k in kids.get((head or pw).id, ()) if (k.relation or "").startswith("nsubj")), None)
             person = number = None          # only where the parse makes them plain: never guessed
             if subj is not None:
