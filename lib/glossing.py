@@ -3075,6 +3075,23 @@ NEG_WORDS = {     # {language: (its negation words, the beginnings of its negati
 }
 NEG_IN_VERB = {"tr", "fa", "ja", "ko", "hi"}    # a gloss language that may say its negation inside the verb
 
+# Design 1, switch 3 (en-de 20 «sie überrascht aus.» without «rief», 108 «Haken wieder» without «ködern», it 133
+# "round with the glasses"): the chunk's verb is in the span only where a word of the span claims it that is more
+# than a piece of it (a separable prefix, a particle), and a confirmed word never stands for a verb by its place.
+VERB_CLAIMED = True
+VERB_PIECES = {"de": {"ab", "an", "auf", "aus", "bei", "durch", "ein", "fest", "fort", "her", "hin", "los", "mit",
+                      "nach", "vor", "weg", "weiter", "wieder", "zu", "zurück", "zusammen", "um", "heraus",
+                      "herein", "hinaus", "hinein", "herum", "vorbei", "entgegen"},
+               "en": {"round", "around", "over", "about", "along", "through", "on", "in", "off", "out", "up", "down",
+                      "away", "back", "by", "to", "for", "from", "of", "at", "with"},
+               "it": {"su", "giù", "via", "fuori", "dentro", "indietro", "avanti", "sopra", "sotto"}}
+
+
+def _verb_claimed(gloss, words, v, lo, hi, claimed, tw):
+    """Does a word of the span lo..hi claim the verb v as more than a piece of it (VERB_PIECES)?"""
+    pieces = VERB_PIECES.get(gloss, set())
+    return any(v in claimed.get(k, ()) and tw[k].casefold() not in pieces for k in range(lo, hi + 1))
+
 
 def _says_negation(code, text):
     """Does `text` hold a negation word of the language `code` (NEG_WORDS; English n't)?  None: no list for it."""
@@ -3342,7 +3359,7 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             WHY_NO_SPAN["a word nothing explains"] += 1
             return None                 # a content word nothing of this chunk explains
     if confirmed:                       # a confirmed word stands for a unit of the chunk no listed equivalent says
-        left = [i for i in content_units if i not in covered]
+        left = [i for i in content_units if i not in covered and not (VERB_CLAIMED and i in verbs)]
         covered |= set(left[:len(confirmed)])
     if set(content_units) - covered and not _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]],
                                                            covered, content_units):
@@ -3351,6 +3368,10 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     if any(v not in covered for v in verbs if v in content_units):
         WHY_NO_SPAN["the verb not in the span"] += 1
         return None                     # Doktor geldi.: never "The doctor's" (a span never loses the chunk's verb)
+    if VERB_CLAIMED and any(not _verb_claimed(gloss, words, v, lo, hi, claimed, tw) for v in verbs
+                            if v in content_units):
+        WHY_NO_SPAN["the verb claimed only by a piece of it"] += 1
+        return None                     # «sie überrascht aus»: ausrufen's aus without its rief
     text = translation[tspans[lo][0]:tspans[hi][1]]
     if NEG_KEPT and any(words[i].get("neg") for i in mine) and _says_negation(gloss, text) is False:
         nxt = translation[tspans[hi + 1][0]:tspans[hi + 1][1]] if hi + 1 < len(tw) else ""

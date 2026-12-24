@@ -779,6 +779,18 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotEqual(w["evidence"]["chose"], "name")
         self.assertEqual(w["equivalent"], "luggage")
 
+    def test_a_span_holds_the_chunks_verb_not_only_a_piece_of_it(self):
+        # Design 1 switch 3, en-de 20: «sie überrascht aus.» holds ausrufen's aus and not its rief
+        s = "“With me?” she exclaimed in surprise."
+        a = s.index("she")
+        r = G.read_sentence("en", "de", s, [[0, a], [a, len(s)]],
+                            levels=["dictionary", "analyzer", "translator", "sentence"],
+                            context={"translation": '"Mit mir?" rief sie überrascht aus.'})
+        c = r["chunks"][1]
+        if not any(w["lemma"] == "exclaim" and w["equivalent"] == "ausrufen" for w in r["words"]):
+            self.skipTest("exclaim is not ausrufen in the installed dictionary")
+        self.assertRegex(c["en"], r"(?i)ruf", "the chunk's verb is in its gloss")
+
     def test_a_span_keeps_the_chunks_negation(self):
         # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
         # «değildi» right after the span is taken into it
