@@ -68,7 +68,7 @@
   {"word": "那么", "class": "demonstrative", "forms": ["那麼", "那样", "那樣"], "say": [{"en": ["so", "then"]}], "claims": ["so", "then", "like that", "that way", "such"]},
   {"word": "这种", "class": "demonstrative", "forms": ["這種"], "say": [{"en": ["this kind of"]}], "claims": ["this kind of", "such", "this"]},
   {"word": "这里", "class": "demonstrative", "forms": ["這裡", "这儿", "這兒"], "say": [{"en": ["here"]}], "claims": ["here"]},
-  {"word": "其", "class": "possessive", "say": [{"en": ["its", "his", "their"]}], "claims": ["its", "his", "her", "their", "the", "it"]},
+  {"word": "其", "class": "possessive", "say": [{"en": ["his/her/its/their", "its", "his", "their"]}], "claims": ["its", "his", "her", "their", "the", "it"]},
   {"word": "怎么", "class": "interrogative", "forms": ["怎麼", "如何", "怎样", "怎樣"], "say": [{"en": ["how"]}], "claims": ["how", "why", "what"]},
   {"word": "为什么", "class": "interrogative", "forms": ["為什麼"], "say": [{"en": ["why"]}], "claims": ["why"]},
   {"word": "哪", "class": "interrogative", "forms": ["哪个", "哪個"], "say": [{"en": ["which"]}], "claims": ["which", "where", "what"]},
