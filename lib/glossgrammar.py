@@ -363,12 +363,32 @@ def _holds(when, ctx, tab):
         elif k == "not":
             if _holds(v, ctx, tab):
                 return False
+        elif k == "none_of":                # none of these frames holds
+            if any(_holds(x, ctx, tab) for x in v):
+                return False
         else:
             return False                # a condition this loader does not know never holds
     return True
 
 
-def _rows_for(code, word, lemma, upos):
+FRAMED = ("personal", "reflexive", "contraction", "preposition", "postposition")
+
+
+def _governed(tab, word, ctx):
+    """True where the table's "governed" list pairs the word with the verb it hangs on: {verb lemma: [prepositions]}."""
+    gov = tab["data"].get("governed") or {}
+    if not gov or not ctx:
+        return False
+    w = fold(word)
+    for verb in (ctx.get("verb_lemma"), ctx.get("head_lemma")):
+        if verb and w in {fold(x) for x in gov.get(verb, ())}:
+            return True
+    return False
+
+
+def _rows_for(code, word, lemma, upos, by_lemma=True):
+    """The rows a word reaches: by itself, past a leading clitic, then by its lemma (unless by_lemma is false: in a "sure"
+    table an inflected form reached only by its lemma would speak the lemma's English, vous -> 'him' by le, es -> 'he' by ell)."""
     tab = table(code)
     out = []
     keys = [fold(word)]
@@ -376,7 +396,7 @@ def _rows_for(code, word, lemma, upos):
         w = keys[-1]
         if w.startswith(pre) and len(w) > len(pre) + 1 and not tab["by"].get(w):
             keys.append(w[len(pre):])
-    for k in keys + [fold(lemma)]:
+    for k in keys + ([fold(lemma)] if by_lemma else []):
         for r in tab["by"].get(k, ()) if k else ():
             if r in out:
                 continue
@@ -415,11 +435,13 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
     if not tab["rows"] or (tab["data"].get("off") and not WHOLE):
         return None                     # "off": the table is not used yet (Japanese: its particles' unsaid frames are not written)
     sure = tab["data"].get("sure") and not WHOLE
-    for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos")):
+    if sure and _governed(tab, word, ctx):
+        return None                     # the preposition a verb governs (confiar en, apprendre à, حصل على): the verb's own entry says it
+    for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos"), by_lemma=not sure):
         say = row.get("say") or ()
         for k, rd in enumerate(say):
-            if sure and k == len(say) - 1 and k > 0 and not rd.get("when"):
-                break                   # "sure": a row of several readings speaks only where a condition holds
+            if sure and k == len(say) - 1 and not rd.get("when") and (k > 0 or row.get("class") in FRAMED):
+                break                   # "sure": a row of several readings, or of one in a FRAMED class, speaks only in a frame it names
             if not _holds(rd.get("when"), ctx, tab):
                 continue
             if rd.get("none"):

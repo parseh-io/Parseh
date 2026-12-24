@@ -55,7 +55,7 @@ class Files(unittest.TestCase):
                         self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
 
     def test_every_condition_is_one_the_loader_knows(self):
-        known = {"next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+        known = {"none_of", "next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
                  "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
@@ -65,6 +65,9 @@ class Files(unittest.TestCase):
                 self.assertIn(k, known, where)
                 if k == "not":
                     walk(v, where)
+                if k == "none_of":
+                    for x in v:
+                        walk(x, where)
         for path in glob.glob(os.path.join(LANG, "*.gloss.json")):
             for r in G.table(os.path.basename(path).split(".")[0])["rows"]:
                 for rd in r.get("say") or ():
@@ -467,6 +470,19 @@ class Sure(unittest.TestCase):
         self.assertEqual(G.grammar("fr", "en", "le", "le", "PRON", {"upos": "PRON"}), "him")                # a condition holds
         self.assertEqual(G.grammar("de", "en", "dass", "dass", "SCONJ", {}), "that")                         # one reading
         self.assertIsNone(G.grammar("ja", "en", "に", "に", None, {"native": "助詞,格助詞", "next": "行きました"}))  # off
+
+    def test_single_reading_rows_speak_only_in_their_frame(self):
+        self.assertIsNone(G.grammar("es", "en", "le", "le", "PRON", {"upos": "PRON", "rel": "obj", "later": ["a", "maría"]}))   # doubled
+        self.assertEqual(G.grammar("es", "en", "le", "le", "PRON", {"upos": "PRON", "rel": "iobj"}), "him")
+        self.assertIsNone(G.grammar("es", "en", "le", "él", "PRON", {"upos": "PRON", "rel": "iobj", "verb_lemma": "gustar"}))
+        self.assertIsNone(G.grammar("es", "en", "en", "en", "ADP", {"upos": "ADP", "rel": "mark"}))                         # no frame
+        self.assertIsNone(G.grammar("es", "en", "en", "en", "ADP", {"upos": "ADP", "rel": "case", "verb_lemma": "confiar"}))  # governed
+        self.assertEqual(G.grammar("es", "en", "en", "en", "ADP", {"upos": "ADP", "rel": "case", "verb_lemma": "vivir"}), "in")
+        self.assertIsNone(G.grammar("fr", "en", "à", "à", "ADP", {"upos": "ADP", "rel": "case", "verb_lemma": "apprendre"}))
+
+    def test_an_inflected_form_does_not_speak_by_its_lemma(self):
+        self.assertIsNone(G.grammar("ca", "en", "es", "ell", "PRON", {"upos": "PRON", "rel": "obj"}))   # not 'he'
+        self.assertIsNone(G.grammar("es", "en", "Nosotros", "yo", "PRON", {"upos": "PRON", "rel": "nsubj"}))
 
     def test_byte_equal_tables_keep_their_default(self):
         self.assertEqual(G.grammar("fa", "en", "از", "از", "ADP", {}), glossphrase.grammar("fa", "en", "از", "از", "ADP"))
