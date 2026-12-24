@@ -2746,3 +2746,12 @@ class PersianWordForms(Base):
         a = _fa_parse("کندشده", [("VERB", "کردن", "root", None)])
         us = glossunits.units("fa", "کندشده", analysis=a)
         self.assertEqual(us[0]["lemma"], "کند")
+
+
+class LongSentences(Base):
+    """A sentence of any length is read whole (it-en 80: Pirandello's 942 characters lost their last 12 chunks)."""
+
+    def test_a_long_sentence_is_read_to_its_end(self):
+        s = " ".join(["la casa"] * 200) + " la fine"
+        us = glossunits.units("it", s)
+        self.assertEqual(max(u["span"][1] for u in us), len(s))

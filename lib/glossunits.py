@@ -68,7 +68,6 @@ ROOT = os.path.dirname(LIB)
 
 MAX_RUN = 5                  # a dictionary form of several words: at most this many written words
 MAX_PIECES = 6               # an entry of more pieces than this is a proverb, matched only as a form
-MAX_WORDS = 120              # a sentence longer than this is read in its first MAX_WORDS words
 MAX_HITS = 4                 # the look-up's entries per word that count as its lemmas
 
 # THE RECIPES: one code path, a setting per language.  A language with none is read with DEFAULT: the dictionary's
@@ -901,7 +900,8 @@ def _words_of(code, sentence, names=None):
                              _fa_glued(code, w, L)):     # (a name the translation gives is no two words: هرمیون)
                 cut.append((piece, at + k, len(piece)))
         spans = cut
-    for i, (w, at, n) in enumerate(spans[:MAX_WORDS]):
+    for i, (w, at, n) in enumerate(spans):        # (a sentence of any length, whole: the cost is linear, ~1.3 s a
+                                                  # thousand Persian words on the dictionary alone)
         out.append({"i": i, "at": at, "len": n, "word": w, "fold": lookup._fold(w, L)})
     return out
 
