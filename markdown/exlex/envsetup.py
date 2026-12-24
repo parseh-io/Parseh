@@ -156,21 +156,19 @@ def ensure_fonts(verbose=True):
 
 
 def _italian_registered():
-    """Cheap probe: is \\l@italian defined in the xelatex format?"""
-    probe = HERE / ".probe.tex"
-    probe.write_text(
-        "\\ifcsname l@italian\\endcsname\\message{EXLEX-IT-OK}\\fi\\csname"
-        " @@end\\endcsname\\end\n", encoding="utf-8")
-    ok = False
-    r = _run(["xelatex", "-interaction=batchmode",
-              "-output-directory", str(HERE), str(probe)])
-    for ext in (".probe.log", ".probe.aux", ".probe.pdf", ".probe.tex"):
-        p = HERE / ext
-        if ext == ".probe.log" and p.exists():
-            ok = "EXLEX-IT-OK" in p.read_text(errors="replace")
-        if p.exists():
-            p.unlink()
-    return ok
+    """Cheap probe: is \\l@italian defined in the xelatex format?  In a folder
+    of its own, run there and removed after: two studios starting at once once
+    shared one .probe.tex beside this file, one deleted it while the other's
+    xelatex opened it -- a wrong "no" and a texput.log left here."""
+    with tempfile.TemporaryDirectory(prefix="exlex-probe-") as td:
+        probe = Path(td) / "probe.tex"
+        probe.write_text(
+            "\\ifcsname l@italian\\endcsname\\message{EXLEX-IT-OK}\\fi\\csname"
+            " @@end\\endcsname\\end\n", encoding="utf-8")
+        _run(["xelatex", "-interaction=batchmode", "-output-directory", td,
+              str(probe)], cwd=td)
+        log = Path(td) / "probe.log"
+        return log.exists() and "EXLEX-IT-OK" in log.read_text(errors="replace")
 
 
 def ensure_italian_hyphenation(verbose=True):
