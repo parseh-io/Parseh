@@ -2243,8 +2243,6 @@ class SpellingOfSeveralPages(Base):
         self.assertEqual(self.heads("发")[:2], ["發", "髮"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class OtherLanguagesFromTheReview(Base):
@@ -3971,3 +3969,6 @@ class FormsNoDictionaryLists(unittest.TestCase):
     def test_a_language_whose_parse_passive_was_measured_wrong(self):
         # (Italian: passive_parse false in it.lookup.json; «dicevo» came out passive)
         self.assertIsNone(self.one("it", "La casa fu costruita nel 1900.", "costruita").get("voice"))
+
+if __name__ == "__main__":
+    unittest.main()
