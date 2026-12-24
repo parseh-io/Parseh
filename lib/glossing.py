@@ -433,6 +433,22 @@ def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, 
     return dict(got, joint="whole", translations=translations)
 
 
+FORMS_IN_SPAN = True    # a chunk whose line is a span takes back only the forms taken inside that span (formed["at"])
+
+
+def _span_stretch(line, translation):
+    """Where a span line stands in the translation the forms were read from -> [start, end] or None (not found
+    once: a second translator's words, a line said otherwise; the forms are laid back as before)."""
+    core = _no_end_mark(line)
+    if not core or not translation:
+        return None
+    low, t = core.casefold(), translation.casefold()
+    a = t.find(low)
+    if a < 0 or t.find(low, a + 1) >= 0:
+        return None
+    return [a, a + len(core)]
+
+
 def _no_end_mark(line):
     """A joint line without its own end mark: the chunk loop gives it the chunk's (one mark, never «..»)."""
     return re.sub(r"\s*[.!?:;,،؟؛…»”\"]+$", "", line or "").strip() or None
@@ -4011,8 +4027,15 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             else:
                 doubt = {"joint": joint["joint"]}
         if formed_aside and any(i in formed_aside for i in mine):
+            inside = _span_stretch(en, translation) if FORMS_IN_SPAN and en_from == "span" else None
             for i in mine:              # the forms, now that the line's source is chosen: the vocabulary takes
                 if i in formed_aside:   # them, and a composed or part line is said again with them
+                    at = (formed_aside[i].get("formed") or {}).get("at") if isinstance(
+                        formed_aside[i].get("formed"), dict) else None
+                    if inside and isinstance(at, (list, tuple)) and len(at) == 2 and not (
+                            inside[0] <= at[0] and at[1] <= inside[1]):
+                        continue        # a span is the translation's own words: a take from outside it is not
+                        #                 this chunk's (forms row 108: lay as yemek from «yerler», line «yatan»)
                     for k in _FORMED_KEYS:
                         words[i].pop(k, None)
                     words[i].update(formed_aside[i])

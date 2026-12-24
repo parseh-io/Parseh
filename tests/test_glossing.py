@@ -2446,6 +2446,46 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
         self.assertTrue(second["voc"])
 
+class FormsInSpan(unittest.TestCase):
+    """A chunk whose line is a span takes back only the forms taken inside it (formed["at"], the forms lane's
+    794c5065; the coordinator 12-24): «who lay beneath them» -> «altlarında yatan», lay never yemek from «yerler»."""
+
+    def test_the_span_stretch(self):
+        self.assertTrue(G.FORMS_IN_SPAN)
+        t = "Ve koridordaki yıpranmış taşlar, altlarında yatan adamların yerler."
+        self.assertEqual(G._span_stretch("altlarında yatan.", t), [33, 49])
+        self.assertIsNone(G._span_stretch("başka bir şey", t))          # not in the translation: as before
+        self.assertIsNone(G._span_stretch("a", "a b a"))                 # not once: as before
+
+    def _read(self, s, sp):
+        lex = os.environ.get("PARSEH_FORMS_DRIVE_LEX")
+        if not lex or not os.path.isdir(os.path.join(lex, "lex-tr")):
+            self.skipTest("PARSEH_FORMS_DRIVE_LEX names no folder with lex-tr (a copy, never the forms lane's own)")
+        import glosslexicon, glossforms
+        from unittest import mock
+        with mock.patch.object(glosslexicon, "LEXICON_DIR", os.path.join(lex, "lex-tr")), \
+                mock.patch.object(glossforms, "FORMS", True):
+            return G.read_sentence("en", "tr", s, sp, levels=["dictionary", "analyzer", "translator", "sentence"])
+
+    def test_row_108_a_take_outside_the_span_is_not_laid_back(self):
+        r = self._read("And the worn stones in the aisle where you could still half-read the epitaphs of the blokes "
+                       "who lay beneath them.", [[0, 19], [20, 32], [33, 64], [65, 91], [92, 113]])
+        c = r["chunks"][4]
+        if c["evidence"]["en"]["from"] != "span":
+            self.skipTest("no span here (no translator or sentence model)")
+        self.assertEqual(c["en"], "altlarında yatan.")
+        self.assertNotIn("yemek", c["voc"])
+        self.assertIn("\\dw{lay}", c["voc"])
+
+    def test_row_123_a_take_inside_the_span_is_laid_back(self):
+        r = self._read("They'd found the box of pipes.", [[0, 12], [13, 30]])
+        c = r["chunks"][0]
+        if c["evidence"]["en"]["from"] != "span":
+            self.skipTest("no span here")
+        self.assertEqual(r["words"][2]["formed"]["lemma"], "bulmak")
+        self.assertIn("bulmak", c["voc"])
+
+
 class DoubtStored(unittest.TestCase):
     """THE STORED FORM OF THE DOUBT RECORD (TODOs/a0.8.7-lanes/SEAM-joint-division.md): what a book's glossing.json
     keeps of the memory doubt, by the accepted contract (dv 1)."""
