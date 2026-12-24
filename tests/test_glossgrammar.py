@@ -293,6 +293,20 @@ class German(unittest.TestCase):
         self.assertEqual(self.say("jede", "jeder", upos="PRON", next_upos="ADJ"), "every")
         self.assertEqual(self.say("als", upos="SCONJ", next_upos="VERB"), "as if")       # «als schüttle er»
 
+    def test_claims_are_the_frames(self):                           # the division's vote: this frame's words, not the row's
+        G.WHOLE = False
+        try:
+            rd = G.reading("fr", "que", "que", "SCONJ", {"prev": "plus", "upos": "SCONJ"})
+            self.assertIsNotNone(rd)
+            self.assertNotIn("only", rd["claims"])                 # que after plus: than, never ne … que's only
+            self.assertTrue(set(rd["claims"]) < set(rd["row_claims"]) | set(rd["claims"]) and
+                            len(rd["row_claims"]) > len(rd["claims"]))       # the row's are wider, kept apart
+            un = G.reading("fr", "que", "que", "SCONJ", {"prev": "parce", "upos": "SCONJ"})
+            self.assertTrue(un["unsaid"])
+            self.assertEqual(un["claims"], [])                      # parce que: que says nothing in English
+        finally:
+            G.WHOLE = True
+
     def test_claims(self):                                          # the brief's examples
         self.assertTrue({"in", "into", "inside", "at"} <= G.claims("de", "in"))
         self.assertTrue({"at", "with", "near", "by"} <= G.claims("de", "bei"))

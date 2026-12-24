@@ -466,9 +466,23 @@ def _voc(row, rd, word, ctx):
         {"base": inf.get("base") or row["word"], "label": inf.get("label", "")}
 
 
+def _frame_claims(row, rd, en, unsaid):
+    """The English words THIS frame may be said by (the division's vote: which translation words say the unit): the
+    reading's own "claims" where written, else its English words; an unsaid frame claims nothing (English says no word
+    for it here); a frame with neither (a label) falls back to the row's claims."""
+    if rd.get("claims") is not None:
+        return list(rd["claims"])
+    if unsaid:
+        return []
+    if en:
+        return list(en)
+    return list(row.get("claims") or [])
+
+
 def reading(code, word, lemma=None, upos=None, ctx=None):
     """The reading the table gives the word in its use -> {"say": English or "", "en": [...], "unsaid": bool,
-    "label", "note", "voc", "claims", "row", "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
+    "label", "note", "voc", "claims" (this frame's: see _frame_claims), "row_claims" (the row's, over all its frames), "row",
+    "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
     then the lemma's; within a row its readings in order, the first whose `when` holds."""
     tab = table(code)
     if not tab["rows"] or (tab["data"].get("off") and not WHOLE):
@@ -492,7 +506,8 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
             if neg is None and row.get("class") == "negation":
                 neg = True
             return {"say": say, "en": en, "unsaid": unsaid, "label": rd.get("label"), "note": rd.get("note") or "",
-                    "voc": _voc(row, rd, word, ctx), "claims": list(row.get("claims") or en), "row": row["word"],
+                    "voc": _voc(row, rd, word, ctx), "claims": _frame_claims(row, rd, en, unsaid),
+                    "row_claims": list(row.get("claims") or en), "row": row["word"],
                     "class": row.get("class") or "", "negates": neg, "frame": rd.get("frame") or ""}
     return None
 
