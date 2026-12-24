@@ -2,7 +2,7 @@
 title: Glossing a stretch with an LLM
 linkTitle: Glossing with an LLM
 weight: 12
-description: The header's gloss with an LLM sheet — picking a stretch, the two checkboxes, the prompt, the answer pasted back, the report — and why a gloss already written is never touched.
+description: The header’s gloss a stretch sheet, on an LLM — picking a stretch, the two checkboxes, the prompt, the answer pasted back, the report — and why a gloss already written is never touched.
 ---
 
 Glossing a book chunk by chunk in the chunk sheet is weeks of work. An LLM
@@ -22,13 +22,17 @@ checkboxes widen that, and only when you tick them
 
 ## Opening the sheet
 
-- **gloss with an LLM**, in the header's second row beside **fold**, opens
-  the sheet **gloss a stretch with an LLM** on what you picked when you last
+- **gloss a stretch**, in the header's second row beside **fold**, opens
+  the sheet **gloss a stretch** on what you picked when you last
   closed it — a prompt for it may still be out with a chatbot — or, the
   first time, on the subparagraph you are reading.
-- **gloss around here with an LLM…**, in the chunk sheet's row **an LLM**,
+- **gloss around here…**, in the chunk sheet's row **an LLM**,
   opens the same sheet with the chunk's own subparagraph already picked —
   the quickest way to have one sentence glossed.
+
+The sheet's first row, **who glosses**, chooses **an LLM** (this page) or
+**Parseh itself**, which writes the glosses on this computer with no chatbot
+([Glossing with Parseh itself](glossing-with-parseh.md)); the choice is kept.
 
 **✕**, **Esc** or a click beside the sheet close it; the narration, paused
 while it is open, plays on.

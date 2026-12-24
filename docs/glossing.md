@@ -130,12 +130,15 @@ Evidence = {
   "weak": <bool>,                                  # one source only, or the commonest meaning by default
   "model": {"job", "name", "check"} | absent}      # a writing model's answer, and the check that kept it
 ChunkEvidence = {"v": 1, "level": [...], "words": [<index into words>],
-                 "en": {"from": "alone" | "span" | "composed", "agree", "model"?},
+                 "en": {"from": "alone" | "span" | "part" | "composed", "agree", "model"?,
+                        "learned"?: [<the translation's words two witnesses gave>], "smoothed"?: true},
                  "tr": {"how": <the sound line's how>}, "weak": <bool>}
 ```
 
 Witness names, fixed: `unit`, `grammar`, `pos`, `government`, `neighbours`, `translation`, `links`, `nearness`,
-`field`, `earlier`, `frequency`, `first`, `model`.
+`field`, `earlier`, `frequency`, `first`, `model`, `written`.
+
+`en.learned`: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
 
 Kept per book and per video in `glossing.json` beside `reading.json` (books) or `annotations.json` (videos):
 `{"v": 1, "chapters" | "captions": {<address>: {"by": "parseh" | "llm" | "hand", "rules": <int>, "level": [...]}},
@@ -179,8 +182,12 @@ A `Sense` is a `sense` row with its `examples`, `synonyms`, and `equivalents` (e
 
 ## What `dict` gives (B)
 
-The language's own dictionary, read through one module (proposed name `lib/owndict.py`; the tables and the file
-names are `dict`'s, `dict/<key>.own.db` proposed). What the lexicon and the units need to read:
+The language's own dictionary, read through `lib/owndict.py`. The tables are `dict`'s (section B); the files are
+`dict/<code>.own.<source>.db`, one per source, several sources per language allowed. A source's id is
+`<code>.<source>` (`fa.wiktionary`), an entry's `<code>.<source>:<row>`, valid only while that file is installed: a
+rebuilt file numbers anew, so whatever keeps an entry (the lexicon) keeps its headword and sense number beside the id
+and finds it again by them. A variety has no source of its own. **It does not peel**: pass it the lemma (the
+look-up's or the analyzer's), not the running word.
 
 ```python
 owndict.available(code)            # can it be read (code may be a variety's key)
@@ -192,12 +199,15 @@ owndict.multiword(code)            # -> iterator of (id, headword, kind): every 
 
 ```python
 Entry = {"id", "source", "headword", "pron",      # pron: the pronunciation as the edition writes it (/دَست/), '' if none
+         "prons": ["..."],                        # every reading in the page's order, pron first (Chinese: each
+                                                  # Mandarin Pinyin reading, 这 zhè, zhèi); [pron] or [] elsewhere
          "pos", "kind",                           # word | idiom | compound-verb | proverb | phrase
          "under": <id> | None,                    # the entry an idiom or compound is listed under
          "senses": [Sense]}
 Sense = {"n", "definition", "labels": [...],      # labels in the edition's words ("عامیانه") and, mapped, in the
                                                   # bilingual dictionary's tags ("colloquial", "figurative")
-         "gov": "...",                            # what it governs, where the edition says ("يتعدى بالباء")
+         "gov": "...",                            # what it governs, where the edition says ("يتعدى بالباء");
+                                                  # '' for fa, tr, it
          "examples": ["..."], "synonyms": ["..."]}
 ```
 
@@ -208,24 +218,44 @@ The translations lists of an edition are not read (B2). The yield per edition go
 `lib/glossunits*.py`, `lib/glossendings*.py`.
 
 ```python
-glossunits.units(code, sentence, analysis=None, variety=None)    # -> [Unit], every word of the sentence covered once
-glossendings.endings(code, gloss, unit, analysis=None)           # -> [Ending]
+glossunits.units(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None)
+                                                                 # -> [Unit], every word of the sentence covered once
+glossunits.groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None)
+                                                                 # -> [Group]: ezafe groups and verb groups
+glossendings.endings(code, gloss, unit, analysis=None, sentence=None, variety=None)   # -> [Ending]
 ```
 
 ```python
 Unit   = {"span": [s, e],                        # from its first piece to its last
           "pieces": [[s, e], ...],                # a split verb or an ending written apart has several
-          "kind": "word" | "idiom" | "compound-verb" | "split-verb" | "ezafe" | "clitic" | "suffix-chain"
-                  | "phrase" | "proverb" | "grammar",
+          "kind": "word" | "idiom" | "compound-verb" | "split-verb" | "clitic" | "suffix-chain"
+                  | "phrase" | "proverb" | "grammar" | "name",
           "lemma": "...",                         # the headword it is looked up by
           "entry": {"dict": "own" | "bilingual" | "pack", "id", "headword"} | None,
-          "checked": "parse" | "dictionary"}      # parse: the analyzer agreed (relation compound:lvc, ...)
+          "checked": "parse" | "dictionary",      # parse: the analyzer agreed (relation compound:lvc, ...)
+          "sure": <bool>,                         # false: pieces found over lemmas with nothing linking them
+          "words", "sort", "source", "relation", "attested"}   # extras, section D
+Group  = {"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}
 Ending = {"span": [s, e], "piece": "...", "name": "...",     # name in the learner's language, by template
-          "feature": "Number=Plur" | ...}
+          "feature": "Number=Plur" | ..., "key": "plural" | ..., "label": "-hā"}
 ```
 
+`sentence` is given AS WRITTEN, with a reading edition's vowels: units and sound read the written kasra
+themselves (the analyzer and the translator are given the bare text by the caller). `names` is the words the
+caller knows are names: the chooser gives the capitalised or unknown words a book or a video repeats that no
+dictionary has (G). A name is the kind `name`: never looked up for a sense, said as the translation spells it or,
+with none, as its sound. `bounds` is the page's cut, the chunks' spans `[(start, end), ...]` on the sentence given:
+every unit and group stays inside one chunk (portare a casa | il gioco da tavolo: no chunk left empty); the chooser
+gives it whenever it glosses a page's chunks. A Group that the parse alone gives (`sure: false`) is never written
+as sure. The sound
+line is given the same sentence as written, `names={the word as written: the translation's spelling}` for each
+name whose letters are like exactly one capitalised word of the translation (گرنجر: Granger), `english=` the
+translation where the learner's language is English, and `register="spoken"` on a video's page (units too): a
+video's line follows speech (منو man-o).
+
 `analysis` is `lib/analyzer.py`'s `Result` for the sentence, or `None` (no analyzer). `grammar` is a word of the
-closed lists (never glossed, function words). The cut (`lib/chunker.py`) asks `units` so it never cuts inside one
+closed lists (never glossed, function words). An ezafe group or a verb group is not a Unit (its words are each
+one, and a group may hold a compound verb): it is a Group. The cut (`lib/chunker.py`) asks `units` so it never cuts inside one
 (G).
 
 ## What `sound` gives (F)
@@ -233,12 +263,14 @@ closed lists (never glossed, function words). The cut (`lib/chunker.py`) asks `u
 `lib/glosssound*.py`: one function for a line's sounds, the same for the Words line, the panel and the option.
 
 ```python
-glosssound.line(code, sentence, units=None, analysis=None, variety=None)
-# -> {"tr": "...", "kana": "...", "pieces": [{"span", "sound", "how", "alts"}]}
+glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None)
+# -> {"tr", "kana", "pieces": [{"span", "sound", "tr", "how", "alts", "sure", "source"}],
+#     "chunks": [{"tr", "kana"?, "sure", ...}]}
 ```
 
-`tr` is what the chunk's `tr` would hold for the whole sentence, `kana` where the language has a reading ('' else);
-the seam cuts both by span. `how` is `wordsound.choose`'s.
+A chunk's `tr` is NEVER cut out of the sentence's string (a hyphen or a mark would be cut in two): the seam passes the
+chunks' spans as `chunks` and takes `chunks[j]["tr"]` (and `kana`). `tr` of the whole is for a caller with no chunks.
+`how` is `wordsound.choose`'s; `sure` is `sure | chosen | likely | guess | none`.
 
 ## The models (H)
 
@@ -246,7 +278,11 @@ the seam cuts both by span. `how` is `wordsound.choose`'s.
 earned; the caller always has a path without.
 
 ```python
-glossmodel.installed(code)        # -> {"sentence": {"name", "kind", ...} | None, "writing": {"name", "size", "jobs"} | None}
+glossmodel.installed(code, gloss=None)
+                                  # -> {"sentence": {"name", "kind", ...} | None,
+                                  #     "writing": {"name", "size", "jobs", "glosses"} | None}
+                                  #    smoothing is earned per learner's language: with `gloss`, "smooth" is in
+                                  #    `jobs` only where it was earned for that gloss; `glosses` lists those
 glossmodel.sentence(code)         # -> an open sentence model (a context manager) or None:
     .score(pairs)                 #    [(a, b)] -> [float], as sentmodel.Scorer.score
     .links(items, layer=None)     #    as sentmodel.Scorer.links: word links of a sentence pair
@@ -266,8 +302,18 @@ glossmodel.smooth(code, gloss, phrase, meanings)            # -> the phrase made
 answer is KEPT ONLY WHEN A MECHANICAL CHECK AGREES, and the check is the caller's (core): a pick must be one of the
 options and agree with at least one other witness; an order is kept as a tie-break only; a smoothed phrase must keep
 every meaning of `meanings` and add no word of meaning (the content words of the result are those of the input or
-their listed forms). The earning on install asks `glosslexicon.earning_items` and records per language the jobs
-passed; `jobs` in `installed` is that record.
+their listed forms); `glossmodel.same_meaning(phrase, smoothed, gloss)` is that check (only order and the
+language's small words may differ). The earning on install asks `glosslexicon.earning_items` FIRST, and the
+corpus and the dictionary only where it gives none, and records per language the jobs passed; `jobs` in
+`installed` is that record.
+
+The chooser asks only where nothing else decided: `order` where the witnesses leave the first two meanings within a
+tie (it replaces the dictionary's first sense, `usual_first`, as the fallback: never as sure); `pick` there too,
+written as sure only where one other witness names the same meaning; `smooth` on a `composed` or `part` chunk's
+phrase, kept only by `same_meaning`, never on a `span` (the translation's own words), and never for a source in
+`glossing.SMOOTH_BY_SOURCE` "off": Persian, the job earned or not (the five-level review: smooth made Persian worse
+at every size, and smoothing only a chunk whose every unit is sure was worse too: fa-en 3 better, 8 worse, fa-it 3
+better, 5 worse on the chunks it changed).
 
 ## Each lane's own section
 
@@ -466,6 +512,55 @@ verbs (the peel is the look-up's), Hindi's verb forms have no form table, the ka
 verb a form belongs to (puedes: poder the noun), and Japanese and Chinese pages attach no idioms.
 
 
+**A pointer to the parts is no sense** (turn 7). English Wiktionary's `{{&lit}}` writes "Used other than figuratively
+or idiomatically: see live, in." under a phrase, in every language's entries and so in every bilingual dictionary
+(2,857 such lines in dict/en.db, 233 in zh.db, 134 in it.db, 83 in es.db, 77 in de.db, fewer elsewhere); Chinese
+Wiktionary's own edition writes 仅按字面意思，并无比喻或俗语义；参见… (74 senses). `owndict.unpoint(line)` is the one
+test: the line without its pointer, "" for a line that is nothing else. The build (lib/getdict.py) keeps a line's
+definition and drops the pointer beside it ("old cow; used other than …: see 老, 牛" -> "old cow"), and keeps a line
+that is only a pointer as it is (it is all the page says, and its translation tables hang on it); the own
+dictionaries give no sense for it, at the build and when an older file is read. Every reader of equivalents asks
+`unpoint` first. The other editions write a literal meaning as a meaning ("Au sens propre, …"), and keep it.
+
+**A kanji's school grade is no romanisation** (turn 7). On a `character` page of the English extract the Japanese
+head says the kanji's grade (車 "First grade kyōiku kanji", 常 "Jōyō kanji"); 1,269 rows of dict/ja.db held it as
+their translit. Such a row has none; the word pages beside them keep theirs (君 kimi). getdict's rules are raised for
+Japanese, so a dict/ja.db built before is offered Rebuild.
+
+**The reader of a dictionary line** (`lib/glossline.py`, turn 8; the owner, 2026-12-23: "the thing that cuts the
+dictionary line should be smarter"). `read(line, pos, tags)` says what a sense's line gives: `equivalents`, an
+`explanation`, a pointer to the `parts`, a `form` of another word, or a letter's `name`, and why (`why`).
+`synonyms(definition, lang)` gives the synonyms of an own dictionary's definition by each language's punctuation, []
+when it explains. It decides by what the line says it is, then by its grammar (`;` before `,`, notes in parentheses,
+coordination read, each piece judged alone, a clause after the comma makes an explanation), then by dict/en.db, which
+refuses a contradiction only (a verb's bare word must be a verb); without dict/en.db the first two still read.
+Unsure is an explanation. The lexicon (lane core) calls it; measured blind on 2,400 bilingual lines and 1,100 own
+definitions in TODOs/a0.8.7-dict/.
+
+**How common each sense is, from the sentences on the computer** (`lib/glosscorpus.py`, lever L2 of section 6.L;
+the owner, 2026-12-23: "actually add all five"). `compile(code, gloss, say, cancel)` reads every pair of the
+collection the Words door fetched (`corpus/<pair>.db`: `pair`, and `xpair` but pivoted rows), the source side by
+glossunits (a lexical unit one key, any other word its first lemma, grammar's words and names kept for the aligner and
+given no meaning), aligns it word to word (IBM Model 1 both ways on numpy, intersected and grown as lib/wordalign.py;
+wordalign's own tables where numpy is missing) and counts, per lemma and unit, what its sentences' translations give
+it. What enters is the Words builder's rule (lib/wordsense.py `find`'s constants): an equivalent the dictionaries name
+on any sentence, one they lack on three and a share, three times likelier than in the corpus. The file is
+`lexicon/<key>-<gloss>.corpus.db`, never synced; a stop keeps the chunks read, and the next call resumes. A pair
+without English is composed through English from xx-en's and en-yy's files. `counts(code, gloss, lemma)` ->
+[(equivalent, count, share)]; `details`, `examples`, `about`. The lexicon (lane core) calls it as a rung.
+
+**What the reader of a line gives, measured** (rules 2, a0.8.7). The reader of a line is held to the old cutter on
+the senses of the 3,000 commonest headwords of each bilingual dictionary: how many senses it leaves with no
+equivalent, and how many headwords. Three shapes are read for what they are. A describing label, then a colon, then
+a short list gives the list ("connecting two clauses: and"). A short phrase is an equivalent even when it describes
+("not at all", "husband of maternal aunt", "must, had to"); "X, one who ..." gives X. A grammatical description
+("the indefinite article") is no equivalent, and a counter's line says what it counts, not what it means. A synonym's
+line gives the other word's quoted gloss ("synonym of قطار (qatâr, “train”)" gives train). `table_items` reads a
+translation table's row with marks of gender and number ("tuo m tua f tuoi m pl tue") as its forms. A headword the
+reader leaves empty and the old cutter did not is, outside English, one whose old pieces were labels: a name's, a
+letter's, an affix's, a pointer. `tests/test_glossline.py` pins the counts on a frozen sample of those lines
+(`tests/fixtures/glossline_common.json`).
+
 **The yield** is in `meta.yield` and on the Settings row (entries, senses, idioms and proverbs, size). The numbers of
 each build, per language, are in the lane's hand-over; Persian (dump of 2026-12-01): 157,355 pages, 76,208
 understood, 83,759 entries, 103,716 senses, 312 idioms and 13 proverbs with their own definitions, 2,724 compound
@@ -473,7 +568,108 @@ verbs, 11,505 written pronunciations.
 
 **Rules.** `OWN_RULES` is written to `meta.rules`; a file of lower rules says so on its row, with Get it again.
 
+**Heads from the translation tables (`lib/tableheads.py`, OFF: `TABLE_HEADS`).** A source, not a trial: a
+language's heads of two or more words that the English dictionary's translation tables give (به نظر رسیدن under
+"seem" and "look", gibi görünmek under "seem") and that no entry table of the language holds. Their meanings are
+the English headwords they translate, in the table's order, and the table's sense line is their gloss. The joiner
+makes a unit only of what an entry table holds, so these were never units, though the lexicon already reads their
+English backwards ("en-tables") once they are. `tableheads.heads(code)` gives {folded head: [rows]}, the shape of
+`written.heads`, or {} when off. Left out: a head opening on a degree word (`SKIP_FIRST`: çok sıcak "sweltering", a
+plain sum whose parts gloss it better), over five words, or a note ("but see Kuchen"). Left out too, as plain sums (RULES 2): a word
+plus only the copula (جالب بودن "to be interesting") or an article or the numeral one plus a noun (یک روز "one day"),
+where the English side has the same shape (a sense line "to be ...", an English head "one ...") or one English entry
+gives two or more such heads. The copula and the articles are the tables' own: the one-word translations of "be" on
+its linking senses, of "a", "an", "the" as articles and "one" as a numeral (Persian بودن and یک, Turkish imek and
+bir, German sein and der/die/das/ein). It removes 20 Persian heads (12 that occur in the collections, all plain sums
+when read), 10 Turkish, 11 Hindi, 102 German, 16 French, 62 Spanish, 34 Italian, 13 Catalan, none Arabic; twenty Persian heads kept read 19 right, 1
+usable. RULES 3: ONE word that has an entry of its own or is a form of one, plus only the copula, is left out
+whatever the English side (معتقد بودن "believe", بهتر بودن "ought", which turned «چندان بهتر نبود» into "much
+better"): its parts gloss it, the join only hid them. It removes Persian 12 (the 10 that occur: none with a meaning
+its parts lack, four lose a one-word English verb, hate, loathe, believe, deserve), German 37, Hindi 6 (a known loss: शुरू होना "to begin" and ख़त्म होना "to end", conjunct verbs
+that are arguably units, left out because the tables give no sign of होना as a light verb; their parts have entries, so
+they still compose; a Hindi read will say whether it matters), Spanish 3, Arabic, Catalan 1, Italian 2. Heads now come with their marks off, as the
+language's entries are written (`L.strip`), and keep the table's vowelled spelling in `marked` (Persian 886, Arabic
+6,567), the one place the tables give the vowels: a hint for the sound. Taking the marks off lets the absence test
+find the entry a vowelled head was spelt past: 141 more Persian heads and 275 Arabic turn out held. Counted on the files as
+built: Persian 4,085 heads, Turkish 6,269, German 10,449, Spanish 17,930; Chinese and Japanese, written without
+spaces, have next to none. Read against collection sentences, thirty each: Persian 24 right, 5 usable, 1 wrong;
+Turkish 21, 8, 1. THE REBUILD RULE: nothing is rebuilt to make the list; it is read from en.db and the language's
+dictionaries when asked, and cached on their stamps. `tableheads.stamp(code)` is "" when off and changes with
+`RULES` and those files when on, so whatever caches the joiner's units (and the lexicon compiled from them) keys on
+it and is made again. `tests/test_tableheads.py`. On by default (TABLE_HEADS None) for the languages whose heads passed a read, `tableheads.READ`;
+TABLE_HEADS True or False overrides it for every language, for measuring. The read is thirty heads that occur in
+the collections, drawn at random with a fixed seed, each against one sentence it stands in; it passes at 27 right
+or usable with at most 1 wrong. Hindi 23/6/1 is in. Persian is out: an independent
+reader gave 22/5/3 (the builder's own 24/5/1 and core's blind A/B on fa-en's 150, 3 of 3 better, do not
+outweigh the bar). Turkish is out: an independent 23/5/2; out, each by one independent reader: Arabic 22/5/3, Catalan 23/4/3, French
+18/9/3, Spanish 17/8/5, German 14/9/7. The wrong ones are mostly words that stand side by side without being the
+unit (German nicht zu hören "inaudible" in "not to hear me", Spanish en más inside "de ahora en más"), or a
+table's narrow sense where the sentence has the plain one (otro mundo "afterlife" for "another world"). Italian
+is out until its collection can be counted. Read again THROUGH core's translation guard (a head joined only where a machine translation of the
+sentence confirms one of its meanings, none where no translator exists), on sixty new collection sentences per
+language, thirty kept joins each against the human English side: fa 25/5/0, tr 25/2/0 (27 kept), ar 26/4/0, hi
+28/1/1, fr 25/5/0, ca 26/4/0 pass and make READ; es 27/1/2 and de 11/3/2 (16 kept) stay out. The guard's cost,
+refused heads the human English side would have confirmed: fa 3 of 22, tr 2/22, ar 6/27, hi 4/12, de 4/44, fr
+3/32, es 3/29, ca 5/18. READ means on with the guard: a pipeline without it should not take the default. RULES 4, by the tables' own labels and not a word list: an English side labelled
+offensive, derogatory or vulgar lends a head no meaning, and a head with no other side is none (French coucher
+avec keeps "go to bed with" and loses "screw"); a side labelled a slur makes it never a head (Arabic هندي أحمر
+"redskin"); a hedged label ("possibly offensive": Indian summer; "sometimes derogatory": Third World) is no
+verdict. A table hangs from the sense line whose text holds its own sense line, the table's line number where
+none does (it points past it at times: cattle's table at the figurative "people who resemble cattle"). It removes
+fa 21, tr 59, ar 46, hi 28, de 106, fr 147, es 219, it 97, ca 45, mostly the vulgar and the slurs, with some
+plain terms the tables label derogatory (banana republic, police state).
+
+**Written entries (a trial, `lib/written.py`, OFF: `WRITTEN_ENTRIES`).** The one exception to "a meaning comes
+from a source, never from us", reopened by the owner on condition it is measured before anything is kept: entries
+an LLM wrote ONCE, for heads no source on the computer gives in English, shipped as plain data. Two classes: (a) a
+head a dictionary defines in its own language only (Persian Wiktionary), where the writer translates that
+definition's sense; (b) a pair no source lists (a noun or adjective with a light verb, a preposition with a word),
+drawn from the sentence collections by count and by how tightly the two go together. The writer sees the head,
+the definition where there is one and four collection sentences with their English, never a sentence of a book
+or video of the owner's. Two writers answer apart; an entry is kept only where both call it a unit, both say the
+head in those sentences is mostly this word (not a name, not a piece of another word), and each one's first
+meaning is among the other's. A written meaning fills an ABSENCE only (a head or unit with no English from any
+source), never displaces or reorders one a source gives, and carries the mark `written`. The file, one per pair,
+`<code>-<gloss>.written.tsv` in `written.DIR` (None until the integration decides where they ship): a header, then
+one row a head, tab-separated `head pos meanings tag class agreement`; meanings joined by " ; ", commonest first;
+tag colloquial | vulgar | literary | empty; class a | b; agreement "same first" | "first among". The head is
+written as a dictionary writes it (the infinitive «دست کردن», a preposition pair with the ezafe unwritten, کسی /
+چیزی for any one word), so `glossunits` joins it as it joins any entry. Read by `written.entries(code, gloss,
+head)`, the whole table by `written.heads(code, gloss)` (for the joiner): empty when the switch is off or there is no file. `tests/test_written.py`.
+
 ### C. The compiled lexicon (`core`)
+
+`lib/glosslexicon.py`, `tests/test_glosslexicon.py`. The learned equivalent is not a rung: A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
+`tests/test_glossing.py` `test_a_learned_word_never_reaches_the_lexicon` fails if one reaches a lexicon row.
+
+Built as the contract's schema says; `origin` has one more value,
+`en`: a sense only the English dictionary's tables give (its heading is the definition). `lexicon/` is in
+`.gitignore`, in `lib/updater.py` PERSONAL and `lib/release.py` CONTENT: never shipped, never synced, made again when
+its format or a source changes (`sources_stamp`: the bilingual, English, own and pack files' stamps and `RULES`).
+
+How each rung is read, for one headword (a word, or a unit's lemma):
+
+1. **human**: a Words pack of the pair (`corpus/<key>-<gloss>.words.db`): each `trans` row with sentences (`n > 0`),
+   by its `shown` text, put with the bilingual sense its `meaning` row names (entry, line), else the sense already
+   holding it (or its lemma in the learner's dictionary: mani → mano), else a `pack` sense. `seen` is its sentences;
+   `neighbour` counts the content words within three of the word in those sentences (grammar words left out). A
+   corpus with no pack gives no human rung yet: the Words builder's alignment is what makes the pack.
+2. **en-tables**: `dict/en.db` `translation` rows of the language whose `folded` is the headword's: the English
+   headword (learner en), or the learner's words in the same English entry and line (another learner).
+3. **bilingual**: each line of the bilingual entry, its first items (`short_items`: no parentheses, no "e.g.", no
+   line that says "form of", "plural of"); for a learner whose language is not English, each item through
+   `dict/en.db`'s tables into that language, the table whose heading shares most words with the line, a verb's
+   ("to trust") among the verb's tables only (fidarsi, never the noun's fiducia). How a line is read is lane dict's
+   `glossline.read(line, pos, tags)`: kind `parts` ("see live, in") makes no sense at all (the composition writes the
+   unit from its words), `explanation`, `form` and `name` keep the line as the sense's definition and give no
+   equivalent (`head`, "God" of "God, seen as…", is left alone), `equivalents` gives its pieces; an own definition's
+   synonyms are `glossline.synonyms(definition, code)`. `RULES = 2 + glossline.RULES`: a new reading compiles again.
+4. **definition**: an own sense's synonyms, or a definition that is a short list of words (دسته، جناح، لشکر), each
+   looked up in the bilingual dictionary (its first live line), depth one. An own sense whose words give an
+   equivalent another rung gives is `matched`: it carries that rung's proofs too.
+
+5 (round trip) and 6 (a writing model) are left for the translator's and the models' levels; 7 (`explanation`) for
+the translator. A word is compiled in about 10 ms once the files are open (fa-it `دست`, 12 senses: 0.18 s cold).
 
 ### D. Units and endings (`units`)
 
@@ -557,7 +753,7 @@ pack adds no unit). `checked` is `parse` for a single word the analyzer read.
 They come from a second function on the same read:
 
 ```python
-glossunits.groups(code, sentence, analysis=None, variety=None)
+glossunits.groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None)
 # -> [{"span", "pieces", "kind": "ezafe" | "verb-group", "units": [indexes into units()], "sure", "source"}]
 ```
 
@@ -1099,8 +1295,582 @@ same, and 20 of 20 hyphen partings better.
 
 ### E. The chooser (`core`)
 
+`lib/glossing.py` (tests: `tests/test_glossing.py`). `read_sentence(code, gloss, sentence, chunks=None, variety=None,
+context=None, levels=None, earlier=None)` reads one sentence whole, once: the analyzer (`syntax=True`) where its
+level is here, `glossunits.units` and `groups`, `glossendings.endings` with the sentence, and `glosssound.line` with
+the chunks' spans. `gloss_units` calls it per sentence of `glossland.region`'s units; `choose_at` gives one
+WordChoice for a span.
+
+- **Candidates**: every unit that is not a grammar word gets `glosslexicon.senses`; the first three equivalents of
+  each sense are candidates.
+- **The word as written** (`written` 1.6): a one-word unit whose lemma is a peel of the word (چای read چا, درود read
+  درودن) where the word as written is a headword of its own whose meanings are not the lemma's: its meanings join
+  the candidates, its usual one (the sense with the largest share, else the first) witnessed `written`, and the
+  units' `unit` witness, the peel's, is dropped. Never for a living verb (`LIVING_FORMS`: two of the verb's personal
+  forms among the 20,000 commonest words of the installed frequency list: کرد is "did", never "Kurd"), never where
+  the dictionary lists the form under the lemma's meanings (رفت). The analyzer's part of speech and the translation
+  still decide over it. The WordChoice's lemma is then the word as written.
+- **`how`**, in a reader's words and never against the choice: "an auxiliary", "a grammar word", "a name", the
+  witnesses that spoke ("the translation uses it", "the dictionary's usual meaning", ...), else "its only meaning"
+  or "the dictionary's usual meaning"; "nothing in the dictionaries" only where there is no meaning.
+- **The vote**, each witness only at the level that has it (`WEIGHTS`): `unit` 1.5 (the entry the units lane
+  matched), `pos` 1.0 (the analyzer's UPOS against the sense's part of speech, `UPOS`), `neighbours` 1.2 (the
+  sentence's content words among the sense's neighbours in the pack), `translation` 2.5 (the candidate in the
+  sentence's translation, `context["translation"]` or a translator), `earlier` 0.8 (the same lemma's choice earlier
+  in the run), `frequency` 1.5 (the human rung's count, a log), `first` 0.3 (the dictionary's order).
+- **Weak**: no witness beyond `first` and `unit`, or a margin under 0.3 over the next candidate.
+- **Grammar words** take a setting of the language (`MARKERS`: را → "(obj.)", the indefinite ی → nothing), or a
+  candidate of at most two words from rung 1–3; never a definition. **Names** (Unit `sort` "name", or PROPN) are
+  written by their sound, capitalised.
+- A sense whose label is in `STALE` loses to any other.
+- **The translator and the sentence model** (`lib/glosstranslate.py`). Only a translator that runs on the computer is
+  asked (NLLB, quickmt: `runs: "server"`); each sentence once, kept in `lexicon/<key>-<gloss>.mt.db` with the
+  sentence model's links. `translation` 2.5: every content word of the candidate is in the translation, in any of the
+  learner's language's forms (its dictionary's form table, the regular endings, one letter changed at the end of a
+  word of five or more); `links` 2.0: the sentence model (`glossmodel.sentence` when the models lane's module is
+  there, else LaBSE through `lib/sentmodel.py`, layer 4) links the unit to one of those words. A candidate that names
+  more of the translation's words gets 0.3 a word more ("ice cream" over "ice").
+
 ### F. The sound line (`sound`)
+
+`lib/glosssound.py` (tests: `tests/test_glosssound.py`). It reads a sentence with the Words door's own line
+(`wordgen._sentence_reading`, which it calls and never reshapes), so the Words line, the panel and the option say one
+thing; what only `tr` needs is added beside the line, not in it.
+
+```python
+glosssound.line(code, sentence, units=None, analysis=None, variety=None, chunks=None, scheme="", other=None,
+                english=None, names=None, register=None, diacritised=None)
+# -> {"tr", "kana", "levels",
+#     "pieces": [{"span", "w", "sound", "tr", "how", "alts", "sure", "source"}],
+#     "chunks": [{"text", "at", "end", "tr", "tr_spoken"?, "kana"?, "words"?, "unread", "sure", "word_index"}]}
+glosssound.chunk_sounds(code, sentence, chunks, scheme="", other=None, english=None, analyzer=None, pack=None,
+                        analysis=None, names=None, register=None, diacritised=None)
+                                                # the same, chunks as texts or (start, length)
+glosssound.word_at(code, sentence, at)          # one piece as its sentence reads it: the dictionary panel's
+```
+
+- **`other`, `english`, `names`, `register`.** `other` holds the sentence's translations in Latin letters
+  (`wordnames.other_side`: one string, or a list of strings, which is joined). The line reads a name from them
+  (هاگوارتز hāgvārtz from Hogwarts), and something that is not text is dropped. A fault in that guess costs the
+  name, never the line: the sentence is read again without it. `english` is the English, a cue for an Arabic
+  verb's person. `names` maps a name to the Latin spelling the page gives it. `register` "spoken" reads a video's
+  spoken objects (منو man-o).
+
+- **A chunk's `tr` is asked with `chunks`, not cut out of the sentence's string.** The sentence is read whole (an
+  ezafe whose qualifier is in the next chunk is still said), then each chunk's `tr` is written from its own pieces:
+  its punctuation in the Latin marks, quotation marks left out, a gap as `…`, the hyphens of `docs/lang/fa.md`, the
+  scheme. A substring of the sentence's `tr` would cut a hyphen or a mark in two. So the seam passes the chunks'
+  spans and takes `chunks[j]["tr"]` (and `kana`); `tr` of the whole stays for a caller with no chunks.
+- **`sound`, `tr` of a piece.** `sound` is the Words line's (dastam, the ezafe included: xāne-ye); `tr` the same with
+  the hyphens `tr` writes (dast-am, be-šenāsam, ketāb-hā-ye), only where the pieces prove them.
+- **`sure`**, of a piece and of a chunk (its least sure piece): `sure` (one sound, or a closed rule), `chosen` (the
+  sentence, the analyzer or the own dictionary chose among sounds), `likely` (the dictionary's weight, a list of
+  sounds, a word read in two pieces, a source of `SOURCES`), `guess` (the line's own guess mark, or the first of
+  several with nothing deciding), `none` (a gap). `source`: `dictionary`, `rule`, `analyzer`, `list`, `name`,
+  `letters`, `split`, or an own dictionary's name. ChunkEvidence's `tr.how` is the chunk's `sure`.
+- **What each level adds**: a dictionary alone reads Persian, Arabic and Hindi; the analyzer adds Persian's part of
+  speech and the parse's ezafe, Arabic's Farahidi choices (an `analysis` the caller made is used, never parsed
+  twice); a list of sounds (KaamelDict) reads words the dictionary lacks; the language's own dictionary
+  (`owndict.entries(code, word)`'s `pron`, read by `fa_vowelled` / `wordsound.vowelled_ar`) fills a gap and chooses
+  among a word's sounds, never a verb's person nor the ezafe. The analyzer level's optional **Arabic vocaliser**
+  (rawi-ensemble, Settings → Linguistic analysis, `getanalysis.vowel`) is one witness of a Modern Standard Arabic
+  line: its vowels choose among the line's sounds and read a word the line has none for (`how` `vocaliser`), never a
+  verb's person, voice or mood (the line's rules and `english` keep them), never a name or a particle's rule, and
+  never over the vowels the text writes; `levels["vocaliser"]` says it was used. `diacritised` gives that text
+  instead (False: never); without the vocaliser the line is what it was. Not for a variety: on the Egyptian sample it
+  made the line worse. Japanese and Chinese: `lib/fill_words.py`'s way per
+  chunk (`words.line`, `wordline.reading_from`). A Latin-script language: no `tr`.
+- **Beside the line, for books**: a sentence of more than 20 words is read in windows cut at its clause marks
+  (`lookup.look_up` reads 24 different words at most); a word the text runs together (بمن) or splits by a mark with
+  no space («گفتم:باید») is read again in pieces; the parse's ezafe is not said after a clitic pronoun.
+- **Where nothing in the sentence chose** (core's review of the bare text, a0.8.7): a spelling that is a common
+  verb's past stem is that verb (برد bord, کرد kard; the frequency list decides, so مرد stays mard), and the own
+  dictionary's rarer noun does not take a common verb's form; ـاه says its h (eštebāh); a sound in another
+  romanisation (ē ō ī ū, dj) gives way to one in the line's letters; no ezafe on an -an adverb (sābeqan), on a
+  preposition with its clitic (barāyam), after a spoken clitic (pesar-ešun), nor twice (be-surat-e); a word in
+  ZWNJ pieces whose sound lost one is read piece by piece (kerm-xorde); a name is not read from a translation whose
+  vowels cannot be its letters' («Haggard» for هاگرید), and Mc is mak. Arabic: a doubling the analyzer adds to a
+  word the text vowels in part is not said where a sound without it agrees (أُدين udīn). Hindi: the passive's
+  जाना after a perfective participle is j (लिए जातें jāteṁ). Two rules act only while `wordgen.GLOSS_LINE` is set,
+  which this line sets around its reading: تو before a second-person verb is to, and a possessor before a verb that
+  is no light verb keeps its noun's ezafe (be qesmat-e xazandegān raftand). They reach the Words line through this
+  line (below), never wordgen's own reading of it.
+- **The Words line is this line** (the owner, a0.8.7: "Yes, use it"): `wordgen.sentence_reading` takes each word's
+  sound from `glosssound.words_sounds` (`chunk_sounds` of the whole sentence, what the pack stores first: its
+  readings, ezafes, choices and list sounds; the analyzer's where it stores none) and keeps its own frame: a cloze's
+  gap, the studied word read through the card's entry, the spoken line, the popover (the reading it had stays there
+  as another reading). Persian, Arabic and Hindi; Japanese keeps its kana reading, Chinese its pinyin written in citation
+  tones (the tone changes this line says are the Words line's spoken line). `wordgen.RULE_LINE_AS_A_BOOK` off: the line as a0.8.6 drew it. At
+  assembly (`line_gaps` with `NO_LIST`) a word the line reads only by its letters still counts as a gap, so the
+  analyzer reads it and the pack stores that. Packs already built keep what they stored (`PACK_RULES` not raised).
+  What the line and the glosser beneath it ask again is kept, none of it changing an answer: the dictionary's
+  look-ups (`wordgen.looked`, per dictionary file), a Persian word's hyphens (`glosssound._hyphens_kept`), and the
+  analyzer's parse, asked once with its syntax for both the choices and the ezafe (`wordgen.RULE_ONE_ANALYSIS`).
+  `wordgen.RULE_ASSEMBLY_ANALYZER` off: at assembly the glosser reads without this computer's analyzer.
+- `units` is not needed: a unit the dictionary holds is read as itself by the line already; the line reads each
+  word by itself and does not read units' spoken stems (منو, برات: units' and the line's mends are two). `variety`
+  reads `code.variety` (ar.egy).
 
 ### G. The chunk's phrase and the cut (`core`)
 
+A chunk's `en` is the part of the sentence's translation its units claim (`from: "span"`) where there is a
+translation and that part agrees; else it is composed in the chunk's order from its units' chosen equivalents
+(`from: "composed"`). `alone` (the chunk translated by itself) is not used: a chunk out of its sentence is
+translated wrongly too often.
+
+- **A unit over two chunks** (گردن … زد on both sides of a cut): the unit's meaning is said on the chunk of its first
+  piece ("he/she beheaded …"), and each piece lying in another chunk is read there as its own word in its own form
+  ("he/she struck."), its WordChoice marked `evidence.piece_of` with the unit's lemma: no chunk of a sentence is
+  left with no `en`.
+
+- **The writer's forms** (`glossphrase.features`, `verb`): every form name the units give reads into the
+  feature bundle the templates say -- pluperfect (شده بود: had become, era diventato), the progressive after its
+  colloquial mark (داره شروع می‌شه: is beginning, sta cominciando), Hindi's should, could, would have and having …,
+  Japanese -te, let's, if, want to and the causative (make …), Turkish's optative (bakayım: let me look; gidelim:
+  let's go) and its conditional (söylersem: if I say, "if" once after eğer). A name's pieces are split at commas
+  and semicolons, never inside brackets; an Italian name is read back through its English, piece by piece where it
+  has several (passato, riferito); a name that says nothing to the verb on purpose (coll., polite, a bracketed
+  source particle, two persons at once) is `SILENT`; the endings the composition says itself are `NOT_A_FORM`.
+  A test walks every name of `glossendings.NAMES`, the note tables, the persons with each form and the
+  periphrastic past, and fails on a name the writer neither reads nor lists. Turkish's own copula on a noun or an
+  adjective (küçüktü, doktordu, hastaymış, evdeyse) is "be" in its form with the word's modifiers after it: was
+  very small, was a doctor, was apparently ill, if at home; in Italian a state's past is the imperfect (era).
+  An Italian equivalent the pack gives conjugated (legge, gioca) is read back to its infinitive by the Italian
+  dictionary's form table where it names one verb only.
+- **Where a span ends** (`_span_en`, `_carries`): a small word of the translation just before or after the span
+  goes with it where the chunk's own words carry it (an ending's key or name: -ken while, -A to, -DA in, -(y)I and
+  او را him/her/it; a grammar word's meaning: که that/which/who) and no neighbouring chunk carries it too and no word
+  claims it -- "I saw him", "When I saw him", "while Dadaruh was asleep". At most two words each side.
+- **A part never loses a word** (`_compose_parts`, `_borrow`): the translation's small words alone never stand for a
+  word that has a meaning (kuzu gibi: obediently, never "like"); a composed part whose content words a borrowed part
+  already says is not said again (کرم‌خورده split by the units: "worm-eaten teeth", never "he has eaten … worm-eaten
+  teeth"); a lone article beside a borrowed part that brings its own is dropped (never "this these"); a converb's
+  subordinator is kept through a borrowing and a join (açarken: while opening the door) and goes before the
+  converb's subject where the chunk is that clause (while Dadaruh was asleep). Inside a verb-final chunk with no
+  subject the verb goes first, its object before the rest (filling grass into the feeders), a converb no second
+  verb; a name the parse or its ending makes the object is never the subject (we saw Dadaruh crying).
+- **A converb says its subordinator** (`_phrase`): -ken while …ing, -madan without …ing, -arak by …ing, -ince
+  when …ing, gelir gelmez as soon as. Turkish o as a pronoun is he/she, in its case where its ending says one (onu
+  him/her, ona to him/her) and after its verb; an object pronoun is never the verb's subject.
+- **What units names, the writer says** (turn 9). The translation is read before units, and its names in Latin
+  letters go to units as `names=` (`_latin_names`: its capitalised words, none a small word of the learner's language
+  nor one it writes in small letters elsewhere; a sentence's first word only when dict/en.db has no adjective, adverb or small word of that spelling: "Poor guy…", "All right!" none; and for a source in Latin letters only the names the sentence writes itself, Hasan'ın: no "Poor" made of Zavallının), so دیروز تام آمد is Tom, not تا + م "until my"; a name of several
+  words is spelt for the sound line word by word. A grammar word carrying units' ending keyed `grammar` says that
+  name (`_grammar_name`: 的 of, 了 done, は (topic), 被 by (passive)), in Italian from the look-up's own table (的 di),
+  never a dictionary's sense (的 "bright", 了 "to end"). The ی that makes a noun of an adjective (key `ness`) says
+  smallness, yellowness, "being frightening" where English takes no -ness, "l'essere piccolo" in Italian; a pronoun
+  with -lA (key `with`) is "with him/her", parsed or not.
+- **A character's row is no word** (`_head_sound`, `_candidates`). The head's sound is the chosen entry's where it
+  is a reading, else the first word entry's: never a `character` row's (ja.db holds "First grade kyōiku kanji" in
+  its sound column: 車 kuruma, 君 kimi, 庭 niwa, 猫 neko), and a sound that describes a character is no sound. A
+  character's senses are no candidates where the lemma has another entry (君 never "king"), nor a counter's, a
+  suffix's or a prefix's where it has a word's (本 book, never "falcons").
+- **The voc line and the verb group** (turn 9). A verb's form is named in the voc line only beside a verb's meaning
+  (درود greeting, never "greeting (he, she, past)"); a compound verb no entry heads takes its words' sounds (گردن زدن
+  gardan zadan). A modal reaches up to four words on to its verb where no other verb stands between (نمی‌تونن نقشه یا
+  تابلو بخونن: they cannot read maps or …, never "does not can"); a participle units give as its own lemma before بود
+  is the pluperfect (برخاسته بود: had stood up); a subject's own modifiers stay with it before the verb (خاله پتونیا
+  می‌خواست: Aunt Petunia was wanting), and only those the parse hangs on it (Ben Hasan'ın yanına gideceğim: I will go
+  to the side of Hasan, Hasan'ın being yanına's).
+- **A second translator as a witness** (`TWO_TRANSLATORS`, `glosstranslate.others`): where the computer has another
+  translator for the pair (quickmt besides NLLB: fa-en, tr-en, it-en and the other English pairs; none for fa-it), the
+  sentence is translated by both. A chunk whose span the first translation refuses (it dropped or merged the word)
+  takes it from the second; a span the second says with one or two more small words the chunk carries (him, with)
+  takes those; a span both say alike is marked `agreed` in the evidence, and one from the second names it in
+  `translator`. The sentence model's links belong to the first translation, so the second is read by the words'
+  equivalents alone. Measured on the working 150: 6 to 7 more spans a pair, the readers' wrongs on the changed chunks
+  4 to 0 (fa-en), 2 to 2 (tr-en, more right), for about 0.05 s a sentence.
+- **The translation divided among the chunks at once** (`DIVIDE`, off until measured; lever L1). Instead of each
+  chunk looking for its own span left to right, the sentence is decided as a whole: the translation is cut into
+  pieces, each piece one chunk's or left over, every word in exactly one (`_divide`, a search over divisions; the
+  pieces in any order against the chunks). What the search weighs: the words each chunk's units claim
+  (`_sentence_claims`: the lexicon's equivalents, the sentence model's links where they are, and the word the chunk
+  translated alone says too, the second witness); a word said again ("Ali came, and Ayşe came too") claimed in each
+  place, so the chunk it completes takes it; a piece holds no word another chunk alone claims and at least one of
+  its own; a small word nothing claims goes to the piece it belongs to (an article or possessive before its word, a
+  verb's pronoun or auxiliary before the verb, a word the chunk's endings carry), else it is left over; a piece that
+  says every content unit of its chunk is worth more. A chunk then takes its piece under the span's own rule
+  (`_span_accept`: every content unit, its verb and its negation in it, no content word nothing explains unless the
+  chunk alone agrees), else it is composed as before. The second translator's translation is divided the same way,
+  read by the words' equivalents alone. With no translator there is nothing to divide and the switch stands aside; at
+  dictionary level with a translator and no sentence model it divides by the equivalents alone; a sentence of more
+  than ten chunks keeps the chunk-by-chunk span. Switched on, it takes the place of the chunk-by-chunk window and its
+  edge rules (the leads before a span, `EDGE_WORDS`, the verb's pronoun, the `taken` words), which stay only for the
+  switch off.
+- **The learner's rules** (`_learner_rules`, after each word's own form and before any borrowing): what composes
+  the phrase in the order the learner's language says it.
+  - An ezafe's name keeps its "of", and the head an "of" follows takes "the" (the book of Parviz; the table of
+    Slytherin), unless a possessive, an indefinite or a determiner already stands there.
+  - A pronoun in an ezafe is the head's possessive (خانه‌ی من: my house).
+  - A Turkish possessive compound (the owner, bare or genitive, then the owned with its own -(s)I) is said with the
+    case first and the owner after: evin kapısına "to the door of the house"; a postposition-like owned word says
+    the owner after it (üstüne: onto the animal). The owner is said inside the owned word's phrase, which no
+    borrowing then takes apart.
+  - A pronoun after a preposition, or marked as the object, in its object form (with us, between me, for them); a
+    Persian خود with its possessive as the reflexive (خودت: yourself).
+  - One possessive over a coordination: پدر و مادرش "his father and mother".
+  - A word nothing reads (no meaning, and no name: not a name by the units, by the translation's spelling, or by a
+    capital) is left out of `en`, and the chunk is weak; never printed in its letters as if it were English.
+  - Inside a verb-final chunk, a time, frequency or question adverb that leads it stays before the verb (now must,
+    why must); a name the translation spells counts as the subject the verb follows; an infinitive is said after
+    the finite verb it completes (okumak istedim: I wanted to read).
+  - In a source with no articles (`ARTICLELESS`), a bare subject, or an object marked as one (Turkish -I, Persian
+    را), takes "the" (the doctor came; I opened
+    the door), unless it is a name (a capital counts after the sentence's first word only), has its own possessive,
+    indefinite or determiner, or is a word like "something" (`NO_ARTICLE`).
+  - he/she, him/her, his/her as the translation says them where it says the one only, and then a possessive
+    clitic's "his" too (`_third_person`; never on a span, which is the translation's own words).
+
+  Borrowing never takes a verb's part as its person alone ("they" for خارج شدند), and a span that would start on a
+  particle after the verb's subject ("they out of the school") is refused: a chunk with a verb keeps one.
+
+- **The span**: each unit claims the translation's words its links show for its chosen equivalent (else the first
+  place the translation names it, else an alternative its links show); a name claims the capitalised word that
+  sounds like it. The span runs from the chunk's first claimed word to its last, with the article or possessive just
+  before it and the chunk's grammar word's own word (در → "in") pulled in. A chunk with a verb takes the pronoun or auxiliary just before (never across a mark),
+  and a span that starts at its verb says the verb's subject ("they learn"). It is KEPT ONLY WHERE every content
+  word in it is claimed by this chunk, no word in it by another chunk, EVERY content unit of the chunk is in it, and
+  it has at least half as many words as the composed phrase, and it says a negation where the chunk does
+  (Non penso is never "think") and every verb of the chunk, the second witness or not ("Doktor geldi." is never
+  "The doctor's"). Where a unit or a word of the span is not explained,
+  the chunk translated alone (cached like the sentence) is a second witness: where it says the span's content words,
+  every one and no other, and the lexicon agrees with half the chunk's content units at least, the span is kept.
+- **Two witnesses** (`en.learned`): a content unit the lexicon gives no word of the translation for may claim the
+  translation's word the sentence model links it to where the chunk translated alone says that word too (عصبانیت
+  "angrily", sofa "couch"); never a capitalised word inside the sentence (a name: دین is not "Dean"), a grammar
+  word, an auxiliary or a negation. Such a span is written but the chunk is weak. A word the translation and the chunk alone both give is used for that chunk's `en` (the chunk weak, `en.learned` naming the words) and is NEVER written into the lexicon, never shown by the vocabulary tools as an equivalent, never reused for another chunk from memory (the owner: "Keep it out").
+- **A part** (`en.from: "part"`): where no span is kept, a word whose chosen equivalent the translation says, which
+  it alone claims, takes the translation's own words for it (its tense, number, article: "the letters", "was
+  opening"), with the auxiliaries or article just before; never where they drop what its endings said (his, was,
+  not, the person). The borrowed words stand in the translation's order in the slots they hold; two that the
+  translation says together, with only this chunk's grammar words between, are one part; a word a part already says
+  is not said again; in a verb-final language the translation's order is taken only where every word was borrowed,
+  and a borrowed word never takes a genitive "'s" its endings do not say. `part` only where a borrowed word changed
+  the words.
+- **A learner's Italian** is matched by every form its own dictionary lists (dire: disse, detto, dìssi with the
+  stress marks off), so an Italian translation confirms the lexicon as an English one does; a word a source gives
+  as a note ("unhamzated form of الآن") is never a meaning. An idiom whose entry's words the translation does not
+  say claims the stretch the sentence model links its words to (at most four words).
+- **Names** are matched to the translation's capitalised word by their sound, or by their letters where there is no
+  sound (فلیتویک ~ Flitwick), and written as the translation spells them, in a composed phrase too.
+  A bare machine translation is never written.
+
+- **Verbs** (`lib/glossphrase.py`): the endings' names and keys read into one feature bundle (person, tense, aspect,
+  mood, negative, ability, evidence), a verb group's auxiliary added (`combine`: Persian participle + بودن, Italian
+  avere / essere + participle; essere + the participle of a verb whose own auxiliary is avere is a passive, "was
+  dismissed", "has been written"), and the bundle said by template: past perfect "had gone", progressive "was opening",
+  habitual "would say", ability "could not sleep", future "will do", negative "did not / do not", present perfect
+  "has finished". The verb's forms come from the learner's language's own dictionary's form table (dialectal,
+  nonstandard, archaic forms left out), the regular endings where it lists none. An auxiliary or a modal is taken
+  into its verb (`glossunits.groups()`'s verb groups; where there are none, the auxiliary or modal and the verb just
+  after it, and Persian's داشت … می‌کرد by its own rule) and never glossed as a word. A first or second person is
+  written, a third where the parse shows no subject, and never when the sentence says its subject before the verb.
+  Italian as a learner's language is conjugated from its own dictionary's forms by the same bundle (disse, apriva,
+  sono andati, aveva detto, stanno bombardando, non potevo dormire), with no subject pronoun, since Italian says the
+  person in the verb; another learner's language keeps the base form. "The" or "a" never stands before a possessive
+  ("his friends").
+- **Grammar words** from a closed list per language (`glossphrase.GRAMMAR`: را "(obj.)", در "in", senza "without",
+  il "the", the indefinite ی nothing), never the dictionary's first short equivalent.
+- **The part of speech alone** chooses only among the dictionary's first two senses.
+- **Order inside a chunk** of a verb-final language (Persian, Turkish, Japanese, Hindi): the verbs at its end said
+  after its subject and leading conjunction, where the parse says which word is the subject; never across chunks.
+- **Nouns**: the plural's form (hands), the indefinite "a", the prefix endings in front.
+- **Ezafe groups** (`glossunits.groups`, kind `ezafe`): an adjective qualifier goes before its head (big forest), a
+  noun qualifier after it with "of".
+- **An unknown word** (no equivalent) is written by its sound, capitalised, so a gap shows; a name or a word with no
+  sound either, as it is written.
+- The chunk's trailing mark is kept, in the Latin marks (، ؟ ؛ » to , ? ; ").
+- `voc`: `\dw{lemma}{head_sound} meaning` per content unit, with `; \textit{-label} name` per ending; a grammar word
+  gets none.
+- `landable(glossed)` gives the JSON document `glossregion.book_apply` / `video_apply` take, the same as an LLM's.
+
 ### H. The models' door (`models`)
+
+Files: `lib/glossmodel.py` (the seam above), `lib/glossmodelsent.py` + `lib/glossmodelsentworker.py` (the light
+sentence model), `lib/glossmodelwrite.py` + `lib/glossmodelwriteworker.py` (the writing model and its questions),
+`lib/glossmodelwriteget.py` (its install and earning), `lib/glossmodelearn.py` (the earning's questions and rules),
+`lib/sentmodelpage.py` (the door). Everything they keep is in `glossmodel/` at the checkout's root: never synced,
+kept by an update, left out of a release, a backup, a book and an export.
+
+**What `installed(code)` answers.** It reads files only (a few ms):
+
+```python
+{"sentence": {"name": "multilingual MPNet", "kind": "light", "pin": "..."}     # or LaBSE's: {"kind": "labse", ...}
+             | None,
+ "writing": {"name": "Qwen3 0.6B", "size": "small" | "medium" | "large" | "own",
+             "jobs": ["pick", "order", "smooth"],      # earned here; [] while nothing is
+             "glosses": ["en"]}                        # the learner's languages whose phrases it may smooth
+            | None}
+```
+
+`pick` and `order` are earned per language (`code`); `smooth` per learner's language, so `jobs` lists `smooth` when
+it was earned for at least one and `glosses` says which. `smooth(code, gloss, ...)` answers only for an earned
+`gloss`. I propose `installed(code, gloss=None)` (with a gloss, `jobs` is exact) for `glosslevels.earned`.
+
+**Which sentence model.** `sentence(code)` gives the light model when it is installed and knows the language (a
+variety by its base code), else LaBSE when it is installed (`near` through `score`, links at
+`wordmodel.MODEL_LAYER`), else `None`. Both have `.kind`, `.pin`, `.score`, `.links`, `.near`, `.close`. The light
+model: `sentence-transformers/paraphrase-multilingual-mpnet-base-v2`, its own ONNX export at 8 bits (279 MB,
+Apache-2.0), run by ONNX Runtime in the program speech to text already uses: no PyTorch, no graphics card. At
+install one middle layer (5) is added to the graph as an output for the word links, the made file is checked
+against a pinned size and SHA-256, and a page of a book is timed on the computer (the door says it). Links answer as
+LaBSE's: mutual best pairs of word groups, `[[i, j, score]]` per item.
+
+**The writing model.** Any GGUF file, in the llama.cpp program LM likelihood installs, on the processor only. It
+generates nothing: each answer weighs the candidates after a prompt and returns one of them.
+
+- `pick` / `order`: "<Language> sentence: … In this sentence, the <language> word “…” means, in <learner's
+  language>: “" followed by each option's `equivalent`; the options by their whole log-probability (one weighing).
+- `smooth(code, gloss, phrase, meanings)`: the candidates are the phrase itself, its reorderings (every order up to
+  four words, neighbours swapped beyond) and the phrase with one of the learner's language's small words added or
+  dropped (`glossmodelwrite.SMALL`: articles and prepositions that are never pronouns; none yet for fa, tr, ar, hi,
+  zh, ja, so no smoothing there). The one with the highest log-probability after "A natural <language> phrase: “"
+  is the answer. No candidate has a content word the phrase lacks, so the caller's check holds by construction;
+  `glossmodel.same_meaning(phrase, smoothed, gloss)` is that check, offered to `core`: the same words once `SMALL`
+  is set aside.
+- Three sizes by name: small Qwen3 0.6B (639 MB, Apache-2.0), medium Qwen3 1.7B (1.42 GB, Apache-2.0), large
+  Phi-4-mini (2.49 GB, MIT), each pinned by repository, revision, file, size and SHA-256; or a file of the person's
+  own (`glossmodel.own`: from the computer only).
+
+**The earning.** On install and on "Ask it again", per language, against one learner's language (English first):
+40 pick questions from `glosslexicon.earning_items` where it has them, else from the corpus and the bilingual
+dictionary (a corpus sentence whose human translation names the equivalents of exactly one of a word's senses; the
+dictionaries' meanings are English, so only against English); `order` is judged on the same questions. 30 smoothing
+questions per learner's language: a short sentence a person wrote, damaged once (two neighbours swapped, a small
+word dropped or added), the original among the candidates. A job is earned when pick is right ≥ 55 % and ≥ the first
+sense + 5 points; order puts the answer higher than the dictionary's own order by ≥ 0.05 (mean 1/place); smoothing
+gives the sentence back ≥ 85 %. With fewer than 20 questions nothing is earned. The record is
+`glossmodel/writing.json`; the reasons (how many right) stay there and never go on a page.
+
+**What it costs**, on an i9-12900K with 8 threads: the light model ~6 s a page of 250 words; the writing model a
+question 0.3–0.4 s (small), 0.6–0.8 s (medium), 1.0–1.7 s (large), so up to 1, 2 and 4 minutes a page if every word
+with two or more meanings were asked. The chooser asks it only where nothing else decided.
+
+### I. The pages (`pages`)
+
+The pages call the seam and nothing below it: `glossing.gloss_units`, `glossing.choose_at`, `glosslevels.installed`,
+`glossland.region` / `land`.  Two modules of their own, `lib/glossjob.py` (the job) and `lib/glosspage.py` (the
+vocabulary tools' answer), and one script, `lib/glosspage.js`, shared by the reader and the player.
+
+**Parseh itself, as a job.**  Wherever an external LLM is chosen to write glosses -- the reader's and the player's
+"gloss a stretch" sheet (fill, per field, re-gloss), adding a video, adding a book by hand -- the sheet has a second
+way, *Parseh itself — on this computer*, which says in words what is installed (`glosslevels.installed`: the sentence
+model by kind and name, "a light sentence model (multilingual MPNet)" or LaBSE; a writing model by name and size, with
+the questions it earned for the language, or "not asked for Persian: it earned none of its questions here"), with
+Settings' doors each named with what it has that is not installed here (Reading help, Linguistic analysis, Models),
+and is offered even when only a dictionary is.  No promise of quality anywhere.
+
+**How long, before it starts.**  A stretch picked, the sheet asks `…/__glossjob/estimate` (the start's body): the
+server glosses the stretch's first sentences (up to three, eight seconds after the first, the first one taken as the
+dictionaries' warm-up), writes nothing, and says "About 3 minutes for 42 sentences on this computer, with what is
+installed".  The pace is seconds per word of the chunks to write, kept per language and per what is installed (a
+writing model's size changes it tenfold), so the next estimate starts from the newest measure ("as the last stretch
+went") and a job's bar from its own batches: "Glossing — 6 of 13 sentences · less than a minute left".  On the real
+book with every level (a large writing model among them), 13 sentences were estimated "about a minute" (55 s) and
+took 41 s.  The page asks the server, which
+runs `lib/glossjob.py` as a task (`lib/tasks.py`, kind `gloss`): six sentences glossed, then landed by `glossland.land`
+with the job's mode, so a Stop loses no finished sentence and every sentence lands whole or not at all.  Go on reads the
+region again.  A sentence with a chunk Parseh could not finish (no `en`, say, where a compound was glossed on the
+chunk before) is held back whole and listed, never landed with that chunk dropped, as glossregion would drop it alone.
+A re-gloss glosses everything first (kept in a side file), lands once without confirm, stops on the
+number glossregion says it would replace, and lands again with confirm on the page's "Replace N glosses".  What it
+writes is not marked differently on the page.
+
+| door | does |
+|---|---|
+| `POST <book>/reader/__glossjob/state`, `POST /youtube/api/glossjob/state` `{video}` | the newest job (task, progress, offer) and `whole: [first, last]`, the whole book's or video's range |
+| `POST …/__glossjob/start`, `POST /youtube/api/glossjob/start` | `{first, last, mode}` or `{whole: true}` or `{after: N}` (what was added after chunk N); one job per book or video |
+| `POST …/__glossjob/act`, `POST /youtube/api/glossjob/act` | `{task, do}`: `stop`, `go-on`, `confirm`, `close` |
+| `POST …/__glossjob/estimate`, `POST /youtube/api/glossjob/estimate` | the start's body -> `{sentences, words, seconds, timed, basis, say}`; writes nothing; 409 while a job runs there |
+| `GET /__glossjob/installed?lang&gloss&variety` | `glosslevels.installed` in words, `can`, and `device: true` in the app mode |
+
+**The record.**  Each landing writes `glossing.json` beside `reading.json` / `annotations.json`, under the book's or
+video's own lock: per chapter (a book) or caption (a video) which way and which level wrote it, and per chunk Parseh
+wrote its evidence and words (the newest 400 chunks kept); the LLM's door writes the same record with `"by": "llm"`.
+It is never shown.  **It does not travel with sync**: `lib/syncunits.py` lists it with the derived files
+(`_DERIVED_TOP`), as a computer's own working evidence; the glosses it describes travel as always, in the text.
+
+**The vocabulary tools.**  `lib/glosspage.choices(code, gloss, sentence, text, at)` finds the chunk in its sentence,
+asks `glossing.choose_at` for each of its words, and gives each unit once: the written form (pieces side by side
+joined by the sentence's own space, pieces apart by " … "; `unit.pieces` counts them), its sound and lemma, the chosen equivalent with its endings, the `how` line, the definition
+with its explanation, up to six other equivalents, and a ready `voc` line (TeX `\dw{}{}` for a book, the plain text of
+`texparse.voc_text` for a video).  A word for which the chooser has neither an equivalent nor a definition is left
+out.  The doors are `POST <book>/reader/__choose` and `POST /youtube/api/choose` (`{text, sentence}`; the video's
+language and gloss from `video.json`); they answer `{ok, choices, ms}`, and an empty list -- never an error -- when the
+chooser fails, and `{choices: [], device: true}` in the app mode.  The pages ask AFTER the bare look-up is drawn and
+add the block above it: the dictionary cloud of books and videos ("what Parseh chose in this sentence", a button "copy
+the vocabulary line"), the chunk editors' sources column ("→ vocabulary" and "meaning →"), and the Vocabulary list
+("what Parseh chose here", on a press, per word).  A word nothing chose (no meaning, or evidence `chose: none`; the
+`how` line's words are not read) gets no block; a cloud draws
+it only for a chunk nobody has written a vocabulary line for, whose gloss is otherwise the answer.  `choose_at`
+caches by sentence: on the real Persian set the first word costs 0.6–1.6 s cold, the next ~0.03 s, which is why a
+chunk is one request.  A unit over two chunks (گردن … زد over a cut) is the same unit from either chunk, shown
+once with where its other piece is; its vocabulary line and "meaning →" are offered only on the chunk of its first
+piece, where the job writes its meaning (a later piece is glossed in its own form, `piece_of`).
+
+**The Words door.**  A word tapped in a Words sentence (`lib/words.js` `askChose`, after the pack's look-up is
+drawn) asks `POST /words/api/chose` `{text, sentence, at, hidden, closed, card}`; `glosspage.for_word` answers the one
+unit the word at `at` belongs to, with its absolute `pieces`, or `chose: null`: where nothing chose, where a piece
+touches a span the card hides before the answer (`hidden`, `sv.marks`), where the unit is the word the card asks
+(`closed`, or the card's key with a meaning the card's translations already give).  Never a learned equivalent:
+`choose_at`'s word equivalent carries none.  The same `ParsehChoice.block`, headed "What Parseh chose in this
+sentence", first in the cloud.  In the app mode the door answers `{chose: null, device: true}` and the page asks
+nothing; the pack's stored gloss stays the answer on a device.
+
+**Closing a job.**  `glossjob.state` reads the newest job, closed ones included, and answers none when that one was
+closed: an older job, finished and never closed, does not come back when a newer one is closed.
+
+**A device.**  The app runs none of it: the job doors answer 409 there, the add pages and the sheets offer the LLM
+alone, the vocabulary tools show the bare look-up (`data-app` hides the Vocabulary list's button).  What a computer
+wrote shows on the device as any gloss does.
+
+**Writing a chunk's gloss (6.L).** `glossmodel.write(code, gloss, sentence, translation, chunk, units)` asks the
+writing model for one chunk's gloss, in the GGUF file's own chat format (read from its `tokenizer.chat_template`:
+ChatML, ChatML with Qwen3's empty think block, Phi, or plain text) with one worked example, under a llama.cpp GBNF
+grammar that allows only words of the learner's language's letters, at most `3 × units + 2`, closed by a quote
+mark. A gloss is kept only where `write_check` holds: each content word (a word not in the learner's language's
+closed list) is a meaning of one of the chunk's units, a sense of their lemmas in the lexicon, or a word of the
+sentence's translation, and there are at most one more content word than units. A gloss that fails is thrown away
+and the composed gloss stays. `glossmodel.compose(code, gloss, sentence, translation, chunk, units, composed)` is
+core's seam: the written gloss, or None to keep the composed one; `seconds_per_chunk(size)` what one chunk costs on
+this computer at the size installed. The job is earned per computer, per source and learner's language, and per
+size, with a translation ("write") and without ("write_alone"): 30 windows of 2–3 words from corpus pairs, judged by
+the sentence model's nearness to the human translation's words for the window; earned where the written gloss is
+kept ≥ 30 %, nearer than the composed one at least twice as often as farther, and the gain is ≥ 15 % of what is kept.
+A pair whose question without the translation kept `WRITE_ALONE_BY` (5) or more of 30 than the one with it writes
+without it even where one is there (the record's `ask`; Settings → Models says so in the pair's row): with the
+translation, medium copied the source's words (de-en kept 13 against 27, fr-en 18 against 25; all 29 thrown were
+the German or French words left as they were, none a right gloss the check refused). Large and the other 11 pairs
+keep the question with the translation (the difference 3 or fewer).
+
+A written gloss is KEPT (`lib/glossmodelkept.py`, `lexicon/<key>-<gloss>.write.db` beside the pair's `.mt.db` and
+`.score.db`), so a page glossed again does not ask the model again or load it. The key holds everything that can
+change the answer: the model file (its name, size and the hash of its first 64 KB, its chat format), the record's
+date and the pair's entry (its `ask`), the whole request the program is sent (the question, its grammar, the most
+tokens), the units and the check's version (`WRITE_CHECK_VERSION`). What the model wrote is kept with the check's
+verdict, and the check judges it again each time it is read back, so a refused gloss is never served. No failure
+and no empty answer is kept. The file is stamped with what every question of the pair is made of (the model, the
+record, the switches, instructions and examples, the check's version): under another stamp it is emptied first. A
+pair keeps at most `MOST` (50,000) rows; past that the least used tenth goes. `glossmodel.close_all()` lets the
+files go, as `glosstranslate.close_all()` and `glossscore.close_all()` do.
+
+Into English the question is the FAITHFUL one (`WRITE_FAITHFUL`): a unit's meanings as equals ("one of: other / any
+more / else", the one the sentence means taken, not the first listed), every word of the part said and each verb in
+the tense, person and voice its form names, and a worked example whose word's first meaning is not the one meant and
+whose verb is in the past perfect. Against the earlier question (large, with the translation, two readers on the
+glosses that changed): right 8 → 15.5 of 36 fa-en, 4 → 10 of 17 it-en, 6 → 6 of 23 tr-en; the check kept as many.
+Naming the parts before and after in the question made the model take their words (fa-en right 11.5 → 6.5 of 32)
+and was dropped. A gloss into another language keeps the earlier question until it is measured.
+
+How a unit's meanings are listed is the writing model's own (`WRITE_MEANINGS`, its value on the model's record,
+`"meanings"`, which the record takes from its size's pin when it is made; a record made before that field takes its
+size's pin's; a model of the person's own lists four as equals). The large model lists a unit whose chosen meaning
+core confirmed with that meaning alone and any other with up to four as equals (`"confirmed"`); the sentence about
+several meanings, and the worked example's several meanings, stay only where some unit of the question has more than
+one. The medium model lists four as equals (`None`). Against four as equals, on fa-en's 150 chunks, two readers,
+blind: with the large model 10 glosses changed, better 5, worse 1, same 4; with the medium model 13 changed, better 2,
+worse 7.5, same 3.5 (wrong 5 against 1.5). Both verdicts rest on few chunks, 10 and 13, and may turn on more. One
+meaning for every unit (`1`) changed 19 with the large model and was better 7, worse 5; every meaning listed changed
+40 and was worse 26; neither is a default. A value set in `glossmodelwrite.WRITE_MEANINGS` wins over the record's,
+for measuring. The value in force is in the kept writings' stamp, so each model's kept writings stay its own.
+
+**Into a learner's language other than English.** Two things kept English as the text from being earned and from
+being written well (eval-c, `TODOs/a0.8.7-eval/en-AS-THE-TEXT.md` E and J). (a) The earning took a word's meanings in
+the learner's language only from a Words pack of the pair; without one it now reads the compiled lexicon
+(`glosslexicon.senses`), which holds them, while into English the dictionary serves as before. (b) The write question
+had a worked example and its letters for English and Italian only; into Persian and Hindi the large model wrote the
+English chunk back 5 and 7 times of 10. Each learner's language now has a worked example (`WRITE_EXAMPLE`) and its own
+letters (`WRITE_LETTERS`; Persian's half space inside a word, `WRITE_INNER`), so the grammar allows no Latin letters
+where they are not the language's own. The check reads a gloss's words as the language writes them. A half space and a vowel sign stay inside their word
+(«خانه‌اش» is one word, «गया» is not «गय»). Into a language core's STOP has no list for, the grammar words of the
+closed lists Parseh already holds (`glossunits.grammar_words`: `lib/lang/<key>.chunk.json`'s function words, the
+look-up's grammar table, `docs/lang`'s never-gloss list) are no words of meaning. So «est allé chez lui» and «fue a
+su casa» are kept for two units. Into English and Italian it is as before. Two readings wait for others' files, and
+their tests are marked as expected to fail. Catalan and German: their lists hold no auxiliary and no possessive («va
+anar a casa seva», «ist zu seinem Haus gegangen» are one word too many), so Catalan's worked example is in the
+present. Chinese and Japanese: the check asks `glosstranslate.words` for their words, which reads a run of letters
+as one word until the engine lane mends it.
+
+**A join no dictionary lists (`WRITE_JOINED`, off).** Core marks the pieces of a join no dictionary lists with
+`joined` (fa-en «دست کردم»: دست "hand" + کردن "to do", each chosen alone); `write_units` carries it, with the piece's
+place, on those pieces only. With the switch on, the chunk's consecutive pieces of one join are named in the write
+question as one unit, as the sentence writes it ("an expression no dictionary lists, its pieces hand + to do", the
+last piece's form), so the model reads it in its sentence. A piece whose partner stands in another chunk is listed as
+itself. The check, the grammar and the words allowed stay those of the pieces; with the switch off the question is
+the same, byte for byte, as without the mark. Not measured yet.
+
+**Verdicts earned by the makers, and a pair's own earning.** The install's earning asks only the pairs whose corpus,
+dictionary and sentence model are on the computer at that moment. For every other pair, each size's pin carries the
+write verdicts its model earned on the makers' computer (`glossmodelwrite.SIZES[size]["earned_write"]`, large and
+medium; small has none under today's question; English as the text has none, it waits for a reading of real glosses).
+They were earned on 2026-12-23 with 30 questions with the translator's translation and 30 without one per pair, from
+chunks of sentences people translated drawn at random from at most 4,000 rows of the pair's corpus (Tatoeba and the
+Reading help door's collections). The translations came from the translator Parseh chose there (quickmt or NLLB), and
+the judge was multilingual MPNet (`PIN_WRITE_ON`). They are the makers' measure, not this computer's.
+`glossmodel.write_entry(code, gloss)` gives, per job, the verdict earned here, else the pin's; a verdict earned here
+always wins, and a job not asked here keeps the pin's (no translator here: "write" stays the pin's).
+`glossmodel.write_from()` (and the door's status, `write_from`) says per pair and job which is in force: "here" or
+"pin". A pair whose corpus or sentence model arrives after the model earns its own write verdicts in the background
+(`glossmodelwriteget.poke`, called by the door's status, by a page asking for a pair not earned here, and at the end
+of either sentence model's install). It runs one pair at a time as a task the person sees and can stop, and only once
+no book has been glossed for a minute: no live gloss task and no glossing question to the model. It gives way between
+two questions when a glossing starts. A Stop ends the background earning until the next install or "Ask again".
+An earning that is stopped or gives way writes nothing, and one whose record changed meanwhile (another model or
+install) writes nothing either. Otherwise only that pair's entry is added, with `earned_at`, and the record's other
+verdicts and seconds stay as they were. A pair with nothing to ask (no meanings in the learner's language: no Words
+pack and not English) is not tried and loads no model. `PARSEH_EARN_PAIRS=0` turns it off, for a tree that measures.
+
+Measured on core's working samples (the chunks glossed as composed today: fa-en 70, fa-it 67, tr-en 51, it-en 51),
+two low-effort readers, blind: the check keeps 70 % of small's glosses, 79 % of medium's, 93 % of large's (with a
+translation). Read against the composed gloss, large with a translation is better on every pair (better 100 of 203,
+composed 26.5, same 76.5; right 91.5 against 31.5); large without a translation is better too, by less (67.5 against
+30 of 145); medium is better only on it-en and tr-en; small is worse than composed everywhere but it-en. Small is not
+as good as large. Seconds a chunk, median, on a loaded computer (1-minute load 16–63, never quiet): small 3.5–4.8,
+medium 8.9, large 4.5–5.8.
+
+**Dividing a translation (6.M.2).** `glossmodel.divide(code, gloss, sentence, translation, chunks, meanings=None)`
+asks the writing model, one question a sentence, to copy onto one line a chunk the words of the translation that
+say it. The grammar, built for that sentence, allows only the translation's own words, each line one unbroken run
+of them, and a line may be empty. In code a word given to two chunks goes to neither, and words given to none are
+left over. A collision is resolved, not voided: a line that holds another whole keeps what is left of it where that is still
+one run, two lines the same go to the chunk whose dictionary meanings name their words (else to neither), and each
+line is read where it stands in the translation. It returns `{"pieces", "left", "words", "chunk_of"}` (word index →
+chunk), and answers only where the job was EARNED on this computer for the source and learner's language: 20 of the
+person's sentences cut into chunks of 1–3 words, judged on the words whose chunk two witnesses agree on (the
+sentence model's link and the word's dictionary meanings); earned at ≥ 60 % of them given to their part and ≤ 20 % to
+another; a pair within one question's worth of that line (it flipped between two installs at 20) is asked 20 more
+and judged on 40, about 30 s more with small and 75 s with large for each such pair. Calibrated here: large 75 / 18 % (it-en), 62 / 19 % (tr-en), 47–49 / 27 % (Persian); small 74 / 10 % (it-en),
+25–52 % right elsewhere. The question is in English;
+the chunks' dictionary meanings go in it only where the learner's language is English (they helped fa-en and it-en
+and hurt fa-it; a question in Italian divided no better). On chunks whose gloss is a span today, large gives exactly
+the span's content words on 32 % (fa-en), 41 % (fa-it), 65 % (tr-en), 82 % (it-en) as shipped (before collisions
+were resolved: 28, 33, 60, 77 %; an example with an empty line gave 35, 38, 60, 79 % and was dropped). On
+chunks composed today its piece is not better than the composed gloss on any pair, and an empty line is wrong more
+often than right: divide is a witness for core's division beside the links, never a gloss alone. Seconds a sentence,
+median, loaded: small 2.7, medium 3.3, large 3.9.
+
+**The translation rewritten literally (6.M.1b).** `glossmodel.literal(code, gloss, sentence, translations, chunks,
+allowed)` asks for the translation rewritten one line a chunk, in the source's order, each line under a grammar of
+the translations' words, that chunk's `allowed` equivalents and the learner's language's small words, no longer than
+twice the chunk's words and two. The rewriting is kept whole or thrown away whole: lane sound's `glossscore.keeps`
+where it is installed, otherwise the sentence model's nearness to a translation ≥ 0.96. It is OFF
+(`LITERAL_ON`): on the same 222 chunks composed today, two readers, no size's rewriting was better than the composed
+gloss (large: better 55.5, composed 94.5, same 72) but large's on it-en (22.5 against 15), where divide's piece was as
+often right for less time; the meaning check kept 26, 55 and 43 of the 222 (small, medium, large), and as many of
+those were wrong as right. Seconds a sentence, median, loaded: small 3.3, medium 3.9, large 4.5.
+
+A write question has 120 seconds (`glossmodelwrite.CALL_SECONDS`). On a loaded computer a question can take longer,
+and the gloss used to be lost before any check, silently. Now a question lost to time or to a stopped worker is asked
+once more on a fresh worker, and a measuring run may lengthen the deadline with `PARSEH_WRITE_SECONDS` (the product
+keeps 120). `glossmodel.write_report()` gives a run's line: `WRITE asked N, kept K, thrown T, none Z, cached C,
+retried R; thrown by the check: {reason: n}; none by cause: {cause: n}` (`write_tally()` the same as a dict,
+`write_tally_reset()` to start counting). An earning is not bent by time: a question lost there stops the pair's
+earning, and no verdict is written.
+
+Two more readings of a written gloss, both off until measured. `WRITE_SAYS`: a gloss with fewer words of meaning
+than its chunk has content units dropped a unit, and is refused, or asked once more naming the units it did not say.
+`WRITE_NEIGHBOUR`: a word of meaning whose only source is the translation is allowed only where that translation
+word is linked to a word of this chunk, never where it is linked to another chunk's words only. It is refused, or
+the word is dropped. The caller gives the links (`glossmodel.write(..., links={"here": [...], "elsewhere":
+[...]})`, spans of the translation's words); the earning makes them with the sentence model. A name the chunk
+writes is a source of the check as itself ("Boston ile Tom"), but not from a language that capitalizes every noun.

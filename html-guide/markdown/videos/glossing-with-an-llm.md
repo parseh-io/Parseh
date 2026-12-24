@@ -1,7 +1,7 @@
 ---
 title: Glossing captions with an LLM
 weight: 9
-description: The player's gloss with an LLM panel — picking a run of captions, the two checkboxes, the prompt, the answer pasted back, the report — and why a gloss already written is never touched.
+description: The player’s gloss a stretch panel, on an LLM — picking a run of captions, the two checkboxes, the prompt, the answer pasted back, the report — and why a gloss already written is never touched.
 ---
 
 The add page has an LLM gloss a whole video before it reaches the shelf
@@ -21,8 +21,9 @@ that, and only when you tick them ([The two checkboxes](#the-two-checkboxes)).
 
 ## Picking the captions
 
-**gloss with an LLM**, in the player's bar, opens the panel **gloss a
-stretch with an LLM**. Its two slots, **from** and **to**, say *click a
+**gloss a stretch**, in the player's bar, opens the panel **gloss a
+stretch**; its row **who glosses** chooses **an LLM** (this page) or
+**Parseh itself** ([Glossing with Parseh itself](glossing-with-parseh.md)). Its two slots, **from** and **to**, say *click a
 caption* until they are set.
 
 While the panel is open, **a click on a caption line picks it instead of

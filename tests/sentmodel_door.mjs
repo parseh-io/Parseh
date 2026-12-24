@@ -101,8 +101,8 @@ async function fake(phone) {
     // a
     await page.goto(url + '/settings/');
     const door = 'a.door[href="/settings/sentence-model/"]';
-    has(await text(page, door), 'Sentence model', 'the hub has the door');
-    has(await text(page, door), 'not installed', 'the door says it is not installed');
+    has(await text(page, door), 'Models', 'the hub has the door (a0.8.7: Models, the light and writing models beside LaBSE)');
+    has(await text(page, door), 'none installed', 'the door says nothing is installed (a0.8.7: one door, three models)');
     await mode(context, url, 'mobile');
     await page.reload();
     eq(await page.$eval(door, e => getComputedStyle(e).display), 'none', 'the phone form hides the door');
@@ -115,7 +115,7 @@ async function fake(phone) {
     await page.waitForSelector('[data-sm-state="absent"]');
     has(await text(page, '[data-sm-download]'), 'PyTorch and transformers', 'the download is said, in its two parts');
     has(await text(page, '[data-sm-kept]'), 'MB', 'the size kept on disk is said');
-    const credit = await text(page, '.sm .credit');
+    const credit = await text(page, '[data-sm-credit]');
     for (const w of ['Apache-2.0', 'PyTorch', 'BSD-3-Clause', 'transformers', 'no part of the model'])
       has(credit, w, 'the licences before any button: ' + w);
     has(await button(page), 'Install', 'one Install');
@@ -191,7 +191,8 @@ async function fake(phone) {
     // h
     if (phone) {
       await open();
-      has(await text(page, '.whomay'), 'any device let in', 'a device let in may install it');
+      // a0.8.7: the door also names a writing model's file of one's own, which only the computer may (glossmodel.own)
+      has(await text(page, '.whomay'), 'some controls changed on the computer only', 'a device let in may install it, but not a file of its own');
       const touch = await browser.newContext({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
       const tp = await touch.newPage();
       await tp.goto(url + '/settings/sentence-model/');

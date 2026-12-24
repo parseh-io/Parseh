@@ -955,6 +955,8 @@ class Readings(Tmp):
         self.assertEqual(self.line("ar", "كيلو في"), ["", "fī"])
 
     def test_the_line_keeps_one_gap_per_unread_word_and_the_two_in_three_rule(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         said = wordgen.sentence_reading("fa", "آنها نکرد زیبا کتاب.")["translit"]
         self.assertEqual(said, "ānhā nakard … ketāb.")
         self.assertEqual(wordgen.sentence_reading("fa", "زیبا زیبا زیبا کتاب.")["translit"], "")   # 1 of 4: withheld
@@ -962,6 +964,8 @@ class Readings(Tmp):
         self.assertEqual(blanked, "___ nakard … ketāb.")                               # the answer's gap stays apart
 
     def test_the_pack_s_reading_comes_first_then_the_table(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         text = "آنها نکرد زیبا کتاب."
         at = text.index("زیبا")
         self.assertEqual(wordgen.sentence_reading("fa", text, None, {at: "zibā"})["translit"], "ānhā nakard zibā ketāb.")
@@ -969,6 +973,8 @@ class Readings(Tmp):
         self.assertEqual(wordgen.sentence_reading("fa", text, None, {at: "zibā"})["translit"], "ānhā nakard … ketāb.")
 
     def test_unread_words_are_what_neither_reads(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         text = "آنها نکرد زیبا کتابش."
         self.assertEqual([text[a:b] for a, b in wordgen.unread_words("fa", text)], ["زیبا"])
         self.assertEqual(wordgen.unread_words("ja", "犬は庭で寝ています。"), [])

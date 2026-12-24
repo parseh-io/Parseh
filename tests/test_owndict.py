@@ -19,7 +19,8 @@ from xml.sax.saxutils import escape
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import lookup                                                  # noqa: E402
-import owndict                                                 # noqa: E402
+import owndict
+import wikiparse                                                 # noqa: E402
 
 ZW = "\u200c"
 DAST = """==فارسی==
@@ -231,6 +232,52 @@ class Persian(Own):
         self.assertFalse(owndict.available("fa"))
 
 
+AZMIYAN = """==فارسی==
+====برگردان‌ها====
+;{{انگلیسی}}: [[through]]
+*[[abrogate]]
+*[[abolish]]
+*[[logogriph]]
+*{{fr}}: [[parmi]]
+*[[entre]]
+*{{آلمانی}}: {{ت|de|durch}}
+#ازمیان بردن
+"""
+
+
+class Unsorted(Own):
+    """THE TRANSLATIONS SECTIONS AS A WITNESS (a0.8.7, off): their unsorted English lists in a table of their own,
+    never an entry's sense; owndict.unsorted(code, word) reads them."""
+    def build(self, on):
+        with mock.patch.object(wikiparse, "UNSORTED", on):
+            owndict.build("fa.wiktionary", src=self.write("fa.xml.bz2", dump(PAGES + [("ازمیان", AZMIYAN)])),
+                          say=lambda *a: None)
+        return owndict.path_for("fa.wiktionary")
+
+    def test_off_by_default_nothing_is_kept(self):
+        self.assertFalse(wikiparse.UNSORTED)
+        db = self.build(False)
+        self.assertEqual(owndict.unsorted("fa", "دست"), [])
+        c = sqlite3.connect(db)
+        self.assertEqual(c.execute("SELECT COUNT(*) FROM sqlite_master WHERE name = 'unsorted'").fetchone()[0], 0)
+
+    def test_on_the_english_lines_only_in_their_order(self):
+        db = self.build(True)
+        self.assertEqual(owndict.unsorted("fa", "دست"), ["hand", "paw", "manipulation"])
+        self.assertEqual(owndict.unsorted("fa", "فکر‌کردن"), ["think"])
+        # a page with no definition of its own keeps its list; another language's lines never (parmi, entre, durch)
+        self.assertEqual(owndict.unsorted("fa", "ازمیان"), ["through", "abrogate", "abolish", "logogriph"])
+        # read as every own entry is, by its folded spelling (spaces and joiners out): از میان finds ازمیان
+        self.assertEqual(owndict.unsorted("fa", "از میان"), ["through", "abrogate", "abolish", "logogriph"])
+        # and never a sense, an example or a related word
+        c = sqlite3.connect(db)
+        text = " ".join(str(v) for t in ("entry", "sense", "example", "related", "part", "form")
+                        for row in c.execute("SELECT * FROM %s" % t) for v in row)
+        for english in ("hand", "paw", "think", "through", "abolish"):
+            self.assertNotIn(english, text)
+        self.assertEqual(c.execute("SELECT value FROM meta WHERE key = 'unsorted_pages'").fetchone()[0], "4")
+
+
 class Turkish(Own):
     def setUp(self):
         super().setUp()
@@ -259,6 +306,70 @@ class Turkish(Own):
         c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
         self.assertEqual(c.execute("SELECT page, target FROM redirect").fetchall(), [("Göz", "göz")])
         self.assertNotIn("(per es. palazzo", [w for (w,) in c.execute("SELECT word FROM related")])
+
+
+class FormOfAForm(Turkish):
+    """A form row whose lemma is itself only a form (German bereitstehenden -> bereitstehend -> bereitstehen: 124,459
+    of the German own dictionary's 813,532 form rows): followed to the entry, a loop guarded."""
+    def add(self, rows):
+        c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
+        c.executemany("INSERT INTO form (form, folded, lemma, tags) VALUES (?, ?, ?, ?)",
+                      [(f, owndict.fold(f, "tr"), l, json.dumps(t)) for f, l, t in rows])
+        c.commit()
+        c.close()
+
+    def test_followed_to_the_head(self):
+        self.add([("gözlerimizden", "gözlerimiz", ["ablative"]), ("gözlerimiz", "gözü", ["plural"])])
+        e = owndict.entries("tr", "gözlerimizden")
+        self.assertEqual([(x["headword"], x["via"], x["of"]) for x in e], [("göz", "form", "göz")])
+        self.assertEqual(e[0]["tags"], ["ablative"])
+
+    def test_a_loop_ends(self):
+        self.add([("aaa", "bbb", []), ("bbb", "aaa", [])])
+        self.assertEqual(owndict.entries("tr", "aaa"), [])
+
+
+class NoScan(Turkish):
+    """eval-c's profile (a0.8.7): 549 of one chunk's 618 seconds went in "SELECT rel, word FROM related WHERE
+    sense_id = ?" -- no index on sense_id, so a scan of related (752,867 rows in French) for every sense of every
+    word asked. No statement a word's look-up runs may scan a table of the file, and the builder writes the index."""
+    def statements(self, words):
+        c = owndict._conn(owndict.path_for("tr.wiktionary"))
+        seen = []
+        c.set_trace_callback(seen.append)
+        try:
+            for w in words:
+                owndict.entries("tr", w)
+                owndict.units("tr", w)
+        finally:
+            c.set_trace_callback(None)
+        return c, [x for x in seen if x.lstrip().upper().startswith("SELECT")]
+
+    def test_no_lookup_scans_a_table(self):
+        owndict.entries("tr", "göz")                 # the connection, opened
+        c, seen = self.statements(["göz", "gözü", "göz atmak", "Göz", "kelebek"])
+        self.assertTrue(any("related" in x for x in seen))
+        scans = sorted({d for x in seen for *_i, d in c.execute("EXPLAIN QUERY PLAN " + x)
+                        if d.startswith("SCAN") and "meta" not in d})
+        self.assertEqual(scans, [])
+
+    def test_a_file_built_before_the_index_does_not_scan_either(self):
+        c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
+        c.executescript("DROP INDEX related_sense; DROP INDEX pron_entry; "
+                        "INSERT INTO pron (entry_id, n, pron) SELECT id, 0, 'x' FROM entry;")
+        c.close()
+        before = [x["prons"] for x in owndict.entries("tr", "göz")]
+        c, seen = self.statements(["göz", "gözü", "göz atmak"])
+        scans = sorted({d for x in seen for *_i, d in c.execute("EXPLAIN QUERY PLAN " + x)
+                        if d.startswith("SCAN") and "meta" not in d})
+        self.assertEqual(scans, [])
+        self.assertEqual(before, [["x"]])
+
+    def test_the_builder_writes_the_index(self):
+        c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
+        self.assertIn("related_sense", [r[1] for r in c.execute("PRAGMA index_list(related)")])
+        c.close()
+
 
 
 class Fetch(Own):

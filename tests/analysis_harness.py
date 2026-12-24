@@ -100,6 +100,11 @@ def fake_build(items, say=print):
         name = item.split(":")[0]
         for d in analysispins.PACKAGES[name]:
             os.makedirs(os.path.join(site, d), exist_ok=True)
+        if name == "rawi":                      # a0.8.7: the Arabic vocaliser's two files, at their pinned sizes
+            os.makedirs(getanalysis.vocaliser_dir(), exist_ok=True)
+            for f, (size, _sha) in analysispins.VOCALISER["files"].items():
+                with open(os.path.join(getanalysis.vocaliser_dir(), f), "wb") as out:
+                    out.truncate(size)
         if ":" in item:
             code = item.split(":")[1]
             os.makedirs(getanalysis.models_dir(), exist_ok=True)

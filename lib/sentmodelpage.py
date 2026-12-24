@@ -1,6 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Settings -> Sentence model: installing and removing the optional sentence model (LaBSE on PyTorch) that the Words
-builder uses when it is here (lib/getsentmodel.py, lib/sentmodel.py).
+"""Settings -> Models: installing and removing the optional models of reading help, each on its own (a0.8.7):
+
+  * the light sentence model on ONNX Runtime (lib/glossmodelsent.py), a few hundred MB, no PyTorch;
+  * LaBSE on PyTorch (lib/getsentmodel.py, lib/sentmodel.py), as a0.8.5 made it, for the Words builder and for who
+    has it;
+  * a writing model, a GGUF file in three sizes or one of the person's own (lib/glossmodelwriteget.py), with what it
+    EARNED on this computer per language.
+
+The routes are the sentence model's four (state, get, stop, remove); a request's `model` says which of the three it
+is about ("light", "writing", none for LaBSE), so no route was added.
 
 Who may press what is lib/settingspage.py's table, as for every page of settings.  The page draws from one answer,
 `view`, on opening and each time it asks how things stand; nothing about it loads the model.
@@ -10,6 +18,7 @@ computer's Settings pages, and its routes here refuse every change; the phone fo
 door as it hides LM likelihood's (lib/settingspage.py settings_doors).
 """
 import html
+import os
 
 import download
 import getsentmodel
@@ -20,7 +29,7 @@ import settingspage
 
 PAGE = "/settings/sentence-model/"
 GUIDE = "/guide/site/words/sentence-model.html"
-KEYS = ("sentmodel.get", "sentmodel.remove")
+KEYS = ("sentmodel.get", "sentmodel.remove", "glossmodel.own")
 
 
 def esc(s):
@@ -37,12 +46,26 @@ def _app():
 
 def door_tags():
     """What the Settings hub says under this door, from file names alone."""
+    tags = []
+    try:
+        import glossmodelsent
+        if glossmodelsent.installed():
+            tags.append('<span class="tag on">light sentence model</span>')
+    except Exception:
+        pass
+    try:
+        import glossmodel
+        rec = glossmodel.writing_record()
+        if rec and rec.get("path"):
+            tags.append('<span class="tag on">writing model: %s</span>' % esc(rec.get("size") or rec.get("name")))
+    except Exception:
+        pass
     if getsentmodel.installed():
-        return '<span class="tag on">installed</span><span class="tag">%s on disk</span>' % esc(
-            download.size_text(getsentmodel._tree_size(getsentmodel.FOLDER)))
-    if getsentmodel.running():
-        return '<span class="tag on">being installed</span>'
-    return '<span class="tag">not installed</span>'
+        tags.append('<span class="tag on">LaBSE installed</span><span class="tag">%s on disk</span>' % esc(
+            download.size_text(getsentmodel._tree_size(getsentmodel.FOLDER))))
+    elif getsentmodel.running():
+        tags.append('<span class="tag on">LaBSE being installed</span>')
+    return "".join(tags) or '<span class="tag">none installed</span>'
 
 
 def _languages():
@@ -53,10 +76,74 @@ def _languages():
     return out
 
 
+def _light():
+    import glossmodelsent
+    st = glossmodelsent.status()
+    st["known"] = [x["name"] for x in _languages_of(glossmodelsent.knows)]
+    st["unknown"] = [x["name"] for x in _languages_of(lambda c: not glossmodelsent.knows(c))]
+    return st
+
+
+def _languages_of(test):
+    return [{"code": c, "name": languages.get_or_default(c).name} for c in languages.CODES if test(c)]
+
+
+def _writing():
+    import glossmodel
+    import glossmodelwriteget
+    st = glossmodelwriteget.status()
+    rec = st.get("record") or {}
+    names = {c: languages.get_or_default(c).name for c in languages.CODES}
+    # what it earned, in words: the reasons (how many right) stay in writing.json, never on the page
+    st["earned_list"] = [{"code": c, "name": names.get(c, c), "jobs": v,
+                          "against": names.get((v.get("pick") or {}).get("against") or "", "")}
+                         for c, v in sorted((rec.get("earned") or {}).items())]
+    # smoothing, per source where it was asked so: "Phrases in English, from Persian"
+    st["smooth_list"] = []
+    for c, v in sorted((rec.get("earned_smooth") or {}).items()):
+        for src, one in sorted((v.get("sources") or {None: v}).items(), key=lambda x: x[0] or ""):
+            st["smooth_list"].append({"code": c, "name": names.get(c, c), "ok": bool(one.get("ok")),
+                                      "source": src or "", "from": names.get(src, src) if src else ""})
+    # per source and learner's language, ONE row: what the writing model does for that pair here (a gloss written,
+    # with a translation or without one; the translation shared out among the parts of a sentence)
+    pairs = {}
+    for c, v in (rec.get("earned_write") or {}).items():
+        for src, one in (v.get("sources") or {}).items():
+            pairs.setdefault((c, src), {})["with"] = bool((one.get("write") or {}).get("ok"))
+            pairs[(c, src)]["alone"] = bool((one.get("write_alone") or {}).get("ok"))
+            pairs[(c, src)]["instead"] = glossmodel.write_question_of(one) == "write_alone" and \
+                bool((one.get("write") or {}).get("ok") or (one.get("write_alone") or {}).get("ok"))
+    for c, v in (rec.get("earned_divide") or {}).items():
+        for src, one in (v.get("sources") or {}).items():
+            pairs.setdefault((c, src), {})["divide"] = bool(one.get("ok"))
+    # a language with a dictionary here and no sentences people translated for the pair was asked nothing (the
+    # earning asks from those sentences): its row says so, and where they are fetched
+    if rec.get("path"):
+        import corpus
+        import lookup
+        glosses = set((rec.get("earned_write") or {}).keys()) | set((rec.get("earned_divide") or {}).keys()) | {"en"}
+        for c in languages.CODES:
+            try:
+                if not os.path.isfile(lookup.path_for(c)):
+                    continue
+            except Exception:           # noqa: BLE001  a language the dictionary door cannot name
+                continue
+            for g in sorted(glosses):
+                if g == c or (g, c) in pairs:
+                    continue
+                if not (os.path.isfile(corpus.path_for(c, g)) or os.path.isfile(corpus.path_for(g, c))):
+                    pairs[(g, c)] = {"untested": True}
+    st["write_list"] = [{"code": c, "name": names.get(c, c), "source": src, "from": names.get(src, src),
+                         "with": x.get("with", False), "alone": x.get("alone", False), "divide": x.get("divide", False),
+                         "untested": x.get("untested", False), "instead": x.get("instead", False)}
+                        for (c, src), x in sorted(pairs.items())]
+    return st
+
+
 def view(where="", device=""):
     st = getsentmodel.status()
     langs = _languages()
-    return {"ok": True, "model": st,
+    return {"ok": True, "model": st, "light": _light(), "writing": _writing(),
             "languages": langs, "unknown": [x["name"] for x in langs if not x["known"]],
             "credit": pins.MODEL_CREDIT, "licence": pins.MODEL_LICENCE, "licence_url": pins.MODEL_LICENCE_URL,
             "model_page": pins.MODEL_PAGE,
@@ -70,10 +157,38 @@ def api(what, body, where=""):
     body = body if isinstance(body, dict) else {}
     if _app() and what != "state":
         return 400, {"ok": False, "error": "The sentence model is installed on a computer, never on a device."}
+    which = body.get("model")
     try:
         if what == "state":
             return 200, view(where, body.get("device") or "")
-        if what == "get":
+        if which == "light":
+            import glossmodelsent as m
+            if what == "get":
+                answer, status = m.start()
+                return status, answer
+            if what == "stop":
+                return 200, {"ok": True, "stopped": m.stop()}
+            if what == "remove":
+                m.remove()
+                return 200, {"ok": True}
+        elif which == "writing":
+            import glossmodelwriteget as m
+            if what == "get":
+                if body.get("again"):
+                    answer, status = m.again()
+                elif body.get("path"):
+                    if not settingspage.may("glossmodel.own", where):
+                        return 403, {"ok": False, "error": settingspage.refusal("glossmodel.own")}
+                    answer, status = m.use_own(body.get("path"))
+                else:
+                    answer, status = m.get(str(body.get("size") or ""))
+                return status, answer
+            if what == "stop":
+                return 200, {"ok": True, "stopped": m.stop()}
+            if what == "remove":
+                m.remove()
+                return 200, {"ok": True}
+        elif what == "get":
             answer, status = getsentmodel.start()
             return status, answer
         if what == "stop":
@@ -81,7 +196,7 @@ def api(what, body, where=""):
         if what == "remove":
             getsentmodel.remove()
             return 200, {"ok": True}
-    except (getsentmodel.ModelError, ValueError) as e:
+    except (getsentmodel.ModelError, ValueError, SystemExit) as e:
         return 400, {"ok": False, "error": str(e)}
     return 404, {"ok": False, "error": "%s has no such request." % settingspage.NAME}
 
@@ -90,17 +205,17 @@ def page(where="", device=""):
     v = view(where, device)
     main = """<main class="settings rh sm">
 %(doors)s
-<h1 class="idx">sentence model</h1>
-<p class="whomay">%(gate)s <span>LaBSE, a model that reads a sentence in any of 109 languages and says how close it is in
-meaning to another. When it is on this computer, a Words practice pack is built with it: it leaves out sentence pairs
-joined through a third language that do not mean the same, draws the most faithful translations first, and finds which
-word translates which. Without it, a pack is built exactly as before.</span></p>
+<h1 class="idx">models</h1>
+<p class="whomay">%(gate)s <span>Models that make Parseh's own reading help better, each optional and each on its own. Nothing
+needs them: without any, the glossing works from the dictionaries, and some of what it does is exact already. LaBSE also
+builds the Words practice packs, as before: it leaves out sentence pairs joined through a third language that do not mean
+the same, draws the most faithful translations first, and finds which word translates which.</span></p>
 <div id="sm-say" role="status"></div>
 <div id="sm-left" data-tasks-left hidden></div>
 <div id="sm"><p class="rh-wait">Reading what is here&hellip;</p></div>
-<p class="foot">What is fetched here lives in the <code>sentmodel/</code> folder, kept by every update and left out of
-backups, books and exports. It runs on this computer, only while a pack is being built, and asks nobody else anything
-once it is here. Every licence is also on the <a href="/licences/">licences</a> page. <a href="%(guide)s" data-guide>What
+<p class="foot">What is fetched here lives in the <code>glossmodel/</code> and <code>sentmodel/</code> folders, kept by every
+update and left out of backups, books and exports. Each runs on this computer, only while it is used, and asks nobody else
+anything once it is here. Every licence is also on the <a href="/licences/">licences</a> page. <a href="%(guide)s" data-guide>What
 the sentence model does</a>, in the guide.</p>
 </main>""" % {"doors": settingspage.settings_doors(PAGE), "gate": settingspage.gate(KEYS), "guide": esc(GUIDE)}
     script = ('<script id="sm-state" type="application/json">%s</script>\n<script>%s</script>\n'
@@ -110,9 +225,9 @@ the sentence model does</a>, in the guide.</p>
               'acted: function () { location.reload(); }});</script>'
               % (settingspage._in_script(v), SCRIPT, getsentmodel.KIND))
     import lookuppage
-    return settingspage.frame("Sentence model &mdash; %s settings" % settingspage.NAME,
-                              '<a href="/settings/">settings</a> &middot; sentence model',
-                              "Sentence model", GUIDE, main, style=lookuppage.STYLE + STYLE, script=script)
+    return settingspage.frame("Models &mdash; %s settings" % settingspage.NAME,
+                              '<a href="/settings/">settings</a> &middot; models',
+                              "Models", GUIDE, main, style=lookuppage.STYLE + STYLE, script=script)
 
 
 STYLE = r"""
@@ -138,6 +253,11 @@ STYLE = r"""
 .sm code{overflow-wrap:anywhere}
 .sm ul.uses{margin:.2rem 0 .4rem;padding-inline-start:1.2rem;font-size:14px}
 .sm ul.uses li{margin:.15rem 0}
+.sm .why{color:var(--dim);font-size:12.5px}
+.sm .sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:10px;margin:.6rem 0}
+.sm .size{border:1px solid var(--line,#ccc);border-radius:8px;padding:8px 10px;font-size:13.5px}
+.sm .size button{margin-top:.4rem}
+.sm input[type=text]{min-height:32px;font:inherit;padding:2px 8px}
 @media (max-width:640px){
   .sm .facts{grid-template-columns:minmax(0,1fr)}
   .sm .facts dd{margin-bottom:.3rem}
@@ -199,13 +319,14 @@ SCRIPT = r"""
     return h + '</dl>';
   }
   function credit() {
-    return '<p class="credit">' + esc(st.credit) + ', under <a href="' + esc(st.licence_url) + '" rel="noopener" target="_blank">' +
+    return '<p class="credit" data-sm-credit>' + esc(st.credit) + ', under <a href="' + esc(st.licence_url) + '" rel="noopener" target="_blank">' +
       esc(st.licence) + '</a>, from <a href="' + esc(st.model_page) + '" rel="noopener" target="_blank">Hugging Face</a>; it runs on ' +
       st.programs.map(function (p) { return esc(p.name) + ' (<a href="' + esc(p.url) + '" rel="noopener" target="_blank">' + esc(p.licence) + '</a>)'; }).join(' and ') +
       '. None of them is part of Parseh, and a Words pack carries the scores and links they gave, no part of the model.</p>';
   }
   function body(m, job, busy) {
-    var h = '<section class="box"><h3>LaBSE on this computer</h3>';
+    var h = '<section class="box"><h3>LaBSE on this computer</h3><p class="lead">The larger sentence model, on PyTorch: the Words ' +
+            'builder uses it when it is here, and the glossing too where the light one is not.</p>';
     if (m.cannot) return h + '<p class="err" data-sm-cannot>' + esc(m.cannot) + '</p>' + facts(m) + credit() + '</section>';
     if (m.installed) {
       h += '<p class="state" data-sm-state="installed"><b>✓ Installed.</b> Every Words pack built on this computer uses it, unless the ' +
@@ -242,15 +363,151 @@ SCRIPT = r"""
       ' (the CPU build) and transformers ' + esc(m.transformers) + ', in an environment of their own made from <code>' + esc(m.serving_python) + '</code>.' +
       (m.worker_running ? ' Its program is running now, for a pack being built.' : '') + '</p></details>';
   }
+
+  // ---- the light sentence model (a0.8.7) and the writing model, each on its own
+  function bar(job, label, stopId) {
+    var pc = job.total ? Math.min(100, Math.round(100 * job.done / job.total)) : 0;
+    return '<div class="go-row"><div style="flex:1 1 14rem"><div data-' + stopId + '-getting>' + esc(job.now || 'Starting') + '</div>' +
+      '<div class="bar' + (pc ? '' : ' loose') + '" role="progressbar" aria-label="' + esc(label) + '"' +
+      (pc ? ' aria-valuenow="' + pc + '"' : '') + '><i' + (pc ? ' style="width:' + pc + '%"' : '') + '></i></div></div>' +
+      '<button class="plain" type="button" id="' + stopId + '-stop">Stop</button></div>';
+  }
+  var askingLight = false, askingWriting = false;
+  function lightBox() {
+    var L = st.light || {}, job = L.job || {}, busy = job.state === 'running', me = L.measured || {};
+    var h = '<section class="box" data-lm><h3>The light sentence model' + (L.name ? ' (' + esc(L.name) + ')' : '') + '</h3>';
+    h += '<p class="lead">Reads a sentence in any of ' + (L.known ? L.known.length : '?') + ' of your languages and says how near it is to a ' +
+         'translation, or to a meaning’s definition and examples in its own language. With it, Parseh’s own glossing weighs which ' +
+         'meaning a sentence is nearest to, and finds which word of a translation answers which. It runs on the computer’s processor, ' +
+         'with no PyTorch and no graphics card.</p>';
+    if (!L.name) return h + '<p class="err">This Parseh names no light sentence model.</p></section>';
+    if (L.installed) {
+      h += '<p class="state" data-lm-state="installed"><b>✓ Installed.</b>' + (L.in_use ? ' It is in use now.' : '') + '</p>';
+    } else if (busy) {
+      h += bar(job, 'installing the light sentence model', 'lm');
+    } else {
+      if (job.state === 'failed') h += '<p class="err" data-lm-failed>' + esc(sentence(job.error)) + '</p>';
+      else if (job.state === 'stopped') h += '<p class="lead" data-lm-stopped>Stopped. Install again goes on from what arrived.</p>';
+      else h += '<p class="state" data-lm-state="absent">Not installed.</p>';
+      var dl = (L.download || 0) + (L.runtime_download || 0);
+      h += '<div class="go-row"><button class="go" type="button" id="lm-get"' + (st.may['sentmodel.get'] && L.runtime_download !== null ? '' : ' disabled') + '>' +
+           'Install: ' + size(dl) + ' to fetch</button></div>';
+    }
+    h += '<dl class="facts">';
+    h += '<dt>Download</dt><dd data-lm-download>' + size(L.download) + (L.runtime_download ? ', and ' + size(L.runtime_download) +
+         ' for the program it runs in (the one speech to text and the translators use)' : L.runtime_download === 0 ? ' (the program it runs in is here)' : '') + '</dd>';
+    h += '<dt>On disk</dt><dd data-lm-kept>' + size(L.installed ? L.on_disk : L.size) + '</dd>';
+    if (me.memory) h += '<dt>Memory</dt><dd>' + esc(me.memory) + '</dd>';
+    if (L.page_here != null)
+      h += '<dt>A page of a book</dt><dd data-lm-page data-lm-here>About ' + (L.page_here < 10 ? L.page_here.toFixed(1) : Math.round(L.page_here)) + ' seconds on this computer, measured when it was ' +
+           'installed: each sentence of a page of 250 words weighed against every meaning of its words, and its words linked.</dd>';
+    else if (me.page) h += '<dt>A page of a book</dt><dd data-lm-page>' + esc(me.page) + '</dd>';
+    h += '<dt>What it adds</dt><dd>' + esc(me.gain || '') + '</dd>';
+    if (L.unknown && L.unknown.length) h += '<dt>Languages</dt><dd>Every language of yours but ' + esc(listed(L.unknown)) + '.</dd>';
+    h += '</dl>';
+    if (L.credit) h += '<p class="credit" data-lm-credit>' + esc(L.credit) + '</p>';
+    if (L.installed && st.may['sentmodel.remove'] && !busy)
+      h += askingLight ? '<div class="ask"><span class="said">Remove the light sentence model? You can install it again.</span>' +
+                         '<button class="danger" type="button" id="lm-remove">Remove</button><button class="plain" type="button" id="lm-keep">Keep it</button></div>'
+                       : '<div class="go-row"><button class="plain" type="button" id="lm-ask">Remove…</button></div>';
+    return h + '</section>';
+  }
+  function jobsWord(v) {
+    var j = [];
+    if (v.pick && v.pick.ok) j.push('choosing a meaning');
+    if (v.order && v.order.ok) j.push('ordering meanings');
+    return j.length ? listed(j) : 'nothing';
+  }
+  function writingBox() {
+    var W = st.writing || {}, rec = W.record || {}, job = W.job || {}, busy = job.state === 'running';
+    var sizes = W.sizes || {}, keys = ['small', 'medium', 'large'].filter(function (k) { return sizes[k]; });
+    var h = '<section class="box" data-wm><h3>A writing model</h3>';
+    h += '<p class="lead" data-wm-lead>A small language model, asked four things: which of these meanings is meant here, these meanings in order, ' +
+         'this phrase made natural without a word of meaning added, and the gloss of a part of a sentence the translation did not give. ' +
+         'What it writes there is kept only where every word of meaning in it is one Parseh\'s dictionaries or the translation give, ' +
+         'else the gloss made word by word stays. On install Parseh asks it questions whose answers it knows, in each of your languages, ' +
+         'and lets it do only what it got right there. Nothing needs it: without it, the commonest meaning is taken where nothing else decides.</p>';
+    if (!W.runtime) h += '<p class="err" data-wm-runtime>It runs in the llama.cpp program of <a href="/settings/lm-likelihood/">LM likelihood</a>: install that first.</p>';
+    if (busy) h += bar(job, 'the writing model', 'wm');
+    else if (job.state === 'failed') h += '<p class="err" data-wm-failed>' + esc(sentence(job.error)) + '</p>';
+    if (rec.path && !busy) {
+      h += '<p class="state" data-wm-state="installed"><b>✓ ' + esc(rec.name) + '</b> (' + esc(rec.size === 'own' ? 'your own file' : rec.size) + ')' +
+           (rec.earning ? ': the questions were not finished.' : '') + '</p>';
+      var rows = (W.earned_list || []).map(function (x) { return '<dt>' + esc(x.name) + (x.against ? ', meanings in ' + esc(x.against) : '') +
+        '</dt><dd data-wm-earned="' + esc(x.code) + '">' + esc(jobsWord(x.jobs)) + '</dd>'; });
+      rows = rows.concat((W.smooth_list || []).map(function (x) { return '<dt>Phrases in ' + esc(x.name) + (x.from ? ', from ' + esc(x.from) : '') +
+        '</dt><dd data-wm-smooth="' + esc(x.code) + '" data-wm-from="' + esc(x.source) + '">' + (x.ok ? 'made natural' : 'left as they are') + '</dd>'; }));
+      rows = rows.concat((W.write_list || []).map(function (x) {
+        var did = [];
+        if (x.instead) did.push('glosses written without the translation, even where one is there: so it kept more');
+        else if (x['with'] && x.alone) did.push('glosses written, with a translation or without one');
+        else if (x['with']) did.push('glosses written where a translation is there');
+        else if (x.alone) did.push('glosses written where no translation is there');
+        if (x.divide) did.push('the translation shared out among the parts of a sentence');
+        return '<dt>Glosses in ' + esc(x.name) + ', from ' + esc(x.from) + '</dt><dd data-wm-write="' + esc(x.code) +
+          '" data-wm-from="' + esc(x.source) + '"' + (x.divide ? ' data-wm-divide' : '') + '>' +
+          (x.untested ? 'not tested: no sentences people translated are here for this pair, so it was asked nothing ' +
+           'and the gloss is made word by word. Fetch them in <a href="/settings/reading-help/#sentences-' + esc(x.source) + '-' + esc(x.code) + '">Settings → Reading help</a>' +
+           ', then ask it again.'
+           : did.length ? did.join('; ') + '; the rest made word by word' : 'nothing: made word by word') + '</dd>'; }));
+      h += '<dl class="facts">' + (rows.length ? rows.join('') : '<dt>Earned</dt><dd>nothing: no language here has a dictionary and a corpus to ask it about</dd>');
+      var sec = rec.seconds || {};
+      if (sec.pick) h += '<dt>A page of a book</dt><dd data-wm-page>up to ' + Math.round(sec.pick * (W.asked_per_page || 170)) + ' s more on this computer (' +
+                         sec.pick.toFixed(1) + ' s a question, asked only where nothing else decided)</dd>';
+      h += '</dl>';
+      if (st.may['sentmodel.get']) h += '<div class="go-row"><button class="plain" type="button" id="wm-again">Ask it again</button>' +
+        (st.may['sentmodel.remove'] ? (askingWriting ? '<span class="said">Remove it? ' + (rec.size === 'own' ? 'Your own file stays where it is.' : '') + '</span>' +
+          '<button class="danger" type="button" id="wm-remove">Remove</button><button class="plain" type="button" id="wm-keep">Keep it</button>'
+          : '<button class="plain" type="button" id="wm-ask">Remove…</button>') : '') + '</div>';
+    }
+    if (!busy) {
+      h += '<div class="sizes">' + keys.map(function (k) {
+        var z = sizes[k];
+        var ms = (W.measured || {})[k];
+        return '<div class="size" data-wm-size="' + k + '"><b>' + esc(k) + '</b>' + (z.recommended ? ' <span class="state" data-wm-recommended>(recommended)</span>' : '') +
+          ' · ' + esc(z.name) + ' · ' + size(z.size) + ' · ' + esc(z.licence) +
+          '<br><span class="why">' + esc(z.note || '') + '</span>' +
+          '<br><span class="why" data-wm-measured="' + k + '">' + (ms && ms.sentence ? 'On this computer: up to ' + ms.sentence + ' s a sentence of 15 words' +
+            (ms.phrase ? ', ' + ms.phrase + ' s a phrase made natural' : '') + (ms.chunk ? ', ' + ms.chunk + ' s a part of a sentence glossed' : '') +
+            ', measured when it was asked its questions.' :
+            'Not asked here yet: its seconds a sentence are measured on this computer when it is installed.') + '</span>' +
+          (z.credit ? '<br><span class="why" data-wm-credit="' + k + '">' + esc(z.credit) + (z.licence_url ? ' (<a href="' + esc(z.licence_url) +
+            '" rel="noopener" target="_blank">its licence</a>)' : '') + '.</span>' : '') +
+          (rec.path && rec.size === k ? '<br><span class="state" data-wm-inuse="' + k + '">✓ In use</span></div>' :
+          '<br><button class="go" type="button" data-wm-get="' + k + '"' +
+          (st.may['sentmodel.get'] && W.runtime ? '' : ' disabled') + '>' + (W.have && W.have[k] ? 'Use' : W.part && W.part[k] ? 'Go on: ' + size(W.part[k]) + ' of ' + size(z.size) + ' fetched' :
+           'Install: ' + size(z.size)) + '</button></div>');
+      }).join('') + '</div>';
+      h += '<div class="go-row"><label for="wm-path">Or a GGUF file of your own on this computer</label>' +
+           '<input id="wm-path" type="text" placeholder="/path/to/model.gguf" spellcheck="false" style="flex:1 1 16rem">' +
+           '<button class="plain" type="button" id="wm-own"' + (st.may['glossmodel.own'] && W.runtime ? '' : ' disabled') + '>Try it</button></div>';
+    }
+    return h + '</section>';
+  }
   function draw() {
     var m = st.model, job = m.job || {}, busy = job.state === 'running';
-    box.innerHTML = body(m, job, busy) + details(m);
+    var lb = ((st.light || {}).job || {}).state === 'running', wb = ((st.writing || {}).job || {}).state === 'running';
+    var kept = document.getElementById('wm-path'), typed = kept ? kept.value : '';
+    box.innerHTML = lightBox() + writingBox() + body(m, job, busy) + details(m);
+    if (typed && document.getElementById('wm-path')) document.getElementById('wm-path').value = typed;
     clearTimeout(timer);
-    if (busy) timer = setTimeout(refresh, 1000);
+    if (busy || lb || wb) timer = setTimeout(refresh, 1000);
   }
   box.addEventListener('click', function (e) {
     var t = e.target.closest('button');
     if (!t) return;
+    if (t.id === 'lm-get') { say(''); return act('get', {model: 'light'}); }
+    if (t.id === 'lm-stop') return act('stop', {model: 'light'});
+    if (t.id === 'lm-ask') { askingLight = true; draw(); return; }
+    if (t.id === 'lm-keep') { askingLight = false; draw(); return; }
+    if (t.id === 'lm-remove') { askingLight = false; return act('remove', {model: 'light'}); }
+    if (t.dataset.wmGet) { say(''); return act('get', {model: 'writing', size: t.dataset.wmGet}); }
+    if (t.id === 'wm-own') { say(''); return act('get', {model: 'writing', path: document.getElementById('wm-path').value}); }
+    if (t.id === 'wm-again') { say(''); return act('get', {model: 'writing', again: true}); }
+    if (t.id === 'wm-stop') return act('stop', {model: 'writing'});
+    if (t.id === 'wm-ask') { askingWriting = true; draw(); return; }
+    if (t.id === 'wm-keep') { askingWriting = false; draw(); return; }
+    if (t.id === 'wm-remove') { askingWriting = false; return act('remove', {model: 'writing'}); }
     if (t.id === 'sm-stop') return act('stop');
     if (t.id === 'sm-get') { say(''); return act('get'); }
     if (t.id === 'sm-ask') { asking = true; draw(); return; }

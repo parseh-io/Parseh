@@ -17,6 +17,19 @@ WHAT IT SPEAKS, one JSON object a line each way, ASCII only (json.dumps escapes 
     and its answer         {"ok": true, "loaded": true}  or  {"ok": false, "error": "..."}
     then, for each ask     {"sentences": [...], "source_prefix": [...], "target_prefix": [...]}
     its answer             {"ok": true, "texts": [...]}  or  {"ok": false, "error": "..."}
+    or, to score           {"score": [{"source": "...", "target": "..."}, ...], "source_prefix": [...],
+                            "target_prefix": [...], "eos": true | false}
+    its answer             {"ok": true, "scores": [[log-probability, pieces], ...]}
+
+TO SCORE (a0.8.7, lib/glossscore.py) is to ask how likely the model finds a GIVEN target for a source: the same
+model, loaded once, answers both kinds of ask, one ask at a time.  CTranslate2's Translator.score_batch (its
+documentation: "Scores a batch of parallel tokens"; `offset`: "Ignore the first n tokens in target in score
+calculation") is given the source as a translation's is (prefix, pieces, "</s>") and the target's pieces WITHOUT
+"</s>", which it adds itself and scores last (seen on 4.8.2: the tokens it gives back end in "</s>"); the
+target's prefix (NLLB's language code) goes first and is left out of the score by `offset`.  Each answer is the
+sum of the log-probabilities of the target's pieces and how many pieces were counted; with "eos": false the
+closing "</s>" is not among them (a phrase that is a piece of a sentence is not its end).  An empty source is
+the prefix and "</s>" alone: what the model says of the target with nothing to translate.
 
 THE TWO STYLES of model it knows, each as its makers' own code reads it:
 
@@ -94,6 +107,14 @@ def load(spec):
 
         def decode(pieces):
             return tgt.decode(list(pieces))
+
+        def target_spans(text):
+            """The target's pieces and where each stands in `text`: [[start, end]] (characters)."""
+            got = tgt.encode(text, out_type="proto")
+            raw = text.encode("utf-8")
+            def at(b):
+                return len(raw[:b].decode("utf-8", "ignore"))
+            return [p.piece for p in got.pieces], [[at(p.begin), at(p.end)] for p in got.pieces]
     else:
         from tokenizers import Tokenizer
         tok = Tokenizer.from_file(os.path.join(folder, "tokenizer.json"))
@@ -104,6 +125,10 @@ def load(spec):
         def decode(pieces):
             ids = [tok.token_to_id(p) for p in pieces]
             return tok.decode([i for i in ids if i is not None], skip_special_tokens=True)
+
+        def target_spans(text):
+            got = tok.encode(text, add_special_tokens=False)
+            return list(got.tokens), [list(o) for o in got.offsets]
 
     def one(sentence, source_prefix, target_prefix):
         pieces = encode(sentence)[:max_input]
@@ -135,6 +160,30 @@ def load(spec):
         flat = " ".join(first.split())
         return (flat[:at] + flat[at + len(said):]).strip() if at >= 0 else first
 
+    def scores(items, source_prefix, target_prefix, eos, per_piece=False):
+        """[[sum of log p, pieces counted]] per item; per_piece: [sum, n, [log p per piece], [[start, end] of each
+        piece in the target]] (the closing "</s>" has no place: its log p is last where eos counts)."""
+        srcs, tgts, places = [], [], []
+        for it in items:
+            srcs.append(list(source_prefix) + encode(it["source"])[:max_input] + ["</s>"])
+            if per_piece:
+                ps, at = target_spans(it["target"])
+                tgts.append(list(target_prefix) + ps[:cap])
+                places.append(at[:cap])
+            else:
+                tgts.append(list(target_prefix) + encode(it["target"])[:cap])
+        if not srcs:
+            return []
+        got = translator.score_batch(srcs, tgts, offset=len(target_prefix), max_batch_size=32)
+        out = []
+        for k, r in enumerate(got):
+            lp = [float(x) for x in r.log_probs]
+            if not eos and lp:
+                lp = lp[:-1]                       # the closing "</s>", scored last
+            out.append([sum(lp), len(lp), lp, places[k]] if per_piece else [sum(lp), len(lp)])
+        return out
+
+    one.scores = scores
     return one
 
 
@@ -164,6 +213,22 @@ def serve(stdin, stdout):
         out = {"ok": False, "error": "no such request"}
         try:
             ask = json.loads(line)
+            if "score" in ask:
+                items = ask.get("score")
+                if not isinstance(items, list) or len(items) > 512 or not all(
+                        isinstance(it, dict) and isinstance(it.get("source"), str) and
+                        isinstance(it.get("target"), str) for it in items):
+                    raise ValueError("score must be a list of {source, target} strings")
+                eos = ask.get("eos", True)
+                if not isinstance(eos, bool):
+                    raise ValueError("eos is true or false")
+                per_piece = ask.get("per_piece", False)
+                if not isinstance(per_piece, bool):
+                    raise ValueError("per_piece is true or false")
+                sp, tp = _codes(ask.get("source_prefix")), _codes(ask.get("target_prefix"))
+                out = {"ok": True, "scores": one.scores(items, sp, tp, eos, per_piece)}
+                say(stdout, out)
+                continue
             sentences = ask.get("sentences")
             if not isinstance(sentences, list) or not all(isinstance(s, str) for s in sentences):
                 raise ValueError("sentences must be a list of strings")

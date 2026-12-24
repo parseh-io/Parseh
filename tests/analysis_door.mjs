@@ -97,9 +97,17 @@ async function fake(phone) {
     has(await text(), 'CC BY-NC-SA 4.0', 'the models\' licence is on the page');
     has(await text(), 'Straka', 'whose work they are is on the page');
     has(await text(), 'not part of Parseh', 'and that they can be left out');
-    // one tick per pinned UDPipe model (lib/analysispins.py), and one each for Farahidi and Starlang
+    // one tick per pinned UDPipe model (lib/analysispins.py), one each for Farahidi and Starlang, and the Arabic vocaliser
     const models = (Deno.readTextFileSync(root + '/lib/analysispins.py').match(/^ {4}"[a-z]{2,3}": _model\(/gm) || []).length;
-    eq(await page.$$eval('[data-tick]', b => b.length), models + 2, `a tick for Farahidi, Starlang and ${models} models`);
+    eq(await page.$$eval('[data-tick]', b => b.length), models + 3, `a tick for Farahidi, Starlang, the vocaliser and ${models} models`);
+    // a0.8.7: the Arabic vocaliser's row says whose it is and its licence before any button, and its size
+    const vow = () => page.$eval('[data-tick="rawi"]', e => e.closest('.row').innerText);
+    has(await vow(), 'Arabic \u00b7 vowels', 'the vocaliser has a row of its own, under Arabic');
+    has(await vow(), 'rawi-ensemble by TigreGotico, Apache-2.0', 'whose it is and its licence, on its row');
+    has(await vow(), '145 MB', 'and what it costs on the disk');
+    await page.check('[data-tick="rawi"]');
+    has(await page.$eval('#an-get', b => b.textContent), '1 item, about 145 MB', 'the button says what the vocaliser fetches');
+    await page.uncheck('[data-tick="rawi"]');
     eq(await page.$eval('#an-get', b => b.disabled), true, 'nothing ticked, nothing to get');
     has(await text(), 'Get a language above', 'Try it says what it waits for');
     assert(!(await page.$('#an-try')), 'and has no button that could only fail');
@@ -126,6 +134,24 @@ async function fake(phone) {
     eq(await page.$eval('select[data-use="lookup"]', e => e.value), 'off', 'getting an analyzer turned nothing on');
     has(await text(), 'Can work in German and French', 'each use says where it could work');
     has(await text(), 'also needs its dictionary', 'and what the dictionary panel also needs');
+    // a0.8.7: the vocaliser is got like any other item, and its row then says it is here
+    await get('rawi');
+    await page.waitForSelector('[data-ask="rawi"]');
+    await until(async () => !(await page.$('#an-stop')), 'the vocaliser\'s fetch ends');
+    has(await page.$eval('[data-ask="rawi"]', e => e.closest('.row').innerText), 'rawi-ensemble', 'its row says it is here');
+    if (Deno.env.get('SHOTS')) for (const w of [1280, 390]) for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({colorScheme: scheme});
+      await page.setViewportSize({width: w, height: 900});
+      await page.reload();
+      await page.waitForSelector('[data-ask="rawi"]');
+      const row = await page.$('[data-ask="rawi"]');
+      await row.evaluate(e => e.closest('.row').scrollIntoView({block: 'center'}));
+      await page.screenshot({path: `${Deno.env.get('SHOTS')}/vowels-${phone ? 'device' : 'computer'}-${w}-${scheme}.png`});
+    }
+    await page.emulateMedia({colorScheme: 'light'});
+    await page.setViewportSize({width: 1280, height: 900});
+    await page.reload();
+    await page.waitForSelector('[data-ask="rawi"]');
     // c
     await get('udpipe:hi');
     await until(async () => (await text()).includes('a fake failure'), 'the failure is said');
@@ -253,6 +279,7 @@ async function fake(phone) {
     has(await page.$eval('a[href="/settings/analysis/"]', e => e.innerText), 'Linguistic analysis', 'the hub has the door');
     await page.goto(url + '/licences/');
     has(await page.evaluate(() => document.body.innerText), 'linguistic analyzers', 'the licences page names them');
+    has(await page.evaluate(() => document.body.innerText), 'rawi-ensemble', 'and the Arabic vocaliser, with its licence');
     eq(errors.join(' | '), '', 'no script error');
   } finally {
     await context.close();

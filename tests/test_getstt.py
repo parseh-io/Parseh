@@ -336,7 +336,10 @@ class NormalParseh(unittest.TestCase):
         children = {ROOT / "lib" / "sttworker.py", ROOT / "lib" / "sttprobe.py",
                     ROOT / "lib" / "ctcalign.py",
                     # a0.8.3: the translators' worker, a child of lib/ct2translate.py
-                    ROOT / "lib" / "ct2worker.py"}
+                    ROOT / "lib" / "ct2worker.py",
+                    # a0.8.7: the Arabic vocaliser, loaded only by the analyzers' program (lib/analyzerworker.py) in
+                    # its own environment, never by the server
+                    ROOT / "lib" / "vocaliser_rawi.py"}
         files = [ROOT / "serve.py"] + [p for d in ("lib", "youtube/lib", "markdown", "html-guide/engine")
                                        for p in sorted((ROOT / d).rglob("*.py"))]
         self.assertGreater(len(files), 100, "the scan found the server's modules")

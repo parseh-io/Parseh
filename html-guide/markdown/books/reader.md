@@ -50,7 +50,7 @@ what is rarer is in the panel ([The ⚙ settings of a page](../getting-started/p
 | **Aa** | opens the ⚙ panel at its text sizes and margins (below) |
 | **narration** — **add a narration** in a book with none | the recordings of the book: [Adding a narration](doc:Adding a narration) |
 | **fold** | folds a run of paragraphs away: [Contents, sections and folding](doc:Contents, sections and folding) |
-| **gloss with an LLM** | copies a prompt that has an LLM gloss a stretch of the book, and fills in its answer — where nobody has glossed, unless you tick a box to widen it: [Glossing a stretch with an LLM](doc:Glossing a stretch with an LLM) |
+| **gloss a stretch** | copies a prompt that has an LLM gloss a stretch of the book, and fills in its answer — where nobody has glossed, unless you tick a box to widen it: [Glossing a stretch with an LLM](doc:Glossing a stretch with an LLM) |
 | **edit times**, **save times (N)**, **discard edits** | fixing the timings by hand: [Fixing the timings](doc:Fixing the timings). Only in a book with a recording. |
 | **edit times by ear** | the sheet that moves the boundaries over a picture of the sound, opened on the recording the text is following and at the subparagraph you are on — for when you hear the alignment lost: [Fixing the timings](doc:Fixing the timings). Only in a book with a recording. |
 | **download** | the book as one zip: [Taking a book away](doc:Taking a book away) |

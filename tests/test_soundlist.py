@@ -53,6 +53,18 @@ class Listed(T.Dict):
         self.addCleanup(soundlist._CONNS.__dict__.clear)
 
 
+class NotJoined(unittest.TestCase):
+    """a0.8.7: KaamelDict writes چشم's two readings as one tuple (CeSmCaSm): the joined sound is left out."""
+
+    def test_two_sounds_run_together(self):
+        rows = [("چشم", 0, "češmčašm", "NOUN", 50.0, 0), ("چشم", 1, "čašm", "", None, 0), ("چشم", 2, "češm", "", None, 0),
+                ("فوج‌فوج", 0, "fojfoj", "", None, 0), ("فوج‌فوج", 1, "foj", "", None, 0)]
+        self.assertEqual([r[2] for r in soundlist._not_joined(rows)], ["čašm", "češm", "fojfoj", "foj"])
+
+    def test_the_stored_form_is_rebuilt(self):
+        self.assertGreaterEqual(soundlist.LIST_RULES, 2)
+
+
 class Declared(unittest.TestCase):
     """A3: a kind, declared in the registry: Persian has a list, pinned and credited; no other language has one."""
 
@@ -202,6 +214,8 @@ class Line(Listed):
         self.assertIn("deh", [a["sound"] for a in w["alts"]])
 
     def test_counted_as_read(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         self.assertEqual(wordgen.line_gaps("fa", "حیفا در اتومبیل")[0], [])
         self.assertEqual(wordgen.line_gaps("fa", "حیفا در اتومبیل", listed=wordgen.NO_LIST)[0], [(0, 4), (8, 15)])
 
@@ -285,6 +299,8 @@ class Pack(Listed):
         return c
 
     def test_the_pack_without_the_list_here(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         text = "حیفا در اتومبیل"
         c = self.pack([(wordgen.sentence_hash(text), 0, 4, "hayfā", "[]", 0, "kaamel", "KaamelDict", "")])
         soundlist.remove("fa.kaamel")
@@ -302,6 +318,8 @@ class Pack(Listed):
         self.assertEqual(said["translit_words"][-1].get("guess"), wordgen.GUESS_LIST_STEM)
 
     def test_a_pack_that_read_nothing_asks_no_list_here(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         text = "حیفا در اتومبیل"
         c = self.pack([])
         said = wordgen.sentence_reading("fa", text, None, None, None, listed=wordgen.pack_listed(c, text))
@@ -315,6 +333,8 @@ class BuildCount(Listed):
     read at the build is in `listed`, never a gap row too."""
 
     def test_the_page_counts_what_the_card_shows(self):
+        self.addCleanup(setattr, wordgen, "RULE_LINE_AS_A_BOOK", wordgen.RULE_LINE_AS_A_BOOK)
+        wordgen.RULE_LINE_AS_A_BOOK = False         # a0.8.7: the line as a0.8.6 drew it (its own gaps and rules)
         import types
         import wordjobs
         import wordpack

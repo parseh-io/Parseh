@@ -71,6 +71,11 @@ PROVIDER = {
     "sentences": True,
     "shared": True,
     "memory": MEMORY,
+    # ITS SCORE IS A WITNESS OF THE CHOOSER for the pairs where the glosses it chose were read and kept (lib/glossscore.py
+    # EARNED, 2026-12-23)
+    "scorer": True,
+    # THE SIGN IT KEEPS BETWEEN CHUNKS most often (lib/glossscore.py segmented, measured 2026-12-23)
+    "segment_sign": "number",
     # WHAT A READER SHOULD KNOW OF ITS RELIABILITY: only what is known (the brief's default 10)
     # the owner, 2026-12-11: "remove the "and Parseh has not measured how often is wrong" as well as "Parseh has not
     # measured this translator"" -- the line says only that a machine made it and no person checked it
@@ -158,3 +163,11 @@ def engine():
 def translate(a, b, texts):
     return ct2translate.translate(folder(), "tokenizer", MEMORY, "NLLB-200", texts,
                                   source_prefix=[FLORES[a]], target_prefix=[FLORES[b]])
+
+
+def score(a, b, items, eos=True, per_piece=False):
+    """[(source, target)] -> [(log-probability, pieces)]: how likely the model finds each target for its source
+    (lib/glossscore.py); the FLORES codes as a translation has them, the target's left out of the score."""
+    return ct2translate.score(folder(), "tokenizer", MEMORY, "NLLB-200", items,
+                              source_prefix=[FLORES[a]], target_prefix=[FLORES[b]], eos=eos,
+                              per_piece=per_piece)

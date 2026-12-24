@@ -57,6 +57,13 @@ def _items(st):
             rows.append({"item": "farahidi", "name": name, "part": "word forms", "mb": f["mb"], "have": f["have"],
                          "code": code, "note": "Farahidi " + f["version"] + ", " + f["licence"] +
                          ". Half a gigabyte of memory while it is working."})
+        if code == "ar":                            # a0.8.7: the Arabic vocaliser, one witness of the line of sounds
+            v = st["programs"]["rawi"]
+            rows.append({"item": "rawi", "name": name, "part": "vowels", "mb": v["mb"], "have": v["have"],
+                         "loaded": v.get("loaded", False), "code": code,
+                         "note": "rawi-ensemble by TigreGotico, " + v["licence"] + ". It writes the vowels a text "
+                         "leaves out, and the line of sounds takes them as one witness: Modern Standard Arabic only. " +
+                         _vocaliser_runs_in(v)})
         if morph == "starlang":
             t = st["programs"]["starlang"]
             rows.append({"item": "starlang", "name": name, "part": "word forms", "mb": t["mb"], "have": t["have"],
@@ -67,6 +74,16 @@ def _items(st):
                      "mb": round(m["bytes"] / 1048576), "have": m["have"], "loaded": m["loaded"], "code": code,
                      "note": "UDPipe, " + m["treebank"] + ", " + m["licence"] + "."})
     return rows
+
+
+def _vocaliser_runs_in(v):
+    """What the vocaliser's size is, in the row's words: the model alone where a program to run it is here."""
+    if v.get("program") == "speech":
+        return "It runs in the speech-to-text program already here, so only its model is fetched (5 MB)."
+    if v.get("program") == "own":
+        return "It runs in onnxruntime, already here (5 MB of model)."
+    return ("The 145 MB is the program that runs it, onnxruntime with NumPy (140 MB), and its model (5 MB); with "
+            "speech to text installed first, it runs in that program and only its model is fetched.")
 
 
 def _ready():

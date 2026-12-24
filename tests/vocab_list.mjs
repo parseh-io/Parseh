@@ -563,7 +563,7 @@ await scene('f) a video with no vocabulary line, and a sound', async () => {
               tools: ['.vocab-scope', '.vocab-order', '.vocab-find', '.lp-tools .lp-row'].filter(s => vis(document.querySelector('.vocab-wrap ' + s))),
               status: document.querySelector('.vocab-wrap .lp-status').textContent};
     });
-    assert(NONE.test(said.text) && /gloss with an LLM/.test(said.text) && /✎ edit/.test(said.text) && said.drawn,
+    assert(NONE.test(said.text) && /gloss a stretch/.test(said.text) && /✎ edit/.test(said.text) && said.drawn,
            `${kind}: a video with no vocabulary line says so, and what gives it some: «${said.text}»`);
     eq([said.rows, said.tools, said.status], [0, [], ''], `${kind}: and no empty list, no tools with nothing to work on`);
     if (kind === 'phone') assert(/made on the computer/.test(said.text), 'on a phone it says the glosses are made on the computer');

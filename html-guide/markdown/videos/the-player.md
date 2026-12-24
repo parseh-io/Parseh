@@ -181,7 +181,7 @@ watching; the rest is in the **⚙ page** panel, at the right end
 | **video info** | the title, the channel, the level and the blurb, edited ([Video info](video-info-and-drafts.md)) |
 | **the timings** | moves where each caption starts, opening at the caption you are on ([The timings](the-timings.md)) |
 | **move text** | moves words from one line to the line before or after it, so that lines end where sentences do ([Moving text between lines](moving-text.md)); at the end of the title's line in a window narrower than 1760 pixels, put away only where that line has no room for it (a large zoom in a small window); also the ⚙ panel's row and the **M** key; not on a phone |
-| **gloss with an LLM** | a panel that copies a prompt for a run of captions you pick, and fills in the answer where nobody has glossed ([Glossing captions with an LLM](glossing-with-an-llm.md)) |
+| **gloss a stretch** | a panel that copies a prompt for a run of captions you pick, and fills in the answer where nobody has glossed ([Glossing captions with an LLM](glossing-with-an-llm.md)) |
 | `0:14 / 0:40` | where the video is, and how long it is |
 | **keep in view** | keeps the spoken line in view (on until you turn it off) |
 | **⚑** *3* | the phrases you flagged to come back to, and how many are in this video ([Review later](#review-later)) |

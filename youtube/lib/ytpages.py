@@ -2729,7 +2729,7 @@ ADD_PAGE_HEAD = r'''
 </div>
 
 <p class="qlab" id="q2lab">Who writes the glosses?</p>
-<div class="paths two" id="q2" role="radiogroup" aria-labelledby="q2lab">
+<div class="paths" id="q2" role="radiogroup" aria-labelledby="q2lab">
   <button type="button" class="path" role="radio" aria-checked="false" tabindex="0" data-by="llm">
     <b>An LLM &mdash; I paste the answer back</b>
     <span>This page builds a prompt that needs nothing else. You paste the reply and it is
@@ -2741,6 +2741,13 @@ ADD_PAGE_HEAD = r'''
     <span>Every caption is cut into chunks with the meanings left blank, and the player opens
       on it.</span>
     <em>one step more: start it empty</em>
+  </button>
+  <!-- a0.8.7, workstream I: Parseh writes the glosses itself, on this computer, as a job the player shows -->
+  <button type="button" class="path" role="radio" aria-checked="false" tabindex="-1" data-by="own">
+    <b>Parseh itself &mdash; on this computer</b>
+    <span>Every caption is cut into chunks and Parseh writes the glosses itself, from what is installed for the
+      language. It runs on in the player, where you can watch it, stop it and go on.</span>
+    <em>one step more: start it</em>
   </button>
 </div>
 <span class="fieldnote">A video is glossed in the player, never extended &mdash; there is no
@@ -2956,8 +2963,9 @@ ADD_PAGE_HEAD = r'''
 
 <!-- ---------------- or the one step that needs no answer ---------------- -->
 <section class="step" id="step-empty-3">
-  <div class="shead"><span class="num">3</span><h2>Start it empty</h2></div>
+  <div class="shead"><span class="num">3</span><h2 id="emptyhead">Start it empty</h2></div>
   <div class="sbody">
+  <p class="note" id="ownsay" hidden></p>
   <div class="row">
     <label class="inline">Cut the captions into <select id="how">__HOWS__</select></label>
   </div>
@@ -2973,16 +2981,20 @@ ADD_PAGE_HEAD = r'''
   <div id="eresult" aria-live="polite" hidden></div>
   <button type="button" class="hbtn" aria-expanded="false" aria-controls="how-empty">how this works</button>
   <div class="hbox" id="how-empty" hidden>
-    <p><b>No prompt and no LLM:</b> the transcript is taken as it stands, every
+    <p class="by-empty"><b>No prompt and no LLM:</b> the transcript is taken as it stands, every
       <code>tr</code>, <code>voc</code> and <code>en</code> left blank for you to fill in the
       player.</p>
+    <p class="by-own" hidden><b>No prompt and no LLM:</b> the transcript is taken as it stands and
+      Parseh writes every <code>tr</code>, <code>voc</code> and <code>en</code> itself, on this computer,
+      from what is installed for the language. Nothing is sent anywhere. The player opens on the job: you
+      can stop it and go on later, and anything it wrote you can change there like any gloss.</p>
     <p><b>A chunk nobody has glossed yet is never a fault:</b> the checker counts the
       blank ones and asks nothing of them. The player saves a chunk a box at a time &mdash;
       the meaning typed, the transliteration still to come &mdash; and the checker lists
       such a half-glossed chunk until it is finished. Emptying every box of a chunk
       (&ldquo;delete gloss&rdquo;) makes it blank again.</p>
-    <p><b>Started empty, a video cannot be re-started</b> &mdash; move or delete the old one
-      first. Only the LLM way can replace.</p>
+    <p><b>Started <span class="by-empty">empty</span><span class="by-own" hidden>this way</span>, a video
+      cannot be re-started</b> &mdash; move or delete the old one first. Only the LLM way can replace.</p>
   </div>
   </div>
 </section>
@@ -2990,11 +3002,11 @@ ADD_PAGE_HEAD = r'''
 </div>
 <style>
 .addvid .step label{display:block;margin:10px 0 4px;font-size:13.5px;color:var(--dim)}
-.addvid .step label.inline{display:flex;align-items:center;gap:8px;margin:0;flex-wrap:wrap}
+.addvid .step label.inline{display:flex;align-items:center;gap:8px;margin:0;flex-wrap:wrap;min-width:0;max-width:100%}
 .addvid input:not([type=checkbox]),.addvid select,.addvid textarea{width:100%;font:inherit;
   font-size:14px;padding:7px 10px;border:1px solid var(--rule);border-radius:7px;
   background:var(--bg);color:var(--ink)}
-.addvid label.inline select{width:auto}
+.addvid label.inline select{width:auto;max-width:100%}
 .addvid input.tiny{width:52px;display:inline-block;text-align:center}
 .addvid .cleanrow{margin-top:2px}
 .addvid textarea{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.5;resize:vertical}
@@ -3046,7 +3058,7 @@ ADD_PAGE_HEAD = r'''
 .addvid .pathnote{max-width:34rem;margin:0 auto;padding:26px 0;text-align:center;
   color:var(--dim);font-size:13px;line-height:1.6}
 .addvid .pathnote b{color:var(--ink)}
-.addvid .pathnote a{color:var(--accent)}
+.addvid .pathnote a,.addvid #ownsay a{color:var(--accent)}
 .addvid .pathnote .also{display:block;margin-top:10px;color:var(--faint);font-size:12px}
 
 /* ---------------- one sentence under one control ---------------- */
@@ -3335,7 +3347,8 @@ ADD_PAGE_JS = r'''
     $('emptynote').hidden = !(SRC === 'film' && BY === 'empty');
     $('step-llm-3').hidden = BY !== 'llm';
     $('step-llm-4').hidden = BY !== 'llm';
-    $('step-empty-3').hidden = BY !== 'empty';
+    $('step-empty-3').hidden = BY !== 'empty' && BY !== 'own';
+    ownStep();
     // no oEmbed for a film: nobody is going to be asked for the title, and
     // the page has never said so
     var fetched = (SRC === 'yt');
@@ -3625,10 +3638,65 @@ ADD_PAGE_JS = r'''
           (j.fetch_note ? '<div class="note warn" id="fetchnote">' + esc(j.fetch_note) + '</div>' : '');
         try { localStorage.removeItem(KEY); } catch (e) {}
         if (stt) stt.videoAdded();
+        if (BY === 'own') {
+          // PARSEH ITSELF: the job on the whole video, then the player, which shows it (#parseh-gloss)
+          return post('/api/glossjob/start', {video: j.id, whole: true}).then(function (g) {
+            if (!g.ok) {
+              res.innerHTML += '<div class="note warn" id="ownnote">The video is added, but Parseh did not start: ' +
+                esc(why(g)) + ' <a href="' + esc(href) + '">Open the player &rarr;</a></div>';
+              return;
+            }
+            if (!j.cut_note && !j.fetch_note) location.href = href + '#parseh-gloss';
+            else res.innerHTML += '<div class="note good">Parseh is glossing it: <a href="' + esc(href) +
+              '#parseh-gloss">watch it in the player &rarr;</a></div>';
+          });
+        }
         if (!j.cut_note && !j.fetch_note) location.href = href;          // the glossing is done there, not here
       }).catch(function (e) { $('empty').disabled = false; $('estat').textContent = '';
         Parseh.toast(String(e), true); });
   };
+  // PARSEH ITSELF on adding (a0.8.7, workstream I): the step that starts the video empty starts it, then the job;
+  // it says what is installed for the language chosen, and where to get more (lib/glossjob.py installed)
+  var ownAsked = '';
+  function ownStep() {
+    var own = BY === 'own';
+    $('emptyhead').textContent = own ? 'Start it, and Parseh glosses it' : 'Start it empty';
+    $('empty').textContent = own ? 'Start it, and have Parseh gloss it' : 'Start it empty';
+    var say = $('ownsay');
+    say.hidden = !own;
+    // what speaks of a prompt, or of glosses left for you to write, has its own words when Parseh writes them
+    Array.prototype.forEach.call(document.querySelectorAll('.addvid .by-empty'), function (el) { el.hidden = own; });
+    Array.prototype.forEach.call(document.querySelectorAll('.addvid .by-own'), function (el) { el.hidden = !own; });
+    if ($('llmfoot')) $('llmfoot').hidden = own;
+    if (!own) return;
+    var q = 'lang=' + encodeURIComponent(val('lang')) + '&gloss=' + encodeURIComponent(val('gloss')) +
+            '&variety=' + encodeURIComponent(val('variety') || '');
+    if (q === ownAsked) return;
+    ownAsked = q;
+    say.textContent = 'Looking at what is installed…';
+    fetch('/__glossjob/installed?' + q, {credentials: 'same-origin'}).then(function (r) { return r.json(); })
+      .then(function (j) {
+        var inst = (j && j.installed) || {};
+        say.textContent = (inst.say || '') + ' ';
+        (inst.more || []).forEach(function (m, i) {
+          say.appendChild(document.createTextNode(i ? (i === inst.more.length - 1 ? ' and ' : ', ') : 'More is in Settings → '));
+          var a = document.createElement('a'); a.href = m.href; a.target = '_blank'; a.rel = 'noopener';
+          a.textContent = m.label; say.appendChild(a);
+        });
+        if ((inst.more || []).length) say.appendChild(document.createTextNode('.'));
+        $('empty').disabled = !inst.can;
+        say.className = 'note' + (inst.can ? '' : ' warn');
+      }, function () { say.textContent = 'What is installed could not be asked.'; ownAsked = ''; });
+  }
+  ['lang', 'gloss', 'variety'].forEach(function (id) { if ($(id)) $(id).addEventListener('change', ownStep); });
+  // a device in app mode glosses nothing itself: the answer is not offered there at all
+  fetch('/__glossjob/installed', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (j) {
+    if (!(j && j.installed && j.installed.device)) return;
+    var card = document.querySelector('#q2 .path[data-by="own"]');
+    if (card) card.remove();
+    $('q2').classList.add('two');
+    if (BY === 'own') choose(SRC, 'empty', false, false);
+  }, function () {});
   $('add').onclick = function () { addVideo({}); };
   function addVideo(extra) {
     var w = who();
@@ -3714,7 +3782,7 @@ ADD_PAGE_JS = r'''
   var qs = (q.match(/[?&]src=([a-z]+)/) || [])[1] || saved.src || '';
   var qb = (q.match(/[?&]by=([a-z]+)/) || [])[1] || saved.by || '';
   if (qs !== 'yt' && qs !== 'film') qs = '';
-  if (qb !== 'llm' && qb !== 'empty') qb = '';
+  if (qb !== 'llm' && qb !== 'empty' && qb !== 'own') qb = '';
   // SRC is set directly, not through choose()'s source-change branch, so a
   // restored draft's own url/path is not cleared on the way in
   SRC = qs; BY = qb;
@@ -3735,7 +3803,7 @@ ADD_PAGE_JS = r'''
       setTranscript: function (text) { captionWords = null; val('transcript', text); save(); ticks(); },
       restorePending: function (src, lang, text) {
         captionWords = null;
-        choose(src.kind === 'film' ? 'film' : 'yt', BY === 'llm' ? 'llm' : 'empty', false, false);
+        choose(src.kind === 'film' ? 'film' : 'yt', BY === 'llm' || BY === 'own' ? BY : 'empty', false, false);
         val(src.kind === 'film' ? 'path' : 'url', src.kind === 'film' ? src.path : 'https://www.youtube.com/watch?v=' + src.id);
         val('lang', lang); val('transcript', text || ''); save(); ticks();
       },
@@ -3749,11 +3817,11 @@ ADD_PAGE_JS = r'''
 </script>
 '''
 
-ADD_FOOT = ('The same loop, by hand: <code>youtube/PROMPT.md</code>. What the page writes '
+ADD_FOOT = ('<span id="llmfoot">The same loop, by hand: <code>youtube/PROMPT.md</code>. What the page writes '
             'is exactly what that prompt asks for &mdash; <code>transcript.txt</code>, '
             '<code>video.json</code>, <code>parts/*.json</code> &mdash; and it runs '
             '<code>merge_parts.py</code> and <code>check_annotations.py</code> on them, '
-            'then drops the batches: a video on the shelf has no <code>parts/</code>.')
+            'then drops the batches: a video on the shelf has no <code>parts/</code>.</span>')
 
 
 def add_page():

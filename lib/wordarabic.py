@@ -381,6 +381,12 @@ GUESS_FORM = "nothing in the sentence says which person or form of the verb"
 GUESS_NAME = __import__("wordnames").GUESS_NAME
 
 RULE_AR_ANALYZER_SNAP = True    # Farahidi chooses among the dictionary's sounds; its own vowels only for a gap
+# a0.8.7 (eval-a's ar-en read, قلت "qilta"): where Farahidi chose the lemma only, the sentence's cue among the
+# dictionary's sounds says the form (person, voice, mood), never the order of the analyzer's analyses
+RULE_AR_LEMMA_ONLY = True
+# a0.8.7 (diag-b's S-ar-text-vowels): the analyzer's sound, snapped to the dictionary's, never one the page's own
+# vowels, shadda or tanwin contradict (هُدّد huddida): the nearest the marks allow
+RULE_AR_TEXT_VOWELS = True
 
 
 def _dist(a, b):
@@ -676,9 +682,46 @@ def _dictionary_tokens(code, text, readings, choice, studied, parse, english, va
         places.sort(key=lambda x: x[0])
     for i, w in places:
         sound, info = wordgen.word_choice(code, text, i, w, readings, choice, studied, parse, english=english)
+        if variety and RULE_AR_VARIETY_MARBUTA_H:
+            got = _marbuta_h(code, w.get("word") or "", sound, variety)
+            if got:
+                sound, info = got[0], dict(info or {}, how="", said=got[1], alts=[])
         e = i + len(w["word"])
         out.append((i, e, "", sound, info) if info else (i, e, "", sound))
     return out
+
+
+# a0.8.7 (the sound lane, turn 2): A VARIETY WRITES ة AS ه.  Egyptian, Levantine and Gulf texts end a noun or an
+# adjective in ه where the standard writes ة (حاجه ḥāga, حلوه ḥilwa), and the lookup peeled the ه as the pronoun -hu
+# (ḥājj-hu "his pilgrim").  Where the word's ة spelling is a word of the VARIETY'S OWN dictionary, that is the reading:
+# the variety's own spelling of its own word, measured on Tatoeba's Egyptian sentences (TODOs IMPLEMENTED-a0.8.7-sound).
+# Never in standard Arabic, where بيته is bayt-uhu.
+RULE_AR_VARIETY_MARBUTA_H = True
+_MARBUTA = {}
+
+
+def _marbuta_h(code, word, sound, variety):
+    """(the ة spelling's sound, why) or None."""
+    import lookup                                                # noqa: E402
+    p = word
+    if not p.endswith("ه") or len(p) < 3 or not sound or not sound.rstrip(".,!?").endswith("hu"):
+        return None
+    k = (lookup.DICT_DIR, code, variety, p)
+    if k not in _MARBUTA:
+        got = None
+        try:
+            v = p[:-1] + "ة"
+            con = lookup._conn(code) if languages.get_or_default(code).variety else None
+            row = con.execute("SELECT translit FROM entry WHERE headword = ? AND translit != '' AND pos IN "
+                              "('noun', 'adj') LIMIT 1", (v,)).fetchone() if con is not None else None
+            if row and row[0]:
+                got = (row[0], "read as %s, the variety's spelling of its own word" % v)
+        except Exception:                                        # a reading is a help, never a fault
+            got = None
+        if len(_MARBUTA) > 20000:
+            _MARBUTA.clear()
+        _MARBUTA[k] = got
+    return _MARBUTA[k]
 
 
 _GAPS = {}

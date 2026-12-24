@@ -245,6 +245,29 @@ try {
     }
     await ctx.close();
   }
+  /* ---------------- e) a pair's sentences row by its address (a0.8.7: Settings -> Models links there) ------- */
+  // #sentences-<language>-<gloss> lands on that pair's row, its language's card opened and glossed in that language,
+  // the pair the page did not pick (Persian in Italian) as well as the one it did
+  for (const [vw, hash, key] of [[1280, 'sentences-tr-en', 'tr-en'], [1280, 'sentences-fa-it', 'fa-it'],
+                                 [390, 'sentences-fa-en', 'fa-en']]) {
+    console.log(`\ne) /settings/reading-help/#${hash}, ${vw} px`);
+    const ctx = await newContext({viewport: {width: vw, height: 900}, colorScheme: 'light'});
+    const page = await ctx.newPage();
+    watch(page, `anchor-${hash}`);
+    await page.goto(`${B}/settings/reading-help/#${hash}`);
+    const land = page.locator('#' + hash);
+    await land.waitFor({timeout: 10000}).catch(() => {});
+    assert(await land.count() === 1, `#${hash}: one row has the id`);
+    const t = (await land.textContent()).replace(/\s+/g, ' ');
+    console.log('  RAW the row: ' + t);
+    assert(/Sentences people translated/.test(t) && (await land.getAttribute('data-row')) === 'corpus:' + key,
+           `#${hash}: it is the pair's sentences row`);
+    await page.waitForTimeout(300);
+    const box = await land.boundingBox();
+    assert(box && box.y < 900 && box.y + box.height > 0 && await land.isVisible(), `#${hash}: seen, scrolled to`);
+    await shot(page, `anchor-${hash}-${vw}`);
+    await ctx.close();
+  }
   assert(!errors.length, 'no page threw or had a request refused: ' + errors.join(' | '));
   assert(!/Traceback/.test(log.join('')), 'the hub printed no traceback');
   console.log(`\n${passed} passed`);

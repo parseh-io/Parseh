@@ -206,7 +206,7 @@ LIMIT = 1 << 30                 # a release zip is some 15 MB; a gigabyte is a m
 # manifest is a zip's too.
 PERSONAL = ("books/", "youtube/videos/", "youtube/anki/", "markdown/library/", "exercises/",
             "clips/", "config/", "dict/", "corpus/", "mt/", "components/", "texmf/", "stt/", "analysis/", "sentmodel/", "llm-scoring/",
-            "arasaac/")
+            "arasaac/", "lexicon/", "glossmodel/")
 SCAFFOLDING = (".gitkeep", "README.md")
 NEVER = (".tls/", ".runtime/", ".git/", WORK + "/", ".claude/",
          ".tmp/", ".cache/reader-meta/")  # temporary files and derived reader metadata

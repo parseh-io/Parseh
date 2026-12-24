@@ -310,11 +310,18 @@ class Door(unittest.TestCase):
     def test_the_hub_has_the_door_on_a_computer_only(self):
         import network
         import settingspage
+        import glossmodel
+        import glossmodelsent
+        # never the install's own models (a checkout with glossmodel/writing.json said "writing model: large", one
+        # with the light sentence model in glossmodel/sentence/ "light sentence model")
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(getsentmodel, "FOLDER", tmp), \
-                mock.patch.object(network, "STORE", os.path.join(tmp, "network.json")):
+                mock.patch.object(network, "STORE", os.path.join(tmp, "network.json")), \
+                mock.patch.object(glossmodel, "FOLDER", tmp), \
+                mock.patch.object(glossmodel, "WRITING", os.path.join(tmp, "writing.json")), \
+                mock.patch.object(glossmodelsent, "FOLDER", os.path.join(tmp, "glossmodel")):
             hub = settingspage.hub()
             self.assertIn('href="/settings/sentence-model/"', hub)
-            self.assertIn("not installed", hub)
+            self.assertIn("none installed", hub)    # a0.8.7: one door, three models
             self.assertIn('<a class="door" data-layout="browser" href="/settings/sentence-model/"', hub,
                           "hidden on the phone form")
         for route in ("state", "get", "stop", "remove"):

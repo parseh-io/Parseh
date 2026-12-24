@@ -245,6 +245,8 @@ CREATE INDEX sense_entry ON sense (entry_id, n);
 CREATE INDEX example_sense ON example (sense_id, n);
 CREATE INDEX related_entry ON related (entry_id);
 CREATE INDEX related_folded ON related (folded);
+CREATE INDEX related_sense ON related (sense_id);
+CREATE INDEX pron_entry ON pron (entry_id, n);
 CREATE INDEX part_folded ON part (folded);
 CREATE INDEX form_folded ON form (folded);
 CREATE INDEX redirect_folded ON redirect (folded);
@@ -329,6 +331,21 @@ class Writer:
             for t in (list(tags) or [""]):
                 self.c.execute("INSERT INTO form_raw VALUES (?,?,?,?)", (form, f, lemma, t))
 
+    def unsorted(self, page, words):
+        """A page's unsorted English list (wikiparse.UNSORTED): a table of its own, made by the first list, read only
+        as a witness (unsorted() below), never a sense."""
+        words = [w for w in words if w]
+        if not page or not words:
+            return
+        if not self.count.get("unsorted_pages"):
+            self.c.execute("CREATE TABLE unsorted (page TEXT NOT NULL, folded TEXT NOT NULL, n INTEGER NOT NULL, "
+                           "word TEXT NOT NULL)")
+            self.count["unsorted_pages"] = self.count["unsorted_words"] = 0
+        self.c.executemany("INSERT INTO unsorted VALUES (?,?,?,?)",
+                           [(page, fold(page, self.code), n, w) for n, w in enumerate(words)])
+        self.count["unsorted_pages"] += 1
+        self.count["unsorted_words"] += len(words)
+
     def redirect(self, page, target):
         if page and target and page != target:
             self.c.execute("INSERT INTO redirect VALUES (?,?,?)", (page, fold(page, self.code), target))
@@ -340,6 +357,8 @@ class Writer:
         self.c.execute("DROP TABLE form_raw")
         self.count["forms"] = self.c.execute("SELECT COUNT(*) FROM form").fetchone()[0]
         self.c.executescript(INDEXES)
+        if self.count.get("unsorted_pages"):
+            self.c.execute("CREATE INDEX unsorted_folded ON unsorted (folded, n)")
         for k, v in dict(meta, **{k: str(v) for k, v in self.count.items()}).items():
             self.c.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, str(v)))
         self.c.commit()
@@ -395,6 +414,40 @@ _NOT_A_GLOSS = re.compile(r"\([^()]*\)|\b(?:f|m|sing|pl|inv|s|agg|sost|n)\b\.?",
 _PLACEHOLDER = re.compile(r"^\s*(?:definizione mancante\b|此詞的含意不確定)")
 
 
+# THE POINTER TO THE PARTS IS NO DEFINITION (a0.8.7, lane j2's point 4).  English Wiktionary's {{&lit}} writes
+# "Used other than figuratively or idiomatically: see live, in." under a phrase -- in every language's entries, so in
+# every bilingual dictionary (2,980 lines of dict/en.db, 235 of zh.db, 184 of it.db, ...) -- and Chinese Wiktionary's
+# own edition writes "仅按字面意思，并无比喻或俗语义；参见炒、魷魚" (74 senses).  It says where the meaning is (in the
+# parts); read as a definition it gave the lexicon's list of synonyms "in" for "live in", "lo" for "is it".  The other
+# editions write a literal meaning as a meaning ("Au sens propre, ..."), which is one, and is kept.
+_EN_LIT = re.compile(r"(?:(?:often|also)\s+)?used\s+other\s+than\s+(?:figuratively\s+or\s+idiomatically|as\s+an\s+idiom)",
+                     re.I)
+_ZH_LIT = re.compile(r"[僅仅]按字面意思，[並并][無无]比喻或俗[語语][義义]；[參参]見?见?[^：:]*(?:[：:]\s*(.*))?$")
+
+
+def unpoint(line):
+    """`line` without the pointer to the parts it holds: "" for a line that is nothing else, the line as it is when
+    it holds none.  "old cow; used other than figuratively or idiomatically: see 老, 牛." -> "old cow"; "Often used
+    other than figuratively or idiomatically: an assault that is verbal." -> "an assault that is verbal."  The one
+    test for every reader of a dictionary line (lib/getdict.py at the build, this module's entries, the lexicon)."""
+    t = line or ""
+    m = _ZH_LIT.search(t)
+    if m:
+        before, rest = t[:m.start()], (m.group(1) or "")
+    else:
+        m = _EN_LIT.search(t)
+        if not m:
+            return t
+        before, after = t[:m.start()], t[m.end():]
+        a = re.match(r"\s*(?:;[^:]*)?[:,]\s*(.*)$", after)
+        rest = a.group(1) if a else after
+        if re.match(r"\(?see\b", rest, re.I) or " + " in rest:      # "see live, in"; "بد (bad) + رنگ (rang)"
+            rest = ""
+    before = before.rstrip(" ;:,(（；：，")
+    rest = rest.strip().rstrip(";；").strip()
+    return (before + "; " + rest if before and rest else before or rest).strip()
+
+
 def _no_gloss(gloss, word):
     """Is `gloss` the headword and shorthand only, or a placeholder, no definition?"""
     if _PLACEHOLDER.match(gloss):
@@ -443,8 +496,8 @@ def _kaikki_entry(o, code):
         gl = [g for g in (s.get("glosses") or []) if g and g.strip()]
         if not gl or "no-gloss" in tags:
             continue
-        gloss = re.sub(r"\s+", " ", gl[-1]).strip()
-        if _no_gloss(gloss, word):
+        gloss = unpoint(re.sub(r"\s+", " ", gl[-1]).strip())
+        if not gloss or _no_gloss(gloss, word):
             continue
         fm = _FORM_GLOSS.get(code) and _FORM_GLOSS[code].match(gloss)
         if fm and fm.group(1) != word:
@@ -874,24 +927,54 @@ def _entry(c, row, code, x):
         rows = c.execute("SELECT id, n, gloss, labels, gov FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
     except sqlite3.OperationalError:            # a file of rules 1 has no `gov`: its row says Get it again
         rows = c.execute("SELECT id, n, gloss, labels, '' FROM sense WHERE entry_id = ? ORDER BY n", (eid,)).fetchall()
+    # A SENSE'S RELATED WORDS BY ITS ENTRY, IN ONE QUERY (a0.8.7, eval-c's profile: 549 of one chunk's 618 seconds).
+    # Files built before the related_sense index have none on sense_id, so "WHERE sense_id = ?" scanned the whole
+    # table (752,867 rows in French) for every sense of every word.  Every file has related_entry, and a sense's
+    # rows carry its entry's id (0 exceptions in every built file), so one query per entry serves the senses and the
+    # entry alike, in the same order, on an old file as on a new one; nothing is written into an installed file.
+    rel_of = {}
+    for sid_, r, w in c.execute("SELECT sense_id, rel, word FROM related WHERE entry_id = ?", (eid,)):
+        rel_of.setdefault(sid_, []).append((r, w))
     for sid, n, gloss, sl, gov in rows:
+        gloss = unpoint(gloss)          # a file built before a0.8.7's turn 7 still holds Chinese's 仅按字面意思 senses
+        if not gloss:
+            continue
         cited = [{"text": t, "ref": r, "trans": tr} for t, r, tr in c.execute(
             "SELECT text, ref, trans FROM example WHERE sense_id = ? ORDER BY n", (sid,))]
-        rel = c.execute("SELECT rel, word FROM related WHERE sense_id = ?", (sid,)).fetchall()
+        rel = rel_of.get(sid, [])
         senses.append({"n": n, "definition": gloss, "labels": tags(json.loads(sl)), "gov": gov,
                        "examples": [y["text"] for y in cited], "cited": cited,
                        "synonyms": [w for r, w in rel if r == "syn"], "antonyms": [w for r, w in rel if r == "ant"]})
-    related = [(r, w) for r, w in c.execute(
-        "SELECT rel, word FROM related WHERE entry_id = ? AND sense_id IS NULL", (eid,))]
-    try:
-        prons = [p for (p,) in c.execute("SELECT pron FROM pron WHERE entry_id = ? ORDER BY n", (eid,))]
-    except sqlite3.OperationalError:            # a file built before the table: its one reading
-        prons = []
+    related = rel_of.get(None, [])
+    prons = _prons(c, eid)
     prons = prons or ([sound] if sound else [])
     return {"id": _id(code, x, eid), "source": "%s.%s" % (code, x["key"]), "source_name": x.get("name") or x["key"],
             "headword": word, "pron": sound, "prons": prons, "hint": hint, "pos": pos, "kind": kind,
             "under": _under(c, code, x, eid, folded, kind), "labels": tags(json.loads(labels)), "page": page,
             "senses": senses, "related": related}
+
+
+_PRONS = {}
+
+
+def _prons(c, eid):
+    """An entry's readings.  A file built before pron_entry has no index on pron: its table (11,449 rows in Chinese,
+    the one edition that has it) is read once per connection instead of scanned per entry."""
+    got = _PRONS.get(id(c))
+    if got is None or got[0] is not c:
+        try:
+            indexed = any(r[1] == "pron_entry" for r in c.execute("PRAGMA index_list(pron)"))
+            table = None
+            if not indexed:
+                table = {}
+                for e, p in c.execute("SELECT entry_id, pron FROM pron ORDER BY entry_id, n"):
+                    table.setdefault(e, []).append(p)
+        except sqlite3.OperationalError:        # a file built before the table: its one reading
+            indexed, table = False, {}
+        got = _PRONS[id(c)] = (c, indexed, table)
+    if got[1]:
+        return [p for (p,) in c.execute("SELECT pron FROM pron WHERE entry_id = ? ORDER BY n", (eid,))]
+    return list(got[2].get(eid, ()))
 
 
 def _open(code):
@@ -1036,13 +1119,40 @@ def entries(code, word, *, via_forms=True, usual_first=False):
         if via_forms:
             seen = {g["id"] for g in got}
             for lemma, ftags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
-                for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % _COLS, (lemma,)):
-                    e = _entry(c, r, code, x)
-                    if e["id"] not in seen:
-                        seen.add(e["id"])
-                        got.append(dict(e, via="form", of=lemma, tags=json.loads(ftags)))
+                for head in _form_heads(c, lemma):
+                    for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % _COLS, (head,)):
+                        e = _entry(c, r, code, x)
+                        if e["id"] not in seen:
+                            seen.add(e["id"])
+                            got.append(dict(e, via="form", of=head, tags=json.loads(ftags)))
         out.extend(got)
     return out
+
+
+# A FORM OF A FORM (a0.8.7): a form row's lemma may itself be only a form -- German bereitstehenden names
+# bereitstehend, which is a form of bereitstehen and no entry: 124,459 of the German own dictionary's 813,532 form
+# rows -- and is followed to the words that are entries, a few steps at most and never round a loop.
+_FORM_STEPS = 4
+
+
+def _form_heads(c, lemma):
+    """The entries' words a form row's `lemma` leads to: itself where it is an entry, else the lemmas of its own form
+    rows, followed (at most _FORM_STEPS, each word once)."""
+    heads, seen, todo = [], {lemma}, [lemma]
+    for _step in range(_FORM_STEPS):
+        nxt = []
+        for w in todo:
+            if c.execute("SELECT 1 FROM entry WHERE word = ? LIMIT 1", (w,)).fetchone():
+                heads.append(w)
+                continue
+            for (l2,) in c.execute("SELECT lemma FROM form WHERE form = ?", (w,)).fetchall():
+                if l2 not in seen:
+                    seen.add(l2)
+                    nxt.append(l2)
+        if not nxt:
+            break
+        todo = nxt
+    return heads
 
 
 def entry(code, eid, *, usual_first=False):
@@ -1061,6 +1171,20 @@ def entry(code, eid, *, usual_first=False):
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _COLS, (int(row),)).fetchone()
             return dict(_entry(c, r, c_, x), via="") if r else None
     return None
+
+
+def unsorted(code, word):
+    """The English words a translations section lists for this page, in its order, from every installed source that
+    kept them (wikiparse.UNSORTED, off): the lowest trust there is, below every rung -- a WITNESS that may confirm a
+    word the sentence's own translation uses for a chunk, never a meaning given (a0.8.7).  [] where none is kept."""
+    f, out = fold(word, code), []
+    for _x, c in _open(code):
+        try:
+            rows = c.execute("SELECT word FROM unsorted WHERE folded = ? ORDER BY page, n", (f,)).fetchall()
+        except sqlite3.Error:                   # a file built without the lists: no table
+            continue
+        out += [w for (w,) in rows if w not in out]
+    return out
 
 
 def multiword(code):
@@ -1120,6 +1244,7 @@ def _bi_entry(c, row, code, x):
         ex.setdefault(n, []).append({"text": text, "ref": ref, "trans": trans})
     senses = []
     for n, g in enumerate(lines):
+        g = unpoint(g)                  # "Used other than figuratively or idiomatically: see live, in": no sense
         if not g.strip():
             continue
         cited = ex.get(n, [])[:EXAMPLES_PER_SENSE]
@@ -1140,6 +1265,7 @@ def _bi_entries(c, code, x, word, via_forms):
                        asked):
         seen.add(r[0])
         got.append(dict(_bi_entry(c, r, code, x), via=""))
+    got = [e for e in got if e["senses"]]           # a page that only points at its parts has no sense of its own
     if via_forms:
         for eid, note in c.execute("SELECT entry_id, note FROM form WHERE form IN (%s)" % ",".join("?" * len(asked)),
                                    asked).fetchall():
@@ -1148,7 +1274,9 @@ def _bi_entries(c, code, x, word, via_forms):
             seen.add(eid)
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _BI_COLS, (eid,)).fetchone()
             if r:
-                got.append(dict(_bi_entry(c, r, code, x), via="form", of=r[1], tags=[note] if note else []))
+                e = _bi_entry(c, r, code, x)
+                if e["senses"]:
+                    got.append(dict(e, via="form", of=r[1], tags=[note] if note else []))
     return got
 
 

@@ -659,6 +659,8 @@ def page(state=None, jobs=None, queues=None):
     script = ('<script src="/lib/mt.js"></script>\n'
               '<script id="rh-state" type="application/json">%s</script>\n<script>%s</script>\n'
               '<script src="/lib/tasklist.js"></script>\n'
+              # a0.8.7: how common each meaning is, a row at the foot of each card (lib/glosscount.js, lane pages)
+              '<script src="/lib/glosscount.js"></script>\n'
               '<script>ParsehTasks.mount(document.getElementById("rh-left"), ["reading", "reading-queue"]);</script>'
               % (json.dumps(v, ensure_ascii=False).replace("</", "<\\/"), SCRIPT))
     return settingspage.frame(
@@ -1005,7 +1007,7 @@ SCRIPT = r"""
                facts: c ? pair + ' · ' + heldSaid(c) + ' · ' + MB(c.size) + ' · ' + built(c.built) : '',
                newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [],
                kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: L.code, gloss: gl},
-               gloss: gl, ex: 'corpus'};
+               gloss: gl, ex: 'corpus', anchorId: 'sentences-' + L.code + '-' + gl};
       if (!c && gl === L.code) { r.na = true; r.naWord = 'Not available';
         r.why = 'A language glossed in itself has nothing to translate: pick what its glosses are written in above.'; }
       else if (!c && L.needs_dict) { r.after = true;
@@ -1023,7 +1025,8 @@ SCRIPT = r"""
                have: !!c, credits: (S.corpus_credits || {})[cv.key + '-' + g], credit: lic.corpus, pair: pair,
                facts: c ? pair + ' · ' + heldSaid(c) + ' · ' + MB(c.size) + ' · ' + built(c.built) : '',
                newColls: c ? c['new'] || [] : [], olderColls: c ? c.older || [] : [],
-               kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: cv.key, gloss: g}};
+               kept: c ? c.size : 0, get: 'getcorpus', drop: 'dropcorpus', body: {code: cv.key, gloss: g},
+               anchorId: 'sentences-' + cv.key + '-' + g};
       if (!c && !(n && n.offered)) {
         r.na = true; r.naWord = n ? 'Too few yet' : 'None yet';
         r.why = n
@@ -1316,7 +1319,7 @@ SCRIPT = r"""
       : r.credit ? '<div class="it-lic">' + r.credit.who + ' · ' + r.credit.licence + '</div>' : '';
     return '<div class="it' + (j.running ? ' busy' : '') + '" data-row="' + esc(id) + '"' +
       (r.anchor && r.lang && r.key !== 'cjkvi' ? ' id="character-components-' + r.lang + '"'
-       : r.anchorTr ? ' id="' + esc(r.anchorTr) + '"' : '') + '>' +
+       : r.anchorTr ? ' id="' + esc(r.anchorTr) + '"' : r.anchorId ? ' id="' + esc(r.anchorId) + '"' : '') + '>' +
       (anchorRow === id ? '<span id="character-components"></span>' : '') +
       '<div class="it-main"><div class="it-head"><span class="it-name">' + esc(r.name) + '</span>' +
       pill(st.cls, st.glyph, st.word) + (r.inUse ? pill('run', '●', 'In use') : '') + '</div>' +
@@ -1805,6 +1808,16 @@ SCRIPT = r"""
     var TL = langOf(trAsked[1]);
     gloss[TL.code] = trAsked[2];
     if (!mine(TL)) opened[TL.code] = true;
+  }
+  /* A PAIR'S SENTENCES, FROM SETTINGS -> MODELS (a0.8.7): #sentences-<language>-<gloss> -- the link a pair's
+     "not tested: no sentences people translated are here" draws.  That language's card opened if it is one line,
+     glossed in that language (the pair's row is drawn for the gloss picked), and the row scrolled to; a variety's
+     key (ar.egy) opens its language's card. */
+  var seAsked = /^#sentences-([a-z]{2,3})(\.[a-z0-9_]{1,16})?-([a-z]{2,3})$/.exec(location.hash);
+  if (seAsked && langOf(seAsked[1])) {
+    var SL = langOf(seAsked[1]);
+    gloss[SL.code] = seAsked[3];
+    if (!mine(SL)) opened[SL.code] = true;
   }
   draw();
   if (location.hash) {

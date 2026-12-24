@@ -345,6 +345,11 @@ html[data-lang="zh"] body.aloud .seg .fa>*+.w{margin-inline-start:.3em}
    Existing tokens only, so every theme follows without a rule of its own. */
 #cloud .dict .dhead{font-size:11px;font-weight:600;letter-spacing:.07em;
   text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+/* a0.8.7: what Parseh chose in this caption, over the dictionary's entries (lib/glosspage.js) */
+#cloud .dict>.pchoice{margin:0;padding:4px 0 6px}
+#cloud .dict>.pchoice+*{margin-top:6px;padding-top:10px;border-top:2px solid var(--faint)}
+#cloud .dict .pchoice .pch-voc button{color:var(--dim)}
+#cloud .esrcbody .pchoice{margin-bottom:8px;font-size:12px}
 #cloud .dict>.ddict,#cloud .dict>.dmt,#cloud .dict>.dpairs{margin:0;
   padding:0 0 6px}
 #cloud .dict>*+.dmt,#cloud .dict>*+.dpairs{margin-top:6px;padding-top:10px;
@@ -1081,6 +1086,23 @@ body.sbs #vid iframe,body.sbs #vid video,body.sbs.nopin #vid iframe,body.sbs.nop
   box-shadow:0 12px 40px rgba(0,0,0,.3);padding:12px 16px 12px;
   font-size:13.5px;color:var(--ink)}
 #rgpanel[hidden]{display:none}
+/* who glosses (a0.8.7): an LLM or Parseh itself; the part of the way not chosen is hidden */
+#rgpanel .rgway{align-items:center;margin:0 0 10px}
+#rgpanel .rgway[hidden],#rgpanel #rgllmpart[hidden],#rgpanel #rgownpart[hidden]{display:none}
+#rgpanel .rgway .rgslab{margin-inline-end:4px}
+#rgpanel .rgway button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#rgpanel #rgowngo{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#rgpanel #rgownconfirm{background:var(--danger);border-color:var(--danger);color:var(--danger-fg);white-space:normal}
+#rgpanel .rgact button[hidden]{display:none}
+#rgpanel #rgownsay{margin:10px 0 0;color:var(--ink)}
+#rgpanel #rgownsay a{color:var(--accent)}
+#rgpanel #rgownbar{display:block;width:100%;height:8px;margin:8px 0 2px;accent-color:var(--accent)}
+#rgpanel #rgownbar[hidden]{display:none}
+#rgpanel #rgownline{white-space:pre-line;font-size:12.5px;color:var(--ink)}
+#rgpanel #rgownest{margin-top:6px;color:var(--ink)}
+#rgpanel #rgownest:empty{display:none}
+#rgn .rgnjob{font-size:11px;margin-inline-start:4px}
+#rgn .rgnjob:empty{display:none}
 #rgpanel:focus{outline:none}
 #rgpanel .ahead{margin-bottom:6px}
 #rgpanel button{font:inherit;font-size:13px;padding:5px 10px;
@@ -1177,7 +1199,9 @@ html:not([data-mode=mobile]) body.rgpicking .seg .en-line{cursor:crosshair}
   html:not([data-mode=mobile]) body.sbs.rgpicking main{margin-right:458px}
 }
 @media(max-width:560px){
-  #rgpanel{left:8px;right:8px;bottom:8px;width:auto;max-height:62vh;
+  /* 45vh, not 62 (a0.8.7): the stretch is picked on the captions, and under a pinned video 62vh left no caption
+     to reach; the panel scrolls in itself */
+  #rgpanel{left:8px;right:8px;bottom:8px;width:auto;max-height:45vh;
     padding:10px 12px}
   #rgpanel .rgslot{flex-basis:120px}
 }

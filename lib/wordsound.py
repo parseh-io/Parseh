@@ -612,6 +612,24 @@ def variant(code, note, sound=""):
     return code == "fa" and any(ch in (sound or "") for ch in "ēōĒŌ")
 
 
+# a0.8.7 (core's first plain read, fa-en 65): a Persian form whose sound doubles a consonant the text writes once and
+# without the tashdid (سرم: serram, the form of سرّ "secret") is one reading of the spelling, not the word's own
+# sound before the others: the stem's and its ending's (سر "head" + -am) compete with it (wordgen.word_choice)
+_DOUBLE = re.compile(r"([bcdfghjklmnpqrstvxzšžčġʔʿ])\1")
+
+
+def fa_unwritten_double(word, sound):
+    """Does `sound` double a consonant that `word` writes once, with no tashdid?"""
+    w = word or ""
+    if "\u0651" in w or re.search(r"(.)\1", w.replace("\u200c", "")):
+        return False
+    return bool(_DOUBLE.search(sound or ""))
+
+
+# a0.8.7 (the coordinator, after core's first plain read): an interjection's entry weighs nothing beside an entry of
+# another part of speech (چپ: čap "left" against čup, an adjective and an interjection; باشه: bāše against bāša).
+# Over the shelf's three Persian books: 56 choices change, all باشه, each to the shelf's bāše; چپ alone reads čap
+RULE_INTJ_WEIGHS_ALONE = True
 RANK_UNLISTED = 50000                                        # the lists hold 50,000 words (lib/getfreq.py)
 
 
@@ -735,7 +753,11 @@ def choose(cands, studied=None, upos="", lemma="", fold=None, prefer=None, code=
     if code in BY_ORDER:
         return said(group[0]["sound"], HOW_FIRST)
     count = {}
+    quiet = RULE_INTJ_WEIGHS_ALONE and len({(c.get("pos") or "").lower() for c in group}) > 1
     for c in group:
+        if quiet and (c.get("pos") or "").lower() == "intj":
+            count.setdefault(c["sound"], {})
+            continue                    # چپ: čup's interjection entry does not tip čap "left"; باشه bāše, not bāša
         rank = int(c.get("rank") or 0) or RANK_UNLISTED
         count.setdefault(c["sound"], {})[c.get("entry")] = max(1, int(c.get("lines") or 1)) / rank ** 0.5
     weight = {snd: sum(v.values()) for snd, v in count.items()}
@@ -1035,6 +1057,7 @@ def analyzer_choices(code, text, res):
         if not sel or not sel.lemma or sel.lemma_status != analyzer.CONTEXTUAL:
             continue
         cands = [c for c in tok.candidates if c.lemma == sel.lemma] or list(tok.candidates)
+        lemma_only = False
         if sel.analysis is not None and 0 <= sel.analysis < len(tok.candidates) \
                 and tok.candidates[sel.analysis] in cands:
             # the analysis the sentence chose, first among its lemma's
@@ -1045,6 +1068,7 @@ def analyzer_choices(code, text, res):
             # analyses, the person, voice and mood the sentence shows (lib/wordarabic.py rank_analyses)
             import wordarabic                                    # noqa: E402
             cands = wordarabic.rank_analyses(text, tok, cands)
+            lemma_only = True
         others = [c for c in tok.candidates if c not in cands]
         sounds = [ar_candidate_sound(c) for c in cands]
         if not sounds or not sounds[0]:
@@ -1057,4 +1081,79 @@ def analyzer_choices(code, text, res):
         full = ar_full_sound(cands[0])
         out[(tok.start, tok.end)] = {"sound": sounds[0], "how": HOW_ANALYZER, "alts": alts,
                                      "full": full if full and full != sounds[0] else ""}
+        if lemma_only:
+            out[(tok.start, tok.end)]["lemma_only"] = True        # its vowels are an order, not the analyzer's choice
     return out
+
+
+# ---------------------------------------------------------------- a0.8.7: a Persian form's classical romanisation
+#
+# Wiktionary's conjugation tables give some forms only in the classical (Dari) romanisation: شنیده šunīda, ورزیده
+# warzīda, شمرد šumurd, می‌ترسه mē-tarsa, داره dāra -- the yardstick's reader counted them wrong (about 35 of 600
+# chunks).  The lemma's pronunciation is the Iranian one (lookup's `said`, from the IPA: šenidan).  So a form's sound
+# is made modern where it is plainly classical: the long vowels ī ū ē ō are i u i u (and w is v); a past-stem form
+# whose consonants are the past stem's takes the stem's modern vowels (šumurd -> šomord, šunīd- -> šenid-); and a
+# final ه after a consonant is -e, as Tehran says it (dāra -> dāre; نه "na" kept).  A present-stem form is left to
+# the first two (گیر is not گرفت).
+RULE_FA_MODERN_FORM = True
+RULE_FA_PRESENT_FROM_PAST = True          # a0.8.7, core's plain read row 49 (می‌افته: mi-ofte)
+_FA_MACRONS = str.maketrans({"ī": "i", "ū": "u", "ē": "i", "ō": "u", "Ī": "I", "Ū": "U", "Ē": "I", "Ō": "U"})
+_FA_V = set("aeiouāâ")
+_FA_PREFIXES = ("nemi-", "nami-", "mi-", "me-", "na-", "ne-", "be-", "bi-", "bo-")
+
+
+def _skeleton(s):
+    return [(i, ch) for i, ch in enumerate(s) if ch not in _FA_V and ch not in "-' "]
+
+
+def fa_modern(word, sound, lemma_said="", lemma_head=""):
+    """`sound` of the Persian form `word`, its classical romanisation made the Iranian one (RULE_FA_MODERN_FORM)."""
+    if not RULE_FA_MODERN_FORM or not sound:
+        return sound
+    s = sound
+    classical = any(ch in s for ch in "īūēōĪŪĒŌ")
+    if classical:
+        s = s.translate(_FA_MACRONS)
+        s = re.sub(r"(?<![aoā])w", "v", s)                      # warzīda: varzida
+    if s.startswith("bi") and len(s) > 2 and s[2] not in _FA_V and (word or "").startswith("ب") \
+            and not (word or "").startswith("بی"):
+        s = "be" + s[2:]                                         # binōšad: the subjunctive's be-, benušad
+    pre = next((p for p in _FA_PREFIXES if s.startswith(p)), "")
+    rest = s[len(pre):]
+    # the word must write the lemma's past stem (شنیده holds شنید; اومد, colloquial umad, does not hold آمد)
+    written_stem = (lemma_head or "")[:-1] if (lemma_head or "").endswith("ن") else ""
+    if lemma_said and lemma_said.endswith("an") and " " not in lemma_said and written_stem \
+            and written_stem in (word or "").replace("\u200c", ""):
+        past = lemma_said[:-2]
+        pk, rk = _skeleton(past), _skeleton(rest)
+        if len(pk) >= 2 and len(rk) >= len(pk) and [c for _i, c in rk[:len(pk)]] == [c for _i, c in pk]:
+            span = rk[len(pk) - 1][0] + 1
+            vowels = {ch for ch in rest[:span] if ch in _FA_V}
+            # only where the span shows a classical short vowel (u for o, i for e): mi-baxšad's present stem and
+            # its -ad match the past stem baxšid's consonants by chance, and its a says nothing classical
+            if vowels <= {"a", "i", "u", "ā"} and vowels & {"i", "u"} and rest[:span] != past \
+                    and any(a != b for a, b in zip(rest[:span], past) if a in "iu"):
+                rest = past + rest[span:]                       # šumurd -> šomord; šunida -> šenida
+    elif RULE_FA_PRESENT_FROM_PAST and pre and lemma_said and lemma_said.endswith("an") and \
+            not re.search(r"[ ,']", rest + lemma_said):     # نه "nah or neh" is no verb's form; بلع's ' stays
+        # a present stem the written past stem begins with, the past being it + ید or + اد (کشید, افتاد): the
+        # present's consonants take the past's vowels (mē-afta: oft, mi-ofte).  + د alone is no rule (برد: bar)
+        past = lemma_said[:-2]
+        for suf, said_suf in (("ید", "id"), ("اد", "ād")):
+            pres = written_stem[:-len(suf)] if written_stem.endswith(suf) else ""
+            if len(pres) < 2 or not past.endswith(said_suf) or pres not in (word or "").replace("\u200c", ""):
+                continue
+            psaid = past[:-len(said_suf)]
+            pk, rk = _skeleton(psaid), _skeleton(rest)
+            if len(pk) >= 2 and len(rk) >= len(pk) and [c for _i, c in rk[:len(pk)]] == [c for _i, c in pk]:
+                span = rk[len(pk) - 1][0] + 1
+                was = [ch for ch in rest[:span] if ch in _FA_V]
+                if not any(v in "eo" and n == "a" for v, n in zip(was, [ch for ch in psaid if ch in _FA_V])):
+                    rest = psaid + rest[span:]                  # mē-afta: ofta; mē-kaša: keša; mi-resad stays
+            break
+    s = pre + rest
+    w = re.sub(r"[\W_]+$", "", (word or "").replace("\u200c", ""))   # می‌افته. : the stop is no letter
+    if w.endswith("ه") and not w.endswith("اه") and w != "نه" and len(s) >= 2 and s.endswith("a") \
+            and s[-2] not in _FA_V and s[-2] != "-":
+        s = s[:-1] + "e"                                         # dāra, mi-tarsa, šenida: -e
+    return s

@@ -144,7 +144,7 @@ class Translations(Case):
         eid = lookup.headwords("en", "dog")[0]["entry"]
         got = lookup.translations("en", eid)
         self.assertEqual([(t["line"], t["heading"], t["sense"], t["lang"], t["word"]) for t in got], [
-            (-1, 0, "animal", "it", "cane"), (-1, 0, "animal", "fa", "سَگ"), (-1, 0, "animal", "ja", "犬"),
+            (-1, 0, "animal", "it", "cane"), (-1, 0, "animal", "fa", "سگ"), (-1, 0, "animal", "ja", "犬"),
             (-1, 0, "animal", "ja", "いぬ"), (-1, 1, "male canine", "it", "cane maschio"),
             (1, 2, "male", "zh", "公狗")])        # a sense's own table on its line; Mandarin's cmn
         self.assertEqual(got[0]["tags"], "masculine")
@@ -153,9 +153,9 @@ class Translations(Case):
         self.assertEqual(got[1]["roman"], "sag")
         self.assertEqual([t["word"] for t in lookup.translations("en", eid, "it")], ["cane", "cane maschio"])
         c = sqlite3.connect(db)
-        # matched without its marks, as a pack folds a Persian word
+        # written as Persian is written, without the table's vowel marks (en-AS-THE-TEXT.md G8, a0.8.7)
         self.assertEqual(c.execute("SELECT word FROM translation WHERE lang='fa' AND folded='سگ'").fetchall(),
-                         [("سَگ",)])
+                         [("سگ",)])
         self.assertEqual(dict(c.execute("SELECT key, value FROM meta"))["translations"], "6")
         c.close()
 
@@ -167,6 +167,134 @@ class Translations(Case):
         c.commit()
         c.close()
         self.assertEqual(lookup.translations("en", 1), [])
+
+
+EN_GREY = [
+    {"word": "gray", "pos": "adj", "senses": [{"glosses": ["Of a color between black and white."]}],
+     "forms": [{"form": "grey", "tags": ["alternative"]}, {"form": "graye", "tags": ["misspelling"]}],
+     "translations": [{"lang": "Persian", "code": "fa", "sense": "colour", "word": "خاکستری", "roman": "xâkestari"},
+                      {"lang": "Italian", "code": "it", "sense": "colour", "word": "grigio"}]},
+    {"word": "grey", "pos": "adj", "senses": [{"glosses": ["Commonwealth standard spelling of gray."]}],
+     "forms": [{"form": "gray", "tags": ["alternative", "US"]}],
+     "translations": [{"lang": "Italian", "code": "it", "sense": "colour", "word": "bigio"}]},
+    {"word": "graye", "pos": "adj", "senses": [{"glosses": ["Misspelling of gray."]}]},
+    {"word": "gray", "pos": "noun", "senses": [{"glosses": ["The SI unit of absorbed dose."]}],
+     "translations": [{"lang": "Persian", "code": "fa", "sense": "unit", "word": "گری"}]},
+    # a page that lists a clipping as its form gives the clipping nothing: stop is no spelling of full stop
+    {"word": "full stop", "pos": "noun", "senses": [{"glosses": ["The punctuation mark ."]}],
+     "forms": [{"form": "stop", "tags": ["alternative"]}],
+     "translations": [{"lang": "Turkish", "code": "tr", "sense": "mark", "word": "nokta"}]},
+    {"word": "stop", "pos": "noun", "senses": [{"glosses": ["A place where a bus halts."]}]},
+    # a head whose rows sit on another entry of its part of speech has rows of its own
+    {"word": "cat", "pos": "noun", "senses": [{"glosses": ["A small feline."]}],
+     "forms": [{"form": "car", "tags": ["misspelling"]}],
+     "translations": [{"lang": "German", "code": "de", "sense": "animal", "word": "Katze"}]},
+    {"word": "car", "pos": "noun", "senses": [{"glosses": ["A wheeled vehicle."]}],
+     "translations": [{"lang": "German", "code": "de", "sense": "vehicle", "word": "Auto"}]},
+    {"word": "car", "pos": "noun", "senses": [{"glosses": ["Misspelling of cat."]}]},
+    # the rows belong to the sense that points, not to the whole entry (race, verb: "Obsolete spelling of raze")
+    {"word": "raze", "pos": "verb", "senses": [{"glosses": ["To demolish."]}], "forms": [{"form": "race", "tags": ["obsolete", "alternative"]}],
+     "translations": [{"lang": "Catalan", "code": "ca", "sense": "demolish", "word": "arrasar"}]},
+    {"word": "race", "pos": "verb", "senses": [{"glosses": ["To compete in a race."]},
+                                               {"glosses": ["Obsolete spelling of raze."]}]},
+]
+
+
+SU = [
+    # es «su» as kaikki writes it: a pointer sense (alt_of suyo) and a sub-sense repeating the pointer's gloss
+    {"word": "su", "pos": "det", "senses": [
+        {"glosses": ["apocopic form of suyo"], "alt_of": [{"word": "suyo"}], "tags": ["abbreviation", "alt-of", "apocopic"]},
+        {"glosses": ["apocopic form of suyo", "used to express an approximate number: about, approximately"],
+         "examples": [{"text": "Tendrá su treinta años.", "english": "He must be about thirty."}]}]},
+    {"word": "suyo", "pos": "det", "senses": [{"glosses": ["his, hers, its"]}, {"glosses": ["theirs, their"]}]},
+    {"word": "suyo", "pos": "pron", "senses": [{"glosses": ["his, hers, its (standing alone)"]}]},
+    {"word": "gafas", "pos": "noun", "senses": [
+        {"glosses": ["plural of gafa"], "form_of": [{"word": "gafa"}], "tags": ["form-of", "plural"]},
+        {"glosses": ["glasses, spectacles"]}]},
+    {"word": "gafa", "pos": "noun", "senses": [{"glosses": ["hook"]}]},
+    {"word": "tus", "pos": "det", "senses": [{"glosses": ["plural of tu"], "form_of": [{"word": "tu"}], "tags": ["form-of", "plural"]}]},
+]
+
+
+class PointerAmongMeanings(Case):
+    """es «su» (diag-a, L-ES-SU-SENSE): one sense, "apocopic form of suyo ... about", so «en su seno» read "in about
+    her bosom". A pointer among a page's meanings stands in its place for its target's meanings (same part of
+    speech), and a sub-sense never repeats the pointer's gloss as a meaning; a page of pointers only has no entry."""
+    def setUp(self):
+        super().setUp()
+        self.db = lookup.path_for("es")
+        build(self.db, SU, code="es")
+        self.c = sqlite3.connect(self.db)
+
+    def tearDown(self):
+        self.c.close()
+        super().tearDown()
+
+    def test_the_target_meanings_in_the_pointer_place(self):
+        sense, tags = self.c.execute("SELECT sense, sense_tags FROM entry WHERE headword = 'su'").fetchone()
+        self.assertEqual(sense.split("\n"), ["his, hers, its", "theirs, their",
+                                             "used to express an approximate number: about, approximately"])
+        self.assertEqual([("of:suyo" in t.split(",")) for t in tags.split("\n")], [True, True, False])
+
+    def test_an_inflection_brings_no_meaning_of_its_lemma(self):
+        self.assertEqual(self.c.execute("SELECT sense FROM entry WHERE headword = 'gafas'").fetchone()[0],
+                         "glasses, spectacles")
+
+    def test_the_example_stays_on_its_sense(self):
+        eid = self.c.execute("SELECT id FROM entry WHERE headword = 'su'").fetchone()[0]
+        self.assertEqual(self.c.execute("SELECT sense, text FROM example WHERE entry_id = ?", (eid,)).fetchall(),
+                         [(2, "Tendrá su treinta años.")])
+
+    def test_the_pointer_row_and_a_pointer_page(self):
+        self.assertIn("suyo", [h["headword"] for h in lookup.headwords("es", "su")])
+        self.assertEqual(self.c.execute("SELECT count(*) FROM entry WHERE headword = 'tus'").fetchone()[0], 0)
+        self.assertFalse(any("\x00" in (s or "") for (s,) in self.c.execute("SELECT sense FROM entry")))
+
+class Spelling(Case):
+    """A head the dictionary files as another spelling of a head takes that head's rows in a learner's language
+    it has none of its own in (en-fa chunk 51: grey had no Persian row, gray has خاکستری)."""
+
+    def rows(self, head, lang):
+        db = lookup.path_for("en")
+        c = sqlite3.connect(db)
+        got = c.execute("SELECT t.word, t.tags FROM translation t JOIN entry e ON e.id = t.entry_id "
+                        "WHERE e.headword = ? AND t.lang = ? ORDER BY t.rowid", (head, lang)).fetchall()
+        c.close()
+        return got
+
+    def test_grey_takes_grays_persian_with_its_part_of_speech(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("grey", "fa"), [("خاکستری", "spelling of gray")])   # the adjective's, not the unit's
+
+    def test_its_own_rows_first_and_alone(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("grey", "it"), [("bigio", "")])
+
+    def test_a_misspelling_says_so(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("graye", "fa"), [("خاکستری", "misspelling of gray")])
+
+    def test_the_head_must_say_it_is_a_spelling(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("stop", "tr"), [])
+
+    def test_rows_on_another_entry_of_the_head_are_its_own(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        self.assertEqual(self.rows("car", "de"), [("Auto", "")])
+
+    def test_on_the_line_that_points(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        c = sqlite3.connect(lookup.path_for("en"))
+        got = c.execute("SELECT t.line, t.word, t.tags FROM translation t JOIN entry e ON e.id = t.entry_id "
+                        "WHERE e.headword = 'race' AND t.lang = 'ca'").fetchall()
+        c.close()
+        self.assertEqual(got, [(1, "arrasar", "obsolete form of raze")])
+
+    def test_counted_in_meta(self):
+        build(lookup.path_for("en"), EN_GREY, code="en")
+        c = sqlite3.connect(lookup.path_for("en"))
+        self.assertEqual(dict(c.execute("SELECT key, value FROM meta"))["spelling_rows"], "4")
+        c.close()
 
 
 class Pages(Case):
