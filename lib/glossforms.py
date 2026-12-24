@@ -34,6 +34,7 @@ the form, said so), ja, ar, hi: not built, every call unsure, so their lines sta
 The seam (PROPOSED to the coordinator, not built here): where `glossphrase.agree` or the composer holds an English
 verb with its parse and the learner-language lemma chosen for it, it asks `finite(g, lemma, en_features(pw, P,
 kids))`; where an English preposition is left unsaid and a noun follows, `noun(g, lemma, {"case": ...})`."""
+import functools
 import re
 import sqlite3
 import unicodedata
@@ -796,15 +797,21 @@ def _fa_preverb(p, form, stems):
     return None
 
 
-def _fa_simple(lemma, f, compound):
+_FA_VA = {"داشتن", "رفتن", "ماندن", "کردن", "زدن", "گذاشتن", "خوردن"}   # وا a preverb only before these
+#                                                                      (واداشتن, وارفتن; واپاییدن is one verb)
+
+
+def _fa_simple(lemma, f, compound, own=True):
+    """`own`: the lemma is the whole verb (False: the rest after a preverb, برداشتن's داشتن, which is no «have»)."""
     st = _fa_stems(lemma)
     if " " not in lemma:
         for p in _FA_PREVERBS:                       # برگشتن = بر + گشتن: the prefix stands before می, ن and ب's place
             rest = lemma[len(p):]
-            if lemma.startswith(p) and len(rest) > 2 and (st is None or st[0].replace(" ", "").startswith(p)):
+            if lemma.startswith(p) and len(rest) > 2 and (st is None or st[0].replace(" ", "").startswith(p)) \
+                    and (p != "وا" or rest in _FA_VA):
                 rst = _fa_stems(rest)
                 if rst:
-                    form, why = _fa_simple(rest, f, compound)
+                    form, why = _fa_simple(rest, f, compound, own=False)
                     return (_fa_preverb(p, form, rst) if form else None), why
     if st is None:
         return None, "no stems for %s" % lemma
@@ -850,7 +857,7 @@ def _fa_simple(lemma, f, compound):
             base = _fa_prefix("ن", prs)
         else:
             base = prs if compound and lemma in _FA_DROP_BE else _fa_prefix("ب", prs)
-        if lemma == "داشتن":
+        if lemma == "داشتن" and own:
             return None, "داشتن has no plain imperative"
         return base + ("" if f.get("number") != "pl" else end[4]), ""
     n = "ن" if neg else ""
@@ -874,16 +881,16 @@ def _fa_simple(lemma, f, compound):
             return ("نیست" + ("م", "ی", "", "یم", "ید", "ند")[slot]) if neg else _FA_HAST[slot], ""
         if tense == "past" and aspect in ("simple", "prog"):
             return n + _FA_BUDAN[slot], ""
-    if lemma == "داشتن" and aspect == "prog":
+    if lemma == "داشتن" and own and aspect == "prog":
         aspect = "simple"                                             # «having»: داشتن has no continuous
     if tense == "fut" and mood == "ind":
         return n + _FA_KHAH[slot] + " " + ps, ""
     if mood == "cond":                                                # would: the past continuous (می‌رفت)
-        if lemma == "داشتن":
+        if lemma == "داشتن" and own:
             return n + ps + _FA_PAST[slot], ""
         return n + mi + ps + _FA_PAST[slot], ""
     if tense == "pres" and aspect in ("simple", "prog"):
-        if lemma == "داشتن":
+        if lemma == "داشتن" and own:
             return n + prs + end[slot], ""
         return (n + mi if neg else mi) + prs + end[slot], ""
     if tense == "pres" and aspect in ("perf", "perfprog"):
@@ -891,10 +898,12 @@ def _fa_simple(lemma, f, compound):
     if tense == "past" and aspect == "simple":
         return (_fa_prefix("ن", ps) if neg else ps) + _FA_PAST[slot], ""
     if tense == "past" and aspect in ("prog", "hab"):
-        if lemma == "داشتن":
+        if lemma == "داشتن" and own:
             return n + ps + _FA_PAST[slot], ""
         return n + mi + ps + _FA_PAST[slot], ""
     if tense == "past" and aspect in ("perf", "perfprog"):
+        if lemma == "بودن":
+            return None, "had been: بوده بود is rare, the plain بود a different tense"
         return (_fa_prefix("ن", ps) if neg else ps) + "ه " + _FA_BUDAN[slot], ""
     return None, "Persian: no rule for %s %s %s" % (tense, aspect, mood)
 
@@ -911,8 +920,34 @@ def _fa_subjunctive(lemma, prs, end, slot, neg, compound):
     return _fa_prefix("ب", prs) + end[slot]
 
 
+def _fa_joiners(text):
+    """The dictionary's half-spaces put back into a lemma whose source wrote its words joined (en.db: «ریشهکن کردن»
+    for ریشه‌کن کردن): each piece that fa.db holds as a headword written with a ZWNJ takes that spelling."""
+    out = []
+    for piece in text.split(" "):
+        if ZWNJ not in piece and len(piece) > 3:
+            got = _fa_zwnj_headword(piece)
+            if got:
+                piece = got
+        out.append(piece)
+    return " ".join(out)
+
+
+@functools.lru_cache(maxsize=4096)
+def _fa_zwnj_headword(piece):
+    db = _db("fa")
+    if db is None:
+        return None
+    try:
+        rows = db.execute("SELECT DISTINCT headword FROM entry WHERE replace(headword, char(8204), '') = ? AND "
+                          "instr(headword, char(8204)) > 0 LIMIT 2", (piece,)).fetchall()
+    except Exception:                   # noqa: BLE001
+        return None
+    return rows[0][0] if len(rows) == 1 else None
+
+
 def _fa_finite(lemma, f):
-    lemma = " ".join(_unmarked(lemma).split())
+    lemma = _fa_joiners(" ".join(_unmarked(lemma).split()))
     if sum(1 for x in lemma.split() if x.endswith(("دن", "تن"))) > 1:
         return _unsure("two verbs in one lemma (یاد دادن درس دادن)")
     if f.get("voice") == "pass" and " " not in lemma and (lemma in _FA_INTRANSITIVE or any(
@@ -1143,7 +1178,13 @@ def _romance_finite(code, lemma, f):
     lem = lemma
     if " " in lemma:
         head, _, rest = lemma.partition(" ")
-        if not _entries(code, lemma, "verb"):
+        if code == "de":
+            first, _, last = lemma.rpartition(" ")
+            if not last.endswith("n"):
+                return _unsure("a German lemma not ending in its verb (%s)" % lemma)
+            lem, tail = last, first                              # springen lassen: lass springen, Rad fahren:
+            #                                                      fährt Rad (the last word is the verb)
+        elif not _entries(code, lemma, "verb"):
             lem, tail = head, rest                               # faire attention: faire conjugated
         else:
             tail = ""
@@ -1166,8 +1207,9 @@ def _romance_finite(code, lemma, f):
     if modal:
         return _unsure("modal %s not built" % modal)
     if mood == "imp":
-        tags = frozenset(("imperative", _PERSON_TAG[2], _NUMBER_TAG[f.get("number", "sg")]))
-        form, _n = _table_form(code, lem, tags, ("formal",))
+        tags = frozenset(("imperative", _PERSON_TAG[2], _NUMBER_TAG[f.get("number", "sg")]) +
+                         (("negative",) if f.get("neg") and code == "es" else ()))
+        form, _n = _table_form(code, lem, tags, ("formal", "vos-form") + (() if f.get("neg") else ("negative",)))
         if not form:
             return _unsure("no imperative row")
         parts = [(form, "finite")]
@@ -1176,7 +1218,7 @@ def _romance_finite(code, lemma, f):
         pp = _pp(code, lem)
         if not pp:
             return _unsure("no past participle row")
-        inner = _romance_finite(code, aux, dict(f, voice="act"))
+        inner = _romance_finite(code, aux, dict(f, voice="act", neg=False))   # the negation is said once, below
         if not inner.form:
             return _unsure("no form of %s" % aux)
         if code == "de":
@@ -1285,7 +1327,12 @@ def _romance_finite(code, lemma, f):
                      for w, r in parts]
             if code in ("ca", "it"):
                 parts = [(w, r) for w, r in parts] if code == "it" else parts
-    if tail:
+    if tail and code == "de" and len([r for _w, r in parts if r != "neg"]) > 1:
+        if lem in ("lassen", "sehen", "hören", "helfen"):
+            return _unsure("the substitute infinitive (hat springen lassen) not built")
+        i = max(k for k, (_w, r) in enumerate(parts) if r != "neg")      # before the participle or infinitive
+        parts = parts[:i] + [(tail, "stem")] + parts[i:]                 # ist Rad gefahren, wird Rad fahren
+    elif tail:
         parts.append((tail, "stem"))
     form = " ".join(w for w, _ in parts).replace("' ", "'")
     return Form(form, not unsure_why, "table", tuple(parts), unsure_why)
@@ -1450,7 +1497,7 @@ def _tr_noun(lemma, f):
 
 
 def _fa_noun(lemma, f):
-    lemma = _unmarked(lemma)
+    lemma = _fa_joiners(_unmarked(lemma))
     n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
     b = lemma
     if n == "pl":

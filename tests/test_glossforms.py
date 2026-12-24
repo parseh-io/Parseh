@@ -713,6 +713,15 @@ class Apply(_Dicts):
     def test_de_9_going_glossed_werden(self):           # FORMS-TESTS de 9: «werden werden»
         self.assertEqual(G.finite("de", "werden", F("fut", 1, "pl")).sure, False)
 
+    def test_readers_s4(self):           # the fresh form readers' faults (read/verdict-*4.json)
+        self.assertForm(G.finite("es", "hablar", F("pres", 2, "sg", mood="imp")), "habla")   # es v8, v9 (demuelas)
+        self.assertForm(G.finite("es", "hablar", F("pres", 2, "sg", mood="imp", neg=True)), "no hables")
+        self.assertEqual(G.finite("es", "causar", F("pres", 3, "pl", neg=True, voice="pass")).form,
+                         "no son causados")                                                     # es v16: «no no»
+        self.assertForm(G.finite("de", "Halt machen", F("pres", 3, "sg")), "macht Halt")
+        self.assertEqual(G.finite("de", "Halt machen", F("pres", 3, "sg", aspect="perf")).form, "hat Halt gemacht")
+        self.assertEqual(G.finite("de", "springen lassen", F("pres", 3, "sg", aspect="perf")).sure, False)
+
     def test_there_was(self):                           # eval-c: «there was» glossed oldu, «was» as olmak
         def run(g, tense="Past", neg=False, translation=None):
             ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0,
