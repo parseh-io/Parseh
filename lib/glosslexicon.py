@@ -181,6 +181,37 @@ def _pack_path(code, gloss):
     return p if os.path.isfile(p) else None
 
 
+CODE_DIR = os.path.dirname(os.path.abspath(__file__))
+_IMPORT = re.compile(r"^\s*(?:import\s+([\w, ]+)|from\s+(\w+)\s+import)", re.M)
+
+
+def compile_code():
+    """The files whose code compiles a word: this one and every lib module it imports (read from its own text, one
+    level), sorted.  A change to any of them changes sources_stamp, so no number needs raising by hand (RULES stays,
+    for the switches' sake): over-cautious (a change to a part that does not compile recompiles too) but never late."""
+    with open(os.path.join(CODE_DIR, "glosslexicon.py"), encoding="utf-8") as f:
+        text = f.read()
+    names = set()
+    for many, one in _IMPORT.findall(text):
+        for n in (many.split(",") if many else [one]):
+            n = n.strip().split(" ")[0]
+            if n and os.path.isfile(os.path.join(CODE_DIR, n + ".py")):
+                names.add(n + ".py")
+    names.add("glosslexicon.py")
+    return sorted(names)
+
+
+@functools.lru_cache(maxsize=None)
+def _code_digest():
+    import hashlib
+    h = hashlib.sha1()
+    for f in compile_code():
+        h.update(f.encode() + b"\0")
+        with open(os.path.join(CODE_DIR, f), "rb") as fh:
+            h.update(fh.read().replace(b"\r\n", b"\n") + b"\0")     # a Windows checkout's line ends, the same code
+    return h.hexdigest()[:16]
+
+
 def _lookup_rules_digest(code):
     """A digest of lib/lang/<code>.lookup.json and its varieties' (<code>.<variety>.lookup.json), the rules
     lookup.headwords reads a word by: "" where the language has none."""
@@ -202,7 +233,9 @@ def sources_stamp(code, gloss):
     """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
     made, an own dictionary added) or under other RULES is compiled again when next asked."""
     import lookup
-    parts = ["rules=%d" % RULES + ("+pivot" if PIVOTRANK else "") + ("" if PACK_BEHIND else "+packfirst"), "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
+    parts = ["rules=%d" % RULES + ("+pivot" if PIVOTRANK else "") + ("" if PACK_BEHIND else "+packfirst"),
+             "code=" + _code_digest(),      # the compile code itself (12-25): a code change compiles again
+             "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
     try:
         import owndict
         for x in owndict.installed_sources(languages.get_or_default(code).code):
