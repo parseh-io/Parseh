@@ -824,6 +824,22 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertEqual(G._no_lead_conj("en", "and he was freezing", words, [0, 1]), "he was freezing")
             self.assertEqual(G._no_lead_conj("en", "and he", [w(0, 3, "and")], [0]), "and he", "the chunk's and")
 
+    def test_a_word_standing_as_itself_in_a_gloss_of_its_own_script_is_spelt_not_sounded(self):
+        # en-tr 67 «ˈbruərz çok anlatmak mektubu», 123 «ama hid düşmek»: English into Turkish shares its script, so
+        # a word that stands as itself stands by its spelling, never by its sound in IPA
+        for s, c, t, want in (("Brewer’s very generously worded letter.", "Brewer’s very generously worded letter.",
+                               "Brewer'ın mektubu çok cömertçe yazılmış.", "Brewer"),
+                              ("But he'd fallen into shallow water where he couldn't turn over.", "But he'd fallen",
+                               "Ama sığ sulara düşmüştü, dönemiyordu.", "he'd")):
+            a = s.index(c)
+            spans = [x for x in ([0, a], [a, a + len(c)], [a + len(c), len(s)]) if x[1] > x[0]]
+            j = spans.index([a, a + len(c)])
+            r = G.read_sentence("en", "tr", s, spans, levels=["dictionary", "analyzer", "translator", "sentence"],
+                                context={"translation": t})
+            en = r["chunks"][j]["en"]
+            self.assertNotRegex(en, "[ˈðɛɪəʊɑθʃʒŋ]", c)
+            self.assertIn(want, en)
+
     def test_a_span_keeps_the_chunks_negation(self):
         # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
         # «değildi» right after the span is taken into it

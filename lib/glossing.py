@@ -1511,7 +1511,7 @@ def _phrase(gloss, w):
     eq = clean(w["equivalent"])
     if not eq:
         if w["unit"]["kind"] != "grammar":
-            if w.get("said"):           # a name, or a word no source explains: its sound
+            if w.get("said") and not w.get("as_written"):     # a name, or a word no source explains: its sound
                 return w["said"][:1].upper() + w["said"][1:]
             # a name with no sound, or a word nothing explains and nothing says: as it is written, never dropped
             return " ".join(w["unit"].get("words") or ()) or w["lemma"]
@@ -2086,7 +2086,8 @@ def _learner_rules(code, gloss, order, words, said):
             w["unread"] = True
             # NAME_NO_DROP: never left out; its own sound, plain, stands in its place (a name of a sign has its
             # capital by _phrase); with no sound it is left out as before
-            said[i] = (w.get("said") or "").casefold() if NAMES and NAME_NO_DROP else ""
+            said[i] = (text(i) if w.get("as_written") and w.get("said") else (w.get("said") or "").casefold()) \
+                if NAMES and NAME_NO_DROP else ""     # with no sound it is left out, as before
     for i in order:                     # a name in an ezafe: "of" as a word with a meaning has it
         w = words[i]
         if w.get("of") and said.get(i) and not w["equivalent"] and w["unit"]["kind"] != "grammar" and \
@@ -2309,6 +2310,12 @@ def _empty_span(gloss, en, got2, words, mine):
 EN_SOUND = True     # English as the text: its sound line and head sounds from en.db's IPA (sound's aab88c5a)
 
 
+def _one_script(code, gloss):
+    """Do the source and the gloss write the same script (English into Turkish; not English into Persian)?"""
+    a = languages.get_or_default(code).script
+    return bool(a) and a == languages.get_or_default(gloss).script
+
+
 def _says_sound(code):
     """Does the chunk's line and the vocabulary say how the word sounds: a language with a transliteration, and
     English as the text under EN_SOUND."""
@@ -2517,6 +2524,7 @@ def _name_like(said, word, strict=False):
 
 
 NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each part alone switchable for the A/B:
+SAME_SCRIPT_SPELLING = True    # a word standing as itself in a gloss of the source's own script: its spelling
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
@@ -4288,6 +4296,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         said = [p.get("tr") or p.get("sound") or "" for p in pieces
                 if p.get("span") and w["span"][0] <= p["span"][0] < w["span"][1]]
         w["said"] = re.sub(r"-(e|ye|i)$", "", " ".join(x for x in said if x and x != "…"))
+    if SAME_SCRIPT_SPELLING and _one_script(code, gloss):
+        for w in words:                 # en-tr 67, 123: «ˈwɑrən smɪθ», «ðɛrz» -- a word that stands as itself in a
+            w["as_written"] = True      # gloss of the same script stands by its spelling, never its sound
     try:
         if written is None:
             groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety, register=register,
