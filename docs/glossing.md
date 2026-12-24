@@ -861,6 +861,10 @@ into the cut is a later change of its own. `_literal_pronoun` (an idiom a pronou
 asks only in a language whose recipe names its `subjects` (en, fr), and never where the recipe's `idiom_openers`
 open the run (fr ça, il y). So lo que, me gusta, es war einmal, il y a and ça va stay units.
 
+**A contraction's piece has its citation form.** Each piece's lemma is the word a learner looks up, as every
+unit's is: «isn't» is be + not, «I'm» is I + be, «he'd gone» is he + have. The form spelled out (is, am, had) is in
+the unit's `expanded`, and the written word in `contraction`.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).

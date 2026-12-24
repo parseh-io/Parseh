@@ -2938,9 +2938,20 @@ class EnglishContractions(Base):
         glossunits._LOOKED.clear()
         lem = lambda s: [(u["words"][0], u["lemma"]) for u in glossunits.units("en", s)]
         self.assertEqual(lem("I couldn't hold")[1:3], [("could", "could"), ("n't", "not")])
-        self.assertEqual(lem("but he'd fallen")[1:], [("he", "he"), ("'d", "had"), ("fallen", "fall")])
+        self.assertEqual(lem("but he'd fallen")[1:], [("he", "he"), ("'d", "have"), ("fallen", "fall")])
         self.assertEqual(lem("he\u2019d go")[:2], [("he", "he"), ("\u2019d", "would")])
         self.assertEqual(lem("the man's hat")[1], ("man's", "man"))
+
+    def test_a_piece_has_its_citation_form(self):
+        # the lemma a learner looks up (isn't: be + not; he'd gone: have), the form spelled out beside it
+        _add("en", [(906, "be", "verb", "to be", ["is", "am"], "present"), (907, "have", "verb", "to have", ["had"], "past"),
+                    (908, "go", "verb", "to go", ["gone"], "participle past"), (909, "not", "adv", "not", []),
+                    (919, "I", "pron", "I", []), (918, "I'm", "contraction", "I am", [])])
+        glossunits._LOOKED.clear()
+        got = lambda s: [(u["words"][0], u["lemma"], u.get("expanded")) for u in glossunits.units("en", s)]
+        self.assertEqual(got("it isn't")[1:], [("is", "be", "is"), ("n't", "not", "not")])
+        self.assertEqual(got("I'm here")[:2], [("I", "I", "I"), ("'m", "be", "am")])
+        self.assertEqual(got("he'd gone")[1:], [("'d", "have", "had"), ("gone", "go", None)])
 
 
 class EnglishCommonCapitals(Base):

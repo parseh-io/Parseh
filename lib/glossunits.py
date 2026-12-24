@@ -4113,6 +4113,11 @@ def _en_participle(code, w):
                 None) if w else None
 
 
+# a contraction's piece spelled out -> its citation form (the lemma a learner looks up)
+EN_CITATION = {"is": "be", "am": "be", "are": "be", "was": "be", "were": "be", "has": "have", "had": "have",
+               "does": "do", "did": "do"}
+
+
 def _en_contractions(code, out, words, L):
     """AN ENGLISH CONTRACTION STANDING AS A UNIT OF ITS OWN is its two words (en-tr group D: he'd, couldn't, I'll,
     it's; the negation or the modal was lost where the gloss language has no row for the contraction): he + had
@@ -4153,14 +4158,17 @@ def _en_contractions(code, out, words, L):
             first, second = "I" if stem == "i" else stem, EN_CONTRACTED[tail]
             cut = len(stem)
         a, b = u["span"]
-        for text, lem, span in ((w["word"][:cut], first, [a, a + cut]), (w["word"][cut:], second, [a + cut, b])):
+        for text, form, span in ((w["word"][:cut], first, [a, a + cut]), (w["word"][cut:], second, [a + cut, b])):
+            # the piece's lemma is its citation form, as every unit's is (is: be, had: have); the form spelled out
+            # stays beside it (`expanded`), the tense with it
+            lem = EN_CITATION.get(form, form)
             got = _looked_up(code, lem, None)
             hit = next((h for h in got.get("hits") or () if (h.get("headword") or "") == lem), None)
-            g = grammar_words(code).get(lookup._fold(lem, L))
+            g = grammar_words(code).get(lookup._fold(form, L)) or grammar_words(code).get(lookup._fold(lem, L))
             res.append({"span": span, "pieces": [span], "kind": "grammar" if g else "word", "lemma": lem,
                         "entry": _entry_of(hit.get("entry") if hit else None, lem), "checked": u["checked"],
                         "words": [text], "sort": "word", "sure": bool(hit), "source": "rule", "relation": "",
-                        "attested": False, "contraction": w["word"]})
+                        "attested": False, "contraction": w["word"], "expanded": form})
         if part is not None and second in ("had", "has", "have"):
             # (the participle after it is its verb's: he'd gone, go)
             for v in out[k + 1:k + 3]:
