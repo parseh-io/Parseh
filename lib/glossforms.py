@@ -2084,15 +2084,6 @@ _DE_ENDINGS = ("", "e", "n", "en", "s", "es", "er", "ern", "ns", "ens", "nen")
 _ADJ_AGREE = {"fr", "es", "ca", "it", "de", "ar", "hi"}
 
 
-def _near_at(translation, text, near):
-    """Where `text` stands in the `translation`, the occurrence nearest the stretch `near`: [start, end] or None."""
-    hits = [m.start() for m in re.finditer(r"(?<!\w)" + re.escape(text) + r"(?!\w)", translation or "")]
-    if not hits:
-        return None
-    a = min(hits, key=lambda h: min(abs(h - near[0]), abs(h - near[1])))
-    return [a, a + len(text)]
-
-
 def adjective_from_translation(code, lemma, translation, near):
     """An adjective of a noun taken from the translation, as the translation writes it, so that it agrees with
     that noun in gender, number (and German case): the one word within three words of the noun's stretch `near`
@@ -2855,8 +2846,7 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
             r = infinitive(g, eq0, use, f) if lemma_of(w) else None
             if got and together(j, hush):
                 text, lem, st = got
-                w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent"), "infinitive": use,
-                               "at": [st[0], st[1]]}
+                w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent"), "infinitive": use}
                 w["marker"], w["equivalent"] = text, lem
                 taken.append(st)
             elif r and together(j, hush):
@@ -2896,8 +2886,7 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
                         STATS["verb: taken refused, English asks more"] += 1
                         continue
                     w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent"),
-                                   "form": "English's" if own and own.sure else "the translation's",
-                                   "at": [st[0], st[1]]}     # the stretch the lemma (and maybe the form) came from
+                                   "form": "English's" if own and own.sure else "the translation's"}
                     w["marker"], w["equivalent"] = text, lem
                     taken.append(st)
                     far(w, st, "verb")
@@ -3012,13 +3001,12 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
                         words[jd]["marker"] = ""
                     else:
                         words[jd]["marker"] = art
-                    words[jd]["formed"] = {"taken": art, "article of": nn, "at": list(info["art"][:2])}
+                    words[jd]["formed"] = {"taken": art, "article of": nn}
                     text = nn
                     info = dict(info, det=False, prep=False if info["prep"] else info["prep"])
                     dk = [k for k in dk if alone(k.id) != jd]
                 w["marker"], w["formed"] = text, {"taken": text, "noun": {k: v for k, v in info.items()
-                                                                            if k in ("prep", "det", "poss")},
-                                                  "at": [st[0], st[1]]}
+                                                                            if k in ("prep", "det", "poss")}}
                 taken.append(st)
                 far(w, st, "noun")
                 for k in kids.get(pid, ()):     # its adjectives as the translation writes them (una escuela pública)
@@ -3029,9 +3017,6 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
                     if got_a:
                         words[ja]["marker"] = got_a
                         words[ja]["formed"] = {"taken": got_a, "agrees with": text}
-                        at = _near_at(translation, got_a, st)
-                        if at:
-                            words[ja]["formed"]["at"] = at
                 if info.get("elided") and jd is not None and words[jd].get("formed", {}).get("article of"):
                     # l' kept before a vowel; before a consonant its full form by the noun's gender, else
                     # the article back on its noun (never a bare «l»)
@@ -3043,8 +3028,7 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
                         full = _ELIDED_FULL.get(g, {}).get(gender(g, eq0) or "")
                         if full:
                             words[jd]["marker"] = full
-                            words[jd]["formed"] = {k: v for k, v in dict(words[jd]["formed"], taken=full).items()
-                                                   if k != "at"}       # built, no stretch of the translation
+                            words[jd]["formed"] = dict(words[jd]["formed"], taken=full)
                         else:
                             w["marker"] = words[jd]["marker"] + w["marker"]
                             words[jd]["marker"] = ""
