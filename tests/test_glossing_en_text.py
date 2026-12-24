@@ -141,7 +141,8 @@ class EnglishLexicon(unittest.TestCase):
             (2600, "modal verb", "noun", "A verb whose function is to express mood."),
             (2601, "desire", "verb", "To want."),
             (901, "portal", "noun", "An entrance."),
-            (4656, "they", "det", "The, those.\nTheir."), (4655, "they", "pron", "A group of entities previously mentioned."),
+            (4656, "they", "det", "The, those.\nTheir."),
+            (4655, "they", "pron", "A group of entities previously mentioned."),
             (4646, "he", "pron", "A male person or animal.\nThey; he or she (a person whose gender is unknown)."),
             (4610, "us", "pron", "Me and at least one other person.\nMe and the person addressed.\nWe, as me for I.\n"
                                  "Any entity the speaker is part of.\nPeople in general.\nThe person addressed.\n"
