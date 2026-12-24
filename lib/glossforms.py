@@ -2482,6 +2482,16 @@ _EXIST_PAST = {     # a Romance past the translation says: the form it uses, els
 }
 
 
+_EXIST_DEFAULT_PAST = {    # (neg, plural) -> agree's own past of there-was, where the translation says none
+    "fr": {(False, False): "il y avait", (False, True): "il y avait", (True, False): "il n'y avait pas",
+           (True, True): "il n'y avait pas"},
+    "es": {(False, False): "había", (False, True): "había", (True, False): "no había", (True, True): "no había"},
+    "ca": {(False, False): "hi havia", (False, True): "hi havia", (True, False): "no hi havia",
+           (True, True): "no hi havia"},
+    "it": {(False, False): "c'era", (False, True): "c'erano", (True, False): "non c'era", (True, True): "non c'erano"},
+}
+
+
 def existential(code, features, translation=None):
     """English «there is / was / will be» (be with the expletive there) in `code`: tr var / vardı / yoktu, fa
     هست / بود / نبود, de es gibt / es gab, fr il y a, es hay, ca hi ha; a Romance past only as the sentence's
@@ -2724,10 +2734,16 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
         if there is not None and not rel.startswith("aux") and rel != "cop":
             f = en_features(pw, P, kids)        # there was: no lemma to confirm, the form is the grammar's
             subj = next((k for k in kids.get(pid, ()) if (k.relation or "").startswith("nsubj")), None)
-            if f and w.get("marker") is None and together(j, [there.id] + [
+            # agree stands down for there-is where apply speaks and leaves be's marker '' (core, 74685209)
+            if f and w.get("marker") in (None, "") and together(j, [there.id] + [
                     k.id for k in kids.get(pid, ()) if (k.relation or "").startswith("aux")]):
                 f = dict(f, number="pl" if subj is not None and (subj.feats or {}).get("Number") == "Plur" else "sg")
                 r = existential(g, f, translation)
+                if not r and f.get("tense") == "past" and g in _EXIST_DEFAULT_PAST and \
+                        f.get("aspect", "simple") == "simple" and not f.get("modal") and not f.get("clause"):
+                    # the translation says no past: today's line's own (agree's imperfect), never nothing
+                    d = _EXIST_DEFAULT_PAST[g][(bool(f.get("neg")), f.get("number") == "pl")]
+                    r = Form(d, True, "default", ((d, "verb"),), "the imperfect, today's line's own past")
                 if r:
                     w["marker"], w["formed"] = r.form, {"existential": f.get("tense")}
                     silence(there.id)

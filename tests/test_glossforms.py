@@ -745,6 +745,21 @@ class Apply(_Dicts):
         self.assertForm(G.existential("fr", {"tense": "past"}, "Il y eut un cri."), "il y eut")
         self.assertForm(G.existential("de", {"tense": "past"}), "es gab")
         self.assertEqual(G.existential("de", {"tense": "past", "neg": True}).sure, False)
+
+    def test_there_was_after_agree(self):     # core 74685209: agree stands down and leaves be's marker ''
+        ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0, Tense="Past", VerbForm="Fin",
+              Mood="Ind", Number="Sing", Person="3"), _w(3, "a", "DET", "det", 4), _w(4, "cat", "NOUN", "nsubj", 2,
+              Number="Sing")]
+        a = self._analysis(*ws)
+        for g, eqs, want in (("fr", ("", "être", "un", "chat"), "il y avait"), ("tr", ("", "olmak", "bir", "kedi"),
+                                                                                 "vardı"),
+                             ("de", ("", "sein", "eine", "Katze"), "es gab"), ("es", ("", "ser", "un", "gato"), "había")):
+            words = self._words(*zip(("There", "was", "a", "cat"), eqs))
+            for x, wd in zip(ws, words):
+                wd["_ud"] = [[x.id]]
+            words[0]["marker"] = words[1]["marker"] = ""              # as agree leaves them
+            G.apply(g, words, a)
+            self.assertEqual(words[1]["marker"], want, g)
         self.assertEqual(G.existential("tr", {"tense": "past", "clause": "rel-subj"}).sure, False)
 
     def test_witness_an_unconfirmed_lemma_stays_bare(self):  # eval-c tr 10 «hangi onaran», tr 62 «diledi»
