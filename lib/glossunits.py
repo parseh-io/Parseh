@@ -1527,6 +1527,99 @@ def _own_whole(code, word, res):
         " (a form of %s)" % e.get("of") if e.get("via") == "form" and e.get("of") else "")}]}
 
 
+# ------------------------------------------------------------------------------------------ forms no dictionary lists
+def _listed(code, word, register, pos):
+    """The entries `word` is itself (no ending guessed) in the bilingual dictionary, else the language's own, of one
+    of the parts of speech `pos` (all where empty): [hit]."""
+    pos = tuple(p.lower() for p in pos or ())
+    ok = lambda p: not pos or (p or "").lower() in pos
+    L = languages.get_or_default(code)
+    got = _looked_up(code, word, register)
+    hs = [h for h in got.get("hits") or () if ok(h.get("pos")) and "taken off" not in (got.get("via") or "")
+          and lookup._fold(h.get("headword") or "", L) == lookup._fold(word, L)]
+    if hs:
+        return hs
+    try:
+        import owndict
+        if not owndict.available(code):
+            return []
+        es = [e for e in owndict.entries(code, word, via_forms=False) if ok(e.get("pos"))]
+    except Exception:           # a broken own dictionary is "not installed"
+        return []
+    return [{"headword": e["headword"], "pos": e.get("pos") or "", "entry": ("own", e["id"]), "note": "",
+             "own": True} for e in es[:1]]
+
+
+def _unlisted(code, word, register, upos=()):
+    """A WORD NO DICTIONARY LISTS, READ AS A FORM OF ONE THAT IS LISTED, by the language's data ("unlisted" in
+    lib/lang/<code>.lookup.json; a language whose file says nothing gets nothing):
+      "endings":   [{"suffix", "base", "pos", "note"}]: a gender or number ending on a base listed only as itself
+                   (Spanish hospiciana: hospiciano, an adjective the own dictionary has);
+      "separable": {"prefixes": [...], "pos": [...]}: a prefix written onto a listed verb (herüberjazzen: jazzen);
+      "compound":  {"links": [...], "first_add": [...], "head_pos": [...], "min": n, "head_case": "title"}: the
+                   word as two listed words, the last the head (Hinhaltezug: hinhalten + Zug), a linking element
+                   between (Tag-es-zeit) and the first a verb's stem where `first_add` puts its ending back.
+    -> {"hits", "via"} or None.  Tried in that order, each only once the ones before found nothing.  `upos`, the
+    parse's parts of speech for the word where there is a parse: an ending or a compound is read only on a word it
+    calls a noun or an adjective (Catalan redreça is redreçar's, never a redreç), an ending only on an adjective (a
+    feminine noun is mostly a noun of its own: saca, perola, jaça, censa, measured), a prefix only on a verb."""
+    spec = (lookup.rules(code).get("unlisted") or {}) if word else {}
+    if not spec:
+        return None
+    upos = set(upos or ())
+    nominal = not upos or bool(upos & {"NOUN", "ADJ", "PROPN"})
+    verbal = not upos or bool(upos & {"VERB", "AUX", "ADJ"})       # (a participle: ausgewetzt)
+    low = word[:1].lower() + word[1:]
+    for r in (spec.get("endings") or ()) if nominal and not upos & {"PROPN", "NOUN"} else ():
+        suf = r["suffix"]
+        if low.endswith(suf) and len(low) - len(suf) >= 3:
+            base = low[:len(low) - len(suf)] + r.get("base", "")
+            hs = _listed(code, base, register, r.get("pos"))
+            if hs:
+                return {"hits": [dict(h, note=r.get("note") or "") for h in hs],
+                        "via": "%s of %s (%s)" % (r.get("note") or "a form", base, "no dictionary lists the form")}
+    sep = spec.get("separable") or {}
+    for pre in sorted(sep.get("prefixes") or (), key=len, reverse=True) if verbal else ():
+        if low.startswith(pre) and len(low) - len(pre) >= 3:
+            rest = low[len(pre):]
+            hs = [h for h in (_looked_up(code, rest, register).get("hits") or ())
+                  if (h.get("pos") or "").lower() in tuple(sep.get("pos") or ("verb",))] or \
+                _listed(code, rest, register, sep.get("pos") or ("verb",))
+            if hs:
+                return {"hits": [dict(h, prefix=pre) for h in hs[:MAX_HITS]],
+                        "via": "the separable prefix %s- on %s" % (pre, hs[0].get("headword") or rest)}
+    comp = spec.get("compound") or {}
+    if comp and nominal:
+        m = int(comp.get("min") or 3)
+        for k in range(m, len(low) - m + 1):              # the longest head first
+            head = low[k:]
+            head = head[:1].upper() + head[1:] if comp.get("head_case") == "title" else head
+            hh = _listed(code, head, register, comp.get("head_pos"))
+            if not hh:
+                continue
+            first = low[:k]
+            for link in sorted(set([""] + list(comp.get("links") or ())), key=len):
+                if link and not first.endswith(link):
+                    continue
+                stem = first[:len(first) - len(link)] if link else first
+                if len(stem) < m:
+                    continue
+                for add in [""] + list(comp.get("first_add") or ()):
+                    title = stem[:1].upper() + stem[1:] + add
+                    # (where nouns are written with a capital, a noun first: Guts- is Gut's, the estate, not gut)
+                    for cand in dict.fromkeys((title, stem + add) if comp.get("head_case") == "title" and not add
+                                              else (stem + add, title)):
+                        fh = [h for h in _listed(code, cand, register, ("verb",) if add else ())
+                              if not (h.get("headword") or "").isupper()]     # (an abbreviation is no part: KRA;
+                        #  an ending put back makes a verb's stem a verb, never a noun: Kra-n is no Kran)
+                        if fh:
+                            return {"hits": [dict(h, compound=[fh[0].get("headword") or cand, h.get("headword")])
+                                             for h in hh[:MAX_HITS]],
+                                    "via": "a compound: %s + %s" % (fh[0].get("headword") or cand,
+                                                                    hh[0].get("headword") or head)}
+    return None
+
+
 def _fa_spellings(code, word, look, res, whole=False):
     """A PERSIAN WORD NOTHING READS AS WRITTEN: the dictionary's spelling of it (_fa_variants), else the language's
     own dictionary (lane dict's lib/owndict.py), the word or a variant with its endings taken off (گودیهای: گودی,
@@ -1622,6 +1715,14 @@ def _lemmas(code, w, register):
             hits = own["hits"]
             lemmas = [h["headword"] for h in hits if h.get("headword")]
             got = dict(got, via=own["via"])
+    if not hits and len(word) > 3:
+        # A FORM NO DICTIONARY LISTS (_unlisted): a feminine or plural of a base only listed, a compound of listed
+        # parts, a verb with a separable prefix on it -- each by the language's own data, after everything else
+        un = _unlisted(code, lookup._bare(word, L0), register,
+                       upos={pw.upos for pw in w.get("_parse") or () if pw.upos})
+        if un:
+            hits, got = un["hits"], dict(got, via=un["via"])
+            lemmas = [h["headword"] for h in hits if h.get("headword")]
     w["_hits"] = hits[:MAX_HITS]
     w["_via"] = got.get("via") or ""
     if got.get("vowels"):
@@ -5278,6 +5379,20 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
             out[-1]["note"] = filed[2]
         if out[-1]["kind"] == "name":
             out[-1]["name_by"] = w.get("_name_by") or ("entry" if hits else "guess")
+        if hit and (hit.get("compound") or hit.get("prefix")):
+            # (a form no dictionary lists, _unlisted: the parts the gloss says it with, hinhalten + Zug, herüber- jazzen)
+            out[-1]["parts"] = list(hit["compound"]) if hit.get("compound") else [hit["prefix"] + "-", lemma]
+            out[-1]["note"] = w.get("_via") or ""
+        elif hit and w.get("_via", "").endswith("(no dictionary lists the form)"):
+            out[-1]["note"] = w["_via"]
+        if _passive(w, words, L):
+            # THE PASSIVE (`voice`): the gloss says the lemma's meaning in the passive; the entry stays the lemma's.
+            # Where the entry is a passive verb itself (Turkish seçilmek «to be chosen»), `voice_in_entry`: its
+            # meaning says the passive already, the gloss turns nothing
+            out[-1]["voice"] = "passive"
+            first = ((hit or {}).get("senses") or [""])[0] if isinstance((hit or {}).get("senses"), list) else ""
+            if re.match(r"\(?(?:passive\b|to be [a-z]+(?:ed|en|t|wn)\b)", (first or "").strip(), re.I):
+                out[-1]["voice_in_entry"] = True
     if L.code == "en":
         out = _en_contractions(code, out, words, L)
         out = _en_periphrastic(code, out, L)
@@ -5285,6 +5400,33 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
         out = _hi_auxiliaries(code, out, words, L)
     _grade(code, out, words, lex, L)
     return out
+
+
+def _passive(w, words, L):
+    """Is this word a passive?  By the parse, in every language: Voice=Pass on it (an unvowelled Arabic قتل, a
+    Turkish -il-), or a child of it the parse calls aux:pass, nsubj:pass, csubj:pass or expl:pass (Italian «fu
+    costruita», German «wurde gebaut», French «se vend»); else by the text's own writing where the language's data
+    says how it shows (`passive_written` in lib/lang/<code>.lookup.json: Arabic's vowelled فُعِلَ / يُفْعَل,
+    اسْتُطِيرَ), on a word the parse does not call a name, pronoun or particle.  A language whose parser's passive was
+    measured wrong says `"passive_parse": false` (Hindi, Italian, Arabic: TODOs/a0.8.7-units/forms-unseen) and
+    is read by its writing alone.  An auxiliary is never the passive word."""
+    mine = list(w.get("_parse") or ())
+    if mine and all((pw.upos or "") == "AUX" for pw in mine if pw.surface):
+        return False                    # (the auxiliary is no passive word: wird, worden; its verb is)
+    by_parse = lookup.rules(L).get("passive_parse", True) is not False
+    if by_parse and any((pw.feats or {}).get("Voice") == "Pass" for pw in mine):
+        return True
+    ids = {(pw.source, pw.id) for pw in mine} if by_parse else set()
+    for o in words:
+        for pw in o.get("_parse") or ():
+            if (pw.source, pw.head) in ids and (pw.relation or "") in ("aux:pass", "nsubj:pass", "csubj:pass",
+                                                                         "expl:pass"):
+                return True
+    pats = lookup.rules(L).get("passive_written") or ()
+    if pats and not any((pw.upos or "") in ("PROPN", "PRON", "ADP", "PART", "DET") for pw in mine if pw.surface):
+        # (the pattern is a verb's own: the parse may call a vowelled passive a noun, اسْتُطِيرَ)
+        return any(re.search(p, w["word"]) for p in pats)
+    return False
 
 
 # HOW SURE A UNIT IS (the span lane's judgement reads it), one graded field per unit:
