@@ -647,6 +647,23 @@ def never_gloss(code):
     return _NEVER[code]
 
 
+_DETACHED = {}
+
+
+def detached(code):
+    """The language's endings and prefixes written apart, as its data names them (glossunits' recipe: `apart`,
+    `prefix_apart`; fa های, ترین, می) -> frozenset of folded forms.  Only fa has them today."""
+    base = code.split(".")[0]
+    if base not in _DETACHED:
+        try:
+            import glossunits
+            r = glossunits.RECIPES.get(base) or {}
+            _DETACHED[base] = frozenset(fold(x) for x in tuple(r.get("apart") or ()) + tuple(r.get("prefix_apart") or ()))
+        except (ImportError, AttributeError):
+            _DETACHED[base] = frozenset()
+    return _DETACHED[base]
+
+
 def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     """THE VOCABULARY RULE (docs/book-method/fields.md; docs/lang/<code>.md "## Never gloss"): a grammar word gets no
     entry if and only if it is on its language's Never gloss list, by its surface or its lemma (j' is je, فيها is في,
@@ -657,6 +674,8 @@ def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     ng = never_gloss(code)
     if fold(word) in ng or (lemma and fold(lemma) in ng):
         return None
+    if fold(word) in detached(code):
+        return None                     # an ending written apart (fa های): the word it belongs to names it
     out = {"gloss": None, "base": None, "label": ""}
     if gloss != "en":
         return out

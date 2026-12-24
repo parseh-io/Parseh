@@ -711,3 +711,29 @@ class SeamSpeaksFirst(unittest.TestCase):
     def test_turkish_o_the_pronoun_he_she_it_the_determiner_that(self):
         self.assertEqual(G.grammar("tr", "en", "o", "o", "PRON", {"upos": "PRON", "feats": {"Case": "Nom"}}), "he/she/it")
         self.assertEqual(G.grammar("tr", "en", "o", "o", "DET", {"upos": "DET", "next_upos": "NOUN"}), "that")
+
+
+class DetachedEndings(unittest.TestCase):
+    """A detached ending of the language's data (glossunits' recipe: endings and prefixes written apart, fa های, می) is never a
+    vocabulary word: the word it belongs to names it (-hā plural), so it gets no entry of its own."""
+
+    def test_fa_plural_written_apart_has_no_entry(self):
+        for w in ("های", "ها", "هایی", "ترین", "می"):
+            with self.subTest(w=w):
+                self.assertIsNone(G.vocabulary("fa", "en", w, w, "NOUN", {}))
+
+    def test_a_word_is_still_a_word(self):
+        self.assertIsNotNone(G.vocabulary("fa", "en", "برای", "برای", "ADP", {}))
+        self.assertIsNotNone(G.vocabulary("tr", "en", "şimdi", "şimdi", "ADV", {}))      # (için is on tr's list)
+
+
+class WidenedKeepsCase(unittest.TestCase):
+    """A widened reading keeps the case its form carries: the person widened, the case said (tr ona dative, onunla with)."""
+
+    def test_turkish_o_forms(self):
+        G.WHOLE = True
+        self.addCleanup(setattr, G, "WHOLE", True)
+        for w, want in (("ona", "to him/her/it"), ("onunla", "with him/her/it"), ("onu", "him/her/it")):
+            with self.subTest(w=w):
+                self.assertEqual(G.grammar("tr", "en", w, "o", "PRON", {"upos": "PRON"}), want)
+        self.assertEqual(G.grammar("tr", "en", "ona", "o", "PRON", {"upos": "PRON", "verb_lemma": "söyle"}), "to him/her/it")
