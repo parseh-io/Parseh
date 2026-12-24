@@ -1759,3 +1759,11 @@ keeps 120). `glossmodel.write_report()` gives a run's line: `WRITE asked N, kept
 retried R; thrown by the check: {reason: n}; none by cause: {cause: n}` (`write_tally()` the same as a dict,
 `write_tally_reset()` to start counting). An earning is not bent by time: a question lost there stops the pair's
 earning, and no verdict is written.
+
+Two more readings of a written gloss, both off until measured. `WRITE_SAYS`: a gloss with fewer words of meaning
+than its chunk has content units dropped a unit, and is refused, or asked once more naming the units it did not say.
+`WRITE_NEIGHBOUR`: a word of meaning whose only source is the translation is allowed only where that translation
+word is linked to a word of this chunk, never where it is linked to another chunk's words only. It is refused, or
+the word is dropped. The caller gives the links (`glossmodel.write(..., links={"here": [...], "elsewhere":
+[...]})`, spans of the translation's words); the earning makes them with the sentence model. A name the chunk
+writes is a source of the check as itself ("Boston ile Tom"), but not from a language that capitalizes every noun.

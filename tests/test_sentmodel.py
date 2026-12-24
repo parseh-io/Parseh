@@ -311,11 +311,14 @@ class Door(unittest.TestCase):
         import network
         import settingspage
         import glossmodel
-        # never the install's own models (a checkout with glossmodel/writing.json said "writing model: large")
+        import glossmodelsent
+        # never the install's own models (a checkout with glossmodel/writing.json said "writing model: large", one
+        # with the light sentence model in glossmodel/sentence/ "light sentence model")
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(getsentmodel, "FOLDER", tmp), \
                 mock.patch.object(network, "STORE", os.path.join(tmp, "network.json")), \
                 mock.patch.object(glossmodel, "FOLDER", tmp), \
-                mock.patch.object(glossmodel, "WRITING", os.path.join(tmp, "writing.json")):
+                mock.patch.object(glossmodel, "WRITING", os.path.join(tmp, "writing.json")), \
+                mock.patch.object(glossmodelsent, "FOLDER", os.path.join(tmp, "glossmodel")):
             hub = settingspage.hub()
             self.assertIn('href="/settings/sentence-model/"', hub)
             self.assertIn("none installed", hub)    # a0.8.7: one door, three models
