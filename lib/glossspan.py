@@ -1403,3 +1403,23 @@ def _divide(gloss, words, chunks_mine, translation, tspans, tw, claimed, aligned
         return top
     _sc, plan = best(0, 0)
     return {j: (a, b) for j, a, b in plan}
+
+
+# --- from glossing.py's chunk loop (2026-12-24): the part gloss as one function, the borrowing retried without the
+# --- borrowed words where they go against the verb's endings; the loop sets en_from "part" where `changed`
+def _part_gloss(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all):
+    said_own = dict(said)           # _compose_parts writes the borrowed words into said
+    parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
+                                    claimed_all)
+    if (VERB_FITS or PERSON_AGREES) and changed and gloss == "en" and \
+            not _verb_fits(gloss, words, mine, " ".join(parts).split(), person_only=not VERB_FITS):
+        global BORROW               # (7) 25 "been thrown", 121 "loves": borrowed words against the verb's endings:
+        keep_b, BORROW = BORROW, False    # composed from the chunk's own words, as said before any borrowing
+        try:
+            said.clear()
+            said.update(said_own)
+            parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
+                                            claimed_all)
+        finally:
+            BORROW = keep_b
+    return parts, changed

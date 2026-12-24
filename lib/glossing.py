@@ -3502,20 +3502,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             if got:
                 said[i], words[i]["named"], words[i]["spelt"], words[i]["spelt_by"] = got, True, got, "book"
         order = _learner_rules(code, gloss, order, words, said)
-        said_own = dict(said)           # _compose_parts writes the borrowed words into said
-        parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
-                                        claimed_all)
-        if (VERB_FITS or PERSON_AGREES) and changed and gloss == "en" and \
-                not _verb_fits(gloss, words, mine, " ".join(parts).split(), person_only=not VERB_FITS):
-            global BORROW               # (7) 25 "been thrown", 121 "loves": borrowed words against the verb's endings:
-            keep_b, BORROW = BORROW, False    # composed from the chunk's own words, as said before any borrowing
-            try:
-                said.clear()
-                said.update(said_own)
-                parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
-                                                claimed_all)
-            finally:
-                BORROW = keep_b
+        parts, changed = _part_gloss(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all)
         sounds = {i: _word_sound(code, words[i]) if _says_sound(code) else "" for i in mine}
         if VOC_LINE_SOUND and written is None:  # (d) 95 دایم: no head sound (the dictionary says دائم), the word as
             for i in mine:                      # the chunk's line said it, where the lemma is the word itself
