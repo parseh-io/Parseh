@@ -565,5 +565,92 @@ class VerbFinal(unittest.TestCase):
             self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "do not be angry")
 
 
+class VerbFinalDiag(unittest.TestCase):
+    """The order faults lane diag-b names that (i)-(v) do not cover (hi 105, 123, 37, 5, 120)."""
+
+    def test_hi105_away_from(self):
+        # «सोना से जरा दूर» "a little away from Sona": से … दूर a compound postposition
+        words = {4: W("सोना", "PROPN", "obl", "gold", ud=("s0.w5", "s0.w9")),
+                 5: W("से", "ADP", "case", kind="grammar", marker="from", chose="grammar", ud=("s0.w6", "s0.w5")),
+                 6: W("जरा", "PART", "dep", "some", ud=("s0.w7", "s0.w5")),
+                 7: W("दूर", "ADV", "case", "away", ud=("s0.w8", "s0.w5"))}
+        parts = {4: "the gold", 5: "from", 6: "some", 7: "away"}
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", False):
+            self.assertEqual(said("hi", words, parts), "from the gold some away")
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", True):
+            self.assertEqual(said("hi", words, parts), "some away from the gold")
+
+    def test_hi123_a_word_no_entry_explains_is_no_verb(self):
+        # «रुखाई से कहा।» "said curtly": रुखाई has no entry, the parse guesses VERB
+        words = {16: W("रुखाई", "VERB", "advcl", "", chose="none", ud=("s1.w11", "s1.w13")),
+                 17: W("से", "ADP", "mark", kind="grammar", marker="from", chose="grammar", ud=("s1.w12", "s1.w11")),
+                 18: W("कहना", "VERB", "root", "to say", ud=("s1.w13", None), feats={"tense": "past"})}
+        parts = {16: "rukhāī", 17: "from", 18: "said"}
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", False):
+            self.assertEqual(said("hi", words, parts), "rukhāī from said")
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", True):
+            self.assertEqual(said("hi", words, parts), "said from rukhāī")
+
+    def test_an_unknown_verb_with_no_case_word_stays_a_verb(self):
+        # hi 0 «बाल कटवा लिए हैं» "has had (his) hair cut": कटवा has no entry and is a verb, no case word on it
+        words = {0: W("बाल", "NOUN", "obj", "hair", ud=("s0.w1", "s0.w2")),
+                 1: W("कटवा", "VERB", "compound", "", chose="none", ud=("s0.w2", "s0.w3")),
+                 2: W("लेना", "VERB", "root", "to take", ud=("s0.w3", None), feats={"tense": "past"})}
+        parts = {0: "hair", 1: "kaṭvā", 2: "has taken"}
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", True):
+            on = said("hi", words, parts)
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", False):
+            self.assertEqual(on, said("hi", words, parts))
+
+    def test_like_is_no_second_half(self):
+        # hi 130 "on | like | feet": जैसे "like" after another case word is a comparison, not से … दूर
+        words = {0: W("पैर", "NOUN", "obl", "feet", ud=("s0.w1", "s0.w5")),
+                 1: W("पर", "ADP", "case", kind="grammar", marker="on", chose="grammar", ud=("s0.w2", "s0.w1")),
+                 2: W("जैसा", "ADP", "case", "like", ud=("s0.w3", "s0.w1"))}
+        parts = {0: "feet", 1: "on", 2: "like"}
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", True):
+            on = said("hi", words, parts)
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", False):
+            self.assertEqual(on, said("hi", words, parts))
+
+    def test_hi37_not_before_the_infinitive(self):
+        # «वह मिलना भी न» "he did not even (like) to meet": the finite verb in the next chunk
+        words = {10: W("वह", "PRON", "nsubj", kind="grammar", marker="he/she", chose="grammar", ud=("s1.w4", "s1.w5")),
+                 11: W("मिलना", "VERB", "obj", "to meet", ud=("s1.w5", "s1.w9")),
+                 12: W("भी", "PART", "dep", kind="grammar", marker="also", chose="grammar", ud=("s1.w6", "s1.w5")),
+                 13: W("न", "PART", "advmod", kind="grammar", marker="not", chose="grammar", ud=("s1.w7", "s1.w9"))}
+        parts = {10: "he/she", 11: "to meet", 12: "also", 13: "not"}
+        with mock.patch.object(GO, "NEG_INFINITIVE", False):
+            self.assertEqual(said("hi", words, parts), "he/she to meet also not")
+        with mock.patch.object(GO, "NEG_INFINITIVE", True):
+            self.assertEqual(said("hi", words, parts), "he/she not to meet also")
+
+    def test_hi5_why_before_the_subject(self):
+        # «फिर वही क्यों इतना डरे» "then why should he himself be so afraid"
+        words = {0: W("फिर", "ADV", "advmod", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w5")),
+                 1: W("वही", "PRON", "nsubj", "that", ud=("s0.w2", "s0.w5")),
+                 2: W("क्यों", "PRON", "obl", kind="grammar", marker="why", chose="grammar", ud=("s0.w3", "s0.w5")),
+                 3: W("इतना", "ADJ", "obj", "so much", ud=("s0.w4", "s0.w5")),
+                 4: W("डरना", "VERB", "root", "afraid", ud=("s0.w5", None))}
+        parts = {0: "then", 1: "that", 2: "why", 3: "so much", 4: "afraid"}
+        with mock.patch.object(GO, "WH_FIRST", False):
+            self.assertEqual(said("hi", words, parts), "then that why so much afraid")
+        with mock.patch.object(GO, "WH_FIRST", True):
+            self.assertEqual(said("hi", words, parts), "then why that so much afraid")
+
+    def test_hi120_the_case_word_of_the_second_noun(self):
+        # «एक तीव्र दृष्टि पत्नी पर» "(cast) a sharp glance at his wife": पर is पत्नी's alone
+        words = {2: W("एक", "NUM", "nummod", "one", ud=("s0.w3", "s0.w6")),
+                 3: W("तीव्र", "ADJ", "amod", "bitter", ud=("s0.w4", "s0.w6")),
+                 4: W("दृष्टि", "NOUN", "compound", "vision", ud=("s0.w5", "s0.w6")),
+                 5: W("पत्नी", "NOUN", "nmod", "wife", ud=("s0.w6", "s0.w17")),
+                 6: W("पर", "ADP", "case", kind="grammar", marker="on", chose="grammar", ud=("s0.w7", "s0.w6"))}
+        parts = {2: "one", 3: "bitter", 4: "vision", 5: "his wife", 6: "on"}
+        with mock.patch.object(GO, "TAKE_BACK_NP", False):
+            self.assertEqual(said("hi", words, parts), "on one bitter vision his wife")
+        with mock.patch.object(GO, "TAKE_BACK_NP", True):
+            self.assertEqual(said("hi", words, parts), "one bitter vision on his wife")
+
+
 if __name__ == "__main__":
     unittest.main()

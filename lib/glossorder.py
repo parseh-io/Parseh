@@ -118,17 +118,27 @@ def _postpositions(code, gloss, order, words, parts):
         while start > 0:
             x = words[out[start - 1]]
             if not parts.get(out[start - 1]) or _verbish(x) or x.get("marker") is not None or \
-                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ"):
+                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ") and not _unknown(x):
                 break
             start -= 1
+            if TAKE_BACK_NP and re_words(parts[out[start]])[:1] and re_words(parts[out[start]])[0] in POSS_OBJ:
+                break                   # "his wife": a noun with its own possessive is the case word's alone
         if start < k:
             out = out[:start] + [i] + out[start:k] + out[k + 1:]
     return out
 
 
+def _unknown(w):
+    """(UNKNOWN_NOMINAL) A word no entry explains, said by its sound: the parse's VERB for it is a guess."""
+    if not UNKNOWN_NOMINAL or (w.get("evidence") or {}).get("chose") != "none" or not w.get("_governed"):
+        return False                    # (only one a case word hangs on: an unknown verb, कटवा, stays one)
+    f = w.get("feats") or {}
+    return not (w.get("equivalent") or "").startswith("to ") and not f.get("tense") and not f.get("person")
+
+
 def _verbish(w):
     import glossphrase
-    if w.get("absorbed") is not None or w.get("marker") is not None:
+    if w.get("absorbed") is not None or w.get("marker") is not None or _unknown(w):
         return False
     f = w.get("feats")
     if f is None:
@@ -642,6 +652,9 @@ def order(code, gloss, order, words, parts, borrowed=None):
     the wording of a part that is not borrowed (was able -> was not able); without it no part's text is changed."""
     editable = None if borrowed is None or gloss not in REWORD else {i for i in order if i not in borrowed}
     bc = languages.get_or_default(code).code.split(".")[0]
+    if UNKNOWN_NOMINAL:                 # the words a case word hangs on, marked in a copy (never the caller's records)
+        gov = set().union(*[_ud_ids(words[i])[1] for i in order if words[i].get("upos") == "ADP"] or [set()])
+        words = {i: (dict(w, _governed=True) if i in order and _ud_ids(w)[0] & gov else w) for i, w in words.items()}
     first = _postpositions(code, gloss, order, words, parts)
     #   (a parse-bound take-back, पत्नी पर taking back only what the parse hangs on पत्नी, was tried on the hi-en 150
     #    and taken out: the parse leaves adjectives unhung, "Today | from | three days", "a harsh | in | voice")
@@ -677,6 +690,12 @@ def order(code, gloss, order, words, parts, borrowed=None):
             out = _gen_pron_case(out, words, parts, editable)
         if VERBAL_NOUN_CASE and editable:
             out = _verbal_noun_case(out, words, parts, editable)
+        if COMPOUND_POSTPOSITION:
+            out = _compound_postposition(out, words, parts)
+        if NEG_INFINITIVE:
+            out = _neg_infinitive(out, words, parts)
+        if WH_FIRST:
+            out = _wh_first(out, words, parts)
     return out
 
 
@@ -761,6 +780,11 @@ SUBJECT_QUANT = False       # (i) a lone quantifier first in the chunk (कि�
 MANNER_AFTER = False        # (ii) a manner participle said before the main verb after it (दौड़ा हुआ आया "came running")
 GEN_PRON_CASE = False       # (iii, wording) a case word after a genitive pronoun: "by their grace", "above you"
 VERBAL_NOUN_CASE = False    # (iv, wording) a case word after a verbal noun: "from drinking it"
+COMPOUND_POSTPOSITION = False  # (diag-b 105) से … दूर: the compound postposition's second word before its first
+UNKNOWN_NOMINAL = False     # (diag-b 123) a word no entry explains (the parse's VERB a guess) is no verb for order
+NEG_INFINITIVE = False      # (diag-b 37) a negation after an infinitive (its verb in the next chunk) before it
+WH_FIRST = False            # (diag-b 5) a question word said before the subject it follows (वही क्यों "why ... he")
+TAKE_BACK_NP = False        # (diag-b 120) a case word's take-back stops at a noun said with its own determiner
 BE_IMPERATIVE = False       # (v) a negated "be" with its predicate before it: "not be angry" ("do not" with the wording)
 
 QUANT_EN = {"many", "some", "all", "several", "few", "most", "both", "each", "everyone", "everybody", "someone",
@@ -892,3 +916,60 @@ def _be_imperative(seq, words, parts, editable):
     rest = [i for i in seq if i not in (be, n)]
     at = rest.index(others[0])
     return rest[:at] + [n, be] + rest[at:]
+
+
+def _compound_postposition(seq, words, parts):
+    """(diag-b 105) A compound postposition (से … दूर "away from"): its second word, a case the parse hangs on the
+    same noun as the first, said after the noun, goes before the first with the words that modify it (जरा "a little")."""
+    out = list(seq)
+    said = [i for i in out if parts.get(i)]
+    for d in said:
+        w = words[d]
+        if (w.get("deprel") or "") != "case" or w.get("upos") not in ("ADV", "ADP", "NOUN") or \
+                w["unit"].get("kind") == "grammar" or re_words(parts[d]) in (["like"], ["as"]):
+            continue                    # (जैसे "like" after a case word is a comparison, no second half)
+        head = _ud_ids(w)[1]
+        c = next((i for i in said[:said.index(d)] if words[i]["unit"].get("kind") == "grammar" and
+                  words[i].get("marker") and _prep_part(parts[i]) and _ud_ids(words[i])[1] & head), None)
+        if c is None or not head:
+            continue
+        k = said.index(d)
+        grp = [d]
+        while k > 0 and words[said[k - 1]].get("upos") in ("PART", "ADV") and _ud_ids(words[said[k - 1]])[1] & head \
+                and said[k - 1] != c:
+            grp.insert(0, said[k - 1]); k -= 1
+        rest = [i for i in out if i not in grp]
+        at = rest.index(c)
+        return rest[:at] + grp + rest[at:]
+    return out
+
+
+def _neg_infinitive(seq, words, parts):
+    """(diag-b 37) A negation said last, after an infinitive and no verb of its own after it (वह मिलना भी न, the
+    finite verb in the next chunk), said before the infinitive."""
+    said = [i for i in seq if parts.get(i)]
+    if len(said) < 2 or not _neg_word(words[said[-1]], parts[said[-1]]):
+        return seq
+    n = said[-1]
+    inf = next((i for i in reversed(said[:-1]) if parts[i].strip().casefold().startswith("to ") and
+                words[i].get("upos") == "VERB"), None)
+    if inf is None or any(_verbish(words[i]) and i != inf and not parts[i].startswith("to ") for i in said):
+        return seq
+    out = [i for i in seq if i != n]
+    out.insert(out.index(inf), n)
+    return out
+
+
+WH_EN = {"why", "how", "where", "when"}
+
+
+def _wh_first(seq, words, parts):
+    """(diag-b 5) A question word said right after the subject (वही क्यों "that why") said before it."""
+    said = [i for i in seq if parts.get(i)]
+    for a, b in zip(said, said[1:]):
+        if re_words(parts[b]) and len(re_words(parts[b])) == 1 and re_words(parts[b])[0] in WH_EN and \
+                (_is_subject(words[a]) or (words[a].get("deprel") or "").startswith("nsubj")):
+            out = [i for i in seq if i != b]
+            out.insert(out.index(a), b)
+            return out
+    return seq
