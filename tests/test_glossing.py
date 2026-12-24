@@ -1102,6 +1102,66 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
         self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
 
+    def test_the_forms_never_take_a_word_out_of_the_translations_span(self):
+        # c530a466 (FORMS_SEAM): glossforms.apply's markers made the span rules read a formed verb or noun as a
+        # grammar word, so a span lost its verb (the forms lane's tr rows 1, 78, 90, 111) or the line left the
+        # translation (de, es, fr below).  The mend (coordinator 2026-12-24): the line's source is chosen on the words
+        # as agree left them; only a composed line, the vocabulary and the existential take the formed markers
+        import glossforms
+        if not getattr(G, "FORMS_SEAM", False) or not hasattr(glossforms, "apply"):
+            self.skipTest("no forms seam")
+        import analyzer
+        if not analyzer.available("en", syntax=True):
+            self.skipTest("no English parse here")
+        lv = ["dictionary", "analyzer", "translator", "sentence"]     # the forms lane's levels for these rows
+
+        def line(s, g, spans, t, j=0, forms=True):
+            old = glossforms.FORMS
+            glossforms.FORMS = forms
+            try:
+                c = G.read_sentence("en", g, s, spans, levels=lv, context={"translation": t})["chunks"][j]
+            finally:
+                glossforms.FORMS = old
+            return c["en"], c["evidence"]["en"]["from"]
+        rows = [("I called Gatsby’s house a few minutes later, but the line was busy.",
+                 [[0, 23], [24, 44], [45, 57], [58, 67]], 0,
+                 "Birkaç dakika sonra Gatsby'nin evini aradım ama hat meşguldü."),
+                ("The solitary traveller, haunter of lanes, disturber of ferns, and devastator of great hemlock "
+                 "plants, looking up, suddenly sees the giant figure at the end of the ride.",
+                 [[0, 23], [24, 41], [42, 61], [62, 76], [77, 101], [102, 113], [114, 144], [145, 155], [156, 168]], 4,
+                 "Tek başına yolculuk eden, sokaklarda dolaşan, papağanları rahatsız eden ve büyük hemlock bitkilerinin "
+                 "yıkıcısı, yukarı bakınca, gezinin sonunda aniden dev bir figür görür."),
+                ("Dalloway would marry Clarissa.", [[0, 30]], 0, "Dalloway Clarissa ile evlenecekti."),
+                ("I remember the old beer, the good Thames Valley beer that used to have a bit of taste in it because "
+                 "it was made out of chalky water.",
+                 [[0, 24], [25, 33], [34, 52], [53, 70], [71, 85], [86, 91], [92, 115], [116, 132]], 0,
+                 "Eski birayı hatırlıyorum, Thames Vadisi'ndeki iyi birayı. İçinde biraz tadı vardı çünkü tencere "
+                 "suyuyla yapılıyordu.")]
+        for s, spans, j, t in rows:
+            off = line(s, "tr", spans, t, j, forms=False)
+            self.assertEqual(off[1], "span", (s, off))
+            self.assertEqual(line(s, "tr", spans, t, j), off, s)
+        s = "We waited for him in the kitchen."
+        whole = [[0, len(s)]]
+        for g, t in (("de", "Wir haben in der Küche auf ihn gewartet."), ("es", "Lo esperamos en la cocina."),
+                     ("fr", "Nous l'avons attendu dans la cuisine.")):
+            off = line(s, g, whole, t, forms=False)
+            self.assertEqual(off[1], "span", (g, off))
+            self.assertEqual(line(s, g, whole, t), off, g)
+        fa = line(s, "fa", whole, "ما توي آشپزخونه منتظرش بوديم")         # a composed line keeps the formed verb
+        self.assertEqual(fa[1], "composed")
+        self.assertIn("منتظر بودیم", fa[0])
+        self.assertEqual(line(s, "tr", whole, "Onu mutfakta bekledik.")[1],
+                         line(s, "tr", whole, "Onu mutfakta bekledik.", forms=False)[1])
+        ex = "There was a cat in the garden."                              # the existential stands, every line
+        old = glossforms.FORMS
+        glossforms.FORMS = True
+        try:
+            got = G.read_sentence("en", "fr", ex, [[0, len(ex)]], levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        finally:
+            glossforms.FORMS = old
+        self.assertTrue(got.startswith("il y avait "), got)
+
     def test_a_joint_line_ending_in_its_own_mark_gets_the_chunks_mark_once(self):
         # 8f9bf1f9 driven en-tr: glossown's «ve gözlerine inanamadı.» came out «… inanamadı..»: the chunk loop adds
         # the chunk's own end mark, so a share, a judged or an own line keeps none of its own

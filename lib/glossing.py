@@ -2518,6 +2518,10 @@ GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's
 AUX_NOTE = True             # units' auxiliary with a `note` (Hindi's closed set): the note is its meaning
 AUX_NOTE_SAID = {"can", "could", "already", "must", "may", "might", "should", "will", "would"}
 FORMS_SEAM = True           # English as the text: glossforms.apply after agree (the forms lane's seam, 2c701aca)
+FORMS_ASIDE = True          # (coordinator 2026-12-24) apply's forms are set aside until each chunk's line has its source:
+#                             the span, the claims and the share see the words as agree left them; the vocabulary and a
+#                             composed line take the forms; the existential stays on every line
+_FORMED_KEYS = ("marker", "formed", "equivalent")      # what glossforms.apply writes on a word
 EN_AGREE_SEAM = True        # English as the text: glossphrase.agree after the verb groups (entext's agreement.md)
 USES_VOTE = True        # en-fa 57 «It took» طول کشیدن: the translation's «طول کشيد» (Arabic yeh, a past stem) said
                         # by lemma (glossuses.uses, entext) counts as the translation's witness; a whole compound
@@ -3508,6 +3512,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         w["deprel"] = _deprel_at(analysis, w["span"])
         w["_ud"] = [sorted(x, key=str) for x in _ud_at(analysis, w["span"])]   # lists: the word goes out as JSON
     _verb_groups(code, gloss, variety, words, groups, ctx)
+    formed_aside = {}                   # FORMS_ASIDE: word index -> glossforms.apply's formed keys, laid on later
     if EN_AGREE_SEAM and languages.get_or_default(code).code.split(".")[0] == "en":
         import glossphrase
         if hasattr(glossphrase, "agree"):       # entext: an article, possessive or demonstrative takes its noun's
@@ -3519,8 +3524,17 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             except ImportError:
                 glossforms = None
             if glossforms is not None and hasattr(glossforms, "apply"):
+                kept = [{k: w[k] for k in _FORMED_KEYS if k in w} for w in words]
                 glossforms.apply(gloss, words, analysis, chunks=[tuple(x) for x in spans],
                                  translation=translation or None)
+                if FORMS_ASIDE:         # the line's source is chosen on the words as agree left them
+                    for i, w in enumerate(words):
+                        now = {k: w[k] for k in _FORMED_KEYS if k in w}
+                        if now != kept[i] and "existential" not in (w.get("formed") or {}):
+                            formed_aside[i] = now
+                            for k in _FORMED_KEYS:
+                                w.pop(k, None)
+                            w.update(kept[i])
     if spans:
         words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
     level = [n for n in got.names() if n in use]
@@ -3824,6 +3838,23 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                 doubt["joint"] = "whole"
             else:
                 doubt = {"joint": joint["joint"]}
+        if formed_aside and any(i in formed_aside for i in mine):
+            for i in mine:              # the forms, now that the line's source is chosen: the vocabulary takes
+                if i in formed_aside:   # them, and a composed or part line is said again with them
+                    for k in _FORMED_KEYS:
+                        words[i].pop(k, None)
+                    words[i].update(formed_aside[i])
+            if en_from == "composed":   # (a part line's parts come from claims: said again with the forms, they
+                #                         would be claimed under the forms, the fault itself; it keeps its own)
+                fsaid = {i: (said[i] if words[i].get("named") else _phrase(gloss, words[i])) for i in mine}
+                forder = _learner_rules(code, gloss, _ordered(mine, words, groups), words, fsaid)
+                fparts, fchanged = _part_gloss(code, gloss, mine, words, forder, fsaid, translation, tspans, tw,
+                                               claimed_all)
+                fen = re.sub(r"\b(if|se) (?=\1\b)", "", _joined(fparts))
+                if gloss == "en":
+                    fen = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", fen)
+                if fen:
+                    en, en_from, parts, order, said = fen, ("part" if fchanged else "composed"), fparts, forder, fsaid
         smoothed = False
         if "writing" in use and en and en_from not in ("span", "written", "words", "own") and \
                 _smooth_allowed(code, words, mine):
