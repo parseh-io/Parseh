@@ -308,6 +308,27 @@ class Turkish(Own):
         self.assertNotIn("(per es. palazzo", [w for (w,) in c.execute("SELECT word FROM related")])
 
 
+class FormOfAForm(Turkish):
+    """A form row whose lemma is itself only a form (German bereitstehenden -> bereitstehend -> bereitstehen: 124,459
+    of the German own dictionary's 813,532 form rows): followed to the entry, a loop guarded."""
+    def add(self, rows):
+        c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
+        c.executemany("INSERT INTO form (form, folded, lemma, tags) VALUES (?, ?, ?, ?)",
+                      [(f, owndict.fold(f, "tr"), l, json.dumps(t)) for f, l, t in rows])
+        c.commit()
+        c.close()
+
+    def test_followed_to_the_head(self):
+        self.add([("gözlerimizden", "gözlerimiz", ["ablative"]), ("gözlerimiz", "gözü", ["plural"])])
+        e = owndict.entries("tr", "gözlerimizden")
+        self.assertEqual([(x["headword"], x["via"], x["of"]) for x in e], [("göz", "form", "göz")])
+        self.assertEqual(e[0]["tags"], ["ablative"])
+
+    def test_a_loop_ends(self):
+        self.add([("aaa", "bbb", []), ("bbb", "aaa", [])])
+        self.assertEqual(owndict.entries("tr", "aaa"), [])
+
+
 class Fetch(Own):
     def test_a_pinned_dump_that_is_not_the_one_declared_installs_nothing(self):
         src = self.write("fawiktionary-20261201-pages-articles.xml.bz2", dump(PAGES))
