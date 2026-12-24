@@ -714,6 +714,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
                   "She said she was old")]
         for en, us, want in cases:
             self.assertEqual(G._complete_span("en", en, us), want)
+        # kept: fa-en 30 «فیلچ آن‌ها را» (no verb in the chunk: "Filch them"), it-en 108 "you have a nice beast"
+        self.assertEqual(G._complete_span("en", "Filch", [{"unit": {"kind": "name"}, "phrase": "Filch"},
+                                                          {"unit": {"kind": "grammar"}, "phrase": "them"}]),
+                         "Filch them")
+        self.assertEqual(G._complete_span("en", "a nice beast", [{"unit": {"kind": "word"}, "phrase": "you have",
+                                                                  "verb": True},
+                                                                 {"unit": {"kind": "word"}, "phrase": "a nice"},
+                                                                 {"unit": {"kind": "word"}, "phrase": "beast"}]),
+                         "you have a nice beast")
 
     def test_a_word_of_one_meaning_is_no_span_of_the_translators_other_word(self):
         # tr-en 139 «Kaşağıyı ben kırmıştım»: kaşağı "currycomb" (and "curry comb"), its one meaning; the

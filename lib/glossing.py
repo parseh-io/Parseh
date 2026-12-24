@@ -991,9 +991,14 @@ def _complete_span(gloss, en, units):
                 ph = " ".join(ws)       # "from the" -> "from": a preposition, placed as one
                 if p < first and any(f in prep for f in folded()[:2]):
                     continue            # "from the to my lawful wife": the span opens on its own preposition
-            elif len(ws) == 1 and ws[0] in _OBJECT_PRON:
-                nxt = p + 1 if p + 1 < len(units) and said[p + 1] else None    # its verb right after it
-                ow = [x for x in re.findall(r"[\w']+", (units[nxt]["phrase"] if nxt is not None else "").casefold())
+            elif len(ws) == 1 and ws[0] in _OBJECT_PRON and any(
+                    v.get("verb") for v in units[p + 1:]) or (len(ws) == 1 and ws[0] in _OBJECT_PRON and
+                                                               p + 1 < len(units) and said[p + 1]):
+                # its verb after it in the chunk (fa 30 «فیلچ آن‌ها را» has none: "Filch them", as before)
+                nxt = next((q for q in range(p + 1, len(units)) if units[q].get("verb")), None)
+                if nxt is None:
+                    nxt = p + 1         # no flags given: the unit right after it
+                ow = [x for x in re.findall(r"[\w']+", (units[nxt]["phrase"] if said[nxt] else "").casefold())
                       if x not in small]
                 at = max((k for k, f in enumerate(folded()) if f in ow), default=None)
                 if at is None:
@@ -4462,7 +4467,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                             any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
                                 for i3 in mine), _own_person(words, mine), _has_verb(words, mine)) or en
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
-            en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
+            en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or "",
+                                             "verb": _verbish(words[i])}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])
         if SPAN_END and en_from == "span" and en:      # (7) 27, 126: the grown span keeps no next clause's first word
             en = _span_end_trim(en, [said.get(i) or "" for i in mine] + sorted(_own_said(words, mine))) or en
