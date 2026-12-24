@@ -3818,6 +3818,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     return {"words": words, "chunks": out, "level": level, "translation": translation}
 
 
+NAMES_USED = []     # the names list gloss_units glossed its last book or video with (the pages keep it beside the
+                    # book and hand it back in context["names"] when part of it is glossed again)
 BOOK_NAMES_UNITS = True     # units 7add2d18: glossunits.book_names over the book's sentences and their translations,
                             # once per book or video, its list given to every units(..., names=) (सोना Sona, never "gold")
 
@@ -3893,7 +3895,8 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
         if BOOK_NAMES_UNITS:            # units' own list for the whole book or video, once, before any sentence:
             context["names"] = sorted(set(context["names"]) | set(_units_book_names(code, gloss, units, use,
                                                                                     context)))
-    if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):
+    NAMES_USED[:] = list(context.get("names") or ())     # the list this book or video was glossed with, for the
+    if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):     # page to keep beside it
         tr = context.get("translation") if isinstance(context.get("translation"), dict) else None
         context = dict(context, book_names=book_names(code, gloss, units, variety, tr, context["names"]))
     for n, u in enumerate(units):
