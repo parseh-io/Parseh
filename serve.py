@@ -147,6 +147,7 @@ if __name__ == "__main__" and not appmode.on():     # an app is updated by its s
     updater.finish_first(ROOT, os.path.realpath(__file__))
 import books as booklib     # noqa: E402  where the books are
 lookup = lazymod.module("lookup")       # noqa: E402  the dictionary behind an unglossed chunk
+lookupunits = lazymod.module("lookupunits")   # noqa: E402  the panel reads units (a0.8.7)
 decomposition = lazymod.module("decomposition") # noqa: E402  local optional component trees
 corpus = lazymod.module("corpus")       # noqa: E402  and the sentences somebody translated
 translators = lazymod.module("translators") # noqa: E402  and what translates a line: the registry of translators
@@ -5699,7 +5700,10 @@ class Handler(SimpleHTTPRequestHandler):
                 # THE VARIETY THE BOOK OR THE VIDEO IS WRITTEN IN (its `variety`, Arabic's egy, lev, gulf,
                 # mor): its own dictionary and rules first (lib/lookup.py look_up)
                 if pieces is None:
-                    r = lookup.look_up(code, text, register=register, variety=variety)
+                    # EVERY WORD OF THE TEXT ITS ROW (a0.8.7, lib/lookupunits.py A): a book cut one chunk per sentence
+                    # sends the whole sentence, and the chunk's guard of CHUNK_WORDS lost a long one's last words
+                    r = lookupunits.once(lookup.look_up(code, text, register=register, variety=variety,
+                                                        whole=lookupunits.WHOLE))
                 else:
                     r = lookup.look_up(code, text, pieces=pieces, authoritative=True, variety=variety)
                     # look_up's `i` is the row's place in the PIECES, which
@@ -5732,6 +5736,12 @@ class Handler(SimpleHTTPRequestHandler):
                     try:
                         lookup.in_context(code, r, text, body["sentence"][:1000])
                     except Exception:           # the sentence's reading may cost its own lines, never the lookup
+                        traceback.print_exc()
+                    # THE UNIT THE WORD STANDS IN (a0.8.7, lib/lookupunits.py B): the sentence read once by
+                    # glossunits.units, its unit of several words added to each word's `compounds`, its lemma first
+                    try:
+                        lookupunits.apply(code, r, text, body["sentence"][:1000], variety=variety, register=register)
+                    except Exception:           # the units may cost their own lines, never the lookup
                         traceback.print_exc()
                 # THE VERB ENTRIES MAY COST THE \vb AND NEVER THE LOOKUP.
                 # verbs.attach already swallows a recipe's own failure; this
