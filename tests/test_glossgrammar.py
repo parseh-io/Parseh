@@ -375,7 +375,8 @@ class Chinese(unittest.TestCase):
         self.assertEqual(self.say("我", next="的"), "my")
         self.assertEqual(self.say("的", prev="我"), "")
         self.assertEqual(self.say("的", prev_tag="a"), "")
-        self.assertEqual(self.say("的", prev_tag="n"), "'s")
+        self.assertEqual(self.say("的", prev_tag="n", next_tag="n"), "'s")
+        self.assertEqual(self.say("的", prev_tag="r", next_tag="n"), "")          # 这样的人: such a person
 
     def test_aspect_le_is_unsaid_and_bei_is_by(self):
         self.assertTrue(G.reading("zh", "了", "了", None, {"prev_tag": "v"})["unsaid"])
