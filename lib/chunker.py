@@ -89,6 +89,8 @@ whole toolbox rests on a chunk sequence reproducing what it came from, so a
 chunker that cannot promise that returns one chunk and says nothing clever.
 """
 import json
+import bisect
+import collections
 import os
 import re
 import sys
@@ -126,6 +128,9 @@ CLASS = {
 }
 
 JOIN, LEAN, CUT = 0, 45, 100      # how willing the gap is to be a boundary
+HOLD = 1                          # a unit's inside, a negation and its verb: never a boundary, whatever the size
+                                  # (a split there once a chunk ran past `max` parted weit und breit, नहीं हो सकता:
+                                  # reverted, TODOs/a0.8.7-units/split-rule)
 CUT_AT = 55                       # a gap at least this willing becomes one
 FIRM = 70                         # unspaced: a seam only a last short piece crosses
 
@@ -630,8 +635,8 @@ def _sized(groups, lo, hi):
                 key = (g[k][3], -abs(len(g) - 2 * k))
                 if best is None or key > best:
                     best, where = key, k
-        if where is None or best[0] <= JOIN:
-            i += 1                           # nothing may be cut; leave it long
+        if where is None or best[0] <= HOLD:
+            i += 1                           # nothing may be cut; leave it long (a unit held is never parted)
             continue
         out[i:i + 1] = [g[:where], g[where:]]
     return out
@@ -684,29 +689,131 @@ def _token_at(toks, spans):
     return out
 
 
+def _elided(w):
+    """An elided or contracted piece of a written token: J’ s’ qu’ n’ l’ (French, Italian, Catalan), ’d ’s (English),
+    -ils (an inverted French pronoun)."""
+    f = (w.surface or "").replace("’", "'").replace("ʼ", "'")
+    return f.endswith("'") or f.startswith(("'", "-"))
+
+
+def _feat(w, name):
+    f = w.feats or {}
+    if isinstance(f, str):
+        f = dict(x.split("=", 1) for x in f.split("|") if "=" in x)
+    return f.get(name, "")
+
+
 def _assist(toks, analysis):
     """What an analysis says of these tokens -> ({seam index: "join" or "opens"}, {token index: class}).  A seam
-    is the one before token i.  Only what proved to be inside our tokens counts; nothing here can move a token."""
+    is the one before token i.  Only what proved to be inside our tokens counts; nothing here can move a token.
+
+    ONE OF OUR TOKENS MAY HOLD SEVERAL OF THE PARSE'S WORDS, a contraction (s’était, qu’elle, n’eussent-ils, I'd):
+    it is its host's, the word that is not the elided piece -- its class, and what a clitic says of it:
+      - an elided pronoun (s’, t’, m’) is its verb's, as a clitic is (s’était servie, t’en ailles);
+      - a subject pronoun and its verb (or its predicate's copula) are one where only clitics, auxiliaries and the
+        negation stand between them (que tu t’en ailles, que ce n’était, il ne le sait);
+      - a relative pronoun is the pronoun's it follows (ce qu’, ce que, ciò che).
+    And in every language: a negation particle is its verb's (لا أكاد); a mark that follows its head closes on it."""
     seams, classes = {}, {}
     at = _token_at(toks, analysis.tokens)
     words = {}
+    inside = collections.defaultdict(list)
     for t in analysis.tokens:
         if t.id in at:
             for w in t.parsed():
                 words[(w.source, w.id)] = (at[t.id], w)
+                inside[at[t.id]].append(w)
+    for i, ws in inside.items():
+        host = next((w for w in ws if not _elided(w) and w.upos in _UPOS_CLASS and w.upos != "PUNCT"), None) or \
+            next((w for w in ws if w.upos in _UPOS_CLASS), None)
+        if host is not None:
+            classes[i] = _UPOS_CLASS[host.upos]
+    cop_at = {}                         # a predicate's copula: the token it stands in (ce n’était que l’ombre)
     for (source, _id), (i, w) in words.items():
-        if w.upos in _UPOS_CLASS and i not in classes:
-            classes[i] = _UPOS_CLASS[w.upos]
+        if (w.relation or "") == "cop":
+            cop_at[(source, w.head)] = i
+
+    def bound(x):
+        return x.upos in ("PRON", "PART", "AUX") or (x.upos == "ADV" and (_elided(x) or _feat(x, "Polarity") == "Neg"))
+
+    for (source, _id), (i, w) in words.items():
         target = words.get((source, w.head))
         if target is None or target[0] == i:
             continue
         lo, hi = sorted((i, target[0]))
-        if w.relation in _DEP_JOIN and hi - lo <= _DEP_REACH:
+        rel = w.relation or ""
+        clitic = w.upos == "PRON" and _elided(w) and target[1].upos in ("VERB", "AUX") and hi - lo <= 2
+        # a subject pronoun and its verb, or its predicate's copula, with only clitics,
+        # auxiliaries and the negation between them
+        verb = target[0] if target[1].upos in ("VERB", "AUX") else cop_at.get((source, w.head))
+        subject = False
+        if rel.startswith("nsubj") and w.upos == "PRON" and verb is not None and i < verb <= i + 3 \
+                and all(all(bound(x) for x in inside[k]) for k in range(i + 1, verb)):
+            subject, lo, hi = True, i, verb
+        # a negation before its verb is the verb's (لا أكاد, non vedevano, न दो)
+        negation = w.upos == "PART" and (_feat(w, "Polarity") == "Neg" or rel.startswith("advmod")) and \
+            target[1].upos in ("VERB", "AUX", "X") and i < target[0] <= i + 2
+        # a mark or conjunction opens only what comes AFTER it; one after its head is a postposition and closes on it
+        # (Hindi आने में: «in coming», UD's mark after the infinitive)
+        closing = rel == "mark" and target[0] < i and hi - lo <= _DEP_REACH and len(inside[i]) == 1
+        #   (a word of its own only: a proclitic و, ف is its host's, and a cc after its head is the parse's slip)
+        if rel in _DEP_JOIN and hi - lo <= _DEP_REACH or clitic or subject:
             for seam in range(lo + 1, hi + 1):
                 seams[seam] = "join"
-        elif w.relation in _DEP_OPENS and seams.get(i) != "join":
+        elif negation or closing:
+            for seam in range(lo + 1, hi + 1):
+                if seams.get(seam) != "join":
+                    seams[seam] = "hold"
+        elif rel in _DEP_OPENS and seams.get(i) not in ("join", "hold"):
             seams[i] = "opens"
+    # a relative pronoun right after the pronoun it is said of: ce qu’, ce que, ciò che, lo que
+    for i, ws in inside.items():
+        if i and ws and _feat(ws[0], "PronType") == "Rel" and inside.get(i - 1) and \
+                inside[i - 1][-1].upos in ("PRON", "DET"):
+            seams[i] = "join"
     return seams, classes
+
+
+# A UNIT IS NEVER CUT (every language; what differs is data): the units lib/glossunits.py finds in the sentence -- a
+# compound verb (make up one's mind, fare a meno, تصمیم گرفتن, karar vermek), a dictionary phrase (at once, de que),
+# an idiom, a split verb, a name of several words -- hold every seam between their first and last piece, where they
+# span no more than a language's `unit_reach` tokens (lib/lang/<code>.chunk.json; UNIT_REACH where it says nothing)
+# and no mark of the writer's stands between; a language whose file says "units_hold": false holds none (Arabic, until
+# its readers' four rows are mended: cut-unseen3).  A unit units are not sure of holds nothing, nor one the parse does
+# not join (a name needs no parse): «n’a connu encore que le succès» is ne … que, no encore que «although».  Asked only beside an analysis
+# (the assisted cut), and anything that goes wrong there leaves the cut as it would have been.
+UNITS_HOLD = True
+UNIT_REACH = 5
+
+
+def _unit_seams(toks, text, L, R, analysis):
+    """{seam index: "hold"} for the seams inside a unit of units() (above)."""
+    if not UNITS_HOLD or analysis is None or R.get("units_hold") is False:
+        return {}
+    try:
+        import glossunits
+        got = glossunits.units(L.key, text, analysis=analysis)
+    except Exception:
+        return {}
+    reach = int(R.get("unit_reach") or UNIT_REACH)
+    starts = [t[1] for t in toks]
+    out = {}
+    for u in got or ():
+        pieces = u.get("pieces") or []
+        if len(pieces) < 2 or not u.get("sure") or u.get("kind") in ("word", "grammar"):
+            continue
+        if u.get("checked") != "parse" and u.get("kind") != "name":
+            continue            # a phrase the parse does not join holds nothing: «n’a connu encore que le succès»
+                                # is ne … que, no encore que «although»
+        first = bisect.bisect_right(starts, pieces[0][0]) - 1
+        last = bisect.bisect_right(starts, pieces[-1][0]) - 1
+        if first < 0 or last <= first or last - first + 1 > reach:
+            continue
+        if any(_mark_gap(toks[k][0]) is not None for k in range(first, last)):
+            continue
+        for seam in range(first + 1, last + 1):
+            out[seam] = "hold"
+    return out
 
 
 def _spaced(text, L, R, have_dict, analysis=None):
@@ -748,6 +855,9 @@ def _spaced(text, L, R, have_dict, analysis=None):
         nxt = guess[i + 1] if i + 1 < len(cands) else None
         cls.append(_in_context(c, cls[i - 1] if i else None, nxt, after, parts[i]))
     seams, known = _assist(toks, analysis) if analysis is not None else ({}, {})
+    for k, v in _unit_seams(toks, text, L, R, analysis).items():
+        if seams.get(k) != "join":
+            seams[k] = v
     cls = [known.get(i, c) if c == "OTHER" else c for i, c in enumerate(cls)]
     left, right, lead = list(cls), list(cls), []
     for i, (pre, post, key) in enumerate(pieces):
@@ -761,7 +871,7 @@ def _spaced(text, L, R, have_dict, analysis=None):
     for i in range(1, len(toks)):
         gap = _gap(toks, left, right, lead, i, L, R, have_dict)
         if i in seams and left[i] != "PUNCT" and _mark_gap(toks[i - 1][0]) is None:
-            gap = JOIN if seams[i] == "join" else max(gap, CUT)
+            gap = JOIN if seams[i] == "join" else HOLD if seams[i] == "hold" else max(gap, CUT)
         marked.append(toks[i] + (gap, right[i]))
     groups, cur = [], [marked[0]]
     for m in marked[1:]:

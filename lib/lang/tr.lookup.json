@@ -1,0 +1,5 @@
+{
+  "_comment": "Turkish's optional lookup rules (lib/lookup.py rules): only the circumflex; the language needs no fold and no affix rules here (its endings are the analyzer's).",
+  "_text_marks": "the circumflex a text may write (dikkât, lâzım, hikâye) where the dictionary has the bare spelling: tr.db writes most such words both ways and some only bare; tried only after the spelling as written finds nothing (lookup.text_marks_off)",
+  "text_marks": {"map": {"â": "a", "î": "i", "û": "u", "Â": "A", "Î": "İ", "Û": "U"}}
+}

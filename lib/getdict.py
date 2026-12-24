@@ -485,6 +485,18 @@ def _senses(o):
                 forms.append((w, note or "a form of"))
             for w in al:
                 forms.append((w, ("%s spelling" % note) if note else "another spelling"))
+            # A POINTER AMONG MEANINGS STANDS IN ITS PLACE FOR ITS TARGET'S (a0.8.7, diag-a's es «su»: "apocopic
+            # form of suyo" then "about", so «en su seno» read "in about her bosom").  Its gloss counts as given,
+            # so a sub-sense that repeats it (Wiktionary writes the parent's gloss again on each) does not bring it
+            # back as a meaning; and the place is marked, for pointer_senses to put the target's senses there after
+            # the build.  A page of pointers only drops its marks below and gets no entry, as before.  Only
+            # ANOTHER SPELLING (alt_of) is marked: its meanings are this page's own; an inflection's lemma has
+            # meanings the form may not (gafas "glasses", "plural of gafa": gafa is also "hook"), and its form row
+            # already leads there.
+            for g in gl:
+                seen.add(_line(g))
+            if al:
+                out.append((POINTER + "|".join(dict.fromkeys(al)), ""))
             continue
         # THE REGISTER TAGS COME WITH THE SENSE and used to be dropped.
         # They are the whole of what makes an ordering possible later
@@ -502,7 +514,12 @@ def _senses(o):
             if g and g not in seen:
                 seen.add(g)
                 out.append((g, tags))
+    if all(g.startswith(POINTER) for g, _t in out):
+        out = []
     return out, forms
+
+
+POINTER = "\x00of:"          # the mark a pointer leaves among a page's meanings (pointer_senses replaces it)
 
 
 def _line(g):
@@ -1713,13 +1730,16 @@ def _convert(c, path, code, limit, say, progress, cancel):
         "form IN (SELECT form FROM form WHERE note NOT LIKE 'alternative %Chinese%') "
         "OR form IN (SELECT headword FROM entry))").rowcount
     made -= max(gone, 0)
+    pointed = pointer_senses(c)
+    spelled = spelling_rows(c)
     c.executemany("INSERT INTO meta (key, value) VALUES (?,?)", [
         ("lang", L.code), ("language", L.name),
         ("variety", L.variety_name if L.variety else ""),
         ("source", SOURCE), ("licence", LICENCE), ("url", url_for(L)),
         ("built", time.strftime("%Y-%m-%d")), ("rules", str(rules_for(L.code))),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
-        ("translations", str(translations)),
+        ("translations", str(translations)), ("spelling_rows", str(spelled)),
+        ("pointer_senses", str(pointed)),
     ])
     c.commit()
     linking(1.0)
@@ -1728,6 +1748,122 @@ def _convert(c, path, code, limit, say, progress, cancel):
     meter.end()
     say("    %d entries, %d inflected forms linked, %d lines skipped"
         % (n, made, skipped))
+    return n
+
+
+def pointer_senses(c):
+    """Put, where a page's pointer stood among its meanings (the POINTER mark _senses leaves), the senses of the
+    entry it points to: the same part of speech, the first such entry; each line tagged `of:<target>`.  A mark with
+    no such entry is taken out.  The entry's examples, topics and translation rows keep their lines.  -> how many
+    marks were filled."""
+    filled = 0
+    rows = c.execute("SELECT id, pos, sense, sense_tags FROM entry WHERE instr(sense, ?) > 0", (POINTER,)).fetchall()
+    for eid, pos, sense, stags in rows:
+        lines, tags = sense.split("\n"), (stags or "").split("\n")
+        tags += [""] * (len(lines) - len(tags))
+        new_l, new_t, shift = [], [], []          # shift[i]: where old line i now stands
+        for i, (ln, tg) in enumerate(zip(lines, tags)):
+            if not ln.startswith(POINTER):
+                shift.append(len(new_l))
+                new_l.append(ln)
+                new_t.append(tg)
+                continue
+            shift.append(None)
+            for target in ln[len(POINTER):].split("|"):
+                got = c.execute("SELECT sense, sense_tags FROM entry WHERE headword = ? AND pos = ? AND id != ? "
+                                "AND instr(sense, ?) = 0 ORDER BY id LIMIT 1", (target, pos, eid, POINTER)).fetchone()
+                if not got:
+                    continue
+                filled += 1
+                tl, tt = got[0].split("\n"), (got[1] or "").split("\n")
+                tt += [""] * (len(tl) - len(tt))
+                for a, b in zip(tl, tt):
+                    if a and a not in new_l and a not in lines:
+                        new_l.append(a)
+                        new_t.append(",".join([x for x in b.split(",") if x] + ["of:" + target]))
+                break
+        if not new_l:
+            c.execute("DELETE FROM entry WHERE id = ?", (eid,))
+            continue
+        c.execute("UPDATE entry SET sense = ?, sense_tags = ? WHERE id = ?", ("\n".join(new_l), "\n".join(new_t), eid))
+        for table, col in (("example", "sense"), ("topic", "sense"), ("translation", "line")):
+            try:
+                had = c.execute("SELECT rowid, %s FROM %s WHERE entry_id = ?" % (col, table), (eid,)).fetchall()
+            except Exception:
+                continue
+            for rid, n in had:
+                to = shift[n] if isinstance(n, int) and 0 <= n < len(shift) else n
+                if to is None:
+                    c.execute("DELETE FROM %s WHERE rowid = ?" % table, (rid,))
+                elif to != n:
+                    c.execute("UPDATE %s SET %s = ? WHERE rowid = ?" % (table, col), (to, rid))
+    return filled
+
+
+# ANOTHER SPELLING TAKES ITS HEAD'S TABLE (a0.8.7, en-fa chunk 51).  Wiktionary keeps a word's translation tables
+# on one spelling's page and gives the other a page of its own that only says so: grey is "Commonwealth standard
+# spelling of gray", with no Persian row, and gray has خاکستری; colour has none, color has three.  The page of the
+# head lists the other spelling as a form (gray: grey `alternative`), so after the build an entry the form table
+# files as another spelling, a misspelling or an obsolete form of a head OF ITS PART OF SPEECH takes that head's rows
+# in each language it has none of its own in -- its own rows always first and alone -- tagged with the relation
+# ("spelling of gray", "misspelling of gray", "obsolete form of gray"), so a reader can say where they came from.
+# TWO CONDITIONS, both from the first count over the 2,000 commonest English words: the entry's own sense must say
+# it is a spelling or form of that head (a page lists clippings and typos among its forms too: stop under full stop,
+# cat under catalytic converter, car under cat), and "its own rows" are any entry's of the same headword and part
+# of speech (car's German rows sit on its first noun entry; the second, "Misspelling of cat", took Katze).
+_SPELT = ("alternative", "spelling", "misspelling")
+
+
+def spelling_rows(c):
+    """Add the translation rows another spelling takes from its head (see above) to the open dictionary `c`; -> how
+    many rows were added.  Run at the end of a build, and on a file already built (spelling_rows_in)."""
+    try:
+        c.execute("SELECT 1 FROM translation LIMIT 1")
+    except Exception:                   # an older file: no tables to share
+        return 0
+    like = " OR ".join("f.note LIKE ?" for _ in _SPELT)
+    pairs = c.execute(
+        "SELECT e.id, e.headword, t.id, t.headword, f.note, e.pos, e.sense FROM form f "
+        "JOIN entry e ON e.headword = f.form "
+        "JOIN entry t ON t.id = f.entry_id WHERE t.headword != e.headword AND t.pos = e.pos AND (%s)" % like,
+        ["%%%s%%" % x for x in _SPELT]).fetchall()
+    own = {}
+    for (h, pos, lang) in c.execute("SELECT DISTINCT e.headword, e.pos, t.lang FROM translation t "
+                                    "JOIN entry e ON e.id = t.entry_id"):
+        own.setdefault((h, pos), set()).add(lang)
+    taken, add = {}, []
+    for eid, eh, tid, th, note, pos, sense in pairs:
+        said = re.compile(r"\b(?:spelling|form|variant|misspelling)s? of %s\b" % re.escape(th), re.I)
+        at = [i for i, ln in enumerate((sense or "").split("\n")) if said.search(ln)]
+        if not at:
+            continue
+        rel = "misspelling of %s" % th if "misspelling" in note else \
+            "obsolete form of %s" % th if "obsolete" in note else "spelling of %s" % th
+        for _line, heading, tsense, lang, word, folded, roman, tags in c.execute(
+                "SELECT line, heading, sense, lang, word, folded, roman, tags FROM translation WHERE entry_id = ? "
+                "ORDER BY rowid", (tid,)).fetchall():
+            if lang in own.get((eh, pos), ()):
+                continue
+            k = (eid, lang, word)
+            if k in taken:
+                continue
+            taken[k] = True
+            add.append((eid, at[0], heading, tsense, lang, word, folded, roman,
+                        ",".join([x for x in (tags or "").split(",") if x] + [rel])))
+    c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, roman, tags) "
+                  "VALUES (?,?,?,?,?,?,?,?,?)", add)
+    return len(add)
+
+
+def spelling_rows_in(path):
+    """spelling_rows on a dictionary file already built (the lane's en.db, whose extract is gone); its meta says so."""
+    import sqlite3
+    c = sqlite3.connect(path)
+    n = spelling_rows(c)
+    c.execute("DELETE FROM meta WHERE key = 'spelling_rows'")
+    c.execute("INSERT INTO meta (key, value) VALUES ('spelling_rows', ?)", (str(n),))
+    c.commit()
+    c.close()
     return n
 
 

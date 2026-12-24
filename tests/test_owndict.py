@@ -329,6 +329,49 @@ class FormOfAForm(Turkish):
         self.assertEqual(owndict.entries("tr", "aaa"), [])
 
 
+class NoScan(Turkish):
+    """eval-c's profile (a0.8.7): 549 of one chunk's 618 seconds went in "SELECT rel, word FROM related WHERE
+    sense_id = ?" -- no index on sense_id, so a scan of related (752,867 rows in French) for every sense of every
+    word asked. No statement a word's look-up runs may scan a table of the file, and the builder writes the index."""
+    def statements(self, words):
+        c = owndict._conn(owndict.path_for("tr.wiktionary"))
+        seen = []
+        c.set_trace_callback(seen.append)
+        try:
+            for w in words:
+                owndict.entries("tr", w)
+                owndict.units("tr", w)
+        finally:
+            c.set_trace_callback(None)
+        return c, [x for x in seen if x.lstrip().upper().startswith("SELECT")]
+
+    def test_no_lookup_scans_a_table(self):
+        owndict.entries("tr", "göz")                 # the connection, opened
+        c, seen = self.statements(["göz", "gözü", "göz atmak", "Göz", "kelebek"])
+        self.assertTrue(any("related" in x for x in seen))
+        scans = sorted({d for x in seen for *_i, d in c.execute("EXPLAIN QUERY PLAN " + x)
+                        if d.startswith("SCAN") and "meta" not in d})
+        self.assertEqual(scans, [])
+
+    def test_a_file_built_before_the_index_does_not_scan_either(self):
+        c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
+        c.executescript("DROP INDEX related_sense; DROP INDEX pron_entry; "
+                        "INSERT INTO pron (entry_id, n, pron) SELECT id, 0, 'x' FROM entry;")
+        c.close()
+        before = [x["prons"] for x in owndict.entries("tr", "göz")]
+        c, seen = self.statements(["göz", "gözü", "göz atmak"])
+        scans = sorted({d for x in seen for *_i, d in c.execute("EXPLAIN QUERY PLAN " + x)
+                        if d.startswith("SCAN") and "meta" not in d})
+        self.assertEqual(scans, [])
+        self.assertEqual(before, [["x"]])
+
+    def test_the_builder_writes_the_index(self):
+        c = sqlite3.connect(owndict.path_for("tr.wiktionary"))
+        self.assertIn("related_sense", [r[1] for r in c.execute("PRAGMA index_list(related)")])
+        c.close()
+
+
+
 class Fetch(Own):
     def test_a_pinned_dump_that_is_not_the_one_declared_installs_nothing(self):
         src = self.write("fawiktionary-20261201-pages-articles.xml.bz2", dump(PAGES))

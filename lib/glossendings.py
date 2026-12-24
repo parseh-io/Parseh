@@ -192,6 +192,7 @@ def _grammar_name(L, w, gloss):
 # the endings after a noun, in the order they stand (plural, degree, the indefinite or the ezafe glide, the
 # possessive clitic, the copula), each with its key; longest first in each place
 FA_SLOTS = (
+    (("انه", ("adverb",)),),        # (the adverb -āne on a word the dictionary lacks so: مشتاقانه, eagerly)
     (("هایی", ("plural", "indefinite")), ("های", ("plural",)), ("ها", ("plural",)), ("ان", ("plural",)),
      ("ات", ("plural",))),
     (("ترین", ("superlative",)), ("تر", ("comparative",))),
@@ -202,7 +203,7 @@ FA_SLOTS = (
      ("ش", ("his",))),
     (("است", ("copula",)), ("ست", ("copula",)), ("ه", ("copula", "colloquial"))),
 )
-FA_SOUND = {"هایی": "-hāyi", "های": "-hā", "ها": "-hā", "ان": "-ān", "ات": "-āt", "ترین": "-tarin", "تر": "-tar",
+FA_SOUND = {"انه": "-āne", "هایی": "-hāyi", "های": "-hā", "ها": "-hā", "ان": "-ān", "ات": "-āt", "ترین": "-tarin", "تر": "-tar",
             "ای": "-i", "یی": "-yi", "ی": "-i", "مان": "-emān", "تان": "-etān", "شان": "-ešān", "مون": "-emun",
             "تون": "-etun", "شون": "-ešun", "ام": "-am", "ات2": "-at", "اش": "-aš", "یم": "-yam", "یت": "-yat",
             "یش": "-yaš", "م": "-am", "ت": "-at", "ش": "-aš", "است": "ast", "ست": "-st", "ه": "-e"}
@@ -1443,6 +1444,8 @@ def _arabic(L, w, table):
     h = hits[0]
     head = h.get("headword") or ""
     pos = h.get("pos") or ""
+    if w.get("_filed_under"):
+        pos = "noun"            # a verbal noun or participle filed under its verb: ظنُّها «her opinion»
     via = w.get("_via") or ""
     out = {"pieces": [], "source": "dictionary", "base": head}
     front, back = [], []
@@ -1489,7 +1492,12 @@ def _arabic(L, w, table):
     alts = _ar_alts(h.get("note"))
     if pos == "verb":
         prev = (w.get("_before") or {}).get("fold") or ""
+        if w.get("_voice") == "passive":
+            alts = [a for a in alts if "passive" in a] or alts      # the passive the text's vowels write
         form = _ar_verb(alts, lookup._bare(prev, L), table, lookup._bare(w["word"], L))
+        if w.get("_voice") == "passive" and table.get("passive", "passive") not in (form or ""):
+            # يُعرفَ, تُقهرَ: the text's vowels; أُطلق, whose row is the headword itself: the passive alone
+            form = (form + ", " if form else "") + table.get("passive", "passive")
         if form:
             out["form"] = form
     elif pos in ("prep", "particle", "conj") and alts and not back and lookup._fold(head, L) != lookup._fold(rest, L):
@@ -1929,3 +1937,30 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
             out.append({"span": whole, "piece": word, "name": " + ".join(x for x in got["parts"] if x),
                         "feature": "", "key": "parts"})
     return out
+
+
+# ------------------------------------------------------------------------------------------ the other learners' names
+# THE NAMES IN A LEARNER'S LANGUAGE BEYOND ENGLISH AND ITALIAN: lib/lang/<code>.names.json, each name a word of that
+# language's own Wiktionary as installed (owndict) or of English Wiktionary's translation tables (dict/en.db), chosen
+# by a reader among them (TODOs/a0.8.7-units/names).  A key a table does not hold keeps its English name, and
+# ENGLISH_KEPT[code] says which.
+ENGLISH_KEPT = {}
+
+
+def _load_names():
+    import json
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang")
+    for f in sorted(os.listdir(here)):
+        if not f.endswith(".names.json"):
+            continue
+        code = f[:-len(".names.json")]
+        try:
+            with open(os.path.join(here, f), encoding="utf-8") as fh:
+                own = {k: v for k, v in (json.load(fh).get("names") or {}).items() if v}
+        except (OSError, ValueError):
+            continue
+        NAMES[code] = dict(NAMES["en"], **{k: v for k, v in own.items() if k in NAMES["en"]})
+        ENGLISH_KEPT[code] = sorted(k for k in NAMES["en"] if k not in own)
+
+
+_load_names()

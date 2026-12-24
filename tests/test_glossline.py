@@ -114,6 +114,19 @@ class Synonyms(unittest.TestCase):
     gives none (lib/glosslexicon.py cut ، , ؛ ; and took every piece of two words, so a Chinese or Japanese
     sentence, written without spaces, was one "word")."""
 
+    def setUp(self):
+        # NO INSTALLED DICTIONARY DECIDES THESE ANSWERS (core's checkout has tr.db, where Irmak is a name: the name
+        # rule then dropped it, and the test went red there only); a test that wants one builds its own
+        self.tmp = tempfile.mkdtemp(prefix="parseh-gl-syn-")
+        self.dirs = patch.object(lookup, "DICT_DIR", self.tmp)
+        self.dirs.start()
+        glossline._NAMES.clear()
+
+    def tearDown(self):
+        self.dirs.stop()
+        glossline._NAMES.clear()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
     def test_each_language(self):
         S = glossline.synonyms
         self.assertEqual(S("خوب، نیکو؛ پسندیده", "fa"), ["خوب", "نیکو", "پسندیده"])
@@ -128,14 +141,58 @@ class Synonyms(unittest.TestCase):
         self.assertEqual(S("Hund, Köter", "de"), ["Hund", "Köter"])
         self.assertEqual(S("an Zahl oder Intensität zunehmen", "de"), [])
         self.assertEqual(S("bello o grazioso", "it"), ["bello", "grazioso"])
-        self.assertEqual(S("vedi casa", "it"), [])
+        self.assertEqual(S("vedi casa", "it"), ["casa"])      # a pointer is followed one step (a0.8.7, kuşpalazı)
         self.assertEqual(S("仅按字面意思，并无比喻或俗语义；参见炒、魷魚。", "zh"), [])
         self.assertEqual(S("Action d’encocher.", "fr"), [])
         self.assertEqual(S("Apellido.", "es"), [])
         self.assertEqual(S("deutscher Nachname, Familienname", "de"), [])
-        self.assertEqual(S("दे॰ 'मृग' ।", "hi"), [])
         self.assertEqual(S("गैल । मार्ग । रास्ता ।", "hi"), ["गैल", "मार्ग", "रास्ता"])
         self.assertEqual(S("姓氏", "zh"), [])
+
+    def test_a_pointer_names_its_head(self):
+        """kuşpalazı «Difteri» (tr-en diagnosis): one word, a "see X" or a "synonym of X" names the head whose
+        English it takes, one step only; a definition with other words of its own gives none."""
+        S = glossline.synonyms
+        self.assertEqual(S("Difteri", "tr"), ["Difteri", "difteri"])        # the sentence's capital, and the word
+        self.assertEqual(S("Irmak", "tr"), ["Irmak", "ırmak"])              # Turkish's dotless i
+        self.assertEqual(S("Hund", "de"), ["Hund"])                         # a German noun keeps its capital
+        self.assertEqual(S("Keskin, acı", "tr"), ["Keskin", "keskin", "acı"])   # a list's first piece too
+        self.assertEqual(S("Blanco, diana", "es"), ["Blanco", "blanco", "diana"])
+        self.assertEqual(S("Hund, Köter", "de"), ["Hund", "Köter"])
+        self.assertEqual(S("bkz. difteri", "tr"), ["difteri"])
+        self.assertEqual(S("oda kelimesinin eş anlamlısı", "tr"), ["oda"])
+        self.assertEqual(S("Sinonimo di casa.", "it"), ["casa"])
+        self.assertEqual(S("Synonyme de maison.", "fr"), ["maison"])
+        self.assertEqual(S("Sinónimo de casa.", "es"), ["casa"])
+        self.assertEqual(S("نک شکوه.", "fa"), ["شکوه"])
+        self.assertEqual(S("दे॰ 'मृग' ।", "hi"), ["मृग"])
+        self.assertEqual(S("vedi casa di campagna, villa", "it"), [])       # the target is no head-sized word
+        self.assertEqual(S("siehe unten", "de"), [])                        # where to look, not what it means
+        self.assertEqual(S("siehe auch", "de"), [])
+        self.assertEqual(S("نک‌ اجرا.", "fa"), ["اجرا"])               # the joiner after نک is no part of it
+        self.assertEqual(S("Çoğunlukla çocuklarda görülen bulaşıcı hastalık", "tr"), [])
+
+
+    def test_a_name_is_no_synonym(self):
+        """विश्वमोहन «विष्णु ।» (diag-b, S-pivot-name-stays): the one word names a god, and the bilingual dictionary's
+        entry for it is a NAME, so it gives the head no equivalent ("Vishnu" for a character): the head keeps its
+        sound. A word with an ordinary entry is still followed (साधु)."""
+        import getdict
+        with tempfile.TemporaryDirectory(prefix="parseh-gl-name-") as d, patch.object(lookup, "DICT_DIR", d):
+            src = os.path.join(d, "hi.jsonl")
+            with open(src, "w", encoding="utf-8") as f:
+                for r in ({"word": "विष्णु", "pos": "name", "senses": [{"glosses": ["Vishnu (a Hindu god)"]}]},
+                          {"word": "साधु", "pos": "noun", "senses": [{"glosses": ["a sadhu; monk"]}]},
+                          {"word": "शिव", "pos": "name", "senses": [{"glosses": ["Shiva"]}]},
+                          {"word": "शिव", "pos": "adj", "senses": [{"glosses": ["auspicious"]}]}):
+                    f.write(json.dumps(dict(r, lang_code="hi"), ensure_ascii=False) + "\n")
+            getdict.convert(src, "hi", lookup.path_for("hi"), say=lambda *a: None)
+            glossline._NAMES.clear()
+            self.assertEqual(glossline.synonyms("विष्णु ।", "hi"), [])
+            self.assertEqual(glossline.synonyms("दे॰ 'विष्णु' ।", "hi"), [])
+            self.assertEqual(glossline.synonyms("साधु ।", "hi"), ["साधु"])
+            self.assertEqual(glossline.synonyms("शिव । साधु ।", "hi"), ["साधु"])   # its first entry is the name
+            glossline._NAMES.clear()
 
 
 

@@ -741,7 +741,7 @@ before another's present subjunctive of the same spelling (برد: بردن, not
 colloquial table's اومد, تونست, دونست, خوند; -ān → -un; -st without its t; the ا after می unwritten: میومد), is the past
 continuous where no present shares the shape (می‌شد, می‌اومدم), whatever the dictionary's merged note says; a past continuous in a
 sentence holding اگر, اگه, کاش or کاشکی carries «here: would …» (key "unreal") in both clauses, except after اگر چه
-(although) or beside a present subjunctive (a real condition: اگر فرار بکنم). A past participle and a perfect's ending written apart (انداخته اند) are one verb group, the participle's verb, "they, perfect", the ending naming nothing; written with a joiner (رفته‌م, spoken اومده‌ن, گفته‌ن) the ending after the joiner names the person (no lone ‌ی: شکسته‌ی is the ezafe). Participle or adjective is told by the dictionary: a word whose own entry is an adjective (خسته, ممنوع) stays the adjective with «is»; a verb's participle is the perfect. The noun or adjective cut from its light verb (کندشده: کند) keeps the cut's headword under a parse that reads the piece as a verb. ELISION: a language whose recipe lists `elisions` (it, fr, ca) cuts an elided article, clitic or conjunction off the word it is written onto (m'ero: mi + ero, ch'io, s'alzò, j'étais, l'home), its lemma its full form's own (m' is mi, never io); a whole the dictionary lists as a verb's form stays one (c'è, c'era: esserci); a curly apostrophe is the straight one the closed lists and the dictionary write. A sentence of any length is read whole. A PREPOSITION OR و WRITTEN ONTO ITS WORD (به‌حلق, بپایش, هزارو یک) that no source knows whole, or that the spoken pass reads only as words written together, is the two words, the rest a noun, adjective, pronoun or number of the dictionary (its endings allowed); never a word a dictionary has with its ezafe off (درباره‌ی, بنای), a participle after بر / در (برافروخته), ب before a verb's subjunctive (بگریزم), or, with no joiner, a two-letter rest after در / بر / از (دریل‌ها, درچه); a ب cut off is به. Turkish: the dictionary's longer word wins over the first hit (oyun-dan) except where the first is a finite verb closing its clause (derdi: demek) or the longer is a verb's optative or imperative against a noun's case (taşına: taş); a negative aorist the dictionary has as an adjective, before a noun, is the adjective (utanmaz yalancı). English: a past form after its subject, inside its clause, is the verb, never the adjective spelled as it (the man opened the door: open; the opened door, a bit tired stay); an entry's ellipsis or abbreviation of its own words is no unit (the house is no «the house down»); the simple past is named «past», never «p.r.». A contraction standing as a unit of its own is its two words, each its own unit (he'd: he + had before a past participle, else would; couldn't: could + not; it's: it + is, or has before a participle); a possessive 's stays, and a contraction inside a longer entry is that entry's (I don't know). A capital opening the sentence where the dictionary's name came first and the small word is no noun is the small word (Said: say, Black clouds), unless the parse calls it PROPN or a verb follows it; after the, a or an the capital's own common entry (the German language), or the small word where the capital has no name entry spelled so (the Internet); a name entry spelled so stays the name (the Japan sea, and so the War). A curly apostrophe (’) reads as the straight one in every language (don’t, the man’s, c’era). Italian lo, la, li, le, gli, l': the object pronoun before a verb (also where the parse tags it DET: come gli stava), the article before a noun, an adjective or a number; each pronoun its own table (ti is tu's, never si's); gli as the article is il. A Persian word with its vowels written (a vocalised book: بَر, زَنِ, بالایِ) is looked up without them, the marked spelling only where the bare one finds nothing: the dictionary keeps marks on a verb's inflected forms alone; a dialect's spelling of another word stands behind a reading of the word itself (کلی). German: de.db's inflection rows never overrule what the word is: a row its dump marks error-unrecognized-form or obsolete stands behind a clean one (unsere: unser, daß: dass), a personal pronoun's form is its pronoun from the paradigm (euch: ihr, ihnen: sie), with the parse a pronoun's or determiner's lemma is the parse's, a capital at a sentence's start whose rows are all another word's old spellings is the small word (Man: man, Mag: mögen); a word no bilingual dictionary has that the language's own has as a form is its lemma's page (entrungen: entringen); the auxiliary of a participle is looked for across the clause (ist dem Herrn Landvermesser angeboten). The contract's kinds are mapped: a compound
+(although) or beside a present subjunctive (a real condition: اگر فرار بکنم). A past participle and a perfect's ending written apart (انداخته اند) are one verb group, the participle's verb, "they, perfect", the ending naming nothing; written with a joiner (رفته‌م, spoken اومده‌ن, گفته‌ن) the ending after the joiner names the person (no lone ‌ی: شکسته‌ی is the ezafe). Participle or adjective is told by the dictionary: a word whose own entry is an adjective (خسته, ممنوع) stays the adjective with «is»; a verb's participle is the perfect. The noun or adjective cut from its light verb (کندشده: کند) keeps the cut's headword under a parse that reads the piece as a verb. ELISION: a language whose recipe lists `elisions` (it, fr, ca) cuts an elided article, clitic or conjunction off the word it is written onto (m'ero: mi + ero, ch'io, s'alzò, j'étais, l'home), its lemma its full form's own (m' is mi, never io); a whole the dictionary lists as a verb's form stays one (c'è, c'era: esserci), unless the dictionary calls it a contraction (n'ai «contraction of ne + ai», s'est: n' + ai, s' + est); a curly apostrophe is the straight one the closed lists and the dictionary write. An elided word the table knows is never a name, whatever the parse says, and its look-up is its full word's, a name spelled the same set aside (C’: ce, never the head CE «EC»). **The analyzer is given the straight apostrophe** (lib/analyzer.py, every language, every caller): ’ and ʼ are ' in what a backend reads, and its answer says the text as written (each surface, piece and a lemma that is only the piece). The models were trained on ': with ’ French J’ s’ qu’ l’ were PROPN 158 times in 162 elided forms (0 with '), Catalan was cut otherwise in 76 sentences of 77, English ’d and ’s lost their AUX, Turkish Ankara’ya lost the PROPN its name sign gives (4 of 23 against 23 of 23). A sentence of any length is read whole. A PREPOSITION OR و WRITTEN ONTO ITS WORD (به‌حلق, بپایش, هزارو یک) that no source knows whole, or that the spoken pass reads only as words written together, is the two words, the rest a noun, adjective, pronoun or number of the dictionary (its endings allowed); never a word a dictionary has with its ezafe off (درباره‌ی, بنای), a participle after بر / در (برافروخته), ب before a verb's subjunctive (بگریزم), or, with no joiner, a two-letter rest after در / بر / از (دریل‌ها, درچه); a ب cut off is به. Turkish: the dictionary's longer word wins over the first hit (oyun-dan) except where the first is a finite verb closing its clause (derdi: demek) or the longer is a verb's optative or imperative against a noun's case (taşına: taş); a negative aorist the dictionary has as an adjective, before a noun, is the adjective (utanmaz yalancı). English: a past form after its subject, inside its clause, is the verb, never the adjective spelled as it (the man opened the door: open; the opened door, a bit tired stay); an entry's ellipsis or abbreviation of its own words is no unit (the house is no «the house down»); the simple past is named «past», never «p.r.». A contraction standing as a unit of its own is its two words, each its own unit (he'd: he + had before a past participle, else would; couldn't: could + not; it's: it + is, or has before a participle); a possessive 's stays, and a contraction inside a longer entry is that entry's (I don't know). A capital opening the sentence where the dictionary's name came first and the small word is no noun is the small word (Said: say, Black clouds), unless the parse calls it PROPN or a verb follows it; after the, a or an the capital's own common entry (the German language), or the small word where the capital has no name entry spelled so (the Internet); a name entry spelled so stays the name (the Japan sea, and so the War). A curly apostrophe (’) reads as the straight one in every language (don’t, the man’s, c’era). Italian lo, la, li, le, gli, l': the object pronoun before a verb (also where the parse tags it DET: come gli stava), the article before a noun, an adjective or a number; each pronoun its own table (ti is tu's, never si's); gli as the article is il. A Persian word with its vowels written (a vocalised book: بَر, زَنِ, بالایِ) is looked up without them, the marked spelling only where the bare one finds nothing: the dictionary keeps marks on a verb's inflected forms alone; a dialect's spelling of another word stands behind a reading of the word itself (کلی). German: de.db's inflection rows never overrule what the word is: a row its dump marks error-unrecognized-form or obsolete stands behind a clean one (unsere: unser, daß: dass), a personal pronoun's form is its pronoun from the paradigm (euch: ihr, ihnen: sie), with the parse a pronoun's or determiner's lemma is the parse's, a capital at a sentence's start whose rows are all another word's old spellings is the small word (Man: man, Mag: mögen); a word no bilingual dictionary has that the language's own has as a form is its lemma's page (entrungen: entringen); the auxiliary of a participle is looked for across the clause (ist dem Herrn Landvermesser angeboten). The contract's kinds are mapped: a compound
 verb whose pieces stand apart is `split-verb`; a set phrase, a compound noun, a name and a fixed expression are
 `phrase`; a doubled word is `idiom`; an ending or prefix written apart, and an Italian verb with its pronouns written
 as one (cantarla), are `clitic`; a Turkish word with endings is `suffix-chain`; a word of the closed lists or the
@@ -784,6 +784,146 @@ language gets English and the word answer says `names_in`).
 
 A piece the word does not spell (a verb's person and tense, an unwritten ezafe) spans the whole word with `piece`
 "". `feature` is the Universal Dependencies feature where one fits, else "".
+
+**The book's own names list (`book_names`).** In a script without capitals the parse's proper noun alone never
+makes a name of a word the dictionary has as written, its own headword or another's spelling (भौजी, भौजाई's
+spelling, is «sister-in-law»; लहू «blood»). A character whose name is a dictionary word (सोना Sona, «gold»; سامي
+Sami, «lofty»; تام Tom, تا + م) is a name through the book's list. `book_names(code, sentences)` writes it in one
+pass over the whole book before it is glossed, ONE MECHANISM FOR EVERY LANGUAGE with the differences as data
+(`BOOK_NAME_SIGNS`): a word is a name for the book where, in two sentences or more, it does what only a person does
+and the translation writes it in one sentence or more with a capital inside the sentence, in a spelling that sounds
+as it (Sona; Vishwamohan, Vishwasmohan or Vishwamon; «Visva - mohan» joined). What a person does: the parse's
+subject of one of the language's `verbs` (saying, asking, thinking, teasing, laughing, crying, running, shouting,
+smiling, answering, whispering, given for hi ur fa ar en de fr es ca it tr ja zh); and the language's own places
+where the parse is not to be relied on: a `marker` after the subject (Hindi and Urdu ने), a word that `opens` the
+clause with a written form of the `stems` after it (Hindi सोना … दौड़ी; Persian هری گفت), the verb before its
+subject (`verb_first`, Arabic قالت لولو). Sounding as it: by its consonants in order, a Latin-script word by its
+letters, Devanagari by its romanisation, Japanese and Chinese by the analyzer's reading where it gives one, an Arabic
+script as the names' rule hears it. A vocative or a kinship term in address is no evidence. In every language, and alone where the language has
+no signs yet (`BOOK_NAME_HEARD_ALONE`), a word the translation capitalises inside a sentence in three sentences or
+more is a name too, never one the dictionary gives a common meaning first (francese, heard as French): Tatoeba's
+ماري, توم, مری act once each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times.
+Beside a listed name, where there are no capitals, only another listed name or the parse's proper noun joins it
+(هری پاتر; ماری گقت, سامي المزيد stay apart). `evidence=True` gives every word with a sign and its counts. A list from fewer than about fifty sentences is thin:
+a book repeats its names, a set of unrelated sentences (Tatoeba) does not, and two acts are rarely reached there.
+(Core's gloss_units runs `book_names` only when the caller hands in no names; a list handed in is used as it is.) Neither half is enough alone: on prasad's 703 sentences with no translation
+the acts give Laila, Prajnasarathi and Rameshwar but also मन «mind», युवक «youth», पत्नी «wife». A name of the list
+written in two words is the same name (विश्व मोहन). **For core (the seam):** call `book_names` once per book or
+video, with each sentence's translation (the one the gloss uses), before glossing; keep the list with the book or
+video and pass it to every `units(..., names=)` of it, adding the translation's own Latin names as before. Run it
+again when sentences are added. A word taken as a name so is a name in every sentence of that book.
+
+**A capital with a common meaning is a word (S-day-names).** A capitalised word whose dictionary entry, spelled so,
+gives first a day, a month, a language, a people or a festival (January, June, English, French, Christmas; Natale,
+Navidad, Noël, Fransızca, Noel) is a word with its meaning, not a name; so is a capitalised adjective the dictionary
+has spelled so (English, Canadian). Every dictionary's senses are written in English, so one list of the senses'
+words serves every language. Its first entry a person or a place (Green, a surname; Mary; Paris) or a pointer (Miami,
+«alternative form of Mayaimi») stays a name, and the book's list wins (June the girl).
+
+**The surface rule (an entry of several words).** A grammar word among an entry's pieces (an article, a preposition,
+a possessive, a conjunction, a pronoun: the language's closed lists, or a piece the dictionary has first as a
+pronoun or a determiner) stands in the sentence as the entry writes it; only a content word matches by its lemma.
+«de su» is no «de suyo», «de todos» no «de todo», «Uno de» no «una de», «is thinking» no «I think». An entry of a
+part of speech that does not inflect (adverb, preposition, conjunction, interjection, prepositional phrase, pronoun,
+determiner, particle; an adjective opened by a preposition) stands whole as written: «de nouvelles» is no «de
+nouveau», «en gran» no «en grande», «amb tots» no «amb tot», «dis que» no «dire que», «a juegos» no «a juego». A
+reflexive agrees (sich: mich), a placeholder is a slot, an elision is its full word (d' de), and a contraction its
+words (the recipe's `contractions`, or the parse's two words: à cause du bruit is «à cause de», fino alle «fino a»)
+in a prepositional or adverbial entry only («histoire du» is no «histoire de», a conjunction). A verb written with
+its reflexive (darse, lavarsi) is the pronominal verb's, never the plain verb's entry («dar cuenta de»). `check` is
+"written" where no parse links the unit but every piece stands side by side as the entry writes it («por supuesto»,
+«fin de semana»), "none" where a lemma or a contraction was needed («fines de semana», «à cause du»).
+
+**How sure a unit is (`certainty`, `senses_one`).** Every unit of `units()` carries one graded field,
+`certainty`: "exact" where the entry's headword is the text's word or words as written (case and vowel marks aside;
+for several words, `check` "written"), "parse" where the parse confirms it (its lemma is the unit's, its stems are
+the verb's, گذاشت#گذار for گذاشتن; or it links the unit's words), "form" where the dictionary's form table, a peeled
+ending or clitic, or a rule of the language found it (فروشنده's ‑ها, darse cuenta with no parse), "guessed" for a
+spoken reading, a composition, a name by guess, or no entry. A name is "exact" by its entry, the book's list or a
+title, "parse" by the parse's proper noun. Beside it `senses_one`: true where the unit's entry gives one sense, or
+senses whose first glosses are the same («to give», «to give (to someone)»). Together they are the span lane's
+"sure unit".
+
+**An elided piece belongs to the word it is written onto (the cut).** The analyzer reads the straight apostrophe, so
+one written token may hold several of the parse's words: s’était, qu’elle, n’eussent-ils, I'd. The chunker never cuts
+inside a token, and it reads the token as its host's, the word that is not the elided piece: its class, and what an
+elided pronoun says of it. In every language, from the parse alone:
+- an elided pronoun (s’, t’, m’) is its verb's, as a clitic is (s’était servie, t’en ailles);
+- a subject pronoun and its verb, or its predicate's copula, are one where only clitics, auxiliaries and the negation
+  stand between them (que tu t’en ailles, que ce n’était que l’ombre, n’eussent-ils jamais pris fin);
+- a relative pronoun stays with the pronoun before it (ce qu’en Edmée, ciò che, lo que).
+
+A name or a noun subject is not joined to its verb, and no clause opener is held open against a join. Readers
+preferred «Y Eva | le trajo» and «yo he de vivir» in Spanish. Read on unseen sentences, the cuts this changes were
+better 46 times, worse 6 times and the same 6 times (fr 18/0, es 5/0, de 4/0, ca 8/2, it 9/3, tr 2/1).
+
+**A unit is never cut.** With an analysis beside it, the chunker asks `units()` for the sentence. Every seam between
+the first and last piece of a multi-word unit that units are sure of is held: a compound verb (fare a meno, تصمیم
+گرفتن, karar vermek), a dictionary phrase (de que, at once), an idiom, a split verb. This is one mechanism for every
+language. What differs is data: the units each language's dictionaries and recipe find, and `unit_reach` in
+`lib/lang/<code>.chunk.json` (UNIT_REACH, 5 tokens, where it says nothing). A unit longer than the reach, or one
+with a mark of the writer's inside it, holds nothing (Er fing … an over a whole clause; that one is the gloss's to
+say on one chunk). `chunker.UNITS_HOLD` switches it off. It costs one `units()` call a sentence at the assisted cut. A unit holds only where the parse joins its pieces (a
+name of several words needs no parse): «n’a connu encore que le succès» is ne … que, not encore que «although».
+
+**Two more seams from the parse, every language.** A negation particle stays with the verb it negates, one or two
+words on (لا أكاد, non vedevano). A mark or conjunction opens a cut only before what it introduces. One that comes
+after its head is a postposition, which the parse calls a mark, and it closes on that head (Hindi आने में).
+
+These two seams, and a unit's inside, HOLD rather than join, and no cut ever falls there: a held chunk may run past
+the language's longest (`max`). A rule that let the size rule part a held seam once a chunk ran two words past
+`max` was measured and reverted: it parted weit und breit, क्यों न हो, नहीं हो सकता है, बैठा न जाता था. A long title
+before a long name (Turkish) therefore stays one long chunk; a mend would cut at the unit's edge, never inside it.
+Arabic holds no unit (`"units_hold": false` in lib/lang/ar.chunk.json): its readers found the hold worse
+(رحمة الله عليه took حطم from بعضه بعضا). Only a mark that is a word of its own closes on its head; a proclitic و or
+ف is its host's.
+
+**A unit the cut parted (`unit_links`).** `glossunits.unit_links(code, sentence, spans, analysis)` gives the
+division (lane A) every place the cut has parted what belongs together. With it, the unit's translation words can
+go to its head's chunk, and the other chunk's piece is "said with" it. Each link is
+`{"lemma", "kind", "certainty", "senses_one", "entry", "source", "relation", "head": {"chunk", "span", "word"},
+"others": [{"chunk", "span", "word"}], "chunks"}`. Two sources give links:
+- `units`: a sure unit that the parse joins, read without the chunks' bounds. The head is the piece the parse makes
+  the unit's root.
+- `parse` (kind `bound`): a word that cannot be said without its head, by the parse's relation, cut from that head
+  (`BOUND_RELATIONS`: expl, compound:prt, aux, fixed, flat …; a negation; a reflexive, Reflex=Yes). Also a
+  preposition its verb governs, where the dictionary has the two together (venir de; with the reflexive, sich
+  handeln um).
+
+**A text word with marks its dictionary does not write (`text_marks`).** `lookup.headwords()`, which the lexicon
+store and units read, first looks for the spelling as written. Only if that finds nothing does it try the spelling
+without the marks its text may carry (`lookup.text_marks_off`). The marks are data, `"text_marks"` in
+lib/lang/<code>.lookup.json:
+- Arabic and Persian: the harakat, the dagger alef and the tatweel go. ar.db lists the full vowelling of half its
+  forms and the bare spelling of the rest, never a partial one, so حَسْبُه reached nothing.
+- Hindi: a nukta the dictionary does not write goes, and a bare spelling is tried with the one it writes
+  (फैशन: फ़ैशन).
+- Turkish: â, î, û are read as a, i, u (dikkât: dikkat).
+A language whose file says nothing gets nothing.
+After the marks, an Arabic word is tried with the hamza seats `look_up` tries (`lookup.hamza_seats`, one rule
+for both). A word opening ال is read with the article first, then as a word of its own: اَلاف is آلاف.
+
+**A form no dictionary lists (`unlisted`).** When nothing else reads a word, units try it as a form of a listed
+one, by the language's data (`"unlisted"` in lib/lang/<code>.lookup.json). Each step runs only if the ones before
+found nothing:
+- `endings`: the feminine or plural ending of an adjective listed only in its base form (Spanish hospiciana:
+  hospiciano; Catalan tranquila: tranquil). This step is for adjectives only: the feminine of a noun was mostly a
+  noun of its own (saca, perola, censa).
+- `separable`: a prefix written onto a listed verb (German herüberjazzen: jazzen).
+- `compound`: two listed words, the last a noun and the head, with a linking element between them (German
+  Hinhaltezug: hinhalten + Zug; Gutsinspektor: Gut + Inspektor). An abbreviation is no part. An ending put back
+  makes a verb's stem.
+
+The unit then carries `parts` and a `note`. The gloss says the compound with its parts.
+
+**The passive (`voice`).** A word's unit says `"voice": "passive"` in three cases:
+- the parse marks the word Voice=Pass;
+- the parse links a child to the word as aux:pass, nsubj:pass, csubj:pass or expl:pass;
+- the text's own vowels show it (`passive_written`, Arabic فُعِلَ / يُفْعَل).
+An auxiliary is never the passive word. Where the entry is a passive verb itself (Turkish seçilmek «to be chosen»),
+`voice_in_entry` says that the gloss turns nothing. A language whose parser's passive was measured wrong says
+`"passive_parse": false` and is read by its writing alone: Hindi 1 right of 12, Italian 0 of 5, Arabic unvowelled
+4 of 12.
 
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
@@ -878,6 +1018,68 @@ because an unvowelled verb is often several (كتبت: I, you, she, past). The m
 the jussive is the past (لم يكتب: past (لم)), after أن, لن, كي the subjunctive, otherwise the present. A noun's
 plural and dual come from the note. Only a verb spelled as the word goes before a noun spelled so (يد is no ودى's
 jussive; the same for Hindi: जन्म is no जन्मना's stem). A verb's prefix on a noun is the preposition (بشكل: with).
+**The word under its clitics** is the analyzer's where the bare letters would make a content word of it (`_ar_host`):
+of the analyzer's readings (the token's own and the syntax backend's, a reading that cuts the word first) the host,
+the first word that is no proclitic, is taken where the dictionary has its letters and the word is clitics, the
+article, the host and a pronoun ending (وهل: هل, never «to be weak»; وقد; فسُرّ: سر, no فسر «to explain»; بمثل;
+وفيها), or the host is the whole word (ألمَ الذبح: ألم «pain»; اذهب: ذهب, its alef no hamza), or an auxiliary
+(تكون: كان). Of the entries of those letters, the one the analyzer's vowelled lemma sounds as in the dictionary's
+transliteration (قَدْ qad, the particle; نَعَمْ naʕam «yes», the sixth entry; مَنْ man «who», no min «from»), else
+the part of speech the host's tag puts first. The dictionary's whole function word stands (لماذا, كذلك, ولكن, ولا,
+مما, كأنها: كأن), a preposition with its pronoun is the preposition (بهم: ب), a function word after و or ف is that
+word (فلما: لمّا), the question's أ before a negation is the negation (ألم أقل «didn't I say») unless the analyzer
+reads a noun; a ي written with its shadda or tanwin is the adjective's (جُنْديٌ «soldier»), and an article takes no
+pronoun ending. With no analyzer, a proclitic before a particle of a closed list is that particle (فلا: لا). A
+word written without its hamza is looked up with it, and one with it without (الا: إلا; الامي: الأمي), the seats in
+the order the text's own vowel on the alef gives (a fatha is no إ: الاَباء is الآباء, أب; a kasra, إ first; else أ,
+إ, آ); a word the look-up finds as written keeps its spelling, no seat folded in (خُطَا: خطوة, no خطأ). **A form the
+dictionary lists whole** stands against any cut of it into a clitic and a rest, whatever the analyzer says: its own
+entry (فكرة «idea», no ف + كرة; شرطي «policeman»; اليوم «today»; أشق «toughest»; إليه «to him») or its form table's row
+as written of another headword (نسلك: سلك «we take», no نسل + ك; لصين: لص's dual, no ل + صين), so the plural is
+taken from its whole (كبار: كبير, no ك + بار). The whole stands only against a clitic or article cut, never against
+the analyzer's lemma alone (السيدة is سيدة; تكون read as the auxiliary is كان), and only where its part of speech is
+the one the analyzer reads (قانونية read as the adjective is قانوني). A form row is no evidence when it is an
+alternative spelling, when its word's pronoun ending and proclitic are both cut, or when the proclitic is و or ف.
+A ي ending is «my» unless the analyzer's lemma is the whole word (رأسي: رأس + my; قانوني «legal»). A preposition
+letter that both of the analyzer's readings cut off stands (باسم: بِ + اسم, no باسم «smiler»). With no analyzer, the
+look-up's order holds (لم أكتب: كتب). The evidence that a
+cut is the commoner reading after all is the closed lists': one proclitic letter before a function word (فلا, وما,
+وقد), or a function word with a pronoun ending where the whole is a content word (أمامي: أمام + me, no «frontal»).
+Where the text writes its vowels or a shadda on the word, they and the analyzer's vowelled reading decide instead
+(فسُرّ: سر). A host the dictionary has only as a name never beats the look-up's common word (فمي: فم + my, no ف + مي);
+one preposition letter with a pronoun ending as the look-up reads it is the preposition (لي «to me»: ل, no لَيّ). Of
+the entries the vowelled lemma sounds as, the part of speech the analyzer reads comes first (فضحك: ضحك the verb
+«laughed», no ḍaḥik «laughter»). Persian's ب / که / را cuts already hold the same rule: a word is cut only where no
+source knows it whole (above). Not mended here, for others: مَن where the text's vowel is a slip for مِن (the text's
+vowel decides), وما as the negation (the grammar tables' place rules), الامي «maternal» or «unlettered» (one sound,
+one part of speech: a sense choice).
+
+**The text's own vowels choose the form.** Where the text writes a vowel inside an Arabic word, each form its
+spelling can be is laid against the dictionary's sound of it (its transliteration). The lemma chosen as above stands
+where the written vowels agree with it (لِيناً: لين); where they refuse every row of it, the first form they agree
+with takes its place (تُلقَى: ألقى's tulqā «is delivered», no تلقّى talaqqā «to receive», whatever the parse says).
+The last letter's vowel is the case or the mood and is not compared. A shadda written must be the form's doubling;
+an unwritten one says nothing in a modern sentence, which writes a damma alone (يُغير for يُغيّر), but refuses the
+form in a sentence that writes its vowels (a third of its words vowelled inside, or a shadda and two such words:
+لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها, أغار «raid» and then غيّر «change»). Where no listed form agrees
+and the verb's first letter carries a damma with no kasra before its last letter, the text writes the passive the
+dictionary does not list, and the word's endings say so (يُعرفَ «was known», تُقهرَ «be defeated», حُرقت: `form` …
+passive). A form that agrees only by leaving its doubling unwritten does not unseat a choice the opening damma
+makes passive (أُطلق: أطلق's ʔuṭliqa «was launched», no طلّق uṭalliqu «I divorce»); a transliteration that opens on
+a vowel is its hamza's (أَنَمُّ: no unammi). So does a lone damma the parse reads passive (يُكتب «is written» is كتب, never form IV أكتب «to dictate»,
+which a lone damma would fit as well). The ending's vowel alone writes nothing (يأكلُ, أكلتُ). Persian's marks are
+not read this way: a Persian book writes them as a reading help on a word the dictionary keeps unmarked (they are
+taken off before the look-up, above), and Hindi's script writes every vowel, so there is nothing to choose.
+
+**A verb's verbal noun or participle is listed as itself.** Where the parse reads a noun and the look-up found the
+word only as a verb's form noted «noun-from-verb», «verbal noun» or «participle», the unit is named as written and
+filed under the verb's entry, with `note` «the verbal noun of «عنى»» (عناء «hardship»; هناء; خاطف, موجع the
+participles). A verb's headword with a pronoun ending that the parse reads a noun, after كيف or ما or with its case
+vowel written, is the verbal noun spelled as the verb, and the pronoun is the noun's (كيف ظنها بنا: «her opinion of
+us», ها «her», never the verb's object); قال إنه ظنها صادقة stays the verb. **For core:** such a unit carries an
+`entry` whose headword is the verb and a `lemma` that is not: gloss the noun the note names. Not done here: a word
+in a participle's pattern the dictionary has nowhere (باكياً «weeping», diag-b S-ar-participle), خطية «manuscript»
+(this computer's dictionary has no خطّي, only خطيئة's spelling), عُنِيَ بـ «to care for» (a government, S-gov-sense).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
 the standard's endings hold for every standard word in them. The variety's look-up rules
@@ -1008,6 +1210,25 @@ after a noun (فکر خوبی). The parse's light verb stands with کردن, wit
 کردن, with any other only where the dictionary has the pair; two nouns the parse makes one (fixed, compound) and the
 کردن or شدن after them are one compound verb (ثبت نام کرد: ثبت‌نام کردن). The parse's ezafe is believed only where the
 next word hangs from this one, at once or through its own phrase, and never into a compound verb's noun.
+A bare verb stem is no word of its own, whether the dictionary notes it «present stem» or «present, stem» (کار is no
+کشتن), and a word written with the ezafe's kasra is never a verb (کارِ). The degree (-تر, -ترین) is peeled only onto
+an adjective or an adverb of the own dictionary (اسلیترین, Slytherin, is no اسلی + -tarin), and -انه on a word no
+dictionary has whole is the adverb, «-ly» (مشتاقانه: مشتاق + -āne, not the plural -ān).
+A Persian lemma keeps the zero-width joiner its sentence writes (راه‌اندازی کرد: راه‌اندازی کردن, where the
+dictionary writes راهاندازی کردن). A closed noun the dictionary has as a word is also found written in two words
+(خاطرنشان کردن over «خاطر نشان کرد», never نشان کردن), where both halves are words and neither a grammar word nor
+a placeholder. Two nouns the parse both gives the light verb right after them are one compound verb only where the
+dictionary has the two as one word (عقب نشینی کرد: عقب‌نشینی کردن, never عقب کردن over نشینی; قصد اخراج کرد stays).
+**A Words pack's compound** helps choose between readings only where its first word is the sentence's word as written, or a verb's lemma (gave up: give up): «آشنا کردم» is آشنا کردن, never the pack's شنا کردن reached by the look-up's peel of آشنا (`_attested`).
+**A form of شدن is never کردن.** The analyzer lemmatizes شد, شده, شود as کرد#کن (the copula over an adjective or
+a noun); the look-up's own light verb wins over the parse's other one. A form of شدن right after the word its copula
+hangs on (an adjective or a noun the dictionary has) is one compound verb X شدن: the dictionary's entry where it has
+it (بیدار شدن, باز شدن, the own Wiktionary's included); where only X کردن is listed, the unit is still X شدن, with
+`passive_of` (the X کردن entry, `{dict, id, headword}`) and `note` («the passive of «X کردن»»), so that the gloss
+turns that entry's senses (خاموش شد: «went out / was turned off», never «turn off»). A word no dictionary has with
+either light verb stays itself, and شدن «become» (معلم شد). **For core:** where a unit carries `passive_of`, gloss
+the unit from that entry's senses made passive or intransitive (the model is told «the passive of X کردن»), and
+never show that entry's headword as the unit's.
 
 **Turkish from the readers** (turn 9). A noun the dictionary gives as its own nominative singular is neither a
 shorter word's possessive (sorun, kalem) nor, before its clause's end, a verb's form (Yardım istedi); with the parse,
@@ -1067,12 +1288,60 @@ open the run (fr ça, il y). So lo que, me gusta, es war einmal, il y a and ça 
 unit's is: «isn't» is be + not, «I'm» is I + be, «he'd gone» is he + have. The form spelled out (is, am, had) is in
 the unit's `expanded`, and the written word in `contraction`.
 
+**A form of several words filed under another phrase** is named as written. Where a content word of the headword
+is not among the written words, their lemmas or a near spelling of them (meters, metres), the unit keeps the entry
+for its senses, but its lemma is the written phrase and `note` says «an alternative form of «X»» (en.db files «for
+a moment» under «for a minute», «heaven knows» under «God knows»); a form the dictionary calls a misspelling (do to:
+due to) or a phrase cut short (when it's: when it's at home) gives no entry. «went to bed» is still go to bed.
+**For core:** the unit's `entry.headword` is then the phrase it is filed under; gloss the written lemma.
+
 **English auxiliaries of several words.** When a bare infinitive follows, be going to, have to, used to, be able to,
 ought to, would rather and be about to become one unit. Its kind is grammar and its lemma is the key of
 glossphrase.PERIPHRASTIC. The verb after it is a unit of its own («I had to go»: had to + go). The pieces the
-contraction split makes count among its words: 'm gonna, 'd rather, 's going to, gotta. A negation after its first
+contraction split makes count among its words: 'm gonna, 'd rather, 's going to, gotta. A verb that opens a unit
+of its own stays in it («had to go back»: have to + go back). A negation after its first
 word stays a unit of its own, inside its gap («isn't going to»). Without a bare infinitive after it, the matching
 stays as it was: «I am used to it», «has to do with», «going to the station».
+
+**The names of endings in Persian and Turkish.** `glossendings.NAMES` named an ending in English or Italian only; a
+Persian or Turkish learner now reads its name in their own language, from `lib/lang/fa.names.json` and
+`lib/lang/tr.names.json` (loaded at import; any `lib/lang/<code>.names.json` is read the same way). Every name is a word
+of English Wiktionary's translation tables for the key's English term (`dict/en.db`) or of the language's own
+Wiktionary as installed, chosen by a reader among those and checked against the dictionary's own definition; a suffix
+stays a suffix (-den, ـمان). A key with no fitting word keeps its English name, and `glossendings.ENGLISH_KEPT[code]`
+lists them: Persian names 101 of 127 keys, Turkish 113.
+
+**An entry's «one's» and «oneself».** English entries write «one's», «someone's» for any possessive and «oneself»
+for any reflexive. A placeholder took any word but a determiner, so «one's» never matched «their» (a determiner) and
+«oneself» matched anything («talk to him» read as talk to oneself). The recipe's `slots` now say what such a
+placeholder stands for: a possessive (my, your, his, her, its, our, their) or a reflexive (myself … themselves). A
+possessive slot ends no entry («her» in «get her a present» is the next noun's, no «get one's»). On 2,000 Tatoeba
+sentences: 21 entries now join (make up one's mind, raise one's hand, out of one's mind, to someone's face), 25 wrong
+«oneself» joins are gone (talk to oneself 11, come to oneself 4); a reader found 17 of 20 better, 1 worse (found
+himself a seat), 2 doubtful.
+
+**A light verb's noun with its own modifier.** The parse's light verb (rule 3) is no compound when a modifier of the
+noun (amod, advmod, an adjective or adverb) stands between noun and verb: «دست بالا می کنیم» is a phrase of three no
+dictionary has, never دست کردن (126 uses in dict's tally of the collections). A complement between stays the
+compound's («تسلیم وی کنم», surrender to him). On 1,500 example sentences of fa.db: no change.
+
+**Hindi: spellings, auxiliaries, dashes and names** (the hi-en read's rows M, K, D, L, N).
+- *The nuqta both ways.* A word written without the nuqta finds the dictionary's spelling with it (फैशन: फ़ैशन,
+  शौकीन: शौक़ीन) and the other way (lookup.py `_folded_variants`, `_nuqta_spellings`); an entry that only points at
+  the nuqta's spelling ("nuqtaless form of लायक़") gives way to it, before an obsolete homograph (लायक "bringing").
+  A headword differing only by the nuqta is the word itself, so no name for it (दिमाग).
+- *A hyphen.* A hyphenated word the dictionary lacks is tried joined (जान-बूझकर: जानबूझकर); where neither is there
+  and both pieces are, it is two words (हाथ-पैर, सोच-समझकर, «पूछा-कैसे», a dialogue dash typed as a hyphen); an em or
+  en dash always parts two words (कहा—मेरा). A typed candra + anusvara is read as the candrabindu (लगूॅंगा).
+- *The auxiliaries' closed set* (`HI_AUXILIARIES`): after a verb of the right shape, -ने लगना "begin", -ने देना "let",
+  -ता रहना "keep on", रहा after a stem "-ing", सकना "can", चुकना "already", -ना पड़ना "have to" are a grammar unit
+  keyed so, with that `note`; the verb before takes the verb its shape gives (पहुँचा before रहा: पहुँचाना).
+- *By their place.* चाहे not after a verb is the conjunction "even if"; दो before तो, न, ना, कि or a stop is देना.
+- *A name the translation gives.* A word whose sound (its IAST, consonants in order) is a Latin name the caller
+  passes is that name (सोना: Sona, दुलारे: Dulaire); without it, gold and caressed.
+On 1,428 sentences of eval-a's Hindi texts: 793 changed stretches in 593 sentences (hyphen partings 351, the em dash
+276, the nuqta 110, auxiliaries 226, चाहे/दो 11, joined hyphens 14); a reader found 16 of 20 better, 2 worse, 2 the
+same, and 20 of 20 hyphen partings better.
 
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
@@ -1572,11 +1841,15 @@ the learner's language only from a Words pack of the pair; without one it now re
 had a worked example and its letters for English and Italian only; into Persian and Hindi the large model wrote the
 English chunk back 5 and 7 times of 10. Each learner's language now has a worked example (`WRITE_EXAMPLE`) and its own
 letters (`WRITE_LETTERS`; Persian's half space inside a word, `WRITE_INNER`), so the grammar allows no Latin letters
-where they are not the language's own. The check is as strict as it was, and three of its readings shape the
-examples. It reads a half space as a word's end («به خانه‌اش رفت» is four words for two units). It counts French,
-Spanish and Catalan small words other than de, du and el as words of meaning (a compound past is one word too many).
-It reads a run of Chinese or Japanese letters as one word, which it keeps only where the run stands whole between the
-translation's stops.
+where they are not the language's own. The check reads a gloss's words as the language writes them. A half space and a vowel sign stay inside their word
+(«خانه‌اش» is one word, «गया» is not «गय»). Into a language core's STOP has no list for, the grammar words of the
+closed lists Parseh already holds (`glossunits.grammar_words`: `lib/lang/<key>.chunk.json`'s function words, the
+look-up's grammar table, `docs/lang`'s never-gloss list) are no words of meaning. So «est allé chez lui» and «fue a
+su casa» are kept for two units. Into English and Italian it is as before. Two readings wait for others' files, and
+their tests are marked as expected to fail. Catalan and German: their lists hold no auxiliary and no possessive («va
+anar a casa seva», «ist zu seinem Haus gegangen» are one word too many), so Catalan's worked example is in the
+present. Chinese and Japanese: the check asks `glosstranslate.words` for their words, which reads a run of letters
+as one word until the engine lane mends it.
 
 **A join no dictionary lists (`WRITE_JOINED`, off).** Core marks the pieces of a join no dictionary lists with
 `joined` (fa-en «دست کردم»: دست "hand" + کردن "to do", each chosen alone); `write_units` carries it, with the piece's
@@ -1645,3 +1918,19 @@ where it is installed, otherwise the sentence model's nearness to a translation 
 gloss (large: better 55.5, composed 94.5, same 72) but large's on it-en (22.5 against 15), where divide's piece was as
 often right for less time; the meaning check kept 26, 55 and 43 of the 222 (small, medium, large), and as many of
 those were wrong as right. Seconds a sentence, median, loaded: small 3.3, medium 3.9, large 4.5.
+
+A write question has 120 seconds (`glossmodelwrite.CALL_SECONDS`). On a loaded computer a question can take longer,
+and the gloss used to be lost before any check, silently. Now a question lost to time or to a stopped worker is asked
+once more on a fresh worker, and a measuring run may lengthen the deadline with `PARSEH_WRITE_SECONDS` (the product
+keeps 120). `glossmodel.write_report()` gives a run's line: `WRITE asked N, kept K, thrown T, none Z, cached C,
+retried R; thrown by the check: {reason: n}; none by cause: {cause: n}` (`write_tally()` the same as a dict,
+`write_tally_reset()` to start counting). An earning is not bent by time: a question lost there stops the pair's
+earning, and no verdict is written.
+
+Two more readings of a written gloss, both off until measured. `WRITE_SAYS`: a gloss with fewer words of meaning
+than its chunk has content units dropped a unit, and is refused, or asked once more naming the units it did not say.
+`WRITE_NEIGHBOUR`: a word of meaning whose only source is the translation is allowed only where that translation
+word is linked to a word of this chunk, never where it is linked to another chunk's words only. It is refused, or
+the word is dropped. The caller gives the links (`glossmodel.write(..., links={"here": [...], "elsewhere":
+[...]})`, spans of the translation's words); the earning makes them with the sentence model. A name the chunk
+writes is a source of the check as itself ("Boston ile Tom"), but not from a language that capitalizes every noun.

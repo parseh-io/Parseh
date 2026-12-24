@@ -264,3 +264,125 @@ class Spaced(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ElidedPieces(unittest.TestCase):
+    """The analyzer reads French with the straight apostrophe since a0.8.7 (qu’ s’ t’ n’ its own words).  A cut follows
+    the token as written: its elided piece is its host's.  Development rows, eval-b's French read (draw-fr17)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import analyzer
+        cls.analyzer = analyzer
+        a = analyzer.analyze('fr', 'Il faut que tu partes.', syntax=True)
+        if not (a.ok and any(w.relation for t in a.tokens for w in t.parsed())):
+            raise unittest.SkipTest('no French syntax here')
+
+    def cut(self, s):
+        return chunker.phrase(s, 'fr', self.analyzer.analyze('fr', s, syntax=True))
+
+    def test_an_elided_pronoun_stays_with_its_subject_and_verb(self):
+        got = self.cut('« Il faut que tu t’en ailles, ne plus jamais revenir.')
+        self.assertIn('que tu t’en ailles,', got)
+
+    def test_a_relative_stays_with_the_pronoun_it_follows(self):
+        got = self.cut('Les domestiques et Chéri redoutaient ce qu’en Edmée ils pressentaient plus bas qu’eux.')
+        self.assertFalse(any(c.endswith(' ce') for c in got), got)
+
+    def test_a_pronoun_subject_is_not_cut_from_its_copula(self):
+        got = self.cut('et j’ai compris que ce n’était que l’ombre portée par un fleuron de la balustrade.')
+        self.assertNotIn('que ce', got)
+
+    def test_an_inverted_subject_does_not_end_a_chunk_before_its_participle(self):
+        got = self.cut('Sans doute ces enfantillages n’eussent-ils jamais pris fin, car elle voulait m’accompagner encore.')
+        self.assertFalse(any(c.endswith('n’eussent-ils') for c in got), got)
+
+    def test_a_reflexive_verb_keeps_its_elided_pronoun(self):
+        # (a name subject is not joined to its verb: the readers preferred «Y Eva | le trajo» in Spanish)
+        got = self.cut('De la beauté d’empoisonneuse, rousse, blanche, impudente, dont Marie-Laure s’était servie '
+                       'pendant sa carrière comme d’un piège.')
+        self.assertTrue(any(c.startswith('s’était servie') or ' s’était servie' in c for c in got), got)
+
+
+class UnitsHold(unittest.TestCase):
+    """A unit is never cut, in any language: the seams between a unit's first and last piece hold, within the
+    language's reach, where no mark stands between and units are sure of it (chunker._unit_seams)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import analyzer
+        cls.analyzer = analyzer
+
+    def cut(self, s, code, units):
+        import glossunits
+        a = self.analyzer.analyze(code, s, syntax=True)
+        if not a.ok:
+            self.skipTest('no analyzer for %s' % code)
+        with patch.object(glossunits, 'units', lambda *_a, **_k: units):
+            return chunker.phrase(s, code, a)
+
+    @staticmethod
+    def unit(s, *words, sure=True, kind='compound-verb', checked='parse'):
+        pieces, at = [], 0
+        for w in words:
+            at = s.index(w, at)
+            pieces.append([at, at + len(w)])
+            at += len(w)
+        return {'pieces': pieces, 'sure': sure, 'kind': kind, 'checked': checked}
+
+    def test_a_compound_verb_is_not_cut(self):
+        s = 'Non posso fare a meno di pensare a lei.'
+        got = self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno')])
+        self.assertTrue(any('fare a meno' in c for c in got), got)
+
+    def test_a_phrase_is_not_cut(self):
+        s = 'Se dio cuenta de que había perdido las llaves.'
+        got = self.cut(s, 'es', [self.unit(s, 'de', 'que', kind='phrase')])
+        self.assertTrue(any('de que' in c for c in got), got)
+
+    def test_a_unit_units_are_not_sure_of_holds_nothing(self):
+        s = 'Non posso fare a meno di pensare a lei.'
+        self.assertEqual(self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno', sure=False)]), self.cut(s, 'it', []))
+
+    def test_a_phrase_the_parse_does_not_join_holds_nothing(self):
+        s = 'Une indiscrète lueur décelait celle qui veut parvenir et qui n’a connu encore que le succès.'
+        self.assertEqual(self.cut(s, 'fr', [self.unit(s, 'encore', 'que', kind='phrase', checked='dictionary')]),
+                         self.cut(s, 'fr', []))
+
+    def test_a_unit_beyond_the_reach_or_across_a_mark_holds_nothing(self):
+        s = 'Non posso fare, credo, a meno di pensare a lei.'
+        self.assertEqual(self.cut(s, 'it', [self.unit(s, 'fare', 'a', 'meno')]), self.cut(s, 'it', []))
+        s = 'Er fing gestern am frühen Abend mit der langen Arbeit an.'
+        self.assertEqual(self.cut(s, 'de', [self.unit(s, 'fing', 'an', kind='split-verb')]), self.cut(s, 'de', []))
+
+
+class SeamsFromTheParse(unittest.TestCase):
+    """Every language: a negation particle is its verb's; a mark after its head (a postposition the parse calls
+    mark) closes on it.  Development rows (class D of the diagnosis): ar 24, hi 54."""
+
+    def cut(self, s, code):
+        import analyzer
+        a = analyzer.analyze(code, s, syntax=True)
+        if not (a.ok and any(w.relation for t in a.tokens for w in t.parsed())):
+            self.skipTest('no %s syntax here' % code)
+        return chunker.phrase(s, code, a)
+
+    def test_a_negation_stays_with_its_verb(self):
+        got = self.cut('فقالت زوجتي لسليم: (بل أكون أنا معك فإني لا أكاد أطيق مزحه في هذه الساعات.', 'ar')
+        self.assertFalse(any(c.endswith(' لا') for c in got), got)
+
+    def test_a_held_unit_is_never_parted_by_the_size_rule(self):
+        # (a6bafa11's split rule parted these, both readers preferred them whole: TODOs/a0.8.7-units/split-rule;
+        #  the rule was reverted, the HOLD gap is absolute)
+        for s, code, end in (("Begriff wohl irgend jemand weit und breit, was für ein Glück das bedeutete?", "de", " weit"),
+                             ("इतने दिनों के बाद क्षण भर के ही लिए क्यों न हो बाहर की हवा लगते ही सोना का चित्त प्रफुल्लित हो "
+                              "गया है किन्तु उसी समय एक बुढ़िया उधर से निकली।", "hi", " न"),
+                             ("पर खाली-पेट देश-प्रेम नहीं हो सकता है।", "hi", " नहीं"),
+                             ("उससे घर के भीतर बैठा ही न जाता था।", "hi", " न")):
+            with self.subTest(s=s[:30]):
+                got = self.cut(s, code)
+                self.assertFalse(any(c.rstrip(",").endswith(end) for c in got), got)
+
+    def test_a_postposition_closes_on_its_word(self):
+        got = self.cut('उसने कहा—आपको आने में देर हुई, इसलिए मैं आया हूँ।', 'hi')
+        self.assertFalse(any(c.startswith('में') for c in got), got)

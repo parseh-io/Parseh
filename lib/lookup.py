@@ -646,6 +646,23 @@ def _folded_variants(word, L, fold):
     f = _fold(word, L)
     if f and f != word:
         out.append((f, "without the marks and the case", "surface"))
+    if L.script == "devanagari":
+        # THE NUQTA, BOTH WAYS: a text writes फैशन, शौकीन, नकदी where the dictionary has फ़ैशन, शौक़ीन, नक़दी only,
+        # and the other way round; a hyphenated word is tried joined (जान-बूझकर: जानबूझकर)
+        for w, _why, _k in list(out):
+            if NUQTA in w:
+                out.append((w.replace(NUQTA, ""), "without the nuqta", "surface"))
+            else:
+                for v in _nuqta_spellings(L).get(w, ()):
+                    out.append((v, "with the nuqta the dictionary writes", "surface"))
+            if "-" in w.strip("-"):
+                out.append((w.replace("-", ""), "the hyphen taken out", "surface"))
+            if "\u0945\u0902" in w:   # (a candra and an anusvara typed for the candrabindu: लगूॅंगा, लगूँगा)
+                out.append((w.replace("\u0945\u0902", "\u0901"), "with the candrabindu", "surface"))
+    if _has_seats(L):
+        for w, _why, _k in list(out):
+            for v, why in hamza_seats(w, word):
+                out.append((v, why, "surface"))
     if fold == "deva-iast":
         for w, _why, _k in list(out):
             r = translit.deva_to_iast(w)
@@ -657,6 +674,33 @@ def _folded_variants(word, L, fold):
             seen.add(w)
             uniq.append((w, why, k))
     return uniq
+
+
+NUQTA = "\u093c"
+_NUQTA = {}
+
+
+def _nuqta_spellings(L):
+    """{a spelling without its nuqta: the dictionary's spellings with it} for the language's dictionary, made once
+    (Hindi: 72,623 form rows and 2,792 headwords carry one)."""
+    got = _NUQTA.get(L.key)
+    if got is None:
+        got = collections.defaultdict(list)
+        c = _conn(L.code)
+        if c is not None:
+            for (w,) in c.execute("SELECT form FROM form WHERE instr(form, ?) > 0 UNION "
+                                  "SELECT headword FROM entry WHERE instr(headword, ?) > 0", (NUQTA, NUQTA)):
+                k = w.replace(NUQTA, "")
+                if w not in got[k]:
+                    got[k].append(w)
+        got = _NUQTA[L.key] = dict(got)
+    return got
+
+
+def _nuqtaless(hit):
+    """A hit whose every sense is "nuqtaless form of X" (Hindi Wiktionary's pointer at the spelling with a nuqta)."""
+    ss = hit.get("senses") or ()
+    return bool(ss) and all(str(x).startswith("nuqtaless form of") for x in ss)
 
 
 def _peel(form, rule):
@@ -2282,6 +2326,19 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
                             + after)[:MAX_HITS]
                     via = "as it stands, and %s" % part.how
                     break
+        if L.script == "devanagari" and any(_nuqtaless(h) for h in hits):
+            # AN ENTRY THAT ONLY POINTS AT THE NUQTA'S SPELLING (लायक: "nuqtaless form of लायक़") is that spelling's
+            # entry: it comes first, before a homograph the source keeps (लायक "bringing", obsolete)
+            for low in later:
+                if not low.how.startswith("with the nuqta"):
+                    continue
+                tried.append(low.form)
+                more = _route_hits(c, low.form, low.rule)
+                if more:
+                    have = {h["entry"] for h in more}
+                    hits = (more + [h for h in hits if not _nuqtaless(h) and h["entry"] not in have])[:MAX_HITS]
+                    via = "%s, %s" % (via, low.how)
+                    break
         break
     if not hits:
         # the spellings the model offered: `おじいさん` is in no dictionary
@@ -2616,10 +2673,21 @@ def headwords(code, word):
     c = _conn(code)
     if c is None or not word:
         return []
-    rows = c.execute(
-        "SELECT e.id, e.headword, e.pos, e.sense, f.note FROM form f "
-        "JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
-        "ORDER BY (f.note = '') DESC, e.id", (word,)).fetchall()
+    q = ("SELECT e.id, e.headword, e.pos, e.sense, f.note FROM form f "
+         "JOIN entry e ON e.id = f.entry_id WHERE f.form = ? "
+         "ORDER BY (f.note = '') DESC, e.id")
+    rows = c.execute(q, (word,)).fetchall()
+    if not rows:
+        # THE TEXT'S MARKS, only once the spelling as written found nothing (text_marks below)
+        L = languages.get_or_default(code)
+        tries = text_marks_off(L, word)
+        if _has_seats(L):
+            # then the hamza's seats, as look_up tries them (hamza_seats), on the word and on it with its marks off
+            tries += [v for w in [word] + tries for v, _why in hamza_seats(w, word)]
+        for w in dict.fromkeys(tries):
+            rows = c.execute(q, (w,)).fetchall()
+            if rows:
+                break
     out, seen = [], set()
     for r in rows:
         if r[0] in seen:
@@ -2629,6 +2697,77 @@ def headwords(code, word):
                     "senses": [x for x in (r[3] or "").split("\n")],
                     "note": r[4] or ""})
     return out
+
+
+_TEXT_MARKED = {}
+
+
+def _has_seats(L):
+    return L.code == "ar" or L.key.startswith("ar")
+
+
+def hamza_seats(w, written=None):
+    """THE HAMZA WRITTEN WITHOUT IT, both ways, for one spelling `w` of an Arabic word: الامي is الأمي, الا is إلا
+    (the dictionary has the seat), and a seat the dictionary leaves off (أيضا where only ايضا is a page) is tried
+    bare.  The text's own vowel on the alef (in `written`, the word as the text has it) orders the seats: a fatha
+    is no إ, a kasra is إ first (الاَباء is الآباء, never إباء).  A word opening ال is read with the article first
+    and then as a word of its own (اَلاف is آلاف, the madda's thousands: no article there).  -> [(spelling, why)]."""
+    m = re.search("ا([\u064e\u0650])", written or w)
+    seats = ("أ", "آ", "إ") if m and m.group(1) == "\u064e" else ("إ", "أ", "آ") if m else ("أ", "إ", "آ")
+    out = []
+    for pre in (("ال", "") if w.startswith("ال") and len(w) > 3 else ("",)):
+        rest = w[len(pre):]
+        if rest[:1] == "ا":
+            for seat in seats:      # (الاباء: الآباء, the madda too)
+                out.append((pre + seat + rest[1:], "with the hamza the dictionary writes"))
+        elif rest[:1] in "أإآ":
+            out.append((pre + "ا" + rest[1:], "without the hamza"))
+    return out
+
+
+def text_marks_off(code, word):
+    """The spellings of a text word with the marks its text may carry and its dictionary's headwords need not, in
+    order, without the word itself: what headwords() tries once the spelling as written finds nothing, never
+    before.  The language's part is data, `"text_marks"` in lib/lang/<code>.lookup.json:
+        "drop":    a character class taken out (Arabic and Persian: the harakat, the dagger alef, the tatweel;
+                   Devanagari: the nukta);
+        "map":     {letter: letter} put in place (Turkish â î û: a, i, u);
+        "restore": true -- the dictionary's own marked spellings of the bare form are tried after it (a Hindi
+                   text's फैशन is the dictionary's फ़ैशन): made once from the form table, so only for a mark the
+                   table carries rarely (the nukta), never the harakat.
+    A language whose file says nothing gets nothing."""
+    L = code if isinstance(code, languages.Lang) else languages.get_or_default(code)
+    spec = rules(L).get("text_marks") or {}
+    if not spec or not word:
+        return []
+    w = word
+    if spec.get("drop"):
+        w = re.sub(spec["drop"], "", w)
+    for a, b in (spec.get("map") or {}).items():
+        w = w.replace(a, b)
+    out = [w] if w and w != word else []
+    if spec.get("restore") and spec.get("drop"):
+        for v in _marked_spellings(L, spec["drop"]).get(w or word, ()):
+            if v != word and v not in out:
+                out.append(v)
+    return out
+
+
+def _marked_spellings(L, drop):
+    """{a spelling with `drop`'s marks out: the dictionary's spellings with them}, made once per language."""
+    got = _TEXT_MARKED.get(L.key)
+    if got is None:
+        got = collections.defaultdict(list)
+        c = _conn(L.code)
+        rx = re.compile(drop)
+        if c is not None:
+            for (w,) in c.execute("SELECT form FROM form UNION SELECT headword FROM entry"):
+                if w and rx.search(w):
+                    k = rx.sub("", w)
+                    if w not in got[k]:
+                        got[k].append(w)
+        got = _TEXT_MARKED[L.key] = dict(got)
+    return got
 
 
 def create(path):

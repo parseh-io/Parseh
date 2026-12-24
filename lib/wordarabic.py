@@ -381,6 +381,12 @@ GUESS_FORM = "nothing in the sentence says which person or form of the verb"
 GUESS_NAME = __import__("wordnames").GUESS_NAME
 
 RULE_AR_ANALYZER_SNAP = True    # Farahidi chooses among the dictionary's sounds; its own vowels only for a gap
+# a0.8.7 (eval-a's ar-en read, قلت "qilta"): where Farahidi chose the lemma only, the sentence's cue among the
+# dictionary's sounds says the form (person, voice, mood), never the order of the analyzer's analyses
+RULE_AR_LEMMA_ONLY = True
+# a0.8.7 (diag-b's S-ar-text-vowels): the analyzer's sound, snapped to the dictionary's, never one the page's own
+# vowels, shadda or tanwin contradict (هُدّد huddida): the nearest the marks allow
+RULE_AR_TEXT_VOWELS = True
 
 
 def _dist(a, b):

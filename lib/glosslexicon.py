@@ -47,6 +47,27 @@ RULES = 10 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function ent
 # lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps, 10 a pack-only pair behind the dictionary's; pivotrank's order for a pair reached through English
 RULES += 1  # 11 (entext) English as the text: the article's entry first (the: not "For each"), an entry's own table row before a definition's pivot (explain: توضیح دادن), a table's English note cut
 RULES += 1  # 12 (entext) English as the text: a definition's grammar term is no meaning (would: not Modalverb), nor a table's example left in a row
+RULES += 1  # 13 (entext) English as the text: a sense naming another word (they: "The, those.") after own rows,
+#                           a register's own row (us: "colloquial: me") after the plain ones
+RULES += 1  # 14 (entext) Chinese as the gloss: the English tables' Simplified rows, never the Traditional twins
+ZH_SIMPLIFIED = True
+RULES += 1  # 15 (entext) English as the text: a slang, vulgar or obsolete sense never first while a plain one has an
+#                           equivalent (jerk: not جلق زدن)
+EN_PLAIN_FIRST = True
+RULES += 1  # 16 (entext) English as the text: no affix (-er, -ar/-ir, ـتر), label (conditional tense, modal) or example
+#                           sentence is an equivalent, from a table's row or a definition's pivot
+EN_EQUIV_CLEAN = True
+RULES += 1  # 17 (entext) English as the text: a sense its definition's items give nothing is pivoted through the
+#                           definition's head word (jerk "A sudden movement." -> movement: حرکت)
+EN_PIVOT_HEAD = False   # off (the coordinator, 12-24): on only for the kind the readers find better
+RULES += 1  # 18 (entext) English as the text: a "to X" item whose X has no verb entry takes the table whose heading
+#                           begins with a verb (attach "to vest" -> verleihen, never vest's Unterhemd)
+EN_PIVOT_VERB_TABLE = True
+RULES += 1  # 19 (entext) English as the text: an English preposition alone is no equivalent of a sense of a word
+#                           that is none (our "Of, from, or belonging to us" -> de, von: eval-c en-fr 146)
+EN_PREP_ITEM = True
+_EN_PREPS = frozenset("of from to in on at by with for into onto upon about over under after before through "
+                      "toward towards against among between without within".split())
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -130,6 +151,9 @@ CREATE INDEX explanation_ix ON explanation(sense_id);
 -- WHICH MEANING BESIDE WHICH NEIGHBOUR, counted from the aligned corpora.
 CREATE TABLE neighbour (sense_id INTEGER NOT NULL, folded TEXT NOT NULL, count INTEGER NOT NULL);
 CREATE INDEX neighbour_ix ON neighbour(folded);
+-- a head by its text (once per word compiled) and a sense's neighbours (once per sense read): CORE-ORDER 26
+CREATE INDEX IF NOT EXISTS head_text_ix ON head(text);
+CREATE INDEX IF NOT EXISTS neighbour_sense_ix ON neighbour(sense_id);
 """
 
 
@@ -157,6 +181,23 @@ def _pack_path(code, gloss):
     return p if os.path.isfile(p) else None
 
 
+def _lookup_rules_digest(code):
+    """A digest of lib/lang/<code>.lookup.json and its varieties' (<code>.<variety>.lookup.json), the rules
+    lookup.headwords reads a word by: "" where the language has none."""
+    import glob, hashlib, lookup
+    base = languages.get_or_default(code).code.split(".")[0]
+    files = sorted(glob.glob(os.path.join(lookup.LANG_DIR, "%s.lookup.json" % base)) +
+                   glob.glob(os.path.join(lookup.LANG_DIR, "%s.*.lookup.json" % base)))
+    if not files:
+        return ""
+    h = hashlib.sha1()
+    for f in files:
+        h.update(os.path.basename(f).encode() + b"\0")
+        with open(f, "rb") as fh:
+            h.update(fh.read() + b"\0")
+    return h.hexdigest()[:16]
+
+
 def sources_stamp(code, gloss):
     """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
     made, an own dictionary added) or under other RULES is compiled again when next asked."""
@@ -169,6 +210,9 @@ def sources_stamp(code, gloss):
             parts.append("own:%s=%s" % (k, _stamp(owndict.path_for(k))))
     except ImportError:
         pass
+    marks = _lookup_rules_digest(code)      # units 05b4d46d: the text's marks headwords() tries off are lookup's data
+    if marks:
+        parts.append("lookup=" + marks)
     pk = _pack_path(code, gloss)
     parts.append("pack=" + (_stamp(pk) if pk else ""))
     try:
@@ -197,6 +241,12 @@ _LOCK = threading.RLock()
 _CONNS = {}
 
 
+INDEXES = """
+CREATE INDEX IF NOT EXISTS head_text_ix ON head(text);
+CREATE INDEX IF NOT EXISTS neighbour_sense_ix ON neighbour(sense_id);
+"""
+
+
 def _open(code, gloss):
     """The lexicon's file, made where it is not there: one connection per file, used under _LOCK."""
     path = path_for(code, gloss)
@@ -219,6 +269,8 @@ def _open(code, gloss):
             c.close()                   # another shape: made again, it is only a cache of the sources
             os.unlink(path)
             return _open(code, gloss)
+        if not new:                     # a file of before the two indexes gets them once (seconds on a big one)
+            c.executescript(INDEXES)
         _CONNS[path] = c
         return c
 
@@ -273,8 +325,10 @@ def _en_rows(word, lang):
     if c is not None:
         try:
             for (eid,) in c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY id", (word,)).fetchall():
-                for r in c.execute("SELECT entry_id, line, sense, word FROM translation WHERE entry_id = ? AND "
-                                   "lang = ? ORDER BY rowid", (eid, lang)):
+                for r in c.execute("SELECT entry_id, line, sense, word, tags FROM translation WHERE entry_id = ? "
+                                   "AND lang = ? ORDER BY rowid", (eid, lang)):
+                    if lang == "zh" and ZH_SIMPLIFIED and "Traditional-Chinese" in (r[4] or "").split(","):
+                        continue    # Parseh's zh teaches the simplified characters: 什么, not 什麼 (RULES 14)
                     # a row with marks of gender and number is its forms ("tuo m tua f tuoi m pl tue")
                     out += [(r[0], r[1], r[2], x) for x in glossline.table_items(r[3])]
         except sqlite3.Error:
@@ -295,13 +349,54 @@ def _pivot(item, gloss, hint=""):
         return []
     if item.lower().startswith("to "):  # "to trust": the verb's tables (fidarsi), never the noun's (fiducia)
         verbs = _verb_entries({r[0] for r in rows})
-        rows = [r for r in rows if r[0] in verbs] or rows
+        if verbs or not EN_PIVOT_VERB_TABLE:
+            rows = [r for r in rows if r[0] in verbs] or rows
+        else:                           # the verb's table filed under the noun (vest: "confer/give property or
+            verbal = _verbal_headings({r[2] for r in rows})     # power"), never "garment worn over a shirt"
+            if not verbal and _is_verb(_bare_verb(item)):
+                return []                   # a verb with only its noun's table here (attach "to vest": yelek)
+            rows = [r for r in rows if r[2] in verbal] or rows
     hw = set(re.findall(r"\w+", (hint or "").lower())) - {item.lower()}
     by = collections.OrderedDict()
     for e, line, heading, w in rows:
         by.setdefault((e, line, heading), []).append(w)
     best = max(by, key=lambda k: (len(hw & set(re.findall(r"\w+", (k[2] or "").lower()))), -list(by).index(k)))
     return by[best][:2]
+
+
+def _is_verb(word):
+    """The English dictionary has a verb headed `word`."""
+    import lookup
+    c = lookup._conn("en")
+    try:
+        return c is not None and c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1",
+                                           (word,)).fetchone() is not None
+    except sqlite3.Error:
+        return False
+
+
+def _verbal_headings(headings):
+    """Of these translation-table headings, those that begin with an English verb no noun shares ("confer/give
+    property or power"; not "garment worn over a shirt")."""
+    import lookup
+    c = lookup._conn("en")
+    out = set()
+    if c is None:
+        return out
+    for h in headings:
+        m = re.match(r"\s*(?:to\s+)?([A-Za-z]+)", h or "")
+        if not m:
+            continue
+        if (h or "").lower().lstrip().startswith("to "):
+            out.add(h)
+            continue
+        try:
+            ps = {r[0] for r in c.execute("SELECT pos FROM entry WHERE headword = ?", (m.group(1).lower(),))}
+        except sqlite3.Error:
+            ps = set()
+        if "verb" in ps and "noun" not in ps:
+            out.add(h)
+    return out
 
 
 def _verb_entries(ids):
@@ -358,7 +453,8 @@ def _own_rows(w, entries, G):
         mine = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(eid)]
         for _e, line, label, word in [r for r in _en_rows(head, G) if r[0] == eid]:
             word = _note_cut(word) if EN_NOTE_CUT else word
-            if not word or (EN_GRAMMAR_TERM and _table_example(word)):
+            word = _bracket_cut(word)
+            if not word or (EN_GRAMMAR_TERM and _table_example(word)) or (EN_EQUIV_CLEAN and _not_a_word(word, G)):
                 continue
             lw = _label_words(label)
             best = max(mine, key=lambda x: len(lw & _label_words(x["definition"])), default=None)
@@ -409,6 +505,46 @@ def _table_example(word):
     return (bool(re.search(r"[.。]$", w)) and len(w.split()) >= 3) or "the" in w.casefold().split()
 
 
+_AFFIX = re.compile(r"^[-\u0640]\S*$|^\S*[-\u0640]$")     # one token: -er, ـتر, Sonder-; -ar/-ir by its parts
+_FRAME = re.compile(r"\.\.\.|\u2026+")
+_NOTE_LETTERS = frozenset(("m", "f", "n", "pl", "sg"))
+_LABEL_TERMS = frozenset(("modal", "conditional", "tense", "subjunctive", "auxiliary", "infinitive", "particle",
+                          "marker", "suffix", "prefix", "participle", "gerund", "imperative", "preterite",
+                          "imperfect", "copula", "indicative", "mood", "aspect"))
+_LABEL_GLUE = frozenset(("future", "past", "present", "perfect", "form", "case", "verb", "verbs", "the", "a", "of",
+                         "used", "as", "with", "for", "simple", "continuous", "progressive"))
+
+
+def _bracket_cut(eq):
+    """An English note in brackets cut off the words (caer bien [with le and a]: caer bien)."""
+    return re.sub(r"\s*\[[^\[\]]*\]", "", eq or "").strip() if EN_EQUIV_CLEAN else eq
+
+
+def _not_a_word(eq, gloss=""):
+    """English as the text (RULES 16; diag-d S-equiv-clean): an equivalent that is no word of the learner's -- an
+    affix (-er, -ster, -ar/-ir, ـتر, am ...-sten), a frame round one short piece (...の, 越……越……; a frame of
+    words, از ... خوش... آمدن, stays), the forms with their genders (ton m ta f tes), a grammar label in English
+    (conditional tense, modal), or an example (e.g. ..., ¿…, “…”, as in …, seven words or more, five
+    beginning with a capital (not in German, which writes its nouns so), three ending in a full stop)."""
+    t = (eq or "").strip()
+    if not t or "e.g." in t or all(_AFFIX.match(x) for x in t.split("/")) or \
+            re.fullmatch(r"\S+\s+\.\.\.[-\u0640]\S*", t):         # am ...-sten
+        return bool(t)
+    if _FRAME.search(t):                # 越……越……, ...の: what stands beside the dots is one short piece
+        rest = _FRAME.sub(" ", t).split()
+        return len(rest) <= 1 and len("".join(rest)) <= 2
+    ws = t.casefold().split()
+    if len(ws) > 1 and set(ws) & _NOTE_LETTERS and all(_LATIN_WORD.fullmatch(x) for x in ws):
+        return True                     # ton m ta f tes: the forms with their genders, a note
+    if ws and all(_LATIN_WORD.fullmatch(x) for x in ws) and set(ws) & _LABEL_TERMS and \
+            set(ws) <= _LABEL_TERMS | _LABEL_GLUE:
+        return True
+    ws = [x for x in ws if x not in "/|"]
+    capital = len(ws) >= 5 and t[:1].isupper() and gloss != "de"      # German writes its nouns so
+    return len(ws) >= 7 or capital or t[:1] in "\u00bf\u00a1" and len(ws) >= 3 or bool(re.search(r"[\u201c\u201d]|\bas in\b", t)) or \
+        _table_example(t)
+
+
 def _own_senses_first(w):
     """English as the text: within each entry, its senses that hold a row of the entry's own translation table before
     those its definitions' words alone reach (go: the table's رفتن, not حرکت کردن through "move"); the entries keep
@@ -417,8 +553,94 @@ def _own_senses_first(w):
     for s in w.senses:
         if s["entry"] not in order:
             order.append(s["entry"])
-    w.senses = [s for e in order for own in (True, False) for s in w.senses
-                if s["entry"] == e and own == any(_own_row(p) for x in s["eq"].values() for p in x["proof"])]
+    rank = lambda s: (0 if not _register_row(s) else 1) if any(_own_row(p) for x in s["eq"].values()
+                                                               for p in x["proof"]) else 2
+    w.senses = [s for e in order for r in (0, 1, 2) for s in w.senses if s["entry"] == e and rank(s) == r]
+    if EN_POINTER_LAST:     # they: "The, those." (det) -> el via the; he: "They; he or she" -> elle via they
+        own = [any(_own_row(p) for x in s["eq"].values() for p in x["proof"]) for s in w.senses]
+        if any(own):
+            first = own.index(True)
+            late = [s for k, s in enumerate(w.senses[:first]) if _pointer(s.get("definition") or "")]
+            w.senses = [s for s in w.senses[:first] if s not in late] + [w.senses[first]] + late + \
+                w.senses[first + 1:]
+
+
+_LIGHT_EN = frozenset("be become cause do get give go have let make perform put set take come keep".split())
+_HEAD_STOP = frozenset("one thing something anything someone anyone person people act state quality kind type sort "
+                       "piece part way instance form manner amount number group lot use means".split())
+_HEAD_CUT = re.compile(r",\s*(especially|typically|esp\.|or|and|as|such|an?|the)\b|[;.:(]|\s(of|that|which|who|"
+                       r"whom|whose|with|in|for|from|by|on|at|to|into|used|when|where|without|while|than|like|"
+                       r"through|after|before|over|under)\s", re.I)
+
+
+def _definition_head(line, pos):
+    """English as the text (RULES 17): a definition's head word, for a sense its items give nothing -- a verb's the
+    verb after "To" (To pull toward without touching: pull), never a light verb (To make a sudden movement); a noun's
+    the last word before the first modifier after it (A sudden, often uncontrolled movement, especially ...:
+    movement; A heavy blow, a punch: blow) -> the word or None."""
+    t = _PAREN.sub(" ", line or "").strip()
+    if _FORM_OF.search(t) or re.search(r"\b(past|present|plural|singular|tense|comparative|superlative)\b", t, re.I):
+        return None                     # "Plural of year.": a form, never «ساعت»
+    if pos == "verb":
+        m = re.match(r"\s*to\s+([a-z]+)\b", t, re.I)
+        v = m.group(1).casefold() if m else ""
+        return v if v and v not in _LIGHT_EN else None
+    if pos != "noun":
+        return None
+    m = _HEAD_CUT.search(t)
+    t = t[:m.start()] if m else t       # a comma ends the noun only before an article (", a punch")
+    ws = [x.casefold() for x in re.findall(r"[A-Za-z]+", t)]
+    while ws and ws[0] in ("a", "an", "the", "any", "some"):
+        ws = ws[1:]
+    if not ws or ws[0] in _HEAD_STOP or ws[-1] in _HEAD_STOP or ws[0].startswith(("any", "some", "every", "no")):
+        return None                     # Anything produced by ..., An act of ...: no head of its own
+    return ws[-1]
+
+
+_UNFIT = frozenset(("vulgar", "offensive", "derogatory", "slur", "slang", "obsolete", "archaic"))
+
+
+def _unfit(s):
+    """A sense the dictionary labels slang, vulgar, offensive or obsolete (jerk: "To masturbate.", US,slang,vulgar)."""
+    return bool({t.strip().casefold() for t in (s.get("labels") or "").split(",")} & _UNFIT)
+
+
+def _head_behind(w):
+    """English as the text (RULES 17): a sense whose only equivalents came through its definition's head word goes
+    behind every sense with one of its own: the first meaning never comes by a head word."""
+    by_head = lambda s: s["eq"] and all(p[0] == "definition" and str(p[1]).startswith("head:")
+                                        for e in s["eq"].values() for p in e["proof"])
+    if any(s["eq"] and not by_head(s) for s in w.senses):
+        w.senses = [s for s in w.senses if not by_head(s)] + [s for s in w.senses if by_head(s)]
+
+
+def _plain_first(w):
+    """English as the text (RULES 15): the senses labelled slang, vulgar, offensive or obsolete go after every other,
+    in their order, while a plain sense has an equivalent: a learner never gets جلق زدن first for "jerk"."""
+    if any(s["eq"] and not _unfit(s) for s in w.senses):
+        w.senses = [s for s in w.senses if not _unfit(s)] + [s for s in w.senses if _unfit(s)]
+
+
+EN_POINTER_LAST = True
+_POINTER_WORDS = frozenset("the a an this that these those its their his her my your our they he she it we you i "
+                           "them him me us there here".split())
+
+
+_REGISTER = re.compile(r"^\s*(colloquial|informal|slang|dialect(al)?|archaic|obsolete|nonstandard|rare|regional|"
+                       r"vulgar|dated|humorous)\b", re.I)
+
+
+def _register_row(s):
+    """An own row whose label begins with a register (us: "colloquial: me" -> mich, before 'objective case of "we"'
+    -> uns): after the entry's plain rows (RULES 13)."""
+    return bool(_REGISTER.match(s.get("definition") or ""))
+
+
+def _pointer(definition):
+    """A definition that is another word's name ("The, those.", "Its.", "They; he or she ..."): its senses are that
+    word's table, never the first meaning of the head while the head's own table has a row."""
+    head = re.split(r"[;,.(]", definition.strip(), maxsplit=1)[0].strip().casefold()
+    return head in _POINTER_WORDS
 
 
 def _own_row(proof):
@@ -566,17 +788,37 @@ def _compile(code, gloss, text):
             if r["kind"] == "parts":
                 continue                        # "see live, in": the unit is its words', the composition writes it
             s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
-            for item in r["equivalents"]:
+            items = list(r["equivalents"])
+            for item in items:
                 if L.code == "en" and G != "en" and EN_GRAMMAR_TERM and _grammar_term(item):
                     continue                    # "a modal verb": Modalverb is no meaning of "would"
+                if L.code == "en" and G != "en" and EN_PREP_ITEM and pos not in ("prep", "postp", "adv") \
+                        and _bare_verb(item).casefold() in _EN_PREPS:
+                    continue                    # our "Of, from, or belonging to us": de, von are no meaning of it
                 for eq in _pivot(item, G, ln):
                     if L.code == "en" and G != "en" and EN_NOTE_CUT:
                         eq = _note_cut(eq)      # "را for definite direct object" through "them"'s table
+                    if L.code == "en" and G != "en" and EN_EQUIV_CLEAN:
+                        eq = _bracket_cut(eq)
+                        if _not_a_word(eq, G):
+                            continue
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
+            if L.code == "en" and G != "en" and EN_PIVOT_HEAD and not s["eq"] and " " not in text.strip():
+                hw = _definition_head(ln, pos)          # "A sudden movement.": nothing by its items, movement;
+                #                                         never an idiom's (open the door "To allow access")
+                if hw and hw != text.casefold() and hw not in [x.casefold() for x in items]:
+                    for eq in _pivot(hw, G, ln):
+                        eq = _bracket_cut(eq) if EN_EQUIV_CLEAN else eq
+                        if not (EN_EQUIV_CLEAN and _not_a_word(eq, G)):
+                            w.give(s, eq, "definition", "head:%s:%s:%d %s" % (L.key, eid, i, hw))
     if L.code == "en" and G != "en":
         _own_rows(w, entries, G)
         if EN_OWN_ROWS_FIRST:
             _own_senses_first(w)
+        if EN_PLAIN_FIRST:
+            _plain_first(w)
+        if EN_PIVOT_HEAD:
+            _head_behind(w)
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
     import lookup
     en = lookup._conn("en")

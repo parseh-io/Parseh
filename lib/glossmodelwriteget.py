@@ -391,7 +391,9 @@ def _ask_plan(path, rec, say, writer, plan, more, yield_=None, seconds=True):
             if q["job"] in ("write", "write_alone"):
                 got = w.write(code, gloss, q["sentence"], q["translation"], q["chunk"], q["units"])
                 times["write"].append(time.monotonic() - t)
-                kept = bool(got) and glossmodel.write_check(code, gloss, got, q["translation"], q["units"])[0]
+                got, kept, _why = glossmodel.write_judged(code, gloss, got, q["translation"], q["units"],
+                                                          q.get("links"))
+                kept = bool(got) and kept
                 win = 0
                 if kept and got.casefold() != q["composed"].casefold():
                     with glossmodel.sentence(code) as s:

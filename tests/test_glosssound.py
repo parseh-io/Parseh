@@ -718,13 +718,66 @@ class HeadSound(unittest.TestCase):
     def test_the_reading_the_line_s_piece_begins_with(self):
         self.assertEqual(G.head_sound("fa", "سر", "sar-am", "سرم"), "sar")
         self.assertEqual(G.head_sound("fa", "سر", "sirr", "سر"), "sirr")
-        self.assertEqual(G.head_sound("fa", "کردن", "mi-konam", "می‌کنم"), "", "no reading agrees: the caller's own")
+        with mock.patch.object(G, "RULE_HEAD_BY_THE_LINE", False, create=True):
+            self.assertEqual(G.head_sound("fa", "کردن", "mi-konam", "می‌کنم"), "", "no reading agrees: the caller's own")
         self.assertEqual(G.head_sound("fa", "سر", "", "سر"), "")
 
     def test_a_lemma_no_row_spells_is_the_line_s_word_in_another_spelling(self):
         self.assertEqual(G.head_sound("fa", "جرأت", "jor'at", "جرئت"), "jor'at")
-        self.assertEqual(G.head_sound("fa", "جرأت", "jor'at-aš", "جرئتش"), "", "the word is not the lemma: no guess")
-        self.assertEqual(G.head_sound("fa", "بنا", "banā", "بنای"), "", "another word: no guess")
+        with mock.patch.object(G, "RULE_HEAD_BY_THE_LINE", False, create=True):
+            self.assertEqual(G.head_sound("fa", "جرأت", "jor'at-aš", "جرئتش"), "", "the word is not the lemma: no guess")
+            self.assertEqual(G.head_sound("fa", "بنا", "banā", "بنای"), "", "another word: no guess")
+
+
+_REAL_LEMMA_READING = G._lemma_reading
+
+
+class HeadByTheLine(unittest.TestCase):
+    """a0.8.7, diag-c's fa-en (core 21a766a2): the vocabulary said guftan, giriftan, zindagī -- the dictionary's
+    classical romanisation -- beside the line's goft, gereftan, zendegi; and پرفسور, بکلی had no sound at all.  Where no
+    dictionary reading begins the line's piece, the head is the line's own reading of the lemma (the same source and
+    rules), a reading of it the piece begins with first (کرد kord, not kard, where the line said kord)."""
+
+    def setUp(self):
+        import sqlite3
+        import lookup
+        self.db = sqlite3.connect(":memory:")
+        self.db.execute("CREATE TABLE entry (id INTEGER, headword TEXT, translit TEXT, pos TEXT)")
+        self.db.executemany("INSERT INTO entry VALUES (?, ?, ?, ?)", [
+            (1, "گفتن", "guftan", "verb"), (2, "زندگی", "zindagī", "noun"), (3, "کرد", "kard", "noun"),
+            (4, "سر", "sar", "noun"), (5, "سر", "sirr", "noun"), (6, "گرفتن", "giriftan", "verb")])
+        p = mock.patch.object(lookup, "_conn", lambda code: self.db)
+        p.start()
+        self.addCleanup(p.stop)
+        said = {"گفتن": ("goftan", []), "زندگی": ("zendegi", []), "کرد": ("kard", ["kord"]),
+                "پرفسور": ("porofosor", []), "یاد گرفتن": ("yād gereftan", []), "بکلی": ("bekolli", []),
+                "سر": ("sar", ["serr"])}
+        p = mock.patch.object(G, "_lemma_reading", lambda code, lemma: said.get(lemma, ("", [])), create=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_line_s_reading_of_the_lemma(self):
+        self.assertEqual(G.head_sound("fa", "گفتن", "goft", "گفت"), "goftan")
+        self.assertEqual(G.head_sound("fa", "زندگی", "zendegi", "زندگی"), "zendegi")
+        self.assertEqual(G.head_sound("fa", "یاد گرفتن", "yād mi-giran", "یاد می‌گیرن"), "yād gereftan")
+
+    def test_the_reading_the_piece_begins_with_first(self):
+        self.assertEqual(G.head_sound("fa", "کرد", "kord-hā", "کردها"), "kord")
+        self.assertEqual(G.head_sound("fa", "سر", "sar-am", "سرم"), "sar", "a dictionary reading still first")
+
+    def test_an_entry_with_no_sound_takes_the_line_s(self):
+        self.assertEqual(G.head_sound("fa", "پرفسور", "porofosor", "پروفسور"), "porofosor")
+        self.assertEqual(G.head_sound("fa", "بکلی", "bekolli", "به‌کلی"), "bekolli")
+        self.assertEqual(G.head_sound("fa", "ناشناخته", "nāšenāxte", "ناشناخته"), "", "no reading of the lemma: none")
+
+    def test_a_word_no_entry_heads_is_the_line_s_reading_without_its_suffix(self):
+        G._LEMMA_READINGS.clear()
+        self.addCleanup(G._LEMMA_READINGS.clear)
+        with mock.patch.object(G, "_lemma_reading", G.__dict__["_lemma_reading"].__wrapped__
+                               if hasattr(G.__dict__["_lemma_reading"], "__wrapped__") else _REAL_LEMMA_READING), \
+                mock.patch("lookup.look_up", lambda code, w: {"words": []}), \
+                mock.patch.object(G, "line", lambda code, w, analysis=None: {"tr": "čubdast-i"}):
+            self.assertEqual(G.head_sound("fa", "چوبدستی", "čubdast-i", "چوبدستی"), "čubdasti")
 
 
 def languages_get(code):

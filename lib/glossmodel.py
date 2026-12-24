@@ -305,13 +305,42 @@ def _ask(job, code, gloss, call):
     with _W_LOCK:
         w = _writer()
         if w is None:
+            _none(job, "no writing model")
             return None
         _W["glossed"] = time.monotonic()   # a pair's own earning gives way (glossmodelwriteget._glossing)
         try:
             return call(w)
-        except Exception:
+        except Exception as e:          # noqa: BLE001  a question past its deadline (CALL_SECONDS), a stopped worker
             close_writer()
-            return None
+            err = e
+        if job in ("write", "write_alone") and _lost_to_time(err):
+            # ONCE MORE, on a fresh worker: a write question lost to time or a stopped worker is no answer of the model
+            WRITE_TALLY["retried"] = WRITE_TALLY.get("retried", 0) + 1
+            w = _writer()
+            if w is not None:
+                try:
+                    return call(w)
+                except Exception as e:  # noqa: BLE001
+                    close_writer()
+                    err = e
+        _none(job, "failed: %s" % (str(err) or type(err).__name__)[:160])
+        return None
+
+
+def _lost_to_time(err):
+    try:
+        import glossmodelwrite
+        return isinstance(err, glossmodelwrite.Unavailable)
+    except ImportError:
+        return False
+
+
+def _none(job, why):
+    """Why the model gave no answer to a write question, counted (WRITE_TALLY["why_none"]): a gloss the line lost
+    before any check (de-en 69.0 and 83.0 at a load of 50) says why."""
+    if job in ("write", "write_alone"):
+        got = WRITE_TALLY.setdefault("why_none", {})
+        got[why] = got.get(why, 0) + 1
 
 
 def _options_ok(options):
@@ -366,7 +395,32 @@ def same_meaning(phrase, smoothed, gloss):
 # (articles, prepositions, auxiliaries, pronouns: glossing.STOP, a closed list) are free.  So the rule of
 # docs/glossing.md section 3 holds: what is written is what sources agree on, in an order and a form a person writes.
 
-WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0}
+WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0, "why_none": {},
+               "why_thrown": {}, "retried": 0}
+
+
+def write_tally():
+    """What the writing did since the run began (or write_tally_reset): asked (the model asked), cached (a kept
+    writing served), kept, thrown (by the check, why_thrown its reasons), none (no gloss: why_none its causes),
+    retried (questions asked once more after time or a stopped worker), seconds."""
+    import copy
+    return copy.deepcopy(WRITE_TALLY)
+
+
+def write_tally_reset():
+    WRITE_TALLY.update({"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0, "why_none": {},
+                        "why_thrown": {}, "retried": 0})
+
+
+def write_report():
+    """The one line a measuring run prints at its end: WRITE asked N, kept K, thrown T, none Z, cached C, retried R;
+    thrown by the check: {reason: n}; none by cause: {cause: n}."""
+    t = WRITE_TALLY
+    return ("WRITE asked %d, kept %d, thrown %d, none %d, cached %d, retried %d; thrown by the check: %s; "
+            "none by cause: %s" % (t.get("asked", 0), t.get("kept", 0), t.get("thrown", 0), t.get("none", 0),
+                                   t.get("cached", 0), t.get("retried", 0),
+                                   json.dumps(t.get("why_thrown") or {}, ensure_ascii=False, sort_keys=True),
+                                   json.dumps(t.get("why_none") or {}, ensure_ascii=False, sort_keys=True)))
 # the version of write_check and of what it reads (_sources_of, WRITE_MORE, the free words): raised with any change to
 # them, so a written gloss kept with the old check's verdict is asked again.  The check judges a kept gloss again on
 # the way out anyway (write); this keeps the verdict stored beside it true.
@@ -459,21 +513,171 @@ WRITE_MORE = 1             # words of meaning a written gloss may have beyond it
 
 
 def _free(gloss):
+    """The learner's language's words that are no words of meaning: core's STOP where it has the language (English,
+    Italian: as before, the check and the pins unchanged); elsewhere the smoothing's small words and the grammar words
+    of the closed lists Parseh already holds for every language (glossunits.grammar_words: lib/lang/<key>.chunk.json's
+    function words, the look-up's grammar table, docs/lang's never-gloss list), as the look-up folds them."""
     try:
         import glossing
-        got = glossing.STOP.get(_base(gloss))
-    except Exception:
-        got = None
-    if got is None:
-        import glossmodelwrite
-        got = set(glossmodelwrite.SMALL.get(_base(gloss), ()))
-    return set(got)
+        stop = glossing.STOP.get(_base(gloss))
+    except Exception:                   # noqa: BLE001
+        stop = None
+    if stop is not None:
+        return set(stop)
+    import glossmodelwrite
+    got = set(glossmodelwrite.SMALL.get(_base(gloss), ()))
+    try:
+        import glossunits
+        got |= {str(k).casefold() for k in (glossunits.grammar_words(_base(gloss)) or {})}
+    except Exception:                   # noqa: BLE001
+        pass
+    return got
 
 
-def _words_of(text):
+def _is_free(gloss, word, free):
+    if word in free:
+        return True
+    try:
+        import languages
+        import lookup
+        return lookup._fold(word, languages.get_or_default(_base(gloss))) in free
+    except Exception:                   # noqa: BLE001
+        return False
+
+
+# the learner's languages written without spaces: their words are the engine's (glosstranslate.words), not a run of
+# letters (WAITING: the engine lane mends words() for these scripts; until then a run is still one word)
+UNSPACED = ("ja", "zh")
+
+
+def _words_of(text, gloss=None):
+    """A text's words, folded: a run of letters, an apostrophe or (Persian) a half space inside one; in Chinese or
+    Japanese the engine's words."""
     import re
+    text = str(text or "")
+    if _base(gloss) in UNSPACED:
+        try:
+            import glosstranslate
+            return [text[a:b].casefold() for a, b in glosstranslate.words(text) if re.search(r"[^\W\d_]", text[a:b])]
+        except Exception:               # noqa: BLE001
+            pass
+    ch = r"(?:[^\W\d_]|%s)" % _MARKS
     return [re.sub(r"['\u2019]s$", "", w.casefold())
-            for w in re.findall(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*", str(text or ""))]
+            for w in re.findall(r"%s+(?:['\u2019\u200c]%s+)*" % (ch, ch), text)]
+
+
+# the combining marks a word keeps inside it (Python's \w has none): Latin accents written apart, Arabic and Persian
+# short vowels, Devanagari's vowel signs and virama (गया had been read as गय)
+_MARKS = "[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e8\u06ea-\u06ed" \
+         "\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963]"
+
+
+# THE NEIGHBOUR'S WORDS FROM THE TRANSLATION (the commonest "further" fault of every en->X job not earned: en-fr
+# «eat before you» -> "manger avant de partir"): a word of meaning whose only source is the translation is allowed
+# only where that translation word is linked to a word of this chunk, never where it is linked to a neighbour
+# chunk's only; a word no link speaks for counts by the chunk's own units, as before.  None (off), "refuse",
+# "repair" (the word dropped, the rest checked again).  PARSEH_WRITE_NEIGHBOUR arms it for a measuring run.  The
+# links: {"here": [[start, end] of the translation's words linked to this chunk's], "elsewhere": [...linked to
+# another chunk's words only]}, the engine's alignment of the translation to the sentence.
+WRITE_NEIGHBOUR = None
+
+
+def write_neighbour():
+    if WRITE_NEIGHBOUR in WRITE_SAYS_ARMS:
+        return WRITE_NEIGHBOUR
+    v = os.environ.get("PARSEH_WRITE_NEIGHBOUR") or None
+    return v if v in WRITE_SAYS_ARMS else None
+
+
+def neighbour_words(code, gloss, text, translation, units, links):
+    """The words of meaning of a written gloss that only the translation gives, and only where it is linked to
+    another chunk's words: [] where links say nothing (None) or no such word is there."""
+    if not links or not translation:
+        return []
+    free = _free(gloss)
+    mine = [w for w in _words_of(text, gloss) if not _is_free(gloss, w, free)]
+    own = _sources_of(code, gloss, None, units)
+    names = _names_of(code, text, units)
+
+    def words_at(spans):
+        out = []
+        for sp in spans or ():
+            out += _words_of(str(translation)[int(sp[0]):int(sp[1])], gloss)
+        return out
+    here, there = words_at(links.get("here")), words_at(links.get("elsewhere"))
+    out = []
+    for w in mine:
+        if w in names or any(_same_word(gloss, s, w) for s in own) or any(_same_word(gloss, s, w) for s in here):
+            continue
+        if any(_same_word(gloss, s, w) for s in there):
+            out.append(w)
+    return list(dict.fromkeys(out))
+
+
+def _drop(text, gloss, words):
+    """The gloss without these words (folded, as neighbour_words gives them)."""
+    text = str(text or "")
+    if _base(gloss) in UNSPACED:
+        for w in words:
+            i = text.casefold().find(w)
+            if i >= 0:
+                text = text[:i] + text[i + len(w):]
+        return " ".join(text.split())
+    kept = [t for t in text.split() if not set(_words_of(t, gloss)) & set(words)]
+    return " ".join(kept)
+
+
+def write_judged(code, gloss, got, translation, units, links=None):
+    """-> (text, kept, why): write_check, then WRITE_NEIGHBOUR's arm where links are given; off, or with no links,
+    write_check's verdict on the text as it is."""
+    ok, why = write_check(code, gloss, got, translation, units) if got else (False, "nothing written")
+    arm = write_neighbour()
+    if not ok or not arm or not links:
+        return got, ok, why
+    nb = neighbour_words(code, gloss, got, translation, units, links)
+    if not nb:
+        return got, ok, why
+    said = "a neighbour's word from the translation: %s" % ", ".join(nb)
+    if arm == "refuse":
+        return got, False, said
+    rest = _drop(got, gloss, nb).strip(" ,")
+    free = _free(gloss)
+    if not [w for w in _words_of(rest, gloss) if not _is_free(gloss, w, free)]:
+        return got, False, said + "; nothing of meaning left"
+    ok2, why2 = write_check(code, gloss, rest, translation, units)
+    if ok2 and not neighbour_words(code, gloss, rest, translation, units, links):
+        WRITE_TALLY["neighbour_dropped"] = WRITE_TALLY.get("neighbour_dropped", 0) + 1
+        return rest, True, said + "; dropped"
+    return got, False, said + "; the rest thrown: " + why2
+
+
+NOUN_CAPITALS = ("de", "lb")     # the languages that write every noun with a capital
+
+
+def _names_of(code, text, units):
+    """The words a written gloss writes as the chunk writes them, a capital and all, where the chunk's word has a
+    capital and is no grammar word of the text's language (en-tr «Boston with Tom» -> "Boston ile Tom", the lexicon
+    giving Tom only "geniş"): a name is a source of the check as itself.  Folded, as the check's words are."""
+    import re
+    written = set(re.findall(r"[^\W\d_]+", str(text or "")))
+    try:
+        import glossunits
+        grammar = {str(k).casefold() for k in (glossunits.grammar_words(_base(code)) or {})}
+    except Exception:                   # noqa: BLE001
+        grammar = set()
+    try:
+        import glossing
+        grammar |= set(glossing.STOP.get(_base(code)) or ())
+    except Exception:                   # noqa: BLE001
+        pass
+    out = set()
+    if _base(code) in NOUN_CAPITALS:    # every noun has its capital: an untranslated noun is no name
+        return out
+    for u in units or ():
+        for w in re.findall(r"[^\W\d_]+", str(u.get("text") or "")):
+            if w[:1].isupper() and w in written and w.casefold() not in grammar:
+                out.add(w.casefold())
+    return out
 
 
 def _sources_of(code, gloss, translation, units):
@@ -494,8 +698,8 @@ def _sources_of(code, gloss, translation, units):
                 pass
     for t in texts:
         t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", t)      # "self (oneself)": the parenthesis is no meaning
-        out += _words_of(re.sub(r"^to ", "", t.strip(), flags=re.I) if _base(gloss) == "en" else t)
-    out += _words_of(translation)
+        out += _words_of(re.sub(r"^to ", "", t.strip(), flags=re.I) if _base(gloss) == "en" else t, gloss)
+    out += _words_of(translation, gloss)
     return list(dict.fromkeys(out))
 
 
@@ -511,11 +715,14 @@ def write_check(code, gloss, text, translation, units):
     """(kept, why) of a written gloss: kept where every word of meaning in it is one the sources give (as itself or a
     form of it), and it has no more words of meaning than its chunk has units and WRITE_MORE."""
     free = _free(gloss)
-    mine = [w for w in _words_of(text) if w not in free]
-    if not _words_of(text):
+    mine = [w for w in _words_of(text, gloss) if not _is_free(gloss, w, free)]
+    if not _words_of(text, gloss):
         return False, "nothing written"
     pool = _sources_of(code, gloss, translation, units)
     stray = [w for w in mine if not any(_same_word(gloss, s, w) for s in pool)]
+    if stray:
+        names = _names_of(code, text, units)
+        stray = [w for w in stray if w not in names]
     if stray:
         return False, "words no source gives: %s" % ", ".join(dict.fromkeys(stray))
     most = len(units or ()) + WRITE_MORE
@@ -560,7 +767,7 @@ def write_question(code, gloss, record=None):
     return one.get("ask") or write_question_of(one)
 
 
-def write(code, gloss, sentence, translation, chunk, units):
+def write(code, gloss, sentence, translation, chunk, units, links=None):
     """A chunk's gloss written by the model and checked (write_check), or None: no model, the job not earned here
     for this source and learner's language ("write" with a translation, "write_alone" without), or the answer
     thrown away.  WRITE_TALLY counts what was asked, kept and thrown."""
@@ -571,6 +778,7 @@ def write(code, gloss, sentence, translation, chunk, units):
     if job == "write" and write_question(code, gloss) == "write_alone":
         job, translation = "write_alone", None      # this pair writes better without it (WRITE_ALONE_BY)
     if job not in earned_jobs(code, gloss):
+        _none(job, "not earned for the pair")
         return None
     import glossmodelkept
     t0 = time.monotonic()
@@ -585,6 +793,7 @@ def write(code, gloss, sentence, translation, chunk, units):
 
         def call(w):
             w.meanings = write_meanings()     # the record's own (large "confirmed", medium None), or a set one
+            w.note = None
             t = w.write(code, gloss, sentence, translation, chunk, units)
             answered.append(True)       # the model answered (a failure raises): what it wrote may be kept
             return t
@@ -592,6 +801,8 @@ def write(code, gloss, sentence, translation, chunk, units):
         WRITE_TALLY["asked"] += 1
         if not answered:
             key = None                  # no answer: nothing to keep, asked again next time
+        elif not got or not str(got).strip():
+            _none(job, "an empty answer")
     WRITE_TALLY["seconds"] += time.monotonic() - t0
     # judged here every time, kept or not: the check of now decides, so a refused gloss is never served
     ok, why = write_check(code, gloss, got, translation, units) if got else (False, "nothing written")
@@ -600,8 +811,94 @@ def write(code, gloss, sentence, translation, chunk, units):
     if not got:
         WRITE_TALLY["none"] += 1
         return None
+    if ok and links:                    # the neighbour's words (WRITE_NEIGHBOUR), where the caller gave the links
+        got, ok, why = write_judged(code, gloss, got, translation, units, links)
+    if ok and write_says():
+        miss = unsaid(gloss, got, units)
+        if miss:
+            got, ok, why = _says_again(job, code, gloss, sentence, translation, chunk, units, miss)
     WRITE_TALLY["kept" if ok else "thrown"] += 1
+    if not ok:
+        import re as _re
+        k = _re.sub(r"\d+", "N", str(why))[:120]
+        WRITE_TALLY.setdefault("why_thrown", {})[k] = WRITE_TALLY.setdefault("why_thrown", {}).get(k, 0) + 1
     return got if ok else None
+
+
+# A WRITTEN GLOSS SAYS ITS UNITS (diag-b hi-en 14, 77, 81, 114: "it is" for «समय है», each kept by the check):
+# fewer words of meaning than the chunk has content units is a unit dropped.  None (off), "refuse" (no gloss: the line
+# falls back to the composed or part one), "repair" (asked once more, the same question and one line naming the units
+# not said; the second answer if it passes the check and says its units, else none).  PARSEH_WRITE_SAYS arms it for
+# a measuring run.  Counted on the 143 written glosses two readers read (hi, ar, it, tr, de, fr): refuses 6 of 23
+# wrong, 17 of 76 usable, 4 of 44 right (each a unit with a wrong meaning: v'era 'age', C' 'EC')
+WRITE_SAYS = None
+WRITE_SAYS_ARMS = ("refuse", "repair")
+
+
+def write_says():
+    if WRITE_SAYS in WRITE_SAYS_ARMS:
+        return WRITE_SAYS
+    v = os.environ.get("PARSEH_WRITE_SAYS") or None
+    return v if v in WRITE_SAYS_ARMS else None
+
+
+def _match(a, b):
+    if a == b:
+        return True
+    n = min(len(a), len(b), 5)
+    return n >= 4 and a[:n] == b[:n]
+
+
+def unsaid(gloss, text, units):
+    """The content units (a meaning, not a grammar word, not an auxiliary, not a piece of a join) a written gloss
+    does not say, where it has fewer words of meaning than there are of them: those whose meanings no word of it
+    names (all of them where each is named but one word stands for two); [] where it has as many or more."""
+    import re
+    free = _free(gloss)
+
+    def meant(t):
+        if _base(gloss) == "en":
+            t = re.sub(r"^to ", "", str(t).strip(), flags=re.I)
+        return [w for w in _words_of(t, gloss) if not _is_free(gloss, w, free)]
+    content = [u for u in units or () if (u.get("kind") or "") != "grammar" and not u.get("aux")
+               and not u.get("joined") and any(meant(m) for m in u.get("meanings") or ())]
+    mine = [w for w in _words_of(text, gloss) if not _is_free(gloss, w, free)]
+    if len(mine) >= len(content):
+        return []
+    miss = [u for u in content if not any(_match(a, b) for m in u.get("meanings") or () for a in meant(m) for b in mine)]
+    return miss or content
+
+
+def _says_note(miss):
+    return "Your gloss must also say %s." % ", ".join(
+        "\u201c%s\u201d (%s)" % (str(u.get("text") or u.get("lemma") or "").strip(), (u.get("meanings") or [""])[0])
+        for u in miss)
+
+
+def _says_again(job, code, gloss, sentence, translation, chunk, units, miss):
+    """-> (text or None, ok, why) for a written gloss that did not say its units, by WRITE_SAYS's arm."""
+    if write_says() != "repair":
+        return None, False, "fewer words of meaning than content units"
+    note = _says_note(miss)
+
+    def call(w):
+        w.meanings = write_meanings()
+        w.note = note
+        try:
+            return w.write(code, gloss, sentence, translation, chunk, units)
+        finally:
+            w.note = None
+    WRITE_TALLY["repaired_asked"] = WRITE_TALLY.get("repaired_asked", 0) + 1
+    got = _ask(job, code, gloss, call)
+    if not got:
+        return None, False, "fewer words of meaning than content units; the second answer none"
+    ok, why = write_check(code, gloss, got, translation, units)
+    if not ok:
+        return None, False, "fewer words of meaning than content units; the second answer thrown: " + why
+    if unsaid(gloss, got, units):
+        return None, False, "fewer words of meaning than content units, twice"
+    WRITE_TALLY["repaired"] = WRITE_TALLY.get("repaired", 0) + 1
+    return got, True, why
 
 
 def write_units(sentence, words, idxs, gloss=None, translation=None):
@@ -641,6 +938,8 @@ def write_units(sentence, words, idxs, gloss=None, translation=None):
         u = {"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
              "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form,
              "confirmed": bool(w.get("confirmed"))}
+        if w.get("aux"):                # an auxiliary (core's w["aux"]): no content unit of its own (WRITE_SAYS)
+            u["aux"] = True
         if w.get("joined"):             # a piece of a join no dictionary lists (core's): its join and its place
             u.update(joined=w["joined"], span=[a, b])
         out.append(u)

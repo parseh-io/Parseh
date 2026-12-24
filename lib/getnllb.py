@@ -165,6 +165,12 @@ def translate(a, b, texts):
                                   source_prefix=[FLORES[a]], target_prefix=[FLORES[b]])
 
 
+def translate_n(a, b, texts, n=4, prefixes=None):
+    """[[(answer, score)]] per text: the beam's first n answers, each after its forced beginning (lib/glossown.py)."""
+    return ct2translate.translate_n(folder(), "tokenizer", MEMORY, "NLLB-200", texts, n, prefixes,
+                                    source_prefix=[FLORES[a]], target_prefix=[FLORES[b]])
+
+
 def score(a, b, items, eos=True, per_piece=False):
     """[(source, target)] -> [(log-probability, pieces)]: how likely the model finds each target for its source
     (lib/glossscore.py); the FLORES codes as a translation has them, the target's left out of the score."""

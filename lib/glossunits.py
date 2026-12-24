@@ -76,10 +76,12 @@ MAX_HITS = 4                 # the look-up's entries per word that count as its 
 #   gap_parse  ... where the parse links them
 #   gap_other  the same for an entry that is not a verb (an idiom, a set phrase), no parse / parse
 #   placeholders  the words an entry writes for "somebody", "something": any one word stands for them
+#   slots         of the placeholders, those that stand for one closed set only (one's: my ... their)
 #   apart      the endings written as a word of their own after their word (layer "word")
 #   prefix_apart  the verb prefixes written as a word of their own before their verb (layer "word")
 #   verb_group the auxiliaries of a verb group; `aux_forms` its written forms (with no parse)
 #   ezafe      the language's ezafe group (Persian)
+_EN_POSSESSIVES = ("my", "your", "his", "her", "its", "our", "their", "one's")
 DEFAULT = {"gap": 0, "gap_parse": 2, "gap_other": (0, 0), "placeholders": (), "apart": (), "prefix_apart": (),
            "verb_group": False, "ezafe": False, "inflected_pieces": False, "stressed_forms": False,
            "parse_fixed": False, "auxiliaries": ()}
@@ -110,7 +112,7 @@ RECIPES = {
                placeholders=("کسی", "چیزی", "کسیرا", "جایی", "فلان"),
                apart=("ها", "های", "هایی", "هایم", "هایت", "هایش", "هایمان", "هایتان", "هایشان", "ای", "ام", "ات",
                       "اش", "تر", "ترین", "شان", "مان", "تان", "ست", "اند", "ایم", "اید"),
-               prefix_apart=("می", "نمی"), verb_group=True, ezafe=True, lvc_strict=True,
+               prefix_apart=("می", "نمی"), verb_group=True, ezafe=True, lvc_strict=True, same_spelling=(("ئی", "یی"),),
                object_markers=("را", "رو"), auxiliaries=("بودن", "است", "هست", "نیست"), participle=("ه", "ن"),
                stem_fit=True,
                clitics=("مان", "تان", "شان", "مون", "تون", "شون", "ام", "ات", "اش", "م", "ت", "ش"),
@@ -157,7 +159,13 @@ RECIPES = {
                verb_first_same=True, auxiliaries=("be", "have", "do"),
                aux_forms={"be": ("is", "are", "was", "were", "been", "am", "being"),
                           "have": ("has", "had", "having")},
-               placeholders=("someone", "something", "somebody", "one's", "oneself", "sb", "sth"),
+               placeholders=("someone", "something", "somebody", "one's", "someone's", "somebody's", "oneself",
+                             "sb", "sth"),
+               # a placeholder that stands for a possessive or a reflexive only: «made up their mind» is make up
+               # one's mind, «behaved herself» behave oneself (a plain placeholder takes no determiner)
+               slots={"one's": _EN_POSSESSIVES, "someone's": _EN_POSSESSIVES, "somebody's": _EN_POSSESSIVES,
+                      "oneself": ("myself", "yourself", "himself", "herself", "itself", "oneself", "ourselves",
+                                  "yourselves", "themselves")},
                titles=("Mr", "Mr.", "Mrs", "Mrs.", "Ms", "Ms.", "Miss", "Dr", "Dr.", "Professor", "Prof.", "Uncle",
                        "Aunt", "Sir", "Lady", "Lord", "King", "Queen", "Saint", "St.")),
     "de": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=4, gap_other=(0, 1), parse_fixed=True, verb_group=True,
@@ -424,8 +432,25 @@ class _Entries:
                 continue
             atoms.append(a)
             cuts.append(bool(m.group(2)))
+        if L.code == "fa" and len(atoms) >= 2:
+            # A CLOSED NOUN THE TEXT WRITES IN TWO WORDS (خاطرنشان کردن: «خاطر نشان کرد»): each atom but a verb's
+            # last split where both halves are words of the dictionary
+            heads = _fa_headwords(L.code)
+            split = []
+            for k, a in enumerate(atoms):
+                if pos == "verb" and k == len(atoms) - 1:
+                    continue
+                if a not in heads:
+                    continue        # (only a closed noun the dictionary has as a word: خاطرنشان, never ازکسی)
+                for c in range(3, len(a) - 2):      # (halves of three letters at least: آشنا is no آش + نا)
+                    if a[:c] in heads and a[c:] in heads and not (self.gram.get(a[:c]) or self.gram.get(a[c:])) \
+                            and a[:c] not in self.place and a[c:] not in self.place:
+                        split.append(tuple(atoms[:k]) + (a[:c], a[c:]) + tuple(atoms[k + 1:]))
+            extra = [v for v in split if 2 <= len(v) <= MAX_PIECES]
+        else:
+            extra = []
         if len(atoms) < 2 or len(atoms) > MAX_PIECES + 2 or not all(cuts[:-1]):
-            return [pieces]
+            return [pieces] + [v for v in extra if v != pieces]
         n = len(atoms) - 1
         out = [pieces]
         for mask in range(1 << n):
@@ -442,7 +467,44 @@ class _Entries:
             v = tuple(v)
             if len(v) >= 2 and len(v) <= MAX_PIECES and v not in out:
                 out.append(v)
-        return out
+        return out + [v for v in extra if v not in out]
+
+
+def _form_keeps_words(head, pieces, words, gram, R, L):
+    """Is each content word of the headword among the written pieces, as itself or as one's lemma?  (for a moment is
+    no «for a minute»; went to bed is go to bed; a placeholder or a grammar word of the headword asks nothing.)"""
+    have = set()
+    for p in pieces:
+        have.add(words[p]["fold"])
+        have.update(lookup._fold(x, L) for x in words[p].get("lemmas") or ())
+        have.update(lookup._fold(h.get("headword") or "", L) for h in words[p].get("_hits") or ())
+    loose = {lookup._fold(x, L) for x in (R.get("placeholders") or ())} | \
+        {lookup._fold(x, L) for x in (R.get("slots") or {})}
+    for x in (head or "").split():
+        f = lookup._fold(lookup._bare(x, L), L)
+        if not f or f in have or f in loose or f in gram or not re.search(r"\w", f):
+            continue
+        if any(f in h or h in f for h in have if len(h) > 3 and len(f) > 3):
+            continue            # (a joined or hyphenated spelling: everyday, every day)
+        import difflib
+        if any(difflib.SequenceMatcher(None, f, h).ratio() >= 0.75 for h in have if len(h) > 1):
+            continue            # (another spelling of the same word: meters, metres; a spoken فک for فکر)
+        return False
+    return True
+
+
+_FA_HEADS = {}
+
+
+def _fa_headwords(code):
+    """The dictionary's headwords of one word, folded, made once (the halves a closed noun may be written as)."""
+    if code not in _FA_HEADS:
+        c = lookup._conn(code)
+        L = languages.get_or_default(code)
+        _FA_HEADS[code] = {lookup._fold(h, L) for (h,) in c.execute(
+            "SELECT DISTINCT headword FROM entry WHERE headword NOT LIKE '% %' AND length(headword) > 1")} \
+            if c is not None else set()
+    return _FA_HEADS[code]
 
 
 def _all_grammar(pieces, gram, also):
@@ -623,6 +685,20 @@ def _pack_compounds(code):
 _PACKS = {}
 
 
+def _attested(head, packs, words, pieces, L):
+    """A pack found the compound standing in its sentences: a help only where the compound's first word is the
+    sentence's word as written (آشنا کردم: the pack's شنا کردن, the look-up's peel of آشنا, never beats آشنا کردن)."""
+    if head not in packs or not pieces:
+        return False
+    first = lookup._fold(head.split(" ")[0], L).replace("\u200c", "")
+    w = words[sorted(pieces)[0]]
+    seen = {w["fold"].replace("\u200c", ""), lookup._fold(w["word"], L).replace("\u200c", "")}
+    if any((x.upos or "") in ("VERB", "AUX") for x in w.get("_parse") or ()) or \
+            any((h.get("pos") or "") == "verb" for h in (w.get("_hits") or ())[:1]):
+        seen |= {lookup._fold(x, L).replace("\u200c", "") for x in w.get("lemmas") or ()}   # (gave up: give up)
+    return first in seen
+
+
 def pack_compounds(code):
     L = languages.get_or_default(code)
     if L.key not in _PACKS:
@@ -634,6 +710,168 @@ def pack_compounds(code):
 _LOOKED = collections.OrderedDict()
 _LOOKED_LOCK = threading.Lock()
 _LOOKED_MAX = 20000
+
+
+def _contraction(hit):
+    """The dictionary's entry is a contraction of two words (n'ai: «contraction of ne + ai», s'est: «se + est»)."""
+    sense = (hit.get("senses") or [""])[0]
+    sense = sense if isinstance(sense, str) else str((sense or {}).get("definition") or sense)
+    return (hit.get("pos") or "") == "contraction" or "contraction" in (hit.get("note") or "") or \
+        bool(re.match(r"contraction of\b", sense))
+
+
+# ------------------------------------------------------------------- the text's own vowels choose the form (Arabic)
+_AR_VOWEL = re.compile("[\u064e-\u0652]")          # fatha, damma, kasra, shadda, sukun (never a tanwin alone)
+_AR_MARK_VOWEL = {"\u064e": "a", "\u064f": "u", "\u0650": "i", "\u0652": "", "\u064b": None, "\u064c": None,
+                  "\u064d": None, "\u0670": "a"}
+_AR_TL = {"b": "ب", "t": "ت", "ṯ": "ث", "j": "ج", "ǧ": "ج", "g": "ج", "ḥ": "ح", "ḫ": "خ", "ḵ": "خ", "x": "خ",
+          "d": "د", "ḏ": "ذ", "r": "ر", "z": "ز", "s": "س", "š": "ش", "ṣ": "ص", "ḍ": "ض", "ṭ": "ط", "ẓ": "ظ",
+          "ʿ": "ع", "ʕ": "ع", "ġ": "غ", "ḡ": "غ", "f": "ف", "q": "ق", "k": "ك", "l": "ل", "m": "م", "n": "ن",
+          "h": "ه", "w": "و", "y": "ي", "ʾ": "ء", "ʔ": "ء", "’": "ء", "p": "ب", "v": "ف"}
+_AR_TL_VOWEL = {"a": "a", "ā": "a", "e": "i", "i": "i", "ī": "i", "ē": "i", "u": "u", "ū": "u", "o": "u", "ō": "u"}
+_AR_SEATS = "أإؤئءآ"
+
+
+def _ar_sound_tokens(translit):
+    """A form's transliteration (tulqā) as its consonants, each with its doubling and the vowel after it."""
+    import unicodedata
+    t = unicodedata.normalize("NFC", (translit or "").casefold()).replace("-", "")
+    out, k = [], 0
+    if t[:1] in _AR_TL_VOWEL:
+        out.append(("ء", False, _AR_TL_VOWEL[t[0]]))     # the opening vowel is its hamza's (أَنَمُّ: no unammi)
+        k = 1
+    while k < len(t):
+        c = t[k]
+        if c in _AR_TL:
+            gem = k + 1 < len(t) and t[k + 1] == c
+            k += 2 if gem else 1
+            v = _AR_TL_VOWEL.get(t[k]) if k < len(t) else None
+            out.append((_AR_TL[c], gem, v if v is not None else ""))
+        else:
+            k += 1
+    return out
+
+
+def _ar_text_tokens(word):
+    """The word as written: each letter with its vowel mark ("" for a sukun, None unwritten) and its shadda."""
+    out = []
+    for c in word:
+        if c in _AR_MARK_VOWEL or c == "\u0651":
+            if out:
+                letter, v, gem = out[-1]
+                if c == "\u0651":
+                    gem = True
+                elif _AR_MARK_VOWEL[c] is not None:
+                    v = _AR_MARK_VOWEL[c]
+                out[-1] = (letter, v, gem)
+        elif "\u0621" <= c <= "\u064a":
+            out.append((c, None, False))
+    return out
+
+
+def _ar_vowel_fit(word, translit, strict=False):
+    """How a form's sound agrees with the vowels the text writes on the word: (disagreements, agreements), or None
+    where the two cannot be laid side by side. The last consonant's vowel is the case or the mood: not compared. A
+    shadda written must be the form's doubling; `strict` (a sentence that writes its vowels writes its shaddas) also
+    counts a doubling the word leaves unwritten, never on its last letter."""
+    text, sound = _ar_text_tokens(word), _ar_sound_tokens(translit)
+    if not sound:
+        return None
+    same = lambda a, b: a == b or (a in _AR_SEATS + "ا" and b == "ء") or (a == "ة" and b == "ت")
+    for start in range(len(text)):
+        pairs, i, j = [], start, 0
+        while i < len(text) and j < len(sound):
+            if same(text[i][0], sound[j][0]):
+                pairs.append((text[i], sound[j]))
+                i, j = i + 1, j + 1
+            elif text[i][0] in "اويىآة" and pairs:
+                i += 1              # a long vowel's letter
+            else:
+                break
+        if j == len(sound) and pairs:
+            break
+    else:
+        return None
+    bad = good = 0
+    for n, ((_, tv, tgem), (_, sgem, sv)) in enumerate(pairs):
+        last = n == len(pairs) - 1
+        if tgem != sgem and (tgem or (strict and not last)):
+            bad += 1
+        if not last and tv is not None:
+            if tv == sv:
+                good += 1
+            else:
+                bad += 1
+    return bad, good
+
+
+def _ar_by_vowels(word, got):
+    """THE TEXT'S OWN VOWELS CHOOSE THE FORM (diag-b's S-ar-text-vowels): each form the spelling can be is laid
+    against the vowels the text writes, by its sound (the dictionary's transliteration). Kept for the sentence to
+    decide (`_ar_vowels_choose`), in two readings: lax (an unwritten shadda says nothing: a modern text writes a
+    damma alone, يُغير for يُغيّر) and strict (a sentence that writes its vowels writes its shaddas: يُعرفَ is no
+    يُعرّف). Each: the headwords that agree, in the look-up's order, those every row of which disagrees, and the
+    passive where no listed form agrees and the verb opens on a damma with no kasra before its last letter."""
+    hits = list(got.get("hits") or ())
+    out = {}
+    for mode in ("lax", "strict"):
+        fits = [_ar_vowel_fit(word, h.get("translit") or "", mode == "strict") for h in hits]
+        if not any(f is not None for f in fits):
+            return got
+        agree = [k for k, f in enumerate(fits) if f is not None and f[0] == 0 and f[1] > 0]
+        agree.sort(key=lambda k: (-fits[k][1], k))
+        heads = [hits[k].get("headword") for k in agree]
+        refused = {h.get("headword") for h in hits} - {hits[k].get("headword") for k, f in enumerate(fits)
+                                                        if f is None or f[0] == 0}
+        voice = None
+        if not agree and (hits[0].get("pos") or "") == "verb" and _ar_opens_on_damma(word):
+            before_last = [v for _, v, _ in _ar_text_tokens(word)[:-1] if v is not None]
+            if before_last[-1] != "i" or len(before_last) == 1:
+                voice = "passive"
+        out[mode] = {"agree": heads, "refused": refused, "voice": voice}
+    return dict(got, vowels=out)
+
+
+def _ar_vowelled_text(words):
+    """A sentence that writes its vowels: a vowel inside at least a third of its Arabic words, or a shadda written
+    and two words vowelled inside (لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها: its writer writes the doubling)."""
+    ar = [w for w in words if re.search("[\u0621-\u064a]", w["word"])]
+    inside = [w for w in ar if re.search("[\u064e-\u0652][\u0621-\u064a]", w["word"])]
+    shadda = any("\u0651" in w["word"] for w in ar)
+    return len(ar) >= 3 and (len(inside) * 3 >= len(ar) or (shadda and len(inside) >= 2))
+
+
+def _ar_vowels_choose(w, strict):
+    """After the lemma is chosen: a choice whose every row the text's vowels refuse gives way to the first form they
+    agree with (تُلقَى is ألقى's tulqā, whatever the parse's تَلَقَّى); a choice they do not refuse stands (لِيناً:
+    لين). Where they agree with no listed form, the text writes the passive (يُعرفَ, تُقهرَ)."""
+    v = (w.get("_vowels") or {}).get("strict" if strict else "lax")
+    if not v or w.get("_filed_under"):
+        return
+    ups = _ar_readings(w)
+    verb_read = not ups or bool(ups & {"VERB", "AUX"})     # (a passive only where the parse reads a verb: مُسْتَنْبَطٌ
+    if v["voice"] and not w.get("_voice") and verb_read:     # and حُبا open on a damma too)
+        w["_voice"] = v["voice"]
+    if v["agree"] and (w.get("lemmas") or [""])[0] in v["refused"]:
+        if not strict and not w["_vowels"]["strict"]["agree"] and _ar_opens_on_damma(w["word"]) and verb_read:
+            # (only a form whose doubling the text leaves out agrees: the choice stands, its passive written by the
+            # opening damma; أُطلق is أطلق's ʔuṭliqa «was launched», no طلّق uṭalliqu «I divorce»)
+            w["_voice"] = w.get("_voice") or "passive"
+            return
+        first = v["agree"][0]
+        w["lemmas"] = [first] + [x for x in w.get("lemmas") or [] if x != first]
+        h = next((h for h in w.get("_hits") or () if h.get("headword") == first), None)
+        if h is not None:
+            w["_hits"] = [h] + [x for x in w["_hits"] if x is not h]
+            w["pos"] = h.get("pos") or w.get("pos")
+
+
+def _ar_opens_on_damma(word):
+    """The verb's first letter carries a damma (يُعرفَ, حُرقت; after an unmarked و ف ل س: وتُعيد), never the
+    ending's vowel alone (يأكلُ)."""
+    text = _ar_text_tokens(word)
+    k = 1 if len(text) > 2 and text[0][0] in "وفلس" and text[0][1] is None else 0
+    return len(text) > k + 1 and text[k][1] == "u"
 
 
 def _looked_up(code, word, register):
@@ -651,6 +889,11 @@ def _looked_up(code, word, register):
         # an elided word cut off its next (n', l', qu'): its full form's page (ne, le, que)
         got = dict(_looked_up(code, full, register))
         got["via"] = "elided (%s)" % full
+        hits = list(got.get("hits") or ())
+        # (its full word, never a name the same letters spell: C’ is ce, never the head CE «EC»)
+        hits = [h for h in hits if (h.get("pos") or "") not in NAME_POS] or hits
+        hits.sort(key=lambda h: (h.get("headword") or "") != full)
+        got["hits"] = hits
         with _LOOKED_LOCK:
             _LOOKED[key] = got
         return got
@@ -785,6 +1028,8 @@ def _looked_up(code, word, register):
                                                    "indicative" not in note(h) and "imperative" not in note(h))]
             if keep and len(keep) < len(got["hits"]):
                 got = dict(got, hits=keep)
+    if V.code == "ar" and _AR_VOWEL.search(word or "") and got.get("hits"):
+        got = _ar_by_vowels(word, got)
     with _LOOKED_LOCK:
         _LOOKED[key] = got
         while len(_LOOKED) > _LOOKED_MAX:
@@ -843,6 +1088,13 @@ def _parse_lemmas(code, w):
     for pw in w.get("_parse") or ():
         if pw.lemma:
             out.extend(lookupassist._forms(code, pw.lemma))
+    if code == "fa":
+        # THE PARSE'S کردن FOR A FORM OF شدن (شد, شده, شود as the copula: its lemma کرد#کن), and the other way: the
+        # look-up's own light verb wins, so خاموش شد is never خاموش کردن
+        heads = {(h.get("headword") or "") for h in w.get("_hits") or ()}
+        for mine, other in (("شدن", "کردن"), ("کردن", "شدن")):
+            if mine in heads and other not in heads:
+                out = [x for x in out if x != other]
     return list(dict.fromkeys(x for x in out if x))
 
 
@@ -875,6 +1127,40 @@ def _links(pieces, words, by_id):
 
 
 # ------------------------------------------------------------------------------------------ reading
+_DASHES = "\u2014\u2013\u2015"     # the em dash, the en dash, the horizontal bar
+
+
+def _dash_cut(code, spans, L):
+    """A DIALOGUE DASH WRITTEN ONTO THE WORDS joins nothing: «कहा—मेरा» is two words, and so is «पूछा-कैसे», a
+    hyphen standing for the dash.  A dash is always cut; a hyphen where the next piece opens with a capital or a
+    quote (said-"Come"), or where the dictionary has neither the whole (जान-बूझकर as जानबूझकर) nor the joined
+    spelling but has each piece."""
+    out = []
+    for w, at, n in spans:
+        parts = [p for p in re.split("([%s]+)" % _DASHES, w)]
+        if len(parts) > 1:
+            k = at
+            for p in parts:
+                if p and not re.fullmatch("[%s]+" % _DASHES, p):
+                    b = lookup._bare(p, L)
+                    if b:
+                        out.append((b, k + p.find(b), len(b)))
+                k += len(p)
+            continue
+        if "-" in w.strip("-") and w.count("-") == 1:
+            a, b = w.split("-")
+            if b[:1].isupper() or b[:1] in "\"'«“‘" or (
+                    L.script == "devanagari" and not (_looked_up(code, w, None).get("hits"))
+                    and _looked_up(code, a, None).get("hits") and _looked_up(code, b, None).get("hits")):
+                bb = lookup._bare(b, L)
+                out.append((a, at, len(a)))
+                if bb:
+                    out.append((bb, at + len(a) + 1 + b.find(bb), len(bb)))
+                continue
+        out.append((w, at, n))
+    return out
+
+
 def _words_of(code, sentence, names=None):
     L = languages.get_or_default(code)
     latin = [x for x in names or () if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")] if code in ("fa", "ar", "ur", "ps") \
@@ -924,15 +1210,22 @@ def _words_of(code, sentence, names=None):
             low = lookup._fold(w, L).replace("’", "'")
             pre = next((e for e in sorted(eli, key=len, reverse=True)
                         if low.startswith(e) and len(low) > len(e) and low[len(e)].isalpha()), None)
-            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and not any(
-                    (h.get("pos") or "") == "verb" for h in (_looked_up(code, low, None).get("hits") or ())
-                    if "taken off" not in (_looked_up(code, low, None).get("via") or "taken off")):
-                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are cut)
+            whole = _looked_up(code, low, None)
+            hits = [h for h in whole.get("hits") or () if "taken off" not in (whole.get("via") or "taken off")]
+            own = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace("’", "'") == low]
+            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and (not any(
+                    (h.get("pos") or "") == "verb" for h in hits) or any(_contraction(h) for h in hits)) and not (
+                    own and not any(_contraction(h) for h in own) and "-" in low):
+                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are
+                # cut; so does a word of hyphens the dictionary has as its own headword: c’est-à-dire; one the dictionary calls a contraction is cut whatever its part of speech: n'ai «contraction of
+                # ne + ai», s'est «se + est»)
                 cut.append((w[:len(pre)], at, len(pre)))
                 cut.append((w[len(pre):], at + len(pre), n - len(pre)))
             else:
                 cut.append((w, at, n))
         spans = cut
+    if L.spaced:
+        spans = _dash_cut(code, spans, L)
     as_word = {}
     if L.code == "fa":
         cut = []
@@ -1234,6 +1527,99 @@ def _own_whole(code, word, res):
         " (a form of %s)" % e.get("of") if e.get("via") == "form" and e.get("of") else "")}]}
 
 
+# ------------------------------------------------------------------------------------------ forms no dictionary lists
+def _listed(code, word, register, pos):
+    """The entries `word` is itself (no ending guessed) in the bilingual dictionary, else the language's own, of one
+    of the parts of speech `pos` (all where empty): [hit]."""
+    pos = tuple(p.lower() for p in pos or ())
+    ok = lambda p: not pos or (p or "").lower() in pos
+    L = languages.get_or_default(code)
+    got = _looked_up(code, word, register)
+    hs = [h for h in got.get("hits") or () if ok(h.get("pos")) and "taken off" not in (got.get("via") or "")
+          and lookup._fold(h.get("headword") or "", L) == lookup._fold(word, L)]
+    if hs:
+        return hs
+    try:
+        import owndict
+        if not owndict.available(code):
+            return []
+        es = [e for e in owndict.entries(code, word, via_forms=False) if ok(e.get("pos"))]
+    except Exception:           # a broken own dictionary is "not installed"
+        return []
+    return [{"headword": e["headword"], "pos": e.get("pos") or "", "entry": ("own", e["id"]), "note": "",
+             "own": True} for e in es[:1]]
+
+
+def _unlisted(code, word, register, upos=()):
+    """A WORD NO DICTIONARY LISTS, READ AS A FORM OF ONE THAT IS LISTED, by the language's data ("unlisted" in
+    lib/lang/<code>.lookup.json; a language whose file says nothing gets nothing):
+      "endings":   [{"suffix", "base", "pos", "note"}]: a gender or number ending on a base listed only as itself
+                   (Spanish hospiciana: hospiciano, an adjective the own dictionary has);
+      "separable": {"prefixes": [...], "pos": [...]}: a prefix written onto a listed verb (herüberjazzen: jazzen);
+      "compound":  {"links": [...], "first_add": [...], "head_pos": [...], "min": n, "head_case": "title"}: the
+                   word as two listed words, the last the head (Hinhaltezug: hinhalten + Zug), a linking element
+                   between (Tag-es-zeit) and the first a verb's stem where `first_add` puts its ending back.
+    -> {"hits", "via"} or None.  Tried in that order, each only once the ones before found nothing.  `upos`, the
+    parse's parts of speech for the word where there is a parse: an ending or a compound is read only on a word it
+    calls a noun or an adjective (Catalan redreça is redreçar's, never a redreç), an ending only on an adjective (a
+    feminine noun is mostly a noun of its own: saca, perola, jaça, censa, measured), a prefix only on a verb."""
+    spec = (lookup.rules(code).get("unlisted") or {}) if word else {}
+    if not spec:
+        return None
+    upos = set(upos or ())
+    nominal = not upos or bool(upos & {"NOUN", "ADJ", "PROPN"})
+    verbal = not upos or bool(upos & {"VERB", "AUX", "ADJ"})       # (a participle: ausgewetzt)
+    low = word[:1].lower() + word[1:]
+    for r in (spec.get("endings") or ()) if nominal and not upos & {"PROPN", "NOUN"} else ():
+        suf = r["suffix"]
+        if low.endswith(suf) and len(low) - len(suf) >= 3:
+            base = low[:len(low) - len(suf)] + r.get("base", "")
+            hs = _listed(code, base, register, r.get("pos"))
+            if hs:
+                return {"hits": [dict(h, note=r.get("note") or "") for h in hs],
+                        "via": "%s of %s (%s)" % (r.get("note") or "a form", base, "no dictionary lists the form")}
+    sep = spec.get("separable") or {}
+    for pre in sorted(sep.get("prefixes") or (), key=len, reverse=True) if verbal else ():
+        if low.startswith(pre) and len(low) - len(pre) >= 3:
+            rest = low[len(pre):]
+            hs = [h for h in (_looked_up(code, rest, register).get("hits") or ())
+                  if (h.get("pos") or "").lower() in tuple(sep.get("pos") or ("verb",))] or \
+                _listed(code, rest, register, sep.get("pos") or ("verb",))
+            if hs:
+                return {"hits": [dict(h, prefix=pre) for h in hs[:MAX_HITS]],
+                        "via": "the separable prefix %s- on %s" % (pre, hs[0].get("headword") or rest)}
+    comp = spec.get("compound") or {}
+    if comp and nominal:
+        m = int(comp.get("min") or 3)
+        for k in range(m, len(low) - m + 1):              # the longest head first
+            head = low[k:]
+            head = head[:1].upper() + head[1:] if comp.get("head_case") == "title" else head
+            hh = _listed(code, head, register, comp.get("head_pos"))
+            if not hh:
+                continue
+            first = low[:k]
+            for link in sorted(set([""] + list(comp.get("links") or ())), key=len):
+                if link and not first.endswith(link):
+                    continue
+                stem = first[:len(first) - len(link)] if link else first
+                if len(stem) < m:
+                    continue
+                for add in [""] + list(comp.get("first_add") or ()):
+                    title = stem[:1].upper() + stem[1:] + add
+                    # (where nouns are written with a capital, a noun first: Guts- is Gut's, the estate, not gut)
+                    for cand in dict.fromkeys((title, stem + add) if comp.get("head_case") == "title" and not add
+                                              else (stem + add, title)):
+                        fh = [h for h in _listed(code, cand, register, ("verb",) if add else ())
+                              if not (h.get("headword") or "").isupper()]     # (an abbreviation is no part: KRA;
+                        #  an ending put back makes a verb's stem a verb, never a noun: Kra-n is no Kran)
+                        if fh:
+                            return {"hits": [dict(h, compound=[fh[0].get("headword") or cand, h.get("headword")])
+                                             for h in hh[:MAX_HITS]],
+                                    "via": "a compound: %s + %s" % (fh[0].get("headword") or cand,
+                                                                    hh[0].get("headword") or head)}
+    return None
+
+
 def _fa_spellings(code, word, look, res, whole=False):
     """A PERSIAN WORD NOTHING READS AS WRITTEN: the dictionary's spelling of it (_fa_variants), else the language's
     own dictionary (lane dict's lib/owndict.py), the word or a variant with its endings taken off (گودیهای: گودی,
@@ -1260,6 +1646,9 @@ def _fa_spellings(code, word, look, res, whole=False):
                 es = [e for e in owndict.entries(code, stem) if e.get("via") in ("", "redirect")]
             except Exception:           # a broken own dictionary is "not installed"
                 return res
+            if rest.startswith("تر"):
+                # the degree only on an adjective or an adverb (اسلیترین, Slytherin, is no اسلی «fair-faced» + -tarin)
+                es = [e for e in es if (e.get("pos") or "").lower() in ("", "adj", "adjective", "adv", "adverb")]
             if es:
                 e = es[0]
                 hit = {"headword": e["headword"], "pos": e.get("pos") or "", "entry": ("own", e["id"]), "note": "",
@@ -1326,8 +1715,18 @@ def _lemmas(code, w, register):
             hits = own["hits"]
             lemmas = [h["headword"] for h in hits if h.get("headword")]
             got = dict(got, via=own["via"])
+    if not hits and len(word) > 3:
+        # A FORM NO DICTIONARY LISTS (_unlisted): a feminine or plural of a base only listed, a compound of listed
+        # parts, a verb with a separable prefix on it -- each by the language's own data, after everything else
+        un = _unlisted(code, lookup._bare(word, L0), register,
+                       upos={pw.upos for pw in w.get("_parse") or () if pw.upos})
+        if un:
+            hits, got = un["hits"], dict(got, via=un["via"])
+            lemmas = [h["headword"] for h in hits if h.get("headword")]
     w["_hits"] = hits[:MAX_HITS]
     w["_via"] = got.get("via") or ""
+    if got.get("vowels"):
+        w["_vowels"] = got["vowels"]        # how each form agrees with the vowels the text writes (_ar_by_vowels)
     w["pos"] = hits[0].get("pos", "") if hits else ""
     return lemmas
 
@@ -1561,6 +1960,85 @@ def _tr_same_shape(w, f, piece, L):
     return False
 
 
+# THE PIECES THAT STAND FOR THE SENTENCE'S OWN PRONOUN (a reflexive agrees with its subject: sich is mich, se is me):
+# matched by their lemma like a content word
+_REFLEXIVE_PIECES = {"sich", "se", "s'", "s’", "si", "es", "s", "oneself", "himself", "herself", "itself",
+                     "themselves", "myself", "yourself", "kendi", "kendini", "خود", "خودش", "خویش", "نفسه", "अपना",
+                     "अपने", "अपनी", "खुद", "ख़ुद"}
+
+
+# THE PARTS OF SPEECH THAT DO NOT INFLECT: an entry of one of them (de nouveau, en grande, amb tot, dire que) is
+# written in the sentence as the dictionary writes it, every piece; an adjective opened by a preposition too (a juego)
+_FIXED_POS = {"adv", "prep", "conj", "intj", "prep_phrase", "pron", "det", "particle"}
+_CLOSED_PIECE = {}
+
+
+def _closed_piece(code, piece):
+    """The dictionary's first entry for the piece is a closed word (todo, suyo: a determiner, a pronoun)."""
+    if not code:
+        return False
+    key = (code, piece)
+    if key not in _CLOSED_PIECE:
+        hits = (_looked_up(code, piece, None) or {}).get("hits") or []
+        _CLOSED_PIECE[key] = bool(hits) and (hits[0].get("pos") or "") in CLOSED_POS and \
+            lookup._fold(hits[0].get("headword") or "", languages.get_or_default(code)) == piece
+    return _CLOSED_PIECE[key]
+
+
+def _as_the_entry_writes(head, pieces, words, L):
+    """The unit's words are the headword's, written as it writes them and side by side (no gap): «por supuesto»,
+    «fin de semana»; not «fines de semana» (a lemma), not «se fue … cuenta»."""
+    hp = [lookup._fold(x, L) for x in re.split(r"[\s]+", head or "") if x]
+    return len(hp) == len(pieces) > 1 and all(b - a == 1 for a, b in zip(pieces, pieces[1:])) and \
+        all(words[p]["fold"] == h for p, h in zip(pieces, hp))
+
+
+def _grammar_as_written(chosen, pieces, words, R, pos=""):
+    """THE SURFACE RULE for an entry of several words: a grammar word among its pieces (an article, a preposition, a
+    possessive, a conjunction, a pronoun) stands in the sentence as the entry writes it; only a content word may
+    match by its lemma.  «de su» is no «de suyo», «de todos» no «de todo», «Uno de» no «una de», «is thinking» no
+    «I think».  In an entry of a part of speech that does not inflect every piece stands as written: «de nouvelles»
+    is no «de nouveau», «en gran» no «en grande», «dis que» no «dire que».  A reflexive agrees (sich: mich), a
+    placeholder is a slot, an elision is its full word (d' for de, l' for le), a contraction its two words (à cause
+    du bruit: à cause de) in a prepositional entry only (histoire du is no «histoire de», a conjunction)."""
+    gram = R.get("_gram_all") or R.get("_entry_gram") or {}
+    place = R.get("_place", ())
+    slots = R.get("slots") or {}
+    code = R.get("_code") or ""
+    fixed = pos in _FIXED_POS or (pos == "adj" and bool(pieces) and pieces[0] in gram)
+    if pos == "verb" and chosen and not any(p in _REFLEXIVE_PIECES for p in pieces):
+        w0, p0 = words[chosen[0]]["fold"], pieces[0]
+        if w0 != p0 and (w0 in (p0 + "se", p0 + "-se", p0 + "'s", p0 + "’s") or
+                         (p0.endswith("e") and w0 == p0[:-1] + "si")):
+            return False        # darse is the pronominal verb's (darse cuenta), never «dar cuenta de»'s; lavarsi
+    contract_ok = pos != "conj"     # (bisogno della: avere bisogno di; histoire du is no «histoire de»)
+    clitics = tuple(R.get("clitics") or ()) + (tuple(c for c in AR_ENCLITICS if c) if R.get("_code") == "ar" else ())
+    for k, piece in zip(chosen, pieces):
+        if piece in place or piece in slots or piece in _REFLEXIVE_PIECES:
+            continue
+        if (gram.get(piece) or {}).get("class") in ("AUX", "VERB") or (pos == "verb" and k == chosen[0]):
+            continue            # a verb matches by its lemma, an auxiliary too (wasn't able to: be able to)
+        if piece not in gram and not fixed and not _closed_piece(code, piece):
+            continue
+        w = words[k]
+        written = w["fold"]
+        if written == piece or piece in w.get("_exact", ()):
+            continue
+        if written.endswith(("'", "’")) and piece.startswith(written[:-1]) and len(piece) - len(written) <= 2:
+            continue            # d' de, l' le, qu' que
+        if any(written == piece + c for c in clitics):
+            continue            # the grammar word with its pronoun (أنهم: أن + هم; همش: هم + ش)
+        if contract_ok and piece in gram:
+            tok = w.get("_token")
+            parts = list(getattr(tok, "words", None) or ()) if tok is not None else []
+            if len(parts) > 1 and any((pw.lemma or "").casefold() == piece for pw in parts):
+                continue        # a contraction the parse splits: au is à + le, vom von + dem, del de + el
+            if (R.get("contractions") or {}).get(written) == piece:
+                continue        # (the same with no parse: the recipe's contractions, alle a, du de, zum zu)
+        return False
+    return True
+
+
 def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     """The entry's pieces over the sentence's words, in order: [(pieces, gaps, linked, rels)] -- each piece a word
     whose folded spelling or one of whose lemmas is the piece; a placeholder any one word."""
@@ -1571,9 +2049,12 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     if open_:
         gap = gap_p = OPEN_GAP
     most = max(gap, gap_p if parsed else gap)
+    slots = R.get("slots") or {}
     results = []
 
     def fits(piece, k, last):
+        if piece in slots:
+            return words[k]["fold"] in slots[piece]
         if piece in R.get("_place", ()):
             # a placeholder stands for what "someone", "something" can be: never an article, a preposition, an
             # auxiliary or a verb (you know the, this is called: no «you know something», «this is someone»)
@@ -1605,11 +2086,15 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
                     return
             if pi > 0 and words[k].get("_stop"):
                 break           # never across a stop or a comma
+    if pieces and slots.get(pieces[-1]) is _EN_POSSESSIVES:
+        return []               # a possessive slot ends no entry: «her» in «get her a present» is the next noun's
+                                # determiner, no «one's» of «get one's» (which would be «get hers»)
     walk(0, 0, [], [])
     out = []
     for chosen, gaps in results:
         # every piece a placeholder but one is no match: کسی alone is not دست کسی نیست
-        real = [k for k, p in zip(chosen, pieces) if p not in R.get("_place", ())]
+        real = [k for k, p in zip(chosen, pieces) if p not in R.get("_place", ()) or p in slots]
+                                # (a slot is a closed set: behave oneself is behaved + herself)
         if len(real) < 2:
             continue
         if not verb and _literal_pronoun(R, words, chosen[0], chosen[-1]):
@@ -1619,6 +2104,8 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
                 any((h.get("pos") or "") == "article" for h in words[k].get("_hits") or ())
                 for k in range(chosen[0], chosen[-1] + 1) if k not in chosen):
             continue            # an article between the pieces of a phrase is no phrase of it (a la casa: no a casa)
+        if not _grammar_as_written(chosen, pieces, words, R, pos):
+            continue            # de su is no «de suyo», de todos no «de todo», histoire du no «histoire de»
         biggest = max(gaps[1:]) if len(gaps) > 1 else 0
         linked, rels = _links(list(chosen), words, by_id) if parsed else (None, [])
         if biggest > gap and not (parsed and linked and biggest <= gap_p):
@@ -1653,6 +2140,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
     ents = _entries(code)
     R["_place"] = ents.place if hasattr(ents, "place") else set()
     R["_entry_gram"] = grammar_words(code, files=False)
+    R["_gram_all"] = grammar_words(code)     # (the closed lists with the language's files: the surface rule)
+    R["_code"] = code
     words = _words_of(code, sentence, names)
     res = _analysis(code, sentence, analysis) if L.spaced else None
     by_id = _attach(words, res)
@@ -1708,6 +2197,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         w["never_gloss"] = bool(g and g["never_gloss"])
         if res is not None and w["_parse"]:
             w["upos"] = w["_parse"][0].upos or ""
+            if w["upos"] == "PROPN" and (w.get("_via") or "").startswith("elided ("):
+                w["upos"] = ""      # (an elided word the language's table knows is never a name: J’ is je,
+                                    # whatever the parse says)
     for w in words:
         w["_register"] = register or "written"
         pron = (R.get("with_pronoun") or {}).get(w["fold"].lower())
@@ -1722,9 +2214,15 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             w["lemmas"] = [got[0]]
             w["pos"] = "pron"
     _names(code, words, R, L, gram, names)
+    strict = L.code == "ar" and _ar_vowelled_text(words)
     for w in words:
         if not w.get("_name"):
             _choose_lemma(code, w, words, R, L, gram, register)
+            if w.get("_vowels"):
+                _ar_vowels_choose(w, strict)
+    if L.script == "devanagari":
+        for w in words:
+            _nuqta_first(w)
     if L.code == "fa":
         for w in words[:-1]:
             nxt = words[w["i"] + 1]
@@ -1781,8 +2279,22 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         if multi and pos != "verb" and all(entry_gram.get(words[p]["fold"], {}).get("class") in ("DET", "PRON")
                                            for p in pieces):
             continue            # «i suoi», written as the dictionary has it, is an article and a possessive
+        other = ""
+        if multi and pos != "verb" and not _form_keeps_words(head, pieces, words, entry_gram, R, L):
+            # (a verb's form is its stems and endings, which the content-word test cannot read: نام بر, care a damn)
+            # A FORM THE DICTIONARY FILES UNDER ANOTHER PHRASE: a misspelling (do to: due to) or a phrase cut short
+            # (when it's: when it's at home) gives no entry; an alternative form with another content word (for a
+            # moment, filed under «for a minute»; heaven knows: God knows) keeps that entry's senses but is named as
+            # written, the entry it was filed under said in the note
+            if "misspelling" in (hit.get("note") or "") or len(pieces) < len(head.split()):
+                continue
+            other = head
+            written = " ".join(words[p]["word"] for p in pieces)
+            head = written[:1].lower() + written[1:] if written[1:2].islower() or len(written) < 2 else written
         linked, rels = _links(pieces, words, by_id) if parsed else (None, [])
         check = ("parse" if linked else "split") if parsed and linked is not None else "none"
+        if check == "none" and _as_the_entry_writes(head, pieces, words, L):
+            check = "written"   # no parse to link it, but every piece written as the entry writes it, side by side
         if not multi:
             # one verb's form of several words: a verb group (شده بود, خواهند ماند), a pronominal verb (me ne vado),
             # or a converb said twice (ağlaya ağlaya)
@@ -1815,9 +2327,11 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             kind, layer = _kind(pos), "lexical"
         lvc = "compound:lvc" in rels
         u = _unit(kind, layer, pieces, words, head=head, entry=hit.get("entry"), pos=pos, source="dictionary",
-                  check=check, relation=",".join(r for r in rels if r), sure=True, attested=head in packs,
-                  note=hit.get("note") or "")
-        pool.append(((len(pieces), lvc, 2, 1, 0, pos == "verb", head in packs), u))
+                  check=check, relation=",".join(r for r in rels if r), sure=True, attested=_attested(head, packs, words, pieces, L),
+                  note=("an alternative form of «%s»" % other) if other else (hit.get("note") or ""))
+        if other:
+            u["filed_under"] = other
+        pool.append(((len(pieces), lvc, 2, 1, 0, pos == "verb", _attested(head, packs, words, pieces, L)), u))
 
     def adverbs_between(chosen):
         # (Italian: an adverb or a negation inside a verb's idiom leaves it whole: ha ancora intenzione, non stanno
@@ -1887,15 +2401,15 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                     int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_first[-1], L)))
                 u = _unit(_kind(pos), "lexical", list(chosen), words, head=head, entry=eid, pos=pos,
                           source="dictionary", check="parse" if parsed else "none", sure=False,
-                          attested=head in packs, apart=True, note="ezafe complement and the object marker between")
-                pool.append(((len(chosen), True, 1, fit, -(chosen[-1] - chosen[-2] - 1), True, head in packs), u))
+                          attested=_attested(head, packs, words, chosen, L), apart=True, note="ezafe complement and the object marker between")
+                pool.append(((len(chosen), True, 1, fit, -(chosen[-1] - chosen[-2] - 1), True, _attested(head, packs, words, chosen, L)), u))
         if L.code == "fa" and pos == "verb" and len(_first) == 2:
             for chosen in _fa_benefactive_between(_first, words, keys):
                 ez_chosen.add(chosen)
                 u = _unit(_kind(pos), "lexical", list(chosen), words, head=head, entry=eid, pos=pos,
                           source="dictionary", check="parse" if parsed else "none", sure=False,
-                          attested=head in packs, apart=True, note="a benefactive or addressee between")
-                pool.append(((len(chosen), True, 1, 1, -(chosen[-1] - chosen[0] - 1), True, head in packs), u))
+                          attested=_attested(head, packs, words, chosen, L), apart=True, note="a benefactive or addressee between")
+                pool.append(((len(chosen), True, 1, 1, -(chosen[-1] - chosen[0] - 1), True, _attested(head, packs, words, chosen, L)), u))
         for (chosen, biggest, linked, rels), _pieces in matched:
             if tuple(chosen) in ez_chosen:
                 continue
@@ -1924,24 +2438,39 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                    words[p]["fold"] not in {lookup._fold(x, L) for x in _pieces} for p in chosen):
                 continue        # an articled preposition inside an entry is no preposition: «dei nuovi» no di nuovo
             check = ("parse" if linked else "split") if parsed and linked is not None else "none"
+            if check == "none" and _as_the_entry_writes(head, list(chosen), words, L):
+                check = "written"   # (no parse, but written as the entry writes it, side by side)
             lvc = "compound:lvc" in rels
             u = _unit(_kind(pos), "lexical", chosen, words, head=head, entry=eid, pos=pos, source="dictionary",
                       check=check, relation=",".join(r for r in rels if r), sure=bool(linked) if parsed else False,
-                      attested=head in packs, apart=biggest > 0)
+                      attested=_attested(head, packs, words, chosen, L), apart=biggest > 0)
             # the verb written in the sentence is this entry's verb by its stem (برد: بردن, not رفتن, of which برد
             # is a form too: خوابم برد is خواب بردن)
             fit = 1 if not R.get("stem_fit") or pos != "verb" else \
                 int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_pieces[-1], L)))
-            pool.append(((len(chosen), lvc, 1 if linked else 0, fit, -biggest, pos == "verb", head in packs), u))
+            pool.append(((len(chosen), lvc, 1 if linked else 0, fit, -biggest, pos == "verb", _attested(head, packs, words, chosen, L)), u))
 
     # 3. THE PARSE'S OWN: a light verb (or, where the recipe says, a fixed expression) the dictionary does not list
     if parsed:
         light = _light_verbs(L)
+        if L.code == "fa":
+            for u in _fa_shodan(code, words, by_id, L, gram):
+                pool.append(((2, True, 1, 1, 0, True, False), u))
         for w in words:
             for pw in w["_parse"]:
                 if L.code == "fa" and pw.relation in ("fixed", "compound") and pw.head in by_id:
                     u = _fa_noun_pair_verb(code, words, w["i"], by_id[pw.head][0], light, L, gram)
                     if u is not None:
+                        pool.append(((3, True, 1, 1, 0, True, False), u))
+                if L.code == "fa" and pw.relation == "compound:lvc" and pw.head in by_id and \
+                        by_id[pw.head][0] == w["i"] + 2 and any(
+                            x.relation == "compound:lvc" and x.head == pw.head for x in words[w["i"] + 1]["_parse"]):
+                    # (two nouns the parse gives the one light verb: عقب نشینی کرد is عقب‌نشینی کردن, never عقب کردن
+                    # over نشینی)
+                    u = _fa_noun_pair_verb(code, words, w["i"], w["i"] + 1, light, L, gram) if _fa_has_entry(
+                        code, words[w["i"]]["word"] + "\u200c" + words[w["i"] + 1]["word"]) else None
+                    if u is not None:   # (only a pair the dictionary has as one word: the parse gives many
+                                        # nouns the light verb, قصد اخراج کرد, باعث کم شد)
                         pool.append(((3, True, 1, 1, 0, True, False), u))
                 if pw.relation not in ("compound:lvc", "compound:prt") and not (
                         pw.relation == "fixed" and R.get("parse_fixed")):
@@ -1964,8 +2493,15 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                         continue        # nor a word the dictionary does not have as itself (هری داشت, برات)
                     if gram.get(other["fold"]):
                         continue        # nor a grammar word (رو گرفتن)
-                    heads = {lookup._fold(h.get("headword") or "", L) for h in other.get("_hits") or ()}
-                    if R.get("lvc_strict") and heads and other["fold"] not in heads:
+                    if any(x.head in by_id and by_id[x.head][0] == other["i"] and
+                           ((x.relation or "").split(":")[0] in ("amod", "advmod") or (x.upos or "") in ("ADJ", "ADV"))
+                           for k in range(pieces[0] + 1, pieces[1]) for x in words[k]["_parse"]):
+                        continue        # nor a noun whose own modifier stands between it and the verb: «دست بالا
+                                        # می کنیم» is a phrase of three, no دست کردن (its complement between is
+                                        # the compound's: «تسلیم وی کنم», surrender to him)
+                    heads = {_same_spelling(lookup._fold(h.get("headword") or "", L), R)
+                             for h in other.get("_hits") or ()}
+                    if R.get("lvc_strict") and heads and _same_spelling(other["fold"], R) not in heads:
                         continue        # nor a noun with an ending on it (خانه‌ام کردم: the light verb's noun is bare)
                     if any((x.feats or {}).get("Case") not in (None, "Nom") for x in other["_parse"]):
                         continue        # a light verb's noun carries no case: «ahıra koşuyorduk» is no compound
@@ -1981,6 +2517,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                           pos="verb" if pw.relation != "fixed" else "", source="parse" if eid is None else
                           "parse+dictionary", check="parse", relation=pw.relation, sure=eid is not None,
                           apart=pieces[1] - pieces[0] > 1)
+                if L.code == "fa" and eid is None:
+                    _fa_passive_of(code, u)
                 pool.append(((len(pieces), pw.relation == "compound:lvc", 1, 1, -(pieces[1] - pieces[0] - 1),
                               True, False), u))
 
@@ -2433,6 +2971,237 @@ def _en_common_capital(code, words, i, L):
     return True
 
 
+# ---------------------------------------------------------------------------------- the book's own names list
+# THE BOOK'S NAMES, ONE MECHANISM FOR EVERY LANGUAGE, the differences as data (BOOK_NAME_SIGNS):
+#   verbs     the verbs only a person does (saying, asking, thinking, teasing, laughing, crying, running, shouting,
+#             smiling, answering, whispering), as the parse gives their lemma; the parse's subject of one of them acts
+#   stems     (written forms, where the parse is not to be relied on) the verbs' stems a written form begins with,
+#             followed by `endings` (Hindi कह: कहा, कही, कहने; Persian گفت: گفتند)
+#   marker    the word written after a subject that acts (Hindi and Urdu ने)
+#   opens     a word opening the clause (or after one of `openers`) with a verb of `stems` in the next words acts
+#   verb_first  the verb stands before its subject (Arabic قالت لولو)
+# What every language shares: the translation's capital inside a sentence that sounds as the word (_sounds_as: a
+# Latin-script text by its letters, Devanagari by its romanisation, an Arabic script by its consonants, Japanese and
+# Chinese by the analyzer's reading where it gives one), two acts and one capital.
+_HI_ENDINGS = ("ा", "ी", "े", "ीं", "ता", "ती", "ते", "तीं", "ना", "नी", "ने", "कर", "ो", "ें", "ूँ", "ूं", "ेगा",
+               "ेगी", "ेंगे", "ोगे", "ोगी", "या", "यी", "ये", "ई", "ए", "")
+_HI_VERBS = ("कह", "बोल", "पूछ", "सोच", "छेड़", "दौड़", "हँस", "हंस", "रो", "मुस्कुरा", "मुस्करा", "चिल्ला", "देख", "सुन",
+             "समझ", "लग", "पुकार", "डाँट", "डांट", "झिड़क", "मना", "रुला")
+_FA_VERBS = ("گفت", "گو", "پرسید", "پرس", "اندیشید", "اندیش", "خندید", "خند", "گریست", "گری", "دوید", "دو",
+             "نگریست", "نگر", "نالید", "نال", "فریاد", "جواب", "زمزمه")
+BOOK_NAME_SIGNS = {
+    "hi": {"verbs": _HI_VERBS, "stems": _HI_VERBS, "endings": _HI_ENDINGS, "marker": ("ने",),
+           "opens": True, "openers": ("और", "तो", "फिर", "पर", "तब"),
+           "not_before": ("का", "के", "की", "को", "से", "में", "पर", "तक", "वाला", "वाली", "वाले")},
+    "ur": {"verbs": ("کہ", "بول", "پوچھ", "سوچ", "چھیڑ", "دوڑ", "ہنس", "رو", "مسکرا", "چلا", "دیکھ", "سن", "سمجھ"),
+           "stems": ("کہ", "بول", "پوچھ", "سوچ", "چھیڑ", "دوڑ", "ہنس", "رو", "مسکرا", "چلا", "دیکھ", "سن", "سمجھ"),
+           "endings": ("ا", "ی", "ے", "یں", "تا", "تی", "تے", "نا", "نی", "نے", "کر", "و", "یا", "ئی", "ئے", ""),
+           "marker": ("نے",), "opens": True, "openers": ("اور", "تو", "پھر", "تب"),
+           "not_before": ("کا", "کے", "کی", "کو", "سے", "میں", "پر", "تک", "والا", "والی", "والے")},
+    "fa": {"verbs": _FA_VERBS, "stems": _FA_VERBS, "prefixes": ("نمی\u200c", "می\u200c", "نمی", "می", "ن", "ب"),
+           "endings": ("", "م", "ی", "یم", "ید", "ند", "د", "ه"), "opens": True, "openers": ("و",), "within": 4},
+    "ar": {"verbs": ("قال", "سأل", "ظن", "فكر", "ضحك", "بكى", "صاح", "صرخ", "أجاب", "ابتسم", "همس", "ركض", "جرى",
+                     "نادى", "رد"), "verb_first": True},
+    "en": {"verbs": ("say", "ask", "think", "tease", "laugh", "cry", "weep", "run", "shout", "smile", "answer", "reply",
+                     "whisper", "murmur", "exclaim", "sigh", "nod", "grin")},
+    "de": {"verbs": ("sagen", "fragen", "denken", "necken", "lachen", "weinen", "laufen", "rennen", "rufen",
+                     "schreien", "lächeln", "antworten", "flüstern", "murmeln", "seufzen", "nicken")},
+    "fr": {"verbs": ("dire", "demander", "penser", "taquiner", "rire", "pleurer", "courir", "crier", "sourire",
+                     "répondre", "murmurer", "chuchoter", "soupirer", "s'écrier")},
+    "es": {"verbs": ("decir", "preguntar", "pensar", "bromear", "reír", "llorar", "correr", "gritar", "sonreír",
+                     "responder", "contestar", "susurrar", "murmurar", "suspirar")},
+    "ca": {"verbs": ("dir", "preguntar", "pensar", "riure", "plorar", "córrer", "cridar", "somriure", "respondre",
+                     "contestar", "xiuxiuejar", "murmurar", "sospirar")},
+    "it": {"verbs": ("dire", "chiedere", "domandare", "pensare", "ridere", "piangere", "correre", "gridare", "urlare",
+                     "sorridere", "rispondere", "sussurrare", "mormorare", "sospirare")},
+    "tr": {"verbs": ("de", "demek", "söyle", "söylemek", "sor", "sormak", "düşün", "düşünmek", "gül", "gülmek", "ağla",
+                     "ağlamak", "koş", "koşmak", "bağır", "bağırmak", "gülümse", "gülümsemek", "yanıtla", "yanıtlamak",
+                     "fısılda", "fısıldamak")},
+    "ja": {"verbs": ("言う", "いう", "聞く", "尋ねる", "思う", "考える", "笑う", "泣く", "走る", "叫ぶ", "答える", "微笑む",
+                     "ささやく", "囁く")},
+    "zh": {"verbs": ("说", "說", "问", "問", "想", "笑", "哭", "跑", "喊", "叫", "回答", "答", "微笑", "低声")},
+}
+
+
+BOOK_NAME_HEARD_ALONE = 3     # the translation's capitals alone, for a language with no BOOK_NAME_SIGNS
+
+
+def _book_tokens(L, sentence, a):
+    """The sentence's words: the analyzer's where it gives them (a script with no spaces), else by the spaces."""
+    if a is not None and getattr(a, "tokens", None):
+        return [t.surface for t in a.tokens if re.search(r"\w", t.surface or "")]
+    return re.findall(r"[^\s\-–—.,;:!?؟،\"“”«»()\[\]।|‘’]+", sentence)
+
+
+def _stem_form(sign, L, token):
+    """A written form of one of the signs' verbs (कहा, بولی, گفتند, قالت)."""
+    f = lookup._fold(token, L)
+    if L.code == "ar":
+        f = re.sub("^[وف]", "", lookup._bare(f, L))
+        return any(f in (v, v + "ت", v + "وا", v + "ت") or (len(v) == 3 and f in ("ي" + v[1:], "ت" + v[1:]))
+                   for v in sign.get("verbs", ()))
+    for pre in sorted(sign.get("prefixes", ()), key=len, reverse=True) + [""]:
+        if pre and not f.startswith(pre):
+            continue
+        g = f[len(pre):]
+        if any(g == v + e for v in sign.get("stems", ()) for e in sign.get("endings", ("",))):
+            return True
+    return False
+
+
+def _sounds_as(L, word, latin, reading=""):
+    """The text's word sounds as the translation's Latin name, the same for every language by its consonants in
+    order: a Latin-script word by its own letters, Devanagari by its romanisation, Japanese and Chinese by the
+    analyzer's reading (romanised) where it gives one, an Arabic script as the names' rule hears it (_heard).  One
+    consonant of slack on a name of four or more (विश्वमोहन: Vishwamohan, Vishwasmohan, Vishwamon)."""
+    if L.script in ("arabic",) or (L.dir == "rtl" and L.script != "hebrew"):
+        return _heard(lookup._fold(word, L), latin)
+    if L.script == "devanagari":
+        import translit
+        rom = translit.deva_to_iast(word) or ""
+    elif re.search(r"[A-Za-zÀ-ɏ]", word):
+        rom = word
+    else:
+        rom = reading or ""
+    a = [c.lower() for c in _latin_sound(rom)]
+    b = [c.lower() for c in _latin_sound(latin)]
+    if len(a) < 2 or not b:
+        return False
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1:
+        return False
+    import difflib
+    m = difflib.SequenceMatcher(None, a, b)
+    return sum(x.size for x in m.get_matching_blocks()) >= max(len(a), len(b)) - 1
+
+
+def _mid_capitals(translation):
+    """The capitalised words inside the translation's sentences, never one opening a sentence or a quotation
+    (Faizhu is sitting next to Sona: Sona; «Visva - mohan» is one name)."""
+    t = re.sub(r"\b([A-Z][a-z]+)\s*-\s*([a-z]+)\b", r"\1\2", translation or "")
+    out = []
+    for m in re.finditer(r"[A-Z][A-Za-z'’]+", t):
+        before = t[:m.start()].rstrip()
+        if not before or before[-1] in ".!?\"“”«»‘'(:;—–-":
+            continue
+        out.append(m.group(0))
+    return out
+
+
+def _acts(L, sign, toks, folds, a, verbs, gram):
+    """The words of one sentence that do what only a person does, by the parse and by the signs' places."""
+    did = set()
+    if a is not None:
+        ids = {x.id: x for t in a.tokens for x in (list(t.syntax or ()) or list(t.words or ()))}
+        for t in a.tokens:
+            for x in list(t.syntax or ()) or list(t.words or ()):
+                h = ids.get(x.head)
+                if (x.relation or "").startswith("nsubj") and (x.upos or "") in ("NOUN", "PROPN", "X") and h is not None \
+                        and any(lookup._fold(p, L) in verbs for p in re.split("#", lookup._bare(h.lemma or "", L))):
+                    did.add(lookup._fold(t.surface, L))
+    markers = {lookup._fold(m, L) for m in sign.get("marker", ())}
+    not_before = {lookup._fold(m, L) for m in sign.get("not_before", ())}
+    openers = {lookup._fold(m, L) for m in sign.get("openers", ())}
+    within = sign.get("within", 7)
+    for k, f in enumerate(folds):
+        if f in gram or len(f) < 2:
+            continue
+        nxt = folds[k + 1] if k + 1 < len(folds) else ""
+        later = toks[k + 1:k + 1 + within]
+        if sign.get("verb_first") and k and _stem_form(sign, L, toks[k - 1]):
+            did.add(f)
+        if (markers and nxt in markers) or (sign.get("opens") and (k == 0 or folds[k - 1] in openers)
+                                             and nxt not in not_before):
+            if any(_stem_form(sign, L, x) for x in later):
+                did.add(f)
+    return did
+
+
+def book_names(code, sentences, analysis="auto", evidence=False):
+    """THE BOOK'S OWN NAMES LIST, written by one pass over the book before it is glossed (the coordinator's rule after
+    the Hindi read on 21a766a2: सोना is Sona, not «gold», through the whole book), the same mechanism for every
+    language with the differences as data (BOOK_NAME_SIGNS).  `sentences`: the book's sentences, each a string or
+    (sentence, its translation).  A word is a name for the whole book where, in two sentences or more, it does what
+    only a person does (the parse's subject of a verb of saying, asking, thinking, laughing, running...; the language's
+    own places: Hindi's ने, the verb before its subject in Arabic) AND in one sentence or more the translation writes
+    it with a capital inside a sentence in a spelling that sounds as it.  A vocative is no evidence (भौजी).  The list
+    goes to `units(..., names=)` for every sentence of the book; it is the caller's to keep per book and per video.
+    Returns the names as the text writes them, folded (evidence=True: every word with a sign, {word: {"acts": n,
+    "heard": n, "name": bool}})."""
+    L = languages.get_or_default(code)
+    sign = BOOK_NAME_SIGNS.get(L.code, {})
+    verbs = {lookup._fold(v, L) for v in sign.get("verbs", ())}
+    gram = grammar_words(code)
+    acts, heard = {}, {}
+    for item in sentences:
+        sentence, translation = (item, None) if isinstance(item, str) else (item[0], item[1] if len(item) > 1 else None)
+        if not sentence:
+            continue
+        a = _analysis(code, sentence, analysis)
+        toks = _book_tokens(L, sentence, a)
+        folds = [lookup._fold(t, L) for t in toks]
+        for f in _acts(L, sign, toks, folds, a, verbs, gram):
+            acts[f] = acts.get(f, 0) + 1
+        if translation:
+            caps = _mid_capitals(translation)
+            readings = {}
+            if a is not None:
+                for t in a.tokens:
+                    r = getattr(t, "reading", "") or ""
+                    readings[t.surface] = r
+            for t, f in zip(toks, folds):
+                if f not in gram and any(_sounds_as(L, t, c, readings.get(t, "")) for c in caps):
+                    heard[f] = heard.get(f, 0) + 1
+    # A NAME: two acts and one capital heard; or, in every language (and alone where it has no signs yet), the
+    # translation's capital heard in three sentences or more, never on a word the dictionary gives a common meaning
+    # first (francese, «French», is heard as French in every sentence).  (Measured: Tatoeba's ماري, توم, مری act once
+    # each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times, so nothing is added there.)
+    def named(f):
+        if sign and acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1:
+            return True
+        if heard.get(f, 0) < BOOK_NAME_HEARD_ALONE:
+            return False
+        hits = (_looked_up(code, f, None) or {}).get("hits") or []
+        return not _common_referent(hits, f[:1].upper() + f[1:], L) and not _common_referent(hits, f, L)
+    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0), "name": named(f)} for f in set(acts) | set(heard)}
+    return every if evidence else sorted(f for f, e in every.items() if e["name"])
+
+
+# A CAPITAL WITH A COMMON MEANING (S-day-names): the dictionary's first sense for it names a day, a month, a language,
+# a people or a festival.  Every dictionary's senses are written in English, so the one list serves every language.
+_COMMON_REFERENT = re.compile(
+    r"\b(day of the week|month of the|(the )?\w+ month\b|\blanguage\b|\bdialect\b|festival|holiday|\bfeast\b|"
+    r"\bfeast day\b|christmas|easter|ramadan|nowruz|diwali|\b(native|inhabitant|citizen|resident)s? of\b|"
+    r"\bpeople of\b|\bperson from\b|of or (pertaining|relating) to (the )?\w+ (people|language)|"
+    r"\bnationality\b|weekday|new year)", re.I)
+_PERSON_OR_PLACE = re.compile(r"(given name|surname|family name|nickname|\bcity\b|\btown\b|\bcountry\b|"
+                              r"\bcapital\b|\bisland\b|\briver\b|\bstate\b|\bprovince\b|\bregion\b)", re.I)
+
+
+def _common_referent(hits, word, L):
+    """The word's first entry spelled as it (case aside) gives a common meaning first: January, June (the month
+    before the girl's name), English, Monday, Navidad, Natale.  A person or a place stays a name (Mary, Paris)."""
+    exact = [h for h in hits if (h.get("headword") or "") == word]     # Natale's own entry, after natale's
+    if exact:
+        first = ((exact[0].get("senses") or [""])[0] or "")
+        if _PERSON_OR_PLACE.search(first.split(",")[0].split(";")[0]) or \
+                re.match(r"(alternative|obsolete|archaic)?\s*(form|spelling) of\b", first, re.I):
+            return False        # its first entry a person or a place (Green, a surname), or a pointer (Miami)
+    if word[:1].isupper() and any((h.get("pos") or "") == "adj" for h in exact):
+        return True             # a capitalised adjective: a people's, a language's (English, French)
+    for h in exact[:3] or hits[:2]:
+        if lookup._fold(h.get("headword") or "", L) != lookup._fold(word, L):
+            continue
+        senses = h.get("senses") or []
+        first = senses[0] if senses else ""
+        if _PERSON_OR_PLACE.search(first.split(",")[0].split(";")[0]):
+            return False
+        if any(_COMMON_REFERENT.search(x) for x in senses[:2]):
+            return True         # (Navidad: «Nativity» first, «Christmas; the feast day» second)
+    return False
+
+
 def _names(code, words, R, L, gram, known=None):
     """WHICH WORDS ARE NAMES (هری, دامبلدور, Maria): marked `_name` "sure" or "guess", their lemma the word itself,
     their look-up's peel dropped.  A word that is whole in no dictionary and peels only to a grammar word plus an
@@ -2448,13 +3217,30 @@ def _names(code, words, R, L, gram, known=None):
     known = {lookup._fold(x, L) for x in known or () if x not in latin}
     if latin:
         known |= {w["fold"] for w in words if any(_heard(w["fold"], n) for n in latin)}
+    if L.script == "devanagari" and known_latin:
+        # (Devanagari: the word's sound in Latin letters, its consonants in order, as the translation's name:
+        # सोना is Sona, दुलारे Dulare or Dulaire -- the common words gold and caressed where the translation names
+        # nobody so)
+        import translit
+        for w in words:
+            got = _latin_sound(translit.deva_to_iast(w["word"]) or "")
+            if len(got) >= 2 and any(got == _latin_sound(n) for n in known_latin):
+                known.add(w["fold"])
     cased = L.code not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
     nouns_capped = bool(R.get("capital_nouns"))     # German: every noun has its capital, no name's witness
+    for i in range(len(words) - 1):
+        # (a name of the book's list written in two words: विश्व मोहन is the book's विश्वमोहन)
+        a, b = words[i], words[i + 1]
+        if not a["_stop"] and a["fold"] + b["fold"] in known and a["fold"] not in known:
+            known |= {a["fold"], b["fold"]}
     for i, w in enumerate(words):
         if L.code == "en" and w["fold"] not in known and _en_common_capital(code, words, i, L):
             continue
+        if (w.get("_via") or "").startswith("elided ("):
+            continue            # (an elided word the language's table knows is its full word, never a name: J’, C’)
         hits = w.get("_hits") or []
-        same = [h for h in hits if lookup._fold(h.get("headword") or "", L) == w["fold"]]
+        same = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace(lookup.NUQTA, "") ==
+                w["fold"].replace(lookup.NUQTA, "")]       # (दिमाग is दिमाग़, the same word: no name for the nuqta)
         via = w.get("_via") or ""
         # whole: as written, or with only its vowel marks taken off (گُفت is گفت, a form of گفتن)
         whole = bool(same) or (bool(hits) and (via in ("", "as written") or via.startswith("without the marks")
@@ -2508,6 +3294,8 @@ def _names(code, words, R, L, gram, known=None):
                 continue        # a name in a cased script has its capital
         if w["fold"] in gram and not orphan:
             continue
+        if w["fold"] not in known and _common_referent(hits, w["word"], L):
+            continue            # a day, a month, a language, a people, a festival: a word with its meaning (June)
         # in a cased script, a capital inside the sentence that the dictionary has as a name, spelled so (Roma,
         # Rossi): its name entry, whatever comes first in the look-up's order
         cap_named = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and \
@@ -2520,7 +3308,10 @@ def _names(code, words, R, L, gram, known=None):
         cap_named = cap_named or (cased and w["word"][:1].isupper() and hits and named and not nouns_capped and
                                   (hits[0].get("headword") or "").casefold() != w["word"].casefold() and
                                   any((h.get("headword") or "") == w["word"] for h in named))
-        sure = (propn and (not same or bool(named))) or (titled and unknown) or cap_named or \
+        # (where there are no capitals, the parse's PROPN alone never makes a name of a word the dictionary has as
+        # written, its own headword or another's spelling: भौजी, भौजाई's, is «sister-in-law»; the book's list does)
+        dict_word = bool(same) or (not cased and whole)
+        sure = (propn and (not dict_word or bool(named))) or (titled and unknown) or cap_named or \
             bool(named and named[0] is hits[0] and ((cased and not nouns_capped) or len(named) == len(hits))) or \
             w["fold"] in known
         # (with no capitals a name entry first is a witness only where the dictionary has nothing else: آمد is
@@ -2532,15 +3323,21 @@ def _names(code, words, R, L, gram, known=None):
         # analyzer, beside another name, the caller's names (the translation's capitals), else a guess
         why = "entry" if (cap_named or bool(named and named[0] is hits[0] and
                                             ((cased and not nouns_capped) or len(named) == len(hits)))) else \
-            "title" if titled else "propn" if (propn and (not same or bool(named))) else ""
+            "title" if titled else "propn" if (propn and (not dict_word or bool(named))) else ""
         inner_cap = cased and i > 0 and not prev["_stop"] and w["word"][:1].isupper() and not named \
             and not any((h.get("headword") or "")[:1].isupper() for h in hits) and not (nouns_capped and hits)
         # (where there are no capitals, only a word the dictionary has nothing for: دستش, توی beside هری are words)
         plain = "\u200c" not in w["word"] and not w["word"].endswith(("\u0650", "\u0654"))
         if w["fold"] in titles or re.split(r"['’]", w["fold"])[0] in titles | after:
             continue            # a title is none (Sayın, Bey'e)
+        # (a letter's short name after an abbreviation written with its sign: डी० एस पी, D.S.P., no पीना «drink»)
+        abbrev = beside and not cased and len(w["word"]) <= 2 and any("\u0970" in x["word"] or "०" in x["word"]
+                                                                      for x in words[max(0, i - 3):i])
+        if beside and not cased and prev["fold"] in known and w["fold"] not in known and not propn and not abbrev:
+            beside = False      # beside a name of the book's list only another of its names or the parse's (هری پاتر
+                                # is heard in the translation's Harry Potter): ماری گقت, سامي المزيد stay apart
         if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
-                       or inner_cap):
+                       or inner_cap or abbrev):
             sure = sure or prev["_name"] == "sure"
             why = why or "beside"
         elif inner_cap and titled:
@@ -2785,6 +3582,336 @@ def _aux_before(w, words, R, L, gram):
     return False
 
 
+AR_PROCLITICS = ("و", "ف", "ب", "ل", "ك", "س")
+AR_ENCLITICS = ("", "ه", "ها", "هم", "هما", "هن", "ك", "كم", "كما", "كن", "ي", "ني", "نا")
+# the particles and function words a proclitic may stand before that are never read as a content word of the same
+# letters there (وهل: and + هل, never وهل "to be weak"; فلا: so + لا, never "valley"; وقد: قد, never "to ignite")
+AR_PARTICLES = ("لا", "هل", "قد", "لم", "لن", "ما", "من", "في", "إن", "أن", "إذا", "إذ", "لو", "لقد", "ثم", "بل",
+                "كي", "حتى", "عن", "على", "إلى", "مع", "أو", "أم", "إلا", "ليس", "هو", "هي", "هم", "هذا", "هذه", "ذلك")
+_AR_HOST_POS = {"PART": ("particle", "intj", "adv"), "AUX": ("particle", "verb"), "ADP": ("prep", "particle", "noun"),
+                "CCONJ": ("conj", "particle"), "SCONJ": ("conj", "particle"), "PRON": ("pron",),
+                "DET": ("det", "pron"), "NOUN": ("noun",), "VERB": ("verb",), "ADJ": ("adj",), "ADV": ("adv",),
+                "INTJ": ("intj", "particle")}
+_AR_FUNCTION = ("PART", "AUX", "ADP", "CCONJ", "SCONJ", "PRON", "DET", "INTJ")
+
+
+_AR_FITS = {"NOUN": ("noun", "adv"), "ADJ": ("adj",), "VERB": ("verb",), "AUX": ("verb",), "ADV": ("adv", "noun"),
+             "ADP": ("prep", "prep_phrase"), "PRON": ("pron", "prep_phrase"), "NUM": ("num", "noun", "adj")}
+
+
+def _ar_readings(w):
+    """The parts of speech the analyzer gives the word in the reading the parse uses."""
+    xs = [x for x in w.get("_parse") or () if (x.upos or "X") != "X"]   # (the reading the parse uses: the syntax
+    if not xs:                                                           # backend's, where it names one)
+        t = w.get("_token")
+        xs = list(getattr(t, "words", ()) or ()) if t is not None else []
+    return {x.upos for x in xs if x.upos}
+
+
+def _ar_fits_reading(h, w):
+    """A whole entry fits the analyzer: its part of speech is one the analyzer reads (قانونية read ADJ is the
+    adjective's form, no قانونية «legality»), or the analyzer says nothing that names one."""
+    ups = _ar_readings(w) - {"X", "PART", "PUNCT", "SYM"}
+    return not ups or any((h.get("pos") or "") in _AR_FITS.get(u, (u.lower(),)) for u in ups)
+
+
+_AR_NOUN_AFTER = {"كيف", "ما"}       # كيف ظنها بنا: «how is her opinion of us», no «how did he think her»
+
+
+def _ar_verbal_noun(w, words, hits, L):
+    """A VERB'S VERBAL NOUN OR PARTICIPLE IS LISTED AS ITSELF (diag-b ar-en S-ar-noun-pronoun): where the parse reads
+    a noun and the look-up found the word only as a form of a verb, the word is named as written and filed under that
+    verb's entry, with the relation the dictionary's own note gives (عناء: «noun-from-verb» of عنى; خاطف: «active
+    participle» of خطف; موجع of أوجع). A verb's headword with a pronoun ending, read a noun by the parse where the
+    text writes its case vowel or after كيف / ما, is the verbal noun spelled as the verb (ظنُّها: ظنّ «opinion» +
+    her). The endings then read the pronoun as the noun's (her, never him)."""
+    h = hits[0]
+    if (h.get("pos") or "") != "verb" or any((x.get("pos") or "") != "verb" for x in hits[1:2]):
+        return False
+    ups = _ar_readings(w)
+    if not ups or ups & {"VERB", "AUX", "ADP", "CCONJ", "SCONJ", "DET", "PART"} or not ups & {"NOUN", "ADJ"}:
+        return False                # (no proclitic the parse cuts off: بروح is بِ + روح)
+    note = h.get("note") or ""
+    via = w.get("_via") or ""
+    head = h.get("headword") or ""
+    if "noun-from-verb" in note or "verbal noun" in note:
+        rel = "verbal noun"
+    elif "participle" in note:
+        rel = "active participle" if "active" in note else "passive participle" if "passive" in note else "participle"
+    else:
+        rel = None
+    if rel and via.startswith("as written"):
+        form = lookup._bare(w["word"], L)
+    elif not note and re.search(r"the pronoun -\S+ taken off", via):
+        before = words[w["i"] - 1]["word"] if w.get("i") else ""
+        mark = re.search("([\u064f\u0650])[^\u0621-\u064a]*[\u0647\u0643\u064a][\u064e-\u0652]*[\u0627]?$",
+                         w["word"])
+        if not (lookup._bare(before, L) in _AR_NOUN_AFTER or mark):
+            return False
+        rel, form = "verbal noun", head
+    else:
+        return False
+    w["lemmas"] = [form] + [x for x in w.get("lemmas") or [] if x != form]
+    w["pos"] = "noun"
+    w["_filed_under"] = (head, h.get("entry"), "the %s of «%s»" % (rel, head))
+    return True
+
+
+def _ar_host(code, w, L, register, gram=None):
+    """THE WORD UNDER ITS ARABIC CLITICS, as the analyzer reads it, before a content word of the same bare letters
+    (ar-en group D).  Each of the analyzer's readings in turn (the token's own, then the syntax backend's words): its
+    host, the first word that is no proclitic (وهل: وَ + هَل; فيها: في + ها), is taken where a dictionary entry has
+    its letters and
+      (a) the word is proclitics and the host (وهل, فلا, وقد, بمثل, فسُرّ: سَرَّ, no فسر «to explain»), or
+      (b) the analyzer calls the host a function word (قد, نعم, من, ما, the auxiliary كان of تكون), or
+      (c) the host is the whole word (ألمَ: ألم «pain», no لم) -- a word of two letters only where the sound of the
+          analyzer's vowelled lemma names the entry (مَنْ: man «who», no min «from», no mann «favor»);
+    of the entries of those letters, the one the vowelled lemma sounds as (qad, naʕam, kāna), else the part of
+    speech the host's upos puts first.  With no analyzer, a proclitic before a word of AR_PARTICLES is that particle
+    (وهل, فلا, وقد).  -> True where it chose."""
+    raw = lookup._fold(w["word"], L)
+    seated = bool(re.search("[أإآ]", raw))     # (a seat the text writes is read as written: إنك is إن, no أن)
+    # (and a word the look-up finds as written keeps its own spelling: خُطَا is خطوة's plural, never خطأ)
+    as_written = (w.get("_via") or "") == "as written" and bool(w.get("_hits"))
+    key = (lambda x: x) if seated or (as_written and re.search("[\u064b-\u0652]", w["word"])) else _ar_key
+    f = key(raw)
+    # A FORM THE DICTIONARY LISTS WHOLE, as its own entry and no name (فكرة «idea», شرطي «policeman», اليوم «today»,
+    # أشق «toughest», إليه «to him»), stands against a reading that cuts it, whatever the analyzer says -- unless the
+    # cut is one proclitic letter before a function word (فلا, وما, وقد: the closed lists' evidence that the rest is the
+    # commoner reading there)
+    # (where the text writes its vowels or a shadda on the word, those and the analyzer's vowelled reading decide:
+    # فسُرّ is no فسّر «to explain»)
+    marked = bool(re.search("[\u064b-\u0652]", w["word"]))
+    listed = [h for h in w.get("_hits") or () if lookup._fold(h.get("headword") or "", L) == raw and
+              not (h.get("note") or "") and (h.get("pos") or "") not in NAME_POS and
+              _ar_fits_reading(h, w)] if not marked else []
+    whole_listed = bool(listed)
+    listed_content = any((h.get("pos") or "") in ("noun", "adj", "verb") for h in listed)
+    # A FUNCTION WORD THE DICTIONARY HAS WHOLE stands against a reading that splits it (لماذا, كذلك, ولكن, ولا, مما,
+    # لما, كأن: no ماذا, ذل, لكن, لا, من, ما, أن); a reading of the whole word still chooses among its entries
+    whole_function = any(_ar_key(lookup._fold(h.get("headword") or "", L)) == _ar_key(raw) and
+                         (h.get("pos") or "") in ("particle", "conj", "prep", "pron", "adv", "det", "intj")
+                         for h in w.get("_hits") or ())
+    t = w.get("_token")
+    readings = [[x for x in (list(t.words) if t is not None and getattr(t, "words", None) else []) if x.lemma],
+                list(w.get("_parse") or [])]
+    parse = [x for r in readings for x in r]
+    if not parse:
+        rest = f[1:] if f[:1] in ("و", "ف") else ""
+        if rest in AR_PARTICLES:
+            return _ar_take(code, w, rest, ("particle", "prep", "conj", "pron", "det", "adv"), L, register)
+        return False
+    # THE QUESTION'S أ BEFORE A NEGATION (ألم أقل «didn't I say», أليس): the negation, unless the analyzer reads a
+    # noun (ألمَ الذبح: ألم «pain»)
+    if raw[:1] == "أ" and raw[1:] in ("لم", "لن", "ليس") and not whole_function and \
+            not any(x.upos == "NOUN" for x in parse):
+        if _ar_take(code, w, raw[1:], ("particle", "verb", "conj"), L, register, key=key):
+            return True
+    # A ONE-LETTER PREPOSITION WITH ITS PRONOUN ENDING as the look-up reads it (لي «to me», بك, لها), whatever noun the
+    # analyzer reads in its letters (لي: no لَيّ «twisting», no ولي)
+    first = (w.get("_hits") or [{}])[0]
+    if raw[:1] in ("ب", "ل", "ك") and raw[1:] in AR_ENCLITICS and raw[1:] and not whole_listed and \
+            lookup._fold(first.get("headword") or "", L) == raw[:1] and (first.get("pos") or "") in ("prep", "particle"):
+        return True
+    # A PREPOSITION WITH ITS PRONOUN (بهم «with them»: ب + هم, no هم «worry»), where a reading cuts it so
+    for r in readings:
+        if len(r) > 1 and r[0].upos == "ADP" and lookup._fold(r[0].lemma or "", L) in ("ب", "ل", "ك") and \
+                all(x.upos == "PRON" for x in r[1:]):
+            if _ar_take(code, w, lookup._fold(r[0].lemma, L), ("prep", "particle"), L, register, key=key):
+                return True
+    # A FUNCTION WORD AFTER و OR ف (فلما: لمّا, no ما; ولكن is the dictionary's whole word, above)
+    rest = raw[1:] if raw[:1] in ("و", "ف") and len(raw) > 3 else ""
+    if rest and not whole_function and _ar_take(code, w, key(rest), ("conj", "particle", "adv", "prep"), L,
+                                                    register, rest, key=key):
+        return True
+    # a reading that cuts the word (أمامي: أمام + me) before one that leaves it whole (أمامي «frontal»)
+    readings.sort(key=lambda r: -len(r))
+    tried = set()
+    # each reading's HOST only, its first word that is no proclitic: the pronoun ending after it (ننعتها: هو) is
+    # never the word
+    hosts = [next((x for x in r if x.lemma and lookup._fold(x.lemma, L) not in AR_PROCLITICS + ("ال",)), None)
+             for r in readings]
+    for pw in hosts:
+        if pw is None or not pw.upos:
+            continue
+        if (pw.lemma, pw.upos) in tried:
+            continue
+        tried.add((pw.lemma, pw.upos))
+        spelled = lookup._fold(pw.lemma, L)
+        hf = key(spelled)
+        want = _AR_HOST_POS.get(pw.upos)
+        if not want or len(hf) < 2:
+            continue            # (one letter is no host: الأديب is no أ + أديب)
+        k = f.find(hf)
+        clitics = f[:k] if k > 0 else ""
+        tail = f[k + len(hf):] if k >= 0 else ""
+        # (k == 1 after a bare alef with a VERB: the imperative's alef of joining, اذهب is ذهب, no أذهب)
+        bare = clitics[:-2] if clitics.endswith("ال") else clitics      # (the article after the clitics: الأديب)
+        segmented = k >= 0 and (k > 0 or tail) and all(ch in "وفبلكس" for ch in bare) and \
+            tail in AR_ENCLITICS and not (tail and f[len(clitics):].startswith("ال")) and \
+            not (tail and clitics.endswith("ال")) and \
+            not (tail == "ي" and re.search("ي[\u064b\u064c\u064d\u0651]", w["word"]))
+        # (an article takes no possessive; a ي written with its shadda or tanwin is the adjective's: جُنْديٌ «soldier»)
+        # (حَسْبُه: حسب + ه; وفيها: و + في + ها; an article takes no possessive: الامي is no إلام + my)
+        whole = hf == f or (k == 1 and f[:1] == "ا" and pw.upos == "VERB" and not tail)
+        if not (segmented or whole or pw.upos == "AUX"):
+            continue            # (the auxiliary's verb, whatever its person: يكون, تكون are كان)
+        if whole_function and not whole:
+            continue
+        first = (w.get("_hits") or [{}])[0]
+        fh = key(lookup._fold(first.get("headword") or "", L))
+        # (so does a form the dictionary's form table lists as written, of another headword than the cut's host:
+        # نسلك is سلك's «we take», never نسل + ك; لصين is لص's dual, never ل + صين)
+        rows = {key(lookup._fold(h.get("headword") or "", L)) for h in w.get("_hits") or ()}
+        form_listed = as_written and not marked and bool(first.get("note")) and fh != hf and \
+            bool(bare or tail) and not (bare and tail) and bare not in ("و", "ف") and _ar_fits_reading(first, w) and \
+            hf not in rows and not re.search(r"alternative|misspelling|obsolete|dialect", first.get("note") or "") \
+            and not (gram or {}).get(lookup._fold(spelled, L))
+        # (unless the analyzer's host is itself one of the form rows' headwords, قررنا: قرّر; an alternative
+        # spelling's row is no evidence, لومي is no ليمون; a rest the closed lists hold stands, وأي: و + أيّ)
+        # (the article alone is no clitic cut: السيدة is سيدة whatever the form table's first row says)
+        # (the cut stands where its host is a function word with a pronoun ending and the whole is a content word:
+        # أمامي is أمام + me, no «frontal»; إليه, a preposition's own entry, stays whole)
+        function_cut = pw.upos in _AR_FUNCTION and ((len(bare) == 1 and not tail) or
+                                                     (tail and not bare and listed_content))
+        # (a ي ending is «my» unless the analyzer's lemma is the whole word: رأسي is رأس + my, قانوني «legal»)
+        nisba = tail == "ي" and not any(lookup._fold(x.lemma or "", L) == raw for x in w.get("_parse") or ())
+        # (a preposition letter both readings cut off: باسم is بِ + اسم «in the name of», no باسم «smiler»)
+        t = w.get("_token")
+        both = [list(getattr(t, "words", ()) or ()), list(getattr(t, "syntax", ()) or ())] if t is not None else []
+        prep_cut = bare in ("ب", "ل", "ك") and not tail and len(both) == 2 and all(
+            any(lookup._fold(x.lemma or "", L) == hf for x in r) for r in both) and \
+            any((x.upos or "") == "ADP" for x in both[1])
+        nisba = nisba or prep_cut
+        if (whole_listed or form_listed) and segmented and not whole and not function_cut and not nisba:
+            continue        # (a clitic or article cut only: تكون read as the auxiliary is كان, whatever تكوّن says)
+        named = [h for h in _looked_up(code, spelled, register).get("hits") or ()
+                 if lookup._fold(h.get("headword") or "", L) == spelled]
+        if not whole and (first.get("pos") or "") not in NAME_POS and first.get("headword") and named and all(
+                (h.get("pos") or "") in NAME_POS for h in named):
+            continue            # (a host the dictionary has only as a name, against the look-up's common word: فمي is
+                                # فم + my, never ف + the name مي)
+        first = (w.get("_hits") or [{}])[0]
+        fh = key(lookup._fold(first.get("headword") or "", L))
+        if not whole and fh != hf and hf in fh and (first.get("pos") or "") in (
+                "particle", "conj", "prep", "pron", "adv", "det"):
+            continue            # (the dictionary's longer function word holding the host stands: كأنها is كأن, إنما)
+        if pw.upos == "PRON" and not whole:
+            continue            # (a pronoun the analyzer reads in place of the word: هي is no هو)
+        if _ar_take(code, w, hf, want, L, register, spelled, pw.lemma, need_sound=whole and len(f) < 3 and
+                    not segmented and pw.upos not in _AR_FUNCTION, key=key):
+            return True
+    return False
+
+
+_AR_TRANSLIT = {"ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z",
+             "س": "s", "ش": "s", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "c", "غ": "g", "ف": "f", "ق": "q",
+             "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ء": "'", "أ": "'", "إ": "'", "ؤ": "'", "ئ": "'"}
+
+
+def _ar_sound(vowelled):
+    """A vowelled Arabic word as the dictionary's transliteration sounds it, reduced (_ar_reduced): كَانَ kana, مَنْ
+    man, سَرَّ sarra, نَعَمْ nacam.  "" where it has no vowel mark."""
+    if not re.search("[\u064e\u064f\u0650\u0651\u0652]", vowelled or ""):
+        return ""
+    out, last = [], ""
+    for i, ch in enumerate(vowelled):
+        nxt = vowelled[i + 1] if i + 1 < len(vowelled) else ""
+        if ch == "\u064e":
+            last = "a"; out.append("a")
+        elif ch == "\u0650":
+            last = "i"; out.append("i")
+        elif ch == "\u064f":
+            last = "u"; out.append("u")
+        elif ch == "\u0651":
+            cons = next((x for x in reversed(out) if x not in ("a", "i", "u")), "")
+            if cons:            # (the shadda doubles the consonant, written before or after its vowel: سَرَّ sarra)
+                k = len(out) - 1 - out[::-1].index(cons)
+                out.insert(k + 1, cons)
+        elif ch in "\u0652\u064b\u064c\u064d":
+            continue
+        elif ch == "\u0670":
+            last = "a"; out.append("a")
+        elif ch == "آ":
+            out.append("'a"); last = "a"
+        elif ch in "اى":
+            if i == 0 or last == "a":
+                continue
+            out.append("a"); last = "a"
+        elif ch == "ة":
+            if last != "a":
+                out.append("a")
+        elif ch in "وي":
+            if last == ("u" if ch == "و" else "i") and nxt not in "\u064e\u064f\u0650\u0651\u0652":
+                continue            # a long vowel
+            out.append("w" if ch == "و" else "y"); last = ""
+        elif ch in _AR_TRANSLIT:
+            out.append(_AR_TRANSLIT[ch]); last = ""
+    return "".join(out)
+
+
+def _ar_reduced(translit):
+    s = unicodedata.normalize("NFD", (translit or "").lower()).replace("ʔ", "'").replace("ʕ", "c")
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
+def _ar_sounds_as(vowelled, hit):
+    a = _ar_sound(vowelled).replace("'", "")       # (a hit's transliteration may leave the hamza off: alā)
+    b = re.sub(r"^al-", "", _ar_reduced(hit.get("translit") or "")).replace("'", "").replace("ʾ", "")
+    if not a or not b:
+        return False
+    return a == b or (a[:-1] == b and a[-1:] in "aiu") or (b[:-1] == a and b[-1:] in "aiu")
+
+
+def _ar_key(x):
+    """Arabic letters compared with the hamza's seat folded (ألم, الم; إلا, الا; آن, ان)."""
+    return re.sub("[أإآٱ]", "ا", x or "")
+
+
+def _ar_take(code, w, head, want, L, register, spelled=None, vowelled="", need_sound=False, key=None):
+    """The entry of `head`'s letters the vowelled lemma sounds as, else the one whose part of speech comes first in
+    `want` (قد as AUX: the particle before the verb «to cut»), among the word's hits and `head`'s own entries."""
+    key = key or _ar_key
+    hits = w.get("_hits") or []
+    c = lookup._conn(code)
+    forms = list(dict.fromkeys(x for x in (spelled, head, "أ" + head[1:] if head[:1] == "ا" else None,
+                                           "إ" + head[1:] if head[:1] == "ا" else None) if x))
+    every = list(hits) + ([h for x in forms for h in ([dict(y) for y in lookup._hits_for(c, x)] +
+                                                       lookup.heads_beyond(c, x))] if c is not None else [])
+    mine = [h for h in every if key(lookup._fold(h.get("headword") or "", L)) == head]
+    heard = [h for h in mine if vowelled and _ar_sounds_as(vowelled, h)]
+    # (of several the lemma sounds as, the part of speech the analyzer wants first: فضحك's ضَحِكَ is the verb
+    # «laughed», no ḍaḥik «laughter», the final vowel being dropped from both)
+    heard = min(heard, key=lambda h: (want.index(h.get("pos") or "") if (h.get("pos") or "") in want
+                                      else len(want), heard.index(h))) if heard else None
+    if heard is None and need_sound:
+        return False
+    if heard is not None:
+        heard.pop("_tier", None)
+        if heard not in hits:
+            w["_hits"] = [heard] + hits
+        _front(w, heard, L)
+        return True
+
+    def best(hs):
+        ok = [h for h in hs if key(lookup._fold(h.get("headword") or "", L)) == head and
+              (h.get("pos") or "") in want]
+        return min(ok, key=lambda h: want.index(h.get("pos") or "")) if ok else None
+    pick = best(hits)
+    # (every entry of the letters, past the look-up's four: نعم "yes" is the dictionary's sixth)
+    own = best(every[len(hits):])
+    if own is not None:
+        own.pop("_tier", None)
+    if own is not None and (pick is None or want.index(own.get("pos") or "") < want.index(pick.get("pos") or "")):
+        w["_hits"] = [own] + hits
+        pick = own
+    if pick is None:
+        return False
+    if pick is not w["_hits"][0] or (w.get("lemmas") or [""])[0] != pick.get("headword"):
+        _front(w, pick, L)
+    return True
+
+
 AR_JUSSIVE_BEFORE = ("لم", "لا", "لما", "إن", "ان", "ولم", "فلم", "ولا", "فلا", "لن")
 
 
@@ -2874,6 +4001,32 @@ def _choose_lemma(code, w, words, R, L, gram, register):
                 _front(w, own, L)
             w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
             w["pos"] = own.get("pos") or w.get("pos")
+            return
+    if L.code == "ar" and hits and _ar_verbal_noun(w, words, hits, L):
+        return
+    passive_read = [x for x in w.get("_parse") or () if (x.feats or {}).get("Voice") == "Pass"]
+    own_agrees = passive_read and (w.get("lemmas") or [""])[0] in (
+        ((w.get("_vowels") or {}).get("strict") or {}).get("agree") or ())
+    if L.code == "ar" and hits and _AR_VOWEL.search(w["word"]) and _ar_opens_on_damma(w["word"]) and \
+            passive_read and not own_agrees:
+        # (unless an active row of the parse's own lemma agrees with the vowels: كُنْت is كان's kuntu)
+        # (the parse reads the passive the text's damma writes: يُكتب «is written» is كتب, never أكتب «to dictate»,
+        # whose form IV the lone damma would fit as well)
+        w["_voice"] = "passive"
+        w.pop("_vowels", None)
+    if L.code == "ar" and _ar_host(code, w, L, register, gram):
+        return
+    if L.code == "ar":
+        raw = lookup._fold(w["word"], L)
+        listed = next((h for h in hits if lookup._fold(h.get("headword") or "", L) == raw and not (h.get("note") or "")
+                       and (h.get("pos") or "") not in NAME_POS and _ar_fits_reading(h, w)), None) if not re.search(
+            "[\u064b-\u0652]", w["word"]) and _ar_readings(w) and not (_ar_readings(w) & {"VERB", "AUX"}) else None
+        # (only with the analyzer's reading: لم أكتب with none is كتب, never the elative أكتب)
+        if listed is not None:      # (no verb the parse reads: تكون is كان, no تكوّن «formation»)
+            # (the form the dictionary lists whole is the word, against another reading of its letters: أشق
+            # «toughest», no شقّ; اليوم «today», no يوم; إليه «to him», no إلى)
+            if listed is not hits[0]:
+                _front(w, listed, L)
             return
     if L.code == "ar" and len(hits) > 1 and _ar_verb_reading(w, words, hits, L):
         return
@@ -3211,8 +4364,11 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         hp = h.get("pos") or ""
         if not h.get("note"):
             continue
-        if hp == "verb" and L.code == "fa" and re.fullmatch(r"(present|past) stem", h.get("note") or ""):
-            continue            # (a bare stem is no word of its own: نام is the noun, not نامیدن's present stem)
+        if hp == "verb" and L.code == "fa" and re.fullmatch(r"(present|past),? stem", h.get("note") or ""):
+            continue            # (a bare stem is no word of its own: نام is the noun, not نامیدن's present stem;
+                                # the dictionary also writes «present, stem»: کار is no کشتن)
+        if hp == "verb" and L.code == "fa" and w["word"].endswith("\u0650"):
+            continue            # (a word written with the ezafe's kasra is a noun's or an adjective's: کارِ)
         if hp == "verb" and prev is not None and prev["fold"] in (R.get("verb_after") or ()):
             _front(w, h, L)     # after ne a verb (Ne touche pas: toucher, never la touche)
             return
@@ -3496,12 +4652,23 @@ def _parse_head(code, words, pieces, by_id):
                         None) if languages.get_or_default(code).code == "fa" else None
         if pick is None and w["fold"] in (recipe(code).get("contractions") or {}):
             pick = recipe(code)["contractions"][w["fold"]]      # prima del: prima di, the article off
+        if pick is None:
+            el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
+            if el and k == len(pieces) - 1:
+                pick = el.group(1)      # (an elided word closing the expression is its full word: c’est-à-dire que)
+            elif k == 0 and w["word"][:1].isupper() and (w.get("lemmas") or [""])[0] == w["word"].lower():
+                pick = w["word"].lower()        # (a capital that only opens the sentence: en va «in vain»)
         out[k] = pick or w["word"]
-    head = " ".join(out)
+    # (pieces the sentence writes together are joined so: l’on, never «l’ on»)
+    head = "".join(x if not k else ("" if words[p]["at"] == words[pieces[k - 1]]["at"] + words[pieces[k - 1]]["len"]
+                                    and pieces[k - 1] == p - 1 else " ") + x for k, (p, x) in enumerate(zip(pieces, out)))
     eid = None
     if c is not None:
-        row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (head,)).fetchone()
-        eid = row[0] if row else None
+        for x in dict.fromkeys((head, head.replace("’", "'"))):
+            row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (x,)).fetchone()
+            if row:
+                head, eid = x, row[0]
+                break
     return head, eid
 
 
@@ -3515,7 +4682,7 @@ def _a_word_of(w, L):
         if h.get("pos") not in ("noun", "adj", "adv"):
             continue
         hf = lookup._fold(h.get("headword") or "", L)
-        if hf == fold:
+        if hf == fold or _same_spelling(hf, RECIPES.get(L.code) or {}) == _same_spelling(fold, RECIPES.get(L.code) or {}):
             return True
         if L.code == "fa" and fold.startswith(hf):
             import glossendings
@@ -3536,6 +4703,75 @@ def _fa_has_entry(code, head):
         if c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (h,)).fetchone():
             return True
     return False
+
+
+def _fa_entry_id(code, head):
+    c = lookup._conn(code)
+    for h in ((head, head.replace("\u200c", " ")) if c is not None else ()):
+        r = c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY id LIMIT 1", (h,)).fetchone()
+        if r:
+            return r[0]
+    try:                        # (the own Wiktionary's: ملحق کردن, طی کردن)
+        import owndict
+        own = owndict.entries(code, head) or []
+    except Exception:
+        own = []
+    e = next((e for e in own if e.get("headword") == head and e.get("id")), None)
+    return ("own", e["id"]) if e else None
+
+
+def _fa_passive_of(code, u):
+    """X شدن THE DICTIONARY LACKS, BESIDE ITS X کردن: the unit stays X شدن (never the کردن headword: خاموش شد is no
+    «to turn off») and says whose passive it is -- `passive_of`, the کردن entry's id, and `note`, for the gloss to
+    turn that entry's senses (be turned off, go out; be forced; be strengthened)."""
+    bits = (u.get("head") or "").rsplit(" ", 1)
+    if len(bits) != 2 or bits[1] != "شدن" or u.get("entry") is not None:
+        return u
+    eid = _fa_entry_id(code, bits[0] + " کردن")
+    if eid is not None:
+        u["passive_of"] = eid
+        u["note"] = "the passive of «%s کردن»" % bits[0]
+    return u
+
+
+def _fa_shodan(code, words, by_id, L, gram):
+    """A FORM OF شدن ON THE WORD BEFORE IT (خاموش شد, مجبور شده, تقویت شود: the parse's copula, its lemma wrongly
+    کرد#کن): one compound verb X شدن where a dictionary has X شدن, or X کردن (then X شدن as its passive,
+    _fa_passive_of); a word no dictionary has with either stays itself and شدن «become» (معلم شد)."""
+    out = []
+    for w in words:
+        i = w["i"]
+        if i == 0 or not any((h.get("headword") or "") == "شدن" for h in w.get("_hits") or ()):
+            continue
+        prev = words[i - 1]
+        if prev.get("_stop") or not prev["_parse"] or gram.get(prev["fold"]) or not _a_word_of(prev, L):
+            continue
+        if not any(pw.relation in ("cop", "compound:lvc") and pw.head in by_id and by_id[pw.head][0] == i - 1
+                   for pw in w["_parse"]):
+            continue
+        if not any((x.upos or "") in ("ADJ", "NOUN") for x in prev["_parse"]):
+            continue
+        head, eid = _parse_head(code, words, [i - 1, i], by_id)
+        if not head.endswith(" شدن"):
+            continue
+        if eid is None:
+            eid = _fa_entry_id(code, head)          # (the own Wiktionary's X شدن)
+        if eid is None and _fa_entry_id(code, head[:-len("شدن")] + "کردن") is None:
+            continue
+        u = _unit("compound verb", "lexical", [i - 1, i], words, head=head, entry=eid, pos="verb",
+                  source="parse" if eid is None else "parse+dictionary", check="parse", relation="cop",
+                  sure=eid is not None)
+        out.append(_fa_passive_of(code, u))
+    return out
+
+
+def _same_spelling(fold, R):
+    """A spelling as its language's ways of writing the same letters make it one (`same_spelling`, a recipe's pairs:
+    Persian دلجوئی and دلجویی, the hamza's seat), its spaces and joiners gone (دل جویی): the bare noun of a compound
+    verb is still bare when written another way."""
+    for a, b in R.get("same_spelling") or ():
+        fold = fold.replace(a, b)
+    return fold.replace("\u200c", "").replace(" ", "")
 
 
 def _fa_light_partner(code, head):
@@ -3562,8 +4798,9 @@ def _fa_noun_pair_verb(code, words, i, j, light, L, gram):
     v = words[b + 1]
     if any(words[k]["_stop"] for k in (a, b)) or any(gram.get(words[k]["fold"]) for k in (a, b)):
         return None
-    if not (_a_word_of(words[a], L) and _a_word_of(words[b], L)):
-        return None
+    if not (_a_word_of(words[a], L) and _a_word_of(words[b], L)) and \
+            not _fa_has_entry(code, words[a]["word"] + "\u200c" + words[b]["word"]):
+        return None             # (a piece that is no word alone, where the two are one: عقب‌نشینی)
     verb = next((h.get("headword") for h in v.get("_hits") or () if (h.get("pos") or "") == "verb"
                  and (h.get("headword") or "") in ("کردن", "شدن")), None)
     if verb is None:
@@ -4047,6 +5284,15 @@ def _kept(code, sentence, analysis, variety=None, register=None, names=None, bou
     return got
 
 
+def _written_joiner(head, written, L):
+    """A Persian lemma with the zero-width joiner its sentence writes (راه‌اندازی کرد: راه‌اندازی کردن, where the
+    dictionary has راهاندازی کردن): a lemma word that is a written word less its joiners takes the written one."""
+    if L.code != "fa" or not head:
+        return head
+    joined = {x.replace("\u200c", ""): x for x in written or () if "\u200c" in x}
+    return " ".join(joined.get(t, t) for t in head.split(" ")) if joined else head
+
+
 def _entry_of(eid, head):
     if eid is None:
         return None
@@ -4101,16 +5347,25 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
             if kind == "compound-verb" and u["apart"]:
                 kind = "split-verb"
             out.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": kind,
-                        "lemma": u["head"], "entry": _entry_of(u["entry"], u["head"]),
+                        "lemma": _written_joiner(u["head"], u["words"], L), "entry": _entry_of(u["entry"], u["head"]),
                         "checked": "parse" if u["check"] == "parse" else "dictionary",
                         "words": list(u["words"]), "sort": u["kind"], "sure": u["sure"], "source": u["source"],
                         "relation": u["relation"], "attested": u["attested"]})
             if kind == "name":
                 out[-1]["name_by"] = u.get("name_by") or "entry"
+            if u.get("filed_under"):
+                # (an alternative form named as written: the entry it is filed under, whose senses it has)
+                out[-1]["entry"] = _entry_of(u["entry"], u["filed_under"])
+                out[-1]["note"] = u["note"]
+            if u.get("passive_of") is not None:
+                # (X شدن the dictionary lacks: the X کردن entry whose passive it is, for the gloss to turn)
+                out[-1]["passive_of"] = _entry_of(u["passive_of"], u["head"][:-len("شدن")] + "کردن")
+                out[-1]["note"] = u["note"]
             continue
         hits = w.get("_hits") or []
         lemma = w["lemmas"][0] if w["lemmas"] else ((w.get("endings") or {}).get("base") or w["word"])
         hit = next((h for h in hits if h.get("headword") == lemma), None)
+        filed = w.get("_filed_under")
         span = [w["at"], w["at"] + w["len"]]
         out.append({"span": span, "pieces": [span], "kind": _single_kind(L, w), "lemma": lemma,
                     "entry": _entry_of(hit.get("entry") if hit else None, lemma),
@@ -4118,12 +5373,232 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                     "sort": "name" if w.get("_name") else "composed" if hit and hit.get("composed") else "word",
                     "sure": w["_name"] == "sure" if w.get("_name") else bool(hits), "source": "dictionary" if hits else "",
                     "relation": "", "attested": False})
+        if filed and out[-1]["kind"] == "word":
+            # (a verbal noun or participle named as written, filed under its verb: عناء, the verbal noun of «عنى»)
+            out[-1]["entry"] = _entry_of(filed[1], filed[0])
+            out[-1]["note"] = filed[2]
         if out[-1]["kind"] == "name":
             out[-1]["name_by"] = w.get("_name_by") or ("entry" if hits else "guess")
+        if hit and (hit.get("compound") or hit.get("prefix")):
+            # (a form no dictionary lists, _unlisted: the parts the gloss says it with, hinhalten + Zug, herüber- jazzen)
+            out[-1]["parts"] = list(hit["compound"]) if hit.get("compound") else [hit["prefix"] + "-", lemma]
+            out[-1]["note"] = w.get("_via") or ""
+        elif hit and w.get("_via", "").endswith("(no dictionary lists the form)"):
+            out[-1]["note"] = w["_via"]
+        if _passive(w, words, L):
+            # THE PASSIVE (`voice`): the gloss says the lemma's meaning in the passive; the entry stays the lemma's.
+            # Where the entry is a passive verb itself (Turkish seçilmek «to be chosen»), `voice_in_entry`: its
+            # meaning says the passive already, the gloss turns nothing
+            out[-1]["voice"] = "passive"
+            first = ((hit or {}).get("senses") or [""])[0] if isinstance((hit or {}).get("senses"), list) else ""
+            if re.match(r"\(?(?:passive\b|to be [a-z]+(?:ed|en|t|wn)\b)", (first or "").strip(), re.I):
+                out[-1]["voice_in_entry"] = True
     if L.code == "en":
         out = _en_contractions(code, out, words, L)
         out = _en_periphrastic(code, out, L)
+    if L.code == "hi":
+        out = _hi_auxiliaries(code, out, words, L)
+    _grade(code, out, words, lex, L)
     return out
+
+
+def _passive(w, words, L):
+    """Is this word a passive?  By the parse, in every language: Voice=Pass on it (an unvowelled Arabic قتل, a
+    Turkish -il-), or a child of it the parse calls aux:pass, nsubj:pass, csubj:pass or expl:pass (Italian «fu
+    costruita», German «wurde gebaut», French «se vend»); else by the text's own writing where the language's data
+    says how it shows (`passive_written` in lib/lang/<code>.lookup.json: Arabic's vowelled فُعِلَ / يُفْعَل,
+    اسْتُطِيرَ), on a word the parse does not call a name, pronoun or particle.  A language whose parser's passive was
+    measured wrong says `"passive_parse": false` (Hindi, Italian, Arabic: TODOs/a0.8.7-units/forms-unseen) and
+    is read by its writing alone.  An auxiliary is never the passive word."""
+    mine = list(w.get("_parse") or ())
+    if mine and all((pw.upos or "") == "AUX" for pw in mine if pw.surface):
+        return False                    # (the auxiliary is no passive word: wird, worden; its verb is)
+    by_parse = lookup.rules(L).get("passive_parse", True) is not False
+    if by_parse and any((pw.feats or {}).get("Voice") == "Pass" for pw in mine):
+        return True
+    ids = {(pw.source, pw.id) for pw in mine} if by_parse else set()
+    for o in words:
+        for pw in o.get("_parse") or ():
+            if (pw.source, pw.head) in ids and (pw.relation or "") in ("aux:pass", "nsubj:pass", "csubj:pass",
+                                                                         "expl:pass"):
+                return True
+    pats = lookup.rules(L).get("passive_written") or ()
+    if pats and not any((pw.upos or "") in ("PROPN", "PRON", "ADP", "PART", "DET") for pw in mine if pw.surface):
+        # (the pattern is a verb's own: the parse may call a vowelled passive a noun, اسْتُطِيرَ)
+        return any(re.search(p, w["word"]) for p in pats)
+    return False
+
+
+# HOW SURE A UNIT IS (the span lane's judgement reads it), one graded field per unit:
+#   certainty  "exact"   the entry's headword is the text's word(s) as written (case and vowel marks aside)
+#              "parse"   the parse confirms it: its lemma is the unit's, or it links the unit's words
+#              "form"    the dictionary's form table, a peeled ending or clitic, a rule of the language
+#              "guessed" spoken reading, a composition, a name by guess, or no entry at all
+#   senses_one  true where the unit's entry gives one sense, or senses that all say the same thing
+_GRADE = ("exact", "parse", "form", "guessed")
+
+
+def _one_sense(senses):
+    """One sense, or senses whose first gloss is the same («to give», «to give (to someone)»)."""
+    heads = set()
+    for x in senses or ():
+        x = re.sub(r"\([^)]*\)", "", x or "").strip().casefold()
+        x = re.split(r"[;,.:]", x)[0].strip()
+        x = re.sub(r"^(to|a|an|the)\s+", "", x)
+        if x:
+            heads.add(x)
+    return len(heads) == 1
+
+
+def _entry_senses(code, eid):
+    c = lookup._conn(code)
+    row = c.execute("SELECT sense FROM entry WHERE id = ?", (eid,)).fetchone() if c and eid is not None else None
+    return [x for x in (row[0] if row else "").split("\n") if x.strip()]
+
+
+def _grade(code, out, words, lex, L):
+    by_at = {w["at"]: w for w in words}
+    for u in out:
+        eid = (u.get("entry") or {}).get("id")
+        if len(u["words"]) > 1:
+            src = next((x for x in lex if [words[p]["at"] for p in x["pieces"]] == [p[0] for p in u["pieces"]]), None)
+            check = (src or {}).get("check", "none")
+            u["certainty"] = "parse" if check == "parse" else "exact" if check == "written" else \
+                "form" if (u.get("sure") or u.get("source") == "rule") else "guessed"
+            if u["kind"] == "name":
+                u["certainty"] = "guessed" if u.get("name_by") == "guess" else "exact"
+            u["senses_one"] = _one_sense(_entry_senses(code, eid)) if eid is not None else False
+            continue
+        w = by_at.get(u["span"][0])
+        if w is None:
+            u["certainty"], u["senses_one"] = "form", False
+            continue
+        hits = w.get("_hits") or []
+        hit = next((h for h in hits if h.get("headword") == u["lemma"]), None)
+        if u["kind"] == "name":
+            by = u.get("name_by") or ""
+            u["certainty"] = "guessed" if by in ("guess", "") else "parse" if by == "propn" else "exact"
+            u["senses_one"] = False
+            continue
+        via = w.get("_via") or ""
+        same = hit is not None and lookup._fold(lookup._bare(hit.get("headword") or "", L), L) == \
+            lookup._fold(lookup._bare(w["word"], L), L)
+        lem = lookup._fold(u["lemma"], L)
+        parsed = any(lookup._fold(pw.lemma or "", L) == lem or any(
+            p == lem or (len(p) >= 2 and lem.startswith(p) and len(lem) - len(p) <= 2)     # گذاشت#گذار: گذاشتن
+            for p in lookup._fold(pw.lemma or "", L).split("#")) for pw in w.get("_parse") or ())
+        if hit is None and u["kind"] != "grammar":
+            grade = "guessed"
+        elif same and (via in ("", "as written") or via.startswith("without the marks")):
+            grade = "exact"
+        elif parsed:
+            grade = "parse"
+        elif via.startswith(("by reading it as spoken", "composed")) or (hit or {}).get("composed"):
+            grade = "guessed"
+        else:
+            grade = "form"
+        u["certainty"] = grade
+        u["senses_one"] = _one_sense((hit or {}).get("senses")) if hit else False
+
+
+# HINDI'S AUXILIARIES AFTER A VERB, a closed set: (the auxiliary's verb, the shape of the verb before it, the key,
+# the meaning).  The shapes: "obl" the oblique infinitive (उड़ने), "impf" the imperfective participle (पढ़ता),
+# "inf" the infinitive (जाना, जानी, जाने), "stem" the bare stem (जा, पहुँचा).
+HI_AUXILIARIES = (("लगना", "obl", "-ने लगना", "begin"), ("देना", "obl", "-ने देना", "let"),
+                  ("रहना", "impf", "-ता रहना", "keep on"), ("रहना", "stem", "रहा (progressive)", "-ing"),
+                  ("सकना", "stem", "सकना", "can"), ("चुकना", "stem", "चुकना", "already"),
+                  ("पड़ना", "inf", "-ना पड़ना", "have to"))
+_HI_SHAPES = {"obl": ("ने",), "impf": ("ता", "ती", "ते", "तीं"), "inf": ("ना", "नी", "ने")}
+
+
+def _nuqta_first(w):
+    """A LEMMA WHOSE PAGES ONLY POINT AT THE NUQTA'S SPELLING, or are obsolete, gives way to that spelling (the
+    parse's लायक, "nuqtaless form of लायक़" and an obsolete "bringing": लायक़ "fit, worthy")."""
+    lem = w.get("lemmas") or []
+    if len(lem) < 2 or lookup.NUQTA in lem[0]:
+        return
+    alt = next((x for x in lem[1:] if lookup.NUQTA in x and x.replace(lookup.NUQTA, "") == lem[0]), None)
+    mine = [h for h in w.get("_hits") or () if h.get("headword") == lem[0]]
+    if alt and mine and all(lookup._nuqtaless(h) or (h.get("marks") and all(
+            re.search(r"\b(obsolete|archaic|dated)\b", m or "") for m in h["marks"])) for h in mine):
+        w["lemmas"] = [alt] + [x for x in lem if x != alt]
+
+
+def _hi_verb_of(words_by_at, u, shape, L):
+    """The verb (its hit) a one-word unit is the `shape` of, or None: उड़ने is उड़ना's oblique infinitive, पहुँचा
+    the stem of पहुँचाना (a stem is X with X + ना a verb of the dictionary, the perfective of another verb or not)."""
+    if len(u["words"]) != 1 or u["kind"] in ("name", "grammar"):
+        return None
+    w = words_by_at.get(u["span"][0])
+    if w is None:
+        return None
+    f = w["fold"]
+    if shape == "stem":
+        want = f + "ना"
+    else:
+        end = next((e for e in _HI_SHAPES[shape] if f.endswith(e) and len(f) > len(e)), None)
+        if end is None:
+            return None
+        want = f[:-len(end)] + "ना"
+    hit = next((h for h in w.get("_hits") or () if (h.get("pos") or "") == "verb" and h.get("headword") == want), None)
+    if hit is None and shape == "stem":
+        hit = _hi_entry(want, "verb")
+    return hit
+
+
+def _hi_auxiliaries(code, out, words, L):
+    """AN AUXILIARY OF HINDI'S CLOSED SET AFTER ITS VERB (HI_AUXILIARIES) is a unit of its own, kind grammar, its lemma
+    the construction's key and its `note` the meaning: «उड़ने लगेंगे» उड़ना + -ने लगना "begin" (लगना's own senses are
+    seem, be hit, take); «जा सकता हूँ» जाना + सकना "can"; «पहुँचा रहा था» पहुँचाना + progressive (the stem before रहा
+    is पहुँचाना's, no perfective of पहुँचना).  The verb before it takes the verb the shape gives.  Also two words read
+    by their place: चाहे, not after a verb, is the conjunction "even if"; दो before तो, न, ना, कि or a stop is देना's
+    imperative, not the number."""
+    by_at = {w["at"]: w for w in words}
+    res = list(out)
+    for k in range(len(res)):
+        u = res[k]
+        if len(u["words"]) != 1:
+            continue
+        w = by_at.get(u["span"][0])
+        if w is None:
+            continue
+        heads = {h.get("headword") for h in w.get("_hits") or () if (h.get("pos") or "") == "verb"}
+        if k > 0:
+            for aux, shape, key, meaning in HI_AUXILIARIES:
+                if aux not in heads:
+                    continue
+                verb = _hi_verb_of(by_at, res[k - 1], shape, L)
+                if verb is None:
+                    continue
+                v = res[k - 1]
+                res[k - 1] = dict(v, lemma=verb["headword"], entry=_entry_of(verb.get("entry"), verb["headword"]),
+                                  kind="word")
+                res[k] = dict(u, kind="grammar", lemma=key, entry=_entry_of(None, key), source="rule", sure=True,
+                              note=meaning)
+                break
+        f = w["fold"]
+        prev = by_at.get(res[k - 1]["span"][0]) if k > 0 else None
+        after_verb = prev is not None and prev["fold"].endswith(("ना", "नी", "ने")) and any(
+            (h.get("pos") or "") == "verb" for h in prev.get("_hits") or ())
+        if f == "चाहे" and res[k]["kind"] != "grammar" and not after_verb:
+            hit = next((h for h in w.get("_hits") or () if h.get("headword") == "चाहे" and
+                        (h.get("pos") or "") == "conj"), None) or _hi_entry("चाहे", "conj")
+            if hit:
+                res[k] = dict(res[k], lemma="चाहे", entry=_entry_of(hit.get("entry"), "चाहे"), kind="grammar")
+        if f == "दो" and res[k]["kind"] != "grammar":
+            nxt = by_at.get(res[k + 1]["span"][0]) if k + 1 < len(res) else None
+            if w.get("_stop") or nxt is None or nxt["fold"] in ("तो", "न", "ना", "कि"):
+                hit = _hi_entry("देना", "verb")
+                if hit:
+                    res[k] = dict(res[k], lemma="देना", entry=_entry_of(hit.get("entry"), "देना"), kind="word")
+    return res
+
+
+def _hi_entry(headword, pos):
+    c = lookup._conn("hi")
+    r = c.execute("SELECT id FROM entry WHERE headword = ? AND pos = ? LIMIT 1", (headword, pos)).fetchone() \
+        if c is not None else None
+    return {"headword": headword, "pos": pos, "entry": r[0]} if r else None
 
 
 EN_CONTRACTED = {"n't": "not", "'ll": "will", "'re": "are", "'ve": "have", "'m": "am"}
@@ -4257,8 +5732,9 @@ def _en_periphrastic(code, out, L):
                 continue
             nk, nj = toks[start + n][0], toks[start + n][1]
             rest = out[nk]["words"][nj:]
-            if len(rest) != 1 or (nj and toks[start + n - 1][0] != nk):
-                continue        # the verb is one word, the end of its unit (to go: go)
+            if (len(rest) != 1 and nj) or (nj and toks[start + n - 1][0] != nk):
+                continue        # the verb is one word, the end of its unit (to go: go), or opens a unit of its own
+                                # that stays whole (had to go back: have to + go back)
             verb = _en_bare_verb(code, rest[0], L)
             if verb is None or any(out[x]["kind"] == "name" for x in range(k, nk + 1)):
                 continue
@@ -4682,3 +6158,134 @@ def _clause_cuts_listed(code, L, words, gap):
         if w["fold"] in opens or cls in ("CCONJ", "SCONJ"):
             out.add(k)
     return out
+
+
+# ------------------------------------------------------------------------------------------ units over chunks
+def unit_links(code, sentence, spans, analysis=None, variety=None, names=None):
+    """THE UNITS THE CUT PARTED (lane A's division takes them: the unit's translation words go to its head's chunk,
+    the other chunk's piece is "said with" it).  `spans`: the chunks' [start, end] in the sentence, as core hands
+    them to glossdistribute.  -> [{"lemma", "kind", "certainty", "senses_one", "entry", "source",
+    "head": {"chunk", "span", "word"}, "others": [{"chunk", "span", "word"}], "chunks": [chunk indexes]}],
+    one per SURE unit the parse joins whose pieces lie in more than one chunk (source "units"), and one per word
+    that cannot be said without its head and was cut from it (kind "bound", source "parse", its "relation":
+    BOUND_RELATIONS below), in the order of their first piece; [] where none is.
+
+    The units are read WITHOUT the chunks' bounds (with them no unit crosses a chunk: units(bounds=)).  The HEAD is
+    the piece the parse makes the unit's root -- the one whose parsed head lies outside the unit's pieces (the verb
+    of es handelte sich um, توضیح دادن's دادن); with no parse to say, the first."""
+    spans = [list(s) for s in spans or ()]
+
+    def chunk_of(at):
+        return next((c for c, (a, b) in enumerate(spans) if a <= at < b), None)
+
+    out = []
+    for u in units(code, sentence, analysis=analysis, variety=variety, names=names):
+        pieces = u.get("pieces") or []
+        if len(pieces) < 2 or not u.get("sure") or (u.get("checked") != "parse" and u.get("kind") != "name"):
+            continue            # (as the cut's hold: a phrase the parse does not join is none, encore que over ne … que)
+        where = [chunk_of(p[0]) for p in pieces]
+        if None in where or len(set(where)) < 2:
+            continue
+        head = _link_head(sentence, pieces, analysis, u)
+        out.append({"lemma": u.get("lemma"), "kind": u.get("kind"), "certainty": u.get("certainty"),
+                    "senses_one": u.get("senses_one"), "entry": u.get("entry"),
+                    "head": {"chunk": where[head], "span": pieces[head], "word": sentence[pieces[head][0]:pieces[head][1]]},
+                    "others": [{"chunk": where[k], "span": p, "word": sentence[p[0]:p[1]]}
+                               for k, p in enumerate(pieces) if k != head],
+                    "chunks": sorted(set(where)), "source": "units"})
+    out += _bound_links(sentence, spans, analysis, chunk_of, {tuple(p) for x in out for p in
+                                                             [x["head"]["span"]] + [o["span"] for o in x["others"]]},
+                        code=_key_of(code, variety))
+    return sorted(out, key=lambda x: min([x["head"]["span"][0]] + [o["span"][0] for o in x["others"]]))
+
+
+# A WORD THAT CANNOT BE SAID WITHOUT ITS HEAD, by the parse's relation (every language, UD's names): the reflexive or
+# expletive of a verb (sich halten, s'en aller), a verb's particle (schüttelte … ab), a modal or auxiliary before its
+# verb (باید … توضیح بدهم), a fixed or flat piece (Herr Vorsteher, ne … que), a negation.  Where the cut has put it in
+# another chunk than its head, unit_links gives it as a link of kind "bound" with the relation (certainty "parse").
+BOUND_RELATIONS = ("expl", "expl:pv", "expl:pass", "expl:impers", "compound:prt", "compound:lvc", "aux", "aux:pass",
+                   "fixed", "flat", "flat:name", "flat:foreign", "goeswith")
+
+
+def _bound_links(sentence, spans, analysis, chunk_of, taken, code=None):
+    """The "bound" links of unit_links: BOUND_RELATIONS, a negation, a reflexive (Reflex=Yes: sich, uns of a
+    reflexive verb, which UD calls obj), and the preposition a verb governs where the dictionary has the two
+    together (venir de: «Cela vient, | … de ce»), with the reflexive where the verb has one (sich handeln um)."""
+    if analysis is None or not getattr(analysis, "ok", False):
+        return []
+    words = {}
+    for t in analysis.tokens:
+        for w in t.parsed():
+            if w.start is not None and w.end is not None:
+                words[(w.source, w.id)] = w
+    out = []
+    for w in words.values():
+        rel = w.relation or ""
+        feats = w.feats or {}
+        neg = feats.get("Polarity") == "Neg" and rel.startswith("advmod")
+        reflexive = feats.get("Reflex") == "Yes" and rel.split(":")[0] in ("obj", "iobj", "expl")
+        h = words.get((w.source, w.head))
+        if h is None:
+            continue
+        if rel == "case" and code:
+            # the preposition of a verb's oblique: linked to the verb where the dictionary has them together
+            v = words.get((h.source, h.head))
+            if v is not None and (v.upos or "") in ("VERB", "AUX") and (h.relation or "").split(":")[0] in \
+                    ("obl", "obj", "iobj", "nmod") and _has_head(code, (v.lemma or "") + " " + (w.lemma or w.surface or ""),
+                                                                 refl=_reflexive_of(words, v)):
+                h, rel = v, "governs"
+            else:
+                continue
+        elif rel not in BOUND_RELATIONS and not neg and not reflexive:
+            continue
+        a, b = chunk_of(w.start), chunk_of(h.start)
+        if a is None or b is None or a == b or (w.start, w.end) in taken:
+            continue
+        out.append({"lemma": "%s … %s" % (w.lemma or w.surface, h.lemma or h.surface) if w.start < h.start else
+                    "%s … %s" % (h.lemma or h.surface, w.lemma or w.surface),
+                    "kind": "bound", "relation": "reflexive" if reflexive else rel or "advmod:neg", "certainty": "parse",
+                    "senses_one": None,
+                    "entry": None, "source": "parse",
+                    "head": {"chunk": b, "span": [h.start, h.end], "word": sentence[h.start:h.end]},
+                    "others": [{"chunk": a, "span": [w.start, w.end], "word": sentence[w.start:w.end]}],
+                    "chunks": sorted({a, b})})
+    return out
+
+
+def _link_head(sentence, pieces, analysis, u):
+    """Which piece of a unit is its head (unit_links): by the parse, else the first."""
+    if analysis is not None and getattr(analysis, "ok", False):
+        words = []
+        for t in analysis.tokens:
+            for w in t.parsed():
+                if w.start is not None and w.end is not None:
+                    words.append(w)
+        inside = {}
+        for k, (a, b) in enumerate(pieces):
+            for w in words:
+                if a <= w.start < b:
+                    inside.setdefault(w.id, k)
+        roots = [inside[w.id] for w in words if w.id in inside and (w.head is None or w.head not in inside)]
+        if roots:
+            return roots[0]
+    return 0
+
+
+def _reflexive_of(words, v):
+    """The reflexive pronoun's lemma a verb takes in this sentence (sich, se), or ''."""
+    for w in words.values():
+        if w.head == v.id and w.source == v.source and (w.feats or {}).get("Reflex") == "Yes":
+            return w.lemma or w.surface or ""
+    return ""
+
+
+def _has_head(code, head, refl=""):
+    """Does the bilingual dictionary have this headword (or it with the verb's reflexive before it: sich handeln um,
+    se moquer de)?"""
+    c = lookup._conn(code)
+    if c is None or not head.strip():
+        return False
+    for h in ([refl + " " + head] if refl else []) + [head]:
+        if c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (h,)).fetchone():
+            return True
+    return False

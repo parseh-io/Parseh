@@ -14,6 +14,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import json
 import unittest
 from unittest import mock
 
@@ -490,13 +491,17 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertIsNone(G._table_confirmed("de", "en", "x y", ["She could wait."]), "the negation is a word")
 
     def test_no_word_is_dropped_from_a_composed_gloss(self):
-        # «آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.» with no translation was "then to Mekgungāl and return.":
-        # a unit nothing is chosen for stands in its own sound, plain (a name of a sign capitalised)
+        # «آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.»: a name of a sign stands in its own sound (Mekgungāl, by
+        # its title); since the ruling of 2026-12-24 (SOUND_NEVER_MEANING) a word nothing explains and no sign
+        # makes a name says nothing ("porofosor" is no meaning), and a name the translation says is heard (Hagrid)
         s = "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت."
         en = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])["chunks"][0]["en"]
-        self.assertIn("hāgrid", en)
-        self.assertIn("porofosor", en)
         self.assertIn("Mekgungāl", en)
+        if G.SOUND_NEVER_MEANING:
+            self.assertNotIn("porofosor", en)
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "Then he went back to Professor McGonagall and Hagrid."})
+        self.assertIn("Hagrid", r["chunks"][0]["en"])
 
     def test_a_book_keeps_its_names_and_spells_each_as_its_commonest_rendering(self):
         # the owner, 2026-12-24: "a book should keep a own list of names and reuse it across that book" -- the
@@ -561,6 +566,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertTrue(G._span_whole("en", [now, must], [0, 1], 0, 9, tw + ["now"]))
         tw2 = ["it", "must", "be", "right", "now"]
         self.assertTrue(G._span_whole("en", [now, must], [0, 1], 1, 4, tw2))
+        # de-en 23.2 «Ihnen auf allen Ihren Wegen nachzulaufen»: «alle»'s "all and sundry" is no reason to refuse
+        # "to follow you in all your ways", where its "all" is one word of five; 120.0 «der» "that one" likewise
+        alle = {"equivalent": "everybody", "alts": [{"equivalent": "all and sundry"}], "evidence": {"chose": "sense"}}
+        tw3 = ["to", "follow", "you", "in", "all", "your", "ways"]
+        self.assertTrue(G._span_whole("en", [alle], [0], 0, 6, tw3))
+        der = {"equivalent": "the", "alts": [{"equivalent": "that one"}], "evidence": {"chose": "sense"}}
+        self.assertTrue(G._span_whole("en", [der], [0], 0, 4, ["the", "second", "one", "was", "sam"]))
         if G.WHOLE_MEANING:
             words = [dict(now, unit={"kind": "word"}, span=[0, 4]), dict(must, unit={"kind": "grammar"}, span=[5, 9])]
             self.assertIsNone(G._span_accept("en", words, [0, 1], 0, 8, 8, {}, " ".join(tw),
@@ -821,6 +833,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
             tw = [t[a:b].casefold() for a, b in tspans]
             self.assertFalse(G._same_clause("en", words, [0, 1], 4, 4, t, tspans, tw), "knew: the next sentence's")
             self.assertTrue(G._same_clause("en", words, [0, 1], 0, 1, t, tspans, tw), "We could")
+            t2 = "Mrs. Hooch blew hard."           # fa-en 16: the dot of an abbreviation ends no sentence
+            sp2 = [(m.start(), m.end()) for m in re.finditer(r"\w+", t2)]
+            self.assertTrue(G._same_clause("en", words, [0, 1], 0, 1, t2, sp2, [t2[a:b].casefold() for a, b in sp2]))
             self.assertEqual(G._no_lead_conj("en", "and he was freezing", words, [0, 1]), "he was freezing")
             self.assertEqual(G._no_lead_conj("en", "and he", [w(0, 3, "and")], [0]), "and he", "the chunk's and")
 
@@ -876,6 +891,472 @@ class OnTheInstalledDictionary(unittest.TestCase):
                             context={"translation": "Aber ich habe geschworen, es nicht zu erzählen, und jetzt "
                                                     "versuche ich, dich zu verführen."})
         self.assertNotIn("nicht", r["chunks"][0]["en"])
+
+    def test_a_hindi_auxiliary_says_the_note_units_give_it(self):
+        # hi-en 50 «दोनों तैरने लगे।»: units' auxiliary -ने लगना carries the note "begin"; the vote over लगना's own
+        # senses said "to seem" ("swim seemed both")
+        r = G.read_sentence("hi", "en", "दोनों तैरने लगे।", None, levels=["dictionary", "analyzer"])
+        w = next((w for w in r["words"] if w["unit"].get("note")), None)
+        if w is None:
+            self.skipTest("units give no auxiliary with a note here")
+        self.assertNotIn("seem", r["chunks"][0]["en"])
+        self.assertIn("began", r["chunks"][0]["en"])
+
+    def test_the_spans_rules_refuse_no_whole_german_span_for_a_piece_of_another_meaning(self):
+        # de-en (58eb337a -> b875b8a4) four spans lost to a part: 23.2 «alle» "all and sundry" (WHOLE_MEANING),
+        # nachlaufen's one sense "to run after" said as "follow" (ONLY_SENSE), 120.0 sein "to be" claimed by
+        # nothing, its "be" a small word (VERB_CLAIMED)
+        for s, c, t, want in (
+                ("Ich werde nicht müde werden, Ihnen auf allen Ihren Wegen nachzulaufen.",
+                 "Ihnen auf allen Ihren Wegen nachzulaufen.",
+                 "I will not tire to follow you in all your ways.", "follow you in all your ways"),
+                ("Der erste sprach. Der zweite aber war Sam.", "Der zweite aber war Sam.",
+                 "The first one spoke. The second one was Sam.", "second one was Sam"),
+                # 117.1 «seiner» parsed DET: the entry's "his", never the verb's "to be" ("with is his old voice")
+                ("Der erste sprach mit seiner alten Stimme – nur die Stimme.", "mit seiner alten Stimme – ",
+                 "The first one spoke in his old voice, only the voice.", "his old voice"),
+                # 105.1 «elektrisch» "electric", one sense: the translation's "electrically" is a form of it
+                ("Weil er ist nur elektrisch beleuchtet.", "ist nur elektrisch beleuchtet.",
+                 "Because it's only electrically lit.", "only electrically lit")):
+            a = s.index(c)
+            spans = [x for x in ([0, a], [a, a + len(c)], [a + len(c), len(s)]) if x[1] > x[0]]
+            j = spans.index([a, a + len(c)])
+            r = G.read_sentence("de", "en", s, spans, levels=["dictionary", "analyzer", "translator", "sentence"],
+                                context={"translation": t})
+            self.assertIn(want, r["chunks"][j]["en"])
+            self.assertNotIn(" is ", " " + r["chunks"][j]["en"] + " ") if "seiner" in c else None
+
+    def test_completing_a_span_adds_no_pronoun_another_of_its_meanings_says(self):
+        # de-en 118.5 «und jetzt erst hörten sie»: the span "and now only they heard" says sie as "they"; A2 added
+        # its composed "she" ("they heard she")
+        sie = {"upos": "PRON", "alts": [{"equivalent": "they"}, {"equivalent": "her"}], "unit": {"kind": "word"}}
+        units = [{"unit": {"kind": "word"}, "phrase": p, "word": {"upos": "X", "unit": {"kind": "word"}}}
+                 for p in ("and", "now", "only", "heard")] + [{"unit": {"kind": "word"}, "phrase": "she", "word": sie}]
+        self.assertEqual(G._complete_span("en", "and now only they heard", units), "and now only they heard")
+        # 131.0 «Denn er hatte übertrieben.» "Because he overreacted had."
+        units = [{"unit": {"kind": "word"}, "phrase": p, "word": {"upos": "X", "unit": {"kind": "word"}},
+                  "verb": p in ("had", "exaggerated")} for p in ("because", "he", "had", "exaggerated")]
+        self.assertEqual(G._complete_span("en", "Because he overreacted", units), "Because he overreacted")
+
+    def test_an_x_shodan_without_its_own_entry_is_its_x_kardan_made_passive(self):
+        # units 96634926: مجبور شدن, no entry of its own, beside مجبور کردن «to force» (passive_of): "was forced",
+        # never مجبور "forced" + شدن "became" nor the کردن headword's active "to force"
+        self.assertEqual(G._passive("to turn off"), "to be turned off")
+        self.assertIsNone(G._passive("silent"))
+        r = G.read_sentence("fa", "en", "او مجبور شد برود.", None, levels=["dictionary", "analyzer"])
+        if not any(w["lemma"] == "مجبور شدن" or w["unit"].get("passive_of") for w in r["words"]) and \
+                not any(w["lemma"] == "مجبور" for w in r["words"]):
+            self.skipTest("no analyzer: units make no X شدن")
+        self.assertIn("forced", r["chunks"][0]["en"])
+        self.assertNotIn("became", r["chunks"][0]["en"])
+
+    def test_english_into_another_script_spells_a_word_standing_as_itself_never_its_ipa(self):
+        # en-fa 97 «ˈwɑrən smɪθ مذکور نه»: a name with no equivalent stood in by its IPA; in Persian, Arabic,
+        # Hindi letters too it is written as the English writes it (Warren Smith), never ˈwɑrən
+        s = "Warren Smith,” he said, “where we will teach you to rest.”"
+        c = "Warren Smith,”"
+        r = G.read_sentence("en", "fa", s, [[0, len(c)], [len(c), len(s)]],
+                            levels=["dictionary", "analyzer"])
+        self.assertNotRegex(r["chunks"][0]["en"], "[ˈðɛɪəʊɑθʃʒŋ]")
+        self.assertIn("Warren", r["chunks"][0]["en"])
+
+    def test_english_into_another_script_takes_the_translations_spelling_of_a_name(self):
+        # (a) en-fa 97: with a translation, the name is the translation's own Persian spelling, matched by sound
+        s = "Warren Smith,” he said, “where we will teach you to rest.”"
+        c = "Warren Smith,”"
+        r = G.read_sentence("en", "fa", s, [[0, len(c)], [len(c), len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "وارن اسمیت گفت: «جایی که به تو یاد می‌دهیم استراحت کنی.»"})
+        self.assertIn("وارن اسمیت", r["chunks"][0]["en"])
+
+    def test_a_borrowed_part_keeps_the_verbs_person(self):
+        # fa-en 121 «دوست دارن» (they love): the translation's "Everybody loves them" lent "loves"; the span's
+        # person check (PERSON_AGREES) refused it as a span, but the borrowed part took it all the same
+        s = "همه اونا رو دوست دارن چون زیاد شوخی می‌کنن."
+        c = "دوست دارن"
+        a = s.index(c)
+        r = G.read_sentence("fa", "en", s, [[0, a], [a, a + len(c)], [a + len(c), len(s)]],
+                            levels=["dictionary", "analyzer", "corpus", "translator", "sentence"],
+                            context={"translation": "Everybody loves them because they joke a lot."})
+        self.assertNotIn("loves", r["chunks"][1]["en"])
+
+    def test_a_words_sound_never_stands_for_its_meaning(self):
+        # fa-en 105 «روی این گودیهای براق پرمعنی» "on this godihā these shiny meaningful": گودیها, no source
+        # explains it, stood in by its sound; en-fa: an English word with no Persian row by its IPA
+        s = "و پرتوهای زندگیم در این گودیهای براق پرمعنی آمیخته شد."
+        c = "در این گودیهای براق پرمعنی"
+        a = s.index(c)
+        r = G.read_sentence("fa", "en", s, [[0, a], [a, a + len(c)], [a + len(c), len(s)]],
+                            levels=["dictionary", "analyzer"])
+        self.assertNotIn("god", r["chunks"][1]["en"].casefold())
+        s = "He smiled generously at her."
+        r = G.read_sentence("en", "fa", s, None, levels=["dictionary", "analyzer"])
+        if any(w["lemma"] == "generously" and not w["equivalent"] for w in r["words"]):
+            self.assertNotRegex(r["chunks"][0]["en"], "[ˈðɛɪəʊɑθʃʒŋ]|generously")
+
+    def test_a_closed_lists_word_the_translation_confirms_stays_a_meaning(self):
+        # en-fr 75 «she said.» → «dit.», 95 «For there was» → «il y avait», 0 «my curiosity.» → «curiosité.»: the
+        # list's word equal to the confirmed sense became a bare marker, and the span lost «elle», «Car», «ma»
+        for s, c, t, want in (
+                ("But he did not mean it, she said.", "she said.", "Mais il ne le pensait pas, dit-elle.", "elle"),
+                ("For there was in him a natural respect.", "For there was",
+                 "Car il y avait en lui un respect naturel.", "Car")):
+            a = s.index(c)
+            spans = [x for x in ([0, a], [a, a + len(c)], [a + len(c), len(s)]) if x[1] > x[0]]
+            j = spans.index([a, a + len(c)])
+            r = G.read_sentence("en", "fr", s, spans, levels=["dictionary", "analyzer", "translator", "sentence"],
+                                context={"translation": t})
+            self.assertIn(want.casefold(), r["chunks"][j]["en"].casefold())
+
+    def test_a_meaning_the_translation_uses_by_its_lemma_is_its_witness(self):
+        # en-fa 57 «It took half»: the translation's «طول کشيد» (Arabic yeh, a past stem) is طول کشیدن; the vote
+        # matched «رو» as رفتن's stem and said "go" (glossuses.uses, entext; a weak match never votes)
+        def cand(text, n):
+            return {"sense": {"pos": "verb", "origin": "bilingual", "entry": "x", "n": n, "share": 0, "labels": "",
+                              "neighbours": {}},
+                    "eq": {"text": text, "trust": 4, "agree": 1, "rank": n, "proof": []}}
+        cands = [cand("رفتن", 0), cand("طول کشیدن", 1)]
+        t = "نصف وقتش طول کشيد تا اشتباهاتشون رو اصلاح کنه"
+        G._vote(cands, {"lemma": "take", "words": ["took"]}, "VERB", set(), t.split(), {}, None, "fa", t)
+        self.assertGreater(cands[1]["score"], cands[0]["score"])
+
+    def test_every_word_carries_its_language_and_every_candidate_for_the_span_rules(self):
+        # the span lane's seams: w["code"], w["senses_any"] uncapped and as written (a grammar word returned with a
+        # marker keeps its candidates: en-fr «my» mon / ma / mes), w["span_word"] on the vocabulary line
+        r = G.read_sentence("en", "fr", "my curiosity.", None, levels=["dictionary", "analyzer"])
+        my = next(w for w in r["words"] if w["lemma"].casefold() == "my")
+        self.assertEqual(my["code"], "en")
+        self.assertTrue({"mon", "ma", "mes"} & {c["text"] for c in my["senses_any"]}, my["senses_any"])
+        cur = next(w for w in r["words"] if w["lemma"] == "curiosity")
+        self.assertGreaterEqual(len(cur["senses_any"]), len(cur["alts"]) + 1)
+        self.assertTrue(all({"text", "source", "sense"} <= set(c) for c in cur["senses_any"]))
+        w = dict(cur, span_word="curiosité")
+        self.assertEqual(G._voc_meaning("fr", w, "", [], []), "curiosité")
+
+    def test_a_chunk_that_took_no_span_says_why_in_its_record(self):
+        # the coordinator's section 15: 93 wrong chunks could not be told apart because the reasons were only
+        # counted per run; the chunk's evidence keeps them
+        s = "Most of the remaining women were quarrelling."
+        r = G.read_sentence("en", "fa", s, [[0, 27], [27, len(s)]], levels=["dictionary", "analyzer", "translator"],
+                            context={"translation": "بيشتر زن هاي باقيمانده با هم دعوا ميکردن"})
+        for ch in r["chunks"]:
+            ev = ch["evidence"]["en"]
+            if ev["from"] != "span":
+                self.assertIn("no_span", ev)
+                self.assertIsInstance(ev["no_span"]["why"], dict)
+                self.assertIn("second", ev["no_span"])
+
+    def test_an_english_texts_words_reach_the_forms_lanes_apply_after_agree(self):
+        # forms 2c701aca: agree stands down for there is / was where glossforms.apply serves the gloss language
+        # (FORMS, APPLY), so apply must be called, once per sentence, after agree, with the page's chunks
+        import glossforms
+        from unittest import mock
+        seen = []
+        s = "There was a cat in the garden."
+        with mock.patch.object(glossforms, "apply", lambda g, words, analysis, chunks=None, translation=None:
+                               seen.append((g, [w["lemma"] for w in words], chunks)) or 0):
+            G.read_sentence("en", "fr", s, [[0, 13], [13, len(s)]], levels=["dictionary", "analyzer"])
+        self.assertEqual(len(seen), 1, seen)
+        self.assertEqual(seen[0][0], "fr")
+        self.assertEqual(seen[0][2], [(0, 13), (13, len(s))])
+        self.assertIn("cat", seen[0][1])
+
+    def test_the_joint_division_gives_each_chunk_its_share_and_keeps_a_doubt_record(self):
+        # the seam page (TODOs/a0.8.7-lanes/SEAM-joint-division.md): with JOINT on, lane A's division is asked once
+        # for the sentence; a chunk's share stands (no judge yet), an unexpressed chunk falls to the written or the
+        # composed gloss; each chunk keeps the doubt record; JOINT off asks nothing and records nothing
+        import sys, types
+        from unittest import mock
+        s = "Most of the remaining women were quarrelling."
+        tr = "بيشتر زن هاي باقيمانده با هم دعوا ميکردن"
+        asked = []
+
+        def distribute(code, gloss, sentence, chunks, translations, votes=None, **k):
+            asked.append((sentence, chunks, sorted(translations)))
+            assert votes is None or set(votes) == set(translations), "a table of votes per translation"
+            return {"per": {}, "proposals": [
+                {"provider": "nllb", "text": "بيشتر زن هاي باقيمانده", "stretches": [[0, 22]], "strength": 0.8,
+                 "agreed": False, "unexpressed": False},
+                {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False,
+                 "unexpressed": True}]}
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = distribute
+        read = lambda: G.read_sentence("en", "fa", s, [[0, 27], [27, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator"], context={"translation": tr})
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}):
+            off = read()
+            self.assertEqual(asked, [], "JOINT off asks nothing")
+            self.assertTrue(all("doubt" not in c["evidence"]["en"] for c in off["chunks"]))
+            with mock.patch.object(G, "JOINT", True), mock.patch.object(G, "JUDGE", False):   # the no-judge path
+                on = read()
+        self.assertEqual(len(asked), 1, "once per sentence")
+        a, b = on["chunks"]
+        self.assertEqual(a["en"].rstrip("."), "بيشتر زن هاي باقيمانده")
+        self.assertEqual(a["evidence"]["en"]["from"], "span")
+        self.assertEqual(a["evidence"]["en"]["doubt"]["spoke"], "share")
+        self.assertEqual(a["evidence"]["en"]["doubt"]["joint"], "whole")
+        self.assertIn(b["evidence"]["en"]["doubt"]["spoke"], ("written", "composed"))
+        self.assertTrue(b["evidence"]["en"]["doubt"]["share"]["unexpressed"])
+        fake.distribute = lambda *x, **k: 1 / 0          # a failure falls back to the old path, and says so
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True), \
+                mock.patch.object(G, "JUDGE", False):
+            failed = read()
+        self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
+        self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
+        # what glossing.json keeps (the contract, dv 1): the share, the chunk the share left to the old path, the
+        # chunk the division did not make (fell back), and none at all with JOINT off
+        sa, sb = (G.evidence_stored(c["evidence"])["en"]["doubt"] for c in on["chunks"])
+        self.assertEqual((sa["dv"], sa["joint"], sa["spoke"], sa["share"]["by"]), (1, "whole", "share", "nllb"))
+        self.assertIn(sb["spoke"], ("written", "composed"))
+        self.assertTrue(sb["share"]["unexpressed"])
+        self.assertEqual(G.evidence_stored(failed["chunks"][0]["evidence"])["en"]["doubt"],
+                         {"dv": 1, "joint": "fell back", "fell": "ZeroDivisionError"})
+        self.assertTrue(all("doubt" not in G.evidence_stored(c["evidence"])["en"] for c in off["chunks"]))
+        for c in on["chunks"] + failed["chunks"]:
+            json.dumps(G.evidence_stored(c["evidence"]))
+
+    def test_a_unit_the_cut_parted_is_in_both_chunks_doubt(self):
+        # the doubt's "links": glossunits.unit_links' rows, filled at the read under JOINT (rief ... an: one verb)
+        import analyzer
+        if not analyzer.available("de", syntax=True):
+            self.skipTest("no German parse here")
+        from unittest import mock
+        s = "Er rief mich gestern Abend an."
+        with mock.patch.object(G, "JOINT", True):
+            r = G.read_sentence("de", "en", s, [[0, 13], [13, len(s)]], levels=["dictionary", "analyzer", "translator"])
+        got = [G.evidence_stored(c["evidence"])["en"].get("doubt") for c in r["chunks"]]
+        if any(d is None or d.get("joint") != "whole" for d in got):
+            self.skipTest("no division here (no translator)")
+        self.assertEqual([[x["with"] for x in d.get("links") or () if x["lemma"].startswith("rufen")] for d in got],
+                         [[[1]], [[0]]])
+
+    def test_a_grammar_words_vocabulary_line_follows_the_never_gloss_list(self):
+        # coordinator 12-24: with the grammar lane's tables on, the rule "a grammar word has no vocabulary line" dropped
+        # 83 entries, 73 right (de falls, ca quan, res).  GRAMMAR_VOC: none only for the language's Never gloss list
+        from unittest import mock
+        try:
+            import glossgrammar
+        except ImportError:
+            self.skipTest("no grammar tables")
+        import analyzer
+        if not (analyzer.available("ca", syntax=True) and analyzer.available("de", syntax=True)):
+            self.skipTest("no parse here")
+        self.assertFalse(G.GLOSSGRAMMAR or G.GRAMMAR_VOC, "both off by default")
+        voc = lambda code, s: G.read_sentence(code, "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])[
+            "chunks"][0]["voc"]
+        ca, de = "Quan arribis, no diguis res.", "Niemand kam, falls er nicht rief."
+        with mock.patch.object(G, "GLOSSGRAMMAR", True):
+            self.assertNotIn("\\dw{quan}", voc("ca", ca))            # the tables alone: no entry, as before
+            with mock.patch.object(G, "GRAMMAR_VOC", True):
+                v_ca, v_de = voc("ca", ca), voc("de", de)
+        self.assertIn("\\dw{quan}{} when", v_ca)
+        self.assertIn("\\dw{res}{}", v_ca)
+        self.assertNotIn("\\dw{no}", v_ca)                         # on Catalan's Never gloss list
+        self.assertIn("\\dw{falls}{} in case", v_de)               # the table's gloss
+        self.assertNotIn("\\dw{er}", v_de)
+        self.assertNotIn("\\dw{und}", v_de)
+
+    def test_a_form_of_a_headword_with_marks_is_the_same_word(self):
+        # a04284d9 (core): _same unaccented the headword BEFORE reading its forms, so «açmak» was asked as "acmak"
+        # and none of its 977 forms were read (the span lane, 12-24); glossagree._is_form had the same order.  Now
+        # one function, _form_of, reads the forms by the word as written first, then by the unaccented key
+        import glossagree
+        rows = [("tr", "açmak", "açtı"), ("de", "öffnen", "öffnete"), ("fr", "écrire", "écrivit"),
+                ("es", "señalar", "señaló"), ("ca", "començar", "començà"), ("hi", "पढ़ना", "पढ़ा")]
+        import lookup
+        for g, a, b in rows:
+            if lookup._conn(g) is None:
+                continue
+            self.assertTrue(G._same(g, a, b), (g, a, b))
+            self.assertTrue(glossagree._is_form(g, a, b), (g, a, b))
+            self.assertTrue(G._form_of(g, a, b), (g, a, b))
+        self.assertTrue(G._same("it", "dire", "dìssi") or G._same("it", "dire", "dissi"))   # unaccented key kept
+
+    def test_every_language_with_marks_finds_its_headwords_forms(self):
+        # the standing red for this class: per language whose headwords carry a mark before the last letter, a
+        # sample of real headwords from the installed dictionary; each listed one-word form is the same word
+        import lookup
+        tried = 0
+        for g in ("tr", "de", "fr", "es", "ca", "it", "hi", "ar", "fa", "ja"):
+            c = lookup._conn(g)
+            if c is None:
+                continue
+            heads = [h for (h,) in c.execute("SELECT DISTINCT e.headword FROM entry e JOIN form f ON f.entry_id = e.id "
+                                             "WHERE f.note NOT LIKE '%auxiliary%' AND f.form NOT LIKE '% %' "
+                                             "AND f.form != e.headword ORDER BY e.headword")
+                     if h and G._unaccent(h.casefold()) != h.casefold()]
+            for h in heads[::max(1, len(heads) // 25)][:25]:
+                f = c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND "
+                              "f.note NOT LIKE '%auxiliary%' AND f.form NOT LIKE '% %' AND f.form != ? ORDER BY f.rowid "
+                              "LIMIT 1", (h, h)).fetchone()
+                if f:
+                    tried += 1
+                    self.assertTrue(G._same(g, h, f[0]), (g, h, f[0]))
+        if not tried:
+            self.skipTest("no dictionary with marks installed")
+
+    def test_the_forms_never_take_a_word_out_of_the_translations_span(self):
+        # c530a466 (FORMS_SEAM): glossforms.apply's markers made the span rules read a formed verb or noun as a
+        # grammar word, so a span lost its verb (the forms lane's tr rows 1, 78, 90, 111) or the line left the
+        # translation (de, es, fr below).  The mend (coordinator 2026-12-24): the line's source is chosen on the words
+        # as agree left them; only a composed line, the vocabulary and the existential take the formed markers
+        import glossforms
+        if not getattr(G, "FORMS_SEAM", False) or not hasattr(glossforms, "apply"):
+            self.skipTest("no forms seam")
+        import analyzer
+        if not analyzer.available("en", syntax=True):
+            self.skipTest("no English parse here")
+        lv = ["dictionary", "analyzer", "translator", "sentence"]     # the forms lane's levels for these rows
+
+        def line(s, g, spans, t, j=0, forms=True):
+            old = glossforms.FORMS
+            glossforms.FORMS = forms
+            try:
+                c = G.read_sentence("en", g, s, spans, levels=lv, context={"translation": t})["chunks"][j]
+            finally:
+                glossforms.FORMS = old
+            return c["en"], c["evidence"]["en"]["from"]
+        rows = [("I called Gatsby’s house a few minutes later, but the line was busy.",
+                 [[0, 23], [24, 44], [45, 57], [58, 67]], 0,
+                 "Birkaç dakika sonra Gatsby'nin evini aradım ama hat meşguldü."),
+                ("The solitary traveller, haunter of lanes, disturber of ferns, and devastator of great hemlock "
+                 "plants, looking up, suddenly sees the giant figure at the end of the ride.",
+                 [[0, 23], [24, 41], [42, 61], [62, 76], [77, 101], [102, 113], [114, 144], [145, 155], [156, 168]], 4,
+                 "Tek başına yolculuk eden, sokaklarda dolaşan, papağanları rahatsız eden ve büyük hemlock bitkilerinin "
+                 "yıkıcısı, yukarı bakınca, gezinin sonunda aniden dev bir figür görür."),
+                ("Dalloway would marry Clarissa.", [[0, 30]], 0, "Dalloway Clarissa ile evlenecekti."),
+                ("I remember the old beer, the good Thames Valley beer that used to have a bit of taste in it because "
+                 "it was made out of chalky water.",
+                 [[0, 24], [25, 33], [34, 52], [53, 70], [71, 85], [86, 91], [92, 115], [116, 132]], 0,
+                 "Eski birayı hatırlıyorum, Thames Vadisi'ndeki iyi birayı. İçinde biraz tadı vardı çünkü tencere "
+                 "suyuyla yapılıyordu.")]
+        for s, spans, j, t in rows:
+            off = line(s, "tr", spans, t, j, forms=False)
+            self.assertEqual(off[1], "span", (s, off))
+            self.assertEqual(line(s, "tr", spans, t, j), off, s)
+        s = "We waited for him in the kitchen."
+        whole = [[0, len(s)]]
+        for g, t in (("de", "Wir haben in der Küche auf ihn gewartet."), ("es", "Lo esperamos en la cocina."),
+                     ("fr", "Nous l'avons attendu dans la cuisine.")):
+            off = line(s, g, whole, t, forms=False)
+            self.assertEqual(off[1], "span", (g, off))
+            self.assertEqual(line(s, g, whole, t), off, g)
+        fa = line(s, "fa", whole, "ما توي آشپزخونه منتظرش بوديم")         # a composed line keeps the formed verb
+        self.assertEqual(fa[1], "composed")
+        self.assertIn("منتظر بودیم", fa[0])
+        self.assertEqual(line(s, "tr", whole, "Onu mutfakta bekledik.")[1],
+                         line(s, "tr", whole, "Onu mutfakta bekledik.", forms=False)[1])
+        ex = "There was a cat in the garden."                              # the existential stands, every line
+        old = glossforms.FORMS
+        glossforms.FORMS = True
+        try:
+            got = G.read_sentence("en", "fr", ex, [[0, len(ex)]], levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+        finally:
+            glossforms.FORMS = old
+        self.assertTrue(got.startswith("il y avait "), got)
+
+    def test_a_joint_line_ending_in_its_own_mark_gets_the_chunks_mark_once(self):
+        # 8f9bf1f9 driven en-tr: glossown's «ve gözlerine inanamadı.» came out «… inanamadı..»: the chunk loop adds
+        # the chunk's own end mark, so a share, a judged or an own line keeps none of its own
+        import sys, types
+        from unittest import mock
+        s = "Most of the remaining women were quarrelling."
+        tr = "بيشتر زن هاي باقيمانده با هم دعوا ميکردن."
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
+            {"provider": "nllb", "text": "بيشتر زن هاي باقيمانده با هم دعوا ميکردن.", "stretches": [[0, 41]],
+             "strength": 0.8, "agreed": False, "unexpressed": False}]}
+        own = types.ModuleType("glossown")
+        own.own = lambda *x, **k: {"line": "دعوا ميکردن!", "way": "mark", "by": "nllb"}
+        read = lambda: G.read_sentence("en", "fa", s, [[0, len(s)]], levels=["dictionary", "analyzer", "translator"],
+                                       context={"translation": tr})["chunks"][0]["en"]
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake, "glossown": own}), \
+                mock.patch.object(G, "JOINT", True), mock.patch.object(G, "JUDGE", False):
+            self.assertEqual(read(), "بيشتر زن هاي باقيمانده با هم دعوا ميکردن.")
+            fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
+                {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False, "unexpressed": True}]}
+            self.assertEqual(read(), "دعوا ميکردن.")
+
+    def test_under_joint_the_writer_is_asked_only_where_the_line_needs_it(self):
+        # eval-a 12-24: with JOINT on the writer was asked for 325 chunks and one line of 150 was its answer; it is
+        # asked now only where the share and the own step leave the chunk (unexpressed, refused), same lines
+        import sys, types
+        from unittest import mock
+        s = "Most of the remaining women were quarrelling."
+        tr = "zzz qqq"
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
+            {"provider": "nllb", "text": "SHARE", "stretches": [[0, 3]], "strength": 0.8, "agreed": False,
+             "unexpressed": False},
+            {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False, "unexpressed": True}]}
+        asked = []
+        spy = lambda *x, **k: asked.append(x[3]) or "WRITTEN"
+        read = lambda: G.read_sentence("en", "fa", s, [[0, 27], [27, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator", "writing"],
+                                       context={"translation": tr})["chunks"]
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True), \
+                mock.patch.object(G, "JUDGE", False), mock.patch.object(G, "_written", spy):
+            got = read()
+        self.assertEqual([c["en"].rstrip(".") for c in got], ["SHARE", "WRITTEN"])
+        self.assertEqual(asked, [s[27:].strip()], "the expressed chunk asks no writer")
+
+    def test_the_span_lanes_judge_speaks_only_under_its_own_switch(self):
+        # judge() (span e9bd4a97, placed by the coordinator 2026-12-24) is asked under JOINT while JUDGE is on (the
+        # default); JUDGE = False never asks it, and the raw share stands
+        import sys, types
+        from unittest import mock
+        s = "Most of the remaining women were quarrelling."
+        tr = "بيشتر زن هاي باقيمانده با هم دعوا ميکردن"
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
+            {"provider": "nllb", "text": "بيشتر زن هاي باقيمانده", "stretches": [[0, 22]], "strength": 0.8,
+             "agreed": False, "unexpressed": False}]}
+        judged = []
+        judge = lambda *x: judged.append(x) or {"line": "JUDGED", "outcome": "repair"}
+        read = lambda: G.read_sentence("en", "fa", s, [[0, len(s)]], levels=["dictionary", "analyzer", "translator"],
+                                       context={"translation": tr})["chunks"][0]
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True), \
+                mock.patch.dict(G.__dict__, {"judge": judge}):
+            with mock.patch.object(G, "JUDGE", False):
+                raw = read()
+            self.assertEqual(judged, [], "JUDGE off never asks the judge")
+            self.assertEqual(raw["en"].rstrip("."), "بيشتر زن هاي باقيمانده")
+            got = read()
+        self.assertEqual(len(judged), 1)
+        self.assertEqual(got["en"].rstrip("."), "JUDGED")
+        self.assertEqual(got["evidence"]["en"]["doubt"]["judgement"]["outcome"], "repair")
+        self.assertTrue(G.JUDGE)
+
+    def test_a_books_own_names_list_reaches_every_sentence(self):
+        # units 7add2d18 (glossunits.book_names): सोना is Sona through the whole story, never "gold"; the list is
+        # made once for the book from its sentences and their translations, and given to every units(names=)
+        import analyzer
+        if not analyzer.available("hi", syntax=True):
+            self.skipTest("no Hindi analyzer here")
+        import json
+        from unittest import mock
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "hi-book-names.json"),
+                  encoding="utf-8") as f:
+            book = [tuple(x) for x in json.load(f)["sentences"]]
+        units = [{"key": "k%d" % n, "address": {}, "sentence": s,
+                  "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for n, (s, _t) in enumerate(book)]
+        seen = []
+        with mock.patch.object(G, "read_sentence", lambda *a, **k: seen.append(k.get("context") or a[5]) or
+                               {"chunks": [], "words": []}):
+            G.gloss_units("hi", "en", units, levels=["dictionary", "analyzer"],
+                          context={"translation": dict(book)})
+        self.assertTrue(seen)
+        self.assertTrue(all("सोना" in (c.get("names") or ()) for c in seen), [c.get("names") for c in seen])
+        self.assertIn("सोना", G.NAMES_USED)            # the list it used, for the page to keep with the book
+
+    def test_a_closed_class_takes_no_plural_ending(self):
+        # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
+        for core in ("you", "who"):
+            w = {"equivalent": core, "endings": [{"span": [0, 1], "piece": "", "name": "plural", "key": "plural"}],
+                 "unit": {"kind": "word"}, "lemma": core, "upos": "PRON"}
+            self.assertEqual(G._phrase("en", w), core)
+        w = {"equivalent": "way", "endings": [{"span": [0, 1], "piece": "", "name": "plural", "key": "plural"}],
+             "unit": {"kind": "word"}, "lemma": "Weg", "upos": "NOUN"}
+        self.assertEqual(G._phrase("en", w), "ways")
 
     def test_a_span_keeps_the_chunks_negation(self):
         # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
@@ -1964,6 +2445,81 @@ class OnTheInstalledDictionary(unittest.TestCase):
         piece = [w for w in r["words"] if w["evidence"].get("piece_of")]
         self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
         self.assertTrue(second["voc"])
+
+class DoubtStored(unittest.TestCase):
+    """THE STORED FORM OF THE DOUBT RECORD (TODOs/a0.8.7-lanes/SEAM-joint-division.md): what a book's glossing.json
+    keeps of the memory doubt, by the accepted contract (dv 1)."""
+
+    SHARE = {"share": {"provider": "nllb", "text": "the door", "stretches": [[0, 8]], "strength": 0.81234,
+                       "agreed": True, "unexpressed": False,
+                       "doubt": {"margin": 0.4, "sources": {"falls": 1.0, "links": 0.5}, "translators": "agree",
+                                 "per": {"nllb": {}, "quickmt": {}}}},
+             "by": "nllb", "certainty": {3: "exact", 5: "parse"},
+             "judgement": {"outcome": "stand", "by": "nllb", "share": "the door", "strength": 0.8, "silent": False,
+                           "unnamed": [{"lemma": "در", "upos": "NOUN", "certainty": "exact",
+                                        "meanings": [{"text": "door", "source": "bilingual"}]}],
+                           "repairs": [], "why": ["names every unit"], "blamed": []},
+             "spoke": "share", "joint": "whole"}
+
+    def test_a_share_keeps_only_the_contracts_keys(self):
+        d = G.doubt_stored(self.SHARE, [3, 5])
+        self.assertEqual(d["dv"], 1)
+        self.assertEqual((d["spoke"], d["joint"]), ("share", "whole"))
+        self.assertNotIn("fell", d)
+        self.assertEqual(d["share"], {"by": "nllb", "strength": 0.8123, "margin": 0.4, "stretches": 1,
+                                      "unexpressed": False, "translators": "agree",
+                                      "sources": {"falls": 1.0, "links": 0.5}})
+        self.assertEqual(d["judge"], {"outcome": "stand", "silent": False, "repairs": [], "why": ["names every unit"],
+                                      "unnamed": [{"lemma": "در", "upos": "NOUN", "certainty": "exact"}]})
+        self.assertEqual(d["certainty"], {"0": "exact", "1": "parse"})     # the record's own words, not the sentence's
+        self.assertNotIn("own", d)
+        flat = json.dumps(d, ensure_ascii=False)
+        for gone in ("the door", "meanings", "per", "blamed", "text"):
+            self.assertNotIn('"%s"' % gone, flat)
+
+    def test_a_chunk_that_fell_back_and_one_the_division_did_not_make(self):
+        d = G.doubt_stored({"joint": "fell back: no division"}, [])
+        self.assertEqual(d, {"dv": 1, "joint": "fell back", "fell": "no division"})
+        d = G.doubt_stored(dict(self.SHARE, spoke="composed", judgement=None), [3])
+        self.assertEqual(d["spoke"], "composed")
+        self.assertNotIn("judge", d)
+        self.assertEqual(d["certainty"], {"0": "exact"})
+        self.assertIsNone(G.doubt_stored(None, [1]))       # JOINT off: no doubt at all, never "sure"
+        own = dict(self.SHARE, spoke="own", judgement=None,
+                   own={"way": "aligned", "by": "quickmt", "strength": 0.6, "agree": 2, "why": [], "candidates": [1]})
+        self.assertEqual(G.doubt_stored(own, [])["own"], {"way": "aligned", "by": "quickmt", "strength": 0.6})
+
+    def test_the_evidence_stored_carries_the_doubt_and_the_links(self):
+        rows = [{"lemma": "توضیح دادن", "kind": "verb", "certainty": "exact", "chunks": [0, 1],
+                 "head": {"chunk": 1, "span": [9, 13], "word": 5}, "others": [{"chunk": 0}], "source": "units"},
+                {"lemma": "x", "kind": "bound", "chunks": [2, 3], "head": {"chunk": 3}, "others": [{"chunk": 2}]}]
+        self.assertEqual(G._links_of(rows, 1), [{"lemma": "توضیح دادن", "kind": "verb", "with": [0], "head": 1}])
+        self.assertEqual(G._links_of(rows, 4), [])
+        mem = dict(self.SHARE, links=G._links_of(rows, 1))
+        ev = {"v": 1, "words": [3, 5], "en": {"from": "span", "agree": 2, "doubt": mem}}
+        st = G.evidence_stored(ev)
+        self.assertEqual(st["en"]["doubt"]["links"], [{"lemma": "توضیح دادن", "kind": "verb", "with": [0], "head": 1}])
+        self.assertEqual(st["en"]["doubt"]["share"]["by"], "nllb")
+        self.assertEqual(st["en"]["doubt"]["certainty"], {"0": "exact", "1": "parse"})
+        self.assertIs(ev["en"]["doubt"], mem)                         # the memory form is left as it was
+        self.assertEqual((st["v"], st["words"], st["en"]["from"]), (1, [3, 5], "span"))
+        self.assertEqual(G.evidence_stored({"en": {"from": "composed"}}), {"en": {"from": "composed"}})
+        json.dumps(st)                                                # stored as JSON: no int keys, no sets
+
+    def test_a_reviewed_chunk_is_skipped_by_a_second_pass(self):
+        rec = {"fa": "x", "evidence": {"en": {"from": "span", "doubt": {"dv": 1, "spoke": "share"}}}}
+        self.assertTrue(G.review_pending(rec))
+        kept = G.reviewed(rec, "a reader", "kept")
+        self.assertEqual(kept["evidence"]["en"]["reviewed"], {"by": "a reader", "outcome": "kept", "dv": 1})
+        self.assertIn("doubt", kept["evidence"]["en"])               # kept: the doubt stays beside the mark
+        self.assertFalse(G.review_pending(kept))
+        self.assertTrue(G.review_pending(kept, again=True))
+        changed = G.reviewed(rec, "a reader", "changed")
+        self.assertNotIn("doubt", changed["evidence"]["en"])          # changed: a write, its doubt dropped
+        self.assertFalse(G.review_pending(changed))
+        self.assertIn("doubt", rec["evidence"]["en"])                # the record given is not touched
+        self.assertFalse(G.review_pending({"fa": "x", "evidence": {"en": {"from": "composed"}}}))   # nothing to read
+
 
 class WritersForms(unittest.TestCase):
     """Every form name the units give is read by the writer (glossphrase), and said in English and Italian."""

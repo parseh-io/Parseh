@@ -33,6 +33,16 @@ if HERE not in sys.path:
 WORKER = os.path.join(HERE, "glossmodelwriteworker.py")
 LOAD_SECONDS = 300
 CALL_SECONDS = 120
+# A MEASURING RUN'S DEADLINE: PARSEH_WRITE_SECONDS lengthens one write question's (a loaded computer -- several runs
+# with the model up -- can pass 120 s on one question, and the gloss was lost before any check); the product keeps 120
+
+
+def write_seconds():
+    try:
+        v = float(os.environ.get("PARSEH_WRITE_SECONDS") or 0)
+    except ValueError:
+        v = 0
+    return v if v > 0 else CALL_SECONDS
 CONTEXT = 1024
 SEQUENCES = 65             # the question and 64 candidates side by side in one cache (glossmodelwriteworker)
 BATCH_TOKENS = 512
@@ -426,23 +436,21 @@ WRITE_EXAMPLE = {
     "de": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ali ging gestern Abend zu seinem Haus.", "evine gitti",
            [{"text": "evine", "meanings": ["Haus", "Zuhause"], "form": "sein, zu"},
             {"text": "gitti", "meanings": ["gehen"], "form": "er/sie, Vergangenheit"}], "ging zu seinem Haus"),
-    # French, Spanish and Catalan: a present tense, as the check counts their words (a compound past, «est all\u00e9
-    # chez lui», is one word of meaning more than two units allow: their small words are only de, du, el)
-    "fr": ("Turkish", "Ali her ak\u015fam evine gider.", "Ali va chez lui tous les soirs.", "evine gider",
+    "fr": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Hier soir, Ali est all\u00e9 chez lui.", "evine gitti",
            [{"text": "evine", "meanings": ["maison", "chez soi"], "form": "son, \u00e0"},
-            {"text": "gider", "meanings": ["aller"], "form": "il/elle, pr\u00e9sent"}], "va chez lui"),
-    "es": ("Turkish", "Ali her ak\u015fam evine gider.", "Ali va a casa cada noche.", "evine gider",
+            {"text": "gitti", "meanings": ["aller"], "form": "il/elle, pass\u00e9"}], "est all\u00e9 chez lui"),
+    "es": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Anoche Ali fue a su casa.", "evine gitti",
            [{"text": "evine", "meanings": ["casa", "hogar"], "form": "su, a"},
-            {"text": "gider", "meanings": ["ir"], "form": "\u00e9l/ella, presente"}], "va a casa"),
+            {"text": "gitti", "meanings": ["ir"], "form": "\u00e9l/ella, pasado"}], "fue a su casa"),
+    # Catalan: a present tense, as the check counts its words (its grammar words hold no auxiliary yet: «va anar a
+    # casa seva» is one word of meaning more than two units allow; tests/test_glossmodel CheckReadsWords, waiting)
     "ca": ("Turkish", "Ali her ak\u015fam evine gider.", "L'Ali va a casa cada vespre.", "evine gider",
            [{"text": "evine", "meanings": ["casa", "llar"], "form": "seu, a"},
             {"text": "gider", "meanings": ["anar"], "form": "ell/ella, present"}], "va a casa"),
-    # Persian: «به خانه رفت», not «به خانه‌اش رفت»: the check reads the half space as a word's end, so ‌اش would count
-    # as one more word of meaning than the chunk's units allow
-    "fa": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0639\u0644\u06cc \u062f\u06cc\u0634\u0628 \u0628\u0647 \u062e\u0627\u0646\u0647 \u0631\u0641\u062a.", "evine gitti",
-           [{"text": "evine", "meanings": ["\u062e\u0627\u0646\u0647"], "form": "\u0628\u0647"},
+    "fa": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0639\u0644\u06cc \u062f\u06cc\u0634\u0628 \u0628\u0647 \u062e\u0627\u0646\u0647\u200c\u0627\u0634 \u0631\u0641\u062a.", "evine gitti",
+           [{"text": "evine", "meanings": ["\u062e\u0627\u0646\u0647"], "form": "\u0627\u0634\u060c \u0628\u0647"},
             {"text": "gitti", "meanings": ["\u0631\u0641\u062a\u0646"], "form": "\u0627\u0648\u060c \u06af\u0630\u0634\u062a\u0647"}],
-           "\u0628\u0647 \u062e\u0627\u0646\u0647 \u0631\u0641\u062a"),
+           "\u0628\u0647 \u062e\u0627\u0646\u0647\u200c\u0627\u0634 \u0631\u0641\u062a"),
     "ar": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0630\u0647\u0628 \u0639\u0644\u064a \u0625\u0644\u0649 \u0628\u064a\u062a\u0647 \u0645\u0633\u0627\u0621 \u0623\u0645\u0633.", "evine gitti",
            [{"text": "evine", "meanings": ["\u0628\u064a\u062a", "\u0645\u0646\u0632\u0644"], "form": "\u0647\u060c \u0625\u0644\u0649"},
             {"text": "gitti", "meanings": ["\u0630\u0647\u0628"], "form": "\u0647\u0648/\u0647\u064a\u060c \u0645\u0627\u0636"}],
@@ -479,7 +487,7 @@ WRITE_EXAMPLE_FAITHFUL = {
 }
 
 
-def write_question(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
+def write_question(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None, note=None):
     """The prompt a chunk's gloss is written after, in the model's chat format (`chat`: "chatml", "chatml-think",
     "phi", or None for plain text), with one worked example; it ends with the opening quote the answer follows."""
     lang, glang = name_of(code), name_of(gloss)
@@ -505,6 +513,8 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None, 
         q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex_units, faithful)
         turns.append((q, "\u201c%s\u201d" % ex[5]))
     question = _ask_text(lang, glang, sentence, translation, chunk, asked, faithful)
+    if note:                            # the repair's one line (glossmodel WRITE_SAYS "repair")
+        question += "\n" + str(note)
     if chat in ("chatml", "chatml-think"):
         out = "<|im_start|>system\n%s<|im_end|>\n" % system
         for q, a in turns:
@@ -524,12 +534,13 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None, 
     return out + "%s\nAnswer: \u201c" % question
 
 
-def write_request(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
+def write_request(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None, note=None):
     """What the program is sent to write a chunk's gloss: the question, its grammar, the most tokens, the stop.  The
     whole of it is in the key a written gloss is kept by (glossmodel._kept_key), so whatever changes the question
     changes the key."""
     n = write_words(units)
-    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat, meanings),
+    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat, meanings,
+                                                    note),
             "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE, "special": chat is not None}
 
 
@@ -982,7 +993,7 @@ class Writer:
         """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
         t0 = time.monotonic()
         got = self._ask(write_request(code, gloss, sentence, translation, chunk, units, self.chat,
-                                      getattr(self, "meanings", None)), CALL_SECONDS)
+                                      getattr(self, "meanings", None), getattr(self, "note", None)), write_seconds())
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 

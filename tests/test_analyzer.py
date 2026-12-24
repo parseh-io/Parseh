@@ -278,6 +278,38 @@ CONLLU = """# newdoc
 """
 
 
+class ApostropheAsTrained(unittest.TestCase):
+    """The backends were trained on the straight apostrophe: a text with ’ or ʼ is given to them with ', and the
+    result says the text as written (French J’ was PROPN 158 times in 162 with ’, never with ')."""
+    def setUp(self):
+        self.addCleanup(A.reset)
+
+    def test_the_backend_reads_the_straight_one_and_the_text_stays_as_written(self):
+        f = Fake()
+        seen = []
+        orig = f.analyze
+
+        def spy(code, text, syntax=False, context=""):
+            seen.append(text)
+            return orig(code, text, syntax, context)
+        f.analyze = spy
+        A.reset([f])
+        text = "J’avais peur jusqu’à Ankaraʼya"
+        r = A.analyze("fr", text, syntax=True)
+        self.assertEqual(seen, ["J'avais peur jusqu'à Ankara'ya"])
+        self.assertEqual(r.text, text)
+        self.assertEqual([t.surface for t in r.tokens], ["J’avais", "peur", "jusqu’à", "Ankaraʼya"])
+        self.assertEqual([w.surface for t in r.tokens for w in t.words], ["J’avais", "peur", "jusqu’à", "Ankaraʼya"])
+        self.assertEqual(A.analyze("fr", text, syntax=True), r)        # remembered as written
+
+    def test_a_text_with_the_straight_one_is_given_as_it_is(self):
+        f = Fake()
+        A.reset([f])
+        r = A.analyze("fr", "l'home", syntax=True)
+        self.assertEqual(r.text, "l'home")
+        self.assertEqual(r.tokens[0].surface, "l'home")
+
+
 class Udpipe(unittest.TestCase):
     TEXT = "Zum Haus  gehen gehen"
 
