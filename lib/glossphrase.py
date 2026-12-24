@@ -894,52 +894,74 @@ def _gloss_conn(g):
         return None
 
 
-def _entry_gender(g, word):
-    """The gender the gloss language's own dictionary tags its noun entry with (guerre: f), or None where none is
-    tagged or the tags disagree.  A phrase: German its last word, the others their first (salle de bain: salle)."""
+def _entry_genders(g, word):
+    """The gloss language's own dictionary's noun entries of `word`, each (gender, sense): its gender where its lines
+    agree on one (at least 0.8 of them), else None; its senses as one text.  A phrase: German its last word, the
+    others their first (salle de bain: salle)."""
     words = (word or "").split()
     if not words:
-        return None
+        return []
     word = words[-1] if g == "de" else words[0]
     db = _gloss_conn(g)
     if db is None:
-        return None
+        return []
+    q = "SELECT sense_tags, sense FROM entry WHERE headword = ? AND pos IN ('noun', 'name') LIMIT 50"
     try:
-        rows = db.execute("SELECT sense_tags FROM entry WHERE headword = ? AND pos IN ('noun', 'name') LIMIT 50",
-                          (word,)).fetchall()
+        rows = db.execute(q, (word,)).fetchall()
         if not rows and word != word.casefold():
-            rows = db.execute("SELECT sense_tags FROM entry WHERE headword = ? AND pos IN ('noun', 'name') LIMIT 50",
-                              (word.casefold(),)).fetchall()
+            rows = db.execute(q, (word.casefold(),)).fetchall()
     except Exception:           # noqa: BLE001
-        return None
+        return []
     import collections
-    count = collections.Counter()
-    for (tags,) in rows:
+    out = []
+    for tags, sense in rows:
+        count = collections.Counter()
         for line in (tags or "").replace(",", "\n").split("\n"):
             got = {t.strip()[0] for t in line.split() if t.strip() in ("masculine", "feminine", "neuter")}
             if len(got) == 1:
                 count[got.pop()] += 1
-    if not count:
-        return None
-    best, n = count.most_common(1)[0]
-    return best if n >= 0.8 * sum(count.values()) else None
+        best, n = count.most_common(1)[0] if count else (None, 0)
+        out.append((best if best and n >= 0.8 * sum(count.values()) else None, sense or ""))
+    return out
+
+
+def _entry_gender(g, word):
+    """The one gender the dictionary's noun entries of `word` hold (guerre: f), or None where none is tagged or the
+    entries hold several (Gang m. corridor / Gang f. gang: _noun_gender picks the entry by evidence)."""
+    genders = {x for x, _ in _entry_genders(g, word) if x}
+    return genders.pop() if len(genders) == 1 else None
 
 
 def _noun_gender(g, eq, english, translation):
-    """(gender, source) of the chosen noun `eq`: the gloss language's own dictionary entry ("dictionary"), else the
-    translation's article beside it ("translation"), else en.db's translation tables ("tables"); (None, None) leaves
-    the masculine to the caller."""
+    """(gender, source, info) of the chosen noun `eq`, by evidence (the coordinator, 12-24):
+    - the gloss language's own dictionary holds ONE gender for it: that one ("dictionary"); a translation's article
+      saying another goes to info["doubt"], the dictionary stands;
+    - its entries hold SEVERAL genders (der Gang corridor / die Gang gang): the entry the evidence picks, its gender
+      with its meaning (info["entry"]): the translation's article beside the word ("translation"), else the
+      entries whose meaning holds the English word ("meaning");
+    - no entry: the translation's article ("translation"), else en.db's translation tables ("tables");
+    (None, None, {}) leaves the masculine to the caller."""
     import glosslexicon
-    got = _entry_gender(g, eq)
-    if got:
-        return got, "dictionary"
-    got = _witness_gender(g, eq, translation) if translation else None
-    if got:
-        return got, "translation"
+    entries = [(x, sense) for x, sense in _entry_genders(g, eq) if x]
+    genders = {x for x, _ in entries}
+    wit = _witness_gender(g, eq, translation) if translation else None
+    if len(genders) == 1:
+        got = genders.pop()
+        return got, "dictionary", ({"doubt": {"translation": wit}} if wit and wit != got else {})
+    if genders:
+        if wit in genders:
+            return wit, "translation", {"entry": next(sense for x, sense in entries if x == wit)}
+        word = (english or "").casefold()
+        named = [(x, sense) for x, sense in entries
+                 if word and re.search(r"(?<![^\W\d_])%s(?![^\W\d_])" % re.escape(word), sense.casefold())]
+        if len({x for x, _ in named}) == 1:
+            return named[0][0], "meaning", {"entry": named[0][1]}
+    if wit:
+        return wit, "translation", {}
     got = glosslexicon.gender(g, eq, english)
     if got:
-        return got, "tables"
-    return None, None
+        return got, "tables", {}
+    return None, None, {}
 
 
 def _dictionary_words(g, english):
@@ -1001,6 +1023,24 @@ def _join_and_mark(g, words, i, w, form, agreed):
     if joined:
         prev["marker"], form = joined, ""
     w["marker"], w["agreed"] = form, agreed
+
+
+def _name_end(noun, P, kids, at):
+    """The word whose number is the noun's: the noun itself, or the last word of a name of several the parse cut
+    (Rolls-Royce: «Rolls» Plur, the head, - «Royce» Sing), where they are one word of the gloss or the name goes on
+    through a hyphen (fresh 60: «ses / seine / sus Rolls Royce»)."""
+    me, last = _idkey(noun.id), noun
+    for k in sorted(kids.get(noun.id, ()), key=lambda x: _idkey(x.id)):
+        if _idkey(k.id) <= me or k.upos not in ("NOUN", "PROPN") \
+                or (k.relation or "").split(":")[0] not in ("appos", "flat", "compound"):
+            continue
+        one = at.get(k.id) is not None and at.get(k.id) == at.get(noun.id)
+        between = [P[x] for x in P if _idkey(last.id) < _idkey(x) < _idkey(k.id)]
+        hyphen = bool(between) and all((getattr(x, "surface", None) or getattr(x, "word", None) or "")
+                                       in ("-", "\u2010", "\u2011") for x in between)
+        if one or hyphen:
+            last = k
+    return last
 
 
 def agree(gloss, words, analysis, translation=None):
@@ -1086,15 +1126,15 @@ def agree(gloss, words, analysis, translation=None):
             eq = said(noun.id)
             lemma_n = (noun.lemma or "").casefold()
             if eq:
-                gender, by = _noun_gender(g, eq, lemma_n, translation if EN_ARTICLE_SAID else "")
+                gender, by, info = _noun_gender(g, eq, lemma_n, translation if EN_ARTICLE_SAID else "")
             else:                           # a name glossed by nothing (in the War): its word in the translation
-                gender, by = None, None
+                gender, by, info = None, None, {}
                 for d in (_dictionary_words(g, lemma_n) if EN_ARTICLE_SAID and translation else ()):
                     gender = _witness_gender(g, d, translation)
                     if gender:
                         by = "translation"
                         break
-            number = "pl" if (noun.feats or {}).get("Number") == "Plur" else "sg"
+            number = "pl" if (_name_end(noun, P, kids, at).feats or {}).get("Number") == "Plur" else "sg"
             case = _de_case(head_noun, kids, said) if g == "de" else None
             if case == "with":              # im, zum: the preposition holds the article
                 form = "" if _DET_KIND[surface] == "def" else determiner(g, surface, gender, number, "dat")
@@ -1103,7 +1143,8 @@ def agree(gloss, words, analysis, translation=None):
                 form = determiner(g, surface, gender, number, case, nxt)
             if form is None:
                 continue
-            _join_and_mark(g, words, i, w, form, {"gender": gender, "number": number, "case": case, "by": by})
+            _join_and_mark(g, words, i, w, form, dict({"gender": gender, "number": number, "case": case, "by": by},
+                                                      **{k: v for k, v in info.items() if k == "doubt"}))
             continue
         lemma = (pw.lemma or "").casefold()
         if lemma in ("be", "have") and not (pw.relation or "").startswith("aux") and pw.upos in ("AUX", "VERB"):
