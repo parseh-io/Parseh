@@ -117,6 +117,11 @@ YT_LIB = os.path.join(YT, "lib")
 STUDIO = os.path.join(ROOT, "markdown")
 STUDIO_APP = os.path.join(STUDIO, "app")
 TLS_DIR = os.path.join(ROOT, ".tls")
+# the default folders of three doors that load late (a0.7.5 P2), named to sync before they are loaded: as their
+# modules make them (decks.DIR, store.LIB, wordstore.WORDS_DIR), kept here so that a harness points them like any store
+EXERCISES = os.path.join(ROOT, "exercises")
+LIBRARY = os.path.join(STUDIO, "library")
+WORDS = os.path.join(ROOT, "words")
 
 for _p in (LIB, YT_LIB):
     if _p not in sys.path:
@@ -11161,16 +11166,16 @@ def main():
         import synclog
         sync_shelves = {"books": booklib.BOOKS_DIR, "videos": ytpages.VIDEOS, "anki": ANKI,
                         # store.LIB as it is, or -- the studio's library not loaded yet (a0.7.5 P2) -- its default
-                        "library": os.path.join(STUDIO, "library") if lazymod.pending(store) else str(store.LIB),
+                        "library": LIBRARY if lazymod.pending(store) else str(store.LIB),
                         "clips": clips.DIR,
                         # --- a0.8.0 lane F: the Words door's personal state (wordstore.WORDS_DIR as it is, or its
                         # default, read without loading the door's modules before the bind)
                         "words": (sys.modules["wordstore"].WORDS_DIR if "wordstore" in sys.modules
-                                  else os.path.join(HERE, "words"))}
+                                  else WORDS)}
         if "decks" in sys.modules:
             # (decks.DIR as it is; while decks waits to be loaded (a0.7.5 P2) it is still its default, the folder
             # beside this file -- read without loading the decks and the renderer they bring before the bind)
-            sync_shelves["exercises"] = (os.path.join(HERE, "exercises") if lazymod.pending(sys.modules["decks"])
+            sync_shelves["exercises"] = (EXERCISES if lazymod.pending(sys.modules["decks"])
                                          else str(sys.modules["decks"].DIR))
         # --- lane B (the exchange): a write a crash cut off is finished
         # BEFORE the first scan could record it as this computer's change --
