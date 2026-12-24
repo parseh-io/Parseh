@@ -588,8 +588,13 @@ def _fa_simple(lemma, f, compound):
     end = _FA_END_V if endv else _FA_END
     mi = "می" + ZWNJ
     if voice == "pass":
-        part = ps + "ه"
         g = dict(f, voice="act")
+        if compound and lemma in ("کردن", "نمودن"):
+            # محکوم کردن -> محکوم شدن: the light verb becomes شدن (never «محکوم کرده شد»)
+            return _fa_simple("شدن", g, True)
+        if compound:
+            return None, "a compound's passive with %s is its own verb" % lemma
+        part = ps + "ه"
         sub, why = _fa_simple("شدن", g, True)
         if sub is None:
             return None, why
@@ -1074,11 +1079,58 @@ def _tr_variants(lemma, out):
     return [m for m in dict.fromkeys(more) if m not in out]
 
 
+_TR_HARDEN = {"b": "p", "d": "t", "c": "ç", "ğ": "k"}
+
+
+def _tr_compound_base(last):
+    """The noun a compound's last word is the third-person possessive of (merkezi: merkez, makinesi: makine,
+    sahibi: sahip, izi: iz), where tr.db has that noun; else None."""
+    if len(last) < 3 or last[-1] not in "ıiuü":
+        return None
+    cands = []
+    if last[-2] == "s" and _tr_endv(last[:-2]):
+        cands.append(last[:-2])
+    elif not _tr_endv(last[:-1]):
+        b = last[:-1]
+        cands.append(b)
+        if b[-1] in _TR_HARDEN:
+            cands.append(b[:-1] + _TR_HARDEN[b[-1]])
+    for b in cands:
+        if _entries("tr", b, "noun") and _I(b) == last[-1]:
+            return b
+    return None
+
+
+def _tr_compound(lemma, head, last, base, f):
+    """A compound whose last word holds the possessive (alışveriş merkezi): the case after the buffer n
+    (merkezinde), the plural before the possessive (ayak izleri)."""
+    n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
+    if poss:
+        return _unsure("a compound's own possessor")
+    w = base + "l" + _A(base) + "r" + _I(base + "l" + _A(base) + "r") if n == "pl" else last
+    if case != "nom":
+        I, A = _I(w), _A(w)
+        suf = {"acc": "n" + I, "dat": "n" + A, "loc": "nd" + A, "abl": "nd" + A + "n", "gen": "n" + I + "n",
+               "ins": "yl" + A}[case]
+        w = w + suf
+    form = head + " " + w
+    return Form(form, True, "rule", ((head, "stem"), (w, "noun")), "a compound: the possessive's buffer n")
+
+
 def _tr_noun(lemma, f):
     if " " in lemma:
         head, _, last = lemma.rpartition(" ")
+        base = _tr_compound_base(last)
+        c = _tr_compound(lemma, head, last, base, f) if base is not None else None
         r = _tr_noun(last, f)
-        return Form(head + " " + r.form, r.sure, r.source, ((head, "stem"),) + r.parts, r.why) if r.form else r
+        plain = Form(head + " " + r.form, r.sure, r.source, ((head, "stem"),) + r.parts, r.why) if r.form else r
+        fs = _formset("tr", lemma, "noun")
+        if len(fs) > 3:                  # the compound's own rows decide between the two readings
+            for x in (c, plain):
+                if x is not None and x.form and _plain(x.form) in fs:
+                    return Form(x.form, True, "rule+table", x.parts, "")
+            return _unsure("the compound's rows hold neither reading", (c or plain).form)
+        return c if c is not None and c.form else plain
     n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
     if case not in _TR_CASE:
         return _unsure("case %s" % case)

@@ -189,6 +189,13 @@ class TurkishNoun(_Dicts):
         self.assertForm(G.noun("tr", "çocuk", {"case": "acc"}), "çocuğu")
         self.assertForm(G.noun("tr", "ev", {"case": "dat", "possessor": (3, "sg")}), "evine")
 
+    def test_a_compound_ending_in_its_possessive(self):  # reader's 4 wrong of 40: the buffer n
+        with mock.patch.object(G, "_entries", lambda code, w, pos: [(1, "")] if w in ("merkez", "iz", "sahip")
+                               else []):
+            self.assertForm(G.noun("tr", "alışveriş merkezi", {"case": "loc"}), "alışveriş merkezinde")
+            self.assertForm(G.noun("tr", "ev sahibi", {"case": "abl"}), "ev sahibinden")
+            self.assertForm(G.noun("tr", "ayak izi", {"case": "gen", "number": "pl"}), "ayak izlerinin")
+
     def test_a_softening_no_table_decides_is_unsure(self):
         # kitap: kitabı, but saat: saati: a final p ç t is the table's to decide
         got = G.noun("tr", "kitap", {"case": "acc"})
@@ -263,6 +270,9 @@ class PersianVerb(_Dicts):
         self.assertForm(G.finite("fa", "آمدن", F("pres", 1, "sg")), "می" + Z + "آیم")
         self.assertForm(G.finite("fa", "رفتن", F("pres", 3, "sg", aspect="perf")), "رفته است")
         self.assertForm(G.finite("fa", "نوشتن", F("past", 3, "sg", voice="pass")), "نوشته شد")
+        # the reader's 2 wrong of 100: a کردن compound's passive is its شدن (محکوم نمی‌شوند)
+        self.assertForm(G.finite("fa", "محکوم کردن", F("pres", 3, "pl", voice="pass", neg=True)),
+                        "محکوم نمی" + Z + "شوند")
         self.assertForm(G.finite("fa", "گفتن", F("futpast", 3, "sg")), "می" + Z + "خواست بگوید")
 
     def test_a_verb_with_no_stems_is_unsure(self):
