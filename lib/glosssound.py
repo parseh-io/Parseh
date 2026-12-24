@@ -2295,6 +2295,54 @@ def _en_layer(sentence, chunks, spans, analysis, res):
     return res
 
 
+# a0.8.7 (diag-c's fa-en at core 21a766a2): the vocabulary said guftan, giriftan, zindagī -- the dictionary's classical
+# romanisation, its translit column -- beside the line's goft, gereftan, zendegi, in 42 of 150 chunks; and پرفسور,
+# بکلی, چوبدستی had no sound at all.  Where no dictionary reading begins the line's piece, the head is the LINE'S OWN
+# reading of the lemma: the look-up's reading of the entry the lemma heads (the IPA's, Iranian: goftan), the one the
+# piece begins with first (کرد kord where the line said kord-hā); a word no entry heads, the line's reading of it.
+# Persian only: measured there (the other languages keep the caller's own rule).
+RULE_HEAD_BY_THE_LINE = True
+_LEMMA_READINGS = {}
+
+
+def _lemma_reading(code, lemma):
+    """(the line's reading of `lemma` as a headword, [its other readings]): the look-up's sound of each entry the lemma
+    heads, the first the main one; a lemma of several words, each word's; no entry, the line's reading of the word."""
+    k = (code, lemma)
+    if k in _LEMMA_READINGS:
+        return _LEMMA_READINGS[k]
+    got = ("", [])
+    try:
+        import lookup                                           # noqa: E402
+        L = languages.get_or_default(code)
+        parts = lemma.split()
+        mains, alts = [], []
+        for part in parts:
+            r = lookup.look_up(code, part) or {}
+            hits = [h for w in r.get("words") or () for h in w.get("hits") or ()]
+            plain = lambda x: lookup._fold(re.sub("[\u064b-\u065f\u0670\u0640\u200c]", "", x or ""), L)  # noqa
+            own = [h.get("said") or h.get("head_sound") or "" for h in hits if plain(h.get("headword")) == plain(part)]
+            own = list(dict.fromkeys(x for x in own if x and " " not in x and not L.has_script(x[0])))
+            if not own:
+                tr = (line(code, part, analysis=False) or {}).get("tr", "").strip()
+                # a headword has no ezafe, and a final ی is its own letter (چوبدستی: čubdasti, never čubdast-i)
+                tr = re.sub(r"-i$", "i", re.sub(r"-(e|ye)$", "", tr))
+                own = [tr] if tr and not any(L.has_script(ch) for ch in tr) else []
+            if not own:
+                mains = []
+                break
+            mains.append(own[0])
+            if len(parts) == 1:
+                alts = own[1:]
+        got = (" ".join(mains), alts) if mains else ("", [])
+    except Exception:                                           # noqa: BLE001  a reading is a help, never a fault
+        got = ("", [])
+    if len(_LEMMA_READINGS) > 5000:
+        _LEMMA_READINGS.clear()
+    _LEMMA_READINGS[k] = got
+    return got
+
+
 def head_sound(code, lemma, said, word=None):
     """The sound of `lemma`'s head as the line said its word (`said`, the line's piece without its ezafe: sar-am):
     the headword's reading the piece begins with (sar of sar-am, a whole piece between hyphens); where no row holds
@@ -2302,8 +2350,11 @@ def head_sound(code, lemma, said, word=None):
     if RULE_EN_SOUND_LINE and languages.get_or_default(code).code == "en":
         import ensound
         return ensound.head(lemma)                      # look after: lʊk ˈæftər (its parts: ensound.parts)
-    if not (RULE_HEAD_AS_THE_LINE and lemma and said) or " " in said.strip():
+    if not (RULE_HEAD_AS_THE_LINE and lemma and said):
         return ""
+    by_line = RULE_HEAD_BY_THE_LINE and languages.get_or_default(code).code == "fa"
+    if " " in said.strip() or " " in lemma.strip():
+        return _lemma_reading(code, lemma)[0] if by_line else ""
     try:
         import lookup                                           # noqa: E402
         rows = [r[0] for r in lookup._conn(code).execute(
@@ -2313,8 +2364,15 @@ def head_sound(code, lemma, said, word=None):
     pieces = said.strip().split("-")
     starts = ["-".join(pieces[:k]) for k in range(1, len(pieces) + 1)]
     if rows:
-        return next((s for s in starts if s in rows), "")
-    if word is None or "-" in said:
+        got = next((s for s in starts if s in rows), "")
+        if got or not by_line:
+            return got
+    if by_line:
+        main, alts = _lemma_reading(code, lemma)
+        got = next((s for s in starts if s in [main] + list(alts)), "") or main
+        if got:
+            return got
+    if rows or word is None or "-" in said:
         return ""
     plain = lambda x: re.sub("[\u064b-\u065f\u0670\u0640\u200c]", "", x or "").translate(_FA_HAMZA)  # noqa: E731
     return said.strip() if languages.get_or_default(code).code == "fa" and plain(word) == plain(lemma) and \
