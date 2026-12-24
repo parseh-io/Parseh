@@ -147,6 +147,21 @@ class Agree(unittest.TestCase):
         self.assertIsNone(glossown.agree("anything", "of the", small), "a share of small words says nothing")
 
 
+class Guards(unittest.TestCase):
+    def test_the_share_s_person_is_kept(self):
+        self.assertEqual(glossown.agreement("en", "he asked.", ["said I asked."]), 0.0)
+        self.assertGreater(glossown.agreement("en", "I said and asked.", ["said I asked."]), 0.5)
+        self.assertIsNotNone(glossown.agreement("en", "asked.", ["said I asked."]), "no subject said: no clash")
+
+    def test_into_english_a_pick_keeps_most_of_the_share(self):
+        self.assertEqual(glossown.agreement("en", "B.", ["B. noticed"]), 0.0)
+        self.assertGreater(glossown.agreement("en", "B. noticed", ["B. noticed"]), 0.5)
+        self.assertEqual(glossown.AGREE_COVER, {"en": 0.75})
+
+    def test_a_gloss_language_without_the_data_keeps_f1(self):
+        self.assertEqual(glossown.agreement("tr", "kapı", ["kapı açtı"]), glossown.agree("kapı", "kapı açtı"))
+
+
 class Module(Door):
     def setUp(self):
         super().setUp()
@@ -247,6 +262,15 @@ class Module(Door):
         s = S.index("slowly")
         pieces, j = glossown.pieces(S, [s, len(S)])
         self.assertEqual(glossown.clause_start(S, glossown.spans(S, pieces), j), S.index("sat"))
+
+    def test_else_alone_where_the_pair_measured_it(self):
+        cands = [{"text": "x", "way": "mark", "by": "q", "rank": 0, "agree": 0.0, "consensus": 0},
+                 {"text": "y", "way": "alone", "by": "q", "rank": 0, "agree": 0.1, "consensus": 0}]
+        self.assertEqual(glossown.choose("en", "de", cands)[0], None)
+        k, why = glossown.choose("en", "fa", cands)
+        self.assertEqual(k, 1)
+        self.assertIn("alone", why)
+        self.assertEqual(glossown.ELSE_ALONE, {("en", "fa"), ("en", "tr")})
 
     def test_evidence_agree_with_the_share(self):
         self.quickmt("tr", "en")
