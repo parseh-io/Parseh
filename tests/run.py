@@ -105,6 +105,9 @@ def _one(job, a, rundir, logs, pycache):
     result = rundir / ("%s.result.json" % tag)
     log = logs / ("%s.log" % tag)
     env = sb.env(os.environ)
+    # the run's prepared tree (tests/prepared.py: the fixture editions with their readers built), one for every module
+    # and copy of the run, built by the first that asks, outside every sandbox and the checkout
+    env["PARSEH_TEST_PREPARED"] = str(rundir / "prepared")
     env["PARSEH_TEST_COPY"] = str(copy)
     script = path in a.scripts
     cmd = ([a.python, str(path)] if script else

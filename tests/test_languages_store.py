@@ -43,6 +43,8 @@ LIB = os.path.join(ROOT, "lib")
 sys.path.insert(0, LIB)
 import languages                                               # noqa: E402
 import newlang                                                 # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import sandbox                                                 # noqa: E402  (where a data place is: P5)
 
 
 def read(path):
@@ -112,8 +114,9 @@ class ShippedList(unittest.TestCase):
                          "(newlang.py --shipped does)")
 
     def test_the_store_is_found_beside_lib(self):
+        # config/ beside lib/: the checkout's in a plain run, the sandbox's under the runner
         self.assertEqual(os.path.realpath(languages.PERSONAL),
-                         os.path.realpath(os.path.join(ROOT, "config", "languages.json")))
+                         os.path.realpath(sandbox.place("config/languages.json")))
         self.assertEqual(newlang.PERSONAL, languages.PERSONAL)
         self.assertTrue(languages.STORE_FORMAT.startswith("parseh-languages/"))
 

@@ -14,6 +14,7 @@ through tests/sandboxsite/sitecustomize.py on PYTHONPATH, which hands on to the 
   ensure()            -> the process's sandbox: the runner's (PARSEH_SANDBOX) or a new one under TMPDIR, removed at exit
   install(root)       the hook, and what was imported before it repointed
   tracked(), classify(rel, known), repoint(value, root, known), paths_in(value)
+  place(rel)          -> where a test finds a data place: the sandbox's under one, the checkout's in a plain run
 
 What it does not reach:  a script run as __main__ (python serve.py; its own globals are not imported), a child that
 replaces PYTHONPATH, a path the product makes inside a function rather than keeps in a global (seen on a fresh
@@ -288,3 +289,13 @@ def ensure():
             os.environ[k] = env[k]
     install(_own.root)
     return _own
+
+
+def place(rel):
+    """Where a test finds the data place `rel` (a path relative to the checkout) -> Path: inside the sandbox this
+    process is in (PARSEH_SANDBOX: the runner's), else the checkout's own, so that a test migrated to it still runs
+    plainly.  Code and assets are always the checkout's: only data is moved."""
+    given = os.environ.get("PARSEH_SANDBOX") or (str(_own.root) if _own is not None else "")
+    if given and classify(rel) == "data":
+        return Path(given) / rel
+    return ROOT / rel

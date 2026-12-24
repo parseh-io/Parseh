@@ -458,11 +458,14 @@ class NotInWhatAPersonMakes(unittest.TestCase):
             self.assertEqual(self.has(doc["html"]), [], "colophon=%s" % colophon)
 
     def test_a_built_reader_carries_none_of_it(self):
-        readers = sorted((ROOT / "tests" / "fixtures" / "books").glob("*/*/reader/index.html"))
-        if not readers:
-            self.skipTest("no fixture book has been built here (prepare the worktree)")
+        # the fixture editions with their readers built (tests/prepared.py: the run's prepared tree under the runner,
+        # this process's own in a plain run), no longer only where a person had built them into tests/fixtures/ (P5)
+        sys.path.insert(0, str(ROOT / "tests"))
+        import prepared
+        readers = sorted(prepared.fixture_books().glob("*/*/reader/index.html"))
+        self.assertGreaterEqual(len(readers), 5, "the fixture editions with their readers built")
         for path in readers:
-            self.assertEqual(self.has(path.read_text(encoding="utf-8")), [], str(path.relative_to(ROOT)))
+            self.assertEqual(self.has(path.read_text(encoding="utf-8")), [], str(path))
 
 
 class TheAddressesAreWrittenInAFewPlacesOnly(unittest.TestCase):

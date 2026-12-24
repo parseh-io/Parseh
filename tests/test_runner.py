@@ -82,7 +82,8 @@ MODULES = {
                 import helper_here                      # a helper of tests/: found with no sys.path line
                 out = os.path.join(os.environ["RUNNER_TEST_OUT"], "where-%d.json" % os.getpid())
                 json.dump({"sandbox": os.environ["PARSEH_SANDBOX"], "tmp": os.environ["TMPDIR"],
-                           "helper": helper_here.X}, open(out, "w"))
+                           "helper": helper_here.X, "prepared": os.environ.get("PARSEH_TEST_PREPARED")},
+                          open(out, "w"))
     """,
     "helper_here.py": "X = 'found'\n",
     "smoke_like.py": """
@@ -279,6 +280,14 @@ class Runner(unittest.TestCase):
         self.assertTrue(all(s["tmp"].startswith(s["sandbox"]) for s in seen))
         self.assertEqual({s["helper"] for s in seen}, {"found"})
         self.assertFalse(any(os.path.exists(s["sandbox"]) for s in seen), "each sandbox is removed after")
+        # one prepared tree for the run (tests/prepared.py builds the fixture readers in it once), outside every
+        # sandbox and the checkout, and gone with the run
+        prepared = {s["prepared"] for s in seen}
+        self.assertEqual(len(prepared), 1, prepared)
+        (p,) = prepared
+        self.assertTrue(p and not any(p.startswith(s["sandbox"]) for s in seen), p)
+        self.assertFalse(p.startswith(str(self.checkout)), p)
+        self.assertFalse(os.path.exists(p), "removed with the run")
 
     def test_several_at_once_really_at_once(self):
         r, doc, _ = self.run_runner("test_m_meet_a.py", "test_m_meet_b.py", "--jobs", "2", timeout=200)

@@ -31,6 +31,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 LIB = os.path.join(ROOT, "lib")
 FIX = os.path.join(ROOT, "tests", "fixtures")
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import sandbox                                      # noqa: E402  (where a data place is: P5)
 if LIB not in sys.path:
     sys.path.insert(0, LIB)
 import languages                                              # noqa: E402
@@ -358,7 +360,7 @@ class ServerTests(unittest.TestCase):
     @classmethod
     def _park(cls, src, dst, ignore=None):
         if os.path.exists(dst):
-            raise unittest.SkipTest("%s is on the shelf already" % os.path.relpath(dst, ROOT))
+            raise unittest.SkipTest("%s is on the shelf already" % dst)
         shutil.copytree(src, dst, ignore=ignore)
         cls.addClassCleanup(shutil.rmtree, dst, True)
 
@@ -370,11 +372,14 @@ class ServerTests(unittest.TestCase):
                   shutil.ignore_patterns("reader", "*.pdf", "*.aux", "*.log", "*.toc", "*.out"))
         cls.reader = "/books/japanese/%s/reader/" % tag
         cls.vid = tag
-        cls.video = os.path.join(ROOT, "youtube", "videos", "chinese", tag)
+        # the videos where the server's video doors look (youtube/videos, pointed at the sandbox under the runner);
+        # the book stays on the checkout's shelf: its doors are found by the address, which serve.py reads against the
+        # checkout (_AtRoot, directory=ROOT) -- it moves when the server maps /books/ to books.BOOKS_DIR (stage 3)
+        cls.video = str(sandbox.place("youtube/videos/chinese") / tag)
         cls._park(os.path.join(FIX, "videos", "chinese", "zH8cN2hA6nZ"), cls.video)
         cls.vid_fa = tag + "fa"                 # a language with no words at all
         cls._park(os.path.join(FIX, "videos", "persian", "fA6bK2mQ8sT"),
-                  os.path.join(ROOT, "youtube", "videos", "persian", cls.vid_fa))
+                  str(sandbox.place("youtube/videos/persian") / cls.vid_fa))
 
         td = tempfile.TemporaryDirectory()
         cls.addClassCleanup(td.cleanup)

@@ -866,11 +866,24 @@ def parser_wants(reader):
         if not m or '://' in m.group(1):
             continue
         # the reader links the toolbox by climbing out of its own folder; what
-        # matters here is which file of lib/ it lands on
-        climbed = re.sub(r'^(?:\.\./)+', '/', m.group(1))
+        # matters here is which file of lib/ it lands on -- found by resolving
+        # the link from the reader's folder, so that a reader built outside the
+        # checkout (tests/prepared.py's) is read the same as one built in it
+        landed = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(reader)), m.group(1)))
+        lib = os.path.join(str(ROOT), 'lib')
+        climbed = ('/lib/' + os.path.relpath(landed, lib).replace(os.sep, '/')
+                   if landed.startswith(lib + os.sep) else re.sub(r'^(?:\.\./)+', '/', m.group(1)))
         if climbed.startswith('/lib/') and climbed not in out:
             out.append(climbed)
     return out
+
+
+def built_fixtures():
+    """The fixture editions with their readers built (tests/prepared.py): the run's prepared tree under the runner,
+    this process's own in a plain run -- never built into tests/fixtures/ (P5; it once needed the worktree prepared)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import prepared
+    return prepared.fixture_books()
 
 
 class WhatAReaderAsksForTests(unittest.TestCase):
@@ -884,7 +897,7 @@ class WhatAReaderAsksForTests(unittest.TestCase):
 
     def test_every_reader_asks_only_for_files_the_record_names(self):
         import offline
-        readers = sorted(FIXTURES.glob('*/*/reader/index.html'))
+        readers = sorted(built_fixtures().glob('*/*/reader/index.html'))
         self.assertGreaterEqual(len(readers), 5, 'the fixture editions with their readers built')
         for reader in readers:
             wants = parser_wants(reader)
@@ -894,7 +907,7 @@ class WhatAReaderAsksForTests(unittest.TestCase):
 
     def test_the_translation_helper_is_the_one_that_was_missing(self):
         import offline
-        readers = sorted(FIXTURES.glob('*/*/reader/index.html'))
+        readers = sorted(built_fixtures().glob('*/*/reader/index.html'))
         self.assertTrue(all('/lib/mt.js' in parser_wants(r) for r in readers),
                         'every reader asks for it, in its head, before its body')
         self.assertIn('/lib/mt.js', offline.SHARED)
@@ -923,7 +936,7 @@ class WhatTheRecordPromisesTests(unittest.TestCase):
     def setUpClass(cls):
         import offline
         cls.offline = offline
-        cls.book_dir = FIXTURES / 'english' / 'mini-en'
+        cls.book_dir = built_fixtures() / 'english' / 'mini-en'
         cls.rec = offline.book(str(cls.book_dir), '/books/english/mini-en/')
 
     def entries(self, rec):

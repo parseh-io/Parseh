@@ -67,6 +67,30 @@ def child(code, sb, cwd=None, extra=None, timeout=300):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+class Place(unittest.TestCase):
+    """sandbox.place(rel): where a test finds a data place -- the sandbox's under one, the checkout's in a plain run --
+    so that a migrated test still runs plainly (P5)."""
+
+    def test_plain_it_is_the_checkout_s_and_in_a_sandbox_the_sandbox_s(self):
+        plain = child("""
+            import json, sys
+            sys.path.insert(0, %r)
+            import sandbox
+            print(json.dumps([str(sandbox.place("config/languages.json")), str(sandbox.place("lib/languages.py"))]))
+        """ % str(HERE), None)
+        self.assertEqual(plain, [str(ROOT / "config" / "languages.json"), str(ROOT / "lib" / "languages.py")])
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+            sb = sandbox.make(Path(td) / "root")
+            got = child("""
+                import json, sys
+                sys.path.insert(0, %r)
+                import sandbox
+                print(json.dumps([str(sandbox.place("config/languages.json")), str(sandbox.place("lib/languages.py"))]))
+            """ % str(HERE), sb)
+            self.assertEqual(got, [str(sb.root / "config" / "languages.json"), str(ROOT / "lib" / "languages.py")],
+                             "code stays where it is")
+
+
 class InAChild(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="sandbox-test-", dir=os.environ.get("TMPDIR")))
