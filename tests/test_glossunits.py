@@ -25,6 +25,16 @@ import glossunits                                   # noqa: E402
 import lookup                                       # noqa: E402
 from test_wordpack import make_dict                 # noqa: E402
 
+
+def needs_dictionaries(test, *codes):
+    """A test ABOUT the installed dictionaries (not Base's fixture) skips, naming what it needs, where they are
+    missing (a bare checkout: dict/ holds only .gitkeep); where they are present it runs."""
+    missing = [c for c in codes if not os.path.exists(lookup.path_for(c))]
+    if missing:
+        test.skipTest("needs the installed %s dictionar%s (%s)" % (
+            ", ".join(missing), "y" if len(missing) == 1 else "ies",
+            ", ".join(os.path.relpath(lookup.path_for(c), os.path.dirname(lookup.DICT_DIR)) for c in missing)))
+
 FA = [(1, "فکر", "noun", "thought", []),
       (2, "کردن", "verb", "to do", ["میکنم", "نمیکنم", "کرد"]),
       (3, "فکر کردن", "verb", "to think", ["فکر میکنم", "فکر کرد"]),
@@ -1369,6 +1379,7 @@ class Certainty(unittest.TestCase):
     senses_one."""
 
     def test_the_grades(self):
+        needs_dictionaries(self, "es", "fa")
         s = "Nos vemos el fin de semana y me di cuenta de todo."
         u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=None)}
         self.assertEqual(u["fin de semana"]["certainty"], "exact")
@@ -1409,18 +1420,22 @@ class SurfaceRule(unittest.TestCase):
     ]
 
     def test_refused(self):
+        needs_dictionaries(self, *sorted({code for code, _, _ in self.REFUSED}))
         for code, s, head in self.REFUSED:
             with self.subTest(head=head):
                 self.assertNotIn(head, [u["lemma"] for u in glossunits.units(code, s, analysis=None)])
 
+    KEPT = (("fr", "Il est parti à cause du bruit.", "à cause de"),
+            ("es", "Me di cuenta de que llovía.", "darse cuenta"),
+            ("es", "Nos vemos el fin de semana.", "fin de semana"),
+            ("es", "Por supuesto que sí.", "por supuesto"),
+            ("de", "Er kam zum Glück rechtzeitig.", "zum Glück"),
+            ("en", "By the way, I saw him.", "by the way"),
+            ("es", "De repente se fue.", "de repente"))
+
     def test_kept(self):
-        for code, s, head in (("fr", "Il est parti à cause du bruit.", "à cause de"),
-                              ("es", "Me di cuenta de que llovía.", "darse cuenta"),
-                              ("es", "Nos vemos el fin de semana.", "fin de semana"),
-                              ("es", "Por supuesto que sí.", "por supuesto"),
-                              ("de", "Er kam zum Glück rechtzeitig.", "zum Glück"),
-                              ("en", "By the way, I saw him.", "by the way"),
-                              ("es", "De repente se fue.", "de repente")):
+        needs_dictionaries(self, *sorted({code for code, _, _ in self.KEPT}))
+        for code, s, head in self.KEPT:
             with self.subTest(head=head):
                 self.assertIn(head, [u["lemma"] for u in glossunits.units(code, s, analysis=None)])
 
@@ -1428,6 +1443,9 @@ class SurfaceRule(unittest.TestCase):
 class DayNames(unittest.TestCase):
     """S-day-names: a capital the dictionary gives a common meaning first (a day, a month, a language, a people, a
     festival) is a word with its meaning, not a name; a person or a place stays a name, and the book's list wins."""
+
+    def setUp(self):
+        needs_dictionaries(self, "en", "es", "it")
 
     def kinds(self, code, s, names=None):
         us = glossunits.units(code, s, analysis=glossunits._analysis(code, s, "auto"), names=names)
@@ -1672,6 +1690,7 @@ class PackNeverBeatsTheWord(unittest.TestCase):
         self.assertTrue(glossunits._attested("give up", {"give up"}, [w], [0], L))
 
     def test_in_the_sentence(self):
+        needs_dictionaries(self, "fa")
         old = glossunits.pack_compounds
         glossunits.pack_compounds = lambda code: {"شنا کردن"}
         try:
@@ -1740,6 +1759,7 @@ class TranslationNameHeard(unittest.TestCase):
 
     def test_hagrid_heard(self):
         self.assertTrue(glossunits._heard("هاگرید", "Hagrid"))
+        needs_dictionaries(self, "fa")
         u = [x for x in glossunits.units("fa", "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.",
                                           names=["Hagrid", "McGonagall", "Professor"]) if x["words"] == ["هاگرید"]]
         self.assertEqual((u[0]["kind"], u[0].get("name_by")), ("name", "names"))
@@ -3931,8 +3951,7 @@ class FormsNoDictionaryLists(unittest.TestCase):
     lib/lang/<code>.lookup.json), after every other reading; and `voice` where the word is a passive."""
 
     def one(self, code, s, word):
-        if not os.path.exists(lookup.path_for(code)):
-            self.skipTest("no %s dictionary here" % code)
+        needs_dictionaries(self, code)
         a = analyzer.analyze(code, s, syntax=True)
         return next(u for u in glossunits.units(code, s, analysis=a) if word in u["words"])
 
