@@ -750,6 +750,10 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(self._agree("tr", rows, said), ["", "yoktu", ""])        # en-tr 133 «değil sık şüphe»
         self.assertEqual(self._agree("fa", rows, dict(said, **{"n't": ("نه",)})), ["", "نبود", ""])
         self.assertEqual(self._agree("fr", rows, dict(said, **{"n't": ("ne pas",)})), ["", "il y avait", "ne pas"])
+        # the vote's word for the expletive says nothing once be says there is (en-fr 98 «et y il y avait»)
+        rows = [_PW(1, "there", "there", "PRON", 2, "expl"), _PW(2, "was", "be", "VERB", 0, "root", was)]
+        for gloss, form in (("fr", "il y avait"), ("es", "había"), ("tr", "vardı")):
+            self.assertEqual(self._agree(gloss, rows, {"there": "y", "was": ("",)}), ["", form], gloss)
 
     def test_a_reflexive_object(self):                              # diag-d S-reflexive: en-fa 83, en-es 83, 113
         rows = [_PW(1, "He", "he", "PRON", 2, "nsubj"), _PW(2, "kill", "kill", "VERB", 0, "root"),

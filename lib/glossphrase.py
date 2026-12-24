@@ -991,6 +991,10 @@ def agree(gloss, words, analysis, translation=None):
                 person, number = int(f["Person"]), "pl" if f["Number"] == "Plur" else "sg"
             if there:
                 person, number = 3, "sg"    # il y a, es gibt: one form
+            def unsay_expl():               # the vote's «y» for there: the form says it (en-fr 98 «y il y avait»)
+                for k in kids.get((head or pw).id, ()):
+                    if k.relation == "expl" and at.get(k.id) is not None and at[k.id] != i:
+                        words[at[k.id]]["marker"] = ""
             if there and g in _THERE:
                 neg = [k for k in kids.get((head or pw).id, ()) if (k.feats or {}).get("Polarity") == "Neg"
                        or (k.lemma or "").casefold() == "not"]
@@ -999,12 +1003,15 @@ def agree(gloss, words, analysis, translation=None):
                     if at.get(k.id) is not None:
                         words[at[k.id]]["marker"] = ""
                 w["marker"], w["agreed"] = form, {"tense": tense, "there": True, "neg": bool(neg)}
+                unsay_expl()
                 continue
             if person is None:
                 continue
             form = conjugate(g, lemma, tense, person, number, there=there)
             if form:
                 w["marker"], w["agreed"] = form, {"tense": tense, "person": person, "number": number}
+                if there:
+                    unsay_expl()
 
 
 # -------------------------------------------------------------------- the English templates
