@@ -220,6 +220,18 @@ class EnglishGrammarWords(unittest.TestCase):
         self.assertEqual(self.g("fa", "there", upos="ADV"), "\u0622\u0646\u062c\u0627")
         self.assertEqual(self.g("tr", "that", upos="DET"), "o")
 
+    def test_every_learner_s_language_has_its_table(self):
+        # not Italian now (the owner, 2026-12-24); the core set in each: the articles, to, of, the auxiliaries
+        import glossphrase
+        self.assertEqual(sorted(glossphrase.GRAMMAR["en"]), sorted("fa tr ar hi de fr es ca ja zh".split()))
+        for gloss, table in glossphrase.GRAMMAR["en"].items():
+            for w in ("the", "a", "to", "to|PART", "to|ADP", "of", "had", "been", "will", "do", "it", "there", "not",
+                      "don't", "and", "in", "i", "we"):
+                self.assertIn(w, table, (gloss, w))
+            for w in ("the", "had", "been", "do", "did", "there") + (("to|PART",) if gloss != "de" else ()):
+                self.assertEqual(table[w], "", (gloss, w))      # German writes zu before its infinitive
+            self.assertTrue(table["not"] and table["and"] and table["we"], gloss)
+
     def test_a_word_not_listed_is_the_lexicon_s(self):
         self.assertIsNone(self.g("fa", "door"))
         self.assertIsNone(self.g("tr", "slowly"))
