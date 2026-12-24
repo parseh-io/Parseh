@@ -6414,7 +6414,7 @@ def test_server():
         try:
             fb = next(iter(fixture_books()), None)
             if fb is not None:
-                dst = os.path.join(ROOT, "books", fb.lang.folder, fb.slug)
+                dst = os.path.join(SHELF, fb.lang.folder, fb.slug)
                 if not os.path.exists(dst):
                     shutil.copytree(fb.dir, dst, ignore=shutil.ignore_patterns(
                         "reader", "*.pdf", "*.aux", "*.log", "*.toc", "*.out"))
@@ -6747,7 +6747,7 @@ def test_server():
             import lookup as _lk
             import texparse as _T
             fab = next((b for b in fixture_books() if b.lang.code == "fa"), None)
-            vdst = os.path.join(ROOT, "books", fab.lang.folder, fab.slug) if fab else ""
+            vdst = os.path.join(SHELF, fab.lang.folder, fab.slug) if fab else ""
             if fab is None:
                 skip("no Persian fixture edition: the \\vb route is not asked")
             elif not _lk.available("fa"):
@@ -7065,7 +7065,7 @@ def main():
     # the checkout's Books page (books/index.html) is written here -- by make_index.py, and by the server this sweep
     # starts on the checkout, whose /books/ writes the page again when it does not list the shelf (a0.8.5): put back
     # as the run found it, after everything
-    shelf_page = os.path.join(ROOT, "books", "index.html")
+    shelf_page = os.path.join(SHELF, "index.html")
     shelf_page_was = open(shelf_page, "rb").read() if os.path.isfile(shelf_page) else None
     if want("compile"):
         test_compile()
