@@ -53,6 +53,15 @@ class LeftoversByHead(unittest.TestCase):
         with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
             self.assertEqual(said("tr", words, parts), "would rub against the animal onto")
 
+    def test_an_adverb_stays(self):
+        # «Annemin bir hafta önce» (test_glossing's verb-final chunk): önce is ADV here, "a week ago", never
+        # "before my mother a week"
+        words = {0: W("anne", "NOUN", "nmod:poss", "mother"), 1: W("hafta", "NOUN", "obl", "week"),
+                 2: W("önce", "ADV", "advmod", "before")}
+        parts = {0: "my mother", 1: "a week", 2: "before"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("tr", words, parts), "my mother a week before")
+
     def test_case_word_before_its_noun(self):
         # «evin önünde durdu» "stood in front of the house": the verb first, then the case word before its noun
         words = {0: W("ev", "NOUN", "obl", "house", "suffix-chain", ["of"]),
@@ -153,6 +162,10 @@ class NegationPlaced(unittest.TestCase):
             self.assertEqual(said("hi", words, dict(parts)), before)
             p = dict(parts)
             seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), before)     # order-only: not reworded
+        with mock.patch.object(GO, "NEGATION_PLACED", True), mock.patch.object(GO, "NEGATION_TEXT", True):
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
             self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "I will not give money")
             p = dict(parts)
             seq = GO.order("hi", "en", sorted(words), words, p, borrowed={3})
@@ -167,7 +180,7 @@ class NegationPlaced(unittest.TestCase):
             self.assertEqual(said("fa", words, parts), on)
 
 
-class ParticipleAfter(unittest.TestCase):
+class ParticipleText(unittest.TestCase):
     """(c) A participle said as a clause after its noun with "that", only where a part may be reworded."""
 
     # tr 67 «görünmeyen derenin hazin şırıltısını» "the sad murmur of the unseen stream"
@@ -185,14 +198,230 @@ class ParticipleAfter(unittest.TestCase):
 
     def test_tr67(self):
         parts = self.TR67[1]
-        with mock.patch.object(GO, "PARTICIPLE_AFTER", True):
+        with mock.patch.object(GO, "PARTICIPLE_TEXT", True):
             self.assertEqual(self.run_(parts, set()), "stream that does not seem the sad")
             self.assertEqual(self.run_(parts, {7}), "not seem stream the sad")      # the translation's own: kept
             self.assertEqual(said("tr", self.TR67[0], dict(parts)), "not seem stream the sad")   # no leave
-        with mock.patch.object(GO, "PARTICIPLE_AFTER", True), mock.patch.object(GO, "POSSESSOR_AFTER", True):
+        with mock.patch.object(GO, "PARTICIPLE_TEXT", True), mock.patch.object(GO, "POSSESSOR_AFTER", True), \
+                mock.patch.object(GO, "POSSESSOR_TEXT", True):
             self.assertEqual(self.run_(parts, set()), "the sad of stream that does not seem")
-        with mock.patch.object(GO, "PARTICIPLE_AFTER", False):
+        with mock.patch.object(GO, "PARTICIPLE_TEXT", False):
             self.assertEqual(self.run_(parts, set()), "not seem stream the sad")
+
+
+class GermanClause(unittest.TestCase):
+    """(e) German's verb-final clause and its verb bracket in English order, inside the chunk."""
+
+    def test_relative_clause(self):
+        # de 0 «die er gleich auszuziehen begann,» "which he immediately began to take off"
+        words = {25: W("der", "PRON", "obj", "who", ud=("s0.w33", "s0.w37")),
+                 26: W("er", "PRON", "nsubj", "he", ud=("s0.w34", "s0.w37")),
+                 27: W("gleich", "ADV", "advmod", "immediately", ud=("s0.w35", "s0.w36")),
+                 28: W("ausziehen", "VERB", "xcomp", "to take off", ud=("s0.w36", "s0.w37")),
+                 29: W("beginnen", "VERB", "acl", "to begin", ud=("s0.w37", "s0.w2"))}
+        parts = {25: "who", 26: "he", 27: "immediately", 28: "to take off", 29: "began"}
+        with mock.patch.object(GO, "GERMAN_CLAUSE", True):
+            self.assertEqual(said("de", words, parts), "who he immediately began to take off")
+        with mock.patch.object(GO, "GERMAN_CLAUSE", False):
+            self.assertEqual(said("de", words, parts), "who he immediately to take off began")
+
+    def test_bracket(self):
+        # de 6 «mußte der Lehrer näher kommen» "the teacher had to come closer"
+        words = {10: W("müssen", "AUX", "aux", "must", ud=("s0.w12", "s0.w16")),
+                 11: W("der", "DET", "det", "the", ud=("s0.w13", "s0.w14")),
+                 12: W("Lehrer:in", "NOUN", "nsubj", "teacher", ud=("s0.w14", "s0.w16")),
+                 13: W("näher", "ADV", "advmod", "closer", ud=("s0.w15", "s0.w16")),
+                 14: W("kommen", "VERB", "root", "to come", ud=("s0.w16", None))}
+        parts = {10: "had to", 11: "the", 12: "the teacher", 13: "closer", 14: "had to come"}
+        with mock.patch.object(GO, "GERMAN_CLAUSE", True):
+            self.assertEqual(said("de", words, parts), "the the teacher had to come closer")
+        with mock.patch.object(GO, "GERMAN_CLAUSE", False):
+            self.assertEqual(said("de", words, parts), "had to the the teacher closer had to come")
+
+    def test_an_article_is_no_relative(self):
+        # de 0 «der neuen Tischdecke beschäftigt waren,»: der is the article here; nothing moves
+        words = {14: W("der", "DET", "det", "the", ud=("s0.w18", "s0.w20")),
+                 15: W("neu", "ADJ", "amod", "new", ud=("s0.w19", "s0.w20")),
+                 16: W("Tischdecke", "NOUN", "nmod", "tablecloth", ud=("s0.w20", "s0.w17")),
+                 17: W("beschäftigen", "VERB", "acl", "to occupy", ud=("s0.w21", "s0.w11")),
+                 18: W("sein", "AUX", "cop", "to be", ud=("s0.w22", "s0.w21"))}
+        parts = {14: "the", 15: "the new", 16: "tablecloth", 17: "occupies", 18: "were"}
+        with mock.patch.object(GO, "GERMAN_CLAUSE", True):
+            self.assertEqual(said("de", words, parts), "the the new tablecloth occupies were")
+
+
+class Wording(unittest.TestCase):
+    """The wording variants: one function, a closed table, never a borrowed part, a name or another gloss language."""
+
+    def test_closed_table(self):
+        self.assertEqual(GO.reword("en", "not_inside", "was able"), "was not able")
+        self.assertEqual(GO.reword("en", "do_not", "live", past=True), "did not live")
+        self.assertEqual(GO.reword("en", "that", "not seem"), "that does not seem")
+        self.assertEqual(GO.reword("en", "of", "stream"), "of stream")
+        self.assertEqual(GO.reword("it", "of", "ruscello"), "ruscello")       # composing into Italian is core's
+        self.assertEqual(GO.reword("en", "nonsense", "stream"), "stream")
+
+    def test_hi44_do_not(self):
+        # hi 44 «पैसा न रहता।» "no money would be left": a bare verb takes do-support only with the wording switch
+        words = {3: W("पैसा", "NOUN", "obj", "money"), 4: W("न", "PART", "advmod", "", "grammar", marker="not"),
+                 5: W("रहना", "VERB", "root", "to live")}
+        parts = {3: "money", 4: "not", 5: "live"}
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "not live money")
+            with mock.patch.object(GO, "NEGATION_TEXT", True):
+                p = dict(parts)
+                seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+                self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "do not live money")
+                p = dict(parts)
+                seq = GO.order("hi", "en", sorted(words), words, p, borrowed={5})   # the translation's own
+                self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "not live money")
+
+    def test_never_a_name(self):
+        words, parts = PossessorAfter.TR94
+        words = {k: dict(v) for k, v in words.items()}
+        words[1]["evidence"] = {"chose": "name"}
+        parts = dict(parts)
+        parts[1] = "Currycomb"
+        with mock.patch.object(GO, "POSSESSOR_AFTER", True), mock.patch.object(GO, "POSSESSOR_TEXT", True):
+            p = dict(parts)
+            GO.order("tr", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(p[1], "Currycomb")
+
+
+class Widened(unittest.TestCase):
+    """(a) and (d) widened after the cause analysis of the hi-en chunks."""
+
+    def test_hi28_modal_first(self):
+        # hi 28 «दे सकते?'» "can (you) give?"
+        words = {0: W("देना", "VERB", "root", "to give"), 1: W("सकना", "AUX", "aux", "can", aux="सकना")}
+        parts = {0: "give", 1: "can"}
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            self.assertEqual(said("hi", words, parts), "can give")
+        with mock.patch.object(GO, "NEGATION_PLACED", False):
+            self.assertEqual(said("hi", words, parts), "give can")
+
+    def test_hi112_near_to(self):
+        # hi 112 «माता के पास बैठ गए !» "sat down near his mother"
+        words = {0: W("माता", "NOUN", "obl", "mother", ud=("s0.w1", "s0.w4")),
+                 1: W("के पास", "ADP", "case", "near to", "grammar", ud=("s0.w2", "s0.w1")),
+                 2: W("बैठना", "VERB", "root", "to sit", ud=("s0.w4", None))}
+        parts = {0: "his mother", 1: "near to", 2: "sat"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("hi", words, parts), "sat near to his mother")
+
+
+class Clitics(unittest.TestCase):
+    """(a) for a Romance language: an object clitic, said before its verb, is said after it."""
+
+    # it 13 «mentre mi guardava ansiosa studiando» "while she looked at me anxiously, studying"
+    IT13 = {9: W("mentre", "SCONJ", "mark", kind="grammar", marker="while", ud=("s0.w13", "s0.w15")),
+            10: W("mi", "PRON", "obj", kind="grammar", marker="me", ud=("s0.w14", "s0.w15")),
+            11: W("guardare", "VERB", "advcl", "to look at", ud=("s0.w15", "s0.w10")),
+            12: W("ansioso", "ADV", "advmod", "anxious", ud=("s0.w16", "s0.w15")),
+            13: W("studiare", "VERB", "advcl", "to study", ud=("s0.w17", "s0.w15"))}
+    PARTS = {9: "while", 10: "me", 11: "looked", 12: "anxiously", 13: "studying"}
+
+    def test_it13_after_its_verb(self):
+        with mock.patch.object(GO, "CLITIC_AFTER", True):
+            self.assertEqual(said("it", self.IT13, dict(self.PARTS)), "while looked me anxiously studying")
+        with mock.patch.object(GO, "CLITIC_AFTER", False):
+            self.assertEqual(said("it", self.IT13, dict(self.PARTS)), "while me looked anxiously studying")
+
+    def test_after_the_auxiliary_and_verb(self):
+        # «l'aveva creata» "had created it": the clitic after the verb, not between auxiliary and verb
+        words = {0: W("lo", "PRON", "obj", kind="grammar", marker="it", ud=("s0.w1", "s0.w3")),
+                 1: W("avere", "AUX", "aux", "to have", aux="avere", ud=("s0.w2", "s0.w3")),
+                 2: W("creare", "VERB", "root", "to create", ud=("s0.w3", None))}
+        parts = {0: "it", 1: "had", 2: "created"}
+        with mock.patch.object(GO, "CLITIC_AFTER", True):
+            self.assertEqual(said("it", words, parts), "had created it")
+
+    def test_a_subject_pronoun_stays(self):
+        words = {0: W("esso", "PRON", "nsubj", "it", ud=("s0.w1", "s0.w2")),
+                 1: W("cadere", "VERB", "root", "to fall", ud=("s0.w2", None))}
+        parts = {0: "it", 1: "fell"}
+        with mock.patch.object(GO, "CLITIC_AFTER", True):
+            self.assertEqual(said("it", words, parts), "it fell")
+
+
+class AroundSpan(unittest.TestCase):
+    """around_span: a case word completion adds after a span is said before the piece it governs (hi 16 "the door on")."""
+
+    @staticmethod
+    def S(code, pre, toks, post, units):
+        u = [{"unit": {"kind": k, "lemma": l}, "phrase": ph, "verb": v} for k, l, ph, v in units]
+        a, b, c = GO.around_span(code, "en", list(pre), list(toks), list(post), u)
+        return " ".join(a + b + c)
+
+    def test_hi16_the_door_on(self):
+        units = [("word", "द्वार", "the door", False), ("grammar", "पर", "on", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["the", "door"], ["on"], units), "on the door")
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", False):
+            self.assertEqual(self.S("hi", [], ["the", "door"], ["on"], units), "the door on")
+
+    def test_hi18_before_the_noun_and_its_number(self):
+        units = [("word", "आज", "Today", False), ("word", "तीन", "three", False), ("word", "दिन", "days", False),
+                 ("grammar", "से", "from", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["three", "days", "today"], ["from"], units), "from three days today")
+
+    def test_hi64_the_capital_moves(self):
+        units = [("word", "आलस", "Laziness", False), ("grammar", "से", "from", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["Laziness"], ["from"], units), "From laziness")
+
+    def test_closing_mark_stays_last(self):
+        units = [("word", "द्वार", "the door", False), ("grammar", "पर", "on", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["the", "door"], ["on."], units), "on the door.")
+
+    def test_never_a_verbs(self):
+        units = [("word", "आना", "came", True), ("grammar", "से", "from", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["came"], ["from"], units), "came from")
+
+    def test_hi66_its_noun_not_in_the_span(self):
+        # «मैंने लाख चेष्टा की,» "I tried a million": की is no genitive here, and चेष्टा's word is not in the span
+        units = [("word", "मैं", "I", False), ("word", "लाख", "a million", False), ("word", "चेष्टा", "effort", False),
+                 ("grammar", "की", "of", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["I", "tried", "a", "million"], ["of"], units), "I tried a million of")
+
+    def test_hi87_before_its_adjective(self):
+        units = [("word", "अपना", "your", False), ("word", "निकम्मा", "worthless", False), ("word", "जीवन", "life", False),
+                 ("grammar", "को", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["your", "worthless", "life"], ["to"], units), "to your worthless life")
+
+    def test_hi12_before_both_nouns(self):
+        # hi 12 «गाड़ीवानों और धोबी को»: the first noun's unit says it otherwise (gāṛīvānoṁ) than the span (drivers)
+        units = [("word", "गाड़ीवान", "gāṛīvānoṁ", False), ("grammar", "और", "and", False), ("word", "धोबी", "washers", False),
+                 ("grammar", "को", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["drivers", "and", "washers"], ["to"], units), "to drivers and washers")
+
+    def test_hi136_a_time_word_takes_none(self):
+        units = [("word", "बाद", "Later", False), ("grammar", "में", "in", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["Later"], ["in"], units), "Later in")
+
+    def test_japanese_waits_for_its_read(self):
+        # ja is CASE_AFTER but has no read yet: the switch on leaves it (POSTPOSITION_UNREAD)
+        units = [("word", "家", "the house", False), ("grammar", "に", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("ja", [], ["the", "house"], ["to"], units), "the house to")
+            self.assertIn("ja", GO.CASE_AFTER)
+
+    def test_on_by_default(self):
+        self.assertTrue(GO.POSTPOSITION_FIRST)
+
+    def test_a_prepositional_language_untouched(self):
+        units = [("word", "در", "door", False), ("grammar", "به", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("fa", [], ["the", "door"], ["to"], units), "the door to")
 
 
 if __name__ == "__main__":
