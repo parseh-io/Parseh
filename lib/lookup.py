@@ -655,11 +655,15 @@ def _folded_variants(word, L, fold):
     if L.code == "ar" or L.key.startswith("ar"):
         # THE HAMZA WRITTEN WITHOUT IT, both ways: الامي is الأمي, الا is إلا (the dictionary has the seat), and a
         # seat the dictionary leaves off (أيضا where only ايضا is a page) is tried bare
+        # (the text's own vowel on the alef orders the seats: a fatha is no إ, a kasra is إ first: الاَباء is الآباء,
+        # never إباء)
+        m = re.search("ا([\u064e\u0650])", word)
+        seats = ("أ", "آ", "إ") if m and m.group(1) == "\u064e" else ("إ", "أ", "آ") if m else ("أ", "إ", "آ")
         for w, _why, _k in list(out):
             pre = "ال" if w.startswith("ال") and len(w) > 3 else ""
             rest = w[len(pre):]
             if rest[:1] == "ا":
-                for seat in ("أ", "إ"):
+                for seat in seats:      # (الاباء: الآباء, the madda too)
                     out.append((pre + seat + rest[1:], "with the hamza the dictionary writes", "surface"))
             elif rest[:1] in "أإآ":
                 out.append((pre + "ا" + rest[1:], "without the hamza", "surface"))

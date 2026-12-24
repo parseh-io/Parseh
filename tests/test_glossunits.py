@@ -1363,6 +1363,75 @@ class DictsFourJoins(Base):
         self.assertNotIn("پخته کردن", got)
 
 
+class ArabicWholeForm(unittest.TestCase):
+    """A form the dictionary lists whole (its own entry, or its form table's row as written) stands against the
+    analyzer's cut into a clitic + rest; a host only a name against the look-up's common word; a word found as
+    written keeps its spelling (no hamza fold); the text's fatha orders the seats (آ before إ); of the entries the
+    vowelled lemma sounds as, the analyzer's part of speech (diag-b's ar-en rows and the pages lane's panel rows)."""
+
+    CASES = (
+        ('ثم إنهما مغفلان - ولا مؤاخذة - فتعالي نسأل أولاً الحارس الذي كان هنا متى رآها آخر مرة فقد خطرت لي فكرة أرجو من ورائها خيراً كثيراً وراحة تامة).', 'فكرة', 9043),
+        ('ثم إنهما مغفلان - ولا مؤاخذة - فتعالي نسأل أولاً الحارس الذي كان هنا متى رآها آخر مرة فقد خطرت لي فكرة أرجو من ورائها خيراً كثيراً وراحة تامة).', 'لي', 850),
+        ('لعرفتم أن الشرلكمزي نسبة إلى شرلوك هولمز) فقالت زوجتي وهي تضع كفها على فمي: (طيب اسكت بقى!).', 'فمي', 429),
+        ('فقلت: (وهبيني فعلت ذلك فهل كنت تحسبين أني شرطي أو بوليس سري؟؟', 'شرطي', 8345),
+        ('والعجيبُ يا مارية، أن هذا النبي قد خذله قومُه وناكروه وأجمعوا على خلافِه، فكان في ذلك كالمسيح، غير أن المسيحَ انتهى عند ذلك; أما هذا فقد ثبت ثباتَ الواقع حين يقع; لا يرتدُّ ولا يتغير; وهاجرَ من بلده، فكان ذلك اْول خُطَا الحقيقةِ التي أعلنت أنها ستَمشي في الدنيا، وقد أخذتْ من يومِئذ تمشي.', 'خُطَا', 8270),
+        ('فقالت زوجتي لسليم: (بل أكون أنا معك فإني لا أكاد أطيق مزحه في هذه الساعات.', 'فإني', 2659),
+        ('فضحك الرجل وجرتني لولو وهي تحتج.', 'فضحك', 4580),
+        ('فقالت زوجتي أخيراً، وألقت ما بيدها - وكان شيئاً تطرزه - أو لا أدري ماذا تصنع به -: (إني لست اليوم كفئاً لك ولهزلك، فاسكت من فضلك!).', 'اليوم', 5878),
+        ('وطائفة أخرى تثقفت ثقافة أجنبية بحتة يعرفون آخر ما وصلت إليه نظريات العلم في الطبيعة والكيمياء والرياضة.', 'إليه', 12677),
+        ('ولا يتسنى لنا أن ننهض إلا بهم، ولا نسلك الطريق إلا على ضوئهم.', 'نسلك', 1696),
+        ('إن بي حاجة إلى الشعور بأني لست أحلم وأن هذا ليس كابوساً.', 'لست', 1865),
+        ('بارك الله فيهما من لصين جريئين!', 'لصين', 11355),
+        ('كان يحترم الاَباءِ والأجداد.', 'الاَباءِ', 329),
+        # the unseen count's (ar-fresh): the whole stands only against a clitic cut, and fits the analyzer's reading
+        ('غير أن الأزمة نفسها تطال آلاف كبار السن في أمريكا اللاتينية.', 'كبار', 3165),
+        ('أدركت أيضًا شركة إدارة النفايات أن البيانات من الممكن أن تكون مفيدة في عملها.', 'تكون', 2712),
+        ('أثارت قصة ماريكارمن، السيدة المدريدية البالغة من العمر 87 عامًا، قضية كبيرة.', 'السيدة', 8316),
+        ('وأنا رأسي يكاد يطير مذ عرفت أن هذه الطباخة الكريهة الوجه قد تخلت عنا.', 'رأسي', 321),
+        ('وقامت مجموعة من أربعة شُبَّان من بينهم راميش وراين ومانجول وأريم والتي عُرفت باسم رالفا بجولة في نيبال.', 'باسم', 122),
+        ('فأعتقلُ رِجلَه برجلي، فأدفعُه.', 'برجلي', 301),
+    )
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("ar", syntax=True):
+            self.skipTest("no Arabic analyzer here")
+
+    def test_each(self):
+        for s, word, eid in self.CASES:
+            with self.subTest(word=word):
+                u = next(x for x in glossunits.units("ar", s, analysis=glossunits._analysis("ar", s, "auto"))
+                         if word in x["words"])
+                self.assertEqual((u.get("entry") or {}).get("id"), eid, u["lemma"])
+
+
+class PackNeverBeatsTheWord(unittest.TestCase):
+    """A pack's attested compound never beats the entry spelled as the sentence's word: «آشنا کردم» is آشنا کردن,
+    never the pack's شنا کردن (the look-up's peel of آشنا)."""
+
+    def test_the_peel_is_not_attested(self):
+        L = glossunits.languages.get_or_default("fa")
+        w = {"word": "آشنا", "fold": "آشنا", "lemmas": ["آشنا", "شنا"], "_parse": [], "_hits": [{"pos": "adj"}]}
+        packs = {"شنا کردن", "آشنا کردن"}
+        self.assertFalse(glossunits._attested("شنا کردن", packs, [w], [0], L))
+        self.assertTrue(glossunits._attested("آشنا کردن", packs, [w], [0], L))
+
+    def test_a_verb_written_inflected_keeps_it(self):
+        L = glossunits.languages.get_or_default("en")
+        w = {"word": "gave", "fold": "gave", "lemmas": ["give"], "_parse": [], "_hits": [{"pos": "verb"}]}
+        self.assertTrue(glossunits._attested("give up", {"give up"}, [w], [0], L))
+
+    def test_in_the_sentence(self):
+        old = glossunits.pack_compounds
+        glossunits.pack_compounds = lambda code: {"شنا کردن"}
+        try:
+            u = [x for x in glossunits.units("fa", "من حماقت کردم شما را با هم آشنا کردم.")
+                 if "آشنا" in x["words"]]
+            self.assertEqual(u[0]["lemma"], "آشنا کردن")
+        finally:
+            glossunits.pack_compounds = old
+
+
 class ElidedIsNoName(unittest.TestCase):
     """An elided word with the curly apostrophe (J’, s’, m’, t’, n’, jusqu’, C’) is its full word, never a name,
     whatever the parse says (eval-b fr-en group N: «J’avais peur» "J' was afraid"; C’ the head CE "EC")."""

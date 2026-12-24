@@ -685,6 +685,20 @@ def _pack_compounds(code):
 _PACKS = {}
 
 
+def _attested(head, packs, words, pieces, L):
+    """A pack found the compound standing in its sentences: a help only where the compound's first word is the
+    sentence's word as written (آشنا کردم: the pack's شنا کردن, the look-up's peel of آشنا, never beats آشنا کردن)."""
+    if head not in packs or not pieces:
+        return False
+    first = lookup._fold(head.split(" ")[0], L).replace("\u200c", "")
+    w = words[sorted(pieces)[0]]
+    seen = {w["fold"].replace("\u200c", ""), lookup._fold(w["word"], L).replace("\u200c", "")}
+    if any((x.upos or "") in ("VERB", "AUX") for x in w.get("_parse") or ()) or \
+            any((h.get("pos") or "") == "verb" for h in (w.get("_hits") or ())[:1]):
+        seen |= {lookup._fold(x, L).replace("\u200c", "") for x in w.get("lemmas") or ()}   # (gave up: give up)
+    return first in seen
+
+
 def pack_compounds(code):
     L = languages.get_or_default(code)
     if L.key not in _PACKS:
@@ -1966,11 +1980,11 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             kind, layer = _kind(pos), "lexical"
         lvc = "compound:lvc" in rels
         u = _unit(kind, layer, pieces, words, head=head, entry=hit.get("entry"), pos=pos, source="dictionary",
-                  check=check, relation=",".join(r for r in rels if r), sure=True, attested=head in packs,
+                  check=check, relation=",".join(r for r in rels if r), sure=True, attested=_attested(head, packs, words, pieces, L),
                   note=("an alternative form of «%s»" % other) if other else (hit.get("note") or ""))
         if other:
             u["filed_under"] = other
-        pool.append(((len(pieces), lvc, 2, 1, 0, pos == "verb", head in packs), u))
+        pool.append(((len(pieces), lvc, 2, 1, 0, pos == "verb", _attested(head, packs, words, pieces, L)), u))
 
     def adverbs_between(chosen):
         # (Italian: an adverb or a negation inside a verb's idiom leaves it whole: ha ancora intenzione, non stanno
@@ -2040,15 +2054,15 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                     int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_first[-1], L)))
                 u = _unit(_kind(pos), "lexical", list(chosen), words, head=head, entry=eid, pos=pos,
                           source="dictionary", check="parse" if parsed else "none", sure=False,
-                          attested=head in packs, apart=True, note="ezafe complement and the object marker between")
-                pool.append(((len(chosen), True, 1, fit, -(chosen[-1] - chosen[-2] - 1), True, head in packs), u))
+                          attested=_attested(head, packs, words, chosen, L), apart=True, note="ezafe complement and the object marker between")
+                pool.append(((len(chosen), True, 1, fit, -(chosen[-1] - chosen[-2] - 1), True, _attested(head, packs, words, chosen, L)), u))
         if L.code == "fa" and pos == "verb" and len(_first) == 2:
             for chosen in _fa_benefactive_between(_first, words, keys):
                 ez_chosen.add(chosen)
                 u = _unit(_kind(pos), "lexical", list(chosen), words, head=head, entry=eid, pos=pos,
                           source="dictionary", check="parse" if parsed else "none", sure=False,
-                          attested=head in packs, apart=True, note="a benefactive or addressee between")
-                pool.append(((len(chosen), True, 1, 1, -(chosen[-1] - chosen[0] - 1), True, head in packs), u))
+                          attested=_attested(head, packs, words, chosen, L), apart=True, note="a benefactive or addressee between")
+                pool.append(((len(chosen), True, 1, 1, -(chosen[-1] - chosen[0] - 1), True, _attested(head, packs, words, chosen, L)), u))
         for (chosen, biggest, linked, rels), _pieces in matched:
             if tuple(chosen) in ez_chosen:
                 continue
@@ -2080,12 +2094,12 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             lvc = "compound:lvc" in rels
             u = _unit(_kind(pos), "lexical", chosen, words, head=head, entry=eid, pos=pos, source="dictionary",
                       check=check, relation=",".join(r for r in rels if r), sure=bool(linked) if parsed else False,
-                      attested=head in packs, apart=biggest > 0)
+                      attested=_attested(head, packs, words, chosen, L), apart=biggest > 0)
             # the verb written in the sentence is this entry's verb by its stem (برد: بردن, not رفتن, of which برد
             # is a form too: خوابم برد is خواب بردن)
             fit = 1 if not R.get("stem_fit") or pos != "verb" else \
                 int(_stem_fits(words[chosen[-1]]["fold"], lookup._fold(_pieces[-1], L)))
-            pool.append(((len(chosen), lvc, 1 if linked else 0, fit, -biggest, pos == "verb", head in packs), u))
+            pool.append(((len(chosen), lvc, 1 if linked else 0, fit, -biggest, pos == "verb", _attested(head, packs, words, chosen, L)), u))
 
     # 3. THE PARSE'S OWN: a light verb (or, where the recipe says, a fixed expression) the dictionary does not list
     if parsed:
@@ -2984,7 +2998,27 @@ _AR_HOST_POS = {"PART": ("particle", "intj", "adv"), "AUX": ("particle", "verb")
 _AR_FUNCTION = ("PART", "AUX", "ADP", "CCONJ", "SCONJ", "PRON", "DET", "INTJ")
 
 
-def _ar_host(code, w, L, register):
+_AR_FITS = {"NOUN": ("noun", "adv"), "ADJ": ("adj",), "VERB": ("verb",), "AUX": ("verb",), "ADV": ("adv", "noun"),
+             "ADP": ("prep", "prep_phrase"), "PRON": ("pron", "prep_phrase"), "NUM": ("num", "noun", "adj")}
+
+
+def _ar_readings(w):
+    """The parts of speech the analyzer gives the word in the reading the parse uses."""
+    xs = [x for x in w.get("_parse") or () if (x.upos or "X") != "X"]   # (the reading the parse uses: the syntax
+    if not xs:                                                           # backend's, where it names one)
+        t = w.get("_token")
+        xs = list(getattr(t, "words", ()) or ()) if t is not None else []
+    return {x.upos for x in xs if x.upos}
+
+
+def _ar_fits_reading(h, w):
+    """A whole entry fits the analyzer: its part of speech is one the analyzer reads (قانونية read ADJ is the
+    adjective's form, no قانونية «legality»), or the analyzer says nothing that names one."""
+    ups = _ar_readings(w) - {"X", "PART", "PUNCT", "SYM"}
+    return not ups or any((h.get("pos") or "") in _AR_FITS.get(u, (u.lower(),)) for u in ups)
+
+
+def _ar_host(code, w, L, register, gram=None):
     """THE WORD UNDER ITS ARABIC CLITICS, as the analyzer reads it, before a content word of the same bare letters
     (ar-en group D).  Each of the analyzer's readings in turn (the token's own, then the syntax backend's words): its
     host, the first word that is no proclitic (وهل: وَ + هَل; فيها: في + ها), is taken where a dictionary entry has
@@ -2998,8 +3032,22 @@ def _ar_host(code, w, L, register):
     (وهل, فلا, وقد).  -> True where it chose."""
     raw = lookup._fold(w["word"], L)
     seated = bool(re.search("[أإآ]", raw))     # (a seat the text writes is read as written: إنك is إن, no أن)
-    key = (lambda x: x) if seated else _ar_key
+    # (and a word the look-up finds as written keeps its own spelling: خُطَا is خطوة's plural, never خطأ)
+    as_written = (w.get("_via") or "") == "as written" and bool(w.get("_hits"))
+    key = (lambda x: x) if seated or (as_written and re.search("[\u064b-\u0652]", w["word"])) else _ar_key
     f = key(raw)
+    # A FORM THE DICTIONARY LISTS WHOLE, as its own entry and no name (فكرة «idea», شرطي «policeman», اليوم «today»,
+    # أشق «toughest», إليه «to him»), stands against a reading that cuts it, whatever the analyzer says -- unless the
+    # cut is one proclitic letter before a function word (فلا, وما, وقد: the closed lists' evidence that the rest is the
+    # commoner reading there)
+    # (where the text writes its vowels or a shadda on the word, those and the analyzer's vowelled reading decide:
+    # فسُرّ is no فسّر «to explain»)
+    marked = bool(re.search("[\u064b-\u0652]", w["word"]))
+    listed = [h for h in w.get("_hits") or () if lookup._fold(h.get("headword") or "", L) == raw and
+              not (h.get("note") or "") and (h.get("pos") or "") not in NAME_POS and
+              _ar_fits_reading(h, w)] if not marked else []
+    whole_listed = bool(listed)
+    listed_content = any((h.get("pos") or "") in ("noun", "adj", "verb") for h in listed)
     # A FUNCTION WORD THE DICTIONARY HAS WHOLE stands against a reading that splits it (لماذا, كذلك, ولكن, ولا, مما,
     # لما, كأن: no ماذا, ذل, لكن, لا, من, ما, أن); a reading of the whole word still chooses among its entries
     whole_function = any(_ar_key(lookup._fold(h.get("headword") or "", L)) == _ar_key(raw) and
@@ -3020,6 +3068,12 @@ def _ar_host(code, w, L, register):
             not any(x.upos == "NOUN" for x in parse):
         if _ar_take(code, w, raw[1:], ("particle", "verb", "conj"), L, register, key=key):
             return True
+    # A ONE-LETTER PREPOSITION WITH ITS PRONOUN ENDING as the look-up reads it (لي «to me», بك, لها), whatever noun the
+    # analyzer reads in its letters (لي: no لَيّ «twisting», no ولي)
+    first = (w.get("_hits") or [{}])[0]
+    if raw[:1] in ("ب", "ل", "ك") and raw[1:] in AR_ENCLITICS and raw[1:] and not whole_listed and \
+            lookup._fold(first.get("headword") or "", L) == raw[:1] and (first.get("pos") or "") in ("prep", "particle"):
+        return True
     # A PREPOSITION WITH ITS PRONOUN (بهم «with them»: ب + هم, no هم «worry»), where a reading cuts it so
     for r in readings:
         if len(r) > 1 and r[0].upos == "ADP" and lookup._fold(r[0].lemma or "", L) in ("ب", "ل", "ك") and \
@@ -3065,6 +3119,39 @@ def _ar_host(code, w, L, register):
             continue            # (the auxiliary's verb, whatever its person: يكون, تكون are كان)
         if whole_function and not whole:
             continue
+        first = (w.get("_hits") or [{}])[0]
+        fh = key(lookup._fold(first.get("headword") or "", L))
+        # (so does a form the dictionary's form table lists as written, of another headword than the cut's host:
+        # نسلك is سلك's «we take», never نسل + ك; لصين is لص's dual, never ل + صين)
+        rows = {key(lookup._fold(h.get("headword") or "", L)) for h in w.get("_hits") or ()}
+        form_listed = as_written and not marked and bool(first.get("note")) and fh != hf and \
+            bool(bare or tail) and not (bare and tail) and bare not in ("و", "ف") and _ar_fits_reading(first, w) and \
+            hf not in rows and not re.search(r"alternative|misspelling|obsolete|dialect", first.get("note") or "") \
+            and not (gram or {}).get(lookup._fold(spelled, L))
+        # (unless the analyzer's host is itself one of the form rows' headwords, قررنا: قرّر; an alternative
+        # spelling's row is no evidence, لومي is no ليمون; a rest the closed lists hold stands, وأي: و + أيّ)
+        # (the article alone is no clitic cut: السيدة is سيدة whatever the form table's first row says)
+        # (the cut stands where its host is a function word with a pronoun ending and the whole is a content word:
+        # أمامي is أمام + me, no «frontal»; إليه, a preposition's own entry, stays whole)
+        function_cut = pw.upos in _AR_FUNCTION and ((len(bare) == 1 and not tail) or
+                                                     (tail and not bare and listed_content))
+        # (a ي ending is «my» unless the analyzer's lemma is the whole word: رأسي is رأس + my, قانوني «legal»)
+        nisba = tail == "ي" and not any(lookup._fold(x.lemma or "", L) == raw for x in w.get("_parse") or ())
+        # (a preposition letter both readings cut off: باسم is بِ + اسم «in the name of», no باسم «smiler»)
+        t = w.get("_token")
+        both = [list(getattr(t, "words", ()) or ()), list(getattr(t, "syntax", ()) or ())] if t is not None else []
+        prep_cut = bare in ("ب", "ل", "ك") and not tail and len(both) == 2 and all(
+            any(lookup._fold(x.lemma or "", L) == hf for x in r) for r in both) and \
+            any((x.upos or "") == "ADP" for x in both[1])
+        nisba = nisba or prep_cut
+        if (whole_listed or form_listed) and segmented and not whole and not function_cut and not nisba:
+            continue        # (a clitic or article cut only: تكون read as the auxiliary is كان, whatever تكوّن says)
+        named = [h for h in _looked_up(code, spelled, register).get("hits") or ()
+                 if lookup._fold(h.get("headword") or "", L) == spelled]
+        if not whole and (first.get("pos") or "") not in NAME_POS and first.get("headword") and named and all(
+                (h.get("pos") or "") in NAME_POS for h in named):
+            continue            # (a host the dictionary has only as a name, against the look-up's common word: فمي is
+                                # فم + my, never ف + the name مي)
         first = (w.get("_hits") or [{}])[0]
         fh = key(lookup._fold(first.get("headword") or "", L))
         if not whole and fh != hf and hf in fh and (first.get("pos") or "") in (
@@ -3153,7 +3240,11 @@ def _ar_take(code, w, head, want, L, register, spelled=None, vowelled="", need_s
     every = list(hits) + ([h for x in forms for h in ([dict(y) for y in lookup._hits_for(c, x)] +
                                                        lookup.heads_beyond(c, x))] if c is not None else [])
     mine = [h for h in every if key(lookup._fold(h.get("headword") or "", L)) == head]
-    heard = next((h for h in mine if vowelled and _ar_sounds_as(vowelled, h)), None)
+    heard = [h for h in mine if vowelled and _ar_sounds_as(vowelled, h)]
+    # (of several the lemma sounds as, the part of speech the analyzer wants first: فضحك's ضَحِكَ is the verb
+    # «laughed», no ḍaḥik «laughter», the final vowel being dropped from both)
+    heard = min(heard, key=lambda h: (want.index(h.get("pos") or "") if (h.get("pos") or "") in want
+                                      else len(want), heard.index(h))) if heard else None
     if heard is None and need_sound:
         return False
     if heard is not None:
@@ -3272,8 +3363,20 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
             w["pos"] = own.get("pos") or w.get("pos")
             return
-    if L.code == "ar" and _ar_host(code, w, L, register):
+    if L.code == "ar" and _ar_host(code, w, L, register, gram):
         return
+    if L.code == "ar":
+        raw = lookup._fold(w["word"], L)
+        listed = next((h for h in hits if lookup._fold(h.get("headword") or "", L) == raw and not (h.get("note") or "")
+                       and (h.get("pos") or "") not in NAME_POS and _ar_fits_reading(h, w)), None) if not re.search(
+            "[\u064b-\u0652]", w["word"]) and _ar_readings(w) and not (_ar_readings(w) & {"VERB", "AUX"}) else None
+        # (only with the analyzer's reading: لم أكتب with none is كتب, never the elative أكتب)
+        if listed is not None:      # (no verb the parse reads: تكون is كان, no تكوّن «formation»)
+            # (the form the dictionary lists whole is the word, against another reading of its letters: أشق
+            # «toughest», no شقّ; اليوم «today», no يوم; إليه «to him», no إلى)
+            if listed is not hits[0]:
+                _front(w, listed, L)
+            return
     if L.code == "ar" and len(hits) > 1 and _ar_verb_reading(w, words, hits, L):
         return
     if L.code == "fa" and len(hits) > 1 and (hits[0].get("pos") or "") == "noun":

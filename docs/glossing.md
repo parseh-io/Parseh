@@ -694,7 +694,29 @@ the part of speech the host's tag puts first. The dictionary's whole function wo
 word (فلما: لمّا), the question's أ before a negation is the negation (ألم أقل «didn't I say») unless the analyzer
 reads a noun; a ي written with its shadda or tanwin is the adjective's (جُنْديٌ «soldier»), and an article takes no
 pronoun ending. With no analyzer, a proclitic before a particle of a closed list is that particle (فلا: لا). A
-word written without its hamza is looked up with it, and one with it without (الا: إلا; الامي: الأمي).
+word written without its hamza is looked up with it, and one with it without (الا: إلا; الامي: الأمي), the seats in
+the order the text's own vowel on the alef gives (a fatha is no إ: الاَباء is الآباء, أب; a kasra, إ first; else أ,
+إ, آ); a word the look-up finds as written keeps its spelling, no seat folded in (خُطَا: خطوة, no خطأ). **A form the
+dictionary lists whole** stands against any cut of it into a clitic and a rest, whatever the analyzer says: its own
+entry (فكرة «idea», no ف + كرة; شرطي «policeman»; اليوم «today»; أشق «toughest»; إليه «to him») or its form table's row
+as written of another headword (نسلك: سلك «we take», no نسل + ك; لصين: لص's dual, no ل + صين), so the plural is
+taken from its whole (كبار: كبير, no ك + بار). The whole stands only against a clitic or article cut, never against
+the analyzer's lemma alone (السيدة is سيدة; تكون read as the auxiliary is كان), and only where its part of speech is
+the one the analyzer reads (قانونية read as the adjective is قانوني). A form row is no evidence when it is an
+alternative spelling, when its word's pronoun ending and proclitic are both cut, or when the proclitic is و or ف.
+A ي ending is «my» unless the analyzer's lemma is the whole word (رأسي: رأس + my; قانوني «legal»). A preposition
+letter that both of the analyzer's readings cut off stands (باسم: بِ + اسم, no باسم «smiler»). With no analyzer, the
+look-up's order holds (لم أكتب: كتب). The evidence that a
+cut is the commoner reading after all is the closed lists': one proclitic letter before a function word (فلا, وما,
+وقد), or a function word with a pronoun ending where the whole is a content word (أمامي: أمام + me, no «frontal»).
+Where the text writes its vowels or a shadda on the word, they and the analyzer's vowelled reading decide instead
+(فسُرّ: سر). A host the dictionary has only as a name never beats the look-up's common word (فمي: فم + my, no ف + مي);
+one preposition letter with a pronoun ending as the look-up reads it is the preposition (لي «to me»: ل, no لَيّ). Of
+the entries the vowelled lemma sounds as, the part of speech the analyzer reads comes first (فضحك: ضحك the verb
+«laughed», no ḍaḥik «laughter»). Persian's ب / که / را cuts already hold the same rule: a word is cut only where no
+source knows it whole (above). Not mended here, for others: مَن where the text's vowel is a slip for مِن (the text's
+vowel decides), وما as the negation (the grammar tables' place rules), الامي «maternal» or «unlettered» (one sound,
+one part of speech: a sense choice).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
 the standard's endings hold for every standard word in them. The variety's look-up rules
@@ -834,6 +856,7 @@ dictionary writes راهاندازی کردن). A closed noun the dictionary has
 (خاطرنشان کردن over «خاطر نشان کرد», never نشان کردن), where both halves are words and neither a grammar word nor
 a placeholder. Two nouns the parse both gives the light verb right after them are one compound verb only where the
 dictionary has the two as one word (عقب نشینی کرد: عقب‌نشینی کردن, never عقب کردن over نشینی; قصد اخراج کرد stays).
+**A Words pack's compound** helps choose between readings only where its first word is the sentence's word as written, or a verb's lemma (gave up: give up): «آشنا کردم» is آشنا کردن, never the pack's شنا کردن reached by the look-up's peel of آشنا (`_attested`).
 **A form of شدن is never کردن.** The analyzer lemmatizes شد, شده, شود as کرد#کن (the copula over an adjective or
 a noun); the look-up's own light verb wins over the parse's other one. A form of شدن right after the word its copula
 hangs on (an adjective or a noun the dictionary has) is one compound verb X شدن: the dictionary's entry where it has
