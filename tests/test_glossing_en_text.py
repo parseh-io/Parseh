@@ -728,6 +728,22 @@ class EnglishAgreement(unittest.TestCase):
             got = self._agree("fr", rows, {"in": ("dans",), "the": ("le",)}, "servi dans la guerre ?")
         self.assertEqual(got[:2], ["dans", "la"])
 
+    def test_an_article_already_said_by_the_next_word_is_not_said_again(self):
+        # eval-c en-es 45 at 2c8b «la el/la/lo más asombroso cosa»: most's own entry says the article
+        rows = [_PW(1, "the", "the", "DET", 4, "det"), _PW(2, "most", "most", "ADV", 3, "advmod"),
+                _PW(3, "amazing", "amazing", "ADJ", 4, "amod"), _PW(4, "thing", "thing", "NOUN", 0, "root",
+                                                                  {"Number": "Sing"})]
+        self._gloss_dict("es", [("cosa", "noun", "feminine")])
+        self.assertEqual(self._agree("es", rows, {"the": ("el",), "most": "el/la/lo más", "amazing": "asombroso",
+                                                  "thing": "cosa"})[0], "")
+        self._gloss_dict("fr", [("chose", "noun", "feminine")])
+        self.assertEqual(self._agree("fr", rows, {"the": ("le",), "most": "le plus", "amazing": "incroyable",
+                                                  "thing": "chose"})[0], "")
+        # a word that only begins like an article stays: «el» before «ella» is said
+        rows2 = [_PW(1, "the", "the", "DET", 2, "det"), _PW(2, "lady", "lady", "NOUN", 0, "root", {"Number": "Sing"})]
+        self._gloss_dict("es", [("señora", "noun", "feminine")])
+        self.assertEqual(self._agree("es", rows2, {"the": ("el",), "lady": "señora"}), ["la", "señora"])
+
     def test_spanish_a_is_un_never_unos(self):     # census en-es «unos halcón»: the table's «uno» before a noun
         import glossphrase as G
         rows = [_PW(1, "a", "a", "DET", 2, "det"), _PW(2, "hawk", "hawk", "NOUN", 0, "root", {"Number": "Sing"})]

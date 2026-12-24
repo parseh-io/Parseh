@@ -957,6 +957,22 @@ def _dictionary_words(g, english):
     return [r[0] for r in rows if r[0]]
 
 
+def _article_forms(g):
+    """Every article form of a gloss language (_DETS' def and indef, every gender, number and case; l')."""
+    out = set()
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, str) and v:
+            out.add(v.casefold())
+    for kind in ("def", "indef"):
+        walk(_DETS.get(g, {}).get(kind, {}))
+    if g in ("fr", "ca"):
+        out.add("l'")
+    return out
+
+
 def _idkey(pid):
     """A parse id in the sentence's order: UDPipe's "s0.w10" by its numbers (as text it sorts before "s0.w2")."""
     if isinstance(pid, (int, float)):
@@ -1028,6 +1044,10 @@ def agree(gloss, words, analysis, translation=None):
                                                                                      "det:poss"):
             article = _DET_KIND[surface] in ("def", "indef")
             me = _idkey(pw.id)
+            first = re.split(r"[\s/]+", next((said(x) for x in order if _idkey(x) > me and said(x)), "").casefold())[0]
+            if article and first and first in _article_forms(g):
+                w["marker"], w["agreed"] = "", {"said_by_next": True}  # the most: «el/la/lo más» says it already
+                continue
             noun = head_noun = P.get(pw.head)
             if noun is None or noun.upos not in ("NOUN", "PROPN") or at.get(noun.id) is None:
                 if not (article and EN_ARTICLE_SAID):
