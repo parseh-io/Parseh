@@ -758,6 +758,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.skipTest("no English sound line installed")
         self.assertRegex(r["chunks"][0]["voc"], r"\\dw\{door\}\{[^}]+\}")
 
+    def test_in_a_script_with_no_capitals_the_parses_propn_alone_names_no_dictionary_word(self):
+        # hi-en 108 «सामान स्टेशन पर ही छोड़कर»: "Leaving Sāmān on the station" (PROPN): सामान "luggage"
+        r = G.read_sentence("hi", "en", 'सामान स्टेशन पर ही छोड़कर, स्टेशन मास्टर की साइकिल लेकर विश्वमोहन घर पहुँचे ।', None, levels=["dictionary", "analyzer"])
+        w = next((w for w in r["words"] if w["lemma"] == "सामान"), None)
+        if w is None or w["upos"] != "PROPN":
+            self.skipTest("the parse does not call सामान a name here")
+        self.assertNotEqual(w["evidence"]["chose"], "name")
+        self.assertEqual(w["equivalent"], "luggage")
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)

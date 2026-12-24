@@ -2649,6 +2649,7 @@ VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes th
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
 WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
+PROPN_CASELESS = True    # (N) hi-en सामान "luggage", लहू "blood": PROPN alone names no dictionary word where no capital
 NOUNS_CAPITALISED = {"de", "lb"}     # languages that capitalise every noun: a capital or PROPN alone names nothing
 PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or article's meaning by the parse's features
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
@@ -2664,7 +2665,9 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     """Why a unit units or the analyzer call a name is one, or None where nothing says so: "analyzer" (PROPN),
     "units" (units sure of it by the dictionary's name entry, a title before it, the parse or a name beside it), "translation" (a
     capitalised word of the translation, not first in it only, whose consonants agree with its sound)."""
-    caps_nouns = languages.get_or_default(code).code.split(".")[0] in NOUNS_CAPITALISED
+    caps_nouns = languages.get_or_default(code).code.split(".")[0] in NOUNS_CAPITALISED or (
+        PROPN_CASELESS and not any(ch.isupper() or ch.islower() for ch in surface))
+    # (N) a script with no capitals (hi, fa, ar, ja, zh): PROPN is the tagger's guess with no letter case behind it
     if upos == "PROPN" and not (NAME_STRICT and caps_nouns and _ordinary_meanings(code, gloss, u.get("lemma")
                                                                                   or surface)
                                 and not _beside_a_name(code, gloss, u, ctx)):
