@@ -2381,7 +2381,8 @@ def experiencer(code, lemma, text):
     (یادم می‌آید, خوشم می‌آید, سردم است): the translation's own stretch shows it.  -> True / False."""
     if code != "fa" or " " not in (lemma or "") or not text:
         return False
-    first, tw = lemma.split(" ")[0], text.split(" ")
+    first = _unmarked(lemma).translate(_FA_FOLD).split(" ")[0]
+    tw = _unmarked(text).translate(_FA_FOLD).split(" ")
     if len(tw) < 2 or not tw[0].startswith(first) or tw[0] == first:
         return False
     rest = tw[0][len(first):].replace(ZWNJ, "")
@@ -2430,6 +2431,28 @@ def from_translation(code, english, lemma, translation, taken=()):
 _WORD = re.compile(r"[\w\u200c\u064b-\u065f\u0670\u0900-\u0903\u093a-\u094f\u0962\u0963]+")   # + Devanagari signs
 
 
+_FA_ENDINGS = ("", "م", "ی", "د", "یم", "ید", "ند", "ه", "ن", "ین", "یی", "ست", "ه‌ام", "ه‌ای", "ه‌است")
+
+
+def _fa_short_verb(stem, word):
+    """A word that is a short Persian stem conjugated: (ن|نمی|می|ب)? + stem (آ also as ا, a glide ی allowed) +
+    a personal ending, the whole word."""
+    w = word.replace(ZWNJ, "")
+    stems = {stem}
+    if stem.startswith("آ"):
+        stems |= {"ا" + stem[1:], "یا" + stem[1:]}
+    for pre in ("نمی", "می", "ب", "ن", ""):
+        if pre and not w.startswith(pre):
+            continue
+        tail = w[len(pre):]
+        for st in stems:
+            for glide in ("", "ی"):
+                if tail.startswith(glide + st) and tail[len(glide + st):] in _FA_ENDINGS and \
+                        (pre or tail[len(glide + st):]):
+                    return True
+    return False
+
+
 def witness_spans(code, lemma, translation):
     """Where the `translation` uses `lemma` (see witnessed): [(start, end)] of each stretch, from the compound's
     first word (a Persian می or نمی written apart included) to the word holding the stem."""
@@ -2467,8 +2490,12 @@ def witness_spans(code, lemma, translation):
             stems = _fa_stems(last) if last.endswith(("دن", "تن")) else None
             if stems:
                 prs, _t, ps = stems
-                return any(x in plain and (len(x) >= 3 or len(plain) > len(x) + 1 or rest) for x in (prs, ps))
-                #          رو (رفتن's stem) alone is the colloquial را: a short stem needs a prefix or ending
+                if any(len(x) >= 3 and x in plain for x in (prs, ps)):
+                    return True
+                # a short stem (آ of آمدن, رو of رفتن, ده of دادن) is a verb only as a whole word: a prefix, the
+                # stem (آ written ا after a prefix, as spoken: میاد), a personal ending; never inside a noun
+                # (آبجو), never the colloquial را (رو) alone
+                return any(_fa_short_verb(x, plain) for x in (prs, ps) if x and len(x) < 3)
             return plain.startswith(last.replace(ZWNJ, ""))
         if code == "ar":
             core = re.sub(r"^(و|ف)?(ب|ل|ك)?(ال)?", "", w)

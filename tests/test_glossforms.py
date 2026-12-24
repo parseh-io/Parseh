@@ -898,6 +898,13 @@ class Apply(_Dicts):
         self.assertTrue(G.experiencer("fa", "یاد آمدن", "یادم می‌آید"))
         self.assertFalse(G.experiencer("fa", "یاد گرفتن", "یاد گرفتم"))
         self.assertEqual(G._fa_clitic("یاد می‌آید", {"person": 1, "number": "sg"}), "یادم می‌آید")
+        t = "من آبجو قديمي رو يادم مياد، آبجو خوب دره تمز"               # colloquial, Arabic letters
+        self.assertEqual(G.from_translation("fa", "remember", "یاد آمدن", t)[0], "يادم مياد")
+        self.assertTrue(G.experiencer("fa", "یاد آمدن", "يادم مياد"))
+        self.assertFalse(G._fa_short_verb("آ", "آبجو"))                 # a short stem never inside a noun
+        self.assertTrue(G._fa_short_verb("آ", "میاد"))
+        self.assertTrue(G._fa_short_verb("آ", "می‌آید"))
+        self.assertFalse(G._fa_short_verb("رو", "رو"))                  # the colloquial را
         # a determiner taken never beside a determiner kept (de 7; fr, es alike)
         self.assertIsNone(N("de", "Gesicht", "mit dem Gesicht nach unten", prep="mit", det="poss"))
         self.assertIsNone(N("fr", "visage", "avec le visage pressé", prep="avec", det="poss"))
