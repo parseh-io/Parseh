@@ -535,9 +535,6 @@ class Context(unittest.TestCase):
         self.assertEqual(G.context(None, (8, 10), s), {})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class Seam(unittest.TestCase):
     """The seam in glossing._choose: with PARSEH_GLOSSGRAMMAR=1 read_sentence asks the tables for a grammar word's mark;
@@ -773,3 +770,7 @@ class ChineseEntries(unittest.TestCase):
     def test_listed_in_traditional_characters_has_no_entry(self):
         self.assertIsNone(G.vocabulary("zh", "en", "們", "們", None, {}))
         self.assertIsNone(G.vocabulary("zh", "en", "嗎", "嗎", None, {}))
+
+
+if __name__ == "__main__":
+    unittest.main()
