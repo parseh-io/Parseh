@@ -2655,6 +2655,7 @@ PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or art
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
+NAME_PHRASE_PART = True  # a frequency name the translations write second in a capitalised phrase (Privet Drive) names nothing alone
 NAME_BY_SOUND = True    # the list's spelling: nearest the name's sound first, then the commonest (هوچ huč: Hooch 4, not Hutch 11)
 NAME_FREQUENT = True    # part 2: a dictionary word the book's translations spell as one name, 3+ times, 2 in 3
 FREQUENT_MIN, FREQUENT_SHARE = 3, 2 / 3
@@ -2756,6 +2757,18 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
     return out
 
 
+TITLE_WORDS = {"mr", "mrs", "ms", "miss", "dr", "sir", "lady", "lord", "madam", "professor", "uncle", "aunt"}
+
+
+def _second_of_phrase(before):
+    """Does a translation word stand second in a capitalised phrase, right after another capitalised word that is no
+    title and does not begin a sentence (Privet Drive, King's Cross; not Mr. Potter, not Lee Jordan's Lee)?"""
+    m = re.search(r"(^|[.!?…:;\"“”]\s*|\s)([A-Z][^\W\d_]*(?:['’]s)?)\s+$", before)
+    if not m or m.group(1).strip() or not m.start(2):
+        return False                    # none before it, or the capital before it begins a sentence
+    return re.sub(r"['’]s$", "", m.group(2)).casefold() not in TITLE_WORDS
+
+
 def _spelling(said, count, first):
     """The spelling a book's list keeps for a name: under NAME_BY_SOUND, among the commonest and the spellings given
     twice or more, the one whose consonants sit nearest the name's sound (huč: Hooch, not the translator's commonest
@@ -2827,7 +2840,7 @@ def _frequent_names(code, units, texts, known, L):
                 said = ""
         if not said:
             continue
-        hit, inner = collections.Counter(), collections.Counter()
+        hit, inner, second = collections.Counter(), collections.Counter(), collections.Counter()
         for t in ts:
             caps = [(m.group(0), m.start()) for m in re.finditer(r"[^\W\d_]+", t) if m.group(0)[:1].isupper()]
             agree = {c for c, _ in caps if _sound_agrees(said, c)}
@@ -2837,11 +2850,14 @@ def _frequent_names(code, units, texts, known, L):
             hit[c] += 1
             if any(c2 == c and not re.search(r"(^|[.!?…:]['\"“”’]?)\s*['\"“‘]?$", t[:at]) for c2, at in caps):
                 inner[c] += 1
+            if any(c2 == c and _second_of_phrase(t[:at]) for c2, at in caps):
+                second[c] += 1
         if not hit:
             continue
         c, n = hit.most_common(1)[0]
         if n >= FREQUENT_MIN and n >= FREQUENT_SHARE * len(ts) and inner[c] and \
-                not _capital_by_meaning(code, written[k], c):
+                not _capital_by_meaning(code, written[k], c) and \
+                not (NAME_PHRASE_PART and second[c] >= FREQUENT_SHARE * n):
             out[written[k]] = c
     return out
 

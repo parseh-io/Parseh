@@ -681,6 +681,13 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
                                                    enumerate(S5)], translation=dict(zip(S5, T5)), region=[]).get("بیل"),
                          "Bill")
+        S7 = ["در خیابان پریوت درایو.", "خانه پریوت درایو بود.", "او به درایو رفت.", "لی آمد.", "لی رفت.", "لی خندید."]
+        T7 = ["On Privet Drive.", "The house was on Privet Drive.", "He went to Privet Drive.",
+              "Lee Jordan came.", "Then Lee Jordan left.", "Lee laughed."]
+        got = G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in enumerate(S7)],
+                           translation=dict(zip(S7, T7)), region=["پریوت"])
+        self.assertNotIn("درایو", got, "Drive: always second in Privet Drive, part of a place's name")
+        self.assertEqual(got.get("لی"), "Lee", "Lee Jordan: Lee stands first, a name")
         S6 = ["خانم هوچ گفت نه.", "خانم هوچ رفت.", "هوچ خندید.", "هوچ آمد.", "هوچ نشست.", "هوچ دوید."]
         T6 = ["Mrs. Hutch said no.", "Mrs. Hutch left.", "Hutch laughed.", "Hooch came.", "Hooch sat.", "Hutch ran."]
         got = G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in enumerate(S6)],
