@@ -933,6 +933,18 @@ class OnTheInstalledDictionary(unittest.TestCase):
                   "verb": p in ("had", "exaggerated")} for p in ("because", "he", "had", "exaggerated")]
         self.assertEqual(G._complete_span("en", "Because he overreacted", units), "Because he overreacted")
 
+    def test_an_x_shodan_without_its_own_entry_is_its_x_kardan_made_passive(self):
+        # units 96634926: مجبور شدن, no entry of its own, beside مجبور کردن «to force» (passive_of): "was forced",
+        # never مجبور "forced" + شدن "became" nor the کردن headword's active "to force"
+        self.assertEqual(G._passive("to turn off"), "to be turned off")
+        self.assertIsNone(G._passive("silent"))
+        r = G.read_sentence("fa", "en", "او مجبور شد برود.", None, levels=["dictionary", "analyzer"])
+        if not any(w["lemma"] == "مجبور شدن" or w["unit"].get("passive_of") for w in r["words"]) and \
+                not any(w["lemma"] == "مجبور" for w in r["words"]):
+            self.skipTest("no analyzer: units make no X شدن")
+        self.assertIn("forced", r["chunks"][0]["en"])
+        self.assertNotIn("became", r["chunks"][0]["en"])
+
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
         for core in ("you", "who"):

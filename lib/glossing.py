@@ -364,6 +364,8 @@ def _candidates(code, gloss, variety, u):
     ss = glosslexicon.senses(code, gloss, u["lemma"], variety=variety, kind=kind)
     if not ss and u.get("words") and len(u["words"]) == 1 and u["words"][0] != u["lemma"]:
         ss = glosslexicon.senses(code, gloss, u["words"][0], variety=variety)
+    if PASSIVE_OF and gloss == "en" and isinstance(u.get("passive_of"), dict) and u.get("entry") is None:
+        ss = _passive_senses(code, gloss, variety, u["passive_of"].get("headword") or "") or ss
     pos = {(s.get("pos") or "") for s in ss}
     if pos - {"character"}:             # a character's row describes the character, never the word (君: king)
         ss = [s for s in ss if s.get("pos") != "character"]
@@ -377,6 +379,37 @@ def _candidates(code, gloss, variety, u):
             out.append({"sense": s, "eq": e})
     for c in _written_candidates(code, gloss, variety, u, out):
         out.append(c)
+    return out
+
+
+PASSIVE_OF = True   # units' X شدن with no entry of its own, beside X کردن (passive_of): that entry's senses, passive
+
+
+def _passive(text):
+    """'to turn off' -> 'to be turned off'; 'to extinguish (a fire)' -> 'to be extinguished (a fire)'; a meaning
+    that is no verb (no "to") -> None."""
+    t = clean(text)
+    m = re.match(r"^to ([^\W\d_]+)(.*)$", t)
+    if not m:
+        return None
+    verb, rest = m.group(1), m.group(2)
+    if verb in ("be", "become", "get"):
+        return None
+    pp = _form("en", verb, "verb", {"past", "participle"}) or _form("en", verb, "verb", {"past"})
+    if not pp:
+        pp = verb + "d" if verb.endswith("e") else verb + "ed"
+    return "to be " + pp + rest
+
+
+def _passive_senses(code, gloss, variety, headword):
+    """The senses of the X کردن entry `headword`, each equivalent made passive (خاموش شد: was turned off), or []."""
+    import glosslexicon
+    out = []
+    for s in glosslexicon.senses(code, gloss, headword, variety=variety) if headword else ():
+        eqs = [dict(e, text=_passive(e.get("text") or "")) for e in s.get("equivalents") or ()]
+        eqs = [e for e in eqs if e["text"]]
+        if eqs:
+            out.append(dict(s, equivalents=eqs, passive_of=headword))
     return out
 
 
@@ -2991,7 +3024,7 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
                            None)
                 if sub and not said[i].casefold().startswith(sub):
                     said[i] = sub + " " + said[i]       # uyurken: "while" + the translation's "was sleeping"
-    seq = [i for i in glossorder.order(code, gloss, order, words, said) if said.get(i)]
+    seq = [i for i in glossorder.order(code, gloss, order, words, said, borrowed=set(borrowed)) if said.get(i)]
     import glossphrase
     if borrowed and BORROW_ORDER and (len(borrowed) == len(seq) or
                                       languages.get_or_default(code).code.split(".")[0] not in glossphrase.VERB_FINAL):
