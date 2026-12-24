@@ -191,5 +191,45 @@ class EnglishLexicon(unittest.TestCase):
         self.assertEqual(self.first("fa", "door")[0], "\u062f\u0631")
 
 
+class EnglishGrammarWords(unittest.TestCase):
+    """en-tr's group A (REPORT.md): the -> başına, of -> beri, to -> -mek, be -> var, have -> sahip olmak; and
+    en-fa's the -> برای هر, to -> ـدن, had been -> داشتن بودن, will -> خواستن (en-AS-THE-TEXT.md)."""
+
+    SAY_NOTHING = ("the", "The", "to", "of", "had", "been", "be", "was", "are", "were", "is", "have", "has", "will",
+                   "would", "did", "do", "does", "it", "It", "there")
+
+    def g(self, gloss, word, lemma=None, upos=None):
+        import glossphrase
+        return glossphrase.grammar("en", gloss, word, lemma or word.casefold(), upos=upos)
+
+    def test_a_grammar_word_that_says_nothing_is_marked_so(self):
+        for gloss in ("fa", "tr"):
+            for w in self.SAY_NOTHING:
+                self.assertEqual(self.g(gloss, w), "", (gloss, w))
+
+    def test_a_grammar_word_with_a_word_of_its_own(self):
+        for gloss, w, said in (("fa", "in", "\u062f\u0631"), ("fa", "and", "\u0648"), ("fa", "a", "\u06cc\u06a9"),
+                               ("fa", "we", "\u0645\u0627"), ("tr", "with", "ile"), ("tr", "and", "ve"),
+                               ("tr", "a", "bir"), ("tr", "we", "biz"), ("fa", "don't", "\u0646\u0647"),
+                               ("tr", "didn't", "de\u011fil"), ("tr", "didn’t", "de\u011fil")):
+            self.assertEqual(self.g(gloss, w), said, (gloss, w))
+
+    def test_the_part_of_speech_decides_where_it_is_given(self):
+        self.assertEqual(self.g("fa", "to", upos="PART"), "")
+        self.assertEqual(self.g("fa", "to", upos="ADP"), "\u0628\u0647")
+        self.assertEqual(self.g("fa", "there", upos="ADV"), "\u0622\u0646\u062c\u0627")
+        self.assertEqual(self.g("tr", "that", upos="DET"), "o")
+
+    def test_a_word_not_listed_is_the_lexicon_s(self):
+        self.assertIsNone(self.g("fa", "door"))
+        self.assertIsNone(self.g("tr", "slowly"))
+
+    def test_the_text_s_own_lists_into_english_unchanged(self):
+        import glossphrase
+        self.assertEqual(glossphrase.grammar("fa", "en", "\u0631\u0627", "\u0631\u0627"), "(obj.)")
+        self.assertEqual(glossphrase.grammar("it", "en", "della", "della"), "of the")
+        self.assertIsNone(glossphrase.grammar("fa", "it", "\u0631\u0627", "\u0631\u0627"))
+
+
 if __name__ == "__main__":
     unittest.main()

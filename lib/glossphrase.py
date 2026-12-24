@@ -330,12 +330,110 @@ GRAMMAR = {
            "sempre": "always", "mai": "ever", "qui": "here", "lì": "there", "là": "there", "c'": "there"}}
 
 
-def grammar(code, gloss, word, lemma):
+# ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G2): English's grammar words in each learner's language,
+# {gloss: {word: its word there}}.  '' says nothing there: the article before a Persian or Turkish noun, `to` before an
+# infinitive (the learner's verb is given in its own infinitive), the auxiliaries of a verb group (had been waiting:
+# the verb carries it), `it` and `there` as a dummy subject.  A key "word|UPOS" is the word in that part of speech
+# (to|ADP: به, to|PART: nothing), read where the caller names one; the bare key is the reading where it does not.
+# A Turkish case is an ending on the noun (-e, -de, -den, -in), never a word: those prepositions say nothing as words.
+_EN_NEG = ("not", "n't", "don't", "doesn't", "didn't", "isn't", "aren't", "wasn't", "weren't", "haven't", "hasn't",
+           "hadn't", "won't", "wouldn't", "shan't")
+_EN_BE = ("am", "is", "are", "was", "were", "be", "been", "being", "'m", "'re", "'s")
+_EN_HAVE = ("have", "has", "had", "having", "'ve", "'d")
+_EN_DO = ("do", "does", "did")
+_EN_WILL = ("will", "would", "shall", "'ll")
+
+
+def _en_table(words, **groups):
+    t = dict(words)
+    for name, value in groups.items():
+        for w in {"neg": _EN_NEG, "be": _EN_BE, "have": _EN_HAVE, "do": _EN_DO, "will": _EN_WILL}[name]:
+            t.setdefault(w, value)
+    return t
+
+
+GRAMMAR["en"] = {
+    "fa": _en_table({
+        "the": "", "a": "یک", "an": "یک",
+        "to": "", "to|PART": "", "to|ADP": "به", "of": "", "at": "در", "in": "در",
+        "into": "به", "on": "روی", "onto": "روی", "from": "از",
+        "with": "با", "without": "بدون", "for": "برای",
+        "about": "درباره", "before": "قبل از",
+        "after": "بعد از", "until": "تا", "till": "تا",
+        "under": "زیر", "between": "بین", "among": "میان",
+        "behind": "پشت", "beside": "کنار", "near": "نزدیک",
+        "like": "مثل", "than": "از", "toward": "به سوی",
+        "towards": "به سوی", "around": "دور", "during": "در طول",
+        "upon": "بر",
+        "and": "و", "or": "یا", "but": "اما", "if": "اگر",
+        "because": "چون", "that": "که", "that|DET": "آن", "that|PRON": "آن",
+        "though": "اگرچه", "although": "اگرچه",
+        "while": "در حالی که", "nor": "نه",
+        "when": "وقتی", "where": "کجا", "why": "چرا",
+        "how": "چطور", "what": "چه", "who": "که", "which": "که",
+        "i": "من", "me": "من", "my": "من", "you": "تو", "your": "تو",
+        "he": "او", "him": "او", "his": "او", "she": "او", "her": "او",
+        "it": "", "it|PRON": "", "its": "آن", "we": "ما", "us": "ما", "our": "ما",
+        "they": "آن‌ها", "them": "آن‌ها",
+        "their": "آن‌ها", "myself": "خودم",
+        "yourself": "خودت", "himself": "خودش", "herself": "خودش",
+        "itself": "خودش", "ourselves": "خودمان",
+        "themselves": "خودشان", "this": "این", "these": "این",
+        "those": "آن", "there": "", "there|ADV": "آنجا", "here": "اینجا",
+        "can": "توانستن", "could": "توانستن",
+        "can't": "نتوانستن", "cannot": "نتوانستن",
+        "couldn't": "نتوانستن", "may": "شاید",
+        "might": "شاید", "must": "باید", "should": "باید",
+        "ought": "باید", "shouldn't": "نباید",
+        "mustn't": "نباید", "all": "همه", "every": "هر",
+        "each": "هر", "no": "هیچ", "very": "خیلی",
+        "also": "هم", "only": "فقط"},
+        neg="نه", be="", have="", do="", will=""),
+    "tr": _en_table({
+        "the": "", "a": "bir", "an": "bir",
+        "to": "", "to|PART": "", "to|ADP": "", "of": "", "at": "", "in": "içinde", "into": "içine",
+        "on": "üstünde", "onto": "üzerine", "from": "", "with": "ile", "without": "olmadan",
+        "for": "için", "about": "hakkında", "before": "önce", "after": "sonra", "until": "kadar",
+        "till": "kadar", "under": "altında", "between": "arasında", "among": "arasında",
+        "behind": "arkasında", "beside": "yanında", "near": "yakınında", "like": "gibi",
+        "than": "", "toward": "doğru", "towards": "doğru", "against": "karşı",
+        "around": "etrafında", "during": "sırasında", "upon": "üzerine",
+        "and": "ve", "or": "veya", "but": "ama", "if": "eğer", "because": "çünkü",
+        "that": "ki", "that|DET": "o", "that|PRON": "o", "though": "gerçi", "although": "gerçi",
+        "while": "iken", "nor": "ne de", "when": "zaman", "where": "nerede", "why": "neden", "how": "nasıl",
+        "what": "ne", "who": "kim", "which": "hangi",
+        "i": "ben", "me": "beni", "my": "benim", "you": "sen", "your": "senin", "he": "o", "him": "onu",
+        "his": "onun", "she": "o", "her": "onun", "it": "", "it|PRON": "", "its": "onun", "we": "biz",
+        "us": "bizi", "our": "bizim", "they": "onlar", "them": "onları", "their": "onların",
+        "myself": "kendim", "yourself": "kendin", "himself": "kendisi", "herself": "kendisi", "itself": "kendisi",
+        "ourselves": "kendimiz", "themselves": "kendileri", "this": "bu", "these": "bu", "those": "o",
+        "there": "", "there|ADV": "orada", "here": "burada",
+        "may": "belki", "might": "belki", "must": "zorunda", "should": "gerek", "ought": "gerek",
+        "all": "bütün", "every": "her", "each": "her", "no": "hiç", "very": "çok",
+        "also": "ayrıca", "only": "sadece"},
+        neg="değil", be="", have="", do="", will=""),
+}
+
+
+def grammar(code, gloss, word, lemma, upos=None):
     """A grammar word's gloss from the language's closed list (the surface first, then the lemma): '' says nothing
-    (Persian's indefinite ی), None where the list does not hold it."""
+    (Persian's indefinite ی), None where the list does not hold it.  English as the text: GRAMMAR["en"][gloss], a
+    key "word|UPOS" first where `upos` is named."""
+    base = code.split(".")[0]
+    if base == "en":
+        if gloss == "en":
+            return None
+        table = GRAMMAR["en"].get(gloss.split(".")[0], {})
+        keys = [k.replace("\u2019", "'") for k in ((word or "").casefold(), (lemma or "").casefold()) if k]
+        if upos:
+            keys = ["%s|%s" % (k, upos) for k in keys] + keys
+        for k in keys:
+            if k in table:
+                return table[k]
+        return None
     if gloss != "en":
         return None
-    table = GRAMMAR.get(code.split(".")[0], {})
+    table = GRAMMAR.get(base, {})
     for k in ((word or "").casefold(), (lemma or "").casefold()):
         if k in table:
             return table[k]
