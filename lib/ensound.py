@@ -34,7 +34,90 @@ _POS = {"NOUN": ("noun",), "VERB": ("verb",), "AUX": ("verb",), "ADJ": ("adj",),
         "NUM": ("num",)}
 _AVOID = {"archaic", "obsolete", "nonstandard", "dialectal", "misspelling", "colloquial", "rare", "alternative",
           "dated", "poetic", "eye-dialect", "pronunciation-spelling", "informal", "uncommon"}
-_WORD = re.compile(r"[A-Za-zÀ-ÿ0-9]+(?:[-'’][A-Za-zÀ-ÿ0-9]+)*(?:(?<=[sS])['’](?![A-Za-z]))?")
+# a0.8.7: NUMBERS, said the usual way (cardinals; a year 1100-2099 in pairs, 1905 nineteen oh five, 2005 two
+# thousand five, 2017 twenty seventeen; ordinals 1st 2nd 21st; decimals digit by digit after "point"; a range 75–120
+# "seventy-five to one hundred twenty"; 31% "percent"), from this table: the number words are a closed set, said
+# the same with or without a dictionary.  A UNIT abbreviation directly after a number (15 m, 15m, 30 mg/L) is said as
+# its word, plural unless the number is 1, a second one after a slash "per" it; anywhere else it is the word it is.
+RULE_EN_NUMBERS = True
+_NUM_SOUND = {"zero": "ˈzɪroʊ", "one": "wʌn", "two": "tu", "three": "θri", "four": "fɔr", "five": "faɪv",
+              "six": "sɪks", "seven": "ˈsɛvən", "eight": "eɪt", "nine": "naɪn", "ten": "tɛn", "eleven": "ɪˈlɛvən",
+              "twelve": "twɛlv", "thirteen": "θərˈtin", "fourteen": "fɔrˈtin", "fifteen": "fɪfˈtin",
+              "sixteen": "sɪksˈtin", "seventeen": "sɛvənˈtin", "eighteen": "eɪˈtin", "nineteen": "naɪnˈtin",
+              "twenty": "ˈtwɛnti", "thirty": "ˈθərti", "forty": "ˈfɔrti", "fifty": "ˈfɪfti", "sixty": "ˈsɪksti",
+              "seventy": "ˈsɛvənti", "eighty": "ˈeɪti", "ninety": "ˈnaɪnti", "hundred": "ˈhʌndrəd",
+              "thousand": "ˈθaʊzənd", "million": "ˈmɪljən", "billion": "ˈbɪljən", "point": "pɔɪnt", "oh": "oʊ",
+              "to": "tu", "percent": "pərˈsɛnt", "per": "pər"}
+_ORD_SOUND = {"one": "fərst", "two": "ˈsɛkənd", "three": "θərd", "five": "fɪfθ", "eight": "eɪtθ", "nine": "naɪnθ",
+              "twelve": "twɛlfθ"}
+_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+_UNITS = {"km": "kilometer", "cm": "centimeter", "mm": "millimeter", "m": "meter", "kg": "kilogram", "g": "gram",
+          "mg": "milligram", "L": "liter", "l": "liter", "mL": "milliliter", "ml": "milliliter", "ha": "hectare",
+          "mi": "mile", "ft": "foot", "lb": "pound", "oz": "ounce", "h": "hour", "min": "minute", "yr": "year"}
+_UNITS["Mg"] = "megagram"
+_PLURAL = {"foot": "feet"}
+# a number after one of these is a reference, its dash no range: Figure 7–22 "seven twenty-two"
+_REFERENCES = {"figure", "fig", "equation", "eq", "example", "table", "chapter", "section", "problem", "appendix",
+               "exercise", "step", "plate", "box"}
+_NUM = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+_UNIT_RE = "|".join(sorted(map(re.escape, _UNITS), key=len, reverse=True))
+_WORD = re.compile(r"(?:%s)(?:st|nd|rd|th)(?![A-Za-z0-9])|(?:%s)(?=(?:%s)(?![A-Za-z0-9]))|(?:%s)(?![A-Za-z0-9])|"
+                   r"[A-Za-zÀ-ÿ0-9]+(?:[-'’][A-Za-zÀ-ÿ0-9]+)*(?:(?<=[sS])['’](?![A-Za-z]))?"
+                   % (_NUM, _NUM, _UNIT_RE, _NUM))
+_IS_NUM = re.compile(r"^(?:%s)(?:st|nd|rd|th)?$" % _NUM)
+
+
+def _cardinal(n):
+    """The words of a whole number below a trillion (American: no "and")."""
+    if n < 20:
+        return [_ONES[n]]
+    if n < 100:
+        return [_TENS[n // 10]] + ([_ONES[n % 10]] if n % 10 else [])
+    if n < 1000:
+        return [_ONES[n // 100], "hundred"] + (_cardinal(n % 100) if n % 100 else [])
+    for size, name in ((10 ** 9, "billion"), (10 ** 6, "million"), (1000, "thousand")):
+        if n >= size:
+            return _cardinal(n // size) + [name] + (_cardinal(n % size) if n % size else [])
+    return []
+
+
+def _year(n):
+    if 2000 <= n <= 2009:
+        return ["two", "thousand"] + (_cardinal(n - 2000) if n > 2000 else [])
+    hi, lo = divmod(n, 100)
+    if lo == 0:
+        return _cardinal(hi) + ["hundred"]
+    return _cardinal(hi) + (["oh"] + _cardinal(lo) if lo < 10 else _cardinal(lo))
+
+
+def is_year(token):
+    return bool(re.fullmatch(r"\d{4}", token or "")) and 1100 <= int(token) <= 2099
+
+
+def number(token, year=False):
+    """How a written number is said ("" where it is none): 70,000 ˈsɛvənti ˈθaʊzənd; with `year`, 1981 in pairs."""
+    t = (token or "").replace(",", "")
+    m = re.fullmatch(r"(\d+)(?:\.(\d+))?(st|nd|rd|th)?", t)
+    if not m or not RULE_EN_NUMBERS:
+        return ""
+    whole, frac, ordn = int(m.group(1)), m.group(2), m.group(3)
+    if ordn:
+        ws = _cardinal(whole)
+        last = ws[-1]
+        if last in _ORD_SOUND:
+            tail = _ORD_SOUND[last]
+        elif last.endswith("y"):
+            tail = _NUM_SOUND[last] + "əθ"                     # twentieth ˈtwɛntiəθ
+        else:
+            tail = _NUM_SOUND[last] + "θ"
+        return " ".join([_NUM_SOUND[w] for w in ws[:-1]] + [tail])
+    ws = _year(whole) if year and is_year(m.group(1)) and not frac else _cardinal(whole)
+    if frac:
+        ws = ws + ["point"] + [_ONES[int(d)] for d in frac]
+    return " ".join(_NUM_SOUND[w] for w in ws)
+
 _memo = {}
 
 
@@ -436,6 +519,11 @@ def line(text, analysis=None, analyzer=True):
             analysis = False
     toks = _tokens_of(analysis) if analysis else []
     found = list(_WORD.finditer(text))
+    # a chemical formula (CaCO3, Ca(OH)2, Mg2+): element symbols with a count or a bracket, left out whole
+    formulas = [m.span() for m in re.finditer(
+        r"(?<![A-Za-z0-9])(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+[+-]?(?![A-Za-z0-9])", text)
+        if re.search(r"\d", m.group(0)) and re.search(r"[A-Z]", m.group(0)) and
+        len(re.findall(r"[A-Z]", m.group(0))) >= 1 and not re.fullmatch(r"\d+", m.group(0))]
     words = []
     for k, m in enumerate(found):
         at, end, w = m.start(), m.end(), m.group(0)
@@ -446,6 +534,42 @@ def line(text, analysis=None, analyzer=True):
         elif inside:
             upos = inside[0][2]
         low = w.lower().replace("’", "'")
+        if RULE_EN_NUMBERS and any(a <= at < b for a, b in formulas):
+            words.append({"at": at, "end": end, "w": w, "sound": "", "how": "unknown", "source": "", "sure": False})
+            continue
+        prev = words[-1] if words else None
+        between = text[prev["end"]:at] if prev else ""
+        if RULE_EN_NUMBERS and _IS_NUM.match(w):
+            nxt = found[k + 1] if k + 1 < len(found) else None
+            unit_next = nxt is not None and nxt.group(0) in _UNITS and not text[end:nxt.start()].strip()
+            snd = number(w, year=is_year(w) and not unit_next and not text[end:end + 1] == "%")
+            if text[end:end + 1] == "%":
+                snd += " " + _NUM_SOUND["percent"]
+            refw = lambda x: x["w"].lower().rstrip(".") in _REFERENCES or \
+                x["w"].lower().rstrip(".s") in _REFERENCES                           # noqa: E731  Equations
+            ref = prev is not None and refw(prev) and not between.strip(" .")
+            if not ref and prev is not None and prev["how"] == "number" and words[-2:-1] and refw(words[-2]):
+                ref = True                                      # Figure 7–22: the 22 too
+            if ref:
+                snd = number(w)
+            if not ref and nxt is not None and text[end:nxt.start()].strip() in ("–", "-", "—") and \
+                    _IS_NUM.match(nxt.group(0)):
+                snd += " " + _NUM_SOUND["to"]                   # 75–120: seventy-five to one hundred twenty
+            words.append({"at": at, "end": end, "w": w, "sound": snd, "how": "number" if snd else "unknown",
+                          "source": "number" if snd else "", "sure": bool(snd)})
+            continue
+        if RULE_EN_NUMBERS and w in _UNITS and prev is not None and (
+                (prev["how"] == "number" and not between.strip()) or
+                (prev.get("unit") and between.strip() == "/")):
+            sing = _UNITS[w]
+            one = prev["how"] == "number" and prev["w"] in ("1", "1.0")
+            name = sing if (one or prev.get("unit")) else _PLURAL.get(sing, sing + "s")
+            snd = word(name)[0]
+            if snd and prev.get("unit"):
+                snd = _NUM_SOUND["per"] + " " + snd
+            words.append({"at": at, "end": end, "w": w, "sound": snd, "how": "unit" if snd else "unknown",
+                          "source": "dictionary" if snd else "", "sure": bool(snd), "unit": True})
+            continue
         snd, how = word(w, upos, tag, lemma)
         if RULE_EN_SOUND_LINE and low in WEAK and not (low == "can" and upos in ("NOUN", "VERB")):
             after = text[end:]

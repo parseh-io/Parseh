@@ -247,3 +247,69 @@ class Getter(unittest.TestCase):
                 db.close()
                 getcmudict.remove()
                 self.assertFalse(os.path.exists(target))
+
+
+class Numbers(Base):
+    """a0.8.7: a number said the usual way (cardinals, years, ordinals, decimals, a range), a unit abbreviation after
+    a number said as its word; the number words from ensound's own table, the unit's from the dictionaries."""
+    def setUp(self):
+        super().setUp()
+        self.db.executemany("INSERT INTO entry VALUES (?, ?, '', ?, ?)", [
+            (90, "kilometer", "/kɪˈlɑm.ɪ.tɚ/", "noun"), (91, "meter", "/ˈmi.tɚ/", "noun"),
+            (92, "kilogram", "/ˈkɪl.ə.ɡɹæm/", "noun"), (93, "milligram", "/ˈmɪl.ɪ.ɡɹæm/", "noun"),
+            (94, "liter", "/ˈli.tɚ/", "noun"), (95, "per", "/pɝ/", "prep"), (96, "percent", "/pɚˈsɛnt/", "noun"),
+            (97, "m", "/ɛm/", "letter"), (98, "in", "/ɪn/", "prep")])
+
+    def tr(self, text):
+        return ensound.line(text, analysis=False)["tr"]
+
+    def test_cardinals(self):
+        self.assertEqual(ensound.number("7"), "ˈsɛvən")
+        self.assertEqual(ensound.number("15"), "fɪfˈtin")
+        self.assertEqual(ensound.number("31"), "ˈθərti wʌn")
+        self.assertEqual(ensound.number("109"), "wʌn ˈhʌndrəd naɪn")
+        self.assertEqual(ensound.number("70,000"), "ˈsɛvənti ˈθaʊzənd")
+        self.assertEqual(ensound.number("1,250,000"), "wʌn ˈmɪljən tu ˈhʌndrəd ˈfɪfti ˈθaʊzənd")
+        self.assertEqual(ensound.number("2.5"), "tu pɔɪnt faɪv")
+        self.assertEqual(ensound.number("0.05"), "ˈzɪroʊ pɔɪnt ˈzɪroʊ faɪv")
+
+    def test_years(self):
+        self.assertEqual(ensound.number("1981", year=True), "naɪnˈtin ˈeɪti wʌn")
+        self.assertEqual(ensound.number("1905", year=True), "naɪnˈtin oʊ faɪv")
+        self.assertEqual(ensound.number("1900", year=True), "naɪnˈtin ˈhʌndrəd")
+        self.assertEqual(ensound.number("2017", year=True), "ˈtwɛnti sɛvənˈtin")
+        self.assertEqual(ensound.number("2005", year=True), "tu ˈθaʊzənd faɪv")
+        self.assertEqual(self.tr("In 1981 the dam"), "ɪn naɪnˈtin ˈeɪti wʌn ðə", "a year in running text")
+        self.assertEqual(self.tr("1500 m"), "wʌn ˈθaʊzənd faɪv ˈhʌndrəd ˈmitərz", "a measure is no year")
+
+    def test_ordinals(self):
+        self.assertEqual(ensound.number("1st"), "fərst")
+        self.assertEqual(ensound.number("2nd"), "ˈsɛkənd")
+        self.assertEqual(ensound.number("3rd"), "θərd")
+        self.assertEqual(ensound.number("12th"), "twɛlfθ")
+        self.assertEqual(ensound.number("20th"), "ˈtwɛntiəθ")
+        self.assertEqual(ensound.number("21st"), "ˈtwɛnti fərst")
+
+    def test_a_unit_after_a_number_is_its_word(self):
+        self.assertEqual(self.tr("lowered 15 m"), "fɪfˈtin ˈmitərz")
+        self.assertEqual(self.tr("1 km"), "wʌn kɪˈlɑmɪtər")
+        self.assertEqual(self.tr("30 mg/L"), "ˈθərti ˈmɪlɪgræmz pər ˈlitər")
+        self.assertEqual(self.tr("15m deep"), "fɪfˈtin ˈmitərz")
+        self.assertEqual(self.tr("the letter m"), "ðə ɛm", "a letter, no number before it")
+        self.assertEqual(self.tr("31%"), "ˈθərti wʌn pərˈsɛnt")
+        self.assertEqual(self.tr("75–120 m"), "ˈsɛvənti faɪv tu wʌn ˈhʌndrəd ˈtwɛnti ˈmitərz", "a range")
+        self.db.executemany("INSERT INTO entry VALUES (?, ?, '', ?, ?)", [
+            (99, "Figure", "/ˈfɪɡ.jɚ/", "noun"), (100, "megagram", "/ˈmɛɡ.ə.ɡɹæm/", "noun")])
+        self.assertEqual(self.tr("Figure 7–22"), "ˈfɪgjər ˈsɛvən ˈtwɛnti tu", "a reference's dash is no range")
+        self.assertEqual(self.tr("11,000 Mg"), "ɪˈlɛvən ˈθaʊzənd ˈmɛgəgræmz")
+        self.db.execute("INSERT INTO entry VALUES (101, 'Equations', '', '/ɪˈkweɪ.ʒənz/', 'noun')")
+        self.db.execute("INSERT INTO entry VALUES (103, 'DOs', '', '/dɑs/', 'noun')")
+        self.assertEqual(self.tr("Equations 10–16"), "ɪˈkweɪʒənz tɛn sɪksˈtin", "a plural reference word too")
+        self.db.execute("INSERT INTO entry VALUES (102, 'ca', '', '/kɑ/', 'noun')")
+        got = ensound.line("excess of Ca(OH)2 and CaCO3 and Ca2", analysis=False)
+        self.assertEqual(got["tr"], "əv ən ən", "a chemical formula is left out whole, never read by its pieces")
+        self.assertEqual(self.tr("of (DOs)"), "əv dɑs", "an abbreviation in brackets is no formula")
+
+    def test_what_is_no_number_stays_out(self):
+        self.assertEqual(self.tr("CaCO3"), "")
+        self.assertEqual(ensound.line("Figure 23a", analysis=False)["unread"], 2)
