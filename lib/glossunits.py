@@ -1390,7 +1390,10 @@ def _form_runs(code, words, L):
             forms += [f for f in (lookup._unmarked(x, L) for x in list(forms)) if f not in forms]
             hit = None
             for form in forms:
-                hits = lookup._hits_for(c, form)
+                hits = [h for h in lookup._hits_for(c, form)
+                        # (never an entry's ellipsis of its own words: «the house» of «the house down»)
+                        if not (re.search(r"\b(ellipsis|abbreviation)\b", h.get("note") or "") and
+                                lookup._fold(h.get("headword") or "", L).startswith(lookup._fold(form, L) + " "))]
                 if hits:
                     hit = (hits[0], hits)
                     break
@@ -2852,6 +2855,18 @@ def _choose_lemma(code, w, words, R, L, gram, register):
         if ask is not None:
             _front(w, ask, L)   # in a question the asking word (Quina és..? quin, which), never fivesome
             w["lemmas"] = [ask["headword"]] + [x for x in w.get("lemmas") or [] if x != ask["headword"]]
+            return
+    if L.code == "en" and len(hits) > 1 and (hits[0].get("pos") or "") == "adj" and w["i"] > 0 and \
+            lookup._fold(hits[0].get("headword") or "", L) == w["fold"]:
+        past = next((h for h in hits[1:] if (h.get("pos") or "") == "verb" and
+                     re.search(r"\bpast\b", h.get("note") or "")), None)
+        prev = words[w["i"] - 1]
+        if past is not None and not prev.get("_stop") and not w.get("_stop") and w["i"] + 1 < len(words) and (
+                (prev.get("pos") or "") in ("noun", "pron", "name", "propn") or prev.get("_name") or
+                (prev.get("grammar") or "") == "PRON"):
+            # A PAST AFTER ITS SUBJECT (the old man opened the door): the verb, never the adjective spelled as it
+            # (the opened door, was opened stay the adjective)
+            _front(w, past, L)
             return
     if L.code == "tr" and hits:
         adj = next((h for h in hits if (h.get("pos") or "") in ("adj", "noun") and

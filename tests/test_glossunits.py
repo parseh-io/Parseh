@@ -2807,3 +2807,32 @@ class TurkishForms(Base):
         self.assertEqual([u["lemma"] for u in glossunits.units("tr", "taşına koydum")][:1], ["taş"])
         self.assertEqual([u["lemma"] for u in glossunits.units("tr", "hadi derdi.")][-1:], ["demek"])
         self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Utanmaz yalancı!")], ["utanmaz", "yalancı"])
+
+
+class EnglishAsTheText(Base):
+    """en-AS-THE-TEXT G4 and G6: a past after its subject is the verb, an entry's ellipsis of its own words is no
+    unit, and English's simple past is «past», never Italian's «p.r.»."""
+
+    def test_a_past_after_its_subject_is_the_verb(self):
+        _add("en", [(850, "opened", "adj", "having undergone opening", []),
+                    (851, "open", "verb", "to open", ["opened"], "participle past, past"),
+                    (852, "man", "noun", "man", []), (853, "door", "noun", "door", [])])
+        glossunits._LOOKED.clear()
+        ws = glossunits.read("en", "the man opened the door", analysis=False)["words"]
+        self.assertEqual([w["lemmas"][0] for w in ws if w["word"] == "opened"], ["open"])
+        ws = glossunits.read("en", "the opened door", analysis=False)["words"]
+        self.assertEqual([w["lemmas"][0] for w in ws if w["word"] == "opened"], ["opened"])
+
+    def test_an_ellipsis_is_no_unit(self):
+        _add("en", [(854, "the house down", "adv", "very much", ["the house"], "abbreviation, ellipsis"),
+                    (855, "house", "noun", "house", [])])
+        glossunits._LOOKED.clear()
+        glossunits._ENTRIES.clear()
+        self.assertNotIn("the house down", [u["lemma"] for u in glossunits.units("en", "leave the house")])
+
+    def test_the_english_past_is_past(self):
+        import languages
+        L = languages.get_or_default("en")
+        self.assertEqual(glossendings._simple_past(L, "3sg p.r.", glossendings.NAMES["en"]), "3sg past")
+        self.assertEqual(glossendings._simple_past(languages.get_or_default("it"), "3sg p.r.",
+                                                   glossendings.NAMES["en"]), "3sg p.r.")
