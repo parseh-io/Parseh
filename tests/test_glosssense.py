@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Does a span say what the chunk's words mean? (lib/glosssense.py, a0.8.7)
+
+    python3 -m unittest tests.test_glosssense
+
+Each test gives the check a real chunk's unit as glossing records it (trimmed to what the check reads) and the span's
+English words, and checks the verdict with the switch on, and that with it off every span is kept.  Standard
+library and Parseh's own English stemmer only.
+"""
+import os
+import sys
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+import glosssense as GS      # noqa: E402
+
+
+def U(lemma, upos, eq, alts=(), kind="word", **kw):
+    w = {"lemma": lemma, "upos": upos, "equivalent": eq, "alts": [{"equivalent": a} for a in alts],
+         "unit": {"kind": kind}, "evidence": {"chose": kw.pop("chose", "sense:0")}}
+    w.update(kw)
+    return w
+
+
+class Check(unittest.TestCase):
+
+    # tr 89 «Sofada» "on the couch": sofa is a hall, a hallway, a den; never a couch
+    SOFA = {0: U("sofa", "NOUN", "hall", ["hallway", "den"])}
+    SPAN = ["on", "the", "couch"]
+
+    def run_on(self, words, span, links, **kw):
+        with mock.patch.object(GS, "SENSE_CHECK", True):
+            return GS.check("en", words, sorted(words), span, links, **kw)
+
+    def test_tr89_contradicted_refused(self):
+        self.assertEqual(self.run_on(self.SOFA, self.SPAN, {2: {0}}, action="F")[0], "refuse")
+
+    def test_tr89_replaced(self):
+        self.assertEqual(self.run_on(self.SOFA, self.SPAN, {2: {0}}, action="R"), ("replace", 2, "hall"))
+
+    def test_off_keeps_every_span(self):
+        with mock.patch.object(GS, "SENSE_CHECK", False):
+            self.assertEqual(GS.check("en", self.SOFA, [0], self.SPAN, {2: {0}}), ("keep",))
+
+    def test_an_inflection_agrees(self):
+        # «taşlar» "the stones": stone, plural
+        w = {0: U("taş", "NOUN", "stone", ["rock", "gem"])}
+        self.assertEqual(self.run_on(w, ["the", "rocks"], {1: {0}}), ("keep",))
+
+    def test_a_sense_of_several_words_by_its_head(self):
+        # guardare "to look at": "looked" agrees
+        w = {0: U("guardare", "VERB", "to look at")}
+        self.assertEqual(self.run_on(w, ["she", "looked"], {1: {0}}), ("keep",))
+
+    def test_replaced_as_the_word_was(self):
+        # plural kept: "couches" -> "halls"
+        self.assertEqual(self.run_on(self.SOFA, ["the", "couches."], {1: {0}}, action="R"), ("replace", 1, "halls."))
+
+    def test_never_a_name_or_a_grammar_word(self):
+        name = {0: U("Cinto", "PROPN", "Cinto", chose="name")}
+        self.assertEqual(self.run_on(name, ["Belt"], {0: {0}}), ("keep",))
+        gram = {0: U("di", "ADP", "of", kind="grammar")}
+        self.assertEqual(self.run_on(gram, ["from"], {0: {0}}), ("keep",))
+
+    def test_a_unit_with_no_sense_is_not_read(self):
+        w = {0: U("pırıl", "ADV", "")}
+        self.assertEqual(self.run_on(w, ["brightly"], {0: {0}}), ("keep",))
+
+    def test_another_gloss_language_keeps(self):
+        with mock.patch.object(GS, "SENSE_CHECK", True):
+            self.assertEqual(GS.check("it", self.SOFA, [0], ["divano"], {0: {0}}), ("keep",))
+
+
+if __name__ == "__main__":
+    unittest.main()

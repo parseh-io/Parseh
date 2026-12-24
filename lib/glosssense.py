@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Does a span of the translation say what the chunk's words mean?  (a0.8.7, the order lane's second remit)
+
+A span is the piece of the sentence's machine translation that answers a chunk.  The translator may have chosen a
+meaning the dictionary never gives the chunk's word: tr 89 «Sofada» "on the couch", where sofa is a hall.  This
+module holds the check, apart from glossing.py; glossing calls it where it accepts a span (`_span_accept`).
+
+    check(gloss, words, mine, span_words, links) -> ("keep",) | ("replace", k, text) | ("refuse", reason)
+
+`span_words`: the span's English words as the translation spells them; `links`: {position in the span: the indexes
+of the chunk's words that claim it} (glossing's `claimed`, cut to the span).  A content unit (noun, verb,
+adjective, adverb; never a grammar word, a name, or a unit with no sense) whose linked word of the span matches
+none of its senses by English lemma is CONTRADICTED.  Variant R says the unit's best sense in that word's place,
+inflected as it was; variant F refuses the span (the chunk falls to the writer or the composer).
+
+Every switch is OFF until the A/B says otherwise.  English glosses only: another gloss language keeps every span.
+Standard library and Parseh's own getsyn (the English stemmer; WordNet's first-sense synonyms where they are on disk).
+"""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+SENSE_CHECK = False         # the check itself; off: every span is kept, as before
+SENSE_ACTION = "F"          # what follows a contradiction: "R" the word replaced by the best sense, "F" the span refused
+SENSE_SYNONYMS = False      # a span word that is a WordNet first-sense synonym of a sense's head agrees too
+#                             (mt/synonyms.en.json, as getsyn fetches it; without the file: no synonyms)
+
+CONTENT_UPOS = {"NOUN", "VERB", "ADJ", "ADV"}
+_LEADS = {"to", "a", "an", "the", "be", "become", "get", "one's", "oneself", "someone", "something", "sb", "sth"}
+_SYN = {}
+
+
+def _stem(word):
+    import getsyn
+    return getsyn.stem(word)
+
+
+def _syn(stem):
+    if "t" not in _SYN:
+        table = {}
+        try:
+            import getsyn
+            p = os.path.join(getsyn.MT_DIR, "synonyms.en.json")
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as fh:
+                    table = getsyn.keyed_now(json.load(fh))
+        except Exception:               # noqa: BLE001  no table: no synonyms
+            table = {}
+        _SYN["t"] = table
+    return set(_SYN["t"].get(stem) or ())
+
+
+def senses(w):
+    """The unit's English senses in rank order: what it was given, then its alternatives (glossing's `alts`)."""
+    out = []
+    for s in [w.get("equivalent") or ""] + [a.get("equivalent") or "" for a in w.get("alts") or ()]:
+        s = re.sub(r"\([^)]*\)", " ", s).strip()
+        if s and s not in out:
+            out.append(s)
+    return out
+
+
+def head(sense):
+    """A sense's head word: a verb's ("to look at": look), else its last word ("stone monument": monument)."""
+    ws = re.findall(r"[^\W\d_][\w'-]*", sense.casefold())
+    if not ws:
+        return ""
+    if ws[0] == "to" and len(ws) > 1:
+        rest = [x for x in ws[1:] if x not in _LEADS]
+        return rest[0] if rest else ws[1]
+    rest = [x for x in ws if x not in _LEADS]
+    return (rest or ws)[-1]
+
+
+def content_unit(w):
+    """A unit the check reads: a noun, verb, adjective or adverb with a sense; never a grammar word or a name."""
+    if (w.get("unit") or {}).get("kind") in ("grammar", "name") or w.get("marker") not in (None, "") or \
+            w.get("absorbed") is not None or w.get("aux"):
+        return False
+    if (w.get("evidence") or {}).get("chose") == "name" or w.get("named"):
+        return False
+    return w.get("upos") in CONTENT_UPOS and bool(senses(w))
+
+
+def agrees(sense_list, word, synonyms=None):
+    """Does an English word of the span say one of the senses, by lemma (inflections; a sense of several words by
+    its head; synonyms where asked and on disk)?"""
+    synonyms = SENSE_SYNONYMS if synonyms is None else synonyms
+    s = _stem(word)
+    heads = {_stem(head(x)) for x in sense_list if head(x)}
+    whole = {_stem(x) for x in sense_list if " " not in x.strip()}
+    if s in heads or s in whole:
+        return True
+    return bool(synonyms and _syn(s) & heads)
+
+
+def verdict(gloss, w, linked_words, synonyms=None):
+    """"agrees", "contradicted", or None (not read: another gloss language, not a content unit, nothing linked)."""
+    if gloss != "en" or not content_unit(w) or not linked_words:
+        return None
+    sl = senses(w)
+    return "agrees" if any(agrees(sl, x, synonyms) for x in linked_words) else "contradicted"
+
+
+def inflect(base, like):
+    """`base` said as `like` was: plural, past, -ing (the regular endings only; an irregular form is not guessed)."""
+    b, l = base.casefold(), re.sub(r"[^\w']+$", "", like.casefold())
+    if " " in b:
+        return None
+    if l.endswith("ing") and not b.endswith("ing"):
+        return (b[:-1] if b.endswith("e") else b) + "ing"
+    if l.endswith("ed") and not b.endswith("ed"):
+        return b + ("d" if b.endswith("e") else "ed")
+    if l.endswith("s") and not l.endswith("ss") and not b.endswith("s"):
+        return b + ("es" if re.search(r"(sh|ch|x|z)$", b) else "s")
+    if _stem(l) != l and _stem(l) != b:
+        return None                     # an irregular form (went, children): not guessed
+    return b
+
+
+def check(gloss, words, mine, span_words, links, action=None, synonyms=None):
+    """The span's verdict for chunk `mine`: ("keep",), ("replace", k, text) for the span's word k, or
+    ("refuse", reason).  Off (SENSE_CHECK), and for a gloss other than English: always ("keep",)."""
+    if not SENSE_CHECK or gloss != "en":
+        return ("keep",)
+    action = action or SENSE_ACTION
+    for i in mine:
+        w = words[i]
+        ks = sorted(k for k, who in links.items() if i in who)
+        v = verdict(gloss, w, [span_words[k] for k in ks], synonyms)
+        if v != "contradicted":
+            continue
+        if action == "R" and len(ks) == 1:
+            best = head(senses(w)[0]) if " " in senses(w)[0] and not senses(w)[0].startswith("to ") else \
+                re.sub(r"^to\s+", "", senses(w)[0])
+            said = inflect(best, span_words[ks[0]]) if " " not in best else best
+            if said:
+                tail = re.search(r"[^\w']+$", span_words[ks[0]])
+                lead = span_words[ks[0]][:1].isupper()
+                said = (said[:1].upper() + said[1:]) if lead else said
+                return ("replace", ks[0], said + (tail.group(0) if tail else ""))
+        return ("refuse", "a word the dictionary never gives %s" % (w.get("lemma") or "the chunk's word"))
+    return ("keep",)
