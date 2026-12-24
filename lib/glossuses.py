@@ -114,15 +114,16 @@ def _words(gloss, text):
     return [tuple(w) for w in out]
 
 
-def uses(gloss, equivalents, translation):
+def uses(gloss, equivalents, translation, weak=True):
     """Which of `equivalents` (texts in the learner's language) the `translation` uses -> [(equivalent, [start,
     end])], by lemma (see the module's note); [] where none.  In the order given, except that a match found only
-    through a short word's dictionary lemma («رو», the colloquial را, as رفتن's stem) comes after every other."""
+    through a short word's dictionary lemma («رو», the colloquial را, as رفتن's stem) comes after every other, and
+    none such with `weak` false."""
     gloss = (gloss or "").split(".")[0]
     if not equivalents or not (translation or "").strip():
         return []
     words = _words(gloss, translation)
-    strong, weak = [], []
+    strong, short = [], []
     for eq in equivalents:
         pieces = [p for p in re.split(r"[\s\u200c]+", eq or "") if p and p not in ("...", "\u2026")]
         if not pieces:
@@ -132,10 +133,10 @@ def uses(gloss, equivalents, translation):
         if found:
             strong.append((eq, found))
             continue
-        found = _find(words, need, True)
+        found = _find(words, need, True) if weak else None
         if found:
-            weak.append((eq, found))
-    return strong + weak
+            short.append((eq, found))
+    return strong + short
 
 
 def _find(words, need, weak):
@@ -192,8 +193,8 @@ def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None):
     if not (translation or "").strip() or not lemma:
         return None
     eqs = [e for e in equivalents or () if e]
-    if chosen and uses(gloss, [chosen], translation):
-        return None
+    if chosen and uses(gloss, [chosen], translation, weak=False):
+        return None                     # used, and not only through a short form («رو» as رفتن)
     gloss = (gloss or "").split(".")[0]
     found = uses(gloss, [e for e in eqs if e != chosen and _fit(gloss, lemma, e)], translation)
     if found:

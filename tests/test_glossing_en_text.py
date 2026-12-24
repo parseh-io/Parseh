@@ -767,6 +767,18 @@ class LearnerDictionaryBackwards(unittest.TestCase):
     def test_a_language_without_one_says_nothing(self):
         self.assertIsNone(self.better("attract", "VERB", "çözmek", ["çözmek"], "dikkat çekti", gloss="tr"))
 
+    def test_the_chosen_is_not_kept_by_a_short_form(self):     # 57: the dictionary reads «رو» as رفتن's stem
+        import lookup
+        t = "نصف وقتش طول کشيد تا اشتباهاتشون رو اصلاح کنه"
+        i = t.index("\u0631\u0648 ")
+
+        def look_up(code, text, *a, **k):
+            return {"words": [{"word": "\u0631\u0648", "hits": [{"headword": "\u0631\u0641\u062a\u0646"}]}]}
+        with mock.patch.object(lookup, "available", lambda code, *a, **k: True), \
+                mock.patch.object(lookup, "look_up", look_up):
+            self.assertEqual(t[i:i + 2], "\u0631\u0648")
+            self.assertEqual(self.better("take", "VERB", "رفتن", ["گرفتن", "طول کشیدن", "رفتن"], t), "طول کشیدن")
+
     def test_a_light_verb_never_replaces(self):
         # en-fa 89 «they returned … exposed»: go -> شدن because «افشا شد» stands elsewhere in the translation
         t = "آنها بازگشتند؛ قربانی که در بلندی ها افشا شد"
