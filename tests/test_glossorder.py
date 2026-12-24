@@ -424,5 +424,337 @@ class AroundSpan(unittest.TestCase):
             self.assertEqual(self.S("fa", [], ["the", "door"], ["to"], units), "the door to")
 
 
+class VerbFinal(unittest.TestCase):
+    """The verb-final rules named by the Hindi diagnosis (i)-(v), general for every VERB_FINAL text language."""
+
+    # hi 36 «कितने ही उनकी बदौलत बन गये थे।» "many had been made (prosperous) thanks to him"
+    @staticmethod
+    def HI36():
+        return ({0: W("कितना", "DET", "det", ud=("s0.w1", "s0.w3")),
+                 1: W("ही", "PART", "dep", kind="grammar", marker="", ud=("s0.w2", "s0.w1")),
+                 2: W("वे", "PRON", "obl", marker="their", endings=["their"], ud=("s0.w3", "s0.w5")),
+                 3: W("बदौलत", "ADP", "case", ud=("s0.w4", "s0.w3")),
+                 4: W("बनना", "VERB", "root", "to become", "compound-verb", ["form"], ("s0.w5", None),
+                      feats={"aspect": "perfect", "tense": "past"}),
+                 5: W("होना", "AUX", "aux:pass", ud=("s0.w7", "s0.w5"))},
+                {0: "Many", 1: "", 2: "their", 3: "by the grace", 4: "had been made", 5: ""})
+
+    def test_i_hi36_a_lone_quantifier_is_the_subject(self):
+        words, parts = self.HI36()
+        with mock.patch.object(GO, "SUBJECT_QUANT", True):
+            self.assertEqual(said("hi", words, parts), "Many had been made their by the grace")
+        with mock.patch.object(GO, "SUBJECT_QUANT", False):
+            self.assertEqual(said("hi", words, parts), "had been made Many their by the grace")
+
+    def test_i_a_quantifier_of_its_noun_is_not(self):
+        # «कई लोग आए» "many people came": कई hangs on लोग, the noun is the subject, as before
+        words = {0: W("कई", "DET", "det", ud=("s0.w1", "s0.w2")), 1: W("लोग", "NOUN", "obj", "people", ud=("s0.w2", "s0.w3")),
+                 2: W("आना", "VERB", "root", "to come", ud=("s0.w3", None), feats={"tense": "past"})}
+        parts = {0: "many", 1: "people", 2: "came"}
+        with mock.patch.object(GO, "SUBJECT_QUANT", True):
+            on = said("hi", words, parts)
+        with mock.patch.object(GO, "SUBJECT_QUANT", False):
+            self.assertEqual(on, said("hi", words, parts))
+
+    def test_iii_hi36_by_their_grace(self):
+        words, parts = self.HI36()
+        with mock.patch.object(GO, "SUBJECT_QUANT", True), mock.patch.object(GO, "GEN_PRON_CASE", True):
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "Many had been made by their grace")
+
+    def test_iii_hi137_on_you(self):
+        # hi 137 «तुम्हारे ऊपर» "on you"
+        words = {0: W("तुम", "PRON", "nmod", marker="your", endings=["your"], ud=("s0.w1", "s0.w7")),
+                 1: W("ऊपर", "ADP", "case", ud=("s0.w2", "s0.w1"))}
+        parts = {0: "your", 1: "above"}
+        with mock.patch.object(GO, "GEN_PRON_CASE", True):
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "above you")
+            p = dict(parts)              # without the borrowed call no part's text changes: as it stood
+            seq = GO.order("hi", "en", sorted(words), words, p)
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "your above")
+
+    def test_iv_hi24_from_drinking_it(self):
+        # hi 24 «क्या इसके पीने से» "does drinking it (do any good)?"
+        words = {0: W("क्या", "PRON", "obl", kind="grammar", marker="what", ud=("s0.w1", "s0.w7")),
+                 1: W("यह", "PRON", "obl", marker="its", endings=["his"], ud=("s0.w2", "s0.w3")),
+                 2: W("पीना", "VERB", "advcl", "to drink", ud=("s0.w3", "s0.w7")),
+                 3: W("से", "ADP", "mark", kind="grammar", marker="from", ud=("s0.w4", "s0.w3"))}
+        parts = {0: "what", 1: "its", 2: "to drink", 3: "from"}
+        with mock.patch.object(GO, "VERBAL_NOUN_CASE", True):
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "what from drinking it")
+        with mock.patch.object(GO, "VERBAL_NOUN_CASE", False):
+            self.assertEqual(said("hi", words, parts), "what its to drink from")
+
+    def test_ii_hi100_came_running(self):
+        # hi 100 «लड़का फैज़ू दौड़ा हुआ आया» "the boy Faizu came running"
+        words = {0: W("लड़का", "NOUN", "nsubj", "boy", ud=("s0.w1", "s0.w5")),
+                 1: W("फैज़ू", "ADJ", "compound", ud=("s0.w2", "s0.w1")),
+                 2: W("दौड़ना", "VERB", "acl", "to run", endings=["form"], ud=("s0.w3", "s0.w1")),
+                 3: W("होना", "AUX", "aux", ud=("s0.w4", "s0.w3")),
+                 4: W("आना", "AUX", "aux:pass", "to come", ud=("s0.w5", None), feats={"tense": "past"})}
+        parts = {0: "the boy", 1: "phaizū", 2: "running", 3: "", 4: "came"}
+        with mock.patch.object(GO, "MANNER_AFTER", False):
+            self.assertIn("running came", said("hi", words, parts))
+        with mock.patch.object(GO, "MANNER_AFTER", True):
+            self.assertIn("came running", said("hi", words, parts))
+
+    def test_iii_a_case_word_of_another_noun_stays(self):
+        # hi 21 "their | in | his hand": में hangs on हाथ, not on the pronoun
+        words = {0: W("वे", "PRON", "nmod", marker="their", endings=["their"], ud=("s0.w1", "s0.w2")),
+                 1: W("में", "ADP", "case", kind="grammar", ud=("s0.w3", "s0.w2")),
+                 2: W("हाथ", "NOUN", "obl", "hand", ud=("s0.w2", "s0.w5"))}
+        parts = {0: "their", 1: "in", 2: "his hand"}
+        with mock.patch.object(GO, "GEN_PRON_CASE", True), mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
+            p = dict(parts)
+            seq = GO.order("hi", "en", [0, 1, 2], words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "their in his hand")
+
+    def test_iii_a_pronoun_of_the_next_noun_stays(self):
+        # hi 149 "his/her | after | the memory": the pronoun is the memory's, never "after him/her the memory"
+        words = {0: W("वह", "PRON", "nmod", marker="his/her", ud=("s0.w1", "s0.w3")),
+                 1: W("बाद", "ADP", "case", ud=("s0.w2", "s0.w1")),
+                 2: W("याद", "NOUN", "obl", "memory", ud=("s0.w3", "s0.w5"))}
+        parts = {0: "his/her", 1: "after", 2: "the memory"}
+        with mock.patch.object(GO, "GEN_PRON_CASE", True), mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
+            p = dict(parts)
+            seq = GO.order("hi", "en", [0, 1, 2], words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "his/her after the memory")
+
+    def test_i_an_object_quantifier_is_not(self):
+        # hi 124 "did not say much": बहुत is the object
+        words = {0: W("बहुत", "DET", "obj", ud=("s0.w1", "s0.w3")),
+                 1: W("कहना", "VERB", "root", "to say", ud=("s0.w3", None), feats={"tense": "past"})}
+        parts = {0: "much", 1: "did not say"}
+        with mock.patch.object(GO, "SUBJECT_QUANT", True):
+            self.assertEqual(said("hi", words, parts), "did not say much")
+
+    def test_ii_a_converb_before_another_verb_stays(self):
+        # hi 61 "Arriving | do": having arrived, then the verb; never "do Arriving"
+        words = {0: W("पहुँचना", "VERB", "advcl", "to arrive", ud=("s0.w1", "s0.w2")),
+                 1: W("करना", "VERB", "root", "to do", ud=("s0.w2", None), feats={"tense": "present"})}
+        parts = {0: "Arriving", 1: "do"}
+        with mock.patch.object(GO, "MANNER_AFTER", True):
+            self.assertEqual(said("hi", words, parts), "Arriving do")
+
+    def test_ii_a_participle_before_its_noun_stays(self):
+        # «दौड़ता घोड़ा आया» "the running horse came": the participle stands before a noun
+        words = {0: W("दौड़ना", "VERB", "acl", "to run", ud=("s0.w1", "s0.w2")),
+                 1: W("घोड़ा", "NOUN", "nsubj", "horse", ud=("s0.w2", "s0.w3")),
+                 2: W("आना", "VERB", "root", "to come", ud=("s0.w3", None), feats={"tense": "past"})}
+        parts = {0: "running", 1: "horse", 2: "came"}
+        with mock.patch.object(GO, "MANNER_AFTER", True):
+            self.assertEqual(said("hi", words, parts), "running horse came")
+
+    def test_v_hi129_not_be_angry(self):
+        # hi 129 «नाराज़ न होओ ।”» "don't be angry"
+        words = {13: W("नाराज़", "NOUN", "nsubj", "angry", ud=("s0.w1", "s0.w3")),
+                 14: W("न", "PART", "advmod", kind="grammar", marker="not", ud=("s0.w2", "s0.w3")),
+                 15: W("होना", "VERB", "root", "to be", ud=("s0.w3", None))}
+        parts = {13: "angry", 14: "not", 15: "be"}
+        with mock.patch.object(GO, "BE_IMPERATIVE", False):
+            self.assertEqual(said("hi", words, parts), "angry be not")
+        with mock.patch.object(GO, "BE_IMPERATIVE", True):
+            self.assertEqual(said("hi", words, parts), "not be angry")
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "do not be angry")
+
+
+class VerbFinalDiag(unittest.TestCase):
+    """The order faults lane diag-b names that (i)-(v) do not cover (hi 105, 123, 37, 5, 120)."""
+
+    def test_hi105_away_from(self):
+        # «सोना से जरा दूर» "a little away from Sona": से … दूर a compound postposition
+        words = {4: W("सोना", "PROPN", "obl", "gold", ud=("s0.w5", "s0.w9")),
+                 5: W("से", "ADP", "case", kind="grammar", marker="from", chose="grammar", ud=("s0.w6", "s0.w5")),
+                 6: W("जरा", "PART", "dep", "some", ud=("s0.w7", "s0.w5")),
+                 7: W("दूर", "ADV", "case", "away", ud=("s0.w8", "s0.w5"))}
+        parts = {4: "the gold", 5: "from", 6: "some", 7: "away"}
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", False):
+            self.assertEqual(said("hi", words, parts), "from the gold some away")
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", True):
+            self.assertEqual(said("hi", words, parts), "some away from the gold")
+
+    def test_hi123_a_word_no_entry_explains_is_no_verb(self):
+        # «रुखाई से कहा।» "said curtly": रुखाई has no entry, the parse guesses VERB
+        words = {16: W("रुखाई", "VERB", "advcl", "", chose="none", ud=("s1.w11", "s1.w13")),
+                 17: W("से", "ADP", "mark", kind="grammar", marker="from", chose="grammar", ud=("s1.w12", "s1.w11")),
+                 18: W("कहना", "VERB", "root", "to say", ud=("s1.w13", None), feats={"tense": "past"})}
+        parts = {16: "rukhāī", 17: "from", 18: "said"}
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", False):
+            self.assertEqual(said("hi", words, parts), "rukhāī from said")
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", True):
+            self.assertEqual(said("hi", words, parts), "said from rukhāī")
+
+    def test_words_as_glossing_gives_them_a_list(self):
+        # the live caller's words are a list: every switch on must still order them (fa, it, de rows crashed)
+        words = [W("रुखाई", "VERB", "advcl", "", chose="none", ud=("s1.w11", "s1.w13")),
+                 W("से", "ADP", "mark", kind="grammar", marker="from", chose="grammar", ud=("s1.w12", "s1.w11")),
+                 W("कहना", "VERB", "root", "to say", ud=("s1.w13", None), feats={"tense": "past"})]
+        parts = {0: "rukhāī", 1: "from", 2: "said"}
+        names = [n for n in dir(GO) if n.isupper() and isinstance(getattr(GO, n), bool)]
+        with mock.patch.multiple(GO, **{n: True for n in names}):
+            for code in ("hi", "fa", "it", "de", "tr"):
+                seq = GO.order(code, "en", [0, 1, 2], words, dict(parts), borrowed=set())
+                self.assertEqual(sorted(seq), [0, 1, 2])
+
+    def test_an_unknown_verb_with_no_case_word_stays_a_verb(self):
+        # hi 0 «बाल कटवा लिए हैं» "has had (his) hair cut": कटवा has no entry and is a verb, no case word on it
+        words = {0: W("बाल", "NOUN", "obj", "hair", ud=("s0.w1", "s0.w2")),
+                 1: W("कटवा", "VERB", "compound", "", chose="none", ud=("s0.w2", "s0.w3")),
+                 2: W("लेना", "VERB", "root", "to take", ud=("s0.w3", None), feats={"tense": "past"})}
+        parts = {0: "hair", 1: "kaṭvā", 2: "has taken"}
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", True):
+            on = said("hi", words, parts)
+        with mock.patch.object(GO, "UNKNOWN_NOMINAL", False):
+            self.assertEqual(on, said("hi", words, parts))
+
+    def test_like_is_no_second_half(self):
+        # hi 130 "on | like | feet": जैसे "like" after another case word is a comparison, not से … दूर
+        words = {0: W("पैर", "NOUN", "obl", "feet", ud=("s0.w1", "s0.w5")),
+                 1: W("पर", "ADP", "case", kind="grammar", marker="on", chose="grammar", ud=("s0.w2", "s0.w1")),
+                 2: W("जैसा", "ADP", "case", "like", ud=("s0.w3", "s0.w1"))}
+        parts = {0: "feet", 1: "on", 2: "like"}
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", True):
+            on = said("hi", words, parts)
+        with mock.patch.object(GO, "COMPOUND_POSTPOSITION", False):
+            self.assertEqual(on, said("hi", words, parts))
+
+    def test_hi37_not_before_the_infinitive(self):
+        # «वह मिलना भी न» "he did not even (like) to meet": the finite verb in the next chunk
+        words = {10: W("वह", "PRON", "nsubj", kind="grammar", marker="he/she", chose="grammar", ud=("s1.w4", "s1.w5")),
+                 11: W("मिलना", "VERB", "obj", "to meet", ud=("s1.w5", "s1.w9")),
+                 12: W("भी", "PART", "dep", kind="grammar", marker="also", chose="grammar", ud=("s1.w6", "s1.w5")),
+                 13: W("न", "PART", "advmod", kind="grammar", marker="not", chose="grammar", ud=("s1.w7", "s1.w9"))}
+        parts = {10: "he/she", 11: "to meet", 12: "also", 13: "not"}
+        with mock.patch.object(GO, "NEG_INFINITIVE", False):
+            self.assertEqual(said("hi", words, parts), "he/she to meet also not")
+        with mock.patch.object(GO, "NEG_INFINITIVE", True):
+            self.assertEqual(said("hi", words, parts), "he/she not to meet also")
+
+    def test_hi5_why_before_the_subject(self):
+        # «फिर वही क्यों इतना डरे» "then why should he himself be so afraid"
+        words = {0: W("फिर", "ADV", "advmod", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w5")),
+                 1: W("वही", "PRON", "nsubj", "that", ud=("s0.w2", "s0.w5")),
+                 2: W("क्यों", "PRON", "obl", kind="grammar", marker="why", chose="grammar", ud=("s0.w3", "s0.w5")),
+                 3: W("इतना", "ADJ", "obj", "so much", ud=("s0.w4", "s0.w5")),
+                 4: W("डरना", "VERB", "root", "afraid", ud=("s0.w5", None))}
+        parts = {0: "then", 1: "that", 2: "why", 3: "so much", 4: "afraid"}
+        with mock.patch.object(GO, "WH_FIRST", False):
+            self.assertEqual(said("hi", words, parts), "then that why so much afraid")
+        with mock.patch.object(GO, "WH_FIRST", True):
+            self.assertEqual(said("hi", words, parts), "then why that so much afraid")
+
+    def test_hi146_the_participle_with_its_noun(self):
+        # «वह कटे हुए वृक्ष की» "(like) the cut tree": कटे हुए hangs on वृक्ष, taken back with it
+        words = {0: W("वह", "PRON", "nsubj", kind="grammar", marker="he/she", chose="grammar", ud=("s0.w1", "s0.w9")),
+                 1: W("कटना", "VERB", "acl", "to be cut", endings=["form"], ud=("s0.w2", "s0.w4")),
+                 2: W("होना", "AUX", "aux", ud=("s0.w3", "s0.w2")),
+                 3: W("वृक्ष", "NOUN", "nmod", "tree", ud=("s0.w4", "s0.w7")),
+                 4: W("का", "ADP", "case", kind="grammar", marker="of", chose="grammar", ud=("s0.w5", "s0.w4"))}
+        parts = {0: "he/she", 1: "cut", 2: "", 3: "tree", 4: "of"}
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", False):
+            self.assertEqual(said("hi", words, parts), "he/she cut of tree")
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", True):
+            self.assertEqual(said("hi", words, parts), "he/she of cut tree")
+
+    def test_hi3_a_participle_without_its_hua_stays(self):
+        # hi 3 «आए दिन का» "every other day": no हुआ, an idiom, never "of came the day"
+        words = {0: W("आना", "VERB", "acl", "to come", ud=("s0.w1", "s0.w2")),
+                 1: W("दिन", "NOUN", "nmod", "day", ud=("s0.w2", "s0.w4")),
+                 2: W("का", "ADP", "case", kind="grammar", marker="of", chose="grammar", ud=("s0.w3", "s0.w2"))}
+        parts = {0: "came", 1: "the day", 2: "of"}
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", True):
+            on = said("hi", words, parts)
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", False):
+            self.assertEqual(on, said("hi", words, parts))
+
+    def test_hi120_the_case_word_of_the_second_noun(self):
+        # «एक तीव्र दृष्टि पत्नी पर» "(cast) a sharp glance at his wife": पर is पत्नी's alone
+        words = {2: W("एक", "NUM", "nummod", "one", ud=("s0.w3", "s0.w6")),
+                 3: W("तीव्र", "ADJ", "amod", "bitter", ud=("s0.w4", "s0.w6")),
+                 4: W("दृष्टि", "NOUN", "compound", "vision", ud=("s0.w5", "s0.w6")),
+                 5: W("पत्नी", "NOUN", "nmod", "wife", ud=("s0.w6", "s0.w17")),
+                 6: W("पर", "ADP", "case", kind="grammar", marker="on", chose="grammar", ud=("s0.w7", "s0.w6"))}
+        parts = {2: "one", 3: "bitter", 4: "vision", 5: "his wife", 6: "on"}
+        with mock.patch.object(GO, "TAKE_BACK_NP", False):
+            self.assertEqual(said("hi", words, parts), "on one bitter vision his wife")
+        with mock.patch.object(GO, "TAKE_BACK_NP", True):
+            self.assertEqual(said("hi", words, parts), "one bitter vision on his wife")
+
+
+class GlossOrder(unittest.TestCase):
+    """English as the text, a verb-final gloss language: the composed line in the gloss language's order."""
+
+    # en-fa 4 «“And I like large parties.» composed "و من دوست داشتن بزرگ مهمانی."
+    FA4 = ({0: W("and", "CCONJ", "cc", "و", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w3")),
+            1: W("I", "PRON", "nsubj", "من", ud=("s0.w2", "s0.w3")),
+            2: W("like", "VERB", "root", "دوست داشتن", ud=("s0.w3", None), feats={"tense": "present"}),
+            3: W("large", "ADJ", "amod", "بزرگ", ud=("s0.w4", "s0.w5")),
+            4: W("party", "NOUN", "obj", "مهمانی", ud=("s0.w5", "s0.w3"))},
+           {0: "و", 1: "من", 2: "دوست داشتن", 3: "بزرگ", 4: "مهمانی."})
+
+    def test_fa4_verb_last_adjective_after(self):
+        words, parts = self.FA4
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", False), mock.patch.object(GO, "GLOSS_EZAFE", False):
+            self.assertEqual(said("en", words, parts, "fa"), "و من دوست داشتن بزرگ مهمانی.")
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            p = dict(parts)
+            seq = GO.order("en", "fa", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "و من مهمانی بزرگ دوست داشتن.")
+            # the verb in the last slot, whatever its form: a later lane fills it
+            self.assertEqual(GO.verb_slot("en", "fa", seq, words, p), [2])
+
+    def test_without_the_borrowed_call_a_closing_mark_keeps_the_line(self):
+        words, parts = self.FA4
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            p = dict(parts)
+            seq = GO.order("en", "fa", sorted(words), words, p)
+            # both moves would carry "." off the last part: without the borrowed call, as it stood
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "و من دوست داشتن بزرگ مهمانی.")
+
+    def test_fa49_possessor_after(self):
+        # en-fa 49 «in my face.» "در من صورت." -> "در صورت من."
+        words = {0: W("in", "ADP", "case", "در", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w3")),
+                 1: W("my", "PRON", "nmod:poss", "من", ud=("s0.w2", "s0.w3")),
+                 2: W("face", "NOUN", "obl", "صورت", ud=("s0.w3", "s0.w9"))}
+        parts = {0: "در", 1: "من", 2: "صورت."}
+        with mock.patch.object(GO, "GLOSS_EZAFE", True):
+            p = dict(parts)
+            seq = GO.order("en", "fa", [0, 1, 2], words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "در صورت من.")
+
+    def test_tr40_verb_last(self):
+        # en-tr 40 «“The orchestra left half» "Orkestra bırakmak yarım" -> "Orkestra yarım bırakmak"
+        words = {0: W("the", "DET", "det", "", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w2")),
+                 1: W("orchestra", "NOUN", "nsubj", "orkestra", ud=("s0.w2", "s0.w3")),
+                 2: W("leave", "VERB", "root", "bırakmak", ud=("s0.w3", None), feats={"tense": "past"}),
+                 3: W("half", "NOUN", "obj", "yarım", ud=("s0.w4", "s0.w3"))}
+        parts = {0: "", 1: "Orkestra", 2: "bırakmak", 3: "yarım"}
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            self.assertEqual(said("en", words, parts, "tr"), "Orkestra yarım bırakmak")
+
+    def test_two_verbs_keep_their_order(self):
+        # "he said that she left": two clauses, as they stand
+        words = {0: W("he", "PRON", "nsubj", "او", ud=("s0.w1", "s0.w2")),
+                 1: W("say", "VERB", "root", "گفتن", ud=("s0.w2", None), feats={"tense": "past"}),
+                 2: W("that", "SCONJ", "mark", "که", kind="grammar", chose="grammar", ud=("s0.w3", "s0.w5")),
+                 3: W("she", "PRON", "nsubj", "او", ud=("s0.w4", "s0.w5")),
+                 4: W("leave", "VERB", "ccomp", "رفتن", ud=("s0.w5", "s0.w2"), feats={"tense": "past"})}
+        parts = {0: "او", 1: "گفتن", 2: "که", 3: "او", 4: "رفتن"}
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True):
+            self.assertEqual(said("en", words, parts, "fa"), "او گفتن که او رفتن")
+
+    def test_an_english_gloss_untouched(self):
+        words, parts = self.FA4
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            self.assertEqual(said("fa", words, parts, "en"), said("fa", words, parts, "en"))
+
+
 if __name__ == "__main__":
     unittest.main()

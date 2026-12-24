@@ -67,6 +67,8 @@ def _english_order(code, gloss, order, words, parts):
     while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
                                 parts[rest[head]].casefold() in BEFORE_VERB.get(gloss, ()) or
                                 _is_subject(words[rest[head]]) or
+                                SUBJECT_QUANT and head == 0 and _lone_quantifier(words[rest[0]], parts[rest[0]],
+                                                                                 words, order) or
                                 head and _is_subject(words[rest[head - 1]]) and
                                 words[rest[head]].get("deprel") in SUBJECT_KIN and _hangs_on(words[rest[head]],
                                                                                             words[rest[head - 1]])):
@@ -115,18 +117,39 @@ def _postpositions(code, gloss, order, words, parts):
         start = k
         while start > 0:
             x = words[out[start - 1]]
+            if PARTICIPLE_TAKEN and start < k:
+                # a participle the parse hangs on a word taken back (कटे हुए वृक्ष), with its empty हुआ between
+                #   (never without one: आए दिन "every other day")
+                j = start - 1
+                while j >= 0 and not parts.get(out[j]) and words[out[j]].get("upos") == "AUX":
+                    j -= 1
+                taken = set().union(*[_ud_ids(words[t])[0] for t in out[start:k]])
+                if j >= 0 and j < start - 1 and parts.get(out[j]) and words[out[j]].get("upos") == "VERB" and \
+                        (words[out[j]].get("deprel") or "") == "acl" and _ud_ids(words[out[j]])[1] & taken:
+                    start = j
+                    continue
             if not parts.get(out[start - 1]) or _verbish(x) or x.get("marker") is not None or \
-                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ"):
+                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ") and not _unknown(x):
                 break
             start -= 1
+            if TAKE_BACK_NP and re_words(parts[out[start]])[:1] and re_words(parts[out[start]])[0] in POSS_OBJ:
+                break                   # "his wife": a noun with its own possessive is the case word's alone
         if start < k:
             out = out[:start] + [i] + out[start:k] + out[k + 1:]
     return out
 
 
+def _unknown(w):
+    """(UNKNOWN_NOMINAL) A word no entry explains, said by its sound: the parse's VERB for it is a guess."""
+    if not UNKNOWN_NOMINAL or (w.get("evidence") or {}).get("chose") != "none" or not w.get("_governed"):
+        return False                    # (only one a case word hangs on: an unknown verb, कटवा, stays one)
+    f = w.get("feats") or {}
+    return not (w.get("equivalent") or "").startswith("to ") and not f.get("tense") and not f.get("person")
+
+
 def _verbish(w):
     import glossphrase
-    if w.get("absorbed") is not None or w.get("marker") is not None:
+    if w.get("absorbed") is not None or w.get("marker") is not None or _unknown(w):
         return False
     f = w.get("feats")
     if f is None:
@@ -638,8 +661,22 @@ def order(code, gloss, order, words, parts, borrowed=None):
     """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring).
     `borrowed` (the words whose part is the translation's own words), where the caller gives it, lets a rule change
     the wording of a part that is not borrowed (was able -> was not able); without it no part's text is changed."""
-    editable = None if borrowed is None or gloss not in REWORD else {i for i in order if i not in borrowed}
     bc = languages.get_or_default(code).code.split(".")[0]
+    import glossphrase
+    if gloss in GLOSS_VERB_FINAL and bc not in glossphrase.VERB_FINAL and (GLOSS_VERB_LAST or GLOSS_EZAFE):
+        ed = None if borrowed is None else {i for i in order if i not in borrowed}
+        out = list(order)
+        if GLOSS_EZAFE and gloss in GLOSS_EZAFE_LANGS:
+            out = _gloss_ezafe(out, words, parts, ed)
+        if GLOSS_VERB_LAST:
+            out = _gloss_verb_last(out, words, parts, ed)
+        return out
+    editable = None if borrowed is None or gloss not in REWORD else {i for i in order if i not in borrowed}
+    if UNKNOWN_NOMINAL:                 # the words a case word hangs on, marked in a copy (never the caller's records)
+        gov = set().union(*[_ud_ids(words[i])[1] for i in order if words[i].get("upos") == "ADP"] or [set()])
+        mark = lambda i, w: dict(w, _governed=True) if i in order and _ud_ids(w)[0] & gov else w
+        words = [mark(i, w) for i, w in enumerate(words)] if isinstance(words, list) else \
+            {i: mark(i, w) for i, w in words.items()}   # (glossing gives a list; the tests a dict)
     first = _postpositions(code, gloss, order, words, parts)
     #   (a parse-bound take-back, पत्नी पर taking back only what the parse hangs on पत्नी, was tried on the hi-en 150
     #    and taken out: the parse leaves adjectives unhung, "Today | from | three days", "a harsh | in | voice")
@@ -665,6 +702,22 @@ def order(code, gloss, order, words, parts, borrowed=None):
         out = _possessor_after(out, words, parts, editable if POSSESSOR_TEXT else None)
     if PARTICIPLE_TEXT and bc in PARTICIPLE_FIRST and gloss == "en" and editable:
         out = _participle_after(out, words, parts, editable)
+    import glossphrase
+    if gloss == "en" and bc in glossphrase.VERB_FINAL:
+        if BE_IMPERATIVE:
+            out = _be_imperative(out, words, parts, editable)
+        if MANNER_AFTER:
+            out = _manner_after(out, words, parts)
+        if GEN_PRON_CASE and editable:
+            out = _gen_pron_case(out, words, parts, editable)
+        if VERBAL_NOUN_CASE and editable:
+            out = _verbal_noun_case(out, words, parts, editable)
+        if COMPOUND_POSTPOSITION:
+            out = _compound_postposition(out, words, parts)
+        if NEG_INFINITIVE:
+            out = _neg_infinitive(out, words, parts)
+        if WH_FIRST:
+            out = _wh_first(out, words, parts)
     return out
 
 
@@ -741,3 +794,295 @@ def around_span(code, gloss, pre, toks, post, units):
             bare = bare[:1].upper() + bare[1:]
         toks.insert(at, bare)
     return pre, toks, post
+
+
+# ------------------------------------------------------------------ the verb-final rules (Hindi diagnosis, hi 24-137)
+# General for every VERB_FINAL text language; each behind its own switch, off until read.
+SUBJECT_QUANT = True        # (i) a lone quantifier first in the chunk (कितने ही "many") is the subject, before the verb
+MANNER_AFTER = True         # (ii) a manner participle said before the main verb after it (दौड़ा हुआ आया "came running")
+GEN_PRON_CASE = True        # (iii, wording) a case word after a genitive pronoun: "by their grace", "above you"
+VERBAL_NOUN_CASE = False    # (iv, wording) a case word after a verbal noun: "from drinking it"
+COMPOUND_POSTPOSITION = False  # (diag-b 105) से … दूर: the compound postposition's second word before its first
+UNKNOWN_NOMINAL = True      # (diag-b 123) a word no entry explains (the parse's VERB a guess) is no verb for order
+NEG_INFINITIVE = True       # (diag-b 37) a negation after an infinitive (its verb in the next chunk) before it
+WH_FIRST = True             # (diag-b 5) a question word said before the subject it follows (वही क्यों "why ... he")
+PARTICIPLE_TAKEN = False    # (hi 146) a case word's take-back takes a participle the parse hangs on its noun with it
+TAKE_BACK_NP = True         # (diag-b 120) a case word's take-back stops at a noun said with its own determiner
+BE_IMPERATIVE = True        # (v) a negated "be" with its predicate before it: "not be angry" ("do not" with the wording)
+
+QUANT_EN = {"many", "some", "all", "several", "few", "most", "both", "each", "everyone", "everybody", "someone",
+            "somebody", "nobody", "none", "others"}
+MANNER_VERBS = {"came", "come", "comes", "coming", "went", "go", "goes", "going", "arrived", "returned", "ran", "run",
+                "left", "fled", "rushed", "walked", "started", "start", "began", "begin", "kept", "keep", "set off"}
+POSS_OBJ = {"my": "me", "your": "you", "his": "him", "her": "her", "its": "it", "our": "us", "their": "them",
+            "his/her": "him/her"}
+
+
+def _ud_ids(w):
+    mine, heads = w.get("_ud") or ([], [])
+    return set(x for x in mine if x), set(x for x in heads if x)
+
+
+def _lone_quantifier(w, part, words, order):
+    """(i) A quantifier (कितने ही "many") first in the chunk that the parse hangs on no noun of the chunk: the noun it
+    would count is left out, it is the subject itself."""
+    ws = re_words(part)
+    if not ws or ws[0] not in QUANT_EN or w.get("upos") not in ("DET", "NUM", "PRON", "ADJ") or \
+            (w.get("deprel") or "").split(":")[0] in ("obj", "iobj", "obl", "advmod", "xcomp"):
+        return False                    # (बहुत "much", the object: never the subject)
+    _m, heads = _ud_ids(w)
+    nouns = set().union(*[_ud_ids(words[k])[0] for k in order if words[k].get("upos") in ("NOUN", "PROPN")] or [set()])
+    return not (heads & nouns)
+
+
+def _manner_after(seq, words, parts):
+    """(ii) A participle said as one -ing word right before the verb it goes with, and not before a noun, after that
+    verb: "running came" -> "came running"."""
+    said = [i for i in seq if parts.get(i)]
+    for a, b in zip(said, said[1:]):
+        ws = re_words(parts[a])
+        if len(ws) == 1 and ws[0].endswith("ing") and words[a].get("upos") == "VERB" and \
+                _verbish(words[b]) and words[b].get("upos") in ("VERB", "AUX") and \
+                (re_words(parts[b])[-1:] and re_words(parts[b])[-1] in MANNER_VERBS):
+            #                             (a verb of going or starting: came running, started crying; never
+            #                              "do Arriving", a converb before its verb)
+            out = [i for i in seq if i != a]
+            out.insert(out.index(b) + 1, a)
+            return out
+    return seq
+
+
+def _object_form(part):
+    p = (part or "").strip()
+    return POSS_OBJ.get(p.casefold())
+
+
+def _gen_pron_case(seq, words, parts, editable):
+    """(iii, wording) A genitive pronoun said right before the case word that governs it: "their" + "by the grace" ->
+    "by their grace"; "your" + "above" -> "above you"."""
+    out = list(seq)
+    said = [i for i in out if parts.get(i)]
+    for p, a in zip(said, said[1:]):
+        if words[p].get("upos") != "PRON" or _object_form(parts[p]) is None or words[a].get("upos") != "ADP":
+            continue
+        if not (_may_reword(p, words, editable) and _may_reword(a, words, editable)):
+            continue
+        if not (_ud_ids(words[a])[1] & _ud_ids(words[p])[0]):
+            continue                    # the case word hangs on another noun (उनके हाथ में "in their hand")
+        k = said.index(a)
+        if k + 1 < len(said) and words[said[k + 1]].get("upos") in ("NOUN", "PROPN"):
+            continue                    # a noun after it is the pronoun's (उसकी याद के बाद "after his memory")
+        ws = parts[a].split()
+        if len(ws) >= 3 and ws[0].casefold() in PREP_EN and ws[1].casefold() == "the":
+            _say(parts, a, " ".join([ws[0], parts[p].strip()] + ws[2:]))
+            _say(parts, p, "")
+        elif _prep_part(parts[a]):
+            _say(parts, p, _object_form(parts[p]))
+            out.remove(a)
+            out.insert(out.index(p), a)
+    return out
+
+
+def _gerund(verb):
+    v = verb.casefold()
+    if v.endswith("ie"):
+        return verb[:-2] + "ying"
+    if v.endswith("e") and not v.endswith(("ee", "ye", "oe")) and v != "be":
+        return verb[:-1] + "ing"
+    if len(v) <= 4 and re.fullmatch(r"[^aeiou]*[aeiou][^aeiouwxy]", v):
+        return verb + verb[-1] + "ing"
+    return verb + "ing"
+
+
+def _verbal_noun_case(seq, words, parts, editable):
+    """(iv, wording) A case word after a verbal noun ("to drink" + "from"), with the genitive pronoun before it
+    ("its"): "from drinking it"."""
+    out = list(seq)
+    said = [i for i in out if parts.get(i)]
+    for v, a in zip(said, said[1:]):
+        pv = parts[v].strip()
+        if not (pv.casefold().startswith("to ") and len(pv.split()) == 2 and words[v].get("upos") == "VERB" and
+                words[a].get("upos") == "ADP" and _prep_part(parts[a])):
+            continue
+        if not _may_reword(v, words, editable):
+            continue
+        k = said.index(v)
+        p = said[k - 1] if k and words[said[k - 1]].get("upos") == "PRON" and _object_form(parts[said[k - 1]]) else None
+        if p is not None and not _may_reword(p, words, editable):
+            continue
+        _say(parts, v, _gerund(pv.split()[1]))
+        grp = [a, v] + ([p] if p is not None else [])
+        if p is not None:
+            _say(parts, p, _object_form(parts[p]))
+        first = min(out.index(x) for x in grp)
+        rest = [x for x in out if x not in grp]
+        out = rest[:first] + grp + rest[first:]
+        return out
+    return out
+
+
+def _be_imperative(seq, words, parts, editable):
+    """(v) A chunk said as its predicate, a negation and a bare "be" (नाराज़ न होओ, the parse making the predicate a
+    subject): the negation and "be" first, the predicate after: "not be angry"; with the wording, "do not be"."""
+    said = [i for i in seq if parts.get(i)]
+    bes = [i for i in said if (parts[i].strip().casefold().strip(".,;:!?…\"”»'’") == "be" and _verbish(words[i]))]
+    negs = [i for i in said if _neg_word(words[i], parts[i])]
+    if len(bes) != 1 or len(negs) != 1:
+        return seq
+    be, n = bes[0], negs[0]
+    others = [i for i in said if i not in (be, n)]
+    if not others or any(_verbish(words[i]) or words[i].get("marker") in ("I", "you", "he/she", "we", "they")
+                         for i in others) or said.index(be) < said.index(others[-1]):
+        return seq
+    if _may_reword(n, words, editable) and re_words(parts[n]) == ["not"]:
+        _say(parts, n, "do " + parts[n].strip())
+    rest = [i for i in seq if i not in (be, n)]
+    at = rest.index(others[0])
+    return rest[:at] + [n, be] + rest[at:]
+
+
+def _compound_postposition(seq, words, parts):
+    """(diag-b 105) A compound postposition (से … दूर "away from"): its second word, a case the parse hangs on the
+    same noun as the first, said after the noun, goes before the first with the words that modify it (जरा "a little")."""
+    out = list(seq)
+    said = [i for i in out if parts.get(i)]
+    for d in said:
+        w = words[d]
+        if (w.get("deprel") or "") != "case" or w.get("upos") not in ("ADV", "ADP", "NOUN") or \
+                w["unit"].get("kind") == "grammar" or re_words(parts[d]) in (["like"], ["as"]):
+            continue                    # (जैसे "like" after a case word is a comparison, no second half)
+        head = _ud_ids(w)[1]
+        c = next((i for i in said[:said.index(d)] if words[i]["unit"].get("kind") == "grammar" and
+                  words[i].get("marker") and _prep_part(parts[i]) and _ud_ids(words[i])[1] & head), None)
+        if c is None or not head:
+            continue
+        k = said.index(d)
+        grp = [d]
+        while k > 0 and words[said[k - 1]].get("upos") in ("PART", "ADV") and _ud_ids(words[said[k - 1]])[1] & head \
+                and said[k - 1] != c:
+            grp.insert(0, said[k - 1]); k -= 1
+        rest = [i for i in out if i not in grp]
+        at = rest.index(c)
+        return rest[:at] + grp + rest[at:]
+    return out
+
+
+def _neg_infinitive(seq, words, parts):
+    """(diag-b 37) A negation said last, after an infinitive and no verb of its own after it (वह मिलना भी न, the
+    finite verb in the next chunk), said before the infinitive."""
+    said = [i for i in seq if parts.get(i)]
+    if len(said) < 2 or not _neg_word(words[said[-1]], parts[said[-1]]):
+        return seq
+    n = said[-1]
+    inf = next((i for i in reversed(said[:-1]) if parts[i].strip().casefold().startswith("to ") and
+                words[i].get("upos") == "VERB"), None)
+    if inf is None or any(_verbish(words[i]) and i != inf and not parts[i].startswith("to ") for i in said):
+        return seq
+    out = [i for i in seq if i != n]
+    out.insert(out.index(inf), n)
+    return out
+
+
+WH_EN = {"why", "how", "where", "when"}
+
+
+def _wh_first(seq, words, parts):
+    """(diag-b 5) A question word said right after the subject (वही क्यों "that why") said before it."""
+    said = [i for i in seq if parts.get(i)]
+    for a, b in zip(said, said[1:]):
+        if re_words(parts[b]) and len(re_words(parts[b])) == 1 and re_words(parts[b])[0] in WH_EN and \
+                (_is_subject(words[a]) or (words[a].get("deprel") or "").startswith("nsubj")):
+            out = [i for i in seq if i != b]
+            out.insert(out.index(a), b)
+            return out
+    return seq
+
+
+# ------------------------------------------------------------- the gloss language's order (English or any SVO text)
+GLOSS_VERB_LAST = False     # a composed line in a verb-final gloss language (fa, tr, hi, ja): the verb run last
+GLOSS_EZAFE = False         # Persian: a noun's adjective and possessor after it (بزرگ مهمانی -> مهمانی بزرگ)
+GLOSS_VERB_FINAL = {"fa", "tr", "hi", "ja"}
+GLOSS_EZAFE_LANGS = {"fa"}
+_MARK = re.compile(r"[.,;:!?…\"”»'’)]+$")
+
+
+def _move_mark(old_last, new_last, parts, editable, words):
+    """A closing mark on the part that was last goes to the part now last; without the borrowed call (no part's text
+    may change) only when there is none to move."""
+    if old_last == new_last:
+        return True
+    m = _MARK.search(parts[old_last].strip())
+    if not m:
+        return True
+    if editable is None or old_last not in editable or new_last not in editable:
+        return False
+    _say(parts, old_last, parts[old_last].strip()[:m.start()])
+    _say(parts, new_last, parts[new_last].strip() + m.group(0))
+    return True
+
+
+def _main_verb_run(said, words, parts):
+    """The line's one main verb and what hangs on it as its run (auxiliary, copula, its negation, a particle);
+    None where the line has none or more than one (two clauses keep their order)."""
+    verbs = [i for i in said if words[i].get("upos") == "VERB" and
+             (words[i].get("deprel") or "").split(":")[0] not in ("amod", "acl", "xcomp")]
+    if len(verbs) != 1:
+        return None
+    v = verbs[0]
+    vid = _ud_ids(words[v])[0]
+    run = [i for i in said if i == v or (_ud_ids(words[i])[1] & vid and (words[i].get("deprel") or "").split(":")[0]
+                                         in ("aux", "cop", "compound") or
+                                         _ud_ids(words[i])[1] & vid and _neg_word(words[i], parts[i]))]
+    if any(words[i].get("upos") == "SCONJ" or (words[i].get("deprel") or "") == "mark" for i in said):
+        return None                     # a subordinate clause inside the chunk: as it stands
+    return run
+
+
+def _gloss_verb_last(seq, words, parts, editable):
+    said = [i for i in seq if parts.get(i)]
+    run = _main_verb_run(said, words, parts)
+    if not run or said[-len(run):] == run:
+        return seq
+    rest = [i for i in said if i not in run]
+    if not _move_mark(said[-1], run[-1], parts, editable, words):
+        return seq
+    out = [i for i in seq if i not in run]
+    k = out.index(rest[-1]) + 1
+    return out[:k] + run + out[k:]
+
+
+def _gloss_ezafe(seq, words, parts, editable):
+    """Persian: a noun's adjectives and possessor, said before it in English order, after it (صورت من, مهمانی بزرگ)."""
+    out = list(seq)
+    for n in [i for i in seq if parts.get(i) and words[i].get("upos") in ("NOUN", "PROPN")]:
+        said = [i for i in out if parts.get(i)]
+        nid = _ud_ids(words[n])[0]
+        k = said.index(n)
+        grp = []
+        while k > 0:
+            x = said[k - 1]
+            d = (words[x].get("deprel") or "")
+            if _ud_ids(words[x])[1] & nid and (d == "amod" or d.startswith("nmod:poss")):
+                grp.insert(0, x); k -= 1
+            else:
+                break
+        if not grp:
+            continue
+        adj = [i for i in grp if (words[i].get("deprel") or "") == "amod"]
+        pos = [i for i in grp if i not in adj]
+        new = adj + pos                 # مهمانی بزرگ من: the adjectives, then the possessor
+        last_after = new[-1]
+        if said[-1] == n and not _move_mark(n, last_after, parts, editable, words):
+            continue
+        rest = [i for i in out if i not in grp]
+        at = rest.index(n) + 1
+        out = rest[:at] + new + rest[at:]
+    return out
+
+
+def verb_slot(code, gloss, seq, words, parts):
+    """The seam for the gloss language's verb forms: the indices of the line's main verb run where the line ends with
+    it (its last slot), whatever form it has today; [] where it does not (a lane for the forms fills this slot)."""
+    said = [i for i in seq if parts.get(i)]
+    run = _main_verb_run(said, words, parts)
+    return run if run and said[-len(run):] == run else []
