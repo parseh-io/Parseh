@@ -1585,6 +1585,108 @@ class CheckReadsWords(unittest.TestCase):
         self.assertTrue(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
 
 
+class SaysItsUnits(unittest.TestCase):
+    """WRITE_SAYS (off; "refuse" | "repair"): a written gloss with fewer words of meaning than the chunk has content
+    units (a unit with a meaning, not a grammar word, not an auxiliary) dropped a unit (diag-b hi-en 14, 77, 81, 114,
+    eval-a at 58eb337a: each kept by the check).  "refuse": no gloss (the line falls back to the composed or part
+    one); "repair": asked once more, the same question and one line naming the units not said; the second answer if
+    it passes, else none."""
+
+    G = "grammar"
+    HI = [  # (chunk, sentence, translation, units, the written gloss the check kept)
+        ("\u0938\u092e\u092f \u0939\u0948\u0964", "\u0924\u0940\u0938\u0930\u0947 \u092a\u0939\u0930 \u0915\u093e \u0938\u092e\u092f \u0939\u0948\u0964",
+         "It is three o 'clock.",
+         [{"text": "\u0938\u092e\u092f", "meanings": ["time"], "kind": "word"},
+          {"text": "\u0939\u0948", "meanings": ["to be"], "kind": "word", "aux": True}], "it is"),
+        ("\u0915\u0940 \u0915\u094d\u092f\u093e \u0906\u0935\u0936\u094d\u092f\u0915\u0924\u093e \u0925\u0940?", "x",
+         "You are saying, not that man is often forced to do many things involuntarily, so why should I think about it?",
+         [{"text": "\u0915\u0940", "meanings": [], "kind": G}, {"text": "\u0915\u094d\u092f\u093e", "meanings": [], "kind": G},
+          {"text": "\u0906\u0935\u0936\u094d\u092f\u0915\u0924\u093e", "meanings": ["need"], "kind": "word"},
+          {"text": "\u0925\u0940", "meanings": ["to be"], "kind": "word", "aux": True}], "what should be?"),
+        ("\u0909\u0928\u094d\u0939\u0947\u0902 \u0909\u0924\u094d\u0924\u0930 \u0926\u0947\u0928\u0947", "x",
+         "I wished they would leave anyway, but all I had to say to them was that you are a complete ignoramus.",
+         [{"text": "\u0909\u0928\u094d\u0939\u0947\u0902", "meanings": [], "kind": G},
+          {"text": "\u0909\u0924\u094d\u0924\u0930", "meanings": ["answer"], "kind": "word"},
+          {"text": "\u0926\u0947\u0928\u0947", "meanings": ["to give"], "kind": "word"}], "give to them"),
+        ("\u0926\u0947\u0915\u0930 \u0935\u0939 \u0905\u0928\u094d\u0926\u0930 \u0906\u0908 \u0964", "x",
+         "Then she sewed the cloth and handed it to Faizhu , and came in .",
+         [{"text": "\u0926\u0947\u0915\u0930", "meanings": ["to give"], "kind": "word"}, {"text": "\u0935\u0939", "meanings": [], "kind": G},
+          {"text": "\u0905\u0928\u094d\u0926\u0930", "meanings": ["inside"], "kind": "word"},
+          {"text": "\u0906\u0908", "meanings": ["to come"], "kind": "word"}], "she came in"),
+    ]
+
+    def tearDown(self):
+        glossmodel.WRITE_SAYS = None
+
+    def _write(self, answers, row):
+        chunk, sentence, tr, units, _ = row
+        asked = []
+
+        class W(object):
+            def write(self, *a):
+                asked.append(getattr(self, "note", None))
+                return answers[len(asked) - 1] if len(asked) <= len(answers) else None
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write", "write_alone"]), \
+                mock.patch.object(glossmodel, "write_question", return_value="write"), \
+                mock.patch.object(glossmodel, "_kept_key", return_value=None):
+            return glossmodel.write("hi", "en", sentence, tr, chunk, units), asked
+
+    def test_the_four_hindi_drops_pass_the_check_and_are_short(self):
+        for chunk, sentence, tr, units, got in self.HI:
+            self.assertTrue(glossmodel.write_check("hi", "en", got, tr, units)[0], chunk)
+            self.assertTrue(glossmodel.unsaid("en", got, units), chunk)
+        self.assertEqual([u["text"] for u in glossmodel.unsaid("en", "it is", self.HI[0][3])], ["\u0938\u092e\u092f"])
+
+    def test_off_the_line_is_as_before(self):
+        glossmodel.WRITE_SAYS = None
+        for row in self.HI:
+            self.assertEqual(self._write([row[4]], row)[0], row[4])
+
+    def test_refuse(self):
+        glossmodel.WRITE_SAYS = "refuse"
+        for row in self.HI:
+            got, asked = self._write([row[4]], row)
+            self.assertIsNone(got, row[0])
+            self.assertEqual(len(asked), 1)
+
+    def test_repair_takes_a_second_answer_that_passes(self):
+        glossmodel.WRITE_SAYS = "repair"
+        row = self.HI[2]
+        got, asked = self._write(["give to them", "give them an answer"], row)
+        self.assertEqual(got, "give them an answer")
+        self.assertEqual(asked[0], None)
+        self.assertIn("\u201c\u0909\u0924\u094d\u0924\u0930\u201d", asked[1])
+        self.assertIn("answer", asked[1])
+        got, asked = self._write(["give to them", "give to them"], row)
+        self.assertIsNone(got, "a second answer still short: none")
+        got, asked = self._write(["give to them", "give a reply to them now please"], row)
+        self.assertIsNone(got, "a second answer the check throws: none")
+
+    def test_a_gloss_that_says_its_units_is_left_alone(self):
+        for arm in ("refuse", "repair"):
+            glossmodel.WRITE_SAYS = arm
+            got, asked = self._write(["what need was there?"], self.HI[1])
+            self.assertEqual(got, "what need was there?")
+            self.assertEqual(len(asked), 1)
+
+    def test_a_measuring_run_arms_it(self):
+        glossmodel.WRITE_SAYS = None
+        with mock.patch.dict(os.environ, {"PARSEH_WRITE_SAYS": "refuse"}):
+            self.assertEqual(glossmodel.write_says(), "refuse")
+        with mock.patch.dict(os.environ, {"PARSEH_WRITE_SAYS": "nonsense"}):
+            self.assertIsNone(glossmodel.write_says())
+
+    def test_the_units_carry_an_auxiliary_and_the_question_does_not_change(self):
+        words = [{"span": [0, 2], "lemma": "\u0939\u094b\u0928\u093e", "equivalent": "to be", "aux": "\u0939\u094b\u0928\u093e"}]
+        u = glossmodel.write_units("\u0939\u0948", words, [0])
+        self.assertTrue(u[0]["aux"])
+        plain = [dict(u[0])]
+        plain[0].pop("aux")
+        self.assertEqual(glossmodelwrite.write_question("hi", "en", "\u0939\u0948", None, "\u0939\u0948", u),
+                         glossmodelwrite.write_question("hi", "en", "\u0939\u0948", None, "\u0939\u0948", plain))
+
+
 class VulgarMeanings(unittest.TestCase):
     """A meaning the dictionary labels vulgar (core's glossing._decent decides) is not offered in the question's list
     unless the translation says that word, and does not take one of the four places (fa-en: کردم was offered "to do;

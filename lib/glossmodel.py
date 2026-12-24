@@ -682,6 +682,7 @@ def write(code, gloss, sentence, translation, chunk, units):
 
         def call(w):
             w.meanings = write_meanings()     # the record's own (large "confirmed", medium None), or a set one
+            w.note = None
             t = w.write(code, gloss, sentence, translation, chunk, units)
             answered.append(True)       # the model answered (a failure raises): what it wrote may be kept
             return t
@@ -699,12 +700,92 @@ def write(code, gloss, sentence, translation, chunk, units):
     if not got:
         WRITE_TALLY["none"] += 1
         return None
+    if ok and write_says():
+        miss = unsaid(gloss, got, units)
+        if miss:
+            got, ok, why = _says_again(job, code, gloss, sentence, translation, chunk, units, miss)
     WRITE_TALLY["kept" if ok else "thrown"] += 1
     if not ok:
         import re as _re
         k = _re.sub(r"\d+", "N", str(why))[:120]
         WRITE_TALLY.setdefault("why_thrown", {})[k] = WRITE_TALLY.setdefault("why_thrown", {}).get(k, 0) + 1
     return got if ok else None
+
+
+# A WRITTEN GLOSS SAYS ITS UNITS (diag-b hi-en 14, 77, 81, 114: "it is" for «समय है», each kept by the check):
+# fewer words of meaning than the chunk has content units is a unit dropped.  None (off), "refuse" (no gloss: the line
+# falls back to the composed or part one), "repair" (asked once more, the same question and one line naming the units
+# not said; the second answer if it passes the check and says its units, else none).  PARSEH_WRITE_SAYS arms it for
+# a measuring run.  Counted on the 143 written glosses two readers read (hi, ar, it, tr, de, fr): refuses 6 of 23
+# wrong, 17 of 76 usable, 4 of 44 right (each a unit with a wrong meaning: v'era 'age', C' 'EC')
+WRITE_SAYS = None
+WRITE_SAYS_ARMS = ("refuse", "repair")
+
+
+def write_says():
+    if WRITE_SAYS in WRITE_SAYS_ARMS:
+        return WRITE_SAYS
+    v = os.environ.get("PARSEH_WRITE_SAYS") or None
+    return v if v in WRITE_SAYS_ARMS else None
+
+
+def _match(a, b):
+    if a == b:
+        return True
+    n = min(len(a), len(b), 5)
+    return n >= 4 and a[:n] == b[:n]
+
+
+def unsaid(gloss, text, units):
+    """The content units (a meaning, not a grammar word, not an auxiliary, not a piece of a join) a written gloss
+    does not say, where it has fewer words of meaning than there are of them: those whose meanings no word of it
+    names (all of them where each is named but one word stands for two); [] where it has as many or more."""
+    import re
+    free = _free(gloss)
+
+    def meant(t):
+        if _base(gloss) == "en":
+            t = re.sub(r"^to ", "", str(t).strip(), flags=re.I)
+        return [w for w in _words_of(t, gloss) if not _is_free(gloss, w, free)]
+    content = [u for u in units or () if (u.get("kind") or "") != "grammar" and not u.get("aux")
+               and not u.get("joined") and any(meant(m) for m in u.get("meanings") or ())]
+    mine = [w for w in _words_of(text, gloss) if not _is_free(gloss, w, free)]
+    if len(mine) >= len(content):
+        return []
+    miss = [u for u in content if not any(_match(a, b) for m in u.get("meanings") or () for a in meant(m) for b in mine)]
+    return miss or content
+
+
+def _says_note(miss):
+    return "Your gloss must also say %s." % ", ".join(
+        "\u201c%s\u201d (%s)" % (str(u.get("text") or u.get("lemma") or "").strip(), (u.get("meanings") or [""])[0])
+        for u in miss)
+
+
+def _says_again(job, code, gloss, sentence, translation, chunk, units, miss):
+    """-> (text or None, ok, why) for a written gloss that did not say its units, by WRITE_SAYS's arm."""
+    if write_says() != "repair":
+        return None, False, "fewer words of meaning than content units"
+    note = _says_note(miss)
+
+    def call(w):
+        w.meanings = write_meanings()
+        w.note = note
+        try:
+            return w.write(code, gloss, sentence, translation, chunk, units)
+        finally:
+            w.note = None
+    WRITE_TALLY["repaired_asked"] = WRITE_TALLY.get("repaired_asked", 0) + 1
+    got = _ask(job, code, gloss, call)
+    if not got:
+        return None, False, "fewer words of meaning than content units; the second answer none"
+    ok, why = write_check(code, gloss, got, translation, units)
+    if not ok:
+        return None, False, "fewer words of meaning than content units; the second answer thrown: " + why
+    if unsaid(gloss, got, units):
+        return None, False, "fewer words of meaning than content units, twice"
+    WRITE_TALLY["repaired"] = WRITE_TALLY.get("repaired", 0) + 1
+    return got, True, why
 
 
 def write_units(sentence, words, idxs, gloss=None, translation=None):
@@ -744,6 +825,8 @@ def write_units(sentence, words, idxs, gloss=None, translation=None):
         u = {"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
              "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form,
              "confirmed": bool(w.get("confirmed"))}
+        if w.get("aux"):                # an auxiliary (core's w["aux"]): no content unit of its own (WRITE_SAYS)
+            u["aux"] = True
         if w.get("joined"):             # a piece of a join no dictionary lists (core's): its join and its place
             u.update(joined=w["joined"], span=[a, b])
         out.append(u)
