@@ -2057,6 +2057,8 @@ def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=No
             i -= 1
         a = toks[i - 1][2]
         s0 = toks[i - 1][0]
+        info["art"] = (toks[i - 1][0], toks[i - 1][1])     # the article's own stretch, and the noun's
+        info["noun"] = spans[0]
         info["det"] = True
         info["prep"] = a in _CONTRACTED.get(code, ())
         info["poss"] = any(a.startswith(x) for x in _POSS_ART.get(code, ()))
@@ -2715,7 +2717,23 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
             heard = [x.id for x in ([ck] if ck is not None else []) + dk]
             if got and together(j, heard):
                 text, st, info = got
-                w["marker"], w["formed"] = text, {"taken": text, "noun": dict(info)}
+                jd = next((alone(k.id) for k in dk if alone(k.id) is not None), None)
+                if info.get("art") and jd is not None and jd < j - 1 and chunk(jd) == chunk(j):
+                    # a public school: the article on the English article's word, the noun on the noun, in the
+                    # English order (una público escuela, never «público una escuela»)
+                    art = translation[info["art"][0]:info["art"][1]]
+                    nn = translation[info["noun"][0]:info["noun"][1]]
+                    if info["prep"] and ck is not None and alone(ck.id) is not None:
+                        words[alone(ck.id)]["marker"] = art             # al, del on the preposition's word
+                        words[jd]["marker"] = ""
+                    else:
+                        words[jd]["marker"] = art
+                    words[jd]["formed"] = {"taken": art, "article of": nn}
+                    text = nn
+                    info = dict(info, det=False, prep=False if info["prep"] else info["prep"])
+                    dk = [k for k in dk if alone(k.id) != jd]
+                w["marker"], w["formed"] = text, {"taken": text, "noun": {k: v for k, v in info.items()
+                                                                            if k in ("prep", "det", "poss")}}
                 taken.append(st)
                 far(w, st, "noun")
                 if ck is not None and (info["prep"] or g == "tr"):

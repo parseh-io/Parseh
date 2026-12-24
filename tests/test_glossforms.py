@@ -823,6 +823,18 @@ class Apply(_Dicts):
         G.apply("tr", ws, a, translation="Onu tutamayacağımı biliyordum.")   # the translation's other tense
         self.assertEqual(ws[3]["marker"], "tutamadım")                      # English's form on its lemma
 
+    def test_article_with_an_adjective_between(self):   # fresh es 120 «a público una escuela»
+        a = self._analysis(_w(1, "to", "ADP", "case", 4), _w(2, "a", "DET", "det", 4),
+                           _w(3, "public", "ADJ", "amod", 4), _w(4, "school", "NOUN", "obl", 0))
+        ws = self._words(("to", "a"), ("a", "un"), ("public", "público"), ("school", "escuela"))
+        keep = G.APPLY
+        G.APPLY = keep | {"es"}             # es is off until measured: switched on for this test only
+        try:
+            G.apply("es", ws, a, translation="Fue a una escuela pública.")
+        finally:
+            G.APPLY = keep
+        self.assertEqual([w.get("marker") for w in ws], [None, "una", None, "escuela"])
+
     def test_from_translation(self):        # eval-c tr 72 «dedi», fa 114 «فریاد زدم» (now a development set)
         self.assertEqual(G.from_translation("tr", "hold", "tutmak", "Onu tuttu, sonra tutmak istedi.")[:2],
                          ("tuttu", "tutmak"))             # the dictionary form itself is never the taken form
