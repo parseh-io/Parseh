@@ -55,6 +55,8 @@ WHEN (keys of a reading's `when`; a list means any of them):
                         subj_lemma, subj_word: its lemma, its form as written (French je is lemmatised il)
     ante_upos           a relative pronoun's antecedent's part of speech (qui after a name or a pronoun: "who")
     next_cap            true: the next word begins with a capital letter (en Tom, la Maria: the article before a name)
+    after_punct         true: a clause's punctuation (, ; : 。，：；、) stands right before the word, so `prev` is the last
+                        clause's word (zh：她分明…: she, not the object of the verb before the colon)
     ante_person         true: the antecedent is a name, a pronoun, or a noun on the table's "persons" list (der Mann, der …: who)
     prev, next          the word before / after (folded), a list of words; prev_upos, next_upos, next_feats
     first               true: the first word of its sentence (quotes and dashes aside)
@@ -237,6 +239,8 @@ def context(analysis, span, sentence=None, lemma=None):
     if i is not None:
         prev = [x for x in toks[:i] if x.surface not in _QUOTES and any(c.isalnum() for c in x.surface)]
         nxt = [x for x in toks[i + 1:] if any(c.isalnum() for c in x.surface)]
+        ctx["after_punct"] = bool(i and any(c in _CLAUSE_PUNCT for c in toks[i - 1].surface)
+                                   and not any(c.isalnum() for c in toks[i - 1].surface))
         if prev:
             ctx["prev"] = fold(prev[-1].surface)
             pw = _main(prev[-1])
@@ -286,12 +290,19 @@ def _persons(tab):
     return tab["_persons"]
 
 
+_CLAUSE_PUNCT = set(",;:.!?，；：。！？、")
+
+
 def _holds(when, ctx, tab):
     if not when:
         return True
     if not ctx:
         return False
     for k, v in when.items():
+        if k == "after_punct":
+            if bool(ctx.get("after_punct")) != bool(v):
+                return False
+            continue
         if k == "next_cap":                 # the next word is written with a capital (a name, where the parse says PROPN of anything)
             if (ctx.get("next_as_written") or "")[:1].isupper() != bool(v):
                 return False
