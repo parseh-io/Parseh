@@ -49,6 +49,8 @@ RULES += 1  # 11 (entext) English as the text: the article's entry first (the: n
 RULES += 1  # 12 (entext) English as the text: a definition's grammar term is no meaning (would: not Modalverb), nor a table's example left in a row
 RULES += 1  # 13 (entext) English as the text: a sense naming another word (they: "The, those.") after own rows,
 #                           a register's own row (us: "colloquial: me") after the plain ones
+RULES += 1  # 14 (entext) Chinese as the gloss: the English tables' Simplified rows, never the Traditional twins
+ZH_SIMPLIFIED = True
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -275,8 +277,10 @@ def _en_rows(word, lang):
     if c is not None:
         try:
             for (eid,) in c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY id", (word,)).fetchall():
-                for r in c.execute("SELECT entry_id, line, sense, word FROM translation WHERE entry_id = ? AND "
-                                   "lang = ? ORDER BY rowid", (eid, lang)):
+                for r in c.execute("SELECT entry_id, line, sense, word, tags FROM translation WHERE entry_id = ? "
+                                   "AND lang = ? ORDER BY rowid", (eid, lang)):
+                    if lang == "zh" and ZH_SIMPLIFIED and "Traditional-Chinese" in (r[4] or "").split(","):
+                        continue    # Parseh's zh teaches the simplified characters: 什么, not 什麼 (RULES 14)
                     # a row with marks of gender and number is its forms ("tuo m tua f tuoi m pl tue")
                     out += [(r[0], r[1], r[2], x) for x in glossline.table_items(r[3])]
         except sqlite3.Error:

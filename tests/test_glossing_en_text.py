@@ -181,6 +181,11 @@ class EnglishLexicon(unittest.TestCase):
                           (4646, 3, 'personal pronoun "he"', "es", "\u00e9l", "\u00e9l"),
                           (4610, 7, "colloquial: me", "de", "mich", "mich"),
                           (4610, 8, 'objective case of "we"', "de", "uns", "uns")])
+        c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (5000, 'what', 'pron', 'Which thing.')")
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
+                      "VALUES (5000, 0, 0, 'which thing', 'zh', ?, ?, ?)", [
+                          ("\u4ec0\u9ebc", "\u4ec0\u9ebc", "Chinese Mandarin,Traditional-Chinese"),
+                          ("\u4ec0\u4e48", "\u4ec0\u4e48", "Chinese Mandarin,Simplified-Chinese")])
         c.commit()
         c.close()
 
@@ -199,6 +204,13 @@ class EnglishLexicon(unittest.TestCase):
         # en-de «us» -> mich ("colloquial: me", line 7) before «uns» ('objective case of "we"', line 8)
         first, ss = self.first("de", "us")
         self.assertEqual(first, "uns", [(s["definition"], [e["text"] for e in s["equivalents"]]) for s in ss])
+
+    def test_chinese_is_the_simplified_row(self):
+        # the rebuilt en.db (dict, 2026-12-24) keeps Traditional and Simplified apart: 799 of the 2,000 commonest
+        # heads came out 什麼, and Parseh's zh teaches the simplified characters (docs/languages.md)
+        first, ss = self.first("zh", "what")
+        self.assertEqual(first, "\u4ec0\u4e48")
+        self.assertNotIn("\u4ec0\u9ebc", [e["text"] for s in ss for e in s["equivalents"]])
 
     def test_the_is_the_article_not_for_each(self):
         for g in ("fa", "tr"):
