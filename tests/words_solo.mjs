@@ -171,6 +171,20 @@ async function ctxOf(phone) {
   }
   return ctx;
 }
+/* EVERY TOPIC, CHOSEN (a0.8.5, dcafad7f): a study address that names a topic is saved as the pair's lasting choice
+   (lib/words.js arrive(); docs/words.md, "What to study"), so a plain /study after one studies that topic still.
+   What a person does to study everything again: "Every topic" in the What to study sheet, which saves this
+   (lib/words.js saveChoice), asked from the pair's own page so that it goes with the page's cookies. */
+async function everyTopic(ctx) {
+  const page = await ctx.newPage();
+  await page.goto(B + '/words/it-en/');
+  const r = await page.evaluate(() => fetch('/words/api/settings', {method: 'POST', credentials: 'same-origin',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code: 'it', gloss: 'en', changes: {study_choice: {topic: '', levels: [], only: false}}})})
+    .then(r => r.status));
+  await page.close();
+  return r;
+}
 async function open(ctx, path, label) {
   const page = await ctx.newPage();
   watch(page, label || path);
@@ -309,6 +323,7 @@ console.log('d) "lowest source" at 4: none is drawn');
   eq(await studied(st), null, 'forno and riva have no sentence of the four sources: nothing to study');
   assert(await st.locator('#study-done').isVisible(), 'the study page says there is nothing to study');
   await st.close();
+  eq(await everyTopic(desk), 200, 'every topic chosen again (the topic opened above was kept as the choice)');
   const all = await open(desk, '/words/it-en/study', 'lowest 4, everything');
   const r = await studied(all);
   assert(r && !/^solo:/.test(r.sentence || ''), 'the other words are studied, from translated sentences: ' + (r && r.unit));

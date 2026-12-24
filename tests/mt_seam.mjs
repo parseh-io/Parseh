@@ -244,6 +244,20 @@ async function ctxOf(phone, app) {
   await ctx.addInitScript(m => { try { localStorage.setItem('parseh_mode', m); } catch (e) {} }, mode);
   return ctx;
 }
+/* EVERY TOPIC, CHOSEN (a0.8.5, dcafad7f): a study address that names a topic is saved as the pair's lasting choice
+   (lib/words.js arrive(); docs/words.md, "What to study"), so a plain /study after one studies that topic still.
+   What a person does to study everything again: "Every topic" in the What to study sheet, which saves this
+   (lib/words.js saveChoice), asked from the pair's own page so that it goes with the page's cookies. */
+async function everyTopic(ctx) {
+  const page = await ctx.newPage();
+  await page.goto(B + '/words/it-en/');
+  const r = await page.evaluate(() => fetch('/words/api/settings', {method: 'POST', credentials: 'same-origin',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code: 'it', gloss: 'en', changes: {study_choice: {topic: '', levels: [], only: false}}})})
+    .then(r => r.status));
+  await page.close();
+  return r;
+}
 async function open(ctx, path, label) {
   const page = await ctx.newPage();
   watch(page, label || path);
@@ -616,6 +630,7 @@ await start({PARSEH_TRANSLATORS: FAKE}, `${TMP}/mt-a`);
 desk = await ctxOf(false, false);
 {
   // A SENTENCE A PERSON TRANSLATED: no button, in any of the first exercises
+  eq(await everyTopic(desk), 200, 'every topic chosen again (the topic opened above was kept as the choice)');
   const st = await open(desk, '/words/it-en/study', 'study translated');
   let looked = 0;
   for (let i = 0; i < 8 && looked < 3; i++) {

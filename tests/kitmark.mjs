@@ -24,6 +24,8 @@ const read = p => Deno.readTextFile(new URL(p, ROOT));
 const NAME = /(?<![\w-])dk-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])/g;
 const KIT_FILES = /^(appdeck|appedit|exform|latexlend)\./;
 
+// a lookup call with a literal selector: querySelector(All), closest, matches
+const LOOKUP = /\.(?:querySelectorAll|querySelector|closest|matches)\(\s*(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)/g;
 export async function studioNames() {
   const out = new Set();
   const files = [];
@@ -31,8 +33,14 @@ export async function studioNames() {
   for await (const e of Deno.readDir(new URL('markdown/app/static/', ROOT)))
     if (e.isFile && /\.(css|js)$/.test(e.name) && !KIT_FILES.test(e.name)) files.push('markdown/app/static/' + e.name);
   for (const f of files) {
+    // a name only LOOKED FOR (document.querySelector(".dk-selecting"): the decks shelf asking whether the kit is
+    // selecting, markdown/app/static/decks.js) is the kit's state read, not a class of the studio's own: no studio
+    // element carries it, so no kit rule can reach one.  The selector strings of those calls are left out; a name
+    // the studio also writes anywhere else (a class list, a template, its CSS) is still counted from there.
+    let text = await read(f);
+    if (/\.js$/.test(f)) text = text.replace(LOOKUP, '');
     // a name built as a prefix ("dk-state-" + x) is not a class of its own
-    for (const m of (await read(f)).matchAll(NAME)) if (!/-$/.test(m[0])) out.add(m[0]);
+    for (const m of text.matchAll(NAME)) if (!/-$/.test(m[0])) out.add(m[0]);
   }
   return out;
 }
