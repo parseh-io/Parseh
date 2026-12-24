@@ -1969,6 +1969,140 @@ def tr_case_from_translation(lemma, translation, taken=()):
     return text, st
 
 
+# A NOUN AS THE TRANSLATION WRITES IT, per gloss language: the words around the noun that carry its marking
+_ART = {
+    "de": "der die das dem den des ein eine einem einen einer eines kein keine keinem keinen keiner keines mein meine "
+          "meinem meinen meiner meines dein deine deinem deinen deiner deines sein seine seinem seinen seiner seines "
+          "ihr ihre ihrem ihren ihrer ihres unser unsere unserem unseren unserer unseres euer eure eurem euren "
+          "im am zum zur vom beim ins ans aufs",
+    "fr": "le la les l un une des du au aux mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs",
+    "es": "el la los las un una unos unas al del mi mis tu tus su sus nuestro nuestra nuestros nuestras",
+    "ca": "el la els les l un una uns unes al als del dels pel pels meu meva meus meves seu seva seus seves",
+    "it": "il lo la i gli le l un uno una del dello della dei degli delle al allo alla ai agli alle nel nella",
+}
+_ART = {g: frozenset(v.split()) for g, v in _ART.items()}
+_CONTRACTED = {"de": {"im", "am", "zum", "zur", "vom", "beim", "ins", "ans", "aufs"}, "fr": {"du", "au", "aux", "des"},
+               "es": {"al", "del"}, "ca": {"al", "als", "del", "dels", "pel", "pels"},
+               "it": {"del", "dello", "della", "dei", "degli", "delle", "al", "allo", "alla", "ai", "agli", "alle",
+                      "nel", "nella"}}
+_POSS_ART = {"de": {"mein", "dein", "sein", "ihr", "unser", "euer"}, "fr": {"mon", "ma", "mes", "ton", "ta", "tes",
+             "son", "sa", "ses", "notre", "nos", "votre", "vos", "leur", "leurs"},
+             "es": {"mi", "mis", "tu", "tus", "su", "sus", "nuestro", "nuestra", "nuestros", "nuestras"},
+             "ca": {"meu", "meva", "meus", "meves", "seu", "seva", "seus", "seves"}}
+_HI_POST = {"में", "से", "को", "का", "की", "के", "पर", "ने", "तक"}
+_FA_POSS = ("مان", "تان", "شان", "م", "ت", "ش")
+NOUN_TAKE = {"tr", "fa", "de", "fr", "es", "ca", "it", "ar", "hi"}
+
+
+def noun_from_translation(code, lemma, translation, taken=()):
+    """THE NOUN AS THE TRANSLATION WRITES IT, the one mechanism for every gloss language that marks its nouns:
+    the translation's stretch holding `lemma` once (witnessed by lemma) with what marks it there --
+    tr: the word's case ending (-DAn, -(y)A, -DA, -(y)lA; a genitive or bare noun is no answer);
+    fa: the word with its possessive suffix, and a را after it;  de: the article, possessive or contracted
+    preposition before it (dem Mann, im Haus, seinem Bruder);  fr, es, ca, it: the article or the contracted one
+    (du, al, del, pel);  hi: the postposition after it (घर में);  ar: the word with its article and prefixes.
+    -> (text, (start, end), {"prep": the preposition is in it, "det": an article or possessive is, "poss": a
+    possessive is}) or None where the translation has no such noun, has it twice, or has it bare."""
+    code = (code or "").split(".")[0]
+    if code == "tr":
+        got = tr_case_from_translation(lemma, translation, taken)
+        if not got:
+            return None
+        text, st = got
+        return text, st, {"prep": True, "det": False, "poss": bool(_TR_POSS_CASE.search(_unmarked(text).casefold()))}
+    if code not in NOUN_TAKE or " " in (lemma or "").strip() or not translation:
+        return None
+    spans = [st for st in witness_spans(code, lemma, translation)
+             if not any(a < st[1] and st[0] < b for a, b in taken)]
+    if len(spans) != 1:
+        return None
+    s0, e0 = spans[0]
+    toks = [(m.start(), m.end(), _unmarked(m.group()).casefold()) for m in _WORD.finditer(translation)]
+    i = next((k for k, t in enumerate(toks) if t[0] == s0), None)
+    if i is None:
+        return None
+    word = toks[i][2]
+    info = {"prep": False, "det": False, "poss": False}
+    if code in _ART:
+        if i == 0 or toks[i - 1][2] not in _ART[code]:
+            j = i - 1           # an adjective between: dem alten Mann, la petite maison
+            if not (i > 1 and toks[i - 2][2] in _ART[code] and len(toks[i - 1][2]) > 2):
+                return None
+            i -= 1
+        a = toks[i - 1][2]
+        s0 = toks[i - 1][0]
+        info["det"] = True
+        info["prep"] = a in _CONTRACTED.get(code, ())
+        info["poss"] = any(a.startswith(x) for x in _POSS_ART.get(code, ()))
+    elif code == "fa":
+        lem = _unmarked(lemma).replace(ZWNJ, "")
+        rest = word.replace(ZWNJ, "")[len(lem):] if word.replace(ZWNJ, "").startswith(lem) else ""
+        info["poss"] = bool(rest) and rest.endswith(_FA_POSS) and not rest.endswith(("ها", "های"))
+        if i + 1 < len(toks) and toks[i + 1][2] == "را":
+            e0 = toks[i + 1][1]
+            info["det"] = True
+        if not (info["poss"] or info["det"]):
+            return None
+    elif code == "hi":
+        if i + 1 < len(toks) and toks[i + 1][2] in _HI_POST:
+            e0 = toks[i + 1][1]
+            info["prep"] = True
+        else:
+            return None
+    elif code == "ar":
+        if word == _unmarked(lemma).casefold():
+            return None
+        info["det"] = word.startswith(("ال", "وال", "بال", "لل", "فال", "كال"))
+        info["prep"] = word[:1] in ("ب", "ل", "ك") and not word.startswith("ال")
+    text = translation[s0:e0]
+    if text[:1].isupper() and not lemma[:1].isupper() and code != "de":
+        text = text[0].lower() + text[1:]
+    if code == "de" and text[:1].isupper() and toks and toks[0][0] == s0:
+        text = text[0].lower() + text[1:]
+    return text, (s0, e0), info
+
+
+# ENGLISH "TO + VERB" BY ITS USE, the pair's data (the function is one for the learner languages that have it):
+# purpose after a verb of motion, purpose elsewhere, the complement of a verb that takes its verbal noun in the
+# dative (begin to, try to), and obligation (is to be noted)
+INFINITIVE = {
+    "tr": {"purpose-motion": "dat", "purpose": "için", "xcomp-dat": "dat", "oblig": "must"},
+    "fa": {"purpose-motion": "برای", "purpose": "برای", "xcomp-dat": "subj", "oblig": "must"},
+}
+_EN_MOTION = {"go", "come", "run", "hurry", "rush", "return", "walk", "climb", "set", "leave", "stop", "sit", "stand",
+              "get", "turn", "lean", "bend", "reach", "move"}
+_EN_XCOMP_DAT = {"begin", "start", "try", "attempt", "decide", "continue", "manage", "hurry", "rush", "prepare",
+                 "learn", "struggle", "hesitate", "dare"}
+
+
+def infinitive(code, lemma, use, features=None):
+    """English «to + verb» by its `use` (INFINITIVE's keys), from the pair's data: tr -mAyA (gitmeye), -mAk için,
+    -mAlI (edilmeli: finite's must); fa برای + the infinitive, the subjunctive (person from `features`, the head
+    verb's), باید + the subjunctive.  -> Form."""
+    code = (code or "").split(".")[0]
+    how = INFINITIVE.get(code, {}).get(use)
+    lemma = (lemma or "").strip()
+    if not how or not lemma:
+        return _unsure("no %s infinitive for %s" % (use, code))
+    if how == "must":
+        return finite(code, lemma, dict(features or {}, modal="must"))
+    if code == "tr":
+        if not lemma.endswith(("mak", "mek")):
+            return _unsure("not an infinitive: %s" % lemma)
+        if how == "için":
+            return Form(lemma + " için", True, "rule", ((lemma, "verb"), ("için", "particle")))
+        form = lemma[:-1] + ("ya" if lemma.endswith("mak") else "ye")        # gitmeye, almaya
+        return Form(form, True, "rule", ((form, "verb"),))
+    if code == "fa":
+        if how == "برای":
+            return Form("برای " + lemma, True, "rule", (("برای", "particle"), (lemma, "verb")))
+        f = dict(features or {}, mood="subj", tense="pres", aspect="simple", modal=None, neg=False)
+        if f.get("person") is None:
+            return _unsure("the subjunctive's person: its head's subject unknown")
+        return finite(code, lemma, f)
+    return _unsure("no %s infinitive for %s" % (use, code))
+
+
 def from_translation(code, english, lemma, translation, taken=()):
     """THE TRANSLATION'S OWN VERB, where the chosen `lemma` is not witnessed: the stretch of the `translation`
     that is a form of one of the English verb's senses (senses()), as it stands -> (text, its lemma), or None
@@ -1997,7 +2131,7 @@ def from_translation(code, english, lemma, translation, taken=()):
     return translation[st[0]:st[1]], lem, st
 
 
-_WORD = re.compile(r"[\w\u200c\u064b-\u065f\u0670]+")
+_WORD = re.compile(r"[\w\u200c\u064b-\u065f\u0670\u0900-\u0903\u093a-\u094f\u0962\u0963]+")   # + Devanagari signs
 
 
 def witness_spans(code, lemma, translation):
@@ -2040,6 +2174,12 @@ def witness_spans(code, lemma, translation):
                 return any(x in plain and (len(x) >= 3 or len(plain) > len(x) + 1 or rest) for x in (prs, ps))
                 #          رو (رفتن's stem) alone is the colloquial را: a short stem needs a prefix or ending
             return plain.startswith(last.replace(ZWNJ, ""))
+        if code == "ar":
+            core = re.sub(r"^(و|ف)?(ب|ل|ك)?(ال)?", "", w)
+            return core.startswith(last) or w.startswith(last)
+        if code == "hi":
+            stem = last[:-1] if last[-1:] in ("ा", "ी", "ु", "ू") and len(last) > 2 else last
+            return w.startswith(stem)
         return w.startswith(last)
 
     out = []
@@ -2216,6 +2356,7 @@ WITNESS = True           # a form only on a lemma something confirms: the word's
 #                          choice or glossuses.uses), else the sentence's translation using it (glossuses.uses or
 #                          witnessed); nothing confirms -> the word stays bare (eval-c: a right form on a wrong
 #                          lemma reads worse than the bare wrong word, tr 10 of 12 such chunks, fa 6 of 6)
+STATS = __import__("collections").Counter()     # what apply did and refused, for the measuring tools
 TAKE = True              # the third case: an unconfirmed lemma takes the translation's own verb when that verb is
 #                          a sense of the English word in some dictionary (from_translation), else stays bare
 APPLY = {"tr", "fa"}             # the learner languages apply() changes; the rest are measured first, then added
@@ -2344,21 +2485,51 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
             continue
         to = next((k for k in kids.get(pid, ()) if k.relation == "mark" and (k.lemma or "").casefold() == "to"),
                   None)
-        if g == "tr" and pw.upos == "VERB" and rel == "advcl" and to is not None and \
-                (pw.feats or {}).get("VerbForm") == "Inf" and lemma_of(w, confirm=False) and together(j, [to.id]):
-            # to re-bait my hook (purpose): the translation's own form (yemlemeye), else -mAk için
+        use = None
+        if g in INFINITIVE and pw.upos == "VERB" and to is not None and lemma_of(w, confirm=False):
+            hd = P.get(pw.head)
+            hl = (hd.lemma or "").casefold() if hd is not None else ""
+            be = [k for k in kids.get(pid, ()) if (k.relation or "") == "aux" and (k.lemma or "").casefold() == "be"
+                  and (k.feats or {}).get("VerbForm") == "Fin"]
+            if be:
+                use = "oblig"                       # is to be noted, was to leave: not edilmeli, باید برود
+            elif (pw.feats or {}).get("VerbForm") == "Inf" and rel == "advcl":
+                use = "purpose-motion" if hl in _EN_MOTION else "purpose"
+            elif (pw.feats or {}).get("VerbForm") == "Inf" and rel == "xcomp" and hl in _EN_XCOMP_DAT:
+                use = "xcomp-dat"                   # began to cry: ağlamaya başladı, شروع کرد به گریه کردن
+        if use:
             eq0 = lemma_of(w, confirm=False)
+            hd = P.get(pw.head)
+            if use == "oblig":
+                b = be[0]
+                f = en_features(b, P, kids) or {}
+                subj = next((k for k in kids.get(pid, ()) if (k.relation or "").startswith("nsubj")), None)
+                person, number, _gd = _EN_PRON.get((subj.lemma or "").casefold(), (None, None, None)) \
+                    if subj is not None else (None, None, None)
+                if person is None and subj is not None:
+                    person, number = 3, "pl" if (subj.feats or {}).get("Number") == "Plur" else "sg"
+                f = {"tense": "past" if (b.feats or {}).get("Tense") == "Past" else "pres", "aspect": "simple",
+                     "mood": "ind", "person": person, "number": number, "modal": "must",
+                     "voice": "pass" if any((k.relation or "") == "aux:pass" for k in kids.get(pid, ())) else "act",
+                     "neg": any((k.lemma or "").casefold() in ("not", "n't") for k in kids.get(pid, ()))}
+                hush = [to.id, b.id] + [k.id for k in kids.get(pid, ()) if (k.relation or "") == "aux:pass"
+                                         or (k.lemma or "").casefold() in ("not", "n't")]
+            else:
+                f = (en_features(hd, P, kids) if hd is not None else None) or {}
+                hush = [to.id]
             got = from_translation(g, pw.lemma, eq0, translation, taken) if TAKE and translation else None
-            if got:
+            r = infinitive(g, eq0, use, f) if lemma_of(w) else None
+            if got and together(j, hush):
                 text, lem, st = got
-                w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent")}
+                w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent"), "infinitive": use}
                 w["marker"], w["equivalent"] = text, lem
                 taken.append(st)
-            elif lemma_of(w) and eq0.endswith(("mak", "mek")):
-                w["marker"], w["formed"] = eq0 + " için", {"purpose": "-mAk için"}
+            elif r and together(j, hush):
+                w["marker"], w["formed"] = r.form, {"infinitive": use}
             else:
                 continue
-            silence(to.id)
+            for x in hush:
+                silence(x)
             changed += 1
             continue
         if pw.upos in ("VERB", "AUX") and not rel.startswith("aux") and rel != "cop":
@@ -2450,22 +2621,29 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
         if pw.upos != "NOUN":
             continue
         ck = next((k for k in kids.get(pid, ()) if k.relation == "case"), None)
-        if g == "tr" and TAKE and translation and ck is not None and lemma_of(w, confirm=False):
-            # the case English's preposition does not say (in surprise: şaşkınlıkla, of madness after söz:
-            # delilikten, in my face: yüzüme): the translation's own word for this noun, as it stands
-            got = tr_case_from_translation(lemma_of(w, confirm=False), translation, taken)
-            jc = alone(ck.id)
-            if got and jc is not None and chunk(jc) == chunk(j):
-                text, st = got
-                w["marker"], w["formed"] = text, {"taken": text, "case": "the translation's"}
+        dk = [k for k in kids.get(pid, ()) if (k.relation or "") in ("det", "det:poss", "nmod:poss")
+              and (k.lemma or "").casefold() in (_EN_POSSESSOR.keys() | {"the", "a", "an"})]
+        eq0 = lemma_of(w, confirm=False)
+        if g in NOUN_TAKE and TAKE and translation and eq0 and (ck is not None or dk) and \
+                (g != "tr" or ck is not None):
+            # the noun as the translation writes it (şaşkınlıkla, yüzüme, kitabش را, dem Mann, du pain):
+            # witnessed by lemma, taken as it stands, the English words it holds silent; else today's line
+            same = sum(1 for x in words if x is not w and _plain(x.get("equivalent") or "") == _plain(eq0))
+            got = noun_from_translation(g, eq0, translation, taken) if not same else None
+            if same and witness_spans(g, eq0, translation):
+                STATS["noun: another word has the lemma"] += 1     # the control: refused, not guessed
+            heard = [x.id for x in ([ck] if ck is not None else []) + dk]
+            if got and together(j, heard):
+                text, st, info = got
+                w["marker"], w["formed"] = text, {"taken": text, "noun": dict(info)}
                 taken.append(st)
-                silence(ck.id)
-                if any((k.relation or "") in ("nmod:poss", "det:poss") for k in kids.get(pid, ())) and \
-                        _TR_POSS_CASE.search(_unmarked(text).casefold()):
-                    for k in kids.get(pid, ()):
-                        if (k.relation or "") in ("nmod:poss", "det:poss") and \
-                                (k.lemma or "").casefold() in _EN_POSSESSOR:
-                            silence(k.id)       # yüzüme holds the my
+                STATS["noun: taken"] += 1
+                if ck is not None and (info["prep"] or g == "tr"):
+                    silence(ck.id)
+                for k in dk:
+                    poss = (k.lemma or "").casefold() in _EN_POSSESSOR
+                    if (poss and info["poss"]) or (not poss and info["det"]):
+                        silence(k.id)   # yüzüme holds the my, dem Mann the the
                 changed += 1
                 continue
         eq = lemma_of(w)

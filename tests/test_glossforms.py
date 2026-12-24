@@ -775,12 +775,31 @@ class Apply(_Dicts):
                            _w(2, "to", "PART", "mark", 3), _w(3, "bait", "VERB", "advcl", 1, VerbForm="Inf"))
         ws = self._words(("went", "gitmek"), ("to", "-mak"), ("bait", "yemlemek"))
         ws[0]["marker"] = "gitti"
-        G.apply("tr", ws, a)                                               # tr 108: no translation, -mAk için
-        self.assertEqual([w.get("marker") for w in ws], ["gitti", "", "yemlemek için"])
+        G.apply("tr", ws, a)                                       # tr 108: after a verb of motion, -mAyA
+        self.assertEqual([w.get("marker") for w in ws], ["gitti", "", "yemlemeye"])
+        self.assertForm(G.infinitive("tr", "yemlemek", "purpose"), "yemlemek için")   # purpose elsewhere
+        self.assertForm(G.infinitive("tr", "ağlamak", "xcomp-dat"), "ağlamaya")      # began to cry
+        self.assertForm(G.infinitive("tr", "not etmek", "oblig", F("pres", 3, "sg", voice="pass")),
+                        "not edilmeli")                                             # tr 61 is to be noted
+        self.assertForm(G.infinitive("fa", "رفتن", "purpose"), "برای رفتن")
+        self.assertForm(G.infinitive("fa", "رفتن", "oblig", F("pres", 3, "sg")), "باید برود")
         ws = self._words(("went", "gitmek"), ("to", "-mak"), ("bait", "yemlemek"))
         ws[0]["marker"] = "gitti"
         G.apply("tr", ws, a, translation="Oltamı yemlemeye gittim.")      # the translation's own form
         self.assertEqual([w.get("marker") for w in ws], ["gitti", "", "yemlemeye"])
+
+    def test_noun_as_the_translation_writes_it(self):    # one mechanism for every gloss language
+        N = lambda c, l, t: (G.noun_from_translation(c, l, t) or (None,))[0]
+        self.assertEqual(N("de", "Mann", "Er gab dem alten Mann ein Buch."), "dem alten Mann")
+        self.assertEqual(N("de", "Haus", "Sie war im Haus."), "im Haus")
+        self.assertEqual(N("fr", "pain", "Il mange du pain."), "du pain")
+        self.assertEqual(N("es", "mercado", "Fue al mercado."), "al mercado")
+        self.assertEqual(N("ca", "mercat", "Va anar al mercat."), "al mercat")
+        self.assertEqual(N("hi", "घर", "वह घर में था।"), "घर में")
+        self.assertEqual(N("ar", "بيت", "ذهب إلى البيت."), "البيت")
+        self.assertEqual(N("tr", "yüz", "O yüzüme esnedi."), "yüzüme")
+        self.assertIsNone(N("de", "Mann", "Der Mann sah den Mann."))       # twice: no guess
+        self.assertIsNone(N("fr", "pain", "Pain et vin."))                 # bare: today's line
 
     def test_from_translation(self):        # eval-c tr 72 «dedi», fa 114 «فریاد زدم» (now a development set)
         self.assertEqual(G.from_translation("tr", "hold", "tutmak", "Onu tuttu, sonra tutmak istedi.")[:2],
