@@ -317,6 +317,8 @@ def _pivot(item, gloss, hint=""):
             rows = [r for r in rows if r[0] in verbs] or rows
         else:                           # the verb's table filed under the noun (vest: "confer/give property or
             verbal = _verbal_headings({r[2] for r in rows})     # power"), never "garment worn over a shirt"
+            if not verbal and _is_verb(_bare_verb(item)):
+                return []                   # a verb with only its noun's table here (attach "to vest": yelek)
             rows = [r for r in rows if r[2] in verbal] or rows
     hw = set(re.findall(r"\w+", (hint or "").lower())) - {item.lower()}
     by = collections.OrderedDict()
@@ -324,6 +326,17 @@ def _pivot(item, gloss, hint=""):
         by.setdefault((e, line, heading), []).append(w)
     best = max(by, key=lambda k: (len(hw & set(re.findall(r"\w+", (k[2] or "").lower()))), -list(by).index(k)))
     return by[best][:2]
+
+
+def _is_verb(word):
+    """The English dictionary has a verb headed `word`."""
+    import lookup
+    c = lookup._conn("en")
+    try:
+        return c is not None and c.execute("SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1",
+                                           (word,)).fetchone() is not None
+    except sqlite3.Error:
+        return False
 
 
 def _verbal_headings(headings):
