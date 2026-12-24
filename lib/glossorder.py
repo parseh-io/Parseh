@@ -218,7 +218,8 @@ def _no_doubled_prep(moved, seq, parts):
     """(a) A case word moved before its noun is not said where the part just before it already ends on a preposition
     (the translation's "would rub against" + "onto the animal": "would rub against the animal")."""
     said = [i for i in seq if parts.get(i)]
-    drop = {i for n, i in enumerate(said) if i in moved and n and _ends_in_prep(parts[said[n - 1]])}
+    drop = {i for n, i in enumerate(said) if i in moved and n and len(re_words(parts[said[n - 1]])) > 1 and
+            _ends_in_prep(parts[said[n - 1]])}  # (a lone "on" before "like": two case words, both said)
     return [i for i in seq if i not in drop]
 
 
