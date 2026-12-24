@@ -2888,3 +2888,23 @@ class PersianVowelMarks(Base):
                     (885, "کلیکی", "adj", "clicky", ["کلیک"], "singular")])
         glossunits._LOOKED.clear()
         self.assertEqual(glossunits.units("fa", "کلیک")[0]["lemma"], "کلیکی")
+
+
+class GermanFormTable(Base):
+    """de-en group B: the dictionary's inflection rows never overrule what the word is. A row the dump marks its own
+    error or obsolete stands behind a clean one (unsere: unser), a personal pronoun's form is its pronoun (euch: ihr,
+    never ich), a capital at a sentence's start whose rows are another word's old spelling is the small word (Man:
+    man)."""
+
+    def test_the_form_table_stands_behind(self):
+        _add("de", [(890, "sein", "det", "his", ["unsere"], "error-unrecognized-form feminine first-person"),
+                    (891, "unser", "det", "our", ["unsere"], "feminine nominative singular"),
+                    (892, "ich", "pron", "I", ["euch"], "dative error-unrecognized-form personal plural pronoun"),
+                    (893, "ihr", "pron", "you", []),
+                    (894, "Mann", "noun", "man", ["Man"], "alternative obsolete"),
+                    (895, "man", "pron", "one", [])])
+        glossunits._LOOKED.clear()
+        lem = lambda s: [u["lemma"] for u in glossunits.units("de", s)]
+        self.assertEqual(lem("unsere"), ["unser"])
+        self.assertEqual(lem("euch"), ["ihr"])
+        self.assertEqual(lem("Man")[0], "man")

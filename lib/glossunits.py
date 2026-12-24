@@ -764,6 +764,12 @@ def _looked_up(code, word, register):
                                                    "indicative" not in note(h) and "imperative" not in note(h))]
             if keep and len(keep) < len(got["hits"]):
                 got = dict(got, hits=keep)
+    if not got.get("hits") and V.code == "de" and len(word) > 3:
+        # A WORD NO BILINGUAL DICTIONARY HAS, THE LANGUAGE'S OWN HAS AS A FORM (entrungen: entringen's participle;
+        # de-en group D): its lemma's page
+        own = (_own_whole(code, word, {}).get("words") or [None])[0]
+        if own and own.get("hits"):
+            got = dict(got, word=got.get("word") or word, hits=own["hits"], via=own["via"], kind="own")
     with _LOOKED_LOCK:
         _LOOKED[key] = got
         while len(_LOOKED) > _LOOKED_MAX:
@@ -2578,6 +2584,64 @@ def _own_glosses_as(word, other):
     return False
 
 
+# GERMAN'S PERSONAL PRONOUNS, a closed paradigm: de.db's inflection rows file every one of these forms under er, du,
+# ich and wir alike (Wiktionary's whole table on each page), so a form says nothing there of its own pronoun; ihr,
+# sie, es and Ihr are ambiguous and left to the parse
+DE_PERSONAL = {"mich": "ich", "mir": "ich", "dich": "du", "dir": "du", "ihn": "er", "ihm": "er", "uns": "wir",
+               "euch": "ihr", "ihnen": "sie", "Ihnen": "Sie"}
+_DE_BAD = re.compile(r"error-unrecognized-form|\bobsolete\b")
+
+
+def _de_headword_hit(code, head, register, L):
+    """The dictionary's own page of `head` (a parse's lemma, a pronoun's): its first hit spelled as the headword."""
+    got = _looked_up(code, head, register)
+    return next((h for h in got.get("hits") or () if (h.get("headword") or "") == head), None)
+
+
+def _de_closed(code, w, words, hits, L, register):
+    """German: the dictionary's inflection rows never overrule what the word is (de-en group B).
+      - a row the dump marks its own error (error-unrecognized-form) or obsolete stands behind a clean one (unsere:
+        unser, never sein or Ihr);
+      - a personal pronoun's unambiguous form its pronoun from the paradigm (euch: ihr, ihnen: sie);
+      - with the parse, any other pronoun's, possessive's or determiner's lemma is the parse's;
+      - a capital at a sentence's start whose rows are all another word's old or alternative spellings is the word
+        in small letters (Man: man, never Mann; Mag: mögen, never Mage).
+    True when the word is settled."""
+    upos = w.get("upos") or ""
+    pro = DE_PERSONAL.get(w["word"]) or (DE_PERSONAL.get(w["word"].lower()) if w["word"] != "Ihnen" else None)
+    if pro and all((h.get("pos") or "") == "pron" for h in hits):
+        own = next((h for h in hits if (h.get("headword") or "") == pro), None) or \
+            _de_headword_hit(code, pro, register, L)
+        if own is not None:
+            if own is not hits[0]:
+                _front(w, own, L)
+            return True
+    if upos in ("PRON", "DET"):
+        for lem in _parse_lemmas(code, w):
+            own = next((h for h in hits if (h.get("headword") or "") == lem), None) or \
+                _de_headword_hit(code, lem, register, L)
+            if own is not None:
+                if own is not hits[0]:
+                    _front(w, own, L)
+                return True
+    if len(hits) > 1 and _DE_BAD.search(hits[0].get("note") or "") and \
+            lookup._fold(hits[0].get("headword") or "", L) != w["fold"]:        # (Mann's own page stays)
+        clean = next((h for h in hits if not _DE_BAD.search(h.get("note") or "")), None)
+        if clean is not None:
+            _front(w, clean, L)
+    first = w["i"] == 0 or words[w["i"] - 1].get("_cut") or re.search(r"[.!?:»«\"“”]$", words[w["i"] - 1]["word"])
+    if first and w["word"][:1].isupper() and w["word"].lower() != w["word"] and \
+            not any((h.get("headword") or "") == w["word"] for h in w["_hits"]) and all(
+            re.search(r"alternative|obsolete|error-unrecognized", h.get("note") or "") for h in w["_hits"]):
+        small = [h for h in _looked_up(code, w["word"].lower(), register).get("hits") or ()
+                 if not re.search(r"alternative|obsolete|error-unrecognized", h.get("note") or "")]
+        if small:
+            w["_hits"] = small + [h for h in w["_hits"] if h not in small]
+            w["lemmas"] = list(dict.fromkeys([h["headword"] for h in small if h.get("headword")] + w["lemmas"]))
+            w["pos"] = small[0].get("pos") or ""
+    return False
+
+
 def _front(w, h, L):
     """Put hit `h` first, and its headword first among the lemmas."""
     hits = w.get("_hits") or []
@@ -2608,13 +2672,16 @@ def _aux_before(w, words, R, L, gram):
     aux = {lookup._fold(x, L) for x in R.get("auxiliaries") or ()}
     forms = {lookup._fold(f, L) for fs in (R.get("aux_forms") or {}).values() for f in fs}
     i = w["i"]
-    for k in range(i - 1, max(-1, i - 4), -1):
+    # (German's verb bracket: the auxiliary anywhere in its clause before the participle, ist dem Herrn
+    # Landvermesser angeboten)
+    bracket = L.code == "de"
+    for k in range(i - 1, max(-1, i - (9 if bracket else 4)), -1):
         p = words[k]
         if p.get("_stop"):
             return False
         if p["fold"] in forms or any(lookup._fold(h.get("headword") or "", L) in aux for h in p.get("_hits") or ()):
             return True
-        if p["fold"] not in gram:
+        if p["fold"] not in gram and not bracket:
             return False
     return False
 
@@ -2664,6 +2731,10 @@ def _choose_lemma(code, w, words, R, L, gram, register):
       - an auxiliary the dictionary lists only as itself takes its verb (the recipe's `aux_forms`: ha, era)."""
     hits = w.get("_hits") or []
     low = w["word"].lower()
+    if L.code == "de" and hits:
+        if _de_closed(code, w, words, hits, L, register):
+            return
+        hits = w.get("_hits") or []
     aux = (lookup.rules(L.code).get("grammar") or {}).get(w["word"]) if not L.spaced else None
     if aux and aux.get("after") in ("te", "verb") and w["i"] > 0:
         prev = words[w["i"] - 1]
