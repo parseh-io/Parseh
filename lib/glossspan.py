@@ -385,10 +385,35 @@ def _complete_span(gloss, en, units):
 
 
 
+# --- the gloss language's elision, seen through by the claims (ELIDED_CLAIMS, off) ---
+ELIDED_CLAIMS = False           # en-fr 14 «l'autre», 28 «l'a», 4 «j’aime»: the claim is made on the word after the
+                                # elision, by the gloss language's own table (glossunits' recipe), never a list here
+
+
+def _unelided(gloss, tw):
+    """The folded translation words with an elided word cut off the front (l'autre -> autre), the places kept."""
+    try:
+        import glossunits
+        eli = (glossunits.recipe(gloss) or {}).get("elisions") or {}
+    except Exception:          # noqa: BLE001  no table: nothing cut
+        eli = {}
+    if not eli:
+        return tw
+    pres = sorted(eli, key=len, reverse=True)
+    out = []
+    for t in tw:
+        f = t.replace("’", "'")
+        cut = next((p for p in pres if f.startswith(p) and len(f) > len(p)), None)
+        out.append(f[len(cut):] if cut else t)
+    return out
+
+
 # --- from glossing.py: the words a word claims ---
 def _claims(gloss, w, tw, tcase):
     """The translation's words a chosen word stands for: its chosen equivalent where the links or the translation
     show it, else an alternative the links show; a name, the capitalised word that sounds like it."""
+    if ELIDED_CLAIMS:
+        tw = _unelided(gloss, tw)
     linked = w["unit"].get("_links") or set()
     if w["evidence"]["chose"] == "name" or (not w["equivalent"] and w["unit"]["kind"] != "grammar"):
         said = w.get("said") or ""
@@ -804,6 +829,63 @@ def _only_sense_lost(words, mine, lo, hi, claimed, tw, gloss="en"):
     return False
 
 
+CLOSED_CLASS = False            # es-en 18 «Yo seré su madre»: ser and su, units of kind "word" nothing claims, never
+                                # make a span lose a unit (diag-a's es-en trace: ser in 12 refused pieces, tener in 5,
+                                # the determiners in 9); the class is data: the parse's DET / AUX, the source
+                                # language's own auxiliaries (glossunits' recipe), a unit meaning only an auxiliary
+                                # of the gloss language (tener "to have")
+
+
+def _closed_class(gloss, w):
+    """Is the word a unit of a closed grammatical class, whose meaning a span need not claim?"""
+    if w.get("upos") in ("DET", "AUX"):
+        return True
+    try:
+        import glossunits
+        own = (glossunits.recipe(w.get("code")) or {}).get("auxiliaries") or () if w.get("code") else ()
+        theirs = (glossunits.recipe(gloss) or {}).get("auxiliaries") or ()
+    except Exception:          # noqa: BLE001  no recipe: only the parse says
+        return False
+    if w.get("lemma") in own:
+        return True
+    eq = re.sub(r"^to ", "", (w.get("equivalent") or "").strip().casefold())
+    return bool(eq) and eq in theirs
+
+
+GRAMMAR_EXPLAINS = False        # en-fr 28 «elle l'a remplie», 4 «Et j’aime les…»: the gloss language's small words
+                                # in a span are explained by the chunk's own words that give them (their candidates,
+                                # w["senses_any"], set-aside grammar ones included); an elided form by its two parts
+
+
+def _chunk_gives(gloss, words, mine, token, stop):
+    """Does a word of the chunk give the translation's word `token` (folded) -- every piece of it, an elided form
+    cut by the gloss language's own table, being a stop word or a candidate of the chunk's words?"""
+    pieces = [token.replace("’", "'")]
+    try:
+        import glossunits
+        eli = (glossunits.recipe(gloss) or {}).get("elisions") or {}
+    except Exception:          # noqa: BLE001
+        eli = {}
+    pre = next((p for p in sorted(eli, key=len, reverse=True) if pieces[0].startswith(p) and len(pieces[0]) > len(p)),
+               None)
+    if pre:
+        pieces = [pre, eli[pre], pieces[0][len(pre):]]
+    gives = set()
+    for i in mine:
+        w = words[i]
+        texts = [w.get("equivalent") or ""] + [a.get("equivalent") or "" for a in w.get("alts") or ()] + \
+            [x.get("text") or "" for x in w.get("senses_any") or ()]
+        for t in texts:
+            ws = t.casefold().replace("’", "'").split()
+            if len(ws) == 1:
+                gives.add(ws[0])
+    def ok(x):
+        return x in stop or x in gives
+    if pre:                             # l'a: «l'» (or its full le) given, and «a» given or a stop word
+        return (ok(pieces[0]) or ok(pieces[1])) and ok(pieces[2])
+    return ok(pieces[0])
+
+
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
                  taken=None, confirm=None):
     """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
@@ -831,7 +913,7 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         return None
     verbs = [i for i in mine if _verbish(words[i])]
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
-                     and words[i].get("marker") is None]
+                     and words[i].get("marker") is None and not (CLOSED_CLASS and _closed_class(gloss, words[i]))]
     covered = {i for k in range(lo, hi + 1) for i in claimed.get(k, ()) if i in mine_set}
     confirmed = {}
     CONFIRMED.clear()
@@ -843,6 +925,8 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             WHY_NO_SPAN["another chunk's word inside"] += 1
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
+            if GRAMMAR_EXPLAINS and _chunk_gives(gloss, words, mine, tw[k], stop):
+                continue                # «elle», «l'a»: the chunk's she and it give them
             if confirm is not None and (len(confirm(k)) >= 2 or "same" in confirm(k)):
                 confirmed[k] = sorted(confirm(k))
                 continue                # two confirmations of different kinds: the word is the chunk's
@@ -858,8 +942,13 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     if set(content_units) - covered and not _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]],
                                                            covered, content_units):
         WHY_NO_SPAN["a unit not in the span"] += 1
+        for i in set(content_units) - covered:
+            words[i]["span_blamed"] = True      # core's NO_SPAN_RECORD names it
         return None                     # a word of the chunk the span does not say
     if any(v not in covered for v in verbs if v in content_units):
+        for v in verbs:
+            if v in content_units and v not in covered:
+                words[v]["span_blamed"] = True
         WHY_NO_SPAN["the verb not in the span"] += 1
         return None                     # Doktor geldi.: never "The doctor's" (a span never loses the chunk's verb)
     if VERB_CLAIMED and any(not _verb_claimed(gloss, words, v, lo, hi, claimed, tw) for v in verbs
@@ -909,6 +998,281 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             confirmed[k] = AGREED[(translation, k)]
     CONFIRMED.update({tw[k]: v for k, v in confirmed.items()})
     return text
+
+
+# --- judge(): what makes a SHARE of the translation (lane A's division, glossdistribute) stand alone as the chunk's
+# --- gloss.  One mechanism for every language; what differs is data (the gloss language's subjects, determiners).
+# --- The dictionary votes, it never vetoes: a share word no unit explains stays unless a neighbour's unit claims it
+# --- and the division holds it weakly for this chunk.
+# --- Every rule OFF until it passes ALONE (coordinator, 2026-12-24): read on the development 150 of it tr fr de es,
+# --- 62 changes, two blind readers: (d) JUDGE_CHOOSE 53 changes, wrong 16->6 / 15->6, falling in every pair, but 10
+# --- worse for both readers; (a) edge in 1, (b) edge out 1 (with d), (c) subject 5, article 2: wrong 0->0 (flat).
+# --- With every switch off judge() is lane A's proposal as given (the stronger share), two stretches as two pieces.
+JUDGE_EDGES = False      # (12b) an edge word comes in where it answers a unit the share leaves unanswered; an edge
+#                         word answering none of the chunk's units and held more strongly by its runner-up goes out
+JUDGE_SUBJECT = False    # the subject the chunk's verb's person says, standing just before the share (it 29, 67)
+JUDGE_ARTICLE = False    # the gloss language's determiner just before the share, for the chunk's own article (it 136)
+JUDGE_CHOOSE = False     # between the translators' shares: the one answering more of the chunk's units
+JUDGE_PARTICLES = {"en": {"out", "up", "down", "off", "on", "in", "away", "back", "over", "around", "through",
+                           "about", "along"}}   # a verb's particle may close a share (pull out); no other small word
+JUDGE_SENSE = False     # (A) a sure unit (one sense, read exact or by the parse) the share leaves unsaid, where one
+#                         content word of the share is explained by nothing: that word becomes the dictionary's
+#                         meaning (tr 139 "spoon" -> "currycomb"); never from an own dictionary's definition words.
+#                         Measured (development 150 of it tr fr de es, 2026-12-24, my reading against the readers'
+#                         copies): fires 23, right about 6 (currycomb, breath, hatefully, hall, disgust): the
+#                         dictionary lacks the share's synonym (shore: bank, pleased: way, servants: employed): OFF
+JUDGE_SENSE_SOURCES = ("bilingual", "en")
+JUDGE_PERSON = False    # (H) the share's subject pronoun against the verb's parsed person: the pronoun the verb says
+#                         (tr "diye sordum" "he asked" -> "I asked"), its auxiliary agreeing (JUDGE_AGREE).
+#                         Measured as above: fires once, wrong (de 46.2 "we move" -> "they move"): OFF
+JUDGE_PRONOUN = {"en": {("1", "sing"): "I", ("1", "plur"): "we", ("2", "sing"): "you", ("2", "plur"): "you",
+                        ("3", "plur"): "they"}}
+JUDGE_AGREE = {"en": {("is", "I"): "am", ("is", "we"): "are", ("is", "you"): "are", ("is", "they"): "are",
+                      ("am", "we"): "are", ("am", "you"): "are", ("am", "they"): "are",
+                      ("are", "I"): "am", ("was", "we"): "were", ("was", "you"): "were", ("was", "they"): "were",
+                      ("were", "I"): "was", ("has", "I"): "have", ("has", "we"): "have", ("has", "you"): "have",
+                      ("has", "they"): "have", ("does", "I"): "do", ("does", "we"): "do", ("does", "you"): "do",
+                      ("does", "they"): "do", ("doesn't", "I"): "don't", ("doesn't", "we"): "don't",
+                      ("doesn't", "you"): "don't", ("doesn't", "they"): "don't", ("isn't", "we"): "aren't",
+                      ("isn't", "you"): "aren't", ("isn't", "they"): "aren't", ("wasn't", "we"): "weren't",
+                      ("wasn't", "you"): "weren't", ("wasn't", "they"): "weren't"}}
+JUDGE_AUX = {"en": {"could", "would", "can", "will", "shall", "should", "may", "might", "must", "do", "does", "did",
+                    "was", "were", "is", "are", "am", "has", "have", "had", "used"}}
+JUDGE_ARTICLES = {"en": {"the", "a", "an", "my", "your", "his", "her", "its", "our", "their"}}
+JUDGE_SUBJECTS = {"en": {"i": ("1", "sing"), "we": ("1", "plur"), "you": ("2", None), "he": ("3", "sing"),
+                         "she": ("3", "sing"), "it": ("3", "sing"), "they": ("3", "plur")}}
+
+
+def _jfeats(w):
+    f = {str(k).casefold(): str(v).casefold() for k, v in (w.get("feats") or {}).items()}
+    return f.get("person"), (f.get("number") or "")[:4] or None
+
+
+def _unit_texts(w):
+    out = [w.get("equivalent") or ""]
+    out += [a.get("equivalent") or "" for a in w.get("alts") or ()]
+    out += [x.get("text") or "" for x in w.get("senses_any") or ()]
+    return [t for t in dict.fromkeys(out) if t.strip()]
+
+
+def _answers(gloss, w, tw, tcase=None):
+    """The translation's word places a unit of the chunk names: a content word of any of its meanings (the
+    dictionary's, uncapped), a small word for a grammar unit whose meaning is that word, a name's own spelling."""
+    got = set()
+    if w.get("name") or (w.get("unit") or {}).get("kind") == "name" or (w.get("evidence") or {}).get("chose") == "name":
+        surface = " ".join((w.get("unit") or {}).get("words") or w.get("words") or ())
+        for k, t in enumerate(tcase or tw):
+            if t[:1].isupper() and (t.casefold() == surface.casefold() or _name_like(surface, t)):
+                got.add(k)
+    for text in _unit_texts(w):
+        want = _content(gloss, text)
+        if not want:                # «il» "the", «di» "of": the small word itself
+            want = [x for x in re.findall(r"[^\W_]+(?:['’][^\W_]+)?", clean(text).casefold())][:1]
+            got |= {k for k, b in enumerate(tw) if want and b == want[0]}
+            continue
+        for a in want:
+            got |= {k for k, b in enumerate(tw) if _same(gloss, a, b)}
+    return got
+
+
+def _share_places(sh):
+    out = []
+    for lo, hi in sh.get("stretches") or ():
+        out += list(range(lo, hi + 1))
+    return out
+
+
+JUDGE_NEIGHBOUR_EDGES = False    # lane A's division seldom leaves a word to nobody: a word just outside the share that
+#                                 a neighbour holds may come in too, only by the rules below (a unit names it, the
+#                                 verb's subject, the article's determiner)
+
+
+def _judge_inputs(translations, shares):
+    """glossdistribute's real form -> the form judge() reads.  translations {provider: text} -> [{"by", "text",
+    "spans", "tw"}]; a share with "per_word" (stretches in character offsets, nobody_at_edges) -> stretches as word
+    places, "words" [{"k", "strength", "runner_up": [chunk, strength]}], "edges" the word places touching it."""
+    if isinstance(translations, dict):
+        translations = [{"by": by, "text": t, "spans": [tuple(x) for x in _tspans(t)]}
+                        for by, t in translations.items() if t]
+    for t in translations:
+        t.setdefault("tw", [t["text"][a:b].casefold() for a, b in t["spans"]])
+    out = {}
+    for by, sh in (shares or {}).items():
+        if "per_word" not in sh:
+            out[by] = sh
+            continue
+        ks = sorted(x["k"] for x in sh.get("per_word") or ())
+        runs = []
+        for k in ks:
+            if runs and k == runs[-1][1] + 1:
+                runs[-1][1] = k
+            else:
+                runs.append([k, k])
+        t = next((x for x in translations if x["by"] == by), None)
+        n = len(t["spans"]) if t else 0
+        edges = {x["k"] for x in sh.get("nobody_at_edges") or ()}
+        if JUDGE_NEIGHBOUR_EDGES:
+            edges |= {k for a, b in runs for k in (a - 1, b + 1) if 0 <= k < n and k not in ks}
+        out[by] = {"stretches": runs, "text": sh.get("text") or "", "strength": sh.get("strength"),
+                   "unexpressed": sh.get("unexpressed"), "edges": sorted(edges),
+                   "nobody": sorted(x["k"] for x in sh.get("nobody_at_edges") or ()),
+                   "words": [{"k": x["k"], "strength": x.get("s"), "runner_up": [x.get("runner_up"),
+                                                                                 x.get("runner_up_s")]}
+                             for x in sh.get("per_word") or ()]}
+    return translations, out
+
+
+def judge(code, gloss, chunk, words, shares, translations):
+    """A share of the translation made to stand alone as the chunk's gloss.  chunk: the chunk's text; words: the
+    chunk's words (glossing's WordChoice: unit, lemma, upos, equivalent, alts, senses_any, feats); shares: {by:
+    {"j", "stretches": [[lo, hi]] word places, "text", "strength", "unexpressed", "units": {i: [places]} (else
+    found here), "edges": [unowned places touching the share], "words": [{"k", "strength", "runner_up": [chunk,
+    strength] | None}]}}; translations: [{"by", "text", "spans", "tw"}] -> {"line", "outcome" ("stand", "repair",
+    "refuse"), "by", "share", "strength", "why": [...], "repairs": [{"fact", "at", "word"}], "blamed": [lemmas]}."""
+    translations, shares = _judge_inputs(translations, shares)
+    trs = {t["by"]: t for t in translations}
+    cands = []
+    for by, sh in shares.items():
+        t = trs.get(by) or (translations[0] if len(translations) == 1 else None)
+        places = _share_places(sh)
+        if sh.get("unexpressed") or not places or t is None:
+            continue
+        tw = t.get("tw") or [t["text"][a:b].casefold() for a, b in t["spans"]]
+        tcase = [t["text"][a:b] for a, b in t["spans"]]
+        given = sh.get("units")
+        ans = {i: (set(given.get(i) or given.get(str(i)) or ()) if given is not None else _answers(gloss, w, tw, tcase))
+               for i, w in enumerate(words)}
+        have = set(places)
+        repairs, why = [], []
+        strength = {x["k"]: x for x in sh.get("words") or ()}
+        edges = set(sh.get("edges") or ())
+        nobody = set(sh["nobody"]) if "nobody" in sh else edges     # a small word comes in from nobody only
+        if JUDGE_EDGES:
+            for _ in range(3):      # trim: an edge word no unit of mine names, held more strongly elsewhere
+                changed = False
+                for k in (min(have), max(have)):
+                    if len(have) < 2 or k not in have or any(k in a for a in ans.values()) or \
+                            tw[k] in _stop(gloss) or tw[k] in JUDGE_SUBJECTS.get(gloss, ()):
+                        continue    # a small word, a subject: the chunk's grammar may say it
+                    x = strength.get(k) or {}
+                    ru = x.get("runner_up")
+                    if ru and ru[1] is not None and x.get("strength") is not None and ru[1] > x["strength"]:
+                        have.discard(k)
+                        repairs.append({"fact": "edge out", "at": k, "word": tcase[k]})
+                        changed = True
+                if not changed:
+                    break
+            for i, w in enumerate(words):   # extend: an unanswered unit named by the word just outside
+                if ans[i] & have:
+                    continue
+                for k in (min(have) - 1, max(have) + 1):
+                    a, b = sorted((k, min(have) if k < min(have) else max(have)))
+                    if k in ans[i] and 0 <= k < len(tw) and k in edges and \
+                            not re.search(r"[,;:.!?…—]", t["text"][t["spans"][a][1]:t["spans"][b][0]]):
+                        if tw[k] in _stop(gloss) and k not in nobody:
+                            continue
+                        if tw[k] in _stop(gloss) and k > max(have) and (tw[k] not in JUDGE_PARTICLES.get(gloss, ()) or not any(
+                                max(have) in ans[v] for v, x in enumerate(words) if x.get("upos") in ("VERB", "AUX"))):
+                            continue    # a trailing small word only as a verb's particle (pull out), never after
+                        have.add(k)     # an adjective (de 19.6 "incomprehensible to")
+                        repairs.append({"fact": "edge in", "at": k, "word": tcase[k]})
+                        break
+        lo = min(have)
+        if JUDGE_SUBJECT and lo - 1 in edges and gloss in JUDGE_SUBJECTS:
+            subj = JUDGE_SUBJECTS[gloss].get(tw[lo - 1])
+            for i, w in enumerate(words):
+                person, number = _jfeats(w)
+                if not person or w.get("upos") not in ("VERB", "AUX") or not (ans[i] & have):
+                    continue
+                if any(tw[k] in JUDGE_SUBJECTS[gloss] for k in have) or \
+                        (min(ans[i] & have) != lo and tw[lo] not in JUDGE_AUX.get(gloss, ())):
+                    break           # the share has a subject, or does not open on the verb
+                if subj and subj[0] == person and (subj[1] is None or number is None or subj[1] == number):
+                    have.add(lo - 1)
+                    repairs.append({"fact": "subject", "at": lo - 1, "word": tcase[lo - 1]})
+                break
+        lo = min(have)
+        dets = DETERMINERS.get(gloss) or set()
+        if JUDGE_ARTICLE and lo - 1 in edges and tw[lo - 1] in JUDGE_ARTICLES.get(gloss, ()) and tw[lo] not in dets:
+            if any(w.get("upos") == "DET" and not (ans[i] & have) for i, w in enumerate(words)) and any(
+                    lo in ans[i] for i, w in enumerate(words) if w.get("upos") in ("NOUN", "PROPN", "ADJ")):
+                have.add(lo - 1)
+                repairs.append({"fact": "article", "at": lo - 1, "word": tcase[lo - 1]})
+        swap = {}                   # word place -> the word said instead
+        if JUDGE_SENSE:
+            sure = [i for i, w in enumerate(words) if w.get("upos") in ("NOUN", "ADJ", "ADV") and not ans[i] & have
+                    and w.get("senses_one") and w.get("certainty") in ("exact", "parse")]
+            loose = [k for k in have if tw[k] not in _stop(gloss) and not any(k in a for a in ans.values())
+                     and re.match(r"[^\W\d_]", tw[k])]
+            if len(sure) == 1 and len(loose) == 1:
+                w = words[sure[0]]
+                mean = next((x["text"] for x in w.get("senses_any") or () if x.get("source") in JUDGE_SENSE_SOURCES
+                             and not x.get("filtered")), None)
+                mean = clean(mean) if mean else None
+                if mean and len(mean.split()) <= 2:
+                    if (dict((str(a).casefold(), str(b).casefold()) for a, b in (w.get("feats") or {}).items())
+                            .get("number", "")[:4] == "plur") and gloss == "en":
+                        mean = _form(gloss, mean, "noun", {"plural"}) or mean + "s"
+                    k = loose[0]
+                    swap[k] = mean
+                    repairs.append({"fact": "sense", "at": k, "word": "%s -> %s" % (tcase[k], mean)})
+        if JUDGE_PERSON and gloss in JUDGE_PRONOUN:
+            for i, w in enumerate(words):
+                person, number = _jfeats(w)
+                if not person or w.get("upos") not in ("VERB", "AUX") or w.get("certainty") not in ("exact", "parse") \
+                        or not (ans[i] & have):
+                    continue
+                v = min(ans[i] & have)
+                k = next((q for q in sorted(have) if q < v and tw[q] in JUDGE_SUBJECTS[gloss]), None)
+                if k is None or not all(q in have for q in range(k, v)):
+                    break
+                said = JUDGE_SUBJECTS[gloss][tw[k]]
+                if said[0] == person and (said[1] is None or number is None or said[1] == number):
+                    break
+                want = JUDGE_PRONOUN[gloss].get((person, number))
+                if not want:
+                    break
+                swap[k] = want if k > min(have) or not tcase[k][:1].isupper() or want == "I" else want[:1].upper() + want[1:]
+                if k + 1 in have:
+                    agree = JUDGE_AGREE.get(gloss, {}).get((tw[k + 1], want))
+                    if agree:
+                        swap[k + 1] = agree
+                repairs.append({"fact": "person", "at": k, "word": "%s -> %s" % (tcase[k], want)})
+                break
+        ks, runs = sorted(have), []
+        for k in ks:                # a share in two stretches is said as two pieces, never with the words between
+            if runs and k == runs[-1][1] + 1:
+                runs[-1][1] = k
+            else:
+                runs.append([k, k])
+        def piece(a, b):
+            if not any(a <= k <= b for k in swap):
+                return t["text"][t["spans"][a][0]:t["spans"][b][1]]
+            out, at = [], t["spans"][a][0]
+            for k in range(a, b + 1):
+                x, y = t["spans"][k]
+                out.append(t["text"][at:x] + (swap.get(k, t["text"][x:y])))
+                at = y
+            return "".join(out)
+        line = " ".join(piece(a, b) for a, b in runs)
+        content = [i for i, w in enumerate(words) if w.get("upos") not in ("PUNCT", "DET", "AUX", "ADP", "CCONJ",
+                                                                          "SCONJ", "PART")]
+        said = sum(1 for i in content if ans[i] & have)
+        if not said and content:
+            why.append("no unit of the chunk named")
+        cands.append({"by": by, "line": line, "said": said, "strength": sh.get("strength") or 0.0,
+                      "repairs": repairs, "why": why, "share": sh.get("text") or "",
+                      "blamed": [words[i].get("lemma") for i in content if not ans[i] & have]})
+    if not cands:
+        return {"line": None, "outcome": "refuse", "by": None, "share": None, "strength": None,
+                "why": ["no translator says the chunk"], "repairs": [], "blamed": []}
+    key = (lambda c: (c["said"], c["strength"])) if JUDGE_CHOOSE else (lambda c: c["strength"])
+    best = max(cands, key=key)
+    top = max(cands, key=lambda c: c["strength"])
+    out = "repair" if best["repairs"] else "stand"
+    why = best["why"] + (["%s names more of the chunk than %s" % (best["by"], top["by"])] if best is not top else [])
+    return {"line": best["line"], "outcome": out, "by": best["by"], "share": best["share"],
+            "strength": best["strength"], "why": why, "repairs": best["repairs"], "blamed": best["blamed"]}
 
 
 # --- from glossing.py, the second move (2026-12-24): the writer's guards, the span switches' defaults, the part
@@ -987,10 +1351,16 @@ BORROW_ORDER = True     # the borrowed words in the translation's order
 JOIN_PARTS = True       # (a) neighbouring borrowed words joined into one part of the translation
 
 
+BORROWED_LEAD = False           # es-en 2.17 "in about her bosom", 35.9 "achieved about her wish": a closed-class
+                                # unit's composed part is not said beside a borrowed part that opens with the gloss
+                                # language's own determiner for it (DETERMINERS), which no unit claims
+
+
 def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all):
     """The chunk's phrase in parts: each word as said, a word the translation says in the translation's words (b),
     neighbouring ones joined (a), nothing said twice -> (parts, changed): changed, a borrowed part changed words."""
     parts, lent = [], []
+    part_unit = []                      # the unit each part says (a joined part: its last unit)
     borrowed = {}
     said_before = dict(said)
     if translation and BORROW:      # a word the translation says takes the translation's own words for it
@@ -1031,6 +1401,7 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
         parts.append(said[i])
         lent.append(i in borrowed)
         idx.append(i)
+        part_unit.append(i)
     if len(idx) == len(parts) and len(parts) > 1:   # the subordinator before its converb's subject, where the
         sub = next((x for x in SUB_WORDS.get(gloss, ()) if parts[-1].startswith(x + " ")), None)   # chunk is that
         if sub and all(not _verbish(words[i]) and (_is_subject(words[i]) or words[i]["unit"]["kind"] == "name")
@@ -1055,6 +1426,11 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
             if not lent[n] and len(mine_w) == 1 and mine_w[0] in dets and n + 1 < len(parts) and lent[n + 1] and \
                     words_of[n + 1][:1] and words_of[n + 1][0] in dets:
                 continue                # "this" beside a borrowed "these shiny": the translation's own article
+            if BORROWED_LEAD and not lent[n] and n < len(part_unit) and \
+                    _closed_class(gloss, words[part_unit[n]]) and n + 1 < len(parts) and lent[n + 1] and \
+                    words_of[n + 1][:1] and words_of[n + 1][0] in dets and \
+                    words_of[n + 1][0] not in words_of[n]:
+                continue                # su "about" beside a borrowed "her bosom": the translation's "her" says su
             keep.append(x)
         parts = keep
     changed = any(said_before.get(i, "").casefold() != said.get(i, "").casefold() for i in borrowed)
