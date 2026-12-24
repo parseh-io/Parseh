@@ -2460,7 +2460,7 @@ WITNESS = True           # a form only on a lemma something confirms: the word's
 STATS = __import__("collections").Counter()     # what apply did and refused, for the measuring tools
 TAKE = True              # the third case: an unconfirmed lemma takes the translation's own verb when that verb is
 #                          a sense of the English word in some dictionary (from_translation), else stays bare
-APPLY = {"tr", "fa"}             # the learner languages apply() changes; the rest are measured first, then added
+APPLY = {"tr", "fa", "es", "de", "fr"}             # the learner languages apply() changes; the rest are measured first, then added
 _EN_POSSESSOR = {"my": (1, "sg"), "your": (2, "sg"), "his": (3, "sg"), "her": (3, "sg"), "its": (3, "sg"),
                  "our": (1, "pl"), "their": (3, "pl")}
 _LEMMA_LIKE = re.compile(r"^[^\d\s.,;:!?«»\"“”()\[\]]+( [^\d\s.,;:!?«»\"“”()\[\]]+){0,2}$")
