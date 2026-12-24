@@ -22,6 +22,7 @@ WHAT IT RETURNS, per word:
 or {} for a word with nothing to name (a grammar word, a word as the dictionary has it).  Nothing here is chosen
 among meanings: that is the chooser's (workstream E).
 """
+import os
 import re
 
 import languages
@@ -47,7 +48,7 @@ NAMES = {
            "conditional", "imperfect": "imperfect", "future": "fut.", "remote past": "p.r.", "gerund": "gerund",
            "infinitive": "infinitive", "participle": "participle", "feminine": "feminine", "diminutive":
            "diminutive", "adverb": "-ly", "progressive": "progressive", "perfect": "perfect", "habitual":
-           "habitual", "past continuous": "past continuous", "pluperfect": "pluperfect", "past subjunctive": "past subjunctive", "negative": "not", "emphatic": "emphatic", "colloquial": "coll."},
+           "habitual", "past continuous": "past continuous", "pluperfect": "pluperfect", "past subjunctive": "past subjunctive", "negative": "not", "emphatic": "emphatic", "colloquial": "coll.", "or": "or"},
     "it": {"plural": "plurale", "indefinite": "un, uno", "ezafe": "di (ezafe)", "comparative": "più",
            "superlative": "il più", "copula": "è", "object": "oggetto", "to": "a", "in": "in", "from": "da",
            "of": "di", "with": "con", "without": "senza", "like": "come", "ness": "-ità", "one who": "chi",
@@ -62,8 +63,12 @@ NAMES = {
            "condizionale", "imperfect": "imperfetto", "future": "fut.", "remote past": "p.r.", "gerund":
            "gerundio", "infinitive": "infinito", "participle": "participio", "feminine": "femminile",
            "diminutive": "diminutivo", "adverb": "-mente", "progressive": "progressivo", "perfect": "perfetto",
-           "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere"},
+           "habitual": "abituale", "past continuous": "imperfetto", "pluperfect": "trapassato", "past subjunctive": "congiuntivo passato", "negative": "non", "emphatic": "enfatico", "colloquial": "coll.", "cannot": "non potere", "or": "o"},
 }
+NAMES["en"].update({"unreal": "here: would …"})
+NAMES["it"].update({"unreal": "qui: condizionale"})
+NAMES["en"].update({"full of": "full of", "little": "little, few", "same": "same, fellow"})
+NAMES["it"].update({"full of": "pieno di", "little": "poco", "same": "stesso, compagno"})
 NAMES["en"].update({"should": "should", "past counterfactual": "would have", "could": "could", "will be able": "will be able", "own": "own",
                     "past habitual": "past habitual", "completed": "completed", "having": "having …",
                     "oblique": "oblique", "agent": "agent (ने)"})
@@ -225,11 +230,203 @@ def _fa_peel(rest):
                 if s.startswith(text):
                     go(s[len(text):], k + 1, got + [(text, keys)])
     go(rest, 0, [])
+    if best:
+        # one ending of two meanings is two pieces, each with its own sound (هایی: -hā plural, -yi a, one), never
+        # the one sound twice
+        best = [x for text, keys in best for x in (FA_TWO.get(text) or [(text, keys)])]
     return best
+
+
+FA_SPOKEN_OWNERS = ("مون", "تون", "شون")
+FA_BE_IMPERATIVE = {"باش": "you", "باشید": "you-pl", "باشین": "you-pl"}
+FA_SUBJUNCTIVE_ASKERS = ("باید", "نباید", "بایست", "بایستی", "شاید", "اگر", "اگه", "تا", "که", "کاش", "کاشکی",
+                         "مبادا", "بگذار", "بذار", "ممکن", "امیدوارم", "بهتر", "لازم", "قبل", "پیش", "بی‌آنکه",
+                         "بدون", "مگر")
+
+
+def _fa_wants_subjunctive(L, w):
+    """Does a word before `w` in its clause ask for a subjunctive (باید, اگر, که, a form of خواستن)?"""
+    b, n = w.get("_before"), 0
+    if b is not None:
+        f = lookup._fold(b.get("word") or "", L).replace(ZWNJ, "")
+        if f.endswith("ه") and f not in ("داشته", "نداشته") and any(
+                (h.get("pos") or "") == "verb" for h in b.get("_hits") or ()):
+            return True         # after a participle: the perfect's subjunctive (لذت برده باشین: that you enjoyed)
+    while b is not None and n < 8:
+        f = lookup._fold(b.get("word") or "", L).replace(ZWNJ, "")
+        if f in FA_SUBJUNCTIVE_ASKERS or re.match(r"(ن|نمی|می|ب)?(خواه|توان)|(ن)?(خواست|توانست)", f):
+            return True
+        b, n = b.get("_before"), n + 1
+    return False
+
+
+FA_TWO = {"هایی": [("ها", ("plural",)), ("یی", ("indefinite",))]}
 
 
 FA_EZAFE_SIGNS = ("\u0650", "ۀ", "هٔ", "\u0654")      # a kasra, the ezafe's hamza on ه: the ezafe, written
 FA_PERFECT_ENDS = ("ام", "ای", "است", "ایم", "اید", "اند", "ه")
+# the person a perfect's ending says, written apart by a joiner (رفته‌اند), formal and spoken (رفته‌ن, اومده‌م)
+# (no lone ی: شکسته‌ی is the participle with its ezafe, «the broken … of»)
+FA_PERFECT_PERSON = {"ام": "I", "م": "I", "ای": "you", "است": "he", "ایم": "we", "یم": "we",
+                     "اید": "you-pl", "ید": "you-pl", "ین": "you-pl", "اند": "they", "ن": "they"}
+
+
+def _fa_form_hit(code, w, verb):
+    """The dictionary's form row of the word under `verb` (نبود of بودن), as a hit: [hit] or []."""
+    L = languages.get_or_default(code)
+    c = lookup._conn(code)
+    if c is None:
+        return []
+    word = w["word"]
+    fs = [word, lookup._fold(word, L), lookup._fold(word, L).replace(ZWNJ, "")]
+    if not verb.startswith("ن"):
+        fs += [f[1:] for f in fs if f.startswith("ن")]       # the negative's: نبود as بود
+    for f in dict.fromkeys(fs):
+        row = c.execute("SELECT e.id, f.note FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
+                        "e.headword = ? AND e.pos = 'verb' LIMIT 1", (f, verb)).fetchone()
+        if row:
+            return [{"headword": verb, "pos": "verb", "entry": row[0], "note": row[1] or ""}]
+    return []
+
+
+_FA_PRESENT_STEMS = {}
+
+
+def _fa_two_way(L, word, head):
+    """Is (ن)می + the past stem a shape of two tenses for this verb: "3sg" where the past stem is the present stem +
+    د (خورد: خور + د, present «he eats»), "2pl" where it is the present stem + ید (رسید: رس + ید, «you (pl.)
+    arrive»); else None.  The present stem is the dictionary's form row noted «present stem»."""
+    if not head.endswith("ن") or len(head) < 3:
+        return None
+    w = word[1:] if word.startswith("نمی") and not head.startswith("ن") else word
+    past = head[:-1]
+    if not (w.startswith("می") and w[2:] == past):
+        return None
+    if head not in _FA_PRESENT_STEMS:
+        c = lookup._conn(L.code)
+        _FA_PRESENT_STEMS[head] = {r[0] for r in c.execute(
+            "SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND e.pos = 'verb' "
+            "AND f.note LIKE '%present%stem%' AND f.note NOT LIKE '%past%'", (head,))} if c else set()
+    pres = _FA_PRESENT_STEMS[head]
+    if any(p + "د" == past for p in pres):
+        return "3sg"
+    if any(p + "ید" == past for p in pres):
+        return "2pl"
+    return None
+
+
+FA_PAST_TENSES = ("past", "past continuous", "pluperfect", "past progressive")
+FA_PRESENT_TENSES = ("present", "progressive", "future", "imperative")
+
+
+def _fa_near_tense(L, w):
+    """"past" or "present": the tense of the nearest finite verb of one shape in the same sentence (no stop between,
+    nearest first, before or after), or None."""
+    befores, afters = [], []
+    b, a = w.get("_before"), w.get("_after")
+    while b is not None and len(befores) < 12:
+        befores.append(b)
+        b = b.get("_before")
+    while a is not None and len(afters) < 12:
+        afters.append(a)
+        a = a.get("_after") if not a.get("_stop") else None
+    order = [x for pair in zip(befores + [None] * 12, afters + [None] * 12) for x in pair if x is not None]
+    for v in order:
+        hv = next((h for h in v.get("_hits") or () if (h.get("pos") or "") == "verb"), None)
+        if hv is None or v is w:
+            continue
+        head = lookup._fold(hv.get("headword") or "", L)
+        f = lookup._fold(v.get("word") or "", L).replace(ZWNJ, "")
+        if _fa_two_way(L, f, head):
+            continue
+        t = (v.get("_perf") or (None,))[0] or v.get("_prog") or _fa_tense_by_shape(f, head)
+        if t in FA_PAST_TENSES:
+            return "past"
+        if t in FA_PRESENT_TENSES:
+            return "present"
+    return None
+
+
+FA_UNREAL = ("اگر", "اگه", "کاش", "کاشکی")         # (ای کاش: its کاش; اگرچه is no word of these)
+
+
+def _fa_unreal(L, w):
+    """Does the word's sentence hold اگر or کاش (اگه, کاشکی, ای کاش)?"""
+    if w.get("_folds") is not None:
+        fs = w["_folds"]
+        at = [i for i, x in enumerate(fs) if x in FA_UNREAL]
+        # (اگرچه, اگر چه: although, no condition)
+        at = [i for i in at if not (fs[i] in ("اگر", "اگه") and i + 1 < len(fs) and fs[i + 1] == "چه")]
+        if not at:
+            return False
+        # a present subjunctive in the sentence makes the condition real (می‌ترسیدم اگر فرار بکنم: if I ran, I was
+        # afraid): no unreal one
+        for v in w.get("_sentence_words") or ():
+            hv = next((x for x in v.get("_hits") or () if (x.get("pos") or "") == "verb"), None)
+            f = (v.get("fold") or "").replace(ZWNJ, "")
+            if hv and f.startswith("ب") and not lookup._fold(hv.get("headword") or "", L).startswith("ب") and \
+                    "subjunctive" in (hv.get("note") or "") and "past" not in (hv.get("note") or ""):
+                return False
+        return True
+    for step in ("_before", "_after"):
+        v = w.get(step)
+        n = 0
+        while v is not None and n < 60:
+            if lookup._fold(v.get("word") or "", L).replace(ZWNJ, "") in FA_UNREAL:
+                return True
+            v = v.get(step)
+            n += 1
+    return False
+
+
+def _fa_note(L, h, shape):
+    """The form note of a verb's hit; for a negative the dictionary lists only without ن (نمی‌رسید: the look-up found
+    رسید, «aorist you-pl, past he»), the note of the positive form as the dictionary writes it (می‌رسید: imperfect,
+    third-person singular), which tells what the shape alone cannot."""
+    note = h.get("note") or ""
+    head = h.get("headword") or ""
+    w = (shape or "").replace(ZWNJ, "")
+    if not (w.startswith("نمی") and not head.startswith("ن")) or "imperfect" in note:
+        return note
+    c = lookup._conn(L.code)
+    if c is None:
+        return note
+    for f in ("می" + ZWNJ + w[3:], "می" + w[3:]):
+        row = c.execute("SELECT f.note FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.form = ? AND "
+                        "e.headword = ? AND f.note != '' LIMIT 1", (f, head)).fetchone()
+        if row:
+            return row[0]
+    return note
+
+
+_FA_PASTS = None
+
+
+def _fa_past_stems(head):
+    """A Persian verb's past stems, the formal one first, then the spoken ones lib/lang/fa.spoken.verbs.tsv gives
+    (اومد for آمد, تونست, خوند) and the rule's (-ān → -un: رسوند; -st without its t: خواس)."""
+    global _FA_PASTS
+    if _FA_PASTS is None:
+        got = {}
+        try:
+            path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang", "fa.spoken.verbs.tsv")
+            with open(path, encoding="utf-8") as f:
+                rows = [ln.rstrip("\n").split("\t") for ln in f if ln.strip() and not ln.startswith("#")]
+            for r in rows[1:]:
+                if len(r) > 4 and r[4]:
+                    got.setdefault(r[0], []).extend(x for x in r[4].split("|") if x)
+        except OSError:
+            pass
+        _FA_PASTS = got
+    past = head[:-1]
+    out = [past] + _FA_PASTS.get(head, [])
+    if past.endswith("اند"):
+        out.append(past[:-3] + "وند")
+    if past.endswith("ست"):
+        out.append(past[:-1])
+    # (after می a stem's first ا is often not written: میومد, میوفتاد; the stems here stand only after می)
+    out += [x[1:] for x in out if x[:1] in ("ا", "آ") and len(x) > 3]
+    return list(dict.fromkeys(x for x in out if len(x) > 1))
 
 
 def _fa_tense_by_shape(word, head):
@@ -246,7 +443,8 @@ def _fa_tense_by_shape(word, head):
     if w.startswith("می"):
         if w[2:] == past and past.endswith("د"):
             return None                                # می‌خواند: he reads, or he was reading (خوان + د)
-        return "past continuous" if w[2:].startswith(past) else "present"
+        # (a spoken past stem too: می‌اومدم, می‌تونستم, می‌خوندن)
+        return "past continuous" if any(w[2:].startswith(p) for p in _fa_past_stems(head)) else "present"
     if w.startswith("خواه"):
         return "future"
     if w.startswith(past):
@@ -271,11 +469,26 @@ def _fa_verb_form(note, table, word="", head="", tense=None):
             w = word[1:] if word.startswith("ن") and not head.startswith("ن") else word
             rest = w[len(head) - 1:] if w.startswith(head[:-1]) else None
             who = {"": "he", "م": "I", "ی": "you", "یم": "we", "ید": "you-pl", "ند": "they"}.get(rest, who)
+    m = re.fullmatch(r"(ن)?باش(یم|ید|ین|ند|م|ی|د)", word or "") if head == "بودن" else None
+    if m:
+        # بودن's subjunctive is باش + the person (باشند: they be), whatever the note says (the dictionary: «past»)
+        tense = "subjunctive"
+        who = {"م": "I", "ی": "you", "د": "he", "یم": "we", "ید": "you-pl", "ین": "you-pl", "ند": "they"}[m.group(2)]
+    if tense is None and head == "داشتن" and word and not word.startswith(("داشت", "نداشت", "بدار")):
+        # داشتن'S PRESENT IS WRITTEN WITHOUT می (دارند, دارم, داره: they have, I have, he has), and its
+        # subjunctive is داشته باشد: the dictionary calls دار- the aorist and merges a «past» into its note.  (Any
+        # other verb without می or ب is its subjunctive, کار کند, as the note's aorist says)
+        tense = "present"
     if tense is None:
         # by the note, word by word («imperfect» holds no «perfect»): the plainest reading first, a reading the
         # note merges in after it (perfect, subjunctive, aorist) only where nothing plainer is there
         said = set(re.findall(r"[\w-]+", note))
         tense = next((k for a, k in FA_TENSE_NOTE if a in said), None)
+    if tense == "present" and word and head.endswith("ن") and head not in ("داشتن", "بودن") and \
+            "aorist" in re.findall(r"[\w-]+", note) and not (word[1:] if word.startswith("ن") else word).startswith("می"):
+        # A FORM WITHOUT می THE NOTE CALLS BOTH AORIST AND PRESENT (شوم: aorist …, present) is the subjunctive, as
+        # every verb but داشتن makes its present with می (بلند شوم: that I get up)
+        tense = "subjunctive"
     if tense == "subjunctive" and "imperative" in note and word and head:
         # THE IMPERATIVE: ب and the present stem with no person's ending (بگیر, بخوان); the dictionary's note
         # merges it with the subjunctive, the shape tells them apart
@@ -327,6 +540,8 @@ def _fa_verb_object(L, w, word, spoken):
 
 
 FA_PREPOSITIONS = ("با", "از", "به", "در", "بی", "برای", "بدون", "تا", "پس از", "بر")
+# the words that show a thing (here it is, there it is), whose clitic is what they show
+FA_PRESENTATIVES = ("ایناها", "اوناها", "اینهاها", "آنهاها")
 
 
 def _fa_noun_place(L, w):
@@ -356,6 +571,26 @@ def _persian(L, w, table):
     h = hits[0]
     head = lookup._fold(h.get("headword") or "", L)
     out["base"] = h.get("headword") or ""
+    if h.get("composed"):
+        # A PREFIX AND A NOUN, COMPOSED (glossunits._fa_prefixed: پرمعنی «full of meaning», بی‌نورش «without
+        # light, his», کم‌سن‌وسال‌ترین «the least aged»): the prefix named, the noun's own endings, the degree
+        c = h["composed"]
+        out["pieces"].append(_piece({"پر": "por-", "بی": "bi-", "کم": "kam-", "هم": "ham-"}.get(c["prefix"], c["prefix"]),
+                                    c["key"], table, written=c["prefix"]))
+        if c.get("and"):
+            out["base"] += " و " + c["and"]
+        rest = lookup._fold(c.get("rest") or "", L).replace(ZWNJ, "")
+        head0 = head.replace(ZWNJ, "")
+        for text, keys in (_fa_peel(rest[len(head0):]) or []) if rest.startswith(head0) and rest != head0 else []:
+            for k in keys:
+                out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table, written=text))
+        if c.get("degree"):
+            d = c["degree"]
+            out["pieces"].append(_piece(FA_SOUND.get(d, "-" + d), "superlative" if d == "ترین" else "comparative",
+                                        table, written=d))
+        out["source"] = "rule"
+        out["composed"] = True
+        return out
     spoken = h.get("spoken") or {}
     perf = w.get("_perf")
     if perf and perf[0] == "aux":
@@ -370,8 +605,62 @@ def _persian(L, w, table):
             return {}           # داشتن of the progressive: the group's verb carries the one name
         prog = w.get("_prog")
         shape, obj = _fa_verb_object(L, w, word.replace(ZWNJ, ""), spoken)
-        form = _fa_verb_form(h.get("note"), table, shape, lookup._fold(h.get("headword") or "", L),
+        form = _fa_verb_form(_fa_note(L, h, shape), table, shape, lookup._fold(h.get("headword") or "", L),
                              tense=prog if prog in ("progressive", "past progressive") else None)
+        two = None if prog else _fa_two_way(L, shape.replace(ZWNJ, ""), lookup._fold(h.get("headword") or "", L))
+        if two:
+            # A SHAPE THAT IS BOTH (نمی‌خورد: he does not eat / he was not eating; می‌رسید: you (pl.) arrive / he was
+            # arriving): the tense of the nearest verb of one shape in the sentence; with none, both
+            near = _fa_near_tense(L, w)
+            present = ", ".join(table.get(x, x) for x in (("he" if two == "3sg" else "you-pl"), "present"))
+            past = ", ".join(table.get(x, x) for x in ("he", "past continuous"))
+            # (with none, the likelier first: where a neighbour decides in the collections, the past 30 to 15 for
+            # نمی‌خورد's kind, 57 to 11 for می‌رسید's)
+            form = past if near == "past" else present if near == "present" else \
+                past + " " + table["or"] + " " + (table["present"] if two == "3sg" else present)
+        b = w.get("_before")
+        hb = ((b or {}).get("_hits") or [{}])[0]
+        if b is not None and hb.get("headword") == "خواستن" and \
+                lookup._fold(b.get("word") or "", L).replace(ZWNJ, "").startswith(("خواه", "نخواه")) and \
+                word.replace(ZWNJ, "") == lookup._fold(h.get("headword") or "", L)[:-1]:
+            # THE FUTURE'S VERB is its past stem, no past of its own (خواهند ماند: they will remain, not «he
+            # remained»): its person and tense are the auxiliary's, named on it too
+            bw = lookup._fold(b.get("word") or "", L).replace(ZWNJ, "")
+            form = _fa_verb_form(hb.get("note"), table, bw[1:] if bw.startswith("ن") else bw, "خواستن")
+        if lookup._fold(h.get("headword") or "", L) == "بودن" and shape in FA_BE_IMPERATIVE and \
+                not _fa_wants_subjunctive(L, w):
+            # بودن'S IMPERATIVE is its subjunctive's shape (زود باشین!: be quick): where nothing before it in its
+            # clause asks for a subjunctive (باید, اگر, تا, که, شاید, a form of خواستن)
+            form = ", ".join(table.get(x, x) for x in (FA_BE_IMPERATIVE[shape], "imperative"))
+        if w.get("_joined") and b is not None and (prog is None) and form and "perfect" in form and \
+                word.replace(ZWNJ, "").endswith("ه") and any("participle" in (x.get("note") or "") for x in
+                                                             (w.get("_hits") or ()) if (x.get("pos") or "") == "verb"):
+            # A PARTICIPLE WRITTEN ONTO THE NOUN BEFORE IT (کرم‌خورده: worm-eaten, دل‌شکسته) is the compound
+            # adjective's participle, no person's perfect
+            form = table.get("participle", "participle")
+        joined = [lookup._fold(x, L) for x in w["word"].split(ZWNJ)]
+        if len(joined) == 2 and joined[1] in FA_PERFECT_PERSON and joined[0].endswith("ه") and not prog and \
+                not w.get("_ezafe") and \
+                any(joined[0].lstrip("ن")[:-1] == p for p in _fa_past_stems(lookup._fold(h.get("headword") or "", L))):
+            # A PERFECT WRITTEN WITH ITS ENDING APART (رفته‌اند, spoken اومده‌م, گفته‌ن): the ending's person, perfect
+            form = ", ".join(table.get(x, x) for x in (FA_PERFECT_PERSON[joined[1]], "perfect"))
+        sw = shape.replace(ZWNJ, "")
+        sw = sw[1:] if sw.startswith("نمی") else sw
+        hv = lookup._fold(h.get("headword") or "", L)
+        stem = next((p for p in (_fa_past_stems(hv) if len(hv) > 2 else ()) if sw[2:].startswith(p)), None)
+        if form and not two and not prog and sw.startswith("می") and stem and \
+                sw[2:][len(stem):] in ("", "م", "ی", "یم", "ید", "ند", "ین", "ن") and \
+                "past continuous" not in form and table.get("present", "present") not in form and \
+                form.split(";")[0].endswith(table.get("past", "past")):
+            # (ن)می + THE PAST STEM is the past continuous where no present shares the shape (می‌شد: شو is شدن's
+            # present stem), whatever the dictionary's merged note says
+            head_, _sep, tail_ = form.partition(";")
+            form = head_[:-len(table.get("past", "past"))] + table.get("past continuous", "past continuous") + \
+                (_sep + tail_ if _sep else "")
+        if form and table.get("past continuous", "past continuous") in form and _fa_unreal(L, w):
+            # A PAST CONTINUOUS IN A SENTENCE WITH اگر OR کاش is the unreal condition's, in its if-clause and its
+            # main clause alike (اگر می‌دانستم، می‌گفتم: if I knew, I would say)
+            form += "; " + table.get("unreal", "here: would …")
         if obj:
             out["pieces"].append(_piece(FA_SOUND.get(obj, "-" + obj), FA_OBJECT[obj], table, written=obj))
         if spoken:
@@ -389,6 +678,13 @@ def _persian(L, w, table):
         # a preposition or a pronoun with its clitic written straight on (برات: برای + ت, «you»), on any page
         ob = lookup._fold(parts[1], L)
         out["pieces"].append(_piece(FA_SOUND.get(ob, "-" + ob), FA_OBJECT[ob], table, written=ob))
+        out["source"] = "dictionary"
+        return out
+    rest = lookup._fold(parts[1], L) if len(parts) == 2 else (word[len(head):] if word.startswith(head) else "")
+    if head in FA_PRESENTATIVES and rest in FA_OBJECT:
+        # A PRESENTATIVE'S CLITIC IS THE THING SHOWN, never a possessor: ایناهاش is «here it is», اوناهاش «there
+        # he is» (no «his»)
+        out["pieces"].append(_piece(FA_SOUND.get(rest, "-" + rest), FA_OBJECT[rest], table, written=rest))
         out["source"] = "dictionary"
         return out
     if len(parts) == 2 and lookup._fold(parts[1], L) == "را" and w["fold"].endswith(("و", "رو")):
@@ -411,7 +707,7 @@ def _persian(L, w, table):
                 if (h.get("pos") or "") == "prep" and text in FA_OBJECT:
                     keys = (FA_OBJECT[text],)       # بهش: to him
                 for k in keys:
-                    out["pieces"].append(_piece("-" + text, k, table, written=text))
+                    out["pieces"].append(_piece(FA_SOUND.get(text, "-" + text), k, table, written=text))
         out["pieces"].append(_piece("", "colloquial", table)) if spoken.get("kind") else None
         out["source"] = "dictionary"
         return out
@@ -430,7 +726,10 @@ def _persian(L, w, table):
             # (مرد خوشحالی: a happy man)
             got = [("ی", ("ness",))]
         if got and w.get("_register", "spoken") != "spoken":
-            got = [(t, k) for t, k in got if "colloquial" not in k]
+            # (on a written page no spoken copula -ه, which a word's own letters can be; a spoken possessive -شون,
+            # -مون, -تون nothing else spells is still the person's, without «coll.»: بچه‌شون is «their child»)
+            got = [(t, tuple(x for x in k if x != "colloquial")) for t, k in got
+                   if "colloquial" not in k or t in FA_SPOKEN_OWNERS]
         if got:
             for text, keys in got:
                 for k in keys:
@@ -549,6 +848,8 @@ def _tr_segment(surface, root, tags):
             continue
         rest = s[len(stem):]
         seq = [t for t in tags if t in TR_MORPH]
+        if "IMP" in tags and "A3SG" in tags and "IMP3" not in seq:
+            seq = seq + ["IMP3"]        # the order's third person is written: gel-sin «let him come» (Gelsin)
         got = _tr_fit(rest, seq, 0)
         if got is not None:
             return [(stem, "ROOT")] + got
@@ -1357,6 +1658,13 @@ def _fr_imperative(L, w, hits, word):
     return "1pl imper." if word.endswith("ons") else "2pl imper." if word.endswith("ez") else "2sg imper."
 
 
+def _simple_past(L, form, table):
+    """English's simple past is «past» (docs/lang/en.md), never Italian's passato remoto «p.r.»."""
+    if L.code == "en" and form:
+        return re.sub(r"\bp\.r\.", table.get("past", "past"), form)
+    return form
+
+
 def _italian(L, w, table):
     out = _italian_word(L, w, table)
     if L.code == "de" and lookup._fold(out.get("base") or ((w.get("lemmas") or [""])[0]) or "", L) == "werden":
@@ -1444,6 +1752,7 @@ def _italian_word(L, w, table):
             form = _it_form_feats(f)
             if L.code == "en" and form in ("gerund", "pres. part."):
                 form = ""       # English -ing: the participle, unnamed like the others
+            form = _simple_past(L, form, table)
             # the citation forms the \vb prints need no naming: the infinitive, the 1sg present, the participle
             if form and form != "1sg pres.":
                 out["form"] = form
@@ -1466,6 +1775,7 @@ def _italian_word(L, w, table):
             form = _it_form_note(note)
             if L.code == "en" and form in ("gerund", "pres. part."):
                 form = ""
+            form = _simple_past(L, form, table)
             if form and form != "1sg pres.":
                 out["form"] = form
                 out["source"] = "dictionary"
@@ -1587,7 +1897,13 @@ def endings(code, gloss, unit, analysis=None, sentence=None, variety=None):
             # the last piece is the entry's verb: برد in خواب بردن is بردن's past, not رفتن's subjunctive
             hits = w.get("_hits") or []
             own = [h for h in hits if (h.get("headword") or "") == heads[-1]]
-            if own and own[0] is not hits[0]:
+            if not own and fa:
+                own = _fa_form_hit(code, w, heads[-1])
+                if own:
+                    # THE ENTRY'S VERB in a form the look-up read as something else (نبود, a grammar word: بودن's
+                    # past with its «not», in بهتر نبود: wasn't better)
+                    w = dict(w, grammar="", never_gloss=False)
+            if own and own[0] is not (hits[0] if hits else None):
                 w = dict(w, _hits=own + [h for h in hits if h is not own[0]])
         got = of_word(glossunits._key_of(code, variety), w, gloss=gloss)
         if not got:

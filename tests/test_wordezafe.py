@@ -336,6 +336,13 @@ class Rule(unittest.TestCase):
                          "کتاب خوب است")
         self.assertEqual(self.ez([("کتاب", "NOUN", 0, "root")]), "کتاب")                   # the last word: nothing
 
+    def test_none_before_a_word_written_with_its_preposition(self):
+        # a0.8.7 (core's plain read, fa-en 139): در آینه به‌صورت خود, the model makes به‌صورت (be + surat, written as
+        # one word) a modifier of آینه: a prepositional phrase all the same, no ezafe in front of it; its own stays
+        self.assertEqual(self.ez([("در", "ADP", 2, "case"), ("آینه", "NOUN", 5, "obl"), ("به" + ZW + "صورت", "NOUN", 2, "nmod"),
+                                  ("خود", "PRON", 3, "nmod:poss"), ("نگاه", "NOUN", 0, "root")]),
+                         "در آینه به" + ZW + "صورت·e خود نگاه")
+
     def sample(self, n):
         """A line of the first reader's sample (TODOs/words-persian-ezafe/d-sample.md), as the real model parses
         it (tests/fixtures/ezafe_sample_parses.json), marked as in ez()."""

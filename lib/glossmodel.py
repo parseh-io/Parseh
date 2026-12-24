@@ -38,7 +38,7 @@ if HERE not in sys.path:
 ROOT = os.path.dirname(HERE)
 FOLDER = os.path.join(ROOT, "glossmodel")
 WRITING = os.path.join(FOLDER, "writing.json")
-JOBS = ("pick", "order", "smooth", "write", "write_alone")
+JOBS = ("pick", "order", "smooth", "write", "write_alone", "divide")
 IDLE_SECONDS = 300
 
 
@@ -68,6 +68,67 @@ def writing_record():
     return _READ.get("data")
 
 
+def _pin_write(rec):
+    """The write verdicts the record's size's pin carries (glossmodelwrite.SIZES[size]["earned_write"]), or {}."""
+    try:
+        import glossmodelwrite
+        return (glossmodelwrite.SIZES.get((rec or {}).get("size")) or {}).get("earned_write") or {}
+    except Exception:                   # noqa: BLE001
+        return {}
+
+
+def write_entry(code, gloss, record=None):
+    """(the pair's write verdicts in force {"write", "write_alone", "ask"}, {job: "here" | "pin"}): per job, the one
+    earned on this computer, else the one the size's pin carries (earned on the makers' computer,
+    glossmodelwrite.PIN_WRITE_ON); "ask" read again from the two.  ({}, {}) where neither has the pair."""
+    rec = record if record is not None else (writing_record() or {})
+    here = ((((rec or {}).get("earned_write") or {}).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) \
+        or {}
+    pin = ((_pin_write(rec).get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) or {}
+    one, src = {}, {}
+    for job in ("write", "write_alone"):
+        if here.get(job):
+            one[job], src[job] = here[job], "here"
+        elif pin.get(job):
+            one[job], src[job] = pin[job], "pin"
+    if not one:
+        return {}, {}
+    if set(src.values()) == {"here"} and here.get("ask"):
+        one["ask"] = here["ask"]
+    elif set(src.values()) == {"pin"} and pin.get("ask"):
+        one["ask"] = pin["ask"]
+    else:
+        one["ask"] = write_question_of(one)
+    return one, src
+
+
+def _write_glosses(rec):
+    return sorted(set((rec.get("earned_write") or {})) | set(_pin_write(rec)))
+
+
+def write_from(record=None):
+    """{"<source>-<learner's language>": {job: "here" | "pin"}} for every pair a verdict is in force for: which of
+    this computer's earning and the size's pin (earned on the makers' computer) it is."""
+    rec = record if record is not None else (writing_record() or {})
+    out = {}
+    for gloss in _write_glosses(rec):
+        codes = set((((rec.get("earned_write") or {}).get(gloss) or {}).get("sources") or {})) | \
+            set(((_pin_write(rec).get(gloss) or {}).get("sources") or {}))
+        for code in sorted(codes):
+            src = write_entry(code, gloss, rec)[1]
+            if src:
+                out["%s-%s" % (code, gloss)] = src
+    return out
+
+
+def _poke():
+    try:
+        import glossmodelwriteget
+        glossmodelwriteget.poke()
+    except Exception:                   # noqa: BLE001  a pair's own earning is a help, never in the way
+        pass
+
+
 def write_record(data):
     os.makedirs(FOLDER, exist_ok=True)
     tmp = WRITING + ".tmp"
@@ -93,16 +154,25 @@ def earned_jobs(code, gloss=None, record=None):
         jobs.append("smooth")
     # writing a chunk's gloss (L5): per learner's language and source, with a translation ("write") and without
     # one ("write_alone"), each its own case
-    wr = rec.get("earned_write") or {}
+    # (the verdict earned here, else the one the size's pin carries: write_entry)
+    if gloss is not None:
+        one, src = write_entry(code, gloss, rec)
+        if "here" not in src.values():
+            _poke()                     # a job of this pair not earned here: may it be now? (in the background)
+        entries = [one]
+    else:
+        entries = [write_entry(code, g, rec)[0] for g in _write_glosses(rec)]
     for job in ("write", "write_alone"):
-        if gloss is not None:
-            one = ((wr.get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) or {}
-            ok = (one.get(job) or {}).get("ok")
-        else:
-            ok = any(((v or {}).get("sources") or {}).get(_base(code), {}).get(job, {}).get("ok")
-                     for v in wr.values())
-        if ok:
+        if any((e.get(job) or {}).get("ok") for e in entries):
             jobs.append(job)
+    # dividing a translation (6.M.2): per learner's language and source
+    dv = rec.get("earned_divide") or {}
+    if gloss is not None:
+        ok = (((dv.get(_base(gloss)) or {}).get("sources") or {}).get(_base(code)) or {}).get("ok")
+    else:
+        ok = any(((v or {}).get("sources") or {}).get(_base(code), {}).get("ok") for v in dv.values())
+    if ok:
+        jobs.append("divide")
     return jobs
 
 
@@ -130,6 +200,8 @@ def installed(code):
         writing = {"name": rec.get("name"), "size": rec.get("size"), "jobs": earned_jobs(code, record=rec),
                    # what writing a chunk's gloss takes on this computer: the estimate before a stretch counts it
                    "seconds_a_chunk": (rec.get("seconds") or {}).get("write"),
+                   # the computer's 1-minute load as they were measured (None where it has none, or before a0.8.7)
+                   "seconds_load": rec.get("seconds_load"),
                    "glosses": sorted(k for k, v in (rec.get("earned_smooth") or {}).items() if (v or {}).get("ok"))}
     return {"sentence": _sentence_info(code), "writing": writing}
 
@@ -234,6 +306,7 @@ def _ask(job, code, gloss, call):
         w = _writer()
         if w is None:
             return None
+        _W["glossed"] = time.monotonic()   # a pair's own earning gives way (glossmodelwriteget._glossing)
         try:
             return call(w)
         except Exception:
@@ -293,7 +366,95 @@ def same_meaning(phrase, smoothed, gloss):
 # (articles, prepositions, auxiliaries, pronouns: glossing.STOP, a closed list) are free.  So the rule of
 # docs/glossing.md section 3 holds: what is written is what sources agree on, in an order and a form a person writes.
 
-WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0}
+WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0}
+# the version of write_check and of what it reads (_sources_of, WRITE_MORE, the free words): raised with any change to
+# them, so a written gloss kept with the old check's verdict is asked again.  The check judges a kept gloss again on
+# the way out anyway (write); this keeps the verdict stored beside it true.
+WRITE_CHECK_VERSION = 1
+_IDENT = {}
+
+
+def _model_identity():
+    """{"name", "size", "header_sha256", "chat"} of the writing model's file, without loading it, or None (no
+    record, no file, not a GGUF file).  Read again only when the file's size or time changes."""
+    rec = writing_record()
+    path = (rec or {}).get("path")
+    if not path:
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    stamp = (path, st.st_size, st.st_mtime_ns)
+    if _IDENT.get("stamp") != stamp:
+        try:
+            import lmgguf
+            import glossmodelwrite
+            ident = lmgguf.identity(path)
+            chat = glossmodelwrite.chat_format(lmgguf.inspect(path).get("chat_template"))
+            got = {"name": os.path.basename(ident["path"]), "size": ident["size"],
+                   "header_sha256": ident["header_sha256"], "chat": chat}
+        except Exception:               # noqa: BLE001  not a model file: nothing is kept
+            got = None
+        _IDENT.update(stamp=stamp, ident=got)
+    return _IDENT.get("ident")
+
+
+def _kept_stamp(code, gloss, model=None):
+    """What every question of this pair is made of, apart from the chunk: the model file, the record and the pair's
+    entry in it, the check's version and the question's own parts (its switches, its instructions, its examples, its
+    letters).  glossmodelkept empties the pair's file where it was written under another stamp."""
+    import hashlib
+    import glossmodelwrite as gw
+    model = model or _model_identity()
+    rec = writing_record() or {}
+    one, came = write_entry(code, gloss, rec)
+    lang, glang = gw.name_of(code), gw.name_of(gloss)
+    whole = {"model": model, "record": rec.get("asked"), "pair": one, "from": came, "check": WRITE_CHECK_VERSION,
+             "more": WRITE_MORE, "faithful": gw._faithful(gloss), "meanings": write_meanings(rec),
+             "most": gw.WRITE_MOST_WORDS, "close": gw.WRITE_CLOSE, "letters": gw.WRITE_LETTERS.get(_base(gloss)),
+             "examples": [gw.WRITE_EXAMPLE.get(_base(gloss)), gw.WRITE_EXAMPLE_FAITHFUL.get(_base(gloss))],
+             "instructions": [gw._instruction(lang, glang, t, f, one=o)
+                              for t in (True, False) for f in (True, False) for o in (True, False)]}
+    return hashlib.sha256(json.dumps(whole, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def write_meanings(record=None):
+    """glossmodelwrite.WRITE_MEANINGS in force for this writing model: a value set there (measuring) first, else the
+    record's own "meanings" (taken from its size's pin when it was made), else, for a record made before that field,
+    its size's pin's; None (four meanings as equals) for a model of the person's own."""
+    import glossmodelwrite as gw
+    if gw.WRITE_MEANINGS != gw.FROM_RECORD:
+        return gw.WRITE_MEANINGS
+    rec = record if record is not None else (writing_record() or {})
+    if "meanings" in rec:
+        return rec["meanings"]
+    return (gw.SIZES.get(rec.get("size")) or {}).get("meanings")
+
+
+def close_all():
+    """The kept writings' files let go (as glosstranslate.close_all and glossscore.close_all)."""
+    import glossmodelkept
+    glossmodelkept.close_all()
+
+
+def _kept_key(code, gloss, job, sentence, translation, chunk, units):
+    """The key a written gloss is kept by: everything that can change what the model writes or what the check says
+    of it.  None where there is no model file to name."""
+    import hashlib
+    import glossmodelwrite
+    model = _model_identity()
+    if model is None:
+        return None
+    rec = writing_record() or {}
+    one = write_entry(code, gloss, rec)[0]
+    body = glossmodelwrite.write_request(code, gloss, sentence, translation, chunk, units, model["chat"],
+                                         write_meanings(rec))
+    whole = {"model": model, "record": rec.get("asked"), "pair": one, "job": job, "ask": write_question(code, gloss),
+             "request": body, "check": WRITE_CHECK_VERSION, "more": WRITE_MORE, "units": units}
+    return hashlib.sha256(json.dumps(whole, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
 WRITE_MORE = 1             # words of meaning a written gloss may have beyond its chunk's units
 
 
@@ -363,6 +524,42 @@ def write_check(code, gloss, text, translation, units):
     return True, "every word of meaning is one the sources give"
 
 
+# a pair writes WITHOUT the translation, even where one is there, where the earning kept this many more glosses
+# of 30 written without it (measured, medium: de-en 13 with against 27 without, fr-en 18 against 25; with the
+# translation the model copied the source's words, all 29 thrown; large and the other pairs alike, 3 or fewer)
+WRITE_ALONE_BY = 5
+
+
+def _kept(entry):
+    import re
+    entry = entry or {}
+    if entry.get("kept") is not None:
+        return int(entry["kept"])
+    m = re.match(r"\s*(\d+) of \d+ written", str(entry.get("why") or ""))
+    return int(m.group(1)) if m else None
+
+
+def write_question_of(one):
+    """The question one pair's record ({"write", "write_alone"}) says a gloss is asked where a translation is
+    there: "write_alone" where that question was earned and kept WRITE_ALONE_BY or more glosses than "write"."""
+    one = one or {}
+    w, a = one.get("write") or {}, one.get("write_alone") or {}
+    kw, ka = _kept(w), _kept(a)
+    if a.get("ok") and ka is not None and (not w.get("ok") or (kw is not None and ka - kw >= WRITE_ALONE_BY)):
+        return "write_alone"
+    return "write"
+
+
+def write_question(code, gloss, record=None):
+    """"write" or "write_alone": the question a chunk with a translation is asked, for this source and learner's
+    language (write_question_of on its record)."""
+    rec = record if record is not None else writing_record()
+    one = write_entry(code, gloss, rec or {})[0]
+    if not one:
+        return "write"
+    return one.get("ask") or write_question_of(one)
+
+
 def write(code, gloss, sentence, translation, chunk, units):
     """A chunk's gloss written by the model and checked (write_check), or None: no model, the job not earned here
     for this source and learner's language ("write" with a translation, "write_alone" without), or the answer
@@ -371,25 +568,49 @@ def write(code, gloss, sentence, translation, chunk, units):
     if not str(chunk or "").strip() or not units:
         return None
     job = "write" if translation and str(translation).strip() else "write_alone"
+    if job == "write" and write_question(code, gloss) == "write_alone":
+        job, translation = "write_alone", None      # this pair writes better without it (WRITE_ALONE_BY)
     if job not in earned_jobs(code, gloss):
         return None
+    import glossmodelkept
     t0 = time.monotonic()
-    got = _ask(job, code, gloss, lambda w: w.write(code, gloss, sentence, translation, chunk, units))
-    WRITE_TALLY["asked"] += 1
+    key = _kept_key(code, gloss, job, sentence, translation, chunk, units)
+    stamp = _kept_stamp(code, gloss) if key else None
+    kept = glossmodelkept.get(code, gloss, key, stamp) if key else None
+    if kept is not None:                # written before for this very question: not asked again (glossmodelkept)
+        got = kept["text"]
+        WRITE_TALLY["cached"] = WRITE_TALLY.get("cached", 0) + 1
+    else:
+        answered = []
+
+        def call(w):
+            w.meanings = write_meanings()     # the record's own (large "confirmed", medium None), or a set one
+            t = w.write(code, gloss, sentence, translation, chunk, units)
+            answered.append(True)       # the model answered (a failure raises): what it wrote may be kept
+            return t
+        got = _ask(job, code, gloss, call)
+        WRITE_TALLY["asked"] += 1
+        if not answered:
+            key = None                  # no answer: nothing to keep, asked again next time
     WRITE_TALLY["seconds"] += time.monotonic() - t0
+    # judged here every time, kept or not: the check of now decides, so a refused gloss is never served
+    ok, why = write_check(code, gloss, got, translation, units) if got else (False, "nothing written")
+    if key and kept is None and got and str(got).strip():     # no empty or failed answer is kept
+        glossmodelkept.put(code, gloss, key, got, ok, why, stamp)
     if not got:
         WRITE_TALLY["none"] += 1
         return None
-    ok, _why = write_check(code, gloss, got, translation, units)
     WRITE_TALLY["kept" if ok else "thrown"] += 1
     return got if ok else None
 
 
-def write_units(sentence, words, idxs, gloss=None):
+def write_units(sentence, words, idxs, gloss=None, translation=None):
     """The units write() is given, from the chooser's words (glossing's WordChoice) of one chunk: each unit's text
     as the sentence writes it, its lemma and kind, its meanings (the chosen first, then the others the chooser
     holds), and its form's name from its endings ("he, she, past").  With `gloss`, a unit with no meaning of its own (a
-    grammar word, a name) gets what the composed gloss says for it (glossing._phrase)."""
+    grammar word, a name) gets what the composed gloss says for it (glossing._phrase).  A meaning the dictionary
+    labels vulgar is left out before the four are taken, unless `translation` says that word (core's
+    glossing._decent decides, where it is there)."""
     import re
     out = []
     for i in idxs:
@@ -400,6 +621,14 @@ def write_units(sentence, words, idxs, gloss=None):
             t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", eq).strip(" ?!.;:,")
             if t and t not in meanings:
                 meanings.append(t)
+        if meanings and gloss:          # B2: no vulgar meaning offered ("to fuck" among the four of کردن)
+            try:
+                import glossing
+                decent = getattr(glossing, "_decent", None)
+                if decent is not None:
+                    meanings = decent(gloss, meanings, translation or "")
+            except Exception:           # noqa: BLE001  no filter here: core's own guard still refuses it after
+                pass
         if not meanings and gloss:      # a grammar word, a name: what the composed gloss says for it ("that same")
             try:
                 import glossing
@@ -409,8 +638,12 @@ def write_units(sentence, words, idxs, gloss=None):
             if said:
                 meanings.append(said)
         form = ", ".join(n for n in ((e.get("name") or "").strip() for e in w.get("endings") or ()) if n)
-        out.append({"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
-                    "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form})
+        u = {"text": str(sentence or "")[a:b] or w.get("lemma") or "", "lemma": w.get("lemma") or "",
+             "kind": (w.get("unit") or {}).get("kind") or "", "meanings": meanings[:4], "form": form,
+             "confirmed": bool(w.get("confirmed"))}
+        if w.get("joined"):             # a piece of a join no dictionary lists (core's): its join and its place
+            u.update(joined=w["joined"], span=[a, b])
+        out.append(u)
     return out
 
 
@@ -464,6 +697,8 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
     rec = writing_record()
     if not rec or not rec.get("path") or not os.path.isfile(rec["path"]):
         return None
+    if "divide" not in earned_jobs(code, gloss, record=rec):
+        return None
     with _W_LOCK:
         w = _writer()
         if w is None:
@@ -475,7 +710,7 @@ def divide(code, gloss, sentence, translation, chunks, meanings=None):
         except Exception:
             close_writer()
             return None
-    got = glossmodelwrite.read_division(translation, len(chunks), raw)
+    got = glossmodelwrite.read_division(translation, len(chunks), raw, meanings)
     if got is None:
         return None
     got["words"] = glossmodelwrite.translation_words(translation)

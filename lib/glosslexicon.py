@@ -8,7 +8,8 @@ the language's own dictionary and of the bilingual one, its equivalents in the l
 source that gave it (`proof`), in the brief's order of trust.
 
 THE ORDER OF TRUST, as built: 1 human translations (a Words pack's meanings earned from sentences, with their counts;
-the sentences beside each meaning give `neighbour`), 2 the English dictionary's translation tables read backwards
+the sentences beside each meaning give `neighbour`), 1b the meanings the pair's sentence collection gives each
+lemma (lib/glosscorpus.py, dict's L2: aligned, earned by the builder's constants), 2 the English dictionary's translation tables read backwards
 (keyed by English sense; for a learner whose language is not English the same English sense's row in that language),
 3 the bilingual dictionary's own senses (English; for another learner through the English tables), 4 through the
 words of the own dictionary's definition (its synonyms, or a definition that is a list of them), depth one; an own
@@ -17,6 +18,7 @@ sense whose words give an equivalent another source gives is `matched` to it (th
 by a translator.  A corpus without a pack gives no human rung yet (the Words builder's alignment makes the pack).
 """
 import collections
+import functools
 import os
 import re
 import sqlite3
@@ -29,19 +31,42 @@ ROOT = os.path.dirname(HERE)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import glossline                                                # noqa: E402
+import pivotrank                                                # noqa: E402
 import languages                                                # noqa: E402
 
 LEXICON_DIR = os.path.join(ROOT, "lexicon")
 # RAISE IT when the shape changes so that the Parseh before would read a lexicon wrong.
 LEXICON_FORMAT = 1
 # RAISE IT when compiling changes: a word compiled under other rules is compiled again when next asked.
-RULES = 2 + glossline.RULES
+PIVOTRANK = False   # pivotrank's order for a pair through English: off since step 4b2 (written fa-it glosses worse)
+PACK_BEHIND = True  # (5) 142 چاشت "morning": within a sense a pair the Words pack alone gives goes behind the sense's
+#                     dictionary equivalents; a pack pair that is one of them confirms and reorders as before; a sense
+#                     with no dictionary equivalent keeps its pack pair first
+DICTIONARY_KINDS = {"bilingual", "en-tables", "definition"}
+RULES = 10 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
+# lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps, 10 a pack-only pair behind the dictionary's; pivotrank's order for a pair reached through English
+RULES += 1  # 11 (entext) English as the text: the article's entry first (the: not "For each"), an entry's own table row before a definition's pivot (explain: توضیح دادن), a table's English note cut
+RULES += 1  # 12 (entext) English as the text: a definition's grammar term is no meaning (would: not Modalverb), nor a table's example left in a row
+# ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
+EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
+EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
+#                             line -1) before a learner's word reached through a definition's words (explain: توضیح
+#                             دادن before مانیفست, the noun "manifest"'s); within an entry, the senses holding such a
+#                             row before those its definitions' words alone reach (go: رفتن, not حرکت کردن)
+EN_GRAMMAR_TERM = True      # (d) a definition's item that only names a grammatical category ("a modal verb, the
+#                             subjunctive of will": Modalverb) is not pivoted; a row of the entry's own table that is
+#                             the table's example (ob der Bus diesmal zu spät käme., In the winters) is no equivalent
+EN_NOTE_CUT = True          # (c) a row's English note is no equivalent ("را for definite direct object": را), until
+#                             en.db is built again by the dict lane's getdict, which cuts the note itself
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
-TRUST = {"human": 1, "en-tables": 2, "bilingual": 3, "definition": 4, "roundtrip": 5, "model": 6}
+TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7,
+         "written": 8}
+# Trust 8: a written entry (dict's trial, written.WRITTEN_ENTRIES): an LLM's entry, read only where no source gave
+# the word English; below every source, marked "written" in every count.
 # Trust 7 is the translator's rendering of a definition: an `explanation`, never an equivalent.
 KINDS = ("word", "idiom", "compound-verb", "split-verb", "phrase", "proverb")
-ORIGINS = ("own", "bilingual", "en", "pack")
+ORIGINS = ("own", "bilingual", "en", "pack", "corpus", "written")
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -136,7 +161,7 @@ def sources_stamp(code, gloss):
     """What a word is compiled from, as one string: a word compiled from other files (a dictionary rebuilt, a pack
     made, an own dictionary added) or under other RULES is compiled again when next asked."""
     import lookup
-    parts = ["rules=%d" % RULES, "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
+    parts = ["rules=%d" % RULES + ("+pivot" if PIVOTRANK else "") + ("" if PACK_BEHIND else "+packfirst"), "bi=" + _stamp(lookup.path_for(code)), "en=" + _stamp(lookup.path_for("en"))]
     try:
         import owndict
         for x in owndict.installed_sources(languages.get_or_default(code).code):
@@ -146,6 +171,24 @@ def sources_stamp(code, gloss):
         pass
     pk = _pack_path(code, gloss)
     parts.append("pack=" + (_stamp(pk) if pk else ""))
+    try:
+        import glosscorpus
+        parts.append("corpus=" + _stamp(glosscorpus.path_for(code, gloss)))
+    except ImportError:
+        pass
+    try:
+        import tableheads           # dict's multiword heads from the English tables: "" while off, the stamp as it was
+        th = tableheads.stamp(languages.get_or_default(code).code)
+        if th:
+            parts.append("tableheads=" + th)
+    except ImportError:
+        pass
+    try:
+        import written
+        if written.WRITTEN_ENTRIES:     # off: the stamp as it was, nothing compiled again
+            parts.append("written=" + _stamp(written.path_for(languages.get_or_default(code).code, gloss) or ""))
+    except ImportError:
+        pass
     return ";".join(parts)
 
 
@@ -230,9 +273,10 @@ def _en_rows(word, lang):
     if c is not None:
         try:
             for (eid,) in c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY id", (word,)).fetchall():
-                out += [tuple(r) for r in c.execute(
-                    "SELECT entry_id, line, sense, word FROM translation WHERE entry_id = ? AND lang = ? "
-                    "ORDER BY rowid", (eid, lang))]
+                for r in c.execute("SELECT entry_id, line, sense, word FROM translation WHERE entry_id = ? AND "
+                                   "lang = ? ORDER BY rowid", (eid, lang)):
+                    # a row with marks of gender and number is its forms ("tuo m tua f tuoi m pl tue")
+                    out += [(r[0], r[1], r[2], x) for x in glossline.table_items(r[3])]
         except sqlite3.Error:
             out = []
     if len(_EN_CACHE) > 50000:
@@ -297,6 +341,164 @@ def _bilingual_entries(code, text):
     return out
 
 
+_LABEL_STOP = {"a", "an", "the", "of", "to", "in", "on", "or", "and", "for", "with", "as", "by", "at", "from", "that",
+               "which", "who", "something", "someone", "one", "be", "is", "any", "see", "also"}
+
+
+def _label_words(t):
+    return {x for x in re.findall(r"[a-z]+", (t or "").lower()) if len(x) > 2 and x not in _LABEL_STOP}
+
+
+def _own_rows(w, entries, G):
+    """English as the source: each entry's own translation rows into the learner's language.  A row goes to the
+    entry's sense whose definition shares its label's words (the English tables' rung, trust above the definitions'
+    words looked up); a row with no such sense is a sense of its own under its label, and a row the dictionary's dump
+    could not place under a sense (line -1, "house": casa) one rung lower (the bilingual rung)."""
+    for eid, head, _pos, lines in entries:
+        mine = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(eid)]
+        for _e, line, label, word in [r for r in _en_rows(head, G) if r[0] == eid]:
+            word = _note_cut(word) if EN_NOTE_CUT else word
+            if not word or (EN_GRAMMAR_TERM and _table_example(word)):
+                continue
+            lw = _label_words(label)
+            best = max(mine, key=lambda x: len(lw & _label_words(x["definition"])), default=None)
+            if best is not None and lw & _label_words(best["definition"]):
+                s = best
+            else:
+                s = w.sense("en", eid, line if line is not None and line >= 0 else -1, definition=label or head)
+            w.give(s, word, "en-tables" if line is not None and line >= 0 else "bilingual",
+                   "en:%s:%s %s" % (eid, line, head))
+
+
+_LATIN_WORD = re.compile(r"[A-Za-z\u00c0-\u024f]+")
+_NOT_LATIN = re.compile(r"[^\W\d_A-Za-z\u00c0-\u024f]")
+
+
+def _note_cut(word):
+    """A table row of a language not written in Latin letters without the table's English note (را for definite
+    direct object: را); '' where nothing of the language is left.  A row in Latin letters stands as it is."""
+    if not _NOT_LATIN.search(word or ""):
+        return word
+    return re.sub(r"\s+", " ", _LATIN_WORD.sub(" ", word)).strip(" ,;:()")
+
+
+# the names of a grammatical category that are never an ordinary meaning ("a modal verb", "auxiliary verb", "the
+# subjunctive of will"); "form", "tense", "mood", "article", "particle", "marker" are left out: each is also a meaning
+_GRAMMAR_TERMS = frozenset(("modal", "subjunctive", "infinitive", "participle", "copula", "indicative",
+                            "preposition", "pronoun", "determiner"))
+_TERM_GLUE = frozenset(("a", "an", "the", "of", "to", "used", "as", "verb", "verbs"))
+
+
+def _grammar_term(item):
+    """A definition's item that names a grammatical category, not a meaning: its words a category's name, glue, and
+    at most one other word after it ("the subjunctive of will").  "auxiliary verb" is one; "an auxiliary" (a helper,
+    assistant: unterstützend) is a meaning."""
+    ws = re.findall(r"[a-z]+", (item or "").lower())
+    if "auxiliary" in ws and ("verb" in ws or "verbs" in ws):
+        ws = ["modal" if x == "auxiliary" else x for x in ws]
+    terms = [i for i, x in enumerate(ws) if x in _GRAMMAR_TERMS]
+    rest = [i for i, x in enumerate(ws) if x not in _GRAMMAR_TERMS and x not in _TERM_GLUE]
+    return bool(terms) and len(rest) <= 1 and (not rest or terms[0] < rest[0])
+
+
+def _table_example(word):
+    """A row of an English entry's table that is the table's example, not a word: a sentence (three words or more
+    ending in a full stop: "er sei sofort wieder da.") or English left in it (the English "the" among its words).
+    An interjection's "hallo!", "kahretsin!" and an abbreviation's "Dr." stay words."""
+    w = (word or "").strip()
+    return (bool(re.search(r"[.。]$", w)) and len(w.split()) >= 3) or "the" in w.casefold().split()
+
+
+def _own_senses_first(w):
+    """English as the text: within each entry, its senses that hold a row of the entry's own translation table before
+    those its definitions' words alone reach (go: the table's رفتن, not حرکت کردن through "move"); the entries keep
+    their order, and so do the senses on each side."""
+    order = []
+    for s in w.senses:
+        if s["entry"] not in order:
+            order.append(s["entry"])
+    w.senses = [s for e in order for own in (True, False) for s in w.senses
+                if s["entry"] == e and own == any(_own_row(p) for x in s["eq"].values() for p in x["proof"])]
+
+
+def _own_row(proof):
+    """A proof that is a row of the entry's own translation table (`_own_rows`), not a definition's word pivoted."""
+    return proof[0] in ("en-tables", "bilingual") and str(proof[1] or "").startswith("en:") and " via " not in proof[1]
+
+
+
+GENDER_SHARE = 0.8      # a gender is the word's where at least this share of its gendered rows name it
+
+
+@functools.lru_cache(maxsize=16384)
+def gender(gloss, word, english=None):
+    """English as the text: the gender a word of the learner's language has, by English Wiktionary's translation
+    tables (en.db's rows into `gloss` that spell it, tagged masculine / feminine / neuter) -> "m", "f", "n", or None
+    where no row tags it or the rows disagree (a gender is never guessed).  The rows of `english`, the English word
+    it stands for, first (book: le livre; pound: la livre), then every row that spells it."""
+    import lookup
+    word = (word or "").strip()
+    if " " in word:
+        word = word.split()[-1] if gloss == "de" else ""     # de: the last word; fr «salle de bain»: none
+    if not word:
+        return None
+    en = lookup._conn("en")
+    if en is None:
+        return None
+    fold = lookup._fold(word, languages.get_or_default(gloss))
+    asks = []
+    if english:
+        asks.append(("SELECT t.tags FROM translation t JOIN entry e ON e.id = t.entry_id WHERE t.lang = ? AND "
+                     "t.folded = ? AND e.headword = ? LIMIT 100", (gloss, fold, english)))
+    asks.append(("SELECT tags FROM translation WHERE lang = ? AND folded = ? LIMIT 400", (gloss, fold)))
+    for sql, args in asks:
+        try:
+            rows = en.execute(sql, args).fetchall()
+        except sqlite3.Error:
+            return None
+        count = collections.Counter()
+        for (tags,) in rows:
+            got = {t for t in (tags or "").split(",") if t in ("masculine", "feminine", "neuter")}
+            if len(got) == 1:
+                count[got.pop()[0]] += 1
+        if count:
+            best, n = count.most_common(1)[0]
+            return best if n >= GENDER_SHARE * sum(count.values()) else None
+    return None
+
+def _corpus_lemma(lang, word, pos, held=None):
+    """The lemma a word of a translation the collection aligned stands for ("pulled" pull, "came" come), one rule for
+    every pair: 1. the word itself or one of its lemmas that the unit's own senses already hold (`held`); 2. else the
+    word or a lemma of the source's part of speech, the word itself first (a verb's "waited" is wait); 3. else the
+    word where it is a headword (name, good); 4. else the first lemma lookup gives.  A phrase, or a unit with no part
+    of speech, stays as it came: the phrase rules inflect an equivalent themselves (never "had pulleded")."""
+    w = (word or "").strip()
+    if " " in w or not pos:
+        return word
+    import lookup
+    try:
+        hs = lookup.headwords(lang, word)
+    except Exception:                   # noqa: BLE001  no dictionary of that language
+        return word
+    self_ = [h for h in hs if h["headword"].casefold() == w.casefold()]
+    lemmas = []
+    for h in hs:
+        if h["headword"].casefold() != w.casefold() and h["headword"] not in lemmas:
+            lemmas.append(h["headword"])
+    if held is not None:
+        for x in [word] + lemmas:
+            if held(x):
+                return x
+    if any((h.get("pos") or "") in pos for h in self_):
+        return word
+    for h in hs:
+        if (h.get("pos") or "") in pos and h["headword"].casefold() != w.casefold():
+            return h["headword"]
+    if self_:
+        return word
+    return lemmas[0] if lemmas else word
+
+
 def _lemmas_in(lang, word):
     """The headwords a word of the learner's language is a form of (mani -> mano), by that language's dictionary."""
     import lookup
@@ -315,7 +517,8 @@ class _Word(object):
 
     def sense(self, origin, entry="", line=-1, **kw):
         for s in self.senses:
-            if s["origin"] == origin and s["entry"] == str(entry) and s["line"] == line and origin != "pack":
+            if s["origin"] == origin and s["entry"] == str(entry) and s["line"] == line and \
+                    origin not in ("pack", "corpus"):
                 return s
         s = dict(origin=origin, entry=str(entry), line=line, pos="", definition="", labels="", gov="", seen=0,
                  examples=[], synonyms=[], eq=collections.OrderedDict())
@@ -338,13 +541,23 @@ class _Word(object):
         return [s for s in self.senses if k in s["eq"]]
 
 
+_FUNCTION_POS = ("prep", "postp", "conj", "det", "article", "pron", "particle", "adv")   # in this order, then the rest
+
+
 def _compile(code, gloss, text):
     L = languages.get_or_default(code)
     G = languages.gloss_or_default(gloss).code
     w = _Word()
     pos_of = {}
     # 3. the bilingual dictionary's own senses (in English: the learner's words through the English tables)
-    for eid, head, pos, lines in _bilingual_entries(code, text):
+    entries = _bilingual_entries(code, text)
+    if L.code == "en" and G != "en" and any((e[2] or "") in _FUNCTION_POS for e in entries):
+        # an English word with a function word's entry: those entries first, each kind in the dictionary's order
+        # (over: the preposition's sopra, never the adjective's "Hopeless", disperato; that: the conjunction's che).
+        # Ordering by the translation rows was measured worse (that: the pronoun's cosa, persona first)
+        entries = sorted(entries, key=lambda e: -1 if EN_ARTICLE_FIRST and e[2] == "article" else
+                         _FUNCTION_POS.index(e[2]) if (e[2] or "") in _FUNCTION_POS else len(_FUNCTION_POS))
+    for eid, head, pos, lines in entries:
         pos_of.setdefault("bi", pos)
         for i, (ln, tags) in enumerate(lines):
             if not ln.strip():
@@ -354,8 +567,16 @@ def _compile(code, gloss, text):
                 continue                        # "see live, in": the unit is its words', the composition writes it
             s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
             for item in r["equivalents"]:
+                if L.code == "en" and G != "en" and EN_GRAMMAR_TERM and _grammar_term(item):
+                    continue                    # "a modal verb": Modalverb is no meaning of "would"
                 for eq in _pivot(item, G, ln):
+                    if L.code == "en" and G != "en" and EN_NOTE_CUT:
+                        eq = _note_cut(eq)      # "را for definite direct object" through "them"'s table
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
+    if L.code == "en" and G != "en":
+        _own_rows(w, entries, G)
+        if EN_OWN_ROWS_FIRST:
+            _own_senses_first(w)
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
     import lookup
     en = lookup._conn("en")
@@ -404,6 +625,19 @@ def _compile(code, gloss, text):
             p.close()
         except sqlite3.Error:
             pass
+    # 1b. the pair's sentence collection: each lemma's aligned equivalents, those it earned (dict's L2)
+    try:
+        import glosscorpus
+        got = glosscorpus.details(code, gloss, text)
+    except ImportError:
+        got = None
+    src_pos = {(p or "").split()[0] for _e, _h, p, _l in entries if p}
+    for e in [x for x in (got or {}).get("equivalents") or () if x["earned"]]:
+        text = _corpus_lemma(G, e["text"], src_pos, held=lambda t: bool(w.find(t)))
+        held = w.find(text) or [x for lem in _lemmas_in(G, text) for x in w.find(lem)]
+        s = held[0] if held else w.sense("corpus", "", -1, definition=text)
+        w.give(s, text, "corpus", "corpus:%s-%s" % (L.key, G), e["count"], e["share"])
+        s["seen"] += e["count"]
     # the language's own dictionary: its senses, and their equivalents through the definition's words (depth one)
     try:
         import owndict
@@ -427,6 +661,18 @@ def _compile(code, gloss, text):
                     for item in glossline.read(ln0, _p, tg0, n=2)["equivalents"]:
                         for eq in _pivot(item, G, ln0):
                             w.give(s, eq, "definition", "syn:%s" % syn)
+    # a written entry (dict's trial): only where no source gave the word English, never beside a sourced meaning
+    if not any(s["eq"] for s in w.senses):
+        try:
+            import written
+            rows = written.entries(L.code, G, text)
+        except ImportError:
+            rows = []
+        for n, r in enumerate(rows):
+            s = w.sense("written", r["head"], n, pos=r.get("pos") or "", labels=r.get("tag") or "",
+                        kind="word" if " " not in r["head"].strip() else "phrase")
+            for m in r["meanings"]:
+                w.give(s, m, "written", "written:%s-%s" % (L.key, G))
     # matched: an own sense whose definition's words give an equivalent another source gives agrees with it
     for s in w.senses:
         if s["origin"] != "own":
@@ -470,9 +716,14 @@ def _write(c, code, gloss, text, kind, w, stamp):
         c.executemany("INSERT INTO synonym VALUES (?, ?)", [(sid, x) for x in s["synonyms"]])
         c.executemany("INSERT INTO neighbour VALUES (?, ?, ?)",
                       [(sid, f, k) for f, k in (s.get("neighbours") or collections.Counter()).most_common(40)])
-        ranked = sorted(s["eq"].values(), key=lambda e: (min(TRUST[p[0]] for p in e["proof"]),
-                                                         -len({p[0] for p in e["proof"]}),
-                                                         -sum(p[2] for p in e["proof"])))
+        own_first = EN_OWN_ROWS_FIRST and L.code == "en" and gloss != "en"
+        dict_said = PACK_BEHIND and any({p[0] for p in e["proof"]} & DICTIONARY_KINDS for e in s["eq"].values())
+        ranked = list(s["eq"].values()) if s.get("ranked") else sorted(s["eq"].values(), key=lambda e: (
+            dict_said and {p[0] for p in e["proof"]} == {"human"},     # a pack-only pair behind the dictionary's
+            min(TRUST[p[0]] for p in e["proof"]),
+            own_first and not any(_own_row(p) for p in e["proof"]),
+            -len({p[0] for p in e["proof"]}),
+            -sum(p[2] for p in e["proof"])))
         for r, e in enumerate(ranked):
             eid = c.execute("INSERT INTO equivalent (sense_id, text, rank, trust, agree) VALUES (?, ?, ?, ?, ?)",
                             (sid, e["text"], r, min(TRUST[p[0]] for p in e["proof"]),
@@ -504,6 +755,8 @@ def compile_words(code, gloss, lemmas, variety=None, say=None, cancel=None, forc
             if row and row[0] == stamp and not force:
                 continue
         w = _compile(key, gloss, t)
+        if PIVOTRANK:
+            w = pivotrank.order(key, gloss, t, w)
         kind = k or (row[1] if row else None) or next(
             (s.get("kind") for s in w.senses if s.get("kind") and s["origin"] == "own"),
             "word" if len(t.split()) == 1 else "phrase")

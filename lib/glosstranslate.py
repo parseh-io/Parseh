@@ -19,6 +19,7 @@ the sentence and the provider, so a sentence is translated once whatever level, 
 The sentence model is asked through `glossmodel.sentence(code)` when the models lane's module is there (a light model
 or LaBSE behind one shape), else LaBSE through lib/sentmodel.py as it is.  Either answers `.links(items, layer)`.
 """
+import functools
 import os
 import re
 import sqlite3
@@ -113,7 +114,7 @@ def close_all():
 
 def translate(code, gloss, sentences, provider=None, say=None, cancel=None):
     """Each sentence's translation into the learner's language, '' where there is no translator or it failed.
-    Asked once per sentence and provider; kept after."""
+    Asked once per sentence and provider and kept after; a failed or empty answer is never kept (asked again)."""
     provider = provider or translator(code, gloss)
     if not provider:
         return ["" for _ in sentences]
@@ -124,7 +125,8 @@ def translate(code, gloss, sentences, provider=None, say=None, cancel=None):
         part = uniq[k:k + 500]
         for src, dst in c.execute("SELECT src, dst FROM mt WHERE provider = ? AND src IN (%s)" % ",".join(
                 "?" * len(part)), [provider] + part):
-            have[src] = dst
+            if dst:
+                have[src] = dst         # an empty row (a failure an older Parseh kept) is asked again
     todo = [s for s in uniq if s not in have]
     if todo:
         import translators
@@ -139,17 +141,133 @@ def translate(code, gloss, sentences, provider=None, say=None, cancel=None):
                 got = [""] * len(part)
             rows = [(s, provider, d or "") for s, d in zip(part, got)]
             with _LOCK:
-                c.executemany("INSERT OR REPLACE INTO mt (src, provider, dst) VALUES (?, ?, ?)", rows)
+                c.executemany("INSERT OR REPLACE INTO mt (src, provider, dst) VALUES (?, ?, ?)",
+                              [r for r in rows if r[2]])
                 c.commit()
-            have.update({s: d for s, _p, d in rows})
+            have.update({s: d for s, _p, d in rows if d})
             if say is not None:
                 say(min(k + BATCH, len(todo)), len(todo))
     return [have.get(s, "") for s in sentences]
 
 
 def words(text):
-    """The translation's words as spans: [[start, end]]."""
-    return [[m.start(), m.end()] for m in _WORD.finditer(text or "")]
+    """The translation's words as spans: [[start, end]], in order, never crossing.
+
+    A word is a run of letters and digits with the combining marks that follow them (a Devanagari vowel sign or
+    virama, an Arabic short vowel: बूढ़े and لُغَت are one word each), a half space or a joiner inside it (Persian
+    خانه‌اش), and at most one apostrophe (don't, O'Brien's).  A translation written in Latin, Greek or Cyrillic
+    letters without combining marks gets exactly the words it got before a0.8.7 (`_WORD`).
+
+    A script written without spaces is cut into words by Parseh's own cutter (lib/words.py: SudachiPy for a
+    translation with kana in it, Japanese; spacy-pkuseg for Han letters alone, Chinese); where that cutter is not
+    installed, Japanese by its runs of kanji, hiragana and katakana, and Chinese letter by letter.  Latin letters or
+    digits among them are words of their own (去了London: 去了, London)."""
+    return [list(s) for s in _words(text or "")]
+
+
+# the letters written without spaces: CJK ideographs (with 々〆〇 and the compatibility block), kana and the halfwidth
+# katakana; kana alone says Japanese
+_UNSPACED = "\u3005-\u3007\u3040-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff66-\uff9f" \
+            "\U00020000-\U0003134f"
+_KANA = re.compile("[\u3040-\u30ff\u31f0-\u31ff\uff66-\uff9f]")
+_UNSPACED_RE = re.compile("[%s]" % _UNSPACED)
+_SPACED = None                  # compiled on first use: the class of every combining mark takes a pass over Unicode
+
+
+def _spaced():
+    """The word of a spaced script, marks and joiners inside it."""
+    global _SPACED
+    if _SPACED is None:
+        import unicodedata
+        marks, run = [], None
+        for c in range(0x110000):
+            m = unicodedata.category(chr(c)) in ("Mn", "Mc", "Me")
+            if m and run is None:
+                run = c
+            elif not m and run is not None:
+                marks.append((run, c - 1))
+                run = None
+        M = "".join(re.escape(chr(a)) if a == b else "%s-%s" % (re.escape(chr(a)), re.escape(chr(b)))
+                    for a, b in marks)
+        letter = "[^\\W_%s](?:[%s])*" % (_UNSPACED, M)
+        base = "(?:%s)+(?:[\u200c\u200d](?:%s)+)*" % (letter, letter)
+        _SPACED = re.compile("%s(?:['\u2019]%s)?" % (base, base), re.UNICODE)
+    return _SPACED
+
+
+def _cut_unspaced(text, a, b, japanese):
+    """Spans of the letters without spaces in text[a:b], when the cutter is not installed."""
+    out, i = [], a
+    while i < b:
+        if not _UNSPACED_RE.match(text[i]):
+            i += 1
+            continue
+        if not japanese:
+            out.append((i, i + 1))
+            i += 1
+            continue
+        kind = _script(text[i])
+        j = i + 1
+        while j < b and _UNSPACED_RE.match(text[j]) and _script(text[j]) == kind:
+            j += 1
+        out.append((i, j))
+        i = j
+    return out
+
+
+def _script(c):
+    o = ord(c)
+    if 0x3040 <= o <= 0x309f:
+        return "hiragana"
+    if 0x30a0 <= o <= 0x30ff or 0x31f0 <= o <= 0x31ff or 0xff66 <= o <= 0xff9f:
+        return "katakana"
+    return "han"
+
+
+def _between(text, a, b, japanese):
+    """Spans in text[a:b] of a stretch the cutter did not cut: spaced words by the pattern, unspaced letters alone."""
+    out = []
+    for m in _spaced().finditer(text, a, b):
+        out.append((m.start(), m.end()))
+    for s in _cut_unspaced(text, a, b, japanese):
+        out.append(s)
+    return sorted(out)
+
+
+@functools.lru_cache(maxsize=8192)
+def _words(text):
+    if not _UNSPACED_RE.search(text):
+        return tuple((m.start(), m.end()) for m in _spaced().finditer(text))
+    japanese = bool(_KANA.search(text))
+    pairs = []
+    try:
+        import words as cutter                                  # lib/words.py: Parseh's own cut of ja and zh
+        code = "ja" if japanese else "zh"
+        if cutter.available(code):
+            pairs = cutter.propose(text, code)
+    except Exception:                                           # noqa: BLE001 -- a cutter's failure is no cut
+        pairs = []
+    out, at = [], 0
+    for surface, _reading in pairs or ():
+        k = text.find(surface, at)
+        if k < 0:                                               # not laid over the text: the cut is not used
+            out, at = [], 0
+            break
+        if k > at:
+            out += _between(text, at, k, japanese)
+        e = k + len(surface)
+        if _UNSPACED_RE.search(surface):
+            word = [i for i in range(k, e) if _UNSPACED_RE.match(text[i]) or _spaced().match(text[i])]
+            if word:
+                out.append((word[0], word[-1] + 1))
+        else:
+            out += _between(text, k, e, japanese)
+        at = e
+    else:
+        if pairs:
+            out += _between(text, at, len(text), japanese)
+            return tuple(out)
+    return tuple(_between(text, 0, len(text), japanese))
 
 
 def model_name(code, gloss):

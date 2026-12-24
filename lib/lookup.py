@@ -965,7 +965,7 @@ def _zh_twin_of(code):
         return None
 
 
-def _hits_for(c, form, prefer=()):
+def _hits_for(c, form, prefer=(), geminate=False):
     """Every entry that names this form, best first, once each.
 
     A page that IS the headword sorts above a page that merely mentions it,
@@ -1060,9 +1060,13 @@ def _hits_for(c, form, prefer=()):
         return []
     got = {r[0]: r for r in cand}
     ents = {r["id"]: r for r in c.execute(
-        "SELECT id, headword, pos FROM entry WHERE id IN (%s)"
+        "SELECT id, headword, pos, translit FROM entry WHERE id IN (%s)"
         % ",".join("?" * len(got)), list(got))}
     ids = [i for i in got if i in ents]
+    # A WRITTEN SHADDA SAYS A DOUBLED CONSONANT (سرّ: sirr «secret», never sar «head»): of the entries spelt the
+    # same, the ones whose sound doubles a letter first
+    single = {i for i in ids if not re.search(r"([^\W\d_aeiouāâēīōū])\1", ents[i]["translit"] or "")} \
+        if geminate else set()
     # which of them the word IS: its own row names it, and it is spelt so,
     # joiners and marks aside (آنها is آن‌ها, and بزرگتر بزرگ‌تر) but not
     # the capital (given is not Given) -- or the language says the row it
@@ -1099,7 +1103,8 @@ def _hits_for(c, form, prefer=()):
         order = {i: common(i) for i in other}
     else:
         order = {}
-    ranked = sorted(ids, key=lambda i: (tiers[i], ents[i]["headword"] != form, order.get(i, (0, 0)), i))
+    ranked = sorted(ids, key=lambda i: (tiers[i], i in single, ents[i]["headword"] != form, order.get(i, (0, 0)),
+                                        i))
     chosen = ranked[:MAX_HITS]
     # ONE PLACE FOR THE VERB IT IS A FORM OF, in a language with spaces, when
     # the word is itself four entries and none of them a verb: `left` is two
@@ -2182,7 +2187,7 @@ def _only_spellings(hits, L):
                or any(x in (h.get("note") or "") for x in has) for h in hits)
 
 
-def _route_hits(c, form, rule):
+def _route_hits(c, form, rule, geminate=False):
     """Apply optional grammatical guards to one affix route's dictionary hits.
 
     The Persian colloquial copula -e is a nominal/adjectival ending. Merely
@@ -2190,7 +2195,7 @@ def _route_hits(c, form, rule):
     insufficient evidence that the dictionary recognises this form.
     """
     rule = rule or {}
-    hits = _hits_for(c, form, rule.get("prefer") or ())
+    hits = _hits_for(c, form, rule.get("prefer") or (), geminate)
     pos = rule.get("pos") or ()
     return [h for h in hits if not pos or h.get("pos") in pos]
 
@@ -2220,7 +2225,7 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
     routes = _routes(w, L)
     for n, rt in enumerate(routes):
         tried.append(rt.form)
-        found = _route_hits(c, rt.form, rt.rule)
+        found = _route_hits(c, rt.form, rt.rule, "\u0651" in w and "\u0651" not in rt.form)
         if not found:
             continue
         hits, via, kind, used = found, rt.how, rt.kind, rt.rule

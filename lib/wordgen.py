@@ -189,6 +189,9 @@ RULE_TRANSLIT_LEMMA_GAP = True
 # a0.8.3 readings (TODOs/PROMPT-a0.8.3-words-readings-and-other-answers.md, workstream A): a word the dictionary leaves
 # unread is read by the closed table of affix sounds (lib/wordsound.py affix_sound: می‌دهد mi-dahad, بيتها bayt-hā)
 RULE_TRANSLIT_AFFIX_SOUNDS = True
+# a0.8.7 (core's first plain read, fa-en 65): a form whose sound doubles a letter the text writes once (سرم serram, of
+# سرّ) keeps no precedence: every sound of the word, its own and its stem's with the ending, weighed together
+RULE_FA_UNWRITTEN_DOUBLE = True
 # ... and, before the table, by the reading the analyzer gave it when the pack was assembled (the pack's `reading`)
 RULE_TRANSLIT_PACK_READINGS = True
 # a0.8.4 the Persian ezafe (TODOs/PROMPT-a0.8.4-words-persian-ezafe.md, A): where the sentence writes it -- a kasra at
@@ -2542,10 +2545,15 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
                           "stale": entry_stale(code, h.get("entry")), "lines": entry_lines(code, h.get("entry"))[1],
                           "rank": headword_rank(code, h.get("headword")),
                           "variant": wordsound.variant(L.code, h.get("note") or "", snd)})
+    doubled = L.code == "fa" and RULE_FA_UNWRITTEN_DOUBLE and any(
+        c["own"] and wordsound.fa_unwritten_double(word, c["sound"]) for c in cands)
+    if doubled:
+        for c in cands:                         # سرم: serram (سرّ's form) competes with saram (سر + -am)
+            c["own"] = False
     paths = {}
     if RULE_TRANSLIT_AFFIX_SOUNDS:
         try:
-            ways = wordsound.affix_ways(code, word, {h.get("entry") for h in hits} if hits else None)
+            ways = wordsound.affix_ways(code, word, {h.get("entry") for h in hits} if hits and not doubled else None)
         except Exception:                                        # a reading is a help, never a fault
             ways = {}
         facts = {h.get("entry"): h for h in hits}

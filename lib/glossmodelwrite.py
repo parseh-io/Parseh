@@ -49,10 +49,11 @@ SIZES = {
         "credit": "Qwen3 0.6B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), in the GGUF "
                   "file its authors publish, 8 bits, under the Apache License 2.0, from Hugging Face",
         "recommended": True,
+        "meanings": None,
         "note": "In Parseh's own review of real glosses it was as good as medium and large in every "
                 "language, at about half and a quarter of their time. Where a part of a sentence has no gloss "
-                "from the translation, what it writes is worse than the gloss Parseh makes word by word, so it is not "
-                "asked to.",
+                "from the translation, what it writes is worse than the gloss Parseh makes word by word in most languages "
+                "reviewed, so it writes there only where it earned that on this computer.",
     },
     "medium": {
         "name": "Qwen3 1.7B", "repo": "unsloth/Qwen3-1.7B-GGUF", "revision": "d7f544eead698dbd1f15126ef60b45a1e1933222",
@@ -61,6 +62,7 @@ SIZES = {
         "licence": "Apache-2.0", "licence_url": "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
         "credit": "Qwen3 1.7B by the Qwen team, Alibaba Cloud (\u201cCopyright 2024 Alibaba Cloud\u201d), made a GGUF "
                   "file of 6 bits by Unsloth, under the Apache License 2.0, from Hugging Face",
+        "meanings": None,               # four as equals: "confirmed" lost here (better 2 / worse 7.5 / same 3.5 of 13)
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about twice its "
                 "time. What it writes for a part of a sentence with no gloss from the translation is better than the "
                 "word-by-word gloss in some languages only.",
@@ -73,11 +75,66 @@ SIZES = {
         "licence": "MIT", "licence_url": "https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE",
         "credit": "Phi-4-mini-instruct by Microsoft (\u201cCopyright (c) Microsoft Corporation\u201d), made a GGUF "
                   "file of 4 bits by Unsloth, under the MIT License, from Hugging Face",
+        "meanings": "confirmed",        # WRITE_MEANINGS for this model (better 5 / worse 1 / same 4 of 10 changed)
         "note": "It was not better than small in Parseh's own review of real glosses, only slower: about four times "
                 "its time. But what it writes for a part of a sentence with no gloss from the translation is better "
                 "than the word-by-word gloss in every language reviewed.",
     },
 }
+
+# THE VERDICTS EARNED BY THE MAKERS (a0.8.7): what each size's model earned for writing a chunk's gloss on the makers'
+# computer, for a pair THIS computer has not earned (glossmodel.write_entry): (source, learner's language, "write"
+# passed, kept of 30, "write_alone" passed, kept of 30, the question asked).  Every pair the makers could ask, but
+# English as the text (it waits for a reading of real glosses).  A job earned here always wins over the pin's.
+PIN_WRITE_ON = ("the makers' computer, not this computer, on 2026-12-23: for each pair 30 questions with the "
+                "translator's translation (\"write\") and 30 without one (\"write_alone\"), chunks of sentences people "
+                "translated drawn at random from at most 4,000 rows of the pair's corpus (Tatoeba and the collections "
+                "Settings \u2192 Reading help fetches), the translation by the translator Parseh chose there (quickmt "
+                "or NLLB), each gloss judged by the check and by the light sentence model "
+                "(multilingual MPNet) against the people's translation of the chunk; the faithful question into English")
+
+
+def _pinned(rows):
+    out = {}
+    for code, gloss, w_ok, w_kept, a_ok, a_kept, ask in rows:
+        out.setdefault(gloss, {"sources": {}})["sources"][code] = {
+            "write": {"ok": w_ok, "n": 30, "kept": w_kept}, "write_alone": {"ok": a_ok, "n": 30, "kept": a_kept},
+            "ask": ask}
+    return out
+
+
+SIZES["large"]["earned_write"] = _pinned([
+    ("ar", "en", True, 29, True, 20, "write"),
+    ("ca", "en", True, 29, True, 27, "write"),
+    ("de", "en", True, 30, True, 24, "write"),
+    ("es", "en", True, 30, True, 27, "write"),
+    ("fa", "en", True, 29, True, 27, "write"),
+    ("fr", "en", True, 30, True, 26, "write"),
+    ("hi", "en", True, 29, False, 29, "write"),
+    ("it", "en", True, 30, True, 26, "write"),
+    ("ja", "en", True, 29, True, 21, "write"),
+    ("tr", "en", True, 29, True, 24, "write"),
+    ("zh", "en", True, 30, True, 18, "write"),
+    ("fa", "it", True, 29, True, 27, "write"),
+])
+SIZES["medium"]["earned_write"] = _pinned([
+    ("ar", "en", True, 27, True, 25, "write"),
+    ("ca", "en", True, 21, True, 24, "write"),
+    ("de", "en", True, 13, True, 27, "write_alone"),
+    ("es", "en", True, 23, True, 25, "write"),
+    ("fa", "en", True, 27, True, 26, "write"),
+    ("fr", "en", True, 18, True, 25, "write_alone"),
+    ("hi", "en", True, 28, True, 27, "write"),
+    ("it", "en", True, 25, True, 27, "write"),
+    ("ja", "en", True, 30, True, 28, "write"),
+    ("tr", "en", True, 26, True, 22, "write"),
+    ("zh", "en", True, 30, True, 23, "write"),
+    ("fa", "it", True, 24, True, 24, "write"),
+])
+# small: none under today's question (its record was earned before the faithful question into English)
+for _size in ("large", "medium"):
+    SIZES[_size]["earned_write_on"] = PIN_WRITE_ON
+
 
 # ------------------------------------------------------------------ the questions
 
@@ -221,7 +278,18 @@ WRITE_LETTERS = {"en": "A-Za-z", "it": "A-Za-z\u00c0\u00c8\u00c9\u00cc\u00d2\u00
                  "de": "A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc\u00df",
                  "es": "A-Za-z\u00c1\u00c9\u00cd\u00d1\u00d3\u00da\u00dc\u00e1\u00e9\u00ed\u00f1\u00f3\u00fa\u00fc",
                  "ca": "A-Za-z\u00c0\u00c7\u00c8\u00c9\u00cd\u00cf\u00d2\u00d3\u00da\u00dc\u00e0\u00e7\u00e8\u00e9"
-                       "\u00ed\u00ef\u00f2\u00f3\u00fa\u00fc"}
+                       "\u00ed\u00ef\u00f2\u00f3\u00fa\u00fc",
+                 # the learner's languages of other scripts (eval-c: into Persian and Hindi the model wrote English
+                 # back half the time, the generic grammar letting it): their own letters only
+                 "tr": "A-Za-z\u00c7\u00d6\u00dc\u00e7\u00f6\u00fc\u011e\u011f\u0130\u0131\u015e\u015f\u00c2\u00e2"
+                       "\u00ce\u00ee\u00db\u00fb",
+                 "fa": "\u0621-\u064a\u067e\u0686\u0698\u06a9\u06af\u06c0\u06cc\u064b-\u0652\u0654\u0670",
+                 "ar": "\u0621-\u064a\u064b-\u0652\u0654\u0670\u0671",
+                 "hi": "\u0900-\u0963\u0971-\u097f",
+                 "ja": "\u3041-\u3096\u30a1-\u30fa\u30fc\u3005\u4e00-\u9fff",
+                 "zh": "\u4e00-\u9fff\u3400-\u4dbf"}
+# what may stand INSIDE a word beside the letters, never first: Persian's half space (خانه‌اش)
+WRITE_INNER = {"fa": "\u200c"}
 WRITE_MOST_WORDS = 10      # a chunk's gloss is a few words: never more than this
 WRITE_CLOSE = "\u201d"
 
@@ -234,39 +302,116 @@ def write_words(units):
 def write_grammar(gloss, most_words):
     """The GBNF grammar of a written gloss: one to `most_words` words of the learner's letters (an apostrophe, a
     hyphen, a slash inside), a comma after a word at most, ended by the closing quote."""
-    letters = WRITE_LETTERS.get(str(gloss or "").split(".")[0])
+    g = str(gloss or "").split(".")[0]
+    letters = WRITE_LETTERS.get(g)
     if letters:
-        word = "[%s] [%s'\u2019/\\x2D]{0,23}" % (letters, letters)
+        word = "[%s] [%s%s'\u2019/\\x2D]{0,23}" % (letters, letters, WRITE_INNER.get(g, ""))
     else:
         word = '[^ \\x0A\\x0D"\u201c\u201d,.] [^ \\x0A\\x0D"\u201c\u201d,.]{0,23}'
     return ('root ::= word ("," ? " " word){0,%d} "%s"\nword ::= %s\n'
             % (max(0, int(most_words) - 1), WRITE_CLOSE, word))
 
 
-def _unit_line(u):
+# The faithful form of the question (a0.8.7, as measured on 2026-12-23, large, with the translation, two readers on the
+# glosses that changed): a unit's meanings as equals ("one of: other / any more / else", the one this sentence means
+# taken, "which need not be the first listed"), every word of the part said and each verb in the tense its form names,
+# and a worked example whose word's first meaning is not the one meant and whose verb is in the past perfect.  Right
+# went 8 -> 15.5 of 36 changed fa-en glosses, 4 -> 10 of 17 it-en, tr-en level (6 -> 6 of 23); the check kept as
+# many.  Measured into English only: a gloss in another language keeps the question it was measured with.  (Naming
+# the parts before and after, and saying the gloss holds this part's words alone, was measured too and made the model
+# take the neighbours' words: fa-en right 11.5 -> 6.5 of 32, it-en 7 -> 1 of 16.  Dropped.)
+WRITE_FAITHFUL = ("en",)
+
+
+def _faithful(gloss):
+    return str(gloss or "").split(".")[0] in WRITE_FAITHFUL
+
+
+def _unit_line(u, equals=False):
     meanings = [str(m).strip() for m in (u.get("meanings") or ()) if str(m).strip()]
     form = str(u.get("form") or "").strip()
-    line = "- \u201c%s\u201d: %s" % (str(u.get("text") or u.get("lemma") or "").strip(),
-                                    "; ".join(meanings[:4]) if meanings else "(no meaning known)")
+    if u.get("pieces_said") is not None:    # a join no dictionary lists (WRITE_JOINED)
+        said = "an expression no dictionary lists, its pieces %s" % " + ".join(u["pieces_said"])
+    elif not meanings:
+        said = "(no meaning known)"
+    elif equals and len(meanings) > 1:
+        said = "one of: " + " / ".join(meanings[:4])
+    else:
+        said = "; ".join(meanings[:4])
+    line = "- \u201c%s\u201d: %s" % (str(u.get("text") or u.get("lemma") or "").strip(), said)
     return line + (" \u2014 form: %s" % form if form else "")
 
 
-def _ask_text(lang, glang, sentence, translation, chunk, units):
+def _ask_text(lang, glang, sentence, translation, chunk, units, equals=False):
     lines = ["%s sentence: %s" % (lang, " ".join(str(sentence or "").split()))]
     if translation and str(translation).strip():
         lines.append("%s translation: %s" % (glang, " ".join(str(translation).split())))
     lines.append("The part: %s" % " ".join(str(chunk).split()))
     lines.append("Its words, with their meanings in %s:" % glang)
-    lines += [_unit_line(u) for u in units or ()]
+    lines += [_unit_line(u, equals) for u in units or ()]
     return "\n".join(lines)
 
 
-def _instruction(lang, glang, translated):
+# how many of a unit's meanings the write question lists, the chooser's first first (None: as many as it is given, up
+# to four).  1: the chooser's own meaning alone, and the faithful question then says nothing of several meanings.
+# "confirmed": a unit core confirmed (write_units' "confirmed") with its meaning alone, the others as they are.
+# FROM_RECORD (the default): the value the writing model's record states ("meanings", from its size's pin:
+# "confirmed" for large, None for medium; glossmodel.write_meanings).  Any other value set here wins, for measuring
+FROM_RECORD = "record"
+WRITE_MEANINGS = FROM_RECORD
+
+
+# WRITE_JOINED (off): the chunk's CONSECUTIVE pieces of one join no dictionary lists (core's w["joined"], fa-en 119
+# «دست کردم», دست "hand" + کردن "to do") named as one unit in the write question, as the sentence writes it, with its
+# pieces' first meanings and the last piece's form, no meaning listed for the whole.  A piece alone in its chunk is
+# listed as itself; the check, the grammar and the words allowed are those of the pieces, as before
+WRITE_JOINED = False
+
+
+def _joined(units, sentence):
+    out, i = [], 0
+    units = list(units or ())
+    while i < len(units):
+        u, j = units[i], i + 1
+        while u.get("joined") and j < len(units) and units[j].get("joined") == u["joined"]:
+            j += 1
+        if j - i < 2:
+            out.append({k: v for k, v in u.items() if k not in ("joined", "span")})
+        else:
+            group = units[i:j]
+            try:
+                text = str(sentence)[group[0]["span"][0]:group[-1]["span"][1]]
+            except (KeyError, IndexError, TypeError):
+                text = ""
+            out.append({"text": " ".join(text.split()) or " ".join(str(x.get("text") or "") for x in group),
+                        "lemma": u["joined"], "kind": "joined", "meanings": [], "form": group[-1].get("form") or "",
+                        "pieces_said": [str((x.get("meanings") or ["?"])[0]) for x in group]})
+        i = j
+    return out
+
+
+def _plain(units):
+    return [{k: v for k, v in u.items() if k not in ("joined", "span")} for u in units or ()]
+
+
+def _cut(units, n):
+    if not n:
+        return units
+    if n == "confirmed":                # core's confirmed meaning alone, the others as they are
+        return [dict(u, meanings=list(u.get("meanings") or ())[:1]) if u.get("confirmed") else u for u in units]
+    return [dict(u, meanings=list(u.get("meanings") or ())[:n]) for u in units]
+
+
+def _instruction(lang, glang, translated, faithful=False, one=False):
     return ("You gloss one part of a %s sentence for a learner who reads %s. Write that part alone in %s: a short "
             "phrase in natural %s word order, each word in the form it is given, and nothing that belongs to the "
-            "rest of the sentence.%s Answer with the phrase only."
+            "rest of the sentence.%s%s Answer with the phrase only."
             % (lang, glang, glang, glang, " Where the translation says this part, use its words." if translated
-               else ""))
+               else "",
+               ("" if one else " Where a word has several meanings, take the one this sentence means, which need not "
+                "be the first listed.") +
+               " Say every word of the part, leaving none out (a negation, a modal, a small word), and each "
+               "verb in the tense, person and voice its form names." if faithful else ""))
 
 
 # one worked question and its answer per learner's language: the model is shown what a gloss of a part is
@@ -277,21 +422,89 @@ WRITE_EXAMPLE = {
     "it": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ieri sera Ali \u00e8 andato a casa sua.", "evine gitti",
            [{"text": "evine", "meanings": ["casa"], "form": "suo, a"},
             {"text": "gitti", "meanings": ["andare"], "form": "lui/lei, passato"}], "\u00e8 andato a casa sua"),
+    # the other learner's languages (eval-c, English as the text: without an example the model wrote English back)
+    "de": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "Ali ging gestern Abend zu seinem Haus.", "evine gitti",
+           [{"text": "evine", "meanings": ["Haus", "Zuhause"], "form": "sein, zu"},
+            {"text": "gitti", "meanings": ["gehen"], "form": "er/sie, Vergangenheit"}], "ging zu seinem Haus"),
+    # French, Spanish and Catalan: a present tense, as the check counts their words (a compound past, «est all\u00e9
+    # chez lui», is one word of meaning more than two units allow: their small words are only de, du, el)
+    "fr": ("Turkish", "Ali her ak\u015fam evine gider.", "Ali va chez lui tous les soirs.", "evine gider",
+           [{"text": "evine", "meanings": ["maison", "chez soi"], "form": "son, \u00e0"},
+            {"text": "gider", "meanings": ["aller"], "form": "il/elle, pr\u00e9sent"}], "va chez lui"),
+    "es": ("Turkish", "Ali her ak\u015fam evine gider.", "Ali va a casa cada noche.", "evine gider",
+           [{"text": "evine", "meanings": ["casa", "hogar"], "form": "su, a"},
+            {"text": "gider", "meanings": ["ir"], "form": "\u00e9l/ella, presente"}], "va a casa"),
+    "ca": ("Turkish", "Ali her ak\u015fam evine gider.", "L'Ali va a casa cada vespre.", "evine gider",
+           [{"text": "evine", "meanings": ["casa", "llar"], "form": "seu, a"},
+            {"text": "gider", "meanings": ["anar"], "form": "ell/ella, present"}], "va a casa"),
+    # Persian: «به خانه رفت», not «به خانه‌اش رفت»: the check reads the half space as a word's end, so ‌اش would count
+    # as one more word of meaning than the chunk's units allow
+    "fa": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0639\u0644\u06cc \u062f\u06cc\u0634\u0628 \u0628\u0647 \u062e\u0627\u0646\u0647 \u0631\u0641\u062a.", "evine gitti",
+           [{"text": "evine", "meanings": ["\u062e\u0627\u0646\u0647"], "form": "\u0628\u0647"},
+            {"text": "gitti", "meanings": ["\u0631\u0641\u062a\u0646"], "form": "\u0627\u0648\u060c \u06af\u0630\u0634\u062a\u0647"}],
+           "\u0628\u0647 \u062e\u0627\u0646\u0647 \u0631\u0641\u062a"),
+    "ar": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0630\u0647\u0628 \u0639\u0644\u064a \u0625\u0644\u0649 \u0628\u064a\u062a\u0647 \u0645\u0633\u0627\u0621 \u0623\u0645\u0633.", "evine gitti",
+           [{"text": "evine", "meanings": ["\u0628\u064a\u062a", "\u0645\u0646\u0632\u0644"], "form": "\u0647\u060c \u0625\u0644\u0649"},
+            {"text": "gitti", "meanings": ["\u0630\u0647\u0628"], "form": "\u0647\u0648/\u0647\u064a\u060c \u0645\u0627\u0636"}],
+           "\u0630\u0647\u0628 \u0625\u0644\u0649 \u0628\u064a\u062a\u0647"),
+    "hi": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u0905\u0932\u0940 \u0915\u0932 \u0936\u093e\u092e \u0905\u092a\u0928\u0947 \u0918\u0930 \u0917\u092f\u093e\u0964", "evine gitti",
+           [{"text": "evine", "meanings": ["\u0918\u0930"], "form": "\u0905\u092a\u0928\u093e, \u0915\u094b"},
+            {"text": "gitti", "meanings": ["\u091c\u093e\u0928\u093e"], "form": "\u0935\u0939, \u092d\u0942\u0924\u0915\u093e\u0932"}],
+           "\u0905\u092a\u0928\u0947 \u0918\u0930 \u0917\u092f\u093e"),
+    "ja": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u30a2\u30ea\u306f\u6628\u6669\u3001\u81ea\u5206\u306e\u5bb6\u306b\u884c\u3063\u305f\u3002", "evine gitti",
+           [{"text": "evine", "meanings": ["\u5bb6"], "form": "\u5f7c\u306e\u3001\u3078"},
+            {"text": "gitti", "meanings": ["\u884c\u304f"], "form": "\u5f7c/\u5f7c\u5973\u3001\u904e\u53bb"}],
+           "\u81ea\u5206\u306e\u5bb6\u306b\u884c\u3063\u305f"),
+    "zh": ("Turkish", "Ali d\u00fcn ak\u015fam evine gitti.", "\u963f\u91cc\u6628\u5929\u665a\u4e0a\u53bb\u4e86\u4ed6\u5bb6\u3002", "evine gitti",
+           [{"text": "evine", "meanings": ["\u5bb6", "\u623f\u5b50"], "form": "\u4ed6\u7684\uff0c\u5230"},
+            {"text": "gitti", "meanings": ["\u53bb"], "form": "\u4ed6/\u5979\uff0c\u8fc7\u53bb"}],
+           "\u53bb\u4e86\u4ed6\u5bb6"),
+    # into Turkish the example's source is English (a Turkish sentence glossed into Turkish says nothing)
+    "tr": ("English", "Ali went to his house last night.", "Ali d\u00fcn ak\u015fam evine gitti.", "went to his house",
+           [{"text": "went", "meanings": ["gitmek"], "form": "ge\u00e7mi\u015f zaman"},
+            {"text": "to", "meanings": ["-e"], "form": ""},
+            {"text": "his", "meanings": ["onun"], "form": ""},
+            {"text": "house", "meanings": ["ev", "konut"], "form": ""}], "evine gitti"),
 }
 
 
-def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
+# the worked example of the faithful question: a word whose FIRST meaning is not the one meant ("hundred" for
+# "face"), and a verb in the past perfect the gloss keeps ("had washed")
+WRITE_EXAMPLE_FAITHFUL = {
+    "en": ("Turkish", "Ali sabah y\u00fcz\u00fcn\u00fc y\u0131kam\u0131\u015ft\u0131 ve \u00e7\u0131kt\u0131.",
+           "In the morning Ali had washed his face and went out.", "y\u00fcz\u00fcn\u00fc y\u0131kam\u0131\u015ft\u0131",
+           [{"text": "y\u00fcz\u00fcn\u00fc", "meanings": ["hundred", "face", "to swim"], "form": "his, (obj.)"},
+            {"text": "y\u0131kam\u0131\u015ft\u0131", "meanings": ["to wash"], "form": "he/she, past perfect"}],
+           "had washed his face"),
+}
+
+
+def write_question(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
     """The prompt a chunk's gloss is written after, in the model's chat format (`chat`: "chatml", "chatml-think",
     "phi", or None for plain text), with one worked example; it ends with the opening quote the answer follows."""
     lang, glang = name_of(code), name_of(gloss)
     translated = bool(translation and str(translation).strip())
-    system = _instruction(lang, glang, translated)
+    faithful = _faithful(gloss)
+    n = meanings if WRITE_MEANINGS == FROM_RECORD else WRITE_MEANINGS    # the record's value; a set one wins
+    asked = _cut(_joined(units, sentence) if WRITE_JOINED else _plain(units), n)
+    one = n == 1 or (n == "confirmed" and not any(len(u.get("meanings") or ()) > 1 for u in asked))
+    system = _instruction(lang, glang, translated, faithful, one=one)
     turns = []
-    ex = WRITE_EXAMPLE.get(str(gloss or "").split(".")[0])
+    g = str(gloss or "").split(".")[0]
+    ex = (WRITE_EXAMPLE_FAITHFUL if faithful else WRITE_EXAMPLE).get(g)
     if ex:
-        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex[4])
+        ex_units = ex[4]
+        if n == "confirmed":            # the example's several meanings only where the question has some
+            ex_units = ex_units if not one else _cut([dict(u, meanings=sorted(u["meanings"], key=lambda m: m != "face"),
+                                                           confirmed=True) for u in ex_units], 1)
+        elif n and faithful and g in WRITE_EXAMPLE_FAITHFUL:
+            # the example's word listed as the chooser would lead it: the meaning meant first ("face")
+            ex_units = _cut([dict(u, meanings=sorted(u["meanings"], key=lambda m: m != "face")) for u in ex_units], n)
+        else:
+            ex_units = _cut(ex_units, n)
+        q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex_units, faithful)
         turns.append((q, "\u201c%s\u201d" % ex[5]))
-    question = _ask_text(lang, glang, sentence, translation, chunk, units)
+    question = _ask_text(lang, glang, sentence, translation, chunk, asked, faithful)
     if chat in ("chatml", "chatml-think"):
         out = "<|im_start|>system\n%s<|im_end|>\n" % system
         for q, a in turns:
@@ -309,6 +522,15 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None):
     for q, a in turns:
         out += "%s\nAnswer: %s\n\n" % (q, a)
     return out + "%s\nAnswer: \u201c" % question
+
+
+def write_request(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
+    """What the program is sent to write a chunk's gloss: the question, its grammar, the most tokens, the stop.  The
+    whole of it is in the key a written gloss is kept by (glossmodel._kept_key), so whatever changes the question
+    changes the key."""
+    n = write_words(units)
+    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat, meanings),
+            "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE, "special": chat is not None}
 
 
 def chat_format(template):
@@ -410,7 +632,7 @@ def divide_question(code, gloss, sentence, translation, chunks, meanings=None, l
         q = _divide_text("tr" if italian else ex[0], g if italian else name_of(g), ex[1], ex[2], ex[3],
                          ex[4] if meanings else None, italian) if italian else \
             _divide_text_named(ex[0], name_of(g), ex[1], ex[2], ex[3], ex[4] if meanings else None)
-        turns.append((q, "".join("%d: %s\n" % (k + 1, t) for k, t in enumerate(ex[5]))))
+        turns.append((q, "".join("%d:%s\n" % (k + 1, " " + t if t else "") for k, t in enumerate(ex[5]))))
     question = _divide_text(code, gloss, " ".join(str(sentence).split()), " ".join(str(translation).split()), chunks,
                             meanings, italian)
     if chat in ("chatml", "chatml-think"):
@@ -440,10 +662,26 @@ def _divide_text_named(lname, gname, sentence, translation, chunks, meanings):
     return "\n".join(lines)
 
 
-def read_division(translation, n, raw):
+def _close(word, meanings):
+    w = word.lower()
+    for m in meanings or ():
+        for x in re.findall(r"[^\W_]+", str(m).lower()):
+            if x == w or (len(x) >= 4 and len(w) >= 4 and (x.startswith(w[:4]) or w.startswith(x[:4]))):
+                return True
+    return False
+
+
+def _run(s):
+    return bool(s) and max(s) - min(s) + 1 == len(s)
+
+
+def read_division(translation, n, raw, meanings=None):
     """The model's lines read back to the translation's words -> {"pieces": [[word index]] one a chunk, "left":
-    [word index]}, or None where a line is missing.  A word given to two chunks goes to neither, unless the
-    translation says it twice; a word given to none is left over."""
+    [word index]}, or None where a line is missing.  Each line is read where it stands in the translation (as one
+    run where it is one, at the occurrence no other line takes).  Collisions are resolved, not voided: a line that
+    holds another whole keeps what is left of it where that is still one run, else nothing; two lines the same go to
+    the chunk whose `meanings` (one list a chunk) say their words, else to neither; any other word given to two
+    chunks goes to neither.  A word given to none is left over."""
     spans = translation_words(translation)
     words = [translation[a:b] for a, b in spans]
     lines = {}
@@ -453,25 +691,51 @@ def read_division(translation, n, raw):
             lines.setdefault(int(m.group(1)), m.group(2).split())
     if any(k + 1 not in lines for k in range(n)):
         return None
-    claims = {}
+    # where each line stands: every occurrence of it as one run, else word by word
+    where = []
     for j in range(n):
-        mine, cursor = [], -1
-        for w in lines[j + 1]:
-            at = [i for i, x in enumerate(words) if x == w and i not in mine]
-            if not at:
+        ws = lines[j + 1]
+        runs = [set(range(k, k + len(ws))) for k in range(len(words) - len(ws) + 1) if ws and words[k:k + len(ws)] == ws]
+        if not runs and ws:
+            mine, cursor = set(), -1
+            for w in ws:
+                at = [i for i, x in enumerate(words) if x == w and i not in mine]
+                if at:
+                    pick = next((i for i in at if i > cursor), at[0])
+                    mine.add(pick); cursor = pick
+            runs = [mine] if mine else []
+        where.append(runs)
+    claim = [r[0] if r else set() for r in where]
+    # where a line stands in more than one place: in the lines' order, the place the lines with one place and the
+    # lines before it leave free, the first such
+    taken = set().union(*[claim[j] for j in range(n) if len(where[j]) == 1]) if n else set()
+    for j in range(n):
+        if len(where[j]) > 1:
+            claim[j] = min(where[j], key=lambda r: (len(r & taken), min(r)))
+            taken |= claim[j]
+    keep = [set(c) for c in claim]
+    for j in range(n):
+        for k in range(n):
+            if j == k or not claim[j] or not claim[k]:
                 continue
-            pick = next((i for i in at if i > cursor and i not in claims), None)
-            if pick is None:
-                pick = next((i for i in at if i > cursor), at[0])
-            mine.append(pick)
-            cursor = pick
-        for i in mine:
-            claims.setdefault(i, []).append(j)
-    pieces = [[] for _ in range(n)]
-    for i, js in claims.items():
-        if len(js) == 1:
-            pieces[js[0]].append(i)
-    pieces = [sorted(p) for p in pieces]
+            if claim[j] == claim[k]:
+                if j < k:
+                    mj = meanings and all(_close(words[i], meanings[j]) for i in claim[j])
+                    mk = meanings and all(_close(words[i], meanings[k]) for i in claim[k])
+                    if mj and not mk:
+                        keep[k] = set()
+                    elif mk and not mj:
+                        keep[j] = set()
+                    else:
+                        keep[j] = set(); keep[k] = set()
+            elif claim[k] < claim[j]:       # j holds k whole: k keeps, j what is left if one run
+                rest = keep[j] - claim[k]
+                keep[j] = rest if _run(rest) else set()
+    owner = {}
+    for j in range(n):
+        for i in keep[j]:
+            owner.setdefault(i, []).append(j)
+    pieces = [sorted(i for i in keep[j] if len(owner[i]) == 1) for j in range(n)]
     given = {i for p in pieces for i in p}
     return {"pieces": pieces, "left": [i for i in range(len(words)) if i not in given]}
 
@@ -587,6 +851,7 @@ class Writer:
         except lmgguf.ScoringError as e:
             raise Unavailable(e.say)
         self.chat = chat_format(info.get("chat_template"))
+        self.meanings = None            # WRITE_MEANINGS's value for its record (glossmodel.write sets it)
         self.path = ident["path"]
         self.config = {"model": {"path": self.path, "identity": ident}, "gpu_layers": 0, "backend": "cpu",
                        "gpu_device": 0, "threads": threads_ or threads(), "context_tokens": context,
@@ -715,13 +980,9 @@ class Writer:
 
     def write_detail(self, code, gloss, sentence, translation, chunk, units):
         """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
-        n = write_words(units)
         t0 = time.monotonic()
-        got = self._ask({"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units,
-                                                                 self.chat),
-                         "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE,
-                         "special": self.chat is not None},
-                        CALL_SECONDS)
+        got = self._ask(write_request(code, gloss, sentence, translation, chunk, units, self.chat,
+                                      getattr(self, "meanings", None)), CALL_SECONDS)
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 

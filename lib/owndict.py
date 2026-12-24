@@ -329,6 +329,21 @@ class Writer:
             for t in (list(tags) or [""]):
                 self.c.execute("INSERT INTO form_raw VALUES (?,?,?,?)", (form, f, lemma, t))
 
+    def unsorted(self, page, words):
+        """A page's unsorted English list (wikiparse.UNSORTED): a table of its own, made by the first list, read only
+        as a witness (unsorted() below), never a sense."""
+        words = [w for w in words if w]
+        if not page or not words:
+            return
+        if not self.count.get("unsorted_pages"):
+            self.c.execute("CREATE TABLE unsorted (page TEXT NOT NULL, folded TEXT NOT NULL, n INTEGER NOT NULL, "
+                           "word TEXT NOT NULL)")
+            self.count["unsorted_pages"] = self.count["unsorted_words"] = 0
+        self.c.executemany("INSERT INTO unsorted VALUES (?,?,?,?)",
+                           [(page, fold(page, self.code), n, w) for n, w in enumerate(words)])
+        self.count["unsorted_pages"] += 1
+        self.count["unsorted_words"] += len(words)
+
     def redirect(self, page, target):
         if page and target and page != target:
             self.c.execute("INSERT INTO redirect VALUES (?,?,?)", (page, fold(page, self.code), target))
@@ -340,6 +355,8 @@ class Writer:
         self.c.execute("DROP TABLE form_raw")
         self.count["forms"] = self.c.execute("SELECT COUNT(*) FROM form").fetchone()[0]
         self.c.executescript(INDEXES)
+        if self.count.get("unsorted_pages"):
+            self.c.execute("CREATE INDEX unsorted_folded ON unsorted (folded, n)")
         for k, v in dict(meta, **{k: str(v) for k, v in self.count.items()}).items():
             self.c.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (k, str(v)))
         self.c.commit()
@@ -1073,13 +1090,40 @@ def entries(code, word, *, via_forms=True, usual_first=False):
         if via_forms:
             seen = {g["id"] for g in got}
             for lemma, ftags in c.execute("SELECT lemma, tags FROM form WHERE folded = ?", (f,)).fetchall():
-                for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % _COLS, (lemma,)):
-                    e = _entry(c, r, code, x)
-                    if e["id"] not in seen:
-                        seen.add(e["id"])
-                        got.append(dict(e, via="form", of=lemma, tags=json.loads(ftags)))
+                for head in _form_heads(c, lemma):
+                    for r in c.execute("SELECT %s FROM entry WHERE word = ? ORDER BY id" % _COLS, (head,)):
+                        e = _entry(c, r, code, x)
+                        if e["id"] not in seen:
+                            seen.add(e["id"])
+                            got.append(dict(e, via="form", of=head, tags=json.loads(ftags)))
         out.extend(got)
     return out
+
+
+# A FORM OF A FORM (a0.8.7): a form row's lemma may itself be only a form -- German bereitstehenden names
+# bereitstehend, which is a form of bereitstehen and no entry: 124,459 of the German own dictionary's 813,532 form
+# rows -- and is followed to the words that are entries, a few steps at most and never round a loop.
+_FORM_STEPS = 4
+
+
+def _form_heads(c, lemma):
+    """The entries' words a form row's `lemma` leads to: itself where it is an entry, else the lemmas of its own form
+    rows, followed (at most _FORM_STEPS, each word once)."""
+    heads, seen, todo = [], {lemma}, [lemma]
+    for _step in range(_FORM_STEPS):
+        nxt = []
+        for w in todo:
+            if c.execute("SELECT 1 FROM entry WHERE word = ? LIMIT 1", (w,)).fetchone():
+                heads.append(w)
+                continue
+            for (l2,) in c.execute("SELECT lemma FROM form WHERE form = ?", (w,)).fetchall():
+                if l2 not in seen:
+                    seen.add(l2)
+                    nxt.append(l2)
+        if not nxt:
+            break
+        todo = nxt
+    return heads
 
 
 def entry(code, eid, *, usual_first=False):
@@ -1098,6 +1142,20 @@ def entry(code, eid, *, usual_first=False):
             r = c.execute("SELECT %s FROM entry WHERE id = ?" % _COLS, (int(row),)).fetchone()
             return dict(_entry(c, r, c_, x), via="") if r else None
     return None
+
+
+def unsorted(code, word):
+    """The English words a translations section lists for this page, in its order, from every installed source that
+    kept them (wikiparse.UNSORTED, off): the lowest trust there is, below every rung -- a WITNESS that may confirm a
+    word the sentence's own translation uses for a chunk, never a meaning given (a0.8.7).  [] where none is kept."""
+    f, out = fold(word, code), []
+    for _x, c in _open(code):
+        try:
+            rows = c.execute("SELECT word FROM unsorted WHERE folded = ? ORDER BY page, n", (f,)).fetchall()
+        except sqlite3.Error:                   # a file built without the lists: no table
+            continue
+        out += [w for (w,) in rows if w not in out]
+    return out
 
 
 def multiword(code):

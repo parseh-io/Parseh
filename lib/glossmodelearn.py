@@ -231,16 +231,50 @@ def smooth_items(code, gloss, n, seed=SEED, limit_rows=50000):
 # row: the human translation's words are put in the source sentence's order by the word links of a sentence model,
 # and the translation as the person wrote it is the answer.
 
-_WORD = re.compile(r"[^\W\d_][\w'\u2019\u200c-]*", re.U)
+# a word goes on through its combining marks (Devanagari's vowel signs, Arabic's short vowels: \w does not hold
+# them, and "\u0915\u093e\u0932\u093e" was cut into "\u0915", "\u0932")
+_MARKS = "\u0300-\u036f\u0483-\u0489\u0591-\u05c7\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0900-\u0903" \
+         "\u093a-\u094f\u0951-\u0957\u0962\u0963\u0981-\u0983\u09bc-\u09d7\u0a01-\u0a51\u0a81-\u0acd" \
+         "\u0b01-\u0b57\u0bbe-\u0bcd\u0c00-\u0c56\u0c81-\u0cd6\u0d00-\u0d57\u0e31\u0e34-\u0e3a\u0e47-\u0e4e" \
+         "\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f"
+_WORD = re.compile(r"[^\W\d_][\w'\u2019\u200c%s-]*" % _MARKS, re.U)
 _RUN = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]+|[\u3040-\u309f]+|[\u30a0-\u30ff\u30fc]+|[^\W\d_]+", re.U)
 
 
-def word_spans(text):
+def word_spans(text, code=None):
     """[start, end] of each word: by spaces where the language writes them, else by runs of one script (kanji,
-    hiragana, katakana), the only cut that needs no analyzer."""
+    hiragana, katakana), the only cut that needs no analyzer.  With `code`, an unspaced sentence the scripts cut
+    into fewer than four words (Chinese, one script) is cut by the dictionary's own word list, as the corpus is
+    (corpus.words_of), where that dictionary is here."""
     if " " in text.strip():
         return [[m.start(), m.end()] for m in _WORD.finditer(text)]
-    return [[m.start(), m.end()] for m in _RUN.finditer(text)]
+    runs = [[m.start(), m.end()] for m in _RUN.finditer(text)]
+    if code is None or len(runs) >= 4:
+        return runs
+    return _dictionary_spans(code, text) or runs
+
+
+def _dictionary_spans(code, text):
+    try:
+        import languages
+        import lookup
+        L = languages.get_or_default(code)
+        if getattr(L, "spaced", True) or not lookup.available(code):
+            return None
+        words = lookup._segment(lookup._conn(code), text, L)
+    except Exception:                   # noqa: BLE001  no cut: the scripts' cut stays
+        return None
+    out, at = [], 0
+    for w in words or ():
+        w = str(w or "")
+        if not w or not any(ch.isalnum() for ch in w):
+            continue
+        i = text.find(w, at)
+        if i < 0:
+            continue
+        out.append([i, i + len(w)])
+        at = i + len(w)
+    return out
 
 
 def compose(n_words, links):
@@ -283,7 +317,7 @@ def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=
         if not row or not row[0] or not row[1] or row[1] in seen:
             continue
         src, tr = row[0].strip(), row[1].strip()
-        a_sp, b_sp = word_spans(src), word_spans(tr)
+        a_sp, b_sp = word_spans(src, code), word_spans(tr)
         if not shortest <= len(b_sp) <= longest or not 2 <= len(a_sp) <= 3 * longest:
             continue
         seen.add(row[1])
@@ -307,7 +341,8 @@ def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=
 
 def _equivalents(code, gloss, word, cache):
     """A source word's equivalents in the learner's language, one a sense: from the lexicon where a Words pack is here,
-    else (meanings in English only) from the dictionary.  -> [text]"""
+    else into English from the dictionary (its meanings are English), else from the compiled lexicon without a pack
+    (English as the text: senses("en", "fa", "door") holds Persian meanings; eval-c, en-AS-THE-TEXT.md J).  -> [text]"""
     if (code, word) in cache:
         return cache[code, word]
     out = []
@@ -323,6 +358,13 @@ def _equivalents(code, gloss, word, cache):
             d = cache["_dict"] = _dictionary(code) or False
         if d:
             out = [_equivalent(x) for x in _senses(d, word, cache.setdefault("_senses", {}))]
+    if not out and gloss != "en":
+        try:
+            import glosslexicon
+            out = [x["equivalents"][0]["text"] for x in glosslexicon.senses(code, gloss, word) or ()
+                   if x.get("equivalents")]
+        except Exception:               # noqa: BLE001  no lexicon here: nothing to ask
+            out = []
     out = [e for e in dict.fromkeys(e.strip() for e in out) if e and 1 <= len(e.split()) <= 2]
     cache[code, word] = out
     return out
@@ -349,7 +391,7 @@ def wrong_word_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortes
             if not row or not row[0] or not row[1] or row[1] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr)
             if shortest <= len(b_sp) <= longest and 2 <= len(a_sp) <= 3 * longest:
                 seen.add(row[1])
                 rows.append((src, tr, a_sp, b_sp))
@@ -423,7 +465,7 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
             if not row or not row[0] or not row[1] or row[0] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr)
             if 4 <= len(a_sp) <= longest and 3 <= len(b_sp) <= longest + 4:
                 seen.add(row[0])
                 rows.append((src, tr, a_sp, b_sp))
@@ -469,6 +511,96 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
     return out
 
 
+DIVIDE_CUT = (1, 3)         # a question's chunks: runs of 1-3 words of the source
+# Calibrated 2026-12-23 on 30 questions a pair (fa-en, fa-it, tr-en, it-en): large 49/27, 47/27, 62/19, 75/18 %
+# right/wrong, small 44/13, 25/31, 52/17, 74/10 %; the readers and the spans found large's it-en and tr-en fair and
+# Persian poor at every size.
+DIVIDE_RIGHT = 0.60         # divide is earned where it gives this share of the known words to their own chunk
+DIVIDE_WRONG = 0.20         # and at most this share to another chunk
+
+
+def divide_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, longest=14):
+    """[{"job": "divide", "sentence", "translation", "chunks", "meanings", "anchors": {translation word: chunk}}]:
+    a person's sentence cut into chunks of 1-3 words, its translation the person's own, and the division known
+    where two witnesses agree: a word of the translation the sentence model links to a chunk's word AND that word's
+    dictionary meanings name.  Divide is judged on those words only."""
+    import glossmodelwrite
+    got = _corpus(code, gloss)
+    if got is None or scorer is None:
+        return []
+    c, (side, other) = got
+    rng = random.Random(seed + 5)
+    top = c.execute("SELECT MAX(id) FROM pair").fetchone()[0] or 0
+    out, tries, seen, cache = [], 0, set(), {}
+    while len(out) < n and tries < limit_rows:
+        rows = []
+        while len(rows) < 32 and tries < limit_rows:
+            tries += 1
+            row = c.execute("SELECT %s, %s FROM pair WHERE id = ?" % (side, other), (rng.randint(1, top),)).fetchone()
+            if not row or not row[0] or not row[1] or row[0] in seen:
+                continue
+            src, tr = row[0].strip(), row[1].strip()
+            a_sp, b_sp = word_spans(src, code), word_spans(tr)
+            if 5 <= len(a_sp) <= longest and 4 <= len(b_sp) <= longest + 4:
+                seen.add(row[0])
+                rows.append((src, tr, a_sp, b_sp))
+        if not rows:
+            break
+        links = scorer.links([{"a": s, "b": t, "a_spans": [[x] for x in a], "b_spans": [[x] for x in b]}
+                              for s, t, a, b in rows])
+        for (src, tr, a_sp, b_sp), ln in zip(rows, links):
+            cuts, at = [], 0
+            while at < len(a_sp):
+                size = min(rng.randint(*DIVIDE_CUT), len(a_sp) - at)
+                cuts.append(list(range(at, at + size)))
+                at += size
+            if len(cuts) < 3:
+                continue
+            chunk_of = {i: k for k, idx in enumerate(cuts) for i in idx}
+            eqs = {}
+            for i in range(len(a_sp)):
+                word = src[a_sp[i][0]:a_sp[i][1]]
+                eqs[i] = [e for e in dict.fromkeys(_clean(e) for e in _equivalents(code, gloss, word, cache)) if e][:4]
+            # the translation's words as glossmodelwrite counts them (the index divide answers in)
+            t_sp = glossmodelwrite.translation_words(tr)
+            to_t = {}
+            for j, (a, b) in enumerate(b_sp):
+                k = next((x for x, (p, q) in enumerate(t_sp) if p <= a < q), None)
+                if k is not None:
+                    to_t[j] = k
+            anchors, clash = {}, set()
+            for i, j, _s in ln:
+                i, j = int(i), int(j)
+                if j not in to_t or i not in chunk_of:
+                    continue
+                k = to_t[j]
+                if not glossmodelwrite._close(tr[t_sp[k][0]:t_sp[k][1]], eqs[i]):
+                    continue
+                if k in anchors and anchors[k] != chunk_of[i]:
+                    clash.add(k)
+                anchors[k] = chunk_of[i]
+            anchors = {k: v for k, v in anchors.items() if k not in clash}
+            if len(anchors) < 2:
+                continue
+            out.append({"job": "divide", "sentence": src, "translation": tr,
+                        "chunks": [src[a_sp[idx[0]][0]:a_sp[idx[-1]][1]] for idx in cuts],
+                        "meanings": [[e for i in idx for e in eqs[i]][:6] for idx in cuts], "anchors": anchors})
+            if len(out) >= n:
+                return out
+    return out
+
+
+def divide_score(item, division):
+    """(right, wrong, anchors) of one answer: an anchor word given to its chunk, given to another, or to none."""
+    anchors = item["anchors"]
+    if not division:
+        return 0, 0, len(anchors)
+    of = {i: k for k, p in enumerate(division["pieces"]) for i in p}
+    right = sum(1 for w, k in anchors.items() if of.get(int(w)) == k)
+    wrong = sum(1 for w, k in anchors.items() if int(w) in of and of[int(w)] != k)
+    return right, wrong, len(anchors)
+
+
 def items(code, gloss, job, n):
     """The questions of one job for one language: the lexicon's where it has them, else this module's."""
     try:
@@ -485,12 +617,32 @@ def items(code, gloss, job, n):
     return []
 
 
+def on_the_line(job, results):
+    """True where one question's worth of answers (the known words of an average question) would flip the verdict
+    of `passed`: such a pair flipped between two installs at 20 questions, so the earning asks it 20 more and
+    judges on all of them (divide only, 2026-12-23)."""
+    if job != "divide" or len(results) < MIN_QUESTIONS:
+        return False
+    right = sum(r["right"] for r in results)
+    wrong = sum(r["wrong"] for r in results)
+    known = sum(r["anchors"] for r in results) or 1
+    one = float(known) / len(results)
+    return abs(right - DIVIDE_RIGHT * known) <= one or abs(wrong - DIVIDE_WRONG * known) <= one
+
+
 def passed(job, results):
     """(earned, why) from [(answer, the model's answer, ...)] of one language.  `results` rows are dicts with
     "answer", "got" and for order "ranks" (the model's order of the options)."""
     n = len(results)
     if n < MIN_QUESTIONS:
         return False, "%d questions: too few to tell" % n
+    if job == "divide":
+        right = sum(r["right"] for r in results)
+        wrong = sum(r["wrong"] for r in results)
+        known = sum(r["anchors"] for r in results) or 1
+        ok = right >= DIVIDE_RIGHT * known and wrong <= DIVIDE_WRONG * known
+        return ok, ("of %d words whose part is known, %d given to their part (%.0f %%), %d to another (%.0f %%)"
+                    % (known, right, 100.0 * right / known, wrong, 100.0 * wrong / known))
     if job == "write":
         kept = [r for r in results if r.get("kept")]
         win = sum(1 for r in kept if r.get("win", 0) > 0)
