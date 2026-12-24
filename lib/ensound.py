@@ -169,7 +169,8 @@ def house(ipa, spelling=""):
             s = re.sub(v + "ː?j" + nv, d, s)
         for v, d in (("a", "aʊ"), ("æ", "aʊ"), ("o", "oʊ"), ("ə", "oʊ"), ("ʊ", "u"), ("u", "u")):
             s = re.sub(v + "ː?w" + nv, d, s)
-    s = s.replace("ɾ", "d" if ("d" in sp and "t" not in sp) else "t")
+    sp_t = re.sub(r"n'?t$", "", sp.replace("’", "'"))           # couldn't: the t of n't is no flap
+    s = s.replace("ɾ", "d" if ("d" in sp_t and "t" not in sp_t) else "t")
     s = re.sub("([nlm])[\u0329\u030d]", r"ə\1", s)              # button ˈbʌtn̩: ˈbʌtən
     s = s.replace("əən", "ən").replace("əəl", "əl").replace("əəm", "əm")
     s = s.replace("ː", "")
@@ -399,6 +400,18 @@ def _ed_end(base):
     return base + ("t" if b.endswith(_VOICELESS) else "d")
 
 
+def _regular(base, w, sufs):
+    """Whether `w` is `base` with one of the regular endings `sufs` as English spells it (make making, carry carried,
+    big bigger, walk walked); never an irregular form that merely ends alike (do did, see seed)."""
+    for x in sufs:
+        if w in (base + x, base + "e" + x if x == "s" else "", base[:-1] + x if base.endswith("e") else "",
+                 base[:-1] + "i" + x if base.endswith("y") and x[:1] == "e" else "",
+                 base[:-1] + "ie" + x if base.endswith("y") and x == "s" else "",
+                 base + base[-1:] + x if x[:1] in "ei" else ""):
+            return True
+    return False
+
+
 def _ending(w, tag, lemma, upos):
     """The lemma's sound and the regular ending's; with no tag, the regular endings the spelling shows."""
     lw = w.lower()
@@ -428,6 +441,8 @@ def _ending(w, tag, lemma, upos):
             suf = ("er", "est", "ed", "es", "d", "s")          # hungrier hungry: the spelling's y -> i
         if not suf or not lw.endswith(suf):
             continue                                            # went, children: no regular ending to add
+        if not _regular(base_word.lower(), lw, suf):
+            continue                                            # did is not do + d, took not take + ...
         base = _entry_sound(base_word, upos if t == tag else None)
         if not base:
             continue

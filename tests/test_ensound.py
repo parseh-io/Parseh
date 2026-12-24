@@ -351,3 +351,20 @@ class EnTrReread(Base):
         self.assertEqual(ensound.word("hungriest", "ADJ", "JJS", "hungry")[0], "ˈhʌŋgriɪst")
         self.assertEqual(ensound.word("bigger")[0], "ˈbɪgər")
         self.assertEqual(ensound.word("happiest")[0], "ˈhæpiɪst")
+
+
+class EnFaRead(Base):
+    """a0.8.7, eval-c's en-fa read: did said dud (the lemma do + a regular -d), couldn't said with a t."""
+    def setUp(self):
+        super().setUp()
+        self.db.executemany("INSERT INTO entry VALUES (?, ?, '', ?, ?)", [
+            (300, "do", "/duː/", "verb"), (301, "could", "/kʊd/", "verb"), (302, "walk", "/wɔk/", "verb")])
+        self.db.execute("INSERT INTO form VALUES ('did', 300, 'past', '', '')")
+
+    def test_an_irregular_form_takes_no_regular_ending(self):
+        self.assertEqual(ensound.word("did", "VERB", "VBD", "do")[0], "", "did is not do + d")
+        self.assertEqual(ensound.word("walked", "VERB", "VBD", "walk")[0], "wɔkt")
+
+    def test_the_flap_of_a_contraction_with_d(self):
+        self.assertEqual(ensound.house("[ˈkʊɾ.n̩ʔ]", "couldn't"), "ˈkʊdənt")
+        self.assertEqual(ensound.house("[ˈbɛɾ.ɚ]", "better"), "ˈbɛtər")
