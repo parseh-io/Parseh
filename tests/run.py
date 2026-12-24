@@ -178,6 +178,10 @@ def main(argv=None):
     rundir = Path(tempfile.mkdtemp(prefix="parseh-run-", dir=str(base)))
     pycache = rundir / "pycache"
     rec = testrecord.new("py", a.tier, root=a.checkout)
+    # the Python the modules run under, not the runner's own (a run with --python said 3.12 for 3.14)
+    said = subprocess.run([a.python, "-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"],
+                          capture_output=True, text=True, timeout=120).stdout.strip()
+    rec["python"] = said or rec["python"]
     jobs = []
     for m in mods:
         t, parts, _ = tiers.of_module(m, table)

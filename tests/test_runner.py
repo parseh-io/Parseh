@@ -197,6 +197,17 @@ class Runner(unittest.TestCase):
         self.assertEqual(doc["python"], "%d.%d.%d" % sys.version_info[:3])
         self.assertEqual(doc["side"], "py")
 
+    def test_the_record_names_the_python_the_modules_ran_under(self):
+        # phase 2a: a run under the system's 3.14 (--python) wrote the runner's own 3.12 in its record
+        other = next((p for p in ("/usr/bin/python3", shutil.which("python3")) if p and os.path.realpath(p)
+                      != os.path.realpath(sys.executable)), None)
+        if not other:
+            self.skipTest("no second Python on this computer")
+        said = subprocess.run([other, "-c", "import sys; print('%d.%d.%d' % sys.version_info[:3])"],
+                              capture_output=True, text=True, timeout=60).stdout.strip()
+        r, doc, _ = self.run_runner("--python", other, "test_m_green.py")
+        self.assertEqual(doc["python"], said, r.stdout + r.stderr)
+
     def test_a_red_module_makes_a_red_run_and_its_log_says_why(self):
         r, doc, _ = self.run_runner("test_m_pass.py", "test_m_fail.py")
         self.assertEqual(r.returncode, 1)
