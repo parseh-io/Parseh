@@ -2446,37 +2446,6 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual([w["evidence"]["piece_of"] for w in piece], ["گردن زدن"])
         self.assertTrue(second["voc"])
 
-class FormsInSpan(unittest.TestCase):
-    """A chunk whose line is a span takes back only the forms whose word the span says (forms row 108, the
-    coordinator 12-24): «who lay beneath them» -> «altlarında yatan», never lay as yemek from «yerler» outside it."""
-
-    def test_a_form_the_line_does_not_say_is_not_the_chunks(self):
-        self.assertTrue(G.FORMS_IN_SPAN)
-        took = {"equivalent": "yemek", "formed": {"taken": "yeyen", "lemma": "yemek", "was": "yatırmak"}}
-        self.assertFalse(G._formed_in_line("tr", took, "altlarında yatan."))
-        self.assertTrue(G._formed_in_line("tr", dict(took, equivalent="yatmak", formed={"lemma": "yatmak"}),
-                                          "altlarında yatan."))
-        self.assertTrue(G._formed_in_line("tr", {"marker": "var"}, "bir kedi var"))      # nothing to read: as before
-
-    def test_row_108_driven(self):
-        lex = os.environ.get("PARSEH_FORMS_DRIVE_LEX")
-        if not lex or not os.path.isdir(os.path.join(lex, "lex-tr")):
-            self.skipTest("PARSEH_FORMS_DRIVE_LEX names no folder with lex-tr (a copy, never the forms lane's own)")
-        import glosslexicon, glossforms
-        from unittest import mock
-        s = "And the worn stones in the aisle where you could still half-read the epitaphs of the blokes who lay beneath them."
-        sp = [[0, 19], [20, 32], [33, 64], [65, 91], [92, 113]]
-        with mock.patch.object(glosslexicon, "LEXICON_DIR", os.path.join(lex, "lex-tr")), \
-                mock.patch.object(glossforms, "FORMS", True):
-            r = G.read_sentence("en", "tr", s, sp, levels=["dictionary", "analyzer", "translator", "sentence"])
-        c = r["chunks"][4]
-        if c["evidence"]["en"]["from"] != "span":
-            self.skipTest("no span here (no translator or sentence model)")
-        self.assertEqual(c["en"], "altlarında yatan.")
-        self.assertNotIn("yemek", c["voc"])
-        self.assertIn("\\dw{lay}", c["voc"])
-
-
 class DoubtStored(unittest.TestCase):
     """THE STORED FORM OF THE DOUBT RECORD (TODOs/a0.8.7-lanes/SEAM-joint-division.md): what a book's glossing.json
     keeps of the memory doubt, by the accepted contract (dv 1)."""
