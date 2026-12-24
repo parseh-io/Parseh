@@ -356,5 +356,57 @@ class JudgeRedRows(unittest.TestCase):
         self.assertEqual((got["line"], got["outcome"]), (t["text"][t["spans"][lo][0]:t["spans"][hi][1]], "stand"))
 
 
+class GrammarExplains(unittest.TestCase):
+    """en-fr 28 «she filled it» → «elle l'a remplie», 4 «and I like…» → «Et j’aime les…» (diag-d's trace on
+    ebc1b453): the gloss language's small words stand unclaimed in the span and refuse it («a word nothing
+    explains»: «elle», «l'a», «et», «les»). GRAMMAR_EXPLAINS: such a word is explained where a word of the chunk
+    gives it among its candidates (w["senses_any"], the grammar words' set-aside ones included) or as its
+    equivalent; an elided form by its full form and its rest. And a span refused for a unit it does not say marks
+    that unit w["span_blamed"] for core's record."""
+
+    OFF = CloseClassOff = {k: False for k in ("WHOLE_MEANING", "SPAN_END", "VERB_FITS", "PERSON_AGREES",
+                                                "SAME_CLAUSE", "ONLY_SENSE", "VERB_CLAIMED", "NEG_KEPT")}
+
+    def w(self, lemma, eq, kind, upos, senses=()):
+        return {"span": [0, 1], "unit": {"kind": kind, "words": [lemma], "lemma": lemma}, "lemma": lemma,
+                "upos": upos, "equivalent": eq, "evidence": {"chose": "translation"}, "alts": [], "endings": [],
+                "code": "en", "marker": None, "senses_any": [{"text": x, "source": "test", "sense": 1}
+                                                             for x in senses]}
+
+    def accept(self, on, words, t, **sw):
+        sp = G._tspans(t)
+        tc = [t[a:b] for a, b in sp]
+        tw = [x.casefold() for x in tc]
+        claimed = {}
+        for i, x in enumerate(words):
+            if x["unit"]["kind"] == "grammar":
+                continue
+            for k in G._claims("fr", x, tw, tc):
+                claimed.setdefault(k, set()).add(i)
+        with mock.patch.multiple(G, GRAMMAR_EXPLAINS=on, **dict(self.OFF, **sw)):
+            return G._span_accept("fr", words, list(range(len(words))), 0, 0, len(tw) - 1, claimed, t, sp, tw)
+
+    def filled(self):
+        return [self.w("she", "elle", "grammar", "PRON", ("elle",)),
+                self.w("fill", "remplir", "word", "VERB", ("remplir",)),
+                self.w("it", "le", "grammar", "PRON", ("le", "la", "l'"))]
+
+    def test_en_fr_28_elle_and_the_elided_l_a(self):
+        t = "elle l'a remplie"
+        self.assertIsNone(self.accept(False, self.filled(), t))
+        self.assertEqual(self.accept(True, self.filled(), t), "elle l'a remplie")
+
+    def test_a_small_word_no_word_of_the_chunk_gives_still_refuses(self):
+        # «avec»: no word of «she filled it» gives it
+        self.assertIsNone(self.accept(True, self.filled(), "elle la remplissait avec"))
+
+    def test_the_unit_a_refused_span_does_not_say_is_blamed(self):
+        ws = [self.w("fill", "remplir", "word", "VERB", ("remplir",)),
+              self.w("glass", "verre", "word", "NOUN", ("verre",))]
+        self.assertIsNone(self.accept(False, ws, "remplie"))
+        self.assertTrue(ws[1].get("span_blamed"))
+        self.assertFalse(ws[0].get("span_blamed"))
+
+
 if __name__ == "__main__":
     unittest.main()

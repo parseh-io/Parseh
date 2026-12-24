@@ -852,6 +852,40 @@ def _closed_class(gloss, w):
     return bool(eq) and eq in theirs
 
 
+GRAMMAR_EXPLAINS = False        # en-fr 28 «elle l'a remplie», 4 «Et j’aime les…»: the gloss language's small words
+                                # in a span are explained by the chunk's own words that give them (their candidates,
+                                # w["senses_any"], set-aside grammar ones included); an elided form by its two parts
+
+
+def _chunk_gives(gloss, words, mine, token, stop):
+    """Does a word of the chunk give the translation's word `token` (folded) -- every piece of it, an elided form
+    cut by the gloss language's own table, being a stop word or a candidate of the chunk's words?"""
+    pieces = [token.replace("’", "'")]
+    try:
+        import glossunits
+        eli = (glossunits.recipe(gloss) or {}).get("elisions") or {}
+    except Exception:          # noqa: BLE001
+        eli = {}
+    pre = next((p for p in sorted(eli, key=len, reverse=True) if pieces[0].startswith(p) and len(pieces[0]) > len(p)),
+               None)
+    if pre:
+        pieces = [pre, eli[pre], pieces[0][len(pre):]]
+    gives = set()
+    for i in mine:
+        w = words[i]
+        texts = [w.get("equivalent") or ""] + [a.get("equivalent") or "" for a in w.get("alts") or ()] + \
+            [x.get("text") or "" for x in w.get("senses_any") or ()]
+        for t in texts:
+            ws = t.casefold().replace("’", "'").split()
+            if len(ws) == 1:
+                gives.add(ws[0])
+    def ok(x):
+        return x in stop or x in gives
+    if pre:                             # l'a: «l'» (or its full le) given, and «a» given or a stop word
+        return (ok(pieces[0]) or ok(pieces[1])) and ok(pieces[2])
+    return ok(pieces[0])
+
+
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
                  taken=None, confirm=None):
     """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
@@ -891,6 +925,8 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
             WHY_NO_SPAN["another chunk's word inside"] += 1
             return None                 # a word of another chunk's inside this span: the cut does not match
         if not who and tw[k] not in stop:
+            if GRAMMAR_EXPLAINS and _chunk_gives(gloss, words, mine, tw[k], stop):
+                continue                # «elle», «l'a»: the chunk's she and it give them
             if confirm is not None and (len(confirm(k)) >= 2 or "same" in confirm(k)):
                 confirmed[k] = sorted(confirm(k))
                 continue                # two confirmations of different kinds: the word is the chunk's
@@ -906,8 +942,13 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     if set(content_units) - covered and not _second_agrees(gloss, second, translation[tspans[lo][0]:tspans[hi][1]],
                                                            covered, content_units):
         WHY_NO_SPAN["a unit not in the span"] += 1
+        for i in set(content_units) - covered:
+            words[i]["span_blamed"] = True      # core's NO_SPAN_RECORD names it
         return None                     # a word of the chunk the span does not say
     if any(v not in covered for v in verbs if v in content_units):
+        for v in verbs:
+            if v in content_units and v not in covered:
+                words[v]["span_blamed"] = True
         WHY_NO_SPAN["the verb not in the span"] += 1
         return None                     # Doktor geldi.: never "The doctor's" (a span never loses the chunk's verb)
     if VERB_CLAIMED and any(not _verb_claimed(gloss, words, v, lo, hi, claimed, tw) for v in verbs
