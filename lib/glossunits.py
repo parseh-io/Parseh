@@ -6016,3 +6016,134 @@ def _clause_cuts_listed(code, L, words, gap):
         if w["fold"] in opens or cls in ("CCONJ", "SCONJ"):
             out.add(k)
     return out
+
+
+# ------------------------------------------------------------------------------------------ units over chunks
+def unit_links(code, sentence, spans, analysis=None, variety=None, names=None):
+    """THE UNITS THE CUT PARTED (lane A's division takes them: the unit's translation words go to its head's chunk,
+    the other chunk's piece is "said with" it).  `spans`: the chunks' [start, end] in the sentence, as core hands
+    them to glossdistribute.  -> [{"lemma", "kind", "certainty", "senses_one", "entry", "source",
+    "head": {"chunk", "span", "word"}, "others": [{"chunk", "span", "word"}], "chunks": [chunk indexes]}],
+    one per SURE unit the parse joins whose pieces lie in more than one chunk (source "units"), and one per word
+    that cannot be said without its head and was cut from it (kind "bound", source "parse", its "relation":
+    BOUND_RELATIONS below), in the order of their first piece; [] where none is.
+
+    The units are read WITHOUT the chunks' bounds (with them no unit crosses a chunk: units(bounds=)).  The HEAD is
+    the piece the parse makes the unit's root -- the one whose parsed head lies outside the unit's pieces (the verb
+    of es handelte sich um, توضیح دادن's دادن); with no parse to say, the first."""
+    spans = [list(s) for s in spans or ()]
+
+    def chunk_of(at):
+        return next((c for c, (a, b) in enumerate(spans) if a <= at < b), None)
+
+    out = []
+    for u in units(code, sentence, analysis=analysis, variety=variety, names=names):
+        pieces = u.get("pieces") or []
+        if len(pieces) < 2 or not u.get("sure") or (u.get("checked") != "parse" and u.get("kind") != "name"):
+            continue            # (as the cut's hold: a phrase the parse does not join is none, encore que over ne … que)
+        where = [chunk_of(p[0]) for p in pieces]
+        if None in where or len(set(where)) < 2:
+            continue
+        head = _link_head(sentence, pieces, analysis, u)
+        out.append({"lemma": u.get("lemma"), "kind": u.get("kind"), "certainty": u.get("certainty"),
+                    "senses_one": u.get("senses_one"), "entry": u.get("entry"),
+                    "head": {"chunk": where[head], "span": pieces[head], "word": sentence[pieces[head][0]:pieces[head][1]]},
+                    "others": [{"chunk": where[k], "span": p, "word": sentence[p[0]:p[1]]}
+                               for k, p in enumerate(pieces) if k != head],
+                    "chunks": sorted(set(where)), "source": "units"})
+    out += _bound_links(sentence, spans, analysis, chunk_of, {tuple(p) for x in out for p in
+                                                             [x["head"]["span"]] + [o["span"] for o in x["others"]]},
+                        code=_key_of(code, variety))
+    return sorted(out, key=lambda x: min([x["head"]["span"][0]] + [o["span"][0] for o in x["others"]]))
+
+
+# A WORD THAT CANNOT BE SAID WITHOUT ITS HEAD, by the parse's relation (every language, UD's names): the reflexive or
+# expletive of a verb (sich halten, s'en aller), a verb's particle (schüttelte … ab), a modal or auxiliary before its
+# verb (باید … توضیح بدهم), a fixed or flat piece (Herr Vorsteher, ne … que), a negation.  Where the cut has put it in
+# another chunk than its head, unit_links gives it as a link of kind "bound" with the relation (certainty "parse").
+BOUND_RELATIONS = ("expl", "expl:pv", "expl:pass", "expl:impers", "compound:prt", "compound:lvc", "aux", "aux:pass",
+                   "fixed", "flat", "flat:name", "flat:foreign", "goeswith")
+
+
+def _bound_links(sentence, spans, analysis, chunk_of, taken, code=None):
+    """The "bound" links of unit_links: BOUND_RELATIONS, a negation, a reflexive (Reflex=Yes: sich, uns of a
+    reflexive verb, which UD calls obj), and the preposition a verb governs where the dictionary has the two
+    together (venir de: «Cela vient, | … de ce»), with the reflexive where the verb has one (sich handeln um)."""
+    if analysis is None or not getattr(analysis, "ok", False):
+        return []
+    words = {}
+    for t in analysis.tokens:
+        for w in t.parsed():
+            if w.start is not None and w.end is not None:
+                words[(w.source, w.id)] = w
+    out = []
+    for w in words.values():
+        rel = w.relation or ""
+        feats = w.feats or {}
+        neg = feats.get("Polarity") == "Neg" and rel.startswith("advmod")
+        reflexive = feats.get("Reflex") == "Yes" and rel.split(":")[0] in ("obj", "iobj", "expl")
+        h = words.get((w.source, w.head))
+        if h is None:
+            continue
+        if rel == "case" and code:
+            # the preposition of a verb's oblique: linked to the verb where the dictionary has them together
+            v = words.get((h.source, h.head))
+            if v is not None and (v.upos or "") in ("VERB", "AUX") and (h.relation or "").split(":")[0] in \
+                    ("obl", "obj", "iobj", "nmod") and _has_head(code, (v.lemma or "") + " " + (w.lemma or w.surface or ""),
+                                                                 refl=_reflexive_of(words, v)):
+                h, rel = v, "governs"
+            else:
+                continue
+        elif rel not in BOUND_RELATIONS and not neg and not reflexive:
+            continue
+        a, b = chunk_of(w.start), chunk_of(h.start)
+        if a is None or b is None or a == b or (w.start, w.end) in taken:
+            continue
+        out.append({"lemma": "%s … %s" % (w.lemma or w.surface, h.lemma or h.surface) if w.start < h.start else
+                    "%s … %s" % (h.lemma or h.surface, w.lemma or w.surface),
+                    "kind": "bound", "relation": "reflexive" if reflexive else rel or "advmod:neg", "certainty": "parse",
+                    "senses_one": None,
+                    "entry": None, "source": "parse",
+                    "head": {"chunk": b, "span": [h.start, h.end], "word": sentence[h.start:h.end]},
+                    "others": [{"chunk": a, "span": [w.start, w.end], "word": sentence[w.start:w.end]}],
+                    "chunks": sorted({a, b})})
+    return out
+
+
+def _link_head(sentence, pieces, analysis, u):
+    """Which piece of a unit is its head (unit_links): by the parse, else the first."""
+    if analysis is not None and getattr(analysis, "ok", False):
+        words = []
+        for t in analysis.tokens:
+            for w in t.parsed():
+                if w.start is not None and w.end is not None:
+                    words.append(w)
+        inside = {}
+        for k, (a, b) in enumerate(pieces):
+            for w in words:
+                if a <= w.start < b:
+                    inside.setdefault(w.id, k)
+        roots = [inside[w.id] for w in words if w.id in inside and (w.head is None or w.head not in inside)]
+        if roots:
+            return roots[0]
+    return 0
+
+
+def _reflexive_of(words, v):
+    """The reflexive pronoun's lemma a verb takes in this sentence (sich, se), or ''."""
+    for w in words.values():
+        if w.head == v.id and w.source == v.source and (w.feats or {}).get("Reflex") == "Yes":
+            return w.lemma or w.surface or ""
+    return ""
+
+
+def _has_head(code, head, refl=""):
+    """Does the bilingual dictionary have this headword (or it with the verb's reflexive before it: sich handeln um,
+    se moquer de)?"""
+    c = lookup._conn(code)
+    if c is None or not head.strip():
+        return False
+    for h in ([refl + " " + head] if refl else []) + [head]:
+        if c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (h,)).fetchone():
+            return True
+    return False

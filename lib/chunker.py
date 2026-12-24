@@ -754,7 +754,8 @@ def _assist(toks, analysis):
             target[1].upos in ("VERB", "AUX", "X") and i < target[0] <= i + 2
         # a mark or conjunction opens only what comes AFTER it; one after its head is a postposition and closes on it
         # (Hindi आने में: «in coming», UD's mark after the infinitive)
-        closing = rel in _DEP_OPENS and target[0] < i and hi - lo <= _DEP_REACH
+        closing = rel == "mark" and target[0] < i and hi - lo <= _DEP_REACH and len(inside[i]) == 1
+        #   (a word of its own only: a proclitic و, ف is its host's, and a cc after its head is the parse's slip)
         if rel in _DEP_JOIN and hi - lo <= _DEP_REACH or clitic or subject:
             for seam in range(lo + 1, hi + 1):
                 seams[seam] = "join"
@@ -776,7 +777,8 @@ def _assist(toks, analysis):
 # compound verb (make up one's mind, fare a meno, تصمیم گرفتن, karar vermek), a dictionary phrase (at once, de que),
 # an idiom, a split verb, a name of several words -- hold every seam between their first and last piece, where they
 # span no more than a language's `unit_reach` tokens (lib/lang/<code>.chunk.json; UNIT_REACH where it says nothing)
-# and no mark of the writer's stands between.  A unit units are not sure of holds nothing, nor one the parse does
+# and no mark of the writer's stands between; a language whose file says "units_hold": false holds none (Arabic, until
+# its readers' four rows are mended: cut-unseen3).  A unit units are not sure of holds nothing, nor one the parse does
 # not join (a name needs no parse): «n’a connu encore que le succès» is ne … que, no encore que «although».  Asked only beside an analysis
 # (the assisted cut), and anything that goes wrong there leaves the cut as it would have been.
 UNITS_HOLD = True
@@ -785,7 +787,7 @@ UNIT_REACH = 5
 
 def _unit_seams(toks, text, L, R, analysis):
     """{seam index: "hold"} for the seams inside a unit of units() (above)."""
-    if not UNITS_HOLD or analysis is None:
+    if not UNITS_HOLD or analysis is None or R.get("units_hold") is False:
         return {}
     try:
         import glossunits

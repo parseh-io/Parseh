@@ -873,6 +873,21 @@ after its head is a postposition, which the parse calls a mark, and it closes on
 These two seams, and a unit's inside, HOLD rather than join. No cut falls there, unless a chunk would run two or
 more words past the language's longest (`max`). Then the size rule may part a title from a long name, or a chain
 of held words.
+Arabic holds no unit (`"units_hold": false` in lib/lang/ar.chunk.json): its readers found the hold worse
+(رحمة الله عليه took حطم from بعضه بعضا). Only a mark that is a word of its own closes on its head; a proclitic و or
+ف is its host's.
+
+**A unit the cut parted (`unit_links`).** `glossunits.unit_links(code, sentence, spans, analysis)` gives the
+division (lane A) every place the cut has parted what belongs together. With it, the unit's translation words can
+go to its head's chunk, and the other chunk's piece is "said with" it. Each link is
+`{"lemma", "kind", "certainty", "senses_one", "entry", "source", "relation", "head": {"chunk", "span", "word"},
+"others": [{"chunk", "span", "word"}], "chunks"}`. Two sources give links:
+- `units`: a sure unit that the parse joins, read without the chunks' bounds. The head is the piece the parse makes
+  the unit's root.
+- `parse` (kind `bound`): a word that cannot be said without its head, by the parse's relation, cut from that head
+  (`BOUND_RELATIONS`: expl, compound:prt, aux, fixed, flat …; a negation; a reflexive, Reflex=Yes). Also a
+  preposition its verb governs, where the dictionary has the two together (venir de; with the reflexive, sich
+  handeln um).
 
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it

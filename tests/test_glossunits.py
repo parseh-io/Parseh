@@ -3891,3 +3891,38 @@ class SameSpelling(unittest.TestCase):
             self.skipTest("no Persian syntax here")
         got = [u for u in glossunits.units("fa", s, analysis=a) if u["kind"] == "compound-verb"]
         self.assertEqual([[s[p:q] for p, q in u["pieces"]] for u in got], [["دلجوئی", "می‌کرد"]])
+
+
+class UnitLinks(unittest.TestCase):
+    """unit_links: a sure unit the cut parted, with its head's chunk and the others' (lane A's division)."""
+
+    def test_a_compound_verb_over_two_chunks(self):
+        s = "Non posso fare a meno di pensare a lei."
+        a = analyzer.analyze("it", s, syntax=True)
+        if not (a.ok and any(w.relation for t in a.tokens for w in t.parsed())):
+            self.skipTest("no Italian syntax here")
+        spans = [[0, 14], [15, 21], [22, 32], [33, 39]]
+        got = glossunits.unit_links("it", s, spans, analysis=a)
+        self.assertEqual([(x["lemma"], x["head"]["chunk"], [o["chunk"] for o in x["others"]]) for x in got],
+                         [("fare a meno", 0, [1, 1])])
+        self.assertIn(got[0]["certainty"], ("exact", "parse", "form", "guessed"))
+
+    def test_nothing_where_the_cut_parts_no_unit(self):
+        s = "Non posso fare a meno di pensare a lei."
+        a = analyzer.analyze("it", s, syntax=True)
+        self.assertEqual(glossunits.unit_links("it", s, [[0, 21], [22, 39]], analysis=a), [])
+
+    def test_a_bound_word_cut_from_its_head(self):
+        s = "Obwohl sie sich im düstern Schatten der hohen Mauern hielten, glühte die Hitze."
+        a = analyzer.analyze("de", s, syntax=True)
+        if not (a.ok and any((w.feats or {}).get("Reflex") == "Yes" for t in a.tokens for w in t.parsed())):
+            self.skipTest("no German reflexive in this parse")
+        cut = ["Obwohl sie sich", "im düstern Schatten", "der hohen Mauern hielten,", "glühte die Hitze."]
+        spans, at = [], 0
+        for c in cut:
+            i = s.index(c, at)
+            spans.append([i, i + len(c)])
+            at = i + len(c)
+        got = [(x["kind"], x["relation"], x["head"]["word"], x["head"]["chunk"], [o["chunk"] for o in x["others"]])
+               for x in glossunits.unit_links("de", s, spans, analysis=a)]
+        self.assertIn(("bound", "reflexive", "hielten", 2, [0]), got)
