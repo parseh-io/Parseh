@@ -640,7 +640,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
             if words[k]["lemma"] == "انداختن" and G.BORROW:
                 return "been thrown", (tr.index("been"), tr.index("into") - 1)
             return real(gloss, words, k, *a)
-        with mock.patch.object(G, "_borrow", borrow):
+        with mock.patch.object(G, "_borrow", borrow), mock.patch.object(G, "VERB_FITS", True):   # off by default
             r = G.read_sentence("fa", "en", s, [[0, i], [i, len(s)]], levels=["dictionary", "analyzer"],
                                 context={"translation": tr})
         self.assertNotIn("been", r["chunks"][1]["en"])
@@ -670,6 +670,17 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("fa", "en", "ران خندید.", [[0, 3]], levels=["dictionary", "analyzer"],
                             context={"translation": "Ron laughed.", "book_names": book})
         self.assertEqual(r["words"][0]["evidence"]["chose"], "name")
+        for w, spelt in (("عربی", "Arabic"), ("شیخ", "Sheikh"), ("ماما", "Mama")):   # English capitalises these
+            S4 = ["%s گفت نه." % w, "هری و %s رفتند." % w, "%s خندید." % w]
+            T4 = ["%s said no." % spelt, "Harry and %s went." % spelt, "%s laughed." % spelt]
+            self.assertNotIn(w, G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
+                                                          enumerate(S4)], translation=dict(zip(S4, T4)), region=[]),
+                             "%s: one of its own meanings, capitalised" % spelt)
+        S5 = ["بیل گفت نه.", "هری و بیل رفتند.", "بیل خندید."]     # Bill stays: a name sense is no ordinary meaning
+        T5 = ["Bill said no.", "Harry and Bill went.", "Bill laughed."]
+        self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
+                                                   enumerate(S5)], translation=dict(zip(S5, T5)), region=[]).get("بیل"),
+                         "Bill")
         S3 = ["رون گفت نه.", "هری و رون رفتند.", "رون خندید."]      # harry-potter-1 رون: a form with no head sound
         T3 = ["Ron said no.", "Harry and Ron went.", "Ron laughed."]
         self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in

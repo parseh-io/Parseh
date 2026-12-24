@@ -2630,7 +2630,7 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
-VERB_FITS = True         # (7) a span contradicting the chunk's verb's endings is not taken: composed instead
+VERB_FITS = False         # (7) a span contradicting the chunk's verb's endings is not taken: composed instead
 SPAN_END = True          # (7) a span ends on the chunk's own words, not on the next clause's first (in, and, that)
 COMPOSED_CLEAN = True    # (8) no label of ours inside a composed gloss ("(obj.)"); a compound noun keeps its plural
 JOINED_TOLD = True       # (6) 119: the pieces of a join no dictionary lists are marked `joined` for the writer
@@ -2742,6 +2742,19 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
     return out
 
 
+def _capital_by_meaning(code, written, spelt):
+    """English capitalises a nationality, a language, a title, a kin word: a capital that is, case folded, one of
+    the word's own ordinary meanings (عربی Arabic, شیخ Sheikh, ماما Mama, پروفسور Professor) names nothing -> True.
+    A name sense of the word's own (بیل: Bill) is no ordinary meaning."""
+    import glosslexicon
+    try:
+        ss = glosslexicon.senses(code, "en", written)
+    except Exception:                   # noqa: BLE001
+        return False
+    mean = {clean(e["text"]).casefold() for s in ss if s.get("pos") != "name" for e in s.get("equivalents") or ()}
+    return spelt.casefold() in mean
+
+
 def _frequent_names(code, units, texts, known, L):
     """Part 2 (the owner's names, by their frequency in the book): a word of the dictionary that the book's
     translations spell as one name -> {as written: spelling}.  A word is a name OF THIS BOOK where, in at least
@@ -2791,7 +2804,8 @@ def _frequent_names(code, units, texts, known, L):
         if not hit:
             continue
         c, n = hit.most_common(1)[0]
-        if n >= FREQUENT_MIN and n >= FREQUENT_SHARE * len(ts) and inner[c]:
+        if n >= FREQUENT_MIN and n >= FREQUENT_SHARE * len(ts) and inner[c] and \
+                not _capital_by_meaning(code, written[k], c):
             out[written[k]] = c
     return out
 
