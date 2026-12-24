@@ -394,12 +394,15 @@ def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, 
     except Exception:                   # noqa: BLE001
         first = "first"
     translations = {first: translation}
-    if two is not None and two.get("t"):
-        translations[two["by"] if two["by"] != first else two["by"] + ":2"] = two["t"]
     chunk_of = {i: j for j, (s, e) in enumerate(spans) for i, w in enumerate(words) if s <= w["span"][0] < e}
+    claims = {first: (claimed, len(tw))}
+    if two is not None and two.get("t"):
+        second = two["by"] if two["by"] != first else two["by"] + ":2"
+        translations[second] = two["t"]
+        claims[second] = (_claimed_all(gloss, two["words"], two["t"], two["spans"], two["tw"]), len(two["tw"]))
     try:
-        votes = glossdistribute.votes_from_claims(claimed, chunk_of, len(tw), len(spans)) \
-            if hasattr(glossdistribute, "votes_from_claims") else None
+        votes = {pid: glossdistribute.votes_from_claims(c, chunk_of, n, len(spans)) for pid, (c, n) in
+                 claims.items()} if hasattr(glossdistribute, "votes_from_claims") else None
         got = glossdistribute.distribute(code, gloss, sentence, [list(x) for x in spans], translations, votes=votes)
     except Exception as e:              # noqa: BLE001  the old path stands, and says so
         return {"joint": "fell back: %s" % type(e).__name__}

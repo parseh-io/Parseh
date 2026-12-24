@@ -1071,6 +1071,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
 
         def distribute(code, gloss, sentence, chunks, translations, votes=None, **k):
             asked.append((sentence, chunks, sorted(translations)))
+            assert votes is None or set(votes) == set(translations), "a table of votes per translation"
             return {"per": {}, "proposals": [
                 {"provider": "nllb", "text": "بيشتر زن هاي باقيمانده", "stretches": [[0, 22]], "strength": 0.8,
                  "agreed": False, "unexpressed": False},
