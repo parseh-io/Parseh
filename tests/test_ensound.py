@@ -47,6 +47,9 @@ class Base(unittest.TestCase):
         p = mock.patch.object(ensound, "_conn", lambda: self.db)
         p.start()
         self.addCleanup(p.stop)
+        q = mock.patch.object(ensound, "_cmu_conn", lambda: None)   # en.db alone unless a test gives the pack
+        q.start()
+        self.addCleanup(q.stop)
         ensound._memo.clear()
         self.addCleanup(ensound._memo.clear)
 
@@ -111,6 +114,8 @@ class Words(Base):
         self.assertEqual(self.s("Dursley", "PROPN", "NNP"), "")
         self.assertEqual(self.s("zorbled", "VERB", "VBD", "zorble"), "")
         self.assertEqual(ensound.word("Dursley")[1], "unknown")
+        self.db.execute("INSERT INTO form VALUES ('2', 15, 'alternative form', '', '/tuː/')")
+        self.assertEqual(self.s("2"), "", "a number is no form of a word: left out until a rule says it")
 
 
 class Line(Base):
@@ -158,3 +163,87 @@ class Seam(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+CMU = [("read", 1, "R IY1 D"), ("read", 2, "R EH1 D"), ("record", 1, "R AH0 K AO1 R D"),
+       ("record", 2, "R EH1 K ER0 D"), ("secondary", 1, "S EH1 K AH0 N D EH2 R IY0"),
+       ("pollution", 1, "P AH0 L UW1 SH AH0 N"), ("window", 1, "W IH1 N D OW0"), ("liter", 1, "L IY1 T ER0"),
+       ("kilometers", 1, "K AH0 L AA1 M AH2 T ER0 Z"), ("either", 1, "IY1 DH ER0"), ("either", 2, "AY1 DH ER0"),
+       ("strength", 1, "S T R EH1 NG K TH"), ("interactive", 1, "IH2 N T ER0 AE1 K T IH0 V"),
+       ("bird", 1, "B ER1 D"), ("butter", 1, "B AH1 T ER0"), ("about", 1, "AH0 B AW1 T"),
+       ("the", 1, "DH AH0"), ("the", 2, "DH AH1"), ("they're", 1, "DH EH1 R")]
+
+
+class FromCMU(Base):
+    def setUp(self):
+        super().setUp()
+        self.cmu = sqlite3.connect(":memory:")
+        self.cmu.execute("CREATE TABLE pron (word TEXT, n INTEGER, arpabet TEXT)")
+        self.cmu.executemany("INSERT INTO pron VALUES (?, ?, ?)", CMU)
+        p = mock.patch.object(ensound, "_cmu_conn", lambda: self.cmu)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_arpabet_in_the_house_style(self):
+        a = ensound.arpabet
+        self.assertEqual(a("S EH1 K AH0 N D EH2 R IY0"), "ˈsɛkənˌdɛri")
+        self.assertEqual(a("P AH0 L UW1 SH AH0 N"), "pəˈluʃən", "the stress before its syllable's onset")
+        self.assertEqual(a("S T R EH1 NG K TH"), "strɛŋkθ", "one syllable: no mark")
+        self.assertEqual(a("IH2 N T ER0 AE1 K T IH0 V"), "ˌɪntəˈræktɪv", "the r begins the syllable: inter- is no unit here")
+        self.assertEqual(a("B ER1 D"), "bərd", "ER stressed or not is ər")
+        self.assertEqual(a("B AH1 T ER0"), "ˈbʌtər", "AH stressed ʌ, unstressed ə")
+        self.assertEqual(a("AH0 B AW1 T"), "əˈbaʊt")
+        self.assertEqual(a("K AH0 L AA1 M AH2 T ER0 Z"), "kəˈlɑmətərz", "AH2 is ə: a secondary on a schwa is none")
+        self.assertEqual(a("IH0 V AE2 P ER0 EY1 SH AH0 N"), "ɪˌvæpəˈreɪʃən", "ER before a vowel: ə, the r begins the next")
+        self.assertEqual(a("IH2 N K L UW1 D"), "ɪnˈklud", "a secondary beside the primary is not written")
+        self.assertEqual(a("R EY1 N F AO2 L"), "ˈreɪnfɔl")
+        self.assertEqual(a("D AW1 N S T R IY1 M"), "daʊnˈstrim", "two primaries: the last stands")
+        self.assertEqual(a("AH2 N D ER0 S T AE1 N D"), "ˌʌndərˈstænd", "en.md's own example keeps its secondary")
+
+    def test_the_american_form_replaces_a_british_only_entry(self):
+        s = lambda *a: ensound.word(*a)[0]                     # noqa: E731
+        self.assertEqual(s("window"), "ˈwɪndoʊ")
+        self.assertEqual(ensound.word("window")[1], "cmu")
+        self.assertEqual(s("liter"), "ˈlitər", "an American spelling en.db has no sound for")
+        self.assertEqual(s("kilometers", "NOUN", "NNS", "kilometer"), "kəˈlɑmətərz", "an inflected form CMU holds")
+
+    def test_en_db_says_which_cmu_says_how(self):
+        s = lambda *a: ensound.word(*a)[0]                     # noqa: E731
+        self.assertEqual(s("record", "NOUN", "NN"), "ˈrɛkərd")
+        self.assertEqual(s("record", "VERB", "VB"), "rəˈkɔrd")
+        self.assertEqual(s("read", "VERB", "VBD", "read"), "rɛd")
+        self.assertEqual(s("read", "VERB", "VB", "read"), "rid")
+
+    def test_without_the_pack_the_line_is_as_before(self):
+        with mock.patch.object(ensound, "_cmu_conn", lambda: None):
+            ensound._memo.clear()
+            self.assertEqual(ensound.word("window")[0], "ˈwɪndoʊ")
+            self.assertEqual(ensound.word("window")[1], "entry")
+
+    def test_the_weak_forms_stay(self):
+        self.assertEqual(ensound.line("the window", analysis=False)["tr"], "ðə ˈwɪndoʊ")
+
+
+class Getter(unittest.TestCase):
+    def test_parse_and_build_from_a_local_copy_with_its_licence(self):
+        import tempfile
+        import getcmudict
+        self.assertEqual(list(getcmudict.parse("read R IY1 D\nread(2) R EH1 D # past\n;;; x\n")),
+                         [("read", 1, "R IY1 D"), ("read", 2, "R EH1 D")])
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "cmudict.dict")
+            open(src, "w").write("door D AO1 R\n")
+            target = os.path.join(d, "dict", "en.sounds.cmudict.db")
+            with mock.patch.object(getcmudict, "path", lambda: __import__("pathlib").Path(target)):
+                with self.assertRaises(ValueError):
+                    getcmudict.build(src, say=lambda *a: None)          # no licence beside it: refused
+                open(os.path.join(d, "LICENSE"), "w").write("Copyright (C) 1993-2015 Carnegie Mellon University")
+                self.assertEqual(getcmudict.build(src, say=lambda *a: None), 1)
+                db = sqlite3.connect(target)
+                import json
+                meta = json.loads(db.execute("SELECT value FROM meta").fetchone()[0])
+                self.assertIn("Carnegie Mellon", meta["notices"]["LICENSE"])
+                self.assertEqual(db.execute("SELECT arpabet FROM pron WHERE word='door'").fetchone()[0], "D AO1 R")
+                db.close()
+                getcmudict.remove()
+                self.assertFalse(os.path.exists(target))

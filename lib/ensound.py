@@ -13,6 +13,7 @@ Where a word's sound comes from, in order (`word`):
 en.db holds one IPA per entry, chosen at the build General-American first (lib/lang/en.ipa.json, lib/getdict.py
 _ipa: a sound tagged General-American, else one not wholly in the avoided registers); where the one left is a
 British romanisation (əʊ, ɒ, ː, a centring diphthong) `house` makes it General American mechanically."""
+import os
 import re
 import unicodedata
 
@@ -86,6 +87,150 @@ def house(ipa, spelling=""):
     s = "".join(ch for ch in unicodedata.normalize("NFD", s) if unicodedata.category(ch) != "Mn")
     s = "".join(ch for ch in s.lower() if ch in _ALLOWED)
     return " ".join(_stressed(p) for p in s.split())
+
+
+# --------------------------------------------------------------------- the CMU Pronouncing Dictionary
+# The American source (lib/getcmudict.py, dict/en.sounds.cmudict.db; optional: without it the line reads en.db
+# alone, as before).  ARPAbet read into en.md's style, decided once: AA ɑ, AE æ, AH stressed ʌ and unstressed ə,
+# AH2 a secondary ʌ before the primary (understand ˌʌndərˈstænd) and a plain ə after it (kilometers kəˈlɑmətərz),
+# AO ɔ, AW aʊ, AY aɪ, EH ɛ, ER ər whatever its stress (en.md: one symbol, the stress mark saying which), EY eɪ, IH ɪ
+# (unstressed too: ˈwɑntɪd), IY i, OW oʊ, OY ɔɪ, UH ʊ, UW u; 1 ˈ and 2 ˌ before the syllable's onset (the longest
+# onset English allows), no mark on one syllable; of two primaries the last stands (downstream daʊnˈstrim), and a
+# secondary beside the primary is not written (include ɪnˈklud, rainfall ˈreɪnfɔl: en.md marks it on a long word or a
+# compound: ˌʌndərˈstænd); ER before a vowel is ə and the r begins the next syllable (ɪˌvæpəˈreɪʃən).
+RULE_EN_CMU = True
+_ARPA_V = {"AX": "ə", "AA": "ɑ", "AE": "æ", "AH": "ʌ", "AO": "ɔ", "AW": "aʊ", "AY": "aɪ", "EH": "ɛ", "ER": "ər", "EY": "eɪ",
+           "IH": "ɪ", "IY": "i", "OW": "oʊ", "OY": "ɔɪ", "UH": "ʊ", "UW": "u"}
+_ARPA_C = {"B": "b", "CH": "tʃ", "D": "d", "DH": "ð", "F": "f", "G": "g", "HH": "h", "JH": "dʒ", "K": "k", "L": "l",
+           "M": "m", "N": "n", "NG": "ŋ", "P": "p", "R": "r", "S": "s", "SH": "ʃ", "T": "t", "TH": "θ", "V": "v",
+           "W": "w", "Y": "j", "Z": "z", "ZH": "ʒ"}
+_ONSETS = {tuple(o.split(",")) for o in (
+    "p b t d k g f v θ ð s z ʃ ʒ h tʃ dʒ m n l r w j "
+    "p,l p,r b,l b,r t,r d,r k,l k,r g,l g,r f,l f,r θ,r ʃ,r t,w d,w k,w g,w s,w θ,w "
+    "s,p s,t s,k s,m s,n s,l s,f p,j b,j k,j f,j m,j h,j v,j "
+    "s,p,l s,p,r s,t,r s,k,r s,k,w s,k,j s,p,j").split()}
+
+
+def arpabet(arpa):
+    """One CMU pronunciation (`R AH0 K AO1 R D`) in the house style (rəˈkɔrd)."""
+    ph, raw = [], (arpa or "").split()
+    for k, p in enumerate(raw):             # ER before a vowel: ə, and the r begins the next syllable (evaporation)
+        nxt = raw[k + 1] if k + 1 < len(raw) else ""
+        if re.match(r"^ER[012]$", p) and re.match(r"^[A-Z]+[012]$", nxt):
+            ph += ["AX" + p[-1], "R"]
+        else:
+            ph.append(p)
+    sylls, cons = [], []                    # sylls: [onset, vowel, stress, coda]
+    for p in ph:
+        m = re.match(r"^([A-Z]+)([012])$", p)
+        if m and m.group(1) in _ARPA_V:
+            # the onset: the longest end of the consonants since the last vowel that English begins a syllable with
+            onset_from = 0 if not sylls else next(
+                (j for j in range(len(cons)) if tuple(cons[j:]) in _ONSETS), len(cons))
+            if sylls:
+                sylls[-1][3] = cons[:onset_from]
+            sylls.append([cons[onset_from:], m.group(1), int(m.group(2)), []])
+            cons = []
+        elif p in _ARPA_C:
+            cons.append(_ARPA_C[p])
+    if not sylls:
+        return ""
+    sylls[-1][3] = cons
+    ones = [k for k, x in enumerate(sylls) if x[2] == 1]
+    for k in ones[:-1]:
+        sylls[k][2] = 2                     # downstream: two primaries, the last stands
+    primary = ones[-1] if ones else None
+    for k, x in enumerate(sylls):           # include ˌɪnˈklud, rainfall ˈreɪnˌfɔl: a secondary beside the primary
+        if x[2] == 2 and primary is not None and abs(k - primary) == 1:
+            x[2] = 0
+    many = len(sylls) > 1
+    out = []
+    for k, (on, v, st, co) in enumerate(sylls):
+        vowel = _ARPA_V[v]
+        if v == "AH" and st == 0:
+            vowel = "ə"
+        if v == "AH" and st == 2 and primary is not None and k > primary:
+            vowel, st = "ə", 0                                 # kilometers: a secondary on a schwa is none
+        mark = ("ˈ" if st == 1 else "ˌ" if st == 2 else "") if many else ""
+        out.append(mark + "".join(on) + vowel + "".join(co))
+    return "".join(out)
+
+
+_cmu_state = {}
+
+
+def _cmu_conn():
+    """The pack's connection, re-examined by a stat each time (a pack installed or removed while serving); None."""
+    if not RULE_EN_CMU:
+        return None
+    try:
+        import getcmudict
+        import sqlite3
+        p = str(getcmudict.path())
+        st = os.stat(p)
+    except (OSError, ImportError):
+        _cmu_state.clear()
+        return None
+    key = (p, st.st_mtime_ns, st.st_size)
+    if _cmu_state.get("key") != key:
+        _cmu_state.update(key=key, conn=sqlite3.connect("file:%s?mode=ro" % p, uri=True, check_same_thread=False))
+    return _cmu_state["conn"]
+
+
+def _cmu(w):
+    c = _cmu_conn()
+    if c is None:
+        return []
+    try:
+        rows = c.execute("SELECT arpabet FROM pron WHERE word = ? ORDER BY n", ((w or "").lower(),)).fetchall()
+    except Exception:                                           # noqa: BLE001
+        return []
+    out = []
+    for (a,) in rows:
+        x = arpabet(a)
+        if x and x not in out:
+            out.append(x)
+    return out
+
+
+def _skel(s):
+    return re.sub("[%sˈˌ ]" % _VOWELS, "", s or "")
+
+
+def _dist(a, b):
+    a, b = a.replace("ˈ", "").replace("ˌ", ""), b.replace("ˈ", "").replace("ˌ", "")
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
+def _db_sounds(w):
+    """Every sound en.db gives the written word (its entries' and its forms'), in the house style."""
+    out = set()
+    for key in _variants(w):
+        out |= {house(r[1], w) for r in _rows_entry(key)}
+        out |= {house(r[1], w) for r in _rows_form(key) if _note_ok(r[0])}
+    return {x for x in out if x}
+
+
+def _american(w, which):
+    """CMU's form of the written word: where en.db says which pronunciation (`which`) and splits the word among
+    several (read, record), the variant with its consonants that is nearest it, else en.db's own; where en.db holds
+    one, the variant nearest it; where none, CMU's first.  '' where CMU lacks the word."""
+    vs = _cmu(w)
+    if not vs:
+        return ""
+    if not which:
+        return vs[0]
+    if len(_db_sounds(w)) > 1:
+        vs = [v for v in vs if _skel(v) == _skel(which)]
+        if not vs:
+            return ""
+    return min(vs, key=lambda v: (_dist(v, which), vs.index(v)))
 
 
 # --------------------------------------------------------------------- one word
@@ -194,18 +339,25 @@ def _ending(w, tag, lemma, upos):
 
 
 def word(w, upos=None, tag=None, lemma=None):
-    """(the sound, how: "form" | "entry" | "ending" | "parts" | "unknown") of one written word."""
+    """(the sound, how: "cmu" | "form" | "entry" | "ending" | "parts" | "unknown") of one written word."""
     w = (w or "").replace("’", "'").strip()
     key = (w, upos, tag, lemma)
     if key in _memo:
         return _memo[key]
     got = ("", "unknown")
+    which = ""
     if not w or not re.search("[A-Za-zÀ-ÿ]", w):
         got = ("", "unknown")
     elif tag in _INFLECTED and _form_sound(w, tag, lemma):
-        got = (_form_sound(w, tag, lemma), "form")
+        which = got = (_form_sound(w, tag, lemma), "form")
     elif _entry_sound(w, upos):
-        got = (_entry_sound(w, upos), "entry")
+        which = got = (_entry_sound(w, upos), "entry")
+    if w and re.search("[A-Za-zÀ-ÿ]", w):
+        am = _american(w, which[0] if which else "")
+        if am:
+            got = (am, "cmu")                                   # en.db says which, CMU how (American)
+    if got[0] or not w or not re.search("[A-Za-zÀ-ÿ]", w):
+        pass                                                    # else: the endings, the parts, or nothing
     elif re.search(r"'s$", w, re.I) and word(w[:-2])[0]:
         got = (_s_end(word(w[:-2])[0]), "ending")               # Harry's
     elif w.endswith("s'") and word(w[:-1])[0]:
