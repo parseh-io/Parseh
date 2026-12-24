@@ -821,6 +821,9 @@ class OnTheInstalledDictionary(unittest.TestCase):
             tw = [t[a:b].casefold() for a, b in tspans]
             self.assertFalse(G._same_clause("en", words, [0, 1], 4, 4, t, tspans, tw), "knew: the next sentence's")
             self.assertTrue(G._same_clause("en", words, [0, 1], 0, 1, t, tspans, tw), "We could")
+            t2 = "Mrs. Hooch blew hard."           # fa-en 16: the dot of an abbreviation ends no sentence
+            sp2 = [(m.start(), m.end()) for m in re.finditer(r"\w+", t2)]
+            self.assertTrue(G._same_clause("en", words, [0, 1], 0, 1, t2, sp2, [t2[a:b].casefold() for a, b in sp2]))
             self.assertEqual(G._no_lead_conj("en", "and he was freezing", words, [0, 1]), "he was freezing")
             self.assertEqual(G._no_lead_conj("en", "and he", [w(0, 3, "and")], [0]), "and he", "the chunk's and")
 

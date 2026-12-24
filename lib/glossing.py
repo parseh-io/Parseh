@@ -3169,6 +3169,8 @@ VERB_PIECES = {"de": {"ab", "an", "auf", "aus", "bei", "durch", "ein", "fest", "
 # words do, and it opens on no conjunction the chunk does not say.
 SAME_CLAUSE = True
 CLAUSE_END = re.compile(r"[.!?;…]")
+ABBREVIATIONS = {"mr", "mrs", "ms", "dr", "st", "prof", "sr", "jr", "vs", "etc", "e.g", "i.e", "hr", "fr", "frau",
+                 "herr", "nr", "z.b", "sig", "dott", "sra", "av"}
 LEAD_CONJ = {"en": {"and", "but", "or", "so", "yet"}, "de": {"und", "aber", "oder", "doch", "denn"},
              "it": {"e", "ma", "o", "però"}, "tr": {"ve", "ama", "fakat", "veya", "ya"},
              "fr": {"et", "mais", "ou"}, "es": {"y", "pero", "o"}}
@@ -3205,7 +3207,8 @@ def _same_clause(gloss, words, mine, lo, hi, translation, tspans, tw):
     own = _own_words(words, mine)
     if tw[lo].casefold() in LEAD_CONJ.get(gloss, set()) and tw[lo].casefold() not in own and lo < hi:
         return False                    # "and he was freezing": the next clause's "and"
-    t_end = lambda k: bool(CLAUSE_END.search(translation[tspans[k][1]:tspans[k + 1][0]]))
+    t_end = lambda k: bool(CLAUSE_END.search(translation[tspans[k][1]:tspans[k + 1][0]])) and \
+        tw[k].casefold() not in ABBREVIATIONS     # Mrs. Hooch: an abbreviation's dot ends no sentence
     ends = sum(1 for k in range(lo, hi) if t_end(k))
     at = lambda w: (w.get("span") or [0])[0]
     mine_sorted = sorted(mine, key=lambda i: at(words[i]))
