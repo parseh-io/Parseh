@@ -407,3 +407,23 @@ class GrammarExplains(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JudgeUnnamed(unittest.TestCase):
+    """judge()'s doubt record: the content units no word of the share names, with their dictionary meanings
+    (bilingual first, an own dictionary's definitions last), and "silent" where the share names none of them."""
+
+    def test_unnamed_and_silent(self):
+        text = "I broke the spoon"
+        sp = G._tspans(text)
+        ws = [{"unit": {"kind": "word", "words": ["kaşağı"], "lemma": "kaşağı", "certainty": "parse"},
+               "lemma": "kaşağı", "upos": "NOUN", "equivalent": "currycomb", "alts": [], "evidence": {"chose": ""},
+               "senses_any": [{"text": "at kaşağısı", "source": "own"}, {"text": "currycomb", "source": "bilingual"}]}]
+        share = {"j": 0, "stretches": [[0, len(sp) - 1]], "text": text, "strength": 0.5, "unexpressed": False,
+                 "edges": [], "words": [{"k": k, "strength": 0.5, "runner_up": None} for k in range(len(sp))]}
+        got = G.judge("tr", "en", "kaşağıyı", ws, {"nllb": share}, [{"by": "nllb", "text": text, "spans": sp}])
+        self.assertEqual(got["line"], text)
+        self.assertTrue(got["silent"])
+        self.assertEqual(got["unnamed"], [{"lemma": "kaşağı", "upos": "NOUN", "certainty": "parse",
+                                           "meanings": [{"text": "currycomb", "source": "bilingual"},
+                                                        {"text": "at kaşağısı", "source": "own"}]}])
