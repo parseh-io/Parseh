@@ -765,6 +765,23 @@ class Apply(_Dicts):
         ws[3]["confirmed"] = False          # the translation has no verb for it: bare
         self.assertEqual(G.apply("tr", ws, a, translation="Kendime hakim olamadım."), 0)
 
+    def test_dev_rows_tr_case_and_purpose(self):     # entext's fa-tr-still-lost (eval-c, development rows)
+        self.assertEqual(G.tr_case_from_translation("şaşkınlık", "“Benimle mi?” diye şaşkınlıkla bağırdı.")[0],
+                         "şaşkınlıkla")                                    # tr 20 in surprise: -la
+        self.assertEqual(G.tr_case_from_translation("yüz", "O yüzüme esnedi.")[0], "yüzüme")   # tr 49 in my face
+        self.assertEqual(G.tr_case_from_translation("savaş", "Savaşta mıydı?")[0], "savaşta")  # tr 58
+        self.assertIsNone(G.tr_case_from_translation("su", "suyun üstünde"))  # tr 102: the postposition's
+        a = self._analysis(_w(1, "go", "VERB", "root", 0, Tense="Past", VerbForm="Fin"),
+                           _w(2, "to", "PART", "mark", 3), _w(3, "bait", "VERB", "advcl", 1, VerbForm="Inf"))
+        ws = self._words(("went", "gitmek"), ("to", "-mak"), ("bait", "yemlemek"))
+        ws[0]["marker"] = "gitti"
+        G.apply("tr", ws, a)                                               # tr 108: no translation, -mAk için
+        self.assertEqual([w.get("marker") for w in ws], ["gitti", "", "yemlemek için"])
+        ws = self._words(("went", "gitmek"), ("to", "-mak"), ("bait", "yemlemek"))
+        ws[0]["marker"] = "gitti"
+        G.apply("tr", ws, a, translation="Oltamı yemlemeye gittim.")      # the translation's own form
+        self.assertEqual([w.get("marker") for w in ws], ["gitti", "", "yemlemeye"])
+
     def test_from_translation(self):        # eval-c tr 72 «dedi», fa 114 «فریاد زدم» (now a development set)
         self.assertEqual(G.from_translation("tr", "hold", "tutmak", "Onu tuttu, sonra tutmak istedi.")[:2],
                          ("tuttu", "tutmak"))             # the dictionary form itself is never the taken form

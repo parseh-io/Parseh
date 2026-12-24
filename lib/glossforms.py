@@ -1943,6 +1943,32 @@ def _own_senses(code):
     return out
 
 
+_TR_CASE_SUFFIX = re.compile(r"(d[ae]n|t[ae]n|n[ae]|y?[ae]|d[ae]|t[ae]|y?l[ae])$")   # -DAn, -(y)A, -DA, -(y)lA
+_TR_POSS_CASE = re.compile(r"(ım|im|um|üm|m|ın|in|un|ün|n|ımız|imiz|umuz|ümüz|ınız|iniz|unuz|ünüz)"
+                          r"(d[ae]n|t[ae]n|[ae]|d[ae]|t[ae]|l[ae])$")
+
+
+def tr_case_from_translation(lemma, translation, taken=()):
+    """The Turkish noun as the `translation` inflects it, where it holds `lemma` once with a case ending the
+    preposition's word can give way to (-DAn, -(y)A, -DA, -(y)lA): (text, (start, end)), else None.  A genitive or
+    the bare noun is no answer: a postposition or a compound follows it (suyun üstünde, hukuk meselesi), and
+    today's rule decides those."""
+    if " " in (lemma or "").strip():
+        return None
+    spans = [st for st in witness_spans("tr", lemma, translation)
+             if not any(a < st[1] and st[0] < b for a, b in taken)]
+    if len(spans) != 1:
+        return None
+    st = spans[0]
+    text = translation[st[0]:st[1]]
+    low = _unmarked(text).casefold()
+    if low == _unmarked(lemma).casefold() or not _TR_CASE_SUFFIX.search(low) or len(low) <= len(lemma):
+        return None
+    if text[:1].isupper() and not lemma[:1].isupper():
+        text = {"I": "ı", "İ": "i"}.get(text[0], text[0].lower()) + text[1:]    # the sentence's first word
+    return text, st
+
+
 def from_translation(code, english, lemma, translation, taken=()):
     """THE TRANSLATION'S OWN VERB, where the chosen `lemma` is not witnessed: the stretch of the `translation`
     that is a form of one of the English verb's senses (senses()), as it stands -> (text, its lemma), or None
@@ -2316,6 +2342,25 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                             silence(k.id)
                     changed += 1
             continue
+        to = next((k for k in kids.get(pid, ()) if k.relation == "mark" and (k.lemma or "").casefold() == "to"),
+                  None)
+        if g == "tr" and pw.upos == "VERB" and rel == "advcl" and to is not None and \
+                (pw.feats or {}).get("VerbForm") == "Inf" and lemma_of(w, confirm=False) and together(j, [to.id]):
+            # to re-bait my hook (purpose): the translation's own form (yemlemeye), else -mAk için
+            eq0 = lemma_of(w, confirm=False)
+            got = from_translation(g, pw.lemma, eq0, translation, taken) if TAKE and translation else None
+            if got:
+                text, lem, st = got
+                w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent")}
+                w["marker"], w["equivalent"] = text, lem
+                taken.append(st)
+            elif lemma_of(w) and eq0.endswith(("mak", "mek")):
+                w["marker"], w["formed"] = eq0 + " için", {"purpose": "-mAk için"}
+            else:
+                continue
+            silence(to.id)
+            changed += 1
+            continue
         if pw.upos in ("VERB", "AUX") and not rel.startswith("aux") and rel != "cop":
             f = en_features(pw, P, kids)
             eq = lemma_of(w)
@@ -2404,6 +2449,25 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                 continue
         if pw.upos != "NOUN":
             continue
+        ck = next((k for k in kids.get(pid, ()) if k.relation == "case"), None)
+        if g == "tr" and TAKE and translation and ck is not None and lemma_of(w, confirm=False):
+            # the case English's preposition does not say (in surprise: şaşkınlıkla, of madness after söz:
+            # delilikten, in my face: yüzüme): the translation's own word for this noun, as it stands
+            got = tr_case_from_translation(lemma_of(w, confirm=False), translation, taken)
+            jc = alone(ck.id)
+            if got and jc is not None and chunk(jc) == chunk(j):
+                text, st = got
+                w["marker"], w["formed"] = text, {"taken": text, "case": "the translation's"}
+                taken.append(st)
+                silence(ck.id)
+                if any((k.relation or "") in ("nmod:poss", "det:poss") for k in kids.get(pid, ())) and \
+                        _TR_POSS_CASE.search(_unmarked(text).casefold()):
+                    for k in kids.get(pid, ()):
+                        if (k.relation or "") in ("nmod:poss", "det:poss") and \
+                                (k.lemma or "").casefold() in _EN_POSSESSOR:
+                            silence(k.id)       # yüzüme holds the my
+                changed += 1
+                continue
         eq = lemma_of(w)
         if not eq:
             continue
