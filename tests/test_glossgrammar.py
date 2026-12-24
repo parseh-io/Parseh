@@ -575,3 +575,42 @@ class Seam(unittest.TestCase):
         calls, said = self.read({})
         self.assertEqual(calls, [])
         self.assertNotEqual(said.get("در"), "TABLE")
+
+
+class Vocabulary(unittest.TestCase):
+    """THE RULE (docs/book-method/fields.md, docs/lang/<code>.md "## Never gloss"): a grammar word gets NO vocabulary
+    entry if and only if it is on its language's Never gloss list (by its lemma: j' is je, فيها is في, kendini is kendi);
+    any other keeps its entry, glossed by the table's reading where the table has one.  The list is read where the engine
+    reads it (glossunits._never_gloss_block), nowhere else."""
+
+    # per language: (a listed word, its lemma), (an unlisted grammar word the table holds, its lemma, the table's gloss)
+    ROWS = {"fa": (("در", "در"), ("برای", "برای", "for")),
+            "hi": (("का", "का"), ("लिए", "लिए", "for")),
+            "it": (("il", "il"), ("senza", "senza", "without")),
+            "ar": (("فيها", "في"), ("بينما", "بينما", "while")),
+            "tr": (("kendini", "kendi"), ("şimdi", "şimdi", "now")),
+            "de": (("und", "und"), ("niemand", "niemand", "nobody")),
+            "fr": (("j'", "je"), ("souvent", "souvent", "often")),
+            "es": (("y", "y"), ("nuestro", "nuestro", "our")),
+            "ca": (("i", "i"), ("meu", "meu", "my")),
+            "zh": (("这", "这"), ("连", "连", "even"))}
+
+    def setUp(self):
+        G.WHOLE = False
+        self.addCleanup(setattr, G, "WHOLE", True)
+
+    def test_a_listed_word_gets_no_entry_an_unlisted_one_keeps_the_tables_gloss(self):
+        for code, ((lw, ll), (uw, ul, gloss)) in self.ROWS.items():
+            with self.subTest(code=code):
+                self.assertIsNone(G.vocabulary(code, "en", lw, ll, ctx={}), (code, lw))
+                v = G.vocabulary(code, "en", uw, ul, ctx={})
+                self.assertIsNotNone(v, (code, uw))
+                self.assertEqual(v["gloss"], gloss, (code, uw))
+
+    def test_a_word_the_table_does_not_hold_keeps_the_dictionarys_entry(self):
+        v = G.vocabulary("de", "en", "Haus", "Haus", ctx={})
+        self.assertEqual(v, {"gloss": None, "base": None, "label": ""})
+
+    def test_into_another_language_the_dictionary_glosses(self):
+        self.assertEqual(G.vocabulary("de", "fr", "niemand", "niemand", ctx={})["gloss"], None)
+        self.assertIsNone(G.vocabulary("de", "fr", "und", "und", ctx={}))

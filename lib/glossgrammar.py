@@ -532,6 +532,46 @@ def grammar(code, gloss, word, lemma, upos=None, ctx=None):
     return None if r is None else r["say"]
 
 
+_NEVER = {}
+
+
+def never_gloss(code):
+    """The language's Never gloss list, folded: the words that never get a vocabulary entry.  Read where the engine reads
+    it (glossunits._never_gloss_block: docs/lang/<code>.md's "## Never gloss" block), so the list has one source."""
+    if code not in _NEVER:
+        try:
+            import glossunits
+            words = glossunits._never_gloss_block(code)
+        except Exception:               # noqa: BLE001 -- no engine on the path: no list, every word keeps its entry
+            words = []
+        _NEVER[code] = {fold(w) for w in words}
+    return _NEVER[code]
+
+
+def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
+    """THE VOCABULARY RULE (docs/book-method/fields.md; docs/lang/<code>.md "## Never gloss"): a grammar word gets no
+    entry if and only if it is on its language's Never gloss list, by its surface or its lemma (j' is je, فيها is في,
+    kendini is kendi: the list holds for a listed word's elided and suffixed shapes; tr: "No suffix is on this list", its
+    suffixes are named in a word that is glossed).  -> None (no entry), or {"gloss": the table's reading for the entry, or
+    None where the table has none here or the gloss language is not English (the dictionary's sense then), "base", "label":
+    an inflected form's dictionary form and its label, where the table names them}."""
+    ng = never_gloss(code)
+    if fold(word) in ng or (lemma and fold(lemma) in ng):
+        return None
+    out = {"gloss": None, "base": None, "label": ""}
+    if gloss != "en":
+        return out
+    rd = reading(code, word, lemma, upos, ctx)
+    if rd is None:
+        return out
+    if not rd["unsaid"] and rd["say"] and not rd["say"].startswith("("):
+        out["gloss"] = rd["say"]
+    v = rd.get("voc")
+    if isinstance(v, dict):
+        out["base"], out["label"] = v.get("base"), v.get("label") or ""
+    return out
+
+
 def claims(code, word, lemma=None):
     """The English words a translation may say the word by, over all its rows -> set (lower case)."""
     out = set()
