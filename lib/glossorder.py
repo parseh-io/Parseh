@@ -272,6 +272,36 @@ def _no_doubled_prep(moved, seq, parts):
     return [i for i in seq if i not in drop]
 
 
+# (a) for the Romance languages, under the same switch: an object clitic stands before its verb (mi guardava, l'aveva
+# creata); English says the object after the verb ("looked me", "had created it")
+CLITIC_FIRST = {"it", "es", "fr", "ca"}
+OBJECT_EN = {"me", "him", "her", "it", "us", "them", "you", "myself", "himself", "herself", "itself", "ourselves",
+             "yourself", "yourselves", "themselves", "to me", "to him", "to her", "to us", "to them", "to you"}
+
+
+def _clitics_after(seq, words, parts):
+    """(a) An object clitic (the parse's obj or iobj, a PRON the gloss says as an English object pronoun) said before
+    the verb the parse hangs it on is said right after that verb, never across another verb's word."""
+    out = list(seq)
+    for i in list(seq):
+        w = words[i]
+        if w["upos"] != "PRON" or (w.get("deprel") or "").split(":")[0] not in ("obj", "iobj") or \
+                (parts.get(i) or "").strip().casefold() not in OBJECT_EN:
+            continue
+        heads = _heads(w)
+        k = out.index(i)
+        v = next((j for j in out[k + 1:] if words[j]["upos"] == "VERB" and _own_id(words[j]) & heads and
+                  parts.get(j)), None)
+        if v is None:
+            continue
+        between = out[k + 1:out.index(v)]
+        if any(words[j]["upos"] == "VERB" for j in between):
+            continue
+        out.remove(i)
+        out.insert(out.index(v) + 1, i)
+    return out
+
+
 POSSESSOR_AFTER = False     # (b) a possessor said with "of" stands after what it possesses (tr 94 "of currycomb the
 #                             steady" -> "the steady … of currycomb"); Persian's ezafe is never touched
 
@@ -624,6 +654,8 @@ def order(code, gloss, order, words, parts, borrowed=None):
         out = _modal_first(out, words, parts)
     if moved:
         out = _no_doubled_prep(moved, out, parts)
+    if LEFTOVERS_BY_HEAD and bc in CLITIC_FIRST and gloss == "en":
+        out = _clitics_after(out, words, parts)
     if POSSESSOR_AFTER and bc in GEN_FIRST and gloss == "en":
         out = _possessor_after(out, words, parts, editable if POSSESSOR_TEXT else None)
     if PARTICIPLE_TEXT and bc in PARTICIPLE_FIRST and gloss == "en" and editable:

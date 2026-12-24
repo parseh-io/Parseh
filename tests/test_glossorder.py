@@ -303,5 +303,39 @@ class Widened(unittest.TestCase):
             self.assertEqual(said("hi", words, parts), "sat near to his mother")
 
 
+class Clitics(unittest.TestCase):
+    """(a) for a Romance language: an object clitic, said before its verb, is said after it."""
+
+    # it 13 «mentre mi guardava ansiosa studiando» "while she looked at me anxiously, studying"
+    IT13 = {9: W("mentre", "SCONJ", "mark", kind="grammar", marker="while", ud=("s0.w13", "s0.w15")),
+            10: W("mi", "PRON", "obj", kind="grammar", marker="me", ud=("s0.w14", "s0.w15")),
+            11: W("guardare", "VERB", "advcl", "to look at", ud=("s0.w15", "s0.w10")),
+            12: W("ansioso", "ADV", "advmod", "anxious", ud=("s0.w16", "s0.w15")),
+            13: W("studiare", "VERB", "advcl", "to study", ud=("s0.w17", "s0.w15"))}
+    PARTS = {9: "while", 10: "me", 11: "looked", 12: "anxiously", 13: "studying"}
+
+    def test_it13_after_its_verb(self):
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("it", self.IT13, dict(self.PARTS)), "while looked me anxiously studying")
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
+            self.assertEqual(said("it", self.IT13, dict(self.PARTS)), "while me looked anxiously studying")
+
+    def test_after_the_auxiliary_and_verb(self):
+        # «l'aveva creata» "had created it": the clitic after the verb, not between auxiliary and verb
+        words = {0: W("lo", "PRON", "obj", kind="grammar", marker="it", ud=("s0.w1", "s0.w3")),
+                 1: W("avere", "AUX", "aux", "to have", aux="avere", ud=("s0.w2", "s0.w3")),
+                 2: W("creare", "VERB", "root", "to create", ud=("s0.w3", None))}
+        parts = {0: "it", 1: "had", 2: "created"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("it", words, parts), "had created it")
+
+    def test_a_subject_pronoun_stays(self):
+        words = {0: W("esso", "PRON", "nsubj", "it", ud=("s0.w1", "s0.w2")),
+                 1: W("cadere", "VERB", "root", "to fall", ud=("s0.w2", None))}
+        parts = {0: "it", 1: "fell"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("it", words, parts), "it fell")
+
+
 if __name__ == "__main__":
     unittest.main()
