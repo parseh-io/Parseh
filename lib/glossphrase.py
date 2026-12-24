@@ -894,7 +894,7 @@ def _gloss_conn(g):
         return None
 
 
-def _entry_genders(g, word):
+def _entry_genders(g, word, lines=False):
     """The gloss language's own dictionary's noun entries of `word`, each (gender, sense): its gender where its lines
     agree on one (at least 0.8 of them), else None; its senses as one text.  A phrase: German its last word, the
     others their first (salle de bain: salle)."""
@@ -921,8 +921,27 @@ def _entry_genders(g, word):
             if len(got) == 1:
                 count[got.pop()] += 1
         best, n = count.most_common(1)[0] if count else (None, 0)
-        out.append((best if best and n >= 0.8 * sum(count.values()) else None, sense or ""))
+        out.append((best if best and n >= 0.8 * sum(count.values()) else None, sense or "") +
+                   ((count,) if lines else ()))
     return out
+
+
+EN_G2_EVIDENCE = False  # entext 53921ebc, off until its rereads on the head are in (the coordinator, 12-24): a noun
+#                         of several dictionary entries takes the gender of the entry the evidence picks, a translation's
+#                         other article goes to the doubt record, a possessive's number is the noun's whole name's.
+#                         Off: the gender and the number as before (one count over every entry's lines; the parse's noun)
+
+
+def _entry_gender_before(g, word):
+    """(EN_G2_EVIDENCE off) the gender the entries' lines agree on, counted over every entry (at least 0.8)."""
+    import collections
+    count = collections.Counter()
+    for _gender, _sense, lines in _entry_genders(g, word, lines=True):
+        count.update(lines)
+    if not count:
+        return None
+    best, n = count.most_common(1)[0]
+    return best if n >= 0.8 * sum(count.values()) else None
 
 
 def _entry_gender(g, word):
@@ -942,6 +961,15 @@ def _noun_gender(g, eq, english, translation):
     - no entry: the translation's article ("translation"), else en.db's translation tables ("tables");
     (None, None, {}) leaves the masculine to the caller."""
     import glosslexicon
+    if not EN_G2_EVIDENCE:              # as before 53921ebc: the dictionary, the translation, the tables
+        got = _entry_gender_before(g, eq)
+        if got:
+            return got, "dictionary", {}
+        got = _witness_gender(g, eq, translation) if translation else None
+        if got:
+            return got, "translation", {}
+        got = glosslexicon.gender(g, eq, english)
+        return (got, "tables", {}) if got else (None, None, {})
     entries = [(x, sense) for x, sense in _entry_genders(g, eq) if x]
     genders = {x for x, _ in entries}
     wit = _witness_gender(g, eq, translation) if translation else None
@@ -1134,7 +1162,8 @@ def agree(gloss, words, analysis, translation=None):
                     if gender:
                         by = "translation"
                         break
-            number = "pl" if (_name_end(noun, P, kids, at).feats or {}).get("Number") == "Plur" else "sg"
+            number = "pl" if ((_name_end(noun, P, kids, at) if EN_G2_EVIDENCE else noun).feats or {}).get(
+                "Number") == "Plur" else "sg"
             case = _de_case(head_noun, kids, said) if g == "de" else None
             if case == "with":              # im, zum: the preposition holds the article
                 form = "" if _DET_KIND[surface] == "def" else determiner(g, surface, gender, number, "dat")

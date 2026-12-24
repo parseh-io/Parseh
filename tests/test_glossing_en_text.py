@@ -719,7 +719,26 @@ class EnglishAgreement(unittest.TestCase):
         with mock.patch("glosslexicon.gender", return_value=None):
             self.assertEqual(G._noun_gender("es", "mesa", "table", "")[:2], (None, None))
 
+    def test_with_its_switch_off_the_gender_and_the_number_are_as_before(self):
+        # EN_G2_EVIDENCE (entext 53921ebc) is off until its rereads on the head are in: one count over every entry's
+        # lines (Gang: 8 masculine lines against 1 feminine, so m whatever the translation says), the parse's noun's
+        # number (Rolls Plur)
+        import glossphrase as G
+        self.assertFalse(G.EN_G2_EVIDENCE)
+        self._gloss_dict("de", [("Gang", "noun", "masculine,strong\n" * 7 + "masculine,strong", "hallway, corridor"),
+                                ("Gang", "noun", "feminine", "gang (group of criminals)")])
+        self.assertEqual(G._noun_gender("de", "Gang", "gang", "und die Gang mit ihren Haken"), ("m", "dictionary", {}))
+        rows = [_PW(1, "his", "he", "PRON", 2, "nmod:poss"), _PW(2, "Rolls", "roll", "NOUN", 0, "root", {"Number": "Plur"}),
+                _PW(3, "-", "-", "PUNCT", 2, "punct"), _PW(4, "Royce", "Royce", "PROPN", 2, "appos", {"Number": "Sing"})]
+        self._gloss_dict("fr", [("Rolls-Royce", "name", "feminine")])
+        words = _words(rows, {"his": ("son",), "Rolls": "Rolls-Royce", "-": "", "Royce": ""})
+        G.agree("fr", words, _Analysis(rows))
+        self.assertEqual(words[0]["agreed"]["number"], "pl")
+
     def test_a_noun_of_several_entries_takes_the_gender_of_the_entry_the_evidence_picks(self):
+        import glossphrase
+        p = mock.patch.object(glossphrase, "EN_G2_EVIDENCE", True)   # its switch, off by default
+        p.start(); self.addCleanup(p.stop)
         # fresh 60, de «und der Gang» (the translation: «die Gang»): de.db holds Gang m. (motion, hallway, 8 senses) and
         # Gang f. (gang, criminals); a line majority took the corridor.  The coordinator, 12-24: by evidence -- one
         # gender in the dictionary stands (a disagreeing article goes to the doubt record); several entries of
@@ -751,6 +770,9 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(words[1]["agreed"]["doubt"], {"translation": "f"})
 
     def test_a_possessive_s_number_is_its_noun_s_whole_name(self):
+        import glossphrase
+        p = mock.patch.object(glossphrase, "EN_G2_EVIDENCE", True)   # its switch, off by default
+        p.start(); self.addCleanup(p.stop)
         # fresh 60 «On weekends his Rolls-Royce» -> fr «ses», de «seine», es «sus»: the parse cuts Rolls-Royce into
         # «Rolls» (Plur, the head) - «Royce»; the name is one word of the gloss, its number its last word's
         rows = [_PW(1, "On", "on", "ADP", 2, "case"), _PW(2, "weekends", "weekend", "NOUN", 7, "nmod", {"Number": "Plur"}),
