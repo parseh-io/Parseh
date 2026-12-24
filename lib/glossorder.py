@@ -661,8 +661,17 @@ def order(code, gloss, order, words, parts, borrowed=None):
     """The seam's first call: the chunk's words in the order the gloss says them (see the module's docstring).
     `borrowed` (the words whose part is the translation's own words), where the caller gives it, lets a rule change
     the wording of a part that is not borrowed (was able -> was not able); without it no part's text is changed."""
-    editable = None if borrowed is None or gloss not in REWORD else {i for i in order if i not in borrowed}
     bc = languages.get_or_default(code).code.split(".")[0]
+    import glossphrase
+    if gloss in GLOSS_VERB_FINAL and bc not in glossphrase.VERB_FINAL and (GLOSS_VERB_LAST or GLOSS_EZAFE):
+        ed = None if borrowed is None else {i for i in order if i not in borrowed}
+        out = list(order)
+        if GLOSS_EZAFE and gloss in GLOSS_EZAFE_LANGS:
+            out = _gloss_ezafe(out, words, parts, ed)
+        if GLOSS_VERB_LAST:
+            out = _gloss_verb_last(out, words, parts, ed)
+        return out
+    editable = None if borrowed is None or gloss not in REWORD else {i for i in order if i not in borrowed}
     if UNKNOWN_NOMINAL:                 # the words a case word hangs on, marked in a copy (never the caller's records)
         gov = set().union(*[_ud_ids(words[i])[1] for i in order if words[i].get("upos") == "ADP"] or [set()])
         mark = lambda i, w: dict(w, _governed=True) if i in order and _ud_ids(w)[0] & gov else w
@@ -987,3 +996,93 @@ def _wh_first(seq, words, parts):
             out.insert(out.index(a), b)
             return out
     return seq
+
+
+# ------------------------------------------------------------- the gloss language's order (English or any SVO text)
+GLOSS_VERB_LAST = False     # a composed line in a verb-final gloss language (fa, tr, hi, ja): the verb run last
+GLOSS_EZAFE = False         # Persian: a noun's adjective and possessor after it (بزرگ مهمانی -> مهمانی بزرگ)
+GLOSS_VERB_FINAL = {"fa", "tr", "hi", "ja"}
+GLOSS_EZAFE_LANGS = {"fa"}
+_MARK = re.compile(r"[.,;:!?…\"”»'’)]+$")
+
+
+def _move_mark(old_last, new_last, parts, editable, words):
+    """A closing mark on the part that was last goes to the part now last; without the borrowed call (no part's text
+    may change) only when there is none to move."""
+    if old_last == new_last:
+        return True
+    m = _MARK.search(parts[old_last].strip())
+    if not m:
+        return True
+    if editable is None or old_last not in editable or new_last not in editable:
+        return False
+    _say(parts, old_last, parts[old_last].strip()[:m.start()])
+    _say(parts, new_last, parts[new_last].strip() + m.group(0))
+    return True
+
+
+def _main_verb_run(said, words, parts):
+    """The line's one main verb and what hangs on it as its run (auxiliary, copula, its negation, a particle);
+    None where the line has none or more than one (two clauses keep their order)."""
+    verbs = [i for i in said if words[i].get("upos") == "VERB" and
+             (words[i].get("deprel") or "").split(":")[0] not in ("amod", "acl", "xcomp")]
+    if len(verbs) != 1:
+        return None
+    v = verbs[0]
+    vid = _ud_ids(words[v])[0]
+    run = [i for i in said if i == v or (_ud_ids(words[i])[1] & vid and (words[i].get("deprel") or "").split(":")[0]
+                                         in ("aux", "cop", "compound") or
+                                         _ud_ids(words[i])[1] & vid and _neg_word(words[i], parts[i]))]
+    if any(words[i].get("upos") == "SCONJ" or (words[i].get("deprel") or "") == "mark" for i in said):
+        return None                     # a subordinate clause inside the chunk: as it stands
+    return run
+
+
+def _gloss_verb_last(seq, words, parts, editable):
+    said = [i for i in seq if parts.get(i)]
+    run = _main_verb_run(said, words, parts)
+    if not run or said[-len(run):] == run:
+        return seq
+    rest = [i for i in said if i not in run]
+    if not _move_mark(said[-1], run[-1], parts, editable, words):
+        return seq
+    out = [i for i in seq if i not in run]
+    k = out.index(rest[-1]) + 1
+    return out[:k] + run + out[k:]
+
+
+def _gloss_ezafe(seq, words, parts, editable):
+    """Persian: a noun's adjectives and possessor, said before it in English order, after it (صورت من, مهمانی بزرگ)."""
+    out = list(seq)
+    for n in [i for i in seq if parts.get(i) and words[i].get("upos") in ("NOUN", "PROPN")]:
+        said = [i for i in out if parts.get(i)]
+        nid = _ud_ids(words[n])[0]
+        k = said.index(n)
+        grp = []
+        while k > 0:
+            x = said[k - 1]
+            d = (words[x].get("deprel") or "")
+            if _ud_ids(words[x])[1] & nid and (d == "amod" or d.startswith("nmod:poss")):
+                grp.insert(0, x); k -= 1
+            else:
+                break
+        if not grp:
+            continue
+        adj = [i for i in grp if (words[i].get("deprel") or "") == "amod"]
+        pos = [i for i in grp if i not in adj]
+        new = adj + pos                 # مهمانی بزرگ من: the adjectives, then the possessor
+        last_after = new[-1]
+        if said[-1] == n and not _move_mark(n, last_after, parts, editable, words):
+            continue
+        rest = [i for i in out if i not in grp]
+        at = rest.index(n) + 1
+        out = rest[:at] + new + rest[at:]
+    return out
+
+
+def verb_slot(code, gloss, seq, words, parts):
+    """The seam for the gloss language's verb forms: the indices of the line's main verb run where the line ends with
+    it (its last slot), whatever form it has today; [] where it does not (a lane for the forms fills this slot)."""
+    said = [i for i in seq if parts.get(i)]
+    run = _main_verb_run(said, words, parts)
+    return run if run and said[-len(run):] == run else []

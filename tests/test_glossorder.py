@@ -688,5 +688,73 @@ class VerbFinalDiag(unittest.TestCase):
             self.assertEqual(said("hi", words, parts), "one bitter vision on his wife")
 
 
+class GlossOrder(unittest.TestCase):
+    """English as the text, a verb-final gloss language: the composed line in the gloss language's order."""
+
+    # en-fa 4 «“And I like large parties.» composed "و من دوست داشتن بزرگ مهمانی."
+    FA4 = ({0: W("and", "CCONJ", "cc", "و", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w3")),
+            1: W("I", "PRON", "nsubj", "من", ud=("s0.w2", "s0.w3")),
+            2: W("like", "VERB", "root", "دوست داشتن", ud=("s0.w3", None), feats={"tense": "present"}),
+            3: W("large", "ADJ", "amod", "بزرگ", ud=("s0.w4", "s0.w5")),
+            4: W("party", "NOUN", "obj", "مهمانی", ud=("s0.w5", "s0.w3"))},
+           {0: "و", 1: "من", 2: "دوست داشتن", 3: "بزرگ", 4: "مهمانی."})
+
+    def test_fa4_verb_last_adjective_after(self):
+        words, parts = self.FA4
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", False), mock.patch.object(GO, "GLOSS_EZAFE", False):
+            self.assertEqual(said("en", words, parts, "fa"), "و من دوست داشتن بزرگ مهمانی.")
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            p = dict(parts)
+            seq = GO.order("en", "fa", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "و من مهمانی بزرگ دوست داشتن.")
+            # the verb in the last slot, whatever its form: a later lane fills it
+            self.assertEqual(GO.verb_slot("en", "fa", seq, words, p), [2])
+
+    def test_without_the_borrowed_call_a_closing_mark_keeps_the_line(self):
+        words, parts = self.FA4
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            p = dict(parts)
+            seq = GO.order("en", "fa", sorted(words), words, p)
+            # both moves would carry "." off the last part: without the borrowed call, as it stood
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "و من دوست داشتن بزرگ مهمانی.")
+
+    def test_fa49_possessor_after(self):
+        # en-fa 49 «in my face.» "در من صورت." -> "در صورت من."
+        words = {0: W("in", "ADP", "case", "در", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w3")),
+                 1: W("my", "PRON", "nmod:poss", "من", ud=("s0.w2", "s0.w3")),
+                 2: W("face", "NOUN", "obl", "صورت", ud=("s0.w3", "s0.w9"))}
+        parts = {0: "در", 1: "من", 2: "صورت."}
+        with mock.patch.object(GO, "GLOSS_EZAFE", True):
+            p = dict(parts)
+            seq = GO.order("en", "fa", [0, 1, 2], words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "در صورت من.")
+
+    def test_tr40_verb_last(self):
+        # en-tr 40 «“The orchestra left half» "Orkestra bırakmak yarım" -> "Orkestra yarım bırakmak"
+        words = {0: W("the", "DET", "det", "", kind="grammar", chose="grammar", ud=("s0.w1", "s0.w2")),
+                 1: W("orchestra", "NOUN", "nsubj", "orkestra", ud=("s0.w2", "s0.w3")),
+                 2: W("leave", "VERB", "root", "bırakmak", ud=("s0.w3", None), feats={"tense": "past"}),
+                 3: W("half", "NOUN", "obj", "yarım", ud=("s0.w4", "s0.w3"))}
+        parts = {0: "", 1: "Orkestra", 2: "bırakmak", 3: "yarım"}
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            self.assertEqual(said("en", words, parts, "tr"), "Orkestra yarım bırakmak")
+
+    def test_two_verbs_keep_their_order(self):
+        # "he said that she left": two clauses, as they stand
+        words = {0: W("he", "PRON", "nsubj", "او", ud=("s0.w1", "s0.w2")),
+                 1: W("say", "VERB", "root", "گفتن", ud=("s0.w2", None), feats={"tense": "past"}),
+                 2: W("that", "SCONJ", "mark", "که", kind="grammar", chose="grammar", ud=("s0.w3", "s0.w5")),
+                 3: W("she", "PRON", "nsubj", "او", ud=("s0.w4", "s0.w5")),
+                 4: W("leave", "VERB", "ccomp", "رفتن", ud=("s0.w5", "s0.w2"), feats={"tense": "past"})}
+        parts = {0: "او", 1: "گفتن", 2: "که", 3: "او", 4: "رفتن"}
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True):
+            self.assertEqual(said("en", words, parts, "fa"), "او گفتن که او رفتن")
+
+    def test_an_english_gloss_untouched(self):
+        words, parts = self.FA4
+        with mock.patch.object(GO, "GLOSS_VERB_LAST", True), mock.patch.object(GO, "GLOSS_EZAFE", True):
+            self.assertEqual(said("fa", words, parts, "en"), said("fa", words, parts, "en"))
+
+
 if __name__ == "__main__":
     unittest.main()
