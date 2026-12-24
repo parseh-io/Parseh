@@ -89,6 +89,7 @@ whole toolbox rests on a chunk sequence reproducing what it came from, so a
 chunker that cannot promise that returns one chunk and says nothing clever.
 """
 import json
+import collections
 import os
 import re
 import sys
@@ -684,28 +685,76 @@ def _token_at(toks, spans):
     return out
 
 
+def _elided(w):
+    """An elided or contracted piece of a written token: J’ s’ qu’ n’ l’ (French, Italian, Catalan), ’d ’s (English),
+    -ils (an inverted French pronoun)."""
+    f = (w.surface or "").replace("’", "'").replace("ʼ", "'")
+    return f.endswith("'") or f.startswith(("'", "-"))
+
+
+def _feat(w, name):
+    f = w.feats or {}
+    if isinstance(f, str):
+        f = dict(x.split("=", 1) for x in f.split("|") if "=" in x)
+    return f.get(name, "")
+
+
 def _assist(toks, analysis):
     """What an analysis says of these tokens -> ({seam index: "join" or "opens"}, {token index: class}).  A seam
-    is the one before token i.  Only what proved to be inside our tokens counts; nothing here can move a token."""
+    is the one before token i.  Only what proved to be inside our tokens counts; nothing here can move a token.
+
+    ONE OF OUR TOKENS MAY HOLD SEVERAL OF THE PARSE'S WORDS, a contraction (s’était, qu’elle, n’eussent-ils, I'd):
+    it is its host's, the word that is not the elided piece -- its class, and what a clitic says of it:
+      - an elided pronoun (s’, t’, m’) is its verb's, as a clitic is (s’était servie, t’en ailles);
+      - a subject pronoun and its verb (or its predicate's copula) are one where only clitics, auxiliaries and the
+        negation stand between them (que tu t’en ailles, que ce n’était, il ne le sait);
+      - a relative pronoun is the pronoun's it follows (ce qu’, ce que, ciò che)."""
     seams, classes = {}, {}
     at = _token_at(toks, analysis.tokens)
     words = {}
+    inside = collections.defaultdict(list)
     for t in analysis.tokens:
         if t.id in at:
             for w in t.parsed():
                 words[(w.source, w.id)] = (at[t.id], w)
+                inside[at[t.id]].append(w)
+    for i, ws in inside.items():
+        host = next((w for w in ws if not _elided(w) and w.upos in _UPOS_CLASS and w.upos != "PUNCT"), None) or \
+            next((w for w in ws if w.upos in _UPOS_CLASS), None)
+        if host is not None:
+            classes[i] = _UPOS_CLASS[host.upos]
+    cop_at = {}                         # a predicate's copula: the token it stands in (ce n’était que l’ombre)
     for (source, _id), (i, w) in words.items():
-        if w.upos in _UPOS_CLASS and i not in classes:
-            classes[i] = _UPOS_CLASS[w.upos]
+        if (w.relation or "") == "cop":
+            cop_at[(source, w.head)] = i
+
+    def bound(x):
+        return x.upos in ("PRON", "PART", "AUX") or (x.upos == "ADV" and (_elided(x) or _feat(x, "Polarity") == "Neg"))
+
+    for (source, _id), (i, w) in words.items():
         target = words.get((source, w.head))
         if target is None or target[0] == i:
             continue
         lo, hi = sorted((i, target[0]))
-        if w.relation in _DEP_JOIN and hi - lo <= _DEP_REACH:
+        rel = w.relation or ""
+        clitic = w.upos == "PRON" and _elided(w) and target[1].upos in ("VERB", "AUX") and hi - lo <= 2
+        # a subject pronoun and its verb, or its predicate's copula, with only clitics,
+        # auxiliaries and the negation between them
+        verb = target[0] if target[1].upos in ("VERB", "AUX") else cop_at.get((source, w.head))
+        subject = False
+        if rel.startswith("nsubj") and w.upos == "PRON" and verb is not None and i < verb <= i + 3 \
+                and all(all(bound(x) for x in inside[k]) for k in range(i + 1, verb)):
+            subject, lo, hi = True, i, verb
+        if rel in _DEP_JOIN and hi - lo <= _DEP_REACH or clitic or subject:
             for seam in range(lo + 1, hi + 1):
                 seams[seam] = "join"
-        elif w.relation in _DEP_OPENS and seams.get(i) != "join":
+        elif rel in _DEP_OPENS and seams.get(i) != "join":
             seams[i] = "opens"
+    # a relative pronoun right after the pronoun it is said of: ce qu’, ce que, ciò che, lo que
+    for i, ws in inside.items():
+        if i and ws and _feat(ws[0], "PronType") == "Rel" and inside.get(i - 1) and \
+                inside[i - 1][-1].upos in ("PRON", "DET"):
+            seams[i] = "join"
     return seams, classes
 
 

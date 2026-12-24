@@ -844,6 +844,19 @@ title, "parse" by the parse's proper noun. Beside it `senses_one`: true where th
 senses whose first glosses are the same («to give», «to give (to someone)»). Together they are the span lane's
 "sure unit".
 
+**An elided piece belongs to the word it is written onto (the cut).** The analyzer reads the straight apostrophe, so
+one written token may hold several of the parse's words: s’était, qu’elle, n’eussent-ils, I'd. The chunker never cuts
+inside a token, and it reads the token as its host's, the word that is not the elided piece: its class, and what an
+elided pronoun says of it. In every language, from the parse alone:
+- an elided pronoun (s’, t’, m’) is its verb's, as a clitic is (s’était servie, t’en ailles);
+- a subject pronoun and its verb, or its predicate's copula, are one where only clitics, auxiliaries and the negation
+  stand between them (que tu t’en ailles, que ce n’était que l’ombre, n’eussent-ils jamais pris fin);
+- a relative pronoun stays with the pronoun before it (ce qu’en Edmée, ciò che, lo que).
+
+A name or a noun subject is not joined to its verb, and no clause opener is held open against a join. Readers
+preferred «Y Eva | le trajo» and «yo he de vivir» in Spanish. Read on unseen sentences, the cuts this changes were
+better 46 times, worse 6 times and the same 6 times (fr 18/0, es 5/0, de 4/0, ca 8/2, it 9/3, tr 2/1).
+
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
 (İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).
