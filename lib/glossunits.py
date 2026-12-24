@@ -261,8 +261,8 @@ def _never_gloss_block(code):
 
 def grammar_words(code):
     """THE GRAMMAR WORDS, from the closed lists the language's files already hold: lib/lang/<key>.chunk.json's
-    `function_words` (their class: ADP, CONJ, PRON, AUX, ...), its `grammar_words` (the same, for the units only: a
-    language whose chunker is not tuned to its closed classes, which the cut reads as `function_words` alone) and
+    `function_words` (their class: ADP, CONJ, PRON, AUX, ...), lib/lang/<key>.grammar.json's `grammar_words` (the
+    same, read here alone and never by the chunker, so a language's cut does not move with them) and
     docs/lang/<code>.md's never-gloss list.
     -> {folded word: {"class": the chunk file's class or "", "never_gloss": bool}}."""
     L = languages.get_or_default(code)
@@ -276,7 +276,12 @@ def grammar_words(code):
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
-    for cls, words in [kv for key in ("function_words", "grammar_words") for kv in (data.get(key) or {}).items()]:
+    try:
+        with open(os.path.join(LIB, "lang", "%s.grammar.json" % L.key), encoding="utf-8") as f:
+            own = json.load(f).get("grammar_words") or {}
+    except (OSError, ValueError):
+        own = {}
+    for cls, words in list((data.get("function_words") or {}).items()) + list(own.items()):
         if cls.startswith("_") or not isinstance(words, list):
             continue
         for w in words:

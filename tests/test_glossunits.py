@@ -2960,7 +2960,7 @@ class EnglishCommonCapitals(Base):
 
 
 class FunctionWords(Base):
-    """The closed classes of fr, es, ca, de, hi, ar, ja, zh in lib/lang/<code>.chunk.json (counted from the analyzer's
+    """The closed classes of fr, es, ca, de, hi, ar, ja, zh in lib/lang/<code>.grammar.json (counted from the analyzer's
     tags, struck by hand): an auxiliary, an article, a possessive, a preposition is grammar, not a word to learn
     (models' «va anar a casa seva», «ist zu seinem Haus gegangen»); and an idiom a French ça or il y, a Spanish
     clitic opens is still a unit (il y a, lo que), as before the lists."""
@@ -2970,6 +2970,12 @@ class FunctionWords(Base):
             g = glossunits.grammar_words(code)
             classes = {v["class"] for v in g.values()}
             self.assertTrue({"PRON", "ADP", "CONJ"} <= classes, (code, classes))
+
+    def test_the_chunker_never_reads_them(self):
+        import chunker
+        for code in ("fr", "es", "ca", "de", "hi", "ar", "ja", "zh"):
+            chunker._LEXICONS.pop(code, None)
+            self.assertEqual(chunker._lexicon(code), {}, code)      # lib/lang/<code>.grammar.json is the units' alone
 
     def test_models_sentences(self):
         for code, s, meant in (("ca", "va anar a casa seva", {"anar", "casa"}),

@@ -850,11 +850,12 @@ clauses as character ranges `[(start, end)]` that cover it in order, each a stre
 
 **The closed classes of eight languages.** fr, es, ca, de, hi, ar, ja and zh had no list of grammar words, so an
 auxiliary, an article or a possessive was counted as a word to learn («va anar a casa seva», «ist zu seinem Haus
-gegangen»). Each language's lib/lang/<code>.chunk.json now holds `grammar_words`, classed AUX, NEG, DET, ADP, CONJ,
+gegangen»). Each language now has lib/lang/<code>.grammar.json, its `grammar_words` classed AUX, NEG, DET, ADP, CONJ,
 PRON and PART. They were counted from the analyzer's tags: UDPipe, SudachiPy for ja, jieba for zh. The text was the
 dictionary's example sentences plus the prose on this computer. A word is kept when its tokens carry the class at
 least 70% of the time and it occurs four times or more; then a reader struck what is no function word.
-`grammar_words()` reads this key besides `function_words`. The chunker does not: on 20 changed cuts a reader
+Only `grammar_words()` reads that file, besides the chunk file's `function_words`; the chunker never does, so every
+book's cut is byte-equal before and after. When they were tried as the chunk file's `function_words`, on 20 changed cuts a reader
 preferred the old ones 10 to 6, the new ones leaving articles and prepositions at a chunk's end. Taking the lists
 into the cut is a later change of its own. `_literal_pronoun` (an idiom a pronoun opens is the sentence's words) now
 asks only in a language whose recipe names its `subjects` (en, fr), and never where the recipe's `idiom_openers`
