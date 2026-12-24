@@ -1038,5 +1038,36 @@ class AgainstTheComputersDictionaries(unittest.TestCase):
             self.assertEqual((got.form, got.sure, got.source), (want, True, "rule+table"), lemma)
 
 
+
+class DrivenThere(unittest.TestCase):
+    """there is / was DRIVEN through glossing.read_sentence (the engine's own seam, core e78b6c51): with FORMS on,
+    agree stands down and apply must say it (74685209 said «un félin dans le jardin.»).  Needs the engine's seam
+    and the real dictionaries; skipped where either is missing."""
+    WANT = {"fr": ("il y avait", "il y a", "il y avait"), "de": ("es gab", "es gibt", "es gab"),
+            "tr": ("vardı", "var", "vardı"), "es": ("había", "hay", "había"), "fa": ("بود", "هست", "بود")}
+    S = ("There was a cat in the garden.", "There is a man at the door.", "There were no letters for him.")
+
+    def test_driven(self):
+        try:
+            import glossing
+        except Exception as e:                      # noqa: BLE001
+            self.skipTest("no engine: %s" % e)
+        if not getattr(glossing, "FORMS_SEAM", False):
+            self.skipTest("the engine has no forms seam")
+        import lookup
+        if not os.path.exists(os.path.join(lookup.DICT_DIR, "en.db")):
+            self.skipTest("no dictionaries")
+        old = G.FORMS
+        G.FORMS = True
+        try:
+            for g, want in self.WANT.items():
+                if g not in G.APPLY:
+                    continue
+                for s, w in zip(self.S, want):
+                    line = glossing.read_sentence("en", g, s, levels=["dictionary", "analyzer"])["chunks"][0]["en"]
+                    self.assertTrue(line.startswith(w + " "), (g, s, line))
+        finally:
+            G.FORMS = old
+
 if __name__ == "__main__":
     unittest.main()

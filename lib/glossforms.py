@@ -2492,6 +2492,34 @@ _EXIST_DEFAULT_PAST = {    # (neg, plural) -> agree's own past of there-was, whe
 }
 
 
+def _agree_there(code, f):
+    """Agree's own there-is / there-was, for where existential() is unsure: glossphrase's table (tr fa ar hi ja zh,
+    the negation in the form) or its conjugate(there=True) (il y avait, hay, es gab: the negation word kept), then
+    the Romance imperfect -> (form or None, whether the «not» keeps its own word)."""
+    if f.get("tense") not in ("pres", "past") or f.get("modal") or f.get("clause") or \
+            f.get("aspect", "simple") != "simple":
+        return None, False
+    past, neg = f.get("tense") == "past", bool(f.get("neg"))
+    try:
+        import glossphrase
+    except ImportError:
+        glossphrase = None
+    table = getattr(glossphrase, "_THERE", {}) if glossphrase else {}
+    if code in table:
+        return table[code][past + 2 * neg], False
+    conj = getattr(glossphrase, "conjugate", None) if glossphrase else None
+    if conj is not None:
+        try:
+            form = conj(code, "be", "Past" if past else "Pres", 3, "sg", there=True)
+        except (TypeError, KeyError):
+            form = None
+        if form:
+            return form, True
+    if past and code in _EXIST_DEFAULT_PAST:
+        return _EXIST_DEFAULT_PAST[code][(neg, f.get("number") == "pl")], False
+    return None, False
+
+
 def existential(code, features, translation=None):
     """English «there is / was / will be» (be with the expletive there) in `code`: tr var / vardı / yoktu, fa
     هست / بود / نبود, de es gibt / es gab, fr il y a, es hay, ca hi ha; a Romance past only as the sentence's
@@ -2739,16 +2767,17 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                     k.id for k in kids.get(pid, ()) if (k.relation or "").startswith("aux")]):
                 f = dict(f, number="pl" if subj is not None and (subj.feats or {}).get("Number") == "Plur" else "sg")
                 r = existential(g, f, translation)
-                if not r and f.get("tense") == "past" and g in _EXIST_DEFAULT_PAST and \
-                        f.get("aspect", "simple") == "simple" and not f.get("modal") and not f.get("clause"):
-                    # the translation says no past: today's line's own (agree's imperfect), never nothing
-                    d = _EXIST_DEFAULT_PAST[g][(bool(f.get("neg")), f.get("number") == "pl")]
-                    r = Form(d, True, "default", ((d, "verb"),), "the imperfect, today's line's own past")
+                keep_neg = False
+                if not r:                       # unsure: agree's own there-is (it stood down for apply), never nothing
+                    d, keep_neg = _agree_there(g, f)
+                    if d:
+                        r = Form(d, True, "agree", ((d, "verb"),), "today's line's own there-is")
                 if r:
                     w["marker"], w["formed"] = r.form, {"existential": f.get("tense")}
                     silence(there.id)
                     for k in kids.get(pid, ()):
-                        if (k.relation or "").startswith("aux") or (k.lemma or "").casefold() in ("not", "n't"):
+                        if (k.relation or "").startswith("aux") or \
+                                ((k.lemma or "").casefold() in ("not", "n't") and not keep_neg):
                             silence(k.id)
                     changed += 1
             continue
