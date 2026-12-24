@@ -190,13 +190,18 @@ class EnglishLexicon(unittest.TestCase):
             (5394, "attract", "verb", "To pull toward without touching.", "transitive"),
             (5395, "wallop", "noun", "A heavy blow, a punch.", ""),
             (5396, "blow", "noun", "A strike.", ""),
-            (5397, "twitch", "verb", "To make a sudden movement.", "")])
+            (5397, "twitch", "verb", "To make a sudden movement.", ""),
+            (5398, "vest", "noun", "A sleeveless garment.", ""), (5399, "confer", "verb", "To grant.", ""),
+            (5401, "garment", "noun", "A piece of clothing.", ""), (5402, "vest", "verb", "To clothe.", ""),
+            (5400, "attach", "verb", "To come into legal operation; to vest.", "")])
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
                       "VALUES (?, 0, 0, ?, 'fa', ?, ?)", [
                           (5390, "stimulation", "\u062c\u0644\u0642", "\u062c\u0644\u0642"),
                           (5391, "to stimulate", "\u062c\u0644\u0642 \u0632\u062f\u0646", "\u062c\u0644\u0642 \u0632\u062f\u0646"),
                           (5392, "to draw toward", "\u06a9\u0634\u06cc\u062f\u0646", "\u06a9\u0634\u06cc\u062f\u0646"),
-                          (5393, "a change of place", "حرکت", "حرکت"), (5396, "a strike", "ضربه", "ضربه")])
+                          (5393, "a change of place", "حرکت", "حرکت"), (5396, "a strike", "ضربه", "ضربه"),
+                          (5398, "garment worn over a shirt", "جلیقه", "جلیقه"),
+                          (5398, "confer/give property or power", "واگذار کردن", "واگذار کردن")])
         c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", [
             (6001, "more", "adv", "To a greater degree."), (6002, "would", "verb", "Wished."),
             (6003, "speak", "verb", "To talk.")])
@@ -261,6 +266,11 @@ class EnglishLexicon(unittest.TestCase):
             self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646")     # the plain verb's, never the vulgar
         finally:
             self.LX.EN_PIVOT_HEAD = was
+
+    def test_a_pivot_takes_the_table_of_the_sense_s_part_of_speech(self):   # attach «to vest» -> yelek, Unterhemd:
+        # en.db files vest's verb table (confer/give property) under the noun
+        ss = self.LX.senses("en", "fa", "attach")
+        self.assertEqual([e["text"] for s in ss for e in s["equivalents"]], ["واگذار کردن"])
 
     def test_a_sense_with_nothing_is_pivoted_through_its_head_word(self):   # diag-d S-sense-pivot-head
         # en-fa 10 attract -> تعمیر کردن (via "to fix"), 119 jerk, 139 wallop -> آبجو, 112 twitch

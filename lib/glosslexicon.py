@@ -60,6 +60,9 @@ EN_EQUIV_CLEAN = True
 RULES += 1  # 17 (entext) English as the text: a sense its definition's items give nothing is pivoted through the
 #                           definition's head word (jerk "A sudden movement." -> movement: حرکت)
 EN_PIVOT_HEAD = True
+RULES += 1  # 18 (entext) English as the text: a "to X" item whose X has no verb entry takes the table whose heading
+#                           begins with a verb (attach "to vest" -> verleihen, never vest's Unterhemd)
+EN_PIVOT_VERB_TABLE = True
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -310,13 +313,41 @@ def _pivot(item, gloss, hint=""):
         return []
     if item.lower().startswith("to "):  # "to trust": the verb's tables (fidarsi), never the noun's (fiducia)
         verbs = _verb_entries({r[0] for r in rows})
-        rows = [r for r in rows if r[0] in verbs] or rows
+        if verbs or not EN_PIVOT_VERB_TABLE:
+            rows = [r for r in rows if r[0] in verbs] or rows
+        else:                           # the verb's table filed under the noun (vest: "confer/give property or
+            verbal = _verbal_headings({r[2] for r in rows})     # power"), never "garment worn over a shirt"
+            rows = [r for r in rows if r[2] in verbal] or rows
     hw = set(re.findall(r"\w+", (hint or "").lower())) - {item.lower()}
     by = collections.OrderedDict()
     for e, line, heading, w in rows:
         by.setdefault((e, line, heading), []).append(w)
     best = max(by, key=lambda k: (len(hw & set(re.findall(r"\w+", (k[2] or "").lower()))), -list(by).index(k)))
     return by[best][:2]
+
+
+def _verbal_headings(headings):
+    """Of these translation-table headings, those that begin with an English verb no noun shares ("confer/give
+    property or power"; not "garment worn over a shirt")."""
+    import lookup
+    c = lookup._conn("en")
+    out = set()
+    if c is None:
+        return out
+    for h in headings:
+        m = re.match(r"\s*(?:to\s+)?([A-Za-z]+)", h or "")
+        if not m:
+            continue
+        if (h or "").lower().lstrip().startswith("to "):
+            out.add(h)
+            continue
+        try:
+            ps = {r[0] for r in c.execute("SELECT pos FROM entry WHERE headword = ?", (m.group(1).lower(),))}
+        except sqlite3.Error:
+            ps = set()
+        if "verb" in ps and "noun" not in ps:
+            out.add(h)
+    return out
 
 
 def _verb_entries(ids):
