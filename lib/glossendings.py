@@ -1444,6 +1444,8 @@ def _arabic(L, w, table):
     h = hits[0]
     head = h.get("headword") or ""
     pos = h.get("pos") or ""
+    if w.get("_filed_under"):
+        pos = "noun"            # a verbal noun or participle filed under its verb: ظنُّها «her opinion»
     via = w.get("_via") or ""
     out = {"pieces": [], "source": "dictionary", "base": head}
     front, back = [], []
@@ -1490,7 +1492,12 @@ def _arabic(L, w, table):
     alts = _ar_alts(h.get("note"))
     if pos == "verb":
         prev = (w.get("_before") or {}).get("fold") or ""
+        if w.get("_voice") == "passive":
+            alts = [a for a in alts if "passive" in a] or alts      # the passive the text's vowels write
         form = _ar_verb(alts, lookup._bare(prev, L), table, lookup._bare(w["word"], L))
+        if w.get("_voice") == "passive" and table.get("passive", "passive") not in (form or ""):
+            # يُعرفَ, تُقهرَ: the text's vowels; أُطلق, whose row is the headword itself: the passive alone
+            form = (form + ", " if form else "") + table.get("passive", "passive")
         if form:
             out["form"] = form
     elif pos in ("prep", "particle", "conj") and alts and not back and lookup._fold(head, L) != lookup._fold(rest, L):

@@ -720,6 +720,160 @@ def _contraction(hit):
         bool(re.match(r"contraction of\b", sense))
 
 
+# ------------------------------------------------------------------- the text's own vowels choose the form (Arabic)
+_AR_VOWEL = re.compile("[\u064e-\u0652]")          # fatha, damma, kasra, shadda, sukun (never a tanwin alone)
+_AR_MARK_VOWEL = {"\u064e": "a", "\u064f": "u", "\u0650": "i", "\u0652": "", "\u064b": None, "\u064c": None,
+                  "\u064d": None, "\u0670": "a"}
+_AR_TL = {"b": "ب", "t": "ت", "ṯ": "ث", "j": "ج", "ǧ": "ج", "g": "ج", "ḥ": "ح", "ḫ": "خ", "ḵ": "خ", "x": "خ",
+          "d": "د", "ḏ": "ذ", "r": "ر", "z": "ز", "s": "س", "š": "ش", "ṣ": "ص", "ḍ": "ض", "ṭ": "ط", "ẓ": "ظ",
+          "ʿ": "ع", "ʕ": "ع", "ġ": "غ", "ḡ": "غ", "f": "ف", "q": "ق", "k": "ك", "l": "ل", "m": "م", "n": "ن",
+          "h": "ه", "w": "و", "y": "ي", "ʾ": "ء", "ʔ": "ء", "’": "ء", "p": "ب", "v": "ف"}
+_AR_TL_VOWEL = {"a": "a", "ā": "a", "e": "i", "i": "i", "ī": "i", "ē": "i", "u": "u", "ū": "u", "o": "u", "ō": "u"}
+_AR_SEATS = "أإؤئءآ"
+
+
+def _ar_sound_tokens(translit):
+    """A form's transliteration (tulqā) as its consonants, each with its doubling and the vowel after it."""
+    import unicodedata
+    t = unicodedata.normalize("NFC", (translit or "").casefold()).replace("-", "")
+    out, k = [], 0
+    if t[:1] in _AR_TL_VOWEL:
+        out.append(("ء", False, _AR_TL_VOWEL[t[0]]))     # the opening vowel is its hamza's (أَنَمُّ: no unammi)
+        k = 1
+    while k < len(t):
+        c = t[k]
+        if c in _AR_TL:
+            gem = k + 1 < len(t) and t[k + 1] == c
+            k += 2 if gem else 1
+            v = _AR_TL_VOWEL.get(t[k]) if k < len(t) else None
+            out.append((_AR_TL[c], gem, v if v is not None else ""))
+        else:
+            k += 1
+    return out
+
+
+def _ar_text_tokens(word):
+    """The word as written: each letter with its vowel mark ("" for a sukun, None unwritten) and its shadda."""
+    out = []
+    for c in word:
+        if c in _AR_MARK_VOWEL or c == "\u0651":
+            if out:
+                letter, v, gem = out[-1]
+                if c == "\u0651":
+                    gem = True
+                elif _AR_MARK_VOWEL[c] is not None:
+                    v = _AR_MARK_VOWEL[c]
+                out[-1] = (letter, v, gem)
+        elif "\u0621" <= c <= "\u064a":
+            out.append((c, None, False))
+    return out
+
+
+def _ar_vowel_fit(word, translit, strict=False):
+    """How a form's sound agrees with the vowels the text writes on the word: (disagreements, agreements), or None
+    where the two cannot be laid side by side. The last consonant's vowel is the case or the mood: not compared. A
+    shadda written must be the form's doubling; `strict` (a sentence that writes its vowels writes its shaddas) also
+    counts a doubling the word leaves unwritten, never on its last letter."""
+    text, sound = _ar_text_tokens(word), _ar_sound_tokens(translit)
+    if not sound:
+        return None
+    same = lambda a, b: a == b or (a in _AR_SEATS + "ا" and b == "ء") or (a == "ة" and b == "ت")
+    for start in range(len(text)):
+        pairs, i, j = [], start, 0
+        while i < len(text) and j < len(sound):
+            if same(text[i][0], sound[j][0]):
+                pairs.append((text[i], sound[j]))
+                i, j = i + 1, j + 1
+            elif text[i][0] in "اويىآة" and pairs:
+                i += 1              # a long vowel's letter
+            else:
+                break
+        if j == len(sound) and pairs:
+            break
+    else:
+        return None
+    bad = good = 0
+    for n, ((_, tv, tgem), (_, sgem, sv)) in enumerate(pairs):
+        last = n == len(pairs) - 1
+        if tgem != sgem and (tgem or (strict and not last)):
+            bad += 1
+        if not last and tv is not None:
+            if tv == sv:
+                good += 1
+            else:
+                bad += 1
+    return bad, good
+
+
+def _ar_by_vowels(word, got):
+    """THE TEXT'S OWN VOWELS CHOOSE THE FORM (diag-b's S-ar-text-vowels): each form the spelling can be is laid
+    against the vowels the text writes, by its sound (the dictionary's transliteration). Kept for the sentence to
+    decide (`_ar_vowels_choose`), in two readings: lax (an unwritten shadda says nothing: a modern text writes a
+    damma alone, يُغير for يُغيّر) and strict (a sentence that writes its vowels writes its shaddas: يُعرفَ is no
+    يُعرّف). Each: the headwords that agree, in the look-up's order, those every row of which disagrees, and the
+    passive where no listed form agrees and the verb opens on a damma with no kasra before its last letter."""
+    hits = list(got.get("hits") or ())
+    out = {}
+    for mode in ("lax", "strict"):
+        fits = [_ar_vowel_fit(word, h.get("translit") or "", mode == "strict") for h in hits]
+        if not any(f is not None for f in fits):
+            return got
+        agree = [k for k, f in enumerate(fits) if f is not None and f[0] == 0 and f[1] > 0]
+        agree.sort(key=lambda k: (-fits[k][1], k))
+        heads = [hits[k].get("headword") for k in agree]
+        refused = {h.get("headword") for h in hits} - {hits[k].get("headword") for k, f in enumerate(fits)
+                                                        if f is None or f[0] == 0}
+        voice = None
+        if not agree and (hits[0].get("pos") or "") == "verb" and _ar_opens_on_damma(word):
+            before_last = [v for _, v, _ in _ar_text_tokens(word)[:-1] if v is not None]
+            if before_last[-1] != "i" or len(before_last) == 1:
+                voice = "passive"
+        out[mode] = {"agree": heads, "refused": refused, "voice": voice}
+    return dict(got, vowels=out)
+
+
+def _ar_vowelled_text(words):
+    """A sentence that writes its vowels: a vowel inside at least a third of its Arabic words, or a shadda written
+    and two words vowelled inside (لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها: its writer writes the doubling)."""
+    ar = [w for w in words if re.search("[\u0621-\u064a]", w["word"])]
+    inside = [w for w in ar if re.search("[\u064e-\u0652][\u0621-\u064a]", w["word"])]
+    shadda = any("\u0651" in w["word"] for w in ar)
+    return len(ar) >= 3 and (len(inside) * 3 >= len(ar) or (shadda and len(inside) >= 2))
+
+
+def _ar_vowels_choose(w, strict):
+    """After the lemma is chosen: a choice whose every row the text's vowels refuse gives way to the first form they
+    agree with (تُلقَى is ألقى's tulqā, whatever the parse's تَلَقَّى); a choice they do not refuse stands (لِيناً:
+    لين). Where they agree with no listed form, the text writes the passive (يُعرفَ, تُقهرَ)."""
+    v = (w.get("_vowels") or {}).get("strict" if strict else "lax")
+    if not v or w.get("_filed_under"):
+        return
+    ups = _ar_readings(w)
+    verb_read = not ups or bool(ups & {"VERB", "AUX"})     # (a passive only where the parse reads a verb: مُسْتَنْبَطٌ
+    if v["voice"] and not w.get("_voice") and verb_read:     # and حُبا open on a damma too)
+        w["_voice"] = v["voice"]
+    if v["agree"] and (w.get("lemmas") or [""])[0] in v["refused"]:
+        if not strict and not w["_vowels"]["strict"]["agree"] and _ar_opens_on_damma(w["word"]) and verb_read:
+            # (only a form whose doubling the text leaves out agrees: the choice stands, its passive written by the
+            # opening damma; أُطلق is أطلق's ʔuṭliqa «was launched», no طلّق uṭalliqu «I divorce»)
+            w["_voice"] = w.get("_voice") or "passive"
+            return
+        first = v["agree"][0]
+        w["lemmas"] = [first] + [x for x in w.get("lemmas") or [] if x != first]
+        h = next((h for h in w.get("_hits") or () if h.get("headword") == first), None)
+        if h is not None:
+            w["_hits"] = [h] + [x for x in w["_hits"] if x is not h]
+            w["pos"] = h.get("pos") or w.get("pos")
+
+
+def _ar_opens_on_damma(word):
+    """The verb's first letter carries a damma (يُعرفَ, حُرقت; after an unmarked و ف ل س: وتُعيد), never the
+    ending's vowel alone (يأكلُ)."""
+    text = _ar_text_tokens(word)
+    k = 1 if len(text) > 2 and text[0][0] in "وفلس" and text[0][1] is None else 0
+    return len(text) > k + 1 and text[k][1] == "u"
+
+
 def _looked_up(code, word, register):
     key = (code, word, register or "")
     with _LOOKED_LOCK:
@@ -874,6 +1028,8 @@ def _looked_up(code, word, register):
                                                    "indicative" not in note(h) and "imperative" not in note(h))]
             if keep and len(keep) < len(got["hits"]):
                 got = dict(got, hits=keep)
+    if V.code == "ar" and _AR_VOWEL.search(word or "") and got.get("hits"):
+        got = _ar_by_vowels(word, got)
     with _LOOKED_LOCK:
         _LOOKED[key] = got
         while len(_LOOKED) > _LOOKED_MAX:
@@ -1468,6 +1624,8 @@ def _lemmas(code, w, register):
             got = dict(got, via=own["via"])
     w["_hits"] = hits[:MAX_HITS]
     w["_via"] = got.get("via") or ""
+    if got.get("vowels"):
+        w["_vowels"] = got["vowels"]        # how each form agrees with the vowels the text writes (_ar_by_vowels)
     w["pos"] = hits[0].get("pos", "") if hits else ""
     return lemmas
 
@@ -1872,9 +2030,12 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
             w["lemmas"] = [got[0]]
             w["pos"] = "pron"
     _names(code, words, R, L, gram, names)
+    strict = L.code == "ar" and _ar_vowelled_text(words)
     for w in words:
         if not w.get("_name"):
             _choose_lemma(code, w, words, R, L, gram, register)
+            if w.get("_vowels"):
+                _ar_vowels_choose(w, strict)
     if L.script == "devanagari":
         for w in words:
             _nuqta_first(w)
@@ -3018,6 +3179,48 @@ def _ar_fits_reading(h, w):
     return not ups or any((h.get("pos") or "") in _AR_FITS.get(u, (u.lower(),)) for u in ups)
 
 
+_AR_NOUN_AFTER = {"كيف", "ما"}       # كيف ظنها بنا: «how is her opinion of us», no «how did he think her»
+
+
+def _ar_verbal_noun(w, words, hits, L):
+    """A VERB'S VERBAL NOUN OR PARTICIPLE IS LISTED AS ITSELF (diag-b ar-en S-ar-noun-pronoun): where the parse reads
+    a noun and the look-up found the word only as a form of a verb, the word is named as written and filed under that
+    verb's entry, with the relation the dictionary's own note gives (عناء: «noun-from-verb» of عنى; خاطف: «active
+    participle» of خطف; موجع of أوجع). A verb's headword with a pronoun ending, read a noun by the parse where the
+    text writes its case vowel or after كيف / ما, is the verbal noun spelled as the verb (ظنُّها: ظنّ «opinion» +
+    her). The endings then read the pronoun as the noun's (her, never him)."""
+    h = hits[0]
+    if (h.get("pos") or "") != "verb" or any((x.get("pos") or "") != "verb" for x in hits[1:2]):
+        return False
+    ups = _ar_readings(w)
+    if not ups or ups & {"VERB", "AUX", "ADP", "CCONJ", "SCONJ", "DET", "PART"} or not ups & {"NOUN", "ADJ"}:
+        return False                # (no proclitic the parse cuts off: بروح is بِ + روح)
+    note = h.get("note") or ""
+    via = w.get("_via") or ""
+    head = h.get("headword") or ""
+    if "noun-from-verb" in note or "verbal noun" in note:
+        rel = "verbal noun"
+    elif "participle" in note:
+        rel = "active participle" if "active" in note else "passive participle" if "passive" in note else "participle"
+    else:
+        rel = None
+    if rel and via.startswith("as written"):
+        form = lookup._bare(w["word"], L)
+    elif not note and re.search(r"the pronoun -\S+ taken off", via):
+        before = words[w["i"] - 1]["word"] if w.get("i") else ""
+        mark = re.search("([\u064f\u0650])[^\u0621-\u064a]*[\u0647\u0643\u064a][\u064e-\u0652]*[\u0627]?$",
+                         w["word"])
+        if not (lookup._bare(before, L) in _AR_NOUN_AFTER or mark):
+            return False
+        rel, form = "verbal noun", head
+    else:
+        return False
+    w["lemmas"] = [form] + [x for x in w.get("lemmas") or [] if x != form]
+    w["pos"] = "noun"
+    w["_filed_under"] = (head, h.get("entry"), "the %s of «%s»" % (rel, head))
+    return True
+
+
 def _ar_host(code, w, L, register, gram=None):
     """THE WORD UNDER ITS ARABIC CLITICS, as the analyzer reads it, before a content word of the same bare letters
     (ar-en group D).  Each of the analyzer's readings in turn (the token's own, then the syntax backend's words): its
@@ -3363,6 +3566,18 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [cut] + [x for x in w.get("lemmas") or [] if x != cut]
             w["pos"] = own.get("pos") or w.get("pos")
             return
+    if L.code == "ar" and hits and _ar_verbal_noun(w, words, hits, L):
+        return
+    passive_read = [x for x in w.get("_parse") or () if (x.feats or {}).get("Voice") == "Pass"]
+    own_agrees = passive_read and (w.get("lemmas") or [""])[0] in (
+        ((w.get("_vowels") or {}).get("strict") or {}).get("agree") or ())
+    if L.code == "ar" and hits and _AR_VOWEL.search(w["word"]) and _ar_opens_on_damma(w["word"]) and \
+            passive_read and not own_agrees:
+        # (unless an active row of the parse's own lemma agrees with the vowels: كُنْت is كان's kuntu)
+        # (the parse reads the passive the text's damma writes: يُكتب «is written» is كتب, never أكتب «to dictate»,
+        # whose form IV the lone damma would fit as well)
+        w["_voice"] = "passive"
+        w.pop("_vowels", None)
     if L.code == "ar" and _ar_host(code, w, L, register, gram):
         return
     if L.code == "ar":
@@ -4705,6 +4920,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
         hits = w.get("_hits") or []
         lemma = w["lemmas"][0] if w["lemmas"] else ((w.get("endings") or {}).get("base") or w["word"])
         hit = next((h for h in hits if h.get("headword") == lemma), None)
+        filed = w.get("_filed_under")
         span = [w["at"], w["at"] + w["len"]]
         out.append({"span": span, "pieces": [span], "kind": _single_kind(L, w), "lemma": lemma,
                     "entry": _entry_of(hit.get("entry") if hit else None, lemma),
@@ -4712,6 +4928,10 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                     "sort": "name" if w.get("_name") else "composed" if hit and hit.get("composed") else "word",
                     "sure": w["_name"] == "sure" if w.get("_name") else bool(hits), "source": "dictionary" if hits else "",
                     "relation": "", "attested": False})
+        if filed and out[-1]["kind"] == "word":
+            # (a verbal noun or participle named as written, filed under its verb: عناء, the verbal noun of «عنى»)
+            out[-1]["entry"] = _entry_of(filed[1], filed[0])
+            out[-1]["note"] = filed[2]
         if out[-1]["kind"] == "name":
             out[-1]["name_by"] = w.get("_name_by") or ("entry" if hits else "guess")
     if L.code == "en":

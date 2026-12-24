@@ -717,6 +717,33 @@ the entries the vowelled lemma sounds as, the part of speech the analyzer reads 
 source knows it whole (above). Not mended here, for others: مَن where the text's vowel is a slip for مِن (the text's
 vowel decides), وما as the negation (the grammar tables' place rules), الامي «maternal» or «unlettered» (one sound,
 one part of speech: a sense choice).
+
+**The text's own vowels choose the form.** Where the text writes a vowel inside an Arabic word, each form its
+spelling can be is laid against the dictionary's sound of it (its transliteration). The lemma chosen as above stands
+where the written vowels agree with it (لِيناً: لين); where they refuse every row of it, the first form they agree
+with takes its place (تُلقَى: ألقى's tulqā «is delivered», no تلقّى talaqqā «to receive», whatever the parse says).
+The last letter's vowel is the case or the mood and is not compared. A shadda written must be the form's doubling;
+an unwritten one says nothing in a modern sentence, which writes a damma alone (يُغير for يُغيّر), but refuses the
+form in a sentence that writes its vowels (a third of its words vowelled inside, or a shadda and two such words:
+لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها, أغار «raid» and then غيّر «change»). Where no listed form agrees
+and the verb's first letter carries a damma with no kasra before its last letter, the text writes the passive the
+dictionary does not list, and the word's endings say so (يُعرفَ «was known», تُقهرَ «be defeated», حُرقت: `form` …
+passive). A form that agrees only by leaving its doubling unwritten does not unseat a choice the opening damma
+makes passive (أُطلق: أطلق's ʔuṭliqa «was launched», no طلّق uṭalliqu «I divorce»); a transliteration that opens on
+a vowel is its hamza's (أَنَمُّ: no unammi). So does a lone damma the parse reads passive (يُكتب «is written» is كتب, never form IV أكتب «to dictate»,
+which a lone damma would fit as well). The ending's vowel alone writes nothing (يأكلُ, أكلتُ). Persian's marks are
+not read this way: a Persian book writes them as a reading help on a word the dictionary keeps unmarked (they are
+taken off before the look-up, above), and Hindi's script writes every vowel, so there is nothing to choose.
+
+**A verb's verbal noun or participle is listed as itself.** Where the parse reads a noun and the look-up found the
+word only as a verb's form noted «noun-from-verb», «verbal noun» or «participle», the unit is named as written and
+filed under the verb's entry, with `note` «the verbal noun of «عنى»» (عناء «hardship»; هناء; خاطف, موجع the
+participles). A verb's headword with a pronoun ending that the parse reads a noun, after كيف or ما or with its case
+vowel written, is the verbal noun spelled as the verb, and the pronoun is the noun's (كيف ظنها بنا: «her opinion of
+us», ها «her», never the verb's object); قال إنه ظنها صادقة stays the verb. **For core:** such a unit carries an
+`entry` whose headword is the verb and a `lemma` that is not: gloss the noun the note names. Not done here: a word
+in a participle's pattern the dictionary has nowhere (باكياً «weeping», diag-b S-ar-participle), خطية «manuscript»
+(this computer's dictionary has no خطّي, only خطيئة's spelling), عُنِيَ بـ «to care for» (a government, S-gov-sense).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
 the standard's endings hold for every standard word in them. The variety's look-up rules
