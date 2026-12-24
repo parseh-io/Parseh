@@ -120,7 +120,7 @@ def evidence(n_words, n_chunks, falls=None, links=None, agree=None, votes=None, 
             for t in range(n_words):
                 for c in range(n_chunks):
                     allv[t][c] += w * max(0.0, table[t][c])
-    return {"model": model, "all": allv}
+    return {"model": model, "all": allv, "links": links}
 
 
 def crossing(evidences):
@@ -233,16 +233,28 @@ def shares(labels, ev, p=None):
         best_model = max([M[t][c] for t in ws] or [0.0])
         margin = sum(E[t][c] - max([E[t][x] for x in range(C) if x != c] or [0.0]) for t in ws) / len(ws) \
             if ws else 0.0
+        L = ev.get("links")
+        linked = sum(1 for t in ws if L and L[t][c] >= BY_WORD_LINK) / len(ws) if ws else 0.0
+        feats = {"best": best_model, "margin": margin, "words": min(len(ws), 8) / 8.0,
+                 "two_stretches": float(len(runs) > 1), "agreed": 0.0, "linked_share": linked}
         out.append({"words": ws, "stretches": runs, "per_word": per, "best": round(best_model, 4),
-                    "margin": round(margin, 4), "strength": round(_strength(best_model, margin), 4),
+                    "margin": round(margin, 4), "features": feats, "strength": round(calibrated(feats), 4),
                     "unexpressed": not ws or best_model < p["unexpressed"]})
     return out
 
 
-def _strength(best, margin):
-    """The share's strength, 0..1, from its best word's model evidence and its words' mean margin over the runner-up
-    chunk (to be calibrated per pair against the reference spans: IMPLEMENTED-a0.8.7-distribute.md)."""
-    return 1.0 / (1.0 + math.exp(-(2.5 * best + 2.0 * margin - 1.5)))
+# THE STRENGTH: P(the share reads as the reader's copy, graded right or usable), a logistic fit on the development
+# reference spans (the five pairs' 150s, both translators, 1466 shares said; tools/calib.py).  Held out one pair at a
+# time, the top quarter by this strength read good 92-100 %, the bottom quarter 50-74 % (base 73-88 %).  The two
+# translators saying the same content words weighs most; a share in two stretches weighs against.
+STRENGTH = {"bias": -0.897, "best": 0.219, "margin": 0.929, "words": 0.298, "two_stretches": -1.095,
+            "agreed": 1.641, "linked_share": 0.553}
+
+
+def calibrated(feats):
+    """The share's strength, 0..1, from its features (see STRENGTH)."""
+    z = STRENGTH["bias"] + sum(STRENGTH[k] * float(v) for k, v in feats.items() if k in STRENGTH)
+    return 1.0 / (1.0 + math.exp(-z))
 
 
 # ================================================================ the models asked
@@ -360,6 +372,7 @@ def divide(code, gloss, sentence, chunks, translation, provider=None, tspans=Non
         out.append({"stretches": stretches, "texts": texts,
                     "text": " ".join(translation[a:b] for a, b in stretches), "per_word": sh["per_word"],
                     "strength": sh["strength"], "best": sh["best"], "margin": sh["margin"],
+                    "features": sh["features"],
                     "unexpressed": sh["unexpressed"], "nobody_at_edges": edges, "by_word": by_word})
     got = {"provider": provider, "translation": translation, "tspans": tspans, "labels": labels, "chunks": out,
            "evidence": {"falls": falls, "links": links, "agree": agree, "votes": vt}}
@@ -414,10 +427,12 @@ def distribute(code, gloss, sentence, chunks, translations, votes=None, over=Non
             props.append({"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False,
                           "unexpressed": True})
             continue
+        if agreed:                      # the strength with the agreement known
+            for _pid, x in said:
+                x["features"] = dict(x["features"], agreed=1.0)
+                x["strength"] = round(calibrated(x["features"]), 4)
         pid, s = max(said, key=lambda x: x[1]["strength"])
         st = s["strength"]
-        if agreed:
-            st = 1.0 - (1.0 - st) * (1.0 - min(x[1]["strength"] for x in said))
         props.append({"provider": pid, "text": s["text"], "stretches": s["stretches"], "strength": round(st, 4),
                       "agreed": agreed, "unexpressed": False})
     return {"per": per, "proposals": props}
