@@ -8500,7 +8500,9 @@ class _Builder:
             if who.startswith("\0"):
                 # a word the pack does not teach: its dictionary's classes, by its spelling
                 f = who[1:]
-                cls = {self.entries[e][1] for e in self.by_head.get(f, ()) if e in self.entries and self.entries[e][1]}
+                # (a build with no dictionary of the language has no headwords: load_words keeps them only with one)
+                cls = {self.entries[e][1] for e in getattr(self, "by_head", {}).get(f, ())
+                       if e in self.entries and self.entries[e][1]}
                 if len(cls) != 1 or f in taught:
                     continue
                 c = next(iter(cls))
