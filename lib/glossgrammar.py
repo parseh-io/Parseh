@@ -29,6 +29,7 @@ A ROW (`rows` in the file):
                 voc    the vocabulary entry an INFLECTED or specially used word gets: {"base", "label"}; a plain
                        word none.  Rows with `inflects` give it from the parse (base + the case's label)
                 when   the conditions, every one must hold (WHEN below); a reading without `when` always holds
+                none   true: where `when` holds, the word is not this row's (zu meinen: the verb, not "mine")
     claims    the English words a translation may say the row by (in: in, into, inside, at), so a span can be
               claimed by it.  The claiming is core's; the words are this table's
     inflects  {"base": .., "by": ["Case", ...]}: a form other than the base gets {"base", "label"} from the parse
@@ -48,7 +49,9 @@ WHEN (keys of a reading's `when`; a list means any of them):
     imperative          true: the verb is an imperative (Mood=Imp, or the finite verb opens a sentence with "!")
     reflexive           true: the clause's verb is in the file's `reflexive_verbs` (sich erinnern)
     passive             true: the clause's verb has a passive auxiliary (von "by")
-    subj                {feature: value}: the clause's subject's features (sich "himself" / "themselves")
+    subj                {feature: value}: the clause's subject's features (sich "himself" / "themselves");
+                        subj_lemma, subj_word: its lemma, its form as written (French je is lemmatised il)
+    ante_upos           a relative pronoun's antecedent's part of speech (qui after a name or a pronoun: "who")
     prev, next          the word before / after (folded), a list of words; prev_upos, next_upos, next_feats
     first               true: the first word of its sentence (quotes and dashes aside)
     cap                 true: written with a capital away from the sentence's start (Sie, Ihnen: formal you)
@@ -142,6 +145,11 @@ def context(analysis, span, sentence=None):
         ctx["head_lemma"], ctx["head_upos"] = fold(head[0].lemma), head[0].upos or ""
         ctx["head_feats"] = dict(head[0].feats or {})
         ctx["head_rel"] = head[0].relation or ""
+        if (feats.get("PronType") == "Rel" or (w.relation or "").startswith("nsubj")) and \
+                (head[0].relation or "").startswith("acl"):
+            ante = words.get(head[0].head) if head[0].head else None
+            if ante:
+                ctx["ante_upos"] = ante[0].upos or ""      # a relative's antecedent (qui: who after a name)
         head2 = words.get(head[0].head) if head[0].head else None
         if head2:
             ctx["head2_lemma"] = fold(head2[0].lemma)
@@ -188,6 +196,7 @@ def context(analysis, span, sentence=None):
         if subj is not None:
             ctx["subj"] = dict(subj.feats or {})
             ctx["subj_lemma"] = fold(subj.lemma)
+            ctx["subj_word"] = fold(subj.surface or "")
         if not ctx.get("subj") and dict(vw.feats or {}).get("Person"):
             ctx["subj"] = {k: v for k, v in dict(vw.feats).items() if k in ("Person", "Number")}
     # the words around, by the sentence's tokens
@@ -242,7 +251,7 @@ def _holds(when, ctx, tab):
     if not ctx:
         return False
     for k, v in when.items():
-        if k in ("upos", "native", "head_upos", "prev_upos", "next_upos"):
+        if k in ("upos", "native", "head_upos", "prev_upos", "next_upos", "ante_upos"):
             if not _any(v, ctx.get(k)):
                 return False
         elif k in ("rel", "head_rel"):
@@ -263,7 +272,7 @@ def _holds(when, ctx, tab):
             have = set(ctx.get("before" if k == "prev_any" else "later") or ())
             if bool(vs & have) != (k != "not_later"):
                 return False
-        elif k in ("head_lemma", "head2_lemma", "verb_lemma", "prev", "next", "subj_lemma"):
+        elif k in ("head_lemma", "head2_lemma", "verb_lemma", "prev", "next", "subj_lemma", "subj_word"):
             vs = [fold(x) for x in (v if isinstance(v, list) else [v])]
             if ctx.get(k) not in vs:
                 return False
@@ -339,6 +348,8 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
         for rd in row.get("say") or ():
             if not _holds(rd.get("when"), ctx, tab):
                 continue
+            if rd.get("none"):
+                break                   # the row says the word is not this table's here (meinen the verb)
             en = list(rd.get("en") or [])
             unsaid = bool(rd.get("unsaid"))
             say = rd.get("label") if rd.get("label") is not None else ("" if unsaid or not en else en[0])
