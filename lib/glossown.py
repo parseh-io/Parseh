@@ -193,6 +193,62 @@ def agree(text, share, small=frozenset()):
     return round(2 * p * r / (p + r), 4)
 
 
+# The guards on agreement (the two losses traced on the fresh set into English; rules of the mechanism):
+# PERSON: a candidate whose subject names another person than the share's subject does not agree (the person is a
+#   sure fact of the share: a forced beginning once said "he asked." for the share's "said I asked."); the subject
+#   words per gloss language are its table (English: glossspan._SUBJ, the span lane's), none = the rule does not run.
+# AGREE_COVER: per gloss language, the share of the share's content words a candidate must keep (a pick "B." passed
+#   F1 0.67 against "B. noticed"); measured on the development chunks: into English 0.75 changes no pick, in English
+#   as the text it cost en-fa 24 -> 29 and en-tr 23 -> 30, so it is set for English only.
+AGREE_COVER = {"en": 0.75}
+
+
+def _subjects(gloss):
+    if gloss == "en":
+        try:
+            import glossspan
+            return glossspan._SUBJ
+        except Exception:               # noqa: BLE001
+            return {}
+    return {}
+
+
+def _person(text, table):
+    for w in _WORD.findall(text or ""):
+        p = table.get(w.casefold())
+        if p:
+            return p[0]
+    return None
+
+
+def agreement(gloss, text, share_texts, small=None):
+    """The guarded agreement of a candidate with the shares (the best of them): agree(), set to 0.0 where the
+    subject's person differs (PERSON) or too few of the share's content words are kept (AGREE_COVER); None where no
+    share has content words."""
+    small = small_words(gloss) if small is None else small
+    table, cover = _subjects(gloss), AGREE_COVER.get(gloss)
+    best = None
+    for sh in share_texts:
+        a = agree(text, sh, small)
+        if a is None:
+            continue
+        if a > 0 and table:
+            p, q = _person(text, table), _person(sh, table)
+            if p and q and p != q:
+                a = 0.0
+        if a > 0 and cover:
+            b = content(sh, small)
+            rest, common = list(b), 0
+            for w in content(text, small):
+                if w in rest:
+                    rest.remove(w)
+                    common += 1
+            if common / len(b) < cover:
+                a = 0.0
+        best = a if best is None else max(best, a)
+    return best
+
+
 # ---------------------------------------------------------------- the door, kept
 def path_for(code, gloss):
     import glosslexicon
@@ -360,9 +416,7 @@ def candidates(code, gloss, sentence, chunks, j, translations=None, shares=None,
         if IN_PLACE and s and translations.get(p) and _module(p) is not None:
             places[p] = _in_place(code, gloss, p, sentence, translations[p], s, texts, cancel)
     for c in cands:
-        ag = [agree(c["text"], t, small) for t in share_texts.values()]
-        ag = [x for x in ag if x is not None]
-        c["agree"] = max(ag) if ag else None
+        c["agree"] = agreement(gloss, c["text"], list(share_texts.values()), small)
         ips = [v[c["text"]] for v in places.values() if v.get(c["text"]) is not None]
         c["in_place"] = max(ips) if ips else None
         mine = set(content(c["text"], small))

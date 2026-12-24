@@ -147,6 +147,21 @@ class Agree(unittest.TestCase):
         self.assertIsNone(glossown.agree("anything", "of the", small), "a share of small words says nothing")
 
 
+class Guards(unittest.TestCase):
+    def test_the_share_s_person_is_kept(self):
+        self.assertEqual(glossown.agreement("en", "he asked.", ["said I asked."]), 0.0)
+        self.assertGreater(glossown.agreement("en", "I said and asked.", ["said I asked."]), 0.5)
+        self.assertIsNotNone(glossown.agreement("en", "asked.", ["said I asked."]), "no subject said: no clash")
+
+    def test_into_english_a_pick_keeps_most_of_the_share(self):
+        self.assertEqual(glossown.agreement("en", "B.", ["B. noticed"]), 0.0)
+        self.assertGreater(glossown.agreement("en", "B. noticed", ["B. noticed"]), 0.5)
+        self.assertEqual(glossown.AGREE_COVER, {"en": 0.75})
+
+    def test_a_gloss_language_without_the_data_keeps_f1(self):
+        self.assertEqual(glossown.agreement("tr", "kapı", ["kapı açtı"]), glossown.agree("kapı", "kapı açtı"))
+
+
 class Module(Door):
     def setUp(self):
         super().setUp()
