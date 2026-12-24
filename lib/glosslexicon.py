@@ -63,6 +63,11 @@ EN_PIVOT_HEAD = True
 RULES += 1  # 18 (entext) English as the text: a "to X" item whose X has no verb entry takes the table whose heading
 #                           begins with a verb (attach "to vest" -> verleihen, never vest's Unterhemd)
 EN_PIVOT_VERB_TABLE = True
+RULES += 1  # 19 (entext) English as the text: an English preposition alone is no equivalent of a sense of a word
+#                           that is none (our "Of, from, or belonging to us" -> de, von: eval-c en-fr 146)
+EN_PREP_ITEM = True
+_EN_PREPS = frozenset("of from to in on at by with for into onto upon about over under after before through "
+                      "toward towards against among between without within".split())
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -756,6 +761,9 @@ def _compile(code, gloss, text):
             for item in items:
                 if L.code == "en" and G != "en" and EN_GRAMMAR_TERM and _grammar_term(item):
                     continue                    # "a modal verb": Modalverb is no meaning of "would"
+                if L.code == "en" and G != "en" and EN_PREP_ITEM and pos not in ("prep", "postp", "adv") \
+                        and _bare_verb(item).casefold() in _EN_PREPS:
+                    continue                    # our "Of, from, or belonging to us": de, von are no meaning of it
                 for eq in _pivot(item, G, ln):
                     if L.code == "en" and G != "en" and EN_NOTE_CUT:
                         eq = _note_cut(eq)      # "را for definite direct object" through "them"'s table

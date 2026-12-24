@@ -195,6 +195,7 @@ class EnglishLexicon(unittest.TestCase):
             (5401, "garment", "noun", "A piece of clothing.", ""), (5402, "vest", "verb", "To clothe.", ""),
             (5403, "shirt", "noun", "A garment.", ""), (5404, "shirt", "verb", "To clothe.", ""),
             (5405, "robe", "verb", "To dress; to shirt.", ""),
+            (5406, "our", "determiner", "Of, from, or belonging to us.", ""), (5407, "from", "prep", "Away.", ""),
             (5400, "attach", "verb", "To come into legal operation; to vest.", "")])
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
                       "VALUES (?, 0, 0, ?, 'fa', ?, ?)", [
@@ -204,7 +205,7 @@ class EnglishLexicon(unittest.TestCase):
                           (5393, "a change of place", "حرکت", "حرکت"), (5396, "a strike", "ضربه", "ضربه"),
                           (5398, "garment worn over a shirt", "جلیقه", "جلیقه"),
                           (5398, "confer/give property or power", "واگذار کردن", "واگذار کردن"),
-                          (5403, "garment worn on top", "پیراهن", "پیراهن")])
+                          (5403, "garment worn on top", "پیراهن", "پیراهن"), (5407, "away", "از", "از")])
         c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", [
             (6001, "more", "adv", "To a greater degree."), (6002, "would", "verb", "Wished."),
             (6003, "speak", "verb", "To talk.")])
@@ -269,6 +270,10 @@ class EnglishLexicon(unittest.TestCase):
             self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646")     # the plain verb's, never the vulgar
         finally:
             self.LX.EN_PIVOT_HEAD = was
+
+    def test_a_preposition_alone_is_no_meaning_of_a_word_that_is_none(self):   # eval-c en-fr 146 our -> «de»
+        ss = self.LX.senses("en", "fa", "our")
+        self.assertNotIn("از", [e["text"] for s in ss for e in s["equivalents"]])
 
     def test_a_pivot_takes_the_table_of_the_sense_s_part_of_speech(self):   # attach «to vest» -> yelek, Unterhemd:
         # en.db files vest's verb table (confer/give property) under the noun
@@ -487,6 +492,13 @@ class EnglishGrammarKeys(unittest.TestCase):
         for gloss, word in want.items():
             self.assertEqual(self.g(gloss, "about", "ADV"), word, gloss)
         self.assertEqual(self.g("fa", "about", "ADP"), "درباره")      # about the war: as before
+
+    def test_most_of_and_the_most(self):         # eval-c en-fr 31 «Most of the remaining women» -> «meilleur»
+        for gloss in self.GLOSSES:
+            self.assertTrue(self.g(gloss, "most", "ADJ"), gloss)
+            self.assertTrue(self.g(gloss, "most", "ADV"), gloss)
+        self.assertEqual(self.g("fr", "most", "ADJ"), "la plupart")
+        self.assertEqual(self.g("fr", "most", "ADV"), "le plus")
 
     def test_since_while_next_in_every_language(self):      # diag-d S-pos-sense: en-fa 131 «since» -> کی, 117 next
         for gloss in self.GLOSSES:
