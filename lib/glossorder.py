@@ -798,17 +798,17 @@ def around_span(code, gloss, pre, toks, post, units):
 
 # ------------------------------------------------------------------ the verb-final rules (Hindi diagnosis, hi 24-137)
 # General for every VERB_FINAL text language; each behind its own switch, off until read.
-SUBJECT_QUANT = False       # (i) a lone quantifier first in the chunk (कितने ही "many") is the subject, before the verb
-MANNER_AFTER = False        # (ii) a manner participle said before the main verb after it (दौड़ा हुआ आया "came running")
-GEN_PRON_CASE = False       # (iii, wording) a case word after a genitive pronoun: "by their grace", "above you"
+SUBJECT_QUANT = True        # (i) a lone quantifier first in the chunk (कितने ही "many") is the subject, before the verb
+MANNER_AFTER = True         # (ii) a manner participle said before the main verb after it (दौड़ा हुआ आया "came running")
+GEN_PRON_CASE = True        # (iii, wording) a case word after a genitive pronoun: "by their grace", "above you"
 VERBAL_NOUN_CASE = False    # (iv, wording) a case word after a verbal noun: "from drinking it"
 COMPOUND_POSTPOSITION = False  # (diag-b 105) से … दूर: the compound postposition's second word before its first
-UNKNOWN_NOMINAL = False     # (diag-b 123) a word no entry explains (the parse's VERB a guess) is no verb for order
-NEG_INFINITIVE = False      # (diag-b 37) a negation after an infinitive (its verb in the next chunk) before it
-WH_FIRST = False            # (diag-b 5) a question word said before the subject it follows (वही क्यों "why ... he")
+UNKNOWN_NOMINAL = True      # (diag-b 123) a word no entry explains (the parse's VERB a guess) is no verb for order
+NEG_INFINITIVE = True       # (diag-b 37) a negation after an infinitive (its verb in the next chunk) before it
+WH_FIRST = True             # (diag-b 5) a question word said before the subject it follows (वही क्यों "why ... he")
 PARTICIPLE_TAKEN = False    # (hi 146) a case word's take-back takes a participle the parse hangs on its noun with it
-TAKE_BACK_NP = False        # (diag-b 120) a case word's take-back stops at a noun said with its own determiner
-BE_IMPERATIVE = False       # (v) a negated "be" with its predicate before it: "not be angry" ("do not" with the wording)
+TAKE_BACK_NP = True         # (diag-b 120) a case word's take-back stops at a noun said with its own determiner
+BE_IMPERATIVE = True        # (v) a negated "be" with its predicate before it: "not be angry" ("do not" with the wording)
 
 QUANT_EN = {"many", "some", "all", "several", "few", "most", "both", "each", "everyone", "everybody", "someone",
             "somebody", "nobody", "none", "others"}
