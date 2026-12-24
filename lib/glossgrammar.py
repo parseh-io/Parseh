@@ -548,6 +548,35 @@ def _voc(row, rd, word, ctx):
         {"base": inf.get("base") or row["word"], "label": inf.get("label", "")}
 
 
+def _entry(row, rd, word):
+    """THE ENTRY: what the word's vocabulary line says where that is not what the meaning line says -- a reading rightly
+    unsaid in the line still has a job a learner is told (zh 个 "measure word, the general one", 把 "puts the object
+    before the verb", 着 "the state goes on": docs/lang/zh.md).  The reading's own `entry`, else the row's, for an unsaid
+    or wordless reading; a string, or {form: text, "": the rest} for a row of several forms (个's measure words).  -> ""."""
+    e = rd.get("entry")
+    if e is None and (rd.get("unsaid") or not (rd.get("en") or [""])[0]):
+        e = row.get("entry")
+    if isinstance(e, dict):
+        f = fold(word)
+        e = e.get(f) or e.get(_twin(f)) or e.get("") or ""
+    return e or ""
+
+
+_TS = {}
+
+
+def _twin(word):
+    """A Chinese word's simplified twin (lib/lang/zh.simplified.json, the cutter's own map: 們 们, 個 个); else the word."""
+    if "chars" not in _TS:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang", "zh.simplified.json"), encoding="utf-8") as f:
+                _TS["chars"] = json.load(f).get("chars") or {}
+        except (OSError, ValueError):
+            _TS["chars"] = {}
+    ts = _TS["chars"]
+    return "".join(ts.get(c, c) for c in word or "")
+
+
 def _frame_claims(row, rd, en, unsaid):
     """The English words THIS frame may be said by (the division's vote: which translation words say the unit): the
     reading's own "claims" where written, else its English words; an unsaid frame claims nothing (English says no word
@@ -598,6 +627,7 @@ def _read(code, word, lemma=None, upos=None, ctx=None):
             if neg is None and row.get("class") == "negation":
                 neg = True
             return ({"say": say, "en": en, "unsaid": unsaid, "label": rd.get("label"), "note": rd.get("note") or "",
+                    "entry": _entry(row, rd, word),
                     "voc": _voc(row, rd, word, ctx), "claims": _frame_claims(row, rd, en, unsaid),
                     "row_claims": list(row.get("claims") or en), "row": row["word"],
                     "class": row.get("class") or "", "negates": neg, "frame": rd.get("frame") or ""}, "")
@@ -674,6 +704,8 @@ def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     ng = never_gloss(code)
     if fold(word) in ng or (lemma and fold(lemma) in ng):
         return None
+    if code.split(".")[0] == "zh" and (_twin(fold(word)) in ng or (lemma and _twin(fold(lemma)) in ng)):
+        return None                     # a listed word written in traditional characters (們 是 们)
     if fold(word) in detached(code):
         return None                     # an ending written apart (fa های): the word it belongs to names it
     out = {"gloss": None, "base": None, "label": ""}
@@ -682,7 +714,9 @@ def vocabulary(code, gloss, word, lemma=None, upos=None, ctx=None):
     rd = reading(code, word, lemma, upos, ctx)
     if rd is None:
         return out
-    if not rd["unsaid"] and rd["say"] and not rd["say"].startswith("("):
+    if rd.get("entry"):
+        out["gloss"] = rd["entry"]      # the reading's own entry (an unsaid word's job: 个 measure word)
+    elif not rd["unsaid"] and rd["say"] and not rd["say"].startswith("("):
         out["gloss"] = rd["say"]
     v = rd.get("voc")
     if isinstance(v, dict):

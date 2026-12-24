@@ -737,3 +737,29 @@ class WidenedKeepsCase(unittest.TestCase):
             with self.subTest(w=w):
                 self.assertEqual(G.grammar("tr", "en", w, "o", "PRON", {"upos": "PRON"}), want)
         self.assertEqual(G.grammar("tr", "en", "ona", "o", "PRON", {"upos": "PRON", "verb_lemma": "söyle"}), "to him/her/it")
+
+
+class ChineseEntries(unittest.TestCase):
+    """An unlisted Chinese grammar word gets the table's entry, never the dictionary's sense (把 'have', 在 'be', 個 'this',
+    嗎 'what' in sample 4): what a reading rightly unsaid in the line does is still told in the entry (docs/lang/zh.md)."""
+
+    def g(self, w, ctx=None):
+        v = G.vocabulary("zh", "en", w, w, None, ctx or {})
+        return v and v["gloss"]
+
+    def test_measure_words_named_never_a_number(self):
+        self.assertEqual(self.g("个", {"prev_tag": "m"}), "measure word, the general one")
+        self.assertEqual(self.g("個", {"prev_tag": "m"}), "measure word, the general one")
+        self.assertEqual(self.g("本", {"prev_tag": "m"}), "measure word for books")
+        self.assertEqual(self.g("张", {"prev_tag": "m"}), "measure word for flat things (tables, paper, tickets)")
+
+    def test_coverbs_and_aspect(self):
+        self.assertEqual(self.g("把", {"next_tag": "n"}), "puts the object before the verb, of doing something to it")
+        self.assertEqual(self.g("被", {"next_tag": "v"}), "by, marks the doer of something suffered")
+        self.assertEqual(self.g("在", {"next_tag": "v"}), "is …-ing: the action going on")
+        self.assertEqual(self.g("着", {"prev_tag": "v"}), "the state goes on")
+        self.assertEqual(self.g("过", {"prev_tag": "v"}), "has done it at some time")
+
+    def test_listed_in_traditional_characters_has_no_entry(self):
+        self.assertIsNone(G.vocabulary("zh", "en", "們", "們", None, {}))
+        self.assertIsNone(G.vocabulary("zh", "en", "嗎", "嗎", None, {}))
