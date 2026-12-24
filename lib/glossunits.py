@@ -432,8 +432,25 @@ class _Entries:
                 continue
             atoms.append(a)
             cuts.append(bool(m.group(2)))
+        if L.code == "fa" and len(atoms) >= 2:
+            # A CLOSED NOUN THE TEXT WRITES IN TWO WORDS (خاطرنشان کردن: «خاطر نشان کرد»): each atom but a verb's
+            # last split where both halves are words of the dictionary
+            heads = _fa_headwords(L.code)
+            split = []
+            for k, a in enumerate(atoms):
+                if pos == "verb" and k == len(atoms) - 1:
+                    continue
+                if a not in heads:
+                    continue        # (only a closed noun the dictionary has as a word: خاطرنشان, never ازکسی)
+                for c in range(3, len(a) - 2):      # (halves of three letters at least: آشنا is no آش + نا)
+                    if a[:c] in heads and a[c:] in heads and not (self.gram.get(a[:c]) or self.gram.get(a[c:])) \
+                            and a[:c] not in self.place and a[c:] not in self.place:
+                        split.append(tuple(atoms[:k]) + (a[:c], a[c:]) + tuple(atoms[k + 1:]))
+            extra = [v for v in split if 2 <= len(v) <= MAX_PIECES]
+        else:
+            extra = []
         if len(atoms) < 2 or len(atoms) > MAX_PIECES + 2 or not all(cuts[:-1]):
-            return [pieces]
+            return [pieces] + [v for v in extra if v != pieces]
         n = len(atoms) - 1
         out = [pieces]
         for mask in range(1 << n):
@@ -450,7 +467,7 @@ class _Entries:
             v = tuple(v)
             if len(v) >= 2 and len(v) <= MAX_PIECES and v not in out:
                 out.append(v)
-        return out
+        return out + [v for v in extra if v not in out]
 
 
 def _form_keeps_words(head, pieces, words, gram, R, L):
@@ -474,6 +491,20 @@ def _form_keeps_words(head, pieces, words, gram, R, L):
             continue            # (another spelling of the same word: meters, metres; a spoken فک for فکر)
         return False
     return True
+
+
+_FA_HEADS = {}
+
+
+def _fa_headwords(code):
+    """The dictionary's headwords of one word, folded, made once (the halves a closed noun may be written as)."""
+    if code not in _FA_HEADS:
+        c = lookup._conn(code)
+        L = languages.get_or_default(code)
+        _FA_HEADS[code] = {lookup._fold(h, L) for (h,) in c.execute(
+            "SELECT DISTINCT headword FROM entry WHERE headword NOT LIKE '% %' AND length(headword) > 1")} \
+            if c is not None else set()
+    return _FA_HEADS[code]
 
 
 def _all_grammar(pieces, gram, also):
@@ -2046,6 +2077,16 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                 if L.code == "fa" and pw.relation in ("fixed", "compound") and pw.head in by_id:
                     u = _fa_noun_pair_verb(code, words, w["i"], by_id[pw.head][0], light, L, gram)
                     if u is not None:
+                        pool.append(((3, True, 1, 1, 0, True, False), u))
+                if L.code == "fa" and pw.relation == "compound:lvc" and pw.head in by_id and \
+                        by_id[pw.head][0] == w["i"] + 2 and any(
+                            x.relation == "compound:lvc" and x.head == pw.head for x in words[w["i"] + 1]["_parse"]):
+                    # (two nouns the parse gives the one light verb: عقب نشینی کرد is عقب‌نشینی کردن, never عقب کردن
+                    # over نشینی)
+                    u = _fa_noun_pair_verb(code, words, w["i"], w["i"] + 1, light, L, gram) if _fa_has_entry(
+                        code, words[w["i"]]["word"] + "\u200c" + words[w["i"] + 1]["word"]) else None
+                    if u is not None:   # (only a pair the dictionary has as one word: the parse gives many
+                                        # nouns the light verb, قصد اخراج کرد, باعث کم شد)
                         pool.append(((3, True, 1, 1, 0, True, False), u))
                 if pw.relation not in ("compound:lvc", "compound:prt") and not (
                         pw.relation == "fixed" and R.get("parse_fixed")):
@@ -3960,8 +4001,9 @@ def _fa_noun_pair_verb(code, words, i, j, light, L, gram):
     v = words[b + 1]
     if any(words[k]["_stop"] for k in (a, b)) or any(gram.get(words[k]["fold"]) for k in (a, b)):
         return None
-    if not (_a_word_of(words[a], L) and _a_word_of(words[b], L)):
-        return None
+    if not (_a_word_of(words[a], L) and _a_word_of(words[b], L)) and \
+            not _fa_has_entry(code, words[a]["word"] + "\u200c" + words[b]["word"]):
+        return None             # (a piece that is no word alone, where the two are one: عقب‌نشینی)
     verb = next((h.get("headword") for h in v.get("_hits") or () if (h.get("pos") or "") == "verb"
                  and (h.get("headword") or "") in ("کردن", "شدن")), None)
     if verb is None:
@@ -4445,6 +4487,15 @@ def _kept(code, sentence, analysis, variety=None, register=None, names=None, bou
     return got
 
 
+def _written_joiner(head, written, L):
+    """A Persian lemma with the zero-width joiner its sentence writes (راه‌اندازی کرد: راه‌اندازی کردن, where the
+    dictionary has راهاندازی کردن): a lemma word that is a written word less its joiners takes the written one."""
+    if L.code != "fa" or not head:
+        return head
+    joined = {x.replace("\u200c", ""): x for x in written or () if "\u200c" in x}
+    return " ".join(joined.get(t, t) for t in head.split(" ")) if joined else head
+
+
 def _entry_of(eid, head):
     if eid is None:
         return None
@@ -4499,7 +4550,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
             if kind == "compound-verb" and u["apart"]:
                 kind = "split-verb"
             out.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": kind,
-                        "lemma": u["head"], "entry": _entry_of(u["entry"], u["head"]),
+                        "lemma": _written_joiner(u["head"], u["words"], L), "entry": _entry_of(u["entry"], u["head"]),
                         "checked": "parse" if u["check"] == "parse" else "dictionary",
                         "words": list(u["words"]), "sort": u["kind"], "sure": u["sure"], "source": u["source"],
                         "relation": u["relation"], "attested": u["attested"]})

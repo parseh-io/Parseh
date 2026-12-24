@@ -829,6 +829,11 @@ A bare verb stem is no word of its own, whether the dictionary notes it «presen
 کشتن), and a word written with the ezafe's kasra is never a verb (کارِ). The degree (-تر, -ترین) is peeled only onto
 an adjective or an adverb of the own dictionary (اسلیترین, Slytherin, is no اسلی + -tarin), and -انه on a word no
 dictionary has whole is the adverb, «-ly» (مشتاقانه: مشتاق + -āne, not the plural -ān).
+A Persian lemma keeps the zero-width joiner its sentence writes (راه‌اندازی کرد: راه‌اندازی کردن, where the
+dictionary writes راهاندازی کردن). A closed noun the dictionary has as a word is also found written in two words
+(خاطرنشان کردن over «خاطر نشان کرد», never نشان کردن), where both halves are words and neither a grammar word nor
+a placeholder. Two nouns the parse both gives the light verb right after them are one compound verb only where the
+dictionary has the two as one word (عقب نشینی کرد: عقب‌نشینی کردن, never عقب کردن over نشینی; قصد اخراج کرد stays).
 **A form of شدن is never کردن.** The analyzer lemmatizes شد, شده, شود as کرد#کن (the copula over an adjective or
 a noun); the look-up's own light verb wins over the parse's other one. A form of شدن right after the word its copula
 hangs on (an adjective or a noun the dictionary has) is one compound verb X شدن: the dictionary's entry where it has

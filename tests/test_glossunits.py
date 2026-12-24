@@ -1318,6 +1318,51 @@ class PersianLeftovers(Base):
         self.assertEqual(glossendings._fa_peel("انه"), [("انه", ("adverb",))])
 
 
+class DictsFourJoins(Base):
+    """Lane dict's four wrong joins (TODOs/a0.8.7-units/from-dict-joins.md): راه‌اندازی کرد keeps the sentence's
+    joiner in its lemma (the dictionary writes راهاندازی کردن); «خاطر نشان کرد» is the dictionary's خاطرنشان کردن,
+    never نشان کردن; «عقب نشینی کرد», both nouns the verb's, is عقب‌نشینی کردن, never عقب کردن over نشینی;
+    «پخته شده» is no پخته کردن."""
+
+    def setUp(self):
+        super().setUp()
+        _add("fa", [(1501, "راهاندازی کردن", "verb", "to launch", []), (1502, "راه‌اندازی", "noun", "launch", []),
+                    (1503, "خاطرنشان کردن", "verb", "to point out", []), (1504, "خاطر", "noun", "mind", []),
+                    (1512, "خاطرنشان", "adj", "noted", []),
+                    (1505, "نشان", "noun", "sign", []), (1506, "نشان کردن", "verb", "to mark", []),
+                    (1507, "عقب", "noun", "back", []), (1508, "عقب‌نشینی", "noun", "retreat", []),
+                    (1509, "پخته", "adj", "cooked", []), (1510, "پخته کردن", "verb", "to cook", []),
+                    (1511, "شدن", "verb", "to become", ["شده"])])
+        getattr(glossunits, "_FA_HEADS", {}).clear()
+
+    def lemmas(self, s, rows):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis=parsed("fa", s, rows))]
+
+    def test_the_sentences_joiner(self):
+        s = "راه\u200cاندازی کرد"
+        self.assertIn("راه\u200cاندازی کردن", self.lemmas(s, [("راه\u200cاندازی", "راه\u200cاندازی", "NOUN", 1,
+                                                                   "compound:lvc"), ("کرد", "کرد#کن", "VERB", None, "root")]))
+
+    def test_a_closed_noun_written_apart(self):
+        s = "خاطر نشان کرد"
+        got = self.lemmas(s, [("خاطر", "خاطر", "NOUN", 1, "nmod:poss"), ("نشان", "نشان", "NOUN", 2, "compound:lvc"),
+                              ("کرد", "کرد#کن", "VERB", None, "root")])
+        self.assertIn("خاطرنشان کردن", got)
+        self.assertNotIn("نشان کردن", got)
+
+    def test_two_nouns_of_one_light_verb(self):
+        s = "عقب نشینی کرد"
+        got = self.lemmas(s, [("عقب", "عقب", "NOUN", 2, "compound:lvc"), ("نشینی", None, "NOUN", 2, "compound:lvc"),
+                              ("کرد", "کرد#کن", "VERB", None, "root")])
+        self.assertIn("عقب\u200cنشینی کردن", got)
+        self.assertNotIn("عقب کردن", got)
+
+    def test_a_participle_adjective(self):
+        s = "پخته شده"
+        got = self.lemmas(s, [("پخته", "پخته", "ADJ", None, "root"), ("شده", "کرد#کن", "AUX", 0, "cop")])
+        self.assertNotIn("پخته کردن", got)
+
+
 class ShodanIsNoKardan(Base):
     """A form of شدن is never read as کردن (the reuse lane's 300 sentences: خاموش شد, مجبور شده, تقویت شود came out
     خاموش کردن, مجبور کردن, تقویت کردن, as the analyzer lemmatizes شد as کرد#کن): X شدن is one unit, the
