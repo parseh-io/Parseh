@@ -562,5 +562,57 @@ class EnglishAgreement(unittest.TestCase):
                          ["de", "", "chose"])                                  # chose: no tagged row, left out
 
 
+class TranslationUses(unittest.TestCase):
+    """en-fa group B (TODOs/a0.8.7-eval/en-fa/REPORT.md): the translation holds the right word, written otherwise than
+    the equivalent: «طول کشيد» (Arabic yeh, a past stem) for طول کشیدن (57), «يکي» for یکی (96), «ضربه ها» (a plural
+    written apart) for ضربه (139), «جلب کرد» for جلب کردن (10), «همدردی می کردند» for همدردی کردن (35).  Matched by
+    lemma; here the built-in rules, as where no Persian dictionary is installed."""
+
+    def setUp(self):
+        import lookup
+        p = mock.patch.object(lookup, "available", lambda code, *a, **k: False)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def uses(self, gloss, eqs, translation):
+        import glossuses
+        return [e for e, _span in glossuses.uses(gloss, eqs, translation)]
+
+    def test_a_past_stem_in_arabic_letters(self):            # 57 «It took half»
+        t = "نصف وقتش طول کشيد"
+        self.assertEqual(self.uses("fa", ["گرفتن", "طول کشیدن"], t),
+                         ["طول کشیدن"])
+
+    def test_arabic_yeh_and_kaf(self):                         # 96 «One of my homes»
+        t = "يکي از خونه هاي من"
+        self.assertEqual(self.uses("fa", ["هر", "یکی"], t), ["یکی"])
+
+    def test_a_plural_written_apart(self):                      # 139 «of the wallops»
+        t = "بیشتر ضربه ها روی من"
+        self.assertEqual(self.uses("fa", ["آبجو", "ضربه"], t),
+                         ["ضربه"])
+
+    def test_a_light_verb_conjugated(self):                     # 10 «which attracted», 35 «were sympathizing»
+        t = "توجه زیادی را به خود جلب کرد"
+        self.assertEqual(self.uses("fa", ["تعمیر کردن",
+                                          "جلب کردن"], t),
+                         ["جلب کردن"])
+        t = "با یکدیگر همدردی می کردند"
+        self.assertEqual(self.uses("fa", ["داشتن", "همدردی کردن"], t),
+                         ["همدردی کردن"])
+
+    def test_the_span_is_the_translation_s(self):
+        import glossuses
+        t = "نصف وقتش طول کشيد"
+        (e, (a, b)), = glossuses.uses("fa", ["طول کشیدن"], t)
+        self.assertEqual(t[a:b], "طول کشيد")
+
+    def test_other_languages_by_their_words(self):
+        import glossuses
+        got = glossuses.uses("de", ["Haken", "Last"], "Der Fisch war vom Haken gerutscht.")
+        self.assertEqual([e for e, _ in got], ["Haken"])
+        self.assertEqual(glossuses.uses("fa", [], "پر"), [])
+
+
 if __name__ == "__main__":
     unittest.main()
