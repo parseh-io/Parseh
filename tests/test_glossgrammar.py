@@ -85,7 +85,12 @@ class ByteEqual(unittest.TestCase):
             for k, v in tab.items():
                 self.assertEqual(G.grammar(code, "en", k, k), v, "%s %r" % (code, k))
                 self.assertEqual(G.grammar(code, "en", k, None), v, "%s %r" % (code, k))
-                self.assertEqual(G.grammar(code, "en", "\u2063", k), v, "%s %r by its lemma" % (code, k))
+                rows = G.table(code)["by"].get(G.fold(k), [])
+                if rows and all(r.get("class") in G.UNINFLECTED for r in rows):   # an uninflected word: its lemma reaches it
+                    self.assertEqual(G.grammar(code, "en", "\u2063", k), v, "%s %r by its lemma" % (code, k))
+                elif not any(r.get("class") in G.UNINFLECTED for r in rows):  # an inflected one: never by its lemma alone
+                                                                                # (a key of both kinds, fa تو you/in: either)
+                    self.assertIsNone(G.grammar(code, "en", "\u2063", k), "%s %r by its lemma" % (code, k))
                 self.assertEqual(G.grammar(code, "en", k, k), glossphrase.grammar(code, "en", k, k))
                 n += 1
         self.assertGreater(n, 290)

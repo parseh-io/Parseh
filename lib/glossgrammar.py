@@ -386,9 +386,15 @@ def _governed(tab, word, ctx):
     return False
 
 
-def _rows_for(code, word, lemma, upos, by_lemma=True):
-    """The rows a word reaches: by itself, past a leading clitic, then by its lemma (unless by_lemma is false: in a "sure"
-    table an inflected form reached only by its lemma would speak the lemma's English, vous -> 'him' by le, es -> 'he' by ell)."""
+UNINFLECTED = ("preposition", "postposition", "case", "coordinating", "subordinating", "particle", "negation", "adverb",
+               "question", "phrase", "measure")
+
+
+def _rows_for(code, word, lemma, upos, by_lemma=False):
+    """The rows a word reaches: by itself (as a row's word or one of its forms), past a leading clitic, and by its lemma
+    only where the row's class does not inflect (را reached from colloquial رو).  No table speaks an inflected form by its
+    lemma's row: so reached it would speak the lemma's English (vous 'him' by le, es 'he' by ell, bana 'I' by ben); a form
+    is said by a row that names it.  by_lemma=True only for claims(), which lists a lemma's rows."""
     tab = table(code)
     out = []
     keys = [fold(word)]
@@ -396,10 +402,13 @@ def _rows_for(code, word, lemma, upos, by_lemma=True):
         w = keys[-1]
         if w.startswith(pre) and len(w) > len(pre) + 1 and not tab["by"].get(w):
             keys.append(w[len(pre):])
-    for k in keys + ([fold(lemma)] if by_lemma else []):
+    lem = fold(lemma)
+    for k in keys + ([lem] if lem and lem not in keys else []):
         for r in tab["by"].get(k, ()) if k else ():
             if r in out:
                 continue
+            if k == lem and k not in keys and not by_lemma and r.get("class") not in UNINFLECTED:
+                continue                # an inflected form never speaks by its lemma's row
             if upos and r.get("upos") and upos not in r["upos"]:
                 continue
             out.append(r)
@@ -437,7 +446,7 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
     sure = tab["data"].get("sure") and not WHOLE
     if sure and _governed(tab, word, ctx):
         return None                     # the preposition a verb governs (confiar en, apprendre à, حصل على): the verb's own entry says it
-    for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos"), by_lemma=not sure):
+    for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos"), ):
         say = row.get("say") or ()
         for k, rd in enumerate(say):
             if sure and k == len(say) - 1 and not rd.get("when") and (k > 0 or row.get("class") in FRAMED):
@@ -481,7 +490,7 @@ def grammar(code, gloss, word, lemma, upos=None, ctx=None):
 def claims(code, word, lemma=None):
     """The English words a translation may say the word by, over all its rows -> set (lower case)."""
     out = set()
-    for row in _rows_for(code, word, lemma, None):
+    for row in _rows_for(code, word, lemma, None, by_lemma=True):
         for w in row.get("claims") or ():
             out.add(fold(w))
         for rd in row.get("say") or ():
