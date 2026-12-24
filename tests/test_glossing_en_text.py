@@ -676,6 +676,65 @@ class EnglishAgreement(unittest.TestCase):
         G.agree(gloss, words, _Analysis(rows), translation=translation)
         return [w["marker"] if w.get("marker") is not None else w["equivalent"] for w in words]
 
+    def test_the_parse_s_ids_are_ordered_as_numbers(self):
+        # UDPipe's ids are "s0.w10": as text s0.w10 sorts before s0.w2, and the nouns of words 10-19 stood "between"
+        # the article and its noun (census en-fr «le corde», en-es «el nota», «unos halcón»)
+        def pw(n, *a, **k):
+            return _PW("s0.w%d" % n, *a, **k)
+        pad = [pw(n, "x%d" % n, "x", "NOUN", "s0.w2", "nmod") for n in range(3, 12)]
+        rows = [pw(1, "The", "the", "DET", "s0.w2", "det"), pw(2, "line", "line", "NOUN", None, "root",
+                                                                {"Number": "Sing"})] + pad
+        self.assertEqual(self._agree("fr", rows, {"The": ("le",), "line": "corde"},
+                                      "La corde se tire")[:2], ["la", "corde"])
+        rows = [pw(n, "y%d" % n, "y", "VERB", None, "dep") for n in range(1, 9)] + [
+            pw(9, "the", "the", "DET", "s0.w10", "det"), pw(10, "notes", "note", "NOUN", "s0.w8", "obj",
+                                                        {"Number": "Plur"})]
+        rows[2] = pw(3, "suggestion", "suggestion", "NOUN", None, "nsubj", {"Number": "Sing"})
+        self.assertEqual(self._agree("es", rows, {"the": ("el",), "notes": "nota"},
+                                      "que ella cantara las notas")[8:], ["las", "nota"])
+
+    def _gloss_dict(self, gloss, rows):
+        """A gloss language's own dictionary (kaikki's entry table) for `gloss` alone."""
+        import sqlite3, glossphrase
+        db = sqlite3.connect(":memory:", check_same_thread=False)
+        db.execute("CREATE TABLE entry (id INTEGER PRIMARY KEY, headword TEXT, pos TEXT, sense TEXT, sense_tags TEXT)")
+        db.executemany("INSERT INTO entry (headword, pos, sense, sense_tags) VALUES (?, ?, '', ?)", rows)
+        p = mock.patch.object(glossphrase, "_gloss_conn", lambda g: db if g == gloss else None)
+        p.start(); self.addCleanup(p.stop)
+
+    def test_a_noun_s_gender_by_its_own_dictionary_first(self):
+        # census en-es «el solicitud»: en.db's tables disagree; the Spanish dictionary's entry says feminine
+        import glossphrase as G
+        self._gloss_dict("es", [("solicitud", "noun", "feminine\nfeminine"), ("halcón", "noun", "masculine")])
+        rows = [_PW(1, "the", "the", "DET", 2, "det"), _PW(2, "request", "request", "NOUN", 0, "root",
+                                                          {"Number": "Sing"})]
+        with mock.patch("glosslexicon.gender", return_value="m"):
+            self.assertEqual(self._agree("es", rows, {"the": ("el",), "request": "solicitud"}), ["la", "solicitud"])
+        self.assertEqual(G._noun_gender("es", "solicitud", "request", "")[1], "dictionary")
+        # no entry: the translation's article, then the lexicon's tables, then the masculine
+        self.assertEqual(G._noun_gender("es", "mesa", "table", "en la mesa"), ("f", "translation"))
+        with mock.patch("glosslexicon.gender", return_value="f"):
+            self.assertEqual(G._noun_gender("es", "mesa", "table", ""), ("f", "tables"))
+        with mock.patch("glosslexicon.gender", return_value=None):
+            self.assertEqual(G._noun_gender("es", "mesa", "table", ""), (None, None))
+
+    def test_a_name_s_article_by_the_dictionary_word_in_the_translation(self):
+        # census en-fr «in the War» -> «dans le»: the name says nothing; war's word in the translation is «la guerre»
+        import glossphrase as G
+        self._gloss_dict("fr", [("guerre", "noun", "feminine")])
+        rows = [_PW(1, "in", "in", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
+                _PW(3, "War", "war", "PROPN", 0, "root", {"Number": "Sing"})]
+        with mock.patch.object(G, "_dictionary_words", lambda g, lemma: ["guerre", "conflit"] if lemma == "war" else []):
+            got = self._agree("fr", rows, {"in": ("dans",), "the": ("le",)}, "servi dans la guerre ?")
+        self.assertEqual(got[:2], ["dans", "la"])
+
+    def test_spanish_a_is_un_never_unos(self):     # census en-es «unos halcón»: the table's «uno» before a noun
+        import glossphrase as G
+        rows = [_PW(1, "a", "a", "DET", 2, "det"), _PW(2, "hawk", "hawk", "NOUN", 0, "root", {"Number": "Sing"})]
+        self._gloss_dict("es", [("halcón", "noun", "masculine")])
+        self.assertEqual(self._agree("es", rows, {"a": ("uno",), "hawk": "halcón"}), ["un", "halcón"])
+        self.assertEqual(G.grammar("en", "es", "a", "a", "DET"), "un")
+
     def test_the_hall_was_crowded(self):        # en-fr 34: «le salle être»
         rows = [_PW(1, "The", "the", "DET", 2, "det"), _PW(2, "hall", "hall", "NOUN", 4, "nsubj", {"Number": "Sing"}),
                 _PW(3, "was", "be", "AUX", 4, "cop", {"Tense": "Past", "Person": "3", "Number": "Sing",
