@@ -370,7 +370,8 @@ def _own_rows(w, entries, G):
         mine = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(eid)]
         for _e, line, label, word in [r for r in _en_rows(head, G) if r[0] == eid]:
             word = _note_cut(word) if EN_NOTE_CUT else word
-            if not word or (EN_GRAMMAR_TERM and _table_example(word)) or (EN_EQUIV_CLEAN and _not_a_word(word)):
+            word = _bracket_cut(word)
+            if not word or (EN_GRAMMAR_TERM and _table_example(word)) or (EN_EQUIV_CLEAN and _not_a_word(word, G)):
                 continue
             lw = _label_words(label)
             best = max(mine, key=lambda x: len(lw & _label_words(x["definition"])), default=None)
@@ -421,7 +422,9 @@ def _table_example(word):
     return (bool(re.search(r"[.。]$", w)) and len(w.split()) >= 3) or "the" in w.casefold().split()
 
 
-_AFFIX = re.compile(r"(^|[\s/])[-\u0640]|[-\u0640]($|[\s/])|\.\.\.|\u2026")
+_AFFIX = re.compile(r"^[-\u0640]\S*$|^\S*[-\u0640]$")     # one token: -er, ـتر, Sonder-; -ar/-ir by its parts
+_FRAME = re.compile(r"\.\.\.|\u2026+")
+_NOTE_LETTERS = frozenset(("m", "f", "n", "pl", "sg"))
 _LABEL_TERMS = frozenset(("modal", "conditional", "tense", "subjunctive", "auxiliary", "infinitive", "particle",
                           "marker", "suffix", "prefix", "participle", "gerund", "imperative", "preterite",
                           "imperfect", "copula", "indicative", "mood", "aspect"))
@@ -429,18 +432,34 @@ _LABEL_GLUE = frozenset(("future", "past", "present", "perfect", "form", "case",
                          "used", "as", "with", "for", "simple", "continuous", "progressive"))
 
 
-def _not_a_word(eq):
+def _bracket_cut(eq):
+    """An English note in brackets cut off the words (caer bien [with le and a]: caer bien)."""
+    return re.sub(r"\s*\[[^\[\]]*\]", "", eq or "").strip() if EN_EQUIV_CLEAN else eq
+
+
+def _not_a_word(eq, gloss=""):
     """English as the text (RULES 16; diag-d S-equiv-clean): an equivalent that is no word of the learner's -- an
-    affix (-er, -ster, -ar/-ir, ـتر, am ...-sten), a grammar label in English (conditional tense, modal), or a
-    table's example sentence (five words or more, or three ending in a full stop)."""
+    affix (-er, -ster, -ar/-ir, ـتر, am ...-sten), a frame round one short piece (...の, 越……越……; a frame of
+    words, از ... خوش... آمدن, stays), the forms with their genders (ton m ta f tes), a grammar label in English
+    (conditional tense, modal), or an example (e.g. ..., ¿…, “…”, as in …, seven words or more, five
+    beginning with a capital (not in German, which writes its nouns so), three ending in a full stop)."""
     t = (eq or "").strip()
-    if not t or _AFFIX.search(t):
+    if not t or "e.g." in t or all(_AFFIX.match(x) for x in t.split("/")) or \
+            re.fullmatch(r"\S+\s+\.\.\.[-\u0640]\S*", t):         # am ...-sten
         return bool(t)
+    if _FRAME.search(t):                # 越……越……, ...の: what stands beside the dots is one short piece
+        rest = _FRAME.sub(" ", t).split()
+        return len(rest) <= 1 and len("".join(rest)) <= 2
     ws = t.casefold().split()
+    if len(ws) > 1 and set(ws) & _NOTE_LETTERS and all(_LATIN_WORD.fullmatch(x) for x in ws):
+        return True                     # ton m ta f tes: the forms with their genders, a note
     if ws and all(_LATIN_WORD.fullmatch(x) for x in ws) and set(ws) & _LABEL_TERMS and \
             set(ws) <= _LABEL_TERMS | _LABEL_GLUE:
         return True
-    return len(ws) >= 5 or _table_example(t)
+    ws = [x for x in ws if x not in "/|"]
+    capital = len(ws) >= 5 and t[:1].isupper() and gloss != "de"      # German writes its nouns so
+    return len(ws) >= 7 or capital or t[:1] in "\u00bf\u00a1" and len(ws) >= 3 or bool(re.search(r"[\u201c\u201d]|\bas in\b", t)) or \
+        _table_example(t)
 
 
 def _own_senses_first(w):
@@ -651,8 +670,10 @@ def _compile(code, gloss, text):
                 for eq in _pivot(item, G, ln):
                     if L.code == "en" and G != "en" and EN_NOTE_CUT:
                         eq = _note_cut(eq)      # "را for definite direct object" through "them"'s table
-                    if L.code == "en" and G != "en" and EN_EQUIV_CLEAN and _not_a_word(eq):
-                        continue
+                    if L.code == "en" and G != "en" and EN_EQUIV_CLEAN:
+                        eq = _bracket_cut(eq)
+                        if _not_a_word(eq, G):
+                            continue
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
     if L.code == "en" and G != "en":
         _own_rows(w, entries, G)

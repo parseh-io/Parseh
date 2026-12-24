@@ -206,7 +206,16 @@ class EnglishLexicon(unittest.TestCase):
                           (6002, 0, "conditional", "es", "querer", "querer"),
                           (6003, 0, "to talk", "es", "-ar/-ir", "-ar/-ir"),
                           (6003, 0, "to talk", "es", "hablar", "hablar"),
-                          (6003, 0, "to talk", "de", "Er spricht sehr gut Deutsch", "er spricht sehr gut deutsch")])
+                          (6003, 0, "to talk", "fr", "Il parle très bien le français", "il parle très bien le français"),
+                          (6003, 0, "to talk", "de", "Fels in der Brandung", "fels in der brandung"),
+                          (6004, 0, "to enjoy", "fa", "از ... خوش... آمدن", "از ... خوش... آمدن"),
+                          (6004, 0, "to enjoy", "es", "caer bien [with le and a]", "caer bien [with le and a]"),
+                          (6005, 0, "possessive", "fr", "ton m ta f tes", "ton m ta f tes"),
+                          (6005, 0, "possessive", "fr", "ton", "ton"),
+                          (6005, 0, "possessive", "ja", "...の", "...の"),
+                          (6005, 0, "possessive", "ja", "あなたの", "あなたの")])
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", [
+            (6004, "like", "verb", "To enjoy."), (6005, "thy", "det", "Your.")])
         c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (5000, 'what', 'pron', 'Which thing.')")
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
                       "VALUES (5000, 0, 0, 'which thing', 'zh', ?, ?, ?)", [
@@ -246,7 +255,13 @@ class EnglishLexicon(unittest.TestCase):
         self.assertEqual(eqs("es", "would"), ["querer"])
         self.assertEqual(eqs("fr", "would"), [])
         self.assertEqual(eqs("es", "speak"), ["hablar"])
-        self.assertEqual(eqs("de", "speak"), [])
+        self.assertEqual(eqs("fr", "speak"), [])
+        self.assertEqual(eqs("de", "speak"), ["Fels in der Brandung"])   # German writes its nouns with a capital
+        self.assertEqual(eqs("fa", "like"), ["از ... خوش... آمدن"])      # a frame of words is a meaning
+        self.assertEqual(eqs("es", "like"), ["caer bien"])               # its English note cut, the words kept
+        self.assertEqual(eqs("fr", "thy")[0], "ton")                     # the forms with their genders: words
+        self.assertNotIn("ton m ta f tes", eqs("fr", "thy"))
+        self.assertEqual(eqs("ja", "thy"), ["あなたの"])                  # a lone particle in a frame is none
 
     def test_chinese_is_the_simplified_row(self):
         # the rebuilt en.db (dict, 2026-12-24) keeps Traditional and Simplified apart: 799 of the 2,000 commonest
