@@ -885,6 +885,17 @@ def _de_case(noun, kids, said):
     return {"obj": "acc", "iobj": "dat"}.get(rel, "nom")
 
 
+def _join_and_mark(g, words, i, w, form, agreed):
+    """The article's form on `w`, joined with the word before it where the language does (de le: du; a el: al)."""
+    prev = words[i - 1] if i else None
+    pv = ((prev.get("marker") if prev.get("marker") is not None else prev.get("equivalent")) or ""
+          ).casefold() if prev else ""
+    joined = {"fr": _FR_JOIN, "ca": _CA_JOIN, "es": _ES_JOIN}.get(g, {}).get((pv, form))
+    if joined:
+        prev["marker"], form = joined, ""
+    w["marker"], w["agreed"] = form, agreed
+
+
 def agree(gloss, words, analysis, translation=None):
     """English as the text, after every word is chosen (glossing._read_bare): the determiners agreed with their
     nouns and be / have conjugated where they are the clause's own verb, in place on `words` (each word's "marker"):
@@ -937,22 +948,28 @@ def agree(gloss, words, analysis, translation=None):
         elif surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss",
                                                                                      "det:poss"):
             article = _DET_KIND[surface] in ("def", "indef")
-            noun = P.get(pw.head)
+            noun = head_noun = P.get(pw.head)
             if noun is None or noun.upos not in ("NOUN", "PROPN") or at.get(noun.id) is None:
-                if article and EN_ARTICLE_SAID:
-                    form = determiner(g, surface, None, "sg")
-                    if form:
-                        w["marker"], w["agreed"] = form, {"gender": None, "number": "sg"}
-                continue
-            between = [P[x] for x in sorted(P) if min(pw.id, noun.id) < x < max(pw.id, noun.id)
-                       and P[x].upos in ("NOUN", "PROPN")]
-            if between:
                 if not (article and EN_ARTICLE_SAID):
-                    if article:
-                        w["marker"] = ""
-                    continue                # the orchestra leader: the line's next noun is not the one it agrees with
-                head_noun, noun = noun, between[0]  # the article stands before the line's next noun: agrees with it
+                    continue
+                noun = next((P[x] for x in sorted(P) if x > pw.id and P[x].upos in ("NOUN", "PROPN")
+                             and at.get(x) is not None), None)    # of the orchestra [leader]: the line's next noun
+                if noun is None:            # to the other: the masculine, elided and joined
+                    nxt = next((said(x) for x in sorted(P) if x > pw.id and said(x)), "")
+                    form = determiner(g, surface, None, "sg", None, nxt)
+                    if form:
+                        _join_and_mark(g, words, i, w, form, {"gender": None, "number": "sg", "case": None})
+                    continue
             else:
+                between = [P[x] for x in sorted(P) if min(pw.id, noun.id) < x < max(pw.id, noun.id)
+                           and P[x].upos in ("NOUN", "PROPN")]
+                if between:
+                    if not (article and EN_ARTICLE_SAID):
+                        if article:
+                            w["marker"] = ""
+                        continue            # the orchestra leader: the line's next noun is not the one it agrees with
+                    noun = between[0]       # the article stands before the line's next noun: agrees with it
+            if head_noun is None or head_noun.upos not in ("NOUN", "PROPN"):
                 head_noun = noun
             eq = said(noun.id)
             gender = glosslexicon.gender(g, eq, (noun.lemma or "").casefold()) if eq else None
@@ -967,13 +984,7 @@ def agree(gloss, words, analysis, translation=None):
                 form = determiner(g, surface, gender, number, case, nxt)
             if form is None:
                 continue
-            prev = words[i - 1] if i else None
-            pv = ((prev.get("marker") if prev.get("marker") is not None else prev.get("equivalent")) or ""
-                  ).casefold() if prev else ""
-            joined = {"fr": _FR_JOIN, "ca": _CA_JOIN, "es": _ES_JOIN}.get(g, {}).get((pv, form))
-            if joined:                      # de le: du; a el: al
-                prev["marker"], form = joined, ""
-            w["marker"], w["agreed"] = form, {"gender": gender, "number": number, "case": case}
+            _join_and_mark(g, words, i, w, form, {"gender": gender, "number": number, "case": case})
             continue
         lemma = (pw.lemma or "").casefold()
         if lemma in ("be", "have") and not (pw.relation or "").startswith("aux") and pw.upos in ("AUX", "VERB"):

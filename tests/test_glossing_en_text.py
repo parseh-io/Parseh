@@ -733,6 +733,19 @@ class EnglishAgreement(unittest.TestCase):
                 _PW(3, "leader", "leader", "NOUN", 0, "root", {"Number": "Sing"})]
         self.assertEqual(self._agree("fr", lead, {"the": ("",), "orchestra": "orchestre", "leader": "chef"},
                                      "le chef d'orchestre")[0], "l'")         # l'orchestre
+        # the article's noun outside the chunk: the next noun said agrees, elided and joined (census en-fr «of the
+        # orchestra [leader]» -> «de le orchestre»); none said: the masculine, joined (to the other: au)
+        out = [_PW(1, "of", "of", "ADP", 4, "case"), _PW(2, "the", "the", "DET", 4, "det"),
+               _PW(3, "orchestra", "orchestra", "NOUN", 4, "compound"), _PW(4, "leader", "leader", "NOUN", 0, "root")]
+        words = _words(out[:3], {"of": ("de",), "the": ("",), "orchestra": "orchestre"})
+        G.agree("fr", words, _Analysis(out))
+        self.assertEqual([w["marker"] if w.get("marker") is not None else w["equivalent"] for w in words],
+                         ["de", "l'", "orchestre"])
+        other = [_PW(1, "to", "to", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
+                 _PW(3, "other", "other", "ADJ", 0, "root")]
+        self.assertEqual(self._agree("fr", other, {"to": ("à",), "the": ("",), "other": "autre"}), ["à", "l'", "autre"])
+        self.assertEqual(self._agree("fr", other, {"to": ("à",), "the": ("",), "other": "deuxième"}),
+                         ["au", "", "deuxième"])
         # a plural indefinite in German stays unsaid: Fische
         fishes = [_PW(1, "the", "the", "DET", 2, "det"), _PW(2, "fish", "fish", "NOUN", 0, "root", {"Number": "Plur"})]
         self.assertEqual(self._agree("fr", fishes, {"the": ("",), "fish": "poissons"}), ["les", "poissons"])
