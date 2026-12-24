@@ -494,7 +494,8 @@ def _choose(code, gloss, variety, u, ctx):
     if named:                           # units names it by what it does (的 of, 's; は (topic)): never a sense
         mark = named
     fallback = None
-    if GRAMMAR_FALLBACK and table is not None and mark == table and table:
+    if GRAMMAR_FALLBACK and table is not None and mark == table and table and not table.startswith("(") and \
+            u["lemma"] not in MARKERS.get(base_code, {}):      # 50, 102: را is a label, never a sense ("about")
         fallback, mark = table, None    # chosen like any word first; the list's word where nothing chooses
     if mark is not None:
         w = _word(u, None, [], "grammar", endings, upos)
@@ -529,6 +530,12 @@ def _choose(code, gloss, variety, u, ctx):
     strong = {x[0] for x in best["witnesses"] if x[1] > 0} - {"pos", "first"}
     if fallback is not None and (not strong & {"translation", "links"} or
                                  clean(best["eq"]["text"]).casefold() == fallback.casefold()):
+        if GRAMMAR_TO_WRITER and "writing" in use and not fallback.startswith("("):
+            # (129's arm) nothing confirms a sense: no word of ours is said; the writer is offered the listed senses
+            w = _word(u, best, cands, "grammar", endings, upos)
+            w["alts"] = [{"equivalent": best["eq"]["text"], "sense": best["sense"]["id"], "votes": 0}] + w["alts"]
+            w["equivalent"], w["grammar_word"], w["offered"] = "", True, True
+            return w, endings
         w = _word(u, None, [], "grammar", endings, upos)     # no meaning the translation confirms (its words or the
         w["marker"] = fallback                               # sentence model's links; the entry, the count and the
         w["label"] = fallback.startswith("(")                # words beside it chose "more" in 129): the list's word
@@ -742,6 +749,19 @@ _CLOSED = {"the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "from"
            "who", "whom", "whose", "which", "that", "what", "is", "are", "was", "were", "be", "been", "being", "am",
            "have", "has", "had", "do", "does", "did", "will", "would", "shall", "should", "can", "could", "may",
            "might", "must", "not", "and", "or", "but"} | set().union(*_PRON)
+
+
+def _span_end_trim(en, own):
+    """(7) A span ending on a word that starts the next clause (in, and, that: SPAN_END_WORDS) none of the chunk's
+    own words says -> the span without it ("a meaningful song in" -> "a meaningful song"), or None if unchanged."""
+    toks = en.split()
+    said = {y.casefold() for x in own for y in re.findall(r"[^\W\d_]+", x)}
+    cut = False
+    while len(toks) > 1 and re.sub(r"[^\w']", "", toks[-1]).casefold() in SPAN_END_WORDS and \
+            re.sub(r"[^\w']", "", toks[-1]).casefold() not in said:
+        toks.pop()
+        cut = True
+    return " ".join(toks) if cut else None
 
 
 def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, neighbour_persons=(), names=False,
@@ -2156,7 +2176,8 @@ def _learner_rules(code, gloss, order, words, said):
                 n += 2
                 continue
             n += 1
-    seq = [i for i in order if said.get(i) or words[i].get("unread")]   # a dropped word still stands between
+    seq = [i for i in order if said.get(i) or words[i].get("unread") or words[i].get("label")]
+    # a dropped word still stands between; را unsaid in the meaning line (8) still makes او "him" (89)
     for n, i in enumerate(seq):
         w = words[i]
         if not said.get(i):
@@ -2504,6 +2525,7 @@ VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes th
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
 WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
+GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
 NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
@@ -4223,6 +4245,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
             en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])
+        if SPAN_END and en_from == "span" and en:      # (7) 27, 126: the grown span keeps no next clause's first word
+            en = _span_end_trim(en, [said.get(i) or "" for i in mine] +
+                                [words[i].get("equivalent") or "" for i in mine]) or en
         if gloss == "en" and translation and en_from not in ("span", "words"):
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))

@@ -604,6 +604,36 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("fa", "en", "وسط همه‌ی چوب‌دستی‌های اولیواندر", None, levels=["dictionary", "analyzer"])
         self.assertIn("walking sticks", r["chunks"][0]["en"])
 
+    def test_a_pronoun_the_object_marker_follows_is_said_as_an_object_and_the_marker_takes_no_sense(self):
+        # fa-en 89 «دیگر او را»: "him", never "he" (the marker unsaid in the meaning line still marks the object);
+        # 50, 102: را is a label of ours, never its dictionary sense "about"
+        r = G.read_sentence("fa", "en", "دیگر او را زندانی نمی‌کردند.", None, levels=["dictionary", "analyzer"],
+                            context={"translation": "They no longer imprisoned him."})
+        self.assertRegex(r["chunks"][0]["en"], r"\bhim\b")
+        self.assertNotRegex(r["chunks"][0]["en"], r"\bhe\b")
+        r = G.read_sentence("fa", "en", "گویی حضور دادلی و هری را", None, levels=["dictionary", "analyzer"],
+                            context={"translation": "as if about Dudley and Harry"})
+        self.assertNotIn("about", r["chunks"][0]["en"])
+
+    def test_an_unconfirmed_grammar_word_is_offered_to_the_writer_with_its_senses(self):
+        # fa-en 129 «دیگر همه‌چیز»: nothing confirms a sense of دیگر; the arm says no word of ours ("other") and
+        # gives the writer the listed senses
+        with mock.patch.object(G, "GRAMMAR_TO_WRITER", True), mock.patch.object(G, "_ask_writing",
+                                                                               lambda *a: (a[4], a[5])):
+            r = G.read_sentence("fa", "en", "دیگر همه‌چیز تمام شد.", None,
+                                levels=["dictionary", "analyzer", "writing"],
+                                context={"translation": "It was all over."})
+        w = r["words"][0]
+        self.assertEqual(w["equivalent"], "")
+        self.assertTrue(w.get("offered"))
+        self.assertIn("anymore", [a["equivalent"] for a in w["alts"]])
+
+    def test_a_span_ends_on_the_chunks_own_words_not_the_next_clauses_first(self):
+        # fa-en 126 «آهنگ پرمعنی که»: "a meaningful song in" (in which ...): the "in" is the next clause's
+        self.assertEqual(G._span_end_trim("a meaningful song in", ["song", "full of meaning", "that"]),
+                         "a meaningful song")
+        self.assertIsNone(G._span_end_trim("a song that", ["song", "that"]), "a word the chunk says stays")
+
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
         # 49 «راه می‌افته» "has started" (a present)
