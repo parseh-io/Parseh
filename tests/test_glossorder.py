@@ -153,6 +153,10 @@ class NegationPlaced(unittest.TestCase):
             self.assertEqual(said("hi", words, dict(parts)), before)
             p = dict(parts)
             seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), before)     # order-only: not reworded
+        with mock.patch.object(GO, "NEGATION_PLACED", True), mock.patch.object(GO, "NEGATION_TEXT", True):
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
             self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "I will not give money")
             p = dict(parts)
             seq = GO.order("hi", "en", sorted(words), words, p, borrowed={3})
@@ -167,7 +171,7 @@ class NegationPlaced(unittest.TestCase):
             self.assertEqual(said("fa", words, parts), on)
 
 
-class ParticipleAfter(unittest.TestCase):
+class ParticipleText(unittest.TestCase):
     """(c) A participle said as a clause after its noun with "that", only where a part may be reworded."""
 
     # tr 67 «görünmeyen derenin hazin şırıltısını» "the sad murmur of the unseen stream"
@@ -185,13 +189,14 @@ class ParticipleAfter(unittest.TestCase):
 
     def test_tr67(self):
         parts = self.TR67[1]
-        with mock.patch.object(GO, "PARTICIPLE_AFTER", True):
+        with mock.patch.object(GO, "PARTICIPLE_TEXT", True):
             self.assertEqual(self.run_(parts, set()), "stream that does not seem the sad")
             self.assertEqual(self.run_(parts, {7}), "not seem stream the sad")      # the translation's own: kept
             self.assertEqual(said("tr", self.TR67[0], dict(parts)), "not seem stream the sad")   # no leave
-        with mock.patch.object(GO, "PARTICIPLE_AFTER", True), mock.patch.object(GO, "POSSESSOR_AFTER", True):
+        with mock.patch.object(GO, "PARTICIPLE_TEXT", True), mock.patch.object(GO, "POSSESSOR_AFTER", True), \
+                mock.patch.object(GO, "POSSESSOR_TEXT", True):
             self.assertEqual(self.run_(parts, set()), "the sad of stream that does not seem")
-        with mock.patch.object(GO, "PARTICIPLE_AFTER", False):
+        with mock.patch.object(GO, "PARTICIPLE_TEXT", False):
             self.assertEqual(self.run_(parts, set()), "not seem stream the sad")
 
 
@@ -234,6 +239,68 @@ class GermanClause(unittest.TestCase):
         parts = {14: "the", 15: "the new", 16: "tablecloth", 17: "occupies", 18: "were"}
         with mock.patch.object(GO, "GERMAN_CLAUSE", True):
             self.assertEqual(said("de", words, parts), "the the new tablecloth occupies were")
+
+
+class Wording(unittest.TestCase):
+    """The wording variants: one function, a closed table, never a borrowed part, a name or another gloss language."""
+
+    def test_closed_table(self):
+        self.assertEqual(GO.reword("en", "not_inside", "was able"), "was not able")
+        self.assertEqual(GO.reword("en", "do_not", "live", past=True), "did not live")
+        self.assertEqual(GO.reword("en", "that", "not seem"), "that does not seem")
+        self.assertEqual(GO.reword("en", "of", "stream"), "of stream")
+        self.assertEqual(GO.reword("it", "of", "ruscello"), "ruscello")       # composing into Italian is core's
+        self.assertEqual(GO.reword("en", "nonsense", "stream"), "stream")
+
+    def test_hi44_do_not(self):
+        # hi 44 «पैसा न रहता।» "no money would be left": a bare verb takes do-support only with the wording switch
+        words = {3: W("पैसा", "NOUN", "obj", "money"), 4: W("न", "PART", "advmod", "", "grammar", marker="not"),
+                 5: W("रहना", "VERB", "root", "to live")}
+        parts = {3: "money", 4: "not", 5: "live"}
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            p = dict(parts)
+            seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "not live money")
+            with mock.patch.object(GO, "NEGATION_TEXT", True):
+                p = dict(parts)
+                seq = GO.order("hi", "en", sorted(words), words, p, borrowed=set())
+                self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "do not live money")
+                p = dict(parts)
+                seq = GO.order("hi", "en", sorted(words), words, p, borrowed={5})   # the translation's own
+                self.assertEqual(" ".join(p[i] for i in seq if p.get(i)), "not live money")
+
+    def test_never_a_name(self):
+        words, parts = PossessorAfter.TR94
+        words = {k: dict(v) for k, v in words.items()}
+        words[1]["evidence"] = {"chose": "name"}
+        parts = dict(parts)
+        parts[1] = "Currycomb"
+        with mock.patch.object(GO, "POSSESSOR_AFTER", True), mock.patch.object(GO, "POSSESSOR_TEXT", True):
+            p = dict(parts)
+            GO.order("tr", "en", sorted(words), words, p, borrowed=set())
+            self.assertEqual(p[1], "Currycomb")
+
+
+class Widened(unittest.TestCase):
+    """(a) and (d) widened after the cause analysis of the hi-en chunks."""
+
+    def test_hi28_modal_first(self):
+        # hi 28 «दे सकते?'» "can (you) give?"
+        words = {0: W("देना", "VERB", "root", "to give"), 1: W("सकना", "AUX", "aux", "can", aux="सकना")}
+        parts = {0: "give", 1: "can"}
+        with mock.patch.object(GO, "NEGATION_PLACED", True):
+            self.assertEqual(said("hi", words, parts), "can give")
+        with mock.patch.object(GO, "NEGATION_PLACED", False):
+            self.assertEqual(said("hi", words, parts), "give can")
+
+    def test_hi112_near_to(self):
+        # hi 112 «माता के पास बैठ गए !» "sat down near his mother"
+        words = {0: W("माता", "NOUN", "obl", "mother", ud=("s0.w1", "s0.w4")),
+                 1: W("के पास", "ADP", "case", "near to", "grammar", ud=("s0.w2", "s0.w1")),
+                 2: W("बैठना", "VERB", "root", "to sit", ud=("s0.w4", None))}
+        parts = {0: "his mother", 1: "near to", 2: "sat"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("hi", words, parts), "sat near to his mother")
 
 
 if __name__ == "__main__":
