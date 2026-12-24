@@ -1035,10 +1035,16 @@ BORROW_ORDER = True     # the borrowed words in the translation's order
 JOIN_PARTS = True       # (a) neighbouring borrowed words joined into one part of the translation
 
 
+BORROWED_LEAD = False           # es-en 2.17 "in about her bosom", 35.9 "achieved about her wish": a closed-class
+                                # unit's composed part is not said beside a borrowed part that opens with the gloss
+                                # language's own determiner for it (DETERMINERS), which no unit claims
+
+
 def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all):
     """The chunk's phrase in parts: each word as said, a word the translation says in the translation's words (b),
     neighbouring ones joined (a), nothing said twice -> (parts, changed): changed, a borrowed part changed words."""
     parts, lent = [], []
+    part_unit = []                      # the unit each part says (a joined part: its last unit)
     borrowed = {}
     said_before = dict(said)
     if translation and BORROW:      # a word the translation says takes the translation's own words for it
@@ -1079,6 +1085,7 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
         parts.append(said[i])
         lent.append(i in borrowed)
         idx.append(i)
+        part_unit.append(i)
     if len(idx) == len(parts) and len(parts) > 1:   # the subordinator before its converb's subject, where the
         sub = next((x for x in SUB_WORDS.get(gloss, ()) if parts[-1].startswith(x + " ")), None)   # chunk is that
         if sub and all(not _verbish(words[i]) and (_is_subject(words[i]) or words[i]["unit"]["kind"] == "name")
@@ -1103,6 +1110,11 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
             if not lent[n] and len(mine_w) == 1 and mine_w[0] in dets and n + 1 < len(parts) and lent[n + 1] and \
                     words_of[n + 1][:1] and words_of[n + 1][0] in dets:
                 continue                # "this" beside a borrowed "these shiny": the translation's own article
+            if BORROWED_LEAD and not lent[n] and n < len(part_unit) and \
+                    _closed_class(gloss, words[part_unit[n]]) and n + 1 < len(parts) and lent[n + 1] and \
+                    words_of[n + 1][:1] and words_of[n + 1][0] in dets and \
+                    words_of[n + 1][0] not in words_of[n]:
+                continue                # su "about" beside a borrowed "her bosom": the translation's "her" says su
             keep.append(x)
         parts = keep
     changed = any(said_before.get(i, "").casefold() != said.get(i, "").casefold() for i in borrowed)

@@ -204,5 +204,48 @@ class ClosedClassNeverMissing(unittest.TestCase):
         self.assertIsNone(self.accept(True, self.madre(), "I will be her friend.", "I was about his mother"))
 
 
+class BorrowedLeadSaysIt(unittest.TestCase):
+    """es-en 2.17 «en su seno» → "in about her bosom", 35.9 «logró su deseo» → "achieved about her wish" (eval-b's
+    first read; diag-a's trace): the borrowed part took the translation's own determiner ("her") before its word,
+    and the closed-class unit (su, composed by its doubtful first meaning "about") was kept beside it.
+    BORROWED_LEAD: a composed part of a closed-class unit is not said beside a borrowed part that opens with a
+    determiner of the gloss language no unit claims (its own rendering of that unit)."""
+
+    def w(self, lemma, eq, kind, upos):
+        return {"span": [0, 1], "unit": {"kind": kind, "words": [lemma], "lemma": lemma}, "lemma": lemma,
+                "upos": upos, "equivalent": eq, "evidence": {"chose": "translation"}, "alts": [], "endings": [],
+                "code": "es", "marker": None}
+
+    def parts(self, on, t, ws, said):
+        sp = G._tspans(t)
+        tw = [t[a:b].casefold() for a, b in sp]
+        ca = G._claimed_all("en", ws, t, sp, tw)
+        with mock.patch.object(G, "BORROWED_LEAD", on):
+            return G._compose_parts("es", "en", list(range(len(ws))), ws, list(range(len(ws))), dict(said), t, sp,
+                                    tw, ca)[0]
+
+    def seno(self):
+        return [self.w("en", "in", "grammar", "ADP"), self.w("su", "about", "word", "DET"),
+                self.w("seno", "bosom", "word", "NOUN")]
+
+    def test_es_2_17_in_her_bosom(self):
+        t = "She held the child in her bosom."
+        said = {0: "in", 1: "about", 2: "bosom"}
+        self.assertEqual(self.parts(False, t, self.seno(), said), ["in", "about", "her bosom"])
+        self.assertEqual(self.parts(True, t, self.seno(), said), ["in", "her bosom"])
+
+    def test_es_35_9_achieved_her_wish(self):
+        ws = [self.w("lograr", "to achieve", "word", "VERB"), self.w("su", "about", "word", "DET"),
+              self.w("deseo", "wish", "word", "NOUN")]
+        said = {0: "achieved", 1: "about", 2: "wish"}
+        self.assertEqual(self.parts(True, "He finally achieved her wish.", ws, said), ["achieved", "her wish"])
+
+    def test_no_determiner_borrowed_keeps_the_composed_part(self):
+        # the translation says "bosom" bare: nothing stands for su, so its part stays (the judgement's to mend)
+        said = {0: "in", 1: "about", 2: "bosom"}
+        self.assertEqual(self.parts(True, "She held the child in bosom.", self.seno(), said),
+                         self.parts(False, "She held the child in bosom.", self.seno(), said))
+
+
 if __name__ == "__main__":
     unittest.main()
