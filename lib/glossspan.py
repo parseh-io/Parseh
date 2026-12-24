@@ -1011,6 +1011,9 @@ JUDGE_ARTICLE = True    # the gloss language's determiner just before the share,
 JUDGE_CHOOSE = True     # between the translators' shares: the one answering more of the chunk's units
 JUDGE_PARTICLES = {"en": {"out", "up", "down", "off", "on", "in", "away", "back", "over", "around", "through",
                            "about", "along"}}   # a verb's particle may close a share (pull out); no other small word
+JUDGE_AUX = {"en": {"could", "would", "can", "will", "shall", "should", "may", "might", "must", "do", "does", "did",
+                    "was", "were", "is", "are", "am", "has", "have", "had", "used"}}
+JUDGE_ARTICLES = {"en": {"the", "a", "an", "my", "your", "his", "her", "its", "our", "their"}}
 JUDGE_SUBJECTS = {"en": {"i": ("1", "sing"), "we": ("1", "plur"), "you": ("2", None), "he": ("3", "sing"),
                          "she": ("3", "sing"), "it": ("3", "sing"), "they": ("3", "plur")}}
 
@@ -1054,6 +1057,46 @@ def _share_places(sh):
     return out
 
 
+JUDGE_NEIGHBOUR_EDGES = True    # lane A's division seldom leaves a word to nobody: a word just outside the share that
+#                                 a neighbour holds may come in too, only by the rules below (a unit names it, the
+#                                 verb's subject, the article's determiner)
+
+
+def _judge_inputs(translations, shares):
+    """glossdistribute's real form -> the form judge() reads.  translations {provider: text} -> [{"by", "text",
+    "spans", "tw"}]; a share with "per_word" (stretches in character offsets, nobody_at_edges) -> stretches as word
+    places, "words" [{"k", "strength", "runner_up": [chunk, strength]}], "edges" the word places touching it."""
+    if isinstance(translations, dict):
+        translations = [{"by": by, "text": t, "spans": [tuple(x) for x in _tspans(t)]}
+                        for by, t in translations.items() if t]
+    for t in translations:
+        t.setdefault("tw", [t["text"][a:b].casefold() for a, b in t["spans"]])
+    out = {}
+    for by, sh in (shares or {}).items():
+        if "per_word" not in sh:
+            out[by] = sh
+            continue
+        ks = sorted(x["k"] for x in sh.get("per_word") or ())
+        runs = []
+        for k in ks:
+            if runs and k == runs[-1][1] + 1:
+                runs[-1][1] = k
+            else:
+                runs.append([k, k])
+        t = next((x for x in translations if x["by"] == by), None)
+        n = len(t["spans"]) if t else 0
+        edges = {x["k"] for x in sh.get("nobody_at_edges") or ()}
+        if JUDGE_NEIGHBOUR_EDGES:
+            edges |= {k for a, b in runs for k in (a - 1, b + 1) if 0 <= k < n and k not in ks}
+        out[by] = {"stretches": runs, "text": sh.get("text") or "", "strength": sh.get("strength"),
+                   "unexpressed": sh.get("unexpressed"), "edges": sorted(edges),
+                   "nobody": sorted(x["k"] for x in sh.get("nobody_at_edges") or ()),
+                   "words": [{"k": x["k"], "strength": x.get("s"), "runner_up": [x.get("runner_up"),
+                                                                                 x.get("runner_up_s")]}
+                             for x in sh.get("per_word") or ()]}
+    return translations, out
+
+
 def judge(code, gloss, chunk, words, shares, translations):
     """A share of the translation made to stand alone as the chunk's gloss.  chunk: the chunk's text; words: the
     chunk's words (glossing's WordChoice: unit, lemma, upos, equivalent, alts, senses_any, feats); shares: {by:
@@ -1061,6 +1104,7 @@ def judge(code, gloss, chunk, words, shares, translations):
     found here), "edges": [unowned places touching the share], "words": [{"k", "strength", "runner_up": [chunk,
     strength] | None}]}}; translations: [{"by", "text", "spans", "tw"}] -> {"line", "outcome" ("stand", "repair",
     "refuse"), "by", "share", "strength", "why": [...], "repairs": [{"fact", "at", "word"}], "blamed": [lemmas]}."""
+    translations, shares = _judge_inputs(translations, shares)
     trs = {t["by"]: t for t in translations}
     cands = []
     for by, sh in shares.items():
@@ -1077,6 +1121,7 @@ def judge(code, gloss, chunk, words, shares, translations):
         repairs, why = [], []
         strength = {x["k"]: x for x in sh.get("words") or ()}
         edges = set(sh.get("edges") or ())
+        nobody = set(sh["nobody"]) if "nobody" in sh else edges     # a small word comes in from nobody only
         if JUDGE_EDGES:
             for _ in range(3):      # trim: an edge word no unit of mine names, held more strongly elsewhere
                 changed = False
@@ -1096,7 +1141,11 @@ def judge(code, gloss, chunk, words, shares, translations):
                 if ans[i] & have:
                     continue
                 for k in (min(have) - 1, max(have) + 1):
-                    if k in ans[i] and 0 <= k < len(tw) and k in edges:
+                    a, b = sorted((k, min(have) if k < min(have) else max(have)))
+                    if k in ans[i] and 0 <= k < len(tw) and k in edges and \
+                            not re.search(r"[,;:.!?…—]", t["text"][t["spans"][a][1]:t["spans"][b][0]]):
+                        if tw[k] in _stop(gloss) and k not in nobody:
+                            continue
                         if tw[k] in _stop(gloss) and k > max(have) and (tw[k] not in JUDGE_PARTICLES.get(gloss, ()) or not any(
                                 max(have) in ans[v] for v, x in enumerate(words) if x.get("upos") in ("VERB", "AUX"))):
                             continue    # a trailing small word only as a verb's particle (pull out), never after
@@ -1110,16 +1159,18 @@ def judge(code, gloss, chunk, words, shares, translations):
                 person, number = _jfeats(w)
                 if not person or w.get("upos") not in ("VERB", "AUX") or not (ans[i] & have):
                     continue
-                if any(tw[k] in JUDGE_SUBJECTS[gloss] for k in have if k < min(ans[i] & have)):
-                    break           # the share has its subject
+                if any(tw[k] in JUDGE_SUBJECTS[gloss] for k in have) or \
+                        (min(ans[i] & have) != lo and tw[lo] not in JUDGE_AUX.get(gloss, ())):
+                    break           # the share has a subject, or does not open on the verb
                 if subj and subj[0] == person and (subj[1] is None or number is None or subj[1] == number):
                     have.add(lo - 1)
                     repairs.append({"fact": "subject", "at": lo - 1, "word": tcase[lo - 1]})
                 break
         lo = min(have)
         dets = DETERMINERS.get(gloss) or set()
-        if JUDGE_ARTICLE and lo - 1 in edges and tw[lo - 1] in dets and tw[lo] not in dets:
-            if any(w.get("upos") == "DET" and not (ans[i] & have) for i, w in enumerate(words)):
+        if JUDGE_ARTICLE and lo - 1 in edges and tw[lo - 1] in JUDGE_ARTICLES.get(gloss, ()) and tw[lo] not in dets:
+            if any(w.get("upos") == "DET" and not (ans[i] & have) for i, w in enumerate(words)) and any(
+                    lo in ans[i] for i, w in enumerate(words) if w.get("upos") in ("NOUN", "PROPN", "ADJ")):
                 have.add(lo - 1)
                 repairs.append({"fact": "article", "at": lo - 1, "word": tcase[lo - 1]})
         ks, runs = sorted(have), []
