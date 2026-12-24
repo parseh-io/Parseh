@@ -833,7 +833,24 @@ class Apply(_Dicts):
             G.apply("es", ws, a, translation="Fue a una escuela pública.")
         finally:
             G.APPLY = keep
-        self.assertEqual([w.get("marker") for w in ws], [None, "una", None, "escuela"])
+        self.assertEqual([w.get("marker") for w in ws], [None, "una", "pública", "escuela"])
+
+    def test_adjective_as_the_translation_writes_it(self):   # the adjective agrees with the taken noun
+        A = G.adjective_from_translation
+        def near(t, n):
+            i = t.index(n)
+            return (i, i + len(n))
+        for code, lem, t, n, want in (
+                ("es", "público", "Fue a una escuela pública.", "escuela", "pública"),
+                ("fr", "public", "Il est allé dans une école publique.", "école", "publique"),
+                ("fr", "blanc", "Une maison blanche.", "maison", "blanche"),
+                ("ca", "públic", "Va anar a una escola pública.", "escola", "pública"),
+                ("it", "pubblico", "È andato in una scuola pubblica.", "scuola", "pubblica"),
+                ("de", "öffentlich", "Er ging auf eine öffentliche Schule.", "Schule", "öffentliche"),
+                ("de", "öffentlich", "Er war in keiner öffentlichen Schule.", "Schule", "öffentlichen")):
+            self.assertEqual(A(code, lem, t, near(t, n)), want, (code, t))
+        self.assertIsNone(A("es", "rojo", "Fue a una escuela pública.", near("Fue a una escuela pública.", "escuela")))
+        self.assertIsNone(A("tr", "genel", "genel okul", (6, 10)))       # Turkish adjectives do not agree
 
     def test_from_translation(self):        # eval-c tr 72 «dedi», fa 114 «فریاد زدم» (now a development set)
         self.assertEqual(G.from_translation("tr", "hold", "tutmak", "Onu tuttu, sonra tutmak istedi.")[:2],

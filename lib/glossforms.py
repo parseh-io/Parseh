@@ -2012,6 +2012,42 @@ _INDEF = {"de": ("ein", "eine", "einem", "einen", "einer", "eines"), "fr": ("un"
 _DE_ENDINGS = ("", "e", "n", "en", "s", "es", "er", "ern", "ns", "ens", "nen")
 
 
+_ADJ_AGREE = {"fr", "es", "ca", "it", "de", "ar", "hi"}
+
+
+def adjective_from_translation(code, lemma, translation, near):
+    """An adjective of a noun taken from the translation, as the translation writes it, so that it agrees with
+    that noun in gender, number (and German case): the one word within three words of the noun's stretch `near`
+    that is the lemma with an agreement ending (público -> pública, public -> publique, öffentlich ->
+    öffentlichen).  None where it is not there, is there twice, or the language does not inflect it."""
+    if code not in _ADJ_AGREE or not lemma or " " in lemma.strip() or not translation:
+        return None
+    lem = _unmarked(lemma).casefold()
+    stem = lem[:-1] if code in ("es", "it", "ca", "fr") and lem[-1:] in "oaeis" and len(lem) > 3 else lem
+    if code == "ar":
+        stem = lem[:-1] if lem.endswith("ة") else lem
+    toks = [(m.start(), m.end(), _unmarked(m.group()).casefold()) for m in _WORD.finditer(translation)]
+    at = [k for k, t in enumerate(toks) if t[0] < near[1] and t[1] > near[0]]
+    if not at:
+        return None
+    lo, hi = max(0, at[0] - 3), min(len(toks), at[-1] + 4)
+    if code == "ar":
+        ok = lambda t: t in (lem, stem + "ة", "ال" + lem, "ال" + stem + "ة") or t.startswith(("ال" + stem, stem)) and len(t) - len(stem) <= 4
+    elif code == "hi":
+        ok = lambda t: t == lem or (len(lem) > 2 and t[:-1] == lem[:-1] and t[-1:] in "ाीे")
+    elif code == "de":
+        ok = lambda t: t in tuple(lem + e for e in ("", "e", "en", "er", "es", "em"))
+    elif code == "fr":                  # its last consonant may change: public publique, blanc blanche, vif vive
+        ok = lambda t: (t.startswith(stem) and len(t) - len(stem) <= 3) or \
+            (len(lem) >= 4 and t.startswith(lem[:-1]) and len(t) - len(lem) + 1 <= 4)
+    else:
+        ok = lambda t: t.startswith(stem) and len(t) - len(stem) <= 3
+    hits = [k for k in range(lo, hi) if k not in at and ok(toks[k][2])]
+    if len(hits) != 1:
+        return None
+    return translation[toks[hits[0]][0]:toks[hits[0]][1]]
+
+
 def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=None):
     """THE NOUN AS THE TRANSLATION WRITES IT, the one mechanism for every gloss language that marks its nouns:
     the translation's stretch holding `lemma` once (witnessed by lemma) with what marks it there --
@@ -2736,6 +2772,14 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                                                                             if k in ("prep", "det", "poss")}}
                 taken.append(st)
                 far(w, st, "noun")
+                for k in kids.get(pid, ()):     # its adjectives as the translation writes them (una escuela pública)
+                    ja = alone(k.id) if (k.relation or "") == "amod" else None
+                    if ja is None or chunk(ja) != chunk(j):
+                        continue
+                    got_a = adjective_from_translation(g, words[ja].get("equivalent") or "", translation, st)
+                    if got_a:
+                        words[ja]["marker"] = got_a
+                        words[ja]["formed"] = {"taken": got_a, "agrees with": text}
                 if ck is not None and (info["prep"] or g == "tr"):
                     silence(ck.id)
                 for k in dk:
