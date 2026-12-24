@@ -2547,6 +2547,14 @@ class DoubtStored(unittest.TestCase):
         for gone in ("the door", "meanings", "per", "blamed", "text"):
             self.assertNotIn('"%s"' % gone, flat)
 
+    def test_the_shares_orphan_and_doubled_words_are_kept(self):
+        # lane A eb0db457: a chunk with an orphan is wrong or missing a word in 50 % of the reads (21 % without)
+        mem = json.loads(json.dumps(self.SHARE, ensure_ascii=False))
+        mem["share"]["doubt"].update(orphan=["door"], doubled=[])
+        d = G.doubt_stored(mem, [3, 5])
+        self.assertEqual((d["share"]["orphan"], d["share"]["doubled"]), (["door"], []))
+        self.assertNotIn("orphan", G.doubt_stored(self.SHARE, [3, 5])["share"])   # absent: not known when written
+
     def test_a_chunk_that_fell_back_and_one_the_division_did_not_make(self):
         d = G.doubt_stored({"joint": "fell back: no division"}, [])
         self.assertEqual(d, {"dv": 1, "joint": "fell back", "fell": "no division"})
