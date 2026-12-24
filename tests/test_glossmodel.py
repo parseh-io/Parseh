@@ -482,6 +482,24 @@ class Writing(unittest.TestCase):
         self.assertEqual(got, "I was talking to myself")
         self.assertEqual(glossmodel.WRITE_TALLY["kept"] >= 1 and glossmodel.WRITE_TALLY["thrown"] >= 1, True)
 
+    def test_a_write_the_model_did_not_answer_says_why(self):
+        # de-en 69.0 and 83.0 (core, 2026-12-24): written at 58eb337a, None at 21a766a2 before any check, at a load of
+        # 50; a question past its deadline raises in the writer and _ask returned None saying nothing
+        class Late(object):
+            def write(self, *a):
+                raise RuntimeError("the writing model took longer than 120 s")
+        args = ("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+        glossmodel.WRITE_TALLY.setdefault("why_none", {}).clear()
+        with mock.patch.object(glossmodel, "_writer", return_value=Late()), \
+                mock.patch.object(glossmodel, "close_writer"), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertIsNone(glossmodel.write(*args))
+        with mock.patch.object(glossmodel, "_writer", return_value=None), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertIsNone(glossmodel.write(*args))
+        self.assertEqual(glossmodel.WRITE_TALLY["why_none"],
+                         {"failed: the writing model took longer than 120 s": 1, "no writing model": 1})
+
     def test_the_grammar_keeps_the_answer_one_short_line(self):
         g = glossmodelwrite.write_grammar("en", 4)
         self.assertIn("root ::=", g)

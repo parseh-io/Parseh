@@ -305,13 +305,23 @@ def _ask(job, code, gloss, call):
     with _W_LOCK:
         w = _writer()
         if w is None:
+            _none(job, "no writing model")
             return None
         _W["glossed"] = time.monotonic()   # a pair's own earning gives way (glossmodelwriteget._glossing)
         try:
             return call(w)
-        except Exception:
+        except Exception as e:          # noqa: BLE001  a question past its deadline (CALL_SECONDS), a stopped worker
             close_writer()
+            _none(job, "failed: %s" % (str(e) or type(e).__name__)[:160])
             return None
+
+
+def _none(job, why):
+    """Why the model gave no answer to a write question, counted (WRITE_TALLY["why_none"]): a gloss the line lost
+    before any check (de-en 69.0 and 83.0 at a load of 50) says why."""
+    if job in ("write", "write_alone"):
+        got = WRITE_TALLY.setdefault("why_none", {})
+        got[why] = got.get(why, 0) + 1
 
 
 def _options_ok(options):
@@ -366,7 +376,7 @@ def same_meaning(phrase, smoothed, gloss):
 # (articles, prepositions, auxiliaries, pronouns: glossing.STOP, a closed list) are free.  So the rule of
 # docs/glossing.md section 3 holds: what is written is what sources agree on, in an order and a form a person writes.
 
-WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0}
+WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0, "why_none": {}}
 # the version of write_check and of what it reads (_sources_of, WRITE_MORE, the free words): raised with any change to
 # them, so a written gloss kept with the old check's verdict is asked again.  The check judges a kept gloss again on
 # the way out anyway (write); this keeps the verdict stored beside it true.
