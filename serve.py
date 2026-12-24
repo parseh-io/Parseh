@@ -3453,7 +3453,8 @@ def books_page_write(why=""):
             # the shelf this server serves, said to the tool (lib/make_index.py shelf_dir): a harness that points
             # books.BOOKS_DIR at a tree of its own gets that tree's page, never the checkout's
             r = inproc.run_python(os.path.join(LIB, "make_index.py"), cwd=ROOT, text=True, timeout=600,
-                                  env=dict(os.environ, PARSEH_BOOKS_DIR=booklib.BOOKS_DIR))
+                                  env=dict(os.environ, PARSEH_BOOKS_DIR=booklib.BOOKS_DIR,
+                                           PARSEH_SCRATCH_ROOT=scratch.root()))
         except (OSError, subprocess.SubprocessError) as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
     return {"ok": r.returncode == 0,

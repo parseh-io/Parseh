@@ -968,6 +968,9 @@ def _write(shelf):
 
 
 if __name__ == "__main__":
+    # the server that runs this says where it stages (serve.books_page_write), as it says the shelf: a harness's tree
+    if scratch.ROOT is None and os.environ.get("PARSEH_SCRATCH_ROOT"):
+        scratch.ROOT = os.environ["PARSEH_SCRATCH_ROOT"]
     if scratch.ROOT is None:
         scratch.ROOT = ROOT
     main()
