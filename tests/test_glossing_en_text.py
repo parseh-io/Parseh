@@ -136,6 +136,10 @@ class EnglishLexicon(unittest.TestCase):
             (10645, "manifest", "verb", "To show plainly."),
             (900, "door", "noun", "A portal of entry into a building."),
             (950, "go", "verb", "To move.\nTo leave; to move away."), (951, "move", "verb", "To change place."),
+            (2591, "would", "verb", "Wished, desired (something).\nA modal verb, the subjunctive of will; usually followed "
+                                    "by a bare infinitive."),
+            (2600, "modal verb", "noun", "A verb whose function is to express mood."),
+            (2601, "desire", "verb", "To want."),
             (901, "portal", "noun", "An entrance.")])
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
                       "VALUES (?, ?, 0, ?, ?, ?, ?)", [
@@ -154,6 +158,12 @@ class EnglishLexicon(unittest.TestCase):
                            "\u0645\u0627\u0646\u06cc\u0641\u0633\u062a"),
                           (10645, 0, "to show plainly", "tr", "belli etmek", "belli etmek"),
                           (900, 0, "portal of entry", "fa", "\u062f\u0631", "\u062f\u0631"),
+                          (2591, -1, "a possible future action", "de", "ob der Bus diesmal zu sp\u00e4t k\u00e4me.",
+                           "ob der bus diesmal zu sp\u00e4t k\u00e4me."),
+                          (2591, 2, "an action in the past that happened repeatedly", "de", "In the winters",
+                           "in the winters"),
+                          (2600, 0, "a verb expressing mood", "de", "Modalverb", "modalverb"),
+                          (2601, 0, "to want", "de", "w\u00fcnschen", "w\u00fcnschen"),
                           (950, -1, "to depart", "fa", "\u0631\u0641\u062a\u0646", "\u0631\u0641\u062a\u0646"),
                           (951, 0, "to change place", "fa", "\u062d\u0631\u06a9\u062a \u06a9\u0631\u062f\u0646",
                            "\u062d\u0631\u06a9\u062a \u06a9\u0631\u062f\u0646"),
@@ -185,6 +195,16 @@ class EnglishLexicon(unittest.TestCase):
     def test_an_entry_s_sense_with_its_own_row_before_a_sense_of_pivots(self):
         # go: sense 0 reaches حرکت کردن only through "move"; the table's own رفتن (line -1, no label shared) first
         self.assertEqual(self.first("fa", "go")[0], "\u0631\u0641\u062a\u0646")
+
+    def test_a_grammar_term_in_a_definition_is_no_meaning(self):
+        # en-de 70, 77: would -> "Modalverb", through "A modal verb, the subjunctive of will"'s words pivoted
+        eqs = [e["text"] for s in self.LX.senses("en", "de", "would") for e in s["equivalents"]]
+        self.assertNotIn("Modalverb", eqs)
+
+    def test_an_example_sentence_of_the_table_is_no_meaning(self):
+        # the dump left a table's example in a row of "would" (ob der Bus diesmal zu spät käme., In the winters)
+        eqs = [e["text"] for s in self.LX.senses("en", "de", "would") for e in s["equivalents"]]
+        self.assertFalse([e for e in eqs if e.endswith(".") or "the" in e.casefold().split()], eqs)
 
     def test_a_sense_s_own_table_row_keeps_its_place(self):
         # door: the table row under its sense (en-tables) stays first, the pivot through "portal" after it

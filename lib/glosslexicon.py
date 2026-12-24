@@ -45,12 +45,16 @@ DICTIONARY_KINDS = {"bilingual", "en-tables", "definition"}
 RULES = 10 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
 # lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps, 10 a pack-only pair behind the dictionary's; pivotrank's order for a pair reached through English
 RULES += 1  # 11 (entext) English as the text: the article's entry first (the: not "For each"), an entry's own table row before a definition's pivot (explain: توضیح دادن), a table's English note cut
+RULES += 1  # 12 (entext) English as the text: a definition's grammar term is no meaning (would: not Modalverb), nor a table's example left in a row
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
 #                             line -1) before a learner's word reached through a definition's words (explain: توضیح
 #                             دادن before مانیفست, the noun "manifest"'s); within an entry, the senses holding such a
 #                             row before those its definitions' words alone reach (go: رفتن, not حرکت کردن)
+EN_GRAMMAR_TERM = True      # (d) a definition's item that only names a grammatical category ("a modal verb, the
+#                             subjunctive of will": Modalverb) is not pivoted; a row of the entry's own table that is
+#                             the table's example (ob der Bus diesmal zu spät käme., In the winters) is no equivalent
 EN_NOTE_CUT = True          # (c) a row's English note is no equivalent ("را for definite direct object": را), until
 #                             en.db is built again by the dict lane's getdict, which cuts the note itself
 
@@ -353,7 +357,7 @@ def _own_rows(w, entries, G):
         mine = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(eid)]
         for _e, line, label, word in [r for r in _en_rows(head, G) if r[0] == eid]:
             word = _note_cut(word) if EN_NOTE_CUT else word
-            if not word:
+            if not word or (EN_GRAMMAR_TERM and _table_example(word)):
                 continue
             lw = _label_words(label)
             best = max(mine, key=lambda x: len(lw & _label_words(x["definition"])), default=None)
@@ -375,6 +379,29 @@ def _note_cut(word):
     if not _NOT_LATIN.search(word or ""):
         return word
     return re.sub(r"\s+", " ", _LATIN_WORD.sub(" ", word)).strip(" ,;:()")
+
+
+# the names of a grammatical category that are never an ordinary meaning ("a modal verb", "auxiliary verb", "the
+# subjunctive of will"); "form", "tense", "mood", "article", "particle", "marker" are left out: each is also a meaning
+_GRAMMAR_TERMS = frozenset(("modal", "auxiliary", "subjunctive", "infinitive", "participle", "copula", "indicative",
+                            "preposition", "pronoun", "determiner"))
+_TERM_GLUE = frozenset(("a", "an", "the", "of", "to", "used", "as", "verb", "verbs"))
+
+
+def _grammar_term(item):
+    """A definition's item that names a grammatical category, not a meaning: its words a category's name, glue, and
+    at most one other word after it ("the subjunctive of will")."""
+    ws = re.findall(r"[a-z]+", (item or "").lower())
+    terms = [i for i, x in enumerate(ws) if x in _GRAMMAR_TERMS]
+    rest = [i for i, x in enumerate(ws) if x not in _GRAMMAR_TERMS and x not in _TERM_GLUE]
+    return bool(terms) and len(rest) <= 1 and (not rest or terms[0] < rest[0])
+
+
+def _table_example(word):
+    """A row of an English entry's table that is the table's example, not a word: a sentence (it ends with . ! ?) or
+    English left in it (the English "the" among its words)."""
+    w = (word or "").strip()
+    return bool(re.search(r"[.!?。]$", w)) or "the" in w.casefold().split()
 
 
 def _own_senses_first(w):
@@ -495,6 +522,8 @@ def _compile(code, gloss, text):
                 continue                        # "see live, in": the unit is its words', the composition writes it
             s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
             for item in r["equivalents"]:
+                if L.code == "en" and G != "en" and EN_GRAMMAR_TERM and _grammar_term(item):
+                    continue                    # "a modal verb": Modalverb is no meaning of "would"
                 for eq in _pivot(item, G, ln):
                     if L.code == "en" and G != "en" and EN_NOTE_CUT:
                         eq = _note_cut(eq)      # "را for definite direct object" through "them"'s table
