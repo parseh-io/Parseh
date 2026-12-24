@@ -1989,12 +1989,30 @@ _POSS_ART = {"de": {"mein", "dein", "sein", "ihr", "unser", "euer"}, "fr": {"mon
              "son", "sa", "ses", "notre", "nos", "votre", "vos", "leur", "leurs"},
              "es": {"mi", "mis", "tu", "tus", "su", "sus", "nuestro", "nuestra", "nuestros", "nuestras"},
              "ca": {"meu", "meva", "meus", "meves", "seu", "seva", "seus", "seves"}}
+_TRANSL_PREPS = {     # the translation's prepositions that may stand before an article
+    "de": set("in an auf zu von mit bei aus nach für über unter vor hinter neben zwischen durch gegen ohne um seit "
+              "während wegen".split()),
+    "fr": set("à de dans sur sous avec pour par sans chez vers entre contre devant derrière".split()),
+    "es": set("a de en con por para sin sobre bajo entre hacia hasta desde contra".split()),
+    "ca": set("a de en amb per sense sobre sota entre cap fins des contra".split()),
+    "it": set("a di in con per su da tra fra senza".split())}
 _HI_POST = {"में", "से", "को", "का", "की", "के", "पर", "ने", "तक"}
 _FA_POSS = ("مان", "تان", "شان", "م", "ت", "ش")
 NOUN_TAKE = {"tr", "fa", "de", "fr", "es", "ca", "it", "ar", "hi"}
+_PREP_OF = {    # a contraction -> its preposition; a genitive article that says English «of» by itself
+    "de": {"im": "in", "ins": "in", "am": "an", "ans": "an", "zum": "zu", "zur": "zu", "vom": "von", "beim": "bei",
+           "aufs": "auf"},
+    "fr": {"du": "de", "des": "de", "au": "à", "aux": "à"}, "es": {"al": "a", "del": "de"},
+    "ca": {"al": "a", "als": "a", "del": "de", "dels": "de", "pel": "per", "pels": "per"},
+    "it": {"del": "di", "dello": "di", "della": "di", "dei": "di", "degli": "di", "delle": "di", "al": "a",
+           "allo": "a", "alla": "a", "ai": "a", "agli": "a", "alle": "a", "nel": "in", "nella": "in"}}
+_DE_GENITIVE = {"des", "eines", "meines", "deines", "seines", "ihres", "unseres", "eures", "keines"}
+_INDEF = {"de": ("ein", "eine", "einem", "einen", "einer", "eines"), "fr": ("un", "une"), "es": ("un", "una", "unos", "unas"),
+          "ca": ("un", "una", "uns", "unes"), "it": ("un", "uno", "una")}
+_DE_ENDINGS = ("", "e", "n", "en", "s", "es", "er", "ern", "ns", "ens", "nen")
 
 
-def noun_from_translation(code, lemma, translation, taken=()):
+def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=None):
     """THE NOUN AS THE TRANSLATION WRITES IT, the one mechanism for every gloss language that marks its nouns:
     the translation's stretch holding `lemma` once (witnessed by lemma) with what marks it there --
     tr: the word's case ending (-DAn, -(y)A, -DA, -(y)lA; a genitive or bare noun is no answer);
@@ -2002,7 +2020,13 @@ def noun_from_translation(code, lemma, translation, taken=()):
     preposition before it (dem Mann, im Haus, seinem Bruder);  fr, es, ca, it: the article or the contracted one
     (du, al, del, pel);  hi: the postposition after it (घर में);  ar: the word with its article and prefixes.
     -> (text, (start, end), {"prep": the preposition is in it, "det": an article or possessive is, "poss": a
-    possessive is}) or None where the translation has no such noun, has it twice, or has it bare."""
+    possessive is}) or None where the translation has no such noun, has it twice, or has it bare.
+    `prep`: the gloss of the English preposition before the noun ("" where it has none, None where English has
+    no preposition, False: not checked), `det`: the English determiner ("a", "the", "poss" or None).  The article's case is the
+    translation's preposition's: it is taken only where that preposition is the English one's gloss (zu einem,
+    never «zu einen» from an «an einen»), or a genitive article says the «of» (des Hauses); an English «a»
+    never takes «le», «the» never «un»; a German noun only as itself with its ending (Whisky, never
+    «Whiskyflasche»)."""
     code = (code or "").split(".")[0]
     if code == "tr":
         got = tr_case_from_translation(lemma, translation, taken)
@@ -2022,6 +2046,8 @@ def noun_from_translation(code, lemma, translation, taken=()):
     if i is None:
         return None
     word = toks[i][2]
+    if code == "de" and not any(word == _unmarked(lemma).casefold() + e for e in _DE_ENDINGS):
+        return None                                         # a compound holds it: no witness of this noun
     info = {"prep": False, "det": False, "poss": False}
     if code in _ART:
         if i == 0 or toks[i - 1][2] not in _ART[code]:
@@ -2034,6 +2060,25 @@ def noun_from_translation(code, lemma, translation, taken=()):
         info["det"] = True
         info["prep"] = a in _CONTRACTED.get(code, ())
         info["poss"] = any(a.startswith(x) for x in _POSS_ART.get(code, ()))
+        before = toks[i - 2][2] if i >= 2 else ""
+        said = _PREP_OF.get(code, {}).get(a) if info["prep"] else (before if before in _TRANSL_PREPS.get(code, ()) else None)
+        if code == "de" and a in _DE_GENITIVE and not said:
+            said, info["prep"] = "of", True                 # des Hauses says the of
+        if code == "fr" and a in ("du", "des") and prep is None:
+            said, info["prep"] = None, False                # the partitive article: il mange du pain
+        if prep is False:
+            said = None                                     # not asked to check
+        want = (prep or "").casefold() if prep else prep
+        if prep is None and said and said != "of":
+            return None                                     # the translation's preposition decides this case
+        if prep not in (None, False) and said != "of" and (said or "") != (want or "") and \
+                not (want == "" and said is None):
+            return None                                     # another preposition there (an einen, not zu einem)
+        if prep not in (None, False) and said == "of" and want not in ("von", "de", "di", "of", ""):
+            return None
+        if det in ("a", "the") and not info["poss"] and not info["prep"]:
+            if (det == "a") != a.startswith(_INDEF.get(code, ("\0",))):
+                return None                                 # a mist is never «le brouillard»
     elif code == "fa":
         lem = _unmarked(lemma).replace(ZWNJ, "")
         rest = word.replace(ZWNJ, "")[len(lem):] if word.replace(ZWNJ, "").startswith(lem) else ""
@@ -2649,15 +2694,22 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
         if pw.upos != "NOUN":
             continue
         ck = next((k for k in kids.get(pid, ()) if k.relation == "case"), None)
+        def said(k):                    # his: the parse's lemma is he; the surface says the possessive
+            return (surface.get(k.id) or k.lemma or "").casefold()
         dk = [k for k in kids.get(pid, ()) if (k.relation or "") in ("det", "det:poss", "nmod:poss")
-              and (k.lemma or "").casefold() in (_EN_POSSESSOR.keys() | {"the", "a", "an"})]
+              and said(k) in (_EN_POSSESSOR.keys() | {"the", "a", "an"})]
         eq0 = lemma_of(w, confirm=False)
         if g in NOUN_TAKE and TAKE and translation and eq0 and (ck is not None or dk) and \
                 (g != "tr" or ck is not None):
             # the noun as the translation writes it (şaşkınlıkla, yüzüme, kitabش را, dem Mann, du pain):
             # witnessed by lemma, taken as it stands, the English words it holds silent; else today's line
             same = sum(1 for x in words if x is not w and _plain(x.get("equivalent") or "") == _plain(eq0))
-            got = noun_from_translation(g, eq0, translation, taken) if not same else None
+            jc0 = alone(ck.id) if ck is not None else None
+            pg = None if ck is None else ((words[jc0].get("marker") if words[jc0].get("marker") not in (None, "")
+                                           else words[jc0].get("equivalent")) or "" if jc0 is not None else "")
+            dw = next((("poss" if said(k) in _EN_POSSESSOR else "a" if said(k) in ("a", "an") else "the")
+                       for k in dk), None)
+            got = noun_from_translation(g, eq0, translation, taken, prep=pg, det=dw) if not same else None
             if same and witness_spans(g, eq0, translation):
                 STATS["noun: another word has the lemma"] += 1     # the control: refused, not guessed
             heard = [x.id for x in ([ck] if ck is not None else []) + dk]
@@ -2669,7 +2721,7 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                 if ck is not None and (info["prep"] or g == "tr"):
                     silence(ck.id)
                 for k in dk:
-                    poss = (k.lemma or "").casefold() in _EN_POSSESSOR
+                    poss = said(k) in _EN_POSSESSOR
                     if (poss and info["poss"]) or (not poss and info["det"]):
                         silence(k.id)   # yüzüme holds the my, dem Mann the the
                 changed += 1

@@ -800,6 +800,13 @@ class Apply(_Dicts):
         self.assertEqual(N("tr", "yüz", "O yüzüme esnedi."), "yüzüme")
         self.assertIsNone(N("de", "Mann", "Der Mann sah den Mann."))       # twice: no guess
         self.assertIsNone(N("fr", "pain", "Pain et vin."))                 # bare: today's line
+        T = lambda c, l, t, **k: (G.noun_from_translation(c, l, t, **k) or (None,))[0]   # the fresh readers' faults
+        self.assertIsNone(T("de", "Whisky", "die Whiskyflasche", prep="von"))           # a compound is no witness
+        self.assertEqual(T("de", "Haus", "die Hälfte des Hauses", prep="von", det="the"), "des Hauses")
+        self.assertIsNone(T("de", "Kerl", "an einen Kerl", prep="zu", det="a"))        # another preposition's case
+        self.assertEqual(T("de", "Kerl", "zu einem Kerl", prep="zu", det="a"), "einem Kerl")
+        self.assertIsNone(T("fr", "brouillard", "à travers le brouillard", prep="à travers", det="a"))  # a ≠ le
+        self.assertEqual(T("fr", "pain", "Il mange du pain.", prep=None), "du pain")    # the partitive
 
     def test_no_copula_in_an_if_clause(self):          # a fresh reader's fault: «eğer sen gençtin»
         a = self._analysis(_w(1, "if", "SCONJ", "mark", 4), _w(2, "you", "PRON", "nsubj", 4),
