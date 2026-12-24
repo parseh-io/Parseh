@@ -517,8 +517,9 @@ def doubt_stored(doubt, words_kept):
             sh["translators"] = pd["translators"]
         if isinstance(pd.get("sources"), dict):
             sh["sources"] = {k: v for k, v in pd["sources"].items() if isinstance(v, (int, float))}
-        for k in ("orphan", "doubled"):     # lane A eb0db457: words the lines together say fewer / more times than
-            if isinstance(pd.get(k), list):  # the translations hold them (OPEN words; [] where none)
+        for k in ("orphan", "doubled", "hidden"):  # lane A eb0db457, 79790259: words the lines together say fewer /
+            if isinstance(pd.get(k), list):  # more times than the translations hold them, or that a translator gave
+            #                                  this chunk and then judged unexpressed (OPEN words; [] where none)
                 sh[k] = [str(x) for x in pd[k]]
         out["share"] = sh
     jd = doubt.get("judgement")
