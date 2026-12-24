@@ -668,8 +668,9 @@ def order(code, gloss, order, words, parts, borrowed=None):
     return out
 
 
-POSTPOSITION_FIRST = False  # around_span: a case word completion adds after a span is said before the piece it governs
-#                             (hi 16 «द्वार पर» "the door on" -> "on the door"); text languages CASE_AFTER
+POSTPOSITION_FIRST = True   # around_span: a case word completion adds after a span is said before the piece it governs
+#                             (hi 16 «द्वार पर» "the door on" -> "on the door"); text languages CASE_AFTER, less
+POSTPOSITION_UNREAD = {"ja"}  # the ones not read yet (Japanese joins on its own read)
 
 
 _LEAD_WORDS = {"the", "a", "an", "this", "that", "these", "those", "my", "your", "his", "her", "its", "our", "their",
@@ -693,7 +694,8 @@ def around_span(code, gloss, pre, toks, post, units):
     that opened the span moves to it, and a closing mark stays last."""
     if not (POSTPOSITION_FIRST and gloss == "en" and code and toks and post):
         return pre, toks, post
-    if languages.get_or_default(code).code.split(".")[0] not in CASE_AFTER:
+    bc = languages.get_or_default(code).code.split(".")[0]
+    if bc not in CASE_AFTER or bc in POSTPOSITION_UNREAD:
         return pre, toks, post
     toks, post = list(toks), list(post)
     for word in list(post):

@@ -408,6 +408,16 @@ class AroundSpan(unittest.TestCase):
         with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
             self.assertEqual(self.S("hi", [], ["Later"], ["in"], units), "Later in")
 
+    def test_japanese_waits_for_its_read(self):
+        # ja is CASE_AFTER but has no read yet: the switch on leaves it (POSTPOSITION_UNREAD)
+        units = [("word", "家", "the house", False), ("grammar", "に", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("ja", [], ["the", "house"], ["to"], units), "the house to")
+            self.assertIn("ja", GO.CASE_AFTER)
+
+    def test_on_by_default(self):
+        self.assertTrue(GO.POSTPOSITION_FIRST)
+
     def test_a_prepositional_language_untouched(self):
         units = [("word", "در", "door", False), ("grammar", "به", "to", False)]
         with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
