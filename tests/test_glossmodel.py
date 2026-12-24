@@ -1647,6 +1647,27 @@ class CheckReadsWords(unittest.TestCase):
             self.assertTrue(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
 
 
+class NamesAsThemselves(unittest.TestCase):
+    """A word the chunk writes as itself is a source of the check: en-tr's «Boston with Tom» → "Boston ile Tom" was
+    thrown ("words no source gives: tom", the lexicon giving Tom only "geniş")."""
+
+    U = [{"text": "Boston", "meanings": ["Boston"]}, {"text": "with", "meanings": ["ile", "-l\u0131", "kar\u015f\u0131"]},
+         {"text": "Tom", "meanings": ["geni\u015f"]}]
+
+    def test_a_name_written_as_the_chunk_writes_it_is_kept(self):
+        ok, why = glossmodel.write_check("en", "tr", "Boston ile Tom", None, self.U)
+        self.assertTrue(ok, why)
+
+    def test_only_as_the_chunk_writes_it_and_never_a_small_word_of_the_text(self):
+        self.assertFalse(glossmodel.write_check("en", "tr", "Boston ile tom", None, self.U)[0], "a name keeps its capital")
+        u = [{"text": "The", "meanings": ["bu"]}, {"text": "house", "meanings": ["ev"]}]
+        self.assertFalse(glossmodel.write_check("en", "tr", "The ev", None, u)[0], "the text's grammar word copied back")
+        u = [{"text": "Ali", "meanings": ["Ali"]}, {"text": "went", "meanings": ["gitmek"]}]
+        self.assertFalse(glossmodel.write_check("en", "tr", "Ali went", None, u)[0], "a word in lower case is no name")
+        u = [{"text": "das", "meanings": ["the"]}, {"text": "Haus", "meanings": ["house"]}]
+        self.assertFalse(glossmodel.write_check("de", "en", "the Haus", None, u)[0], "a German noun is no name")
+
+
 class SaysItsUnits(unittest.TestCase):
     """WRITE_SAYS (off; "refuse" | "repair"): a written gloss with fewer words of meaning than the chunk has content
     units (a unit with a meaning, not a grammar word, not an auxiliary) dropped a unit (diag-b hi-en 14, 77, 81, 114,

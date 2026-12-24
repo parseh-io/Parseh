@@ -572,6 +572,35 @@ _MARKS = "[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06
          "\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963]"
 
 
+NOUN_CAPITALS = ("de", "lb")     # the languages that write every noun with a capital
+
+
+def _names_of(code, text, units):
+    """The words a written gloss writes as the chunk writes them, a capital and all, where the chunk's word has a
+    capital and is no grammar word of the text's language (en-tr «Boston with Tom» -> "Boston ile Tom", the lexicon
+    giving Tom only "geniş"): a name is a source of the check as itself.  Folded, as the check's words are."""
+    import re
+    written = set(re.findall(r"[^\W\d_]+", str(text or "")))
+    try:
+        import glossunits
+        grammar = {str(k).casefold() for k in (glossunits.grammar_words(_base(code)) or {})}
+    except Exception:                   # noqa: BLE001
+        grammar = set()
+    try:
+        import glossing
+        grammar |= set(glossing.STOP.get(_base(code)) or ())
+    except Exception:                   # noqa: BLE001
+        pass
+    out = set()
+    if _base(code) in NOUN_CAPITALS:    # every noun has its capital: an untranslated noun is no name
+        return out
+    for u in units or ():
+        for w in re.findall(r"[^\W\d_]+", str(u.get("text") or "")):
+            if w[:1].isupper() and w in written and w.casefold() not in grammar:
+                out.add(w.casefold())
+    return out
+
+
 def _sources_of(code, gloss, translation, units):
     """Every word of meaning the sources give for these units: their meanings, every sense the lexicon holds for
     their lemmas, and the translation's words."""
@@ -612,6 +641,9 @@ def write_check(code, gloss, text, translation, units):
         return False, "nothing written"
     pool = _sources_of(code, gloss, translation, units)
     stray = [w for w in mine if not any(_same_word(gloss, s, w) for s in pool)]
+    if stray:
+        names = _names_of(code, text, units)
+        stray = [w for w in stray if w not in names]
     if stray:
         return False, "words no source gives: %s" % ", ".join(dict.fromkeys(stray))
     most = len(units or ()) + WRITE_MORE
