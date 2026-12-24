@@ -287,6 +287,14 @@ class EnglishLexicon(unittest.TestCase):
         self.assertNotIn("پیراهن", [e["text"] for s in ss for e in s["equivalents"]])
 
     def test_a_sense_with_nothing_is_pivoted_through_its_head_word(self):   # diag-d S-sense-pivot-head
+        # off by default (the coordinator, 12-24: until its first meanings are read); the rule itself, on
+        self.assertFalse(self.LX.EN_PIVOT_HEAD)
+        self.assertEqual([e["text"] for s in self.LX.senses("en", "fa", "wallop") for e in s["equivalents"]], [])
+        self.LX.close_all()
+        import shutil
+        shutil.rmtree(self.LX.LEXICON_DIR, ignore_errors=True)
+        self.LX.EN_PIVOT_HEAD = True
+        self.addCleanup(setattr, self.LX, "EN_PIVOT_HEAD", False)
         # en-fa 10 attract -> تعمیر کردن (via "to fix"), 119 jerk, 139 wallop -> آبجو, 112 twitch
         sense = lambda g, w, d: next(([e["text"] for e in s["equivalents"]] for s in self.LX.senses("en", g, w)
                                       if s["definition"] == d), None)
@@ -771,8 +779,14 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(self._agree("es", rows, {"He": ("él",), "himself": ("él mismo",)}), ["él", "él mismo"])
 
     def test_a_pro_verb_do_says_nothing(self):                      # diag-d S-pro-verb: «he did,» -> «او کردن»
+        import glossphrase as G
         rows = [_PW(1, "he", "he", "PRON", 2, "nsubj"), _PW(2, "did", "do", "VERB", 0, "root",
                                                             {"Tense": "Past", "VerbForm": "Fin"})]
+        # off (the coordinator, 12-24: «il» / «él» / «er» worse by every reader): the line keeps its verb
+        self.assertFalse(G.EN_PRO_VERB)
+        self.assertEqual(self._agree("fr", rows, {"he": ("il",), "did": ("faire",)})[1], "faire")
+        G.EN_PRO_VERB = True
+        self.addCleanup(setattr, G, "EN_PRO_VERB", False)
         for gloss in ("fa", "tr", "de", "fr", "es", "ca", "ar", "hi", "ja", "zh"):
             self.assertEqual(self._agree(gloss, rows, {"he": ("x",), "did": ("y",)})[1], "", gloss)
         rows = [_PW(1, "he", "he", "PRON", 2, "nsubj"), _PW(2, "did", "do", "VERB", 0, "root"),
@@ -941,6 +955,10 @@ class LearnerDictionaryBackwards(unittest.TestCase):
     def test_the_part_of_speech_agrees(self):
         import glossback
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "attract", "VERB")], ["جلب کردن"])
+        # a set of learner languages: fa and tr now; de out until the part-of-speech mend is read, fr, es until read
+        self.assertEqual(glossback.BACKWARDS, frozenset(("fa", "tr")))
+        for g in ("de", "fr", "es"):
+            self.assertEqual(glossback.candidates(g, "attract", "VERB"), [], g)
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "NOUN")], ["تکان"])
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "VERB")], ["تکان دادن"])
 

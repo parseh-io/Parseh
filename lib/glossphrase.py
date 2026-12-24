@@ -663,6 +663,8 @@ def grammar(code, gloss, word, lemma, upos=None):
 # person, number and tense the parse gives; an auxiliary of another verb says nothing, and every other verb stays
 # in its dictionary form (the writing model's work).
 EN_AGREE = True
+EN_PRO_VERB = False     # a pro-verb do says nothing (he did,): off (the coordinator, 12-24: «il» / «él» / «er» worse by
+#                          every reader; the right verb, l'a fait / lo hizo, is the forms lane's finite verb)
 EN_ARTICLE_SAID = True  # a gloss language with articles (fr, es, ca, de) always says one: the noun's gender by the
 #                          lexicon, else by the translation's article beside the noun's word, else the masculine
 #                          (eval-c en-fr at 3f54: «avec homme», «poisson», «victime»); "" only where the language has
@@ -921,7 +923,8 @@ def agree(gloss, words, analysis, translation=None):
                 form = "نفسها"
             w["marker"], w["agreed"] = form, {"reflexive": True}
             continue
-        if (pw.lemma or "").casefold() == "do" and pw.upos in ("VERB", "AUX") and not rel.startswith("aux") \
+        if EN_PRO_VERB and (pw.lemma or "").casefold() == "do" and pw.upos in ("VERB", "AUX") \
+                and not rel.startswith("aux") \
                 and not any((k.relation or "").split(":")[0] in _PRO_VERB_KEEP for k in kids.get(pw.id, ())):
             w["marker"], w["agreed"] = "", {"pro_verb": True}     # he did, / did he: the verb before it, unsaid
             continue
