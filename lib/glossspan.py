@@ -1079,8 +1079,9 @@ def judge(code, gloss, chunk, words, shares, translations):
             for _ in range(3):      # trim: an edge word no unit of mine names, held more strongly elsewhere
                 changed = False
                 for k in (min(have), max(have)):
-                    if len(have) < 2 or k not in have or any(k in a for a in ans.values()):
-                        continue
+                    if len(have) < 2 or k not in have or any(k in a for a in ans.values()) or \
+                            tw[k] in _stop(gloss) or tw[k] in JUDGE_SUBJECTS.get(gloss, ()):
+                        continue    # a small word, a subject: the chunk's grammar may say it
                     x = strength.get(k) or {}
                     ru = x.get("runner_up")
                     if ru and ru[1] is not None and x.get("strength") is not None and ru[1] > x["strength"]:
@@ -1116,8 +1117,13 @@ def judge(code, gloss, chunk, words, shares, translations):
             if any(w.get("upos") == "DET" and not (ans[i] & have) for i, w in enumerate(words)):
                 have.add(lo - 1)
                 repairs.append({"fact": "article", "at": lo - 1, "word": tcase[lo - 1]})
-        ks = sorted(have)
-        line = t["text"][t["spans"][ks[0]][0]:t["spans"][ks[-1]][1]]
+        ks, runs = sorted(have), []
+        for k in ks:                # a share in two stretches is said as two pieces, never with the words between
+            if runs and k == runs[-1][1] + 1:
+                runs[-1][1] = k
+            else:
+                runs.append([k, k])
+        line = " ".join(t["text"][t["spans"][a][0]:t["spans"][b][1]] for a, b in runs)
         content = [i for i, w in enumerate(words) if w.get("upos") not in ("PUNCT", "DET", "AUX", "ADP", "CCONJ",
                                                                           "SCONJ", "PART")]
         said = sum(1 for i in content if ans[i] & have)
