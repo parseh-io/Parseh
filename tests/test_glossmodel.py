@@ -482,6 +482,92 @@ class Writing(unittest.TestCase):
         self.assertEqual(got, "I was talking to myself")
         self.assertEqual(glossmodel.WRITE_TALLY["kept"] >= 1 and glossmodel.WRITE_TALLY["thrown"] >= 1, True)
 
+    def test_a_write_the_model_did_not_answer_says_why(self):
+        # de-en 69.0 and 83.0 (core, 2026-12-24): written at 58eb337a, None at 21a766a2 before any check, at a load of
+        # 50; a question past its deadline raises in the writer and _ask returned None saying nothing
+        class Late(object):
+            def write(self, *a):
+                raise RuntimeError("the writing model took longer than 120 s")
+        args = ("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+        glossmodel.WRITE_TALLY.setdefault("why_none", {}).clear()
+        with mock.patch.object(glossmodel, "_writer", return_value=Late()), \
+                mock.patch.object(glossmodel, "close_writer"), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertIsNone(glossmodel.write(*args))
+        with mock.patch.object(glossmodel, "_writer", return_value=None), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertIsNone(glossmodel.write(*args))
+        self.assertEqual(glossmodel.WRITE_TALLY["why_none"],
+                         {"failed: the writing model took longer than 120 s": 1, "no writing model": 1})
+
+    def test_a_measuring_run_lengthens_the_write_deadline_and_the_product_keeps_its_own(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PARSEH_WRITE_SECONDS", None)
+            self.assertEqual(glossmodelwrite.write_seconds(), glossmodelwrite.CALL_SECONDS)
+        with mock.patch.dict(os.environ, {"PARSEH_WRITE_SECONDS": "900"}):
+            self.assertEqual(glossmodelwrite.write_seconds(), 900.0)
+        for bad in ("", "x", "-5", "0"):
+            with mock.patch.dict(os.environ, {"PARSEH_WRITE_SECONDS": bad}):
+                self.assertEqual(glossmodelwrite.write_seconds(), glossmodelwrite.CALL_SECONDS)
+        seen = []
+        w = glossmodelwrite.Writer.__new__(glossmodelwrite.Writer)
+        w.chat, w.meanings = None, None
+        w._ask = lambda body, seconds: seen.append(seconds) or {"text": "x"}
+        with mock.patch.dict(os.environ, {"PARSEH_WRITE_SECONDS": "900"}):
+            w.write("fa", "en", "a b", None, "a b", self.UNITS)
+        self.assertEqual(seen, [900.0])
+
+    def test_a_write_question_lost_to_time_or_a_stopped_worker_is_asked_once_more(self):
+        answers = []
+
+        class Flaky(object):
+            def __init__(self, fails):
+                self.fails = fails
+
+            def write(self, *a):
+                if self.fails:
+                    self.fails -= 1
+                    raise glossmodelwrite.Unavailable("The writing model gave no answer in 120 seconds.")
+                answers.append(a)
+                return "I was talking to myself"
+        args = ("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+        glossmodel.WRITE_TALLY["why_none"] = {}
+        glossmodel.WRITE_TALLY["retried"] = 0
+        once = Flaky(1)
+        with mock.patch.object(glossmodel, "_writer", return_value=once), \
+                mock.patch.object(glossmodel, "close_writer"), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertEqual(glossmodel.write(*args), "I was talking to myself")
+        self.assertEqual(glossmodel.WRITE_TALLY["retried"], 1)
+        self.assertEqual(glossmodel.WRITE_TALLY["why_none"], {})
+        twice = Flaky(2)
+        with mock.patch.object(glossmodel, "_writer", return_value=twice), \
+                mock.patch.object(glossmodel, "close_writer"), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertIsNone(glossmodel.write(*args))
+        self.assertEqual(glossmodel.WRITE_TALLY["retried"], 2)
+        self.assertEqual(glossmodel.WRITE_TALLY["why_none"],
+                         {"failed: The writing model gave no answer in 120 seconds.": 1})
+
+    def test_one_line_says_what_the_writing_did_in_a_run(self):
+        glossmodel.write_tally_reset()
+        class W(object):
+            def write(self, *a):
+                return {"x": "I was talking to myself"}.get(a[4], "I was chatting with Tom")
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            glossmodel.write("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+            glossmodel.write("fa", "en", "I was talking to myself", None, "y", self.UNITS)
+        t = glossmodel.write_tally()
+        self.assertEqual((t["asked"], t["kept"], t["thrown"]), (2, 1, 1))
+        self.assertEqual(sum(t["why_thrown"].values()), 1)
+        with mock.patch.object(glossmodel, "earned_jobs", return_value=["pick"]):
+            glossmodel.write("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+        self.assertEqual(glossmodel.write_tally()["why_none"], {"not earned for the pair": 1})
+        line = glossmodel.write_report()
+        self.assertTrue(line.startswith("WRITE asked 2, kept 1, thrown 1"), line)
+        self.assertIn("thrown by the check:", line)
+
     def test_the_grammar_keeps_the_answer_one_short_line(self):
         g = glossmodelwrite.write_grammar("en", 4)
         self.assertIn("root ::=", g)
@@ -1437,6 +1523,66 @@ class OtherGlossLanguages(unittest.TestCase):
         lang, sent, tr, chunk, units, answer = glossmodelwrite.WRITE_EXAMPLE["zh"]
         self.assertFalse(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
         self.assertTrue(glossmodel.write_check("tr", "zh", answer, "\u6628\u5929\u665a\u4e0a\uff0c" + answer, units)[0])
+
+
+class CheckReadsWords(unittest.TestCase):
+    """write_check reads a gloss's words as the language writes them: (1) Persian's half space joins a word
+    (خانه‌اش is one), (2) the learner's language's grammar words, from the closed lists Parseh already holds
+    (glossunits.grammar_words: lib/lang/<key>.chunk.json's function words, the look-up's grammar table, docs/lang's
+    never-gloss list), are no words of meaning, (3) a run of Chinese or Japanese letters is cut into words by
+    glosstranslate.words (waiting: the engine lane mends it for those scripts)."""
+
+    U2 = [{"text": "evine", "meanings": ["x"]}, {"text": "gitti", "meanings": ["y"]}]
+
+    def test_a_half_space_does_not_end_a_word(self):
+        w = "\u062e\u0627\u0646\u0647\u200c\u0627\u0634"
+        self.assertEqual(glossmodel._words_of(w, "fa"), [w])
+        tr = "\u0639\u0644\u06cc \u062f\u06cc\u0634\u0628 \u0628\u0647 %s \u0631\u0641\u062a." % w
+        ok, why = glossmodel.write_check("tr", "fa", "\u0628\u0647 %s \u0631\u0641\u062a" % w, tr, self.U2)
+        self.assertTrue(ok, why)
+
+    def test_the_grammar_words_come_from_parseh_s_own_lists(self):
+        import glossing
+        import glossunits
+        with mock.patch.object(glossunits, "grammar_words", return_value={"zzglue": {"class": "AUX"}}):
+            self.assertIn("zzglue", glossmodel._free("fr"))
+            # into English and Italian core's STOP serves as before: their check (and the pins) unchanged
+            self.assertEqual(glossmodel._free("en"), set(glossing.STOP["en"]))
+            self.assertEqual(glossmodel._free("it"), set(glossing.STOP["it"]))
+
+    def test_a_compound_past_is_not_one_word_too_many(self):
+        for g, tr, answer in (("fr", "Hier soir, Ali est all\u00e9 chez lui.", "est all\u00e9 chez lui"),
+                              ("es", "Anoche Ali fue a su casa.", "fue a su casa")):
+            ok, why = glossmodel.write_check("tr", g, answer, tr, self.U2)
+            self.assertTrue(ok, "%s: %s" % (g, why))
+
+    @unittest.expectedFailure
+    def test_an_auxiliary_and_a_possessive_are_grammar_words_WAITING_for_the_lists(self):
+        # WAITING: lib/lang/ca.chunk.json and de.chunk.json list no function words, and docs/lang's never-gloss
+        # lists hold no auxiliary (va, ist) and no possessive (seva, seinem): Parseh's own lists must hold them
+        # (whoever owns lib/lang/); then this passes and its mark comes off
+        for g, tr, answer in (("ca", "Ahir al vespre l'Ali va anar a casa seva.", "va anar a casa seva"),
+                              ("de", "Ali ist gestern Abend zu seinem Haus gegangen.", "ist zu seinem Haus gegangen")):
+            ok, why = glossmodel.write_check("tr", g, answer, tr, self.U2)
+            self.assertTrue(ok, "%s: %s" % (g, why))
+
+    def test_a_vowel_sign_stays_in_its_word(self):
+        self.assertEqual(glossmodel._words_of("\u0917\u092f\u093e \u0939\u0948", "hi"),
+                         ["\u0917\u092f\u093e", "\u0939\u0948"])
+        self.assertEqual(glossmodel._words_of("\u0622\u062e\u0650\u0631", "fa"), ["\u0622\u062e\u0650\u0631"])
+
+    def test_the_check_asks_the_engine_for_the_words_of_an_unspaced_script(self):
+        import glosstranslate
+        with mock.patch.object(glosstranslate, "words", return_value=[[0, 2], [2, 4]]) as words:
+            self.assertEqual(glossmodel._words_of("\u53bb\u4e86\u4ed6\u5bb6", "zh"), ["\u53bb\u4e86", "\u4ed6\u5bb6"])
+            words.assert_called()
+
+    @unittest.expectedFailure
+    def test_a_chinese_gloss_is_read_in_words_WAITING_for_the_engine(self):
+        # WAITING: glosstranslate.words cuts a run of Chinese letters as one word today; the engine lane's second
+        # pass mends it for these scripts, and this test then passes (and its mark comes off)
+        lang, sent, tr, chunk, units, answer = glossmodelwrite.WRITE_EXAMPLE["zh"]
+        self.assertTrue(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
 
 
 class VulgarMeanings(unittest.TestCase):

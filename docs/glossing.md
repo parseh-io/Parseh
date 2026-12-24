@@ -1651,11 +1651,15 @@ the learner's language only from a Words pack of the pair; without one it now re
 had a worked example and its letters for English and Italian only; into Persian and Hindi the large model wrote the
 English chunk back 5 and 7 times of 10. Each learner's language now has a worked example (`WRITE_EXAMPLE`) and its own
 letters (`WRITE_LETTERS`; Persian's half space inside a word, `WRITE_INNER`), so the grammar allows no Latin letters
-where they are not the language's own. The check is as strict as it was, and three of its readings shape the
-examples. It reads a half space as a word's end («به خانه‌اش رفت» is four words for two units). It counts French,
-Spanish and Catalan small words other than de, du and el as words of meaning (a compound past is one word too many).
-It reads a run of Chinese or Japanese letters as one word, which it keeps only where the run stands whole between the
-translation's stops.
+where they are not the language's own. The check reads a gloss's words as the language writes them. A half space and a vowel sign stay inside their word
+(«خانه‌اش» is one word, «गया» is not «गय»). Into a language core's STOP has no list for, the grammar words of the
+closed lists Parseh already holds (`glossunits.grammar_words`: `lib/lang/<key>.chunk.json`'s function words, the
+look-up's grammar table, `docs/lang`'s never-gloss list) are no words of meaning. So «est allé chez lui» and «fue a
+su casa» are kept for two units. Into English and Italian it is as before. Two readings wait for others' files, and
+their tests are marked as expected to fail. Catalan and German: their lists hold no auxiliary and no possessive («va
+anar a casa seva», «ist zu seinem Haus gegangen» are one word too many), so Catalan's worked example is in the
+present. Chinese and Japanese: the check asks `glosstranslate.words` for their words, which reads a run of letters
+as one word until the engine lane mends it.
 
 **A join no dictionary lists (`WRITE_JOINED`, off).** Core marks the pieces of a join no dictionary lists with
 `joined` (fa-en «دست کردم»: دست "hand" + کردن "to do", each chosen alone); `write_units` carries it, with the piece's
@@ -1724,3 +1728,11 @@ where it is installed, otherwise the sentence model's nearness to a translation 
 gloss (large: better 55.5, composed 94.5, same 72) but large's on it-en (22.5 against 15), where divide's piece was as
 often right for less time; the meaning check kept 26, 55 and 43 of the 222 (small, medium, large), and as many of
 those were wrong as right. Seconds a sentence, median, loaded: small 3.3, medium 3.9, large 4.5.
+
+A write question has 120 seconds (`glossmodelwrite.CALL_SECONDS`). On a loaded computer a question can take longer,
+and the gloss used to be lost before any check, silently. Now a question lost to time or to a stopped worker is asked
+once more on a fresh worker, and a measuring run may lengthen the deadline with `PARSEH_WRITE_SECONDS` (the product
+keeps 120). `glossmodel.write_report()` gives a run's line: `WRITE asked N, kept K, thrown T, none Z, cached C,
+retried R; thrown by the check: {reason: n}; none by cause: {cause: n}` (`write_tally()` the same as a dict,
+`write_tally_reset()` to start counting). An earning is not bent by time: a question lost there stops the pair's
+earning, and no verdict is written.
