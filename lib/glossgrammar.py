@@ -61,6 +61,7 @@ WHEN (keys of a reading's `when`; a list means any of them):
     later, not_later    one of these words comes / none comes in the next eight of the sentence (ne … que)
     prev_any            one of these words is among the five before (plus … que: "than")
     tag, prev_tag       (see above) the previous word's own tag starts with one of these
+    next_ends           the next word ends with one of these (Japanese に before 叱られた: "by")
     next_pre            the next word starts with one of these (Japanese に before 行きました, 来る: "to")
     phrase_next         the words that follow, joined by one space, start with this (um so, ما لك)
 
@@ -323,6 +324,10 @@ def _holds(when, ctx, tab):
                 return False
         elif k in ("passive", "first", "cap", "question", "under_prep", "imperative"):
             if bool(ctx.get(k)) != bool(v):
+                return False
+        elif k == "next_ends":
+            nx = ctx.get("next") or ""
+            if not any(nx.endswith(fold(x)) for x in (v if isinstance(v, list) else [v])):
                 return False
         elif k == "next_pre":
             nx = ctx.get("next") or ""
