@@ -1363,6 +1363,53 @@ class DictsFourJoins(Base):
         self.assertNotIn("پخته کردن", got)
 
 
+class ElidedIsNoName(unittest.TestCase):
+    """An elided word with the curly apostrophe (J’, s’, m’, t’, n’, jusqu’, C’) is its full word, never a name,
+    whatever the parse says (eval-b fr-en group N: «J’avais peur» "J' was afraid"; C’ the head CE "EC")."""
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("fr", syntax=True):
+            self.skipTest("no French analyzer here")
+
+    CASES = (("J’avais peur.", "J’", "je"), ("comme s’il m’avait dit", "s’", "se"),
+             ("comme s’il m’avait dit", "m’", "me"), ("il faut que tu t’en ailles", "t’", "te"),
+             ("Je n’ai jamais pu le dire.", "n’", "ne"), ("Il alla jusqu’à la maison.", "jusqu’", "jusque"),
+             ("Elle s’est déplacée.", "s’", "se"), ("C’est ma mère.", "C’", "ce"))
+
+    def test_the_eight_forms(self):
+        for s, word, full in self.CASES:
+            with self.subTest(s=s, word=word):
+                r = glossunits.read("fr", s)
+                w = next(x for x in r["words"] if x["word"] == word)
+                self.assertNotEqual(w.get("upos"), "PROPN")
+                self.assertNotIn(w.get("pos"), ("name", "propn"))
+                self.assertEqual(w["lemmas"][0], full)
+                u = next(x for x in glossunits.units("fr", s) if word in x["words"])
+                self.assertNotEqual(u.get("sort"), "name")
+                self.assertNotEqual(u["kind"], "name")
+
+    def test_whatever_the_parse_says(self):
+        import analyzer
+        import dataclasses
+        for s, word, full in (("J’avais peur.", "J’", "je"), ("C’est ma mère.", "C’", "ce")):
+            with self.subTest(s=s):
+                a = analyzer.analyze("fr", s, syntax=True)
+                forged = dataclasses.replace(a, tokens=tuple(
+                    dataclasses.replace(t, words=tuple(dataclasses.replace(w, upos="PROPN", lemma=t.surface)
+                                                       for w in t.words),
+                                        syntax=tuple(dataclasses.replace(w, upos="PROPN", lemma=t.surface)
+                                                     for w in t.syntax)) if t.surface == word else t
+                    for t in a.tokens))
+                r = glossunits.read("fr", s, analysis=forged)
+                w = next(x for x in r["words"] if x["word"] == word)
+                self.assertNotEqual(w.get("upos"), "PROPN")
+                self.assertEqual(w["lemmas"][0], full)
+                u = next(x for x in glossunits.units("fr", s, analysis=forged) if word in x["words"])
+                self.assertEqual(u["lemma"], full)
+                self.assertNotEqual(u.get("sort"), "name")
+
+
 class TranslationNameHeard(unittest.TestCase):
     """A name of the translation heard in a Persian word no dictionary has (هاگرید: Hagrid): the consonant table of
     the names is its own, not the Arabic transliteration's (19e90629 had shadowed it)."""

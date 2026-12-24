@@ -49,6 +49,7 @@ its head an id of the same sentence and the same source, or None for the root;
 validate() refuses anything else.  An empty CoNLL-U node is dropped by the
 adapter that met it, with a diagnostic, and nothing may point at it.
 """
+import dataclasses
 import collections
 import threading
 import types
@@ -424,9 +425,16 @@ def analyze(code, text, syntax=False, backend=None, context=""):
             _CACHE.move_to_end(key)
             return got
         generation = _generation
-    result = _run(primary, code, text, syntax and syn == name, context)
+    # THE APOSTROPHE THE MODELS WERE TRAINED ON: a backend is given ' for ’ and ʼ (one character each, so every span
+    # holds), and its answer says the text as written.  With ’, French J’ s’ qu’ were PROPN 158 times in 162 (0 with
+    # '), Catalan l’home was cut otherwise in 76 sentences of 77, English ’d lost would, Turkish Ankara’ya lost its
+    # PROPN (4 of 23 against 23 of 23)
+    given = text.translate(_APOSTROPHES)
+    result = _run(primary, code, given, syntax and syn == name, context)
     if result.ok and syntax and syn != name:
-        result = _with_syntax(result, second, code, text, context, syn)
+        result = _with_syntax(result, second, code, given, context, syn)
+    if given != text:
+        result = _as_written(result, text)
     if result.outcome in (OK, EMPTY):
         # a failure is not remembered: the next request may find it mended
         with _LOCK:
@@ -435,6 +443,29 @@ def analyze(code, text, syntax=False, backend=None, context=""):
                 while len(_CACHE) > MAX_RESULTS:
                     _CACHE.popitem(last=False)
     return result
+
+
+_APOSTROPHES = {0x2019: "'", 0x02BC: "'"}
+
+
+def _as_written(result, text):
+    """A Result about the text with straight apostrophes, said about `text` as written: the same spans, each
+    surface and literal piece the text's own; a lemma that is only the piece itself (J' for J') as written too."""
+    def written(piece, start, end):
+        if piece is None or start is None or end is None or text[start:end].translate(_APOSTROPHES) != piece:
+            return piece
+        return text[start:end]
+
+    def word(w):
+        surface = written(w.surface, w.start, w.end)
+        lemma = surface if w.lemma is not None and surface is not None and w.lemma == w.surface else w.lemma
+        token = written(w.token, w.start, w.end) if w.token == w.surface else w.token
+        return dataclasses.replace(w, surface=surface, lemma=lemma, token=token)
+
+    tokens = tuple(dataclasses.replace(t, surface=written(t.surface, t.start, t.end),
+                                       words=tuple(word(w) for w in t.words),
+                                       syntax=tuple(word(w) for w in t.syntax)) for t in result.tokens)
+    return dataclasses.replace(result, text=text, tokens=tokens)
 
 
 def _run(backend, code, text, syntax, context):

@@ -698,6 +698,14 @@ _LOOKED_LOCK = threading.Lock()
 _LOOKED_MAX = 20000
 
 
+def _contraction(hit):
+    """The dictionary's entry is a contraction of two words (n'ai: «contraction of ne + ai», s'est: «se + est»)."""
+    sense = (hit.get("senses") or [""])[0]
+    sense = sense if isinstance(sense, str) else str((sense or {}).get("definition") or sense)
+    return (hit.get("pos") or "") == "contraction" or "contraction" in (hit.get("note") or "") or \
+        bool(re.match(r"contraction of\b", sense))
+
+
 def _looked_up(code, word, register):
     key = (code, word, register or "")
     with _LOOKED_LOCK:
@@ -713,6 +721,11 @@ def _looked_up(code, word, register):
         # an elided word cut off its next (n', l', qu'): its full form's page (ne, le, que)
         got = dict(_looked_up(code, full, register))
         got["via"] = "elided (%s)" % full
+        hits = list(got.get("hits") or ())
+        # (its full word, never a name the same letters spell: C’ is ce, never the head CE «EC»)
+        hits = [h for h in hits if (h.get("pos") or "") not in NAME_POS] or hits
+        hits.sort(key=lambda h: (h.get("headword") or "") != full)
+        got["hits"] = hits
         with _LOOKED_LOCK:
             _LOOKED[key] = got
         return got
@@ -1027,10 +1040,15 @@ def _words_of(code, sentence, names=None):
             low = lookup._fold(w, L).replace("’", "'")
             pre = next((e for e in sorted(eli, key=len, reverse=True)
                         if low.startswith(e) and len(low) > len(e) and low[len(e)].isalpha()), None)
-            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and not any(
-                    (h.get("pos") or "") == "verb" for h in (_looked_up(code, low, None).get("hits") or ())
-                    if "taken off" not in (_looked_up(code, low, None).get("via") or "taken off")):
-                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are cut)
+            whole = _looked_up(code, low, None)
+            hits = [h for h in whole.get("hits") or () if "taken off" not in (whole.get("via") or "taken off")]
+            own = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace("’", "'") == low]
+            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and (not any(
+                    (h.get("pos") or "") == "verb" for h in hits) or any(_contraction(h) for h in hits)) and not (
+                    own and not any(_contraction(h) for h in own) and "-" in low):
+                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are
+                # cut; so does a word of hyphens the dictionary has as its own headword: c’est-à-dire; one the dictionary calls a contraction is cut whatever its part of speech: n'ai «contraction of
+                # ne + ai», s'est «se + est»)
                 cut.append((w[:len(pre)], at, len(pre)))
                 cut.append((w[len(pre):], at + len(pre), n - len(pre)))
             else:
@@ -1823,6 +1841,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         w["never_gloss"] = bool(g and g["never_gloss"])
         if res is not None and w["_parse"]:
             w["upos"] = w["_parse"][0].upos or ""
+            if w["upos"] == "PROPN" and (w.get("_via") or "").startswith("elided ("):
+                w["upos"] = ""      # (an elided word the language's table knows is never a name: J’ is je,
+                                    # whatever the parse says)
     for w in words:
         w["_register"] = register or "written"
         pron = (R.get("with_pronoun") or {}).get(w["fold"].lower())
@@ -2615,6 +2636,8 @@ def _names(code, words, R, L, gram, known=None):
     for i, w in enumerate(words):
         if L.code == "en" and w["fold"] not in known and _en_common_capital(code, words, i, L):
             continue
+        if (w.get("_via") or "").startswith("elided ("):
+            continue            # (an elided word the language's table knows is its full word, never a name: J’, C’)
         hits = w.get("_hits") or []
         same = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace(lookup.NUQTA, "") ==
                 w["fold"].replace(lookup.NUQTA, "")]       # (दिमाग is दिमाग़, the same word: no name for the nuqta)
@@ -3875,12 +3898,23 @@ def _parse_head(code, words, pieces, by_id):
                         None) if languages.get_or_default(code).code == "fa" else None
         if pick is None and w["fold"] in (recipe(code).get("contractions") or {}):
             pick = recipe(code)["contractions"][w["fold"]]      # prima del: prima di, the article off
+        if pick is None:
+            el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
+            if el and k == len(pieces) - 1:
+                pick = el.group(1)      # (an elided word closing the expression is its full word: c’est-à-dire que)
+            elif k == 0 and w["word"][:1].isupper() and (w.get("lemmas") or [""])[0] == w["word"].lower():
+                pick = w["word"].lower()        # (a capital that only opens the sentence: en va «in vain»)
         out[k] = pick or w["word"]
-    head = " ".join(out)
+    # (pieces the sentence writes together are joined so: l’on, never «l’ on»)
+    head = "".join(x if not k else ("" if words[p]["at"] == words[pieces[k - 1]]["at"] + words[pieces[k - 1]]["len"]
+                                    and pieces[k - 1] == p - 1 else " ") + x for k, (p, x) in enumerate(zip(pieces, out)))
     eid = None
     if c is not None:
-        row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (head,)).fetchone()
-        eid = row[0] if row else None
+        for x in dict.fromkeys((head, head.replace("’", "'"))):
+            row = c.execute("SELECT id FROM entry WHERE headword = ? LIMIT 1", (x,)).fetchone()
+            if row:
+                head, eid = x, row[0]
+                break
     return head, eid
 
 
