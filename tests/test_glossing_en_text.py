@@ -191,6 +191,22 @@ class EnglishLexicon(unittest.TestCase):
                           (5390, "stimulation", "\u062c\u0644\u0642", "\u062c\u0644\u0642"),
                           (5391, "to stimulate", "\u062c\u0644\u0642 \u0632\u062f\u0646", "\u062c\u0644\u0642 \u0632\u062f\u0646"),
                           (5392, "to draw toward", "\u06a9\u0634\u06cc\u062f\u0646", "\u06a9\u0634\u06cc\u062f\u0646")])
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", [
+            (6001, "more", "adv", "To a greater degree."), (6002, "would", "verb", "Wished."),
+            (6003, "speak", "verb", "To talk.")])
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, ?, 0, ?, ?, ?, ?)", [
+                          (6001, 0, "comparative degree", "de", "-er", "-er"),
+                          (6001, 0, "comparative degree", "de", "mehr", "mehr"),
+                          (6001, 0, "comparative degree", "fa", "\u0640\u062a\u0631", "\u0640\u062a\u0631"),
+                          (6001, 0, "comparative degree", "fa", "\u0628\u06cc\u0634\u062a\u0631",
+                           "\u0628\u06cc\u0634\u062a\u0631"),
+                          (6002, 0, "conditional", "es", "conditional tense", "conditional tense"),
+                          (6002, 0, "conditional", "fr", "modal", "modal"),
+                          (6002, 0, "conditional", "es", "querer", "querer"),
+                          (6003, 0, "to talk", "es", "-ar/-ir", "-ar/-ir"),
+                          (6003, 0, "to talk", "es", "hablar", "hablar"),
+                          (6003, 0, "to talk", "de", "Er spricht sehr gut Deutsch", "er spricht sehr gut deutsch")])
         c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (5000, 'what', 'pron', 'Which thing.')")
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
                       "VALUES (5000, 0, 0, 'which thing', 'zh', ?, ?, ?)", [
@@ -221,6 +237,16 @@ class EnglishLexicon(unittest.TestCase):
         first, ss = self.first("fa", "jerk")
         self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646",
                          [(s["definition"], s["labels"], [e["text"] for e in s["equivalents"]]) for s in ss])
+
+    def test_no_affix_label_or_example_is_an_equivalent(self):    # diag-d S-equiv-clean, S-no-affix-gloss
+        # en-de 45 «-ster», en-es 82 «rehusarse -ir», 77 «conditional tense ser», en-fr 70 «il modal parlerait»
+        eqs = lambda g, w: [e["text"] for s in self.LX.senses("en", g, w) for e in s["equivalents"]]
+        self.assertEqual(eqs("de", "more"), ["mehr"])
+        self.assertEqual(eqs("fa", "more"), ["\u0628\u06cc\u0634\u062a\u0631"])
+        self.assertEqual(eqs("es", "would"), ["querer"])
+        self.assertEqual(eqs("fr", "would"), [])
+        self.assertEqual(eqs("es", "speak"), ["hablar"])
+        self.assertEqual(eqs("de", "speak"), [])
 
     def test_chinese_is_the_simplified_row(self):
         # the rebuilt en.db (dict, 2026-12-24) keeps Traditional and Simplified apart: 799 of the 2,000 commonest

@@ -54,6 +54,9 @@ ZH_SIMPLIFIED = True
 RULES += 1  # 15 (entext) English as the text: a slang, vulgar or obsolete sense never first while a plain one has an
 #                           equivalent (jerk: not جلق زدن)
 EN_PLAIN_FIRST = True
+RULES += 1  # 16 (entext) English as the text: no affix (-er, -ar/-ir, ـتر), label (conditional tense, modal) or example
+#                           sentence is an equivalent, from a table's row or a definition's pivot
+EN_EQUIV_CLEAN = True
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -367,7 +370,7 @@ def _own_rows(w, entries, G):
         mine = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(eid)]
         for _e, line, label, word in [r for r in _en_rows(head, G) if r[0] == eid]:
             word = _note_cut(word) if EN_NOTE_CUT else word
-            if not word or (EN_GRAMMAR_TERM and _table_example(word)):
+            if not word or (EN_GRAMMAR_TERM and _table_example(word)) or (EN_EQUIV_CLEAN and _not_a_word(word)):
                 continue
             lw = _label_words(label)
             best = max(mine, key=lambda x: len(lw & _label_words(x["definition"])), default=None)
@@ -416,6 +419,28 @@ def _table_example(word):
     An interjection's "hallo!", "kahretsin!" and an abbreviation's "Dr." stay words."""
     w = (word or "").strip()
     return (bool(re.search(r"[.。]$", w)) and len(w.split()) >= 3) or "the" in w.casefold().split()
+
+
+_AFFIX = re.compile(r"(^|[\s/])[-\u0640]|[-\u0640]($|[\s/])|\.\.\.|\u2026")
+_LABEL_TERMS = frozenset(("modal", "conditional", "tense", "subjunctive", "auxiliary", "infinitive", "particle",
+                          "marker", "suffix", "prefix", "participle", "gerund", "imperative", "preterite",
+                          "imperfect", "copula", "indicative", "mood", "aspect"))
+_LABEL_GLUE = frozenset(("future", "past", "present", "perfect", "form", "case", "verb", "verbs", "the", "a", "of",
+                         "used", "as", "with", "for", "simple", "continuous", "progressive"))
+
+
+def _not_a_word(eq):
+    """English as the text (RULES 16; diag-d S-equiv-clean): an equivalent that is no word of the learner's -- an
+    affix (-er, -ster, -ar/-ir, ـتر, am ...-sten), a grammar label in English (conditional tense, modal), or a
+    table's example sentence (five words or more, or three ending in a full stop)."""
+    t = (eq or "").strip()
+    if not t or _AFFIX.search(t):
+        return bool(t)
+    ws = t.casefold().split()
+    if ws and all(_LATIN_WORD.fullmatch(x) for x in ws) and set(ws) & _LABEL_TERMS and \
+            set(ws) <= _LABEL_TERMS | _LABEL_GLUE:
+        return True
+    return len(ws) >= 5 or _table_example(t)
 
 
 def _own_senses_first(w):
@@ -626,6 +651,8 @@ def _compile(code, gloss, text):
                 for eq in _pivot(item, G, ln):
                     if L.code == "en" and G != "en" and EN_NOTE_CUT:
                         eq = _note_cut(eq)      # "را for definite direct object" through "them"'s table
+                    if L.code == "en" and G != "en" and EN_EQUIV_CLEAN and _not_a_word(eq):
+                        continue
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
     if L.code == "en" and G != "en":
         _own_rows(w, entries, G)
