@@ -99,6 +99,7 @@ def _grow_span(translation, tspans, tw, j, en, settled, mine, memo, meant=None, 
         hi += 1 if mine_k(hi + 1) else 2
     if (lo, hi) == (S[0], S[-1]):
         return None
+    _span_from_note(translation[tspans[lo][0]:tspans[hi][1]], translation, tspans[lo][0], tspans[hi][1])
     return translation[tspans[lo][0]:tspans[hi][1]]
 
 
@@ -151,6 +152,80 @@ def _has_verb(words, mine):
 
 _SAME_SMALL = [{"that", "which", "who", "whom", "whose"}, {"this", "that", "these", "those", "it"}]
 _BE = {"is", "are", "was", "were", "be", "been", "being", "am", "'s", "'re", "'m"}
+
+
+# Span lane, the it-en oracle (diag-a, 13 of Italian's 35 wrong chunks: "the had created it.", "the his her
+# forehead", "you but he looks just like!"): A2 adds a chunk's small word only where the translation says it there.
+# The completed span must stand in the translation as it is: an added word is taken from just before or just after
+# the span where the translation has it, and dropped where it has it nowhere beside the span.
+COMPLETE_AS_TRANSLATED = False
+SPAN_FROM = collections.OrderedDict()   # a span's text -> (the translation, its start, its end) where it was taken
+
+
+def _span_from_note(text, translation, a, b):
+    """Notes where the span `text` stands in `translation` (chars a..b), for COMPLETE_AS_TRANSLATED."""
+    if not text or not translation:
+        return
+    SPAN_FROM[text] = (translation, a, b)
+    SPAN_FROM.move_to_end(text)
+    while len(SPAN_FROM) > 256:
+        SPAN_FROM.popitem(last=False)
+
+
+def _span_source(en):
+    """(translation, start, end) of the span `en` as noted, or of the noted span `en` is the end of (a leading
+    conjunction taken off) -> or None."""
+    got = SPAN_FROM.get(en)
+    if got:
+        return got
+    for text, (t, a, b) in reversed(SPAN_FROM.items()):
+        if text.endswith(en) and len(en) < len(text) and t[b - len(en):b] == en:
+            return t, b - len(en), b
+    return None
+
+
+def _as_translated(en, out):
+    """COMPLETE_AS_TRANSLATED: the span `en` completed to `out` -> `out` where the translation holds it as it stands,
+    else `en` grown by the added words the translation has just before or just after it (in its order), the others
+    dropped; None where the span's source is unknown (A2 as before)."""
+    import glosstranslate
+    src = _span_source(en)
+    if not src:
+        return None
+    t, a, b = src
+    fold = lambda x: re.sub(r"[^\w'’]", "", x.casefold()).replace("’", "'")
+    ts = glosstranslate.words(t)
+    T = [fold(t[x:y]) for x, y in ts]
+    O = [fold(x) for x in out.split() if fold(x)]
+    if any(T[k:k + len(O)] == O for k in range(len(T) - len(O) + 1)):
+        return out
+    E = collections.Counter(fold(x) for x in en.split() if fold(x))
+    added = collections.Counter(O) - E
+    inside = [k for k, (x, y) in enumerate(ts) if x >= a and y <= b]
+    if not inside:
+        return en
+    lo, hi = inside[0], inside[-1]
+    na, nb = a, b
+    while lo > 0 and added.get(T[lo - 1]):
+        added[T[lo - 1]] -= 1
+        lo -= 1
+        na = ts[lo][0]
+    while hi + 1 < len(T) and added.get(T[hi + 1]) and not t[ts[hi][1]:ts[hi + 1][0]].strip(" ") in (".", "!", "?"):
+        added[T[hi + 1]] -= 1
+        hi += 1
+        nb = ts[hi][1]
+    if (na, nb) == (a, b):
+        WHY_NO_SPAN["(A2: nothing added, not in the translation there)"] += 1
+        return en
+    WHY_NO_SPAN["(A2: added as the translation has it)"] += 1
+    got = t[na:nb]
+    if na == a and got[:1] != en[:1] and got[:1].casefold() == en[:1].casefold():
+        got = en[:1] + got[1:]          # the span's own case at its start (a sentence's capital taken off)
+    tail = re.search(r"[.,!?;:…”»\"]+$", en)
+    if nb == b or not tail or got.endswith(tail.group(0)):
+        return got
+    after = t[nb:nb + len(tail.group(0))]
+    return got + (after if after == tail.group(0) else "")
 
 
 COMPLETE_ORDER = True   # A2 in English's order: no article added, an object pronoun after its verb, a preposition
@@ -297,6 +372,10 @@ def _complete_span(gloss, en, units):
     for k in range(len(out) - 1, 0, -1):       # never a doubled word
         if fold(out[k]) == fold(out[k - 1]):
             del out[k]
+    if COMPLETE_AS_TRANSLATED and " ".join(out) != en:
+        got = _as_translated(en, " ".join(out))
+        if got is not None:
+            return got
     return " ".join(out)
 
 
@@ -366,7 +445,22 @@ def _second_agrees(gloss, second, text, covered, content_units):
 WHY_NO_SPAN = collections.Counter()     # why a span was refused, by reason: read by the drives, never by a page
 
 
-NEGATION = re.compile(r"(?i)\b(not|no|never|cannot|non|mai|nessun[oa]?)\b|n't\b")
+_NEGATION_PLAIN = re.compile(r"(?i)\b(not|no|never|cannot|non|mai|nessun[oa]?)\b|n't\b")
+_NEGATION_CURLY = re.compile(r"(?i)\b(not|no|never|cannot|non|mai|nessun[oa]?)\b|n['’]t\b")
+# S-guard-fold-apostrophe (span lane, item 3): a translation or a writer spells «doesn’t» with the curly apostrophe;
+# NEGATION reads it as the negation it is, so «a negation dropped» no longer throws a written «doesn’t»
+NEG_CURLY = False
+
+
+class _Negation:
+    """NEGATION.search(text): the negation words of English and Italian, and n't; n’t too where NEG_CURLY.  A
+    pattern in two forms behind a switch, read by the span's guards here and by the writer's guard in glossing."""
+
+    def search(self, text):
+        return (_NEGATION_CURLY if NEG_CURLY else _NEGATION_PLAIN).search(text)
+
+
+NEGATION = _Negation()
 
 
 # Design 1, switch 4 (en-tr 50 «artık genç» for "no longer young", 84; en-de 133, 55): a chunk that negates takes a
@@ -804,6 +898,8 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         text = text[:1].lower() + text[1:]
     if taken is not None:
         taken.update(range(lo, hi + 1))
+    if text.casefold() == translation[tspans[lo][0]:tspans[hi][1]].casefold():
+        _span_from_note(text, translation, tspans[lo][0], tspans[hi][1])
     for k in range(lo, hi + 1):         # a word glossagree made the chunk's claim says how
         if (translation, k) in AGREED and claimed.get(k, set()) & mine_set and k not in confirmed:
             confirmed[k] = AGREED[(translation, k)]

@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The span rules (lib/glossspan.py, run in glossing's namespace; docs/glossing.md "A span of the translation").
+
+    python3 -m unittest discover -s tests -p test_glossspan.py
+
+Each rule the span lane builds stands behind its own switch, off until it is measured; each test here drives the
+sentence its rule was built for, first with the switch as it is (the red: what the head says), then with it on.
+No analyzer, no translator, no model: the words are made here as glossing makes them.  Standard library only.
+"""
+import os
+import sys
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _p in (os.path.join(ROOT, "lib"), os.path.join(ROOT, "tests")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import glossing as G          # noqa: E402
+import glosstranslate         # noqa: E402
+
+
+def tw_of(t):
+    ts = glosstranslate.words(t)
+    return ts, [t[a:b].casefold() for a, b in ts]
+
+
+class CurlyApostrophe(unittest.TestCase):
+    """S-guard-fold-apostrophe: «doesn’t» is a negation as «doesn't» is (NEG_CURLY)."""
+
+    def test_the_curly_negation_is_a_negation(self):
+        with mock.patch.object(G, "NEG_CURLY", False):
+            self.assertIsNone(G.NEGATION.search("He doesn’t know."))         # the red: the head misses it
+            self.assertTrue(G.NEGATION.search("He doesn't know."))
+        with mock.patch.object(G, "NEG_CURLY", True):
+            self.assertTrue(G.NEGATION.search("He doesn’t know."))
+            self.assertTrue(G.NEGATION.search("He doesn't know."))
+            self.assertIsNone(G.NEGATION.search("He knows it’s true."))
+
+    def test_the_writers_guard_keeps_a_curly_negation(self):
+        # a written «doesn’t» for a composed "does not know": not «a negation dropped»
+        g = lambda: G._written_guards("en", "he doesn’t know", "he does not know", [], set(), None, "")
+        with mock.patch.object(G, "NEG_CURLY", False):
+            self.assertEqual(g(), "a negation dropped")
+        with mock.patch.object(G, "NEG_CURLY", True):
+            self.assertIsNone(g())
+
+
+def units(rows, code="it"):
+    """The units _complete_span is given, from a recorded call: [kind, phrase, verb, upos]."""
+    out = []
+    for kind, phrase, verb, upos in rows:
+        w = {"unit": {"kind": kind}, "upos": upos, "alts": [], "equivalent": phrase, "endings": []}
+        out.append({"unit": {"kind": kind}, "phrase": phrase, "verb": verb, "word": w, "code": code})
+    return out
+
+
+class CompleteAsTranslated(unittest.TestCase):
+    """A2 adds a chunk's small word only where the translation has it beside the span (COMPLETE_AS_TRANSLATED).
+    Each case is a call recorded on the it-en red list at da048111 (the it-en oracle's 13 + 26 rows spoiled after the
+    span was taken): the span, the units as glossing passed them, the sentence's translation."""
+
+    def both(self, en, rows, t):
+        a = t.index(en)
+        G._span_from_note(en, t, a, a + len(en))
+        with mock.patch.object(G, "COMPLETE_AS_TRANSLATED", False):
+            off = G._complete_span("en", en, units(rows))
+        with mock.patch.object(G, "COMPLETE_AS_TRANSLATED", True):
+            on = G._complete_span("en", en, units(rows))
+        return off, on
+
+    T13 = ("She, frightened, stopped resisting and grabbed the envelope as she looked anxiously at me, studying what "
+           "was the truth, my scream of hatred or the word of love with which she was granted everything she desired.")
+    T21 = ("Probably she had let herself be taken in order to free herself from the troubling protection of the Copler, "
+           "and it must have been a very painful surprise for her to realize that she had been given in vain")
+    T4 = ("Before I left, I pulled the envelope out of my pocket again that I told you about good intentions because a "
+          "good purpose had created it.")
+
+    def test_it_13_no_preposition_the_translation_does_not_have(self):
+        off, on = self.both("stopped resisting", [["word", "stopped", True, "VERB"], ["grammar", "from the", False, "ADP"],
+                                                  ["word", "resisting", True, "VERB"]], self.T13)
+        self.assertEqual(off, "stopped from resisting")
+        self.assertEqual(on, "stopped resisting")
+
+    def test_it_13_no_pronoun_after_a_complete_clause(self):
+        off, on = self.both("everything she desired", [["grammar", "everything", False, "DET"],
+                                                       ["grammar", "that", False, "PRON"], ["word", "what", False, "ADV"],
+                                                       ["grammar", "it", False, "PRON"], ["grammar", "", False, "AUX"],
+                                                       ["word", "had desired", True, "VERB"]], self.T13)
+        self.assertEqual(off, "everything she desired it")
+        self.assertEqual(on, "everything she desired")
+
+    def test_it_21_no_pronoun_the_translation_has_elsewhere(self):
+        off, on = self.both("Probably she", [["word", "Probably", False, "ADV"], ["grammar", "it", False, "PRON"]],
+                            self.T21)
+        self.assertEqual(off, "Probably she it")
+        self.assertEqual(on, "Probably she")
+
+    def test_it_4_no_preposition_where_the_translation_has_another(self):
+        off, on = self.both("good intentions", [["grammar", "of the", False, "ADP"], ["word", "good", False, "ADJ"],
+                                                ["word", "intentions", False, "NOUN"]], self.T4)
+        self.assertEqual(off, "of good intentions")
+        self.assertEqual(on, "good intentions")
+
+    def test_a_word_the_translation_has_beside_the_span_is_added_in_its_place(self):
+        # the small word the translation has just before the span: taken, in the translation's order and case
+        off, on = self.both("good intentions", [["grammar", "about", False, "ADP"], ["word", "good", False, "ADJ"],
+                                                ["word", "intentions", False, "NOUN"]], self.T4)
+        self.assertEqual(off, on)
+        self.assertEqual(on, "about good intentions")
+
+    def test_a_span_of_unknown_source_is_completed_as_before(self):
+        rows = [["grammar", "of the", False, "ADP"], ["word", "zzz", False, "NOUN"]]
+        with mock.patch.object(G, "COMPLETE_AS_TRANSLATED", True):
+            on = G._complete_span("en", "zzz qqq", units(rows))
+        with mock.patch.object(G, "COMPLETE_AS_TRANSLATED", False):
+            off = G._complete_span("en", "zzz qqq", units(rows))
+        self.assertEqual(on, off)
+
+
+if __name__ == "__main__":
+    unittest.main()
