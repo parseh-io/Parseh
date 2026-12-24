@@ -397,7 +397,11 @@ class TheSheetOfStyles(unittest.TestCase):
 
     def test_the_sheet_is_half_the_window_with_a_floor(self):
         self.assertRegex(self.css, r"height:max\(240px,calc\(var\(--pg-vh,8px\) \* 55\)\)")
-        self.assertIn("env(safe-area-inset-bottom)", self.css)
+        # both panes stay above the bottom inset: the device's or the app's, the larger (a0.8.4, 970424b8: env() is 0
+        # in the app's WebView, which says its own as --app-inset-bottom; tests/app_gesture_bar.mjs drives it)
+        inset = "max(env(safe-area-inset-bottom,0px),var(--app-inset-bottom,0px))"
+        for pane, pad in ((".pg-pane-theme", "padding:0 16px calc(14px + "), (".pg-pane-index", "padding:0 0 calc(10px + ")):
+            self.assertIn(".pg-sheet %s{%s%s)}" % (pane, pad, inset), self.css, pane)
 
     def test_a_fingers_target_and_a_phones_word(self):
         self.assertGreaterEqual(self.css.count("min-height:48px"), 8)
