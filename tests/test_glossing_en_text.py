@@ -469,6 +469,14 @@ class EnglishGrammarKeys(unittest.TestCase):
             self.assertEqual(self.g(gloss, "about", "ADV"), word, gloss)
         self.assertEqual(self.g("fa", "about", "ADP"), "درباره")      # about the war: as before
 
+    def test_since_while_next_in_every_language(self):      # diag-d S-pos-sense: en-fa 131 «since» -> کی, 117 next
+        for gloss in self.GLOSSES:
+            for w, upos in (("since", "SCONJ"), ("since", "ADP"), ("while", "SCONJ"), ("next", "ADJ")):
+                self.assertTrue(self.g(gloss, w, upos), (gloss, w, upos))
+        self.assertEqual(self.g("fa", "since", "SCONJ"), "از وقتی که")
+        self.assertEqual(self.g("de", "since", "ADP"), "seit")
+        self.assertEqual(self.g("fa", "next", "ADJ"), "بعدی")
+
     def test_much_out_why_how_long_in_every_language(self):
         for gloss in self.GLOSSES:
             for w, upos in (("much", "ADJ"), ("much", "ADV"), ("out", "ADV"), ("how long", None)):

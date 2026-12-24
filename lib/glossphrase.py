@@ -571,7 +571,8 @@ for _p, _w in PERIPHRASTIC.items():
     for _g, _t in GRAMMAR["en"].items():
         _t[_p] = _w[_g] if _g in _w else _t[_w["like"]]
 # WORDS OF THEIR OWN (diag-d S-grammar-keys: en-fa 46, 109 «about an hour» -> درباره, 133 «much doubt» -> اغلب, 137 «we
-# were out» -> فرار, 46 «Why,», 54 «How long»): each language's word, over the table's
+# were out» -> فرار, 46 «Why,», 54 «How long»; S-pos-sense: 131 «since he'd shaved» -> کی, 117 «the next moment» ->
+# سپس): each language's word, over the table's
 WORD_KEYS = {
     "about|ADV": dict(fa="حدود", tr="yaklaşık", ar="حوالي", hi="लगभग", de="etwa", fr="environ", es="unos", ca="uns",
                       ja="約", zh="大约"),      # about an hour, about two hours: before a number
@@ -581,6 +582,14 @@ WORD_KEYS = {
                      ja="とても", zh="很"),
     "out|ADV": dict(fa="بیرون", tr="dışarı", ar="خارج", hi="बाहर", de="draußen", fr="dehors", es="fuera", ca="fora",
                     ja="外", zh="外面"),
+    "since|SCONJ": dict(fa="از وقتی که", tr="beri", ar="منذ أن", hi="जब से", de="seit", fr="depuis que",
+                        es="desde que", ca="des que", ja="以来", zh="自从"),
+    "since|ADP": dict(fa="از", tr="beri", ar="منذ", hi="से", de="seit", fr="depuis", es="desde", ca="des de",
+                      ja="以来", zh="自从"),
+    "while|SCONJ": dict(fa="در حالی که", tr="iken", ar="بينما", hi="जबकि", de="während", fr="pendant que",
+                        es="mientras", ca="mentre", ja="間", zh="当"),
+    "next|ADJ": dict(fa="بعدی", tr="sonraki", ar="التالي", hi="अगला", de="nächste", fr="prochain",
+                     es="siguiente", ca="següent", ja="次の", zh="下一个"),
     "why|INTJ": dict(fa="", tr="", ar="", hi="", de="", fr="", es="", ca="", ja="", zh=""),
     "how long": dict(fa="چه مدت", tr="ne kadar", ar="كم من الوقت", hi="कितनी देर", de="wie lange",
                      fr="combien de temps", es="cuánto tiempo", ca="quant de temps", ja="どのくらい", zh="多久"),
