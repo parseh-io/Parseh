@@ -1363,6 +1363,22 @@ class DictsFourJoins(Base):
         self.assertNotIn("پخته کردن", got)
 
 
+class TranslationNameHeard(unittest.TestCase):
+    """A name of the translation heard in a Persian word no dictionary has (هاگرید: Hagrid): the consonant table of
+    the names is its own, not the Arabic transliteration's (19e90629 had shadowed it)."""
+
+    def test_the_names_table_is_persian_consonants(self):
+        self.assertEqual(glossunits._AR_SOUND.get("ه"), "h")
+        self.assertEqual(glossunits._AR_SOUND.get("گ"), "g")
+        self.assertEqual(glossunits._AR_SOUND.get("و"), "v")
+
+    def test_hagrid_heard(self):
+        self.assertTrue(glossunits._heard("هاگرید", "Hagrid"))
+        u = [x for x in glossunits.units("fa", "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.",
+                                          names=["Hagrid", "McGonagall", "Professor"]) if x["words"] == ["هاگرید"]]
+        self.assertEqual((u[0]["kind"], u[0].get("name_by")), ("name", "names"))
+
+
 class ShodanIsNoKardan(Base):
     """A form of شدن is never read as کردن (the reuse lane's 300 sentences: خاموش شد, مجبور شده, تقویت شود came out
     خاموش کردن, مجبور کردن, تقویت کردن, as the analyzer lemmatizes شد as کرد#کن): X شدن is one unit, the

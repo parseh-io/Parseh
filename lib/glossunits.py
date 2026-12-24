@@ -3055,7 +3055,7 @@ def _ar_host(code, w, L, register):
     return False
 
 
-_AR_SOUND = {"ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z",
+_AR_TRANSLIT = {"ب": "b", "ت": "t", "ث": "t", "ج": "j", "ح": "h", "خ": "k", "د": "d", "ذ": "d", "ر": "r", "ز": "z",
              "س": "s", "ش": "s", "ص": "s", "ض": "d", "ط": "t", "ظ": "z", "ع": "c", "غ": "g", "ف": "f", "ق": "q",
              "ك": "k", "ل": "l", "م": "m", "ن": "n", "ه": "h", "ء": "'", "أ": "'", "إ": "'", "ؤ": "'", "ئ": "'"}
 
@@ -3096,8 +3096,8 @@ def _ar_sound(vowelled):
             if last == ("u" if ch == "و" else "i") and nxt not in "\u064e\u064f\u0650\u0651\u0652":
                 continue            # a long vowel
             out.append("w" if ch == "و" else "y"); last = ""
-        elif ch in _AR_SOUND:
-            out.append(_AR_SOUND[ch]); last = ""
+        elif ch in _AR_TRANSLIT:
+            out.append(_AR_TRANSLIT[ch]); last = ""
     return "".join(out)
 
 
