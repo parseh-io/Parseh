@@ -1064,6 +1064,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
                           context={"translation": dict(book)})
         self.assertTrue(seen)
         self.assertTrue(all("सोना" in (c.get("names") or ()) for c in seen), [c.get("names") for c in seen])
+        self.assertIn("सोना", G.NAMES_USED)            # the list it used, for the page to keep with the book
 
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
