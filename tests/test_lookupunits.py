@@ -125,7 +125,8 @@ class Joining(unittest.TestCase):
             self.assertEqual([c["head"] for c in _row(r, word).get("compounds") or []][:1], ["باز کردن"], word)
 
     def test_an_elision_gets_its_full_word_first(self):
-        r = _door("it", "quand’era sera.", DROGANO)
+        with mock.patch.object(lookupunits, "LEMMA_FIRST", {"it"}):
+            r = _door("it", "quand’era sera.", DROGANO)
         row = next(w for w in r["words"] if w["word"].startswith("quand"))
         self.assertEqual(row["hits"][0]["headword"], "quando")
 
@@ -134,10 +135,18 @@ class Joining(unittest.TestCase):
         fake = [{"span": [0, 7], "pieces": [[0, 7]], "kind": "word", "lemma": "sera", "sure": True, "words": ["ragazzi"],
                  "entry": {"dict": "bilingual", "id": 9, "headword": "sera"}, "sort": "word"}]
         with mock.patch.object(glossunits, "units", lambda *a, **k: copy.deepcopy(fake)):
-            r = _door("it", "ragazzi", "ragazzi")
+            with mock.patch.object(lookupunits, "LEMMA_FIRST", {"it"}):
+                r = _door("it", "ragazzi", "ragazzi")
+            lookupunits.forget()
+            kept = _door("it", "ragazzi", "ragazzi")           # Italian is not among LEMMA_FIRST: as the panel had it
         heads = [h["headword"] for h in r["words"][0]["hits"]]
         self.assertEqual(heads[0], "sera")
         self.assertEqual(heads[1:], [h["headword"] for h in before["words"][0]["hits"]])
+        self.assertEqual([h["headword"] for h in kept["words"][0]["hits"]],
+                         [h["headword"] for h in before["words"][0]["hits"]])
+
+    def test_the_reorder_is_for_the_languages_read(self):
+        self.assertEqual(lookupunits.LEMMA_FIRST, {"fa", "hi"})
 
     def test_a_name_keeps_its_row(self):
         fake = [{"span": [0, 5], "pieces": [[0, 5]], "kind": "name", "lemma": "acqua", "sure": True,

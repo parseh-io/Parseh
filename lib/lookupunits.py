@@ -17,7 +17,8 @@ B. THE UNIT IN THE PANEL.  glossunits.units reads the sentence once (cached here
      already.  The page draws `compounds` first (lib/tex2html.py cloudCompounds and the editor's sidebar, the
      player's phrase box), so nothing in a layout changes;
    - a word whose units lemma is not the panel's first lemma (an elision: «quand’» is quando; هری is not هر) gets
-     the units lemma's entry FIRST among its hits, the panel's own after it, none removed;
+     the units lemma's entry FIRST among its hits, the panel's own after it, none removed -- in the languages of
+     LEMMA_FIRST only, each admitted on its own read;
    - a NAME adds nothing and removes nothing (names in the panel are a0.8.8's); a unit the reader marks unsure
      (`sure: false`), or one whose entry is not in the bilingual dictionary the panel reads, adds nothing;
    - a unit carrying `passive_of` (Persian X شدن read from the X کردن entry) is shown as X شدن with the reader's
@@ -37,6 +38,11 @@ import lookup
 
 ON = True                    # B: the units in the panel (measured: TODOs/a0.8.7-pages/panel-units/)
 WHOLE = True                 # A: every word of the text its row, a word written twice once
+# THE LEMMA REORDER, per language: a one-word unit's lemma put first only where two blind readers found it better
+# (TODOs/a0.8.7-pages/panel-units/read/: fa 2.5 : 0.5, hi 9.25 : 2.75; it 6 : 4, ar 6 : 4, tr 3 : 2 are near a coin
+# until the units lane's mends are in: the worse rows are TODOs/a0.8.7-pages/panel-units/worse-lemma-rows.md).
+# A language joins on its own read.  The compounds are added in every language.
+LEMMA_FIRST = {"fa", "hi"}
 
 # the units kinds of several words that become a row's compound (glossunits.KIND's values)
 MULTI = {"compound-verb", "split-verb", "idiom", "phrase", "proverb"}
@@ -197,7 +203,7 @@ def apply(code, result, text, sentence, variety=None, register=None):
                 continue
             w["compounds"] = [c] + have
             COUNTS["compounds"] += 1
-        if multi or len(over) != 1:
+        if multi or len(over) != 1 or code.split(".")[0] not in LEMMA_FIRST:
             continue
         u = over[0]
         if u.get("kind") not in SINGLE or u.get("sure") is False or not u.get("entry"):
