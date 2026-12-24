@@ -903,6 +903,15 @@ A language whose file says nothing gets nothing.
 After the marks, an Arabic word is tried with the hamza seats `look_up` tries (`lookup.hamza_seats`, one rule
 for both). A word opening ال is read with the article first, then as a word of its own: اَلاف is آلاف.
 
+**A separable verb under its dictionary's headword (`split_verb`).** A verb and the particle the parse gives it
+(`compound:prt`) are looked up as the language's dictionary writes them, by a template in
+lib/lang/<code>.lookup.json: German `"{particle}{verb}"`, so fauchte … an is anfauchen and gab … zurück is
+zurückgeben. Before, the pair was named in the sentence's order (fauchen an) and reached no entry: every one of 17
+in 149 unseen German sentences. Where the data says `"reach": null`, no count of words between the two parts them:
+the parse itself joined them, and the German particle closes its clause, however far from the verb. English needs no
+template: the parse already names a phrasal verb as its dictionary does (give back). A language whose file says
+nothing is unchanged.
+
 **A form no dictionary lists (`unlisted`).** When nothing else reads a word, units try it as a form of a listed
 one, by the language's data (`"unlisted"` in lib/lang/<code>.lookup.json). Each step runs only if the ones before
 found nothing:

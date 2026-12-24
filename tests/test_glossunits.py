@@ -3983,5 +3983,36 @@ class FormsNoDictionaryLists(unittest.TestCase):
         # (Italian: passive_parse false in it.lookup.json; «dicevo» came out passive)
         self.assertIsNone(self.one("it", "La casa fu costruita nel 1900.", "costruita").get("voice"))
 
+
+class SplitVerbHeadword(unittest.TestCase):
+    """A separable verb the parse joins (compound:prt) is looked up under the headword its language's dictionary
+    writes (German: the particle and the infinitive joined, anfauchen; "split_verb" in lib/lang/<code>.lookup.json),
+    and where the parse itself gives the particle to its verb, no count of words between parts them (the span lane's
+    class B4 and D: fauchte … an found no entry; gab … zurück six words apart made no unit)."""
+
+    def one(self, s, word):
+        needs_dictionaries(self, "de")
+        if not analyzer.available("de", syntax=True):
+            self.skipTest("no German analyzer here")
+        a = analyzer.analyze("de", s, syntax=True)
+        return next(u for u in glossunits.units("de", s, analysis=a) if word in u["words"])
+
+    def test_the_particle_and_the_infinitive_joined(self):
+        for s, verb, prt, head in (
+                ("Erst als Czentovic wieder endlos überlegte, fauchte er ihn plötzlich an.", "fauchte", "an",
+                 "anfauchen"),
+                ("Er gab mir das Buch zurück.", "gab", "zurück", "zurückgeben")):
+            with self.subTest(head=head):
+                u = self.one(s, verb)
+                self.assertEqual((u["kind"], u["lemma"], (u.get("entry") or {}).get("headword")),
+                                 ("split-verb", head, head))
+                self.assertIn(prt, u["words"])
+
+    def test_no_count_of_words_parts_what_the_parse_joins(self):
+        s = ("Gerade die Regelmäßigkeit meiner Exerzitien gab meiner Denkfähigkeit die schon erschütterte "
+             "Sicherheit zurück.")
+        u = self.one(s, "gab")
+        self.assertEqual((u["lemma"], u["words"]), ("zurückgeben", ["gab", "zurück"]))
+
 if __name__ == "__main__":
     unittest.main()
