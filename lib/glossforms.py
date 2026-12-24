@@ -1883,44 +1883,156 @@ def past_in_translation(code, lemma, translation):
 def witnessed(code, lemma, translation):
     """Does the sentence's `translation` use `lemma` in some inflected form?  The stem at a word's start (tr:
     adamla, aldıklarını, yürüyüşlerden, duruyordu; the t, k, p, ç softened before a vowel), a Persian verb's
-    present or past stem inside a word (می‌گفت, بگوید) with its compound's other words beside it, a noun at a
-    word's start (مهمانی‌های).  The forms' side of the witness (core's glossuses.uses reads only what the
+    present or past stem inside a word (می‌گفت, بگوید) with its compound's other words just before it, a noun at
+    a word's start (مهمانی‌های).  The forms' side of the witness (core's glossuses.uses reads only what the
     dictionary lemmatises); True / False."""
+    return bool(witness_spans(code, lemma, translation))
+
+
+_LIGHT = {"tr": {"olmak", "etmek", "eylemek", "yapmak"}, "fa": {"کردن", "شدن", "بودن", "داشتن", "دادن", "زدن"},
+          "de": {"sein", "haben", "werden", "machen"}, "fr": {"être", "avoir", "faire"},
+          "es": {"ser", "estar", "haber", "hacer"}, "ca": {"ser", "estar", "haver", "fer"}}
+_EN_LIGHT = {"be", "have", "do", "make", "get", "let", "will", "go", "come", "take", "give", "put", "can", "may",
+             "must", "shall", "would", "could", "should", "might", "seem", "become", "keep"}
+
+
+def senses(code, english):
+    """The learner language's verbs that are a sense of the English verb in ANY dictionary here: en.db's
+    translation rows (say: demek, söylemek) and the own-language dictionary's English senses (tr.db: yemin etmek
+    "to swear", fa.db: فریاد زدن "to yell, shout").  -> frozenset; none for English's light verbs."""
     code = (code or "").split(".")[0]
-    t = _unmarked(translation or "").casefold()
-    if not t or not lemma:
-        return False
-    if code == "fa":
-        t = t.translate(_FA_FOLD)
-    words = re.findall(r"[\w\u200c]+", t)
-    plain = [w.replace(ZWNJ, "") for w in words]
+    e = (english or "").casefold().strip()
+    if not e or e in _EN_LIGHT:
+        return frozenset()
+    out = set()
+    en = _db("en")
+    if en is not None:
+        try:
+            for (w,) in en.execute("SELECT t.word FROM entry e JOIN translation t ON t.entry_id = e.id WHERE "
+                                   "e.headword = ? AND e.pos = 'verb' AND t.lang = ?", (e, code)):
+                w = re.sub(r"\s*\([^)]*\)", "", w or "").strip()
+                if w:
+                    out.add(w)
+        except Exception:               # noqa: BLE001
+            pass
+    out |= _own_senses(code).get(e, set())
+    return frozenset(x for x in out if x not in _LIGHT.get(code, ()) and _LEMMA_LIKE.match(x))
+
+
+@functools.lru_cache(maxsize=16)
+def _own_senses(code):
+    """English verb -> {own verbs} from dict/<code>.db's verb senses: each "to X, Y; to Z" item of one or two
+    words, its first word the English verb (to shout, yell suddenly: shout, yell)."""
+    out = {}
+    db = _db(code)
+    if db is None:
+        return out
+    try:
+        rows = db.execute("SELECT headword, sense FROM entry WHERE pos = 'verb'").fetchall()
+    except Exception:                   # noqa: BLE001
+        return out
+    for head, sense in rows:
+        for line in (sense or "").split("\n"):
+            line = re.sub(r"\([^)]*\)", "", line)
+            for item in re.split(r"[,;]", line):
+                ws = item.strip().casefold().split()
+                if ws[:1] == ["to"]:
+                    ws = ws[1:]
+                if 1 <= len(ws) <= 2 and ws[0].isalpha():
+                    out.setdefault(ws[0], set()).add(head)
+    return out
+
+
+def from_translation(code, english, lemma, translation, taken=()):
+    """THE TRANSLATION'S OWN VERB, where the chosen `lemma` is not witnessed: the stretch of the `translation`
+    that is a form of one of the English verb's senses (senses()), as it stands -> (text, its lemma), or None
+    where none is there, or two different stretches are (no guess between them), or the stretch is one another
+    word already took (`taken`: [(start, end)]) or is the dictionary form itself (demek istemedi)."""
+    found = {}
+    for cand in senses(code, english) | ({lemma} if lemma else set()):
+        for st in witness_spans(code, cand, translation):
+            if any(a < st[1] and st[0] < b for a, b in taken):
+                continue
+            text = translation[st[0]:st[1]]
+            if _unmarked(text).casefold() == _unmarked(cand).casefold():
+                continue
+            found.setdefault(st, set()).add(cand)
+    if not found:
+        return None
+    spans = sorted(found)
+    if any(not (a[1] <= b[0] or b[1] <= a[0]) for a in spans for b in spans if a != b):
+        spans = [max(spans, key=lambda x: x[1] - x[0])]           # güvence verdi holds verdi: the longer stretch
+        if any(not (spans[0][0] <= a[0] and a[1] <= spans[0][1]) for a in found):
+            return None
+    if len(spans) != 1:
+        return None
+    st = spans[0]
+    lem = sorted(found[st], key=lambda c: (-len(c.split()), c != lemma, c))[0]
+    return translation[st[0]:st[1]], lem, st
+
+
+_WORD = re.compile(r"[\w\u200c\u064b-\u065f\u0670]+")
+
+
+def witness_spans(code, lemma, translation):
+    """Where the `translation` uses `lemma` (see witnessed): [(start, end)] of each stretch, from the compound's
+    first word (a Persian می or نمی written apart included) to the word holding the stem."""
+    code = (code or "").split(".")[0]
+    if not (translation or "").strip() or not lemma:
+        return []
+    toks = []
+    for m in _WORD.finditer(translation):
+        k = _unmarked(m.group()).casefold()
+        if code == "fa":
+            k = k.translate(_FA_FOLD)
+        toks.append((m.start(), m.end(), k, k.replace(ZWNJ, "")))
     lem = _unmarked(lemma).casefold()
     if code == "fa":
         lem = lem.translate(_FA_FOLD)
     *rest, last = lem.split()
-    if any(not any(x.replace(ZWNJ, "") in w for w in plain) for x in rest):
-        return False
-    if code == "tr":
-        st = last[:-3] if last.endswith(("mak", "mek")) and len(last) > 4 else last
-        if st in _TR_SOFTEN_VERB:
-            st = st[:-1]
-        cands = {st}
-        if st[-1:] in "tkpç":
-            cands.add(st[:-1] + {"t": "d", "k": "ğ", "p": "b", "ç": "c"}[st[-1]])
-        if last.endswith(("mak", "mek")) and st[-1:] in _TR_VOWELS and len(st) > 3:
-            cands.add(st[:-1])                                    # söyle-: söylüyor
-        verb = last.endswith(("mak", "mek"))
-        return any(w.startswith(c) for w in words for c in cands
-                   if len(c) >= 3 or w == c or (len(c) == 2 and verb and len(w) >= 5))   # al-: aldıklarını
-    if code == "fa":
-        x = last.replace(ZWNJ, "")
-        stems = _fa_stems(last) if last.endswith(("دن", "تن")) else None
-        if stems:
-            prs, _t, ps = stems
-            return any(k in w and (len(k) >= 3 or len(w) > len(k) + 1) for w in plain for k in (prs, ps))
-            #                       رو (رفتن's stem) alone is the colloquial را: a short stem needs a prefix or ending
-        return any(w.startswith(x) for w in plain)
-    return any(w.startswith(last) for w in words)
+    rest = [x.replace(ZWNJ, "") for x in rest]
+
+    def holds(k, w, plain):
+        if code == "tr":
+            st = last[:-3] if last.endswith(("mak", "mek")) and len(last) > 4 else last
+            cands = {st}
+            if st[-1:] in "tkpç":
+                cands.add(st[:-1] + {"t": "d", "k": "ğ", "p": "b", "ç": "c"}[st[-1]])
+            if last.endswith(("mak", "mek")) and st[-1:] in _TR_VOWELS and len(st) > 3:
+                cands.add(st[:-1])                                # söyle-: söylüyor
+            if last in ("demek", "yemek"):
+                cands.add(last[0] + "i")                          # diyor, yiyor
+            verb = last.endswith(("mak", "mek"))
+            if w in ("diye", "deyu"):
+                return False                                      # the quotative, no verb of the sentence
+            return any(w.startswith(c) for c in cands
+                       if len(c) >= 3 or w == c or (len(c) == 2 and verb and len(w) >= 4))   # al-: aldı, de-: dedi
+        if code == "fa":
+            stems = _fa_stems(last) if last.endswith(("دن", "تن")) else None
+            if stems:
+                prs, _t, ps = stems
+                return any(x in plain and (len(x) >= 3 or len(plain) > len(x) + 1 or rest) for x in (prs, ps))
+                #          رو (رفتن's stem) alone is the colloquial را: a short stem needs a prefix or ending
+            return plain.startswith(last.replace(ZWNJ, ""))
+        return w.startswith(last)
+
+    out = []
+    for i, (s0, e0, w, plain) in enumerate(toks):
+        if not holds(None, w, plain):
+            continue
+        start, at, ok = s0, i, True
+        for x in reversed(rest):                   # the compound's other words just before it (فریاد زد, güvence)
+            back = next((j for j in range(at - 1, max(-1, at - 4), -1) if x in toks[j][3]), None)
+            if back is None:
+                ok = False
+                break
+            at, start = back, toks[back][0]
+        if not ok:
+            continue
+        if code == "fa" and at > 0 and toks[at - 1][3] in ("می", "نمی") and at == i:
+            start = toks[at - 1][0]                # می گفت written apart
+        out.append((start, e0))
+    return out
 
 
 # English preposition -> the Turkish case that says it (the brief: of -in, on -de, to -e, from -den, with -le)
@@ -2078,6 +2190,8 @@ WITNESS = True           # a form only on a lemma something confirms: the word's
 #                          choice or glossuses.uses), else the sentence's translation using it (glossuses.uses or
 #                          witnessed); nothing confirms -> the word stays bare (eval-c: a right form on a wrong
 #                          lemma reads worse than the bare wrong word, tr 10 of 12 such chunks, fa 6 of 6)
+TAKE = True              # the third case: an unconfirmed lemma takes the translation's own verb when that verb is
+#                          a sense of the English word in some dictionary (from_translation), else stays bare
 APPLY = {"tr", "fa"}             # the learner languages apply() changes; the rest are measured first, then added
 _EN_POSSESSOR = {"my": (1, "sg"), "your": (2, "sg"), "his": (3, "sg"), "her": (3, "sg"), "its": (3, "sg"),
                  "our": (1, "pl"), "their": (3, "pl")}
@@ -2178,6 +2292,7 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
         return witnessed(g, eq, translation)
 
     changed = 0
+    taken = []                          # the translation's stretches already taken for a word
     for pid, pw in sorted(P.items(), key=lambda kv: _num(kv[0])):
         j = alone(pid)
         if j is None:
@@ -2204,6 +2319,23 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
         if pw.upos in ("VERB", "AUX") and not rel.startswith("aux") and rel != "cop":
             f = en_features(pw, P, kids)
             eq = lemma_of(w)
+            if f and not eq and TAKE and translation and lemma_of(w, confirm=False):
+                # unconfirmed: the translation's own verb where it is a sense of the English word (dedi for
+                # said, söylemek unwitnessed), as it stands, and its lemma for the vocabulary line; else bare
+                got = from_translation(g, pw.lemma, lemma_of(w, confirm=False), translation, taken)
+                takes = [k.id for k in kids.get(pid, ()) if (k.relation or "") in ("aux", "aux:pass", "cop")
+                         or ((k.relation or "").startswith("advmod") and (k.lemma or "").casefold() in ("not", "n't"))]
+                if got and together(j, takes):
+                    text, lem, st = got
+                    w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent")}
+                    w["marker"], w["equivalent"] = text, lem
+                    taken.append(st)
+                    changed += 1
+                    for k in kids.get(pid, ()):
+                        kr, kl = k.relation or "", (k.lemma or "").casefold()
+                        if kr in ("aux", "aux:pass") or (kr.startswith("advmod") and kl in ("not", "n't")):
+                            silence(k.id)
+                continue
             if not f or not eq:
                 continue
             f = dict(f, transitive=any((k.relation or "") == "obj" for k in kids.get(pid, ())))

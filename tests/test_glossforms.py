@@ -757,8 +757,18 @@ class Apply(_Dicts):
         self.assertEqual(G.apply("tr", ws, a, translation="Kendimi tutamadım."), 1)   # tut-: the translation's
         self.assertEqual(ws[3]["marker"], "tutamadım")
         ws = self._words(("I", "ben"), ("could", "-ebil"), ("n't", "değil"), ("hold", "tutmak"))
-        ws[3]["confirmed"] = False                                              # core's vote says no
-        self.assertEqual(G.apply("tr", ws, a, translation="Kendimi tutamadım."), 0)
+        ws[3]["confirmed"] = False          # core's vote says no: the translation's own verb, as it stands
+        self.assertEqual(G.apply("tr", ws, a, translation="Kendimi tutamadım."), 1)
+        self.assertEqual((ws[3]["marker"], ws[3]["equivalent"], ws[3]["formed"]["taken"]),
+                         ("tutamadım", "tutmak", "tutamadım"))
+        ws = self._words(("I", "ben"), ("could", "-ebil"), ("n't", "değil"), ("hold", "tutmak"))
+        ws[3]["confirmed"] = False          # the translation has no verb for it: bare
+        self.assertEqual(G.apply("tr", ws, a, translation="Kendime hakim olamadım."), 0)
+
+    def test_from_translation(self):        # eval-c tr 72 «dedi», fa 114 «فریاد زدم» (now a development set)
+        self.assertEqual(G.from_translation("tr", "hold", "tutmak", "Onu tuttu, sonra tutmak istedi.")[:2],
+                         ("tuttu", "tutmak"))             # the dictionary form itself is never the taken form
+        self.assertIsNone(G.from_translation("tr", "hold", "tutmak", "Onu tuttu ve yine tuttu."))   # two: no guess
 
     def test_witnessed(self):
         self.assertTrue(G.witnessed("tr", "adam", "bir adamla kavga etti"))
