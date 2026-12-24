@@ -108,6 +108,9 @@ class Check(unittest.TestCase):
             self.assertEqual(GS._first_lemma("it", "banca"), "banca")
             self.assertEqual(GS._first_lemma("tr", "derdi"), "demek")
             self.assertIsNone(GS._first_lemma("ar", "فضحك"))
+            self.assertTrue(GS.in_doubt("ar", U("فضح", "VERB", "to disgrace", w="فضحك")))
+            with mock.patch.object(GS, "SENSE_DOUBT_NONE", False):    # fa 40 مشنگ: Persian's form table is empty
+                self.assertFalse(GS.in_doubt("fa", U("مشنگ", "ADJ", "confused", ["Muggle"], w="مشنگ")))
             self.assertTrue(GS.in_doubt("it", U("bancare", "VERB", "to lay", w="banca")))
             self.assertFalse(GS.in_doubt("tr", U("demek", "VERB", "to say", w="derdi")))
             live = U("bancare", "VERB", "to lay")       # as glossing holds it: the unit's own phrase

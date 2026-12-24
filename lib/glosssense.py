@@ -121,6 +121,8 @@ def head(sense):
 
 SENSE_DOUBT = True          # never contradicted where the lemma is in doubt: the look-up's first lemma for the word
 #                             is another (derdi: demek, the analyzer's dert), or the look-up finds none (فضحك)
+SENSE_DOUBT_NONE = True     # ... where the look-up finds nothing (فضحك); off for a language whose look-up is not its
+#                             form table (Persian's is empty: مشنگ, خانواده‌های), where nothing would be read
 SENSE_DOUBT_WEAK = False    # ... or the unit is marked weak (unsure): measured both ways
 
 
@@ -154,7 +156,7 @@ def in_doubt(code, w):
         return False
     first = _first_lemma(code, surface)
     if first is None:
-        return True
+        return SENSE_DOUBT_NONE
     return bool(first) and first.casefold() != (w.get("lemma") or "").casefold()
 
 
