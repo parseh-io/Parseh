@@ -49,7 +49,11 @@ IT = [(k + 100, w, "noun", "thing %d" % k, []) for k, w in enumerate(LONG_WORDS)
     (7, "ragazzo", "noun", "boy", ["ragazzi"]),
     (8, "i", "art", "the", []),
     (9, "sera", "noun", "evening", []),
+    (20, "prendere sole", "phrase", "to sunbathe", []), (21, "prendere", "verb", "to take", ["prende"]),
+    (22, "sole", "noun", "sun", []), (24, "prendere qualcosa", "phrase", "to take something", []),
+    (26, "prendere sale", "phrase", "see prendere, sale", []), (27, "di le", "phrase", "of the", []),
 ]
+SOLE = "lei prende sole di la."
 DROGANO = "i ragazzi si drogano quand’era sera."
 FA = [(1, "باز", "adj", "open", []), (2, "کردن", "verb", "to do", ["کرد", "می‌کرد"]),
       (3, "باز کردن", "verb", "to open", ["باز کرد", "باز میکرد", "باز می‌کرد"]),
@@ -178,6 +182,44 @@ class Joining(unittest.TestCase):
         self.assertEqual(c["hit"]["headword"], "باز شدن")
         self.assertEqual(c["hit"]["note"], "the passive of «باز کردن»")
         self.assertNotIn("باز کردن", json.dumps(c["hit"]["headword"], ensure_ascii=False))
+
+    # A READER WITHOUT THE ANALYZER: units' unsure unit taken where the sentence writes it as the entry does
+    def _unsure(self, eid, head, pieces, words, text="prende"):
+        fake = [{"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": "phrase", "lemma": head,
+                 "sure": False, "words": words, "sort": "phrase",
+                 "entry": {"dict": "bilingual", "id": eid, "headword": head}}]
+        with mock.patch.object(glossunits, "units", lambda *a, **k: copy.deepcopy(fake)), \
+                mock.patch.object(lookupunits, "SURFACE", {"it"}):
+            return _door("it", text, SOLE)
+
+    def test_without_the_analyzer_a_unit_written_as_its_entry_is_taken(self):
+        r = self._unsure(20, "prendere sole", [[4, 10], [11, 15]], ["prende", "sole"])
+        c = _row(r, "prende")["compounds"][0]
+        self.assertEqual((c["head"], c["hit"]["headword"]), ("prendere sole", "prendere sole"))
+        self.assertEqual(lookupunits.COUNTS["surface"], 1)
+
+    def test_without_the_analyzer_the_guards_refuse(self):
+        for why, args in (("placeholder", (24, "prendere qualcosa", [[4, 10], [11, 15]], ["prende", "sole"])),
+                          ("count", (20, "prendere sole", [[4, 10], [11, 15], [16, 18]], ["prende", "sole", "di"])),
+                          ("apart", (20, "prendere sole", [[4, 10], [16, 18]], ["prende", "di"])),
+                          ("grammar", (27, "di le", [[16, 18], [19, 21]], ["di", "la"])),
+                          ("sense", (26, "prendere sale", [[4, 10], [11, 15]], ["prende", "sole"]))):
+            lookupunits.forget()
+            text = "di la." if why == "grammar" else "prende"
+            today = self._today("it", text, SOLE)
+            self.assertEqual(json.dumps(self._unsure(*args, text=text), ensure_ascii=False), today, why)
+            self.assertEqual(lookupunits.COUNTS["surface_refused_" + why], 1, why)
+
+    def test_the_surface_match_is_for_the_languages_read(self):
+        self.assertEqual(lookupunits.SURFACE, {"fa"})
+
+    def test_without_the_switch_an_unsure_unit_still_adds_nothing(self):
+        today = self._today("it", "prende", SOLE)
+        with mock.patch.object(glossunits, "units", lambda *a, **k: [{"span": [4, 15], "pieces": [[4, 10], [11, 15]],
+                               "kind": "phrase", "lemma": "prendere sole", "sure": False, "words": ["prende", "sole"],
+                               "entry": {"dict": "bilingual", "id": 20, "headword": "prendere sole"}}]), \
+                mock.patch.object(lookupunits, "SURFACE", set()):
+            self.assertEqual(json.dumps(_door("it", "prende", SOLE), ensure_ascii=False), today)
 
     def _today(self, code, text, sentence=None):
         with mock.patch.object(lookupunits, "ON", False):

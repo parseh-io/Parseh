@@ -30,6 +30,7 @@ The payload keeps its shape (the Android app reads it): more entries in `compoun
 ON = False answers as before B; WHOLE = False as before A."""
 import collections
 import copy
+import re
 import threading
 import unicodedata
 
@@ -44,6 +45,23 @@ WHOLE = True                 # A: every word of the text its row, a word written
 # until the units lane's mends are in: the worse rows are TODOs/a0.8.7-pages/panel-units/worse-lemma-rows.md).
 # A language joins on its own read.  The compounds are added in every language.
 LEMMA_FIRST = {"fa", "hi", "ca", "fr", "en", "zh", "es"}
+
+# A READER WITHOUT THE ANALYZER (Settings -> Linguistic analysis "off", the default): units reads a unit of several
+# words over the dictionary's lemmas with no parse to link them, and calls it unsure; none reached the panel.  With
+# SURFACE on, such a unit is taken where the sentence writes it as the entry does: its pieces side by side, as many
+# written words as the headword, no placeholder in the headword (zu etwas kommen, full of oneself), the entry's
+# first sense not a form or a pointer (see full, of), and not grammar words alone (de l').  Each refusal is counted.
+# Per language, on two blind readers (TODOs/a0.8.7-pages/panel-units/read4/): fa 24.25 : 6.75 on 31 rows.  es 6 : 16,
+# fr 2.75 : 5.25, en 5 : 8 lose (a phrase led or closed by a grammar word read on a lemma: «de suyo» on «de su»,
+# «histoire de» on «histoire du»); it, hi, ar, ca, de had 2 to 4 rows each, too few to decide.
+SURFACE = {"fa"}
+PLACEHOLDERS = {"etwas", "jemand", "jemanden", "jemandem", "jemandes", "oneself", "one's", "someone", "someone's",
+                "somebody", "something", "sb", "sth", "qualcosa", "qualcuno", "qc", "qn", "algo", "alguien", "quelque",
+                "quelqu'un", "quelqu’un", "qqch", "qqn", "algú", "کسی", "چیزی", "birini", "birine", "birinin", "किसी",
+                "شيء", "فلان", "...", "…"}
+POINTER = re.compile(r"^\s*(see\b|used other than figuratively|(alternative|obsolete|archaic|dated|misspelling|plural|"
+                     r"feminine|masculine|inflection|abbreviation|contraction|eye dialect|nonstandard|apocopic|"
+                     r"[a-z-]+ (form|spelling|participle)) [^;]*\bof\b)", re.I)
 
 # the units kinds of several words that become a row's compound (glossunits.KIND's values)
 MULTI = {"compound-verb", "split-verb", "idiom", "phrase", "proverb"}
@@ -139,6 +157,37 @@ def _hit(code, entry, rows=()):
     return None
 
 
+def _surface(code, u, sentence):
+    """May an unsure unit be taken as the sentence writes it?  (SURFACE) -> True, or False with its refusal counted."""
+    L = languages.get_or_default(code)
+    head = ((u.get("entry") or u.get("passive_of") or {}).get("headword") or u.get("lemma") or "")
+    words = [w for w in re.split(r"[\s\u200c]+" if L.code == "fa" else r"\s+", head) if w]
+    why = None
+    if any(lookup._fold(w, L) in PLACEHOLDERS or w in PLACEHOLDERS for w in words) or "…" in head or "..." in head:
+        why = "placeholder"
+    elif len(words) != len(u["pieces"]) and L.spaced:
+        why = "count"
+    elif any(re.search(r"\w", sentence[x[1]:y[0]]) for x, y in zip(u["pieces"], u["pieces"][1:])):
+        why = "apart"
+    else:
+        import glossunits
+        gram = glossunits.grammar_words(code, files=False)
+        if all(lookup._fold(w, L) in gram for w in (u.get("words") or words)):
+            why = "grammar"
+    if why:
+        COUNTS["surface_refused_" + why] += 1
+        return False
+    return True
+
+
+def _seen(code, u, sentence, made):
+    """_surface once a unit: the unit's pieces stand for it in `made` once it has been weighed."""
+    key = ("surface",) + tuple(map(tuple, u["pieces"]))
+    if key not in made:
+        made[key] = _surface(code, u, sentence)
+    return made[key]
+
+
 def _overlaps(pieces, a, b):
     return any(x < b and y > a for x, y in pieces)
 
@@ -190,11 +239,18 @@ def apply(code, result, text, sentence, variety=None, register=None):
         over = [u for u in units if _overlaps(u["pieces"], a, b) and u.get("kind") != "grammar"]
         if any(u.get("kind") == "name" for u in over):
             continue                    # a name keeps its row as the panel gives it
-        multi = [u for u in over if u.get("kind") in MULTI and len(u["pieces"]) > 1 and u.get("sure") is not False]
+        multi = [u for u in over if u.get("kind") in MULTI and len(u["pieces"]) > 1 and
+                 (u.get("sure") is not False or (code.split(".")[0] in SURFACE and _seen(code, u, sentence, made)))]
         for u in reversed(multi):
             key = tuple(map(tuple, u["pieces"]))
             if key not in made:
                 made[key] = _compound(code, u, sentence)
+                if made[key] is not None and u.get("sure") is False:
+                    if POINTER.search(((made[key]["hit"].get("senses") or [""])[0]) or ""):
+                        COUNTS["surface_refused_sense"] += 1
+                        made[key] = None
+                    else:
+                        COUNTS["surface"] += 1
             c = made[key]
             if c is None:
                 continue
