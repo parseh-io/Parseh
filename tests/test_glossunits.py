@@ -26,14 +26,8 @@ import lookup                                       # noqa: E402
 from test_wordpack import make_dict                 # noqa: E402
 
 
-def needs_dictionaries(test, *codes):
-    """A test ABOUT the installed dictionaries (not Base's fixture) skips, naming what it needs, where they are
-    missing (a bare checkout: dict/ holds only .gitkeep); where they are present it runs."""
-    missing = [c for c in codes if not os.path.exists(lookup.path_for(c))]
-    if missing:
-        test.skipTest("needs the installed %s dictionar%s (%s)" % (
-            ", ".join(missing), "y" if len(missing) == 1 else "ies",
-            ", ".join(os.path.relpath(lookup.path_for(c), os.path.dirname(lookup.DICT_DIR)) for c in missing)))
+from installed import needs_dictionaries      # noqa: E402  one helper for every suite (tests/installed.py)
+
 
 FA = [(1, "فکر", "noun", "thought", []),
       (2, "کردن", "verb", "to do", ["میکنم", "نمیکنم", "کرد"]),
