@@ -1535,6 +1535,19 @@ meaning for every unit (`1`) changed 19 with the large model and was better 7, w
 40 and was worse 26; neither is a default. A value set in `glossmodelwrite.WRITE_MEANINGS` wins over the record's,
 for measuring. The value in force is in the kept writings' stamp, so each model's kept writings stay its own.
 
+**Into a learner's language other than English.** Two things kept English as the text from being earned and from
+being written well (eval-c, `TODOs/a0.8.7-eval/en-AS-THE-TEXT.md` E and J). (a) The earning took a word's meanings in
+the learner's language only from a Words pack of the pair; without one it now reads the compiled lexicon
+(`glosslexicon.senses`), which holds them, while into English the dictionary serves as before. (b) The write question
+had a worked example and its letters for English and Italian only; into Persian and Hindi the large model wrote the
+English chunk back 5 and 7 times of 10. Each learner's language now has a worked example (`WRITE_EXAMPLE`) and its own
+letters (`WRITE_LETTERS`; Persian's half space inside a word, `WRITE_INNER`), so the grammar allows no Latin letters
+where they are not the language's own. The check is as strict as it was, and three of its readings shape the
+examples. It reads a half space as a word's end («به خانه‌اش رفت» is four words for two units). It counts French,
+Spanish and Catalan small words other than de, du and el as words of meaning (a compound past is one word too many).
+It reads a run of Chinese or Japanese letters as one word, which it keeps only where the run stands whole between the
+translation's stops.
+
 **A join no dictionary lists (`WRITE_JOINED`, off).** Core marks the pieces of a join no dictionary lists with
 `joined` (fa-en «دست کردم»: دست "hand" + کردن "to do", each chosen alone); `write_units` carries it, with the piece's
 place, on those pieces only. With the switch on, the chunk's consecutive pieces of one join are named in the write
