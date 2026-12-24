@@ -205,6 +205,11 @@ class EnglishLexicon(unittest.TestCase):
         # the dump left a table's example in a row of "would" (ob der Bus diesmal zu spät käme., In the winters)
         eqs = [e["text"] for s in self.LX.senses("en", "de", "would") for e in s["equivalents"]]
         self.assertFalse([e for e in eqs if e.endswith(".") or "the" in e.casefold().split()], eqs)
+        # an interjection's and an abbreviation's rows stay words; "an auxiliary" is a helper
+        self.assertFalse(self.LX._table_example("hallo!"))
+        self.assertFalse(self.LX._table_example("Dr."))
+        self.assertFalse(self.LX._grammar_term("an auxiliary"))
+        self.assertTrue(self.LX._grammar_term("an auxiliary verb"))
 
     def test_a_sense_s_own_table_row_keeps_its_place(self):
         # door: the table row under its sense (en-tables) stays first, the pivot through "portal" after it

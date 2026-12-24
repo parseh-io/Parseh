@@ -383,25 +383,29 @@ def _note_cut(word):
 
 # the names of a grammatical category that are never an ordinary meaning ("a modal verb", "auxiliary verb", "the
 # subjunctive of will"); "form", "tense", "mood", "article", "particle", "marker" are left out: each is also a meaning
-_GRAMMAR_TERMS = frozenset(("modal", "auxiliary", "subjunctive", "infinitive", "participle", "copula", "indicative",
+_GRAMMAR_TERMS = frozenset(("modal", "subjunctive", "infinitive", "participle", "copula", "indicative",
                             "preposition", "pronoun", "determiner"))
 _TERM_GLUE = frozenset(("a", "an", "the", "of", "to", "used", "as", "verb", "verbs"))
 
 
 def _grammar_term(item):
     """A definition's item that names a grammatical category, not a meaning: its words a category's name, glue, and
-    at most one other word after it ("the subjunctive of will")."""
+    at most one other word after it ("the subjunctive of will").  "auxiliary verb" is one; "an auxiliary" (a helper,
+    assistant: unterstützend) is a meaning."""
     ws = re.findall(r"[a-z]+", (item or "").lower())
+    if "auxiliary" in ws and ("verb" in ws or "verbs" in ws):
+        ws = ["modal" if x == "auxiliary" else x for x in ws]
     terms = [i for i, x in enumerate(ws) if x in _GRAMMAR_TERMS]
     rest = [i for i, x in enumerate(ws) if x not in _GRAMMAR_TERMS and x not in _TERM_GLUE]
     return bool(terms) and len(rest) <= 1 and (not rest or terms[0] < rest[0])
 
 
 def _table_example(word):
-    """A row of an English entry's table that is the table's example, not a word: a sentence (it ends with . ! ?) or
-    English left in it (the English "the" among its words)."""
+    """A row of an English entry's table that is the table's example, not a word: a sentence (three words or more
+    ending in a full stop: "er sei sofort wieder da.") or English left in it (the English "the" among its words).
+    An interjection's "hallo!", "kahretsin!" and an abbreviation's "Dr." stay words."""
     w = (word or "").strip()
-    return bool(re.search(r"[.!?。]$", w)) or "the" in w.casefold().split()
+    return (bool(re.search(r"[.。]$", w)) and len(w.split()) >= 3) or "the" in w.casefold().split()
 
 
 def _own_senses_first(w):
