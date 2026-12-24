@@ -703,6 +703,12 @@ class LearnerDictionaryBackwards(unittest.TestCase):
     def test_a_language_without_one_says_nothing(self):
         self.assertIsNone(self.better("attract", "VERB", "çözmek", ["çözmek"], "dikkat çekti", gloss="tr"))
 
+    def test_a_light_verb_never_replaces(self):
+        # en-fa 89 «they returned … exposed»: go -> شدن because «افشا شد» stands elsewhere in the translation
+        t = "آنها بازگشتند؛ قربانی که در بلندی ها افشا شد"
+        self.assertIsNone(self.better("go", "VERB", "رفتن", ["رفتن", "شدن"], t))
+        self.assertIsNone(self.better("go", "VERB", "aller", ["aller", "être"], "ils sont revenus", gloss="fr"))
+
     def test_a_whole_compound_beats_a_short_form(self):         # 57: رفتن through «رو» (the colloquial را)
         t = "نصف وقتش طول کشيد تا اشتباهاتشون رو اصلاح کنه"
         self.assertEqual(self.better("take", "VERB", "رفتن", ["گرفتن", "طول کشیدن", "رفتن"], t), "طول کشیدن")

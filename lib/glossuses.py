@@ -157,6 +157,30 @@ def _find(words, need, weak):
     return None
 
 
+# A LEARNER LANGUAGE'S LIGHT VERBS AND COPULAS: found anywhere in a long translation («افشا شد»), so never a
+# replacement by themselves -- unless the English word is one of the light verbs itself
+LIGHT = {"fa": "شدن کردن بودن داشتن دادن زدن خواستن توانستن", "tr": "olmak etmek eylemek", "de": "sein haben werden lassen",
+         "fr": "être avoir faire", "es": "ser estar haber hacer", "ca": "ser estar haver fer", "ar": "كان صار",
+         "hi": "होना करना", "ja": "する なる ある いる", "zh": "是 有 做 了"}
+LIGHT = {g: frozenset(v.split()) for g, v in LIGHT.items()}
+_EN_LIGHT = frozenset("be have do make become get let will".split())
+
+
+def _fit(gloss, lemma, eq):
+    """May `eq` replace a meaning?  Not a light verb or a grammar word of the learner language (unless the English
+    word is a light verb itself)."""
+    if (lemma or "").casefold() in _EN_LIGHT:
+        return True
+    k = _plain(eq).translate(_FA_LETTERS) if gloss == "fa" else _plain(eq)
+    if k in {_plain(x) for x in LIGHT.get(gloss, ())}:
+        return False
+    try:
+        import glossunits
+        return k not in {_plain(x) for x in glossunits.grammar_words(gloss)}
+    except Exception:           # noqa: BLE001
+        return True
+
+
 def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None):
     """THE SEAM FOR CORE, where it votes: should the translation's word replace the meaning chosen?  -> None (keep
     `chosen`) or {"equivalent", "span", "by"}.
@@ -170,12 +194,13 @@ def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None):
     eqs = [e for e in equivalents or () if e]
     if chosen and uses(gloss, [chosen], translation):
         return None
-    found = uses(gloss, [e for e in eqs if e != chosen], translation)
+    gloss = (gloss or "").split(".")[0]
+    found = uses(gloss, [e for e in eqs if e != chosen and _fit(gloss, lemma, e)], translation)
     if found:
         return {"equivalent": found[0][0], "span": found[0][1], "by": "equivalent"}
     import glossback
     back = glossback.candidates(gloss, lemma, upos, feats)
-    found = uses(gloss, [c["head"] for c in back], translation)
+    found = uses(gloss, [c["head"] for c in back if _fit(gloss, lemma, c["head"])], translation)
     if found:
         ref = next(c["ref"] for c in back if c["head"] == found[0][0])
         return {"equivalent": found[0][0], "span": found[0][1], "by": "backwards", "ref": ref}
