@@ -1291,6 +1291,50 @@ class ArabicHost(Base):
         self.assertEqual(self.lemma("الا"), ("إلا", "except"))
 
 
+class ShodanIsNoKardan(Base):
+    """A form of شدن is never read as کردن (the reuse lane's 300 sentences: خاموش شد, مجبور شده, تقویت شود came out
+    خاموش کردن, مجبور کردن, تقویت کردن, as the analyzer lemmatizes شد as کرد#کن): X شدن is one unit, the
+    dictionary's where it has it, else X شدن with `passive_of` the X کردن entry and a note for the gloss; a word no
+    dictionary has with either light verb stays itself."""
+
+    def setUp(self):
+        super().setUp()
+        _add("fa", [(1201, "خاموش", "adj", "silent, extinguished", []),
+                    (1202, "خاموش کردن", "verb", "to turn off", []),
+                    (1203, "مجبور", "adj", "forced", []), (1204, "مجبور کردن", "verb", "to force", []),
+                    (1205, "تقویت", "noun", "strengthening", []), (1206, "تقویت کردن", "verb", "to strengthen", []),
+                    (1207, "شدن", "verb", "to become", ["شد", "شود"]), (1208, "بیدار", "adj", "awake", []),
+                    (1209, "بیدار شدن", "verb", "to wake up", []), (1210, "معلم", "noun", "teacher", [])])
+
+    def units(self, s, rows):
+        return glossunits.units("fa", s, analysis=parsed("fa", s, rows))
+
+    def test_the_three_of_the_reuse_lane(self):
+        for s, rows, head in (
+                ("خاموش شد", [("خاموش", "خاموش", "ADJ", None, "root"), ("شد", "کرد#کن", "AUX", 0, "cop")],
+                 "خاموش"),
+                ("مجبور شده", [("مجبور", "مجبور", "ADJ", None, "root"), ("شده", "کرد#کن", "AUX", 0, "cop")],
+                 "مجبور"),
+                ("تقویت شود", [("تقویت", "تقویت", "NOUN", None, "root"), ("شود", "کرد#کن", "AUX", 0, "cop")],
+                 "تقویت")):
+            us = self.units(s, rows)
+            lemmas = [u["lemma"] for u in us]
+            self.assertNotIn(head + " کردن", lemmas, s)
+            u = next(u for u in us if u["lemma"] == head + " شدن")
+            self.assertEqual((u["kind"], u["entry"], u["passive_of"]["headword"]),
+                             ("compound-verb", None, head + " کردن"))
+            self.assertIn("passive", u["note"])
+
+    def test_the_dictionarys_own(self):
+        us = self.units("بیدار شد", [("بیدار", "بیدار", "ADJ", None, "root"), ("شد", "کرد#کن", "AUX", 0, "cop")])
+        self.assertEqual([(u["lemma"], (u["entry"] or {}).get("headword"), u.get("passive_of")) for u in us],
+                         [("بیدار شدن", "بیدار شدن", None)])
+
+    def test_become_stays(self):
+        us = self.units("معلم شد", [("معلم", "معلم", "NOUN", None, "root"), ("شد", "کرد#کن", "AUX", 0, "cop")])
+        self.assertEqual([u["lemma"] for u in us], ["معلم", "شدن"])
+
+
 class LightVerbNounWithItsOwnWord(Base):
     """The parse's light verb (rule 3) is no compound when the noun's own modifier stands between it and the verb:
     «دست بالا می کنیم» is دست بالا کردن, a phrase of three words no dictionary has, never دست کردن (dict's tally,
@@ -3264,10 +3308,49 @@ class EnglishPeriphrastic(Base):
             self.assertEqual(us[k][1:], (key, "grammar"), s)
             self.assertEqual(us[k + 1][0] if us[k + 1][0] != ["n't"] else us[k + 2][0], [verb], s)
 
+    def test_before_a_phrasal_verb(self):
+        # (en-de row 143: «had to go back to the brewery»; the verb opens a unit of its own, which stays whole)
+        _add("en", [(959, "go back", "verb", "to return", []), (960, "back", "adv", "back", [])])
+        s = "he had to go back"
+        rows = [("he", "he", "PRON", 1, "nsubj"), ("had", "have", "VERB", None, "root"), ("to", "to", "PART", 3, "mark"),
+                ("go", "go", "VERB", 1, "xcomp"), ("back", "back", "ADV", 3, "advmod")]
+        us = [(u["words"], u["lemma"], u["kind"]) for u in glossunits.units("en", s, analysis=parsed("en", s, rows))]
+        self.assertIn((["had", "to"], "have to", "grammar"), us)
+        self.assertIn((["go", "back"], "go back", "compound-verb"), us)
+
     def test_what_stays(self):
         for s in ("I am used to it", "it has to do with money", "she's going to the station", "I'd rather"):
             self.assertFalse([u for u in self.got(s) if u[2] == "grammar" and len(u[0]) > 1 or u[0] == ["gonna"]],
                              (s, self.got(s)))
+
+
+class FormOfAnotherPhrase(Base):
+    """en-de row 44: en.db files «for a moment» as an alternative form of «for a minute» (Wiktionary's line), and the
+    unit was named «for a minute», leaving «einen» of the translation unglossed.  A form of several words whose content
+    words are not the headword's is named as written, the entry it is filed under kept for its senses and said in the
+    note; a misspelling (do to: due to) gives no entry; «went to bed» is still go to bed.  (The readers: 14 of 20
+    changed places were «for a moment», whose sense «briefly» fits: the join stays, only the name changes.)"""
+
+    def setUp(self):
+        super().setUp()
+        _add("en", [(1301, "for a minute", "prep_phrase", "briefly", ["for a moment"], "alternative"),
+                    (1302, "moment", "noun", "moment", []), (1303, "go to bed", "verb", "to retire", ["went to bed"]),
+                    (1304, "go", "verb", "to go", ["went"], "past"), (1305, "bed", "noun", "bed", []),
+                    (1306, "due to", "prep", "because of", ["do to"], "misspelling"),
+                    (1307, "rain", "noun", "rain", [])])
+        glossunits._LOOKED.clear()
+
+    def test_named_as_written(self):
+        u = next(u for u in glossunits.units("en", "she lingered for a moment") if len(u["words"]) > 1)
+        self.assertEqual((u["lemma"], u["entry"]["headword"], u["entry"]["id"]), ("for a moment", "for a minute", 1301))
+        self.assertIn("for a minute", u["note"])
+
+    def test_a_misspelling_gives_no_entry(self):
+        self.assertNotIn("due to", [u["lemma"] for u in glossunits.units("en", "do to rain")])
+
+    def test_an_inflected_form_still_matches(self):
+        us = [u["lemma"] for u in glossunits.units("en", "he went to bed")]
+        self.assertIn("go to bed", us)
 
 
 class GermanCitationOverParse(Base):

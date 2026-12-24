@@ -453,6 +453,29 @@ class _Entries:
         return out
 
 
+def _form_keeps_words(head, pieces, words, gram, R, L):
+    """Is each content word of the headword among the written pieces, as itself or as one's lemma?  (for a moment is
+    no «for a minute»; went to bed is go to bed; a placeholder or a grammar word of the headword asks nothing.)"""
+    have = set()
+    for p in pieces:
+        have.add(words[p]["fold"])
+        have.update(lookup._fold(x, L) for x in words[p].get("lemmas") or ())
+        have.update(lookup._fold(h.get("headword") or "", L) for h in words[p].get("_hits") or ())
+    loose = {lookup._fold(x, L) for x in (R.get("placeholders") or ())} | \
+        {lookup._fold(x, L) for x in (R.get("slots") or {})}
+    for x in (head or "").split():
+        f = lookup._fold(lookup._bare(x, L), L)
+        if not f or f in have or f in loose or f in gram or not re.search(r"\w", f):
+            continue
+        if any(f in h or h in f for h in have if len(h) > 3 and len(f) > 3):
+            continue            # (a joined or hyphenated spelling: everyday, every day)
+        import difflib
+        if any(difflib.SequenceMatcher(None, f, h).ratio() >= 0.75 for h in have if len(h) > 1):
+            continue            # (another spelling of the same word: meters, metres; a spoken فک for فکر)
+        return False
+    return True
+
+
 def _all_grammar(pieces, gram, also):
     """Are these folded pieces all grammar words (or of `also`: placeholders, auxiliaries)?  Then an own entry is
     no unit: «non essere», «است که».  (Not asked of the bilingual dictionary's, whose set phrases of grammar words
@@ -851,6 +874,13 @@ def _parse_lemmas(code, w):
     for pw in w.get("_parse") or ():
         if pw.lemma:
             out.extend(lookupassist._forms(code, pw.lemma))
+    if code == "fa":
+        # THE PARSE'S کردن FOR A FORM OF شدن (شد, شده, شود as the copula: its lemma کرد#کن), and the other way: the
+        # look-up's own light verb wins, so خاموش شد is never خاموش کردن
+        heads = {(h.get("headword") or "") for h in w.get("_hits") or ()}
+        for mine, other in (("شدن", "کردن"), ("کردن", "شدن")):
+            if mine in heads and other not in heads:
+                out = [x for x in out if x != other]
     return list(dict.fromkeys(x for x in out if x))
 
 
@@ -1835,6 +1865,18 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         if multi and pos != "verb" and all(entry_gram.get(words[p]["fold"], {}).get("class") in ("DET", "PRON")
                                            for p in pieces):
             continue            # «i suoi», written as the dictionary has it, is an article and a possessive
+        other = ""
+        if multi and pos != "verb" and not _form_keeps_words(head, pieces, words, entry_gram, R, L):
+            # (a verb's form is its stems and endings, which the content-word test cannot read: نام بر, care a damn)
+            # A FORM THE DICTIONARY FILES UNDER ANOTHER PHRASE: a misspelling (do to: due to) or a phrase cut short
+            # (when it's: when it's at home) gives no entry; an alternative form with another content word (for a
+            # moment, filed under «for a minute»; heaven knows: God knows) keeps that entry's senses but is named as
+            # written, the entry it was filed under said in the note
+            if "misspelling" in (hit.get("note") or "") or len(pieces) < len(head.split()):
+                continue
+            other = head
+            written = " ".join(words[p]["word"] for p in pieces)
+            head = written[:1].lower() + written[1:] if written[1:2].islower() or len(written) < 2 else written
         linked, rels = _links(pieces, words, by_id) if parsed else (None, [])
         check = ("parse" if linked else "split") if parsed and linked is not None else "none"
         if not multi:
@@ -1870,7 +1912,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         lvc = "compound:lvc" in rels
         u = _unit(kind, layer, pieces, words, head=head, entry=hit.get("entry"), pos=pos, source="dictionary",
                   check=check, relation=",".join(r for r in rels if r), sure=True, attested=head in packs,
-                  note=hit.get("note") or "")
+                  note=("an alternative form of «%s»" % other) if other else (hit.get("note") or ""))
+        if other:
+            u["filed_under"] = other
         pool.append(((len(pieces), lvc, 2, 1, 0, pos == "verb", head in packs), u))
 
     def adverbs_between(chosen):
@@ -1991,6 +2035,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
     # 3. THE PARSE'S OWN: a light verb (or, where the recipe says, a fixed expression) the dictionary does not list
     if parsed:
         light = _light_verbs(L)
+        if L.code == "fa":
+            for u in _fa_shodan(code, words, by_id, L, gram):
+                pool.append(((2, True, 1, 1, 0, True, False), u))
         for w in words:
             for pw in w["_parse"]:
                 if L.code == "fa" and pw.relation in ("fixed", "compound") and pw.head in by_id:
@@ -2041,6 +2088,8 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                           pos="verb" if pw.relation != "fixed" else "", source="parse" if eid is None else
                           "parse+dictionary", check="parse", relation=pw.relation, sure=eid is not None,
                           apart=pieces[1] - pieces[0] > 1)
+                if L.code == "fa" and eid is None:
+                    _fa_passive_of(code, u)
                 pool.append(((len(pieces), pw.relation == "compound:lvc", 1, 1, -(pieces[1] - pieces[0] - 1),
                               True, False), u))
 
@@ -3821,6 +3870,66 @@ def _fa_has_entry(code, head):
     return False
 
 
+def _fa_entry_id(code, head):
+    c = lookup._conn(code)
+    for h in ((head, head.replace("\u200c", " ")) if c is not None else ()):
+        r = c.execute("SELECT id FROM entry WHERE headword = ? ORDER BY id LIMIT 1", (h,)).fetchone()
+        if r:
+            return r[0]
+    try:                        # (the own Wiktionary's: ملحق کردن, طی کردن)
+        import owndict
+        own = owndict.entries(code, head) or []
+    except Exception:
+        own = []
+    e = next((e for e in own if e.get("headword") == head and e.get("id")), None)
+    return ("own", e["id"]) if e else None
+
+
+def _fa_passive_of(code, u):
+    """X شدن THE DICTIONARY LACKS, BESIDE ITS X کردن: the unit stays X شدن (never the کردن headword: خاموش شد is no
+    «to turn off») and says whose passive it is -- `passive_of`, the کردن entry's id, and `note`, for the gloss to
+    turn that entry's senses (be turned off, go out; be forced; be strengthened)."""
+    bits = (u.get("head") or "").rsplit(" ", 1)
+    if len(bits) != 2 or bits[1] != "شدن" or u.get("entry") is not None:
+        return u
+    eid = _fa_entry_id(code, bits[0] + " کردن")
+    if eid is not None:
+        u["passive_of"] = eid
+        u["note"] = "the passive of «%s کردن»" % bits[0]
+    return u
+
+
+def _fa_shodan(code, words, by_id, L, gram):
+    """A FORM OF شدن ON THE WORD BEFORE IT (خاموش شد, مجبور شده, تقویت شود: the parse's copula, its lemma wrongly
+    کرد#کن): one compound verb X شدن where a dictionary has X شدن, or X کردن (then X شدن as its passive,
+    _fa_passive_of); a word no dictionary has with either stays itself and شدن «become» (معلم شد)."""
+    out = []
+    for w in words:
+        i = w["i"]
+        if i == 0 or not any((h.get("headword") or "") == "شدن" for h in w.get("_hits") or ()):
+            continue
+        prev = words[i - 1]
+        if prev.get("_stop") or not prev["_parse"] or gram.get(prev["fold"]) or not _a_word_of(prev, L):
+            continue
+        if not any(pw.relation in ("cop", "compound:lvc") and pw.head in by_id and by_id[pw.head][0] == i - 1
+                   for pw in w["_parse"]):
+            continue
+        if not any((x.upos or "") in ("ADJ", "NOUN") for x in prev["_parse"]):
+            continue
+        head, eid = _parse_head(code, words, [i - 1, i], by_id)
+        if not head.endswith(" شدن"):
+            continue
+        if eid is None:
+            eid = _fa_entry_id(code, head)          # (the own Wiktionary's X شدن)
+        if eid is None and _fa_entry_id(code, head[:-len("شدن")] + "کردن") is None:
+            continue
+        u = _unit("compound verb", "lexical", [i - 1, i], words, head=head, entry=eid, pos="verb",
+                  source="parse" if eid is None else "parse+dictionary", check="parse", relation="cop",
+                  sure=eid is not None)
+        out.append(_fa_passive_of(code, u))
+    return out
+
+
 def _fa_light_partner(code, head):
     """A LIGHT VERB'S NOUN THE PARSE FOUND, believed (docs/glossing.md D): with کردن, the commonest light verb,
     any noun the dictionary has; with شدن, a noun the dictionary has with کردن (درست شدن beside درست کردن); with
@@ -4390,6 +4499,14 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                         "relation": u["relation"], "attested": u["attested"]})
             if kind == "name":
                 out[-1]["name_by"] = u.get("name_by") or "entry"
+            if u.get("filed_under"):
+                # (an alternative form named as written: the entry it is filed under, whose senses it has)
+                out[-1]["entry"] = _entry_of(u["entry"], u["filed_under"])
+                out[-1]["note"] = u["note"]
+            if u.get("passive_of") is not None:
+                # (X شدن the dictionary lacks: the X کردن entry whose passive it is, for the gloss to turn)
+                out[-1]["passive_of"] = _entry_of(u["passive_of"], u["head"][:-len("شدن")] + "کردن")
+                out[-1]["note"] = u["note"]
             continue
         hits = w.get("_hits") or []
         lemma = w["lemmas"][0] if w["lemmas"] else ((w.get("endings") or {}).get("base") or w["word"])
@@ -4642,8 +4759,9 @@ def _en_periphrastic(code, out, L):
                 continue
             nk, nj = toks[start + n][0], toks[start + n][1]
             rest = out[nk]["words"][nj:]
-            if len(rest) != 1 or (nj and toks[start + n - 1][0] != nk):
-                continue        # the verb is one word, the end of its unit (to go: go)
+            if (len(rest) != 1 and nj) or (nj and toks[start + n - 1][0] != nk):
+                continue        # the verb is one word, the end of its unit (to go: go), or opens a unit of its own
+                                # that stays whole (had to go back: have to + go back)
             verb = _en_bare_verb(code, rest[0], L)
             if verb is None or any(out[x]["kind"] == "name" for x in range(k, nk + 1)):
                 continue
