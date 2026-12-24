@@ -779,6 +779,8 @@ class Apply(_Dicts):
         self.assertEqual(G.apply("tr", ws, a, translation="Kendimi tutamadım."), 1)
         self.assertEqual((ws[3]["marker"], ws[3]["equivalent"], ws[3]["formed"]["taken"]),
                          ("tutamadım", "tutmak", "tutamadım"))
+        at = ws[3]["formed"]["at"]          # core's seam lays a take back by where it came from
+        self.assertEqual("Kendimi tutamadım."[at[0]:at[1]], "tutamadım")
         ws = self._words(("I", "ben"), ("could", "-ebil"), ("n't", "değil"), ("hold", "tutmak"))
         ws[3]["confirmed"] = False          # the translation has no verb for it: bare
         self.assertEqual(G.apply("tr", ws, a, translation="Kendime hakim olamadım."), 0)
