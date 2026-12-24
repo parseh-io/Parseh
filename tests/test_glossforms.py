@@ -360,6 +360,14 @@ class French(_Dicts):
                         "s'était rasé")
         self.assertForm(G.finite("fr", "faire", F("pres", 3, "sg", aspect="perf", proverb=True)), "l'a fait")
 
+    def test_the_past_the_translation_gives(self):       # FORMS-TESTS fr 57 prenait, 17 a donné, 69 assura
+        self.assertEqual(G.past_in_translation("fr", "assurer", "Rezia assura le médecin"), "ps")
+        self.assertEqual(G.past_in_translation("fr", "assurer", "Rezia a assuré le médecin"), "pc")
+        self.assertIsNone(G.past_in_translation("fr", "assurer", "Rezia dit au médecin"))
+        f = F("past", 3, "sg", past_kind="ps")
+        self.assertForm(G.finite("fr", "assurer", f), "assura")
+        self.assertForm(G.finite("fr", "assurer", F("past", 3, "sg", past_kind="pc")), "a assuré")
+
     def test_en_fr_40_the_orchestra_left(self):          # «les orchestre partir demi»: être, agreeing
         self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="m")), "est parti", sure=False)
         self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="f")), "est partie", sure=False)

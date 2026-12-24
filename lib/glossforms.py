@@ -1702,6 +1702,11 @@ def finite(code, lemma, features):
     if code == "fa":
         return _fa_finite(lemma, features)
     lemma = lemma.strip()
+    pk = features.get("past_kind")
+    if pk and features.get("tense") == "past" and features.get("aspect", "simple") == "simple":
+        features = dict(features, **{"ps": {"narrative": True}, "pret": {"narrative": True},
+                                     "impf": {"aspect": "prog"},
+                                     "pc": {"tense": "pres", "aspect": "perf"}}[pk])
     if features.get("refl") and code in _REFL and _reflexive_base(code, lemma) is None:
         r = {"fr": ("s'" if re.match(r"^[aeiouyhéèêâîôû]", lemma, re.I) else "se ") + lemma, "es": lemma + "se",
              "ca": lemma + "-se"}[code]
@@ -1709,6 +1714,8 @@ def finite(code, lemma, features):
             lemma = r                                             # flung himself: se jeter; afeitarse
     out = _romance(code, lemma, features) if code != "de" or not features.get("refl") else _de_refl(lemma, features)
     out = _particles(code, lemma, out, features)
+    if out.form and out.sure and features.get("past_kind"):
+        return out                                  # the translation's own verb said which past
     if out.form and out.sure and code in _ASPECT_BLIND and features.get("tense") == "past" and \
             features.get("aspect", "simple") == "simple" and features.get("mood", "ind") == "ind":
         return Form(out.form, False, out.source, out.parts,
@@ -1782,6 +1789,45 @@ def noun(code, lemma, features):
 
 _FA_FOLD = str.maketrans({"\u064a": "\u06cc", "\u0649": "\u06cc", "\u0643": "\u06a9", "\u0623": "\u0627",
                           "\u0625": "\u0627"})
+
+
+def past_in_translation(code, lemma, translation):
+    """Which past the sentence's translation gives `lemma` (fr, es, ca): a word of the translation that is one of
+    its table's rows -> "ps" (passé simple), "pret" (es pretérito, ca va + infinitive), "impf" (imperfect), "pc"
+    (passé composé, pretérito perfecto: the auxiliary before the participle), or None where the translation does
+    not use the verb."""
+    code = (code or "").split(".")[0]
+    if code not in ("fr", "es", "ca") or not translation:
+        return None
+    toks = [t.casefold() for t in re.findall(r"[\w'’-]+", translation)]
+    toks = [t.split("'")[-1].split("’")[-1] for t in toks]
+    base = _reflexive_base(code, lemma) or lemma
+    rows = {}
+    for eid, _h in _entries(code, base, "verb"):
+        for form, note in _rows(code, eid):
+            rows.setdefault((form or "").casefold(), set()).update(_tags(note))
+    aux = {"fr": ("ai", "as", "a", "avons", "avez", "ont", "suis", "es", "est", "sommes", "êtes", "sont"),
+           "es": ("he", "has", "ha", "hemos", "habéis", "han"), "ca": ("he", "has", "ha", "hem", "heu", "han")}[code]
+    va = ("vaig", "vas", "va", "vam", "vau", "van", "vàrem", "vàreu", "varen")
+    for i, t in enumerate(toks):
+        tags = rows.get(t)
+        if not tags and not (code == "ca" and t == base.casefold()):
+            continue
+        prev = toks[i - 1] if i else ""
+        prev2 = toks[i - 2] if i > 1 else ""
+        if code == "ca" and (prev in va or prev2 in va) and t == base.casefold():
+            return "pret"
+        if not tags:
+            continue
+        if "participle" in tags and "past" in tags and (prev in aux or prev2 in aux):
+            return "pc"
+        if "imperfect" in tags and "subjunctive" not in tags:
+            return "impf"
+        if code == "fr" and "historic" in tags:
+            return "ps"
+        if code in ("es", "ca") and "preterite" in tags:
+            return "pret"
+    return None
 
 
 def witnessed(code, lemma, translation):
@@ -1971,6 +2017,32 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
         j = at.get(pid)
         return j if j is not None and len((words[j].get("_ud") or [[]])[0]) == 1 else None
 
+    quotes = []                         # the sentence's quotation marks, by token order
+    order = []
+    for t in analysis.tokens:
+        sfc = getattr(t, "surface", "") or ""
+        for pw in t.parsed():
+            order.append(pw.id)
+        if any(c in sfc for c in "\u201c\u201d\""):
+            quotes.append((len(order), sfc))
+
+    def narrative(pid):                 # inside quotation marks: speech (False); outside, with some: True; none: None
+        if not quotes:
+            return None
+        n = order.index(pid) if pid in order else 0
+        opened = 0
+        for at, sfc in quotes:
+            if at > n:
+                break
+            for c in sfc:
+                if c == "\u201c":
+                    opened += 1
+                elif c == "\u201d":
+                    opened = max(0, opened - 1)
+                elif c == '"':
+                    opened = 0 if opened else 1
+        return not opened
+
     def chunk(j):                       # which of the page's chunks word j lies in
         sp = words[j].get("span") if j is not None else None
         if not chunks or not sp:
@@ -2022,6 +2094,12 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
             if not f or not eq:
                 continue
             f = dict(f, transitive=any((k.relation or "") == "obj" for k in kids.get(pid, ())))
+            if g in ("fr", "es", "ca", "de"):
+                f["narrative"] = narrative(pid)
+            if g in _ASPECT_BLIND and f.get("tense") == "past" and f.get("aspect") == "simple":
+                pk = past_in_translation(g, eq, translation)
+                if pk:
+                    f["past_kind"] = pk
             r = finite(g, eq, f)
             if not r:
                 continue
@@ -2119,7 +2197,7 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
             else:
                 said_case = None
         poss = next((k for k in kids.get(pid, ()) if (k.relation or "") in ("nmod:poss", "det:poss", "det")
-                     and (k.lemma or "").casefold() in _EN_POSSESSOR), None)
+                     and (k.lemma or "").casefold() in _EN_POSSESSOR), None) if g in ("tr", "fa") else None
         if poss is not None and alone(poss.id) is not None and chunk(alone(poss.id)) == chunk(j):
             nf["possessor"] = _EN_POSSESSOR[(poss.lemma or "").casefold()]
         if not nf:
