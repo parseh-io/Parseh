@@ -1,0 +1,10 @@
+{
+ "_comment": "fr grammar words said in English (a0.8.7, lane grammar; loader lib/glossgrammar.py): the rows glossphrase.GRAMMAR['fr'] held, byte-equal without a parse.",
+ "rows": [
+  {"word": "ne", "class": "negation", "say": [{"en": [], "unsaid": true, "note": "the first half of ne … pas: the verb's negation says it"}]},
+  {"word": "n'", "class": "negation", "say": [{"en": [], "unsaid": true, "note": "the first half of ne … pas: the verb's negation says it"}]},
+  {"word": "n’", "class": "negation", "say": [{"en": [], "unsaid": true, "note": "the first half of ne … pas: the verb's negation says it"}]},
+  {"word": "pas", "class": "negation", "say": [{"en": ["not"]}]},
+  {"word": "point", "class": "negation", "say": [{"en": ["not"]}]}
+ ]
+}

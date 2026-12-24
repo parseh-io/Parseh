@@ -1,0 +1,379 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""THE GRAMMAR WORDS OF EVERY TEXT LANGUAGE, SAID IN ENGLISH BY THEIR USE (a0.8.7, lane grammar).
+
+A grammar word (an article, a pronoun, a preposition, a conjunction, a particle, an auxiliary) has no meaning a vote
+over dictionary senses can find: the engine says it from a closed table.  The tables are data, one file per text
+language, `lib/lang/<code>.gloss.json`; this module reads them and answers by the word's use in its sentence.
+
+    glossgrammar.reading(code, word, lemma, upos=None, ctx=None)   # -> the row's reading, or None
+    glossgrammar.grammar(code, gloss, word, lemma, upos=None, ctx=None)   # what glossphrase.grammar answers
+    glossgrammar.context(analysis, span, sentence)                 # -> ctx: the parse around a word
+    glossgrammar.claims(code, word, lemma=None)                     # -> the English a translation may say it by
+    glossgrammar.checklist(code)                                   # -> {class: rows}, so a gap shows
+
+ONE FILE OR TWO.  `lib/lang/<code>.grammar.json` (units') says WHICH words are grammar words, a list per class, read
+by glossunits.grammar_words; this file says WHAT EACH SAYS in English and when.  Two owners, two shapes: the files
+stay apart, and tests/test_glossgrammar.py holds the one against the other (coverage).
+
+A ROW (`rows` in the file):
+    word      the key (folded: lower case, ’ as ').  `forms`: the other spellings it is met as (dem, den, des)
+    class     one of CLASSES (the checklist)
+    upos      the parts of speech the row answers for (missing: any); a word read as another part of speech is not
+              this row's (sein the verb is not sein "his")
+    say       the readings IN ORDER: the first whose `when` holds is said.  A reading:
+                en     the English words in order of plainness (en[0] is said; the rest are what it may also be)
+                unsaid true where English says nothing (sich with a verb that is always reflexive, a case particle):
+                       `note` says what the vocabulary line shows instead.  Never dropped silently: the reading
+                       is returned, its `unsaid` set
+                label  a label said in place of a word ("(obj.)" for Persian را)
+                voc    the vocabulary entry an INFLECTED or specially used word gets: {"base", "label"}; a plain
+                       word none.  Rows with `inflects` give it from the parse (base + the case's label)
+                when   the conditions, every one must hold (WHEN below); a reading without `when` always holds
+    claims    the English words a translation may say the row by (in: in, into, inside, at), so a span can be
+              claimed by it.  The claiming is core's; the words are this table's
+    inflects  {"base": .., "by": ["Case", ...]}: a form other than the base gets {"base", "label"} from the parse
+
+WHEN (keys of a reading's `when`; a list means any of them):
+    upos, native        the word's part of speech, the analyzer's own tag (KOKOM, APPR)
+    feats               {feature: value or [values]}: the word's own features (Case, PronType, Reflex)
+    rel, head_rel       the dependency relation of the word, of its head (a prefix: "obl" holds for obl:arg)
+    under_prep          true: the word's head has a preposition (der Häuser "of the", but wegen der Häuser "the")
+    gov                 the case the word governs: a preposition's noun's case (in + Acc), from the parse
+    head_lemma, head_upos   the word's head's lemma (folded) and part of speech; head2_lemma: its head's head's
+                        (stolz auf ihn: auf -> ihn -> stolz)
+    verb_lemma          the lemma of the clause's verb (the head, or the head's head for an article)
+    verb_feats          that verb's features (Number=Plur: sie "they")
+    fin, fin_ends       the clause's finite verb as written (its first auxiliary or copula, else the verb): one of
+                        these words / ends in one of these (German sie + -en: "they"; the file holds the endings)
+    imperative          true: the verb is an imperative (Mood=Imp, or the finite verb opens a sentence with "!")
+    reflexive           true: the clause's verb is in the file's `reflexive_verbs` (sich erinnern)
+    passive             true: the clause's verb has a passive auxiliary (von "by")
+    subj                {feature: value}: the clause's subject's features (sich "himself" / "themselves")
+    prev, next          the word before / after (folded), a list of words; prev_upos, next_upos, next_feats
+    first               true: the first word of its sentence (quotes and dashes aside)
+    cap                 true: written with a capital away from the sentence's start (Sie, Ihnen: formal you)
+    question            true: the sentence ends in a question mark
+    later, not_later    one of these words comes / none comes in the next eight of the sentence (ne … que)
+    prev_any            one of these words is among the five before (plus … que: "than")
+    phrase_next         the words that follow, joined by one space, start with this (um so, ما لك)
+
+Without ctx (no parse) only the readings without `when` hold: what the closed list said before, byte-equal for fa,
+tr, hi and it on glossphrase.GRAMMAR's keys (tests/test_glossgrammar.py)."""
+import json
+import os
+import threading
+
+LIB = os.path.dirname(os.path.abspath(__file__))
+LANG = os.path.join(LIB, "lang")
+
+CLASSES = ("article", "contraction", "personal", "reflexive", "possessive", "demonstrative", "relative",
+           "interrogative", "indefinite", "preposition", "postposition", "case", "coordinating", "subordinating",
+           "particle", "negation", "auxiliary", "copula", "question", "numeral", "measure", "adverb", "phrase")
+
+_LOCK = threading.Lock()
+_TABLES = {}
+CASE_LABEL = {"Nom": "nom.", "Acc": "acc.", "Dat": "dat.", "Gen": "gen.", "Ins": "instr.", "Loc": "loc.",
+              "Abl": "abl.", "Voc": "voc.", "Ess": "ess.", "Equ": "equ."}
+
+
+def fold(word):
+    return (word or "").replace("\u2019", "'").replace("\u02bc", "'").strip().casefold()
+
+
+def _path(code):
+    return os.path.join(LANG, "%s.gloss.json" % code)
+
+
+def table(code):
+    """The language's table -> {"rows": [...], "by": {folded form: [row, ...]}, "reflexive_verbs": set, ...}; an
+    empty table where the file is not there."""
+    base = (code or "").split(".")[0]
+    with _LOCK:
+        if base in _TABLES:
+            return _TABLES[base]
+    try:
+        with open(_path(base), encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    rows = [r for r in data.get("rows") or [] if isinstance(r, dict) and r.get("word")]
+    by = {}
+    for r in rows:
+        for w in [r["word"]] + list(r.get("forms") or []):
+            by.setdefault(fold(w), []).append(r)
+    out = {"rows": rows, "by": by, "reflexive_verbs": {fold(v) for v in data.get("reflexive_verbs") or []},
+           "data": data}
+    with _LOCK:
+        _TABLES[base] = out
+    return out
+
+
+def clear():
+    with _LOCK:
+        _TABLES.clear()
+
+
+# ------------------------------------------------------------------ the parse around a word
+_QUOTES = set("\"'«»„“”‚‘’‹›-–—([¿¡")
+
+
+def context(analysis, span, sentence=None):
+    """The parse around the word over `span` -> ctx (the keys WHEN reads); {} without a parse."""
+    if analysis is None or not getattr(analysis, "tokens", None):
+        return {}
+    words, order = {}, []
+    for t in analysis.tokens:
+        for w in t.parsed():
+            words[w.id] = (w, t)
+            order.append((w, t))
+    me = None
+    for w, t in order:
+        if t.start < span[1] and t.end > span[0] and w.upos:
+            me = (w, t)
+            break
+    if me is None:
+        return {}
+    w, t = me
+    feats = dict(w.feats or {})
+    ctx = {"upos": w.upos or "", "native": w.native or "", "feats": feats, "rel": w.relation or "",
+           "lemma": fold(w.lemma)}
+    head = words.get(w.head) if w.head else None
+    if head:
+        ctx["head_lemma"], ctx["head_upos"] = fold(head[0].lemma), head[0].upos or ""
+        ctx["head_feats"] = dict(head[0].feats or {})
+        ctx["head_rel"] = head[0].relation or ""
+        head2 = words.get(head[0].head) if head[0].head else None
+        if head2:
+            ctx["head2_lemma"] = fold(head2[0].lemma)
+        ctx["under_prep"] = any(x.head == head[0].id and (x.relation or "").startswith("case") for x, _ in order)
+    # the case a preposition governs: its noun's (or that noun's article's) case
+    if head and (w.relation or "").startswith(("case", "mark")):
+        hf = dict(head[0].feats or {})
+        case = hf.get("Case")
+        if not case:
+            for x, _ in order:
+                if x.head == head[0].id and x.upos in ("DET", "ADJ") and (x.feats or {}).get("Case"):
+                    case = x.feats["Case"]
+                    break
+        if case:
+            ctx["gov"] = case
+    # the clause's verb: the head where it is a verb, else the head's head (an article, a preposition, a pronoun's
+    # noun), up to three steps
+    verb, cur = None, me
+    for _ in range(3):
+        if not cur or not cur[0].head:
+            break
+        cur = words.get(cur[0].head)
+        if cur and (cur[0].upos in ("VERB", "AUX") or
+                    any(x.head == cur[0].id and (x.relation or "").startswith("cop") for x, _ in order)):
+            verb = cur
+            break
+    if verb:
+        vw = verb[0]
+        kids = [x for x, _ in order if x.head == vw.id]
+        cop = next((x for x in kids if (x.relation or "").startswith("cop")), None)
+        lead = cop if (cop is not None and vw.upos not in ("VERB", "AUX")) else vw
+        ctx["verb_lemma"], ctx["verb_feats"] = fold(lead.lemma), dict(lead.feats or {})
+        # the clause's finite verb as written: its first auxiliary (or copula), else the verb itself
+        aux = [x for x in kids if (x.relation or "").startswith(("aux", "cop"))]
+        fin = min(aux + [vw], key=lambda x: (x.start if x.start is not None else 10 ** 9))
+        ctx["fin"] = fold(fin.surface or "")
+        first_word = next((x for x, tt in order if any(c.isalnum() for c in (tt.surface or ""))
+                           and tt.sentence == t.sentence), None)
+        ctx["imperative"] = dict(lead.feats or {}).get("Mood") == "Imp" or (
+            first_word is not None and first_word.id == fin.id and "!" in "".join(
+                tt.surface for _, tt in order if tt.sentence == t.sentence))
+        ctx["passive"] = any((x.relation or "").startswith(("aux:pass", "expl:pass")) for x in kids)
+        subj = next((x for x in kids if (x.relation or "").startswith("nsubj") and x.id != w.id), None)
+        if subj is not None:
+            ctx["subj"] = dict(subj.feats or {})
+            ctx["subj_lemma"] = fold(subj.lemma)
+        if not ctx.get("subj") and dict(vw.feats or {}).get("Person"):
+            ctx["subj"] = {k: v for k, v in dict(vw.feats).items() if k in ("Person", "Number")}
+    # the words around, by the sentence's tokens
+    toks = list(analysis.tokens)
+    i = next((k for k, x in enumerate(toks) if x is t), None)
+    if i is not None:
+        prev = [x for x in toks[:i] if x.surface not in _QUOTES and any(c.isalnum() for c in x.surface)]
+        nxt = [x for x in toks[i + 1:] if any(c.isalnum() for c in x.surface)]
+        if prev:
+            ctx["prev"] = fold(prev[-1].surface)
+            pw = prev[-1].parsed()
+            ctx["prev_upos"] = pw[0].upos if pw else ""
+            ctx["prev_feats"] = dict(pw[0].feats or {}) if pw else {}
+        if nxt:
+            ctx["next"] = fold(nxt[0].surface)
+            nw = nxt[0].parsed()
+            ctx["next_upos"] = nw[0].upos if nw else ""
+            ctx["next_feats"] = dict(nw[0].feats or {}) if nw else {}
+            ctx["after"] = " ".join(fold(x.surface) for x in nxt[:4])
+            ctx["later"] = [fold(x.surface) for x in nxt[:8] if x.sentence == t.sentence]
+        if prev:
+            ctx["before"] = [fold(x.surface) for x in prev[-5:] if x.sentence == t.sentence]
+        # first in its sentence: no word before it in the same sentence
+        same = [x for x in toks[:i] if x.sentence == t.sentence and any(c.isalnum() for c in x.surface)]
+        ctx["first"] = not same
+        surface = t.surface
+        ctx["cap"] = bool(same) and surface[:1].isupper()
+        last = [x for x in toks if x.sentence == t.sentence]
+        ctx["question"] = bool(last) and "?" in "".join(x.surface for x in last[-3:])
+    if sentence is not None and "question" not in ctx:
+        ctx["question"] = sentence.rstrip(" \"'»”’)").endswith("?")
+    return ctx
+
+
+# ------------------------------------------------------------------ reading a row
+def _any(want, have):
+    if isinstance(want, list):
+        return have in want
+    return have == want
+
+
+def _feats_hold(want, have):
+    for k, v in (want or {}).items():
+        if not _any(v, (have or {}).get(k)):
+            return False
+    return True
+
+
+def _holds(when, ctx, tab):
+    if not when:
+        return True
+    if not ctx:
+        return False
+    for k, v in when.items():
+        if k in ("upos", "native", "head_upos", "prev_upos", "next_upos"):
+            if not _any(v, ctx.get(k)):
+                return False
+        elif k in ("rel", "head_rel"):
+            rel = ctx.get(k) or ""
+            vs = v if isinstance(v, list) else [v]
+            if not any(rel == x or rel.startswith(x + ":") for x in vs):
+                return False
+        elif k in ("feats", "verb_feats", "next_feats", "prev_feats", "head_feats", "subj"):
+            if not ctx.get(k) and k == "subj":
+                return False
+            if not _feats_hold(v, ctx.get(k)):
+                return False
+        elif k == "gov":
+            if not _any(v, ctx.get("gov")):
+                return False
+        elif k in ("later", "not_later", "prev_any"):
+            vs = {fold(x) for x in (v if isinstance(v, list) else [v])}
+            have = set(ctx.get("before" if k == "prev_any" else "later") or ())
+            if bool(vs & have) != (k != "not_later"):
+                return False
+        elif k in ("head_lemma", "head2_lemma", "verb_lemma", "prev", "next", "subj_lemma"):
+            vs = [fold(x) for x in (v if isinstance(v, list) else [v])]
+            if ctx.get(k) not in vs:
+                return False
+        elif k == "reflexive":
+            if bool(ctx.get("verb_lemma") in tab["reflexive_verbs"]) != bool(v):
+                return False
+        elif k == "fin_ends":
+            fin = ctx.get("fin") or ""
+            vs = v if isinstance(v, list) else [v]
+            if not fin or not any(fin.endswith(fold(x)) for x in vs):
+                return False
+        elif k == "fin":
+            if ctx.get("fin") not in [fold(x) for x in (v if isinstance(v, list) else [v])]:
+                return False
+        elif k in ("passive", "first", "cap", "question", "under_prep", "imperative"):
+            if bool(ctx.get(k)) != bool(v):
+                return False
+        elif k == "phrase_next":
+            vs = v if isinstance(v, list) else [v]
+            after = ctx.get("after") or ""
+            if not any(after == fold(x) or after.startswith(fold(x) + " ") for x in vs):
+                return False
+        elif k == "not":
+            if _holds(v, ctx, tab):
+                return False
+        else:
+            return False                # a condition this loader does not know never holds
+    return True
+
+
+def _rows_for(code, word, lemma, upos):
+    tab = table(code)
+    out = []
+    for k in (fold(word), fold(lemma)):
+        for r in tab["by"].get(k, ()) if k else ():
+            if r in out:
+                continue
+            if upos and r.get("upos") and upos not in r["upos"]:
+                continue
+            out.append(r)
+    return out
+
+
+def _voc(row, rd, word, ctx):
+    if "voc" in rd:
+        return rd["voc"]
+    inf = row.get("inflects")
+    if not inf or fold(word) == fold(inf.get("base") or row["word"]):
+        return None
+    feats = (ctx or {}).get("feats") or {}
+    label = []
+    for f in inf.get("by") or ["Case"]:
+        v = feats.get(f)
+        if f == "Case" and v:
+            label.append(CASE_LABEL.get(v, v.lower() + "."))
+        elif f == "Number" and v == "Plur":
+            label.append("pl.")
+        elif f == "Gender" and v:
+            label.append({"Masc": "m.", "Fem": "f.", "Neut": "n."}.get(v, ""))
+    label = " ".join(x for x in label if x)
+    return {"base": inf.get("base") or row["word"], "label": label} if label else \
+        {"base": inf.get("base") or row["word"], "label": inf.get("label", "")}
+
+
+def reading(code, word, lemma=None, upos=None, ctx=None):
+    """The reading the table gives the word in its use -> {"say": English or "", "en": [...], "unsaid": bool,
+    "label", "note", "voc", "claims", "row", "class"}, or None where no row holds it.  The surface's rows first,
+    then the lemma's; within a row its readings in order, the first whose `when` holds."""
+    tab = table(code)
+    if not tab["rows"]:
+        return None
+    for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos")):
+        for rd in row.get("say") or ():
+            if not _holds(rd.get("when"), ctx, tab):
+                continue
+            en = list(rd.get("en") or [])
+            unsaid = bool(rd.get("unsaid"))
+            say = rd.get("label") if rd.get("label") is not None else ("" if unsaid or not en else en[0])
+            return {"say": say, "en": en, "unsaid": unsaid, "label": rd.get("label"), "note": rd.get("note") or "",
+                    "voc": _voc(row, rd, word, ctx), "claims": list(row.get("claims") or en), "row": row["word"],
+                    "class": row.get("class") or ""}
+    return None
+
+
+def grammar(code, gloss, word, lemma, upos=None, ctx=None):
+    """What glossphrase.grammar answers for a text language glossed in English, from the tables: '' says nothing,
+    None where no row holds it.  Another gloss language (and English as the text, the entext lane's) -> None."""
+    base = (code or "").split(".")[0]
+    if base == "en" or gloss != "en":
+        return None
+    r = reading(base, word, lemma, upos, ctx)
+    return None if r is None else r["say"]
+
+
+def claims(code, word, lemma=None):
+    """The English words a translation may say the word by, over all its rows -> set (lower case)."""
+    out = set()
+    for row in _rows_for(code, word, lemma, None):
+        for w in row.get("claims") or ():
+            out.add(fold(w))
+        for rd in row.get("say") or ():
+            for w in rd.get("en") or ():
+                out.add(fold(w))
+    out.discard("")
+    return out
+
+
+def checklist(code):
+    """{class: number of rows} for every class of CLASSES (0 shows a gap)."""
+    out = {c: 0 for c in CLASSES}
+    for row in table(code)["rows"]:
+        out[row.get("class") or ""] = out.get(row.get("class") or "", 0) + 1
+    return out

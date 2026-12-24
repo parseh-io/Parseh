@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""lib/glossgrammar.py and lib/lang/<code>.gloss.json: every text language's grammar words said in English by their
+use (a0.8.7, lane grammar).
+
+The red rows are the grammar-word census of the diagnosis lanes (every grammar word of the 150 read chunks of a pair,
+judged in its chunk by a reader), kept with the parse UDPipe gave each word in its whole sentence in
+tests/fixtures/glossgrammar/census-<pair>.json, so these tests need no analyzer.  A row's `state`: `mended` (said
+wrongly or not at all before, the table says it rightly now: it must stay so), `kept` (said rightly before, the table
+agrees: it must stay so), `open` / `changed` (the table does not say it rightly: listed, not asserted)."""
+import glob
+import json
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+import glossgrammar as G  # noqa: E402
+import glossphrase  # noqa: E402
+
+FIX = os.path.join(HERE, "fixtures", "glossgrammar")
+LANG = os.path.join(os.path.dirname(HERE), "lib", "lang")
+
+
+def _same(a, b):
+    a, b = (a or "").casefold().strip(), (b or "").casefold().strip()
+    return a == b or {a, b} == {"a", "an"}
+
+
+def _census(pair):
+    with open(os.path.join(FIX, "census-%s.json" % pair), encoding="utf-8") as f:
+        return json.load(f)
+
+
+class Files(unittest.TestCase):
+    def test_every_file_reads_and_every_row_is_whole(self):
+        for path in glob.glob(os.path.join(LANG, "*.gloss.json")):
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            for r in data["rows"]:
+                self.assertIn(r.get("class"), G.CLASSES, "%s %s" % (path, r["word"]))
+                for rd in r.get("say") or ():
+                    self.assertTrue(rd.get("en") or rd.get("unsaid") or rd.get("label") is not None,
+                                    "%s %s: a reading says nothing and is not marked unsaid" % (path, r["word"]))
+                    if rd.get("unsaid"):
+                        self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
+
+    def test_every_condition_is_one_the_loader_knows(self):
+        known = {"upos", "native", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+                 "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
+                 "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
+                 "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma"}
+
+        def walk(when, where):
+            for k, v in (when or {}).items():
+                self.assertIn(k, known, where)
+                if k == "not":
+                    walk(v, where)
+        for path in glob.glob(os.path.join(LANG, "*.gloss.json")):
+            for r in G.table(os.path.basename(path).split(".")[0])["rows"]:
+                for rd in r.get("say") or ():
+                    walk(rd.get("when"), "%s %s" % (path, r["word"]))
+
+
+class ByteEqual(unittest.TestCase):
+    """Without a parse the tables answer what glossphrase.GRAMMAR answers, key by key (fa, tr, hi, it, fr)."""
+
+    def test_present_keys(self):
+        n = 0
+        for code, tab in glossphrase.GRAMMAR.items():
+            if code == "en":
+                continue
+            for k, v in tab.items():
+                self.assertEqual(G.grammar(code, "en", k, k), v, "%s %r" % (code, k))
+                self.assertEqual(G.grammar(code, "en", k, None), v, "%s %r" % (code, k))
+                self.assertEqual(G.grammar(code, "en", "\u2063", k), v, "%s %r by its lemma" % (code, k))
+                self.assertEqual(G.grammar(code, "en", k, k), glossphrase.grammar(code, "en", k, k))
+                n += 1
+        self.assertGreater(n, 290)
+
+    def test_another_gloss_and_english_as_the_text_are_not_these_tables(self):
+        self.assertIsNone(G.grammar("de", "fa", "der", "der"))
+        self.assertIsNone(G.grammar("en", "en", "the", "the"))
+        self.assertIsNone(G.grammar("de", "en", "Haus", "Haus"))
+
+
+class Census(unittest.TestCase):
+    """Each wrong or unsaid word of a census that the table mends, and each right word it keeps, stays so."""
+
+    def _check(self, pair):
+        code = pair.split("-")[0]
+        rows = _census(pair)
+        mended = kept = 0
+        for x in rows:
+            if x["state"] not in ("mended", "kept"):
+                continue
+            rd = G.reading(code, x["word"], x["lemma"], x["ctx"].get("upos"), x["ctx"])
+            where = "%s %s «%s» %s (said %r, right %r)" % (pair, x["chunk"], x["text"], x["word"], x["said"], x["right"])
+            self.assertIsNotNone(rd, where)
+            if x["state"] == "kept":
+                self.assertTrue(_same(rd["say"], x["said"]) or any(_same(rd["say"], a) for a in x["allowed"]) or
+                                (rd["unsaid"] and x["unsaid_ok"]), where + ": table %r" % rd["say"])
+                kept += 1
+            elif rd["unsaid"]:
+                self.assertTrue(x["unsaid_ok"], where + ": the table leaves it unsaid")
+                self.assertTrue(rd["note"], where)
+                mended += 1
+            else:
+                self.assertTrue(any(_same(rd["say"], a) for a in x["allowed"]), where + ": table %r" % rd["say"])
+                mended += 1
+        return mended, kept
+
+    def test_de_en(self):
+        mended, kept = self._check("de-en")
+        self.assertGreaterEqual(mended, 48)
+        self.assertGreaterEqual(kept, 126)
+
+
+class German(unittest.TestCase):
+    """The diagnosis rows the brief names (de-en, diag-c's rows_de.py and the census), by a parse written out."""
+
+    def say(self, word, lemma=None, **ctx):
+        return G.grammar("de", "en", word, lemma or word, ctx.get("upos"), ctx)
+
+    def test_aber_is_but(self):                                     # de-en 18.4, 45.0, 120.0: "rather"
+        self.assertEqual(self.say("aber", upos="ADV", first=False), "but")
+
+    def test_doch_opening_is_but(self):                             # de-en 69.0 «Doch nun ereignete sich»: "just"
+        self.assertEqual(self.say("Doch", "doch", upos="ADV", first=True), "but")
+
+    def test_nur_is_only_and_just_with_an_imperative(self):         # de-en 25.5, 43.19: "ever"; 134.0 «Habt nur»
+        self.assertEqual(self.say("nur", upos="ADV"), "only")
+        self.assertEqual(self.say("nur", upos="ADV", imperative=True), "just")
+
+    def test_noch_is_still_and_yet_before_nicht(self):              # de-en 129.0: "yet"
+        self.assertEqual(self.say("noch", upos="ADV", next="genauso"), "still")
+        self.assertEqual(self.say("noch", upos="ADV", next="nicht"), "yet")
+
+    def test_wie_compares(self):                                    # de-en 108.3 «wie Engel»: "how"
+        self.assertEqual(self.say("wie", upos="ADP", next_upos="PROPN", question=False), "like")
+        self.assertEqual(self.say("wie", upos="ADV", question=True), "how")
+        self.assertEqual(self.say("wie", upos="ADV", prev="genauso"), "as")
+
+    def test_in_by_its_case(self):                                  # de-en 1.2 «in die Küche»: "inside"
+        self.assertEqual(self.say("in", upos="ADP", rel="case", gov="Acc"), "into")
+        self.assertEqual(self.say("in", upos="ADP", rel="case", gov="Dat"), "in")
+
+    def test_contractions_say_their_article(self):                  # de-en 27.6, 62.7 vom: never said
+        self.assertEqual(self.say("vom", upos="ADP"), "from the")
+        self.assertEqual(self.say("vom", upos="ADP", passive=True), "by the")
+        self.assertEqual(self.say("zum", upos="ADP"), "to the")
+        r = G.reading("de", "vom", "von", "ADP", {})
+        self.assertEqual(r["voc"], {"base": "von + dem", "label": "contraction"})
+
+    def test_um_so(self):                                           # de-en 83.0 «Um so heftiger»
+        self.assertEqual(self.say("Um", "um", upos="ADP", after="so heftiger wuchs"), "all the")
+        r = G.reading("de", "so", "so", "ADV", {"upos": "ADV", "prev": "um"})
+        self.assertTrue(r["unsaid"])
+
+    def test_der_by_its_use(self):                                  # de-en 0.9, 73.0, 101.5, 143.10
+        self.assertEqual(self.say("die", "der", upos="DET", feats={"PronType": "Art", "Case": "Nom"}), "the")
+        self.assertEqual(self.say("der", "der", upos="PRON", feats={"PronType": "Rel", "Case": "Nom",
+                                                                     "Gender": "Masc", "Number": "Sing"}), "who")
+        self.assertEqual(self.say("das", "der", upos="PRON", feats={"PronType": "Dem", "Gender": "Neut",
+                                                                     "Number": "Sing"}), "that")
+        self.assertEqual(self.say("der", "der", upos="DET", feats={"PronType": "Art", "Case": "Gen"},
+                                  head_rel="nmod", under_prep=False), "of the")
+        self.assertEqual(self.say("der", "der", upos="DET", feats={"PronType": "Art", "Case": "Gen"},
+                                  head_rel="nmod", under_prep=True), "the")       # wegen der Häuser
+
+    def test_welche_is_which_unless_indefinite(self):               # brief: welche "some"
+        self.assertEqual(self.say("welche", "welch", upos="DET", feats={"PronType": "Int"}), "which")
+        self.assertEqual(self.say("welche", "welch", upos="PRON", feats={"PronType": "Ind"}), "some")
+
+    def test_ihn_is_him(self):                                      # brief: ihn against er's he / it / she
+        self.assertEqual(self.say("ihn", "er", upos="PRON", feats={"Case": "Acc"}), "him")
+        self.assertEqual(G.reading("de", "ihn", "er", "PRON", {"upos": "PRON", "feats": {"Case": "Acc"}})["voc"],
+                         {"base": "er", "label": "acc."})
+
+    def test_sich_rightly_unsaid_with_an_always_reflexive_verb(self):   # de-en 8.18, 10.4, 69.0, 124.0; ruling 2
+        r = G.reading("de", "sich", "sich", "PRON", {"upos": "PRON", "verb_lemma": "erinnern"})
+        self.assertTrue(r["unsaid"])
+        self.assertEqual(r["say"], "")
+        self.assertIn("reflexive", r["note"])
+        self.assertEqual(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wuschen"), "themselves")
+        self.assertEqual(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wusch"), "himself")
+
+    def test_sie_by_its_verb_and_formal_sie(self):                  # de-en 118.5, 124.0: "she"; 23.2 Ihnen "them"
+        self.assertEqual(self.say("sie", upos="PRON", rel="nsubj", fin="hörten"), "they")
+        self.assertEqual(self.say("sie", upos="PRON", rel="nsubj", fin="hörte"), "she")
+        self.assertEqual(self.say("Ihnen", "sie", upos="PRON", cap=True), "you")
+        self.assertEqual(self.say("ihnen", "sie", upos="PRON", cap=False), "them")
+
+    def test_es_waren_is_there(self):                               # de-en 114.0
+        self.assertEqual(self.say("Es", "es", upos="PRON", verb_lemma="sein", fin="waren"), "there")
+        self.assertEqual(self.say("es", "es", upos="PRON", verb_lemma="geben", rel="expl"), "there")
+
+    def test_sein_the_verb_is_not_this_table(self):                 # de-en 7.0 «sein Waschen»: "to be"
+        self.assertEqual(self.say("sein", upos="DET"), "his")
+        self.assertIsNone(self.say("sein", upos="VERB"))
+
+    def test_claims(self):                                          # the brief's examples
+        self.assertTrue({"in", "into", "inside", "at"} <= G.claims("de", "in"))
+        self.assertTrue({"at", "with", "near", "by"} <= G.claims("de", "bei"))
+        self.assertTrue({"is", "was", "are"} <= G.claims("de", "ist", "sein"))
+
+    def test_checklist_has_no_gap(self):
+        c = G.checklist("de")
+        for cls in ("article", "contraction", "personal", "reflexive", "possessive", "demonstrative", "interrogative",
+                    "indefinite", "preposition", "coordinating", "subordinating", "particle", "negation", "auxiliary",
+                    "copula", "question", "numeral"):
+            self.assertGreater(c[cls], 0, cls)
+
+
+class Context(unittest.TestCase):
+    """glossgrammar.context over a parse made here (the shape of analyzer.Result)."""
+
+    def test_a_preposition_governs_its_nouns_case(self):
+        from analyzer import Result, Token, Word
+        s = "Er lief in die Küche."
+        spans = [(0, 2), (3, 7), (8, 10), (11, 14), (15, 20), (20, 21)]
+        parse = [("er", "PRON", {"Case": "Nom"}, "s0.w2", "nsubj"), ("laufen", "VERB", {"VerbForm": "Fin"}, None, "root"),
+                 ("in", "ADP", {}, "s0.w5", "case"), ("der", "DET", {"Case": "Acc", "PronType": "Art"}, "s0.w5", "det"),
+                 ("Küche", "NOUN", {}, "s0.w2", "obl"), (".", "PUNCT", {}, "s0.w2", "punct")]
+        toks = []
+        for i, ((a, b), (lem, upos, feats, head, rel)) in enumerate(zip(spans, parse)):
+            w = Word(id="s0.w%d" % (i + 1), token="t%d" % i, source="t", lemma=lem, upos=upos, feats=feats, head=head,
+                     relation=rel, start=a, end=b, surface=s[a:b])
+            toks.append(Token(id="t%d" % i, start=a, end=b, surface=s[a:b], sentence="s0", words=(w,)))
+        r = Result(language="de", text=s, outcome="ok", context="", backend="t", resources=(), diagnostics=(),
+                   sentences=(("s0", 0, len(s)),), tokens=tuple(toks), schema=1)
+        ctx = G.context(r, (8, 10), s)
+        self.assertEqual(ctx["gov"], "Acc")
+        self.assertEqual(ctx["verb_lemma"], "laufen")
+        self.assertEqual(ctx["fin"], "lief")
+        self.assertEqual(G.grammar("de", "en", "in", "in", ctx["upos"], ctx), "into")
+        self.assertEqual(G.context(None, (8, 10), s), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
