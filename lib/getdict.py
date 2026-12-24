@@ -485,6 +485,18 @@ def _senses(o):
                 forms.append((w, note or "a form of"))
             for w in al:
                 forms.append((w, ("%s spelling" % note) if note else "another spelling"))
+            # A POINTER AMONG MEANINGS STANDS IN ITS PLACE FOR ITS TARGET'S (a0.8.7, diag-a's es «su»: "apocopic
+            # form of suyo" then "about", so «en su seno» read "in about her bosom").  Its gloss counts as given,
+            # so a sub-sense that repeats it (Wiktionary writes the parent's gloss again on each) does not bring it
+            # back as a meaning; and the place is marked, for pointer_senses to put the target's senses there after
+            # the build.  A page of pointers only drops its marks below and gets no entry, as before.  Only
+            # ANOTHER SPELLING (alt_of) is marked: its meanings are this page's own; an inflection's lemma has
+            # meanings the form may not (gafas "glasses", "plural of gafa": gafa is also "hook"), and its form row
+            # already leads there.
+            for g in gl:
+                seen.add(_line(g))
+            if al:
+                out.append((POINTER + "|".join(dict.fromkeys(al)), ""))
             continue
         # THE REGISTER TAGS COME WITH THE SENSE and used to be dropped.
         # They are the whole of what makes an ordering possible later
@@ -502,7 +514,12 @@ def _senses(o):
             if g and g not in seen:
                 seen.add(g)
                 out.append((g, tags))
+    if all(g.startswith(POINTER) for g, _t in out):
+        out = []
     return out, forms
+
+
+POINTER = "\x00of:"          # the mark a pointer leaves among a page's meanings (pointer_senses replaces it)
 
 
 def _line(g):
@@ -1713,6 +1730,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
         "form IN (SELECT form FROM form WHERE note NOT LIKE 'alternative %Chinese%') "
         "OR form IN (SELECT headword FROM entry))").rowcount
     made -= max(gone, 0)
+    pointed = pointer_senses(c)
     spelled = spelling_rows(c)
     c.executemany("INSERT INTO meta (key, value) VALUES (?,?)", [
         ("lang", L.code), ("language", L.name),
@@ -1721,6 +1739,7 @@ def _convert(c, path, code, limit, say, progress, cancel):
         ("built", time.strftime("%Y-%m-%d")), ("rules", str(rules_for(L.code))),
         ("entries", str(n)), ("forms", str(made)), ("examples", str(examples)),
         ("translations", str(translations)), ("spelling_rows", str(spelled)),
+        ("pointer_senses", str(pointed)),
     ])
     c.commit()
     linking(1.0)
@@ -1730,6 +1749,55 @@ def _convert(c, path, code, limit, say, progress, cancel):
     say("    %d entries, %d inflected forms linked, %d lines skipped"
         % (n, made, skipped))
     return n
+
+
+def pointer_senses(c):
+    """Put, where a page's pointer stood among its meanings (the POINTER mark _senses leaves), the senses of the
+    entry it points to: the same part of speech, the first such entry; each line tagged `of:<target>`.  A mark with
+    no such entry is taken out.  The entry's examples, topics and translation rows keep their lines.  -> how many
+    marks were filled."""
+    filled = 0
+    rows = c.execute("SELECT id, pos, sense, sense_tags FROM entry WHERE instr(sense, ?) > 0", (POINTER,)).fetchall()
+    for eid, pos, sense, stags in rows:
+        lines, tags = sense.split("\n"), (stags or "").split("\n")
+        tags += [""] * (len(lines) - len(tags))
+        new_l, new_t, shift = [], [], []          # shift[i]: where old line i now stands
+        for i, (ln, tg) in enumerate(zip(lines, tags)):
+            if not ln.startswith(POINTER):
+                shift.append(len(new_l))
+                new_l.append(ln)
+                new_t.append(tg)
+                continue
+            shift.append(None)
+            for target in ln[len(POINTER):].split("|"):
+                got = c.execute("SELECT sense, sense_tags FROM entry WHERE headword = ? AND pos = ? AND id != ? "
+                                "AND instr(sense, ?) = 0 ORDER BY id LIMIT 1", (target, pos, eid, POINTER)).fetchone()
+                if not got:
+                    continue
+                filled += 1
+                tl, tt = got[0].split("\n"), (got[1] or "").split("\n")
+                tt += [""] * (len(tl) - len(tt))
+                for a, b in zip(tl, tt):
+                    if a and a not in new_l and a not in lines:
+                        new_l.append(a)
+                        new_t.append(",".join([x for x in b.split(",") if x] + ["of:" + target]))
+                break
+        if not new_l:
+            c.execute("DELETE FROM entry WHERE id = ?", (eid,))
+            continue
+        c.execute("UPDATE entry SET sense = ?, sense_tags = ? WHERE id = ?", ("\n".join(new_l), "\n".join(new_t), eid))
+        for table, col in (("example", "sense"), ("topic", "sense"), ("translation", "line")):
+            try:
+                had = c.execute("SELECT rowid, %s FROM %s WHERE entry_id = ?" % (col, table), (eid,)).fetchall()
+            except Exception:
+                continue
+            for rid, n in had:
+                to = shift[n] if isinstance(n, int) and 0 <= n < len(shift) else n
+                if to is None:
+                    c.execute("DELETE FROM %s WHERE rowid = ?" % table, (rid,))
+                elif to != n:
+                    c.execute("UPDATE %s SET %s = ? WHERE rowid = ?" % (table, col), (to, rid))
+    return filled
 
 
 # ANOTHER SPELLING TAKES ITS HEAD'S TABLE (a0.8.7, en-fa chunk 51).  Wiktionary keeps a word's translation tables
