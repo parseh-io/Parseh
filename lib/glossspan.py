@@ -1004,11 +1004,15 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
 # --- gloss.  One mechanism for every language; what differs is data (the gloss language's subjects, determiners).
 # --- The dictionary votes, it never vetoes: a share word no unit explains stays unless a neighbour's unit claims it
 # --- and the division holds it weakly for this chunk.
-JUDGE_EDGES = True      # (12b) an edge word comes in where it answers a unit the share leaves unanswered; an edge
+# --- Every rule OFF until it passes ALONE (coordinator, 2026-12-24): read on the development 150 of it tr fr de es,
+# --- 62 changes, two blind readers: (d) JUDGE_CHOOSE 53 changes, wrong 16->6 / 15->6, falling in every pair, but 10
+# --- worse for both readers; (a) edge in 1, (b) edge out 1 (with d), (c) subject 5, article 2: wrong 0->0 (flat).
+# --- With every switch off judge() is lane A's proposal as given (the stronger share), two stretches as two pieces.
+JUDGE_EDGES = False      # (12b) an edge word comes in where it answers a unit the share leaves unanswered; an edge
 #                         word answering none of the chunk's units and held more strongly by its runner-up goes out
-JUDGE_SUBJECT = True    # the subject the chunk's verb's person says, standing just before the share (it 29, 67)
-JUDGE_ARTICLE = True    # the gloss language's determiner just before the share, for the chunk's own article (it 136)
-JUDGE_CHOOSE = True     # between the translators' shares: the one answering more of the chunk's units
+JUDGE_SUBJECT = False    # the subject the chunk's verb's person says, standing just before the share (it 29, 67)
+JUDGE_ARTICLE = False    # the gloss language's determiner just before the share, for the chunk's own article (it 136)
+JUDGE_CHOOSE = False     # between the translators' shares: the one answering more of the chunk's units
 JUDGE_PARTICLES = {"en": {"out", "up", "down", "off", "on", "in", "away", "back", "over", "around", "through",
                            "about", "along"}}   # a verb's particle may close a share (pull out); no other small word
 JUDGE_SENSE = False     # (A) a sure unit (one sense, read exact or by the parse) the share leaves unsaid, where one
@@ -1078,7 +1082,7 @@ def _share_places(sh):
     return out
 
 
-JUDGE_NEIGHBOUR_EDGES = True    # lane A's division seldom leaves a word to nobody: a word just outside the share that
+JUDGE_NEIGHBOUR_EDGES = False    # lane A's division seldom leaves a word to nobody: a word just outside the share that
 #                                 a neighbour holds may come in too, only by the rules below (a unit names it, the
 #                                 verb's subject, the article's determiner)
 
