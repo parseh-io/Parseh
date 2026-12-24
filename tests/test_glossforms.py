@@ -610,15 +610,26 @@ class EnglishParse(unittest.TestCase):
         self.assertEqual((f["tense"], f["aspect"], f["person"], f["number"]), ("past", "prog", 3, "sg"))
 
     def test_they_d_found_is_had(self):     # recount 035c2122 tr 123: «They'd found» built bulurlardı (would find)
-        def sent(vs, ls, d="'d"):
-            P, k = _sent(_w(1, "they", "PRON", "nsubj", 3), _w(2, "would", "AUX", "aux", 3, VerbForm="Fin"),
-                         _w(3, ls, "VERB", "root", 0, VerbForm="Inf"))
-            P["1.2"].surface, P["1.3"].surface = d, vs
-            return G.en_features(P["1.3"], P, k)
+        forms = {"find": {"find", "finds", "finding", "found"}, "swing": {"swing", "swings", "swinging", "swung"}}
+        def sent(vs, ls, d="'d", be=None, nxt=None):
+            ws = [_w(1, "they", "PRON", "nsubj", 4), _w(2, "would", "AUX", "aux", 4, VerbForm="Fin")]
+            if be:
+                ws.append(_w(3, "be", "AUX", "aux", 4))
+            if nxt:
+                ws.append(_w(3, nxt, "ADP", "case", 4))
+            ws.append(_w(4, ls, "VERB", "root", 0, VerbForm="Inf"))
+            for n, (x, sf) in enumerate(zip(ws, ["they", d] + ([be] if be else []) + ([nxt] if nxt else []) + [vs])):
+                x.surface, x.start = sf, n * 10
+            P, k = _sent(*ws)
+            with mock.patch.object(G, "_formset", lambda c, l, p: forms.get(l, set())):
+                return G.en_features(P["1.4"], P, k)
         f = sent("found", "find")           # the parse: 'd would, found an infinitive of find
         self.assertEqual((f["tense"], f["aspect"], f.get("mood")), ("past", "perf", "ind"))
         self.assertEqual(sent("go", "go")["mood"], "cond")                     # they'd go: would
         self.assertEqual(sent("found", "find", "would")["mood"], "cond")       # written would: the parse's
+        self.assertEqual(sent("swing", "sw")["mood"], "cond")                  # «sw»: no form of it, would
+        self.assertEqual(sent("passing", "pass", be="be")["mood"], "cond")     # they'd be passing: would
+        self.assertEqual(sent("found", "find", nxt="of")["mood"], "cond")      # you'd of found: would have
 
     def test_en_fa_82_he_would_refuse(self):
         P, k = _sent(_w(1, "he", "PRON", "nsubj", 3), _w(2, "would", "AUX", "aux", 3, VerbForm="Fin"),

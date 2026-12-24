@@ -298,6 +298,28 @@ _EN_MODAL = {"can": ("can", "pres"), "could": ("can", "past"), "must": ("must", 
              "should": ("should", "pres"), "may": ("may", "pres"), "might": ("may", "past")}
 
 
+def _d_is_had(a, pw, P, auxes):
+    """THE CONTRACTED AUXILIARY 'd, would or had, by what follows it as written (the parse reads most 'd would):
+    after 'd a be decides by its own form (been: had been calling; be: would be passing); with no be, the verb
+    written as a form of its lemma other than the lemma itself is a participle and 'd is had (they'd found: the
+    parse gives found an infinitive of find, but an infinitive is written as its lemma), where the dictionary
+    lists that form for the lemma (swing parsed as a form of 'sw' is no form of it: would).  Never with have
+    after it (would have), nor before a written «of» (you'd of thought: would have).  Undecided where the
+    participle is the base (they'd put, they'd come): the parse's reading stays."""
+    if (getattr(a, "surface", "") or "").casefold().replace("\u2019", "'") != "'d" or pw is None or pw.upos != "VERB":
+        return False
+    after = [x for x in P.values() if getattr(x, "start", None) is not None and getattr(a, "start", None) is not None
+             and x.start > a.start]
+    nxt = min(after, key=lambda x: x.start) if after else None
+    if nxt is not None and (getattr(nxt, "surface", "") or "").casefold() == "of":
+        return False
+    be = [x for x in auxes if (x.lemma or "").casefold() == "be"]
+    if be:
+        return (getattr(be[0], "surface", "") or "").casefold() == "been"
+    sv, lv = (getattr(pw, "surface", "") or "").casefold(), (pw.lemma or "").casefold()
+    return bool(sv) and sv != lv and _plain(sv) in {_plain(x).casefold() for x in _formset("en", pw.lemma, "verb")}
+
+
 def en_features(pw, P, kids, _going=False):
     """The bundle an English verb's parse asks of the learner's verb, or None where the verb is not finite (a to-
     infinitive, a participle or gerund with no auxiliary) or the parse does not say enough.  `pw`: the analyzer's
@@ -372,11 +394,7 @@ def en_features(pw, P, kids, _going=False):
         if lem in ("will", "shall"):
             out["tense"] = "fut"
         elif lem == "would" and not any((x.lemma or "").casefold() == "have" for x in auxes) and (
-                (f.get("VerbForm") == "Part" and f.get("Tense") == "Past") or (
-                (getattr(a, "surface", "") or "").casefold().replace("’", "'") == "'d" and
-                getattr(pw, "surface", None) and pw.surface.casefold() != (pw.lemma or "").casefold())):
-            # they'd found: the parse reads 'd would and found an infinitive (lemma find), but an infinitive is
-            # written as its lemma; a verb written otherwise after 'd is a participle, and 'd is had
+                (f.get("VerbForm") == "Part" and f.get("Tense") == "Past") or _d_is_had(a, pw, P, auxes)):
             has_have = True                 # he'd fallen: 'd before a past participle is had, never would
             finite_tense = finite_tense or "Past"
             continue
