@@ -159,8 +159,8 @@ def _find(words, need, weak):
 
 # A LEARNER LANGUAGE'S LIGHT VERBS AND COPULAS: found anywhere in a long translation («افشا شد»), so never a
 # replacement by themselves -- unless the English word is one of the light verbs itself
-LIGHT = {"fa": "شدن کردن بودن داشتن دادن زدن خواستن توانستن", "tr": "olmak etmek eylemek", "de": "sein haben werden lassen",
-         "fr": "être avoir faire", "es": "ser estar haber hacer", "ca": "ser estar haver fer", "ar": "كان صار",
+LIGHT = {"fa": "شدن کردن بودن داشتن دادن زدن خواستن توانستن", "tr": "olmak etmek eylemek",
+         "de": "sein haben werden lassen", "fr": "être avoir faire", "es": "ser estar haber hacer", "ca": "ser estar haver fer", "ar": "كان صار",
          "hi": "होना करना", "ja": "する なる ある いる", "zh": "是 有 做 了"}
 LIGHT = {g: frozenset(v.split()) for g, v in LIGHT.items()}
 _EN_LIGHT = frozenset("be have do make become get let will".split())
