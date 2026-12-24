@@ -47,7 +47,7 @@ class Files(unittest.TestCase):
                         self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
 
     def test_every_condition_is_one_the_loader_knows(self):
-        known = {"ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+        known = {"next_cap", "ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
                  "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
@@ -433,6 +433,12 @@ class Who(unittest.TestCase):
         self.assertEqual(G.grammar("de", "en", "der", "der", "PRON", dict(rel, ante_upos="NOUN", ante_lemma="tisch")), "that")
         self.assertEqual(G.grammar("fr", "en", "qui", "qui", "PRON", {"ante_upos": "NOUN", "ante_lemma": "femme"}), "who")
         self.assertEqual(G.grammar("fr", "en", "qui", "qui", "PRON", {"ante_upos": "NOUN", "ante_lemma": "maison"}), "that")
+
+
+class ArticleBeforeAName(unittest.TestCase):
+    def test_personal_article_unsaid_only_before_a_capital(self):
+        self.assertEqual(G.grammar("ca", "en", "la", "el", "DET", {"upos": "DET", "next_upos": "PROPN", "next_as_written": "Maria"}), "")
+        self.assertEqual(G.grammar("fr", "en", "le", "le", "DET", {"upos": "DET", "next_upos": "PROPN", "next_as_written": "conservatoire"}), "the")
 
 
 class Context(unittest.TestCase):

@@ -54,6 +54,7 @@ WHEN (keys of a reading's `when`; a list means any of them):
     subj                {feature: value}: the clause's subject's features (sich "himself" / "themselves");
                         subj_lemma, subj_word: its lemma, its form as written (French je is lemmatised il)
     ante_upos           a relative pronoun's antecedent's part of speech (qui after a name or a pronoun: "who")
+    next_cap            true: the next word begins with a capital letter (en Tom, la Maria: the article before a name)
     ante_person         true: the antecedent is a name, a pronoun, or a noun on the table's "persons" list (der Mann, der …: who)
     prev, next          the word before / after (folded), a list of words; prev_upos, next_upos, next_feats
     first               true: the first word of its sentence (quotes and dashes aside)
@@ -246,6 +247,7 @@ def context(analysis, span, sentence=None, lemma=None):
             ctx["next_feats"] = dict(nw.feats or {}) if nw else {}
             ctx["next_tag"] = nw.native or "" if nw else ""
             ctx["after"] = " ".join(fold(x.surface) for x in nxt[:4])
+            ctx["next_as_written"] = nxt[0].surface if nxt else ""
             ctx["later"] = [fold(x.surface) for x in nxt[:8] if x.sentence == t.sentence]
         if prev:
             ctx["before"] = [fold(x.surface) for x in prev[-5:] if x.sentence == t.sentence]
@@ -287,6 +289,10 @@ def _holds(when, ctx, tab):
     if not ctx:
         return False
     for k, v in when.items():
+        if k == "next_cap":                 # the next word is written with a capital (a name, where the parse says PROPN of anything)
+            if (ctx.get("next_as_written") or "")[:1].isupper() != bool(v):
+                return False
+            continue
         if k == "ante_person":              # the antecedent is a name, a pronoun, or a noun on the table's "persons" list
             p = ctx.get("ante_upos") in ("PROPN", "PRON") or (ctx.get("ante_lemma") or "") in _persons(tab)
             if p != bool(v):
