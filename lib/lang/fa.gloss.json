@@ -1,5 +1,6 @@
 {
  "_comment": "Persian grammar words said in English by their place (a0.8.7, lane grammar; loader lib/glossgrammar.py): the rows glossphrase.GRAMMAR['fa'] held, byte-equal without a parse, with readings by place before them (UDPipe persian-perdt) and the rows the checklist and the fa-en census (diag-c) found missing: the reflexive by its person (خودم myself), این/آن with a plural noun, نه … نه, از میان 'through', دیگر 'anymore', the question and indefinite words.",
+ "persons": ["آدم", "استاد", "افسر", "انسان", "برادر", "بچه", "بیمار", "بیوه", "تاجر", "جادوگر", "خاله", "خدا", "خدمتکار", "خواننده", "خواهر", "دانشجو", "دانش‌آموز", "دایی", "دختر", "دزد", "دشمن", "دهقان", "دوست", "دکتر", "رئیس", "راننده", "زن", "زندانی", "سرباز", "سردار", "شاعر", "شاه", "شاهزاده", "شاگرد", "شخص", "شهروند", "شوهر", "شیخ", "شیطان", "صاحب", "عضو", "عمه", "عمو", "غریبه", "غول", "فرشته", "قاتل", "قاضی", "قهرمان", "مادر", "مادربزرگ", "مالک", "مرد", "مردم", "مریض", "مشتری", "معلم", "ملا", "ملکه", "مهمان", "نقاش", "نوزاد", "نوکر", "نویسنده", "همسایه", "همسر", "همکار", "هنرمند", "وکیل", "پادشاه", "پدر", "پدربزرگ", "پزشک", "پسر", "پلیس", "پهلوان", "پیرزن", "پیرمرد", "کارگر", "کس", "کشاورز", "کشیش", "کودک", "گدا", "یتیم"],
  "rows": [
   {"word": "را", "class": "case", "say": [{"en": [], "label": "(obj.)"}]},
   {"word": "رو", "class": "case", "say": [{"en": [], "label": "(obj.)"}]},
@@ -13,7 +14,7 @@
   {"word": "برای", "class": "preposition", "say": [{"en": ["for"]}]},
   {"word": "بی", "class": "preposition", "say": [{"en": ["without"]}]},
   {"word": "تا", "class": "preposition", "say": [{"when": {"prev_upos": "NUM"}, "en": [], "unsaid": true, "note": "a classifier after a number (سه تا کتاب: three books): English says it on the number"}, {"when": {"next_upos": "NUM"}, "en": ["up to"]}, {"en": ["until"]}]},
-  {"word": "که", "class": "subordinating", "say": [{"when": {"question": true, "upos": "PRON", "first": true}, "en": ["who"]}, {"when": {"upos": "PRON", "rel": ["nsubj", "obj"]}, "en": ["who", "which"]}, {"en": ["that"]}]},
+  {"word": "که", "class": "subordinating", "say": [{"when": {"ante_person": true}, "en": ["who"]}, {"when": {"question": true, "upos": "PRON", "first": true}, "en": ["who"]}, {"when": {"upos": "PRON", "rel": ["nsubj", "obj"]}, "en": ["who", "which"]}, {"en": ["that"]}]},
   {"word": "و", "class": "coordinating", "say": [{"en": ["and"]}]},
   {"word": "یا", "class": "coordinating", "say": [{"en": ["or"]}]},
   {"word": "اما", "class": "coordinating", "say": [{"en": ["but"]}]},

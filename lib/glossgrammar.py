@@ -54,6 +54,7 @@ WHEN (keys of a reading's `when`; a list means any of them):
     subj                {feature: value}: the clause's subject's features (sich "himself" / "themselves");
                         subj_lemma, subj_word: its lemma, its form as written (French je is lemmatised il)
     ante_upos           a relative pronoun's antecedent's part of speech (qui after a name or a pronoun: "who")
+    ante_person         true: the antecedent is a name, a pronoun, or a noun on the table's "persons" list (der Mann, der …: who)
     prev, next          the word before / after (folded), a list of words; prev_upos, next_upos, next_feats
     first               true: the first word of its sentence (quotes and dashes aside)
     cap                 true: written with a capital away from the sentence's start (Sie, Ihnen: formal you)
@@ -176,6 +177,7 @@ def context(analysis, span, sentence=None, lemma=None):
             ante = words.get(head[0].head) if head[0].head else None
             if ante:
                 ctx["ante_upos"] = ante[0].upos or ""      # a relative's antecedent (qui: who after a name)
+                ctx["ante_lemma"] = fold(ante[0].lemma or ante[0].surface or "")
         head2 = words.get(head[0].head) if head[0].head else None
         if head2:
             ctx["head2_lemma"] = fold(head2[0].lemma)
@@ -273,12 +275,23 @@ def _feats_hold(want, have):
     return True
 
 
+def _persons(tab):
+    if "_persons" not in tab:
+        tab["_persons"] = {fold(x) for x in (tab["data"].get("persons") or ())}
+    return tab["_persons"]
+
+
 def _holds(when, ctx, tab):
     if not when:
         return True
     if not ctx:
         return False
     for k, v in when.items():
+        if k == "ante_person":              # the antecedent is a name, a pronoun, or a noun on the table's "persons" list
+            p = ctx.get("ante_upos") in ("PROPN", "PRON") or (ctx.get("ante_lemma") or "") in _persons(tab)
+            if p != bool(v):
+                return False
+            continue
         if k in ("upos", "native", "head_upos", "prev_upos", "next_upos", "ante_upos"):
             if not _any(v, ctx.get(k)):
                 return False

@@ -47,7 +47,7 @@ class Files(unittest.TestCase):
                         self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
 
     def test_every_condition_is_one_the_loader_knows(self):
-        known = {"upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+        known = {"ante_person", "upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
                  "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
@@ -422,6 +422,17 @@ class Negates(unittest.TestCase):
         self.assertFalse(G.negates("ar", "ما", "ما", None, {"next": "زال"}))
         self.assertFalse(G.negates("hi", "नहीं", "नहीं", "PART", {"next": "तो"}))
         self.assertIsNone(G.negates("de", "und", "und", "CCONJ", {}))
+
+
+class Who(unittest.TestCase):
+    """A relative's 'who' where the antecedent is a person: a name, a pronoun, or a noun on the table's persons list."""
+
+    def test_person_nouns(self):
+        rel = {"upos": "PRON", "feats": {"PronType": "Rel", "Case": "Nom", "Gender": "Masc"}}
+        self.assertEqual(G.grammar("de", "en", "der", "der", "PRON", dict(rel, ante_upos="NOUN", ante_lemma="mann")), "who")
+        self.assertEqual(G.grammar("de", "en", "der", "der", "PRON", dict(rel, ante_upos="NOUN", ante_lemma="tisch")), "that")
+        self.assertEqual(G.grammar("fr", "en", "qui", "qui", "PRON", {"ante_upos": "NOUN", "ante_lemma": "femme"}), "who")
+        self.assertEqual(G.grammar("fr", "en", "qui", "qui", "PRON", {"ante_upos": "NOUN", "ante_lemma": "maison"}), "that")
 
 
 class Context(unittest.TestCase):
