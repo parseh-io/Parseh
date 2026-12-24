@@ -950,6 +950,21 @@ class Apply(_Dicts):
         self.assertFalse(G.finite("es", "importar", g).sure)           # me importaba
         self.assertEqual(G._reflexive_base("it", "lavarsi"), None)     # no row in the test dictionary
 
+    def test_japanese_and_chinese(self):        # written without spaces: found inside the text
+        S = lambda c, l, t: [t[a:b] for a, b in G.witness_spans(c, l, t)]
+        self.assertEqual(S("ja", "読む", "私は本を読みました。"), ["読みました"])
+        self.assertEqual(S("ja", "勉強する", "彼は勉強しなかった。"), ["勉強しなかった"])
+        self.assertEqual(S("ja", "食べる", "彼女は食べています。"), ["食べています"])
+        self.assertEqual(S("zh", "去", "我昨天去了他家。"), ["去了"])
+        self.assertEqual(S("zh", "来", "但他没有来。"), ["没有来"])
+        N = G.noun_from_translation
+        t = "彼は兄と一緒に古い家に行きたかった。"
+        self.assertEqual(N("ja", "家", t, en_prep="to", role="obl")[0], "家に")
+        self.assertTrue(N("ja", "家", t, en_prep="to", role="obl")[2]["prep"])
+        self.assertFalse(N("ja", "家", t, en_prep="from", role="obl")[2]["prep"])   # に says no «from»
+        self.assertEqual(N("ja", "本", "私は本を読みました。", role="obj")[0], "本を")
+        self.assertIsNone(N("ja", "本", "私は本を読みました。", role="nsubj"))         # を on an object only
+
     def test_check_a_share(self):          # the distributed translation's share, checked by the sure fact
         f = {"tense": "past", "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
              "voice": "act", "person": 1, "number": "sg", "gender": None, "clause": None}

@@ -2209,7 +2209,8 @@ _TRANSL_PREPS = {     # the translation's prepositions that may stand before an 
     "it": set("a di in con per su da tra fra senza".split())}
 _HI_POST = {"में", "से", "को", "का", "की", "के", "पर", "ने", "तक"}
 _FA_POSS = ("مان", "تان", "شان", "م", "ت", "ش")
-NOUN_TAKE = {"tr", "fa", "de", "fr", "es", "ca", "it", "ar", "hi"}
+NOUN_TAKE = {"tr", "fa", "de", "fr", "es", "ca", "it", "ar", "hi", "ja"}
+TAKE_ALWAYS = {"ja", "zh", "ar", "hi"}   # no finite: a witnessed verb, too, as the translation writes it
 _PREP_OF = {    # a contraction -> its preposition; a genitive article that says English «of» by itself
     "de": {"im": "in", "ins": "in", "am": "an", "ans": "an", "zum": "zu", "zur": "zu", "vom": "von", "beim": "bei",
            "aufs": "auf"},
@@ -2271,7 +2272,11 @@ CASE_SAYS = {
            "से": {"from", "with", "by", "than", "since", "through"}, "को": {"to"}, "तक": {"until", "till", "to"},
            "का": {"of"}, "के": {"of"}, "की": {"of"}},
     "ar": {"ب": {"with", "by", "in", "at"}, "ل": {"for", "to"}, "ك": {"like", "as"}},
+    "ja": {"に": {"to", "at", "in", "into", "on", "onto", "for"}, "へ": {"to", "toward", "towards", "into"},
+           "で": {"at", "in", "by", "with", "on"}, "から": {"from", "since", "out", "off"},
+           "まで": {"until", "till", "to", "up"}, "と": {"with"}, "より": {"than"}, "の": {"of"}},
 }
+_JA_ROLE_PARTICLE = {"を": ("obj",), "が": ("nsubj", "nsubj:pass"), "は": ("nsubj", "nsubj:pass")}
 _OBJECT_MARKER = {"fa": "را"}          # an object marker belongs to the verb's object only
 _ELIDED_FULL = {"fr": {"m": "le", "f": "la"}, "ca": {"m": "el", "f": "la"}, "it": {"m": "il", "f": "la"}}
 _VOWEL_START = re.compile(r"^[aeiouyhàâäéèêëîïôöùûüœæíóúAEIOUYHÀÂÉÈÊÎÔÛÍÓÚ]")
@@ -2317,6 +2322,26 @@ def noun_from_translation(code, lemma, translation, taken=(), prep=False, det=No
     it); `role`: the English noun's relation (an object marker only on an object); the English determiner's kind
     and the translation's must agree (never «seinem dem Gesicht»); an elided article keeps its apostrophe."""
     code = (code or "").split(".")[0]
+    if code == "ja":
+        lem = (lemma or "").strip()
+        hits = [m for m in re.finditer(re.escape(lem), translation or "")
+                if not any(a < m.end() and m.start() < b for a, b in taken)] if lem else []
+        if len(hits) != 1:
+            return None
+        s0, e0 = hits[0].start(), hits[0].end()
+        part = next((p for p in sorted(list(CASE_SAYS["ja"]) + list(_JA_ROLE_PARTICLE), key=len, reverse=True)
+                     if translation.startswith(p, e0)), None)
+        if part is None:
+            return None
+        if part in _JA_ROLE_PARTICLE:
+            if role not in _JA_ROLE_PARTICLE[part]:
+                return None                         # を on an object only, が は on a subject
+            info = {"prep": False, "det": False, "poss": False}
+        else:
+            if en_prep is None and part != "の":
+                return None                         # a particle English says nothing of: today's line
+            info = {"prep": case_says("ja", part, en_prep), "det": False, "poss": False}
+        return translation[s0:e0 + len(part)], (s0, e0 + len(part)), info
     if code == "tr":
         got = tr_case_from_translation(lemma, translation, taken)
         if not got:
@@ -2552,12 +2577,69 @@ def _fa_short_verb(stem, word):
     return False
 
 
+# JAPANESE AND CHINESE, written without spaces: a word is found inside the text, not at a word's start
+_HIRA = re.compile(r"[\u3041-\u309f]")
+_JA_STOP = ("から", "ので", "のに", "けど", "けれど", "が", "と", "ば", "ね", "よ", "か", "な", "し", "て", "で", "は", "も",
+            "を", "に", "の", "へ")
+_ZH_ASPECT = ("了", "过", "過", "着", "著")
+_ZH_NEG = ("没有", "沒有", "没", "沒", "不")
+
+
+def _ja_stem(lemma):
+    """The part of a Japanese verb that stays: 行く 行, 食べる 食べ, 見る 見; する and 来る by their own forms."""
+    if lemma.endswith("する") and len(lemma) > 2:
+        return lemma[:-2], ("し", "さ", "す", "せ", "しよ")
+    if lemma in ("する",):
+        return "", ("し", "さ", "す", "せ")
+    if lemma in ("来る", "くる"):
+        return "", ("来", "き", "こ", "く")
+    if len(lemma) < 2 or not _HIRA.match(lemma[-1]):
+        return None, ()
+    return lemma[:-1], ()
+
+
+def _cjk_spans(code, lemma, translation):
+    out = []
+    if code == "zh":
+        for m in re.finditer(re.escape(lemma), translation):
+            s0, e0 = m.start(), m.end()
+            if translation[e0:e0 + 1] in _ZH_ASPECT:
+                e0 += 1
+            for n in _ZH_NEG:
+                if translation[max(0, s0 - len(n)):s0] == n:
+                    s0 -= len(n)
+                    break
+            out.append((s0, e0))
+        return out
+    stem, alts = _ja_stem(lemma)
+    if stem is None:
+        return [(m.start(), m.end()) for m in re.finditer(re.escape(lemma), translation)]   # a noun as it is
+    heads = [stem + a for a in alts] if alts else [stem]
+    for h in heads:
+        if not h:
+            continue
+        for m in re.finditer(re.escape(h), translation):
+            e0 = m.end()
+            while e0 < len(translation) and _HIRA.match(translation[e0]) and e0 - m.end() < 8:
+                e0 += 1
+            tail = translation[m.end():e0]
+            for stop in sorted(_JA_STOP, key=len, reverse=True):      # a particle after the verb is not its form
+                if len(tail) > len(stop) and tail.endswith(stop) and stop not in ("て", "で"):
+                    tail = tail[:-len(stop)]
+            if not tail and not alts:
+                continue                                    # the stem alone (a noun's kanji): no verb here
+            out.append((m.start(), m.end() + len(tail)))
+    return sorted(set(out))
+
+
 def witness_spans(code, lemma, translation):
     """Where the `translation` uses `lemma` (see witnessed): [(start, end)] of each stretch, from the compound's
     first word (a Persian می or نمی written apart included) to the word holding the stem."""
     code = (code or "").split(".")[0]
     if not (translation or "").strip() or not lemma:
         return []
+    if code in ("ja", "zh"):
+        return _cjk_spans(code, lemma.strip(), translation)
     toks = []
     for m in _WORD.finditer(translation):
         k = _unmarked(m.group()).casefold()
@@ -3049,7 +3131,7 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
         if pw.upos in ("VERB", "AUX") and not rel.startswith("aux") and rel != "cop":
             f = en_features(pw, P, kids)
             eq = lemma_of(w)
-            if f and not eq and TAKE and translation and lemma_of(w, confirm=False):
+            if f and (not eq or g in TAKE_ALWAYS) and TAKE and translation and lemma_of(w, confirm=False):
                 # unconfirmed: the translation's own verb where it is a sense of the English word (dedi for
                 # said, söylemek unwitnessed), as it stands, and its lemma for the vocabulary line; else bare
                 got = from_translation(g, pw.lemma, lemma_of(w, confirm=False), translation, taken)
@@ -3161,7 +3243,8 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
         dk = [k for k in kids.get(pid, ()) if (k.relation or "") in ("det", "det:poss", "nmod:poss")
               and said(k) in (_EN_POSSESSOR.keys() | {"the", "a", "an"})]
         eq0 = lemma_of(w, confirm=False)
-        if g in NOUN_TAKE and TAKE and translation and eq0 and (ck is not None or dk) and \
+        if g in NOUN_TAKE and TAKE and translation and eq0 and \
+                (ck is not None or dk or (g == "ja" and (pw.relation or "") in ("obj", "nsubj", "nsubj:pass"))) and \
                 (g != "tr" or ck is not None):
             # the noun as the translation writes it (şaşkınlıkla, yüzüme, kitabش را, dem Mann, du pain):
             # witnessed by lemma, taken as it stands, the English words it holds silent; else today's line
