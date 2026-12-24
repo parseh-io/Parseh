@@ -865,6 +865,13 @@ open the run (fr ça, il y). So lo que, me gusta, es war einmal, il y a and ça 
 unit's is: «isn't» is be + not, «I'm» is I + be, «he'd gone» is he + have. The form spelled out (is, am, had) is in
 the unit's `expanded`, and the written word in `contraction`.
 
+**English auxiliaries of several words.** When a bare infinitive follows, be going to, have to, used to, be able to,
+ought to, would rather and be about to become one unit. Its kind is grammar and its lemma is the key of
+glossphrase.PERIPHRASTIC. The verb after it is a unit of its own («I had to go»: had to + go). The pieces the
+contraction split makes count among its words: 'm gonna, 'd rather, 's going to, gotta. A negation after its first
+word stays a unit of its own, inside its gap («isn't going to»). Without a bare infinitive after it, the matching
+stays as it was: «I am used to it», «has to do with», «going to the station».
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).

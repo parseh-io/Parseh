@@ -4097,6 +4097,7 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
             out[-1]["name_by"] = w.get("_name_by") or ("entry" if hits else "guess")
     if L.code == "en":
         out = _en_contractions(code, out, words, L)
+        out = _en_periphrastic(code, out, L)
     return out
 
 
@@ -4176,6 +4177,90 @@ def _en_contractions(code, out, words, L):
                         v["kind"] != "name":
                     v["lemma"] = part["headword"]
                     v["entry"] = _entry_of(part.get("entry"), part["headword"])
+    return res
+
+
+# ENGLISH AUXILIARIES OF SEVERAL WORDS (the second engine lane's table, glossphrase.PERIPHRASTIC; its keys are the
+# lemmas): the auxiliary's words as written, the contraction split's pieces among them, folded and joined by spaces
+_EN_BE = r"(?:be|am|is|are|was|were|been|being|'m|'s|'re)"
+EN_PERIPHRASTIC = [(re.compile(r"%s going to|(?:%s )?gonna" % (_EN_BE, _EN_BE)), "be going to"),
+                   (re.compile(r"(?:have|has|had|having) to|(?:have|has|had|'ve|'s|'d) got to|gotta"), "have to"),
+                   (re.compile(r"used to"), "used to"),
+                   (re.compile(r"%s able to" % _EN_BE), "be able to"),
+                   (re.compile(r"ought to"), "ought to"),
+                   (re.compile(r"(?:would|'d) rather"), "would rather"),
+                   (re.compile(r"%s about to" % _EN_BE), "be about to")]
+_EN_NOT_HABIT = re.compile(r"%s|get|gets|got|getting|become|became" % _EN_BE)
+
+
+def _en_bare_verb(code, word, L):
+    """The verb `word` is the bare infinitive of (its headword hit), or None."""
+    f = lookup._fold(word, L).replace("\u2019", "'")
+    for h in _looked_up(code, f, None).get("hits") or ():
+        if (h.get("pos") or "") == "verb" and lookup._fold(h.get("headword") or "", L) == f:
+            return h
+    return None
+
+
+def _en_periphrastic(code, out, L):
+    """AN ENGLISH AUXILIARY OF SEVERAL WORDS BEFORE A BARE INFINITIVE is one unit, kind grammar, its lemma the table's
+    key (are going to play: «are going to» be going to + play; I had to go; I'd rather stay; they were about to leave;
+    I'm gonna win), the verb after it a unit of its own (a dictionary's «to go» parted: to inside the auxiliary).  Its
+    words are the units' own, so an entry the matching gave (am used to: be used to; to do with; going to the
+    station: go to) is left where no bare infinitive follows; «used to» after be or get (is used to cut) is the
+    passive's.  A negation inside (isn't going to) leaves it as it was."""
+    toks = [(k, j, lookup._fold(w, L).replace("\u2019", "'"), u["pieces"][j] if len(u["pieces"]) == len(u["words"])
+             else None) for k, u in enumerate(out) for j, w in enumerate(u["words"])]
+    res, k = [], 0
+    while k < len(out):
+        u = out[k]
+        start = next(i for i, t in enumerate(toks) if t[0] == k)
+        found = None
+        # a negation after the auxiliary's first word (isn't going to, wasn't able to) stays a unit of its own,
+        # in the auxiliary's gap
+        neg = start + 1 < len(toks) and toks[start + 1][2] in ("not", "n't") and toks[start][0] == k and \
+            len(out[toks[start + 1][0]]["words"]) == 1 and len(u["words"]) == 1
+        for n, skip in [(n, s) for n in range(5, 0, -1) for s in ((False, True) if neg else (False,))]:
+            if start + n > len(toks) or toks[start + n - 1][3] is None or (skip and n < 3):
+                continue
+            mine = [t for i, t in enumerate(toks[start:start + n]) if not (skip and i == 1)]
+            text = " ".join(t[2] for t in mine)
+            key = next((key for rx, key in EN_PERIPHRASTIC if rx.fullmatch(text)), None)
+            if not key or start + n >= len(toks):
+                continue
+            if key == "used to" and start > 0 and _EN_NOT_HABIT.fullmatch(toks[start - 1][2]):
+                continue
+            nk, nj = toks[start + n][0], toks[start + n][1]
+            rest = out[nk]["words"][nj:]
+            if len(rest) != 1 or (nj and toks[start + n - 1][0] != nk):
+                continue        # the verb is one word, the end of its unit (to go: go)
+            verb = _en_bare_verb(code, rest[0], L)
+            if verb is None or any(out[x]["kind"] == "name" for x in range(k, nk + 1)):
+                continue
+            found = (n, key, nk, nj, verb, mine, skip)
+            break
+        if not found:
+            res.append(u)
+            k += 1
+            continue
+        n, key, nk, nj, verb, mine, skip = found
+        pieces = [list(t[3]) for t in mine]
+        res.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": "grammar", "lemma": key,
+                    "entry": _entry_of(None, key), "checked": u["checked"],
+                    "words": [out[t[0]]["words"][t[1]] for t in mine], "sort": "word", "sure": True,
+                    "source": "rule", "relation": "", "attested": False})
+        if skip:
+            res.append(out[toks[start + 1][0]])
+        if nj:                  # the verb parted from the dictionary's «to go»
+            v = out[nk]
+            span = list(v["pieces"][nj])
+            res.append({"span": span, "pieces": [span], "kind": "word", "lemma": verb["headword"],
+                        "entry": _entry_of(verb.get("entry"), verb["headword"]), "checked": v["checked"],
+                        "words": [v["words"][nj]], "sort": "word", "sure": True, "source": "rule", "relation": "",
+                        "attested": False})
+            k = nk + 1
+        else:
+            k = nk
     return res
 
 

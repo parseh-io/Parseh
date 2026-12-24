@@ -3007,3 +3007,47 @@ class FunctionWords(Base):
         self.assertEqual(us[0]["words"], ["Il", "y", "a"])
         us = glossunits.units("es", "lo que dices")
         self.assertEqual(us[0]["words"], ["lo", "que"])
+
+
+class EnglishPeriphrastic(Base):
+    """The second engine lane's English auxiliaries of several words (glossphrase.PERIPHRASTIC): before a bare
+    infinitive, the auxiliary with its own form is ONE unit, kind grammar, its lemma the table's key (be going to, have
+    to, used to, be able to, ought to, would rather, be about to), the verb after it a unit of its own; the contraction
+    split feeds it ('d rather, 'm gonna, gotta).  «I am used to it», «has to do with», «going to the station» stay."""
+
+    def setUp(self):
+        super().setUp()
+        _add("en", [(940, "play", "verb", "to play", []), (941, "go", "verb", "to go", ["going"], "participle present"),
+                    (942, "have", "verb", "to have", ["had", "has"], "past"), (943, "be", "verb", "to be",
+                     ["are", "were", "am", "is"], "present"), (944, "stay", "verb", "to stay", []),
+                    (945, "leave", "verb", "to leave", []), (946, "win", "verb", "to win", []),
+                    (947, "see", "verb", "to see", []), (948, "station", "noun", "station", []),
+                    (949, "to do with", "phrase", "to concern", []), (950, "money", "noun", "money", []),
+                    (951, "use", "verb", "to use", ["used"], "past"), (952, "swim", "verb", "to swim", []),
+                    (953, "it", "pron", "it", []), (954, "rather", "adv", "rather", []),
+                    (955, "about", "prep", "about", []), (956, "I", "pron", "I", []),
+                    (957, "I'm", "contraction", "I am", []), (958, "I'd", "contraction", "I would", [])])
+        glossunits._LOOKED.clear()
+
+    def got(self, s):
+        return [(u["words"], u["lemma"], u["kind"]) for u in glossunits.units("en", s)]
+
+    def test_one_unit_before_a_bare_infinitive(self):
+        for s, words, key, verb in (("they are going to play", ["are", "going", "to"], "be going to", "play"),
+                                    ("I had to go", ["had", "to"], "have to", "go"),
+                                    ("I'd rather stay", ["'d", "rather"], "would rather", "stay"),
+                                    ("they were about to leave", ["were", "about", "to"], "be about to", "leave"),
+                                    ("I'm gonna win", ["'m", "gonna"], "be going to", "win"),
+                                    ("you gotta see", ["gotta"], "have to", "see"),
+                                    ("we used to swim", ["used", "to"], "used to", "swim"),
+                                    ("he isn't going to play", ["is", "going", "to"], "be going to", "play")):
+            us = self.got(s)
+            k = next((i for i, u in enumerate(us) if u[0] == words), None)
+            self.assertIsNotNone(k, (s, us))
+            self.assertEqual(us[k][1:], (key, "grammar"), s)
+            self.assertEqual(us[k + 1][0] if us[k + 1][0] != ["n't"] else us[k + 2][0], [verb], s)
+
+    def test_what_stays(self):
+        for s in ("I am used to it", "it has to do with money", "she's going to the station", "I'd rather"):
+            self.assertFalse([u for u in self.got(s) if u[2] == "grammar" and len(u[0]) > 1 or u[0] == ["gonna"]],
+                             (s, self.got(s)))
