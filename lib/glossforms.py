@@ -345,6 +345,9 @@ def _clause(pw, P, kids, subj):
         return "rel-subj" if subj is not None and (subj.lemma or "").casefold() in _REL else "rel-obj"
     if rel == "ccomp" and not (marks - {"that"}):
         return "comp"
+    first = P.get(pw.head) if rel == "conj" and not marks else None
+    if first is not None and first.relation == "ccomp":
+        return "comp"                       # that he knew … and was going to tell: the second verb reports too
     if rel in ("advcl", "conj") and "when" in marks:
         return "when"
     if rel in ("advcl", "conj") and "since" in marks:
@@ -1602,7 +1605,16 @@ def finite(code, lemma, features):
         if _reflexive_base(code, r):
             lemma = r                                             # flung himself: se jeter; afeitarse
     out = _romance(code, lemma, features) if code != "de" or not features.get("refl") else _de_refl(lemma, features)
-    return _particles(code, lemma, out, features)
+    out = _particles(code, lemma, out, features)
+    if out.form and out.sure and code in _ASPECT_BLIND and features.get("tense") == "past" and \
+            features.get("aspect", "simple") == "simple" and features.get("mood", "ind") == "ind":
+        return Form(out.form, False, out.source, out.parts,
+                    "English's simple past does not say perfective or imperfective (prit / prenait, pude / podía)")
+    return out
+
+
+# where the learner's past must choose an aspect English does not mark: FORMS-TESTS fr, perfective right 3 of 9
+_ASPECT_BLIND = {"fr", "es", "ca", "it"}
 
 
 _DE_SICH = ("mich", "dich", "sich", "uns", "euch", "sich")

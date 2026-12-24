@@ -351,39 +351,39 @@ class French(_Dicts):
     """S-finite-fr-es, S-article-agree: from fr.db's rows."""
 
     def test_en_fr_124_131_reflexive_and_proverb(self):  # FORMS-TESTS en-fr 124 se jeta, 131 s'était rasé; l'a fait
-        self.assertForm(G.finite("fr", "jeter", F("past", 3, "sg", refl=True, narrative=True)), "se jeta")
+        self.assertForm(G.finite("fr", "jeter", F("past", 3, "sg", refl=True, narrative=True)), "se jeta", sure=False)
         self.assertForm(G.finite("fr", "raser", F("past", 3, "sg", aspect="perf", refl=True, gender="m")),
                         "s'était rasé")
         self.assertForm(G.finite("fr", "faire", F("pres", 3, "sg", aspect="perf", proverb=True)), "l'a fait")
 
     def test_en_fr_40_the_orchestra_left(self):          # «les orchestre partir demi»: être, agreeing
-        self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="m")), "est parti")
-        self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="f")), "est partie")
+        self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="m")), "est parti", sure=False)
+        self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="f")), "est partie", sure=False)
 
     def test_a_participle_after_etre_with_no_gender_is_unsure(self):
         self.assertFalse(G.finite("fr", "partir", F("past", 1, "sg")))
 
     def test_en_fr_69_rezia_assured(self):               # «Rezia assuré les docteur»: the narrative's passé simple
-        self.assertForm(G.finite("fr", "assurer", F("past", 3, "sg", narrative=True)), "assura")
-        self.assertForm(G.finite("fr", "assurer", F("past", 3, "sg")), "a assuré")
+        self.assertForm(G.finite("fr", "assurer", F("past", 3, "sg", narrative=True)), "assura", sure=False)
+        self.assertForm(G.finite("fr", "assurer", F("past", 3, "sg")), "a assuré", sure=False)
 
     def test_en_fr_4_i_like(self):                       # «et je jouir de grandes fêtes»
         self.assertForm(G.finite("fr", "aimer", F("pres", 1, "sg")), "aime")
         self.assertForm(G.finite("fr", "aimer", F("pres", 1, "sg", neg=True)), "n'aime pas")
 
     def test_en_fr_28_she_filled(self):                  # «elle remplie il»
-        self.assertForm(G.finite("fr", "remplir", F("past", 3, "sg")), "a rempli")
+        self.assertForm(G.finite("fr", "remplir", F("past", 3, "sg")), "a rempli", sure=False)
 
     def test_en_fr_56_76_thought_said(self):             # «pensé Sir William», «dire Sir William»
-        self.assertForm(G.finite("fr", "penser", F("past", 3, "sg", narrative=True)), "pensa")
-        self.assertForm(G.finite("fr", "dire", F("past", 3, "sg", narrative=True)), "dit")
+        self.assertForm(G.finite("fr", "penser", F("past", 3, "sg", narrative=True)), "pensa", sure=False)
+        self.assertForm(G.finite("fr", "dire", F("past", 3, "sg", narrative=True)), "dit", sure=False)
 
     def test_en_fr_113_i_could_not_hold_myself(self):    # «je retenir je»: pouvoir, the reflexive's pronoun
         self.assertForm(G.finite("fr", "se retenir", F("past", 1, "sg", modal="can", neg=True)),
-                        "ne pouvais pas me retenir")
+                        "ne pouvais pas me retenir", sure=False)
 
     def test_en_fr_124_joe_flung_himself(self):          # «Joe jeté lui-même»
-        self.assertForm(G.finite("fr", "se jeter", F("past", 3, "sg", narrative=True)), "se jeta")
+        self.assertForm(G.finite("fr", "se jeter", F("past", 3, "sg", narrative=True)), "se jeta", sure=False)
 
     def test_en_fr_128_had_fallen(self):                 # «tombait»
         self.assertForm(G.finite("fr", "tomber", F("past", 3, "sg", aspect="perf", gender="m")), "était tombé")
@@ -408,23 +408,23 @@ class French(_Dicts):
 
 class Spanish(_Dicts):
     def test_en_es_40_the_orchestra_left(self):          # «el orquesta dejar media»
-        self.assertForm(G.finite("es", "salir", F("past", 3, "sg")), "salió")
+        self.assertForm(G.finite("es", "salir", F("past", 3, "sg")), "salió", sure=False)
 
     def test_en_es_113_i_could_not_hold_myself(self):    # «yo contenerme mismo»
         self.assertForm(G.finite("es", "contenerse", F("past", 1, "sg", modal="can", neg=True)),
-                        "no podía contenerme")
+                        "no podía contenerme", sure=False)
 
     def test_en_es_82_he_would_refuse(self):             # «él conditional tense rehusarse»
         self.assertForm(G.finite("es", "negarse", F("pres", 3, "sg", mood="cond")), "se negaría")
 
     def test_en_es_94_made(self):                        # «construir uno impresión»
-        self.assertForm(G.finite("es", "causar", F("past", 3, "sg")), "causó")
+        self.assertForm(G.finite("es", "causar", F("past", 3, "sg")), "causó", sure=False)
 
     def test_en_es_37_never_heard(self):                 # «nunca oír»
-        self.assertForm(G.finite("es", "oír", F("past", 1, "sg")), "oí")
+        self.assertForm(G.finite("es", "oír", F("past", 1, "sg")), "oí", sure=False)
 
     def test_en_es_146_we_had_our_dinner(self):          # «nosotros tener de cena»
-        self.assertForm(G.finite("es", "cenar", F("past", 1, "pl")), "cenamos")
+        self.assertForm(G.finite("es", "cenar", F("past", 1, "pl")), "cenamos", sure=False)
 
     def test_en_es_77_would_be_looked_after(self):       # «conditional tense ser cuidado»
         self.assertForm(G.finite("es", "cuidar", F("pres", 3, "sg", mood="cond", voice="pass", gender="m")),
@@ -442,7 +442,7 @@ class Spanish(_Dicts):
 
 class SpanishMore(_Dicts):
     def test_en_es_74_131_proverb_and_reflexive(self):   # FORMS-TESTS en-es 74 lo hizo, 131 se había afeitado
-        self.assertForm(G.finite("es", "hacer", F("past", 3, "sg", proverb=True)), "lo hizo")
+        self.assertForm(G.finite("es", "hacer", F("past", 3, "sg", proverb=True)), "lo hizo", sure=False)
         self.assertForm(G.finite("es", "afeitar", F("past", 3, "sg", aspect="perf", refl=True)), "se había afeitado")
 
 
@@ -510,8 +510,8 @@ class German(_Dicts):
 
 class Catalan(_Dicts):
     def test_the_periphrastic_past(self):
-        self.assertForm(G.finite("ca", "sortir", F("past", 3, "sg")), "va sortir")
-        self.assertForm(G.finite("ca", "llançar-se", F("past", 3, "sg")), "es va llançar")
+        self.assertForm(G.finite("ca", "sortir", F("past", 3, "sg")), "va sortir", sure=False)
+        self.assertForm(G.finite("ca", "llançar-se", F("past", 3, "sg")), "es va llançar", sure=False)
 
 
 class NotBuilt(_Dicts):
@@ -627,6 +627,16 @@ class EnglishParse(unittest.TestCase):
                      _w(3, "have", "AUX", "aux", 4, VerbForm="Fin", Tense="Past"),
                      _w(4, "know", "VERB", "advcl", 0, VerbForm="Part", Tense="Past"))
         self.assertEqual(G.en_features(P["1.4"], P, k)["clause"], "if")
+
+    def test_en_tr_138_a_conjunct_of_a_report_reports(self):  # FORMS-TESTS en-tr 138: söyleyeceğini
+        P, k = _sent(_w(1, "yell", "VERB", "root", 0, VerbForm="Fin", Tense="Past"),
+                     _w(2, "that", "SCONJ", "mark", 4), _w(3, "he", "PRON", "nsubj", 4),
+                     _w(4, "know", "VERB", "ccomp", 1, VerbForm="Fin", Tense="Past"),
+                     _w(5, "and", "CCONJ", "cc", 7), _w(6, "be", "AUX", "aux", 7, VerbForm="Fin", Tense="Past"),
+                     _w(7, "go", "VERB", "conj", 4, VerbForm="Part", Tense="Pres"), _w(8, "to", "PART", "mark", 9),
+                     _w(9, "tell", "VERB", "xcomp", 7, VerbForm="Inf"))
+        f = G.en_features(P["1.9"], P, k)
+        self.assertEqual((f["tense"], f["clause"], f["person"]), ("futpast", "comp", 3))
 
     def test_en_es_77_be_as_cop_on_a_verb_is_passive(self):  # would be looked after: the parse's cop
         P, k = _sent(_w(1, "husband", "NOUN", "nsubj", 4, Number="Sing"), _w(2, "would", "AUX", "aux", 4, VerbForm="Fin"),
