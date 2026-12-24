@@ -248,6 +248,15 @@ class Module(Door):
         pieces, j = glossown.pieces(S, [s, len(S)])
         self.assertEqual(glossown.clause_start(S, glossown.spans(S, pieces), j), S.index("sat"))
 
+    def test_else_alone_where_the_pair_measured_it(self):
+        cands = [{"text": "x", "way": "mark", "by": "q", "rank": 0, "agree": 0.0, "consensus": 0},
+                 {"text": "y", "way": "alone", "by": "q", "rank": 0, "agree": 0.1, "consensus": 0}]
+        self.assertEqual(glossown.choose("en", "de", cands)[0], None)
+        k, why = glossown.choose("en", "fa", cands)
+        self.assertEqual(k, 1)
+        self.assertIn("alone", why)
+        self.assertEqual(glossown.ELSE_ALONE, {("en", "fa"), ("en", "tr")})
+
     def test_evidence_agree_with_the_share(self):
         self.quickmt("tr", "en")
         tr = "Hasan and Dadaruh INMIŞLERDI. down"

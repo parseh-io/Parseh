@@ -379,6 +379,10 @@ def candidates(code, gloss, sentence, chunks, j, translations=None, shares=None,
 # not say the chunk), the first way's candidate whose content words another way also said (consensus >= CONSENSUS)
 # is picked.  Nothing is picked otherwise: the chunk keeps the line it has.
 CONSENSUS = 1
+# Pairs where, when no way agrees, the first answer of "alone" is taken in place of the line (measured on the
+# development chunks, quickmt, the chunks wanted() names: en-fa 24 -> 13, en-tr 23 -> 18 wrong; worse in en-de,
+# en-es, en-fr, de-en, it-en, tr-en: the hand-over's "else alone" table).
+ELSE_ALONE = {("en", "fa"), ("en", "tr")}
 
 
 def choose(code, gloss, cands):
@@ -395,6 +399,10 @@ def choose(code, gloss, cands):
                     return k, "%s agrees with the share (%s)" % (w, c.get("agree"))
             elif c.get("consensus", 0) >= CONSENSUS:
                 return k, "%s, said by %d other way(s); no share" % (w, c["consensus"])
+    if (_base(code), gloss) in ELSE_ALONE:
+        for k, c in enumerate(cands):
+            if c["way"] == "alone" and c.get("rank", 0) == 0:
+                return k, "no way agrees; alone (the pair's measured fall-back)"
     return None, "no way's answer agrees with the share" if have_share else "no two ways agree"
 
 
