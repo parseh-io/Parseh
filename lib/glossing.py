@@ -3090,6 +3090,65 @@ VERB_PIECES = {"de": {"ab", "an", "auf", "aus", "bei", "durch", "ein", "fest", "
                "it": {"su", "giù", "via", "fuori", "dentro", "indietro", "avanti", "sopra", "sotto"}}
 
 
+# Design 1, switch 1 (de 82.0 "knew" from the translation's next sentence, de 47.6 the next clause's "and"): a span
+# stays in the chunk's clause: it crosses no more of the translation's sentence ends (. ! ? ;) than the chunk's own
+# words do, and it opens on no conjunction the chunk does not say.
+SAME_CLAUSE = True
+CLAUSE_END = re.compile(r"[.!?;…]")
+LEAD_CONJ = {"en": {"and", "but", "or", "so", "yet"}, "de": {"und", "aber", "oder", "doch", "denn"},
+             "it": {"e", "ma", "o", "però"}, "tr": {"ve", "ama", "fakat", "veya", "ya"},
+             "fr": {"et", "mais", "ou"}, "es": {"y", "pero", "o"}}
+
+
+def _mark_clause_ends(sentence, words):
+    """Each word after which the source sentence ends a sentence or a clause (. ! ? ; …) carries "clause_end"."""
+    order = sorted((w for w in words if w.get("span")), key=lambda w: w["span"][0])
+    for w, nxt in zip(order, order[1:] + [None]):
+        a = w["span"][1]
+        b = nxt["span"][0] if nxt is not None else len(sentence)
+        if a <= b and CLAUSE_END.search(sentence[a:b]):
+            w["clause_end"] = True
+
+
+def _own_words(words, mine):
+    """The chunk's own words and their equivalents, folded: what a conjunction must be to be the chunk's."""
+    own = {words[i]["unit"].get("words")[0].casefold() for i in mine if words[i]["unit"].get("words")}
+    own |= {(words[i].get("equivalent") or "").casefold() for i in mine}
+    return own | {x.casefold() for x in _own_said(words, mine)}       # ve: its marker "and" is the chunk's
+
+
+def _no_lead_conj(gloss, en, words, mine):
+    """The gloss without a leading conjunction the chunk does not say ("and he was freezing": "he was freezing")."""
+    toks = en.split()
+    if len(toks) > 1 and toks[0].casefold() in LEAD_CONJ.get(gloss, set()) and \
+            toks[0].casefold() not in _own_words(words, mine):
+        return " ".join(toks[1:])
+    return en
+
+
+def _same_clause(gloss, words, mine, lo, hi, translation, tspans, tw):
+    """Does the span lo..hi stay in the chunk's clause (SAME_CLAUSE)?"""
+    own = _own_words(words, mine)
+    if tw[lo].casefold() in LEAD_CONJ.get(gloss, set()) and tw[lo].casefold() not in own and lo < hi:
+        return False                    # "and he was freezing": the next clause's "and"
+    t_end = lambda k: bool(CLAUSE_END.search(translation[tspans[k][1]:tspans[k + 1][0]]))
+    ends = sum(1 for k in range(lo, hi) if t_end(k))
+    at = lambda w: (w.get("span") or [0])[0]
+    mine_sorted = sorted(mine, key=lambda i: at(words[i]))
+    own_ends = sum(1 for i in mine_sorted[:-1] if words[i].get("clause_end"))
+    if ends > own_ends:
+        return False                    # the span runs over a sentence's end the chunk does not
+    src = sorted((w for w in words if w.get("span")), key=at)
+    src_ends = sum(1 for w in src[:-1] if w.get("clause_end"))
+    tr_ends = sum(1 for k in range(len(tw) - 1) if t_end(k))
+    if src_ends and src_ends == tr_ends and mine_sorted:     # as many sentences on each side: the same one
+        first = at(words[mine_sorted[0]])
+        mine_at = sum(1 for w in src if at(w) < first and w.get("clause_end"))
+        span_at = sum(1 for k in range(lo) if t_end(k))
+        return mine_at == span_at       # 82.0 «Wir konnten»: never "knew" from the translation's next sentence
+    return True
+
+
 def _verb_claimed(gloss, words, v, lo, hi, claimed, tw):
     """Does a word of the span lo..hi claim the verb v as more than a piece of it (VERB_PIECES)?"""
     pieces = VERB_PIECES.get(gloss, set())
@@ -3339,6 +3398,9 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     if (VERB_FITS or PERSON_AGREES) and gloss == "en" and \
             not _verb_fits(gloss, words, mine, tw[lo:hi + 1], person_only=not VERB_FITS):
         WHY_NO_SPAN["the span contradicts the verb's endings"] += 1
+        return None
+    if SAME_CLAUSE and not _same_clause(gloss, words, mine, lo, hi, translation, tspans, tw):
+        WHY_NO_SPAN["the span leaves the chunk's clause"] += 1
         return None
     if ONLY_SENSE and _only_sense_lost(words, mine, lo, hi, claimed, tw):
         WHY_NO_SPAN["a word of one meaning said otherwise"] += 1
@@ -4219,6 +4281,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     _settle_two_tenses(gloss, words, translation)
     if NEG_KEPT:
         _mark_negations(code, words)
+    if SAME_CLAUSE:
+        _mark_clause_ends(sentence, words)
     pieces = line.get("pieces") or []
     for w in words:                     # each word's sound, for a name no source explains
         said = [p.get("tr") or p.get("sound") or "" for p in pieces
@@ -4501,6 +4565,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                             flag_memo, meant, persons,
                             any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
                                 for i3 in mine), _own_person(words, mine), _has_verb(words, mine)) or en
+            if SAME_CLAUSE:             # 47.6: growth never opens the span on the next clause's "and"
+                en = _no_lead_conj(gloss, en, words, mine)
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
             en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or "",
                                              "verb": _verbish(words[i]), "word": words[i], "code": code}

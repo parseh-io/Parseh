@@ -806,6 +806,24 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.skipTest("exclaim is not ausrufen in the installed dictionary")
         self.assertRegex(c["en"], r"(?i)ruf", "the chunk's verb is in its gloss")
 
+    def test_a_span_stays_in_the_chunks_clause(self):
+        # Design 1 switch 1: de-en 82.0 «Wir konnten» took "knew" from the translation's next sentence; 47.6 «auch
+        # fror er sehr» grew onto the next clause's "and"
+        s = "Wir konnten es nicht. Jeder wusste es."
+        def w(a, b, eq):
+            return {"span": [a, b], "unit": {"words": [s[a:b]], "kind": "word"}, "equivalent": eq}
+        words = [w(0, 3, "we"), w(4, 11, "can"), w(12, 14, "it"), w(15, 20, "not"), w(22, 27, "each"),
+                 w(28, 34, "to know"), w(35, 37, "it")]
+        with mock.patch.object(G, "SAME_CLAUSE", True):
+            G._mark_clause_ends(s, words)
+            t = "We could not. Each knew it."
+            tspans = [(m.start(), m.end()) for m in re.finditer(r"\w+", t)]
+            tw = [t[a:b].casefold() for a, b in tspans]
+            self.assertFalse(G._same_clause("en", words, [0, 1], 4, 4, t, tspans, tw), "knew: the next sentence's")
+            self.assertTrue(G._same_clause("en", words, [0, 1], 0, 1, t, tspans, tw), "We could")
+            self.assertEqual(G._no_lead_conj("en", "and he was freezing", words, [0, 1]), "he was freezing")
+            self.assertEqual(G._no_lead_conj("en", "and he", [w(0, 3, "and")], [0]), "and he", "the chunk's and")
+
     def test_a_span_keeps_the_chunks_negation(self):
         # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
         # «değildi» right after the span is taken into it
