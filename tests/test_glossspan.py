@@ -153,5 +153,56 @@ class ElidedClaims(unittest.TestCase):
         self.assertEqual(self.claims(True, "en", "other", t), self.claims(False, "en", "other", t))
 
 
+class ClosedClassNeverMissing(unittest.TestCase):
+    """es-en 18 «Yo seré su madre» (diag-a's trace on a7d81312): the copula ser and the possessive su are units of
+    kind "word" nothing claims ("will be", "her"), so the right span was refused («a unit not in the span») and the
+    part line said "I was about his mother". CLOSED_CLASS: a unit of a closed grammatical class (a determiner, an
+    auxiliary or copula by the analyzer or the language's own auxiliaries list, a unit that means only one of the
+    gloss language's auxiliaries: tener "to have") never makes a span lose a unit."""
+
+    OFF = {k: False for k in ("WHOLE_MEANING", "SPAN_END", "VERB_FITS", "PERSON_AGREES", "SAME_CLAUSE",
+                              "ONLY_SENSE", "VERB_CLAIMED", "NEG_KEPT")}
+
+    def w(self, lemma, eq, kind, upos, code="es"):
+        return {"span": [0, 1], "unit": {"kind": kind, "words": [lemma], "lemma": lemma}, "lemma": lemma,
+                "upos": upos, "equivalent": eq, "evidence": {"chose": "translation"}, "alts": [], "endings": [],
+                "code": code, "marker": None}
+
+    def accept(self, on, words, t, composed):
+        sp = G._tspans(t)
+        tc = [t[a:b] for a, b in sp]
+        tw = [x.casefold() for x in tc]
+        claimed = {}
+        for i, x in enumerate(words):
+            for k in G._claims("en", x, tw, tc):
+                claimed.setdefault(k, set()).add(i)
+        with mock.patch.multiple(G, CLOSED_CLASS=on, **self.OFF):
+            return G._span_accept("en", words, list(range(len(words))), 0, 0, len(tw) - 1, claimed, t, sp, tw,
+                                  composed=composed)
+
+    def madre(self, su_upos="DET", ser_upos="AUX"):
+        return [self.w("yo", "I", "grammar", "PRON"), self.w("ser", "to be", "word", ser_upos),
+                self.w("su", "about", "word", su_upos), self.w("madre", "mother", "word", "NOUN")]
+
+    def test_es_18_the_copula_and_the_possessive_need_no_claim(self):
+        t = "I will be her mother."
+        self.assertIsNone(self.accept(False, self.madre(), t, "I was about his mother"))
+        self.assertEqual(self.accept(True, self.madre(), t, "I was about his mother"), "I will be her mother")
+
+    def test_ser_by_the_languages_own_auxiliaries_where_the_parse_says_verb(self):
+        t = "I will be her mother."
+        self.assertEqual(self.accept(True, self.madre(ser_upos="VERB"), t, "I was about his mother"),
+                         "I will be her mother")
+
+    def test_tener_meaning_have_is_the_gloss_languages_auxiliary(self):
+        words = [self.w("tener", "to have", "word", "VERB"), self.w("hambre", "hunger", "word", "NOUN")]
+        self.assertIsNone(self.accept(False, words, "had hunger", "have hunger"))
+        self.assertEqual(self.accept(True, words, "had hunger", "have hunger"), "had hunger")
+
+    def test_a_content_unit_still_must_be_said(self):
+        # madre is no closed class: a span without "mother" stays refused
+        self.assertIsNone(self.accept(True, self.madre(), "I will be her friend.", "I was about his mother"))
+
+
 if __name__ == "__main__":
     unittest.main()

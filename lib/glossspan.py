@@ -829,6 +829,29 @@ def _only_sense_lost(words, mine, lo, hi, claimed, tw, gloss="en"):
     return False
 
 
+CLOSED_CLASS = False            # es-en 18 «Yo seré su madre»: ser and su, units of kind "word" nothing claims, never
+                                # make a span lose a unit (diag-a's es-en trace: ser in 12 refused pieces, tener in 5,
+                                # the determiners in 9); the class is data: the parse's DET / AUX, the source
+                                # language's own auxiliaries (glossunits' recipe), a unit meaning only an auxiliary
+                                # of the gloss language (tener "to have")
+
+
+def _closed_class(gloss, w):
+    """Is the word a unit of a closed grammatical class, whose meaning a span need not claim?"""
+    if w.get("upos") in ("DET", "AUX"):
+        return True
+    try:
+        import glossunits
+        own = (glossunits.recipe(w.get("code")) or {}).get("auxiliaries") or () if w.get("code") else ()
+        theirs = (glossunits.recipe(gloss) or {}).get("auxiliaries") or ()
+    except Exception:          # noqa: BLE001  no recipe: only the parse says
+        return False
+    if w.get("lemma") in own:
+        return True
+    eq = re.sub(r"^to ", "", (w.get("equivalent") or "").strip().casefold())
+    return bool(eq) and eq in theirs
+
+
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
                  taken=None, confirm=None):
     """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
@@ -856,7 +879,7 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         return None
     verbs = [i for i in mine if _verbish(words[i])]
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
-                     and words[i].get("marker") is None]
+                     and words[i].get("marker") is None and not (CLOSED_CLASS and _closed_class(gloss, words[i]))]
     covered = {i for k in range(lo, hi + 1) for i in claimed.get(k, ()) if i in mine_set}
     confirmed = {}
     CONFIRMED.clear()
