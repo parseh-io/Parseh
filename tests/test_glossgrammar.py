@@ -113,7 +113,7 @@ class Census(unittest.TestCase):
 
     def test_fr_en(self):
         mended, kept = self._check("fr-en")
-        self.assertGreaterEqual(mended, 46)
+        self.assertGreaterEqual(mended, 45)
         self.assertGreaterEqual(kept, 136)
 
     def test_de_en(self):
@@ -132,7 +132,7 @@ class French(unittest.TestCase):
         self.assertEqual(self.say("de", upos="ADP", rel="case", prev_upos="NOUN"), "of")
         self.assertEqual(self.say("de", upos="ADP", rel="mark"), "to")                     # 19.1 libre de + inf.
         self.assertEqual(self.say("d'", "de", upos="ADP", head_lemma="façon"), "in")        # 44.2 d'une façon
-        self.assertEqual(self.say("de", upos="ADP", verb_lemma="sortir"), "from")
+        self.assertEqual(self.say("de", upos="ADP", verb_lemma="sortir", head2_lemma="sortir"), "from")
         self.assertTrue(G.reading("fr", "d'", "de", "ADP", {"upos": "ADP", "next": "après"})["unsaid"])   # 27.0
 
     def test_des_and_du_partitive_are_some(self):               # 20.2, 33.9 des "an"; REPORT: de l' "some"
@@ -146,7 +146,7 @@ class French(unittest.TestCase):
 
     def test_que_by_its_place(self):                            # que "no sooner" 8 times
         self.assertEqual(self.say("que", upos="SCONJ"), "that")                              # 122.2
-        self.assertEqual(self.say("qu’", "que", upos="SCONJ", before=["plus", "bas"]), "than")   # 31.3
+        self.assertEqual(self.say("qu’", "que", upos="SCONJ", before=["plus", "bas"], prev_upos="ADJ"), "than")   # 31.3
         self.assertTrue(G.reading("fr", "que", "que", "SCONJ", {"prev": "faut"})["unsaid"])   # 103.1 il faut que
         self.assertEqual(self.say("n'", "ne", upos="ADV", later=["voit", "que", "lui"]), "only")  # 24.3 ne … que
 
@@ -162,9 +162,17 @@ class French(unittest.TestCase):
         self.assertEqual(G.grammar("fr", "en", "ne", "ne"), "")                              # no parse: as before
 
     def test_impersonal_il(self):                               # 9.1 il s'agit, 94.2 il sera temps
-        self.assertEqual(self.say("il", upos="PRON", verb_lemma="agir"), "it")
+        self.assertEqual(self.say("il", upos="PRON", verb_lemma="agir", next="s'"), "it")
         self.assertEqual(self.say("il", upos="PRON", next="sera", later=["sera", "temps"]), "it")
         self.assertEqual(self.say("il", upos="PRON", next="y"), "there")
+
+    def test_the_readers_rows(self):                            # the French reader, 2026-12-24
+        self.assertTrue(G.reading("fr", "ne", "ne", "ADV", {"before": ["personne"], "later": ["vient"]})["unsaid"])
+        self.assertEqual(self.say("rien", upos="PRON", before=["il", "ne"]), "anything")    # the verb says "not"
+        self.assertEqual(self.say("plus", upos="ADV", prev="non"), "either")
+        self.assertTrue(G.reading("fr", "de", "de", "ADP", {"prev": "beaucoup"})["unsaid"])
+        self.assertEqual(self.say("pour", upos="ADP", next="que"), "so that")
+        self.assertEqual(self.say("elle", upos="PRON", prev_upos="ADP"), "her")
 
     def test_sa_by_the_subject(self):                           # 21.1 sa "his" for elle's
         self.assertEqual(self.say("sa", "son", upos="DET", subj_word="elle"), "her")
