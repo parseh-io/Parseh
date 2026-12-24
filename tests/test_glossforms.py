@@ -710,6 +710,31 @@ class Apply(_Dicts):
         return [{"unit": {"words": [en]}, "equivalent": eq, "_ud": [["1.%d" % i]], "confirmed": True}
                 for i, (en, eq) in enumerate(pairs, 1)]
 
+    def test_there_was(self):                           # eval-c: «there was» glossed oldu, «was» as olmak
+        def run(g, tense="Past", neg=False, translation=None):
+            ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0,
+                     Tense=tense, VerbForm="Fin", Mood="Ind", Number="Sing", Person="3"),
+                  _w(4, "man", "NOUN", "nsubj", 2, Number="Sing")]
+            if neg:
+                ws.insert(2, _w(3, "not", "PART", "advmod", 2))
+            a = self._analysis(*ws)
+            pairs = [("There", "orada"), ("was", "olmak")] + ([("not", "değil")] if neg else []) + [("man", "adam")]
+            words = self._words(*pairs)
+            for x, wd in zip(ws, words):
+                wd["_ud"] = [[x.id]]
+            G.apply(g, words, a, translation=translation)
+            return [w.get("marker") for w in words]
+        self.assertEqual(run("tr"), ["", "vardı", None])
+        self.assertEqual(run("tr", neg=True), ["", "yoktu", "", None])
+        self.assertEqual(run("tr", "Pres"), ["", "var", None])
+        self.assertEqual(run("fa"), ["", "بود", None])
+        self.assertEqual(G.existential("es", {"tense": "past"}).sure, False)
+        self.assertForm(G.existential("es", {"tense": "past"}, "Había un hombre."), "había")
+        self.assertForm(G.existential("fr", {"tense": "past"}, "Il y eut un cri."), "il y eut")
+        self.assertForm(G.existential("de", {"tense": "past"}), "es gab")
+        self.assertEqual(G.existential("de", {"tense": "past", "neg": True}).sure, False)
+        self.assertEqual(G.existential("tr", {"tense": "past", "clause": "rel-subj"}).sure, False)
+
     def test_witness_an_unconfirmed_lemma_stays_bare(self):  # eval-c tr 10 «hangi onaran», tr 62 «diledi»
         a = self._analysis(_w(1, "I", "PRON", "nsubj", 4), _w(2, "could", "AUX", "aux", 4, VerbForm="Fin"),
                            _w(3, "not", "PART", "advmod", 4), _w(4, "hold", "VERB", "root", 0, VerbForm="Inf"))

@@ -1890,6 +1890,52 @@ def case_of(code, preposition):
     return None
 
 
+_EXIST = {   # (tense, neg) -> the existential: there is / was / will be
+    "tr": {("pres", False): "var", ("pres", True): "yok", ("past", False): "vardı", ("past", True): "yoktu",
+           ("fut", False): "olacak", ("fut", True): "olmayacak"},
+    "fa": {("pres", False): "هست", ("pres", True): "نیست", ("past", False): "بود", ("past", True): "نبود",
+           ("fut", False): "خواهد بود", ("fut", True): "نخواهد بود"},
+    "de": {("pres", False): "es gibt", ("past", False): "es gab", ("fut", False): "es wird geben"},
+    "fr": {("pres", False): "il y a", ("pres", True): "il n'y a pas", ("fut", False): "il y aura",
+           ("fut", True): "il n'y aura pas"},
+    "es": {("pres", False): "hay", ("pres", True): "no hay", ("fut", False): "habrá", ("fut", True): "no habrá"},
+    "ca": {("pres", False): "hi ha", ("pres", True): "no hi ha", ("fut", False): "hi haurà",
+           ("fut", True): "no hi haurà"},
+}
+_EXIST_PAST = {     # a Romance past the translation says: the form it uses, else unsure (hubo / había)
+    "fr": (("il y eut", "il y eut"), ("il y a eu", "il y a eu"), ("il y avait", "il y avait"),
+           ("il n'y avait", "il n'y avait pas"), ("il n'y eut", "il n'y eut pas")),
+    "es": (("no hubo", "no hubo"), ("no había", "no había"), ("hubo", "hubo"), ("había", "había")),
+    "ca": (("no hi havia", "no hi havia"), ("no hi va haver", "no hi va haver"), ("hi va haver", "hi va haver"),
+           ("hi havia", "hi havia")),
+}
+
+
+def existential(code, features, translation=None):
+    """English «there is / was / will be» (be with the expletive there) in `code`: tr var / vardı / yoktu, fa
+    هست / بود / نبود, de es gibt / es gab, fr il y a, es hay, ca hi ha; a Romance past only as the sentence's
+    translation says it (il y avait or il y eut, había or hubo), else unsure; a German negation (es gibt kein…
+    is the noun's) and a Persian plural (مردانی بودند or بود) unsure; an auxiliary or a perfect unsure.  -> Form."""
+    code = (code or "").split(".")[0]
+    tense, neg = features.get("tense"), bool(features.get("neg"))
+    if features.get("clause"):
+        return _unsure("there in a %s clause" % features["clause"])    # tr: olan, olduğu by the clause
+    if features.get("aspect", "simple") != "simple" or features.get("modal") or features.get("mood") not in (None, "ind"):
+        return _unsure("there with %s" % (features.get("modal") or features.get("aspect") or features.get("mood")))
+    if code == "fa" and features.get("number") == "pl":
+        return _unsure("a Persian plural there-were: بودند or بود by the noun")
+    if tense == "past" and code in _EXIST_PAST:
+        t = _unmarked(translation or "").casefold().replace("\u2019", "'")
+        for said, form in _EXIST_PAST[code]:
+            if re.search(r"(^|\W)" + re.escape(said) + r"(\W|$)", t) and (form.startswith(("no ", "il n'")) == neg):
+                return Form(form, True, "rule", ((form, "verb"),))
+        return _unsure("the past of there-was the translation does not say")
+    form = _EXIST.get(code, {}).get((tense, neg))
+    if not form:
+        return _unsure("no existential for %s %s%s" % (code, tense, " not" if neg else ""))
+    return Form(form, True, "rule", ((form, "verb"),))
+
+
 def copula(code, predicate, features):
     """be with a predicate (an adjective or a noun) where the learner's language writes it on the predicate or
     beside it: tr emin + was: emindi, değildi; fa خسته + was: خسته بود, نیست.  fr, es, ca, de: glossphrase.agree's
@@ -2088,6 +2134,23 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
             continue
         w = words[j]
         rel = pw.relation or ""
+        there = next((k for k in kids.get(pid, ()) if (k.relation or "") == "expl" and
+                      (k.lemma or "").casefold() == "there"), None) if (pw.lemma or "").casefold() == "be" else None
+        if there is not None and not rel.startswith("aux") and rel != "cop":
+            f = en_features(pw, P, kids)        # there was: no lemma to confirm, the form is the grammar's
+            subj = next((k for k in kids.get(pid, ()) if (k.relation or "").startswith("nsubj")), None)
+            if f and w.get("marker") is None and together(j, [there.id] + [
+                    k.id for k in kids.get(pid, ()) if (k.relation or "").startswith("aux")]):
+                f = dict(f, number="pl" if subj is not None and (subj.feats or {}).get("Number") == "Plur" else "sg")
+                r = existential(g, f, translation)
+                if r:
+                    w["marker"], w["formed"] = r.form, {"existential": f.get("tense")}
+                    silence(there.id)
+                    for k in kids.get(pid, ()):
+                        if (k.relation or "").startswith("aux") or (k.lemma or "").casefold() in ("not", "n't"):
+                            silence(k.id)
+                    changed += 1
+            continue
         if pw.upos in ("VERB", "AUX") and not rel.startswith("aux") and rel != "cop":
             f = en_features(pw, P, kids)
             eq = lemma_of(w)
