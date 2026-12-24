@@ -303,6 +303,44 @@ class _AtRoot(object):
     directory = ROOT                    # what Handler serves (directory=ROOT)
 
 
+_HOME = os.path.abspath(ROOT)           # the tree as it was at import: a harness may point ROOT and _AtRoot elsewhere
+
+
+def _own_tree():
+    """True when a harness serves a tree of its own (_AtRoot.directory moved): that tree's folders are its shelves."""
+    return os.path.abspath(_AtRoot.directory) != _HOME
+
+
+def _shelves():
+    """Each shelf the server sends files of: (its folder in the tree it serves, the folder it really is).  The same on
+    a real install; a harness or the tests' sandbox may point books.BOOKS_DIR, ytpages.VIDEOS or the decks' folder
+    elsewhere (a0.8.7, stage 3)."""
+    base = _AtRoot.directory
+    if _own_tree():
+        return ()
+    d = sys.modules.get("decks")
+    exercises = EXERCISES if d is None or lazymod.pending(d) else str(d.DIR)
+    return ((os.path.join(base, "books"), booklib.BOOKS_DIR),
+            (os.path.join(base, "youtube", "videos"), ytpages.VIDEOS),
+            (os.path.join(base, "exercises"), exercises))
+
+
+def books_shelf():
+    """The folder of the books the server sends: books.BOOKS_DIR, or the books/ of a tree a harness serves."""
+    if _own_tree():
+        return os.path.join(_AtRoot.directory, "books")
+    return booklib.BOOKS_DIR
+
+
+def served_from(fs):
+    """A path translate_path gave against the tree (ROOT) -> the same path on the shelf's own folder, when it lies on
+    a shelf that is kept elsewhere; else unchanged."""
+    for there, really in _shelves():
+        if fs == there or fs.startswith(there + os.sep):
+            return os.path.abspath(str(really)) + fs[len(there):]
+    return fs
+
+
 def book_dir(url_path):
     """The book a URL path such as /books/<folder>/<slug> names -- the
     directory Handler.translate_path gives, when it holds a book.json -- or
@@ -315,9 +353,9 @@ def book_dir(url_path):
     decoded = urllib.parse.unquote(url_path).split("/")
     if len(decoded) != len(url_path.split("/")) or any(p in (".", "..") for p in decoded):
         return None
-    book = SimpleHTTPRequestHandler.translate_path(_AtRoot(), url_path)
+    book = served_from(SimpleHTTPRequestHandler.translate_path(_AtRoot(), url_path))
     # abspath, not realpath: a book kept elsewhere and linked into books/ is on the shelf
-    shelf = os.path.abspath(os.path.join(_AtRoot.directory, "books"))
+    shelf = os.path.abspath(books_shelf())
     if not os.path.abspath(book).startswith(shelf + os.sep):
         return None
     return book if os.path.isfile(os.path.join(book, "book.json")) else None
@@ -3365,7 +3403,7 @@ def on_shelf(book):
     or mini-en for a book from before languages.  The shelf's own view, and
     not build.sh's (bookbuild.book_arg): the address is what the list links
     to and what names the build's entry."""
-    shelf = os.path.realpath(os.path.join(_AtRoot.directory, "books"))
+    shelf = os.path.realpath(books_shelf())
     return os.path.relpath(os.path.realpath(book), shelf).replace(os.sep, "/")
 
 
@@ -3664,6 +3702,10 @@ class Handler(SimpleHTTPRequestHandler):
         self._status = 0
         self.query = {}
         super().__init__(*a, directory=ROOT, **kw)
+
+    def translate_path(self, path):
+        # a shelf kept elsewhere (books.BOOKS_DIR, ytpages.VIDEOS, the decks') is sent from there: served_from
+        return served_from(super().translate_path(path))
 
     # ---- quiet logging: errors and writes only
     def log_request(self, code="-", size="-"):
@@ -7074,7 +7116,9 @@ class Handler(SimpleHTTPRequestHandler):
         project finds a book too."""
         p = self.translate_path(self.path.split("?")[0])
         d = p if os.path.isdir(p) else os.path.dirname(p)
-        while d.startswith(ROOT):
+        # within the tree, or within the shelf it was sent from when that is kept elsewhere (served_from)
+        top = ROOT if d.startswith(ROOT) else os.path.abspath(books_shelf())
+        while d.startswith(top):
             if os.path.isfile(os.path.join(d, "book.json")):
                 return d
             up = os.path.dirname(d)
