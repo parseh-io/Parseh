@@ -2460,6 +2460,16 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
 
     changed = 0
     taken = []                          # the translation's stretches already taken for a word
+    ends = [x.get("span") for x in words if isinstance(x.get("span"), (list, tuple))]
+    length = max((e[1] for e in ends), default=0) or 1
+
+    def far(wd, st, kind):              # the control: a taken stretch far from the word's place in the sentence
+        sp = wd.get("span")
+        if isinstance(sp, (list, tuple)) and translation:
+            d = abs(sp[0] / length - st[0] / max(1, len(translation)))
+            STATS["%s: taken" % kind] += 1
+            if d > 0.35:
+                STATS["%s: taken far from its place" % kind] += 1
     for pid, pw in sorted(P.items(), key=lambda kv: _num(kv[0])):
         j = alone(pid)
         if j is None:
@@ -2546,6 +2556,7 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                     w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent")}
                     w["marker"], w["equivalent"] = text, lem
                     taken.append(st)
+                    far(w, st, "verb")
                     changed += 1
                     for k in kids.get(pid, ()):
                         kr, kl = k.relation or "", (k.lemma or "").casefold()
@@ -2637,7 +2648,7 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                 text, st, info = got
                 w["marker"], w["formed"] = text, {"taken": text, "noun": dict(info)}
                 taken.append(st)
-                STATS["noun: taken"] += 1
+                far(w, st, "noun")
                 if ck is not None and (info["prep"] or g == "tr"):
                     silence(ck.id)
                 for k in dk:
