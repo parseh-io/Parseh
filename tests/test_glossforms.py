@@ -699,8 +699,28 @@ class Apply(_Dicts):
 
     @staticmethod
     def _words(*pairs):
-        return [{"unit": {"words": [en]}, "equivalent": eq, "_ud": [["1.%d" % i]]} for i, (en, eq) in
-                enumerate(pairs, 1)]
+        return [{"unit": {"words": [en]}, "equivalent": eq, "_ud": [["1.%d" % i]], "confirmed": True}
+                for i, (en, eq) in enumerate(pairs, 1)]
+
+    def test_witness_an_unconfirmed_lemma_stays_bare(self):  # eval-c tr 10 «hangi onaran», tr 62 «diledi»
+        a = self._analysis(_w(1, "I", "PRON", "nsubj", 4), _w(2, "could", "AUX", "aux", 4, VerbForm="Fin"),
+                           _w(3, "not", "PART", "advmod", 4), _w(4, "hold", "VERB", "root", 0, VerbForm="Inf"))
+        ws = self._words(("I", "ben"), ("could", "-ebil"), ("n't", "değil"), ("hold", "tutmak"))
+        for w in ws:
+            del w["confirmed"]
+        self.assertEqual(G.apply("tr", ws, a), 0)                               # no translation, no witness
+        self.assertEqual(G.apply("tr", ws, a, translation="Kendimi tutamadım."), 1)   # tut-: the translation's
+        self.assertEqual(ws[3]["marker"], "tutamadım")
+        ws = self._words(("I", "ben"), ("could", "-ebil"), ("n't", "değil"), ("hold", "tutmak"))
+        ws[3]["confirmed"] = False                                              # core's vote says no
+        self.assertEqual(G.apply("tr", ws, a, translation="Kendimi tutamadım."), 0)
+
+    def test_witnessed(self):
+        self.assertTrue(G.witnessed("tr", "adam", "bir adamla kavga etti"))
+        self.assertTrue(G.witnessed("tr", "almak", "bir ısırık aldıklarını"))
+        self.assertFalse(G.witnessed("tr", "onarmak", "çok fazla ilgi çekti"))
+        self.assertTrue(G.witnessed("fa", "شنیدن", "او صدا را نشنیده بود"))
+        self.assertFalse(G.witnessed("fa", "رفتن", "ماهی ها رو جا گذاشتیم"))              # رو is the colloquial را
 
     def test_en_tr_113_i_could_not_hold_myself(self):
         a = self._analysis(_w(1, "I", "PRON", "nsubj", 4), _w(2, "could", "AUX", "aux", 4, VerbForm="Fin"),

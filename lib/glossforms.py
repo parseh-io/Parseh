@@ -1780,6 +1780,53 @@ def noun(code, lemma, features):
     return _unsure("%s is not built" % code)
 
 
+_FA_FOLD = str.maketrans({"\u064a": "\u06cc", "\u0649": "\u06cc", "\u0643": "\u06a9", "\u0623": "\u0627",
+                          "\u0625": "\u0627"})
+
+
+def witnessed(code, lemma, translation):
+    """Does the sentence's `translation` use `lemma` in some inflected form?  The stem at a word's start (tr:
+    adamla, aldıklarını, yürüyüşlerden, duruyordu; the t, k, p, ç softened before a vowel), a Persian verb's
+    present or past stem inside a word (می‌گفت, بگوید) with its compound's other words beside it, a noun at a
+    word's start (مهمانی‌های).  The forms' side of the witness (core's glossuses.uses reads only what the
+    dictionary lemmatises); True / False."""
+    code = (code or "").split(".")[0]
+    t = _unmarked(translation or "").casefold()
+    if not t or not lemma:
+        return False
+    if code == "fa":
+        t = t.translate(_FA_FOLD)
+    words = re.findall(r"[\w\u200c]+", t)
+    plain = [w.replace(ZWNJ, "") for w in words]
+    lem = _unmarked(lemma).casefold()
+    if code == "fa":
+        lem = lem.translate(_FA_FOLD)
+    *rest, last = lem.split()
+    if any(not any(x.replace(ZWNJ, "") in w for w in plain) for x in rest):
+        return False
+    if code == "tr":
+        st = last[:-3] if last.endswith(("mak", "mek")) and len(last) > 4 else last
+        if st in _TR_SOFTEN_VERB:
+            st = st[:-1]
+        cands = {st}
+        if st[-1:] in "tkpç":
+            cands.add(st[:-1] + {"t": "d", "k": "ğ", "p": "b", "ç": "c"}[st[-1]])
+        if last.endswith(("mak", "mek")) and st[-1:] in _TR_VOWELS and len(st) > 3:
+            cands.add(st[:-1])                                    # söyle-: söylüyor
+        verb = last.endswith(("mak", "mek"))
+        return any(w.startswith(c) for w in words for c in cands
+                   if len(c) >= 3 or w == c or (len(c) == 2 and verb and len(w) >= 5))   # al-: aldıklarını
+    if code == "fa":
+        x = last.replace(ZWNJ, "")
+        stems = _fa_stems(last) if last.endswith(("دن", "تن")) else None
+        if stems:
+            prs, _t, ps = stems
+            return any(k in w and (len(k) >= 3 or len(w) > len(k) + 1) for w in plain for k in (prs, ps))
+            #                       رو (رفتن's stem) alone is the colloquial را: a short stem needs a prefix or ending
+        return any(w.startswith(x) for w in plain)
+    return any(w.startswith(last) for w in words)
+
+
 # English preposition -> the Turkish case that says it (the brief: of -in, on -de, to -e, from -den, with -le)
 TR_CASE_OF = {"of": "gen", "in": "loc", "at": "loc", "on": "loc", "to": "dat", "into": "dat", "from": "abl",
               "with": "ins", "by": "ins"}
@@ -1885,13 +1932,17 @@ def degree(code, lemma, deg):
 
 
 # ------------------------------------------------------------------------------------------------ the seam's body
+WITNESS = True           # a form only on a lemma something confirms: the word's "confirmed" (core: the vote's strong
+#                          choice or glossuses.uses), else the sentence's translation using it (glossuses.uses or
+#                          witnessed); nothing confirms -> the word stays bare (eval-c: a right form on a wrong
+#                          lemma reads worse than the bare wrong word, tr 10 of 12 such chunks, fa 6 of 6)
 APPLY = {"tr", "fa"}             # the learner languages apply() changes; the rest are measured first, then added
 _EN_POSSESSOR = {"my": (1, "sg"), "your": (2, "sg"), "his": (3, "sg"), "her": (3, "sg"), "its": (3, "sg"),
                  "our": (1, "pl"), "their": (3, "pl")}
 _LEMMA_LIKE = re.compile(r"^[^\d\s.,;:!?«»\"“”()\[\]]+( [^\d\s.,;:!?«»\"“”()\[\]]+){0,2}$")
 
 
-def apply(gloss, words, analysis, chunks=None):
+def apply(gloss, words, analysis, chunks=None, translation=None):
     """English as the text, after glossphrase.agree: each English verb whose chosen equivalent is still the learner
     language's dictionary form takes its finite form (its auxiliaries and «not» then say nothing: the form holds
     them); a noun takes the case its unsaid preposition becomes (tr), the possessive suffix its my / her becomes
@@ -1935,11 +1986,28 @@ def apply(gloss, words, analysis, chunks=None):
             words[j]["marker"] = ""
             words[j]["formed"] = {"said by": "its head's form"}
 
-    def lemma_of(w):
+    def lemma_of(w, confirm=True):
         if w.get("marker") is not None:
             return None                 # agree or a table already wrote this word's form
         eq = (w.get("equivalent") or "").strip()
-        return eq if eq and _LEMMA_LIKE.match(eq) else None
+        if not (eq and _LEMMA_LIKE.match(eq)):
+            return None
+        if confirm and WITNESS and not confirmed(w, eq):
+            return None                 # nothing confirms this lemma: a form on it would teach a wrong word
+        return eq
+
+    def confirmed(w, eq):
+        if w.get("confirmed") is not None:
+            return bool(w["confirmed"])
+        if not translation:
+            return False
+        try:
+            import glossuses
+            if glossuses.uses(g, [_unmarked(eq)], translation, weak=False):
+                return True
+        except Exception:               # noqa: BLE001  core's module absent: the forms' own witness
+            pass
+        return witnessed(g, eq, translation)
 
     changed = 0
     for pid, pw in sorted(P.items(), key=lambda kv: _num(kv[0])):
@@ -1988,7 +2056,7 @@ def apply(gloss, words, analysis, chunks=None):
             continue
         if pw.upos in ("ADJ", "NOUN") and any((k.relation or "") == "cop" for k in kids.get(pid, ())):
             cop = next(k for k in kids.get(pid, ()) if k.relation == "cop")
-            eq = lemma_of(w)
+            eq = lemma_of(w, confirm=False)     # the copula is right whatever the adjective (fa 23, 52, 99)
             cf = cop.feats or {}
             subj = next((k for k in kids.get(pid, ()) if (k.relation or "").startswith("nsubj")), None)
             has_aux = any((k.relation or "").startswith("aux") for k in kids.get(pid, ()))
