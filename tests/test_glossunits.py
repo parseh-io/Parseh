@@ -3074,3 +3074,53 @@ class GermanCitationOverParse(Base):
                                                                 ("seiner", "sein", "DET", 2, "det:poss"),
                                                                 ("Haus", "Haus", "NOUN", None, "root")]))
         self.assertEqual(us[1]["lemma"], "sein")
+
+
+class GrammarFilesSwitch(Base):
+    """Coordinator, after c410d177: the eight languages' lists (lib/lang/<code>.grammar.json) change a unit's KIND only
+    behind glossunits.GRAMMAR_FILE_KINDS, default off (grammar_words(code) holds them either way, for models' check);
+    and they never refuse an entry: a phrase the dictionary lists is a unit whatever its words' classes (ein paar,
+    rien que, lo cual, los cuales, अपने आप, हर कोई), while «i suoi» (Italian's own list) stays out.  (Il y avait is a
+    unit through the own dictionary's page «il y avait»; the bilingual «il y a» is a preposition, "ago", which no
+    other tense of the verb is read through.)"""
+
+    def setUp(self):
+        super().setUp()
+        for code, rows in (("de", [(970, "ein paar", "det", "a few", []), (971, "Leute", "noun", "people", [])]),
+                           ("fr", [(972, "rien que", "adv", "only", []), (973, "il y a", "phrase", "there is", []),
+                                   (974, "avoir", "verb", "to have", ["avait", "a"], "imperfect"),
+                                   (975, "chat", "noun", "cat", []), (976, "ça", "pron", "that", [])]),
+                           ("es", [(977, "lo cual", "pron", "which", []), (978, "los cuales", "pron", "which", []),
+                                   (979, "dijo", "verb", "said", [])]),
+                           ("hi", [(980, "अपने आप", "adv", "by oneself", []), (981, "हर कोई", "pron", "everyone", []),
+                                   (982, "आया", "verb", "came", [])])):
+            make_dict(lookup.path_for(code), [])
+            _add(code, rows)
+        glossunits._LOOKED.clear()
+
+    def units(self, code, s, on):
+        with mock.patch.object(glossunits, "GRAMMAR_FILE_KINDS", on):
+            glossunits._LOOKED.clear()
+            return glossunits.units(code, s)
+
+    def test_listed_entries_are_units(self):
+        for on in (False, True):
+            for code, s, words in (("de", "ein paar Leute", ["ein", "paar"]), ("fr", "rien que ça", ["rien", "que"]),
+                                   ("es", "lo cual dijo", ["lo", "cual"]), ("es", "los cuales dijo", ["los", "cuales"]),
+                                   ("hi", "अपने आप आया", ["अपने", "आप"]), ("hi", "हर कोई आया", ["हर", "कोई"]),
+                                   ("fr", "il y a un chat", ["il", "y", "a"])):
+                self.assertIn(words, [u["words"] for u in self.units(code, s, on)], (on, code, s))
+
+    def test_the_switch_and_the_kind(self):
+        self.assertIn("ist", glossunits.grammar_words("de"))           # models' check, either way
+        k = lambda on: [u["kind"] for u in self.units("de", "ist Leute", on)][0]
+        self.assertNotEqual(k(False), "grammar")
+        self.assertEqual(k(True), "grammar")
+        self.assertFalse(glossunits.GRAMMAR_FILE_KINDS)
+
+    def test_i_suoi_stays_out(self):
+        make_dict(lookup.path_for("it"), [])
+        _add("it", [(983, "i suoi", "pron", "his own", []), (984, "il", "article", "the", ["i"]),
+                    (985, "suo", "det", "his", ["suoi"])])
+        glossunits._LOOKED.clear()
+        self.assertNotIn(["i", "suoi"], [u["words"] for u in glossunits.units("it", "i suoi")])

@@ -857,7 +857,13 @@ least 70% of the time and it occurs four times or more; then a reader struck wha
 Only `grammar_words()` reads that file, besides the chunk file's `function_words`; the chunker never does, so every
 book's cut is byte-equal before and after. When they were tried as the chunk file's `function_words`, on 20 changed cuts a reader
 preferred the old ones 10 to 6, the new ones leaving articles and prepositions at a chunk's end. Taking the lists
-into the cut is a later change of its own. `_literal_pronoun` (an idiom a pronoun opens is the sentence's words) now
+into the cut is a later change of its own. **Behind a switch** (coordinator, after c410d177): the lists make a word a grammar word only while
+`glossunits.GRAMMAR_FILE_KINDS` is on. It is off by default until de-en's and fr-en's 150 chunks are read with it on
+and off. `grammar_words(code)` holds the lists either way, for models' check. On or off, they never refuse an entry: the
+entries' own rules (an article and a possessive side by side, «i suoi»; an idiom a pronoun opens; the literal grammar
+words) read the classes without them (`grammar_words(code, files=False)`). So ein paar, rien que, lo cual, los cuales,
+अपने आप and हर कोई stay units. With the switch off, the eight languages read exactly as before the lists (0 changes in
+400 sentences each). `_literal_pronoun` (an idiom a pronoun opens is the sentence's words) now
 asks only in a language whose recipe names its `subjects` (en, fr), and never where the recipe's `idiom_openers`
 open the run (fr ça, il y). So lo que, me gusta, es war einmal, il y a and ça va stay units.
 
