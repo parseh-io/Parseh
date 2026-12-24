@@ -144,7 +144,7 @@ class Translations(Case):
         eid = lookup.headwords("en", "dog")[0]["entry"]
         got = lookup.translations("en", eid)
         self.assertEqual([(t["line"], t["heading"], t["sense"], t["lang"], t["word"]) for t in got], [
-            (-1, 0, "animal", "it", "cane"), (-1, 0, "animal", "fa", "سَگ"), (-1, 0, "animal", "ja", "犬"),
+            (-1, 0, "animal", "it", "cane"), (-1, 0, "animal", "fa", "سگ"), (-1, 0, "animal", "ja", "犬"),
             (-1, 0, "animal", "ja", "いぬ"), (-1, 1, "male canine", "it", "cane maschio"),
             (1, 2, "male", "zh", "公狗")])        # a sense's own table on its line; Mandarin's cmn
         self.assertEqual(got[0]["tags"], "masculine")
@@ -153,9 +153,9 @@ class Translations(Case):
         self.assertEqual(got[1]["roman"], "sag")
         self.assertEqual([t["word"] for t in lookup.translations("en", eid, "it")], ["cane", "cane maschio"])
         c = sqlite3.connect(db)
-        # matched without its marks, as a pack folds a Persian word
+        # written as Persian is written, without the table's vowel marks (en-AS-THE-TEXT.md G8, a0.8.7)
         self.assertEqual(c.execute("SELECT word FROM translation WHERE lang='fa' AND folded='سگ'").fetchall(),
-                         [("سَگ",)])
+                         [("سگ",)])
         self.assertEqual(dict(c.execute("SELECT key, value FROM meta"))["translations"], "6")
         c.close()
 
