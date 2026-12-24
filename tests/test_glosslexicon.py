@@ -121,6 +121,40 @@ class Schema(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
+    def test_the_stamp_moves_with_the_compile_code_itself(self):
+        # the coordinator, 12-25: a grown lexicon kept heads compiled by older code under an unchanged rules=27 (en-fa
+        # «he»: نر, نَام on noun senses today's code compiles empty). The stamp reads the compile code, so no number
+        # needs remembering: glosslexicon.py and every lib module it imports
+        import tempfile, shutil
+        from unittest import mock
+        d = tempfile.mkdtemp()
+        try:
+            for f in os.listdir(LX.CODE_DIR):
+                if f.endswith(".py"):
+                    shutil.copy(os.path.join(LX.CODE_DIR, f), d)
+            with mock.patch.object(LX, "CODE_DIR", d):
+                LX._code_digest.cache_clear()
+                before = LX.sources_stamp("fa", "en")
+                self.assertIn("code=", before)
+                read = LX.compile_code()
+                for m in ("glosslexicon.py", "glossline.py", "lookup.py", "owndict.py", "glossunits.py"):
+                    self.assertIn(m, read)
+                for m in ("glossline.py", "glosslexicon.py"):
+                    with open(os.path.join(d, m), "a") as f:
+                        f.write("\n# a change\n")
+                    LX._code_digest.cache_clear()
+                    after = LX.sources_stamp("fa", "en")
+                    self.assertNotEqual(before, after, m)
+                    before = after
+                other = next(f for f in sorted(os.listdir(d)) if f.endswith(".py") and f not in read)
+                with open(os.path.join(d, other), "a") as f:              # a module the compile never imports
+                    f.write("\n# a change\n")
+                LX._code_digest.cache_clear()
+                self.assertEqual(LX.sources_stamp("fa", "en"), before, other)
+        finally:
+            shutil.rmtree(d)
+            LX._code_digest.cache_clear()
+
     def test_a_head_by_its_text_and_a_senses_neighbours_are_read_by_an_index(self):
         # dict, 2026-12-24 (CORE-ORDER 26): "SELECT compiled, kind FROM head WHERE text = ?" (once per word compiled)
         # and "... FROM neighbour WHERE sense_id = ?" (once per sense read) scanned the whole table, which grows with
