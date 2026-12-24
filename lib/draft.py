@@ -171,6 +171,15 @@ _SENT = re.compile(r"(?:[%s]+%s(?=\s|$)|[%s]+%s)"
                    % (re.escape(SENT_END), _CLOSERS,
                       re.escape(SENT_END_WIDE), _CLOSERS))
 _LAST_TOKEN = re.compile(r"\S+$")
+# A TITLE'S ABBREVIATION before a capitalised word (Mr. Bryant, Sig. Rossi, Hr. Müller, Sr. García) is no end of a
+# sentence: the titles of the registry's languages written with a full stop (fr M. is a lone letter, held already)
+_TITLES = frozenset((
+    "Mr", "Mrs", "Ms", "Messrs", "Dr", "St", "Prof",               # en
+    "Sig", "Sig.ra", "Sig.na", "Dott", "Dott.ssa", "Avv", "Ing",  # it
+    "Hr", "Fr", "Hrn",                                             # de (Dr., Prof. above)
+    "MM", "Mme", "Mlle",                                           # fr
+    "Sr", "Sra", "Srta", "Dra", "Sres", "Dña",                     # es, ca
+))
 
 
 # --------------------------------------------------------------- the basics
@@ -277,7 +286,10 @@ def sentences(text):
       * a full stop after a lone letter or digit is an initial or a list
         number ("J. Smith", "1. "), not an end.
 
-    An abbreviation this does not know ("Mr. Brown") still ends a sentence
+      * a title's abbreviation before a capital ("Mr. Brown", "Sig. Rossi":
+        _TITLES) is no end.
+
+    An abbreviation this does not know still ends a sentence
     here, and that is a cheap mistake to live with: the chunks are joined
     back together for the fidelity check, so the text is intact either way,
     and merging two subparagraphs is a two-line edit.
@@ -293,6 +305,8 @@ def sentences(text):
         if m.group()[0] == "." and len(m.group()) == 1:
             tok = _LAST_TOKEN.search(s[start:m.start()])
             if tok and len(tok.group()) == 1 and tok.group().isalnum():
+                continue
+            if tok and tok.group().lstrip("(\"'«“‘¿¡") in _TITLES and rest[:1].isupper():
                 continue
         piece = s[start:m.end()].strip()
         if piece:

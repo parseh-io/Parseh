@@ -2908,3 +2908,219 @@ class GermanFormTable(Base):
         self.assertEqual(lem("unsere"), ["unser"])
         self.assertEqual(lem("euch"), ["ihr"])
         self.assertEqual(lem("Man")[0], "man")
+
+
+class OwnDictionaryForAnyWord(Base):
+    """A word no bilingual dictionary has that the language's own has (as itself or a form of its lemma): its page, in
+    every language with one (de-en group D: entrungen: entringen); a proper name there stays out."""
+
+    def test_a_form_only_the_own_dictionary_has(self):
+        import owndict
+        own = {"rimasta": [{"id": "it.wiktionary:1", "headword": "rimanere", "pos": "verb", "via": "form",
+                            "of": "rimanere"}],
+               "Mendelo": [{"id": "it.wiktionary:2", "headword": "Mendelo", "pos": "propn", "via": ""}]}
+        with mock.patch.object(owndict, "available", lambda code: True), \
+                mock.patch.object(owndict, "entries", lambda code, word, **kw: own.get(word, [])):
+            glossunits._LOOKED.clear()
+            self.assertEqual(glossunits.units("it", "rimasta")[0]["lemma"], "rimanere")
+            self.assertEqual(glossunits._own_whole("it", "Mendelo", {}), {})
+
+
+class EnglishContractions(Base):
+    """en-tr group D (113 «I couldn't hold myself», 123 «But he'd fallen»): a contraction standing as a unit of its own
+    is its two words, the negation and the modal kept; inside a longer entry it stays that entry's."""
+
+    def test_two_words(self):
+        _add("en", [(900, "couldn't", "verb", "could not", []), (901, "he'd", "contraction", "he had; he would", []),
+                    (902, "fall", "verb", "to fall", ["fallen"], "participle past, past"),
+                    (903, "hold", "verb", "to hold", []), (904, "not", "adv", "not", []),
+                    (905, "man", "noun", "man", ["man's"], "possessive")])
+        glossunits._LOOKED.clear()
+        lem = lambda s: [(u["words"][0], u["lemma"]) for u in glossunits.units("en", s)]
+        self.assertEqual(lem("I couldn't hold")[1:3], [("could", "could"), ("n't", "not")])
+        self.assertEqual(lem("but he'd fallen")[1:], [("he", "he"), ("'d", "have"), ("fallen", "fall")])
+        self.assertEqual(lem("he\u2019d go")[:2], [("he", "he"), ("\u2019d", "would")])
+        self.assertEqual(lem("the man's hat")[1], ("man's", "man"))
+
+    def test_a_piece_has_its_citation_form(self):
+        # the lemma a learner looks up (isn't: be + not; he'd gone: have), the form spelled out beside it
+        _add("en", [(906, "be", "verb", "to be", ["is", "am"], "present"), (907, "have", "verb", "to have", ["had"], "past"),
+                    (908, "go", "verb", "to go", ["gone"], "participle past"), (909, "not", "adv", "not", []),
+                    (919, "I", "pron", "I", []), (918, "I'm", "contraction", "I am", [])])
+        glossunits._LOOKED.clear()
+        got = lambda s: [(u["words"][0], u["lemma"], u.get("expanded")) for u in glossunits.units("en", s)]
+        self.assertEqual(got("it isn't")[1:], [("is", "be", "is"), ("n't", "not", "not")])
+        self.assertEqual(got("I'm here")[:2], [("I", "I", "I"), ("'m", "be", "am")])
+        self.assertEqual(got("he'd gone")[1:], [("'d", "have", "had"), ("gone", "go", None)])
+
+
+class EnglishCommonCapitals(Base):
+    """en-tr group E (55 «Said there was nothing», 58 «in the War?», 135 «The Black»): an English capital that is an
+    ordinary word at a sentence's start is that word, where the dictionary's name came first and the small word is no
+    noun; after an article, the capital's own common entry (the German language)."""
+
+    def test_said_opening_a_sentence(self):
+        _add("en", [(910, "Said", "name", "Said", []), (911, "say", "verb", "to say", ["said"], "past, participle past"),
+                    (912, "German", "adj", "of Germany", []), (913, "German", "name", "Germany's", []),
+                    (914, "language", "noun", "language", [])])
+        glossunits._LOOKED.clear()
+        us = glossunits.units("en", "Said there was nothing")
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("word", "say"))
+        us = glossunits.units("en", "the German language")
+        self.assertNotEqual(us[1]["kind"], "name")
+
+
+class FunctionWords(Base):
+    """The closed classes of fr, es, ca, de, hi, ar, ja, zh in lib/lang/<code>.grammar.json (counted from the analyzer's
+    tags, struck by hand): an auxiliary, an article, a possessive, a preposition is grammar, not a word to learn
+    (models' «va anar a casa seva», «ist zu seinem Haus gegangen»); and an idiom a French ça or il y, a Spanish
+    clitic opens is still a unit (il y a, lo que), as before the lists."""
+
+    def test_every_language_has_its_closed_classes(self):
+        for code in ("fr", "es", "ca", "de", "hi", "ar", "ja", "zh"):
+            g = glossunits.grammar_words(code)
+            classes = {v["class"] for v in g.values()}
+            self.assertTrue({"PRON", "ADP", "CONJ"} <= classes, (code, classes))
+
+    def test_the_chunker_never_reads_them(self):
+        import chunker
+        for code in ("fr", "es", "ca", "de", "hi", "ar", "ja", "zh"):
+            chunker._LEXICONS.pop(code, None)
+            self.assertEqual(chunker._lexicon(code), {}, code)      # lib/lang/<code>.grammar.json is the units' alone
+
+    def test_models_sentences(self):
+        for code, s, meant in (("ca", "va anar a casa seva", {"anar", "casa"}),
+                               ("de", "ist zu seinem Haus gegangen", {"haus", "gegangen"}),
+                               ("fr", "il a vu sa mère", {"vu", "mère"}),
+                               ("es", "ha ido a su casa", {"ido", "casa"})):
+            g = glossunits.grammar_words(code)
+            self.assertEqual({w.lower() for w in s.split() if w.lower() not in g}, meant, code)
+
+    def test_idioms_of_grammar_words_stay_units(self):
+        for code in ("fr", "es"):
+            make_dict(lookup.path_for(code), [])
+        _add("fr", [(920, "il y a", "phrase", "there is", []), (921, "chat", "noun", "cat", []),
+                    (922, "un", "article", "a", [])])
+        _add("es", [(930, "lo que", "pron", "what", []), (931, "dices", "verb", "you say", [])])
+        glossunits._LOOKED.clear()
+        us = glossunits.units("fr", "Il y a un chat")
+        self.assertEqual(us[0]["words"], ["Il", "y", "a"])
+        us = glossunits.units("es", "lo que dices")
+        self.assertEqual(us[0]["words"], ["lo", "que"])
+
+
+class EnglishPeriphrastic(Base):
+    """The second engine lane's English auxiliaries of several words (glossphrase.PERIPHRASTIC): before a bare
+    infinitive, the auxiliary with its own form is ONE unit, kind grammar, its lemma the table's key (be going to, have
+    to, used to, be able to, ought to, would rather, be about to), the verb after it a unit of its own; the contraction
+    split feeds it ('d rather, 'm gonna, gotta).  «I am used to it», «has to do with», «going to the station» stay."""
+
+    def setUp(self):
+        super().setUp()
+        _add("en", [(940, "play", "verb", "to play", []), (941, "go", "verb", "to go", ["going"], "participle present"),
+                    (942, "have", "verb", "to have", ["had", "has"], "past"), (943, "be", "verb", "to be",
+                     ["are", "were", "am", "is"], "present"), (944, "stay", "verb", "to stay", []),
+                    (945, "leave", "verb", "to leave", []), (946, "win", "verb", "to win", []),
+                    (947, "see", "verb", "to see", []), (948, "station", "noun", "station", []),
+                    (949, "to do with", "phrase", "to concern", []), (950, "money", "noun", "money", []),
+                    (951, "use", "verb", "to use", ["used"], "past"), (952, "swim", "verb", "to swim", []),
+                    (953, "it", "pron", "it", []), (954, "rather", "adv", "rather", []),
+                    (955, "about", "prep", "about", []), (956, "I", "pron", "I", []),
+                    (957, "I'm", "contraction", "I am", []), (958, "I'd", "contraction", "I would", [])])
+        glossunits._LOOKED.clear()
+
+    def got(self, s):
+        return [(u["words"], u["lemma"], u["kind"]) for u in glossunits.units("en", s)]
+
+    def test_one_unit_before_a_bare_infinitive(self):
+        for s, words, key, verb in (("they are going to play", ["are", "going", "to"], "be going to", "play"),
+                                    ("I had to go", ["had", "to"], "have to", "go"),
+                                    ("I'd rather stay", ["'d", "rather"], "would rather", "stay"),
+                                    ("they were about to leave", ["were", "about", "to"], "be about to", "leave"),
+                                    ("I'm gonna win", ["'m", "gonna"], "be going to", "win"),
+                                    ("you gotta see", ["gotta"], "have to", "see"),
+                                    ("we used to swim", ["used", "to"], "used to", "swim"),
+                                    ("he isn't going to play", ["is", "going", "to"], "be going to", "play")):
+            us = self.got(s)
+            k = next((i for i, u in enumerate(us) if u[0] == words), None)
+            self.assertIsNotNone(k, (s, us))
+            self.assertEqual(us[k][1:], (key, "grammar"), s)
+            self.assertEqual(us[k + 1][0] if us[k + 1][0] != ["n't"] else us[k + 2][0], [verb], s)
+
+    def test_what_stays(self):
+        for s in ("I am used to it", "it has to do with money", "she's going to the station", "I'd rather"):
+            self.assertFalse([u for u in self.got(s) if u[2] == "grammar" and len(u[0]) > 1 or u[0] == ["gonna"]],
+                             (s, self.got(s)))
+
+
+class GermanCitationOverParse(Base):
+    """Coordinator, after 73e1d17a: the lemma a learner sees is the dictionary's citation form, the parse's lemma for a
+    pronoun or determiner taken only where the dictionary has a page of it.  de.db has no page «dies», so «diesem»
+    stays dieser (163 of 163 in 966 German sentences); a stricter rule, the parse's lemma only where the form is filed
+    under it, read worse (allen, allem: pages of inflected forms; reader 10 right, 8 wrong of 20) and was not kept."""
+
+    def test_the_dictionary_headword_stands(self):
+        make_dict(lookup.path_for("de"), [])
+        _add("de", [(960, "dieser", "pron", "this", ["diesem", "diese"]), (964, "Haus", "noun", "house", []),
+                    (962, "sein", "det", "his", ["seinem"]), (965, "seiner", "pron", "of him", [])])
+        glossunits._LOOKED.clear()
+        s = "in diesem Haus"
+        us = glossunits.units("de", s, analysis=parsed("de", s, [("in", "in", "ADP", 2, "case"),
+                                                                ("diesem", "dies", "DET", 2, "det"),
+                                                                ("Haus", "Haus", "NOUN", None, "root")]))
+        self.assertEqual(us[1]["lemma"], "dieser")
+        s = "in seiner Haus"
+        us = glossunits.units("de", s, analysis=parsed("de", s, [("in", "in", "ADP", 2, "case"),
+                                                                ("seiner", "sein", "DET", 2, "det:poss"),
+                                                                ("Haus", "Haus", "NOUN", None, "root")]))
+        self.assertEqual(us[1]["lemma"], "sein")
+
+
+class GrammarFilesSwitch(Base):
+    """Coordinator, after c410d177: the eight languages' lists (lib/lang/<code>.grammar.json) change a unit's KIND only
+    behind glossunits.GRAMMAR_FILE_KINDS, default off (grammar_words(code) holds them either way, for models' check);
+    and they never refuse an entry: a phrase the dictionary lists is a unit whatever its words' classes (ein paar,
+    rien que, lo cual, los cuales, अपने आप, हर कोई), while «i suoi» (Italian's own list) stays out.  (Il y avait is a
+    unit through the own dictionary's page «il y avait»; the bilingual «il y a» is a preposition, "ago", which no
+    other tense of the verb is read through.)"""
+
+    def setUp(self):
+        super().setUp()
+        for code, rows in (("de", [(970, "ein paar", "det", "a few", []), (971, "Leute", "noun", "people", [])]),
+                           ("fr", [(972, "rien que", "adv", "only", []), (973, "il y a", "phrase", "there is", []),
+                                   (974, "avoir", "verb", "to have", ["avait", "a"], "imperfect"),
+                                   (975, "chat", "noun", "cat", []), (976, "ça", "pron", "that", [])]),
+                           ("es", [(977, "lo cual", "pron", "which", []), (978, "los cuales", "pron", "which", []),
+                                   (979, "dijo", "verb", "said", [])]),
+                           ("hi", [(980, "अपने आप", "adv", "by oneself", []), (981, "हर कोई", "pron", "everyone", []),
+                                   (982, "आया", "verb", "came", [])])):
+            make_dict(lookup.path_for(code), [])
+            _add(code, rows)
+        glossunits._LOOKED.clear()
+
+    def units(self, code, s, on):
+        with mock.patch.object(glossunits, "GRAMMAR_FILE_KINDS", on):
+            glossunits._LOOKED.clear()
+            return glossunits.units(code, s)
+
+    def test_listed_entries_are_units(self):
+        for on in (False, True):
+            for code, s, words in (("de", "ein paar Leute", ["ein", "paar"]), ("fr", "rien que ça", ["rien", "que"]),
+                                   ("es", "lo cual dijo", ["lo", "cual"]), ("es", "los cuales dijo", ["los", "cuales"]),
+                                   ("hi", "अपने आप आया", ["अपने", "आप"]), ("hi", "हर कोई आया", ["हर", "कोई"]),
+                                   ("fr", "il y a un chat", ["il", "y", "a"])):
+                self.assertIn(words, [u["words"] for u in self.units(code, s, on)], (on, code, s))
+
+    def test_the_switch_and_the_kind(self):
+        self.assertIn("ist", glossunits.grammar_words("de"))           # models' check, either way
+        k = lambda on: [u["kind"] for u in self.units("de", "ist Leute", on)][0]
+        self.assertNotEqual(k(False), "grammar")
+        self.assertEqual(k(True), "grammar")
+        self.assertFalse(glossunits.GRAMMAR_FILE_KINDS)
+
+    def test_i_suoi_stays_out(self):
+        make_dict(lookup.path_for("it"), [])
+        _add("it", [(983, "i suoi", "pron", "his own", []), (984, "il", "article", "the", ["i"]),
+                    (985, "suo", "det", "his", ["suoi"])])
+        glossunits._LOOKED.clear()
+        self.assertNotIn(["i", "suoi"], [u["words"] for u in glossunits.units("it", "i suoi")])

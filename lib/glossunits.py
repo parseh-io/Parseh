@@ -146,6 +146,7 @@ RECIPES = {
                gap=1, gap_parse=3, gap_other=(0, 1), parse_fixed=True, verb_group=True, plural_beats=True,
                auxiliaries=("avoir", "être"), verb_first_same=True,
                subjects=("je", "j'", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles"), verb_after=("ne",),
+               idiom_openers=("ça", "cela", "ce", "c'", "il y"),
                aux_forms={"être": ("suis", "es", "est", "sommes", "êtes", "sont", "était", "étaient", "fut", "soit"),
                           "avoir": ("ai", "as", "a", "avons", "avez", "ont", "avait", "avaient")},
                contractions={"au": "à", "aux": "à", "du": "de", "des": "de"}, adverb_gaps=True,
@@ -220,6 +221,10 @@ def recipe(code):
 # ------------------------------------------------------------------------------------------ the closed lists
 _GRAMMAR = {}
 _GRAMMAR_LOCK = threading.Lock()
+# THE EIGHT LANGUAGES' LISTS (lib/lang/<key>.grammar.json: fr es ca de hi ar ja zh) MAKE A WORD A GRAMMAR WORD only when
+# this is on (coordinator, after c410d177: off until de-en's and fr-en's 150 are read on against off).  grammar_words()
+# holds them either way; an entry is never refused for their sake, on or off.
+GRAMMAR_FILE_KINDS = False
 
 
 def _ra_after(words, i):
@@ -258,14 +263,18 @@ def _never_gloss_block(code):
     return block.group(1).split() if block else []
 
 
-def grammar_words(code):
+def grammar_words(code, files=True):
     """THE GRAMMAR WORDS, from the closed lists the language's files already hold: lib/lang/<key>.chunk.json's
-    `function_words` (their class: ADP, CONJ, PRON, AUX, ...) and docs/lang/<code>.md's never-gloss list.
+    `function_words` (their class: ADP, CONJ, PRON, AUX, ...), lib/lang/<key>.grammar.json's `grammar_words` (the
+    same, read here alone and never by the chunker, so a language's cut does not move with them) and
+    docs/lang/<code>.md's never-gloss list.  `files=False`: without the grammar files (what the units read while
+    GRAMMAR_FILE_KINDS is off, and what refuses an entry, always).
     -> {folded word: {"class": the chunk file's class or "", "never_gloss": bool}}."""
     L = languages.get_or_default(code)
+    key = (L.key, bool(files))
     with _GRAMMAR_LOCK:
-        if L.key in _GRAMMAR:
-            return _GRAMMAR[L.key]
+        if key in _GRAMMAR:
+            return _GRAMMAR[key]
     out = {}
     path = os.path.join(LIB, "lang", "%s.chunk.json" % L.key)
     try:
@@ -273,7 +282,14 @@ def grammar_words(code):
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
-    for cls, words in (data.get("function_words") or {}).items():
+    own = {}
+    try:
+        if files:
+            with open(os.path.join(LIB, "lang", "%s.grammar.json" % L.key), encoding="utf-8") as f:
+                own = json.load(f).get("grammar_words") or {}
+    except (OSError, ValueError):
+        pass
+    for cls, words in list((data.get("function_words") or {}).items()) + list(own.items()):
         if cls.startswith("_") or not isinstance(words, list):
             continue
         for w in words:
@@ -288,8 +304,13 @@ def grammar_words(code):
         k = lookup._fold(w, L)
         out.setdefault(k, {"class": "", "never_gloss": True})["never_gloss"] = True
     with _GRAMMAR_LOCK:
-        _GRAMMAR[L.key] = out
+        _GRAMMAR[key] = out
     return out
+
+
+def _unit_grammar(code):
+    """The grammar words a unit's kind is read by: the grammar files' only while GRAMMAR_FILE_KINDS is on."""
+    return grammar_words(code, files=GRAMMAR_FILE_KINDS)
 
 
 # ------------------------------------------------------------------------------------------ the entries
@@ -307,7 +328,7 @@ class _Entries:
         self.piece_lemmas = {}                  # a piece written inflected (aklına) -> its own lemmas
         place = {lookup._fold(p, L) for p in recipe(code)["placeholders"]}
         self.place = place
-        self.gram = grammar_words(code)
+        self.gram = grammar_words(code, files=False)  # (a listed entry is never refused for the grammar files)
         self.aux = {lookup._fold(x, L) for x in recipe(code).get("auxiliaries") or ()}
         self.aux_all = self.aux | {lookup._fold(f, L) for fs in (recipe(code).get("aux_forms") or {}).values()
                                    for f in fs}
@@ -764,12 +785,6 @@ def _looked_up(code, word, register):
                                                    "indicative" not in note(h) and "imperative" not in note(h))]
             if keep and len(keep) < len(got["hits"]):
                 got = dict(got, hits=keep)
-    if not got.get("hits") and V.code == "de" and len(word) > 3:
-        # A WORD NO BILINGUAL DICTIONARY HAS, THE LANGUAGE'S OWN HAS AS A FORM (entrungen: entringen's participle;
-        # de-en group D): its lemma's page
-        own = (_own_whole(code, word, {}).get("words") or [None])[0]
-        if own and own.get("hits"):
-            got = dict(got, word=got.get("word") or word, hits=own["hits"], via=own["via"], kind="own")
     with _LOOKED_LOCK:
         _LOOKED[key] = got
         while len(_LOOKED) > _LOOKED_MAX:
@@ -1208,7 +1223,7 @@ def _own_whole(code, word, res):
         import owndict
         if not owndict.available(code):
             return res
-        es = [e for e in owndict.entries(code, word) if not re.search(r"name|proper", (e.get("pos") or "").lower())]
+        es = [e for e in owndict.entries(code, word) if not re.search(r"name|proper|propn", (e.get("pos") or "").lower())]
     except Exception:           # a broken own dictionary is "not installed"
         return res
     if not es:
@@ -1301,6 +1316,16 @@ def _lemmas(code, w, register):
                 hits = own if w["fold"].endswith("ی") else own
                 lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
                 got = dict(got, via="the -aš clitic taken off" if w["fold"].endswith("ش") else "its ezafe taken off")
+    word = w.get("_as") or w["word"]
+    if not hits and code not in ("fa", "tr") and len(word) > 3 and (code == "de" or word[:1] == word[:1].lower()):
+        # A WORD NOTHING ELSE READS THAT THE LANGUAGE'S OWN DICTIONARY HAS (entrungen: entringen's participle; de-en
+        # group D), in every language with one: its lemma's page.  (Persian asks it in _fa_spellings; Turkish's
+        # stems are read after this, so not there; a capital elsewhere is the names' to read, _own_hit)
+        own = (_own_whole(code, lookup._bare(word, L0), {}).get("words") or [None])[0]
+        if own and own.get("hits"):
+            hits = own["hits"]
+            lemmas = [h["headword"] for h in hits if h.get("headword")]
+            got = dict(got, via=own["via"])
     w["_hits"] = hits[:MAX_HITS]
     w["_via"] = got.get("via") or ""
     w["pos"] = hits[0].get("pos", "") if hits else ""
@@ -1383,13 +1408,28 @@ def _kind(pos):
     return _KIND_OF_POS.get(pos or "", "idiom")
 
 
-def _literal_pronoun(R, words, first, last):
+def _literal_pronoun(R, words, first, last, entry_gram=None):
     """An idiom a pronoun opens (you see, you know what), in the languages that read grammar words literally
     (`literal_grammar`), is the sentence's own words where an auxiliary comes before it (did you see, do you know
-    what) or where it does not stand apart, ending the sentence or followed by a comma (you know the answer)."""
-    if not R.get("literal_grammar") or (words[first].get("grammar") or "") != "PRON":
+    what) or where it does not stand apart, ending the sentence or followed by a comma (you know the answer).
+    Only in a language whose recipe names its `subjects` (English, French): a Spanish, Catalan, German clitic or
+    pronoun opens its idioms as any word does (lo que, me gusta, es war einmal); nor where the recipe's
+    `idiom_openers` open the run (French ça va, il y a)."""
+    if not R.get("literal_grammar") or not R.get("subjects"):
         return False
-    if first > 0 and (words[first - 1].get("grammar") or "") == "AUX" and not words[first - 1].get("_stop"):
+    if entry_gram is None:
+        entry_gram = R.get("_entry_gram")
+    if entry_gram is not None:          # (the grammar files never refuse an entry: rien que)
+        if (entry_gram.get(words[first]["fold"]) or {}).get("class") != "PRON":
+            return False
+    elif (words[first].get("grammar") or "") != "PRON":
+        return False
+    two = " ".join(words[k]["fold"] for k in range(first, min(first + 2, last + 1)))
+    if any(words[first]["fold"] == o or two == o for o in R.get("idiom_openers") or ()):
+        return False
+    prev = words[first - 1] if first > 0 else None
+    if prev is not None and not prev.get("_stop") and (
+            (entry_gram.get(prev["fold"]) or {}).get("class") if entry_gram is not None else prev.get("grammar")) == "AUX":
         return True
     return not (words[last].get("_stop") or last == len(words) - 1)
 
@@ -1410,7 +1450,7 @@ def _form_runs(code, words, L):
                 continue        # never across a stop or a comma
             run = [words[k]["word"].replace("’", "'") for k in range(first, first + size)]
             if tuple(lookup._fold(lookup._bare(x, L), L) for x in run) in refused or \
-                    _literal_pronoun(R, words, first, first + size - 1):
+                    _literal_pronoun(R, words, first, first + size - 1, grammar_words(code, files=False)):
                 continue        # what the entries refuse (de la, something to) is no form of one either
             forms = lookup._run_forms(run, L, rule)
             forms += [f for f in (lookup._unmarked(x, L) for x in list(forms)) if f not in forms]
@@ -1612,10 +1652,12 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
     R = dict(recipe(code))
     ents = _entries(code)
     R["_place"] = ents.place if hasattr(ents, "place") else set()
+    R["_entry_gram"] = grammar_words(code, files=False)
     words = _words_of(code, sentence, names)
     res = _analysis(code, sentence, analysis) if L.spaced else None
     by_id = _attach(words, res)
-    gram = grammar_words(code)
+    gram = _unit_grammar(code)
+    entry_gram = grammar_words(code, files=False)
     # a stop or a comma right after a word: no unit runs across it
     for w in words:
         tail = sentence[w["at"] + w["len"]:w["at"] + w["len"] + 2]
@@ -1736,7 +1778,7 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
         multi = " " in head
         if not multi and pos != "verb":
             continue            # a contraction spelled as one word is no unit
-        if multi and pos != "verb" and all(gram.get(words[p]["fold"], {}).get("class") in ("DET", "PRON")
+        if multi and pos != "verb" and all(entry_gram.get(words[p]["fold"], {}).get("class") in ("DET", "PRON")
                                            for p in pieces):
             continue            # «i suoi», written as the dictionary has it, is an article and a possessive
         linked, rels = _links(pieces, words, by_id) if parsed else (None, [])
@@ -2336,6 +2378,61 @@ def _names_spelled(code, words, latin, L):
             left.remove(hit)
 
 
+def _en_common_capital(code, words, i, L):
+    """AN ENGLISH CAPITAL THAT IS AN ORDINARY WORD (en-tr group E: Said, War, Black kept as names and left untranslated):
+      - after the, a or an: the capital's own common entry (the German language), or, where it has no name entry
+        of its own spelled so, the small word (the Internet, the Earth); a name entry spelled so stays the name (the
+        Japan sea, and so the War);
+      - opening the sentence, where the look-up met a name first and the small word's first reading is no noun
+        (Said: say; Black clouds: black): the small word, unless the parse calls it PROPN, or, with no parse or a
+        noun's tag, a verb follows it (a name opening a sentence is its subject).
+    The word then takes the small word's hits.  True when it is no name."""
+    w = words[i]
+    if not w["word"][:1].isupper() or w["word"].isupper() or not w["word"][1:2].islower():
+        return False
+    small = [h for h in _looked_up(code, w["word"].lower(), None).get("hits") or ()
+             if (h.get("pos") or "") not in NAME_POS and
+             not re.search(r"alternative|obsolete|misspelling", h.get("note") or "")]
+    prev = words[i - 1] if i else None
+    after_article = prev is not None and not prev["_stop"] and prev["fold"] in ("the", "a", "an")
+    if not small and not (after_article and any((h.get("headword") or "") == w["word"] and
+                                                (h.get("pos") or "") not in NAME_POS for h in w.get("_hits") or ())):
+        return False
+    opening = prev is None or prev.get("_cut") or re.search(r"[“\"«(]$", prev["word"]) or \
+        not prev["word"][-1:].isalnum() and prev["_stop"]
+    parse = w.get("_parse") or ()
+    hits = w.get("_hits") or []
+    if after_article:
+        caps = [h for h in hits if (h.get("headword") or "") == w["word"] and (h.get("pos") or "") not in NAME_POS]
+        if not caps and hits and (hits[0].get("pos") or "") in NAME_POS:
+            return False            # (the dictionary's name first: the Japan Times, Hollywood, the Black Hand)
+        if caps:
+            small = caps            # (the German language, a Canadian girl: the capital's own adjective or noun)
+        elif any((h.get("headword") or "") == w["word"] and (h.get("pos") or "") in NAME_POS and
+                 not re.search(r"alternative|another spelling", h.get("note") or "") for h in hits):
+            return False            # (a name entry spelled so: the Japan sea; so «the War» too, which the dictionary
+                                    # cannot tell from it)
+    elif opening:
+        if not any((h.get("pos") or "") in NAME_POS for h in hits):
+            return False            # (no name to be taken for)
+        if (small[0].get("pos") or "") == "noun":
+            return False            # (a name that is also a common noun stays the name: Tom, Rose, Will)
+        tags = {pw.upos or "" for pw in parse}
+        if "PROPN" in tags:
+            return False
+        if not tags or tags & {"NOUN", "X", ""}:
+            nxt = words[i + 1] if i + 1 < len(words) else None
+            if nxt is not None and not w["_stop"] and any((h.get("pos") or "") in ("verb", "aux")
+                                                          for h in nxt.get("_hits") or ()):
+                return False        # (a name opening the sentence, its subject: Rose came in, Tom left)
+    else:
+        return False
+    w["_hits"] = small
+    w["lemmas"] = list(dict.fromkeys([h["headword"] for h in small if h.get("headword")]))
+    w["pos"] = small[0].get("pos") or ""
+    return True
+
+
 def _names(code, words, R, L, gram, known=None):
     """WHICH WORDS ARE NAMES (هری, دامبلدور, Maria): marked `_name` "sure" or "guess", their lemma the word itself,
     their look-up's peel dropped.  A word that is whole in no dictionary and peels only to a grammar word plus an
@@ -2354,6 +2451,8 @@ def _names(code, words, R, L, gram, known=None):
     cased = L.code not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
     nouns_capped = bool(R.get("capital_nouns"))     # German: every noun has its capital, no name's witness
     for i, w in enumerate(words):
+        if L.code == "en" and w["fold"] not in known and _en_common_capital(code, words, i, L):
+            continue
         hits = w.get("_hits") or []
         same = [h for h in hits if lookup._fold(h.get("headword") or "", L) == w["fold"]]
         via = w.get("_via") or ""
@@ -3580,7 +3679,7 @@ def _ezafe_groups(code, sentence, words, res):
     if not ends:
         how = "written" if written else how
     ends |= written
-    gram = grammar_words(code)
+    gram = _unit_grammar(code)
 
     def verbish(w):
         hits = w.get("_hits") or ()
@@ -3931,7 +4030,8 @@ def _kept(code, sentence, analysis, variety=None, register=None, names=None, bou
     key = _key_of(code, variety)
     sentence = unicodedata.normalize("NFC", sentence or "")
     k = (key, sentence, id(analysis) if analysis is not None else None, register or "",
-         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), bool(guard))
+         tuple(sorted(names)) if names else (), tuple(tuple(int(x) for x in b) for b in bounds or ()), bool(guard),
+         GRAMMAR_FILE_KINDS)
     with _READS_LOCK:
         if k in _READS:
             _READS.move_to_end(k)
@@ -4020,7 +4120,173 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                     "relation": "", "attested": False})
         if out[-1]["kind"] == "name":
             out[-1]["name_by"] = w.get("_name_by") or ("entry" if hits else "guess")
+    if L.code == "en":
+        out = _en_contractions(code, out, words, L)
+        out = _en_periphrastic(code, out, L)
     return out
+
+
+EN_CONTRACTED = {"n't": "not", "'ll": "will", "'re": "are", "'ve": "have", "'m": "am"}
+EN_NOT_STEM = {"ca": "can", "wo": "will", "sha": "shall", "ai": "be"}
+EN_S_HOSTS = {"it", "he", "she", "that", "there", "here", "what", "who", "where", "how", "when", "why", "this",
+              "everything", "nothing", "something", "everyone", "someone", "nobody", "somebody", "let"}
+
+
+def _en_participle(code, w):
+    """The verb whose past participle this word is (gone: go), or None."""
+    return next((h for h in w.get("_hits") or () if (h.get("pos") or "") == "verb" and
+                 re.search(r"\bparticiple\b", h.get("note") or "") and re.search(r"\bpast\b", h.get("note") or "")),
+                None) if w else None
+
+
+# a contraction's piece spelled out -> its citation form (the lemma a learner looks up)
+EN_CITATION = {"is": "be", "am": "be", "are": "be", "was": "be", "were": "be", "has": "have", "had": "have",
+               "does": "do", "did": "do"}
+
+
+def _en_contractions(code, out, words, L):
+    """AN ENGLISH CONTRACTION STANDING AS A UNIT OF ITS OWN is its two words (en-tr group D: he'd, couldn't, I'll,
+    it's; the negation or the modal was lost where the gloss language has no row for the contraction): he + had
+    before a past participle, else he + would; could + not; it + is, or has before a participle; let's: let + us.  A
+    possessive 's (the man's) stays; a contraction inside a longer entry (I don't know) is that entry's.  Split
+    after the units are made, so every entry holding a contraction is matched first."""
+    at = {(w["at"], w["at"] + w["len"]): w for w in words}
+    by_start = {w["at"]: w for w in words}
+    res = []
+    for k, u in enumerate(out):
+        w = at.get(tuple(u["span"])) if len(u["pieces"]) == 1 else None
+        if w is None or u["kind"] == "name":
+            res.append(u)
+            continue
+        f = w["fold"]
+        m = re.match(r"(.+?)(n't|'ll|'re|'ve|'m|'d|'s)$", f)
+        if not m or not m.group(1).isalpha():
+            res.append(u)
+            continue
+        stem, tail = m.group(1), m.group(2)
+        nxt = next((x for x in words if x["at"] > w["at"] + w["len"] - 1 and x["i"] == w["i"] + 1), None)
+        if nxt is not None and (nxt.get("grammar") == "ADV" or nxt["fold"] in ("not", "never", "just", "already")):
+            nxt = words[nxt["i"] + 1] if nxt["i"] + 1 < len(words) else None
+        part = _en_participle(code, nxt)
+        if tail == "n't":
+            first, second = EN_NOT_STEM.get(stem, stem), "not"
+            cut = len(stem)
+        elif tail == "'s":
+            if stem not in EN_S_HOSTS:
+                res.append(u)           # (the man's: the possessive)
+                continue
+            first, second = stem, "us" if stem == "let" else "has" if part else "is"
+            cut = len(stem)
+        elif tail == "'d":
+            first, second = "I" if stem == "i" else stem, "had" if part or (nxt and nxt["fold"] == "better") else "would"
+            cut = len(stem)
+        else:
+            first, second = "I" if stem == "i" else stem, EN_CONTRACTED[tail]
+            cut = len(stem)
+        a, b = u["span"]
+        for text, form, span in ((w["word"][:cut], first, [a, a + cut]), (w["word"][cut:], second, [a + cut, b])):
+            # the piece's lemma is its citation form, as every unit's is (is: be, had: have); the form spelled out
+            # stays beside it (`expanded`), the tense with it
+            lem = EN_CITATION.get(form, form)
+            got = _looked_up(code, lem, None)
+            hit = next((h for h in got.get("hits") or () if (h.get("headword") or "") == lem), None)
+            g = _unit_grammar(code).get(lookup._fold(form, L)) or _unit_grammar(code).get(lookup._fold(lem, L))
+            res.append({"span": span, "pieces": [span], "kind": "grammar" if g else "word", "lemma": lem,
+                        "entry": _entry_of(hit.get("entry") if hit else None, lem), "checked": u["checked"],
+                        "words": [text], "sort": "word", "sure": bool(hit), "source": "rule", "relation": "",
+                        "attested": False, "contraction": w["word"], "expanded": form})
+        if part is not None and second in ("had", "has", "have"):
+            # (the participle after it is its verb's: he'd gone, go)
+            for v in out[k + 1:k + 3]:
+                if len(v["pieces"]) == 1 and tuple(v["span"]) == (nxt["at"], nxt["at"] + nxt["len"]) and \
+                        v["kind"] != "name":
+                    v["lemma"] = part["headword"]
+                    v["entry"] = _entry_of(part.get("entry"), part["headword"])
+    return res
+
+
+# ENGLISH AUXILIARIES OF SEVERAL WORDS (the second engine lane's table, glossphrase.PERIPHRASTIC; its keys are the
+# lemmas): the auxiliary's words as written, the contraction split's pieces among them, folded and joined by spaces
+_EN_BE = r"(?:be|am|is|are|was|were|been|being|'m|'s|'re)"
+EN_PERIPHRASTIC = [(re.compile(r"%s going to|(?:%s )?gonna" % (_EN_BE, _EN_BE)), "be going to"),
+                   (re.compile(r"(?:have|has|had|having) to|(?:have|has|had|'ve|'s|'d) got to|gotta"), "have to"),
+                   (re.compile(r"used to"), "used to"),
+                   (re.compile(r"%s able to" % _EN_BE), "be able to"),
+                   (re.compile(r"ought to"), "ought to"),
+                   (re.compile(r"(?:would|'d) rather"), "would rather"),
+                   (re.compile(r"%s about to" % _EN_BE), "be about to")]
+_EN_NOT_HABIT = re.compile(r"%s|get|gets|got|getting|become|became" % _EN_BE)
+
+
+def _en_bare_verb(code, word, L):
+    """The verb `word` is the bare infinitive of (its headword hit), or None."""
+    f = lookup._fold(word, L).replace("\u2019", "'")
+    for h in _looked_up(code, f, None).get("hits") or ():
+        if (h.get("pos") or "") == "verb" and lookup._fold(h.get("headword") or "", L) == f:
+            return h
+    return None
+
+
+def _en_periphrastic(code, out, L):
+    """AN ENGLISH AUXILIARY OF SEVERAL WORDS BEFORE A BARE INFINITIVE is one unit, kind grammar, its lemma the table's
+    key (are going to play: «are going to» be going to + play; I had to go; I'd rather stay; they were about to leave;
+    I'm gonna win), the verb after it a unit of its own (a dictionary's «to go» parted: to inside the auxiliary).  Its
+    words are the units' own, so an entry the matching gave (am used to: be used to; to do with; going to the
+    station: go to) is left where no bare infinitive follows; «used to» after be or get (is used to cut) is the
+    passive's.  A negation inside (isn't going to) leaves it as it was."""
+    toks = [(k, j, lookup._fold(w, L).replace("\u2019", "'"), u["pieces"][j] if len(u["pieces"]) == len(u["words"])
+             else None) for k, u in enumerate(out) for j, w in enumerate(u["words"])]
+    res, k = [], 0
+    while k < len(out):
+        u = out[k]
+        start = next(i for i, t in enumerate(toks) if t[0] == k)
+        found = None
+        # a negation after the auxiliary's first word (isn't going to, wasn't able to) stays a unit of its own,
+        # in the auxiliary's gap
+        neg = start + 1 < len(toks) and toks[start + 1][2] in ("not", "n't") and toks[start][0] == k and \
+            len(out[toks[start + 1][0]]["words"]) == 1 and len(u["words"]) == 1
+        for n, skip in [(n, s) for n in range(5, 0, -1) for s in ((False, True) if neg else (False,))]:
+            if start + n > len(toks) or toks[start + n - 1][3] is None or (skip and n < 3):
+                continue
+            mine = [t for i, t in enumerate(toks[start:start + n]) if not (skip and i == 1)]
+            text = " ".join(t[2] for t in mine)
+            key = next((key for rx, key in EN_PERIPHRASTIC if rx.fullmatch(text)), None)
+            if not key or start + n >= len(toks):
+                continue
+            if key == "used to" and start > 0 and _EN_NOT_HABIT.fullmatch(toks[start - 1][2]):
+                continue
+            nk, nj = toks[start + n][0], toks[start + n][1]
+            rest = out[nk]["words"][nj:]
+            if len(rest) != 1 or (nj and toks[start + n - 1][0] != nk):
+                continue        # the verb is one word, the end of its unit (to go: go)
+            verb = _en_bare_verb(code, rest[0], L)
+            if verb is None or any(out[x]["kind"] == "name" for x in range(k, nk + 1)):
+                continue
+            found = (n, key, nk, nj, verb, mine, skip)
+            break
+        if not found:
+            res.append(u)
+            k += 1
+            continue
+        n, key, nk, nj, verb, mine, skip = found
+        pieces = [list(t[3]) for t in mine]
+        res.append({"span": [pieces[0][0], pieces[-1][1]], "pieces": pieces, "kind": "grammar", "lemma": key,
+                    "entry": _entry_of(None, key), "checked": u["checked"],
+                    "words": [out[t[0]]["words"][t[1]] for t in mine], "sort": "word", "sure": True,
+                    "source": "rule", "relation": "", "attested": False})
+        if skip:
+            res.append(out[toks[start + 1][0]])
+        if nj:                  # the verb parted from the dictionary's «to go»
+            v = out[nk]
+            span = list(v["pieces"][nj])
+            res.append({"span": span, "pieces": [span], "kind": "word", "lemma": verb["headword"],
+                        "entry": _entry_of(verb.get("entry"), verb["headword"]), "checked": v["checked"],
+                        "words": [v["words"][nj]], "sort": "word", "sure": True, "source": "rule", "relation": "",
+                        "attested": False})
+            k = nk + 1
+        else:
+            k = nk
+    return res
 
 
 def groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None,
@@ -4398,7 +4664,7 @@ def _clause_cuts_listed(code, L, words, gap):
     """BY THE DICTIONARY: before a conjunction or subordinator (the language's list and its grammar table's CCONJ
     and SCONJ); Japanese after a clause-ending particle that follows a predicate, Chinese before its own."""
     base = code.split(".")[0]
-    gram = grammar_words(code)
+    gram = _unit_grammar(code)
     opens = {lookup._fold(x, L) for x in CLAUSE_OPENERS.get(base, ())}
     out = set()
     for k in range(1, len(words)):
