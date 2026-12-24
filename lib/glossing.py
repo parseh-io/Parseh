@@ -28,6 +28,7 @@ import math
 import time
 import os
 import re
+import unicodedata
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -438,17 +439,17 @@ FORMS_IN_SPAN = True    # a chunk whose line is a span takes back only the forms
 
 def _formed_in_line(gloss, now, line):
     """Whether the form the forms lane chose for a word (`now`: its formed keys) is said in the chunk's line: its
-    lemma (or equivalent) has a form among the line's words."""
+    written form (the marker, else the form taken) stands in the line, marks and joiners aside.  Nothing written to
+    look for (a determiner said by its noun, ""): as before."""
     f = now.get("formed") if isinstance(now.get("formed"), dict) else {}
-    heads = [x for x in (f.get("lemma"), now.get("equivalent")) if x]
-    if not heads:
+    texts = [x for x in (now.get("marker"), f.get("taken")) if isinstance(x, str) and x.strip()]
+    if not texts:
         return True
-    toks = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", line or "")
-    for h in heads:
-        first = clean(h).split()
-        if first and any(_same(gloss, first[0], t) for t in toks):
-            return True
-    return False
+    def norm(x):
+        x = re.sub("[\u064b-\u0652\u0670\u200c\u200d]", "", unicodedata.normalize("NFC", x.casefold()))
+        return re.sub(r"\s+", " ", x.replace("’", "'")).strip()
+    said = norm(line or "")
+    return any(norm(t) in said for t in texts)
 
 
 def _no_end_mark(line):
