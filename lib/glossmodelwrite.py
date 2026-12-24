@@ -487,7 +487,7 @@ WRITE_EXAMPLE_FAITHFUL = {
 }
 
 
-def write_question(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
+def write_question(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None, note=None):
     """The prompt a chunk's gloss is written after, in the model's chat format (`chat`: "chatml", "chatml-think",
     "phi", or None for plain text), with one worked example; it ends with the opening quote the answer follows."""
     lang, glang = name_of(code), name_of(gloss)
@@ -513,6 +513,8 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None, 
         q = _ask_text(ex[0], glang, ex[1], ex[2] if translated else None, ex[3], ex_units, faithful)
         turns.append((q, "\u201c%s\u201d" % ex[5]))
     question = _ask_text(lang, glang, sentence, translation, chunk, asked, faithful)
+    if note:                            # the repair's one line (glossmodel WRITE_SAYS "repair")
+        question += "\n" + str(note)
     if chat in ("chatml", "chatml-think"):
         out = "<|im_start|>system\n%s<|im_end|>\n" % system
         for q, a in turns:
@@ -532,12 +534,13 @@ def write_question(code, gloss, sentence, translation, chunk, units, chat=None, 
     return out + "%s\nAnswer: \u201c" % question
 
 
-def write_request(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None):
+def write_request(code, gloss, sentence, translation, chunk, units, chat=None, meanings=None, note=None):
     """What the program is sent to write a chunk's gloss: the question, its grammar, the most tokens, the stop.  The
     whole of it is in the key a written gloss is kept by (glossmodel._kept_key), so whatever changes the question
     changes the key."""
     n = write_words(units)
-    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat, meanings),
+    return {"op": "write", "prompt": write_question(code, gloss, sentence, translation, chunk, units, chat, meanings,
+                                                    note),
             "grammar": write_grammar(gloss, n), "most": 6 * n + 8, "stop": WRITE_CLOSE, "special": chat is not None}
 
 
@@ -990,7 +993,7 @@ class Writer:
         """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
         t0 = time.monotonic()
         got = self._ask(write_request(code, gloss, sentence, translation, chunk, units, self.chat,
-                                      getattr(self, "meanings", None)), write_seconds())
+                                      getattr(self, "meanings", None), getattr(self, "note", None)), write_seconds())
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 

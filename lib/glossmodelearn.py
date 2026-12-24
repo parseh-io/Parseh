@@ -317,7 +317,7 @@ def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=
         if not row or not row[0] or not row[1] or row[1] in seen:
             continue
         src, tr = row[0].strip(), row[1].strip()
-        a_sp, b_sp = word_spans(src, code), word_spans(tr)
+        a_sp, b_sp = word_spans(src, code), word_spans(tr, gloss)     # each side as its language cuts it
         if not shortest <= len(b_sp) <= longest or not 2 <= len(a_sp) <= 3 * longest:
             continue
         seen.add(row[1])
@@ -391,7 +391,7 @@ def wrong_word_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortes
             if not row or not row[0] or not row[1] or row[1] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src, code), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr, gloss)     # each side as its language cuts it
             if shortest <= len(b_sp) <= longest and 2 <= len(a_sp) <= 3 * longest:
                 seen.add(row[1])
                 rows.append((src, tr, a_sp, b_sp))
@@ -465,7 +465,7 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
             if not row or not row[0] or not row[1] or row[0] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src, code), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr, gloss)     # each side as its language cuts it
             if 4 <= len(a_sp) <= longest and 3 <= len(b_sp) <= longest + 4:
                 seen.add(row[0])
                 rows.append((src, tr, a_sp, b_sp))
@@ -540,7 +540,7 @@ def divide_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, longest=14)
             if not row or not row[0] or not row[1] or row[0] in seen:
                 continue
             src, tr = row[0].strip(), row[1].strip()
-            a_sp, b_sp = word_spans(src, code), word_spans(tr)
+            a_sp, b_sp = word_spans(src, code), word_spans(tr, gloss)     # each side as its language cuts it
             if 5 <= len(a_sp) <= longest and 4 <= len(b_sp) <= longest + 4:
                 seen.add(row[0])
                 rows.append((src, tr, a_sp, b_sp))
