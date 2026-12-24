@@ -53,6 +53,15 @@ class LeftoversByHead(unittest.TestCase):
         with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
             self.assertEqual(said("tr", words, parts), "would rub against the animal onto")
 
+    def test_an_adverb_stays(self):
+        # «Annemin bir hafta önce» (test_glossing's verb-final chunk): önce is ADV here, "a week ago", never
+        # "before my mother a week"
+        words = {0: W("anne", "NOUN", "nmod:poss", "mother"), 1: W("hafta", "NOUN", "obl", "week"),
+                 2: W("önce", "ADV", "advmod", "before")}
+        parts = {0: "my mother", 1: "a week", 2: "before"}
+        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+            self.assertEqual(said("tr", words, parts), "my mother a week before")
+
     def test_case_word_before_its_noun(self):
         # «evin önünde durdu» "stood in front of the house": the verb first, then the case word before its noun
         words = {0: W("ev", "NOUN", "obl", "house", "suffix-chain", ["of"]),

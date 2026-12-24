@@ -154,7 +154,7 @@ def _is_subject(w):
 NEGATION_TEXT = False       # (d, wording) "not" said inside its verb's part: after the part's first auxiliary (was not
 #                             able, will not give), "do / does / did not" before a bare verb (did not live)
 POSSESSOR_TEXT = False      # (b, wording) a genitive's own "of" said where its part lacks it (derenin "stream": of stream)
-PARTICIPLE_TEXT = False     # (c) a participle said as a clause, after its noun with "that" (wording only: there is no
+PARTICIPLE_TEXT = True      # (c) a participle said as a clause, after its noun with "that" (wording only: there is no
 #                             order-only form, "the currycomb had broken" would read as the sentence's own verb)
 
 REWORD = {"en": {"that", "of", "not", "do", "does", "did"}}     # the only words a wording variant may add
@@ -196,7 +196,7 @@ def _may_reword(i, words, editable):
 
 # Each behind its own switch, OFF until the A/B on its languages says it is better (TODOs/IMPLEMENTED-a0.8.7-order.md).
 
-LEFTOVERS_BY_HEAD = False   # (a) a case word that follows its noun said before it, never doubled beside the span's own
+LEFTOVERS_BY_HEAD = True    # (a) a case word that follows its noun said before it, never doubled beside the span's own
 #                             preposition (tr 43 "would rub against the animal onto")
 
 # The languages whose case words follow their noun (hayvanın üstüne, घर पर, 家の前に): said before it in English
@@ -250,6 +250,9 @@ def _case_words_first(code, gloss, order, words, parts):
         if not _prep_part(parts.get(i)) or _verbish(w) or (w["unit"].get("kind") == "grammar" and
                                                            w.get("marker") not in (None, "")):
             continue                    # (a grammar word with its marker: _postpositions' own)
+        if w.get("upos") == "ADV" and (parts.get(i) or "").strip().casefold() in ("before", "after", "ago", "later",
+                                                                                   "earlier", "afterwards"):
+            continue                    # bir hafta önce "a week ago": a time adverb, not a case word (gibi, as ADV, is)
         k = out.index(i)
         start = k
         while start > 0:
@@ -304,7 +307,7 @@ def _clitics_after(seq, words, parts):
     return out
 
 
-POSSESSOR_AFTER = False     # (b) a possessor said with "of" stands after what it possesses (tr 94 "of currycomb the
+POSSESSOR_AFTER = True      # (b) a possessor said with "of" stands after what it possesses (tr 94 "of currycomb the
 #                             steady" -> "the steady … of currycomb"); Persian's ezafe is never touched
 
 GEN_FIRST = {"tr", "hi", "ja", "ko"}    # the possessor before the possessed (kaşağının tıkırtısı, राम का घर, 父の家)
@@ -382,7 +385,7 @@ def _possessor_after(seq, words, parts, editable=None):
     return out
 
 
-NEGATION_PLACED = False     # (d) a negation word said where English says it: after the verb's first auxiliary (hi 21
+NEGATION_PLACED = True      # (d) a negation word said where English says it: after the verb's first auxiliary (hi 21
 #                             "last not is" -> "is not last"), never twice (घर नहीं भेजा "did not send home not")
 
 NEG_BEFORE_VERB = {"hi"}    # a separate negation before the verb (न, नहीं, मत)
@@ -539,7 +542,7 @@ def _participle_after(seq, words, parts, editable):
     return out
 
 
-GERMAN_CLAUSE = False       # (e) German's verb-final clause (dass, weil, ob, wenn, a relative) and its verb bracket
+GERMAN_CLAUSE = True        # (e) German's verb-final clause (dass, weil, ob, wenn, a relative) and its verb bracket
 #                             (hat … gesehen) said in English order, by the parse: "who he immediately began to take
 #                             off", "the teacher had to come closer"
 
