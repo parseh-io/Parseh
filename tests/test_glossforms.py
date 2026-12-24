@@ -801,6 +801,21 @@ class Apply(_Dicts):
         self.assertIsNone(N("de", "Mann", "Der Mann sah den Mann."))       # twice: no guess
         self.assertIsNone(N("fr", "pain", "Pain et vin."))                 # bare: today's line
 
+    def test_no_copula_in_an_if_clause(self):          # a fresh reader's fault: «eğer sen gençtin»
+        a = self._analysis(_w(1, "if", "SCONJ", "mark", 4), _w(2, "you", "PRON", "nsubj", 4),
+                           _w(3, "be", "AUX", "cop", 4, Tense="Past", VerbForm="Fin"), _w(4, "young", "ADJ", "root", 0))
+        ws = self._words(("If", "eğer"), ("you", "sen"), ("were", "olmak"), ("young", "genç"))
+        G.apply("tr", ws, a)
+        self.assertIsNone(ws[3].get("marker"))
+
+    def test_taken_lemma_takes_the_english_form(self):  # «should care» never the translation's «umursadığını»
+        a = self._analysis(_w(1, "I", "PRON", "nsubj", 4), _w(2, "could", "AUX", "aux", 4, VerbForm="Fin"),
+                           _w(3, "not", "PART", "advmod", 4), _w(4, "hold", "VERB", "root", 0, VerbForm="Inf"))
+        ws = self._words(("I", "ben"), ("could", "-ebil"), ("n't", "değil"), ("hold", "tutmak"))
+        ws[3]["confirmed"] = False
+        G.apply("tr", ws, a, translation="Onu tutamayacağımı biliyordum.")   # the translation's other tense
+        self.assertEqual(ws[3]["marker"], "tutamadım")                      # English's form on its lemma
+
     def test_from_translation(self):        # eval-c tr 72 «dedi», fa 114 «فریاد زدم» (now a development set)
         self.assertEqual(G.from_translation("tr", "hold", "tutmak", "Onu tuttu, sonra tutmak istedi.")[:2],
                          ("tuttu", "tutmak"))             # the dictionary form itself is never the taken form

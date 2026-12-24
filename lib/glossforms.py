@@ -2553,7 +2553,22 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
                          or ((k.relation or "").startswith("advmod") and (k.lemma or "").casefold() in ("not", "n't"))]
                 if got and together(j, takes):
                     text, lem, st = got
-                    w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent")}
+                    # the translation gives the LEMMA; the English gives the form: its own tense, person, modal on
+                    # that lemma where finite is sure (söyledim, not the translation's söylediğini); the
+                    # translation's form as it stands only where English asks nothing it could have lost (a
+                    # modal, a perfect, a conditional, a clause: «should care» is never «umursadığını»)
+                    ff = dict(f, transitive=any((k.relation or "") == "obj" for k in kids.get(pid, ())))
+                    if g in ("fr", "es", "ca", "de"):
+                        ff["narrative"] = narrative(pid)
+                    own = finite(g, lem, ff)
+                    if own and own.sure:
+                        text = own.form
+                    elif ff.get("modal") or ff.get("aspect") not in (None, "simple", "prog") or \
+                            ff.get("mood") not in (None, "ind") or ff.get("clause"):
+                        STATS["verb: taken refused, English asks more"] += 1
+                        continue
+                    w["formed"] = {"taken": text, "lemma": lem, "was": w.get("equivalent"),
+                                   "form": "English's" if own and own.sure else "the translation's"}
                     w["marker"], w["equivalent"] = text, lem
                     taken.append(st)
                     far(w, st, "verb")
@@ -2610,7 +2625,9 @@ def apply(gloss, words, analysis, chunks=None, translation=None):
             cf = cop.feats or {}
             subj = next((k for k in kids.get(pid, ()) if (k.relation or "").startswith("nsubj")), None)
             has_aux = any((k.relation or "").startswith("aux") for k in kids.get(pid, ()))
-            if eq and subj is not None and cf.get("Tense") in ("Pres", "Past") and alone(cop.id) is not None \
+            iff = any(k.relation == "mark" and (k.lemma or "").casefold() in ("if", "unless", "as if", "though")
+                      for k in kids.get(pid, ()))     # if you were young: gençsen, never gençtin
+            if eq and not iff and subj is not None and cf.get("Tense") in ("Pres", "Past") and alone(cop.id) is not None \
                     and cf.get("VerbForm", "Fin") == "Fin" and not has_aux and together(j, [cop.id]):
                 person, number, _gd = _EN_PRON.get((subj.lemma or "").casefold(), (None, None, None))
                 if person is None and subj.upos in ("NOUN", "PROPN", "PRON"):
