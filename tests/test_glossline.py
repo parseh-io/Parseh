@@ -121,12 +121,10 @@ class Synonyms(unittest.TestCase):
         self.dirs = patch.object(lookup, "DICT_DIR", self.tmp)
         self.dirs.start()
         glossline._NAMES.clear()
-        glossline._FORMS.clear()
 
     def tearDown(self):
         self.dirs.stop()
         glossline._NAMES.clear()
-        glossline._FORMS.clear()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_each_language(self):
@@ -174,26 +172,6 @@ class Synonyms(unittest.TestCase):
         self.assertEqual(S("نک‌ اجرا.", "fa"), ["اجرا"])               # the joiner after نک is no part of it
         self.assertEqual(S("Çoğunlukla çocuklarda görülen bulaşıcı hastalık", "tr"), [])
 
-
-    def test_an_inflected_form_is_no_synonym(self):
-        """tr nöbetleşe «Değişerek, sıra ile» came out "to change", takılı «Takılmış; tutturulmuş» "to stumble": a
-        piece that is only an inflected form (değişerek, a converb of değişmek) brings its lemma's English, which is
-        another part of speech and often another meaning. Measured on 104 fresh definition-only heads (tr, fr, hi):
-        reached through a form only, 17 wrong, 1 rarer, 1 right; through a headword, 45 right, 16 rarer, 24 wrong."""
-        import getdict
-        src = os.path.join(self.tmp, "tr.jsonl")
-        with open(src, "w", encoding="utf-8") as f:
-            for r in ({"word": "değişmek", "pos": "verb", "senses": [{"glosses": ["to change"]}],
-                       "forms": [{"form": "değişerek", "tags": ["converb"]}]},
-                      {"word": "takılmak", "pos": "verb", "senses": [{"glosses": ["to stumble"]}],
-                       "forms": [{"form": "takılmış", "tags": ["participle"]}]},
-                      {"word": "hafifçe", "pos": "adv", "senses": [{"glosses": ["slightly"]}]}):
-                f.write(json.dumps(dict(r, lang_code="tr"), ensure_ascii=False) + "\n")
-        getdict.convert(src, "tr", lookup.path_for("tr"), say=lambda *a: None)
-        self.assertEqual(glossline.synonyms("Değişerek", "tr"), [])
-        self.assertEqual(glossline.synonyms("Takılmış; hafifçe", "tr"), ["hafifçe"])
-        self.assertEqual(glossline.synonyms("Hafifçe", "tr"), ["Hafifçe", "hafifçe"])
-        self.assertEqual(glossline.synonyms("yavaşça, hafifçe", "tr"), ["yavaşça", "hafifçe"])   # in no dictionary: kept
 
     def test_a_name_is_no_synonym(self):
         """विश्वमोहन «विष्णु ।» (diag-b, S-pivot-name-stays): the one word names a god, and the bilingual dictionary's

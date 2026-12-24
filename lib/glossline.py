@@ -634,7 +634,7 @@ def synonyms(definition, lang):
     # "synonym of X" -- X a word or two, else nothing (a pointer with words of its own is a definition)
     to = _pointed(d, lang)
     if to is not None:
-        return [x for x in to if not _a_name(x, lang) and not _a_form(x, lang)]
+        return [x for x in to if not _a_name(x, lang)]
     if _SEE.match(d):
         return []
     d = _strip_notes(d)
@@ -676,7 +676,7 @@ def synonyms(definition, lang):
         if w[:1].isupper() and w[1:] == w[1:].lower():
             low = ({"I": "ı", "İ": "i"}.get(w[0], w[0].lower()) if lang in ("tr", "az") else w[0].lower()) + w[1:]
             pieces.insert(1, low)
-    return [x for x in dict.fromkeys(pieces) if not _a_name(x, lang) and not _a_form(x, lang)][:8]
+    return [x for x in dict.fromkeys(pieces) if not _a_name(x, lang)][:8]
 
 
 # A NAME IS NO SYNONYM (a0.8.7, diag-b's S-pivot-name-stays: विश्वमोहन «विष्णु ।» came out "Vishnu" for a character).
@@ -692,40 +692,6 @@ def _a_name(word, lang):
     if k not in _NAMES:
         _NAMES[k] = _is_name(word, lang)
     return _NAMES[k]
-
-
-# AN INFLECTED FORM IS NO SYNONYM (a0.8.7): Turkish defines an adverb by a converb (nöbetleşe «Değişerek, sıra
-# ile») and an adjective by a participle (takılı «Takılmış»); followed to its lemma, the piece brought the lemma's
-# English, another part of speech and often another meaning ("to change", "to stumble").  A piece the bilingual
-# dictionary has only as a form, not as a headword of its own, gives the head no equivalent.  Measured on 104 fresh
-# definition-only heads (tr 40, fr 24, hi 40, read by a reader): through a form only, 17 wrong, 1 rarer, 1 right;
-# through a headword, 45 right, 16 rarer, 24 wrong.  A piece in no dictionary at all is kept: it reaches nothing.
-_FORMS = {}
-
-
-def _a_form(word, lang):
-    k = (lang, word)
-    if k not in _FORMS:
-        _FORMS[k] = _is_form_only(word, lang)
-    return _FORMS[k]
-
-
-def _is_form_only(word, lang):
-    try:
-        import lookup
-        c = lookup._conn(lang)
-        if c is None or c.execute("SELECT 1 FROM entry WHERE headword = ? LIMIT 1", (word,)).fetchone():
-            return False
-        if lookup.headwords(lang, word):
-            return True
-        # the sentence's capital (Değişerek): its lower case decides
-        if word[:1].isupper() and word[1:] == word[1:].lower():
-            low = ({"I": "ı", "İ": "i"}.get(word[0], word[0].lower()) if lang in ("tr", "az") else word[0].lower()) + word[1:]
-            if low != word:
-                return _is_form_only(low, lang)
-        return False
-    except Exception:
-        return False
 
 
 def _is_name(word, lang):
