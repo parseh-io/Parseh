@@ -2585,6 +2585,14 @@ def word_choice(code, text, i, w, readings=None, choice=None, studied=None, pars
             near = by.get(stored.get("full") or "") or by.get(stored["sound"]) \
                 or wordarabic.nearest(stored.get("full") or stored["sound"], cands) \
                 or wordarabic.nearest(stored["sound"], cands)
+            if near and ar["cue"] and ar["cue"][1] != wordsound.HOW_FIRST and stored.get("lemma_only") and \
+                    wordarabic.RULE_AR_LEMMA_ONLY:
+                # Farahidi chose the lemma only: its person, voice and form are its analyses' order, not a choice
+                # (قلت: the lemma قال is "say" and "nap", and qilta, "you napped", came first).  The sentence's cue
+                # among the dictionary's sounds says them (qultu) -- a cue the sentence, the English or the list of
+                # commonest readings decided, never the dictionary's first form alone (measured on Tatoeba's marked
+                # words: the first form broke 5 and mended 2; the others mended 7 and broke 3)
+                near = next((c for c in cands if c["sound"] == ar["cue"][0]), None) or near
             if near:
                 cue = ar["cue"] and next((c for c in cands if c["sound"] == ar["cue"][0]), None)
                 mood = (near.get("feats") or {}).get("mood") or ""

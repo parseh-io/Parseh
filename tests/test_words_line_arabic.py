@@ -32,6 +32,10 @@ KANA = [("يكن", "active jussive masculine singular third-person", "yakun"),
 AR = [("لم", "lamma", "verb", "to gather", []),
       ("لم", "lam", "particle", "not", []),
       ("رصد", "raṣada", "verb", "to watch", RASAD),
+      ("قال", "qāla", "verb", "to say", [("قلت", V + "first-person masculine singular", "qultu"),
+                                         ("قلت", V + "masculine second-person singular", "qulta")]),
+      ("قال", "qāla", "verb", "to take a midday nap", [("قلت", V + "first-person masculine singular", "qiltu"),
+                                                        ("قلت", V + "masculine second-person singular", "qilta")]),
       ("كان", "kāna", "verb", "to be", KANA),
       ("تكون", "takawwana", "verb", "to be formed", []),
       ("أكتب", "aktaba", "verb", "to dictate", []),
@@ -195,6 +199,19 @@ class Verbs(Tmp):
         # its line's sound may be another form of the dictionary's (aḥḍur, a jussive): its full form is the one meant
         said = self.line("رصدت", choice={0: {"sound": "raṣadat", "full": "raṣadtu", "how": wordsound.HOW_ANALYZER}})
         self.assertEqual(said["translit"], "raṣadtu")
+
+    def test_a_lemma_only_choice_leaves_the_form_to_the_sentence(self):
+        # a0.8.7, eval-a's ar-en read: Farahidi chose the lemma قال only ("say" and "nap" alike); its first analysis
+        # qilta "you napped" is an order, not a choice: the dictionary's cue says the form (qultu)
+        # (a cue the sentence or the English decided: "I said"; the dictionary's first form alone decides nothing)
+        ch = {0: {"sound": "qilt", "full": "qilta", "how": wordsound.HOW_ANALYZER}}
+        en = "I said sharply"
+        self.assertEqual(self.line("قلت بحدة", choice=ch, english=en)["translit"].split()[0], "qilta",
+                         "a chosen analysis stands")
+        ch[0]["lemma_only"] = True
+        self.assertEqual(self.line("قلت بحدة", choice=ch, english=en)["translit"].split()[0], "qultu")
+        self.assertEqual(self.line("قلت بحدة", choice=ch)["translit"].split()[0], "qilta",
+                         "no cue but the dictionary's first form: the analyzer's stands")
 
     def test_the_analyzer_s_jussive_nothing_asks_for(self):
         said = self.line("هل تكون", choice={3: {"sound": "takūna", "how": wordsound.HOW_ANALYZER}})
