@@ -75,8 +75,9 @@ WHEN (keys of a reading's `when`; a list means any of them):
     neg_prefix          {"pre": [...], "not": [...]}: a verb of the clause (the verb, the auxiliaries beside it, the verb it is
                         the complement of) is written negative: it begins with a "pre" and neither its lemma's every stem nor
                         a "not" stem does (fa ن, نمی: negation read from the written verb, not the parse)
-    cmp_before          {"words", "degree", "not_after"}: a comparative word earlier in the word's phrase (back to a clause's
-                        punctuation or a verb): one of words, or Degree=Cmp where degree; not right after an article
+    cmp_before          {"words", "degree", "suffix", "not_after"}: a comparative word earlier in the word's phrase (back to a
+                        clause's punctuation or a verb): one of words, or where degree a word the parse calls Degree=Cmp or
+                        (suffix) an adjective/adverb written otherwise than its lemma and ending so; not right after an article
     cmp_after           the same, later in the phrase (fa از … بزرگتر, hi से … बड़ा)
     phrase_prev         the words right before, joined by one space, end with this (a meno: «fare a meno di» is no comparison)
 
@@ -279,7 +280,7 @@ def context(analysis, span, sentence=None, lemma=None):
             ctx["later"] = [fold(x.surface) for x in nxt[:8] if x.sentence == t.sentence]
         if prev:
             ctx["before"] = [fold(x.surface) for x in prev[-5:] if x.sentence == t.sentence]
-        # THE PHRASE around the word: its words back (and on) to a clause's punctuation or a verb, at most four, each
+        # THE PHRASE around the word: its words back (and on) to a clause's punctuation or a finite verb, at most four, each
         # with whether the parse calls it a comparative (Degree=Cmp) -- where a comparative frame looks for its word
         def _phrase(seq):
             out = []
@@ -290,9 +291,10 @@ def context(analysis, span, sentence=None, lemma=None):
                 if not any(c.isalnum() for c in x.surface):
                     continue
                 m = _main(x)
-                if m is not None and m.upos in ("VERB", "AUX"):
-                    break
-                out.append((fold(x.surface), dict(m.feats or {}).get("Degree", "") if m is not None else ""))
+                if m is not None and m.upos in ("VERB", "AUX") and dict(m.feats or {}).get("VerbForm") != "Inf":
+                    break                   # a finite verb ends the phrase; an infinitive does not (più facile dire che fare)
+                out.append((fold(x.surface), dict(m.feats or {}).get("Degree", "") if m is not None else "",
+                            fold(m.lemma or "") if m is not None else "", (m.upos or "") if m is not None else ""))
                 if len(out) == 4:
                     break
             return out
@@ -455,8 +457,15 @@ def _holds(when, ctx, tab):
                         ph[0] = (ph[0][0], (ctx.get("next_feats") or {}).get("Degree", ""))
             ws = {fold(x) for x in v.get("words") or ()}
             arts = {fold(x) for x in v.get("not_after") or ()}
-            if not any((w in ws or (v.get("degree") and deg == "Cmp")) and not (n and ph[n - 1][0] in arts)
-                       for n, (w, deg) in enumerate(ph)):
+            suf = [fold(x) for x in v.get("suffix") or ()]
+
+            def _cmp(e):                    # (surface, Degree, lemma, upos): a context made before keeps two
+                w, deg = e[0], e[1]
+                lem, up = (e[2], e[3]) if len(e) > 3 else ("", "")
+                return w in ws or (v.get("degree") and (deg == "Cmp" or (       # de größer (groß), mehr: the parse
+                    suf and up in ("ADJ", "ADV") and lem and w != lem and       # gives no Degree; the form does
+                    any(w.endswith(x) for x in suf))))
+            if not any(_cmp(e) and not (n and ph[n - 1][0] in arts) for n, e in enumerate(ph)):
                 return False
         elif k == "phrase_next":
             vs = v if isinstance(v, list) else [v]
