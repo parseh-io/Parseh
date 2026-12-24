@@ -57,6 +57,9 @@ EN_PLAIN_FIRST = True
 RULES += 1  # 16 (entext) English as the text: no affix (-er, -ar/-ir, ـتر), label (conditional tense, modal) or example
 #                           sentence is an equivalent, from a table's row or a definition's pivot
 EN_EQUIV_CLEAN = True
+RULES += 1  # 17 (entext) English as the text: a sense its definition's items give nothing is pivoted through the
+#                           definition's head word (jerk "A sudden movement." -> movement: حرکت)
+EN_PIVOT_HEAD = True
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -482,6 +485,36 @@ def _own_senses_first(w):
                 w.senses[first + 1:]
 
 
+_LIGHT_EN = frozenset("be become cause do get give go have let make perform put set take come keep".split())
+_HEAD_STOP = frozenset("one thing something anything someone anyone person people act state quality kind type sort "
+                       "piece part way instance form manner amount number group lot use means".split())
+_HEAD_CUT = re.compile(r",\s*(especially|typically|esp\.|or|and|as|such|an?|the)\b|[;.:(]|\s(of|that|which|who|"
+                       r"whom|whose|with|in|for|from|by|on|at|to|into|used|when|where|without|while|than|like|"
+                       r"through|after|before|over|under)\s", re.I)
+
+
+def _definition_head(line, pos):
+    """English as the text (RULES 17): a definition's head word, for a sense its items give nothing -- a verb's the
+    verb after "To" (To pull toward without touching: pull), never a light verb (To make a sudden movement); a noun's
+    the last word before the first modifier after it (A sudden, often uncontrolled movement, especially ...:
+    movement; A heavy blow, a punch: blow) -> the word or None."""
+    t = _PAREN.sub(" ", line or "").strip()
+    if pos == "verb":
+        m = re.match(r"\s*to\s+([a-z]+)\b", t, re.I)
+        v = m.group(1).casefold() if m else ""
+        return v if v and v not in _LIGHT_EN else None
+    if pos != "noun":
+        return None
+    m = _HEAD_CUT.search(t)
+    t = t[:m.start()] if m else t       # a comma ends the noun only before an article (", a punch")
+    ws = [x.casefold() for x in re.findall(r"[A-Za-z]+", t)]
+    while ws and ws[0] in ("a", "an", "the", "any", "some"):
+        ws = ws[1:]
+    if not ws or ws[0] in _HEAD_STOP or ws[-1] in _HEAD_STOP or ws[0].startswith(("any", "some", "every", "no")):
+        return None                     # Anything produced by ..., An act of ...: no head of its own
+    return ws[-1]
+
+
 _UNFIT = frozenset(("vulgar", "offensive", "derogatory", "slur", "slang", "obsolete", "archaic"))
 
 
@@ -664,7 +697,8 @@ def _compile(code, gloss, text):
             if r["kind"] == "parts":
                 continue                        # "see live, in": the unit is its words', the composition writes it
             s = w.sense("bilingual", eid, i, pos=pos, definition=ln, labels=tags)
-            for item in r["equivalents"]:
+            items = list(r["equivalents"])
+            for item in items:
                 if L.code == "en" and G != "en" and EN_GRAMMAR_TERM and _grammar_term(item):
                     continue                    # "a modal verb": Modalverb is no meaning of "would"
                 for eq in _pivot(item, G, ln):
@@ -675,6 +709,13 @@ def _compile(code, gloss, text):
                         if _not_a_word(eq, G):
                             continue
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
+            if L.code == "en" and G != "en" and EN_PIVOT_HEAD and not s["eq"]:
+                hw = _definition_head(ln, pos)          # "A sudden movement.": nothing by its items, movement
+                if hw and hw != text.casefold() and hw not in [x.casefold() for x in items]:
+                    for eq in _pivot(hw, G, ln):
+                        eq = _bracket_cut(eq) if EN_EQUIV_CLEAN else eq
+                        if not (EN_EQUIV_CLEAN and _not_a_word(eq, G)):
+                            w.give(s, eq, "definition", "head:%s:%s:%d %s" % (L.key, eid, i, hw))
     if L.code == "en" and G != "en":
         _own_rows(w, entries, G)
         if EN_OWN_ROWS_FIRST:

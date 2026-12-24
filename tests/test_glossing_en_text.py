@@ -185,12 +185,18 @@ class EnglishLexicon(unittest.TestCase):
             (5383, "jerk", "noun", "A sudden movement.\nMasturbation.", "\nslang"),
             (5384, "jerk", "verb", "To pull.\nTo masturbate.", "transitive\nUS,slang,vulgar"),
             (5390, "masturbation", "noun", "Stimulation.", ""), (5391, "masturbate", "verb", "To stimulate.", ""),
-            (5392, "pull", "verb", "To draw toward.", "")])
+            (5392, "pull", "verb", "To draw toward.", ""),
+            (5393, "movement", "noun", "A change of place.", ""),
+            (5394, "attract", "verb", "To pull toward without touching.", "transitive"),
+            (5395, "wallop", "noun", "A heavy blow, a punch.", ""),
+            (5396, "blow", "noun", "A strike.", ""),
+            (5397, "twitch", "verb", "To make a sudden movement.", "")])
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
                       "VALUES (?, 0, 0, ?, 'fa', ?, ?)", [
                           (5390, "stimulation", "\u062c\u0644\u0642", "\u062c\u0644\u0642"),
                           (5391, "to stimulate", "\u062c\u0644\u0642 \u0632\u062f\u0646", "\u062c\u0644\u0642 \u0632\u062f\u0646"),
-                          (5392, "to draw toward", "\u06a9\u0634\u06cc\u062f\u0646", "\u06a9\u0634\u06cc\u062f\u0646")])
+                          (5392, "to draw toward", "\u06a9\u0634\u06cc\u062f\u0646", "\u06a9\u0634\u06cc\u062f\u0646"),
+                          (5393, "a change of place", "حرکت", "حرکت"), (5396, "a strike", "ضربه", "ضربه")])
         c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", [
             (6001, "more", "adv", "To a greater degree."), (6002, "would", "verb", "Wished."),
             (6003, "speak", "verb", "To talk.")])
@@ -244,8 +250,26 @@ class EnglishLexicon(unittest.TestCase):
         # en-fa 119 «The line jerking» -> جلق زدن: the vulgar verb sense, or the slang noun's جلق, first; a learner
         # must never get a vulgar word first while a plain sense has an equivalent
         first, ss = self.first("fa", "jerk")
-        self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646",
+        self.assertNotIn(first, ("\u062c\u0644\u0642", "\u062c\u0644\u0642 \u0632\u062f\u0646"),
                          [(s["definition"], s["labels"], [e["text"] for e in s["equivalents"]]) for s in ss])
+        self.LX.EN_PIVOT_HEAD, was = False, self.LX.EN_PIVOT_HEAD
+        try:
+            self.LX.close_all()
+            import shutil
+            shutil.rmtree(self.LX.LEXICON_DIR, ignore_errors=True)
+            first, ss = self.first("fa", "jerk")
+            self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646")     # the plain verb's, never the vulgar
+        finally:
+            self.LX.EN_PIVOT_HEAD = was
+
+    def test_a_sense_with_nothing_is_pivoted_through_its_head_word(self):   # diag-d S-sense-pivot-head
+        # en-fa 10 attract -> تعمیر کردن (via "to fix"), 119 jerk, 139 wallop -> آبجو, 112 twitch
+        sense = lambda g, w, d: next(([e["text"] for e in s["equivalents"]] for s in self.LX.senses("en", g, w)
+                                      if s["definition"] == d), None)
+        self.assertEqual(sense("fa", "jerk", "A sudden movement."), ["حرکت"])
+        self.assertEqual(sense("fa", "attract", "To pull toward without touching."), ["\u06a9\u0634\u06cc\u062f\u0646"])
+        self.assertEqual(sense("fa", "wallop", "A heavy blow, a punch."), ["ضربه"])
+        self.assertEqual(sense("fa", "twitch", "To make a sudden movement."), [])       # make: no head of its own
 
     def test_no_affix_label_or_example_is_an_equivalent(self):    # diag-d S-equiv-clean, S-no-affix-gloss
         # en-de 45 «-ster», en-es 82 «rehusarse -ir», 77 «conditional tense ser», en-fr 70 «il modal parlerait»
