@@ -304,6 +304,11 @@ def translate(a, b, texts):
     return ct2translate.translate(folder(a, b), "pieces", MEMORY, "quickmt", texts)
 
 
+def translate_n(a, b, texts, n=4, prefixes=None):
+    """[[(answer, score)]] per text: the beam's first n answers, each after its forced beginning (lib/glossown.py)."""
+    return ct2translate.translate_n(folder(a, b), "pieces", MEMORY, "quickmt", texts, n, prefixes)
+
+
 def score(a, b, items, eos=True, per_piece=False):
     """[(source, target)] -> [(log-probability, pieces)] (lib/glossscore.py)."""
     return ct2translate.score(folder(a, b), "pieces", MEMORY, "quickmt", items, eos=eos, per_piece=per_piece)
