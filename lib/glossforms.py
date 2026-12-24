@@ -123,12 +123,28 @@ def _rows(code, eid):
     return _FORMS_CACHE[key]
 
 
+_HARAKAT = re.compile("[\u064b-\u065f\u0670]")
+
+
 def _plain(s):
-    return unicodedata.normalize("NFC", (s or "").replace(ZWNJ, "").replace("\u200d", "")).strip()
+    """Without the joiners and the Arabic script's vowel marks (en.db writes گُفْتَن, fa.db گفتن)."""
+    return _HARAKAT.sub("", unicodedata.normalize("NFC", (s or "").replace(ZWNJ, "").replace("\u200d", ""))).strip()
+
+
+_FORMSET_CACHE = {}
 
 
 def _formset(code, lemma, pos):
     """Every form the dictionary has for `lemma` (any of its entries of `pos`), without the joiners."""
+    key = (code, lemma, pos)
+    if key not in _FORMSET_CACHE:
+        if len(_FORMSET_CACHE) > 20000:
+            _FORMSET_CACHE.clear()
+        _FORMSET_CACHE[key] = _formset_read(code, lemma, pos)
+    return _FORMSET_CACHE[key]
+
+
+def _formset_read(code, lemma, pos):
     out = set()
     for eid, _h in _entries(code, lemma, pos):
         for form, note in _rows(code, eid):
@@ -413,7 +429,6 @@ def _tr_finite(lemma, f):
     if f.get("voice") == "pass":
         stem = _tr_passive(stem)
     neg, modal, tense, aspect = bool(f.get("neg")), f.get("modal"), f.get("tense"), f.get("aspect", "simple")
-    sure_rule = True
     if modal == "can":
         if neg:
             base = _tr_y(stem) + _A(stem) + "m" + _A(stem)            # tutama-, söyleyeme-
@@ -1114,6 +1129,15 @@ def _tr_noun(lemma, f):
                 out.append(s + vowel)
     # a final p ç t before a vowel: kitap kitabı but saat saati; with no table to say, not sure
     ambiguous = len(set(out)) > 1 and lemma[-1:] in "pçt"
+    if case == "ins":
+        # tr.db lists no instrumental (-lA is written onto the word from ile): the table is not asked, the harmony
+        # is the table's locative's where it has one (saatte: saatle)
+        form = out[0]
+        fs = _formset("tr", lemma, "noun")
+        loc = [x for x in fs if x.startswith(lemma) and x[len(lemma):] in ("da", "de", "ta", "te")]
+        if loc and not poss and n != "pl":
+            form = lemma + ("y" if _tr_endv(lemma) else "") + "l" + loc[0][-1]
+        return Form(form, True, "rule", ((form, "noun"),), "")
     out += _tr_variants(lemma, out)
     form, source, sure = _checked("tr", lemma, "noun", out, not ambiguous)
     return Form(form, bool(sure), source, ((form, "noun"),), "")
@@ -1448,3 +1472,140 @@ def degree(code, lemma, deg):
         w = word + " " + lemma if deg == "cmp" else {"fr": "le plus ", "es": "el más ", "ca": "el més ",
                                                      "it": "il più "}[code] + lemma
     return Form(w, True, "rule", ((w, "adj"),))
+
+
+# ------------------------------------------------------------------------------------------------ the seam's body
+APPLY = {"tr", "fa"}             # the learner languages apply() changes; the rest are measured first, then added
+_EN_POSSESSOR = {"my": (1, "sg"), "your": (2, "sg"), "his": (3, "sg"), "her": (3, "sg"), "its": (3, "sg"),
+                 "our": (1, "pl"), "their": (3, "pl")}
+_LEMMA_LIKE = re.compile(r"^[^\d\s.,;:!?«»\"“”()\[\]]+( [^\d\s.,;:!?«»\"“”()\[\]]+){0,2}$")
+
+
+def apply(gloss, words, analysis):
+    """English as the text, after glossphrase.agree: each English verb whose chosen equivalent is still the learner
+    language's dictionary form takes its finite form (its auxiliaries and «not» then say nothing: the form holds
+    them); a noun takes the case its unsaid preposition becomes (tr), the possessive suffix its my / her becomes
+    (tr, fa: the pronoun then says nothing) and its plural; be with a predicate goes onto the predicate (tr, fa).
+    Only a SURE form is written; in place on `words` ("marker", and "formed" saying what was done).  -> how many
+    words were changed."""
+    g = (gloss or "").split(".")[0]
+    if not FORMS or analysis is None or g not in APPLY:
+        return 0
+    P, kids, at = {}, {}, {}
+    for t in analysis.tokens:
+        for pw in t.parsed():
+            P[pw.id] = pw
+    for pw in P.values():
+        kids.setdefault(pw.head, []).append(pw)
+    for i, w in enumerate(words):
+        ids = (w.get("_ud") or [[]])[0]
+        if len(ids) == 1:
+            at.setdefault(ids[0], i)
+
+    def alone(pid):                     # the word that is this parse word and nothing else
+        j = at.get(pid)
+        return j if j is not None and len((words[j].get("_ud") or [[]])[0]) == 1 else None
+
+    def silence(pid):
+        j = alone(pid)
+        if j is not None and words[j].get("marker") != "":
+            words[j]["marker"] = ""
+            words[j]["formed"] = {"said by": "its head's form"}
+
+    def lemma_of(w):
+        if w.get("marker") is not None:
+            return None                 # agree or a table already wrote this word's form
+        eq = (w.get("equivalent") or "").strip()
+        return eq if eq and _LEMMA_LIKE.match(eq) else None
+
+    changed = 0
+    for pid, pw in sorted(P.items(), key=lambda kv: _num(kv[0])):
+        j = alone(pid)
+        if j is None:
+            continue
+        w = words[j]
+        rel = pw.relation or ""
+        if pw.upos in ("VERB", "AUX") and not rel.startswith("aux") and rel != "cop":
+            f = en_features(pw, P, kids)
+            eq = lemma_of(w)
+            if not f or not eq:
+                continue
+            f = dict(f, transitive=any((k.relation or "") == "obj" for k in kids.get(pid, ())))
+            r = finite(g, eq, f)
+            if not r:
+                continue
+            w["marker"], w["formed"] = r.form, {"finite": {k: v for k, v in f.items() if v not in (None, False)}}
+            changed += 1
+            for k in kids.get(pid, ()):
+                kr, kl = k.relation or "", (k.lemma or "").casefold()
+                if kr in ("aux", "aux:pass") or (kr.startswith("advmod") and kl in ("not", "n't")):
+                    silence(k.id)
+            if f.get("tense") in ("fut", "futpast"):
+                go = P.get(pw.head)
+                if go is not None and (go.lemma or "").casefold() == "go":
+                    silence(go.id)
+                    for k in kids.get(go.id, ()):
+                        if (k.relation or "") in ("aux",):
+                            silence(k.id)
+                for k in kids.get(pid, ()):
+                    if k.relation == "mark" and (k.lemma or "").casefold() == "to":
+                        silence(k.id)
+            continue
+        if pw.upos in ("ADJ", "NOUN") and any((k.relation or "") == "cop" for k in kids.get(pid, ())):
+            cop = next(k for k in kids.get(pid, ()) if k.relation == "cop")
+            eq = lemma_of(w)
+            cf = cop.feats or {}
+            subj = next((k for k in kids.get(pid, ()) if (k.relation or "").startswith("nsubj")), None)
+            if eq and subj is not None and cf.get("Tense") in ("Pres", "Past") and alone(cop.id) is not None:
+                person, number, _gd = _EN_PRON.get((subj.lemma or "").casefold(), (None, None, None))
+                if person is None and subj.upos in ("NOUN", "PROPN", "PRON"):
+                    person, number = 3, "pl" if (subj.feats or {}).get("Number") == "Plur" else "sg"
+                neg = any((k.lemma or "").casefold() in ("not", "n't") for k in kids.get(pid, ()))
+                if person and number:
+                    r = copula(g, eq, {"tense": "past" if cf["Tense"] == "Past" else "pres", "person": person,
+                                       "number": number, "neg": neg})
+                    if r:
+                        w["marker"], w["formed"] = r.form, {"copula": cf["Tense"]}
+                        silence(cop.id)
+                        changed += 1
+                        for k in kids.get(pid, ()):
+                            if (k.lemma or "").casefold() in ("not", "n't"):
+                                silence(k.id)
+            if pw.upos == "ADJ":
+                continue
+        if pw.upos != "NOUN":
+            continue
+        eq = lemma_of(w)
+        if not eq:
+            continue
+        nf = {}
+        if (pw.feats or {}).get("Number") == "Plur":
+            nf["number"] = "pl"
+        case_kid = next((k for k in kids.get(pid, ()) if k.relation == "case"), None)
+        said_case = None
+        if case_kid is not None and g == "tr":
+            said_case = case_of(g, case_kid.lemma)
+            jc = alone(case_kid.id)
+            # only where the preposition is unsaid or a word the suffix replaces (içinde, üstünde stay: «in»
+            # as -de is the suffix's; a postposition the table chose is the table's)
+            if said_case and jc is not None and (words[jc].get("marker") == "" or not (words[jc].get("equivalent")
+                                                                                      or "").strip()):
+                nf["case"] = said_case
+            else:
+                said_case = None
+        poss = next((k for k in kids.get(pid, ()) if (k.relation or "") in ("nmod:poss", "det:poss", "det")
+                     and (k.lemma or "").casefold() in _EN_POSSESSOR), None)
+        if poss is not None and alone(poss.id) is not None:
+            nf["possessor"] = _EN_POSSESSOR[(poss.lemma or "").casefold()]
+        if not nf:
+            continue
+        r = noun(g, eq, nf)
+        if not r or r.form == eq:
+            continue
+        w["marker"], w["formed"] = r.form, {"noun": {k: v for k, v in nf.items()}}
+        changed += 1
+        if "case" in nf:
+            silence(case_kid.id)
+        if "possessor" in nf:
+            silence(poss.id)
+    return changed

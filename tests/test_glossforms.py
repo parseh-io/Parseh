@@ -80,11 +80,13 @@ class _Dicts(unittest.TestCase):
     def setUp(self):
         G._ENTRY_CACHE.clear()
         G._FORMS_CACHE.clear()
+        G._FORMSET_CACHE.clear()
         p = mock.patch.object(lookup, "DICT_DIR", self.tmp)
         p.start()
         self.addCleanup(p.stop)
         self.addCleanup(G._ENTRY_CACHE.clear)
         self.addCleanup(G._FORMS_CACHE.clear)
+        self.addCleanup(G._FORMSET_CACHE.clear)
 
     def assertForm(self, got, want, sure=True):
         self.assertEqual(got.form, want, got)
@@ -520,6 +522,56 @@ class EnglishParse(unittest.TestCase):
         self.assertEqual((f["tense"], f["voice"]), ("past", "pass"))
 
 
+class Apply(_Dicts):
+    """apply(): the seam's body, on words as glossing._read_bare holds them (equivalent, marker, _ud)."""
+
+    @staticmethod
+    def _analysis(*words):
+        return W(tokens=[W(parsed=lambda w=w: [w]) for w in words])
+
+    @staticmethod
+    def _words(*pairs):
+        return [{"unit": {"words": [en]}, "equivalent": eq, "_ud": [["1.%d" % i]]} for i, (en, eq) in
+                enumerate(pairs, 1)]
+
+    def test_en_tr_113_i_could_not_hold_myself(self):
+        a = self._analysis(_w(1, "I", "PRON", "nsubj", 4), _w(2, "could", "AUX", "aux", 4, VerbForm="Fin"),
+                           _w(3, "not", "PART", "advmod", 4), _w(4, "hold", "VERB", "root", 0, VerbForm="Inf"))
+        ws = self._words(("I", "ben"), ("could", "-ebil"), ("n't", "değil"), ("hold", "tutmak"))
+        self.assertEqual(G.apply("tr", ws, a), 1)
+        self.assertEqual([w.get("marker") for w in ws], [None, "", "", "tutamadım"])
+
+    def test_en_tr_6_of_the_orchestra_and_49_my_face(self):
+        a = self._analysis(_w(1, "of", "ADP", "case", 3), _w(2, "the", "DET", "det", 3),
+                           _w(3, "orchestra", "NOUN", "root", 0, Number="Sing"))
+        ws = self._words(("of", ""), ("the", ""), ("orchestra", "orkestra"))
+        G.apply("tr", ws, a)
+        self.assertEqual(ws[2]["marker"], "orkestranın")
+        a = self._analysis(_w(1, "my", "PRON", "nmod:poss", 2), _w(2, "face", "NOUN", "root", 0, Number="Sing"))
+        ws = self._words(("my", "benim"), ("face", "yüz"))
+        G.apply("tr", ws, a)
+        self.assertEqual([w.get("marker") for w in ws], ["", "yüzüm"])
+
+    def test_en_fa_4_i_like_large_parties(self):
+        a = self._analysis(_w(1, "I", "PRON", "nsubj", 2), _w(2, "like", "VERB", "root", 0, VerbForm="Fin",
+                                                               Tense="Pres"),
+                           _w(3, "large", "ADJ", "amod", 4), _w(4, "party", "NOUN", "obj", 2, Number="Plur"))
+        ws = self._words(("I", "من"), ("like", "دوست داشتن"), ("large", "بزرگ"), ("parties", "مهمانی"))
+        G.apply("fa", ws, a)
+        self.assertEqual([w.get("marker") for w in ws], [None, "دوست دارم", None, "مهمانی" + Z + "ها"])
+
+    def test_a_form_agree_wrote_and_a_language_not_applied_stay(self):
+        a = self._analysis(_w(1, "he", "PRON", "nsubj", 2), _w(2, "do", "VERB", "root", 0, VerbForm="Fin",
+                                                                Tense="Past"))
+        ws = self._words(("he", "o"), ("did", "yapmak"))
+        ws[1]["marker"] = "etti"
+        G.apply("tr", ws, a)
+        self.assertEqual(ws[1]["marker"], "etti")
+        ws = self._words(("he", "il"), ("did", "faire"))
+        self.assertEqual(G.apply("fr", ws, a), 0)
+        self.assertNotIn("marker", ws[1])
+
+
 @unittest.skipUnless(os.environ.get("PARSEH_FORMS_DICT"), "PARSEH_FORMS_DICT names no folder of dictionaries")
 class AgainstTheComputersDictionaries(unittest.TestCase):
     """The same chunks against dict/<code>.db as built on this computer: each rule's form is one the table holds."""
@@ -527,6 +579,7 @@ class AgainstTheComputersDictionaries(unittest.TestCase):
     def setUp(self):
         G._ENTRY_CACHE.clear()
         G._FORMS_CACHE.clear()
+        G._FORMSET_CACHE.clear()
         p = mock.patch.object(lookup, "DICT_DIR", os.environ["PARSEH_FORMS_DICT"])
         p.start()
         self.addCleanup(p.stop)
