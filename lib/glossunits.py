@@ -76,10 +76,12 @@ MAX_HITS = 4                 # the look-up's entries per word that count as its 
 #   gap_parse  ... where the parse links them
 #   gap_other  the same for an entry that is not a verb (an idiom, a set phrase), no parse / parse
 #   placeholders  the words an entry writes for "somebody", "something": any one word stands for them
+#   slots         of the placeholders, those that stand for one closed set only (one's: my ... their)
 #   apart      the endings written as a word of their own after their word (layer "word")
 #   prefix_apart  the verb prefixes written as a word of their own before their verb (layer "word")
 #   verb_group the auxiliaries of a verb group; `aux_forms` its written forms (with no parse)
 #   ezafe      the language's ezafe group (Persian)
+_EN_POSSESSIVES = ("my", "your", "his", "her", "its", "our", "their", "one's")
 DEFAULT = {"gap": 0, "gap_parse": 2, "gap_other": (0, 0), "placeholders": (), "apart": (), "prefix_apart": (),
            "verb_group": False, "ezafe": False, "inflected_pieces": False, "stressed_forms": False,
            "parse_fixed": False, "auxiliaries": ()}
@@ -157,7 +159,13 @@ RECIPES = {
                verb_first_same=True, auxiliaries=("be", "have", "do"),
                aux_forms={"be": ("is", "are", "was", "were", "been", "am", "being"),
                           "have": ("has", "had", "having")},
-               placeholders=("someone", "something", "somebody", "one's", "oneself", "sb", "sth"),
+               placeholders=("someone", "something", "somebody", "one's", "someone's", "somebody's", "oneself",
+                             "sb", "sth"),
+               # a placeholder that stands for a possessive or a reflexive only: «made up their mind» is make up
+               # one's mind, «behaved herself» behave oneself (a plain placeholder takes no determiner)
+               slots={"one's": _EN_POSSESSIVES, "someone's": _EN_POSSESSIVES, "somebody's": _EN_POSSESSIVES,
+                      "oneself": ("myself", "yourself", "himself", "herself", "itself", "oneself", "ourselves",
+                                  "yourselves", "themselves")},
                titles=("Mr", "Mr.", "Mrs", "Mrs.", "Ms", "Ms.", "Miss", "Dr", "Dr.", "Professor", "Prof.", "Uncle",
                        "Aunt", "Sir", "Lady", "Lord", "King", "Queen", "Saint", "St.")),
     "de": dict(DEFAULT, literal_grammar=True, gap=1, gap_parse=4, gap_other=(0, 1), parse_fixed=True, verb_group=True,
@@ -1571,9 +1579,12 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
     if open_:
         gap = gap_p = OPEN_GAP
     most = max(gap, gap_p if parsed else gap)
+    slots = R.get("slots") or {}
     results = []
 
     def fits(piece, k, last):
+        if piece in slots:
+            return words[k]["fold"] in slots[piece]
         if piece in R.get("_place", ()):
             # a placeholder stands for what "someone", "something" can be: never an article, a preposition, an
             # auxiliary or a verb (you know the, this is called: no «you know something», «this is someone»)
@@ -1605,11 +1616,15 @@ def _match_entry(eid, ent, words, keys, R, by_id, parsed, used, open_=False):
                     return
             if pi > 0 and words[k].get("_stop"):
                 break           # never across a stop or a comma
+    if pieces and slots.get(pieces[-1]) is _EN_POSSESSIVES:
+        return []               # a possessive slot ends no entry: «her» in «get her a present» is the next noun's
+                                # determiner, no «one's» of «get one's» (which would be «get hers»)
     walk(0, 0, [], [])
     out = []
     for chosen, gaps in results:
         # every piece a placeholder but one is no match: کسی alone is not دست کسی نیست
-        real = [k for k, p in zip(chosen, pieces) if p not in R.get("_place", ())]
+        real = [k for k, p in zip(chosen, pieces) if p not in R.get("_place", ()) or p in slots]
+                                # (a slot is a closed set: behave oneself is behaved + herself)
         if len(real) < 2:
             continue
         if not verb and _literal_pronoun(R, words, chosen[0], chosen[-1]):
@@ -1964,6 +1979,12 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
                         continue        # nor a word the dictionary does not have as itself (هری داشت, برات)
                     if gram.get(other["fold"]):
                         continue        # nor a grammar word (رو گرفتن)
+                    if any(x.head in by_id and by_id[x.head][0] == other["i"] and
+                           ((x.relation or "").split(":")[0] in ("amod", "advmod") or (x.upos or "") in ("ADJ", "ADV"))
+                           for k in range(pieces[0] + 1, pieces[1]) for x in words[k]["_parse"]):
+                        continue        # nor a noun whose own modifier stands between it and the verb: «دست بالا
+                                        # می کنیم» is a phrase of three, no دست کردن (its complement between is
+                                        # the compound's: «تسلیم وی کنم», surrender to him)
                     heads = {lookup._fold(h.get("headword") or "", L) for h in other.get("_hits") or ()}
                     if R.get("lvc_strict") and heads and other["fold"] not in heads:
                         continue        # nor a noun with an ending on it (خانه‌ام کردم: the light verb's noun is bare)

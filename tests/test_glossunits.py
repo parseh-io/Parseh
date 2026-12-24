@@ -1162,6 +1162,33 @@ def parsed(code, sentence, rows):
                            sentences=(("s0", 0, len(sentence)),), tokens=tuple(toks))
 
 
+class LightVerbNounWithItsOwnWord(Base):
+    """The parse's light verb (rule 3) is no compound when the noun's own modifier stands between it and the verb:
+    «دست بالا می کنیم» is دست بالا کردن, a phrase of three words no dictionary has, never دست کردن (dict's tally,
+    126 uses); a noun right before its verb still joins."""
+
+    def lemmas(self, s, rows):
+        return [u["lemma"] for u in glossunits.units("fa", s, analysis=parsed("fa", s, rows))]
+
+    def test_a_modifier_of_the_noun_between(self):
+        s = "دست بالا می کنیم"
+        rows = [("دست", "دست", "NOUN", 3, "compound:lvc"), ("بالا", "بالا", "ADV", 0, "amod"),
+                ("می", "می", "NOUN", 0, "nmod:poss"), ("کنیم", "کرد#کن", "VERB", None, "root")]
+        self.assertNotIn("دست کردن", self.lemmas(s, rows))
+
+    def test_its_complement_between_stands(self):
+        # (the real «تسلیم وی کنم», surrender to him, in the fixture's words)
+        s = "دست وی کنم"
+        rows = [("دست", "دست", "NOUN", 2, "compound:lvc"), ("وی", "وی", "PRON", 0, "nmod"),
+                ("کنم", "کرد#کن", "VERB", None, "root")]
+        self.assertIn("دست کردن", self.lemmas(s, rows))
+
+    def test_side_by_side_stands(self):
+        s = "دست کردیم"
+        rows = [("دست", "دست", "NOUN", 1, "compound:lvc"), ("کردیم", "کرد#کن", "VERB", None, "root")]
+        self.assertIn("دست کردن", self.lemmas(s, rows))
+
+
 class UnjoinedRefused(Base):
     """With the analyzer, a match its parse does not join (no compound, light verb or fixed arc between the pieces)
     is refused when it has a gap or a piece in another shape than the entry's (core's turn 3: «gözleri bana döndü»
@@ -3024,6 +3051,50 @@ class FunctionWords(Base):
         self.assertEqual(us[0]["words"], ["Il", "y", "a"])
         us = glossunits.units("es", "lo que dices")
         self.assertEqual(us[0]["words"], ["lo", "que"])
+
+
+class EnglishPossessiveSlot(Base):
+    """An entry's «one's», «someone's» is any possessive (my, your, his, her, its, our, their), its «oneself» any
+    reflexive (myself ... themselves): «made up their mind» is make up one's mind, «behaved herself» behave oneself.
+    A plain placeholder (someone, something) still takes no determiner: «change the mind» is no change one's mind."""
+
+    def setUp(self):
+        super().setUp()
+        _add("en", [(960, "make up one's mind", "verb", "to decide", []), (961, "make", "verb", "to make", ["made"],
+                     "past"), (962, "up", "adv", "up", []), (963, "mind", "noun", "mind", []),
+                    (964, "change one's mind", "verb", "to change opinion", []),
+                    (965, "change", "verb", "to change", ["changed"], "past"),
+                    (966, "behave oneself", "verb", "to behave well", []),
+                    (967, "behave", "verb", "to behave", ["behaved"], "past"),
+                    (971, "get one's", "verb", "to get one's comeuppance", []), (972, "get", "verb", "to get",
+                     ["got"], "past"), (973, "present", "noun", "present", []),
+                    (968, "pull someone's leg", "verb", "to tease", []), (969, "pull", "verb", "to pull", ["pulled"],
+                     "past"), (970, "leg", "noun", "leg", [])])
+        glossunits._ENTRIES.clear()
+        glossunits._LOOKED.clear()
+
+    def joined(self, s):
+        return [(u["words"], u["lemma"]) for u in glossunits.units("en", s) if len(u["words"]) > 1]
+
+    def test_any_possessive_for_ones(self):
+        for s, words, lemma in (("They made up their mind.", ["made", "up", "their", "mind"], "make up one's mind"),
+                                ("She changed her mind.", ["changed", "her", "mind"], "change one's mind"),
+                                ("I changed my mind.", ["changed", "my", "mind"], "change one's mind"),
+                                ("He pulled my leg.", ["pulled", "my", "leg"], "pull someone's leg")):
+            self.assertIn((words, lemma), self.joined(s), s)
+
+    def test_any_reflexive_for_oneself(self):
+        self.assertIn((["behaved", "herself"], "behave oneself"), self.joined("She behaved herself."))
+        self.assertIn((["Behave", "yourselves"], "behave oneself"), self.joined("Behave yourselves!"))
+
+    def test_a_possessive_needs_its_noun(self):
+        # «her» in «get her a present» is no «one's» of «get one's»: the entry ends with the slot, and a possessive
+        # there is the determiner of the next noun
+        self.assertNotIn("get one's", [l for _w, l in self.joined("I've got to get her a present.")])
+        self.assertNotIn("get one's", [l for _w, l in self.joined("He got her to eat.")])
+
+    def test_no_article_for_ones(self):
+        self.assertNotIn("change one's mind", [l for _w, l in self.joined("They changed the mind of the voters.")])
 
 
 class EnglishPeriphrastic(Base):

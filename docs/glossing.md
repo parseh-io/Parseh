@@ -886,6 +886,20 @@ Wiktionary as installed, chosen by a reader among those and checked against the 
 stays a suffix (-den, ـمان). A key with no fitting word keeps its English name, and `glossendings.ENGLISH_KEPT[code]`
 lists them: Persian names 101 of 127 keys, Turkish 113.
 
+**An entry's «one's» and «oneself».** English entries write «one's», «someone's» for any possessive and «oneself»
+for any reflexive. A placeholder took any word but a determiner, so «one's» never matched «their» (a determiner) and
+«oneself» matched anything («talk to him» read as talk to oneself). The recipe's `slots` now say what such a
+placeholder stands for: a possessive (my, your, his, her, its, our, their) or a reflexive (myself … themselves). A
+possessive slot ends no entry («her» in «get her a present» is the next noun's, no «get one's»). On 2,000 Tatoeba
+sentences: 21 entries now join (make up one's mind, raise one's hand, out of one's mind, to someone's face), 25 wrong
+«oneself» joins are gone (talk to oneself 11, come to oneself 4); a reader found 17 of 20 better, 1 worse (found
+himself a seat), 2 doubtful.
+
+**A light verb's noun with its own modifier.** The parse's light verb (rule 3) is no compound when a modifier of the
+noun (amod, advmod, an adjective or adverb) stands between noun and verb: «دست بالا می کنیم» is a phrase of three no
+dictionary has, never دست کردن (126 uses in dict's tally of the collections). A complement between stays the
+compound's («تسلیم وی کنم», surrender to him). On 1,500 example sentences of fa.db: no change.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).
