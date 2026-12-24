@@ -180,11 +180,9 @@ def _is_same(gloss, a, b):
 def _is_form(gloss, a, b):
     """`a` and `b` the same word by its listed forms and regular endings only: the matcher's lists without its
     rule for a form the lists lack (ghost is not ghostly)."""
-    import glossing
+    import glossing                 # glossing._form_of: the forms read by the word as written, then unaccented
     a, b = _fold(gloss, a), _fold(gloss, b)
-    if gloss != "en":
-        a, b = glossing._unaccent(a), glossing._unaccent(b)
-    return a == b or b in glossing._variants(gloss, a) or a in glossing._variants(gloss, b)
+    return glossing._form_of(gloss, a, b) or glossing._form_of(gloss, b, a)
 
 
 # ----------------------------------------------------------------------------------- the sources (patched by tests)

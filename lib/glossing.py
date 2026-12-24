@@ -291,13 +291,25 @@ def _unaccent(word):
     return unicodedata.normalize("NFC", body + word[-1])
 
 
+def _form_of(gloss, a, b):
+    """Is `b` one of the forms the dictionary lists for the word `a` (or `a` itself)?  The ONE answer to this
+    question (_same and glossagree._is_form both ask it): the forms are read by `a` as written first, then by its
+    unaccented key.  a04284d9 unaccented first, so «açmak» was asked as "acmak" and none of its forms were read
+    (every headword with a mark before its last letter: tr 35 %, fr 30 %, hi 42 % ...)."""
+    a, b = a.casefold(), b.casefold()
+    if gloss == "en":
+        return a == b or b in _variants(gloss, a)
+    ua, ub = _unaccent(a), _unaccent(b)
+    return ua == ub or ub in _variants(gloss, a) or (ua != a and ub in _variants(gloss, ua))
+
+
 def _same(gloss, a, b):
     """Is the translation's word `b` a form of the candidate's content word `a`?"""
+    if _form_of(gloss, a, b):
+        return True
     a, b = a.casefold(), b.casefold()
     if gloss != "en":
         a, b = _unaccent(a), _unaccent(b)
-    if a == b or b in _variants(gloss, a):
-        return True
     n = min(len(a), len(b))       # a form the lists lack: one letter of the shorter changed, three at most added
     return n >= 5 and a[:n - 1] == b[:n - 1] and abs(len(a) - len(b)) <= 3
 
@@ -377,6 +389,14 @@ JOINT = False           # THE JOINT DIVISION (TODOs/a0.8.7-lanes/SEAM-joint-divi
                         # judged (glossspan's judge), the chunk's own line (glossown.own), the written gloss, the
                         # composed one last; off, nothing of it runs
 JOINT_RAW_SHARE = True  # with JOINT on and no judge yet: a share that is not "unexpressed" stands as the chunk's line
+JOINT_LAZY_WRITE = True  # under JOINT the writer is asked for a chunk only where the line needs it (eval-a 12-24: 325
+#                          asks, one line used); False asks it ahead for every chunk, as before
+def JOINT_WRITE_FOR(joint, j, doubt):
+    """THE SEAM for which chunks the writer is asked for under JOINT: reached where the share and the own step left
+    the chunk (unexpressed, refused).  A later step may widen it (a doubtful chunk by the doubt record)."""
+    return True
+
+
 JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a share under JOINT; its rules are its own
 #                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked
 
@@ -418,7 +438,8 @@ def _no_end_mark(line):
     return re.sub(r"\s*[.!?:;,،؟؛…»”\"]+$", "", line or "").strip() or None
 
 
-def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from, composed_en, composed_from):
+def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from, composed_en, composed_from,
+                 write=None):
     """One chunk under JOINT, in the seam page's order: 1 the share judged (or standing, JOINT_RAW_SHARE, while no
     judge exists), 2 glossown.own, 3 the written gloss the chunk already has, 4 the composed one. -> (en, en_from,
     the doubt record)."""
@@ -458,6 +479,8 @@ def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from
         if got.get("line"):
             doubt["spoke"], doubt["own"] = "own", {k: v for k, v in got.items() if k != "line"}
             return _no_end_mark(got["line"]) or got["line"], "own", doubt
+    if write is not None and JOINT_WRITE_FOR(joint, j, doubt):   # JOINT_LAZY_WRITE: asked only now
+        en, en_from = write(en, en_from)
     if en_from == "written" and en:     # the writer as today (write_share once it is built and earned)
         doubt["spoke"] = "written"
         return en, "written", doubt
@@ -3799,42 +3822,47 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if gloss == "en" and translation and en_from not in ("span", "words"):
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
-        if WRITE and "writing" in use and en and en_from == "composed":
-            others_w = set()
-            if plan is not None:        # the division's pieces of the other chunks, the words claimed there and not here
-                mine_set = set(mine)
-                own_w = {tw[k] for k in range(plan[j][0], plan[j][1] + 1)} if j in plan else set()
-                own_w |= {tw[k] for k, who in settled.items() if who & mine_set}
-                others_w = {tw[k] for jj, (a, b) in plan.items() if jj != j for k in range(a, b + 1)
-                            if settled.get(k) and not settled[k] & mine_set} - own_w
-            if WRITE_OTHERS_BY_ATTRIBUTE and translation:
-                if "got" not in flag_memo:
-                    import glossscore
-                    t0 = time.time()
-                    try:
-                        flag_memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans],
-                                                                translation, [list(t) for t in tspans])
-                    except Exception:   # noqa: BLE001
-                        flag_memo["got"] = None
-                    ATTRIBUTE_SECONDS.append(time.time() - t0)
-                got_a = flag_memo.get("got")
-                if got_a and len(got_a.get("strength") or ()) == len(tspans):
-                    others_w |= _attributed_elsewhere(got_a, tw, j)
-            lead = _attribute_words(code, gloss, sentence, spans, j, translation, tspans, tw, flag_memo) \
-                if LEAD_BY_ATTRIBUTE and translation else None
-            got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w, lead)
-            if got_w:
-                en, en_from = got_w, "written"
-        if FLAGGED_WRITE and "writing" in use and en and en_from == "span" and translation and not from_two:
-            got_f = _flagged_written(code, gloss, sentence, sentence[s:e].strip(), spans, j, translation, tspans, tw,
-                                     en, words, mine, flag_memo)
-            if got_f and got_f.casefold() != en.rstrip(" .!?;:,").casefold():
-                en, en_from = got_f, "written"
+        def _write_now(en, en_from):    # the writer for this chunk: at once, or under JOINT only where the line needs it
+            if WRITE and "writing" in use and en and en_from == "composed":
+                others_w = set()
+                if plan is not None:        # the division's pieces of the other chunks, the words claimed there and not here
+                    mine_set = set(mine)
+                    own_w = {tw[k] for k in range(plan[j][0], plan[j][1] + 1)} if j in plan else set()
+                    own_w |= {tw[k] for k, who in settled.items() if who & mine_set}
+                    others_w = {tw[k] for jj, (a, b) in plan.items() if jj != j for k in range(a, b + 1)
+                                if settled.get(k) and not settled[k] & mine_set} - own_w
+                if WRITE_OTHERS_BY_ATTRIBUTE and translation:
+                    if "got" not in flag_memo:
+                        import glossscore
+                        t0 = time.time()
+                        try:
+                            flag_memo["got"] = glossscore.attribute(code, gloss, sentence, [list(x) for x in spans],
+                                                                    translation, [list(t) for t in tspans])
+                        except Exception:   # noqa: BLE001
+                            flag_memo["got"] = None
+                        ATTRIBUTE_SECONDS.append(time.time() - t0)
+                    got_a = flag_memo.get("got")
+                    if got_a and len(got_a.get("strength") or ()) == len(tspans):
+                        others_w |= _attributed_elsewhere(got_a, tw, j)
+                lead = _attribute_words(code, gloss, sentence, spans, j, translation, tspans, tw, flag_memo) \
+                    if LEAD_BY_ATTRIBUTE and translation else None
+                got_w = _written(code, gloss, sentence, sentence[s:e].strip(), translation, words, mine, en, others_w, lead)
+                if got_w:
+                    en, en_from = got_w, "written"
+            if FLAGGED_WRITE and "writing" in use and en and en_from == "span" and translation and not from_two:
+                got_f = _flagged_written(code, gloss, sentence, sentence[s:e].strip(), spans, j, translation, tspans, tw,
+                                         en, words, mine, flag_memo)
+                if got_f and got_f.casefold() != en.rstrip(" .!?;:,").casefold():
+                    en, en_from = got_f, "written"
+            return en, en_from
+        lazy = JOINT_LAZY_WRITE and joint is not None and joint.get("joint") == "whole"
+        if not lazy:
+            en, en_from = _write_now(en, en_from)
         doubt = None
         if joint is not None:
             if joint.get("joint") == "whole":
                 en, en_from, doubt = _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from,
-                                                  composed_en, composed_from)
+                                                  composed_en, composed_from, write=_write_now if lazy else None)
                 doubt["joint"] = "whole"
             else:
                 doubt = {"joint": joint["joint"]}

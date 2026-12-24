@@ -1102,6 +1102,45 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
         self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
 
+    def test_a_form_of_a_headword_with_marks_is_the_same_word(self):
+        # a04284d9 (core): _same unaccented the headword BEFORE reading its forms, so «açmak» was asked as "acmak"
+        # and none of its 977 forms were read (the span lane, 12-24); glossagree._is_form had the same order.  Now
+        # one function, _form_of, reads the forms by the word as written first, then by the unaccented key
+        import glossagree
+        rows = [("tr", "açmak", "açtı"), ("de", "öffnen", "öffnete"), ("fr", "écrire", "écrivit"),
+                ("es", "señalar", "señaló"), ("ca", "començar", "començà"), ("hi", "पढ़ना", "पढ़ा")]
+        import lookup
+        for g, a, b in rows:
+            if lookup._conn(g) is None:
+                continue
+            self.assertTrue(G._same(g, a, b), (g, a, b))
+            self.assertTrue(glossagree._is_form(g, a, b), (g, a, b))
+            self.assertTrue(G._form_of(g, a, b), (g, a, b))
+        self.assertTrue(G._same("it", "dire", "dìssi") or G._same("it", "dire", "dissi"))   # unaccented key kept
+
+    def test_every_language_with_marks_finds_its_headwords_forms(self):
+        # the standing red for this class: per language whose headwords carry a mark before the last letter, a
+        # sample of real headwords from the installed dictionary; each listed one-word form is the same word
+        import lookup
+        tried = 0
+        for g in ("tr", "de", "fr", "es", "ca", "it", "hi", "ar", "fa", "ja"):
+            c = lookup._conn(g)
+            if c is None:
+                continue
+            heads = [h for (h,) in c.execute("SELECT DISTINCT e.headword FROM entry e JOIN form f ON f.entry_id = e.id "
+                                             "WHERE f.note NOT LIKE '%auxiliary%' AND f.form NOT LIKE '% %' "
+                                             "AND f.form != e.headword ORDER BY e.headword")
+                     if h and G._unaccent(h.casefold()) != h.casefold()]
+            for h in heads[::max(1, len(heads) // 25)][:25]:
+                f = c.execute("SELECT f.form FROM form f JOIN entry e ON e.id = f.entry_id WHERE e.headword = ? AND "
+                              "f.note NOT LIKE '%auxiliary%' AND f.form NOT LIKE '% %' AND f.form != ? ORDER BY f.rowid "
+                              "LIMIT 1", (h, h)).fetchone()
+                if f:
+                    tried += 1
+                    self.assertTrue(G._same(g, h, f[0]), (g, h, f[0]))
+        if not tried:
+            self.skipTest("no dictionary with marks installed")
+
     def test_the_forms_never_take_a_word_out_of_the_translations_span(self):
         # c530a466 (FORMS_SEAM): glossforms.apply's markers made the span rules read a formed verb or noun as a
         # grammar word, so a span lost its verb (the forms lane's tr rows 1, 78, 90, 111) or the line left the
@@ -1183,6 +1222,29 @@ class OnTheInstalledDictionary(unittest.TestCase):
             fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
                 {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False, "unexpressed": True}]}
             self.assertEqual(read(), "دعوا ميکردن.")
+
+    def test_under_joint_the_writer_is_asked_only_where_the_line_needs_it(self):
+        # eval-a 12-24: with JOINT on the writer was asked for 325 chunks and one line of 150 was its answer; it is
+        # asked now only where the share and the own step leave the chunk (unexpressed, refused), same lines
+        import sys, types
+        from unittest import mock
+        s = "Most of the remaining women were quarrelling."
+        tr = "zzz qqq"
+        fake = types.ModuleType("glossdistribute")
+        fake.distribute = lambda *x, **k: {"per": {}, "proposals": [
+            {"provider": "nllb", "text": "SHARE", "stretches": [[0, 3]], "strength": 0.8, "agreed": False,
+             "unexpressed": False},
+            {"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False, "unexpressed": True}]}
+        asked = []
+        spy = lambda *x, **k: asked.append(x[3]) or "WRITTEN"
+        read = lambda: G.read_sentence("en", "fa", s, [[0, 27], [27, len(s)]],
+                                       levels=["dictionary", "analyzer", "translator", "writing"],
+                                       context={"translation": tr})["chunks"]
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True), \
+                mock.patch.object(G, "JUDGE", False), mock.patch.object(G, "_written", spy):
+            got = read()
+        self.assertEqual([c["en"].rstrip(".") for c in got], ["SHARE", "WRITTEN"])
+        self.assertEqual(asked, [s[27:].strip()], "the expressed chunk asks no writer")
 
     def test_the_span_lanes_judge_speaks_only_under_its_own_switch(self):
         # judge() (span e9bd4a97, placed by the coordinator 2026-12-24) is asked under JOINT while JUDGE is on (the
