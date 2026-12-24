@@ -459,6 +459,17 @@ class German(_Dicts):
     def test_en_de_2_if_i_had_known_is_unsure(self):
         self.assertFalse(G.finite("de", "haben", F("past", 1, "sg", aspect="perf", clause="if")).sure)
 
+    def test_en_de_64_the_case_a_verb_or_preposition_governs(self):   # entext: «der Ärztin» is mine
+        self.assertEqual(G.de_case(verb="versichern", relation="obj"), "dat")
+        self.assertEqual(G.de_case(after="mit"), "dat")
+        self.assertEqual(G.de_case(after="für"), "acc")
+        self.assertEqual(G.de_case(relation="nsubj"), "nom")
+        self.assertForm(G.article("de", "Welt", {"after": "mit"}), "mit der")
+        self.assertForm(G.article("de", "Welt", {"verb": "versichern", "relation": "obj"}), "der")
+        self.assertForm(G.article("de", "Mann", {"after": "zu"}), "zum")
+        self.assertFalse(G.article("de", "Welt", {"after": "in"}).sure)                  # place or direction
+        self.assertFalse(G.article("fr", "orchestre", {"gender": "m", "gender_guessed": True}).sure)
+
     def test_spoken_past_is_the_perfekt(self):           # in speech (narrative False) the past is the Perfekt
         self.assertForm(G.finite("de", "schwören", F("past", 1, "sg", narrative=False)), "habe geschworen")
 

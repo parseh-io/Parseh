@@ -1505,9 +1505,35 @@ def gender(code, noun_lemma):
     return other
 
 
+# the case a German preposition governs; the two-way ones (an, auf, in …) take the dative for a place and the
+# accusative for a direction, which the English does not always say: None, and the article is unsure
+_DE_PREP_CASE = {**{p: "dat" for p in ("aus", "bei", "mit", "nach", "seit", "von", "zu", "gegenüber", "außer", "ab")},
+                 **{p: "acc" for p in ("durch", "für", "gegen", "ohne", "um", "bis", "entlang")},
+                 **{p: "gen" for p in ("wegen", "während", "trotz", "statt", "anstatt", "innerhalb", "außerhalb")}}
+_DE_TWO_WAY = {"an", "auf", "hinter", "in", "neben", "über", "unter", "vor", "zwischen"}
+# verbs whose object is in the dative (versichern: «versicherte der Ärztin», de 64/69)
+_DE_DAT_VERBS = {"helfen", "danken", "folgen", "gehören", "gefallen", "antworten", "begegnen", "gratulieren",
+                 "vertrauen", "verzeihen", "widersprechen", "zuhören", "zustimmen", "schaden", "nützen", "drohen",
+                 "versichern", "gehorchen", "fehlen", "passen", "schmecken", "ähneln", "imponieren"}
+
+
+def de_case(after=None, verb=None, relation=None):
+    """The case of a German noun phrase: the preposition before it governs it, else the verb its object belongs
+    to (the dative verbs), else the relation (nsubj nominative, obj accusative, iobj dative) -> case or None."""
+    a = (after or "").casefold()
+    if a:
+        return _DE_PREP_CASE.get(a)
+    if relation in ("obj",) and (verb or "") in _DE_DAT_VERBS:
+        return "dat"
+    return {"nsubj": "nom", "nsubj:pass": "nom", "obj": "acc", "iobj": "dat"}.get(relation)
+
+
 def article(code, noun_lemma, features):
     """The article of `noun_lemma` in the learner's language: features {"definite": True|False, "number": sg|pl,
-    "case": nom|acc|dat|gen (de), "before": the word it stands before (elision), "gender": given}."""
+    "case": nom|acc|dat|gen (de), "before": the word it stands before (elision), "after": the preposition before
+    it (du, al, zum), "verb" and "relation" (de: the case the verb or the relation gives, see de_case), "gender":
+    given (glossphrase.agree's own: the lexicon's or the translation's), "gender_guessed": True where that gender
+    is agree's masculine fallback (then the article is unsure)}."""
     if not FORMS:
         return _unsure("FORMS is off")
     code = code.split(".")[0]
@@ -1520,10 +1546,18 @@ def article(code, noun_lemma, features):
     if code == "it":
         r = _it_article(noun_lemma, g, n, key == "the", features.get("before") or noun_lemma)
         return _it_article_after(r.form, features.get("after")) if r.form else r
-    form = glossphrase.determiner(code, key, g, n, features.get("case"), features.get("before") or noun_lemma)
+    case = features.get("case")
+    if code == "de" and case is None:
+        if (features.get("after") or "").casefold() in _DE_TWO_WAY:
+            return _unsure("%s: the dative for a place, the accusative for a direction" % features["after"])
+        case = de_case(features.get("after"), features.get("verb"), features.get("relation"))
+    form = glossphrase.determiner(code, key, g, n, case, features.get("before") or noun_lemma)
     if form is None or (form == "" and not (code == "de" and key == "a" and n == "pl")):
         return _unsure("the noun's gender is not known")
-    return _contracted(code, form, features.get("after"))
+    out = _contracted(code, form, features.get("after"))
+    if features.get("gender_guessed") and not features.get("gender") is None and out.sure:
+        return Form(out.form, False, out.source, out.parts, "the gender is agree's masculine fallback")
+    return out
 
 
 # a preposition and the article written as one word: the Form's one part stands for both
