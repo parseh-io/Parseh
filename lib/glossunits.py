@@ -883,6 +883,40 @@ def _links(pieces, words, by_id):
 
 
 # ------------------------------------------------------------------------------------------ reading
+_DASHES = "\u2014\u2013\u2015"     # the em dash, the en dash, the horizontal bar
+
+
+def _dash_cut(code, spans, L):
+    """A DIALOGUE DASH WRITTEN ONTO THE WORDS joins nothing: «कहा—मेरा» is two words, and so is «पूछा-कैसे», a
+    hyphen standing for the dash.  A dash is always cut; a hyphen where the next piece opens with a capital or a
+    quote (said-"Come"), or where the dictionary has neither the whole (जान-बूझकर as जानबूझकर) nor the joined
+    spelling but has each piece."""
+    out = []
+    for w, at, n in spans:
+        parts = [p for p in re.split("([%s]+)" % _DASHES, w)]
+        if len(parts) > 1:
+            k = at
+            for p in parts:
+                if p and not re.fullmatch("[%s]+" % _DASHES, p):
+                    b = lookup._bare(p, L)
+                    if b:
+                        out.append((b, k + p.find(b), len(b)))
+                k += len(p)
+            continue
+        if "-" in w.strip("-") and w.count("-") == 1:
+            a, b = w.split("-")
+            if b[:1].isupper() or b[:1] in "\"'«“‘" or (
+                    L.script == "devanagari" and not (_looked_up(code, w, None).get("hits"))
+                    and _looked_up(code, a, None).get("hits") and _looked_up(code, b, None).get("hits")):
+                bb = lookup._bare(b, L)
+                out.append((a, at, len(a)))
+                if bb:
+                    out.append((bb, at + len(a) + 1 + b.find(bb), len(bb)))
+                continue
+        out.append((w, at, n))
+    return out
+
+
 def _words_of(code, sentence, names=None):
     L = languages.get_or_default(code)
     latin = [x for x in names or () if re.fullmatch(r"[A-Za-zÀ-ÿ'’\-]+", x or "")] if code in ("fa", "ar", "ur", "ps") \
@@ -941,6 +975,8 @@ def _words_of(code, sentence, names=None):
             else:
                 cut.append((w, at, n))
         spans = cut
+    if L.spaced:
+        spans = _dash_cut(code, spans, L)
     as_word = {}
     if L.code == "fa":
         cut = []
@@ -1740,6 +1776,9 @@ def _read(code, sentence, analysis="auto", register=None, gloss="en", endings=Tr
     for w in words:
         if not w.get("_name"):
             _choose_lemma(code, w, words, R, L, gram, register)
+    if L.script == "devanagari":
+        for w in words:
+            _nuqta_first(w)
     if L.code == "fa":
         for w in words[:-1]:
             nxt = words[w["i"] + 1]
@@ -2469,13 +2508,23 @@ def _names(code, words, R, L, gram, known=None):
     known = {lookup._fold(x, L) for x in known or () if x not in latin}
     if latin:
         known |= {w["fold"] for w in words if any(_heard(w["fold"], n) for n in latin)}
+    if L.script == "devanagari" and known_latin:
+        # (Devanagari: the word's sound in Latin letters, its consonants in order, as the translation's name:
+        # सोना is Sona, दुलारे Dulare or Dulaire -- the common words gold and caressed where the translation names
+        # nobody so)
+        import translit
+        for w in words:
+            got = _latin_sound(translit.deva_to_iast(w["word"]) or "")
+            if len(got) >= 2 and any(got == _latin_sound(n) for n in known_latin):
+                known.add(w["fold"])
     cased = L.code not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
     nouns_capped = bool(R.get("capital_nouns"))     # German: every noun has its capital, no name's witness
     for i, w in enumerate(words):
         if L.code == "en" and w["fold"] not in known and _en_common_capital(code, words, i, L):
             continue
         hits = w.get("_hits") or []
-        same = [h for h in hits if lookup._fold(h.get("headword") or "", L) == w["fold"]]
+        same = [h for h in hits if lookup._fold(h.get("headword") or "", L).replace(lookup.NUQTA, "") ==
+                w["fold"].replace(lookup.NUQTA, "")]       # (दिमाग is दिमाग़, the same word: no name for the nuqta)
         via = w.get("_via") or ""
         # whole: as written, or with only its vowel marks taken off (گُفت is گفت, a form of گفتن)
         whole = bool(same) or (bool(hits) and (via in ("", "as written") or via.startswith("without the marks")
@@ -4144,7 +4193,109 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
     if L.code == "en":
         out = _en_contractions(code, out, words, L)
         out = _en_periphrastic(code, out, L)
+    if L.code == "hi":
+        out = _hi_auxiliaries(code, out, words, L)
     return out
+
+
+# HINDI'S AUXILIARIES AFTER A VERB, a closed set: (the auxiliary's verb, the shape of the verb before it, the key,
+# the meaning).  The shapes: "obl" the oblique infinitive (उड़ने), "impf" the imperfective participle (पढ़ता),
+# "inf" the infinitive (जाना, जानी, जाने), "stem" the bare stem (जा, पहुँचा).
+HI_AUXILIARIES = (("लगना", "obl", "-ने लगना", "begin"), ("देना", "obl", "-ने देना", "let"),
+                  ("रहना", "impf", "-ता रहना", "keep on"), ("रहना", "stem", "रहा (progressive)", "-ing"),
+                  ("सकना", "stem", "सकना", "can"), ("चुकना", "stem", "चुकना", "already"),
+                  ("पड़ना", "inf", "-ना पड़ना", "have to"))
+_HI_SHAPES = {"obl": ("ने",), "impf": ("ता", "ती", "ते", "तीं"), "inf": ("ना", "नी", "ने")}
+
+
+def _nuqta_first(w):
+    """A LEMMA WHOSE PAGES ONLY POINT AT THE NUQTA'S SPELLING, or are obsolete, gives way to that spelling (the
+    parse's लायक, "nuqtaless form of लायक़" and an obsolete "bringing": लायक़ "fit, worthy")."""
+    lem = w.get("lemmas") or []
+    if len(lem) < 2 or lookup.NUQTA in lem[0]:
+        return
+    alt = next((x for x in lem[1:] if lookup.NUQTA in x and x.replace(lookup.NUQTA, "") == lem[0]), None)
+    mine = [h for h in w.get("_hits") or () if h.get("headword") == lem[0]]
+    if alt and mine and all(lookup._nuqtaless(h) or (h.get("marks") and all(
+            re.search(r"\b(obsolete|archaic|dated)\b", m or "") for m in h["marks"])) for h in mine):
+        w["lemmas"] = [alt] + [x for x in lem if x != alt]
+
+
+def _hi_verb_of(words_by_at, u, shape, L):
+    """The verb (its hit) a one-word unit is the `shape` of, or None: उड़ने is उड़ना's oblique infinitive, पहुँचा
+    the stem of पहुँचाना (a stem is X with X + ना a verb of the dictionary, the perfective of another verb or not)."""
+    if len(u["words"]) != 1 or u["kind"] in ("name", "grammar"):
+        return None
+    w = words_by_at.get(u["span"][0])
+    if w is None:
+        return None
+    f = w["fold"]
+    if shape == "stem":
+        want = f + "ना"
+    else:
+        end = next((e for e in _HI_SHAPES[shape] if f.endswith(e) and len(f) > len(e)), None)
+        if end is None:
+            return None
+        want = f[:-len(end)] + "ना"
+    hit = next((h for h in w.get("_hits") or () if (h.get("pos") or "") == "verb" and h.get("headword") == want), None)
+    if hit is None and shape == "stem":
+        hit = _hi_entry(want, "verb")
+    return hit
+
+
+def _hi_auxiliaries(code, out, words, L):
+    """AN AUXILIARY OF HINDI'S CLOSED SET AFTER ITS VERB (HI_AUXILIARIES) is a unit of its own, kind grammar, its lemma
+    the construction's key and its `note` the meaning: «उड़ने लगेंगे» उड़ना + -ने लगना "begin" (लगना's own senses are
+    seem, be hit, take); «जा सकता हूँ» जाना + सकना "can"; «पहुँचा रहा था» पहुँचाना + progressive (the stem before रहा
+    is पहुँचाना's, no perfective of पहुँचना).  The verb before it takes the verb the shape gives.  Also two words read
+    by their place: चाहे, not after a verb, is the conjunction "even if"; दो before तो, न, ना, कि or a stop is देना's
+    imperative, not the number."""
+    by_at = {w["at"]: w for w in words}
+    res = list(out)
+    for k in range(len(res)):
+        u = res[k]
+        if len(u["words"]) != 1:
+            continue
+        w = by_at.get(u["span"][0])
+        if w is None:
+            continue
+        heads = {h.get("headword") for h in w.get("_hits") or () if (h.get("pos") or "") == "verb"}
+        if k > 0:
+            for aux, shape, key, meaning in HI_AUXILIARIES:
+                if aux not in heads:
+                    continue
+                verb = _hi_verb_of(by_at, res[k - 1], shape, L)
+                if verb is None:
+                    continue
+                v = res[k - 1]
+                res[k - 1] = dict(v, lemma=verb["headword"], entry=_entry_of(verb.get("entry"), verb["headword"]),
+                                  kind="word")
+                res[k] = dict(u, kind="grammar", lemma=key, entry=_entry_of(None, key), source="rule", sure=True,
+                              note=meaning)
+                break
+        f = w["fold"]
+        prev = by_at.get(res[k - 1]["span"][0]) if k > 0 else None
+        after_verb = prev is not None and prev["fold"].endswith(("ना", "नी", "ने")) and any(
+            (h.get("pos") or "") == "verb" for h in prev.get("_hits") or ())
+        if f == "चाहे" and res[k]["kind"] != "grammar" and not after_verb:
+            hit = next((h for h in w.get("_hits") or () if h.get("headword") == "चाहे" and
+                        (h.get("pos") or "") == "conj"), None) or _hi_entry("चाहे", "conj")
+            if hit:
+                res[k] = dict(res[k], lemma="चाहे", entry=_entry_of(hit.get("entry"), "चाहे"), kind="grammar")
+        if f == "दो" and res[k]["kind"] != "grammar":
+            nxt = by_at.get(res[k + 1]["span"][0]) if k + 1 < len(res) else None
+            if w.get("_stop") or nxt is None or nxt["fold"] in ("तो", "न", "ना", "कि"):
+                hit = _hi_entry("देना", "verb")
+                if hit:
+                    res[k] = dict(res[k], lemma="देना", entry=_entry_of(hit.get("entry"), "देना"), kind="word")
+    return res
+
+
+def _hi_entry(headword, pos):
+    c = lookup._conn("hi")
+    r = c.execute("SELECT id FROM entry WHERE headword = ? AND pos = ? LIMIT 1", (headword, pos)).fetchone() \
+        if c is not None else None
+    return {"headword": headword, "pos": pos, "entry": r[0]} if r else None
 
 
 EN_CONTRACTED = {"n't": "not", "'ll": "will", "'re": "are", "'ve": "have", "'m": "am"}

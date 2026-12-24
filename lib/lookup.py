@@ -639,6 +639,19 @@ def _folded_variants(word, L, fold):
     f = _fold(word, L)
     if f and f != word:
         out.append((f, "without the marks and the case", "surface"))
+    if L.script == "devanagari":
+        # THE NUQTA, BOTH WAYS: a text writes फैशन, शौकीन, नकदी where the dictionary has फ़ैशन, शौक़ीन, नक़दी only,
+        # and the other way round; a hyphenated word is tried joined (जान-बूझकर: जानबूझकर)
+        for w, _why, _k in list(out):
+            if NUQTA in w:
+                out.append((w.replace(NUQTA, ""), "without the nuqta", "surface"))
+            else:
+                for v in _nuqta_spellings(L).get(w, ()):
+                    out.append((v, "with the nuqta the dictionary writes", "surface"))
+            if "-" in w.strip("-"):
+                out.append((w.replace("-", ""), "the hyphen taken out", "surface"))
+            if "\u0945\u0902" in w:   # (a candra and an anusvara typed for the candrabindu: लगूॅंगा, लगूँगा)
+                out.append((w.replace("\u0945\u0902", "\u0901"), "with the candrabindu", "surface"))
     if fold == "deva-iast":
         for w, _why, _k in list(out):
             r = translit.deva_to_iast(w)
@@ -650,6 +663,33 @@ def _folded_variants(word, L, fold):
             seen.add(w)
             uniq.append((w, why, k))
     return uniq
+
+
+NUQTA = "\u093c"
+_NUQTA = {}
+
+
+def _nuqta_spellings(L):
+    """{a spelling without its nuqta: the dictionary's spellings with it} for the language's dictionary, made once
+    (Hindi: 72,623 form rows and 2,792 headwords carry one)."""
+    got = _NUQTA.get(L.key)
+    if got is None:
+        got = collections.defaultdict(list)
+        c = _conn(L.code)
+        if c is not None:
+            for (w,) in c.execute("SELECT form FROM form WHERE instr(form, ?) > 0 UNION "
+                                  "SELECT headword FROM entry WHERE instr(headword, ?) > 0", (NUQTA, NUQTA)):
+                k = w.replace(NUQTA, "")
+                if w not in got[k]:
+                    got[k].append(w)
+        got = _NUQTA[L.key] = dict(got)
+    return got
+
+
+def _nuqtaless(hit):
+    """A hit whose every sense is "nuqtaless form of X" (Hindi Wiktionary's pointer at the spelling with a nuqta)."""
+    ss = hit.get("senses") or ()
+    return bool(ss) and all(str(x).startswith("nuqtaless form of") for x in ss)
 
 
 def _peel(form, rule):
@@ -2274,6 +2314,19 @@ def _resolve(c, raw, alts, L, from_model, initial=False):
                             + [h for h in more if h["entry"] not in have]
                             + after)[:MAX_HITS]
                     via = "as it stands, and %s" % part.how
+                    break
+        if L.script == "devanagari" and any(_nuqtaless(h) for h in hits):
+            # AN ENTRY THAT ONLY POINTS AT THE NUQTA'S SPELLING (लायक: "nuqtaless form of लायक़") is that spelling's
+            # entry: it comes first, before a homograph the source keeps (लायक "bringing", obsolete)
+            for low in later:
+                if not low.how.startswith("with the nuqta"):
+                    continue
+                tried.append(low.form)
+                more = _route_hits(c, low.form, low.rule)
+                if more:
+                    have = {h["entry"] for h in more}
+                    hits = (more + [h for h in hits if not _nuqtaless(h) and h["entry"] not in have])[:MAX_HITS]
+                    via = "%s, %s" % (via, low.how)
                     break
         break
     if not hits:

@@ -900,6 +900,24 @@ noun (amod, advmod, an adjective or adverb) stands between noun and verb: «دس
 dictionary has, never دست کردن (126 uses in dict's tally of the collections). A complement between stays the
 compound's («تسلیم وی کنم», surrender to him). On 1,500 example sentences of fa.db: no change.
 
+**Hindi: spellings, auxiliaries, dashes and names** (the hi-en read's rows M, K, D, L, N).
+- *The nuqta both ways.* A word written without the nuqta finds the dictionary's spelling with it (फैशन: फ़ैशन,
+  शौकीन: शौक़ीन) and the other way (lookup.py `_folded_variants`, `_nuqta_spellings`); an entry that only points at
+  the nuqta's spelling ("nuqtaless form of लायक़") gives way to it, before an obsolete homograph (लायक "bringing").
+  A headword differing only by the nuqta is the word itself, so no name for it (दिमाग).
+- *A hyphen.* A hyphenated word the dictionary lacks is tried joined (जान-बूझकर: जानबूझकर); where neither is there
+  and both pieces are, it is two words (हाथ-पैर, सोच-समझकर, «पूछा-कैसे», a dialogue dash typed as a hyphen); an em or
+  en dash always parts two words (कहा—मेरा). A typed candra + anusvara is read as the candrabindu (लगूॅंगा).
+- *The auxiliaries' closed set* (`HI_AUXILIARIES`): after a verb of the right shape, -ने लगना "begin", -ने देना "let",
+  -ता रहना "keep on", रहा after a stem "-ing", सकना "can", चुकना "already", -ना पड़ना "have to" are a grammar unit
+  keyed so, with that `note`; the verb before takes the verb its shape gives (पहुँचा before रहा: पहुँचाना).
+- *By their place.* चाहे not after a verb is the conjunction "even if"; दो before तो, न, ना, कि or a stop is देना.
+- *A name the translation gives.* A word whose sound (its IAST, consonants in order) is a Latin name the caller
+  passes is that name (सोना: Sona, दुलारे: Dulaire); without it, gold and caressed.
+On 1,428 sentences of eval-a's Hindi texts: 793 changed stretches in 593 sentences (hyphen partings 351, the em dash
+276, the nuqta 110, auxiliaries 226, चाहे/दो 11, joined hyphens 14); a reader found 16 of 20 better, 2 worse, 2 the
+same, and 20 of 20 hyphen partings better.
+
 **What I would change in the contract** (lane `core` decides):
 - Kind `name` and `units(..., names=)` (turn 4, above).
 - `units(..., bounds=)`, `groups(..., names=, bounds=)` (turn 5, above).

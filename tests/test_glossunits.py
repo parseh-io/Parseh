@@ -1162,6 +1162,75 @@ def parsed(code, sentence, rows):
                            sentences=(("s0", 0, len(sentence)),), tokens=tuple(toks))
 
 
+class HindiReport(Base):
+    """The hi-en read's rows (TODOs/a0.8.7-eval/hi-en/REPORT.md): the nuqta both ways and a hyphen joined (M); the
+    auxiliaries' closed set after their verb (K: उड़ने लगेंगे "begin"); चाहे, दो, पहुँचा by their place (D); a
+    dialogue dash or a hyphen for it parts two words (L); a word sounding as the translation's name is the name
+    (N: सोना Sona, दुलारे Dulare)."""
+
+    def setUp(self):
+        super().setUp()
+        _add("hi", [(1001, "फ़ैशन", "noun", "fashion", []),
+                    (1003, "लायक", "adj", "nuqtaless form of लायक़ (lāyaq)", []), (1004, "लायक़", "adj", "fit", []),
+                    (1005, "जानबूझकर", "adv", "deliberately", []),
+                    (1006, "उड़ना", "verb", "to fly", ["उड़ने"], "oblique infinitive"),
+                    (1007, "लगना", "verb", "to seem", ["लगेंगे", "लगूँगा"], "future"),
+                    (1008, "जाना", "verb", "to go", ["जा"], "stem"),
+                    (1009, "सकना", "verb", "to be able", ["सकता"], "imperfective"),
+                    (1010, "पहुँचना", "verb", "to arrive", ["पहुँचा"], "perfective"),
+                    (1011, "पहुँचाना", "verb", "to convey", []),
+                    (1012, "रहना", "verb", "to stay", ["रहा", "रहने"], "perfective"),
+                    (1013, "चाहे", "conj", "even if", []),
+                    (1014, "चाहना", "verb", "to want", ["चाहे"], "subjunctive"),
+                    (1016, "दो", "num", "two", []), (1017, "देना", "verb", "to give", ["दो"], "imperative"),
+                    (1019, "पूछना", "verb", "to ask", ["पूछा"], "perfective"), (1020, "कैसे", "adv", "how", []),
+                    (1021, "कहना", "verb", "to say", ["कहा"], "perfective"), (1022, "मेरा", "pron", "my", []),
+                    (1023, "सोना", "noun", "gold", []), (1024, "फिर", "adv", "then", []),
+                    (1025, "दुलारना", "verb", "to caress", ["दुलारे"], "perfective"),
+                    (1026, "पढ़ना", "verb", "to read", ["पढ़ता"], "imperfective")])
+        getattr(lookup, "_NUQTA", {}).clear()
+
+    def got(self, s, names=None):
+        return [(u["words"], u["lemma"], u["kind"]) for u in glossunits.units("hi", s, names=names)]
+
+    def test_the_nuqta_both_ways_and_the_hyphen(self):
+        self.assertIn((["फैशन"], "फ़ैशन", "word"), self.got("फैशन"))
+        self.assertIn((["लायक"], "लायक़", "word"), self.got("लायक"))
+        self.assertIn((["जान-बूझकर"], "जानबूझकर", "word"), self.got("जान-बूझकर"))
+
+    def test_the_nuqta_makes_no_name(self):
+        # (the parse's PROPN on a word found only with the nuqta: दिमाग is दिमाग़ "brain", no name)
+        _add("hi", [(1030, "दिमाग़", "noun", "brain", [])])
+        s = "दिमाग ने कहा"
+        rows = [("दिमाग", "दिमाग", "PROPN", 2, "nsubj"), ("ने", "ने", "ADP", 0, "case"),
+                ("कहा", "कह", "VERB", None, "root")]
+        got = glossunits.units("hi", s, analysis=parsed("hi", s, rows))
+        self.assertEqual((got[0]["lemma"], got[0]["kind"]), ("दिमाग़", "word"))
+
+    def test_the_auxiliaries_after_their_verb(self):
+        self.assertEqual(self.got("उड़ने लगेंगे"), [(["उड़ने"], "उड़ना", "word"), (["लगेंगे"], "-ने लगना", "grammar")])
+        self.assertIn((["लगूॅंगा"], "-ने लगना", "grammar"), self.got("रहने लगूॅंगा"))
+        self.assertEqual(self.got("जा सकता"), [(["जा"], "जाना", "word"), (["सकता"], "सकना", "grammar")])
+        self.assertEqual(self.got("पढ़ता रहा"), [(["पढ़ता"], "पढ़ना", "word"), (["रहा"], "-ता रहना", "grammar")])
+        note = [u.get("note") for u in glossunits.units("hi", "उड़ने लगेंगे")]
+        self.assertEqual(note[1], "begin")
+
+    def test_forms_by_their_place(self):
+        self.assertEqual(self.got("पहुँचा रहा")[0], (["पहुँचा"], "पहुँचाना", "word"))
+        self.assertIn((["चाहे"], "चाहे", "grammar"), self.got("कि चाहे"))
+        self.assertIn((["दो"], "देना", "word"), self.got("दो तो कैसे"))
+        self.assertIn((["दो"], "दो", "word"), self.got("दो फैशन"))
+
+    def test_a_dash_parts_two_words(self):
+        self.assertEqual([w for w, _l, _k in self.got("पूछा-कैसे")], [["पूछा"], ["कैसे"]])
+        self.assertEqual([w for w, _l, _k in self.got("कहा—मेरा")], [["कहा"], ["मेरा"]])
+
+    def test_the_translations_name(self):
+        self.assertIn((["सोना"], "सोना", "name"), self.got("सोना फिर", names=["Sona"]))
+        self.assertIn((["सोना"], "सोना", "word"), self.got("सोना फिर", names=["Tom"]))
+        self.assertIn((["दुलारे"], "दुलारे", "name"), self.got("कि दुलारे", names=["Dulaire"]))
+
+
 class LightVerbNounWithItsOwnWord(Base):
     """The parse's light verb (rule 3) is no compound when the noun's own modifier stands between it and the verb:
     «دست بالا می کنیم» is دست بالا کردن, a phrase of three words no dictionary has, never دست کردن (dict's tally,
