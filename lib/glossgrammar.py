@@ -72,8 +72,9 @@ WHEN (keys of a reading's `when`; a list means any of them):
     next_ends           the next word ends with one of these (Japanese に before 叱られた: "by")
     next_pre            the next word starts with one of these (Japanese に before 行きました, 来る: "to")
     phrase_next         the words that follow, joined by one space, start with this (um so, ما لك)
-    neg_prefix          a verb of the clause (the verb, its auxiliaries, the verb it depends on) is written negative: it begins
-                        with this and its own stem does not (fa ن, نمی: negation read from the written verb, not the parse)
+    neg_prefix          {"pre": [...], "not": [...]}: a verb of the clause (the verb, the auxiliaries beside it, the verb it is
+                        the complement of) is written negative: it begins with a "pre" and neither its lemma's every stem nor
+                        a "not" stem does (fa ن, نمی: negation read from the written verb, not the parse)
     phrase_prev         the words right before, joined by one space, end with this (a meno: «fare a meno di» is no comparison)
 
 Without ctx (no parse) only the readings without `when` hold: what the closed list said before, byte-equal for fa,
@@ -229,8 +230,12 @@ def context(analysis, span, sentence=None, lemma=None):
         fin = min(aux + [vw], key=lambda x: (x.start if x.start is not None else 10 ** 9))
         ctx["fin"] = fold(fin.surface or "")
         hv = words.get(vw.head)
+        pos = {id(x): n for n, (x, _) in enumerate(order)}
+        near = [x for x in aux if abs(pos.get(id(x), -99) - pos.get(id(vw), 99)) <= 2]   # beside its verb: a copula the
+        #                                 parse hangs across «اما» (هر کسی … است، اما هیچکس … نیست) is another clause's
+        up = [hv[0]] if hv and hv[0].upos in ("VERB", "AUX") and (vw.relation or "").startswith(("xcomp", "ccomp")) else []
         ctx["verbs_written"] = [(fold(x.surface or ""), [fold(y) for y in (x.lemma or "").split("#") if y])
-                                for x in aux + [vw] + ([hv[0]] if hv and hv[0].upos in ("VERB", "AUX") else [])]
+                                for x in near + [vw] + up]
         #                         (each verb of the clause as written, with its lemma's stems: نمی‌توانی ببینی, the verb above)
         first_word = next((x for x, tt in order if any(c.isalnum() for c in (tt.surface or ""))
                            and tt.sentence == t.sentence), None)
@@ -379,12 +384,16 @@ def _holds(when, ctx, tab):
             if not fin or not any(fin.endswith(fold(x)) for x in vs):
                 return False
         elif k == "neg_prefix":             # a verb of the clause (the verb, its auxiliaries, the verb above) is WRITTEN
-            #                                 negative: it begins with one of these and its own stem does not (fa ندیدم,
-            #                                 نمی‌توانی; not نوشتم, whose stem نوشت begins so) -- read in place of the parse's
+            #                                 negative: it begins with one of these and not every stem of its lemma does
+            #                                 (fa ندیدم, نمی‌توانی, نگفت whose lemma the parser gives نگفت#گو, نیامد with
+            #                                 none; not نوشتم, نوشت#نویس, nor a verb the value's "not" list begins) -- read in place of the parse's
             #                                 Polarity=Neg, which marks ببینی, شوید Neg and misses ندارد
-            vs = [fold(x) for x in (v if isinstance(v, list) else [v])]
-            if not any(sw.startswith(x) and not any(st.startswith(x) for st in stems)
-                       for sw, stems in (ctx.get("verbs_written") or ()) for x in vs):
+            pre = v.get("pre") if isinstance(v, dict) else v
+            pre = [fold(x) for x in (pre if isinstance(pre, list) else [pre])]
+            own = [fold(x) for x in ((v.get("not") or []) if isinstance(v, dict) else [])]   # stems that begin so (نوشت)
+            if not any(sw.startswith(x) and not any(sw.startswith(o) for o in own) and
+                       not (stems and all(st.startswith(x) for st in stems))
+                       for sw, stems in (ctx.get("verbs_written") or ()) for x in pre):
                 return False
         elif k == "fin":
             if ctx.get("fin") not in [fold(x) for x in (v if isinstance(v, list) else [v])]:

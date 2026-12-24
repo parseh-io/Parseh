@@ -642,6 +642,9 @@ class TracedMends(unittest.TestCase):
         self.assertEqual(say([("نمی‌توانی", ["توانست", "توان"]), ("ببینی", ["دید", "بین"])]), "anything")
         self.assertNotEqual(say([("ببینی", ["دید", "بین"])], {"Polarity": "Neg"}), "anything")   # the parse's false Neg
         self.assertNotEqual(say([("نوشتم", ["نوشت", "نویس"])]), "anything")                # its own stem begins with ن
+        self.assertEqual(say([("نگفت", ["نگفت", "گو"])]), "anything")                       # the lemma copies the negated form
+        self.assertEqual(say([("نیامد", [])]), "anything")                                  # no lemma at all
+        self.assertNotEqual(say([("نوشتم", [])]), "anything")                               # no lemma: the "not" stems
 
     def test_a_none_reading_keeps_glossphrases_mark_unless_it_names_another_word(self):
         import glossphrase
