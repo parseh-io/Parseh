@@ -1607,11 +1607,9 @@ class CheckReadsWords(unittest.TestCase):
             ok, why = glossmodel.write_check("tr", g, answer, tr, self.U2)
             self.assertTrue(ok, "%s: %s" % (g, why))
 
-    @unittest.expectedFailure
-    def test_an_auxiliary_and_a_possessive_are_grammar_words_WAITING_for_the_lists(self):
-        # WAITING: lib/lang/ca.chunk.json and de.chunk.json list no function words, and docs/lang's never-gloss
-        # lists hold no auxiliary (va, ist) and no possessive (seva, seinem): Parseh's own lists must hold them
-        # (whoever owns lib/lang/); then this passes and its mark comes off
+    def test_an_auxiliary_and_a_possessive_are_grammar_words(self):
+        # Parseh's own lists (lib/lang/ca.chunk.json, de.chunk.json, filled by their owner) hold the auxiliary
+        # (va, ist) and the possessive (seva, seinem): the check reads them as grammar words
         for g, tr, answer in (("ca", "Ahir al vespre l'Ali va anar a casa seva.", "va anar a casa seva"),
                               ("de", "Ali ist gestern Abend zu seinem Haus gegangen.", "ist zu seinem Haus gegangen")):
             ok, why = glossmodel.write_check("tr", g, answer, tr, self.U2)
