@@ -945,6 +945,24 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn("forced", r["chunks"][0]["en"])
         self.assertNotIn("became", r["chunks"][0]["en"])
 
+    def test_english_into_another_script_spells_a_word_standing_as_itself_never_its_ipa(self):
+        # en-fa 97 «ˈwɑrən smɪθ مذکور نه»: a name with no equivalent stood in by its IPA; in Persian, Arabic,
+        # Hindi letters too it is written as the English writes it (Warren Smith), never ˈwɑrən
+        s = "Warren Smith,” he said, “where we will teach you to rest.”"
+        c = "Warren Smith,”"
+        r = G.read_sentence("en", "fa", s, [[0, len(c)], [len(c), len(s)]],
+                            levels=["dictionary", "analyzer"])
+        self.assertNotRegex(r["chunks"][0]["en"], "[ˈðɛɪəʊɑθʃʒŋ]")
+        self.assertIn("Warren", r["chunks"][0]["en"])
+
+    def test_english_into_another_script_takes_the_translations_spelling_of_a_name(self):
+        # (a) en-fa 97: with a translation, the name is the translation's own Persian spelling, matched by sound
+        s = "Warren Smith,” he said, “where we will teach you to rest.”"
+        c = "Warren Smith,”"
+        r = G.read_sentence("en", "fa", s, [[0, len(c)], [len(c), len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "وارن اسمیت گفت: «جایی که به تو یاد می‌دهیم استراحت کنی.»"})
+        self.assertIn("وارن اسمیت", r["chunks"][0]["en"])
+
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
         for core in ("you", "who"):

@@ -649,10 +649,13 @@ def _choose(code, gloss, variety, u, ctx):
         return w, endings
     if not cands:
         return _word(u, None, [], "none", endings, upos), endings
-    if PARSE_CLASS and upos in CLOSED_POS and any((c["sense"].get("pos") or "") in CLOSED_POS[upos] for c in cands):
-        cands = [c for c in cands if (c["sense"].get("pos") or "") in CLOSED_POS[upos]]   # de 117.1 «seiner» DET:
-    _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)  # "his", never "to be"
+    _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)
     cands.sort(key=lambda c: -c["score"])
+    if PARSE_CLASS and upos in CLOSED_POS and cands and (cands[0]["sense"].get("pos") or "") == "verb":
+        level = [c for c in cands if (c["sense"].get("pos") or "") in CLOSED_POS[upos] and
+                 c["score"] >= cands[0]["score"] - 1e-6]
+        if level:                       # de 117.1 «seiner» DET: "his" level with "to be" wins; never more than a
+            cands = level[:1] + [c for c in cands if c is not level[0]]     # tie (der stays "the", not "who")
     best = cands[0]
     if _spelt_as_name(surface, u, cands, ctx.get("translation") or "", code):
         return _word(u, None, [], "name", endings, upos), endings
@@ -1606,6 +1609,8 @@ def _phrase(gloss, w):
     eq = clean(w["equivalent"])
     if not eq:
         if w["unit"]["kind"] != "grammar":
+            if w.get("spelt_as"):
+                return w["spelt_as"]    # (a) the translation's own spelling of the name
             if w.get("said") and not w.get("as_written"):     # a name, or a word no source explains: its sound
                 return w["said"][:1].upper() + w["said"][1:]
             # a name with no sound, or a word nothing explains and nothing says: as it is written, never dropped
@@ -2184,7 +2189,8 @@ def _learner_rules(code, gloss, order, words, said):
             w["unread"] = True
             # NAME_NO_DROP: never left out; its own sound, plain, stands in its place (a name of a sign has its
             # capital by _phrase); with no sound it is left out as before
-            said[i] = (text(i) if w.get("as_written") and w.get("said") else (w.get("said") or "").casefold()) \
+            said[i] = w["spelt_as"] if w.get("spelt_as") else \
+                (text(i) if w.get("as_written") and w.get("said") else (w.get("said") or "").casefold()) \
                 if NAMES and NAME_NO_DROP else ""     # with no sound it is left out, as before
     for i in order:                     # a name in an ezafe: "of" as a word with a meaning has it
         w = words[i]
@@ -2632,6 +2638,40 @@ def _name_like(said, word, strict=False):
 
 
 NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each part alone switchable for the A/B:
+NAME_FROM_TRANSLATION = True    # (a) English into another script: a name takes the translation's own spelling of it,
+                                # matched by sound (Warren Smith: وارن اسمیت)
+
+
+def _names_from_translation(gloss, words, translation):
+    """Each English word standing as itself with a capital (a name), no equivalent, takes the translation's word
+    in the learner's script whose sound agrees with it -> w["spelt_as"]; a word nothing in the translation sounds
+    like keeps its Latin spelling."""
+    import glosssound
+    toks = re.findall(r"[^\s.,!?;:«»\"“”()؟،؛—–-]+", translation)
+    used = set()
+    for w in words:
+        text = " ".join(w["unit"].get("words") or ()) or w.get("lemma") or ""
+        if w.get("equivalent") or w["unit"].get("kind") == "grammar" or not text[:1].isupper():
+            continue
+        out = []
+        for part in text.split():
+            for k, t in enumerate(toks):
+                if k in used:
+                    continue
+                tr = (glosssound.line(gloss, t) or {}).get("tr") or ""
+                if tr and _sound_agrees(tr, part):
+                    out.append(t)
+                    used.add(k)
+                    break
+            else:
+                out = []
+                break
+        if out:
+            w["spelt_as"] = " ".join(out)
+
+
+EN_AS_WRITTEN = True    # (c) English into another script (fa, ar, hi, ja, zh): a word standing as itself is written
+                        # in its Latin letters, never its IPA («ˈwɑrən smɪθ»)
 SAME_SCRIPT_SPELLING = True    # a word standing as itself in a gloss of the source's own script: its spelling
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
@@ -4437,9 +4477,13 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         said = [p.get("tr") or p.get("sound") or "" for p in pieces
                 if p.get("span") and w["span"][0] <= p["span"][0] < w["span"][1]]
         w["said"] = re.sub(r"-(e|ye|i)$", "", " ".join(x for x in said if x and x != "…"))
-    if SAME_SCRIPT_SPELLING and _one_script(code, gloss):
+    if SAME_SCRIPT_SPELLING and (_one_script(code, gloss) or
+                                 (EN_AS_WRITTEN and languages.get_or_default(code).code.split(".")[0] == "en")):
         for w in words:                 # en-tr 67, 123: «ˈwɑrən smɪθ», «ðɛrz» -- a word that stands as itself in a
             w["as_written"] = True      # gloss of the same script stands by its spelling, never its sound
+    if NAME_FROM_TRANSLATION and translation and not _one_script(code, gloss) and \
+            languages.get_or_default(code).code.split(".")[0] == "en":
+        _names_from_translation(gloss, words, translation)
     try:
         if written is None:
             groups = glossunits.groups(code, sentence, analysis=analysis, variety=variety, register=register,
