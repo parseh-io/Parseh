@@ -944,6 +944,11 @@ class Apply(_Dicts):
         self.assertEqual(G.existential("it", f).form, "ci sono")
         self.assertEqual(G.existential("it", dict(f, number="sg", neg=True)).form, "non c'è")
         self.assertFalse(G.existential("it", dict(f, number=None)).sure)
+        g = {"tense": "past", "aspect": "prog", "mood": "ind", "neg": False, "never": False, "modal": None,
+             "voice": "act", "person": 1, "number": "sg", "gender": "m", "clause": None}
+        self.assertFalse(G.finite("it", "piacere a", g).sure)          # I liked: mi piaceva, never «piacevo»
+        self.assertFalse(G.finite("es", "importar", g).sure)           # me importaba
+        self.assertEqual(G._reflexive_base("it", "lavarsi"), None)     # no row in the test dictionary
 
     def test_check_a_share(self):          # the distributed translation's share, checked by the sure fact
         f = {"tense": "past", "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,

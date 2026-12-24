@@ -775,6 +775,16 @@ def _tr_finite(lemma, f):
     return _unsure("Turkish: no rule for %s %s" % (tense, aspect))
 
 
+# VERBS WHOSE ENGLISH SUBJECT IS THE EXPERIENCER, a pronoun before a third-person verb (I liked: mi piaceva, me
+# gustaba, m'agradava, il me plaisait, es gefiel mir): data per language; finite is unsure for persons 1 and 2
+EXPERIENCER_VERBS = {
+    "it": {"piacere", "mancare", "interessare", "servire", "bastare", "sembrare", "dispiacere"},
+    "es": {"gustar", "encantar", "importar", "interesar", "doler", "faltar", "molestar", "parecer", "apetecer"},
+    "ca": {"agradar", "encantar", "importar", "interessar", "faltar", "semblar", "venir de gust"},
+    "fr": {"plaire", "manquer", "falloir"},
+    "de": {"gefallen", "schmecken", "fehlen", "gehören", "leidtun"},
+}
+
 # ENGLISH MODAL + PERFECT ("must have gone": an inference about the past), the gloss language's own form, as data:
 # how the perfect after the modal is made (the participle, then the auxiliary's form that follows it)
 MODAL_PERFECT = {
@@ -829,6 +839,8 @@ def modal_perfect(code, lemma, f):
         return _unsure("no form of %s" % mv)
     lem = lemma.strip()
     aux = _aux_of(code, lem, bool(f.get("transitive")))
+    if not aux:
+        return _unsure("the verb takes avere or essere by its sense")
     pp = _pp(code, lem)
     if not pp:
         return _unsure("no past participle row")
@@ -1245,6 +1257,8 @@ def _aux_of(code, lemma, transitive=False):
     said = list(dict.fromkeys(said))
     if len(said) == 1:
         return said[0]
+    if len(said) > 1 and code == "it":                  # insegnare, riprendere: avere with an object, essere
+        return {True: "avere", False: None, None: None}.get(transitive)   # by sense without one: unsure
     if len(said) > 1:                       # partir, sortir, monter: être when it takes no object
         return _AUX[code]["have"] if transitive else _AUX[code]["be"]
     return _AUX[code]["have"] if code != "es" else "haber"
@@ -1264,7 +1278,7 @@ def _agree_pp(code, pp, f):
 
 
 _REFL = {"fr": ("me", "te", "se", "nous", "vous", "se"), "es": ("me", "te", "se", "nos", "os", "se"),
-         "ca": ("em", "et", "es", "ens", "us", "es")}
+         "ca": ("em", "et", "es", "ens", "us", "es"), "it": ("mi", "ti", "si", "ci", "vi", "si")}
 
 
 def _reflexive_base(code, lemma):
@@ -1279,6 +1293,10 @@ def _reflexive_base(code, lemma):
         for p in ("-se", "'s", "’s"):
             if lemma.endswith(p) and _entries("ca", lemma[:-len(p)], "verb"):
                 return lemma[:-len(p)]
+    if code == "it" and lemma.endswith(("arsi", "ersi", "irsi")):
+        base = lemma[:-2] + "e"                             # arrendersi: arrendere, lavarsi: lavare
+        if _entries("it", base, "verb"):
+            return base
     return None
 
 
@@ -1321,6 +1339,9 @@ def _with_pronoun(code, parts, f, infinitive=False):
             nxt = parts[i][0]
             p = (pron[0] + "'") if pron in ("me", "te", "se") and re.match(r"^[aeiouyhéèêâîôû]", nxt, re.I) else pron
             return parts[:i] + [(p, "pronoun")] + parts[i:]
+        if code == "it":
+            w = parts[i][0][:-1] + pron                           # deve arrendersi, può lavarsi
+            return parts[:i] + [(w, "infinitive")] + parts[i + 1:]
         w = parts[i][0] + ("-" + {"em": "me", "et": "te", "es": "se", "ens": "nos", "us": "vos"}[pron]
                            if code == "ca" else pron)
         return parts[:i] + [(w, "infinitive")] + parts[i + 1:]
@@ -1397,7 +1418,10 @@ def _romance_finite(code, lemma, f):
         parts = list(inner.parts) + [(pp_w, "participle")]
     elif aspect in ("perf", "perfprog") or (tense == "past" and aspect == "simple" and code in ("fr", "it", "ca")
                                             and False):
-        aux = "être" if code == "fr" and f.get("_refl") else _aux_of(code, lem, bool(f.get("transitive")))
+        aux = {"fr": "être", "it": "essere"}.get(code) if f.get("_refl") and code in ("fr", "it") else \
+            _aux_of(code, lem, f.get("transitive"))
+        if not aux:
+            return _unsure("the verb takes avere or essere by its sense; this one's object is unknown")
         pp = _pp(code, lem)
         if not pp:
             return _unsure("no past participle row")
@@ -1909,6 +1933,10 @@ def finite(code, lemma, features):
             features = dict(features, tense="futpres")                # was going to tell: می‌خواهد بگوید
         elif t == "past" and a == "perf":
             features = dict(features, tense="pres")                   # they'd got: گرفته‌اند
+    if (lemma or "").strip().split(" ")[0].casefold() in EXPERIENCER_VERBS.get(code, ()) and \
+            features.get("person") != 3:
+        return _unsure("%s: the English subject is the experiencer, a pronoun before a third-person verb "
+                       "(mi piaceva, me gusta)" % lemma)
     if features.get("modal") and features.get("aspect") in ("perf", "perfprog"):
         return modal_perfect(code, lemma, features)       # must have gone: never «must go»
     if code == "tr":
