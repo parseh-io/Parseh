@@ -785,6 +785,26 @@ language gets English and the word answer says `names_in`).
 A piece the word does not spell (a verb's person and tense, an unwritten ezafe) spans the whole word with `piece`
 "". `feature` is the Universal Dependencies feature where one fits, else "".
 
+**The book's own names list (`book_names`).** In a script without capitals the parse's proper noun alone never
+makes a name of a word the dictionary has as written, its own headword or another's spelling (भौजी, भौजाई's
+spelling, is «sister-in-law»; लहू «blood»). A character whose name is a dictionary word (सोना Sona, «gold»; गोबर
+Gobar, «cow dung»; विश्वमोहन, which hi.own glosses «Vishnu») is a name through the book's list. `book_names(code,
+sentences)` writes it in one pass over the whole book before it is glossed: a word is a name for the book where, in
+two sentences or more, it does what only a person does (`BOOK_NAME_VERBS`: saying, asking, thinking, teasing,
+laughing, crying, running, looking) and the translation writes it in one sentence or more with a capital inside the
+sentence, in a spelling that sounds as it (Sona; Vishwamohan, Vishwasmohan or Vishwamon; «Visva - mohan» joined).
+What a person does, by language: Hindi, the subject of ने with such a verb, or the word at the clause's head
+followed by no postposition with such a verb after it (सोना … दौड़ी, बोली); Persian, the parse's subject of such a
+verb (its lemma's stems: گفت#گو), or the word opening the clause with one after it (هری گفت); Arabic, the verb
+standing before its subject (قالت لولو), or the parse's subject. A vocative or a kinship term in address is no
+evidence. `evidence=True` gives every word with a sign and its counts. Neither half is enough alone: on prasad's
+703 sentences with no translation, the acts give Laila, Prajnasarathi and Rameshwar, but also मन «mind», युवक
+«youth» and पत्नी «wife». A name of the list written in two words is the same name (विश्व मोहन). **For core (the
+seam):** call `book_names` once per book or video, with each sentence's translation (the one the gloss uses), before
+glossing; keep the list with the book or video and pass it to every `units(..., names=)` of it, adding the
+translation's own Latin names as before. Run it again when sentences are added. A word taken as a name so is a name
+in every sentence of that book, also where the translation does not capitalise it.
+
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it
 (İstanbul'da keeps its own). `units(..., names=)` takes the names the caller knows (a name the book repeats).
@@ -890,7 +910,56 @@ the part of speech the host's tag puts first. The dictionary's whole function wo
 word (فلما: لمّا), the question's أ before a negation is the negation (ألم أقل «didn't I say») unless the analyzer
 reads a noun; a ي written with its shadda or tanwin is the adjective's (جُنْديٌ «soldier»), and an article takes no
 pronoun ending. With no analyzer, a proclitic before a particle of a closed list is that particle (فلا: لا). A
-word written without its hamza is looked up with it, and one with it without (الا: إلا; الامي: الأمي).
+word written without its hamza is looked up with it, and one with it without (الا: إلا; الامي: الأمي), the seats in
+the order the text's own vowel on the alef gives (a fatha is no إ: الاَباء is الآباء, أب; a kasra, إ first; else أ,
+إ, آ); a word the look-up finds as written keeps its spelling, no seat folded in (خُطَا: خطوة, no خطأ). **A form the
+dictionary lists whole** stands against any cut of it into a clitic and a rest, whatever the analyzer says: its own
+entry (فكرة «idea», no ف + كرة; شرطي «policeman»; اليوم «today»; أشق «toughest»; إليه «to him») or its form table's row
+as written of another headword (نسلك: سلك «we take», no نسل + ك; لصين: لص's dual, no ل + صين), so the plural is
+taken from its whole (كبار: كبير, no ك + بار). The whole stands only against a clitic or article cut, never against
+the analyzer's lemma alone (السيدة is سيدة; تكون read as the auxiliary is كان), and only where its part of speech is
+the one the analyzer reads (قانونية read as the adjective is قانوني). A form row is no evidence when it is an
+alternative spelling, when its word's pronoun ending and proclitic are both cut, or when the proclitic is و or ف.
+A ي ending is «my» unless the analyzer's lemma is the whole word (رأسي: رأس + my; قانوني «legal»). A preposition
+letter that both of the analyzer's readings cut off stands (باسم: بِ + اسم, no باسم «smiler»). With no analyzer, the
+look-up's order holds (لم أكتب: كتب). The evidence that a
+cut is the commoner reading after all is the closed lists': one proclitic letter before a function word (فلا, وما,
+وقد), or a function word with a pronoun ending where the whole is a content word (أمامي: أمام + me, no «frontal»).
+Where the text writes its vowels or a shadda on the word, they and the analyzer's vowelled reading decide instead
+(فسُرّ: سر). A host the dictionary has only as a name never beats the look-up's common word (فمي: فم + my, no ف + مي);
+one preposition letter with a pronoun ending as the look-up reads it is the preposition (لي «to me»: ل, no لَيّ). Of
+the entries the vowelled lemma sounds as, the part of speech the analyzer reads comes first (فضحك: ضحك the verb
+«laughed», no ḍaḥik «laughter»). Persian's ب / که / را cuts already hold the same rule: a word is cut only where no
+source knows it whole (above). Not mended here, for others: مَن where the text's vowel is a slip for مِن (the text's
+vowel decides), وما as the negation (the grammar tables' place rules), الامي «maternal» or «unlettered» (one sound,
+one part of speech: a sense choice).
+
+**The text's own vowels choose the form.** Where the text writes a vowel inside an Arabic word, each form its
+spelling can be is laid against the dictionary's sound of it (its transliteration). The lemma chosen as above stands
+where the written vowels agree with it (لِيناً: لين); where they refuse every row of it, the first form they agree
+with takes its place (تُلقَى: ألقى's tulqā «is delivered», no تلقّى talaqqā «to receive», whatever the parse says).
+The last letter's vowel is the case or the mood and is not compared. A shadda written must be the form's doubling;
+an unwritten one says nothing in a modern sentence, which writes a damma alone (يُغير for يُغيّر), but refuses the
+form in a sentence that writes its vowels (a third of its words vowelled inside, or a shadda and two such words:
+لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها, أغار «raid» and then غيّر «change»). Where no listed form agrees
+and the verb's first letter carries a damma with no kasra before its last letter, the text writes the passive the
+dictionary does not list, and the word's endings say so (يُعرفَ «was known», تُقهرَ «be defeated», حُرقت: `form` …
+passive). A form that agrees only by leaving its doubling unwritten does not unseat a choice the opening damma
+makes passive (أُطلق: أطلق's ʔuṭliqa «was launched», no طلّق uṭalliqu «I divorce»); a transliteration that opens on
+a vowel is its hamza's (أَنَمُّ: no unammi). So does a lone damma the parse reads passive (يُكتب «is written» is كتب, never form IV أكتب «to dictate»,
+which a lone damma would fit as well). The ending's vowel alone writes nothing (يأكلُ, أكلتُ). Persian's marks are
+not read this way: a Persian book writes them as a reading help on a word the dictionary keeps unmarked (they are
+taken off before the look-up, above), and Hindi's script writes every vowel, so there is nothing to choose.
+
+**A verb's verbal noun or participle is listed as itself.** Where the parse reads a noun and the look-up found the
+word only as a verb's form noted «noun-from-verb», «verbal noun» or «participle», the unit is named as written and
+filed under the verb's entry, with `note` «the verbal noun of «عنى»» (عناء «hardship»; هناء; خاطف, موجع the
+participles). A verb's headword with a pronoun ending that the parse reads a noun, after كيف or ما or with its case
+vowel written, is the verbal noun spelled as the verb, and the pronoun is the noun's (كيف ظنها بنا: «her opinion of
+us», ها «her», never the verb's object); قال إنه ظنها صادقة stays the verb. **For core:** such a unit carries an
+`entry` whose headword is the verb and a `lemma` that is not: gloss the noun the note names. Not done here: a word
+in a participle's pattern the dictionary has nowhere (باكياً «weeping», diag-b S-ar-participle), خطية «manuscript»
+(this computer's dictionary has no خطّي, only خطيئة's spelling), عُنِيَ بـ «to care for» (a government, S-gov-sense).
 **The varieties** have no analyzer: they are read at the dictionary level only. A word is looked up as a page in the
 variety looks it up, the variety's dictionary first and then the standard one (الجهاز in an Egyptian sentence), so
 the standard's endings hold for every standard word in them. The variety's look-up rules
@@ -1030,6 +1099,7 @@ dictionary writes راهاندازی کردن). A closed noun the dictionary has
 (خاطرنشان کردن over «خاطر نشان کرد», never نشان کردن), where both halves are words and neither a grammar word nor
 a placeholder. Two nouns the parse both gives the light verb right after them are one compound verb only where the
 dictionary has the two as one word (عقب نشینی کرد: عقب‌نشینی کردن, never عقب کردن over نشینی; قصد اخراج کرد stays).
+**A Words pack's compound** helps choose between readings only where its first word is the sentence's word as written, or a verb's lemma (gave up: give up): «آشنا کردم» is آشنا کردن, never the pack's شنا کردن reached by the look-up's peel of آشنا (`_attested`).
 **A form of شدن is never کردن.** The analyzer lemmatizes شد, شده, شود as کرد#کن (the copula over an adjective or
 a noun); the look-up's own light verb wins over the parse's other one. A form of شدن right after the word its copula
 hangs on (an adjective or a noun the dictionary has) is one compound verb X شدن: the dictionary's entry where it has
@@ -1736,3 +1806,11 @@ keeps 120). `glossmodel.write_report()` gives a run's line: `WRITE asked N, kept
 retried R; thrown by the check: {reason: n}; none by cause: {cause: n}` (`write_tally()` the same as a dict,
 `write_tally_reset()` to start counting). An earning is not bent by time: a question lost there stops the pair's
 earning, and no verdict is written.
+
+Two more readings of a written gloss, both off until measured. `WRITE_SAYS`: a gloss with fewer words of meaning
+than its chunk has content units dropped a unit, and is refused, or asked once more naming the units it did not say.
+`WRITE_NEIGHBOUR`: a word of meaning whose only source is the translation is allowed only where that translation
+word is linked to a word of this chunk, never where it is linked to another chunk's words only. It is refused, or
+the word is dropped. The caller gives the links (`glossmodel.write(..., links={"here": [...], "elsewhere":
+[...]})`, spans of the translation's words); the earning makes them with the sentence model. A name the chunk
+writes is a source of the check as itself ("Boston ile Tom"), but not from a language that capitalizes every noun.

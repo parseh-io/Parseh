@@ -441,6 +441,24 @@ WRITE_WIN = 2.0             # nearer at least this many times as often as furthe
 WRITE_GAIN = 0.15           # and nearer than further by this share of those kept, at least
 
 
+def _translation_links(scorer, src, a_sp, idx, translation, gloss):
+    """{"here": [the spans of the translation's words the sentence model links to the chunk's words], "elsewhere":
+    [those it links to other words of the sentence only]}, or None where it links nothing (glossmodel
+    WRITE_NEIGHBOUR)."""
+    t_sp = word_spans(translation, gloss)
+    try:
+        ln = scorer.links([{"a": src, "b": translation, "a_spans": [[x] for x in a_sp],
+                            "b_spans": [[x] for x in t_sp]}])[0]
+    except Exception:                   # noqa: BLE001  no links: the check as before
+        return None
+    here = {int(j) for i, j, _s in ln if int(i) in idx}
+    there = {int(j) for i, j, _s in ln if int(i) not in idx} - here
+    if not here and not there:
+        return None
+    return {"here": [t_sp[j] for j in sorted(here) if j < len(t_sp)],
+            "elsewhere": [t_sp[j] for j in sorted(there) if j < len(t_sp)]}
+
+
 def _clean(eq):
     """A meaning as a gloss writes it: the parentheses and the dictionary's stops off ("what?" -> "what")."""
     t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", eq or "").strip()
@@ -504,8 +522,11 @@ def write_items(code, gloss, n, scorer, translator=None, seed=SEED, limit_rows=4
                     translation = None
                 if not translation:
                     continue
-            out.append({"job": "write", "sentence": src, "chunk": chunk, "units": units, "reference": reference,
-                        "composed": composed, "translation": translation})
+            q = {"job": "write", "sentence": src, "chunk": chunk, "units": units, "reference": reference,
+                 "composed": composed, "translation": translation}
+            if translation:
+                q["links"] = _translation_links(scorer, src, a_sp, idx, translation, gloss)
+            out.append(q)
             if len(out) >= n:
                 return out
     return out

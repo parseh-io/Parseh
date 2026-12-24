@@ -572,6 +572,114 @@ _MARKS = "[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06
          "\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963]"
 
 
+# THE NEIGHBOUR'S WORDS FROM THE TRANSLATION (the commonest "further" fault of every en->X job not earned: en-fr
+# «eat before you» -> "manger avant de partir"): a word of meaning whose only source is the translation is allowed
+# only where that translation word is linked to a word of this chunk, never where it is linked to a neighbour
+# chunk's only; a word no link speaks for counts by the chunk's own units, as before.  None (off), "refuse",
+# "repair" (the word dropped, the rest checked again).  PARSEH_WRITE_NEIGHBOUR arms it for a measuring run.  The
+# links: {"here": [[start, end] of the translation's words linked to this chunk's], "elsewhere": [...linked to
+# another chunk's words only]}, the engine's alignment of the translation to the sentence.
+WRITE_NEIGHBOUR = None
+
+
+def write_neighbour():
+    if WRITE_NEIGHBOUR in WRITE_SAYS_ARMS:
+        return WRITE_NEIGHBOUR
+    v = os.environ.get("PARSEH_WRITE_NEIGHBOUR") or None
+    return v if v in WRITE_SAYS_ARMS else None
+
+
+def neighbour_words(code, gloss, text, translation, units, links):
+    """The words of meaning of a written gloss that only the translation gives, and only where it is linked to
+    another chunk's words: [] where links say nothing (None) or no such word is there."""
+    if not links or not translation:
+        return []
+    free = _free(gloss)
+    mine = [w for w in _words_of(text, gloss) if not _is_free(gloss, w, free)]
+    own = _sources_of(code, gloss, None, units)
+    names = _names_of(code, text, units)
+
+    def words_at(spans):
+        out = []
+        for sp in spans or ():
+            out += _words_of(str(translation)[int(sp[0]):int(sp[1])], gloss)
+        return out
+    here, there = words_at(links.get("here")), words_at(links.get("elsewhere"))
+    out = []
+    for w in mine:
+        if w in names or any(_same_word(gloss, s, w) for s in own) or any(_same_word(gloss, s, w) for s in here):
+            continue
+        if any(_same_word(gloss, s, w) for s in there):
+            out.append(w)
+    return list(dict.fromkeys(out))
+
+
+def _drop(text, gloss, words):
+    """The gloss without these words (folded, as neighbour_words gives them)."""
+    text = str(text or "")
+    if _base(gloss) in UNSPACED:
+        for w in words:
+            i = text.casefold().find(w)
+            if i >= 0:
+                text = text[:i] + text[i + len(w):]
+        return " ".join(text.split())
+    kept = [t for t in text.split() if not set(_words_of(t, gloss)) & set(words)]
+    return " ".join(kept)
+
+
+def write_judged(code, gloss, got, translation, units, links=None):
+    """-> (text, kept, why): write_check, then WRITE_NEIGHBOUR's arm where links are given; off, or with no links,
+    write_check's verdict on the text as it is."""
+    ok, why = write_check(code, gloss, got, translation, units) if got else (False, "nothing written")
+    arm = write_neighbour()
+    if not ok or not arm or not links:
+        return got, ok, why
+    nb = neighbour_words(code, gloss, got, translation, units, links)
+    if not nb:
+        return got, ok, why
+    said = "a neighbour's word from the translation: %s" % ", ".join(nb)
+    if arm == "refuse":
+        return got, False, said
+    rest = _drop(got, gloss, nb).strip(" ,")
+    free = _free(gloss)
+    if not [w for w in _words_of(rest, gloss) if not _is_free(gloss, w, free)]:
+        return got, False, said + "; nothing of meaning left"
+    ok2, why2 = write_check(code, gloss, rest, translation, units)
+    if ok2 and not neighbour_words(code, gloss, rest, translation, units, links):
+        WRITE_TALLY["neighbour_dropped"] = WRITE_TALLY.get("neighbour_dropped", 0) + 1
+        return rest, True, said + "; dropped"
+    return got, False, said + "; the rest thrown: " + why2
+
+
+NOUN_CAPITALS = ("de", "lb")     # the languages that write every noun with a capital
+
+
+def _names_of(code, text, units):
+    """The words a written gloss writes as the chunk writes them, a capital and all, where the chunk's word has a
+    capital and is no grammar word of the text's language (en-tr «Boston with Tom» -> "Boston ile Tom", the lexicon
+    giving Tom only "geniş"): a name is a source of the check as itself.  Folded, as the check's words are."""
+    import re
+    written = set(re.findall(r"[^\W\d_]+", str(text or "")))
+    try:
+        import glossunits
+        grammar = {str(k).casefold() for k in (glossunits.grammar_words(_base(code)) or {})}
+    except Exception:                   # noqa: BLE001
+        grammar = set()
+    try:
+        import glossing
+        grammar |= set(glossing.STOP.get(_base(code)) or ())
+    except Exception:                   # noqa: BLE001
+        pass
+    out = set()
+    if _base(code) in NOUN_CAPITALS:    # every noun has its capital: an untranslated noun is no name
+        return out
+    for u in units or ():
+        for w in re.findall(r"[^\W\d_]+", str(u.get("text") or "")):
+            if w[:1].isupper() and w in written and w.casefold() not in grammar:
+                out.add(w.casefold())
+    return out
+
+
 def _sources_of(code, gloss, translation, units):
     """Every word of meaning the sources give for these units: their meanings, every sense the lexicon holds for
     their lemmas, and the translation's words."""
@@ -612,6 +720,9 @@ def write_check(code, gloss, text, translation, units):
         return False, "nothing written"
     pool = _sources_of(code, gloss, translation, units)
     stray = [w for w in mine if not any(_same_word(gloss, s, w) for s in pool)]
+    if stray:
+        names = _names_of(code, text, units)
+        stray = [w for w in stray if w not in names]
     if stray:
         return False, "words no source gives: %s" % ", ".join(dict.fromkeys(stray))
     most = len(units or ()) + WRITE_MORE
@@ -656,7 +767,7 @@ def write_question(code, gloss, record=None):
     return one.get("ask") or write_question_of(one)
 
 
-def write(code, gloss, sentence, translation, chunk, units):
+def write(code, gloss, sentence, translation, chunk, units, links=None):
     """A chunk's gloss written by the model and checked (write_check), or None: no model, the job not earned here
     for this source and learner's language ("write" with a translation, "write_alone" without), or the answer
     thrown away.  WRITE_TALLY counts what was asked, kept and thrown."""
@@ -700,6 +811,8 @@ def write(code, gloss, sentence, translation, chunk, units):
     if not got:
         WRITE_TALLY["none"] += 1
         return None
+    if ok and links:                    # the neighbour's words (WRITE_NEIGHBOUR), where the caller gave the links
+        got, ok, why = write_judged(code, gloss, got, translation, units, links)
     if ok and write_says():
         miss = unsaid(gloss, got, units)
         if miss:

@@ -12,6 +12,7 @@ import sqlite3
 import shutil
 import sys
 import tempfile
+import json
 import unittest
 from unittest import mock
 
@@ -1361,6 +1362,203 @@ class DictsFourJoins(Base):
         s = "پخته شده"
         got = self.lemmas(s, [("پخته", "پخته", "ADJ", None, "root"), ("شده", "کرد#کن", "AUX", 0, "cop")])
         self.assertNotIn("پخته کردن", got)
+
+
+class BookNames(unittest.TestCase):
+    """The book's own names list (the Hindi read on 21a766a2): a word the dictionary has is a name for the whole book
+    where in two sentences it does what a person does and the translation writes it capitalised inside a sentence,
+    sounding as it (सोना Sona, not «gold»); a vocative or a kinship term is no evidence (भौजी, लहू stay words)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import analyzer
+        if not analyzer.available("hi", syntax=True):
+            raise unittest.SkipTest("no Hindi analyzer here")
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "hi-book-names.json"),
+                  encoding="utf-8") as f:
+            cls.book = [tuple(x) for x in json.load(f)["sentences"]]
+        cls.names = glossunits.book_names("hi", cls.book)
+
+    def test_the_list(self):
+        self.assertEqual(sorted(self.names), ["विश्वमोहन", "सोना"])
+
+    def unit(self, start, word):
+        s = next(x for x, _ in self.book if x.lstrip("\u200b ").startswith(start))
+        return next(u for u in glossunits.units("hi", s, analysis=glossunits._analysis("hi", s, "auto"),
+                                                names=self.names) if word in " ".join(u["words"]))
+
+    def test_the_names_through_the_book(self):
+        # (the r21 rows: 105, 113, 115, 119, 141 सोना; 107, 117 (two words), 145 विश्वमोहन)
+        for start, word in (("फैजू वहीं", "सोना"), ("सोना से पति", "सोना"), ("सोना ने स्वप्न", "सोना"),
+                            ("सोना ने फिर", "सोना"), ("सोना ने भय", "सोना"), ("विश्वमोहन ने सोचा", "विश्वमोहन"),
+                            ("विश्व मोहन ने", "विश्व"), ("निभाया कर", "विश्वमोहन")):
+            with self.subTest(start=start):
+                self.assertEqual(self.unit(start, word)["kind"], "name")
+
+    def test_the_words_stay_words(self):
+        # (126 लहू «blood»; 102 भौजी, भौजाई's spelling «sister-in-law», in address: no name for the parse's PROPN)
+        self.assertEqual(self.unit("पढ़ने के नाम", "लहू")["kind"], "word")
+        self.assertEqual(self.unit("फैजू ने मुस्कुरा", "भौजी")["kind"], "word")
+
+    def test_an_abbreviation_stays_whole(self):
+        # (the unseen count's: डी० एस पी, D.S.P., keeps its पी, never पीना «drink»)
+        s = "डी० एस पी साहब आ गए।"
+        us = glossunits.units("hi", s, analysis=glossunits._analysis("hi", s, "auto"))
+        self.assertTrue(all(u["kind"] == "name" for u in us if "पी" in u["words"]))
+
+
+class ArabicTextVowels(unittest.TestCase):
+    """The vowels the text writes choose the form (diag-b ar-en S-ar-text-vowels): of the forms a spelling can be,
+    the one whose sound agrees with every written vowel; where none listed does and the verb opens on a damma, the
+    passive the text writes, in the word's endings."""
+
+    CASES = (
+        # (rafii's sentences, the chunks of diag-b's rows)
+        ('ومن طبيعة الكلام إذا أثر في النفس، أن ينتظم في مثل الحقائق الصغيرة التي تُلقَى للحفظ;',
+         'تُلقَى', 'ألقى', 'passive'),                                   # 93: tulqā, no talaqqā «to receive»
+        ('وأعلميها أننا لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها.', 'نُغيِرُها', 'أغار', None),   # 99: «we raid»
+        ('وأعلميها أننا لسنا على غارة نُغيِرُها، بل على نفوس نُغيِّرُها.', 'نُغيِّرُها', 'غير', None),   # «we change»
+        ('بل بقوّة الروح الدينية التي جعلها الإسلامُ مادة منفجرةَ تُشْبه الدينامِيتَ قبل أن يُعرفَ الدينامِيت!',
+         'يُعرفَ', 'عرف', 'passive'),                                    # 71: «was known», no «it knew»
+        ('وعند أبي أنهم بهذه الأخيرة سيملكون الدنيا; فلن تُقهرَ أمة عقيدتُها أن الموتَ أوسعُ الجانبين وأسعدُهما.',
+         'تُقهرَ', 'قهر', 'passive'),                                    # 89: «will not be defeated»
+        # (the count's: a lone damma the parse reads passive is the passive, never form IV; the ending's vowel alone
+        # writes no passive)
+        ('ترى منظمة هيومن رايتس ووتش أن القانون لن يُكتب له النجاح إلا إذا تجاوز العقبات.', 'يُكتب', 'كتب', 'passive'),
+        ('الولد يأكلُ التفاحة.', 'يأكلُ', 'أكل', None),
+        ('أكلتُ الخبز.', 'أكلتُ', 'أكل', None),
+        ('حُرقت الغابة كلها.', 'حُرقت', 'حرق', 'passive'),
+        ('لَا تَبِتْ عَنْ غَيْرِ وَصِيَّةٍ إنْ كُنْت مِنْ جِسْمِك فِي صِحَّةٍ', 'كُنْت', 'كان', None),   # kuntu «I was»
+        # (an opening vowel is its hamza's: unammi never agrees with the text's أَ)
+        ('ومن طبيعة الكلام أَنَمُّ على صاحبه من ملامحه.', 'أَنَمُّ', 'نم', None),
+        ('أُطلق سراح آرمون في 21 يونيو/حزيران ، لكن أُعيد اعتقاله في 19 سبتمبر/أيلول و وُضع تحت المراقبة القضائية، مع مصادرة جواز سفره .', 'أُطلق', 'أطلق', 'passive'),   # ʔuṭliqa «was launched», no طلّق «I divorce»
+    )
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("ar", syntax=True):
+            self.skipTest("no Arabic analyzer here")
+
+    def test_each(self):
+        for s, word, lemma, voice in self.CASES:
+            with self.subTest(word=word):
+                r = glossunits.read("ar", s)
+                w = next(x for x in r["words"] if x["word"] == word)
+                self.assertEqual(w["lemmas"][0], lemma)
+                form = (w.get("endings") or {}).get("form") or ""
+                self.assertEqual("passive" in form, voice == "passive", form)
+
+    def test_unvowelled_is_untouched(self):
+        # (no vowel written: the look-up's order, and no passive)
+        w = next(x for x in glossunits.read("ar", "قبل أن يعرف الديناميت")["words"] if x["word"] == "يعرف")
+        self.assertNotIn("passive", (w.get("endings") or {}).get("form") or "")
+
+
+class ArabicVerbalNoun(unittest.TestCase):
+    """A verb's verbal noun or participle is listed as itself (diag-b ar-en S-ar-noun-pronoun): named as written,
+    filed under its verb's entry with the dictionary's relation; a verb's headword + pronoun read a noun (after كيف,
+    or with its case vowel written) is the verbal noun, its pronoun the noun's."""
+
+    CASES = (
+        ('أي عناء', 'عناء', 'عناء', 'عنى', 'verbal noun'),                       # 30: «hardship», no «to suffer»
+        ('أو هناء.', 'هناء', 'هناء', 'هنأ', 'verbal noun'),                     # 112
+        ('خاطف أيتها العذراء المسكينة!', 'خاطف', 'خاطف', 'خطف', 'participle'),    # 76: «abductor, snatching»
+        ('كيف ظنها بنا؟', 'ظنها', 'ظن', 'ظن', 'verbal noun'),                    # 97: «her opinion»
+        ('قلت: ظنُّها بفعلِ رجل كريم يأمره اثنان:', 'ظنُّها', 'ظن', 'ظن', 'verbal noun'),   # 98
+    )
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("ar", syntax=True):
+            self.skipTest("no Arabic analyzer here")
+
+    def test_each(self):
+        for s, word, lemma, under, rel in self.CASES:
+            with self.subTest(word=word):
+                u = next(x for x in glossunits.units("ar", s, analysis=glossunits._analysis("ar", s, "auto"))
+                         if word in x["words"])
+                self.assertEqual(u["lemma"], lemma)
+                self.assertEqual((u["entry"] or {}).get("headword"), under)
+                self.assertIn(rel, u.get("note") or "")
+
+    def test_the_pronoun_is_the_nouns(self):
+        w = next(x for x in glossunits.read("ar", "كيف ظنها بنا؟")["words"] if x["word"] == "ظنها")
+        self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["her"])
+
+    def test_the_verb_stays_a_verb(self):
+        # (قال إنه ظنها صادقة: «he thought her truthful», the verb and its object)
+        w = next(x for x in glossunits.read("ar", "قال إنه ظنها صادقة.")["words"] if x["word"] == "ظنها")
+        self.assertEqual(w["pos"], "verb")
+        self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["her-obj"])
+
+
+class ArabicWholeForm(unittest.TestCase):
+    """A form the dictionary lists whole (its own entry, or its form table's row as written) stands against the
+    analyzer's cut into a clitic + rest; a host only a name against the look-up's common word; a word found as
+    written keeps its spelling (no hamza fold); the text's fatha orders the seats (آ before إ); of the entries the
+    vowelled lemma sounds as, the analyzer's part of speech (diag-b's ar-en rows and the pages lane's panel rows)."""
+
+    CASES = (
+        ('ثم إنهما مغفلان - ولا مؤاخذة - فتعالي نسأل أولاً الحارس الذي كان هنا متى رآها آخر مرة فقد خطرت لي فكرة أرجو من ورائها خيراً كثيراً وراحة تامة).', 'فكرة', 9043),
+        ('ثم إنهما مغفلان - ولا مؤاخذة - فتعالي نسأل أولاً الحارس الذي كان هنا متى رآها آخر مرة فقد خطرت لي فكرة أرجو من ورائها خيراً كثيراً وراحة تامة).', 'لي', 850),
+        ('لعرفتم أن الشرلكمزي نسبة إلى شرلوك هولمز) فقالت زوجتي وهي تضع كفها على فمي: (طيب اسكت بقى!).', 'فمي', 429),
+        ('فقلت: (وهبيني فعلت ذلك فهل كنت تحسبين أني شرطي أو بوليس سري؟؟', 'شرطي', 8345),
+        ('والعجيبُ يا مارية، أن هذا النبي قد خذله قومُه وناكروه وأجمعوا على خلافِه، فكان في ذلك كالمسيح، غير أن المسيحَ انتهى عند ذلك; أما هذا فقد ثبت ثباتَ الواقع حين يقع; لا يرتدُّ ولا يتغير; وهاجرَ من بلده، فكان ذلك اْول خُطَا الحقيقةِ التي أعلنت أنها ستَمشي في الدنيا، وقد أخذتْ من يومِئذ تمشي.', 'خُطَا', 8270),
+        ('فقالت زوجتي لسليم: (بل أكون أنا معك فإني لا أكاد أطيق مزحه في هذه الساعات.', 'فإني', 2659),
+        ('فضحك الرجل وجرتني لولو وهي تحتج.', 'فضحك', 4580),
+        ('فقالت زوجتي أخيراً، وألقت ما بيدها - وكان شيئاً تطرزه - أو لا أدري ماذا تصنع به -: (إني لست اليوم كفئاً لك ولهزلك، فاسكت من فضلك!).', 'اليوم', 5878),
+        ('وطائفة أخرى تثقفت ثقافة أجنبية بحتة يعرفون آخر ما وصلت إليه نظريات العلم في الطبيعة والكيمياء والرياضة.', 'إليه', 12677),
+        ('ولا يتسنى لنا أن ننهض إلا بهم، ولا نسلك الطريق إلا على ضوئهم.', 'نسلك', 1696),
+        ('إن بي حاجة إلى الشعور بأني لست أحلم وأن هذا ليس كابوساً.', 'لست', 1865),
+        ('بارك الله فيهما من لصين جريئين!', 'لصين', 11355),
+        ('كان يحترم الاَباءِ والأجداد.', 'الاَباءِ', 329),
+        # the unseen count's (ar-fresh): the whole stands only against a clitic cut, and fits the analyzer's reading
+        ('غير أن الأزمة نفسها تطال آلاف كبار السن في أمريكا اللاتينية.', 'كبار', 3165),
+        ('أدركت أيضًا شركة إدارة النفايات أن البيانات من الممكن أن تكون مفيدة في عملها.', 'تكون', 2712),
+        ('أثارت قصة ماريكارمن، السيدة المدريدية البالغة من العمر 87 عامًا، قضية كبيرة.', 'السيدة', 8316),
+        ('وأنا رأسي يكاد يطير مذ عرفت أن هذه الطباخة الكريهة الوجه قد تخلت عنا.', 'رأسي', 321),
+        ('وقامت مجموعة من أربعة شُبَّان من بينهم راميش وراين ومانجول وأريم والتي عُرفت باسم رالفا بجولة في نيبال.', 'باسم', 122),
+        ('فأعتقلُ رِجلَه برجلي، فأدفعُه.', 'برجلي', 301),
+    )
+
+    def setUp(self):
+        import analyzer
+        if not analyzer.available("ar", syntax=True):
+            self.skipTest("no Arabic analyzer here")
+
+    def test_each(self):
+        for s, word, eid in self.CASES:
+            with self.subTest(word=word):
+                u = next(x for x in glossunits.units("ar", s, analysis=glossunits._analysis("ar", s, "auto"))
+                         if word in x["words"])
+                self.assertEqual((u.get("entry") or {}).get("id"), eid, u["lemma"])
+
+
+class PackNeverBeatsTheWord(unittest.TestCase):
+    """A pack's attested compound never beats the entry spelled as the sentence's word: «آشنا کردم» is آشنا کردن,
+    never the pack's شنا کردن (the look-up's peel of آشنا)."""
+
+    def test_the_peel_is_not_attested(self):
+        L = glossunits.languages.get_or_default("fa")
+        w = {"word": "آشنا", "fold": "آشنا", "lemmas": ["آشنا", "شنا"], "_parse": [], "_hits": [{"pos": "adj"}]}
+        packs = {"شنا کردن", "آشنا کردن"}
+        self.assertFalse(glossunits._attested("شنا کردن", packs, [w], [0], L))
+        self.assertTrue(glossunits._attested("آشنا کردن", packs, [w], [0], L))
+
+    def test_a_verb_written_inflected_keeps_it(self):
+        L = glossunits.languages.get_or_default("en")
+        w = {"word": "gave", "fold": "gave", "lemmas": ["give"], "_parse": [], "_hits": [{"pos": "verb"}]}
+        self.assertTrue(glossunits._attested("give up", {"give up"}, [w], [0], L))
+
+    def test_in_the_sentence(self):
+        old = glossunits.pack_compounds
+        glossunits.pack_compounds = lambda code: {"شنا کردن"}
+        try:
+            u = [x for x in glossunits.units("fa", "من حماقت کردم شما را با هم آشنا کردم.")
+                 if "آشنا" in x["words"]]
+            self.assertEqual(u[0]["lemma"], "آشنا کردن")
+        finally:
+            glossunits.pack_compounds = old
 
 
 class ElidedIsNoName(unittest.TestCase):

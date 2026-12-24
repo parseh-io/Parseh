@@ -358,6 +358,45 @@ NOTE_NOT_MEANING = re.compile(r"\b(form|spelling|variant|misspelling|abbreviatio
                               r"transliteration) of\b|\b(forma|grafia|variante) di\b", re.I)
 
 
+NO_SPAN_RECORD = True   # the chunk's evidence keeps why no span was taken: the refusing rules counted while it ran,
+                        # whether a second translation was there, the units the rules blamed
+
+
+def _no_span(before, words, mine, two):
+    """Why chunk `mine` took no span: {"why": {reason: n}, "second": the second translator or None, "blamed": the
+    lemmas a rule named} -- read from WHY_NO_SPAN's growth while the chunk ran (the span file is not touched)."""
+    grown = collections.Counter(WHY_NO_SPAN)
+    grown.subtract(before)
+    return {"why": {k: v for k, v in sorted(grown.items()) if v > 0},
+            "second": two["by"] if two is not None else None,
+            "blamed": sorted({words[i]["lemma"] for i in mine if words[i].get("span_blamed")})}
+
+
+SENSES_ANY = True       # the span lane's seam: every candidate of every installed source on the word, uncapped
+SPAN_WORD = True        # the span lane's seam: the vocabulary line says w["span_word"] where the span set it
+
+
+def _senses_any(code, gloss, variety, u):
+    """Every candidate _candidates gives the unit, uncapped and as written (never clean()): [{"text", "source",
+    "sense"}], "filtered": True where _choose sets it aside for a grammar word (more than two words, trust over 4).
+    A grammar word, an auxiliary or a name returned early keeps them too (en-fr «my»: mon, ma, mes)."""
+    try:
+        cands = _candidates(code, gloss, variety, u)
+    except Exception:                   # noqa: BLE001  a word with no candidates
+        return []
+    out, seen = [], set()
+    for c in cands:
+        t = c["eq"].get("text") or ""
+        if not t or (t, c["sense"].get("id")) in seen:
+            continue
+        seen.add((t, c["sense"].get("id")))
+        d = {"text": t, "source": c["sense"].get("origin") or "", "sense": c["sense"].get("id")}
+        if u.get("kind") == "grammar" and (len(clean(t).split()) > 2 or c["eq"].get("trust", 0) > 4):
+            d["filtered"] = True
+        out.append(d)
+    return out
+
+
 def _candidates(code, gloss, variety, u):
     import glosslexicon
     kind = u["kind"] if u["kind"] in glosslexicon.KINDS else None
@@ -2079,7 +2118,9 @@ def _listed_meanings(code, gloss, w, variety=None):
 def _voc_meaning(gloss, w, en, others, listed, en_lemma=None):
     """The meaning the word's vocabulary line shows: its chosen equivalent, or the sense the gloss `en` used among
     `listed` (VOC_SENSE), or a verb's dictionary form (VOC_DICT_FORM, English only)."""
-    eq = clean(w["equivalent"])
+    if SPAN_WORD and (w.get("span_word") or "").strip():
+        return w["span_word"].strip()   # the span lane: the translation's word that stands for the unit where the
+    eq = clean(w["equivalent"])         # span corrects its chosen meaning
     if gloss != "en":
         return eq
     verb = w["unit"]["kind"] in ("compound-verb", "split-verb") or w["upos"] in ("VERB", "AUX")
@@ -3751,6 +3792,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     groups = [dict(g, units=[k for i in g.get("units") or () if i < len(of_unit) for k in of_unit[i]])
               for g in groups]          # a unit read in its words is its words in the group
     for w in words:
+        w["code"] = code                # the span lane: the text's language on every word
+        if SENSES_ANY:
+            w["senses_any"] = _senses_any(code, gloss, variety, w["unit"])
         w["deprel"] = _deprel_at(analysis, w["span"])
         w["_ud"] = [sorted(x, key=str) for x in _ud_at(analysis, w["span"])]   # lists: the word goes out as JSON
     _verb_groups(code, gloss, variety, words, groups, ctx)
@@ -3821,6 +3865,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     flag_memo = {}                      # attribute's answer for this sentence, asked once (FLAGGED_WRITE)
     flag_memo2 = {}                     # the same on the second translation (FLAGGED_SECOND)
     for j, (s, e) in enumerate(spans):
+        why_before = collections.Counter(WHY_NO_SPAN)  # NO_SPAN_RECORD: the reasons counted while this chunk ran
         mine = [i for i, w in enumerate(words) if s <= w["span"][0] < e]
         parts, vocs = [], []
         order = _ordered(mine, words, groups)
@@ -4110,7 +4155,12 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                         **({"agreed": True} if agreed else {}),
                                         **({"divided": True} if plan is not None and en_from == "span" else {}),
                                         **({"confirmed": confirmed} if confirmed and en_from == "span" and
-                                           not from_two else {})},
+                                           not from_two else {}),
+                                        **({"no_span": _no_span(why_before, words, mine, two)}
+                                           if NO_SPAN_RECORD and translation and en_from != "span" else {}),
+                                        **({"span_judgement": [words[i]["span_judgement"] for i in mine
+                                                               if words[i].get("span_judgement")]}
+                                           if any(words[i].get("span_judgement") for i in mine) else {})},
                                  "tr": {"how": lc.get("sure") or ""}, "weak": weak}})
     if plan is not None and translation:    # elimination, counted only: both neighbours took their pieces and this
         stop = _stop(gloss)             # piece is all that is left between them (small words aside)
@@ -4150,6 +4200,33 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         for k in ("shaped", "named", "unread", "copula_be"):     # the learner's rules' own marks: not the seam's
             w.pop(k, None)
     return {"words": words, "chunks": out, "level": level, "translation": translation}
+
+
+BOOK_NAMES_UNITS = True     # units 7add2d18: glossunits.book_names over the book's sentences and their translations,
+                            # once per book or video, its list given to every units(..., names=) (सोना Sona, never "gold")
+
+
+def _units_book_names(code, gloss, units, use, context):
+    """glossunits.book_names over every sentence of the book or video with the translation its gloss uses (the
+    context's, else the translator's cached one) -> the names in the text's script; [] where units has no list."""
+    import glossunits
+    if not hasattr(glossunits, "book_names"):
+        return []
+    sents = list(dict.fromkeys(_bare(code, u["sentence"])[0] for u in units if u.get("sentence")))
+    given = context.get("translation") if isinstance(context.get("translation"), dict) else {}
+    trs = [given.get(x) for x in sents]
+    if "translator" in use and not all(trs):
+        try:
+            import glosstranslate
+            got = glosstranslate.translate(code, gloss, [x for x, t in zip(sents, trs) if not t])
+            it = iter(got)
+            trs = [t or next(it, "") for t in trs]
+        except Exception:               # noqa: BLE001  no translation: the list from the text alone
+            pass
+    try:
+        return list(glossunits.book_names(code, list(zip(sents, [t or None for t in trs]))) or ())
+    except Exception:                   # noqa: BLE001  a list that cannot be made is no fault
+        return []
 
 
 def _repeated_names(code, variety, units):
@@ -4197,6 +4274,9 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
                 glosstranslate.translate(code, gloss, todo_s, provider=pid, cancel=cancel)
     if not (context or {}).get("names"):
         context = dict(context or {}, names=_repeated_names(code, variety, units))
+        if BOOK_NAMES_UNITS:            # units' own list for the whole book or video, once, before any sentence:
+            context["names"] = sorted(set(context["names"]) | set(_units_book_names(code, gloss, units, use,
+                                                                                    context)))
     if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):
         tr = context.get("translation") if isinstance(context.get("translation"), dict) else None
         context = dict(context, book_names=book_names(code, gloss, units, variety, tr, context["names"]))
