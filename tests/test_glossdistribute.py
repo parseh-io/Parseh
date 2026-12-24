@@ -90,6 +90,24 @@ class Division(Mocked):
         self.assertEqual(d["chunks"][3]["texts"][-3:], ["had", "been", "abandoned"])
 
 
+class ByWord(unittest.TestCase):
+    def test_source_word_answered_by_its_link(self):
+        """Per source word of the chunk, the share words the sentence model links it to (the span lane reads each
+        unit's relations from these); a word with no link inside the share says so."""
+        def links(code, gloss, pairs):
+            src = [pairs[0]["a"][a:b] for [[a, b]] in pairs[0]["a_spans"]]
+            tw = [pairs[0]["b"][a:b] for [[a, b]] in pairs[0]["b_spans"]]
+            return [[(src.index("dichiarazione"), tw.index("declaration"), 0.9)]]
+        with mock.patch.object(glossscore, "falls", _falls({T2: F2})), \
+                mock.patch.object(glosstranslate, "links", links):
+            d = G.divide("it", "en", SENT, CHUNKS, T2, "quickmt", over=FIXED)
+        bw = {x["text"]: x for x in d["chunks"][0]["by_word"]}
+        self.assertEqual([d["translation"][d["tspans"][k][0]:d["tspans"][k][1]] for k in bw["dichiarazione"]["words"]],
+                         ["declaration"])
+        self.assertTrue(bw["Era"]["unexpressed"])
+        self.assertIsNotNone(d["chunks"][0]["per_word"][0]["fall"])
+
+
 class Search(unittest.TestCase):
     def ev(self, rows):
         return {"model": rows, "all": rows}

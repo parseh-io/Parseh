@@ -70,6 +70,7 @@ CROSS_SCALE = 0.3               # cross = CROSS_SCALE * ln(forward / back): the 
 CROSSING = {("it", "en"): (1401, 98), ("tr", "en"): (378, 219), ("fr", "en"): (948, 72), ("de", "en"): (1400, 233),
             ("es", "en"): (1693, 114)}
 CONFIDENT_TOP, CONFIDENT_LEAD = 0.6, 0.4
+BY_WORD_LINK = 0.3              # a link from this score on says which share word answers a source word (not measured)
 PAIRS = {}
 LAST = {}                       # the last call's evidence, for the drives (never read by a page)
 
@@ -256,8 +257,9 @@ def _source_words(sentence, chunks):
     return out
 
 
-def link_table(code, gloss, sentence, chunks, translation, tspans):
-    """[[best link score of a word of chunk c to translation word t]], or None where no sentence model is here."""
+def link_table(code, gloss, sentence, chunks, translation, tspans, raw=None):
+    """[[best link score of a word of chunk c to translation word t]], or None where no sentence model is here.
+    `raw` (a list): filled with each link as (source word span, chunk, translation word index, score)."""
     import glosstranslate
     sw = [x for x in _source_words(sentence, chunks) if x[1] is not None]
     if not sw or not tspans:
@@ -275,6 +277,8 @@ def link_table(code, gloss, sentence, chunks, translation, tspans):
         if 0 <= i < len(sw) and 0 <= k < len(tspans):
             c = sw[i][1]
             table[k][c] = max(table[k][c], max(0.0, min(1.0, float(s))))
+            if raw is not None:
+                raw.append((list(sw[i][0]), c, k, round(float(s), 4)))
     return table
 
 
@@ -325,7 +329,8 @@ def divide(code, gloss, sentence, chunks, translation, provider=None, tspans=Non
                                  glossscore.ATTRIBUTE_FILLER, cancel)
         if falls is None:
             return None
-    links = link_table(code, gloss, sentence, chunks, translation, tspans) if "links" in use else None
+    raw = []
+    links = link_table(code, gloss, sentence, chunks, translation, tspans, raw) if "links" in use else None
     agree = agree_table(translation, tspans, other)
     if isinstance(votes, dict):         # {provider: table or callable}
         votes = votes.get(provider)
@@ -344,10 +349,18 @@ def divide(code, gloss, sentence, chunks, translation, provider=None, tspans=Non
         for w in sh["per_word"]:
             w["text"] = translation[tspans[w["k"]][0]:tspans[w["k"]][1]]
             w["link"] = round(links[w["k"]][c], 4) if links else None
+            w["fall"] = round(falls[w["k"]][c], 4) if falls else None
+        mine = set(sh["words"])
+        by_word = []                    # per source word of the chunk: the share words the links give it (the span
+        for (a, b), cc in _source_words(sentence, chunks):     # lane reads each unit's relations from these)
+            if cc != c:
+                continue
+            ks = sorted({k for sp, c2, k, sc in raw if sp == [a, b] and k in mine and sc >= BY_WORD_LINK})
+            by_word.append({"span": [a, b], "text": sentence[a:b], "words": ks, "unexpressed": not ks})
         out.append({"stretches": stretches, "texts": texts,
                     "text": " ".join(translation[a:b] for a, b in stretches), "per_word": sh["per_word"],
                     "strength": sh["strength"], "best": sh["best"], "margin": sh["margin"],
-                    "unexpressed": sh["unexpressed"], "nobody_at_edges": edges})
+                    "unexpressed": sh["unexpressed"], "nobody_at_edges": edges, "by_word": by_word})
     got = {"provider": provider, "translation": translation, "tspans": tspans, "labels": labels, "chunks": out,
            "evidence": {"falls": falls, "links": links, "agree": agree, "votes": vt}}
     LAST["divide"] = got
