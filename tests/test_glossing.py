@@ -490,13 +490,17 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertIsNone(G._table_confirmed("de", "en", "x y", ["She could wait."]), "the negation is a word")
 
     def test_no_word_is_dropped_from_a_composed_gloss(self):
-        # «آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.» with no translation was "then to Mekgungāl and return.":
-        # a unit nothing is chosen for stands in its own sound, plain (a name of a sign capitalised)
+        # «آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت.»: a name of a sign stands in its own sound (Mekgungāl, by
+        # its title); since the ruling of 2026-12-24 (SOUND_NEVER_MEANING) a word nothing explains and no sign
+        # makes a name says nothing ("porofosor" is no meaning), and a name the translation says is heard (Hagrid)
         s = "آنگاه به سوی پروفسور مک‌گونگال و هاگرید بازگشت."
         en = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"])["chunks"][0]["en"]
-        self.assertIn("hāgrid", en)
-        self.assertIn("porofosor", en)
         self.assertIn("Mekgungāl", en)
+        if G.SOUND_NEVER_MEANING:
+            self.assertNotIn("porofosor", en)
+        r = G.read_sentence("fa", "en", s, [[0, len(s)]], levels=["dictionary", "analyzer"],
+                            context={"translation": "Then he went back to Professor McGonagall and Hagrid."})
+        self.assertIn("Hagrid", r["chunks"][0]["en"])
 
     def test_a_book_keeps_its_names_and_spells_each_as_its_commonest_rendering(self):
         # the owner, 2026-12-24: "a book should keep a own list of names and reuse it across that book" -- the
@@ -987,6 +991,20 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("en", "fa", s, None, levels=["dictionary", "analyzer"])
         if any(w["lemma"] == "generously" and not w["equivalent"] for w in r["words"]):
             self.assertNotRegex(r["chunks"][0]["en"], "[ˈðɛɪəʊɑθʃʒŋ]|generously")
+
+    def test_a_closed_lists_word_the_translation_confirms_stays_a_meaning(self):
+        # en-fr 75 «she said.» → «dit.», 95 «For there was» → «il y avait», 0 «my curiosity.» → «curiosité.»: the
+        # list's word equal to the confirmed sense became a bare marker, and the span lost «elle», «Car», «ma»
+        for s, c, t, want in (
+                ("But he did not mean it, she said.", "she said.", "Mais il ne le pensait pas, dit-elle.", "elle"),
+                ("For there was in him a natural respect.", "For there was",
+                 "Car il y avait en lui un respect naturel.", "Car")):
+            a = s.index(c)
+            spans = [x for x in ([0, a], [a, a + len(c)], [a + len(c), len(s)]) if x[1] > x[0]]
+            j = spans.index([a, a + len(c)])
+            r = G.read_sentence("en", "fr", s, spans, levels=["dictionary", "analyzer", "translator", "sentence"],
+                                context={"translation": t})
+            self.assertIn(want.casefold(), r["chunks"][j]["en"].casefold())
 
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun

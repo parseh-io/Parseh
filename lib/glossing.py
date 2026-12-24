@@ -661,7 +661,7 @@ def _choose(code, gloss, variety, u, ctx):
         return _word(u, None, [], "name", endings, upos), endings
     strong = {x[0] for x in best["witnesses"] if x[1] > 0} - {"pos", "first"}
     if fallback is not None and (not strong & {"translation", "links"} or
-                                 clean(best["eq"]["text"]).casefold() == fallback.casefold()):
+                                 (not LIST_YIELDS and clean(best["eq"]["text"]).casefold() == fallback.casefold())):
         if GRAMMAR_TO_WRITER and "writing" in use and not fallback.startswith("("):
             # (129's arm) nothing confirms a sense: no word of ours is said; the writer is offered the listed senses
             w = _word(u, best, cands, "grammar", endings, upos)
@@ -2295,6 +2295,9 @@ def _learner_rules(code, gloss, order, words, said):
         if said[i] in obj and (w["upos"] in ("PRON", "") or w["unit"]["kind"] == "grammar"):
             prev = words[seq[n - 1]] if n else None
             nxt = words[seq[n + 1]] if n + 1 < len(seq) else None
+            k = order.index(i) if i in order else -1    # a word that says nothing still stands between: «او
+            if 0 <= k < len(order) - 1:                 # گلبپخ را»: را is گلبپخ's, never او's (SOUND_NEVER_MEANING)
+                nxt = words[order[k + 1]]
             case = [e.get("name", "").split(",")[0].strip() for e in w["endings"] if e.get("key") in TR_CASE_KEYS]
             if (prev is not None and (prev["upos"] == "ADP" or (prev.get("deprel") or "") == "case") and
                     not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)") or case or \
@@ -2724,6 +2727,8 @@ GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's
 AUX_NOTE = True             # units' auxiliary with a `note` (Hindi's closed set): the note is its meaning
 AUX_NOTE_SAID = {"can", "could", "already", "must", "may", "might", "should", "will", "would"}
 EN_AGREE_SEAM = True        # English as the text: glossphrase.agree after the verb groups (entext's agreement.md)
+LIST_YIELDS = True      # en-fr 0, 75, 95, 81: a sense the translation or the links confirm stays a meaning even
+                        # where it equals the closed list's word (a bare marker gives the span's guards nothing)
 PERIPHRASTIC_FINAL = True   # English auxiliaries of several words (glossphrase.periphrastic): the table word is
 #                             final, never the vote's, never read word by word (en-tr 9, 138 kalkış; en-de 143)
 NAME_PHRASE_PART = True  # a frequency name the translations write second in a capitalised phrase (Privet Drive) names nothing alone
