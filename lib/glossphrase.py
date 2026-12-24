@@ -582,6 +582,7 @@ WORD_KEYS = {
                      ja="とても", zh="很"),
     "out|ADV": dict(fa="بیرون", tr="dışarı", ar="خارج", hi="बाहर", de="draußen", fr="dehors", es="fuera", ca="fora",
                     ja="外", zh="外面"),
+    "which|Rel": dict(fa="که", tr="", ar="الذي", hi="जो", de="der", fr="qui", es="que", ca="que", ja="", zh="的"),
     "most|ADJ": dict(fa="بیشتر", tr="çoğu", ar="معظم", hi="अधिकांश", de="die meisten", fr="la plupart",
                      es="la mayoría", ca="la majoria", ja="ほとんど", zh="大多数"),
     "most|ADV": dict(fa="بیشترین", tr="en", ar="أكثر", hi="सबसे", de="am meisten", fr="le plus", es="más",
@@ -627,10 +628,11 @@ def periphrastic(surface, lemma=None):
     return None
 
 
-def grammar(code, gloss, word, lemma, upos=None):
+def grammar(code, gloss, word, lemma, upos=None, feats=None):
     """A grammar word's gloss from the language's closed list (the surface first, then the lemma): '' says nothing
     (Persian's indefinite ی), None where the list does not hold it.  English as the text: GRAMMAR["en"][gloss], a
-    key "word|UPOS" first where `upos` is named."""
+    key "word|UPOS" first where `upos` is named; a relative pronoun (the parse's `feats` PronType=Rel) its own
+    "word|Rel" before both (which: que, not the question's cuál)."""
     base = code.split(".")[0]
     if base == "en":
         if gloss == "en":
@@ -640,8 +642,10 @@ def grammar(code, gloss, word, lemma, upos=None):
         phrase = periphrastic(word, lemma)
         if phrase:                      # an auxiliary of several words: the phrase, never its pieces
             return table.get(phrase)
+        rel = ["%s|Rel" % k for k in keys] if (feats or {}).get("PronType") == "Rel" else []
         if upos:
             keys = ["%s|%s" % (k, upos) for k in keys] + keys
+        keys = rel + keys
         for k in keys:
             if k in table:
                 return table[k]

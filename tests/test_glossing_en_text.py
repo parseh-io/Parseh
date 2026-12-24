@@ -507,6 +507,15 @@ class EnglishGrammarKeys(unittest.TestCase):
             self.assertEqual(self.g(gloss, "about", "ADV"), word, gloss)
         self.assertEqual(self.g("fa", "about", "ADP"), "درباره")      # about the war: as before
 
+    def test_a_relative_which_is_not_the_question_s(self):   # census en-es 15 «which attracted so»: que, not cuál
+        import glossphrase as G
+        rel = {"PronType": "Rel"}
+        for gloss, want in (("es", "que"), ("fr", "qui"), ("ca", "que"), ("fa", "که"), ("de", "der"), ("ar", "الذي"),
+                            ("hi", "जो"), ("tr", ""), ("ja", ""), ("zh", "的")):
+            self.assertEqual(G.grammar("en", gloss, "which", "which", "PRON", rel), want, gloss)
+        self.assertEqual(G.grammar("en", "es", "which", "which", "PRON"), "cuál")             # no feats: as before
+        self.assertEqual(G.grammar("en", "es", "which", "which", "PRON", {"PronType": "Int"}), "cuál")
+
     def test_spanish_on_is_en(self):            # census en-es 34 «on clean», 145 «on the water»: en, not sobre
         self.assertEqual(self.g("es", "on", "ADP"), "en")
 
