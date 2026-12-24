@@ -870,9 +870,10 @@ name of several words needs no parse): «n’a connu encore que le succès» is 
 words on (لا أكاد, non vedevano). A mark or conjunction opens a cut only before what it introduces. One that comes
 after its head is a postposition, which the parse calls a mark, and it closes on that head (Hindi आने में).
 
-These two seams, and a unit's inside, HOLD rather than join. No cut falls there, unless a chunk would run two or
-more words past the language's longest (`max`). Then the size rule may part a title from a long name, or a chain
-of held words.
+These two seams, and a unit's inside, HOLD rather than join, and no cut ever falls there: a held chunk may run past
+the language's longest (`max`). A rule that let the size rule part a held seam once a chunk ran two words past
+`max` was measured and reverted: it parted weit und breit, क्यों न हो, नहीं हो सकता है, बैठा न जाता था. A long title
+before a long name (Turkish) therefore stays one long chunk; a mend would cut at the unit's edge, never inside it.
 Arabic holds no unit (`"units_hold": false` in lib/lang/ar.chunk.json): its readers found the hold worse
 (رحمة الله عليه took حطم from بعضه بعضا). Only a mark that is a word of its own closes on its head; a proclitic و or
 ف is its host's.

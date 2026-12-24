@@ -128,8 +128,9 @@ CLASS = {
 }
 
 JOIN, LEAN, CUT = 0, 45, 100      # how willing the gap is to be a boundary
-HOLD = 1                          # a unit's inside, a negation and its verb: never a boundary, but the size rule
-                                  # may split there last, where a chunk would be too long (a title and a long name)
+HOLD = 1                          # a unit's inside, a negation and its verb: never a boundary, whatever the size
+                                  # (a split there once a chunk ran past `max` parted weit und breit, नहीं हो सकता:
+                                  # reverted, TODOs/a0.8.7-units/split-rule)
 CUT_AT = 55                       # a gap at least this willing becomes one
 FIRM = 70                         # unspaced: a seam only a last short piece crosses
 
@@ -634,9 +635,9 @@ def _sized(groups, lo, hi):
                 key = (g[k][3], -abs(len(g) - 2 * k))
                 if best is None or key > best:
                     best, where = key, k
-        if where is None or best[0] <= JOIN or best[0] <= HOLD and _counted(g) <= hi + 1:
-            i += 1                           # nothing may be cut; leave it long (a unit held: one word over is
-            continue                         # no reason to part it)
+        if where is None or best[0] <= HOLD:
+            i += 1                           # nothing may be cut; leave it long (a unit held is never parted)
+            continue
         out[i:i + 1] = [g[:where], g[where:]]
     return out
 

@@ -371,6 +371,18 @@ class SeamsFromTheParse(unittest.TestCase):
         got = self.cut('فقالت زوجتي لسليم: (بل أكون أنا معك فإني لا أكاد أطيق مزحه في هذه الساعات.', 'ar')
         self.assertFalse(any(c.endswith(' لا') for c in got), got)
 
+    def test_a_held_unit_is_never_parted_by_the_size_rule(self):
+        # (a6bafa11's split rule parted these, both readers preferred them whole: TODOs/a0.8.7-units/split-rule;
+        #  the rule was reverted, the HOLD gap is absolute)
+        for s, code, end in (("Begriff wohl irgend jemand weit und breit, was für ein Glück das bedeutete?", "de", " weit"),
+                             ("इतने दिनों के बाद क्षण भर के ही लिए क्यों न हो बाहर की हवा लगते ही सोना का चित्त प्रफुल्लित हो "
+                              "गया है किन्तु उसी समय एक बुढ़िया उधर से निकली।", "hi", " न"),
+                             ("पर खाली-पेट देश-प्रेम नहीं हो सकता है।", "hi", " नहीं"),
+                             ("उससे घर के भीतर बैठा ही न जाता था।", "hi", " न")):
+            with self.subTest(s=s[:30]):
+                got = self.cut(s, code)
+                self.assertFalse(any(c.rstrip(",").endswith(end) for c in got), got)
+
     def test_a_postposition_closes_on_its_word(self):
         got = self.cut('उसने कहा—आपको आने में देर हुई, इसलिए मैं आया हूँ।', 'hi')
         self.assertFalse(any(c.startswith('में') for c in got), got)
