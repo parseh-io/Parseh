@@ -2869,3 +2869,22 @@ class CurlyApostrophe(Base):
         for a, b in (("don't", "don\u2019t"), ("man's", "man\u2019s")):
             self.assertEqual([u["lemma"] for u in glossunits.units("en", a)],
                              [u["lemma"].replace("\u2019", "'") for u in glossunits.units("en", b)])
+
+
+class PersianVowelMarks(Base):
+    """A Persian word with its vowels written (a vocalised book) is read as the word without them: the dictionary
+    keeps marks on a verb's inflected forms only (بَر: بردن's stem, never the preposition), and a final zir is the
+    ezafe, never the spoken copula (زَنِ: زن)."""
+
+    def test_a_marked_word_is_the_unmarked_one(self):
+        _add("fa", [(880, "بر", "prep", "on", []), (881, "بردن", "verb", "to carry", ["بَر"], "present stem"),
+                    (882, "زن", "noun", "woman", []), (883, "زدن", "verb", "to hit", ["زَن"], "present stem")])
+        glossunits._LOOKED.clear()
+        for marked, bare in (("بَر", "بر"), ("زَن", "زن"), ("زَنِ", "زن")):
+            self.assertEqual(glossunits.units("fa", marked)[0]["lemma"], bare, marked)
+
+    def test_a_dialects_spelling_stands_behind(self):
+        _add("fa", [(884, "کلید", "noun", "key", ["کلیک"], "alternative Kabuli dialectal"),
+                    (885, "کلیکی", "adj", "clicky", ["کلیک"], "singular")])
+        glossunits._LOOKED.clear()
+        self.assertEqual(glossunits.units("fa", "کلیک")[0]["lemma"], "کلیکی")

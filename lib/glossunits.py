@@ -634,6 +634,18 @@ def _looked_up(code, word, register):
             _LOOKED[key] = got
         return got
 
+    if V.code == "fa" and FA_MARKS.search(word or ""):
+        # A PERSIAN WORD WITH ITS VOWELS WRITTEN (a book's reading help: بَر, زَنِ, بالایِ, کُلّی) is the word without
+        # them: the dictionary keeps the marks on a verb's inflected forms only, so as written بَر met بردن's stem
+        # «بَر» and never the preposition, and a final zir (the ezafe) was read as the spoken copula
+        bare = FA_MARKS.sub("", word)
+        got = _looked_up(code, bare, register)
+        if got.get("hits"):
+            got = dict(got, word=word)
+            with _LOOKED_LOCK:
+                _LOOKED[key] = got
+            return got
+
     whole = None
     if not languages.get_or_default(code).spaced and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9'’\-]*", word or ""):
         whole = [{"word": word}]        # a Latin word in an unspaced sentence is looked up whole (Tim: no T)
@@ -1004,6 +1016,7 @@ def _fa_light_glued(code, w, L):
     return []
 
 
+FA_MARKS = re.compile("[\u064b-\u0652\u0670]")     # the vowel marks, tanwin, tashdid and sukun a Persian book writes
 FA_GLUED_PREPS = ("به", "در", "بر", "از", "ب")
 FA_NUMBERS = set("""یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست سی
 چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد هزار میلیون میلیارد""".split())      # (ب: به as older books write it onto its noun, بپایش)
@@ -1261,13 +1274,20 @@ def _lemmas(code, w, register):
         if live:
             hits = live
             lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
+    if code == "fa" and len(hits) > 1 and any(re.search(r"\bdialectal\b", h.get("note") or "") for h in hits):
+        # nor a dialect's spelling of another word beside a reading of the word itself (کلی: Kabuli's کلید, never
+        # before کلی «wholly»)
+        live = [h for h in hits if not re.search(r"\bdialectal\b", h.get("note") or "")]
+        if live:
+            hits = live
+            lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if code == "fa" and hits and len(w["fold"]) >= 3:
         stem = ""
         if w["fold"].endswith("ی") and all("alternative" in (h.get("note") or "") and
                                            lookup._fold(h.get("headword") or "", L0) != w["fold"] for h in hits):
-            stem = w["word"][:-1]           # بالای: بالا and its ezafe, no پالاد's alternative spelling
+            stem = FA_MARKS.sub("", w["word"])[:-1]     # بالای, بالایِ: بالا and its ezafe, no پالاد's alternative spelling
         elif w["fold"].endswith("ش") and "own dictionary" in (got.get("via") or ""):
-            stem = w["word"][:-1]           # چپش: چپ and his, before a page of the language's own dictionary
+            stem = FA_MARKS.sub("", w["word"])[:-1]     # چپش: چپ and his, before a page of the language's own dictionary
         if stem:
             sg = _looked_up(code, stem, register)
             own = [h for h in sg.get("hits") or () if lookup._fold(h.get("headword") or "", L0) == lookup._fold(stem, L0)]
