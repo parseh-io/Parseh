@@ -852,6 +852,13 @@ class Apply(_Dicts):
         self.assertIsNone(A("es", "rojo", "Fue a una escuela pública.", near("Fue a una escuela pública.", "escuela")))
         self.assertIsNone(A("tr", "genel", "genel okul", (6, 10)))       # Turkish adjectives do not agree
 
+    def test_check_a_share(self):          # the distributed translation's share, checked by the sure fact
+        f = {"tense": "past", "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
+             "voice": "act", "person": 1, "number": "sg", "gender": None, "clause": None}
+        self.assertTrue(G.check_verb("tr", "gitmek", f, "eve gittim")[0])
+        self.assertFalse(G.check_verb("tr", "gitmek", f, "eve gidiyorum")[0])
+        self.assertIsNone(G.check_verb("tr", "gitmek", f, "evde")[0])               # the lemma is not there
+
     def test_from_translation(self):        # eval-c tr 72 «dedi», fa 114 «فریاد زدم» (now a development set)
         self.assertEqual(G.from_translation("tr", "hold", "tutmak", "Onu tuttu, sonra tutmak istedi.")[:2],
                          ("tuttu", "tutmak"))             # the dictionary form itself is never the taken form

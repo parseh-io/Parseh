@@ -2186,6 +2186,24 @@ def infinitive(code, lemma, use, features=None):
     return _unsure("no %s infinitive for %s" % (use, code))
 
 
+def check_verb(code, lemma, features, share):
+    """IS THIS SHARE'S VERB FORM THE ONE ENGLISH ASKS?  For a chunk's share of a distributed translation:
+    `features` are English's (en_features on the chunk's verb), `lemma` the verb's lemma in the gloss language.
+    -> True: the share holds the form finite() builds, surely; False: it holds the lemma in another form
+    (the share's stretch is in the answer's why); None: not known (finite is unsure, or the lemma is not in
+    the share).  Returns (verdict, expected form or None, the share's stretch or None)."""
+    own = finite(code, lemma, features)
+    spans = witness_spans(code, lemma, share or "")
+    got = share[spans[0][0]:spans[0][1]] if spans else None
+    if not own.sure or not own.form or got is None:
+        return None, own.form if own.sure else None, got
+    want = _unmarked(own.form).casefold()
+    seen = _unmarked(share).casefold()
+    if re.search(r"(?<!\w)" + re.escape(want) + r"(?!\w)", seen):
+        return True, own.form, got
+    return False, own.form, got
+
+
 def from_translation(code, english, lemma, translation, taken=()):
     """THE TRANSLATION'S OWN VERB, where the chosen `lemma` is not witnessed: the stretch of the `translation`
     that is a form of one of the English verb's senses (senses()), as it stands -> (text, its lemma), or None
