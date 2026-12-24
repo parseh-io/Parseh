@@ -1151,7 +1151,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         got = [G.evidence_stored(c["evidence"])["en"].get("doubt") for c in r["chunks"]]
         if any(d is None or d.get("joint") != "whole" for d in got):
             self.skipTest("no division here (no translator)")
-        self.assertEqual([[x["with"] for x in d.get("links") or () if x["lemma"].startswith("rufen")] for d in got],
+        self.assertEqual([[x["with"] for x in d.get("links") or () if "rufen" in x["lemma"]] for d in got],   # rufen, or anrufen (units b98d8042)
                          [[[1]], [[0]]])
 
     def test_a_grammar_words_vocabulary_line_follows_the_never_gloss_list(self):
