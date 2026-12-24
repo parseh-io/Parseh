@@ -72,7 +72,7 @@
   {"word": "کدام", "class": "interrogative", "forms": ["کدوم"], "say": [{"en": ["which"]}], "claims": ["which", "which one"]},
   {"word": "چی", "class": "interrogative", "forms": ["چیه"], "say": [{"en": ["what"]}], "claims": ["what"]},
   {"word": "کسی", "class": "indefinite", "say": [{"when": {"verb_feats": {"Polarity": "Neg"}, "rel": ["nsubj"]}, "en": ["no one"]}, {"when": {"verb_feats": {"Polarity": "Neg"}}, "en": ["anyone"]}, {"en": ["someone", "anyone"]}], "claims": ["someone", "anyone", "nobody"]},
-  {"word": "چیزی", "class": "indefinite", "say": [{"when": {"next": ["که"]}, "en": ["what"]}, {"when": {"verb_feats": {"Polarity": "Neg"}, "rel": ["nsubj"]}, "en": ["nothing"]}, {"when": {"verb_feats": {"Polarity": "Neg"}}, "en": ["anything"]}, {"en": ["something", "anything"]}], "claims": ["something", "anything", "nothing"]},
+  {"word": "چیزی", "class": "indefinite", "say": [{"when": {"next": ["که"], "prev": ["تنها", "همان", "همین", "اولین", "آخرین", "بهترین", "بدترین", "هر", "همه", "یک"]}, "en": ["thing"]}, {"when": {"next": ["که"], "prev_upos": ["ADJ", "DET", "NUM"]}, "en": ["thing"]}, {"when": {"next": ["که"]}, "en": ["what"]}, {"when": {"verb_feats": {"Polarity": "Neg"}, "rel": ["nsubj"]}, "en": ["nothing"]}, {"when": {"verb_feats": {"Polarity": "Neg"}}, "en": ["anything"]}, {"en": ["something", "anything"]}], "claims": ["something", "anything", "nothing"]},
   {"word": "بعضی", "class": "indefinite", "say": [{"en": ["some"]}], "claims": ["some", "certain"]},
   {"word": "فقط", "class": "adverb", "forms": ["تنها"], "say": [{"en": ["only", "just"]}], "claims": ["only", "just", "alone"]},
   {"word": "حتی", "class": "adverb", "say": [{"en": ["even"]}], "claims": ["even"]},

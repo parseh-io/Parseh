@@ -57,7 +57,11 @@ WHEN (keys of a reading's `when`; a list means any of them):
     next_cap            true: the next word begins with a capital letter (en Tom, la Maria: the article before a name)
     after_punct         true: a clause's punctuation (, ; : 。，：；、) stands right before the word, so `prev` is the last
                         clause's word (zh：她分明…: she, not the object of the verb before the colon)
-    ante_person         true: the antecedent is a name, a pronoun, or a noun on the table's "persons" list (der Mann, der …: who)
+    ante_person         true: the antecedent is a name, a person pronoun (not an indefinite of a thing: qualcosa che, algo
+                        que), or a noun on the table's "persons" list (der Mann, der …: who)
+    verb_lemma_ends     the clause verb's lemma ends in one of these (es arrepentirse, ca penedir-se: pronominal)
+    subj_upos           the clause subject's part of speech (se venden casas: NOUN, the passive)
+    lemma               the analyzer's lemma of the word itself (fr des with lemma un: the partitive, "some")
     prev, next          the word before / after (folded), a list of words; prev_upos, next_upos, next_feats
     first               true: the first word of its sentence (quotes and dashes aside)
     cap                 true: written with a capital away from the sentence's start (Sie, Ihnen: formal you)
@@ -184,6 +188,7 @@ def context(analysis, span, sentence=None, lemma=None):
             if ante:
                 ctx["ante_upos"] = ante[0].upos or ""      # a relative's antecedent (qui: who after a name)
                 ctx["ante_lemma"] = fold(ante[0].lemma or ante[0].surface or "")
+                ctx["ante_prontype"] = dict(ante[0].feats or {}).get("PronType", "")
         head2 = words.get(head[0].head) if head[0].head else None
         if head2:
             ctx["head2_lemma"] = fold(head2[0].lemma)
@@ -231,6 +236,7 @@ def context(analysis, span, sentence=None, lemma=None):
             ctx["subj"] = dict(subj.feats or {})
             ctx["subj_lemma"] = fold(subj.lemma)
             ctx["subj_word"] = fold(subj.surface or "")
+            ctx["subj_upos"] = subj.upos or ""
         if not ctx.get("subj") and dict(vw.feats or {}).get("Person"):
             ctx["subj"] = {k: v for k, v in dict(vw.feats).items() if k in ("Person", "Number")}
     # the words around, by the sentence's tokens
@@ -290,6 +296,10 @@ def _persons(tab):
     return tab["_persons"]
 
 
+# an indefinite pronoun that is a person (qualcuno che: who); the others (qualcosa che, algo que, quelque chose qui,
+# etwas, das: that) are things, and a relative after them is never "who"
+_PERSON_INDEF = {"qualcuno", "nessuno", "chiunque", "alguien", "nadie", "quienquiera", "quelqu'un", "quelqu’un",
+                 "personne", "quiconque", "chacun", "jemand", "niemand", "jeder", "algú", "ningú", "tothom", "cadascú"}
 _CLAUSE_PUNCT = set(",;:.!?，；：。！？、")
 
 
@@ -308,7 +318,9 @@ def _holds(when, ctx, tab):
                 return False
             continue
         if k == "ante_person":              # the antecedent is a name, a pronoun, or a noun on the table's "persons" list
-            p = ctx.get("ante_upos") in ("PROPN", "PRON") or (ctx.get("ante_lemma") or "") in _persons(tab)
+            p = ctx.get("ante_upos") == "PROPN" or (ctx.get("ante_lemma") or "") in _persons(tab) or \
+                (ctx.get("ante_upos") == "PRON" and ((ctx.get("ante_lemma") or "") in _PERSON_INDEF or
+                                                    ctx.get("ante_prontype") not in ("Ind", "Neg", "Tot")))
             if p != bool(v):
                 return False
             continue
@@ -340,7 +352,14 @@ def _holds(when, ctx, tab):
             have = set(ctx.get("before" if k == "prev_any" else "later") or ())
             if bool(vs & have) != (k != "not_later"):
                 return False
-        elif k in ("head_lemma", "head2_lemma", "verb_lemma", "prev", "next", "subj_lemma", "subj_word"):
+        elif k == "verb_lemma_ends":        # the clause verb's lemma ends so (arrepentirse, penedir-se: a pronominal verb)
+            vl = ctx.get("verb_lemma") or ""
+            if not any(vl.endswith(fold(x)) for x in (v if isinstance(v, list) else [v])):
+                return False
+        elif k in ("subj_upos",):
+            if ctx.get(k) not in (v if isinstance(v, list) else [v]):
+                return False
+        elif k in ("lemma", "head_lemma", "head2_lemma", "verb_lemma", "prev", "next", "subj_lemma", "subj_word"):
             vs = [fold(x) for x in (v if isinstance(v, list) else [v])]
             if ctx.get(k) not in vs:
                 return False
