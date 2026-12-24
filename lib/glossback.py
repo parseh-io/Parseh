@@ -15,9 +15,9 @@ import functools
 import re
 
 # the switch: the learner languages it serves, as two blind readers found it (12-24, with the part-of-speech mend):
-# fa 19/1, 19/0; tr 11/2, 11/2; es 18/8, 19/5; fr 10/5, 8/5 (two of fr's worse were grammar words, now never
-# replaced); de 8/6, 8/5 stays out (doctor -> Ärztin, sich, pool); empty, `candidates` gives nothing
-BACKWARDS = frozenset(("fa", "tr", "es", "fr"))
+# fa 19/1, 19/0; tr 11/2, 11/2; es 18/8, 19/5 in at two to one or better; fr 10/5, 8/5 (18 to 10) out until 30 more
+# replaced chunks read at two to one; de 8/6, 8/5 out (doctor -> Ärztin, sich, pool); empty, `candidates` gives nothing
+BACKWARDS = frozenset(("fa", "tr", "es"))
 
 ITEM_WORDS = 3                  # an item of at most this many words is a gloss; a longer one is a definition
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}")

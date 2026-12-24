@@ -998,8 +998,8 @@ class LearnerDictionaryBackwards(unittest.TestCase):
         import glossback
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "attract", "VERB")], ["جلب کردن"])
         # a set of learner languages, as the readers found it: de out
-        self.assertEqual(glossback.BACKWARDS, frozenset(("fa", "tr", "es", "fr")))
-        for g in ("de",):
+        self.assertEqual(glossback.BACKWARDS, frozenset(("fa", "tr", "es")))
+        for g in ("de", "fr"):
             self.assertEqual(glossback.candidates(g, "attract", "VERB"), [], g)
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "NOUN")], ["تکان"])
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "VERB")], ["تکان دادن"])
