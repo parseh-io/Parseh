@@ -2068,6 +2068,9 @@ def chunk_sounds(code, sentence, chunks=None, *, scheme="", other=None, english=
            "words": [], "chunks": []}
     if L.words:
         return _word_layer(L, chunks, spans, sentence, res)
+    if L.code == "en" and RULE_EN_SOUND_LINE and levels["dictionary"]:
+        return _en_layer(sentence, chunks, spans, analysis if analysis is not None else (None if use_an else False),
+                         res)
     if L.script == "latin":
         res["chunks"] = [{"text": _chunk_text(sentence, c, s), "at": s[0] if s else None, "end": s[1] if s else None,
                           "tr": "", "unread": 0, "sure": SURE, "word_index": []} for c, s in zip(chunks, spans)]
@@ -2270,10 +2273,35 @@ RULE_HEAD_AS_THE_LINE = True
 _FA_HAMZA = str.maketrans({"أ": "ء", "إ": "ء", "ئ": "ء", "ؤ": "ء", "\u0654": "ء", "ي": "ی", "ك": "ک"})
 
 
+# a0.8.7, English as the text: the English sound line (lib/ensound.py, docs/lang/en.md §Transliteration) -- IPA
+# in the house style from en.db's, the function words weak, the endings as said; a word en.db cannot say is left out
+# and counted in the chunk's `unread`, never guessed.  Whether a chunk's `tr` and a head's sound reach the page is
+# core's (gloss_units, require_tr); this line answers for English as for any language.
+RULE_EN_SOUND_LINE = True
+
+
+def _en_layer(sentence, chunks, spans, analysis, res):
+    import ensound
+    got = ensound.line(sentence, analysis=analysis if analysis is not None else None)
+    res["levels"]["analyzer"] = bool(analysis)
+    res["words"] = [dict(w, said="", alts=[], guess=not w["sound"]) for w in got["words"]]
+    for c, sp in zip(chunks, spans):
+        ws = [k for k, w in enumerate(got["words"]) if sp and sp[0] <= w["at"] < sp[1]]
+        res["chunks"].append({"text": _chunk_text(sentence, c, sp), "at": sp[0] if sp else None,
+                              "end": sp[1] if sp else None,
+                              "tr": " ".join(got["words"][k]["sound"] for k in ws if got["words"][k]["sound"]),
+                              "unread": sum(1 for k in ws if not got["words"][k]["sound"]), "sure": SURE,
+                              "word_index": ws})
+    return res
+
+
 def head_sound(code, lemma, said, word=None):
     """The sound of `lemma`'s head as the line said its word (`said`, the line's piece without its ezafe: sar-am):
     the headword's reading the piece begins with (sar of sar-am, a whole piece between hyphens); where no row holds
     the lemma, the piece itself when the word is the lemma in another spelling of its hamza (جرئت for جرأت); else ""."""
+    if RULE_EN_SOUND_LINE and languages.get_or_default(code).code == "en":
+        import ensound
+        return ensound.head(lemma)                      # look after: lʊk ˈæftər (its parts: ensound.parts)
     if not (RULE_HEAD_AS_THE_LINE and lemma and said) or " " in said.strip():
         return ""
     try:
