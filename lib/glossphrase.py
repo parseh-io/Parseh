@@ -450,7 +450,7 @@ GRAMMAR["en"] = {
         neg="नहीं", be="", have="", do="", will=""),
     "de": _en_table({"would": "würde",
                      "did|VERB": "tun", "does|VERB": "tun", "do|VERB": "tun", "having|VERB": "haben",
-        "had|VERB": "haben", "has|VERB": "haben", "have|VERB": "haben", "the": "", "a": "", "an": "", "to": "zu",
+        "had|VERB": "haben", "has|VERB": "haben", "have|VERB": "haben", "the": "der", "a": "ein", "an": "ein", "to": "zu",
         "to|PART": "zu", "to|ADP": "zu", "of": "von",
         "at": "an", "in": "in", "into": "in", "on": "auf", "from": "von", "with": "mit", "without": "ohne",
         "for": "für", "about": "über", "before": "vor", "after": "nach", "until": "bis", "under": "unter",
@@ -467,7 +467,7 @@ GRAMMAR["en"] = {
         "no": "kein", "very": "sehr", "also": "auch", "only": "nur"},
         neg="nicht", be="", have="", do="", will="werden"),
     "fr": _en_table({"did|VERB": "faire", "does|VERB": "faire", "do|VERB": "faire", "having|VERB": "avoir",
-        "had|VERB": "avoir", "has|VERB": "avoir", "have|VERB": "avoir", "the": "", "a": "", "an": "", "to": "",
+        "had|VERB": "avoir", "has|VERB": "avoir", "have|VERB": "avoir", "the": "le", "a": "un", "an": "un", "to": "",
         "to|PART": "", "to|ADP": "à", "of": "de", "at": "à",
         "in": "dans", "into": "dans", "on": "sur", "from": "de", "with": "avec", "without": "sans", "for": "pour",
         "about": "sur", "before": "avant", "after": "après", "until": "jusqu'à", "under": "sous", "between": "entre",
@@ -485,7 +485,7 @@ GRAMMAR["en"] = {
         "no": "aucun", "very": "très", "also": "aussi", "only": "seulement"},
         neg="pas", be="", have="", do="", will=""),
     "es": _en_table({"did|VERB": "hacer", "does|VERB": "hacer", "do|VERB": "hacer", "having|VERB": "tener",
-        "had|VERB": "tener", "has|VERB": "tener", "have|VERB": "tener", "the": "", "a": "", "an": "", "to": "",
+        "had|VERB": "tener", "has|VERB": "tener", "have|VERB": "tener", "the": "el", "a": "un", "an": "un", "to": "",
         "to|PART": "", "to|ADP": "a", "of": "de", "at": "en",
         "in": "en", "into": "en", "on": "sobre", "from": "de", "with": "con", "without": "sin", "for": "para",
         "about": "sobre", "before": "antes de", "after": "después de", "until": "hasta", "under": "bajo",
@@ -502,7 +502,7 @@ GRAMMAR["en"] = {
         "each": "cada", "no": "ningún", "very": "muy", "also": "también", "only": "solo"},
         neg="no", be="", have="", do="", will=""),
     "ca": _en_table({"did|VERB": "fer", "does|VERB": "fer", "do|VERB": "fer", "having|VERB": "tenir",
-        "had|VERB": "tenir", "has|VERB": "tenir", "have|VERB": "tenir", "the": "", "a": "", "an": "", "to": "",
+        "had|VERB": "tenir", "has|VERB": "tenir", "have|VERB": "tenir", "the": "el", "a": "un", "an": "un", "to": "",
         "to|PART": "", "to|ADP": "a", "of": "de", "at": "a",
         "in": "a", "into": "a", "on": "sobre", "from": "de", "with": "amb", "without": "sense", "for": "per",
         "about": "sobre", "before": "abans de", "after": "després de", "until": "fins a", "under": "sota",
@@ -659,6 +659,43 @@ def grammar(code, gloss, word, lemma, upos=None):
 # person, number and tense the parse gives; an auxiliary of another verb says nothing, and every other verb stays
 # in its dictionary form (the writing model's work).
 EN_AGREE = True
+EN_ARTICLE_SAID = True  # a gloss language with articles (fr, es, ca, de) always says one: the noun's gender by the
+#                          lexicon, else by the translation's article beside the noun's word, else the masculine
+#                          (eval-c en-fr at 3f54: «avec homme», «poisson», «victime»); "" only where the language has
+#                          none (fa, tr, hi, ja, zh, Arabic's ال on the word, German's plural indefinite)
+# the translation's article before a noun -> (gender, number), per language
+_ART_SAYS = {
+    "fr": {"le": ("m", "sg"), "la": ("f", "sg"), "un": ("m", "sg"), "une": ("f", "sg"), "du": ("m", "sg"),
+           "au": ("m", "sg"), "ce": ("m", "sg"), "cet": ("m", "sg"), "cette": ("f", "sg"), "les": (None, "pl"),
+           "des": (None, "pl"), "aux": (None, "pl"), "ces": (None, "pl")},
+    "es": {"el": ("m", "sg"), "la": ("f", "sg"), "un": ("m", "sg"), "una": ("f", "sg"), "del": ("m", "sg"),
+           "al": ("m", "sg"), "los": ("m", "pl"), "las": ("f", "pl"), "unos": ("m", "pl"), "unas": ("f", "pl"),
+           "este": ("m", "sg"), "esta": ("f", "sg"), "ese": ("m", "sg"), "esa": ("f", "sg")},
+    "ca": {"el": ("m", "sg"), "la": ("f", "sg"), "un": ("m", "sg"), "una": ("f", "sg"), "del": ("m", "sg"),
+           "al": ("m", "sg"), "els": ("m", "pl"), "les": ("f", "pl"), "uns": ("m", "pl"), "unes": ("f", "pl")},
+    "de": {"der": ("m", "sg"), "den": ("m", "sg"), "das": ("n", "sg"), "ein": (None, "sg"), "einen": ("m", "sg"),
+           "eine": ("f", "sg"), "die": ("f", "sg"), "dieser": ("m", "sg"), "diese": ("f", "sg"),
+           "dieses": ("n", "sg")},
+}
+
+
+def _witness_gender(g, eq, translation):
+    """The gender the translation's article beside the noun's word says (avec un homme: m; la victime: f), or None.
+    The word's first letters are matched (victime / victimes); an elided l' says nothing."""
+    says = _ART_SAYS.get(g)
+    if not says or not eq or not translation:
+        return None
+    toks = [t for t in re.findall(r"[^\W\d_]+(?:['\u2019])?", translation.casefold())]
+    head = re.findall(r"[^\W\d_]+", eq.casefold())
+    if not head:
+        return None
+    head = head[-1] if g != "de" else head[0]
+    for k, t in enumerate(toks):
+        if k and (t == head or (len(head) > 3 and t.startswith(head) and len(t) - len(head) <= 2)):
+            got = says.get(toks[k - 1])
+            if got and got[0]:
+                return got[0]
+    return None
 
 _DET_KIND = {"the": "def", "a": "indef", "an": "indef", "this": "prox", "these": "prox", "that": "dist",
              "those": "dist", "my": "my", "your": "your", "his": "his", "her": "his", "its": "his", "our": "our",
@@ -727,7 +764,9 @@ def determiner(gloss, key, gender, number, case=None, before=""):
         if kind == "indef" and number == "pl":
             return ""
         if gender is None and number != "pl":
-            return "" if article else None
+            if not (article and EN_ARTICLE_SAID):
+                return "" if article else None
+            gender = "m"                # an article is said: the masculine where nothing gives the gender
         col = "pl" if number == "pl" else gender
         case = case if case in _DE_DER else "nom"
         if kind == "def":
@@ -745,6 +784,8 @@ def determiner(gloss, key, gender, number, case=None, before=""):
         form = table.get(gender if gender != "n" else "m") if gender else None
         if form is None and len({v for k, v in table.items() if not k.endswith("pl")}) == 1:
             form = table.get("m")                       # mi, su, notre: one form for both genders
+    if form is None and article and EN_ARTICLE_SAID:
+        form = table.get("pl" if number == "pl" else "m") or table.get("mpl" if number == "pl" else "m")
     if form is None:
         return "" if article else None
     if g in ("fr", "ca") and number != "pl" and before and _VOWEL.match(before):
@@ -834,12 +875,13 @@ def _de_case(noun, kids, said):
     return {"obj": "acc", "iobj": "dat"}.get(rel, "nom")
 
 
-def agree(gloss, words, analysis):
+def agree(gloss, words, analysis, translation=None):
     """English as the text, after every word is chosen (glossing._read_bare): the determiners agreed with their
     nouns and be / have conjugated where they are the clause's own verb, in place on `words` (each word's "marker"):
     the determiners in French, Spanish, Catalan, German, Arabic (its demonstratives); in every language there is
     (its negation too), a reflexive object (kill himself: خودش را, kendini, se) and a pro-verb do (he did,: nothing).
-    Nothing without a parse."""
+    `translation`: the sentence's translation, the witness of a noun's gender the lexicon does not know (avec un
+    homme).  Nothing without a parse."""
     import glosslexicon
     g = gloss.split(".")[0]
     if not EN_AGREE or analysis is None:
@@ -883,17 +925,30 @@ def agree(gloss, words, analysis):
             pass
         elif surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss",
                                                                                      "det:poss"):
+            article = _DET_KIND[surface] in ("def", "indef")
             noun = P.get(pw.head)
             if noun is None or noun.upos not in ("NOUN", "PROPN") or at.get(noun.id) is None:
+                if article and EN_ARTICLE_SAID:
+                    form = determiner(g, surface, None, "sg")
+                    if form:
+                        w["marker"], w["agreed"] = form, {"gender": None, "number": "sg"}
                 continue
-            if any(P[x].upos in ("NOUN", "PROPN") for x in P if min(pw.id, noun.id) < x < max(pw.id, noun.id)):
-                if _DET_KIND[surface] in ("def", "indef"):
-                    w["marker"] = ""
-                continue                    # the orchestra leader: the line's next noun is not the one it agrees with
+            between = [P[x] for x in sorted(P) if min(pw.id, noun.id) < x < max(pw.id, noun.id)
+                       and P[x].upos in ("NOUN", "PROPN")]
+            if between:
+                if not (article and EN_ARTICLE_SAID):
+                    if article:
+                        w["marker"] = ""
+                    continue                # the orchestra leader: the line's next noun is not the one it agrees with
+                head_noun, noun = noun, between[0]  # the article stands before the line's next noun: agrees with it
+            else:
+                head_noun = noun
             eq = said(noun.id)
             gender = glosslexicon.gender(g, eq, (noun.lemma or "").casefold()) if eq else None
+            if gender is None and EN_ARTICLE_SAID:
+                gender = _witness_gender(g, eq, translation)
             number = "pl" if (noun.feats or {}).get("Number") == "Plur" else "sg"
-            case = _de_case(noun, kids, said) if g == "de" else None
+            case = _de_case(head_noun, kids, said) if g == "de" else None
             if case == "with":              # im, zum: the preposition holds the article
                 form = "" if _DET_KIND[surface] == "def" else determiner(g, surface, gender, number, "dat")
             else:

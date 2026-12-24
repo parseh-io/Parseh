@@ -393,8 +393,11 @@ class EnglishGrammarWords(unittest.TestCase):
             for w in ("the", "a", "to", "to|PART", "to|ADP", "of", "had", "been", "will", "do", "it", "there", "not",
                       "don't", "and", "in", "i", "we"):
                 self.assertIn(w, table, (gloss, w))
-            for w in ("the", "had", "been", "do", "did", "there") + (("to|PART",) if gloss != "de" else ()):
-                self.assertEqual(table[w], "", (gloss, w))      # German writes zu before its infinitive
+            for w in (("the",) if gloss not in ("de", "fr", "es", "ca") else ()) + ("had", "been", "do", "did",
+                                                                              "there") + \
+                    (("to|PART",) if gloss != "de" else ()):
+                self.assertEqual(table[w], "", (gloss, w))      # German writes zu before its infinitive; an
+                #                                                 article where the language has one
             self.assertTrue(table["not"] and table["and"] and table["we"], gloss)
 
     def test_would_is_not_will_in_german(self):
@@ -595,15 +598,15 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(G.determiner("fr", "the", "m", "sg", before="docteur"), "le")
         self.assertEqual(G.determiner("fr", "an", "f", "sg", before="heure"), "une")
         self.assertEqual(G.determiner("fr", "the", None, "pl"), "les")       # the plural says no gender
-        self.assertEqual(G.determiner("fr", "the", None, "sg"), "")          # unknown: left out
-        self.assertEqual(G.determiner("es", "the", None, "pl"), "")          # los or las: left out
+        self.assertEqual(G.determiner("fr", "the", None, "sg"), "le")        # unknown: the masculine, never nothing
+        self.assertEqual(G.determiner("es", "the", None, "pl"), "los")
         self.assertEqual(G.determiner("es", "the", "f", "pl"), "las")
         self.assertEqual(G.determiner("ca", "the", "f", "sg", before="hora"), "l'")
         self.assertEqual(G.determiner("de", "the", "n", "sg"), "das")
         self.assertEqual(G.determiner("de", "the", "m", "sg", "acc"), "den")
         self.assertEqual(G.determiner("de", "the", "n", "sg", "dat"), "dem")
         self.assertEqual(G.determiner("de", "a", "f", "sg", "dat"), "einer")
-        self.assertEqual(G.determiner("de", "the", None, "sg"), "")
+        self.assertEqual(G.determiner("de", "the", None, "sg"), "der")
 
     def test_a_possessive_or_demonstrative_agrees_or_keeps_its_word(self):
         import glossphrase as G
@@ -629,10 +632,10 @@ class EnglishAgreement(unittest.TestCase):
         self.assertIsNone(G.conjugate("es", "be", "Past", 3, "sg"))             # ser or estar: not guessed
         self.assertEqual(G.conjugate("es", "be", "Past", 3, "sg", there=True), "hab\u00eda")
 
-    def _agree(self, gloss, rows, said):
+    def _agree(self, gloss, rows, said, translation=None):
         import glossphrase as G
         words = _words(rows, said)
-        G.agree(gloss, words, _Analysis(rows))
+        G.agree(gloss, words, _Analysis(rows), translation=translation)
         return [w["marker"] if w.get("marker") is not None else w["equivalent"] for w in words]
 
     def test_the_hall_was_crowded(self):        # en-fr 34: «le salle être»
@@ -661,6 +664,40 @@ class EnglishAgreement(unittest.TestCase):
                 _PW(3, "dinner", "dinner", "NOUN", 2, "obj")]
         self.assertEqual(self._agree("fr", rows, {"We": ("nous",), "had": ("avoir",), "dinner": "d\u00eener"}),
                          ["nous", "avions", "d\u00eener"])
+
+    def test_a_language_with_articles_always_says_one(self):     # eval-c en-fr at 3f54: tier W 13, 30, 89, 111, 120, 141
+        import glossphrase as G
+        for g in ("fr", "es", "ca", "de"):          # the table itself never says nothing for the / a / an
+            for w in ("the", "a", "an"):
+                self.assertTrue(G.grammar("en", g, w, w, "DET"), (g, w))
+        for g in ("fa", "tr", "hi", "ja", "zh", "ar"):
+            self.assertEqual(G.grammar("en", g, "the", "the", "DET"), "", g)
+        man = [_PW(1, "with", "with", "ADP", 3, "case"), _PW(2, "a", "a", "DET", 3, "det"),
+               _PW(3, "man", "man", "NOUN", 0, "root", {"Number": "Sing"})]
+        # 30 «avec homme»: homme's gender from the translation's article beside it
+        self.assertEqual(self._agree("fr", man, {"with": ("avec",), "a": ("",), "man": "homme"}, "avec un homme"),
+                         ["avec", "un", "homme"])
+        fish = [_PW(1, "the", "the", "DET", 2, "det"), _PW(2, "fish", "fish", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("fr", fish, {"the": ("",), "fish": "poisson"}, "et le poisson"), ["le", "poisson"])
+        victim = [_PW(1, "the", "the", "DET", 2, "det"), _PW(2, "victim", "victim", "NOUN", 0, "root",
+                                                          {"Number": "Sing"})]
+        self.assertEqual(self._agree("fr", victim, {"the": ("",), "victim": "victime"}, "la victime exposée"),
+                         ["la", "victime"])
+        self.assertEqual(self._agree("es", victim, {"the": ("",), "victim": "víctima"}, "la víctima expuesta"),
+                         ["la", "víctima"])
+        self.assertEqual(self._agree("de", fish, {"the": ("",), "fish": "Fisch"}, "und der Fisch"), ["der", "Fisch"])
+        # no witness and no gender: the masculine, never nothing
+        self.assertEqual(self._agree("fr", fish, {"the": ("",), "fish": "poisson"}), ["le", "poisson"])
+        self.assertEqual(self._agree("fr", man, {"with": ("avec",), "a": ("",), "man": "homme"}),
+                         ["avec", "un", "homme"])
+        # a noun between: the article still said (the orchestra leader)
+        lead = [_PW(1, "the", "the", "DET", 3, "det"), _PW(2, "orchestra", "orchestra", "NOUN", 3, "compound"),
+                _PW(3, "leader", "leader", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("fr", lead, {"the": ("",), "orchestra": "orchestre", "leader": "chef"},
+                                     "le chef d'orchestre")[0], "l'")         # l'orchestre
+        # a plural indefinite in German stays unsaid: Fische
+        fishes = [_PW(1, "the", "the", "DET", 2, "det"), _PW(2, "fish", "fish", "NOUN", 0, "root", {"Number": "Plur"})]
+        self.assertEqual(self._agree("fr", fishes, {"the": ("",), "fish": "poissons"}), ["les", "poissons"])
 
     def test_spanish_del_al_no_and_such(self):      # diag-d S-article-agree: es 12, 104 «de el», 16 «ninguno», fr 41
         rows = [_PW(1, "of", "of", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
@@ -729,12 +766,12 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(self._agree("de", rows, {"boy": "Junge", "had": ("",), "to": ("",), "go": "gehen"}),
                          ["Junge", "", "", "gehen"])
 
-    def test_an_article_before_another_noun_is_left_out(self):   # en-de 6 «of the orchestra [leader]»
+    def test_an_article_before_another_noun_agrees_with_the_next_noun(self):   # en-de 6 «of the orchestra [leader]»
         rows = [_PW(1, "of", "of", "ADP", 4, "case"), _PW(2, "the", "the", "DET", 4, "det"),
                 _PW(3, "orchestra", "orchestra", "NOUN", 4, "compound", {"Number": "Sing"}),
                 _PW(4, "leader", "leader", "NOUN", 0, "root", {"Number": "Sing"})]
         self.assertEqual(self._agree("de", rows, {"of": ("von",), "the": ("",), "orchestra": "Orchester",
-                                                  "leader": "Leiter"}), ["von", "", "Orchester", "Leiter"])
+                                                  "leader": "Leiter"}), ["von", "dem", "Orchester", "Leiter"])
 
     def test_german_case_and_the_preposition_that_holds_the_article(self):   # en-de 6, 71
         rows = [_PW(1, "of", "of", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
@@ -755,8 +792,10 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(self._agree("fr", rows, {"of": ("de",), "the": ("",), "wallops": "coup"}),
                          ["des", "", "coup"])
         rows[2] = _PW(3, "things", "thing", "NOUN", 0, "root", {"Number": "Sing"})
+        self.assertEqual(self._agree("fr", rows, {"of": ("de",), "the": ("",), "things": "chose"}, "de la chose"),
+                         ["de", "la", "chose"])                     # chose: no tagged row, the translation's la
         self.assertEqual(self._agree("fr", rows, {"of": ("de",), "the": ("",), "things": "chose"}),
-                         ["de", "", "chose"])                                  # chose: no tagged row, left out
+                         ["du", "", "chose"])                       # no witness: the masculine, never nothing
 
 
 class TranslationUses(unittest.TestCase):
