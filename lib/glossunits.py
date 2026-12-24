@@ -900,12 +900,15 @@ def _words_of(code, sentence, names=None):
             else:
                 cut.append((w, at, n))
         spans = cut
+    as_word = {}
     if L.code == "fa":
         cut = []
         for w, at, n in spans:
-            for piece, k in ([(w, 0)] if any(_heard(lookup._fold(w, L), n) for n in latin) else
-                             _fa_glued(code, w, L)):     # (a name the translation gives is no two words: هرمیون)
+            pieces = [(w, 0)] if any(_heard(lookup._fold(w, L), n) for n in latin) else _fa_glued(code, w, L)
+            for piece, k in pieces:     # (a name the translation gives is no two words: هرمیون)
                 cut.append((piece, at + k, len(piece)))
+                if lookup._fold(piece, L) == "ب" and len(pieces) > 1 and k == 0:
+                    as_word[at] = "به"  # (بپایش: به, never the letter)
         spans = cut
     for i, (w, at, n) in enumerate(spans):        # (a sentence of any length, whole: the cost is linear, ~1.3 s a
                                                   # thousand Persian words on the dictionary alone)
@@ -913,6 +916,8 @@ def _words_of(code, sentence, names=None):
         if eli:
             f = f.replace("’", "'")     # (a curly apostrophe is the closed lists' and the dictionary's straight one)
         out.append({"i": i, "at": at, "len": n, "word": w, "fold": f})
+        if at in as_word and f == "ب":
+            out[-1].update(fold=as_word[at], _as=as_word[at])
     return out
 
 
@@ -999,6 +1004,94 @@ def _fa_light_glued(code, w, L):
     return []
 
 
+FA_GLUED_PREPS = ("به", "در", "بر", "از", "ب")
+FA_NUMBERS = set("""یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست سی
+چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد هزار میلیون میلیارد""".split())      # (ب: به as older books write it onto its noun, بپایش)
+
+
+def _fa_prep_glued(code, w, L, got):
+    """A PREPOSITION OR و WRITTEN ONTO A WORD (به‌حلق, بپایش, دربر, هزارو) that no source knows whole: the two words,
+    where the rest is a word the dictionary has (a noun, an adjective, a pronoun or a number, its endings allowed:
+    به‌دنیای, به‌چوبۀ), never a verb (بردار, بخورم are a verb's own).  Only a token with no hit, or one the spoken
+    pass reads only as words written together, is cut.  -> [(piece, offset)] or []."""
+    hits = got.get("hits") or []
+    via = got.get("via") or ""
+    if hits and not ("written together" in via or "object marker" in via):
+        return []
+    mark = lambda ch: "\u064b" <= ch <= "\u0652" or ch in "\u0670\u0654\u200c"
+    letters = [(k, ch) for k, ch in enumerate(w) if not mark(ch)]
+    bare = lookup._fold("".join(ch for _k, ch in letters), L)
+    if len(bare) != len(letters):
+        return []
+    # never a word a dictionary has, its ezafe or ending off (درباره‌ی: درباره; بنای: بنا)
+    c = lookup._conn(code)
+    stems = {bare, bare[:-1] if bare.endswith(("ی", "ۀ")) else bare, bare[:-2] if bare.endswith("هی") else bare,
+             bare[:-1] + "ه" if bare.endswith("ۀ") else bare}
+    if any(lookup._fold(h.get("headword") or "", L).replace("\u200c", "") in stems and
+           (h.get("pos") or "") not in ("prep", "conj") for h in hits):
+        return []
+    for x in stems:
+        if c is not None and c.execute("SELECT 1 FROM entry WHERE replace(headword, char(8204), '') = ? LIMIT 1",
+                                       (x,)).fetchone():
+            return []
+        try:
+            import owndict
+            if owndict.entries(code, x, via_forms=False):
+                return []
+        except Exception:
+            pass
+
+    def nominal(x, p):
+        g = _looked_up(code, x, None)
+        if "written together" in (g.get("via") or ""):
+            return False
+        hs = g.get("hits") or []
+        if not hs:
+            return False
+        fx = lookup._fold(x, L)
+        if p == "ب" and fx.endswith(("م", "ی", "د", "ن")) and any(
+                (h.get("pos") or "") == "verb" and "present stem" in (h.get("note") or "") for h in hs):
+            return False        # بگریزم is گریختن's subjunctive, never به + گریزم (بپایش is به پایش)
+        verb = lambda v: c is not None and c.execute(
+            "SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1", (v,)).fetchone()
+        if c is not None and c.execute("SELECT 1 FROM form WHERE form = ? AND note LIKE '%participle%' LIMIT 1",
+                                       (fx,)).fetchone() or fx.endswith("ه") and verb(fx[:-1] + "ن"):
+            return False        # (a participle after بر / در is a compound verb's: برافروخته, افروختن)
+        if p == "ب" and any(fx.endswith(e) and verb(fx[:-len(e)] + "دن") for e in ("م", "ی", "د", "یم", "ید", "ند")):
+            return False        # (بچکانم: چکاندن's subjunctive)
+        pos = hs[0].get("pos") or ""
+        joiner = "\u200c" in w[:at(len(p)) + 1]
+        if not joiner and p != "ب" and len(lookup._fold(hs[0].get("headword") or "", L)) < 3:
+            return False        # (دریل‌ها, درچه: a short word after در with no joiner is the one word's end)
+        return pos in ("noun", "adj", "pron", "num", "propn") or (
+            p != "ب" and (pos in ("prep", "adv") or fx in ("این", "آن", "اینها", "آنها", "همه", "همین", "همان")))
+
+    def at(n):              # the offset in w after its first n letters (and a joiner after them)
+        k = letters[n][0] if n < len(letters) else len(w)
+        return k
+
+    cut = None
+    for p in sorted(FA_GLUED_PREPS, key=len, reverse=True):
+        if bare.startswith(p):
+            rest = w[at(len(p)):].lstrip("\u200c")
+            if len(bare) - len(p) >= (3 if p == "ب" else 2) and nominal(rest, p):
+                cut = len(p)
+                break
+    if cut is None and bare.endswith("و") and len(bare) >= 4 and "\u200c" not in w:
+        head = bare[:-1]
+        g = _looked_up(code, head, None)
+        if head in FA_NUMBERS:
+            cut = len(bare) - 1      # هزارو یک: هزار و یک
+    if cut is None:
+        return []
+    k = at(cut)
+    left = w[:k].rstrip("\u200c")
+    right_at = k
+    while right_at < len(w) and w[right_at] == "\u200c":
+        right_at += 1
+    return [(left, 0), (w[right_at:], right_at)] if w[right_at:] and left else []
+
+
 def _fa_glued(code, w, L):
     """WORDS WRITTEN TOGETHER that no dictionary has whole (ازمیان, کرم‌خورده): each piece a word of its own, where
     the look-up found the word only as the pieces the spoken pass names and neither dictionary spells them as one;
@@ -1009,6 +1102,9 @@ def _fa_glued(code, w, L):
         light = _fa_light_glued(code, w, L)
         if light:
             return light
+    prep = _fa_prep_glued(code, w, L, got)
+    if prep:
+        return prep
     if "written together" not in (got.get("via") or "") or not hits:
         return [(w, 0)]
     parts = [lookup._fold(p, L) for p in (hits[0].get("spoken") or {}).get("parts") or []]
@@ -1141,7 +1237,7 @@ def _fa_spellings(code, word, look, res, whole=False):
 
 def _lemmas(code, w, register):
     L0 = languages.get_or_default(code)
-    got = _looked_up(code, w["word"], register)
+    got = _looked_up(code, w.get("_as") or w["word"], register)
     if "’" in w["word"] and recipe(code).get("elisions"):
         # (a curly apostrophe looked up as the dictionary writes it, where that finds the word whole: c’era, c'era)
         straight = _looked_up(code, w["word"].replace("’", "'"), register)

@@ -2773,3 +2773,18 @@ class Elision(Base):
     def test_a_curly_apostrophe_is_the_closed_lists_straight_one(self):
         self.assertEqual(glossunits._words_of("it", "l\u2019ombra")[0]["fold"], "l'")
         self.assertEqual(glossunits.units("it", "l\u2019ombra")[0]["kind"], "grammar")
+
+
+class PersianGlued(Base):
+    """A preposition or و written onto its word that no source knows whole (dict's single-word measure)."""
+
+    def test_a_preposition_glued_to_its_noun(self):
+        # dict's forty: به‌حلق, بپایش, هزارو (یک) are two words; a word of the dictionary and a verb stay whole
+        _add("fa", [(830, "حلق", "noun", "throat", []), (831, "پا", "noun", "foot", ["پایش"], "possessive"),
+                    (832, "هزار", "noun", "thousand", []), (833, "بردار", "noun", "vector", [])])
+        glossunits._LOOKED.clear()
+        self.assertEqual([w["word"] for w in glossunits._words_of("fa", "به\u200cحلق")], ["به", "حلق"])
+        self.assertEqual([(w["word"], w["fold"]) for w in glossunits._words_of("fa", "بپایش")],
+                         [("ب", "به"), ("پایش", "پایش")])
+        self.assertEqual([w["word"] for w in glossunits._words_of("fa", "هزارو یک")], ["هزار", "و", "یک"])
+        self.assertEqual([w["word"] for w in glossunits._words_of("fa", "بردار")], ["بردار"])
