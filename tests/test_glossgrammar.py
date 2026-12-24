@@ -287,6 +287,55 @@ class German(unittest.TestCase):
             self.assertGreater(c[cls], 0, cls)
 
 
+class Arabic(unittest.TestCase):
+    """The ar-en census rows (diag-b) by a parse written out: whole grammar words; the clitics are glossendings'."""
+
+    def say(self, word, lemma=None, **ctx):
+        return G.grammar("ar", "en", word, lemma or word, ctx.get("upos"), ctx)
+
+    def test_inna_and_in_by_the_next_word(self):                    # ar-en 53.0 «إِن الدموعَ», 146.0: read "if"
+        self.assertEqual(self.say("إِن", "إِنَّ", upos="CCONJ", next_tag="N------S4D", next_upos="NOUN"), "indeed")
+        self.assertEqual(self.say("إن", upos="CCONJ", next_tag="VP-A-3MS--", next_upos="VERB"), "if")
+        self.assertEqual(self.say("إن", upos="CCONJ", prev="قال", next_upos="NOUN"), "that")
+        self.assertEqual(self.say("وإن", "إن", upos="CCONJ", proclitic=["و"], next_tag="VP-A-3MS--"), "even if")
+
+    def test_an_before_a_present_verb_is_to(self):                  # ar-en «أن يناما»: "to"
+        self.assertEqual(self.say("أن", upos="CCONJ", next_tag="VISA-3MD--"), "to")
+        self.assertTrue(G.reading("ar", "أن", "أن", "CCONJ", {"upos": "CCONJ", "prev": "قبل", "next_tag": "VISP-3MS--"})["unsaid"])
+
+    def test_lamma_after_law_is_would_not(self):                    # ar-en 57.3 «لو ضربوا عنزاً لما قالت»: "what"
+        self.assertEqual(self.say("لما", upos="DET", before=["لو", "ضربوا", "عنزا"], next_tag="VP-A-3FS--"), "would not")
+        self.assertEqual(self.say("لما", upos="DET", before=["ثم"], next_tag="VP-A-3MS--"), "when")
+
+    def test_ma_by_its_place(self):                                 # ar-en 129.0 «وما العاجز إلا جسمه»: "as long as"
+        self.assertEqual(self.say("وما", "ما", upos="DET", proclitic=["و"], later=["العاجز", "إلا", "جسمه"]), "not")
+        self.assertEqual(self.say("ما", upos="DET", prev_upos="ADP"), "what")
+
+    def test_alladhi_is_never_whose(self):                          # ar-en: all three relatives read "whose"
+        self.assertEqual(self.say("التي", "الذي", upos="DET"), "that")
+
+    def test_qad_has_and_may(self):                                 # ar-en 32.3 «قد سرقت»: "to cut into strips"
+        self.assertEqual(self.say("قد", upos="PART", next_tag="VP-P-3FS--", before=["إذا", "كانت", "السيارة"]), "had")
+        self.assertEqual(self.say("قد", upos="PART", next_tag="VIIA-3MS--"), "may")
+
+    def test_min_is_from_and_than_after_an_elative(self):           # ar-en 21.0, 22.1: "than" for "from"
+        self.assertEqual(self.say("من", upos="ADP", rel="case"), "from")
+        self.assertEqual(self.say("من", upos="ADP", prev="أكثر"), "than")
+
+    def test_a_preposition_with_its_pronoun_and_the_clitic_before_it(self):   # ar-en 110.1, 128.1: "in"
+        self.assertEqual(self.say("وفيه", "في", upos="ADP"), "in it")
+        rd = G.reading("ar", "فيه", "في", "ADP", {"upos": "ADP"})
+        self.assertEqual(rd["voc"], {"base": "في", "label": "+ -ه"})
+        self.assertEqual(self.say("عنده", "عند", upos="ADP"), "he has")
+        self.assertEqual(self.say("له", "ل", upos="ADP", prev="كان"), "he had")
+
+    def test_a_word_the_units_lemmatised_as_a_particle_is_not_its_row(self):   # ar-en 75.1 ألمَ "pain" read lam
+        self.assertIsNone(self.say("ألمَ", "لم", upos="NOUN"))
+
+    def test_short_vowels_fold_away(self):
+        self.assertEqual(G.fold("إِنَّ"), "إن")
+
+
 class Context(unittest.TestCase):
     """glossgrammar.context over a parse made here (the shape of analyzer.Result)."""
 
