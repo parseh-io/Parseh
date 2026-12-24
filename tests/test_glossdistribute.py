@@ -151,11 +151,21 @@ class Both(Mocked):
         self.assertTrue(pr[2]["agreed"])                        # «late» in both
         self.assertEqual(set(got["per"]), {"nllb", "quickmt"})
 
+    def test_doubt_record(self):
+        got = G.distribute("it", "en", SENT, CHUNKS, {"nllb": T1, "quickmt": T2}, over=FIXED)
+        d = got["proposals"][2]["doubt"]                        # «late», said by both
+        self.assertEqual(d["translators"], "agree")
+        self.assertEqual(d["stretches"], 1)
+        self.assertGreater(d["margin"], 0)                      # the nearest other division scores lower
+        self.assertIn("falls", d["sources"])
+        self.assertEqual(got["proposals"][1]["doubt"]["translators"], "only one says it")
+
     def test_neither_says_it(self):
         with mock.patch.object(glossscore, "falls", _falls({T1: F1})):
             got = G.distribute("it", "en", SENT, CHUNKS, {"nllb": T1}, over=FIXED)
         self.assertTrue(got["proposals"][1]["unexpressed"])
         self.assertIsNone(got["proposals"][1]["provider"])
+        self.assertEqual(got["proposals"][1]["doubt"]["translators"], "neither says it")
 
 
 class Nothing(unittest.TestCase):

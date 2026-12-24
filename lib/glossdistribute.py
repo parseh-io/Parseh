@@ -243,6 +243,44 @@ def shares(labels, ev, p=None):
     return out
 
 
+def _argmax_is(row, c):
+    """1 if the row's highest value is at c, 0 if elsewhere, None if the row says nothing (all at or under 0)."""
+    if not row or max(row) <= 0:
+        return None
+    return 1 if row.index(max(row)) == c else 0
+
+
+def doubt(c, words, labels, ev, sources):
+    """The doubt record of chunk c's share, plain values and no thresholds: "margin" = how much the labelling's
+    score falls in the nearest other division of this chunk (an edge word of the share given to its runner-up, or
+    a neighbouring word taken in), "sources" = per evidence the share of the share's words it puts first on this
+    chunk (1.0 all, 0.0 none; absent = the source said nothing), "stretches"."""
+    E = ev["all"]
+    T = len(E)
+    C = len(E[0]) if E else 0
+    ws = set(words)
+    alts = []
+    for t in range(T):
+        on = t in ws
+        near = on and (t - 1 not in ws or t + 1 not in ws) or (not on and (t - 1 in ws or t + 1 in ws))
+        if not near:
+            continue
+        if on:                          # give it to the best other chunk (or to nobody, at value 0)
+            alts.append(E[t][c] - max([E[t][x] for x in range(C) if x != c] + [0.0]))
+        else:                           # take it in from its own chunk (or from nobody)
+            own = E[t][labels[t]] if labels[t] is not None else 0.0
+            alts.append(own - E[t][c])
+    out = {}
+    for name, table in sources.items():
+        if not table:
+            continue
+        vals = [_argmax_is(table[t], c) for t in words]
+        vals = [v for v in vals if v is not None]
+        if vals:
+            out[name] = round(sum(vals) / len(vals), 3)
+    return {"margin": round(min(alts), 4) if alts else None, "sources": out}
+
+
 # THE STRENGTH: P(the share reads as the reader's copy, graded right or usable), a logistic fit on the development
 # reference spans (the five pairs' 150s, both translators, 1466 shares said; tools/calib.py).  Held out one pair at a
 # time, the top quarter by this strength read good 92-100 %, the bottom quarter 50-74 % (base 73-88 %).  The two
@@ -363,6 +401,9 @@ def divide(code, gloss, sentence, chunks, translation, provider=None, tspans=Non
             w["link"] = round(links[w["k"]][c], 4) if links else None
             w["fall"] = round(falls[w["k"]][c], 4) if falls else None
         mine = set(sh["words"])
+        dbt = doubt(c, sh["words"], labels, ev, {"falls": relative_falls(falls) if falls else None,
+                                                 "links": links, "other translator": agree, "votes": vt})
+        dbt.update(stretches=len(stretches), unexpressed=sh["unexpressed"], no_share=not sh["words"])
         by_word = []                    # per source word of the chunk: the share words the links give it (the span
         for (a, b), cc in _source_words(sentence, chunks):     # lane reads each unit's relations from these)
             if cc != c:
@@ -373,7 +414,8 @@ def divide(code, gloss, sentence, chunks, translation, provider=None, tspans=Non
                     "text": " ".join(translation[a:b] for a, b in stretches), "per_word": sh["per_word"],
                     "strength": sh["strength"], "best": sh["best"], "margin": sh["margin"],
                     "features": sh["features"],
-                    "unexpressed": sh["unexpressed"], "nobody_at_edges": edges, "by_word": by_word})
+                    "unexpressed": sh["unexpressed"], "nobody_at_edges": edges, "by_word": by_word,
+                    "doubt": dbt})
     got = {"provider": provider, "translation": translation, "tspans": tspans, "labels": labels, "chunks": out,
            "evidence": {"falls": falls, "links": links, "agree": agree, "votes": vt}}
     LAST["divide"] = got
@@ -425,7 +467,8 @@ def distribute(code, gloss, sentence, chunks, translations, votes=None, over=Non
             and bool(content(gloss, said[0][1]["texts"]))
         if not said:
             props.append({"provider": None, "text": "", "stretches": [], "strength": 0.0, "agreed": False,
-                          "unexpressed": True})
+                          "unexpressed": True, "doubt": {"translators": "neither says it",
+                                                         "per": {pid: x["doubt"] for pid, x in cand}}})
             continue
         if agreed:                      # the strength with the agreement known
             for _pid, x in said:
@@ -434,5 +477,8 @@ def distribute(code, gloss, sentence, chunks, translations, votes=None, over=Non
         pid, s = max(said, key=lambda x: x[1]["strength"])
         st = s["strength"]
         props.append({"provider": pid, "text": s["text"], "stretches": s["stretches"], "strength": round(st, 4),
-                      "agreed": agreed, "unexpressed": False})
+                      "agreed": agreed, "unexpressed": False,
+                      "doubt": dict(s["doubt"], translators="agree" if agreed else
+                                    ("only one says it" if len(said) == 1 else
+                                     ("disagree" if len(cand) == 2 else "one translator")))})
     return {"per": per, "proposals": props}
