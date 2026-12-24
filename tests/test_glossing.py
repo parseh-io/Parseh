@@ -640,7 +640,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
             if words[k]["lemma"] == "انداختن" and G.BORROW:
                 return "been thrown", (tr.index("been"), tr.index("into") - 1)
             return real(gloss, words, k, *a)
-        with mock.patch.object(G, "_borrow", borrow):
+        with mock.patch.object(G, "_borrow", borrow), mock.patch.object(G, "VERB_FITS", True):   # off by default
             r = G.read_sentence("fa", "en", s, [[0, i], [i, len(s)]], levels=["dictionary", "analyzer"],
                                 context={"translation": tr})
         self.assertNotIn("been", r["chunks"][1]["en"])
@@ -651,6 +651,10 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G._span_end_trim("a meaningful song in", ["song", "full of meaning", "that"]),
                          "a meaningful song")
         self.assertIsNone(G._span_end_trim("a song that", ["song", "that"]), "a word the chunk says stays")
+        w = lambda eq, marker=None: {"equivalent": eq, "marker": marker, "alts": []}
+        self.assertIn("that", G._own_said([w("to believe"), w("", "that")], [0, 1]),
+                      "57 «معتقد بود که»: که's that is the chunk's own")
+        self.assertIn("who", G._own_said([w("", "that")], [0]), "109 «هری، که»: Even Harry, who")
 
     def test_a_dictionary_word_the_books_translations_spell_as_one_name_is_a_name_of_that_book(self):
         # fa-en 134 ران: "thigh" in the dictionary, Ron in harry-potter-1; at least 3 sentences, 2 in 3 of its
@@ -666,6 +670,114 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("fa", "en", "ران خندید.", [[0, 3]], levels=["dictionary", "analyzer"],
                             context={"translation": "Ron laughed.", "book_names": book})
         self.assertEqual(r["words"][0]["evidence"]["chose"], "name")
+        for w, spelt in (("عربی", "Arabic"), ("شیخ", "Sheikh"), ("ماما", "Mama")):   # English capitalises these
+            S4 = ["%s گفت نه." % w, "هری و %s رفتند." % w, "%s خندید." % w]
+            T4 = ["%s said no." % spelt, "Harry and %s went." % spelt, "%s laughed." % spelt]
+            self.assertNotIn(w, G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
+                                                          enumerate(S4)], translation=dict(zip(S4, T4)), region=[]),
+                             "%s: one of its own meanings, capitalised" % spelt)
+        S5 = ["بیل گفت نه.", "هری و بیل رفتند.", "بیل خندید."]     # Bill stays: a name sense is no ordinary meaning
+        T5 = ["Bill said no.", "Harry and Bill went.", "Bill laughed."]
+        self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
+                                                   enumerate(S5)], translation=dict(zip(S5, T5)), region=[]).get("بیل"),
+                         "Bill")
+        S7 = ["در خیابان پریوت درایو.", "خانه پریوت درایو بود.", "او به درایو رفت.", "لی آمد.", "لی رفت.", "لی خندید."]
+        T7 = ["On Privet Drive.", "The house was on Privet Drive.", "He went to Privet Drive.",
+              "Lee Jordan came.", "Then Lee Jordan left.", "Lee laughed."]
+        got = G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in enumerate(S7)],
+                           translation=dict(zip(S7, T7)), region=["پریوت"])
+        self.assertNotIn("درایو", got, "Drive: always second in Privet Drive, part of a place's name")
+        self.assertEqual(got.get("لی"), "Lee", "Lee Jordan: Lee stands first, a name")
+        S6 = ["خانم هوچ گفت نه.", "خانم هوچ رفت.", "هوچ خندید.", "هوچ آمد.", "هوچ نشست.", "هوچ دوید."]
+        T6 = ["Mrs. Hutch said no.", "Mrs. Hutch left.", "Hutch laughed.", "Hooch came.", "Hooch sat.", "Hutch ran."]
+        got = G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in enumerate(S6)],
+                           translation=dict(zip(S6, T6)), region=["هوچ"])
+        self.assertEqual(got.get("هوچ"), "Hooch", "harry-potter-1 16: the spelling nearest huč, not the commonest")
+        S3 = ["رون گفت نه.", "هری و رون رفتند.", "رون خندید."]      # harry-potter-1 رون: a form with no head sound
+        T3 = ["Ron said no.", "Harry and Ron went.", "Ron laughed."]
+        self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
+                                                   enumerate(S3)], translation=dict(zip(S3, T3)), region=[]).get("رون"),
+                         "Ron")
+
+    def test_the_parses_features_decide_a_pronouns_meaning_before_any_count(self):
+        # de-en 3.3 «fragte er ihn» "ask it it" -> he asked him; 147.0 «Er trug» "it wore"; 78.1 «hatte sich»
+        # "each other" -> himself
+        self.assertEqual(G._parse_wants("PRON", {"PronType": "Prs", "Person": "3", "Number": "Sing",
+                                                 "Gender": "Masc", "Case": "Nom"}), {"he"})
+        self.assertEqual(G._parse_wants("PRON", {"PronType": "Prs", "Person": "3", "Number": "Sing",
+                                                 "Gender": "Masc", "Case": "Acc"}), {"him"})
+        self.assertIn("himself", G._parse_wants("PRON", {"PronType": "Prs", "Person": "3", "Reflex": "Yes"}))
+        self.assertEqual(G._parse_wants("DET", {"PronType": "Art", "Definite": "Def"}), {"the"})
+        self.assertIsNone(G._parse_wants("NOUN", {"Gender": "Masc"}))
+        r = G.read_sentence("de", "en", "Ich spiele gegen ihn.", None, levels=["dictionary", "analyzer"])
+        if r["words"] and any(w["lemma"] == "er" for w in r["words"]):
+            self.assertIn("him", r["chunks"][0]["en"])
+            self.assertNotIn(" it", r["chunks"][0]["en"])
+
+    def test_in_a_language_that_capitalises_nouns_the_parses_propn_alone_names_no_dictionary_word(self):
+        # de-en: Schach "chess" and irgendwo kept as names by the analyzer's PROPN; Singer beside Mendel stays a name
+        r = G.read_sentence("de", "en", "Sie spielten Schach.", None, levels=["dictionary", "analyzer"])
+        w = next((w for w in r["words"] if w["lemma"] == "Schach"), None)
+        if w is None or w["upos"] != "PROPN":
+            self.skipTest("the parse does not call Schach a name here")
+        self.assertNotEqual(w["evidence"]["chose"], "name")
+        r = G.read_sentence("de", "en", "Mendel Singer kam.", None, levels=["dictionary", "analyzer"])
+        self.assertEqual([w["evidence"]["chose"] for w in r["words"][:2]], ["name", "name"])
+
+    def test_a_completed_span_puts_the_chunks_small_word_where_english_puts_it(self):
+        # the evaluation's A2 faults: tr-en 59 «seni affeder» "you he forgives.", 99 «bana döndü» "me turned to",
+        # 76 "A week ago, my mother before", 147 "a an urge to"; it-en 14 "the his her forehead.", 36 "from the to
+        # my lawful wife?", 116 "that What does he want?", 101 "me She said she was old"
+        U = lambda *ps: [{"unit": {"kind": k}, "phrase": ph} for k, ph in ps]
+        cases = [("he forgives.", U(("word", "you"), ("word", "he forgives")), "he forgives you."),
+                 ("turned to", U(("word", "me"), ("word", "turned")), "turned to me"),
+                 ("A week ago, my mother", U(("word", "my mother"), ("word", "a week"), ("grammar", "before")),
+                  "A week ago, my mother"),
+                 ("an urge to", U(("grammar", "a"), ("word", "urge")), "an urge to"),
+                 ("her forehead.", U(("grammar", "the"), ("word", "his"), ("word", "forehead")), "her forehead."),
+                 ("to my lawful wife?", U(("grammar", "from the"), ("word", "my"), ("word", "wife")),
+                  "to my lawful wife?"),
+                 ("What does he want?", U(("grammar", "that"), ("word", "want")), "What does he want?"),
+                 ("She said she was old", U(("word", "me"), ("word", "answered"), ("word", "old")),
+                  "She said she was old")]
+        for en, us, want in cases:
+            self.assertEqual(G._complete_span("en", en, us), want)
+        # kept: fa-en 30 «فیلچ آن‌ها را» (no verb in the chunk: "Filch them"), it-en 108 "you have a nice beast"
+        self.assertEqual(G._complete_span("en", "Filch", [{"unit": {"kind": "name"}, "phrase": "Filch"},
+                                                          {"unit": {"kind": "grammar"}, "phrase": "them"}]),
+                         "Filch them")
+        self.assertEqual(G._complete_span("en", "a nice beast", [{"unit": {"kind": "word"}, "phrase": "you have",
+                                                                  "verb": True},
+                                                                 {"unit": {"kind": "word"}, "phrase": "a nice"},
+                                                                 {"unit": {"kind": "word"}, "phrase": "beast"}]),
+                         "you have a nice beast")
+
+    def test_a_word_of_one_meaning_is_no_span_of_the_translators_other_word(self):
+        # tr-en 139 «Kaşağıyı ben kırmıştım»: kaşağı "currycomb" (and "curry comb"), its one meaning; the
+        # translator's "spoon" claimed for it is no span
+        w = {"unit": {"kind": "word"}, "evidence": {"chose": "sense:1"}, "equivalent": "currycomb",
+             "alts": [{"equivalent": "curry comb", "sense": 2}]}
+        tw = ["i", "broke", "the", "spoon"]
+        self.assertTrue(G._only_sense_lost([w], [0], 0, 3, {3: {0}}, tw))
+        self.assertFalse(G._only_sense_lost([w], [0], 0, 3, {3: {0}}, ["i", "broke", "the", "currycomb"]))
+        two = dict(w, alts=[{"equivalent": "spoon", "sense": 2}])
+        self.assertFalse(G._only_sense_lost([two], [0], 0, 3, {3: {0}}, tw), "two meanings: the translation chooses")
+
+    def test_english_as_the_text_says_its_sound_in_the_vocabulary(self):
+        # sound's aab88c5a gives English a sound line from en.db's IPA: the vocabulary line says it (door: dɔr)
+        r = G.read_sentence("en", "fa", "She opened the door.", None, levels=["dictionary", "analyzer"])
+        if not r["chunks"][0]["tr"]:
+            self.skipTest("no English sound line installed")
+        self.assertRegex(r["chunks"][0]["voc"], r"\\dw\{door\}\{[^}]+\}")
+
+    def test_in_a_script_with_no_capitals_the_parses_propn_alone_names_no_dictionary_word(self):
+        # hi-en 108 «सामान स्टेशन पर ही छोड़कर»: "Leaving Sāmān on the station" (PROPN): सामान "luggage"
+        r = G.read_sentence("hi", "en", 'सामान स्टेशन पर ही छोड़कर, स्टेशन मास्टर की साइकिल लेकर विश्वमोहन घर पहुँचे ।', None, levels=["dictionary", "analyzer"])
+        w = next((w for w in r["words"] if w["lemma"] == "सामान"), None)
+        if w is None or w["upos"] != "PROPN":
+            self.skipTest("the parse does not call सामान a name here")
+        self.assertNotEqual(w["evidence"]["chose"], "name")
+        self.assertEqual(w["equivalent"], "luggage")
 
     def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
         # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);

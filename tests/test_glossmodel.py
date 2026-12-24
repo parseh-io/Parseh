@@ -492,7 +492,8 @@ class Writing(unittest.TestCase):
         self.assertEqual(len(classes), 2)
         self.assertFalse([c for c in classes if " " in c], "no space inside a word")
         self.assertIn("\u00e8", glossmodelwrite.write_grammar("it", 4), "Italian's own letters")
-        self.assertIn("x0A", glossmodelwrite.write_grammar("ja", 4), "another language: anything but a line's end")
+        # every learner's language has its letters now (eval-c): a language with no row keeps the open grammar
+        self.assertIn("x0A", glossmodelwrite.write_grammar("xx", 4), "another language: anything but a line's end")
         self.assertEqual(glossmodelwrite.write_words(self.UNITS), 10 if 3 * 3 + 2 > 10 else 11)
         self.assertEqual(glossmodelwrite.write_words(self.UNITS[:1]), 5)
 
@@ -1370,6 +1371,72 @@ class JoinedUnits(unittest.TestCase):
         units = glossmodel.write_units(self.SENT, words, [0, 1])
         plain = [{k: v for k, v in u.items() if k not in ("joined", "span")} for u in units]
         self.assertEqual(self.ask(units, True), self.ask(plain, True))
+
+
+class OtherGlossLanguages(unittest.TestCase):
+    """English as the text, and any source into a learner's language other than English (eval-c, en-AS-THE-TEXT.md E,
+    J): (a) the earning reads a word's meanings from the compiled lexicon without a Words pack, where the dictionary
+    (English meanings) cannot serve; (b) the write question has a worked example and the letters of each learner's
+    language, so the model is shown an answer in it and cannot answer in Latin letters where they are not its own."""
+
+    GLOSSES = ("fa", "tr", "ar", "hi", "de", "fr", "es", "ca", "ja", "zh")
+
+    def test_the_lexicon_serves_without_a_pack_where_the_dictionary_cannot(self):
+        import glosslexicon
+        sense = [{"equivalents": [{"text": "\u062f\u0631"}]}, {"equivalents": [{"text": "\u0645\u0627\u0646\u0639"}]}]
+        with mock.patch.object(glosslexicon, "_pack_path", return_value=None), \
+                mock.patch.object(glosslexicon, "senses", return_value=sense) as senses:
+            self.assertEqual(glossmodelearn._equivalents("en", "fa", "door", {}), ["\u062f\u0631", "\u0645\u0627\u0646\u0639"])
+            senses.assert_called_with("en", "fa", "door")
+
+    def test_into_english_the_dictionary_still_serves_as_before(self):
+        import glosslexicon
+        with mock.patch.object(glosslexicon, "_pack_path", return_value=None), \
+                mock.patch.object(glosslexicon, "senses", side_effect=AssertionError("lexicon read")), \
+                mock.patch.object(glossmodelearn, "_dictionary", return_value=False):
+            self.assertEqual(glossmodelearn._equivalents("fa", "en", "\u062f\u0631", {}), [])
+
+    def test_every_learners_language_has_letters_and_a_worked_example(self):
+        import re
+        for g in self.GLOSSES + ("en", "it"):
+            self.assertIn(g, glossmodelwrite.WRITE_LETTERS, g)
+            ex = glossmodelwrite.WRITE_EXAMPLE.get(g)
+            self.assertIsNotNone(ex, g)
+            self.assertEqual(len(ex), 6, g)
+            letters = glossmodelwrite.WRITE_LETTERS[g] + glossmodelwrite.WRITE_INNER.get(g, "")
+            word = re.compile(r"^[%s][%s'\u2019/-]*$" % (glossmodelwrite.WRITE_LETTERS[g], letters))
+            for w in ex[5].split():
+                self.assertRegex(w.strip(","), word, "%s: the example's answer is in the grammar's letters" % g)
+        for g in ("fa", "ar", "hi", "ja", "zh"):
+            self.assertNotIn("A-Za-z", glossmodelwrite.WRITE_LETTERS[g], g)
+
+    def test_the_persian_grammar_takes_a_half_space_inside_a_word(self):
+        grammar = glossmodelwrite.write_grammar("fa", 4)
+        self.assertIn("\u200c", grammar)
+        first = grammar.split("word ::= ")[1].split("]")[0]
+        self.assertNotIn("\u200c", first, "never a word's first letter")
+
+    def test_the_question_into_each_language_shows_its_example(self):
+        units = [{"text": "door", "meanings": ["x"]}]
+        for g in self.GLOSSES:
+            ex = glossmodelwrite.WRITE_EXAMPLE[g]
+            q = glossmodelwrite.write_question("en", g, "The door.", None, "door", units, chat="phi")
+            self.assertIn("\u201c%s\u201d<|end|>" % ex[5], q, g)
+
+    def test_each_example_answer_passes_the_check_as_it_stands(self):
+        import languages
+        for g in [x for x in self.GLOSSES if x != "zh"]:
+            lang, sent, tr, chunk, units, answer = glossmodelwrite.WRITE_EXAMPLE[g]
+            code = {v.name: k for k, v in ((c, languages.get_or_default(c)) for c in ("en", "tr", "fa"))}[lang]
+            ok, why = glossmodel.write_check(code, g, answer, tr, units)
+            self.assertTrue(ok, "%s: %s" % (g, why))
+
+    def test_an_unspaced_gloss_is_kept_only_as_a_whole_run_of_its_sources(self):
+        # the check reads a run of Chinese letters as ONE word: 去了他家 is not a run of 阿里昨天晚上去了他家, so a
+        # Chinese gloss is thrown unless it stands whole between the translation's stops (Japanese: 、 and 。)
+        lang, sent, tr, chunk, units, answer = glossmodelwrite.WRITE_EXAMPLE["zh"]
+        self.assertFalse(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
+        self.assertTrue(glossmodel.write_check("tr", "zh", answer, "\u6628\u5929\u665a\u4e0a\uff0c" + answer, units)[0])
 
 
 class VulgarMeanings(unittest.TestCase):

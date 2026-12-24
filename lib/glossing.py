@@ -34,6 +34,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import languages                                                # noqa: E402
+import glossorder                                               # noqa: E402
+from glossorder import (VERB_FINAL_LEAD, BEFORE_VERB, SUBJECT_KIN, CONVERB_KEYS,  # noqa: E402,F401
+                        _english_order, _hangs_on, _converb, _postpositions, _verbish, _is_subject)
 
 # The witnesses of the chooser, by the names the record of evidence keeps (docs/glossing.md "The record").
 WITNESSES = ("unit", "grammar", "pos", "government", "neighbours", "translation", "links", "nearness", "field",
@@ -90,6 +93,46 @@ def _upos_at(analysis, span):
                 if w.upos:
                     return w.upos
     return ""
+
+
+def _feats_at(analysis, span):
+    """The parse's features of the first word over span -> {feature: value} ({} without a parse)."""
+    if analysis is None:
+        return {}
+    for t in analysis.tokens:
+        if t.start < span[1] and t.end > span[0]:
+            for w in t.parsed():
+                if w.upos:
+                    return dict(w.feats or {})
+    return {}
+
+
+_PRS = {("1", "Sing"): ("I", "me"), ("1", "Plur"): ("we", "us"), ("2", "Sing"): ("you", "you"),
+        ("2", "Plur"): ("you", "you"), ("3", "Plur"): ("they", "them")}
+_PRS3 = {"Masc": ("he", "him"), "Fem": ("she", "her"), "Neut": ("it", "it")}
+_REFL = {"myself", "yourself", "himself", "herself", "itself", "ourselves", "yourselves", "themselves", "oneself"}
+
+
+def _parse_wants(upos, feats):
+    """(2, de-en 3.3 «fragte er ihn»): the English a pronoun or an article must be, by the parse's features ->
+    {word} or None where the features say nothing (er Gender=Masc: he, ihn Case=Acc: him; der PronType=Art: the;
+    sich Reflex=Yes: himself; welche PronType=Int: which)."""
+    if upos not in ("PRON", "DET") or not feats:
+        return None
+    if feats.get("Reflex") == "Yes":
+        third = {"himself", "herself", "itself", "themselves", "oneself"}
+        return third if feats.get("Person", "3") == "3" else set(_REFL) - third
+    pt = feats.get("PronType")
+    if pt == "Art":
+        return {"the"} if feats.get("Definite") == "Def" else {"a", "an"} if feats.get("Definite") == "Ind" else None
+    if "Int" in (pt or "").split(","):       # welche PronType=Int,Rel
+        return {"which", "what", "who", "whom"}
+    if pt == "Prs" and feats.get("Person"):
+        obj = feats.get("Case") in ("Acc", "Dat")
+        p, n = feats["Person"], feats.get("Number", "Sing")
+        pair = _PRS3.get(feats.get("Gender")) if (p, n) == ("3", "Sing") else _PRS.get((p, n))
+        return {pair[1 if obj else 0]} if pair else None
+    return None
 
 
 def _content_folds(code, sentence):
@@ -483,7 +526,7 @@ def _choose(code, gloss, variety, u, ctx):
             return w, endings
     function = u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
         base_code == "tr" and u["lemma"].casefold() == "o")      # o, onu, onunla: the pronoun, parsed or not
-    mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"]) if function else None
+    mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"], upos=upos) if function else None
     if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and gloss == "en" and (
             upos == "PRON" or any(e.get("key") == "with" for e in endings or ())):   # onunla: units' pronoun + -lA
         mark = "he/she"                 # o, onu, ona: the pronoun (him/her as the object), never "that"
@@ -554,13 +597,22 @@ def _choose(code, gloss, variety, u, ctx):
     if best.get("written"):
         u = dict(u, lemma=best["written"], entry=None)
     best = _own_form(u, best, cands)
+    parse_object = False
     if NEG_SENSE:
         best = _negation_fits(best, cands, lambda: _negated(code, gloss, variety, ctx))
+    if PARSE_DECIDES and gloss == "en":     # (2) the parse's gender, case, article decide before any count
+        wants = _parse_wants(upos, _feats_at(analysis, u["span"]))
+        if wants and clean(best["eq"]["text"]).casefold() not in wants:
+            best = next((c for c in cands if clean(c["eq"]["text"]).casefold() in wants), best)
+        parse_object = bool(wants) and len(wants) == 1 and \
+            OBJECT_FORM.get(gloss, {}).get(clean(best["eq"]["text"])) in wants    # ihn: he -> him
     chose = "grammar" if u["kind"] == "grammar" else ("unit" if u["kind"] != "word" else "sense")
     if not best["witnesses"]:
         chose = "first" if chose == "sense" else chose
     ctx["earlier"][u["lemma"]] = best["eq"]["text"]
     w = _word(u, best, cands, chose, endings, upos)
+    if PARSE_DECIDES and gloss == "en" and parse_object:
+        w["parse_object"] = True
     w["has_subject"] = u_subj
     w["parsed"] = analysis is not None
     if fallback is not None:
@@ -753,6 +805,20 @@ _CLOSED = {"the", "a", "an", "of", "to", "in", "on", "at", "for", "with", "from"
            "might", "must", "not", "and", "or", "but"} | set().union(*_PRON)
 
 
+def _own_said(words, mine):
+    """The English words the chunk's own units may say: their equivalents, their other meanings and a grammar word's
+    marker (که "that") -> {folded word}."""
+    out = set()
+    for i in mine:
+        w = words[i]
+        for x in [w.get("equivalent") or "", w.get("marker") or ""] + [a.get("equivalent") or "" for a in
+                                                                        w.get("alts") or ()]:
+            out |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
+        if (w.get("marker") or "").casefold() == "that":
+            out |= {"who", "which", "whom", "that"}     # 109 «هری، که»: که as the relative "who"
+    return out
+
+
 def _span_end_trim(en, own):
     """(7) A span ending on a word that starts the next clause (in, and, that: SPAN_END_WORDS) none of the chunk's
     own words says -> the span without it ("a meaningful song in" -> "a meaningful song"), or None if unchanged."""
@@ -861,6 +927,13 @@ _SAME_SMALL = [{"that", "which", "who", "whom", "whose"}, {"this", "that", "thes
 _BE = {"is", "are", "was", "were", "be", "been", "being", "am", "'s", "'re", "'m"}
 
 
+COMPLETE_ORDER = True   # A2 in English's order: no article added, an object pronoun after its verb, a preposition
+#                         never doubled, nothing before a span that opens a sentence (tr-en, it-en evaluation)
+_ARTICLES = {"the", "a", "an"}
+_OBJECT_PRON = {"me", "him", "her", "us", "them", "you", "it"}
+_POSTPOSED = {"ago"}         # "a week ago": no trailing "before" beside it
+
+
 def _complete_span(gloss, en, units):
     """A2: the span `en` with the chunk's small words it does not say, from the composed gloss.  `units` the chunk's
     units in the source's order, each {"unit": {"kind"}, "phrase": what the composed gloss says for it}.  A unit
@@ -906,10 +979,46 @@ def _complete_span(gloss, en, units):
         return en
     first, last = said.index(True), len(said) - 1 - said[::-1].index(True)
     pre, post = [], []
+    capital_start = bool(toks) and toks[0][:1].isupper() and fold(toks[0]) in small and fold(toks[0]) != "i"
     for p, u in enumerate(units):
         ph = (u.get("phrase") or "").strip()
         if said[p] or not addable(u):
             continue
+        if COMPLETE_ORDER:              # the evaluation's A2 faults (tr 7, it 13 of the wrong chunks)
+            ws = [w for w in re.findall(r"[\w'/]+", ph.casefold()) if w not in _ARTICLES]
+            if not ws:
+                continue                # an article is never added: "the his forehead", "a an urge"
+            if all(w in _POSSESSIVE for w in ws) and any(f in _POSSESSIVE for f in folded()):
+                continue                # "his her forehead": the span has its possessive
+            if any(w in prep for w in ws):
+                ph = " ".join(ws)       # "from the" -> "from": a preposition, placed as one
+                if p < first and any(f in prep for f in folded()[:2]):
+                    continue            # "from the to my lawful wife": the span opens on its own preposition
+            elif len(ws) == 1 and ws[0] in _OBJECT_PRON and any(
+                    v.get("verb") for v in units[p + 1:]) or (len(ws) == 1 and ws[0] in _OBJECT_PRON and
+                                                               p + 1 < len(units) and said[p + 1]):
+                # its verb after it in the chunk (fa 30 «فیلچ آن‌ها را» has none: "Filch them", as before)
+                nxt = next((q for q in range(p + 1, len(units)) if units[q].get("verb")), None)
+                if nxt is None:
+                    nxt = p + 1         # no flags given: the unit right after it
+                ow = [x for x in re.findall(r"[\w']+", (units[nxt]["phrase"] if said[nxt] else "").casefold())
+                      if x not in small]
+                at = max((k for k, f in enumerate(folded()) if f in ow), default=None)
+                if at is None:
+                    continue            # "me She said she was old": no verb of its own in the span to follow
+                if at + 1 < len(toks) and fold(toks[at + 1]) in prep and at + 2 == len(toks):
+                    at += 1             # "turned to" + me
+                tail = re.search(r"[.,!?;:…”»\"]+$", toks[at])
+                if tail:
+                    toks[at] = toks[at][:tail.start()]
+                    toks.insert(at + 1, ws[0] + tail.group(0))
+                else:
+                    toks.insert(at + 1, ws[0])
+                continue                # "you he forgives." -> "he forgives you."
+            else:
+                ph = " ".join(ws) if len(ws) < len(re.findall(r"[\w'/]+", ph)) else ph
+            if p < first and capital_start:
+                continue                # "that What does he want?", "as The way things": the span opens a sentence
         if is_self(ph):
             if reflexive():
                 continue
@@ -921,7 +1030,7 @@ def _complete_span(gloss, en, units):
         if is_prep:
             nxt = next((q for q in range(p + 1, len(units)) if said[q]), None)
             if nxt is None:             # trailing: only where the span has no preposition at all
-                if p > last and not any(f in prep for f in folded()):
+                if p > last and not any(f in prep or (COMPLETE_ORDER and f in _POSTPOSED) for f in folded()):
                     post.append(ph)
                 continue
             nu = units[nxt]
@@ -943,6 +1052,12 @@ def _complete_span(gloss, en, units):
             pre.append(ph)
         elif p > last:
             post.append(ph)
+    if COMPLETE_ORDER and post and toks:       # a trailing word goes before the span's closing punctuation
+        tail = re.search(r"[.,!?;:…”»\"]+$", toks[-1])
+        if tail:
+            toks[-1] = toks[-1][:tail.start()]
+            post[-1] = post[-1] + tail.group(0)
+    pre, toks, post = glossorder.around_span(units[0].get("code") if units else None, gloss, pre, toks, post, units)
     out = pre + toks + post
     for k in range(len(out) - 1, 0, -1):       # never a doubled word
         if fold(out[k]) == fold(out[k - 1]):
@@ -1731,74 +1846,6 @@ def _participle_verb(code, gloss, variety, w, ctx):
             w[k] = v[k]
 
 
-VERB_FINAL_LEAD = ("and", "but", "or", "so", "then", "if", "when", "while", "because")
-# the adverbs English says before its verb when one leads the chunk (now must, how must, today is): a question word,
-# a time, a frequency
-BEFORE_VERB = {"en": {"now", "then", "how", "why", "where", "when", "today", "yesterday", "tomorrow", "always",
-                      "never", "already", "still", "just", "often", "sometimes", "perhaps", "maybe", "also", "soon",
-                      "once", "again and again", "at once", "suddenly", "finally"},
-               "it": {"ora", "adesso", "allora", "come", "perché", "dove", "quando", "oggi", "ieri", "domani",
-                      "sempre", "mai", "già", "ancora", "spesso", "forse", "anche", "subito"}}
-
-
-def _english_order(code, gloss, order, words, parts):
-    """Inside a chunk of a verb-final language, the verb said after its subject as English says it ("had gone down
-    to the stream", not "to the stream had gone down"); never across chunks."""
-    import glossphrase
-    bc = languages.get_or_default(code).code.split(".")[0]
-    if bc not in glossphrase.VERB_FINAL or gloss not in ("en", "it") or len(order) < 2:
-        return order
-    if not any(words[i].get("deprel") for i in order):
-        return order                    # no parse: which word is the subject is not known, the order stays
-    said = [i for i in order if parts.get(i)]
-    if len(said) < 2:
-        return order
-    last = said[-1]
-    w = words[last]
-    if not (w.get("feats") is not None or w.get("aux") or (w["equivalent"] or "").startswith("to ") or
-            w["upos"] in ("VERB", "AUX") or w["unit"]["kind"] in ("compound-verb", "split-verb")):
-        return order
-    run = [last]                        # the verbs said together at the end
-    for i in reversed(said[:-1]):
-        x = words[i]
-        if _converb(x):
-            break                       # ağlarken gördük: "while crying" is no part of "we saw"
-        if x.get("feats") is not None or x.get("aux") or (x["equivalent"] or "").startswith("to "):
-            run.insert(0, i)
-        else:
-            break
-    def person(k):
-        return (words[k].get("feats") or glossphrase.features(words[k]["endings"])).get("person")
-    inf = [i for i in run[:-1] if parts[i].startswith("to ") and not person(i)]
-    if inf and any(person(k) for k in run[run.index(inf[-1]) + 1:]):
-        run = [i for i in run if i not in inf] + inf      # çıkarmak istedim: "I wanted to remove"
-    rest = [i for i in said if i not in run]
-    if any(_verbish(words[i]) and not _converb(words[i]) for i in rest):
-        return order                    # two verbs in the chunk (انداخت و گفت: threw and said): as they stand
-    head = 0
-    while head < len(rest) and (parts[rest[head]].split()[0].casefold() in VERB_FINAL_LEAD or
-                                parts[rest[head]].casefold() in BEFORE_VERB.get(gloss, ()) or
-                                _is_subject(words[rest[head]]) or
-                                head and _is_subject(words[rest[head - 1]]) and
-                                words[rest[head]].get("deprel") in SUBJECT_KIN and _hangs_on(words[rest[head]],
-                                                                                            words[rest[head - 1]])):
-        head += 1                       # a subject and what hangs on it (خاله پتونیا: Aunt Petunia wanted)
-    if head >= len(rest):
-        return order
-    tail = rest[head:]                  # after the verb, its object first (filling grass into the feeders)
-    tail = sorted(tail, key=lambda i: 0 if words[i].get("deprel") in ("obj", "iobj") and
-                  not _converb(words[i]) else 1)
-    return rest[:head] + run + tail
-
-
-def _hangs_on(w, on):
-    """Does the parse hang `w` on `on` (Petunia on خاله)? Without a parse's ids, as before: yes."""
-    mine, heads = w.get("_ud") or ([], [])
-    theirs, _h = on.get("_ud") or ([], [])
-    return not (mine and theirs) or bool(set(heads) & set(theirs))
-
-
-SUBJECT_KIN = ("nmod:poss", "flat", "flat:name", "compound", "amod", "det", "nummod", "appos", "nmod")
 EDGE_WORDS = True
 TWO_TRANSLATORS = True     # a second translator's translation as a span's witness (docs/glossing.md): measured
 # the small words of the learner's language an ending's key carries (the endings' own names say the rest)
@@ -1840,14 +1887,6 @@ SMALL_WORDS = {"en": {"like", "as", "of", "to", "for", "from", "by", "at", "with
                "it": {"come", "di", "a", "da", "per", "con", "su", "il", "la", "lo", "un", "una"}}
 SUB_WORDS = {"en": ("while", "by", "without", "when", "as soon as"), "it": ("mentre", "senza", "quando", "appena")}
 SUBORDINATORS = ("while", "by", "without", "when", "as soon as")     # a converb's ending said before the verb
-CONVERB_KEYS = {"while", "by", "and then", "when", "as soon as", "without", "which is", "who", "if"}
-
-
-def _converb(w):
-    """A verb a subordinator ends (ağlarken "while crying", büyüyüp "and then grows"): no second main verb."""
-    return any(e.get("key") in CONVERB_KEYS for e in w["endings"])
-
-
 def _negation(bc, words):
     """Ne touche pas, no és, non paga: the negation's words beside a finite verb make it negative and say nothing
     (glossphrase.NEG_BEFORE / NEG_AFTER); a clitic may stand between (ne le touche pas)."""
@@ -1929,54 +1968,6 @@ def _romance_verbs(bc, words):
             v["feats"] = f
             a["absorbed"] = m
             break
-
-
-def _postpositions(code, gloss, order, words, parts):
-    """Inside a chunk of a postpositional language (glossphrase.POSTPOSITIONAL), each grammar word that follows its
-    noun (घर पर, house on) said before the words it follows: "on house". It takes back the run of words said before
-    it, stopping at a verb, another grammar word or a word that is not a noun's (never across chunks)."""
-    import glossphrase
-    bc = languages.get_or_default(code).code.split(".")[0]
-    if bc not in glossphrase.POSTPOSITIONAL or gloss not in ("en", "it"):
-        return order
-    out = list(order)
-    for i in list(order):
-        w = words[i]
-        if not parts.get(i) or w.get("marker") in (None, "") or w["upos"] not in ("ADP", "") or \
-                w["unit"].get("kind") != "grammar":
-            continue
-        k = out.index(i)
-        start = k
-        while start > 0:
-            x = words[out[start - 1]]
-            if not parts.get(out[start - 1]) or _verbish(x) or x.get("marker") is not None or \
-                    x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ"):
-                break
-            start -= 1
-        if start < k:
-            out = out[:start] + [i] + out[start:k] + out[k + 1:]
-    return out
-
-
-def _verbish(w):
-    import glossphrase
-    if w.get("absorbed") is not None or w.get("marker") is not None:
-        return False
-    f = w.get("feats")
-    if f is None:
-        f = glossphrase.features(w["endings"])
-    return bool(w.get("aux") or (w["equivalent"] or "").startswith("to ") or w["upos"] in ("VERB", "AUX") or
-                f.get("tense") or f.get("person") and w["unit"]["kind"] != "grammar")
-
-
-def _is_subject(w):
-    import glossphrase
-    if (w.get("deprel") or "").split(":")[0] in ("obj", "iobj", "obl", "nmod") or \
-            any(e.get("key") in ("object", "his or object") for e in w["endings"]):
-        return False                    # Dadaruh'u, onu: what the parse or its ending makes the object
-    if w.get("marker") in ("I", "you", "he/she", "we", "they", "he", "she"):
-        return True
-    return w["evidence"]["chose"] == "name" or bool(w.get("named")) or (w.get("deprel") or "").startswith("nsubj")
 
 
 def _ordered(mine, words, groups):
@@ -2195,7 +2186,8 @@ def _learner_rules(code, gloss, order, words, said):
             nxt = words[seq[n + 1]] if n + 1 < len(seq) else None
             case = [e.get("name", "").split(",")[0].strip() for e in w["endings"] if e.get("key") in TR_CASE_KEYS]
             if (prev is not None and (prev["upos"] == "ADP" or (prev.get("deprel") or "") == "case") and
-                    not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)") or case:
+                    not _verbish(prev)) or (nxt is not None and nxt.get("marker") == "(obj.)") or case or \
+                    w.get("parse_object"):
                 said[i] = obj[said[i]]
                 pre = [c for c in case if c and c != "object"]
                 if pre:
@@ -2314,6 +2306,16 @@ def _empty_span(gloss, en, got2, words, mine):
     return "second" if got2 and _span_content(got2) else "composed"
 
 
+EN_SOUND = True     # English as the text: its sound line and head sounds from en.db's IPA (sound's aab88c5a)
+
+
+def _says_sound(code):
+    """Does the chunk's line and the vocabulary say how the word sounds: a language with a transliteration, and
+    English as the text under EN_SOUND."""
+    L = languages.get_or_default(code)
+    return bool(L.require_tr) or (EN_SOUND and L.code.split(".")[0] == "en")
+
+
 def _word_sound(code, w):
     """The sound of the word's head in its vocabulary entry: the one the chunk's line said (glosssound.head_sound:
     سرم sar-am gives سر sar, never the dictionary's sirr), else the dictionary's head sound -- the same for the
@@ -2333,7 +2335,7 @@ def _voc(code, w, sound, meaning=None):
         return ""
     esc = getattr(texesc, "escape", None) or (lambda s: s)
     head = w["lemma"]
-    said = sound if languages.get_or_default(code).require_tr else ""
+    said = sound if _says_sound(code) else ""
     line = "\\dw{%s}{%s} %s" % (head, said, esc(meaning or clean(w["equivalent"])))
     for e in w["endings"]:
         lab = (e.get("label") or e.get("piece") or "").strip()
@@ -2518,7 +2520,7 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
-VERB_FITS = True         # (7) a span contradicting the chunk's verb's endings is not taken: composed instead
+VERB_FITS = False         # (7) a span contradicting the chunk's verb's endings is not taken: composed instead
 SPAN_END = True          # (7) a span ends on the chunk's own words, not on the next clause's first (in, and, that)
 COMPOSED_CLEAN = True    # (8) no label of ours inside a composed gloss ("(obj.)"); a compound noun keeps its plural
 JOINED_TOLD = True       # (6) 119: the pieces of a join no dictionary lists are marked `joined` for the writer
@@ -2527,9 +2529,14 @@ VOC_LINE_SOUND = True    # (d) 95: a vocabulary line with no head sound takes th
 NEG_SENSE = True         # rule 4 (24): a negative meaning wants a negated sentence, a negated sentence its negative one
 WHOLE_MEANING = True     # rule 3 (29): a meaning of several words matches whole; the chunk's modal inside the span
 REPEAT_NEAR = True       # rule 2 (58): a translation word said again is claimed where the chunk's piece stands
+PROPN_CASELESS = True    # (N) hi-en सामान "luggage", लहू "blood": PROPN alone names no dictionary word where no capital
+NOUNS_CAPITALISED = {"de", "lb"}     # languages that capitalise every noun: a capital or PROPN alone names nothing
+PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or article's meaning by the parse's features
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
+NAME_PHRASE_PART = True  # a frequency name the translations write second in a capitalised phrase (Privet Drive) names nothing alone
+NAME_BY_SOUND = True    # the list's spelling: nearest the name's sound first, then the commonest (هوچ huč: Hooch 4, not Hutch 11)
 NAME_FREQUENT = True    # part 2: a dictionary word the book's translations spell as one name, 3+ times, 2 in 3
 FREQUENT_MIN, FREQUENT_SHARE = 3, 2 / 3
 NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
@@ -2540,9 +2547,16 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     """Why a unit units or the analyzer call a name is one, or None where nothing says so: "analyzer" (PROPN),
     "units" (units sure of it by the dictionary's name entry, a title before it, the parse or a name beside it), "translation" (a
     capitalised word of the translation, not first in it only, whose consonants agree with its sound)."""
-    if upos == "PROPN":
-        return "analyzer"
-    if u.get("sure") and u.get("name_by", "entry") in ("entry", "title", "beside", "propn"):
+    caps_nouns = languages.get_or_default(code).code.split(".")[0] in NOUNS_CAPITALISED or (
+        PROPN_CASELESS and not any(ch.isupper() or ch.islower() for ch in surface))
+    # (N) a script with no capitals (hi, fa, ar, ja, zh): PROPN is the tagger's guess with no letter case behind it
+    if upos == "PROPN" and not (NAME_STRICT and caps_nouns and _ordinary_meanings(code, gloss, u.get("lemma")
+                                                                                  or surface)
+                                and not _beside_a_name(code, gloss, u, ctx)):
+        return "analyzer"     # (4) German capitalises every noun: PROPN alone is no name the dictionary has (Schach)
+    if u.get("sure") and (u.get("sort") == "name" or u.get("kind") == "name") and \
+            u.get("name_by", "entry") in ("entry", "title", "beside", "propn") and not (
+            caps_nouns and u.get("name_by") == "propn" and _ordinary_meanings(code, gloss, u.get("lemma") or surface)):
         return "units"        # a name heard from the translation (name_by "names") must agree by its sound, below
     if NAME_FREQUENT and lookup_fold(surface, languages.get_or_default(code)) in ctx.get("frequent", ()):
         return "book"         # part 2: the book's translations spell this word of the dictionary as one name (Ron)
@@ -2555,6 +2569,20 @@ def _name_sign(code, gloss, u, upos, ctx, surface):
     if any(_sound_agrees(said, c) for c in _latin_names(gloss, t, code, ctx.get("sentence") or "")):
         return "translation"
     return None
+
+
+def _beside_a_name(code, gloss, u, ctx):
+    """(4) A PROPN next to a PROPN no dictionary has (Mendel Singer: Singer beside Mendel) -> True."""
+    sentence, analysis = ctx.get("sentence") or "", ctx.get("analysis")
+    a, b = u["span"][:2]
+    for v in ctx.get("units") or ():
+        c, d = v["span"][:2]
+        if v is u or not (0 <= a - d <= 1 or 0 <= c - b <= 1) or sentence[min(b, d):max(a, c)].strip():
+            continue
+        if _upos_at(analysis, v["span"]) == "PROPN" and not _ordinary_meanings(
+                code, gloss, v.get("lemma") or sentence[c:d]):
+            return True
+    return False
 
 
 def _book_spelling(code, w, book):
@@ -2603,10 +2631,57 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 c = count.setdefault(n, collections.Counter())
                 c[hits[0]] += 1
                 first.setdefault((n, hits[0]), len(first))
-    out = {n: max(c, key=lambda x: (c[x], -first[(n, x)])) for n, c in count.items()}
+    out = {n: _spelling(sounds[n], c, lambda x, n=n: first[(n, x)]) for n, c in count.items()}
     if NAME_FREQUENT:
         out.update(_frequent_names(code, units, texts, set(out) | set(region), L))
     return out
+
+
+TITLE_WORDS = {"mr", "mrs", "ms", "miss", "dr", "sir", "lady", "lord", "madam", "professor", "uncle", "aunt"}
+
+
+def _second_of_phrase(before):
+    """Does a translation word stand second in a capitalised phrase, right after another capitalised word that is no
+    title and does not begin a sentence (Privet Drive, King's Cross; not Mr. Potter, not Lee Jordan's Lee)?"""
+    m = re.search(r"(^|[.!?…:;\"“”]\s*|\s)([A-Z][^\W\d_]*(?:['’]s)?)\s+$", before)
+    if not m or m.group(1).strip() or not m.start(2):
+        return False                    # none before it, or the capital before it begins a sentence
+    return re.sub(r"['’]s$", "", m.group(2)).casefold() not in TITLE_WORDS
+
+
+def _spelling(said, count, first):
+    """The spelling a book's list keeps for a name: under NAME_BY_SOUND, among the commonest and the spellings given
+    twice or more, the one whose consonants sit nearest the name's sound (huč: Hooch, not the translator's commonest
+    Hutch); a tie, the commonest; then the first given."""
+    top = max(count, key=lambda x: (count[x], -first(x)))
+    if not NAME_BY_SOUND:
+        return top
+    a = _consonants(said or "")
+    return min((x for x in count if count[x] >= 2 or x == top),
+               key=lambda x: (_edits(a, _consonants(x)), -count[x], first(x)))
+
+
+def _edits(a, b):
+    """The edit distance of two strings."""
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        p, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (x != y))
+    return d[-1]
+
+
+def _capital_by_meaning(code, written, spelt):
+    """English capitalises a nationality, a language, a title, a kin word: a capital that is, case folded, one of
+    the word's own ordinary meanings (عربی Arabic, شیخ Sheikh, ماما Mama, پروفسور Professor) names nothing -> True.
+    A name sense of the word's own (بیل: Bill) is no ordinary meaning."""
+    import glosslexicon
+    try:
+        ss = glosslexicon.senses(code, "en", written)
+    except Exception:                   # noqa: BLE001
+        return False
+    mean = {clean(e["text"]).casefold() for s in ss if s.get("pos") != "name" for e in s.get("equivalents") or ()}
+    return spelt.casefold() in mean
 
 
 def _frequent_names(code, units, texts, known, L):
@@ -2637,9 +2712,15 @@ def _frequent_names(code, units, texts, known, L):
         if len(ts) < FREQUENT_MIN:
             continue
         said = _head_sound(code, written[k])
+        if not said:                    # رون: a form with no head of its own, its sound as the sound line says it
+            try:
+                import glosssound
+                said = (glosssound.line(code, written[k]) or {}).get("tr") or ""
+            except Exception:           # noqa: BLE001
+                said = ""
         if not said:
             continue
-        hit, inner = collections.Counter(), collections.Counter()
+        hit, inner, second = collections.Counter(), collections.Counter(), collections.Counter()
         for t in ts:
             caps = [(m.group(0), m.start()) for m in re.finditer(r"[^\W\d_]+", t) if m.group(0)[:1].isupper()]
             agree = {c for c, _ in caps if _sound_agrees(said, c)}
@@ -2649,10 +2730,14 @@ def _frequent_names(code, units, texts, known, L):
             hit[c] += 1
             if any(c2 == c and not re.search(r"(^|[.!?…:]['\"“”’]?)\s*['\"“‘]?$", t[:at]) for c2, at in caps):
                 inner[c] += 1
+            if any(c2 == c and _second_of_phrase(t[:at]) for c2, at in caps):
+                second[c] += 1
         if not hit:
             continue
         c, n = hit.most_common(1)[0]
-        if n >= FREQUENT_MIN and n >= FREQUENT_SHARE * len(ts) and inner[c]:
+        if n >= FREQUENT_MIN and n >= FREQUENT_SHARE * len(ts) and inner[c] and \
+                not _capital_by_meaning(code, written[k], c) and \
+                not (NAME_PHRASE_PART and second[c] >= FREQUENT_SHARE * n):
             out[written[k]] = c
     return out
 
@@ -2804,8 +2889,7 @@ def _compose_parts(code, gloss, mine, words, order, said, translation, tspans, t
                            None)
                 if sub and not said[i].casefold().startswith(sub):
                     said[i] = sub + " " + said[i]       # uyurken: "while" + the translation's "was sleeping"
-    seq = [i for i in _english_order(code, gloss, _postpositions(code, gloss, order, words, said), words, said)
-           if said.get(i)]
+    seq = [i for i in glossorder.order(code, gloss, order, words, said) if said.get(i)]
     import glossphrase
     if borrowed and BORROW_ORDER and (len(borrowed) == len(seq) or
                                       languages.get_or_default(code).code.split(".")[0] not in glossphrase.VERB_FINAL):
@@ -3145,6 +3229,30 @@ def _span_whole(gloss, words, mine, lo, hi, tw):
     return True
 
 
+ONLY_SENSE = True   # (5) tr-en 139 kaşağı "currycomb", its one meaning: the translator's "spoon" is no span of it
+
+
+def _only_sense_lost(words, mine, lo, hi, claimed, tw):
+    """(5) A content unit of the chunk whose lexicon has ONE sense, claimed in the span only by words none of that
+    sense's equivalents say (the translator's "spoon" for kaşağı "currycomb") -> True."""
+    for i in mine:
+        w = words[i]
+        chose = (w.get("evidence") or {}).get("chose") or ""
+        if w["unit"]["kind"] == "grammar" or not chose.startswith("sense:") or not w.get("equivalent"):
+            continue
+        one = lambda x: re.sub(r"[\W_]+", "", clean(x)).casefold()
+        if any(one(a.get("equivalent") or "") != one(w["equivalent"]) for a in w.get("alts") or ()):
+            continue                    # more than one meaning (currycomb, curry comb: one): the translation may choose
+        ks = [k for k in range(lo, hi + 1) if i in claimed.get(k, set())]
+        if not ks:
+            continue
+        mean = {y.casefold() for x in [w["equivalent"]] + [a.get("equivalent") or "" for a in w.get("alts") or ()]
+                for y in re.findall(r"[^\W\d_]+", x)}
+        if not any(tw[k] in mean or tw[k].rstrip("s") in mean for k in ks):
+            return True
+    return False
+
+
 def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw, composed="", second=None,
                  taken=None, confirm=None):
     """The translation's words lo..hi as chunk j's gloss, under the span's rule: every content unit of the chunk in
@@ -3156,10 +3264,15 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         WHY_NO_SPAN["a meaning in part, or the chunk's modal outside"] += 1
         return None
     if SPAN_END and gloss == "en":      # (7) 126 "a meaningful song in": the span ends on the chunk's own words, never
-        while hi > lo and tw[hi] in SPAN_END_WORDS and not (claimed.get(hi, set()) & set(mine)):  # on a word that
+        said_here = _own_said(words, mine)      # 57 «معتقد بود که»: که's "that" is the chunk's own
+        while hi > lo and tw[hi] in SPAN_END_WORDS and not (claimed.get(hi, set()) & set(mine)) and \
+                tw[hi] not in said_here:                                                # on a word that
             hi -= 1                                                                     # opens the next clause
     if VERB_FITS and gloss == "en" and not _verb_fits(gloss, words, mine, tw[lo:hi + 1]):
         WHY_NO_SPAN["the span contradicts the verb's endings"] += 1
+        return None
+    if ONLY_SENSE and _only_sense_lost(words, mine, lo, hi, claimed, tw):
+        WHY_NO_SPAN["a word of one meaning said otherwise"] += 1
         return None
     verbs = [i for i in mine if _verbish(words[i])]
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
@@ -4139,11 +4252,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                                 claimed_all)
             finally:
                 BORROW = keep_b
-        sounds = {i: _word_sound(code, words[i]) if languages.get_or_default(code).require_tr else "" for i in mine}
+        sounds = {i: _word_sound(code, words[i]) if _says_sound(code) else "" for i in mine}
         if VOC_LINE_SOUND and written is None:  # (d) 95 دایم: no head sound (the dictionary says دائم), the word as
             for i in mine:                      # the chunk's line said it, where the lemma is the word itself
                 w = words[i]
-                if not sounds[i] and languages.get_or_default(code).require_tr and \
+                if not sounds[i] and _says_sound(code) and \
                         " ".join(w["unit"].get("words") or ()) == w["lemma"]:
                     sounds[i] = next((p.get("sound") or p.get("tr") or "" for p in line.get("pieces") or ()
                                       if list(p.get("span") or ()) == list(w["span"])), "")
@@ -4305,11 +4418,11 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                             any(words[i3]["unit"].get("kind") == "name" or words[i3]["unit"].get("sort") == "name"
                                 for i3 in mine), _own_person(words, mine), _has_verb(words, mine)) or en
         if COMPLETE and en_from == "span" and en:      # A2 needs no translation: the second's span too
-            en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or ""}
+            en = _complete_span(gloss, en, [{"unit": words[i]["unit"], "phrase": said.get(i) or "",
+                                             "verb": _verbish(words[i]), "word": words[i], "code": code}
                                             for i in sorted(mine, key=lambda i: words[i]["span"][0])])
         if SPAN_END and en_from == "span" and en:      # (7) 27, 126: the grown span keeps no next clause's first word
-            en = _span_end_trim(en, [said.get(i) or "" for i in mine] +
-                                [words[i].get("equivalent") or "" for i in mine]) or en
+            en = _span_end_trim(en, [said.get(i) or "" for i in mine] + sorted(_own_said(words, mine))) or en
         if gloss == "en" and translation and en_from not in ("span", "words"):
             en = _third_person(en, translation, any("his" in [e.get("key") for e in words[i]["endings"]]
                                                     for i in mine))
@@ -4500,7 +4613,7 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
                 for f in fields:
                     if f == "kana" and not L.reading:
                         continue
-                    if f == "tr" and not L.require_tr and not g["tr"]:
+                    if f == "tr" and not _says_sound(code) and not g["tr"]:
                         continue
                     d[f] = g[f]
                 d["evidence"] = g["evidence"]

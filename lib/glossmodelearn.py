@@ -341,7 +341,8 @@ def composed_items(code, gloss, n, scorer, seed=SEED, limit_rows=4000, shortest=
 
 def _equivalents(code, gloss, word, cache):
     """A source word's equivalents in the learner's language, one a sense: from the lexicon where a Words pack is here,
-    else (meanings in English only) from the dictionary.  -> [text]"""
+    else into English from the dictionary (its meanings are English), else from the compiled lexicon without a pack
+    (English as the text: senses("en", "fa", "door") holds Persian meanings; eval-c, en-AS-THE-TEXT.md J).  -> [text]"""
     if (code, word) in cache:
         return cache[code, word]
     out = []
@@ -357,6 +358,13 @@ def _equivalents(code, gloss, word, cache):
             d = cache["_dict"] = _dictionary(code) or False
         if d:
             out = [_equivalent(x) for x in _senses(d, word, cache.setdefault("_senses", {}))]
+    if not out and gloss != "en":
+        try:
+            import glosslexicon
+            out = [x["equivalents"][0]["text"] for x in glosslexicon.senses(code, gloss, word) or ()
+                   if x.get("equivalents")]
+        except Exception:               # noqa: BLE001  no lexicon here: nothing to ask
+            out = []
     out = [e for e in dict.fromkeys(e.strip() for e in out) if e and 1 <= len(e.split()) <= 2]
     cache[code, word] = out
     return out

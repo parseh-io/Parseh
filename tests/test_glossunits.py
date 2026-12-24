@@ -1109,6 +1109,8 @@ class ItalianClitics(Base):
 
     def test_c_e_is_esserci(self):
         self.assertEqual([u["lemma"] for u in glossunits.units("it", "c'è")], ["esserci"])
+        # it-en 40 «c’era»: a curly apostrophe is the dictionary's c'era (esserci), never era "age"
+        self.assertEqual([u["lemma"] for u in glossunits.units("it", "c\u2019è")], ["esserci"])
 
     def test_a_phrase_ending_on_a_preposition_takes_its_contraction(self):
         us = glossunits.units("it", "fino alle otto")
@@ -1450,8 +1452,9 @@ class OtherLanguages(Base):
     def test_an_elided_word_is_its_own(self):
         words = [w["word"] for w in glossunits._words_of("fr", "Je n'ai pas l'homme qu'il jusqu'à")]
         self.assertEqual(words, ["Je", "n'", "ai", "pas", "l'", "homme", "qu'", "il", "jusqu'", "à"])
-        self.assertEqual([w["word"] for w in glossunits._words_of("it", "c'era dell'anno")],
-                         ["c'era", "dell'", "anno"])
+        # (a whole the dictionary lists as a verb's form stays one: c'è, esserci; v'era is cut)
+        self.assertEqual([w["word"] for w in glossunits._words_of("it", "c'è dell'anno v'era")],
+                         ["c'è", "dell'", "anno", "v'", "era"])
         self.assertEqual([w["word"] for w in glossunits._words_of("ca", "l'home")], ["l'", "home"])
         self.assertEqual(glossunits._looked_up("fr", "n'", None).get("via"), "elided (ne)")
 
@@ -2746,3 +2749,162 @@ class PersianWordForms(Base):
         a = _fa_parse("کندشده", [("VERB", "کردن", "root", None)])
         us = glossunits.units("fa", "کندشده", analysis=a)
         self.assertEqual(us[0]["lemma"], "کند")
+
+
+class LongSentences(Base):
+    """A sentence of any length is read whole (it-en 80: Pirandello's 942 characters lost their last 12 chunks)."""
+
+    def test_a_long_sentence_is_read_to_its_end(self):
+        s = " ".join(["la casa"] * 200) + " la fine"
+        us = glossunits.units("it", s)
+        self.assertEqual(max(u["span"][1] for u in us), len(s))
+
+
+class Elision(Base):
+    """An elided clitic, article or conjunction written onto the next word is a word of its own, in every language
+    whose recipe lists elisions (it-en 37 «m'ero» read as ero "heroin", 40 «c'era» as era "age")."""
+
+    def test_an_elided_clitic_and_its_verb_are_two_words(self):
+        for s, want in (("non m'ero sentito", ["non", "m'", "ero", "sentito"]),
+                        ("v'era l\u2019ombra", ["v'", "era", "l\u2019", "ombra"]),
+                        ("ch'io sappia", ["ch'", "io", "sappia"])):
+            self.assertEqual([w["word"] for w in glossunits.read("it", s, analysis=False)["words"]], want)
+
+    def test_a_curly_apostrophe_is_the_closed_lists_straight_one(self):
+        self.assertEqual(glossunits._words_of("it", "l\u2019ombra")[0]["fold"], "l'")
+        self.assertEqual(glossunits.units("it", "l\u2019ombra")[0]["kind"], "grammar")
+
+
+class PersianGlued(Base):
+    """A preposition or و written onto its word that no source knows whole (dict's single-word measure)."""
+
+    def test_a_preposition_glued_to_its_noun(self):
+        # dict's forty: به‌حلق, بپایش, هزارو (یک) are two words; a word of the dictionary and a verb stay whole
+        _add("fa", [(830, "حلق", "noun", "throat", []), (831, "پا", "noun", "foot", ["پایش"], "possessive"),
+                    (832, "هزار", "noun", "thousand", []), (833, "بردار", "noun", "vector", [])])
+        glossunits._LOOKED.clear()
+        self.assertEqual([w["word"] for w in glossunits._words_of("fa", "به\u200cحلق")], ["به", "حلق"])
+        self.assertEqual([(w["word"], w["fold"]) for w in glossunits._words_of("fa", "بپایش")],
+                         [("ب", "به"), ("پایش", "پایش")])
+        self.assertEqual([w["word"] for w in glossunits._words_of("fa", "هزارو یک")], ["هزار", "و", "یک"])
+        self.assertEqual([w["word"] for w in glossunits._words_of("fa", "بردار")], ["بردار"])
+
+
+class TurkishForms(Base):
+    """tr-en group D: a case ending is no verb's wish (taşına: taş), an aorist closing its clause no noun (derdi:
+    demek), a negative aorist the dictionary has as an adjective before a noun is the adjective (utanmaz yalancı)."""
+
+    def test_the_listed_form_before_the_longest_stem(self):
+        _add("tr", [(840, "taş", "noun", "stone", ["taşına"], "dative possessed-single possessive third-person"),
+                    (841, "taşınmak", "verb", "to move", ["taşına"], "optative singular third-person"),
+                    (842, "demek", "verb", "to say", ["derdi"], "aorist past singular third-person"),
+                    (843, "dert", "noun", "trouble", ["derdi"], "accusative definite"),
+                    (844, "utanmaz", "adj", "shameless", []),
+                    (845, "utanmak", "verb", "to be ashamed", ["utanmaz"], "aorist negative singular third-person"),
+                    (846, "yalancı", "noun", "liar", [])])
+        glossunits._LOOKED.clear()
+        glossunits._ENTRIES.clear()
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "taşına koydum")][:1], ["taş"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "hadi derdi.")][-1:], ["demek"])
+        self.assertEqual([u["lemma"] for u in glossunits.units("tr", "Utanmaz yalancı!")], ["utanmaz", "yalancı"])
+
+
+class EnglishAsTheText(Base):
+    """en-AS-THE-TEXT G4 and G6: a past after its subject is the verb, an entry's ellipsis of its own words is no
+    unit, and English's simple past is «past», never Italian's «p.r.»."""
+
+    def test_a_past_after_its_subject_is_the_verb(self):
+        _add("en", [(850, "opened", "adj", "having undergone opening", []),
+                    (851, "open", "verb", "to open", ["opened"], "participle past, past"),
+                    (852, "man", "noun", "man", []), (853, "door", "noun", "door", [])])
+        glossunits._LOOKED.clear()
+        ws = glossunits.read("en", "the man opened the door", analysis=False)["words"]
+        self.assertEqual([w["lemmas"][0] for w in ws if w["word"] == "opened"], ["open"])
+        ws = glossunits.read("en", "the opened door", analysis=False)["words"]
+        self.assertEqual([w["lemmas"][0] for w in ws if w["word"] == "opened"], ["opened"])
+
+    def test_an_ellipsis_is_no_unit(self):
+        _add("en", [(854, "the house down", "adv", "very much", ["the house"], "abbreviation, ellipsis"),
+                    (855, "house", "noun", "house", [])])
+        glossunits._LOOKED.clear()
+        glossunits._ENTRIES.clear()
+        self.assertNotIn("the house down", [u["lemma"] for u in glossunits.units("en", "leave the house")])
+
+    def test_the_english_past_is_past(self):
+        import languages
+        L = languages.get_or_default("en")
+        self.assertEqual(glossendings._simple_past(L, "3sg p.r.", glossendings.NAMES["en"]), "3sg past")
+        self.assertEqual(glossendings._simple_past(languages.get_or_default("it"), "3sg p.r.",
+                                                   glossendings.NAMES["en"]), "3sg p.r.")
+
+
+class ItalianObjectClitics(Base):
+    """Each object clitic its own table (ti is tu's, never si's), and the article or the pronoun by the word after it
+    (it-en 86 «lo avrebbe fatto», 87 «come gli stava»: no article before a verb)."""
+
+    def test_ti_is_tus(self):
+        _add("it", [(860, "si", "pron", "oneself", ["ti"], "second-person, singular"),
+                    (861, "tu", "pron", "you", ["ti"], "accusative, dative")])
+        glossunits._LOOKED.clear()
+        self.assertEqual(glossunits.units("it", "ti")[0]["lemma"], "tu")
+
+    def test_no_article_before_a_verb(self):
+        _add("it", [(862, "gli", "pron", "to him", []), (863, "la", "article", "the", ["gli"], "masculine plural"),
+                    (864, "stare", "verb", "to stay", ["stava"], "third-person imperfect singular"),
+                    (865, "occhio", "noun", "eye", ["occhi"], "plural")])
+        glossunits._LOOKED.clear()
+        glossunits._ENTRIES.clear()
+        pos = lambda s: [(w["word"], w["_hits"][0]["pos"]) for w in glossunits.read("fa" if 0 else "it", s,
+                                                                                    analysis=False, _keep=True)["words"]]
+        self.assertEqual(pos("gli stava")[0], ("gli", "pron"))
+        self.assertEqual(pos("gli occhi")[0], ("gli", "article"))
+
+
+class CurlyApostrophe(Base):
+    """A curly apostrophe, as books are typeset, reads as the straight one in every language (don’t, the man’s)."""
+
+    def test_english_contractions(self):
+        _add("en", [(870, "don't", "verb", "do not", []), (871, "man", "noun", "man", ["man's"], "possessive")])
+        glossunits._LOOKED.clear()
+        for a, b in (("don't", "don\u2019t"), ("man's", "man\u2019s")):
+            self.assertEqual([u["lemma"] for u in glossunits.units("en", a)],
+                             [u["lemma"].replace("\u2019", "'") for u in glossunits.units("en", b)])
+
+
+class PersianVowelMarks(Base):
+    """A Persian word with its vowels written (a vocalised book) is read as the word without them: the dictionary
+    keeps marks on a verb's inflected forms only (بَر: بردن's stem, never the preposition), and a final zir is the
+    ezafe, never the spoken copula (زَنِ: زن)."""
+
+    def test_a_marked_word_is_the_unmarked_one(self):
+        _add("fa", [(880, "بر", "prep", "on", []), (881, "بردن", "verb", "to carry", ["بَر"], "present stem"),
+                    (882, "زن", "noun", "woman", []), (883, "زدن", "verb", "to hit", ["زَن"], "present stem")])
+        glossunits._LOOKED.clear()
+        for marked, bare in (("بَر", "بر"), ("زَن", "زن"), ("زَنِ", "زن")):
+            self.assertEqual(glossunits.units("fa", marked)[0]["lemma"], bare, marked)
+
+    def test_a_dialects_spelling_stands_behind(self):
+        _add("fa", [(884, "کلید", "noun", "key", ["کلیک"], "alternative Kabuli dialectal"),
+                    (885, "کلیکی", "adj", "clicky", ["کلیک"], "singular")])
+        glossunits._LOOKED.clear()
+        self.assertEqual(glossunits.units("fa", "کلیک")[0]["lemma"], "کلیکی")
+
+
+class GermanFormTable(Base):
+    """de-en group B: the dictionary's inflection rows never overrule what the word is. A row the dump marks its own
+    error or obsolete stands behind a clean one (unsere: unser), a personal pronoun's form is its pronoun (euch: ihr,
+    never ich), a capital at a sentence's start whose rows are another word's old spelling is the small word (Man:
+    man)."""
+
+    def test_the_form_table_stands_behind(self):
+        _add("de", [(890, "sein", "det", "his", ["unsere"], "error-unrecognized-form feminine first-person"),
+                    (891, "unser", "det", "our", ["unsere"], "feminine nominative singular"),
+                    (892, "ich", "pron", "I", ["euch"], "dative error-unrecognized-form personal plural pronoun"),
+                    (893, "ihr", "pron", "you", []),
+                    (894, "Mann", "noun", "man", ["Man"], "alternative obsolete"),
+                    (895, "man", "pron", "one", [])])
+        glossunits._LOOKED.clear()
+        lem = lambda s: [u["lemma"] for u in glossunits.units("de", s)]
+        self.assertEqual(lem("unsere"), ["unser"])
+        self.assertEqual(lem("euch"), ["ihr"])
+        self.assertEqual(lem("Man")[0], "man")
