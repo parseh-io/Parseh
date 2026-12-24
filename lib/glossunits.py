@@ -2921,6 +2921,9 @@ BOOK_NAME_SIGNS = {
 }
 
 
+BOOK_NAME_HEARD_ALONE = 3     # the translation's capitals alone, for a language with no BOOK_NAME_SIGNS
+
+
 def _book_tokens(L, sentence, a):
     """The sentence's words: the analyzer's where it gives them (a script with no spaces), else by the spaces."""
     if a is not None and getattr(a, "tokens", None):
@@ -3048,8 +3051,18 @@ def book_names(code, sentences, analysis="auto", evidence=False):
             for t, f in zip(toks, folds):
                 if f not in gram and any(_sounds_as(L, t, c, readings.get(t, "")) for c in caps):
                     heard[f] = heard.get(f, 0) + 1
-    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0),
-                 "name": acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1} for f in set(acts) | set(heard)}
+    # A NAME: two acts and one capital heard; or, in every language (and alone where it has no signs yet), the
+    # translation's capital heard in three sentences or more, never on a word the dictionary gives a common meaning
+    # first (francese, «French», is heard as French in every sentence).  (Measured: Tatoeba's ماري, توم, مری act once
+    # each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times, so nothing is added there.)
+    def named(f):
+        if sign and acts.get(f, 0) >= 2 and heard.get(f, 0) >= 1:
+            return True
+        if heard.get(f, 0) < BOOK_NAME_HEARD_ALONE:
+            return False
+        hits = (_looked_up(code, f, None) or {}).get("hits") or []
+        return not _common_referent(hits, f[:1].upper() + f[1:], L) and not _common_referent(hits, f, L)
+    every = {f: {"acts": acts.get(f, 0), "heard": heard.get(f, 0), "name": named(f)} for f in set(acts) | set(heard)}
     return every if evidence else sorted(f for f, e in every.items() if e["name"])
 
 
@@ -3218,6 +3231,9 @@ def _names(code, words, R, L, gram, known=None):
         # (a letter's short name after an abbreviation written with its sign: डी० एस पी, D.S.P., no पीना «drink»)
         abbrev = beside and not cased and len(w["word"]) <= 2 and any("\u0970" in x["word"] or "०" in x["word"]
                                                                       for x in words[max(0, i - 3):i])
+        if beside and not cased and prev["fold"] in known and w["fold"] not in known and not propn and not abbrev:
+            beside = False      # beside a name of the book's list only another of its names or the parse's (هری پاتر
+                                # is heard in the translation's Harry Potter): ماری گقت, سامي المزيد stay apart
         if beside and ((not whole and (cased or ((not hits or orphan) and (prev["_name"] == "sure" or plain))))
                        or inner_cap or abbrev):
             sure = sure or prev["_name"] == "sure"
@@ -5257,7 +5273,80 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
         out = _en_periphrastic(code, out, L)
     if L.code == "hi":
         out = _hi_auxiliaries(code, out, words, L)
+    _grade(code, out, words, lex, L)
     return out
+
+
+# HOW SURE A UNIT IS (the span lane's judgement reads it), one graded field per unit:
+#   certainty  "exact"   the entry's headword is the text's word(s) as written (case and vowel marks aside)
+#              "parse"   the parse confirms it: its lemma is the unit's, or it links the unit's words
+#              "form"    the dictionary's form table, a peeled ending or clitic, a rule of the language
+#              "guessed" spoken reading, a composition, a name by guess, or no entry at all
+#   senses_one  true where the unit's entry gives one sense, or senses that all say the same thing
+_GRADE = ("exact", "parse", "form", "guessed")
+
+
+def _one_sense(senses):
+    """One sense, or senses whose first gloss is the same («to give», «to give (to someone)»)."""
+    heads = set()
+    for x in senses or ():
+        x = re.sub(r"\([^)]*\)", "", x or "").strip().casefold()
+        x = re.split(r"[;,.:]", x)[0].strip()
+        x = re.sub(r"^(to|a|an|the)\s+", "", x)
+        if x:
+            heads.add(x)
+    return len(heads) == 1
+
+
+def _entry_senses(code, eid):
+    c = lookup._conn(code)
+    row = c.execute("SELECT sense FROM entry WHERE id = ?", (eid,)).fetchone() if c and eid is not None else None
+    return [x for x in (row[0] if row else "").split("\n") if x.strip()]
+
+
+def _grade(code, out, words, lex, L):
+    by_at = {w["at"]: w for w in words}
+    for u in out:
+        eid = (u.get("entry") or {}).get("id")
+        if len(u["words"]) > 1:
+            src = next((x for x in lex if [words[p]["at"] for p in x["pieces"]] == [p[0] for p in u["pieces"]]), None)
+            check = (src or {}).get("check", "none")
+            u["certainty"] = "parse" if check == "parse" else "exact" if check == "written" else \
+                "form" if (u.get("sure") or u.get("source") == "rule") else "guessed"
+            if u["kind"] == "name":
+                u["certainty"] = "guessed" if u.get("name_by") == "guess" else "exact"
+            u["senses_one"] = _one_sense(_entry_senses(code, eid)) if eid is not None else False
+            continue
+        w = by_at.get(u["span"][0])
+        if w is None:
+            u["certainty"], u["senses_one"] = "form", False
+            continue
+        hits = w.get("_hits") or []
+        hit = next((h for h in hits if h.get("headword") == u["lemma"]), None)
+        if u["kind"] == "name":
+            by = u.get("name_by") or ""
+            u["certainty"] = "guessed" if by in ("guess", "") else "parse" if by == "propn" else "exact"
+            u["senses_one"] = False
+            continue
+        via = w.get("_via") or ""
+        same = hit is not None and lookup._fold(lookup._bare(hit.get("headword") or "", L), L) == \
+            lookup._fold(lookup._bare(w["word"], L), L)
+        lem = lookup._fold(u["lemma"], L)
+        parsed = any(lookup._fold(pw.lemma or "", L) == lem or any(
+            p == lem or (len(p) >= 2 and lem.startswith(p) and len(lem) - len(p) <= 2)     # گذاشت#گذار: گذاشتن
+            for p in lookup._fold(pw.lemma or "", L).split("#")) for pw in w.get("_parse") or ())
+        if hit is None and u["kind"] != "grammar":
+            grade = "guessed"
+        elif same and (via in ("", "as written") or via.startswith("without the marks")):
+            grade = "exact"
+        elif parsed:
+            grade = "parse"
+        elif via.startswith(("by reading it as spoken", "composed")) or (hit or {}).get("composed"):
+            grade = "guessed"
+        else:
+            grade = "form"
+        u["certainty"] = grade
+        u["senses_one"] = _one_sense((hit or {}).get("senses")) if hit else False
 
 
 # HINDI'S AUXILIARIES AFTER A VERB, a closed set: (the auxiliary's verb, the shape of the verb before it, the key,
