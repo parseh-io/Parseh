@@ -5,7 +5,8 @@ lane J1: no page tells anyone to type a command).
 
 Every store a page here may write points into the temporary folder: prefs, network, the offline
 digests, the reading downloads' folders, the word models' home (PKUSEG_HOME).  The library page is
-the checkout's own books/index.html (git-ignored; built by make_index.py, as every build does).
+the tree's own <tmp>/root/books/index.html (READY says where): the server is rooted at <tmp>/root, whose
+every entry but books/ is a link to the checkout's.
 
 Three things are FAKED, because doing them for real downloads to this computer:
   - the packages of the environment (runtime.status/find_env/complete_env): rapidfuzz and zstandard
@@ -71,6 +72,18 @@ getmt.MT_DIR = str(tmp / "mt")
 getmt.ENGINE_DIR = str(tmp / "mt" / "engine")
 os.makedirs(lookup.DICT_DIR, exist_ok=True)
 ytpages.VIDEOS = str(ROOT / "tests" / "fixtures" / "videos")      # read, never written
+# THE SHELF, the tree's own: an empty books/ under a root of the tree's whose every other entry is the checkout's
+# (a link), so that the Books page the server writes and serves -- serve.books_page_write runs lib/make_index.py with
+# PARSEH_BOOKS_DIR = books.BOOKS_DIR, and the handler serves serve.ROOT -- is never the checkout's books/index.html
+import books            # noqa: E402
+site = tmp / "root"
+(site / "books").mkdir(parents=True)
+for entry in ROOT.iterdir():
+    if entry.name not in ("books", ".git", ".cache", ".tmp"):
+        os.symlink(str(entry), str(site / entry.name))
+books.BOOKS_DIR = str(site / "books")
+os.environ["PARSEH_BOOKS_DIR"] = books.BOOKS_DIR
+serve.ROOT = serve._AtRoot.directory = str(site)
 serve.Handler.log_request = lambda self, *a, **k: None
 serve.Handler.log_message = lambda self, *a: None
 
@@ -118,7 +131,8 @@ words.fetch_models = fetch_models
 def main():
     srv = serve.Server(("127.0.0.1", 0), serve.Handler, None)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    print("READY " + json.dumps({"port": srv.server_address[1], "tmp": str(tmp)}), flush=True)
+    print("READY " + json.dumps({"port": srv.server_address[1], "tmp": str(tmp), "books": books.BOOKS_DIR}),
+          flush=True)
 
     def bye(*_a):
         shutil.rmtree(tmp, ignore_errors=True)

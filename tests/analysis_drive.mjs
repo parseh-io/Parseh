@@ -102,6 +102,12 @@ serve._AtRoot.directory = str(tmp / 'root')
 ytpages.VIDEOS = str(tmp / 'root' / 'youtube' / 'videos')
 serve.ANKI = ytpages.ANKI = str(tmp / 'anki')
 ytpages.INBOX = str(tmp / 'anki' / 'inbox')
+# every tool a door runs in a second Python (lib/make_index.py above all): into the tree, its readers' counts
+# (.cache/reader-meta/) there too, never the checkout's (tests/toolchild.py second_python)
+os.environ['PARSEH_BOOKS_DIR'] = shelf
+sys.path.insert(0, 'tests')
+import toolchild
+toolchild.second_python(tmp)
 sys.argv = ['serve.py', '--http', '--local', port]
 serve.main()
 `;

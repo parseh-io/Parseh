@@ -139,6 +139,11 @@ offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
 serve.ROOT = str(tmp / 'root')
 serve._AtRoot.directory = str(tmp / 'root')
+# the shelf this server serves, and so the one whose page a door writes (serve.books_page_write runs
+# lib/make_index.py with PARSEH_BOOKS_DIR = books.BOOKS_DIR): the tree's, never the checkout's books/index.html
+import books, os
+books.BOOKS_DIR = str(tmp / 'root' / 'books')
+os.environ['PARSEH_BOOKS_DIR'] = books.BOOKS_DIR
 ytpages.VIDEOS = str(tmp / 'root' / 'youtube' / 'videos')
 serve.ANKI = ytpages.ANKI = str(tmp / 'anki')
 ytpages.INBOX = str(tmp / 'anki' / 'inbox')

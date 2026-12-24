@@ -193,6 +193,24 @@ class Runner(unittest.TestCase):
         holder.wait()
         self.assertGreaterEqual(time.time() - t, 2.0)
 
+    def test_a_leftover_of_parseh_itself_is_red_and_said_as_parsehs(self):
+        # markdown/exlex/texput.log is the xelatex probe's (markdown/exlex/envsetup.py), not the suite's: still a
+        # write into the checkout, so still red -- but labelled, so that nobody mends the suite for it
+        (self.repo / "markdown" / "exlex").mkdir(parents=True)
+        (self.repo / "markdown" / "exlex" / ".gitkeep").write_text("")
+        (self.repo / "tests" / "probe.mjs").write_text(
+            "await Deno.writeTextFile('markdown/exlex/texput.log', 'This is XeTeX');\n"
+            "await Deno.writeTextFile('books/index.html', 'STALE');\nconsole.log('  ok probed');\n")
+        subprocess.run(["git", "add", "-A"], cwd=self.repo, check=True, env=GIT_ENV)
+        subprocess.run(["git", "commit", "-qm", "two"], cwd=self.repo, check=True, env=GIT_ENV)
+        p, rec = self.run_tier("--tier", "full", "--only", "probe", "--slots", "1")
+        row = rec[1]
+        self.assertEqual(row["status"], "fail")
+        self.assertEqual(row["checkout"], ["books/index.html: appeared",
+                                           "markdown/exlex/texput.log: appeared (Parseh's xelatex probe, not the suite's)"])
+        self.assertIn("(Parseh's xelatex probe, not the suite's)", p.stdout)
+        self.assertEqual(p.returncode, 1)
+
     def test_list_says_what_would_run(self):
         p, _ = self.run_tier("--tier", "full", "--list")
         self.assertIn("green", p.stdout)

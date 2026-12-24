@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { buildReaders } from './lib/fixture_readers.mjs';
 // Run: CHROME_BIN=/path/to/chrome deno run --allow-all tests/readings.mjs
 // Uses the existing book/video fixtures; all browser requests are intercepted.
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
-const build = await new Deno.Command(Deno.env.get('PARSEH_PYTHON') || 'python3', {
-  args:['lib/tex2html.py','--book','tests/fixtures/books/japanese/mini-ja'],
-  stdout:'null', stderr:'piped'
-}).output();
-if (!build.success) throw Error(new TextDecoder().decode(build.stderr));
+// the fixture book's reader, built in a temporary tree (never in the tracked tests/fixtures/books/): its pages
+// are still asked for at /tests/fixtures/books/..., answered from the copy (tests/lib/fixture_readers.mjs)
+const readers = await buildReaders(Deno.env.get('PARSEH_PYTHON') || 'python3', root, [['japanese', 'mini-ja']],
+                                   'parseh-readings-');
 const browser = await chromium.launch({executablePath:Deno.env.get('CHROME_BIN'),headless:true});
 try {
 const page = await browser.newPage();
@@ -110,7 +110,7 @@ await page.route('**/*', async route => {
       pairs:examples.slice(0,3),pairs_more:true,pairs_offset:0,corpus:{source:'Tatoeba'}}});
   }
   try {
-    const path=Deno.cwd()+decodeURIComponent(url.pathname);
+    const path=readers.local(decodeURIComponent(url.pathname));
     let body=await Deno.readTextFile(path);
     if(url.pathname.endsWith('/tests/fixtures/videos/japanese/aB3dE5fG7hI/annotations.json')){
       const data=JSON.parse(body); data.segments[2].chunks[0].voc=''; body=JSON.stringify(data);
@@ -253,4 +253,4 @@ if(await page.locator('#cloud .sllmctl textarea').inputValue()!=='I read this us
   throw Error('video sentence cache was not reused by another phrase');
 console.log('Video Ask LLM prompt, paste, highlighting, insertion and caption cache: passed');
 if(errors.length)throw Error(errors.join('\n'));
-} finally { await browser.close(); }
+} finally { await browser.close(); await readers.remove(); }

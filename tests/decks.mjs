@@ -2353,6 +2353,10 @@ decks.set_dir(tmp / "exercises")
 decks.set_clips_dir(tmp / "clips")
 store.set_clips_dir(tmp / "clips")
 clips.set_dir(tmp / "clips")
+# the LaTeX drawings (lib/latexdraw.py DRAWN): the tree's, never the checkout's markdown/latex/, where the
+# server's pages wrote the drawings' owners.json
+import latexdraw
+latexdraw.DRAWN = str(tmp / "latex-drawn")
 sys.argv = ["serve.py", "--http", "--local", sys.argv[2]]
 runpy.run_path("serve.py", run_name="__main__")
 `;

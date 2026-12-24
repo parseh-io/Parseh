@@ -48,6 +48,9 @@ latexthemes.STORE = str(tmp / 'config' / 'latex.json')
 prompts.STORE = str(tmp / 'config' / 'prompts.json')
 offline.DIGESTS = str(tmp / 'config' / 'digests.json')
 offline.WHERES = str(tmp / 'config' / 'wheres.json')
+# and the LaTeX drawings (lib/latexdraw.py DRAWN, markdown/latex/ of the checkout unless pointed): the tree's
+import latexdraw
+latexdraw.DRAWN = str(tmp / 'latex-drawn')
 import serve
 serve.TLS_DIR = str(tmp / 'tls')
 sys.argv = ['serve.py', '--local', port]

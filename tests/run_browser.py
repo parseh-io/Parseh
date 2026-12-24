@@ -60,6 +60,27 @@ EXIT = {"green": 0, "red": 1, "skipped": 77}
 TIERS = ("lint", "gate", "full", "timing", "installed")
 
 
+# WHAT PARSEH ITSELF LEAVES IN THE FOLDER IT RUNS FROM, not the suite: a changed path named here is still a red (it
+# must stay seen, and it is a write into the checkout all the same), but it is said as the product's, so that nobody
+# mends the suite for it.  markdown/exlex/texput.log: the xelatex font probe (markdown/exlex/envsetup.py
+# _italian_registered) compiles .probe.tex with -output-directory markdown/exlex, and xelatex names its log texput.log
+# when it never got to read the file (two probes at once, one deleting the other's .probe.tex).  Take a path out
+# of this list when the product stops leaving it.
+PRODUCT_LEFTOVERS = {
+    "markdown/exlex/texput.log": "Parseh's xelatex probe, not the suite's",
+}
+
+
+def labelled(lines):
+    """The guard's lines ("path: what"), each of PRODUCT_LEFTOVERS with its "(whose)" after it."""
+    out = []
+    for line in lines:
+        path = line.split(": ", 1)[0].rstrip("/")
+        why = PRODUCT_LEFTOVERS.get(path)
+        out.append(f"{line} ({why})" if why and not line.endswith(f"({why})") else line)
+    return out
+
+
 def git(root, *args, check=True):
     return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=check).stdout
 
@@ -199,7 +220,8 @@ class Copy:
                                 "--root", str(self.path)], cwd=self.path, capture_output=True, text=True)
             if p.returncode == 0:
                 return []
-            return [l for l in (p.stdout + p.stderr).splitlines() if l.strip()] or [f"the guard said nothing (exit {p.returncode})"]
+            return labelled([l for l in (p.stdout + p.stderr).splitlines() if l.strip()]
+                            or [f"the guard said nothing (exit {p.returncode})"])
         out = git(self.path, "status", "--porcelain=v1", "--ignored=matching", "-uall")
         moved = []
         for line in out.splitlines():
@@ -211,7 +233,7 @@ class Copy:
             moved.append(f"{path}: {'appeared' if line.startswith(('??', '!!')) else 'changed'}")
         if self._hash_keep() != self.kept:
             moved.append("(a kept ignored file): changed: " + ", ".join(self.keep))
-        return sorted(moved)
+        return labelled(sorted(moved))
 
     def remove(self):
         git(self.root, "worktree", "remove", "--force", str(self.path), check=False)
@@ -422,7 +444,7 @@ def main(argv=None):
     else:
         after_status = git(root, "status", "--porcelain=v1", "--ignored=matching", "-uall")
         was, now = set(run_status.splitlines()), set(after_status.splitlines())
-        changed = sorted(f"{l[3:]}: changed" for l in (was ^ now) if "__pycache__" not in l and not l.endswith(".pyc"))
+        changed = labelled(sorted(f"{l[3:]}: changed" for l in (was ^ now) if "__pycache__" not in l and not l.endswith(".pyc")))
         h = lambda t: hashlib.sha256(t.encode()).hexdigest()[:16]
         before_d, after_d = h(run_status), h(after_status)
     rec["seconds"] = round(time.monotonic() - t0, 3)

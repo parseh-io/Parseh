@@ -80,7 +80,7 @@ while (!first.includes('\n')) {
   first += value;
 }
 if (!first.startsWith('READY ')) throw Error('harness did not start: ' + first + errLog.join(''));
-const {port} = JSON.parse(first.slice(6).split('\n')[0]);
+const {port, books: SHELF} = JSON.parse(first.slice(6).split('\n')[0]);   // the harness's own books/
 const BASE = `http://127.0.0.1:${port}`;
 
 const browser = await chromium.launch({executablePath: Deno.env.get('CHROME_BIN')});
@@ -138,12 +138,12 @@ try {
   console.log('c) the library page writes its list again');
   // books/index.html is a built file, never committed: the one here may be any older Parseh's,
   // so it goes, and the server writes it on the first request, as it does on a fresh copy
-  try { await Deno.remove(root + '/books/index.html'); } catch (_) { /* never written */ }
+  try { await Deno.remove(SHELF + '/index.html'); } catch (_) { /* never written */ }
   await page.goto(BASE + '/books/', {waitUntil: 'domcontentloaded'});
   const foot = await page.textContent('footer.idx');
   assert(!COMMAND.test(foot), `the foot names no command: “${foot.replace(/\s+/g, ' ').trim()}”`);
   // a page older than the shelf: what the button must replace
-  const index = root + '/books/index.html';
+  const index = SHELF + '/index.html';
   const fresh = await Deno.readTextFile(index);
   await Deno.writeTextFile(index, fresh.replace('<h1 class="idx">Books</h1>', '<h1 class="idx">STALE</h1>'));
   await page.reload({waitUntil: 'domcontentloaded'});

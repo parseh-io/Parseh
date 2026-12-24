@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // CHROME_BIN=/path/to/chrome PARSEH_PYTHON=python3 deno run --allow-all tests/decomposition.mjs
 import { chromium } from 'npm:playwright-core@1.52.0';
+import { buildReaders } from './lib/fixture_readers.mjs';
 const root = await Deno.realPath(new URL('..', import.meta.url));
 Deno.chdir(root);
 const python = Deno.env.get('PARSEH_PYTHON') || 'python3';
-for (const [folder,slug] of [['japanese','mini-ja'],['chinese','mini-zh'],['english','mini-en']]) {
-  const result = await new Deno.Command(python,{args:['lib/tex2html.py','--book',`tests/fixtures/books/${folder}/${slug}`],stdout:'null',stderr:'piped'}).output();
-  if (!result.success) throw Error(new TextDecoder().decode(result.stderr));
-}
+// the fixture books' readers, built in a temporary tree (never in the tracked tests/fixtures/books/): their pages
+// are still asked for at /tests/fixtures/books/..., answered from the copy (tests/lib/fixture_readers.mjs)
+const readers = await buildReaders(python, root, [['japanese','mini-ja'],['chinese','mini-zh'],['english','mini-en']],
+                                   'parseh-decomposition-books-');
 const setupResult = await new Deno.Command(python,{args:['-c',"import sys;sys.path.insert(0,'lib');import lookuppage;print(lookuppage.page())"],stdout:'piped'}).output();
 const setupHTML = new TextDecoder().decode(setupResult.stdout);
 // the reading help draws itself from the state it carries, and asks /lookup/api/status
@@ -67,7 +68,7 @@ async function wire(page) {
     try {
       // the page asks for BASE/videos/<folder>/<id>/..., which the server answers from youtube/videos/
       const asked = decodeURIComponent(url.pathname).replace(/^\/youtube\/videos\//, '/tests/fixtures/videos/');
-      const path = root + asked;
+      const path = readers.local(asked);
       const body = await Deno.readTextFile(path);
       const mime = {html:'text/html',js:'text/javascript',css:'text/css',json:'application/json'}[path.split('.').pop()];
       return route.fulfill({body,contentType:mime || 'text/plain'});
@@ -192,4 +193,4 @@ try {
   assert(await page.locator('.cd-toggle').count()===0,'no control outside Japanese/Chinese');
   assert(errors.length===0,errors.join('\n'));assert(selectedRequests>0,'local decomposition endpoint used');
   console.log('Mobile Hanzi tapping, missing installation, setup install/remove, and language gating passed');
-} finally { await browser.close(); }
+} finally { await browser.close(); await readers.remove(); }

@@ -39,6 +39,28 @@ def into_tree(tree):
     scratch.ROOT = str(tree / "root")
 
 
+def second_python(tree):
+    """THE SAME FOR A SERVER OUTSIDE THE APP MODE (a0.8.7 tests rework).  There lib/inproc.py run_python starts
+    `[sys.executable, script, ...]` and leaves inproc.CHILD alone, so every tool a door runs -- lib/make_index.py
+    above all, which when run as a tool sets scratch.ROOT to the checkout it lives in (make_index.py, __main__) and
+    so keeps its readers' counts in the checkout's .cache/reader-meta/ -- would write the checkout.  In the harness's
+    server process: each such run goes through this runner instead, into `tree` (the folder that holds root/ and
+    config/), with the same arguments, folder, time limit and environment.  The app mode is left as it is (its own
+    CHILD, or the shell's :build process)."""
+    import subprocess
+    import appmode
+    import inproc
+    real = inproc.run_python
+
+    def run_python(script, args=(), cwd=None, timeout=None, **kw):
+        if appmode.on():
+            return real(script, args, cwd=cwd, timeout=timeout, **kw)
+        kw["env"] = dict(kw.get("env") or os.environ, APPDEV_TOOL_TREE=str(tree))
+        return subprocess.run([sys.executable, str(REPO / "tests" / "toolchild.py"), script] + [str(a) for a in args],
+                              cwd=cwd, capture_output=True, timeout=timeout, **kw)
+    inproc.run_python = run_python
+
+
 def main(argv):
     if not argv:
         sys.exit(__doc__)

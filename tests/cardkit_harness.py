@@ -215,6 +215,17 @@ def serve_it(tmp, port, no_ffmpeg, tray):
     point_mt(tmp)
     serve.ROOT = str(tmp / "root")
     serve._AtRoot.directory = str(tmp / "root")
+    # and the shelf, the one the hub serves (<tmp>/root/books): serve.books_page_write runs lib/make_index.py with
+    # PARSEH_BOOKS_DIR = books.BOOKS_DIR, and left at the checkout's every door that wrote the Books page (timings'
+    # recordings among them) wrote the checkout's books/index.html -- unless a harness pointed it already
+    import books
+    if os.path.abspath(books.BOOKS_DIR) == os.path.join(os.path.abspath(books.ROOT), "books"):
+        books.BOOKS_DIR = str(tmp / "root" / "books")
+    os.environ["PARSEH_BOOKS_DIR"] = books.BOOKS_DIR
+    # and every tool a door runs in a second Python (lib/make_index.py, lib/tex2html.py ...): built into the tree,
+    # its scratch and its readers' counts (.cache/reader-meta/) there too, never the checkout's (tests/toolchild.py)
+    import toolchild
+    toolchild.second_python(tmp)
     ytpages.VIDEOS = str(tmp / "root" / "youtube" / "videos")
     serve.ANKI = ytpages.ANKI = str(tmp / "anki")
     # the sync wizard's inbox is worked out from the real anki/ when ytpages
