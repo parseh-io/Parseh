@@ -61,6 +61,12 @@ def _fa_keys(word):
     return keys
 
 
+def _eq_keys(gloss, piece):
+    """An equivalent's piece as compared: a dictionary form already, so only its letters (یکی is never یک)."""
+    k = _plain(piece)
+    return {k.translate(_FA_LETTERS)} if gloss == "fa" else {k}
+
+
 def _keys(gloss, word):
     return _fa_keys(word) if gloss == "fa" else {_plain(word)}
 
@@ -128,7 +134,7 @@ def uses(gloss, equivalents, translation, weak=True):
         pieces = [p for p in re.split(r"[\s\u200c]+", eq or "") if p and p not in ("...", "\u2026")]
         if not pieces:
             continue
-        need = [_keys(gloss, p) for p in pieces]
+        need = [_eq_keys(gloss, p) for p in pieces]
         found = _find(words, need, False)
         if found:
             strong.append((eq, found))
@@ -182,12 +188,13 @@ def _fit(gloss, lemma, eq):
         return True
 
 
-def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None):
+def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None, others=()):
     """THE SEAM FOR CORE, where it votes: should the translation's word replace the meaning chosen?  -> None (keep
     `chosen`) or {"equivalent", "span", "by"}.
     - `chosen` used by the translation, or no translation: None;
-    - else another of the head's `equivalents` the translation uses ("by": "equivalent"), a whole compound before a
-      short form's (uses' order);
+    - else another of the head's `equivalents` the translation uses ("by": "equivalent"), never through a short
+      form's dictionary lemma alone, never in a stretch the sentence's `others` (the meanings chosen for its other
+      words) use;
     - else, GUARDED, a head of the learner's own dictionary whose English gloss is `lemma` (glossback), only where the
       translation uses it ("by": "backwards", with its "ref"); never first by itself."""
     if not (translation or "").strip() or not lemma:
@@ -196,12 +203,16 @@ def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None):
     if chosen and uses(gloss, [chosen], translation, weak=False):
         return None                     # used, and not only through a short form («رو» as رفتن)
     gloss = (gloss or "").split(".")[0]
-    found = uses(gloss, [e for e in eqs if e != chosen and _fit(gloss, lemma, e)], translation)
+    claimed = [sp for _e, sp in uses(gloss, [o for o in others or () if o], translation, weak=False)]
+
+    def free(found):                    # never a stretch another word's meaning uses (drawn's کشیده for tight)
+        return [(e, sp) for e, sp in found if e != chosen and not any(sp[0] < b and a < sp[1] for a, b in claimed)]
+    found = free(uses(gloss, [e for e in eqs if e != chosen and _fit(gloss, lemma, e)], translation, weak=False))
     if found:
         return {"equivalent": found[0][0], "span": found[0][1], "by": "equivalent"}
     import glossback
     back = glossback.candidates(gloss, lemma, upos, feats)
-    found = uses(gloss, [c["head"] for c in back if _fit(gloss, lemma, c["head"])], translation)
+    found = free(uses(gloss, [c["head"] for c in back if _fit(gloss, lemma, c["head"])], translation, weak=False))
     if found:
         ref = next(c["ref"] for c in back if c["head"] == found[0][0])
         return {"equivalent": found[0][0], "span": found[0][1], "by": "backwards", "ref": ref}

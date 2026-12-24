@@ -820,6 +820,16 @@ class LearnerDictionaryBackwards(unittest.TestCase):
             self.assertEqual(t[i:i + 2], "\u0631\u0648")
             self.assertEqual(self.better("take", "VERB", "رفتن", ["گرفتن", "طول کشیدن", "رفتن"], t), "طول کشیدن")
 
+    def test_never_another_word_s_stretch(self):            # en-fa 15 «drawn … tight»: tight -> کشیده, drawn's
+        t = "پوست مشکی او به صورتش کشیده شده بود"
+        import glossuses
+        got = glossuses.better("fa", "tight", "ADJ", "تنگ", ["تنگ", "کشیده"], t, others=["کشیده"])
+        self.assertIsNone(got)
+
+    def test_an_equivalent_is_not_peeled(self):              # en-fa 24 «some time»: یکی found as «از یک اتاق»
+        t = "برای برخی از زمان صداهای گیج کننده از یک اتاق طولانی"
+        self.assertIsNone(self.better("some", "DET", "تقریبا", ["تقریبا", "یکی"], t))
+
     def test_a_light_verb_never_replaces(self):
         # en-fa 89 «they returned … exposed»: go -> شدن because «افشا شد» stands elsewhere in the translation
         t = "آنها بازگشتند؛ قربانی که در بلندی ها افشا شد"
