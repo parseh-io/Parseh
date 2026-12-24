@@ -1,5 +1,7 @@
 {
  "_comment": "Japanese grammar words said in English by their use (a0.8.7, lane grammar; loader lib/glossgrammar.py documents the row and its `when`). No syntax analyzer for Japanese: the readings go by SudachiPy's tag (`tag` is a prefix of it: 助詞,格助詞, 助詞,接続助詞, 助詞,終助詞), the words around and `next_pre`. The case and topic particles English says by its word order (は, が, を) are marked unsaid with a note; a pronoun's case comes from the particle after it (私は I, 私を me, 私の my). The copula です/だ: core's verb groups, claims only.",
+ "sure": true,
+ "off": true,
  "rows": [
   {"word": "は", "class": "particle", "say": [{"en": [], "unsaid": true, "note": "the topic marker: English says it by the word order (私は: I)"}], "claims": ["as for", "but"]},
   {"word": "が", "class": "particle", "say": [{"when": {"first": true}, "en": ["but"]}, {"when": {"tag": "助詞,接続助詞"}, "en": ["but", "and"]}, {"en": [], "unsaid": true, "note": "the subject marker: English says it by the word order (猫がいる: there is a cat; 猫が好き: like cats)"}], "claims": ["but", "although", "and"]},

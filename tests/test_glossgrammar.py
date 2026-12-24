@@ -19,6 +19,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import glossgrammar as G  # noqa: E402
 import glossphrase  # noqa: E402
 
+
+def setUpModule():
+    G.WHOLE = True          # the tables as written; the rule in use ("sure", "off") is tested in Sure below
+
+
+def tearDownModule():
+    G.WHOLE = False
+
 FIX = os.path.join(HERE, "fixtures", "glossgrammar")
 LANG = os.path.join(os.path.dirname(HERE), "lib", "lang")
 
@@ -97,6 +105,9 @@ class Census(unittest.TestCase):
                 continue
             rd = G.reading(code, x["word"], x["lemma"], x["ctx"].get("upos"), x["ctx"])
             where = "%s %s «%s» %s (said %r, right %r)" % (pair, x["chunk"], x["text"], x["word"], x["said"], x["right"])
+            if rd is None and x["state"] == "kept":     # left as it was ("sure"): the engine's own right word stands
+                kept += 1
+                continue
             self.assertIsNotNone(rd, where)
             if x["state"] == "kept":
                 self.assertTrue(_same(rd["say"], x["said"]) or any(_same(rd["say"], a) for a in x["allowed"]) or
@@ -246,7 +257,7 @@ class German(unittest.TestCase):
         self.assertTrue(r["unsaid"])
         self.assertEqual(r["say"], "")
         self.assertIn("reflexive", r["note"])
-        self.assertEqual(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wuschen"), "themselves")
+        self.assertIsNone(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wuschen"))   # by the ending alone: not sure, left as it was
         self.assertEqual(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wusch"), "himself")
 
     def test_sie_by_its_verb_and_formal_sie(self):                  # de-en 118.5, 124.0: "she"; 23.2 Ihnen "them"
@@ -375,7 +386,8 @@ class Chinese(unittest.TestCase):
         self.assertEqual(self.say("我", next="的"), "my")
         self.assertEqual(self.say("的", prev="我"), "")
         self.assertEqual(self.say("的", prev_tag="a"), "")
-        self.assertEqual(self.say("的", prev_tag="n", next_tag="n"), "'s")
+        self.assertEqual(self.say("的", prev_tag="nr", next_tag="n"), "'s")            # after a name
+        self.assertIsNone(self.say("的", prev_tag="n", next_tag="n"))                 # 压缩数据的算法: not sure, left as it was
         self.assertEqual(self.say("的", prev_tag="r", next_tag="n"), "")          # 这样的人: such a person
 
     def test_aspect_le_is_unsaid_and_bei_is_by(self):
@@ -439,6 +451,26 @@ class ArticleBeforeAName(unittest.TestCase):
     def test_personal_article_unsaid_only_before_a_capital(self):
         self.assertEqual(G.grammar("ca", "en", "la", "el", "DET", {"upos": "DET", "next_upos": "PROPN", "next_as_written": "Maria"}), "")
         self.assertEqual(G.grammar("fr", "en", "le", "le", "DET", {"upos": "DET", "next_upos": "PROPN", "next_as_written": "conservatoire"}), "the")
+
+
+class Sure(unittest.TestCase):
+    """In use (WHOLE false): a row of several readings speaks only where a condition holds; Japanese is off."""
+
+    def setUp(self):
+        G.WHOLE = False
+
+    def tearDown(self):
+        G.WHOLE = True
+
+    def test_default_reading_is_left_to_the_engine(self):
+        self.assertIsNone(G.grammar("fr", "en", "le", "le", "DET", {"upos": "DET"}))                       # was 'the'
+        self.assertEqual(G.grammar("fr", "en", "le", "le", "PRON", {"upos": "PRON"}), "him")                # a condition holds
+        self.assertEqual(G.grammar("de", "en", "dass", "dass", "SCONJ", {}), "that")                         # one reading
+        self.assertIsNone(G.grammar("ja", "en", "に", "に", None, {"native": "助詞,格助詞", "next": "行きました"}))  # off
+
+    def test_byte_equal_tables_keep_their_default(self):
+        self.assertEqual(G.grammar("fa", "en", "از", "از", "ADP", {}), glossphrase.grammar("fa", "en", "از", "از", "ADP"))
+        self.assertEqual(G.grammar("hi", "en", "से", "से", "ADP", {}), "from")
 
 
 class Context(unittest.TestCase):

@@ -109,6 +109,9 @@ def _path(code):
     return os.path.join(LANG, "%s.gloss.json" % code)
 
 
+WHOLE = False       # True: the tables as written (every reading, Japanese too): for their tests and the measures, never in use
+
+
 def table(code):
     """The language's table -> {"rows": [...], "by": {folded form: [row, ...]}, "reflexive_verbs": set, ...}; an
     empty table where the file is not there."""
@@ -409,10 +412,14 @@ def reading(code, word, lemma=None, upos=None, ctx=None):
     "label", "note", "voc", "claims", "row", "class", "negates", "frame"}, or None where no row holds it.  The surface's rows first,
     then the lemma's; within a row its readings in order, the first whose `when` holds."""
     tab = table(code)
-    if not tab["rows"]:
-        return None
+    if not tab["rows"] or (tab["data"].get("off") and not WHOLE):
+        return None                     # "off": the table is not used yet (Japanese: its particles' unsaid frames are not written)
+    sure = tab["data"].get("sure") and not WHOLE
     for row in _rows_for(code, word, lemma, upos or (ctx or {}).get("upos")):
-        for rd in row.get("say") or ():
+        say = row.get("say") or ()
+        for k, rd in enumerate(say):
+            if sure and k == len(say) - 1 and k > 0 and not rd.get("when"):
+                break                   # "sure": a row of several readings speaks only where a condition holds
             if not _holds(rd.get("when"), ctx, tab):
                 continue
             if rd.get("none"):
