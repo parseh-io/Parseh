@@ -198,7 +198,13 @@ def en_features(pw, P, kids, _going=False):
             k.relation == "xcomp" and any(m.relation == "mark" and (m.lemma or "").casefold() == "to"
                                           for m in kids.get(k.id, ())) for k in ks):
         return None                         # used to: its verb carries the habitual past
-    auxes = sorted((k for k in ks if (k.relation or "") in ("aux", "aux:pass")), key=lambda k: _num(k.id))
+    if not _going and (pw.lemma or "").casefold() == "have" and any(
+            k.relation == "xcomp" and any(m.relation == "mark" and (m.lemma or "").casefold() == "to"
+                                          for m in kids.get(k.id, ())) for k in ks):
+        return None                         # had to go: its verb carries must
+    auxes = sorted((k for k in ks if (k.relation or "") in ("aux", "aux:pass")
+                    or (k.relation == "cop" and pw.upos == "VERB" and (k.lemma or "").casefold() == "be")),
+                   key=lambda k: _num(k.id))
     out = {"tense": None, "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
            "voice": "act"}
     for k in ks:
@@ -217,12 +223,17 @@ def en_features(pw, P, kids, _going=False):
             g = en_features(go, P, kids, _going=True)              # used to walk: the habitual past
             if g:
                 return dict(g, tense="past", aspect="hab")
+        if go is not None and (go.lemma or "").casefold() == "have" and not (go.relation or "").startswith("aux"):
+            g = en_features(go, P, kids, _going=True)              # had to go back: must, in have's tense
+            if g and not g.get("modal") and g.get("aspect") == "simple" and g.get("mood") == "ind":
+                own = {k: v for k, v in _extras(pw, kids).items() if v}
+                return dict(g, modal="must", **own)
         return None
     finite_tense = None
     has_be = has_have = False
     for a in auxes:
         lem, af = (a.lemma or "").casefold(), a.feats or {}
-        if a.relation == "aux:pass":
+        if a.relation in ("aux:pass", "cop"):         # cop: the parse's be on a participle tagged VERB
             out["voice"] = "pass"
             if af.get("VerbForm") in (None, "Fin") and finite_tense is None:
                 finite_tense = af.get("Tense")
@@ -272,6 +283,9 @@ def en_features(pw, P, kids, _going=False):
         else:
             return None
     subj = next((k for k in ks if (k.relation or "").startswith("nsubj")), None)
+    if subj is not None and (subj.lemma or "")[:1] in "'\"\u201c\u2018":
+        after = [k for k in ks if k.relation == "obj" and k.upos == "PROPN" and _num(k.id) > _num(pw.id)]
+        subj = after[0] if after else None                         # 'Rats!' yelled Sid: Sid speaks
     up = pw
     while subj is None and up is not None and up.relation == "conj":   # reminded me … and had: the first verb's
         up = P.get(up.head)
@@ -295,6 +309,26 @@ def en_features(pw, P, kids, _going=False):
     if person is None or number is None:
         return None
     out.update(person=person, number=number, gender=gender, clause=_clause(pw, P, kids, subj))
+    out.update(_extras(pw, kids))
+    return out
+
+
+_EN_REFL = {"myself", "yourself", "himself", "herself", "itself", "ourselves", "yourselves", "themselves", "oneself"}
+_EN_HAS_OBJ = ("obj", "iobj", "ccomp", "xcomp", "obl", "advcl", "csubj")
+
+
+def _extras(pw, kids):
+    """refl: its object is the subject (flung himself: se jeta, sich); yet: not yet (noch nicht, pas encore);
+    proverb: do standing for a verb with no object (he did: lo hizo, l'a fait, tat es)."""
+    ks = kids.get(pw.id, ())
+    out = {}
+    if any(k.relation in ("obj", "iobj") and ((k.lemma or "").casefold() in _EN_REFL
+                                             or (k.feats or {}).get("Reflex") == "Yes") for k in ks):
+        out["refl"] = True
+    if any((k.relation or "").startswith("advmod") and (k.lemma or "").casefold() == "yet" for k in ks):
+        out["yet"] = True
+    if (pw.lemma or "").casefold() == "do" and not any((k.relation or "").split(":")[0] in _EN_HAS_OBJ for k in ks):
+        out["proverb"] = True
     return out
 
 
@@ -311,10 +345,14 @@ def _clause(pw, P, kids, subj):
         return "rel-subj" if subj is not None and (subj.lemma or "").casefold() in _REL else "rel-obj"
     if rel == "ccomp" and not (marks - {"that"}):
         return "comp"
-    if rel == "advcl" and "when" in marks:
+    if rel in ("advcl", "conj") and "when" in marks:
         return "when"
-    if rel == "advcl" and "since" in marks:
+    if rel in ("advcl", "conj") and "since" in marks:
         return "since"
+    if "if" in marks:
+        return "if"
+    if marks & {"until", "till", "before"}:
+        return "until"
     return None
 
 
@@ -464,7 +502,8 @@ def _tr_nominal(lemma, stem, f, slot):
     if fut:
         p = _tr_acak(base)                                    # söyleyecek
     else:
-        p = base + _tr_D(base) + _I(base) + "k"               # gönderdik
+        b = stem if not neg else base                         # et + -DIK: ettiği (the t softens only before a vowel)
+        p = b + _tr_D(b) + _I(b) + "k"                        # gönderdik
     I = _I(p)
     if slot == 5:
         w = p + "l" + _A(p) + "r" + _I(p + "l" + _A(p) + "r")  # yakaladıkları
@@ -520,7 +559,7 @@ def _tr_finite(lemma, f):
         stem = _tr_passive(stem)
     neg, modal, tense, aspect = bool(f.get("neg")), f.get("modal"), f.get("tense"), f.get("aspect", "simple")
     clause = f.get("clause")
-    if clause and mood == "ind" and modal is None:
+    if clause in ("rel-subj", "rel-obj", "comp", "when", "since") and mood == "ind" and modal is None:
         return _tr_nominal(lemma, stem, f, slot)
     if modal == "must":                                               # açmalısın, açmamalısın
         b = stem + ("m" + _A(stem) if neg else "")
@@ -748,6 +787,13 @@ def _fa_simple(lemma, f, compound):
             return None, "داشتن has no plain imperative"
         return base + ("" if f.get("number") != "pl" else end[4]), ""
     n = "ن" if neg else ""
+    if mood == "subj":                                                # تا برگردد
+        return _fa_subjunctive(lemma, prs, end, slot, neg, compound), ""
+    if tense == "futpres":                                            # (he said) he is going to tell: می‌خواهد بگوید
+        sub = _fa_subjunctive(lemma, prs, end, slot, False, compound)
+        return n + mi + "خواه" + _FA_END[slot] + " " + sub, ""
+    if lemma in _FA_POSTURE and aspect == "simple" and tense == "past" and voice == "act":
+        return None, "stood: ایستاد (rose) or ایستاده بود (was standing): English does not say which"
     if tense == "futpast":                                            # was going to tell: می‌خواست بگوید
         sub = _fa_subjunctive(lemma, prs, end, slot, False, compound)
         return n + mi + "خواست" + _FA_PAST[slot] + " " + sub, ""
@@ -1529,11 +1575,72 @@ def finite(code, lemma, features):
         return Form(lemma, True, "invariant", ((lemma, "finite"),), "Chinese has no finite form; aspect is a word")
     if code not in BUILT:
         return _unsure("%s is not built" % code)
+    cl = features.get("clause")
+    if cl == "if" and features.get("tense") == "past" and features.get("aspect") in ("perf", "perfprog") \
+            and code != "fr":
+        return _unsure("if I had known: a counterfactual (hätte gewusst, hubiera sabido, bilseydim, می‌دانستم)")
+    if cl == "until" and code != "de":
+        if code != "fa" or features.get("tense") != "pres":
+            return _unsure("until / before: the subjunctive or a verbal noun, not built for %s" % code)
+        features = dict(features, mood="subj")                    # تا برگردد
+    if code == "fa" and cl == "comp":                             # Persian reports in the speaker's own tense
+        t, a, m = features.get("tense"), features.get("aspect"), features.get("mood")
+        if m == "cond":
+            features = dict(features, mood="ind", tense="fut")        # he said he would speak: صحبت خواهد کرد
+        elif t == "futpast":
+            features = dict(features, tense="futpres")                # was going to tell: می‌خواهد بگوید
+        elif t == "past" and a == "perf":
+            features = dict(features, tense="pres")                   # they'd got: گرفته‌اند
     if code == "tr":
         return _tr_finite(lemma.strip(), features)
     if code == "fa":
         return _fa_finite(lemma, features)
-    return _romance(code, lemma.strip(), features)
+    lemma = lemma.strip()
+    if features.get("refl") and code in _REFL and _reflexive_base(code, lemma) is None:
+        r = {"fr": ("s'" if re.match(r"^[aeiouyhéèêâîôû]", lemma, re.I) else "se ") + lemma, "es": lemma + "se",
+             "ca": lemma + "-se"}[code]
+        if _reflexive_base(code, r):
+            lemma = r                                             # flung himself: se jeter; afeitarse
+    out = _romance(code, lemma, features) if code != "de" or not features.get("refl") else _de_refl(lemma, features)
+    return _particles(code, lemma, out, features)
+
+
+_DE_SICH = ("mich", "dich", "sich", "uns", "euch", "sich")
+_PROVERB = {"fr": ("faire", "le"), "es": ("hacer", "lo"), "ca": ("fer", "ho"), "de": ("tun", "es")}
+_YET = {"fr": ("pas", "pas encore"), "es": ("no", "todavía no"), "ca": ("no", "encara no"), "de": ("nicht", "noch nicht")}
+
+
+def _de_refl(lemma, f):
+    inner = _romance(code="de", lemma=lemma, f=f)
+    if not inner.form:
+        return inner
+    slot = _slot(f)
+    i = next(i for i, (_w, r) in enumerate(inner.parts) if r in ("finite", "aux"))
+    parts = list(inner.parts[:i + 1]) + [(_DE_SICH[slot if slot is not None else 2], "pronoun")] + \
+        list(inner.parts[i + 1:])
+    return Form(_join(parts), inner.sure, inner.source, tuple(parts), inner.why)
+
+
+def _particles(code, lemma, out, f):
+    """yet with not (noch nicht, pas encore, todavía no) and the pro-verb's object (lo hizo, l'a fait, tat es)."""
+    if not out.form:
+        return out
+    parts = list(out.parts)
+    if f.get("yet") and f.get("neg") and code in _YET:
+        was, now = _YET[code]
+        parts = [(now if (r == "neg" and w == was) else w, r) for w, r in parts]
+    if f.get("proverb") and code in _PROVERB and lemma == _PROVERB[code][0]:
+        pron = _PROVERB[code][1]
+        i = next(i for i, (_w, r) in enumerate(parts) if r in ("finite", "aux"))
+        if code == "de":
+            parts.insert(i + 1, (pron, "pronoun"))
+        else:
+            if code == "fr" and re.match(r"^[aeiouyhéèêâîôû]", parts[i][0], re.I):
+                pron = "l'"
+            parts.insert(i, (pron, "pronoun"))
+    if parts == list(out.parts):
+        return out
+    return Form(_join(parts), out.sure, out.source, tuple(parts), out.why)
 
 
 def noun(code, lemma, features):

@@ -271,6 +271,17 @@ class PersianVerb(_Dicts):
         self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg", modal="must")), "باید برگردد")
         self.assertForm(G.finite("fa", "برگشتن", F("past", 3, "sg", aspect="perf")), "برگشته بود")
 
+    def test_en_fa_reported_speech_keeps_its_tense(self):   # FORMS-TESTS en-fa 70, 105, 138
+        self.assertForm(G.finite("fa", "رفتن", F("pres", 3, "sg", mood="cond", clause="comp")), "خواهد رفت")
+        self.assertForm(G.finite("fa", "رفتن", F("futpast", 3, "sg", clause="comp")), "می‌خواهد برود")
+        self.assertForm(G.finite("fa", "رفتن", F("past", 3, "pl", aspect="perf", clause="comp")), "رفته‌اند")
+
+    def test_en_fa_7_until_he_comes_back(self):          # FORMS-TESTS en-fa 7: تا برگردد
+        self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg", clause="until")), "برگردد")
+
+    def test_en_fa_26_stood_is_unsure(self):              # FORMS-TESTS en-fa 26: rose or was standing
+        self.assertFalse(G.finite("fa", "ایستادن", F("past", 3, "sg")).sure)
+
     def test_en_fa_must_and_used_to(self):
         self.assertForm(G.finite("fa", "رفتن", F("pres", 2, "sg", modal="must")), "باید بروی")
         self.assertForm(G.finite("fa", "رفتن", F("past", 3, "sg", aspect="hab")), "می‌رفت")
@@ -338,6 +349,12 @@ class PersianNoun(_Dicts):
 
 class French(_Dicts):
     """S-finite-fr-es, S-article-agree: from fr.db's rows."""
+
+    def test_en_fr_124_131_reflexive_and_proverb(self):  # FORMS-TESTS en-fr 124 se jeta, 131 s'était rasé; l'a fait
+        self.assertForm(G.finite("fr", "jeter", F("past", 3, "sg", refl=True, narrative=True)), "se jeta")
+        self.assertForm(G.finite("fr", "raser", F("past", 3, "sg", aspect="perf", refl=True, gender="m")),
+                        "s'était rasé")
+        self.assertForm(G.finite("fr", "faire", F("pres", 3, "sg", aspect="perf", proverb=True)), "l'a fait")
 
     def test_en_fr_40_the_orchestra_left(self):          # «les orchestre partir demi»: être, agreeing
         self.assertForm(G.finite("fr", "partir", F("past", 3, "sg", gender="m")), "est parti")
@@ -423,8 +440,24 @@ class Spanish(_Dicts):
         self.assertForm(G.noun("es", "golpe", {"number": "pl"}), "golpes")
 
 
+class SpanishMore(_Dicts):
+    def test_en_es_74_131_proverb_and_reflexive(self):   # FORMS-TESTS en-es 74 lo hizo, 131 se había afeitado
+        self.assertForm(G.finite("es", "hacer", F("past", 3, "sg", proverb=True)), "lo hizo")
+        self.assertForm(G.finite("es", "afeitar", F("past", 3, "sg", aspect="perf", refl=True)), "se había afeitado")
+
+
 class German(_Dicts):
     """S-de-finite, S-de-case: from de.db's rows."""
+
+    def test_en_de_reflexive_yet_proverb_must(self):     # FORMS-TESTS en-de 131, 5, 143; tat es
+        self.assertForm(G.finite("de", "rasieren", F("past", 3, "sg", aspect="perf", refl=True)), "hatte sich rasiert")
+        self.assertForm(G.finite("de", "tun", F("past", 3, "sg", proverb=True)), "tat es")
+        self.assertForm(G.finite("de", "ankommen", F("pres", 3, "sg", aspect="perf", neg=True, yet=True)),
+                        "ist noch nicht angekommen")
+        self.assertForm(G.finite("de", "gehen", F("past", 3, "sg", modal="must")), "musste gehen")
+
+    def test_en_de_2_if_i_had_known_is_unsure(self):
+        self.assertFalse(G.finite("de", "haben", F("past", 1, "sg", aspect="perf", clause="if")).sure)
 
     def test_spoken_past_is_the_perfekt(self):           # in speech (narrative False) the past is the Perfekt
         self.assertForm(G.finite("de", "schwören", F("past", 1, "sg", narrative=False)), "habe geschworen")
@@ -553,6 +586,54 @@ class EnglishParse(unittest.TestCase):
         self.assertIsNone(G.en_features(P["1.3"], P, k))                    # going says nothing of its own
         f = G.en_features(P["1.5"], P, k)
         self.assertEqual((f["tense"], f["person"], f["number"]), ("fut", 1, "pl"))
+
+    def test_en_de_143_had_to_go_back(self):             # FORMS-TESTS en-de 143: had to = must, in have's tense
+        P, k = _sent(_w(1, "he", "PRON", "nsubj", 2), _w(2, "have", "VERB", "root", 0, VerbForm="Fin", Tense="Past"),
+                     _w(3, "to", "PART", "mark", 4), _w(4, "go", "VERB", "xcomp", 2, VerbForm="Inf"))
+        self.assertIsNone(G.en_features(P["1.2"], P, k))
+        f = G.en_features(P["1.4"], P, k)
+        self.assertEqual((f["tense"], f["modal"], f["person"]), ("past", "must", 3))
+
+    def test_en_fr_124_flung_himself(self):              # FORMS-TESTS en-fr 124: the object is the subject
+        P, k = _sent(_w(1, "Joe", "PROPN", "nsubj", 2, Number="Sing"),
+                     _w(2, "fling", "VERB", "root", 0, VerbForm="Fin", Tense="Past"),
+                     _w(3, "himself", "PRON", "obj", 2, Reflex="Yes"))
+        self.assertTrue(G.en_features(P["1.2"], P, k)["refl"])
+
+    def test_en_de_5_not_yet(self):                      # FORMS-TESTS en-de 5: noch nicht
+        P, k = _sent(_w(1, "letter", "NOUN", "nsubj", 4, Number="Sing"),
+                     _w(2, "have", "AUX", "aux", 4, VerbForm="Fin", Tense="Pres", Person="3", Number="Sing"),
+                     _w(3, "not", "PART", "advmod", 4), _w(4, "arrive", "VERB", "root", 0, VerbForm="Part", Tense="Past"),
+                     _w(5, "yet", "ADV", "advmod", 4))
+        f = G.en_features(P["1.4"], P, k)
+        self.assertEqual((f["aspect"], f["neg"], f["yet"]), ("perf", True, True))
+
+    def test_en_es_74_he_did(self):                      # FORMS-TESTS en-es 74: do standing for a verb
+        P, k = _sent(_w(1, "he", "PRON", "nsubj", 2), _w(2, "do", "VERB", "root", 0, VerbForm="Fin", Tense="Past"))
+        self.assertTrue(G.en_features(P["1.2"], P, k)["proverb"])
+
+    def test_en_tr_116_a_quoted_word_is_no_subject(self):  # 'Rats!' yelled Sid: the parse's nsubj is the quote
+        P, k = _sent(_w(1, "'Rat", "NOUN", "nsubj", 2, Number="Plur"),
+                     _w(2, "yell", "VERB", "root", 0, VerbForm="Fin", Tense="Past"),
+                     _w(3, "Sid", "PROPN", "obj", 2, Number="Sing"))
+        f = G.en_features(P["1.2"], P, k)
+        self.assertEqual((f["person"], f["number"]), (3, "sg"))
+
+    def test_en_fa_7_until_and_if(self):                 # FORMS-TESTS en-fa 7 «until he comes back», en-de 2 «if»
+        P, k = _sent(_w(1, "until", "SCONJ", "mark", 3), _w(2, "he", "PRON", "nsubj", 3),
+                     _w(3, "come", "VERB", "advcl", 0, VerbForm="Fin", Tense="Pres", Person="3", Number="Sing"))
+        self.assertEqual(G.en_features(P["1.3"], P, k)["clause"], "until")
+        P, k = _sent(_w(1, "if", "SCONJ", "mark", 4), _w(2, "I", "PRON", "nsubj", 4),
+                     _w(3, "have", "AUX", "aux", 4, VerbForm="Fin", Tense="Past"),
+                     _w(4, "know", "VERB", "advcl", 0, VerbForm="Part", Tense="Past"))
+        self.assertEqual(G.en_features(P["1.4"], P, k)["clause"], "if")
+
+    def test_en_es_77_be_as_cop_on_a_verb_is_passive(self):  # would be looked after: the parse's cop
+        P, k = _sent(_w(1, "husband", "NOUN", "nsubj", 4, Number="Sing"), _w(2, "would", "AUX", "aux", 4, VerbForm="Fin"),
+                     _w(3, "be", "AUX", "cop", 4, VerbForm="Inf"),
+                     _w(4, "look", "VERB", "root", 0, VerbForm="Fin", Tense="Past"))
+        f = G.en_features(P["1.4"], P, k)
+        self.assertEqual((f["voice"], f["mood"]), ("pass", "cond"))
 
     def test_en_tr_89_a_participle_is_not_finite(self):  # «the victim exposed»: no finite form is asked
         P, k = _sent(_w(1, "victim", "NOUN", "root", 0, Number="Sing"),
