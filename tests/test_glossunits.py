@@ -2924,3 +2924,36 @@ class OwnDictionaryForAnyWord(Base):
             glossunits._LOOKED.clear()
             self.assertEqual(glossunits.units("it", "rimasta")[0]["lemma"], "rimanere")
             self.assertEqual(glossunits._own_whole("it", "Mendelo", {}), {})
+
+
+class EnglishContractions(Base):
+    """en-tr group D (113 «I couldn't hold myself», 123 «But he'd fallen»): a contraction standing as a unit of its own
+    is its two words, the negation and the modal kept; inside a longer entry it stays that entry's."""
+
+    def test_two_words(self):
+        _add("en", [(900, "couldn't", "verb", "could not", []), (901, "he'd", "contraction", "he had; he would", []),
+                    (902, "fall", "verb", "to fall", ["fallen"], "participle past, past"),
+                    (903, "hold", "verb", "to hold", []), (904, "not", "adv", "not", []),
+                    (905, "man", "noun", "man", ["man's"], "possessive")])
+        glossunits._LOOKED.clear()
+        lem = lambda s: [(u["words"][0], u["lemma"]) for u in glossunits.units("en", s)]
+        self.assertEqual(lem("I couldn't hold")[1:3], [("could", "could"), ("n't", "not")])
+        self.assertEqual(lem("but he'd fallen")[1:], [("he", "he"), ("'d", "had"), ("fallen", "fall")])
+        self.assertEqual(lem("he\u2019d go")[:2], [("he", "he"), ("\u2019d", "would")])
+        self.assertEqual(lem("the man's hat")[1], ("man's", "man"))
+
+
+class EnglishCommonCapitals(Base):
+    """en-tr group E (55 «Said there was nothing», 58 «in the War?», 135 «The Black»): an English capital that is an
+    ordinary word at a sentence's start is that word, where the dictionary's name came first and the small word is no
+    noun; after an article, the capital's own common entry (the German language)."""
+
+    def test_said_opening_a_sentence(self):
+        _add("en", [(910, "Said", "name", "Said", []), (911, "say", "verb", "to say", ["said"], "past, participle past"),
+                    (912, "German", "adj", "of Germany", []), (913, "German", "name", "Germany's", []),
+                    (914, "language", "noun", "language", [])])
+        glossunits._LOOKED.clear()
+        us = glossunits.units("en", "Said there was nothing")
+        self.assertEqual((us[0]["kind"], us[0]["lemma"]), ("word", "say"))
+        us = glossunits.units("en", "the German language")
+        self.assertNotEqual(us[1]["kind"], "name")

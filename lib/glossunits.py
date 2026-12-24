@@ -2340,6 +2340,61 @@ def _names_spelled(code, words, latin, L):
             left.remove(hit)
 
 
+def _en_common_capital(code, words, i, L):
+    """AN ENGLISH CAPITAL THAT IS AN ORDINARY WORD (en-tr group E: Said, War, Black kept as names and left untranslated):
+      - after the, a or an: the capital's own common entry (the German language), or, where it has no name entry
+        of its own spelled so, the small word (the Internet, the Earth); a name entry spelled so stays the name (the
+        Japan sea, and so the War);
+      - opening the sentence, where the look-up met a name first and the small word's first reading is no noun
+        (Said: say; Black clouds: black): the small word, unless the parse calls it PROPN, or, with no parse or a
+        noun's tag, a verb follows it (a name opening a sentence is its subject).
+    The word then takes the small word's hits.  True when it is no name."""
+    w = words[i]
+    if not w["word"][:1].isupper() or w["word"].isupper() or not w["word"][1:2].islower():
+        return False
+    small = [h for h in _looked_up(code, w["word"].lower(), None).get("hits") or ()
+             if (h.get("pos") or "") not in NAME_POS and
+             not re.search(r"alternative|obsolete|misspelling", h.get("note") or "")]
+    prev = words[i - 1] if i else None
+    after_article = prev is not None and not prev["_stop"] and prev["fold"] in ("the", "a", "an")
+    if not small and not (after_article and any((h.get("headword") or "") == w["word"] and
+                                                (h.get("pos") or "") not in NAME_POS for h in w.get("_hits") or ())):
+        return False
+    opening = prev is None or prev.get("_cut") or re.search(r"[“\"«(]$", prev["word"]) or \
+        not prev["word"][-1:].isalnum() and prev["_stop"]
+    parse = w.get("_parse") or ()
+    hits = w.get("_hits") or []
+    if after_article:
+        caps = [h for h in hits if (h.get("headword") or "") == w["word"] and (h.get("pos") or "") not in NAME_POS]
+        if not caps and hits and (hits[0].get("pos") or "") in NAME_POS:
+            return False            # (the dictionary's name first: the Japan Times, Hollywood, the Black Hand)
+        if caps:
+            small = caps            # (the German language, a Canadian girl: the capital's own adjective or noun)
+        elif any((h.get("headword") or "") == w["word"] and (h.get("pos") or "") in NAME_POS and
+                 not re.search(r"alternative|another spelling", h.get("note") or "") for h in hits):
+            return False            # (a name entry spelled so: the Japan sea; so «the War» too, which the dictionary
+                                    # cannot tell from it)
+    elif opening:
+        if not any((h.get("pos") or "") in NAME_POS for h in hits):
+            return False            # (no name to be taken for)
+        if (small[0].get("pos") or "") == "noun":
+            return False            # (a name that is also a common noun stays the name: Tom, Rose, Will)
+        tags = {pw.upos or "" for pw in parse}
+        if "PROPN" in tags:
+            return False
+        if not tags or tags & {"NOUN", "X", ""}:
+            nxt = words[i + 1] if i + 1 < len(words) else None
+            if nxt is not None and not w["_stop"] and any((h.get("pos") or "") in ("verb", "aux")
+                                                          for h in nxt.get("_hits") or ()):
+                return False        # (a name opening the sentence, its subject: Rose came in, Tom left)
+    else:
+        return False
+    w["_hits"] = small
+    w["lemmas"] = list(dict.fromkeys([h["headword"] for h in small if h.get("headword")]))
+    w["pos"] = small[0].get("pos") or ""
+    return True
+
+
 def _names(code, words, R, L, gram, known=None):
     """WHICH WORDS ARE NAMES (هری, دامبلدور, Maria): marked `_name` "sure" or "guess", their lemma the word itself,
     their look-up's peel dropped.  A word that is whole in no dictionary and peels only to a grammar word plus an
@@ -2358,6 +2413,8 @@ def _names(code, words, R, L, gram, known=None):
     cased = L.code not in ("fa", "ar", "hi", "ja", "zh", "ur", "ps")
     nouns_capped = bool(R.get("capital_nouns"))     # German: every noun has its capital, no name's witness
     for i, w in enumerate(words):
+        if L.code == "en" and w["fold"] not in known and _en_common_capital(code, words, i, L):
+            continue
         hits = w.get("_hits") or []
         same = [h for h in hits if lookup._fold(h.get("headword") or "", L) == w["fold"]]
         via = w.get("_via") or ""
@@ -4024,7 +4081,80 @@ def units(code, sentence, analysis=None, variety=None, register=None, names=None
                     "relation": "", "attested": False})
         if out[-1]["kind"] == "name":
             out[-1]["name_by"] = w.get("_name_by") or ("entry" if hits else "guess")
+    if L.code == "en":
+        out = _en_contractions(code, out, words, L)
     return out
+
+
+EN_CONTRACTED = {"n't": "not", "'ll": "will", "'re": "are", "'ve": "have", "'m": "am"}
+EN_NOT_STEM = {"ca": "can", "wo": "will", "sha": "shall", "ai": "be"}
+EN_S_HOSTS = {"it", "he", "she", "that", "there", "here", "what", "who", "where", "how", "when", "why", "this",
+              "everything", "nothing", "something", "everyone", "someone", "nobody", "somebody", "let"}
+
+
+def _en_participle(code, w):
+    """The verb whose past participle this word is (gone: go), or None."""
+    return next((h for h in w.get("_hits") or () if (h.get("pos") or "") == "verb" and
+                 re.search(r"\bparticiple\b", h.get("note") or "") and re.search(r"\bpast\b", h.get("note") or "")),
+                None) if w else None
+
+
+def _en_contractions(code, out, words, L):
+    """AN ENGLISH CONTRACTION STANDING AS A UNIT OF ITS OWN is its two words (en-tr group D: he'd, couldn't, I'll,
+    it's; the negation or the modal was lost where the gloss language has no row for the contraction): he + had
+    before a past participle, else he + would; could + not; it + is, or has before a participle; let's: let + us.  A
+    possessive 's (the man's) stays; a contraction inside a longer entry (I don't know) is that entry's.  Split
+    after the units are made, so every entry holding a contraction is matched first."""
+    at = {(w["at"], w["at"] + w["len"]): w for w in words}
+    by_start = {w["at"]: w for w in words}
+    res = []
+    for k, u in enumerate(out):
+        w = at.get(tuple(u["span"])) if len(u["pieces"]) == 1 else None
+        if w is None or u["kind"] == "name":
+            res.append(u)
+            continue
+        f = w["fold"]
+        m = re.match(r"(.+?)(n't|'ll|'re|'ve|'m|'d|'s)$", f)
+        if not m or not m.group(1).isalpha():
+            res.append(u)
+            continue
+        stem, tail = m.group(1), m.group(2)
+        nxt = next((x for x in words if x["at"] > w["at"] + w["len"] - 1 and x["i"] == w["i"] + 1), None)
+        if nxt is not None and (nxt.get("grammar") == "ADV" or nxt["fold"] in ("not", "never", "just", "already")):
+            nxt = words[nxt["i"] + 1] if nxt["i"] + 1 < len(words) else None
+        part = _en_participle(code, nxt)
+        if tail == "n't":
+            first, second = EN_NOT_STEM.get(stem, stem), "not"
+            cut = len(stem)
+        elif tail == "'s":
+            if stem not in EN_S_HOSTS:
+                res.append(u)           # (the man's: the possessive)
+                continue
+            first, second = stem, "us" if stem == "let" else "has" if part else "is"
+            cut = len(stem)
+        elif tail == "'d":
+            first, second = "I" if stem == "i" else stem, "had" if part or (nxt and nxt["fold"] == "better") else "would"
+            cut = len(stem)
+        else:
+            first, second = "I" if stem == "i" else stem, EN_CONTRACTED[tail]
+            cut = len(stem)
+        a, b = u["span"]
+        for text, lem, span in ((w["word"][:cut], first, [a, a + cut]), (w["word"][cut:], second, [a + cut, b])):
+            got = _looked_up(code, lem, None)
+            hit = next((h for h in got.get("hits") or () if (h.get("headword") or "") == lem), None)
+            g = grammar_words(code).get(lookup._fold(lem, L))
+            res.append({"span": span, "pieces": [span], "kind": "grammar" if g else "word", "lemma": lem,
+                        "entry": _entry_of(hit.get("entry") if hit else None, lem), "checked": u["checked"],
+                        "words": [text], "sort": "word", "sure": bool(hit), "source": "rule", "relation": "",
+                        "attested": False, "contraction": w["word"]})
+        if part is not None and second in ("had", "has", "have"):
+            # (the participle after it is its verb's: he'd gone, go)
+            for v in out[k + 1:k + 3]:
+                if len(v["pieces"]) == 1 and tuple(v["span"]) == (nxt["at"], nxt["at"] + nxt["len"]) and \
+                        v["kind"] != "name":
+                    v["lemma"] = part["headword"]
+                    v["entry"] = _entry_of(part.get("entry"), part["headword"])
+    return res
 
 
 def groups(code, sentence, analysis=None, variety=None, register=None, names=None, bounds=None,
