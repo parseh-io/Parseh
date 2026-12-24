@@ -1000,6 +1000,144 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     return text
 
 
+# --- judge(): what makes a SHARE of the translation (lane A's division, glossdistribute) stand alone as the chunk's
+# --- gloss.  One mechanism for every language; what differs is data (the gloss language's subjects, determiners).
+# --- The dictionary votes, it never vetoes: a share word no unit explains stays unless a neighbour's unit claims it
+# --- and the division holds it weakly for this chunk.
+JUDGE_EDGES = True      # (12b) an edge word comes in where it answers a unit the share leaves unanswered; an edge
+#                         word answering none of the chunk's units and held more strongly by its runner-up goes out
+JUDGE_SUBJECT = True    # the subject the chunk's verb's person says, standing just before the share (it 29, 67)
+JUDGE_ARTICLE = True    # the gloss language's determiner just before the share, for the chunk's own article (it 136)
+JUDGE_CHOOSE = True     # between the translators' shares: the one answering more of the chunk's units
+JUDGE_SUBJECTS = {"en": {"i": ("1", "sing"), "we": ("1", "plur"), "you": ("2", None), "he": ("3", "sing"),
+                         "she": ("3", "sing"), "it": ("3", "sing"), "they": ("3", "plur")}}
+
+
+def _jfeats(w):
+    f = {str(k).casefold(): str(v).casefold() for k, v in (w.get("feats") or {}).items()}
+    return f.get("person"), (f.get("number") or "")[:4] or None
+
+
+def _unit_texts(w):
+    out = [w.get("equivalent") or ""]
+    out += [a.get("equivalent") or "" for a in w.get("alts") or ()]
+    out += [x.get("text") or "" for x in w.get("senses_any") or ()]
+    return [t for t in dict.fromkeys(out) if t.strip()]
+
+
+def _answers(gloss, w, tw, tcase=None):
+    """The translation's word places a unit of the chunk names: a content word of any of its meanings (the
+    dictionary's, uncapped), a small word for a grammar unit whose meaning is that word, a name's own spelling."""
+    got = set()
+    if w.get("name") or (w.get("unit") or {}).get("kind") == "name" or (w.get("evidence") or {}).get("chose") == "name":
+        surface = " ".join((w.get("unit") or {}).get("words") or w.get("words") or ())
+        for k, t in enumerate(tcase or tw):
+            if t[:1].isupper() and (t.casefold() == surface.casefold() or _name_like(surface, t)):
+                got.add(k)
+    for text in _unit_texts(w):
+        want = _content(gloss, text)
+        if not want:                # «il» "the", «di» "of": the small word itself
+            want = [x for x in re.findall(r"[^\W_]+(?:['’][^\W_]+)?", clean(text).casefold())][:1]
+            got |= {k for k, b in enumerate(tw) if want and b == want[0]}
+            continue
+        for a in want:
+            got |= {k for k, b in enumerate(tw) if _same(gloss, a, b)}
+    return got
+
+
+def _share_places(sh):
+    out = []
+    for lo, hi in sh.get("stretches") or ():
+        out += list(range(lo, hi + 1))
+    return out
+
+
+def judge(code, gloss, chunk, words, shares, translations):
+    """A share of the translation made to stand alone as the chunk's gloss.  chunk: the chunk's text; words: the
+    chunk's words (glossing's WordChoice: unit, lemma, upos, equivalent, alts, senses_any, feats); shares: {by:
+    {"j", "stretches": [[lo, hi]] word places, "text", "strength", "unexpressed", "units": {i: [places]} (else
+    found here), "edges": [unowned places touching the share], "words": [{"k", "strength", "runner_up": [chunk,
+    strength] | None}]}}; translations: [{"by", "text", "spans", "tw"}] -> {"line", "outcome" ("stand", "repair",
+    "refuse"), "by", "share", "strength", "why": [...], "repairs": [{"fact", "at", "word"}], "blamed": [lemmas]}."""
+    trs = {t["by"]: t for t in translations}
+    cands = []
+    for by, sh in shares.items():
+        t = trs.get(by) or (translations[0] if len(translations) == 1 else None)
+        places = _share_places(sh)
+        if sh.get("unexpressed") or not places or t is None:
+            continue
+        tw = t.get("tw") or [t["text"][a:b].casefold() for a, b in t["spans"]]
+        tcase = [t["text"][a:b] for a, b in t["spans"]]
+        given = sh.get("units")
+        ans = {i: (set(given.get(i) or given.get(str(i)) or ()) if given is not None else _answers(gloss, w, tw, tcase))
+               for i, w in enumerate(words)}
+        have = set(places)
+        repairs, why = [], []
+        strength = {x["k"]: x for x in sh.get("words") or ()}
+        edges = set(sh.get("edges") or ())
+        if JUDGE_EDGES:
+            for _ in range(3):      # trim: an edge word no unit of mine names, held more strongly elsewhere
+                changed = False
+                for k in (min(have), max(have)):
+                    if len(have) < 2 or k not in have or any(k in a for a in ans.values()):
+                        continue
+                    x = strength.get(k) or {}
+                    ru = x.get("runner_up")
+                    if ru and ru[1] is not None and x.get("strength") is not None and ru[1] > x["strength"]:
+                        have.discard(k)
+                        repairs.append({"fact": "edge out", "at": k, "word": tcase[k]})
+                        changed = True
+                if not changed:
+                    break
+            for i, w in enumerate(words):   # extend: an unanswered unit named by the word just outside
+                if ans[i] & have:
+                    continue
+                for k in (min(have) - 1, max(have) + 1):
+                    if k in ans[i] and 0 <= k < len(tw) and k in edges:
+                        have.add(k)
+                        repairs.append({"fact": "edge in", "at": k, "word": tcase[k]})
+                        break
+        lo = min(have)
+        if JUDGE_SUBJECT and lo - 1 in edges and gloss in JUDGE_SUBJECTS:
+            subj = JUDGE_SUBJECTS[gloss].get(tw[lo - 1])
+            for i, w in enumerate(words):
+                person, number = _jfeats(w)
+                if not person or w.get("upos") not in ("VERB", "AUX") or not (ans[i] & have):
+                    continue
+                if any(tw[k] in JUDGE_SUBJECTS[gloss] for k in have if k < min(ans[i] & have)):
+                    break           # the share has its subject
+                if subj and subj[0] == person and (subj[1] is None or number is None or subj[1] == number):
+                    have.add(lo - 1)
+                    repairs.append({"fact": "subject", "at": lo - 1, "word": tcase[lo - 1]})
+                break
+        lo = min(have)
+        dets = DETERMINERS.get(gloss) or set()
+        if JUDGE_ARTICLE and lo - 1 in edges and tw[lo - 1] in dets and tw[lo] not in dets:
+            if any(w.get("upos") == "DET" and not (ans[i] & have) for i, w in enumerate(words)):
+                have.add(lo - 1)
+                repairs.append({"fact": "article", "at": lo - 1, "word": tcase[lo - 1]})
+        ks = sorted(have)
+        line = t["text"][t["spans"][ks[0]][0]:t["spans"][ks[-1]][1]]
+        content = [i for i, w in enumerate(words) if w.get("upos") not in ("PUNCT", "DET", "AUX", "ADP", "CCONJ",
+                                                                          "SCONJ", "PART")]
+        said = sum(1 for i in content if ans[i] & have)
+        if not said and content:
+            why.append("no unit of the chunk named")
+        cands.append({"by": by, "line": line, "said": said, "strength": sh.get("strength") or 0.0,
+                      "repairs": repairs, "why": why, "share": sh.get("text") or "",
+                      "blamed": [words[i].get("lemma") for i in content if not ans[i] & have]})
+    if not cands:
+        return {"line": None, "outcome": "refuse", "by": None, "share": None, "strength": None,
+                "why": ["no translator says the chunk"], "repairs": [], "blamed": []}
+    key = (lambda c: (c["said"], c["strength"])) if JUDGE_CHOOSE else (lambda c: c["strength"])
+    best = max(cands, key=key)
+    top = max(cands, key=lambda c: c["strength"])
+    out = "repair" if best["repairs"] else "stand"
+    why = best["why"] + (["%s names more of the chunk than %s" % (best["by"], top["by"])] if best is not top else [])
+    return {"line": best["line"], "outcome": out, "by": best["by"], "share": best["share"],
+            "strength": best["strength"], "why": why, "repairs": best["repairs"], "blamed": best["blamed"]}
+
+
 # --- from glossing.py, the second move (2026-12-24): the writer's guards, the span switches' defaults, the part
 # --- gloss (_compose_parts and its borrowing), the division of the translation (_divide, DIVIDE_MODE, the claims it settles)
 WRITE_GUARDS = {"negation": True, "other": True, "units": False, "shorter": False, "names": True, "vulgar": True}

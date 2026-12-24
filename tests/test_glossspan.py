@@ -248,7 +248,7 @@ class BorrowedLeadSaysIt(unittest.TestCase):
 
 
 class JudgeRedRows(unittest.TestCase):
-    """judge()'s red rows, written before it exists (expected failures until it is built), from the reference:
+    """judge()'s red rows, written before it existed (expected failures until built; es 12.2's repair still is), from the reference:
     lane A's Italian shares that lack or add only an EDGE word against the reader's copy
     (~/.cache/parseh-a087-distribute/work/detail-it-en.json) and diag-a's es-en K rows. The share is given in the
     form agreed with lane A (design page, section 12): stretches as word places, per word its strength and runner-up
@@ -273,7 +273,6 @@ class JudgeRedRows(unittest.TestCase):
     def judge(self, code, chunk, words, shares, trs):
         return G.judge(code, "en", chunk, words, shares, trs)
 
-    @unittest.expectedFailure
     def test_it_29_the_subject_the_verb_says_joins_from_the_edge(self):
         # «fosse stato la colpa»: the share "were the fault" lacks "it", the unowned word before it; the verb's
         # third person singular says it
@@ -286,7 +285,6 @@ class JudgeRedRows(unittest.TestCase):
                          {"nllb": self.share(t, k, k + 2, {0: [k], 1: [k + 1], 2: [k + 2]}, edges=[k - 1])}, [t])
         self.assertEqual((got["line"], got["outcome"]), ("it were the fault", "repair"))
 
-    @unittest.expectedFailure
     def test_it_67_the_first_person_joins_from_the_edge(self):
         t = self.tr("nllb", "For me, this was obvious, because I saw him clearly outside, living in others and not in "
                             "me, that usurer Vitangelo Moscarda.")
@@ -299,7 +297,6 @@ class JudgeRedRows(unittest.TestCase):
                                              edges=[k - 1])}, [t])
         self.assertEqual(got["line"], "I saw him clearly outside")
 
-    @unittest.expectedFailure
     def test_it_136_the_possessive_for_the_chunks_article(self):
         # «la chitarra»: quickmt's share "guitar"; the unowned "her" before it stands where the chunk has its article
         t = self.tr("quickmt", "Nuto had brought her guitar and instead of flipping, she played.")
@@ -308,7 +305,6 @@ class JudgeRedRows(unittest.TestCase):
         got = self.judge("it", "la chitarra", ws, {"quickmt": self.share(t, k, k, {1: [k]}, edges=[k - 1])}, [t])
         self.assertEqual(got["line"], "her guitar")
 
-    @unittest.expectedFailure
     def test_it_100_a_neighbours_verb_at_a_weak_edge_is_trimmed(self):
         # «come un cane.»: NLLB's share "followed like a dog"; "followed" is answered by no unit of the chunk and
         # its runner-up chunk (1, «e la cognata dietro») holds it more strongly
@@ -335,7 +331,6 @@ class JudgeRedRows(unittest.TestCase):
                           "nllb": self.share(t, None, None, {}, unexpressed=True)}, [t])
         self.assertEqual((got["line"], got["outcome"]), ("with herself", "repair"))
 
-    @unittest.expectedFailure
     def test_es_103_8_unexpressed_by_both_goes_on(self):
         # K row «para ello»: neither translation says it: no line here (lane B, then the composed line)
         t = self.tr("nllb", "To end the division of the Church, he had decided to go in search of his adversary.")
@@ -343,7 +338,6 @@ class JudgeRedRows(unittest.TestCase):
         got = self.judge("es", "para ello", ws, {"nllb": self.share(t, None, None, {}, unexpressed=True)}, [t])
         self.assertEqual((got["line"], got["outcome"]), (None, "refuse"))
 
-    @unittest.expectedFailure
     def test_es_22_1_a_doubtful_unit_never_overrules_the_share(self):
         # K row hospiciana: no English sense, so the unit is doubtful and the share stands (votes never veto)
         t = self.tr("nllb", "And those expressions of gratitude were repeated by the hospice nurse like a lesson.")
