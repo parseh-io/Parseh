@@ -2722,3 +2722,27 @@ class PersianWordForms(Base):
         glossunits._LOOKED.clear()
         w = glossunits.read("fa", "می\u200cاومدم", analysis=False)["words"][0]
         self.assertTrue(w["endings"]["form"].startswith("I, past continuous"))
+
+    def test_a_perfect_with_its_ending_apart(self):
+        # 25 «انداخته اند»: one verb form, they have thrown; a joiner (رفته‌م, spoken اومده‌ن) names the ending's person
+        _add("fa", [(820, "رفتن", "verb", "to go", ["رفته", "رفته\u200cم"], "participle past, indicative perfect present "
+                                                                       "singular third-person")])
+        glossunits._ENTRIES.clear()
+        self.assertEqual(glossunits.read("fa", "رفته\u200cم", analysis=False)["words"][0]["endings"]["form"],
+                         "I, perfect")
+        db = sqlite3.connect(lookup.path_for("fa"))
+        db.execute("DELETE FROM form WHERE form = ?", ("رفته\u200cم",))
+        db.commit()
+        db.close()
+        lookup._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        w = glossunits.read("fa", "رفته\u200cن", analysis=False)["words"][0]
+        self.assertEqual((w["lemmas"][:1], w["endings"]["form"]), (["رفتن"], "they, perfect"))
+
+    def test_a_cut_adjective_keeps_its_headword_under_a_parse(self):
+        # 128 کندشده: کند (blunt) + شده, also where the parse reads the first piece as a form of کردن
+        _add("fa", [(800, "کند", "adj", "blunt", []), (801, "شدن", "verb", "to become", ["شده"], "participle past"),
+                    (803, "کردن", "verb", "to do", ["کند"], "third-person present subjunctive singular")])
+        a = _fa_parse("کندشده", [("VERB", "کردن", "root", None)])
+        us = glossunits.units("fa", "کندشده", analysis=a)
+        self.assertEqual(us[0]["lemma"], "کند")
