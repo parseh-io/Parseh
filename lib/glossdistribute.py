@@ -68,7 +68,7 @@ CROSS_SCALE = 0.3               # cross = CROSS_SCALE * ln(forward / back): the 
 # (forward, back): the moves between a translation's confidently attributed words (crossing()), counted on the
 # development reference sentences of each pair, both translators (2026-12-24)
 CROSSING = {("it", "en"): (1401, 98), ("tr", "en"): (378, 219), ("fr", "en"): (948, 72), ("de", "en"): (1400, 233),
-            ("es", "en"): (1693, 114)}
+            ("es", "en"): (1693, 114), ("hi", "en"): (729, 419), ("ar", "en"): (2005, 158)}
 CONFIDENT_TOP, CONFIDENT_LEAD = 0.6, 0.4
 BY_WORD_LINK = 0.3              # a link from this score on says which share word answers a source word (not measured)
 PAIRS = {}
