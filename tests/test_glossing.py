@@ -1085,7 +1085,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
             off = read()
             self.assertEqual(asked, [], "JOINT off asks nothing")
             self.assertTrue(all("doubt" not in c["evidence"]["en"] for c in off["chunks"]))
-            with mock.patch.object(G, "JOINT", True):
+            with mock.patch.object(G, "JOINT", True), mock.patch.object(G, "JUDGE", False):   # the no-judge path
                 on = read()
         self.assertEqual(len(asked), 1, "once per sentence")
         a, b = on["chunks"]
@@ -1096,14 +1096,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertIn(b["evidence"]["en"]["doubt"]["spoke"], ("written", "composed"))
         self.assertTrue(b["evidence"]["en"]["doubt"]["share"]["unexpressed"])
         fake.distribute = lambda *x, **k: 1 / 0          # a failure falls back to the old path, and says so
-        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True):
+        with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True), \
+                mock.patch.object(G, "JUDGE", False):
             failed = read()
         self.assertEqual([c["en"] for c in failed["chunks"]], [c["en"] for c in off["chunks"]])
         self.assertEqual(failed["chunks"][0]["evidence"]["en"]["doubt"], {"joint": "fell back: ZeroDivisionError"})
 
     def test_the_span_lanes_judge_speaks_only_under_its_own_switch(self):
-        # coordinator 2026-12-24: judge() (span 81a82292) is merged behind JUDGE, off, so that JOINT = True alone
-        # stays the raw share, then written, then composed; JOINT + JUDGE is the third arm
+        # judge() (span e9bd4a97, placed by the coordinator 2026-12-24) is asked under JOINT while JUDGE is on (the
+        # default); JUDGE = False never asks it, and the raw share stands
         import sys, types
         from unittest import mock
         s = "Most of the remaining women were quarrelling."
@@ -1118,15 +1119,15 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                        context={"translation": tr})["chunks"][0]
         with mock.patch.dict(sys.modules, {"glossdistribute": fake}), mock.patch.object(G, "JOINT", True), \
                 mock.patch.dict(G.__dict__, {"judge": judge}):
-            raw = read()
-            self.assertEqual(judged, [], "JOINT alone never asks the judge")
+            with mock.patch.object(G, "JUDGE", False):
+                raw = read()
+            self.assertEqual(judged, [], "JUDGE off never asks the judge")
             self.assertEqual(raw["en"].rstrip("."), "بيشتر زن هاي باقيمانده")
-            with mock.patch.object(G, "JUDGE", True):
-                got = read()
+            got = read()
         self.assertEqual(len(judged), 1)
         self.assertEqual(got["en"].rstrip("."), "JUDGED")
         self.assertEqual(got["evidence"]["en"]["doubt"]["judgement"]["outcome"], "repair")
-        self.assertFalse(G.JUDGE)
+        self.assertTrue(G.JUDGE)
 
     def test_a_books_own_names_list_reaches_every_sentence(self):
         # units 7add2d18 (glossunits.book_names): सोना is Sona through the whole story, never "gold"; the list is

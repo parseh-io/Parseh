@@ -377,8 +377,8 @@ JOINT = False           # THE JOINT DIVISION (TODOs/a0.8.7-lanes/SEAM-joint-divi
                         # judged (glossspan's judge), the chunk's own line (glossown.own), the written gloss, the
                         # composed one last; off, nothing of it runs
 JOINT_RAW_SHARE = True  # with JOINT on and no judge yet: a share that is not "unexpressed" stands as the chunk's line
-JUDGE = False           # the span lane's judge() (glossspan.py) speaks for a share only with this on as well: JOINT alone is
-#                         the raw share, then written, then composed (coordinator 2026-12-24); JOINT + JUDGE = the third arm
+JUDGE = True            # the span lane's judge() (glossspan.py) is asked for a share under JOINT; its rules are its own
+#                         switches, all off since span e9bd4a97 (it then returns lane A's proposal as given); False = never asked
 
 
 def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, two, claimed):
