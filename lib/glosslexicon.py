@@ -439,7 +439,7 @@ def gender(gloss, word, english=None):
     import lookup
     word = (word or "").strip()
     if " " in word:
-        word = word.split()[-1] if gloss == "de" else ""     # German: a compound's last word; French «salle de bain»: no
+        word = word.split()[-1] if gloss == "de" else ""     # de: the last word; fr «salle de bain»: none
     if not word:
         return None
     en = lookup._conn("en")
