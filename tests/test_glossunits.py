@@ -3051,3 +3051,26 @@ class EnglishPeriphrastic(Base):
         for s in ("I am used to it", "it has to do with money", "she's going to the station", "I'd rather"):
             self.assertFalse([u for u in self.got(s) if u[2] == "grammar" and len(u[0]) > 1 or u[0] == ["gonna"]],
                              (s, self.got(s)))
+
+
+class GermanCitationOverParse(Base):
+    """Coordinator, after 73e1d17a: the lemma a learner sees is the dictionary's citation form, the parse's lemma for a
+    pronoun or determiner taken only where the dictionary has a page of it.  de.db has no page «dies», so «diesem»
+    stays dieser (163 of 163 in 966 German sentences); a stricter rule, the parse's lemma only where the form is filed
+    under it, read worse (allen, allem: pages of inflected forms; reader 10 right, 8 wrong of 20) and was not kept."""
+
+    def test_the_dictionary_headword_stands(self):
+        make_dict(lookup.path_for("de"), [])
+        _add("de", [(960, "dieser", "pron", "this", ["diesem", "diese"]), (964, "Haus", "noun", "house", []),
+                    (962, "sein", "det", "his", ["seinem"]), (965, "seiner", "pron", "of him", [])])
+        glossunits._LOOKED.clear()
+        s = "in diesem Haus"
+        us = glossunits.units("de", s, analysis=parsed("de", s, [("in", "in", "ADP", 2, "case"),
+                                                                ("diesem", "dies", "DET", 2, "det"),
+                                                                ("Haus", "Haus", "NOUN", None, "root")]))
+        self.assertEqual(us[1]["lemma"], "dieser")
+        s = "in seiner Haus"
+        us = glossunits.units("de", s, analysis=parsed("de", s, [("in", "in", "ADP", 2, "case"),
+                                                                ("seiner", "sein", "DET", 2, "det:poss"),
+                                                                ("Haus", "Haus", "NOUN", None, "root")]))
+        self.assertEqual(us[1]["lemma"], "sein")
