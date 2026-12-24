@@ -608,7 +608,9 @@ no signs yet (`BOOK_NAME_HEARD_ALONE`), a word the translation capitalises insid
 more is a name too, never one the dictionary gives a common meaning first (francese, heard as French): Tatoeba's
 ماري, توم, مری act once each and are heard 6 to 10 times; r21's three Hindi books have no word heard three times.
 Beside a listed name, where there are no capitals, only another listed name or the parse's proper noun joins it
-(هری پاتر; ماری گقت, سامي المزيد stay apart). `evidence=True` gives every word with a sign and its counts. Neither half is enough alone: on prasad's 703 sentences with no translation
+(هری پاتر; ماری گقت, سامي المزيد stay apart). `evidence=True` gives every word with a sign and its counts. A list from fewer than about fifty sentences is thin:
+a book repeats its names, a set of unrelated sentences (Tatoeba) does not, and two acts are rarely reached there.
+(Core's gloss_units runs `book_names` only when the caller hands in no names; a list handed in is used as it is.) Neither half is enough alone: on prasad's 703 sentences with no translation
 the acts give Laila, Prajnasarathi and Rameshwar but also मन «mind», युवक «youth», पत्नी «wife». A name of the list
 written in two words is the same name (विश्व मोहन). **For core (the seam):** call `book_names` once per book or
 video, with each sentence's translation (the one the gloss uses), before glossing; keep the list with the book or
@@ -635,6 +637,16 @@ in a prepositional or adverbial entry only («histoire du» is no «histoire de�
 its reflexive (darse, lavarsi) is the pronominal verb's, never the plain verb's entry («dar cuenta de»). `check` is
 "written" where no parse links the unit but every piece stands side by side as the entry writes it («por supuesto»,
 «fin de semana»), "none" where a lemma or a contraction was needed («fines de semana», «à cause du»).
+
+**How sure a unit is (`certainty`, `senses_one`).** Every unit of `units()` carries one graded field,
+`certainty`: "exact" where the entry's headword is the text's word or words as written (case and vowel marks aside;
+for several words, `check` "written"), "parse" where the parse confirms it (its lemma is the unit's, its stems are
+the verb's, گذاشت#گذار for گذاشتن; or it links the unit's words), "form" where the dictionary's form table, a peeled
+ending or clitic, or a rule of the language found it (فروشنده's ‑ها, darse cuenta with no parse), "guessed" for a
+spoken reading, a composition, a name by guess, or no entry. A name is "exact" by its entry, the book's list or a
+title, "parse" by the parse's proper noun. Beside it `senses_one`: true where the unit's entry gives one sense, or
+senses whose first glosses are the same («to give», «to give (to someone)»). Together they are the span lane's
+"sure unit".
 
 **Names.** A name is a Unit of kind `name` (one word, or consecutive names as one: هری پاتر, Maria Rossi), its
 lemma the word as written without a case after the apostrophe (Dadaruh'a: Dadaruh), with no endings named on it

@@ -1364,6 +1364,27 @@ class DictsFourJoins(Base):
         self.assertNotIn("پخته کردن", got)
 
 
+class Certainty(unittest.TestCase):
+    """Every unit says how sure it is (the span lane reads it): certainty exact | parse | form | guessed, and
+    senses_one."""
+
+    def test_the_grades(self):
+        s = "Nos vemos el fin de semana y me di cuenta de todo."
+        u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=None)}
+        self.assertEqual(u["fin de semana"]["certainty"], "exact")
+        self.assertEqual(u["darse cuenta"]["certainty"], "form")
+        self.assertTrue(u["fin de semana"]["senses_one"])
+        u = {x["lemma"]: x for x in glossunits.units("es", s, analysis=glossunits._analysis("es", s, "auto"))}
+        self.assertEqual(u["darse cuenta"]["certainty"], "parse")
+        s = "کتاب‌ها را روی میز گذاشت."
+        u = {x["lemma"]: x for x in glossunits.units("fa", s, analysis=glossunits._analysis("fa", s, "auto"))}
+        self.assertEqual(u["میز"]["certainty"], "exact")
+        self.assertEqual(u["گذاشتن"]["certainty"], "parse")
+        for x in glossunits.units("fa", "زیبراخونگ آمد.", analysis=None):
+            self.assertIn(x["certainty"], glossunits._GRADE)
+            self.assertIn("senses_one", x)
+
+
 class SurfaceRule(unittest.TestCase):
     """The surface rule (the pages lane's 24 rows, TODOs/a0.8.7-pages/panel-units/worse-rows-surface.md): in an entry of
     several words a grammar word stands as written, and an entry of a part of speech that does not inflect stands
