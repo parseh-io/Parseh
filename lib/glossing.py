@@ -2655,6 +2655,7 @@ PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or art
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
+NAME_BY_SOUND = True    # the list's spelling: nearest the name's sound first, then the commonest (هوچ huč: Hooch 4, not Hutch 11)
 NAME_FREQUENT = True    # part 2: a dictionary word the book's translations spell as one name, 3+ times, 2 in 3
 FREQUENT_MIN, FREQUENT_SHARE = 3, 2 / 3
 NAME_BOOK = True        # 5. a book's own names (book_names): a word it repeats and no dictionary has is a name, and
@@ -2749,10 +2750,32 @@ def book_names(code, gloss, units, variety=None, translation=None, region=None):
                 c = count.setdefault(n, collections.Counter())
                 c[hits[0]] += 1
                 first.setdefault((n, hits[0]), len(first))
-    out = {n: max(c, key=lambda x: (c[x], -first[(n, x)])) for n, c in count.items()}
+    out = {n: _spelling(sounds[n], c, lambda x, n=n: first[(n, x)]) for n, c in count.items()}
     if NAME_FREQUENT:
         out.update(_frequent_names(code, units, texts, set(out) | set(region), L))
     return out
+
+
+def _spelling(said, count, first):
+    """The spelling a book's list keeps for a name: under NAME_BY_SOUND, among the commonest and the spellings given
+    twice or more, the one whose consonants sit nearest the name's sound (huč: Hooch, not the translator's commonest
+    Hutch); a tie, the commonest; then the first given."""
+    top = max(count, key=lambda x: (count[x], -first(x)))
+    if not NAME_BY_SOUND:
+        return top
+    a = _consonants(said or "")
+    return min((x for x in count if count[x] >= 2 or x == top),
+               key=lambda x: (_edits(a, _consonants(x)), -count[x], first(x)))
+
+
+def _edits(a, b):
+    """The edit distance of two strings."""
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        p, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (x != y))
+    return d[-1]
 
 
 def _capital_by_meaning(code, written, spelt):

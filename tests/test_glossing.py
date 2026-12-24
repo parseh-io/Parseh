@@ -681,6 +681,11 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
                                                    enumerate(S5)], translation=dict(zip(S5, T5)), region=[]).get("بیل"),
                          "Bill")
+        S6 = ["خانم هوچ گفت نه.", "خانم هوچ رفت.", "هوچ خندید.", "هوچ آمد.", "هوچ نشست.", "هوچ دوید."]
+        T6 = ["Mrs. Hutch said no.", "Mrs. Hutch left.", "Hutch laughed.", "Hooch came.", "Hooch sat.", "Hutch ran."]
+        got = G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in enumerate(S6)],
+                           translation=dict(zip(S6, T6)), region=["هوچ"])
+        self.assertEqual(got.get("هوچ"), "Hooch", "harry-potter-1 16: the spelling nearest huč, not the commonest")
         S3 = ["رون گفت نه.", "هری و رون رفتند.", "رون خندید."]      # harry-potter-1 رون: a form with no head sound
         T3 = ["Ron said no.", "Harry and Ron went.", "Ron laughed."]
         self.assertEqual(G.book_names("fa", "en", [{"sentence": x, "key": str(i), "chunks": []} for i, x in
