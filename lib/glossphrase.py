@@ -448,8 +448,9 @@ GRAMMAR["en"] = {
         "couldn't": "नहीं सकना", "may": "शायद", "might": "शायद", "must": "चाहिए", "should": "चाहिए", "all": "सब",
         "every": "हर", "each": "हर", "no": "कोई नहीं", "very": "बहुत", "also": "भी", "only": "सिर्फ़"},
         neg="नहीं", be="", have="", do="", will=""),
-    "de": _en_table({"did|VERB": "tun", "does|VERB": "tun", "do|VERB": "tun", "having|VERB": "haben",
-        "had|VERB": "haben", "has|VERB": "haben", "have|VERB": "haben", "the": "", "a": "", "an": "", "to": "zu",
+    "de": _en_table({"would": "würde",
+                     "did|VERB": "tun", "does|VERB": "tun", "do|VERB": "tun", "having|VERB": "haben",
+        "had|VERB": "haben", "has|VERB": "haben", "have|VERB": "haben", "the": "der", "a": "ein", "an": "ein", "to": "zu",
         "to|PART": "zu", "to|ADP": "zu", "of": "von",
         "at": "an", "in": "in", "into": "in", "on": "auf", "from": "von", "with": "mit", "without": "ohne",
         "for": "für", "about": "über", "before": "vor", "after": "nach", "until": "bis", "under": "unter",
@@ -466,7 +467,7 @@ GRAMMAR["en"] = {
         "no": "kein", "very": "sehr", "also": "auch", "only": "nur"},
         neg="nicht", be="", have="", do="", will="werden"),
     "fr": _en_table({"did|VERB": "faire", "does|VERB": "faire", "do|VERB": "faire", "having|VERB": "avoir",
-        "had|VERB": "avoir", "has|VERB": "avoir", "have|VERB": "avoir", "the": "", "a": "", "an": "", "to": "",
+        "had|VERB": "avoir", "has|VERB": "avoir", "have|VERB": "avoir", "the": "le", "a": "un", "an": "un", "to": "",
         "to|PART": "", "to|ADP": "à", "of": "de", "at": "à",
         "in": "dans", "into": "dans", "on": "sur", "from": "de", "with": "avec", "without": "sans", "for": "pour",
         "about": "sur", "before": "avant", "after": "après", "until": "jusqu'à", "under": "sous", "between": "entre",
@@ -484,9 +485,9 @@ GRAMMAR["en"] = {
         "no": "aucun", "very": "très", "also": "aussi", "only": "seulement"},
         neg="pas", be="", have="", do="", will=""),
     "es": _en_table({"did|VERB": "hacer", "does|VERB": "hacer", "do|VERB": "hacer", "having|VERB": "tener",
-        "had|VERB": "tener", "has|VERB": "tener", "have|VERB": "tener", "the": "", "a": "", "an": "", "to": "",
+        "had|VERB": "tener", "has|VERB": "tener", "have|VERB": "tener", "the": "el", "a": "un", "an": "un", "to": "",
         "to|PART": "", "to|ADP": "a", "of": "de", "at": "en",
-        "in": "en", "into": "en", "on": "sobre", "from": "de", "with": "con", "without": "sin", "for": "para",
+        "in": "en", "into": "en", "on": "en", "from": "de", "with": "con", "without": "sin", "for": "para",
         "about": "sobre", "before": "antes de", "after": "después de", "until": "hasta", "under": "bajo",
         "between": "entre", "behind": "detrás de", "near": "cerca de", "like": "como", "than": "que", "and": "y",
         "or": "o", "but": "pero", "if": "si", "because": "porque", "that": "que", "that|DET": "ese",
@@ -501,7 +502,7 @@ GRAMMAR["en"] = {
         "each": "cada", "no": "ningún", "very": "muy", "also": "también", "only": "solo"},
         neg="no", be="", have="", do="", will=""),
     "ca": _en_table({"did|VERB": "fer", "does|VERB": "fer", "do|VERB": "fer", "having|VERB": "tenir",
-        "had|VERB": "tenir", "has|VERB": "tenir", "have|VERB": "tenir", "the": "", "a": "", "an": "", "to": "",
+        "had|VERB": "tenir", "has|VERB": "tenir", "have|VERB": "tenir", "the": "el", "a": "un", "an": "un", "to": "",
         "to|PART": "", "to|ADP": "a", "of": "de", "at": "a",
         "in": "a", "into": "a", "on": "sobre", "from": "de", "with": "amb", "without": "sense", "for": "per",
         "about": "sobre", "before": "abans de", "after": "després de", "until": "fins a", "under": "sota",
@@ -569,6 +570,38 @@ PERIPHRASTIC = {
 for _p, _w in PERIPHRASTIC.items():
     for _g, _t in GRAMMAR["en"].items():
         _t[_p] = _w[_g] if _g in _w else _t[_w["like"]]
+# WORDS OF THEIR OWN (diag-d S-grammar-keys: en-fa 46, 109 «about an hour» -> درباره, 133 «much doubt» -> اغلب, 137 «we
+# were out» -> فرار, 46 «Why,», 54 «How long»; S-pos-sense: 131 «since he'd shaved» -> کی, 117 «the next moment» ->
+# سپس): each language's word, over the table's
+WORD_KEYS = {
+    "about|ADV": dict(fa="حدود", tr="yaklaşık", ar="حوالي", hi="लगभग", de="etwa", fr="environ", es="unos", ca="uns",
+                      ja="約", zh="大约"),      # about an hour, about two hours: before a number
+    "much": dict(fa="زیاد", tr="çok", ar="كثير", hi="बहुत", de="viel", fr="beaucoup de", es="mucho", ca="molt",
+                 ja="多く", zh="很多"),
+    "much|ADV": dict(fa="خیلی", tr="çok", ar="كثيرًا", hi="बहुत", de="viel", fr="beaucoup", es="mucho", ca="molt",
+                     ja="とても", zh="很"),
+    "out|ADV": dict(fa="بیرون", tr="dışarı", ar="خارج", hi="बाहर", de="draußen", fr="dehors", es="fuera", ca="fora",
+                    ja="外", zh="外面"),
+    "most|ADJ": dict(fa="بیشتر", tr="çoğu", ar="معظم", hi="अधिकांश", de="die meisten", fr="la plupart",
+                     es="la mayoría", ca="la majoria", ja="ほとんど", zh="大多数"),
+    "most|ADV": dict(fa="بیشترین", tr="en", ar="أكثر", hi="सबसे", de="am meisten", fr="le plus", es="más",
+                     ca="més", ja="最も", zh="最"),
+    "since|SCONJ": dict(fa="از وقتی که", tr="beri", ar="منذ أن", hi="जब से", de="seit", fr="depuis que",
+                        es="desde que", ca="des que", ja="以来", zh="自从"),
+    "since|ADP": dict(fa="از", tr="beri", ar="منذ", hi="से", de="seit", fr="depuis", es="desde", ca="des de",
+                      ja="以来", zh="自从"),
+    "while|SCONJ": dict(fa="در حالی که", tr="iken", ar="بينما", hi="जबकि", de="während", fr="pendant que",
+                        es="mientras", ca="mentre", ja="間", zh="当"),
+    "next|ADJ": dict(fa="بعدی", tr="sonraki", ar="التالي", hi="अगला", de="nächste", fr="prochain",
+                     es="siguiente", ca="següent", ja="次の", zh="下一个"),
+    "why|INTJ": dict(fa="", tr="", ar="", hi="", de="", fr="", es="", ca="", ja="", zh=""),
+    "how long": dict(fa="چه مدت", tr="ne kadar", ar="كم من الوقت", hi="कितनी देर", de="wie lange",
+                     fr="combien de temps", es="cuánto tiempo", ca="quant de temps", ja="どのくらい", zh="多久"),
+}
+for _k, _w in WORD_KEYS.items():
+    for _g, _t in GRAMMAR["en"].items():
+        if _g in _w:
+            _t[_k] = _w[_g]
 _BE_FORMS = r"(?:be|am|is|are|was|were|been|being|'m|'s|'re|ain't|isn't|aren't|wasn't|weren't)"
 _PERIPHRASTIC_FORMS = [(re.compile(r"(?:%s )?(?:going to|gonna)" % _BE_FORMS), "be going to"),
                        (re.compile(r"(?:have|has|had|having|hafta|hasta) to|hafta|hasta|gotta|ha(?:ve|s|d) got to"),
@@ -630,10 +663,47 @@ def grammar(code, gloss, word, lemma, upos=None):
 # person, number and tense the parse gives; an auxiliary of another verb says nothing, and every other verb stays
 # in its dictionary form (the writing model's work).
 EN_AGREE = True
+EN_ARTICLE_SAID = True  # a gloss language with articles (fr, es, ca, de) always says one: the noun's gender by the
+#                          lexicon, else by the translation's article beside the noun's word, else the masculine
+#                          (eval-c en-fr at 3f54: «avec homme», «poisson», «victime»); "" only where the language has
+#                          none (fa, tr, hi, ja, zh, Arabic's ال on the word, German's plural indefinite)
+# the translation's article before a noun -> (gender, number), per language
+_ART_SAYS = {
+    "fr": {"le": ("m", "sg"), "la": ("f", "sg"), "un": ("m", "sg"), "une": ("f", "sg"), "du": ("m", "sg"),
+           "au": ("m", "sg"), "ce": ("m", "sg"), "cet": ("m", "sg"), "cette": ("f", "sg"), "les": (None, "pl"),
+           "des": (None, "pl"), "aux": (None, "pl"), "ces": (None, "pl")},
+    "es": {"el": ("m", "sg"), "la": ("f", "sg"), "un": ("m", "sg"), "una": ("f", "sg"), "del": ("m", "sg"),
+           "al": ("m", "sg"), "los": ("m", "pl"), "las": ("f", "pl"), "unos": ("m", "pl"), "unas": ("f", "pl"),
+           "este": ("m", "sg"), "esta": ("f", "sg"), "ese": ("m", "sg"), "esa": ("f", "sg")},
+    "ca": {"el": ("m", "sg"), "la": ("f", "sg"), "un": ("m", "sg"), "una": ("f", "sg"), "del": ("m", "sg"),
+           "al": ("m", "sg"), "els": ("m", "pl"), "les": ("f", "pl"), "uns": ("m", "pl"), "unes": ("f", "pl")},
+    "de": {"der": ("m", "sg"), "den": ("m", "sg"), "das": ("n", "sg"), "ein": (None, "sg"), "einen": ("m", "sg"),
+           "eine": ("f", "sg"), "die": ("f", "sg"), "dieser": ("m", "sg"), "diese": ("f", "sg"),
+           "dieses": ("n", "sg")},
+}
+
+
+def _witness_gender(g, eq, translation):
+    """The gender the translation's article beside the noun's word says (avec un homme: m; la victime: f), or None.
+    The word's first letters are matched (victime / victimes); an elided l' says nothing."""
+    says = _ART_SAYS.get(g)
+    if not says or not eq or not translation:
+        return None
+    toks = [t for t in re.findall(r"[^\W\d_]+(?:['\u2019])?", translation.casefold())]
+    head = re.findall(r"[^\W\d_]+", eq.casefold())
+    if not head:
+        return None
+    head = head[-1] if g != "de" else head[0]
+    for k, t in enumerate(toks):
+        if k and (t == head or (len(head) > 3 and t.startswith(head) and len(t) - len(head) <= 2)):
+            got = says.get(toks[k - 1])
+            if got and got[0]:
+                return got[0]
+    return None
 
 _DET_KIND = {"the": "def", "a": "indef", "an": "indef", "this": "prox", "these": "prox", "that": "dist",
              "those": "dist", "my": "my", "your": "your", "his": "his", "her": "his", "its": "his", "our": "our",
-             "their": "their"}
+             "their": "their", "no": "no", "such": "such"}
 _PLURAL_DET = {"these", "those"}
 # (kind) -> {gender or "pl": form}; "pl" alone where the plural says no gender
 _DETS = {
@@ -641,14 +711,18 @@ _DETS = {
            "prox": dict(m="ce", f="cette", pl="ces"), "dist": dict(m="ce", f="cette", pl="ces"),
            "my": dict(m="mon", f="ma", pl="mes"), "your": dict(m="ton", f="ta", pl="tes"),
            "his": dict(m="son", f="sa", pl="ses"), "our": dict(m="notre", f="notre", pl="nos"),
-           "their": dict(m="leur", f="leur", pl="leurs")},
+           "their": dict(m="leur", f="leur", pl="leurs"), "no": dict(m="aucun", f="aucune", mpl="aucuns",
+                                                                   fpl="aucunes"),
+           "such": dict(m="tel", f="telle", mpl="tels", fpl="telles")},
     "es": {"def": dict(m="el", f="la", mpl="los", fpl="las"), "indef": dict(m="un", f="una", mpl="unos", fpl="unas"),
            "prox": dict(m="este", f="esta", mpl="estos", fpl="estas"),
            "dist": dict(m="ese", f="esa", mpl="esos", fpl="esas"),
            "my": dict(m="mi", f="mi", pl="mis"), "your": dict(m="tu", f="tu", pl="tus"),
            "his": dict(m="su", f="su", pl="sus"), "our": dict(m="nuestro", f="nuestra", mpl="nuestros",
                                                                fpl="nuestras"),
-           "their": dict(m="su", f="su", pl="sus")},
+           "their": dict(m="su", f="su", pl="sus"), "no": dict(m="ningún", f="ninguna", mpl="ningunos",
+                                                                fpl="ningunas"),
+           "such": dict(m="tal", f="tal", pl="tales")},
     "ca": {"def": dict(m="el", f="la", mpl="els", fpl="les"), "indef": dict(m="un", f="una", mpl="uns", fpl="unes"),
            "prox": dict(m="aquest", f="aquesta", mpl="aquests", fpl="aquestes"),
            "dist": dict(m="aquell", f="aquella", mpl="aquells", fpl="aquelles"),
@@ -656,7 +730,8 @@ _DETS = {
                                                                                  fpl="teves"),
            "his": dict(m="seu", f="seva", mpl="seus", fpl="seves"),
            "our": dict(m="nostre", f="nostra", mpl="nostres", fpl="nostres"),
-           "their": dict(m="seu", f="seva", mpl="seus", fpl="seves")},
+           "their": dict(m="seu", f="seva", mpl="seus", fpl="seves"), "no": dict(m="cap", f="cap", pl="cap"),
+           "such": dict(m="tal", f="tal", pl="tals")},
     "ar": {"prox": dict(m="هذا", f="هذه", pl="هؤلاء"), "dist": dict(m="ذلك", f="تلك", pl="أولئك")},
 }
 # German: the der-words' and the ein-words' endings by case and gender (pl: the plural)
@@ -688,10 +763,14 @@ def determiner(gloss, key, gender, number, case=None, before=""):
         number = "pl"
     article = kind in ("def", "indef")
     if g == "de":
+        if kind not in _DE_STEM and kind != "def":
+            return None                 # kein, solch: the table's own word
         if kind == "indef" and number == "pl":
             return ""
         if gender is None and number != "pl":
-            return "" if article else None
+            if not (article and EN_ARTICLE_SAID):
+                return "" if article else None
+            gender = "m"                # an article is said: the masculine where nothing gives the gender
         col = "pl" if number == "pl" else gender
         case = case if case in _DE_DER else "nom"
         if kind == "def":
@@ -709,6 +788,8 @@ def determiner(gloss, key, gender, number, case=None, before=""):
         form = table.get(gender if gender != "n" else "m") if gender else None
         if form is None and len({v for k, v in table.items() if not k.endswith("pl")}) == 1:
             form = table.get("m")                       # mi, su, notre: one form for both genders
+    if form is None and article and EN_ARTICLE_SAID:
+        form = table.get("pl" if number == "pl" else "m") or table.get("mpl" if number == "pl" else "m")
     if form is None:
         return "" if article else None
     if g in ("fr", "ca") and number != "pl" and before and _VOWEL.match(before):
@@ -722,6 +803,7 @@ def determiner(gloss, key, gender, number, case=None, before=""):
 
 
 _FR_JOIN = {("de", "le"): "du", ("de", "les"): "des", ("à", "le"): "au", ("à", "les"): "aux"}
+_ES_JOIN = {("de", "el"): "del", ("a", "el"): "al"}
 _CA_JOIN = {("de", "el"): "del", ("de", "els"): "dels", ("a", "el"): "al", ("a", "els"): "als", ("per", "el"): "pel",
             ("per", "els"): "pels"}
 
@@ -744,6 +826,23 @@ _CONJ = {
            "have": {"Pres": ("tinc", "tens", "té", "tenim", "teniu", "tenen"),
                     "Past": ("tenia", "tenies", "tenia", "teníem", "teníeu", "tenien")}},
 }
+# there is / there was where the language has no _CONJ "there" (diag-d S-there-is); with a negation the
+# language's negative existential, and the not says nothing (en-tr 133 «değil sık şüphe»: yoktu)
+_THERE = {"tr": ("var", "vardı", "yok", "yoktu"), "fa": ("هست", "بود", "نیست", "نبود"),
+          "ar": ("يوجد", "كان هناك", "لا يوجد", "لم يكن هناك"), "hi": ("है", "था", "नहीं है", "नहीं था"),
+          "ja": ("ある", "あった", "ない", "なかった"), "zh": ("有", "有", "没有", "没有")}
+# a reflexive object (kill himself, hold myself; diag-d S-reflexive), by person and number
+_REFLEX = {"fa": ("خودم را", "خودت را", "خودش را", "خودمان را", "خودتان را", "خودشان را"),
+           "tr": ("kendimi", "kendini", "kendini", "kendimizi", "kendinizi", "kendilerini"),
+           "de": ("mich", "dich", "sich", "uns", "euch", "sich"), "fr": ("me", "te", "se", "nous", "vous", "se"),
+           "es": ("me", "te", "se", "nos", "os", "se"), "ca": ("em", "et", "es", "ens", "us", "es"),
+           "ar": ("نفسي", "نفسك", "نفسه", "أنفسنا", "أنفسكم", "أنفسهم"), "hi": ("खुद को",) * 6,
+           "ja": ("自分を",) * 6, "zh": ("自己",) * 6}
+_REFLEX_PERSON = {"myself": (1, "sg"), "yourself": (2, "sg"), "himself": (3, "sg"), "herself": (3, "sg"),
+                  "itself": (3, "sg"), "oneself": (3, "sg"), "ourselves": (1, "pl"), "yourselves": (2, "pl"),
+                  "themselves": (3, "pl")}
+_DET_GLOSSES = ("fr", "es", "ca", "de", "ar")
+_PRO_VERB_KEEP = ("obj", "iobj", "xcomp", "ccomp", "csubj", "obl")    # did it, did so well: a verb of its own
 _PERSON = {"i": (1, "sg"), "you": (2, "sg"), "he": (3, "sg"), "she": (3, "sg"), "it": (3, "sg"), "we": (1, "pl"),
            "they": (3, "pl")}
 
@@ -780,13 +879,16 @@ def _de_case(noun, kids, said):
     return {"obj": "acc", "iobj": "dat"}.get(rel, "nom")
 
 
-def agree(gloss, words, analysis):
+def agree(gloss, words, analysis, translation=None):
     """English as the text, after every word is chosen (glossing._read_bare): the determiners agreed with their
-    nouns and be / have conjugated where they are the clause's own verb, in place on `words` (each word's "marker").
-    French, Spanish, Catalan, German, Arabic (its demonstratives); nothing elsewhere or without a parse."""
+    nouns and be / have conjugated where they are the clause's own verb, in place on `words` (each word's "marker"):
+    the determiners in French, Spanish, Catalan, German, Arabic (its demonstratives); in every language there is
+    (its negation too), a reflexive object (kill himself: خودش را, kendini, se) and a pro-verb do (he did,: nothing).
+    `translation`: the sentence's translation, the witness of a noun's gender the lexicon does not know (avec un
+    homme).  Nothing without a parse."""
     import glosslexicon
     g = gloss.split(".")[0]
-    if not EN_AGREE or analysis is None or g not in ("fr", "es", "ca", "de", "ar"):
+    if not EN_AGREE or analysis is None:
         return
     P, kids, at = {}, {}, {}
     for t in analysis.tokens:
@@ -811,18 +913,46 @@ def agree(gloss, words, analysis):
         if len(ids) != 1 or " " in surface or ids[0] not in P:
             continue
         pw = P[ids[0]]
-        if surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss", "det:poss"):
+        rel = (pw.relation or "").split(":")[0]
+        if surface in _REFLEX_PERSON and rel in ("obj", "iobj") and g in _REFLEX:
+            person, number = _REFLEX_PERSON[surface]
+            form = _REFLEX[g][(person - 1) + (3 if number == "pl" else 0)]
+            if g == "ar" and surface == "herself":
+                form = "نفسها"
+            w["marker"], w["agreed"] = form, {"reflexive": True}
+            continue
+        if (pw.lemma or "").casefold() == "do" and pw.upos in ("VERB", "AUX") and not rel.startswith("aux") \
+                and not any((k.relation or "").split(":")[0] in _PRO_VERB_KEEP for k in kids.get(pw.id, ())):
+            w["marker"], w["agreed"] = "", {"pro_verb": True}     # he did, / did he: the verb before it, unsaid
+            continue
+        if g not in _DET_GLOSSES:
+            pass
+        elif surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss",
+                                                                                     "det:poss"):
+            article = _DET_KIND[surface] in ("def", "indef")
             noun = P.get(pw.head)
             if noun is None or noun.upos not in ("NOUN", "PROPN") or at.get(noun.id) is None:
+                if article and EN_ARTICLE_SAID:
+                    form = determiner(g, surface, None, "sg")
+                    if form:
+                        w["marker"], w["agreed"] = form, {"gender": None, "number": "sg"}
                 continue
-            if any(P[x].upos in ("NOUN", "PROPN") for x in P if min(pw.id, noun.id) < x < max(pw.id, noun.id)):
-                if _DET_KIND[surface] in ("def", "indef"):
-                    w["marker"] = ""
-                continue                    # the orchestra leader: the line's next noun is not the one it agrees with
+            between = [P[x] for x in sorted(P) if min(pw.id, noun.id) < x < max(pw.id, noun.id)
+                       and P[x].upos in ("NOUN", "PROPN")]
+            if between:
+                if not (article and EN_ARTICLE_SAID):
+                    if article:
+                        w["marker"] = ""
+                    continue                # the orchestra leader: the line's next noun is not the one it agrees with
+                head_noun, noun = noun, between[0]  # the article stands before the line's next noun: agrees with it
+            else:
+                head_noun = noun
             eq = said(noun.id)
             gender = glosslexicon.gender(g, eq, (noun.lemma or "").casefold()) if eq else None
+            if gender is None and EN_ARTICLE_SAID:
+                gender = _witness_gender(g, eq, translation)
             number = "pl" if (noun.feats or {}).get("Number") == "Plur" else "sg"
-            case = _de_case(noun, kids, said) if g == "de" else None
+            case = _de_case(head_noun, kids, said) if g == "de" else None
             if case == "with":              # im, zum: the preposition holds the article
                 form = "" if _DET_KIND[surface] == "def" else determiner(g, surface, gender, number, "dat")
             else:
@@ -833,7 +963,7 @@ def agree(gloss, words, analysis):
             prev = words[i - 1] if i else None
             pv = ((prev.get("marker") if prev.get("marker") is not None else prev.get("equivalent")) or ""
                   ).casefold() if prev else ""
-            joined = (_FR_JOIN if g == "fr" else _CA_JOIN if g == "ca" else {}).get((pv, form))
+            joined = {"fr": _FR_JOIN, "ca": _CA_JOIN, "es": _ES_JOIN}.get(g, {}).get((pv, form))
             if joined:                      # de le: du; a el: al
                 prev["marker"], form = joined, ""
             w["marker"], w["agreed"] = form, {"gender": gender, "number": number, "case": case}
@@ -861,11 +991,27 @@ def agree(gloss, words, analysis):
                 person, number = int(f["Person"]), "pl" if f["Number"] == "Plur" else "sg"
             if there:
                 person, number = 3, "sg"    # il y a, es gibt: one form
+            def unsay_expl():               # the vote's «y» for there: the form says it (en-fr 98 «y il y avait»)
+                for k in kids.get((head or pw).id, ()):
+                    if k.relation == "expl" and at.get(k.id) is not None and at[k.id] != i:
+                        words[at[k.id]]["marker"] = ""
+            if there and g in _THERE:
+                neg = [k for k in kids.get((head or pw).id, ()) if (k.feats or {}).get("Polarity") == "Neg"
+                       or (k.lemma or "").casefold() == "not"]
+                form = _THERE[g][(tense == "Past") + 2 * bool(neg)]
+                for k in neg:
+                    if at.get(k.id) is not None:
+                        words[at[k.id]]["marker"] = ""
+                w["marker"], w["agreed"] = form, {"tense": tense, "there": True, "neg": bool(neg)}
+                unsay_expl()
+                continue
             if person is None:
                 continue
             form = conjugate(g, lemma, tense, person, number, there=there)
             if form:
                 w["marker"], w["agreed"] = form, {"tense": tense, "person": person, "number": number}
+                if there:
+                    unsay_expl()
 
 
 # -------------------------------------------------------------------- the English templates
