@@ -68,7 +68,6 @@ ROOT = os.path.dirname(LIB)
 
 MAX_RUN = 5                  # a dictionary form of several words: at most this many written words
 MAX_PIECES = 6               # an entry of more pieces than this is a proverb, matched only as a form
-MAX_WORDS = 120              # a sentence longer than this is read in its first MAX_WORDS words
 MAX_HITS = 4                 # the look-up's entries per word that count as its lemmas
 
 # THE RECIPES: one code path, a setting per language.  A language with none is read with DEFAULT: the dictionary's
@@ -182,8 +181,12 @@ RECIPES = {
                ar_maz=True),
     "it": dict(DEFAULT, elisions={"l'": "il", "un'": "uno", "dell'": "della", "all'": "alla", "dall'": "dalla", "nell'": "nella",
                          "sull'": "sulla", "coll'": "colla", "quest'": "questo", "quell'": "quello", "d'": "di",
-                         "bell'": "bello", "sant'": "santo", "dov'": "dove", "com'": "come", "anch'": "anche"},
-               elisions_kept=("c'",),
+                         "bell'": "bello", "sant'": "santo", "dov'": "dove", "com'": "come", "anch'": "anche",
+                         # the elided clitics (m'ero: mi + ero, c'era: ci + era, s'alzò, v'era, n'ebbe) and conjunctions
+                         "m'": "mi", "t'": "ti", "s'": "si", "c'": "ci", "v'": "vi", "n'": "ne", "ch'": "che",
+                         "quand'": "quando", "cos'": "cosa", "tutt'": "tutto", "senz'": "senza", "mezz'": "mezzo",
+                         "quand’": "quando", "quegl'": "quegli", "begl'": "begli", "degl'": "degli", "agl'": "agli",
+                         "dagl'": "dagli", "negl'": "negli", "sugl'": "sugli", "gl'": "gli"},
                gap=2, gap_parse=3, gap_other=(0, 1), parse_fixed=True,
                placeholders=("qualcuno", "qualcosa", "qualche", "qlcu", "qlco", "qualcun", "qualcuna"),
                verb_group=True, stressed_forms=True, auxiliaries=("essere", "avere", "stare"), plural_beats=True,
@@ -888,21 +891,33 @@ def _words_of(code, sentence, names=None):
             low = lookup._fold(w, L).replace("’", "'")
             pre = next((e for e in sorted(eli, key=len, reverse=True)
                         if low.startswith(e) and len(low) > len(e) and low[len(e)].isalpha()), None)
-            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()):
+            if pre and not any(low.startswith(k) for k in recipe(code).get("elisions_kept") or ()) and not any(
+                    (h.get("pos") or "") == "verb" for h in (_looked_up(code, low, None).get("hits") or ())
+                    if "taken off" not in (_looked_up(code, low, None).get("via") or "taken off")):
+                # (a whole the dictionary lists as a verb's form stays one: c'era, c’è are esserci; m'ero, v'era are cut)
                 cut.append((w[:len(pre)], at, len(pre)))
                 cut.append((w[len(pre):], at + len(pre), n - len(pre)))
             else:
                 cut.append((w, at, n))
         spans = cut
+    as_word = {}
     if L.code == "fa":
         cut = []
         for w, at, n in spans:
-            for piece, k in ([(w, 0)] if any(_heard(lookup._fold(w, L), n) for n in latin) else
-                             _fa_glued(code, w, L)):     # (a name the translation gives is no two words: هرمیون)
+            pieces = [(w, 0)] if any(_heard(lookup._fold(w, L), n) for n in latin) else _fa_glued(code, w, L)
+            for piece, k in pieces:     # (a name the translation gives is no two words: هرمیون)
                 cut.append((piece, at + k, len(piece)))
+                if lookup._fold(piece, L) == "ب" and len(pieces) > 1 and k == 0:
+                    as_word[at] = "به"  # (بپایش: به, never the letter)
         spans = cut
-    for i, (w, at, n) in enumerate(spans[:MAX_WORDS]):
-        out.append({"i": i, "at": at, "len": n, "word": w, "fold": lookup._fold(w, L)})
+    for i, (w, at, n) in enumerate(spans):        # (a sentence of any length, whole: the cost is linear, ~1.3 s a
+                                                  # thousand Persian words on the dictionary alone)
+        f = lookup._fold(w, L)
+        if eli:
+            f = f.replace("’", "'")     # (a curly apostrophe is the closed lists' and the dictionary's straight one)
+        out.append({"i": i, "at": at, "len": n, "word": w, "fold": f})
+        if at in as_word and f == "ب":
+            out[-1].update(fold=as_word[at], _as=as_word[at])
     return out
 
 
@@ -989,6 +1004,94 @@ def _fa_light_glued(code, w, L):
     return []
 
 
+FA_GLUED_PREPS = ("به", "در", "بر", "از", "ب")
+FA_NUMBERS = set("""یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده شانزده هفده هجده نوزده بیست سی
+چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد ششصد هفتصد هشتصد نهصد هزار میلیون میلیارد""".split())      # (ب: به as older books write it onto its noun, بپایش)
+
+
+def _fa_prep_glued(code, w, L, got):
+    """A PREPOSITION OR و WRITTEN ONTO A WORD (به‌حلق, بپایش, دربر, هزارو) that no source knows whole: the two words,
+    where the rest is a word the dictionary has (a noun, an adjective, a pronoun or a number, its endings allowed:
+    به‌دنیای, به‌چوبۀ), never a verb (بردار, بخورم are a verb's own).  Only a token with no hit, or one the spoken
+    pass reads only as words written together, is cut.  -> [(piece, offset)] or []."""
+    hits = got.get("hits") or []
+    via = got.get("via") or ""
+    if hits and not ("written together" in via or "object marker" in via):
+        return []
+    mark = lambda ch: "\u064b" <= ch <= "\u0652" or ch in "\u0670\u0654\u200c"
+    letters = [(k, ch) for k, ch in enumerate(w) if not mark(ch)]
+    bare = lookup._fold("".join(ch for _k, ch in letters), L)
+    if len(bare) != len(letters):
+        return []
+    # never a word a dictionary has, its ezafe or ending off (درباره‌ی: درباره; بنای: بنا)
+    c = lookup._conn(code)
+    stems = {bare, bare[:-1] if bare.endswith(("ی", "ۀ")) else bare, bare[:-2] if bare.endswith("هی") else bare,
+             bare[:-1] + "ه" if bare.endswith("ۀ") else bare}
+    if any(lookup._fold(h.get("headword") or "", L).replace("\u200c", "") in stems and
+           (h.get("pos") or "") not in ("prep", "conj") for h in hits):
+        return []
+    for x in stems:
+        if c is not None and c.execute("SELECT 1 FROM entry WHERE replace(headword, char(8204), '') = ? LIMIT 1",
+                                       (x,)).fetchone():
+            return []
+        try:
+            import owndict
+            if owndict.entries(code, x, via_forms=False):
+                return []
+        except Exception:
+            pass
+
+    def nominal(x, p):
+        g = _looked_up(code, x, None)
+        if "written together" in (g.get("via") or ""):
+            return False
+        hs = g.get("hits") or []
+        if not hs:
+            return False
+        fx = lookup._fold(x, L)
+        if p == "ب" and fx.endswith(("م", "ی", "د", "ن")) and any(
+                (h.get("pos") or "") == "verb" and "present stem" in (h.get("note") or "") for h in hs):
+            return False        # بگریزم is گریختن's subjunctive, never به + گریزم (بپایش is به پایش)
+        verb = lambda v: c is not None and c.execute(
+            "SELECT 1 FROM entry WHERE headword = ? AND pos = 'verb' LIMIT 1", (v,)).fetchone()
+        if c is not None and c.execute("SELECT 1 FROM form WHERE form = ? AND note LIKE '%participle%' LIMIT 1",
+                                       (fx,)).fetchone() or fx.endswith("ه") and verb(fx[:-1] + "ن"):
+            return False        # (a participle after بر / در is a compound verb's: برافروخته, افروختن)
+        if p == "ب" and any(fx.endswith(e) and verb(fx[:-len(e)] + "دن") for e in ("م", "ی", "د", "یم", "ید", "ند")):
+            return False        # (بچکانم: چکاندن's subjunctive)
+        pos = hs[0].get("pos") or ""
+        joiner = "\u200c" in w[:at(len(p)) + 1]
+        if not joiner and p != "ب" and len(lookup._fold(hs[0].get("headword") or "", L)) < 3:
+            return False        # (دریل‌ها, درچه: a short word after در with no joiner is the one word's end)
+        return pos in ("noun", "adj", "pron", "num", "propn") or (
+            p != "ب" and (pos in ("prep", "adv") or fx in ("این", "آن", "اینها", "آنها", "همه", "همین", "همان")))
+
+    def at(n):              # the offset in w after its first n letters (and a joiner after them)
+        k = letters[n][0] if n < len(letters) else len(w)
+        return k
+
+    cut = None
+    for p in sorted(FA_GLUED_PREPS, key=len, reverse=True):
+        if bare.startswith(p):
+            rest = w[at(len(p)):].lstrip("\u200c")
+            if len(bare) - len(p) >= (3 if p == "ب" else 2) and nominal(rest, p):
+                cut = len(p)
+                break
+    if cut is None and bare.endswith("و") and len(bare) >= 4 and "\u200c" not in w:
+        head = bare[:-1]
+        g = _looked_up(code, head, None)
+        if head in FA_NUMBERS:
+            cut = len(bare) - 1      # هزارو یک: هزار و یک
+    if cut is None:
+        return []
+    k = at(cut)
+    left = w[:k].rstrip("\u200c")
+    right_at = k
+    while right_at < len(w) and w[right_at] == "\u200c":
+        right_at += 1
+    return [(left, 0), (w[right_at:], right_at)] if w[right_at:] and left else []
+
+
 def _fa_glued(code, w, L):
     """WORDS WRITTEN TOGETHER that no dictionary has whole (ازمیان, کرم‌خورده): each piece a word of its own, where
     the look-up found the word only as the pieces the spoken pass names and neither dictionary spells them as one;
@@ -999,6 +1102,9 @@ def _fa_glued(code, w, L):
         light = _fa_light_glued(code, w, L)
         if light:
             return light
+    prep = _fa_prep_glued(code, w, L, got)
+    if prep:
+        return prep
     if "written together" not in (got.get("via") or "") or not hits:
         return [(w, 0)]
     parts = [lookup._fold(p, L) for p in (hits[0].get("spoken") or {}).get("parts") or []]
@@ -1131,7 +1237,12 @@ def _fa_spellings(code, word, look, res, whole=False):
 
 def _lemmas(code, w, register):
     L0 = languages.get_or_default(code)
-    got = _looked_up(code, w["word"], register)
+    got = _looked_up(code, w.get("_as") or w["word"], register)
+    if "’" in w["word"] and recipe(code).get("elisions"):
+        # (a curly apostrophe looked up as the dictionary writes it, where that finds the word whole: c’era, c'era)
+        straight = _looked_up(code, w["word"].replace("’", "'"), register)
+        if straight.get("hits") and "taken off" not in (straight.get("via") or "taken off") or not got.get("hits"):
+            got = straight
     hits = got.get("hits") or []
     lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
     if any((h.get("pos") or "") == "character" for h in hits):
@@ -2363,7 +2474,14 @@ def _tr_longest(w, hits, L):
     first = cost(hits[0])
     if first is None:
         return None
-    scored = [(cost(h), k, h) for k, h in enumerate(hits[:MAX_HITS])]
+    n0 = hits[0].get("note") or ""
+    if (hits[0].get("pos") or "") == "verb" and w.get("_stop") and re.search(r"aorist|past|present|future", n0) and \
+            re.search(r"person", n0):
+        return None             # a finite verb the dictionary lists the word as, closing its clause (derdi: demek)
+    scored = [(cost(h), k, h) for k, h in enumerate(hits[:MAX_HITS])
+              # (never a verb's wish or order over a noun's case the dictionary lists first: taşına is taş-ı-na)
+              if k == 0 or not ((h.get("pos") or "") == "verb" and (hits[0].get("pos") or "") == "noun" and
+                                (h.get("note") or "").startswith(("optative", "imperative")) and n0)]
     scored = [x for x in scored if x[0] is not None]
     if not scored:
         return None
@@ -2621,8 +2739,11 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             hits = w["_hits"]
     prons = [h for h in hits if (h.get("pos") or "") == "pron"]
     if w["fold"] in gram and len({h.get("headword") for h in prons}) > 1 and hits and hits[0] is prons[0]:
+        el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
+        mine = lookup._fold(el.group(1), L) if el else w["fold"]      # (m': mi's own table, never io's)
+
         def own(h):
-            if lookup._fold(h.get("headword") or "", L) == w["fold"]:
+            if lookup._fold(h.get("headword") or "", L) == mine:
                 return 1000
             extra = [r for r in (h.get("note") or "").split(", ")[1:]
                      if not re.search(r"alternative|colloquial|dialectal|error-unrecognized|spelling", r)]
@@ -2733,6 +2854,17 @@ def _choose_lemma(code, w, words, R, L, gram, register):
             w["lemmas"] = [ask["headword"]] + [x for x in w.get("lemmas") or [] if x != ask["headword"]]
             return
     if L.code == "tr" and hits:
+        adj = next((h for h in hits if (h.get("pos") or "") in ("adj", "noun") and
+                    _tr_lower(lookup._fold(h.get("headword") or "", L)) == _tr_lower(w["fold"])), None)
+        nxt = words[w["i"] + 1] if w["i"] + 1 < len(words) else None
+        if adj is not None and any((h.get("pos") or "") == "verb" and "aorist negative" in (h.get("note") or "")
+                                   for h in hits) and nxt is not None and not w["_stop"] and \
+                ((nxt.get("_hits") or [{}])[0].get("pos") or "") in ("noun", "adj"):
+            # A NEGATIVE AORIST THE DICTIONARY HAS AS AN ADJECTIVE, before a noun (utanmaz yalancı: shameless), is
+            # the adjective; at its clause's end it is the verb (o utanmaz: he is not ashamed)
+            if adj is not hits[0]:
+                _front(w, adj, L)
+            return
         longer = _tr_longest(w, hits, L)
         if longer is not None:
             # THE DICTIONARY'S LONGER WORD the rest of the word is endings of (oyun-dan, no oy-u-ndan; çiftlik-te-ki,
@@ -2931,7 +3063,10 @@ def _lemma_of_class(w, cls):
     hits = w.get("_hits") or []
     best = [h for h in hits if (h.get("pos") or "") in want]
     # of the class's readings, the word's own first (the: the article, never thee)
-    best.sort(key=lambda h: (h.get("headword") or "").casefold() != (w.get("word") or "").casefold())
+    # (an elided word's own is its full form's: m' is mi, never io)
+    el = re.match(r"elided \((.+)\)$", w.get("_via") or "")
+    own = (el.group(1) if el else w.get("word") or "").casefold()
+    best.sort(key=lambda h: (h.get("headword") or "").casefold() != own)
     if not best or best[0] is (hits[0] if hits else None):
         return
     w["_hits"] = best + [h for h in hits if h not in best]
