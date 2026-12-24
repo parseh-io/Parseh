@@ -591,6 +591,18 @@ class VerbFinalDiag(unittest.TestCase):
         with mock.patch.object(GO, "UNKNOWN_NOMINAL", True):
             self.assertEqual(said("hi", words, parts), "said from rukhāī")
 
+    def test_words_as_glossing_gives_them_a_list(self):
+        # the live caller's words are a list: every switch on must still order them (fa, it, de rows crashed)
+        words = [W("रुखाई", "VERB", "advcl", "", chose="none", ud=("s1.w11", "s1.w13")),
+                 W("से", "ADP", "mark", kind="grammar", marker="from", chose="grammar", ud=("s1.w12", "s1.w11")),
+                 W("कहना", "VERB", "root", "to say", ud=("s1.w13", None), feats={"tense": "past"})]
+        parts = {0: "rukhāī", 1: "from", 2: "said"}
+        names = [n for n in dir(GO) if n.isupper() and isinstance(getattr(GO, n), bool)]
+        with mock.patch.multiple(GO, **{n: True for n in names}):
+            for code in ("hi", "fa", "it", "de", "tr"):
+                seq = GO.order(code, "en", [0, 1, 2], words, dict(parts), borrowed=set())
+                self.assertEqual(sorted(seq), [0, 1, 2])
+
     def test_an_unknown_verb_with_no_case_word_stays_a_verb(self):
         # hi 0 «बाल कटवा लिए हैं» "has had (his) hair cut": कटवा has no entry and is a verb, no case word on it
         words = {0: W("बाल", "NOUN", "obj", "hair", ud=("s0.w1", "s0.w2")),

@@ -665,7 +665,9 @@ def order(code, gloss, order, words, parts, borrowed=None):
     bc = languages.get_or_default(code).code.split(".")[0]
     if UNKNOWN_NOMINAL:                 # the words a case word hangs on, marked in a copy (never the caller's records)
         gov = set().union(*[_ud_ids(words[i])[1] for i in order if words[i].get("upos") == "ADP"] or [set()])
-        words = {i: (dict(w, _governed=True) if i in order and _ud_ids(w)[0] & gov else w) for i, w in words.items()}
+        mark = lambda i, w: dict(w, _governed=True) if i in order and _ud_ids(w)[0] & gov else w
+        words = [mark(i, w) for i, w in enumerate(words)] if isinstance(words, list) else \
+            {i: mark(i, w) for i, w in words.items()}   # (glossing gives a list; the tests a dict)
     first = _postpositions(code, gloss, order, words, parts)
     #   (a parse-bound take-back, पत्नी पर taking back only what the parse hangs on पत्नी, was tried on the hi-en 150
     #    and taken out: the parse leaves adjectives unhung, "Today | from | three days", "a harsh | in | voice")
