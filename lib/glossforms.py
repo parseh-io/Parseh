@@ -1829,20 +1829,24 @@ _EN_POSSESSOR = {"my": (1, "sg"), "your": (2, "sg"), "his": (3, "sg"), "her": (3
 _LEMMA_LIKE = re.compile(r"^[^\d\s.,;:!?«»\"“”()\[\]]+( [^\d\s.,;:!?«»\"“”()\[\]]+){0,2}$")
 
 
-def apply(gloss, words, analysis):
+def apply(gloss, words, analysis, chunks=None):
     """English as the text, after glossphrase.agree: each English verb whose chosen equivalent is still the learner
     language's dictionary form takes its finite form (its auxiliaries and «not» then say nothing: the form holds
     them); a noun takes the case its unsaid preposition becomes (tr), the possessive suffix its my / her becomes
     (tr, fa: the pronoun then says nothing) and its plural; be with a predicate goes onto the predicate (tr, fa).
-    Only a SURE form is written; in place on `words` ("marker", and "formed" saying what was done).  -> how many
-    words were changed."""
+    Only a SURE form is written; in place on `words` ("marker", and "formed" saying what was done).  `chunks`: the
+    page's cuts [(start, end)] (glossing._read_bare's bounds): a form never takes a word of another chunk (It was |
+    a question of law: the copula stays where the page cut it).  -> how many words were changed."""
     g = (gloss or "").split(".")[0]
     if not FORMS or analysis is None or g not in APPLY:
         return 0
-    P, kids, at = {}, {}, {}
+    P, kids, at, surface = {}, {}, {}, {}
     for t in analysis.tokens:
-        for pw in t.parsed():
+        ps = t.parsed()
+        for pw in ps:
             P[pw.id] = pw
+            if len(ps) == 1:
+                surface[pw.id] = getattr(t, "surface", None)
     for pw in P.values():
         kids.setdefault(pw.head, []).append(pw)
     for i, w in enumerate(words):
@@ -1853,6 +1857,15 @@ def apply(gloss, words, analysis):
     def alone(pid):                     # the word that is this parse word and nothing else
         j = at.get(pid)
         return j if j is not None and len((words[j].get("_ud") or [[]])[0]) == 1 else None
+
+    def chunk(j):                       # which of the page's chunks word j lies in
+        sp = words[j].get("span") if j is not None else None
+        if not chunks or not sp:
+            return 0
+        return next((n for n, (a, b) in enumerate(chunks) if a <= sp[0] < b), -1)
+
+    def together(j, pids):              # every word the form at j would silence lies in j's chunk
+        return all(alone(x) is None or chunk(alone(x)) == chunk(j) for x in pids)
 
     def silence(pid):
         j = alone(pid)
@@ -1882,12 +1895,24 @@ def apply(gloss, words, analysis):
             r = finite(g, eq, f)
             if not r:
                 continue
+            takes = [k.id for k in kids.get(pid, ()) if (k.relation or "") in ("aux", "aux:pass", "cop")
+                     or ((k.relation or "").startswith("advmod") and (k.lemma or "").casefold() in ("not", "n't"))]
+            up = P.get(pw.head) if pw.relation == "xcomp" else None
+            if up is not None and (up.lemma or "").casefold() in ("go", "have", "use"):
+                takes += [up.id] + [k.id for k in kids.get(up.id, ()) if (k.relation or "") in ("aux",)]
+            if not together(j, takes):
+                continue                # its auxiliary is in another chunk: today's line
             w["marker"], w["formed"] = r.form, {"finite": {k: v for k, v in f.items() if v not in (None, False)}}
             changed += 1
             for k in kids.get(pid, ()):
                 kr, kl = k.relation or "", (k.lemma or "").casefold()
                 if kr in ("aux", "aux:pass") or (kr.startswith("advmod") and kl in ("not", "n't")):
                     silence(k.id)
+            if f.get("modal") == "must" and up is not None and (up.lemma or "").casefold() == "have":
+                silence(up.id)          # had to go: باید برود holds the have (never «باید باید»)
+                for k in kids.get(pid, ()):
+                    if k.relation == "mark" and (k.lemma or "").casefold() == "to":
+                        silence(k.id)
             if f.get("tense") in ("fut", "futpast"):
                 go = P.get(pw.head)
                 if go is not None and (go.lemma or "").casefold() == "go":
@@ -1904,7 +1929,9 @@ def apply(gloss, words, analysis):
             eq = lemma_of(w)
             cf = cop.feats or {}
             subj = next((k for k in kids.get(pid, ()) if (k.relation or "").startswith("nsubj")), None)
-            if eq and subj is not None and cf.get("Tense") in ("Pres", "Past") and alone(cop.id) is not None:
+            has_aux = any((k.relation or "").startswith("aux") for k in kids.get(pid, ()))
+            if eq and subj is not None and cf.get("Tense") in ("Pres", "Past") and alone(cop.id) is not None \
+                    and cf.get("VerbForm", "Fin") == "Fin" and not has_aux and together(j, [cop.id]):
                 person, number, _gd = _EN_PRON.get((subj.lemma or "").casefold(), (None, None, None))
                 if person is None and subj.upos in ("NOUN", "PROPN", "PRON"):
                     person, number = 3, "pl" if (subj.feats or {}).get("Number") == "Plur" else "sg"
@@ -1927,8 +1954,11 @@ def apply(gloss, words, analysis):
         if not eq:
             continue
         nf = {}
-        if (pw.feats or {}).get("Number") == "Plur":
-            nf["number"] = "pl"
+        sf = (surface.get(pid) or "").casefold()
+        counted = any(k.relation == "nummod" and (k.lemma or "").casefold() not in ("one", "1")
+                      for k in kids.get(pid, ()))
+        if (pw.feats or {}).get("Number") == "Plur" and sf != (pw.lemma or "").casefold() and not counted:
+            nf["number"] = "pl"         # two hours: iki saat, دو ساعت (a numeral's noun is singular)
         case_kid = next((k for k in kids.get(pid, ()) if k.relation == "case"), None)
         said_case = None
         if case_kid is not None and g == "tr":
@@ -1936,14 +1966,14 @@ def apply(gloss, words, analysis):
             jc = alone(case_kid.id)
             # only where the preposition is unsaid or a word the suffix replaces (içinde, üstünde stay: «in»
             # as -de is the suffix's; a postposition the table chose is the table's)
-            if said_case and jc is not None and (words[jc].get("marker") == "" or not (words[jc].get("equivalent")
+            if said_case and jc is not None and chunk(jc) == chunk(j) and (words[jc].get("marker") == "" or not (words[jc].get("equivalent")
                                                                                       or "").strip()):
                 nf["case"] = said_case
             else:
                 said_case = None
         poss = next((k for k in kids.get(pid, ()) if (k.relation or "") in ("nmod:poss", "det:poss", "det")
                      and (k.lemma or "").casefold() in _EN_POSSESSOR), None)
-        if poss is not None and alone(poss.id) is not None:
+        if poss is not None and alone(poss.id) is not None and chunk(alone(poss.id)) == chunk(j):
             nf["possessor"] = _EN_POSSESSOR[(poss.lemma or "").casefold()]
         if not nf:
             continue

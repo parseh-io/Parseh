@@ -706,6 +706,31 @@ class Apply(_Dicts):
         G.apply("tr", ws, a)
         self.assertEqual([w.get("marker") for w in ws], ["", "yüzüm"])
 
+    def test_en_tr_85_a_copula_in_another_chunk_stays(self):   # It was | a question of law: no «soruydu»
+        a = self._analysis(_w(1, "it", "PRON", "nsubj", 4), _w(2, "be", "AUX", "cop", 4, VerbForm="Fin", Tense="Past"),
+                           _w(3, "a", "DET", "det", 4), _w(4, "question", "NOUN", "root", 0, Number="Sing"))
+        ws = self._words(("It", "o"), ("was", ""), ("a", "bir"), ("question", "soru"))
+        for i, w in enumerate(ws):
+            w["span"] = [[0, 3], [3, 7], [8, 9], [10, 18]][i]
+        G.apply("tr", ws, a, chunks=[(0, 7), (8, 19)])
+        self.assertIsNone(ws[3].get("marker"))
+        ws = self._words(("It", "o"), ("was", ""), ("a", "bir"), ("question", "soru"))
+        G.apply("tr", ws, a)                                       # one chunk: the copula goes on the predicate
+        self.assertEqual(ws[3]["marker"], "soruydu")
+
+    def test_en_tr_109_a_numerals_noun_is_singular(self):  # about two hours: iki saat, never «iki saatler»
+        a = self._analysis(_w(1, "two", "NUM", "nummod", 2), _w(2, "hour", "NOUN", "root", 0, Number="Plur"))
+        ws = self._words(("two", "iki"), ("hours", "saat"))
+        G.apply("tr", ws, a)
+        self.assertIsNone(ws[1].get("marker"))
+
+    def test_en_fa_143_had_to_says_must_once(self):       # «باید باید برود»: the have is the form's
+        a = self._analysis(_w(1, "he", "PRON", "nsubj", 2), _w(2, "have", "VERB", "root", 0, VerbForm="Fin", Tense="Past"),
+                           _w(3, "to", "PART", "mark", 4), _w(4, "go", "VERB", "xcomp", 2, VerbForm="Inf"))
+        ws = self._words(("he", "او"), ("had", "باید"), ("to", ""), ("go", "رفتن"))
+        G.apply("fa", ws, a)
+        self.assertEqual([w.get("marker") for w in ws], [None, "", "", "باید برود"])
+
     def test_en_fa_4_i_like_large_parties(self):
         a = self._analysis(_w(1, "I", "PRON", "nsubj", 2), _w(2, "like", "VERB", "root", 0, VerbForm="Fin",
                                                                Tense="Pres"),
