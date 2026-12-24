@@ -208,6 +208,16 @@ class Module(Door):
             self.assertTrue(set(ways) <= set(glossown.WAYS), (a, b, ways))
         self.assertEqual(glossown.ways_for("xx", "yy"), glossown.DEFAULT_WAYS)
 
+    def test_in_place_is_scored_only_when_asked(self):
+        self.quickmt("tr", "en")
+        tr = "Hasan and Dadaruh INMIŞLERDI. down"
+        with mock.patch.object(glossown, "_in_place", side_effect=AssertionError("scored")) as ip:
+            got = glossown.candidates("tr", "en", Asks.S, Asks.C, 2, translations={"quickmt": tr},
+                                      shares={"quickmt": [18, 29]}, force=True)
+            self.assertFalse(ip.called)
+            self.assertTrue(all(c["in_place"] is None for c in got["candidates"]))
+        self.assertFalse(glossown.IN_PLACE, "measured: the score in place does not choose better (hand-over)")
+
     def test_evidence_agree_with_the_share(self):
         self.quickmt("tr", "en")
         tr = "Hasan and Dadaruh INMIŞLERDI. down"

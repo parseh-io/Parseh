@@ -69,6 +69,9 @@ WAYS_BY_PAIR = {
     ("fr", "en"): (),                           # line 8; every order 8 or 9: no way earns its place
 }
 STOP_MARK = re.compile(r"[,;:.!?…»”\"—–)\]]\s*$")
+IN_PLACE = False                # score each candidate in the share's place (glossscore.score, whole): kept as evidence
+                                # when on; measured not to choose better on the development chunks, and it is most of
+                                # the time a chunk costs, so off
 AGREE_STEM = 5                  # letters a content word is matched on (a word's endings differ between two sayings)
 AGREE_MIN = 0.5                 # a candidate agrees with the share from this share of content words in common
 _WORD = re.compile(r"[^\W_]+(?:['’][^\W_]+)?", re.UNICODE)
@@ -354,7 +357,7 @@ def candidates(code, gloss, sentence, chunks, j, translations=None, shares=None,
     texts = list(dict.fromkeys(c["text"] for c in cands))
     places = {}
     for p, s in shares.items():
-        if s and translations.get(p) and _module(p) is not None:
+        if IN_PLACE and s and translations.get(p) and _module(p) is not None:
             places[p] = _in_place(code, gloss, p, sentence, translations[p], s, texts, cancel)
     for c in cands:
         ag = [agree(c["text"], t, small) for t in share_texts.values()]
