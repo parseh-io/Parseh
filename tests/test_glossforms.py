@@ -653,6 +653,16 @@ class EnglishParse(unittest.TestCase):
         f = G.en_features(P["1.9"], P, k)
         self.assertEqual((f["tense"], f["clause"], f["person"]), ("futpast", "comp", 3))
 
+    def test_en_tr_27_28_a_gapless_relative_is_doubtful(self):  # she filled it; she had decided … that
+        P, k = _sent(_w(1, "pause", "NOUN", "root", 0, Number="Sing"), _w(2, "she", "PRON", "nsubj", 3),
+                     _w(3, "fill", "VERB", "acl:relcl", 1, VerbForm="Fin", Tense="Past"),
+                     _w(4, "it", "PRON", "obj", 3))
+        self.assertEqual(G.en_features(P["1.3"], P, k)["clause"], "?")
+        self.assertFalse(G.finite("tr", "doldurmak", G.en_features(P["1.3"], P, k)).sure)
+        P, k = _sent(_w(1, "letter", "NOUN", "root", 0, Number="Sing"), _w(2, "you", "PRON", "nsubj", 3),
+                     _w(3, "send", "VERB", "acl:relcl", 1, VerbForm="Fin", Tense="Past"))
+        self.assertEqual(G.en_features(P["1.3"], P, k)["clause"], "rel-obj")      # the letter you sent
+
     def test_en_es_77_be_as_cop_on_a_verb_is_passive(self):  # would be looked after: the parse's cop
         P, k = _sent(_w(1, "husband", "NOUN", "nsubj", 4, Number="Sing"), _w(2, "would", "AUX", "aux", 4, VerbForm="Fin"),
                      _w(3, "be", "AUX", "cop", 4, VerbForm="Inf"),

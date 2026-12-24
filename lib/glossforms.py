@@ -394,7 +394,9 @@ def _clause(pw, P, kids, subj):
         if subj is not None and (subj.lemma or "").casefold() in _REL:
             return "rel-subj"
         has_rel = any((k.lemma or "").casefold() in _REL or (k.feats or {}).get("PronType") == "Rel" for k in ks)
-        if not has_rel and any((k.relation or "").split(":")[0] in ("obj", "ccomp", "xcomp") for k in ks):
+        that_kid = any(any(m.relation == "mark" and (m.lemma or "").casefold() == "that" for m in kids.get(k.id, ()))
+                       for k in ks)
+        if not has_rel and (that_kid or any((k.relation or "").split(":")[0] in ("obj", "ccomp", "xcomp") for k in ks)):
             return "?"                      # she filled it, she had decided that …: no gap, a parse's relative
         return "rel-obj"
     if rel == "ccomp" and not (marks - {"that"}):
