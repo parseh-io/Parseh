@@ -7,10 +7,16 @@
 G1: the translation's words (lib/glosstranslate.words) for every script: a combining mark stays inside its word, a
 half space joins a Persian word, and a script without spaces is cut into words by Parseh's own cutter (lib/words.py:
 SudachiPy for Japanese, spacy-pkuseg for Chinese), or by its letters where the cutter is not installed.
+
+G3: the compiled lexicon of an English word (lib/glosslexicon.py, its English branches): the article's entry before a
+preposition's (the: not "For each; per."), an entry's own translation-table rows before the words a pivot through a
+definition gives (explain: توضیح دادن, not مانیفست), and a table's English note never an equivalent.
 """
 import os
 import re
+import sqlite3
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -92,6 +98,89 @@ class TranslationWords(unittest.TestCase):
             for a, b in glosstranslate.words(t):
                 self.assertTrue(last <= a < b <= len(t), (t, a, b))
                 last = b
+
+
+class EnglishLexicon(unittest.TestCase):
+    """A small en.db, shaped as the English Wiktionary's dump gives it (rows from the installed one)."""
+
+    def setUp(self):
+        import corpus
+        import glosslexicon as LX
+        import lookup
+        import wordpack
+        self.LX = LX
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        d, cor = os.path.join(td.name, "dict"), os.path.join(td.name, "corpus")
+        os.makedirs(d)
+        os.makedirs(cor)
+        for p in (mock.patch.object(lookup, "DICT_DIR", d), mock.patch.object(corpus, "CORPUS_DIR", cor),
+                  mock.patch.object(wordpack, "CORPUS_DIR", cor),
+                  mock.patch.object(LX, "LEXICON_DIR", os.path.join(td.name, "lexicon"))):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(LX.close_all)
+        self.addCleanup(LX._EN_CACHE.clear)
+        LX._EN_CACHE.clear()
+        c = sqlite3.connect(os.path.join(d, "en.db"))
+        c.executescript(lookup.SCHEMA)
+        c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", [
+            (633, "the", "article", "Used before a noun phrase, including a simple noun\nThe definite grammatical "
+                                    "article that shows that the noun phrase that immediately follows it is definite."),
+            (634, "the", "adv", "With a comparative or with more and a verb phrase, establishes a correlation."),
+            (635, "the", "prep", "For each; per."),
+            (700, "per", "prep", "For each."),
+            (26412, "explain", "verb", "To make plain, manifest, or intelligible; to clear of obscurity.\n"
+                                       "To give the reason for, justification for, or cause of."),
+            (10644, "manifest", "noun", "A list of cargo."),
+            (10645, "manifest", "verb", "To show plainly."),
+            (900, "door", "noun", "A portal of entry into a building."),
+            (901, "portal", "noun", "An entrance.")])
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, ?, 0, ?, ?, ?, ?)", [
+                          (633, -1, "this", "fa", "\u0627\u06cc\u0646", "\u0627\u06cc\u0646"),
+                          (633, -1, "article", "fa", "\u0631\u0627 for definite direct object",
+                           "\u0631\u0627 for definite direct object"),
+                          (700, 0, "for each", "fa", "\u0628\u0631\u0627\u06cc \u0647\u0631",
+                           "\u0628\u0631\u0627\u06cc \u0647\u0631"),
+                          (700, 0, "for each", "tr", "ba\u015f\u0131na", "ba\u015f\u0131na"),
+                          (26412, -1, "to make intelligible", "fa", "\u062a\u0648\u0636\u06cc\u062d \u062f\u0627\u062f\u0646",
+                           "\u062a\u0648\u0636\u06cc\u062d \u062f\u0627\u062f\u0646"),
+                          (26412, -1, "to make intelligible", "fa", "\u0634\u0631\u062d \u062f\u0627\u062f\u0646",
+                           "\u0634\u0631\u062d \u062f\u0627\u062f\u0646"),
+                          (26412, -1, "to make intelligible", "tr", "a\u00e7\u0131klamak", "a\u00e7\u0131klamak"),
+                          (10644, 0, "list of cargo", "fa", "\u0645\u0627\u0646\u06cc\u0641\u0633\u062a",
+                           "\u0645\u0627\u0646\u06cc\u0641\u0633\u062a"),
+                          (10645, 0, "to show plainly", "tr", "belli etmek", "belli etmek"),
+                          (900, 0, "portal of entry", "fa", "\u062f\u0631", "\u062f\u0631"),
+                          (901, 0, "entrance", "fa", "\u062f\u0631\u0648\u0627\u0632\u0647",
+                           "\u062f\u0631\u0648\u0627\u0632\u0647")])
+        c.commit()
+        c.close()
+
+    def first(self, gloss, word):
+        ss = self.LX.senses("en", gloss, word)
+        return next((e["text"] for s in ss for e in s["equivalents"]), None), ss
+
+    def test_the_is_the_article_not_for_each(self):
+        for g in ("fa", "tr"):
+            first, ss = self.first(g, "the")
+            self.assertEqual(ss[0]["pos"], "article", (g, ss[0]))
+        # Persian's table has a row for the article; Turkish's none, so its "the" is the grammar table's (G2)
+        self.assertNotEqual(self.first("fa", "the")[0], "\u0628\u0631\u0627\u06cc \u0647\u0631")
+
+    def test_an_entry_s_own_table_row_before_a_definition_s_pivot(self):
+        self.assertEqual(self.first("fa", "explain")[0], "\u062a\u0648\u0636\u06cc\u062d \u062f\u0627\u062f\u0646")
+        self.assertEqual(self.first("tr", "explain")[0], "a\u00e7\u0131klamak")
+
+    def test_a_table_s_english_note_is_no_equivalent(self):
+        _first, ss = self.first("fa", "the")
+        eqs = [e["text"] for s in ss for e in s["equivalents"]]
+        self.assertFalse([e for e in eqs if re.search("[A-Za-z]", e)], eqs)
+
+    def test_a_sense_s_own_table_row_keeps_its_place(self):
+        # door: the table row under its sense (en-tables) stays first, the pivot through "portal" after it
+        self.assertEqual(self.first("fa", "door")[0], "\u062f\u0631")
 
 
 if __name__ == "__main__":

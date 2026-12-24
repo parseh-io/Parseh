@@ -44,6 +44,14 @@ PACK_BEHIND = True  # (5) 142 چاشت "morning": within a sense a pair the Word
 DICTIONARY_KINDS = {"bilingual", "en-tables", "definition"}
 RULES = 10 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function entries first, 4 the corpus rung, 5 its
 # lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps, 10 a pack-only pair behind the dictionary's; pivotrank's order for a pair reached through English
+RULES += 1  # 11 (entext) English as the text: the article's entry first (the: not "For each"), an entry's own table row before a definition's pivot (explain: توضیح دادن), a table's English note cut
+# ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
+EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
+EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
+#                             line -1) before a learner's word reached through a definition's words (explain: توضیح
+#                             دادن before مانیفست, the noun "manifest"'s)
+EN_NOTE_CUT = True          # (c) a row's English note is no equivalent ("را for definite direct object": را), until
+#                             en.db is built again by the dict lane's getdict, which cuts the note itself
 
 # The order of trust (the brief's C): an equivalent's `trust` is the best of its proofs.
 TRUST = {"human": 1, "corpus": 2, "en-tables": 3, "bilingual": 4, "definition": 5, "roundtrip": 6, "model": 7,
@@ -343,6 +351,9 @@ def _own_rows(w, entries, G):
     for eid, head, _pos, lines in entries:
         mine = [x for x in w.senses if x["origin"] == "bilingual" and x["entry"] == str(eid)]
         for _e, line, label, word in [r for r in _en_rows(head, G) if r[0] == eid]:
+            word = _note_cut(word) if EN_NOTE_CUT else word
+            if not word:
+                continue
             lw = _label_words(label)
             best = max(mine, key=lambda x: len(lw & _label_words(x["definition"])), default=None)
             if best is not None and lw & _label_words(best["definition"]):
@@ -351,6 +362,23 @@ def _own_rows(w, entries, G):
                 s = w.sense("en", eid, line if line is not None and line >= 0 else -1, definition=label or head)
             w.give(s, word, "en-tables" if line is not None and line >= 0 else "bilingual",
                    "en:%s:%s %s" % (eid, line, head))
+
+
+_LATIN_WORD = re.compile(r"[A-Za-z\u00c0-\u024f]+")
+_NOT_LATIN = re.compile(r"[^\W\d_A-Za-z\u00c0-\u024f]")
+
+
+def _note_cut(word):
+    """A table row of a language not written in Latin letters without the table's English note (را for definite
+    direct object: را); '' where nothing of the language is left.  A row in Latin letters stands as it is."""
+    if not _NOT_LATIN.search(word or ""):
+        return word
+    return re.sub(r"\s+", " ", _LATIN_WORD.sub(" ", word)).strip(" ,;:()")
+
+
+def _own_row(proof):
+    """A proof that is a row of the entry's own translation table (`_own_rows`), not a definition's word pivoted."""
+    return proof[0] in ("en-tables", "bilingual") and str(proof[1] or "").startswith("en:") and " via " not in proof[1]
 
 
 def _corpus_lemma(lang, word, pos, held=None):
@@ -442,8 +470,8 @@ def _compile(code, gloss, text):
         # an English word with a function word's entry: those entries first, each kind in the dictionary's order
         # (over: the preposition's sopra, never the adjective's "Hopeless", disperato; that: the conjunction's che).
         # Ordering by the translation rows was measured worse (that: the pronoun's cosa, persona first)
-        entries = sorted(entries, key=lambda e: _FUNCTION_POS.index(e[2]) if (e[2] or "") in _FUNCTION_POS
-                         else len(_FUNCTION_POS))
+        entries = sorted(entries, key=lambda e: -1 if EN_ARTICLE_FIRST and e[2] == "article" else
+                         _FUNCTION_POS.index(e[2]) if (e[2] or "") in _FUNCTION_POS else len(_FUNCTION_POS))
     for eid, head, pos, lines in entries:
         pos_of.setdefault("bi", pos)
         for i, (ln, tags) in enumerate(lines):
@@ -597,10 +625,12 @@ def _write(c, code, gloss, text, kind, w, stamp):
         c.executemany("INSERT INTO synonym VALUES (?, ?)", [(sid, x) for x in s["synonyms"]])
         c.executemany("INSERT INTO neighbour VALUES (?, ?, ?)",
                       [(sid, f, k) for f, k in (s.get("neighbours") or collections.Counter()).most_common(40)])
+        own_first = EN_OWN_ROWS_FIRST and L.code == "en" and gloss != "en"
         dict_said = PACK_BEHIND and any({p[0] for p in e["proof"]} & DICTIONARY_KINDS for e in s["eq"].values())
         ranked = list(s["eq"].values()) if s.get("ranked") else sorted(s["eq"].values(), key=lambda e: (
             dict_said and {p[0] for p in e["proof"]} == {"human"},     # a pack-only pair behind the dictionary's
             min(TRUST[p[0]] for p in e["proof"]),
+            own_first and not any(_own_row(p) for p in e["proof"]),
             -len({p[0] for p in e["proof"]}),
             -sum(p[2] for p in e["proof"])))
         for r, e in enumerate(ranked):
