@@ -47,7 +47,7 @@ class Files(unittest.TestCase):
                         self.assertTrue(rd.get("note"), "%s %s: unsaid without the note the line shows" % (path, r["word"]))
 
     def test_every_condition_is_one_the_loader_knows(self):
-        known = {"upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
+        known = {"upos", "native", "tag", "next_tag", "prev_tag", "proclitic", "next_pre", "next_ends", "head_upos", "prev_upos", "next_upos", "rel", "head_rel", "feats", "verb_feats",
                  "next_feats", "prev_feats", "head_feats", "subj", "gov", "head_lemma", "verb_lemma", "prev", "next",
                  "subj_lemma", "reflexive", "passive", "first", "cap", "question", "under_prep", "imperative",
                  "phrase_next", "not", "fin", "fin_ends", "later", "not_later", "prev_any", "head2_lemma", "subj_word", "ante_upos"}
@@ -334,6 +334,54 @@ class Arabic(unittest.TestCase):
 
     def test_short_vowels_fold_away(self):
         self.assertEqual(G.fold("إِنَّ"), "إن")
+
+
+class Japanese(unittest.TestCase):
+    """No syntax parse: SudachiPy's tags and the words around (held-out rows of eval-b's draw-ja)."""
+
+    def say(self, word, **ctx):
+        return G.grammar("ja", "en", word, word, None, ctx)
+
+    def test_ni_by_what_follows(self):
+        self.assertEqual(self.say("に", native="助詞,格助詞", next="行きました"), "to")
+        self.assertEqual(self.say("に", native="助詞,格助詞", next="いる"), "in")
+        self.assertEqual(self.say("に", native="助詞,格助詞", next="叱られた"), "by")
+        self.assertEqual(self.say("に", native="助詞,格助詞", prev_tag="名詞,普通名詞,副詞可能"), "at")
+        self.assertEqual(self.say("に", native="助詞,格助詞", next="なる"), "")          # unsaid: become
+        self.assertEqual(self.say("に", native="助詞,格助詞", prev_tag="形状詞,一般"), "")  # 静かに: quietly
+
+    def test_the_case_particles_english_leaves_unsaid(self):
+        for w in ("は", "を"):
+            self.assertTrue(G.reading("ja", w, w, None, {"native": "助詞"})["unsaid"])
+        self.assertEqual(self.say("が", native="助詞,接続助詞"), "but")
+
+    def test_a_pronoun_by_the_particle_after_it(self):
+        self.assertEqual(self.say("私", next="は"), "I")
+        self.assertEqual(self.say("私", next="を"), "me")
+        self.assertEqual(self.say("私", next="の"), "my")
+
+    def test_question_word_and_ka(self):                            # draw-ja 42: いつか "when"
+        self.assertEqual(self.say("いつ", next="か"), "sometime")
+        self.assertEqual(self.say("何", next="か"), "something")
+
+
+class Chinese(unittest.TestCase):
+    """No syntax parse: jieba's tags and the words around."""
+
+    def say(self, word, **ctx):
+        return G.grammar("zh", "en", word, word, None, ctx)
+
+    def test_de_after_a_pronoun_and_an_adjective_is_unsaid_and_otherwise_s(self):
+        self.assertEqual(self.say("我", next="的"), "my")
+        self.assertEqual(self.say("的", prev="我"), "")
+        self.assertEqual(self.say("的", prev_tag="a"), "")
+        self.assertEqual(self.say("的", prev_tag="n"), "'s")
+
+    def test_aspect_le_is_unsaid_and_bei_is_by(self):
+        self.assertTrue(G.reading("zh", "了", "了", None, {"prev_tag": "v"})["unsaid"])
+        self.assertEqual(self.say("被"), "by")
+        self.assertEqual(self.say("在", next_tag="v"), "")             # 他在看书: is reading
+        self.assertEqual(self.say("在", next_tag="n"), "at")
 
 
 class Context(unittest.TestCase):
