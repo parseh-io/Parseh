@@ -638,6 +638,30 @@ class VerbFinalDiag(unittest.TestCase):
         with mock.patch.object(GO, "WH_FIRST", True):
             self.assertEqual(said("hi", words, parts), "then why that so much afraid")
 
+    def test_hi146_the_participle_with_its_noun(self):
+        # «वह कटे हुए वृक्ष की» "(like) the cut tree": कटे हुए hangs on वृक्ष, taken back with it
+        words = {0: W("वह", "PRON", "nsubj", kind="grammar", marker="he/she", chose="grammar", ud=("s0.w1", "s0.w9")),
+                 1: W("कटना", "VERB", "acl", "to be cut", endings=["form"], ud=("s0.w2", "s0.w4")),
+                 2: W("होना", "AUX", "aux", ud=("s0.w3", "s0.w2")),
+                 3: W("वृक्ष", "NOUN", "nmod", "tree", ud=("s0.w4", "s0.w7")),
+                 4: W("का", "ADP", "case", kind="grammar", marker="of", chose="grammar", ud=("s0.w5", "s0.w4"))}
+        parts = {0: "he/she", 1: "cut", 2: "", 3: "tree", 4: "of"}
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", False):
+            self.assertEqual(said("hi", words, parts), "he/she cut of tree")
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", True):
+            self.assertEqual(said("hi", words, parts), "he/she of cut tree")
+
+    def test_hi3_a_participle_without_its_hua_stays(self):
+        # hi 3 «आए दिन का» "every other day": no हुआ, an idiom, never "of came the day"
+        words = {0: W("आना", "VERB", "acl", "to come", ud=("s0.w1", "s0.w2")),
+                 1: W("दिन", "NOUN", "nmod", "day", ud=("s0.w2", "s0.w4")),
+                 2: W("का", "ADP", "case", kind="grammar", marker="of", chose="grammar", ud=("s0.w3", "s0.w2"))}
+        parts = {0: "came", 1: "the day", 2: "of"}
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", True):
+            on = said("hi", words, parts)
+        with mock.patch.object(GO, "PARTICIPLE_TAKEN", False):
+            self.assertEqual(on, said("hi", words, parts))
+
     def test_hi120_the_case_word_of_the_second_noun(self):
         # «एक तीव्र दृष्टि पत्नी पर» "(cast) a sharp glance at his wife": पर is पत्नी's alone
         words = {2: W("एक", "NUM", "nummod", "one", ud=("s0.w3", "s0.w6")),

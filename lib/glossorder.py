@@ -117,6 +117,17 @@ def _postpositions(code, gloss, order, words, parts):
         start = k
         while start > 0:
             x = words[out[start - 1]]
+            if PARTICIPLE_TAKEN and start < k:
+                # a participle the parse hangs on a word taken back (कटे हुए वृक्ष), with its empty हुआ between
+                #   (never without one: आए दिन "every other day")
+                j = start - 1
+                while j >= 0 and not parts.get(out[j]) and words[out[j]].get("upos") == "AUX":
+                    j -= 1
+                taken = set().union(*[_ud_ids(words[t])[0] for t in out[start:k]])
+                if j >= 0 and j < start - 1 and parts.get(out[j]) and words[out[j]].get("upos") == "VERB" and \
+                        (words[out[j]].get("deprel") or "") == "acl" and _ud_ids(words[out[j]])[1] & taken:
+                    start = j
+                    continue
             if not parts.get(out[start - 1]) or _verbish(x) or x.get("marker") is not None or \
                     x["upos"] in ("ADP", "VERB", "AUX", "SCONJ", "CCONJ") and not _unknown(x):
                 break
@@ -784,6 +795,7 @@ COMPOUND_POSTPOSITION = False  # (diag-b 105) से … दूर: the compound
 UNKNOWN_NOMINAL = False     # (diag-b 123) a word no entry explains (the parse's VERB a guess) is no verb for order
 NEG_INFINITIVE = False      # (diag-b 37) a negation after an infinitive (its verb in the next chunk) before it
 WH_FIRST = False            # (diag-b 5) a question word said before the subject it follows (वही क्यों "why ... he")
+PARTICIPLE_TAKEN = False    # (hi 146) a case word's take-back takes a participle the parse hangs on its noun with it
 TAKE_BACK_NP = False        # (diag-b 120) a case word's take-back stops at a noun said with its own determiner
 BE_IMPERATIVE = False       # (v) a negated "be" with its predicate before it: "not be angry" ("do not" with the wording)
 
