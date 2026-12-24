@@ -2521,6 +2521,9 @@ NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own soun
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
 VERB_FITS = False         # (7) a span contradicting the chunk's verb's endings is not taken: composed instead
+PERSON_AGREES = True      # Design 1, switch 2 (tr 130 "I never left" for -k, de 118.5): VERB_FITS's refusal of a span
+#                           whose subject the verb's endings deny, alone: the next span or a part gloss stands, never
+#                           VERB_FITS's composed retry without the borrowed words (it lost fa 25)
 SPAN_END = True          # (7) a span ends on the chunk's own words, not on the next clause's first (in, and, that)
 COMPOSED_CLEAN = True    # (8) no label of ours inside a composed gloss ("(obj.)"); a compound noun keeps its plural
 JOINED_TOLD = True       # (6) 119: the pieces of a join no dictionary lists are marked `joined` for the writer
@@ -3226,11 +3229,11 @@ _SUBJ = {"i": (1, "sg"), "we": (1, "pl"), "you": (2, None), "he": (3, "sg"), "sh
 _BE_PART = {"be", "been", "being", "was", "were", "is", "are", "am"}
 
 
-def _verb_fits(gloss, words, mine, span):
+def _verb_fits(gloss, words, mine, span, person_only=False):
     """(7) the verb guard: a span says the chunk's finite verb as its endings name it -- its person and number (25
     «انداخته اند» "have we been thrown?": they; 121 «دوست دارن» "loves": they), its voice (an active verb is no "been
     thrown"), and a present without the perfect is no "has started" (49).  A span with no subject of its own, or a
-    chunk with no finite verb, fits."""
+    chunk with no finite verb, fits.  `person_only`: the person and number alone (PERSON_AGREES)."""
     import glossphrase
     toks = [t.casefold() for t in span]
     for i in mine:
@@ -3252,6 +3255,8 @@ def _verb_fits(gloss, words, mine, span):
             if any(len(t) > 3 and t.endswith("s") and _tense_read(gloss, t) == "present" and
                    not t.endswith("ss") for t in toks):
                 return False            # "loves" said of them
+        if person_only:
+            continue                    # PERSON_AGREES: the person and number alone, never the voice or the tense
         names = " ".join((e.get("name") or "") for e in w["endings"]).casefold()
         if "passive" not in names and not str(f.get("voice") or "").startswith("pass"):
             if any(a in _BE_PART and k + 1 < len(toks) and re.search(r"(ed|en|wn|ght)$", toks[k + 1])
@@ -3331,7 +3336,8 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
         while hi > lo and tw[hi] in SPAN_END_WORDS and not (claimed.get(hi, set()) & set(mine)) and \
                 tw[hi] not in said_here:                                                # on a word that
             hi -= 1                                                                     # opens the next clause
-    if VERB_FITS and gloss == "en" and not _verb_fits(gloss, words, mine, tw[lo:hi + 1]):
+    if (VERB_FITS or PERSON_AGREES) and gloss == "en" and \
+            not _verb_fits(gloss, words, mine, tw[lo:hi + 1], person_only=not VERB_FITS):
         WHY_NO_SPAN["the span contradicts the verb's endings"] += 1
         return None
     if ONLY_SENSE and _only_sense_lost(words, mine, lo, hi, claimed, tw):

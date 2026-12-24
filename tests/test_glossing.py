@@ -646,6 +646,21 @@ class OnTheInstalledDictionary(unittest.TestCase):
         self.assertNotIn("been", r["chunks"][1]["en"])
         self.assertIn("thrown", r["chunks"][1]["en"])
 
+    def test_a_span_whose_subject_the_verbs_endings_deny_is_refused(self):
+        # Design 1 switch 2 (PERSON_AGREES), fa-en 25 «انداخته اند؟» (they): never the translation's "have we been
+        # thrown?"; the refusal alone, without VERB_FITS's composed retry; the voice is not its check
+        s = "چرا ما را به این زندان مرگ انداخته اند؟"
+        i = s.index("انداخته")
+        r = G.read_sentence("fa", "en", s, [[0, i], [i, len(s)]], levels=["dictionary", "analyzer", "sentence"],
+                            context={"translation": "Why have we been thrown into this prison of death?"})
+        self.assertNotRegex(r["chunks"][1]["en"], r"\bwe\b")
+        f = lambda t: [{"endings": [{"key": "they"}], "unit": {"kind": "word"}, "equivalent": "to throw",
+                        "upos": "VERB", "absorbed": None, "marker": None, "aux": None}]
+        with mock.patch("glossphrase.features", lambda e: {"p": 3, "num": "pl"}):
+            self.assertTrue(G._verb_fits("en", f(0), [0], "have been thrown".split(), person_only=True),
+                            "the voice is not the person's check")
+            self.assertFalse(G._verb_fits("en", f(0), [0], "have we been thrown".split(), person_only=True))
+
     def test_a_span_ends_on_the_chunks_own_words_not_the_next_clauses_first(self):
         # fa-en 126 «آهنگ پرمعنی که»: "a meaningful song in" (in which ...): the "in" is the next clause's
         self.assertEqual(G._span_end_trim("a meaningful song in", ["song", "full of meaning", "that"]),
