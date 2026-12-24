@@ -14,7 +14,10 @@ installed gives nothing.
 import functools
 import re
 
-BACKWARDS = True                # the switch: off, `candidates` gives nothing
+# the switch: the learner languages it serves, as two blind readers found it (12-24, with the part-of-speech mend):
+# fa 19/1, 19/0; tr 11/2, 11/2; es 18/8, 19/5; fr 10/5, 8/5 (two of fr's worse were grammar words, now never
+# replaced); de 8/6, 8/5 stays out (doctor -> Ärztin, sich, pool); empty, `candidates` gives nothing
+BACKWARDS = frozenset(("fa", "tr", "es", "fr"))
 
 ITEM_WORDS = 3                  # an item of at most this many words is a gloss; a longer one is a definition
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}")
@@ -69,7 +72,7 @@ def candidates(gloss, lemma, upos=None, feats=None):
     """The learner language's heads whose English gloss is `lemma` -> [{head, pos, ref, tags}], dictionary order, one
     per head.  `upos` (the parse's): only heads of an agreeing part of speech (a participle also an adjective)."""
     gloss = (gloss or "").split(".")[0]
-    if not BACKWARDS or not lemma:
+    if not lemma or (gloss not in BACKWARDS if not isinstance(BACKWARDS, bool) else not BACKWARDS):
         return []
     want = set(_POS.get(upos or "", ()))
     if want and upos == "VERB" and (feats or {}).get("VerbForm") == "Part":

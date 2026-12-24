@@ -582,6 +582,7 @@ WORD_KEYS = {
                      ja="とても", zh="很"),
     "out|ADV": dict(fa="بیرون", tr="dışarı", ar="خارج", hi="बाहर", de="draußen", fr="dehors", es="fuera", ca="fora",
                     ja="外", zh="外面"),
+    "which|Rel": dict(fa="که", tr="", ar="الذي", hi="जो", de="der", fr="qui", es="que", ca="que", ja="", zh="的"),
     "most|ADJ": dict(fa="بیشتر", tr="çoğu", ar="معظم", hi="अधिकांश", de="die meisten", fr="la plupart",
                      es="la mayoría", ca="la majoria", ja="ほとんど", zh="大多数"),
     "most|ADV": dict(fa="بیشترین", tr="en", ar="أكثر", hi="सबसे", de="am meisten", fr="le plus", es="más",
@@ -627,10 +628,11 @@ def periphrastic(surface, lemma=None):
     return None
 
 
-def grammar(code, gloss, word, lemma, upos=None):
+def grammar(code, gloss, word, lemma, upos=None, feats=None):
     """A grammar word's gloss from the language's closed list (the surface first, then the lemma): '' says nothing
     (Persian's indefinite ی), None where the list does not hold it.  English as the text: GRAMMAR["en"][gloss], a
-    key "word|UPOS" first where `upos` is named."""
+    key "word|UPOS" first where `upos` is named; a relative pronoun (the parse's `feats` PronType=Rel) its own
+    "word|Rel" before both (which: que, not the question's cuál)."""
     base = code.split(".")[0]
     if base == "en":
         if gloss == "en":
@@ -640,8 +642,10 @@ def grammar(code, gloss, word, lemma, upos=None):
         phrase = periphrastic(word, lemma)
         if phrase:                      # an auxiliary of several words: the phrase, never its pieces
             return table.get(phrase)
+        rel = ["%s|Rel" % k for k in keys] if (feats or {}).get("PronType") == "Rel" else []
         if upos:
             keys = ["%s|%s" % (k, upos) for k in keys] + keys
+        keys = rel + keys
         for k in keys:
             if k in table:
                 return table[k]
@@ -663,6 +667,8 @@ def grammar(code, gloss, word, lemma, upos=None):
 # person, number and tense the parse gives; an auxiliary of another verb says nothing, and every other verb stays
 # in its dictionary form (the writing model's work).
 EN_AGREE = True
+EN_PRO_VERB = False     # a pro-verb do says nothing (he did,): off (the coordinator, 12-24: «il» / «él» / «er» worse by
+#                          every reader; the right verb, l'a fait / lo hizo, is the forms lane's finite verb)
 EN_ARTICLE_SAID = True  # a gloss language with articles (fr, es, ca, de) always says one: the noun's gender by the
 #                          lexicon, else by the translation's article beside the noun's word, else the masculine
 #                          (eval-c en-fr at 3f54: «avec homme», «poisson», «victime»); "" only where the language has
@@ -879,6 +885,17 @@ def _de_case(noun, kids, said):
     return {"obj": "acc", "iobj": "dat"}.get(rel, "nom")
 
 
+def _join_and_mark(g, words, i, w, form, agreed):
+    """The article's form on `w`, joined with the word before it where the language does (de le: du; a el: al)."""
+    prev = words[i - 1] if i else None
+    pv = ((prev.get("marker") if prev.get("marker") is not None else prev.get("equivalent")) or ""
+          ).casefold() if prev else ""
+    joined = {"fr": _FR_JOIN, "ca": _CA_JOIN, "es": _ES_JOIN}.get(g, {}).get((pv, form))
+    if joined:
+        prev["marker"], form = joined, ""
+    w["marker"], w["agreed"] = form, agreed
+
+
 def agree(gloss, words, analysis, translation=None):
     """English as the text, after every word is chosen (glossing._read_bare): the determiners agreed with their
     nouns and be / have conjugated where they are the clause's own verb, in place on `words` (each word's "marker"):
@@ -921,7 +938,8 @@ def agree(gloss, words, analysis, translation=None):
                 form = "نفسها"
             w["marker"], w["agreed"] = form, {"reflexive": True}
             continue
-        if (pw.lemma or "").casefold() == "do" and pw.upos in ("VERB", "AUX") and not rel.startswith("aux") \
+        if EN_PRO_VERB and (pw.lemma or "").casefold() == "do" and pw.upos in ("VERB", "AUX") \
+                and not rel.startswith("aux") \
                 and not any((k.relation or "").split(":")[0] in _PRO_VERB_KEEP for k in kids.get(pw.id, ())):
             w["marker"], w["agreed"] = "", {"pro_verb": True}     # he did, / did he: the verb before it, unsaid
             continue
@@ -930,22 +948,28 @@ def agree(gloss, words, analysis, translation=None):
         elif surface in _DET_KIND and pw.upos in ("DET", "PRON") and pw.relation in ("det", "nmod:poss",
                                                                                      "det:poss"):
             article = _DET_KIND[surface] in ("def", "indef")
-            noun = P.get(pw.head)
+            noun = head_noun = P.get(pw.head)
             if noun is None or noun.upos not in ("NOUN", "PROPN") or at.get(noun.id) is None:
-                if article and EN_ARTICLE_SAID:
-                    form = determiner(g, surface, None, "sg")
-                    if form:
-                        w["marker"], w["agreed"] = form, {"gender": None, "number": "sg"}
-                continue
-            between = [P[x] for x in sorted(P) if min(pw.id, noun.id) < x < max(pw.id, noun.id)
-                       and P[x].upos in ("NOUN", "PROPN")]
-            if between:
                 if not (article and EN_ARTICLE_SAID):
-                    if article:
-                        w["marker"] = ""
-                    continue                # the orchestra leader: the line's next noun is not the one it agrees with
-                head_noun, noun = noun, between[0]  # the article stands before the line's next noun: agrees with it
+                    continue
+                noun = next((P[x] for x in sorted(P) if x > pw.id and P[x].upos in ("NOUN", "PROPN")
+                             and at.get(x) is not None), None)    # of the orchestra [leader]: the line's next noun
+                if noun is None:            # to the other: the masculine, elided and joined
+                    nxt = next((said(x) for x in sorted(P) if x > pw.id and said(x)), "")
+                    form = determiner(g, surface, None, "sg", None, nxt)
+                    if form:
+                        _join_and_mark(g, words, i, w, form, {"gender": None, "number": "sg", "case": None})
+                    continue
             else:
+                between = [P[x] for x in sorted(P) if min(pw.id, noun.id) < x < max(pw.id, noun.id)
+                           and P[x].upos in ("NOUN", "PROPN")]
+                if between:
+                    if not (article and EN_ARTICLE_SAID):
+                        if article:
+                            w["marker"] = ""
+                        continue            # the orchestra leader: the line's next noun is not the one it agrees with
+                    noun = between[0]       # the article stands before the line's next noun: agrees with it
+            if head_noun is None or head_noun.upos not in ("NOUN", "PROPN"):
                 head_noun = noun
             eq = said(noun.id)
             gender = glosslexicon.gender(g, eq, (noun.lemma or "").casefold()) if eq else None
@@ -960,13 +984,7 @@ def agree(gloss, words, analysis, translation=None):
                 form = determiner(g, surface, gender, number, case, nxt)
             if form is None:
                 continue
-            prev = words[i - 1] if i else None
-            pv = ((prev.get("marker") if prev.get("marker") is not None else prev.get("equivalent")) or ""
-                  ).casefold() if prev else ""
-            joined = {"fr": _FR_JOIN, "ca": _CA_JOIN, "es": _ES_JOIN}.get(g, {}).get((pv, form))
-            if joined:                      # de le: du; a el: al
-                prev["marker"], form = joined, ""
-            w["marker"], w["agreed"] = form, {"gender": gender, "number": number, "case": case}
+            _join_and_mark(g, words, i, w, form, {"gender": gender, "number": number, "case": case})
             continue
         lemma = (pw.lemma or "").casefold()
         if lemma in ("be", "have") and not (pw.relation or "").startswith("aux") and pw.upos in ("AUX", "VERB"):

@@ -59,7 +59,7 @@ RULES += 1  # 16 (entext) English as the text: no affix (-er, -ar/-ir, ـتر), 
 EN_EQUIV_CLEAN = True
 RULES += 1  # 17 (entext) English as the text: a sense its definition's items give nothing is pivoted through the
 #                           definition's head word (jerk "A sudden movement." -> movement: حرکت)
-EN_PIVOT_HEAD = True
+EN_PIVOT_HEAD = False   # off (the coordinator, 12-24): on only for the kind the readers find better
 RULES += 1  # 18 (entext) English as the text: a "to X" item whose X has no verb entry takes the table whose heading
 #                           begins with a verb (attach "to vest" -> verleihen, never vest's Unterhemd)
 EN_PIVOT_VERB_TABLE = True

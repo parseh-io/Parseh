@@ -287,6 +287,14 @@ class EnglishLexicon(unittest.TestCase):
         self.assertNotIn("پیراهن", [e["text"] for s in ss for e in s["equivalents"]])
 
     def test_a_sense_with_nothing_is_pivoted_through_its_head_word(self):   # diag-d S-sense-pivot-head
+        # off by default (the coordinator, 12-24: until its first meanings are read); the rule itself, on
+        self.assertFalse(self.LX.EN_PIVOT_HEAD)
+        self.assertEqual([e["text"] for s in self.LX.senses("en", "fa", "wallop") for e in s["equivalents"]], [])
+        self.LX.close_all()
+        import shutil
+        shutil.rmtree(self.LX.LEXICON_DIR, ignore_errors=True)
+        self.LX.EN_PIVOT_HEAD = True
+        self.addCleanup(setattr, self.LX, "EN_PIVOT_HEAD", False)
         # en-fa 10 attract -> تعمیر کردن (via "to fix"), 119 jerk, 139 wallop -> آبجو, 112 twitch
         sense = lambda g, w, d: next(([e["text"] for e in s["equivalents"]] for s in self.LX.senses("en", g, w)
                                       if s["definition"] == d), None)
@@ -498,6 +506,15 @@ class EnglishGrammarKeys(unittest.TestCase):
         for gloss, word in want.items():
             self.assertEqual(self.g(gloss, "about", "ADV"), word, gloss)
         self.assertEqual(self.g("fa", "about", "ADP"), "درباره")      # about the war: as before
+
+    def test_a_relative_which_is_not_the_question_s(self):   # census en-es 15 «which attracted so»: que, not cuál
+        import glossphrase as G
+        rel = {"PronType": "Rel"}
+        for gloss, want in (("es", "que"), ("fr", "qui"), ("ca", "que"), ("fa", "که"), ("de", "der"), ("ar", "الذي"),
+                            ("hi", "जो"), ("tr", ""), ("ja", ""), ("zh", "的")):
+            self.assertEqual(G.grammar("en", gloss, "which", "which", "PRON", rel), want, gloss)
+        self.assertEqual(G.grammar("en", "es", "which", "which", "PRON"), "cuál")             # no feats: as before
+        self.assertEqual(G.grammar("en", "es", "which", "which", "PRON", {"PronType": "Int"}), "cuál")
 
     def test_spanish_on_is_en(self):            # census en-es 34 «on clean», 145 «on the water»: en, not sobre
         self.assertEqual(self.g("es", "on", "ADP"), "en")
@@ -716,6 +733,19 @@ class EnglishAgreement(unittest.TestCase):
                 _PW(3, "leader", "leader", "NOUN", 0, "root", {"Number": "Sing"})]
         self.assertEqual(self._agree("fr", lead, {"the": ("",), "orchestra": "orchestre", "leader": "chef"},
                                      "le chef d'orchestre")[0], "l'")         # l'orchestre
+        # the article's noun outside the chunk: the next noun said agrees, elided and joined (census en-fr «of the
+        # orchestra [leader]» -> «de le orchestre»); none said: the masculine, joined (to the other: au)
+        out = [_PW(1, "of", "of", "ADP", 4, "case"), _PW(2, "the", "the", "DET", 4, "det"),
+               _PW(3, "orchestra", "orchestra", "NOUN", 4, "compound"), _PW(4, "leader", "leader", "NOUN", 0, "root")]
+        words = _words(out[:3], {"of": ("de",), "the": ("",), "orchestra": "orchestre"})
+        G.agree("fr", words, _Analysis(out))
+        self.assertEqual([w["marker"] if w.get("marker") is not None else w["equivalent"] for w in words],
+                         ["de", "l'", "orchestre"])
+        other = [_PW(1, "to", "to", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
+                 _PW(3, "other", "other", "ADJ", 0, "root")]
+        self.assertEqual(self._agree("fr", other, {"to": ("à",), "the": ("",), "other": "autre"}), ["à", "l'", "autre"])
+        self.assertEqual(self._agree("fr", other, {"to": ("à",), "the": ("",), "other": "deuxième"}),
+                         ["au", "", "deuxième"])
         # a plural indefinite in German stays unsaid: Fische
         fishes = [_PW(1, "the", "the", "DET", 2, "det"), _PW(2, "fish", "fish", "NOUN", 0, "root", {"Number": "Plur"})]
         self.assertEqual(self._agree("fr", fishes, {"the": ("",), "fish": "poissons"}), ["les", "poissons"])
@@ -771,8 +801,14 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(self._agree("es", rows, {"He": ("él",), "himself": ("él mismo",)}), ["él", "él mismo"])
 
     def test_a_pro_verb_do_says_nothing(self):                      # diag-d S-pro-verb: «he did,» -> «او کردن»
+        import glossphrase as G
         rows = [_PW(1, "he", "he", "PRON", 2, "nsubj"), _PW(2, "did", "do", "VERB", 0, "root",
                                                             {"Tense": "Past", "VerbForm": "Fin"})]
+        # off (the coordinator, 12-24: «il» / «él» / «er» worse by every reader): the line keeps its verb
+        self.assertFalse(G.EN_PRO_VERB)
+        self.assertEqual(self._agree("fr", rows, {"he": ("il",), "did": ("faire",)})[1], "faire")
+        G.EN_PRO_VERB = True
+        self.addCleanup(setattr, G, "EN_PRO_VERB", False)
         for gloss in ("fa", "tr", "de", "fr", "es", "ca", "ar", "hi", "ja", "zh"):
             self.assertEqual(self._agree(gloss, rows, {"he": ("x",), "did": ("y",)})[1], "", gloss)
         rows = [_PW(1, "he", "he", "PRON", 2, "nsubj"), _PW(2, "did", "do", "VERB", 0, "root"),
@@ -834,6 +870,26 @@ class TranslationUses(unittest.TestCase):
         p = mock.patch.object(lookup, "available", lambda code, *a, **k: False)
         p.start()
         self.addCleanup(p.stop)
+
+    def test_better_never_replaces_a_grammar_word(self):   # en-fr had -> avoir, to -> à la (read worse twice)
+        import glossuses
+        t = "nous avions dîné à la maison"
+        self.assertIsNone(glossuses.better("fr", "have", "AUX", "", ["avoir", "dîner"], t))
+        self.assertIsNone(glossuses.better("fr", "to", "PART", "", ["à la"], t))
+
+    def test_better_takes_only_an_equivalent_of_the_parse_s_part_of_speech(self):
+        # en-de 1 «she exclaimed in surprise»: the noun's Überraschung kept, never the verb's überraschen
+        import glossuses
+        t = "rief sie überrascht aus, sie wollte ihn überraschen"
+        eqs = [("Überraschung", "noun"), ("überraschen", "verb")]
+        self.assertIsNone(glossuses.better("de", "surprise", "NOUN", "Überraschung", eqs, t))
+        self.assertEqual(glossuses.better("de", "surprise", "VERB", "Überraschung", eqs, t)["equivalent"],
+                         "überraschen")
+        # a sense with no part of speech stays a candidate; plain strings as before
+        self.assertEqual(glossuses.better("de", "surprise", "NOUN", "Staunen", [("überrascht", "")], t)["equivalent"],
+                         "überrascht")
+        self.assertEqual(glossuses.better("de", "surprise", "NOUN", "Staunen", ["überrascht"], t)["equivalent"],
+                         "überrascht")
 
     def uses(self, gloss, eqs, translation):
         import glossuses
@@ -941,6 +997,10 @@ class LearnerDictionaryBackwards(unittest.TestCase):
     def test_the_part_of_speech_agrees(self):
         import glossback
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "attract", "VERB")], ["جلب کردن"])
+        # a set of learner languages, as the readers found it: de out
+        self.assertEqual(glossback.BACKWARDS, frozenset(("fa", "tr", "es", "fr")))
+        for g in ("de",):
+            self.assertEqual(glossback.candidates(g, "attract", "VERB"), [], g)
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "NOUN")], ["تکان"])
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "VERB")], ["تکان دادن"])
 
