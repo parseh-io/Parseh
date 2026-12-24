@@ -146,9 +146,10 @@ def in_doubt(code, w):
     """Is the unit's lemma in doubt, so that no span may be refused over it?"""
     if not SENSE_DOUBT or not code:
         return False
-    if SENSE_DOUBT_WEAK and w.get("weak"):
+    if SENSE_DOUBT_WEAK and (w.get("weak") or (w.get("evidence") or {}).get("weak")):
         return True
-    surface = w.get("w") or w.get("surface") or ""
+    u = w.get("unit") or {}
+    surface = w.get("w") or u.get("phrase") or " ".join(u.get("words") or ()) or ""
     if not surface:
         return False
     first = _first_lemma(code, surface)

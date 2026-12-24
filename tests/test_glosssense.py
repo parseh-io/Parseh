@@ -110,6 +110,9 @@ class Check(unittest.TestCase):
             self.assertIsNone(GS._first_lemma("ar", "فضحك"))
             self.assertTrue(GS.in_doubt("it", U("bancare", "VERB", "to lay", w="banca")))
             self.assertFalse(GS.in_doubt("tr", U("demek", "VERB", "to say", w="derdi")))
+            live = U("bancare", "VERB", "to lay")       # as glossing holds it: the unit's own phrase
+            live["unit"]["phrase"] = "banca"
+            self.assertTrue(GS.in_doubt("it", live))
 
     def test_another_gloss_language_keeps(self):
         with mock.patch.object(GS, "SENSE_CHECK", True):
