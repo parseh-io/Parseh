@@ -663,6 +663,74 @@ def order(code, gloss, order, words, parts, borrowed=None):
     return out
 
 
+POSTPOSITION_FIRST = False  # around_span: a case word completion adds after a span is said before the piece it governs
+#                             (hi 16 «द्वार पर» "the door on" -> "on the door"); text languages CASE_AFTER
+
+
+_LEAD_WORDS = {"the", "a", "an", "this", "that", "these", "those", "my", "your", "his", "her", "its", "our", "their",
+               "his/her", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "some", "many",
+               "every", "each", "all", "no", "very"}
+
+
+_TIME_WORDS = {"later", "today", "now", "then", "soon", "before", "after", "afterwards", "ago", "earlier", "here",
+               "there", "tonight", "tomorrow", "yesterday", "once", "again"}
+
+
+def _fold_tok(t):
+    return re.sub(r"[^\w'/]", "", t.casefold())
+
+
 def around_span(code, gloss, pre, toks, post, units):
-    """The seam's second call: the small words completion adds around a span, placed (today: as they come)."""
+    """The seam's second call: the small words completion adds around a span.  With POSTPOSITION_FIRST, in a text
+    language whose case words follow their noun (CASE_AFTER), a trailing word that is an English preposition and comes
+    from a grammar unit is said before the words of the unit it follows (the span's own words for it, and the articles,
+    possessives and numbers before them; the span's start where they are not found), never after a verb's; a capital
+    that opened the span moves to it, and a closing mark stays last."""
+    if not (POSTPOSITION_FIRST and gloss == "en" and code and toks and post):
+        return pre, toks, post
+    if languages.get_or_default(code).code.split(".")[0] not in CASE_AFTER:
+        return pre, toks, post
+    toks, post = list(toks), list(post)
+    for word in list(post):
+        bare = word.strip(".,;:!?…\"”»")
+        if not _prep_part(bare):
+            continue
+        p = next((k for k, u in enumerate(units) if (u.get("unit") or {}).get("kind") == "grammar" and
+                  (u.get("phrase") or "").strip().casefold() == bare.casefold()), None)
+        if p is None:
+            continue
+        h = next((k for k in range(p - 1, -1, -1) if (units[k].get("unit") or {}).get("kind") != "grammar"), None)
+        head = units[h] if h is not None else None
+        if head is None or head.get("verb"):
+            continue                    # never after a verb's case word (आने से "by coming": the verb's own)
+        hw = [w for w in re.findall(r"[\w'/]+", (head.get("phrase") or "").casefold()) if w not in _LEAD_WORDS]
+        if not hw or hw[0] in _TIME_WORDS:
+            continue                    # बाद में "Later": a time word takes no case word of its own
+        at = next((k for k, t in enumerate(toks) if _fold_tok(t) == hw[0]), None)
+        if at is None:
+            continue                    # its noun's word not in the span (लाख चेष्टा की "I tried a million"): left
+        # the words of the units just before it in the chunk (its adjectives, a noun joined by and) go with it
+        near = set()
+        for k in range(h - 1, -1, -1):
+            u = units[k]
+            if u.get("verb"):
+                break
+            near |= set(re.findall(r"[\w'/]+", (u.get("phrase") or "").casefold()))
+        while at > 0 and (_fold_tok(toks[at - 1]) in _LEAD_WORDS or _fold_tok(toks[at - 1]) in near):
+            at -= 1
+        while at > 0 and _fold_tok(toks[at]) in ("and", "or"):    # "drivers and washers": the first noun too,
+            at -= 1                     # however its unit says it
+            while at > 0 and _fold_tok(toks[at - 1]) in _LEAD_WORDS:
+                at -= 1
+        mark = word[len(word.rstrip(".,;:!?…\"”»")):]
+        post.remove(word)
+        if mark:                        # the span's closing mark, given to the trailing word by completion
+            if post:
+                post[-1] += mark
+            else:
+                toks[-1] += mark
+        if at == 0 and toks[0][:1].isupper() and toks[0] != "I" and (head.get("unit") or {}).get("kind") != "name":
+            toks[0] = toks[0][:1].lower() + toks[0][1:]
+            bare = bare[:1].upper() + bare[1:]
+        toks.insert(at, bare)
     return pre, toks, post

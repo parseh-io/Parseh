@@ -337,5 +337,73 @@ class Clitics(unittest.TestCase):
             self.assertEqual(said("it", words, parts), "it fell")
 
 
+class AroundSpan(unittest.TestCase):
+    """around_span: a case word completion adds after a span is said before the piece it governs (hi 16 "the door on")."""
+
+    @staticmethod
+    def S(code, pre, toks, post, units):
+        u = [{"unit": {"kind": k, "lemma": l}, "phrase": ph, "verb": v} for k, l, ph, v in units]
+        a, b, c = GO.around_span(code, "en", list(pre), list(toks), list(post), u)
+        return " ".join(a + b + c)
+
+    def test_hi16_the_door_on(self):
+        units = [("word", "द्वार", "the door", False), ("grammar", "पर", "on", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["the", "door"], ["on"], units), "on the door")
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", False):
+            self.assertEqual(self.S("hi", [], ["the", "door"], ["on"], units), "the door on")
+
+    def test_hi18_before_the_noun_and_its_number(self):
+        units = [("word", "आज", "Today", False), ("word", "तीन", "three", False), ("word", "दिन", "days", False),
+                 ("grammar", "से", "from", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["three", "days", "today"], ["from"], units), "from three days today")
+
+    def test_hi64_the_capital_moves(self):
+        units = [("word", "आलस", "Laziness", False), ("grammar", "से", "from", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["Laziness"], ["from"], units), "From laziness")
+
+    def test_closing_mark_stays_last(self):
+        units = [("word", "द्वार", "the door", False), ("grammar", "पर", "on", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["the", "door"], ["on."], units), "on the door.")
+
+    def test_never_a_verbs(self):
+        units = [("word", "आना", "came", True), ("grammar", "से", "from", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["came"], ["from"], units), "came from")
+
+    def test_hi66_its_noun_not_in_the_span(self):
+        # «मैंने लाख चेष्टा की,» "I tried a million": की is no genitive here, and चेष्टा's word is not in the span
+        units = [("word", "मैं", "I", False), ("word", "लाख", "a million", False), ("word", "चेष्टा", "effort", False),
+                 ("grammar", "की", "of", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["I", "tried", "a", "million"], ["of"], units), "I tried a million of")
+
+    def test_hi87_before_its_adjective(self):
+        units = [("word", "अपना", "your", False), ("word", "निकम्मा", "worthless", False), ("word", "जीवन", "life", False),
+                 ("grammar", "को", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["your", "worthless", "life"], ["to"], units), "to your worthless life")
+
+    def test_hi12_before_both_nouns(self):
+        # hi 12 «गाड़ीवानों और धोबी को»: the first noun's unit says it otherwise (gāṛīvānoṁ) than the span (drivers)
+        units = [("word", "गाड़ीवान", "gāṛīvānoṁ", False), ("grammar", "और", "and", False), ("word", "धोबी", "washers", False),
+                 ("grammar", "को", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["drivers", "and", "washers"], ["to"], units), "to drivers and washers")
+
+    def test_hi136_a_time_word_takes_none(self):
+        units = [("word", "बाद", "Later", False), ("grammar", "में", "in", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("hi", [], ["Later"], ["in"], units), "Later in")
+
+    def test_a_prepositional_language_untouched(self):
+        units = [("word", "در", "door", False), ("grammar", "به", "to", False)]
+        with mock.patch.object(GO, "POSTPOSITION_FIRST", True):
+            self.assertEqual(self.S("fa", [], ["the", "door"], ["to"], units), "the door to")
+
+
 if __name__ == "__main__":
     unittest.main()
