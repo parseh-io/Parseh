@@ -2661,3 +2661,64 @@ class NameWitnesses(Base):
         us = glossunits.units("fa", "فراز بزلد")
         self.assertNotIn("فراز زلیدن", [u["lemma"] for u in us])
         self.assertEqual(us[-1]["lemma"], "بزلدن")
+
+
+class PersianWordForms(Base):
+    """The coordinator's read of Persian's wrong glosses: two words run together, a prefix and a noun composed, a
+    verb the dictionary lists under a second verb without its joiner."""
+
+    def test_two_words_run_together(self):
+        # 128 «کندشده می‌داشتم»: کند + شده written without a space, no source knows the word
+        _add("fa", [(800, "کند", "adj", "blunt", []), (801, "شدن", "verb", "to become", ["شده"], "participle past")])
+        glossunits._ENTRIES.clear()
+        ws = glossunits.read("fa", "کندشده", analysis=False)["words"]
+        self.assertEqual([w["word"] for w in ws], ["کند", "شده"])
+        # a head the dictionary has whole is never cut
+        _add("fa", [(802, "کندشده", "adj", "blunted", [])])
+        glossunits._LOOKED.clear()
+        self.assertEqual([w["word"] for w in glossunits.read("fa", "کندشده", analysis=False)["words"]], ["کندشده"])
+
+    def test_a_prefix_and_a_noun_composed(self):
+        # 126 «آهنگ پرمعنی»: پر + معنی, full of meaning, composed, never an entry
+        _add("fa", [(803, "معنی", "noun", "meaning", []), (804, "سن", "noun", "age", []),
+                    (805, "سال", "noun", "year", [])])
+        w = glossunits.read("fa", "پرمعنی", analysis=False)["words"][0]
+        self.assertEqual((w["lemmas"][:1], [p["key"] for p in w["endings"]["pieces"]]), (["معنی"], ["full of"]))
+        self.assertTrue(w["endings"].get("composed"))
+        w = glossunits.read("fa", "کم\u200cسن\u200cوسال\u200cترین", analysis=False)["words"][0]
+        self.assertEqual([p["key"] for p in w["endings"]["pieces"]], ["little", "superlative"])
+        self.assertEqual(w["endings"]["base"], "سن و سال")
+
+    def test_a_verb_listed_under_a_second_verb_without_its_joiner(self):
+        # 38 «برات می‌کنم»: the dictionary lists می‌کنم under کردن, میکنم under کردن and کندن (to dig)
+        _add("fa", [(806, "کندن", "verb", "to dig", ["میکنم"], "first-person indicative present singular"),
+                    (807, "کردن", "verb", "to do", ["می\u200cکنم", "میکنم"], "first-person indicative present singular")])
+        glossunits._ENTRIES.clear()
+        self.assertEqual(glossunits.read("fa", "می\u200cکنم", analysis=False)["words"][0]["lemmas"][:2],
+                         ["کردن", "کندن"])
+
+    def test_an_unreal_condition(self):
+        # 128 «می‌داشتم»: a past continuous in a sentence with اگر or کاش is the unreal condition's (I would …), in
+        # both clauses; without them nothing changes
+        _add("fa", [(810, "دانستن", "verb", "to know", ["می\u200cدانستم"], "first-person imperfect singular"),
+                    (811, "گفتن", "verb", "to say", ["می\u200cگفتم"], "first-person imperfect singular"),
+                    (812, "اگر", "conj", "if", [])])
+        glossunits._ENTRIES.clear()
+        forms = lambda s: [(w.get("endings") or {}).get("form") for w in glossunits.read("fa", s, analysis=False)["words"]
+                           if w["word"].startswith("می")]
+        self.assertEqual(forms("اگر می\u200cدانستم، می\u200cگفتم"), ["I, past continuous; here: would …"] * 2)
+        self.assertEqual(forms("می\u200cدانستم، می\u200cگفتم"), ["I, past continuous"] * 2)
+
+    def test_a_spoken_past_stem_after_mi(self):
+        # spoken می‌اومدم is می‌آمدم, «I was coming» (the spoken stem اومد for آمد), never «I, present»
+        _add("fa", [(815, "آمدن", "verb", "to come", ["آمدم"], "first-person indicative past singular")])
+        import lookup as _lk
+        db = sqlite3.connect(_lk.path_for("fa"))
+        db.execute("INSERT INTO form (form, entry_id, note) VALUES (?,?,?)",
+                   ("می\u200cاومدم", 815, "first-person indicative past singular"))
+        db.commit()
+        db.close()
+        _lk._CONNS.__dict__.clear()
+        glossunits._LOOKED.clear()
+        w = glossunits.read("fa", "می\u200cاومدم", analysis=False)["words"][0]
+        self.assertTrue(w["endings"]["form"].startswith("I, past continuous"))
