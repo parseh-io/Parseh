@@ -1009,6 +1009,8 @@ JUDGE_EDGES = True      # (12b) an edge word comes in where it answers a unit th
 JUDGE_SUBJECT = True    # the subject the chunk's verb's person says, standing just before the share (it 29, 67)
 JUDGE_ARTICLE = True    # the gloss language's determiner just before the share, for the chunk's own article (it 136)
 JUDGE_CHOOSE = True     # between the translators' shares: the one answering more of the chunk's units
+JUDGE_PARTICLES = {"en": {"out", "up", "down", "off", "on", "in", "away", "back", "over", "around", "through",
+                           "about", "along"}}   # a verb's particle may close a share (pull out); no other small word
 JUDGE_SUBJECTS = {"en": {"i": ("1", "sing"), "we": ("1", "plur"), "you": ("2", None), "he": ("3", "sing"),
                          "she": ("3", "sing"), "it": ("3", "sing"), "they": ("3", "plur")}}
 
@@ -1095,7 +1097,10 @@ def judge(code, gloss, chunk, words, shares, translations):
                     continue
                 for k in (min(have) - 1, max(have) + 1):
                     if k in ans[i] and 0 <= k < len(tw) and k in edges:
-                        have.add(k)
+                        if tw[k] in _stop(gloss) and k > max(have) and (tw[k] not in JUDGE_PARTICLES.get(gloss, ()) or not any(
+                                max(have) in ans[v] for v, x in enumerate(words) if x.get("upos") in ("VERB", "AUX"))):
+                            continue    # a trailing small word only as a verb's particle (pull out), never after
+                        have.add(k)     # an adjective (de 19.6 "incomprehensible to")
                         repairs.append({"fact": "edge in", "at": k, "word": tcase[k]})
                         break
         lo = min(have)
