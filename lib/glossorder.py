@@ -274,6 +274,8 @@ def _no_doubled_prep(moved, seq, parts):
 
 # (a) for the Romance languages, under the same switch: an object clitic stands before its verb (mi guardava, l'aveva
 # creata); English says the object after the verb ("looked me", "had created it")
+CLITIC_AFTER = False        # (a) for a Romance language: an object clitic said after its verb (it 13 "while looked me");
+#                             its own switch: the one Italian line it reaches was read worse (one reader) or the same
 CLITIC_FIRST = {"it", "es", "fr", "ca"}
 OBJECT_EN = {"me", "him", "her", "it", "us", "them", "you", "myself", "himself", "herself", "itself", "ourselves",
              "yourself", "yourselves", "themselves", "to me", "to him", "to her", "to us", "to them", "to you"}
@@ -654,7 +656,7 @@ def order(code, gloss, order, words, parts, borrowed=None):
         out = _modal_first(out, words, parts)
     if moved:
         out = _no_doubled_prep(moved, out, parts)
-    if LEFTOVERS_BY_HEAD and bc in CLITIC_FIRST and gloss == "en":
+    if CLITIC_AFTER and bc in CLITIC_FIRST and gloss == "en":
         out = _clitics_after(out, words, parts)
     if POSSESSOR_AFTER and bc in GEN_FIRST and gloss == "en":
         out = _possessor_after(out, words, parts, editable if POSSESSOR_TEXT else None)

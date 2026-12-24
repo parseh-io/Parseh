@@ -315,9 +315,9 @@ class Clitics(unittest.TestCase):
     PARTS = {9: "while", 10: "me", 11: "looked", 12: "anxiously", 13: "studying"}
 
     def test_it13_after_its_verb(self):
-        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+        with mock.patch.object(GO, "CLITIC_AFTER", True):
             self.assertEqual(said("it", self.IT13, dict(self.PARTS)), "while looked me anxiously studying")
-        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", False):
+        with mock.patch.object(GO, "CLITIC_AFTER", False):
             self.assertEqual(said("it", self.IT13, dict(self.PARTS)), "while me looked anxiously studying")
 
     def test_after_the_auxiliary_and_verb(self):
@@ -326,14 +326,14 @@ class Clitics(unittest.TestCase):
                  1: W("avere", "AUX", "aux", "to have", aux="avere", ud=("s0.w2", "s0.w3")),
                  2: W("creare", "VERB", "root", "to create", ud=("s0.w3", None))}
         parts = {0: "it", 1: "had", 2: "created"}
-        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+        with mock.patch.object(GO, "CLITIC_AFTER", True):
             self.assertEqual(said("it", words, parts), "had created it")
 
     def test_a_subject_pronoun_stays(self):
         words = {0: W("esso", "PRON", "nsubj", "it", ud=("s0.w1", "s0.w2")),
                  1: W("cadere", "VERB", "root", "to fall", ud=("s0.w2", None))}
         parts = {0: "it", 1: "fell"}
-        with mock.patch.object(GO, "LEFTOVERS_BY_HEAD", True):
+        with mock.patch.object(GO, "CLITIC_AFTER", True):
             self.assertEqual(said("it", words, parts), "it fell")
 
 
