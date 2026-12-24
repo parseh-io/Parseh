@@ -653,7 +653,7 @@ EN_AGREE = True
 
 _DET_KIND = {"the": "def", "a": "indef", "an": "indef", "this": "prox", "these": "prox", "that": "dist",
              "those": "dist", "my": "my", "your": "your", "his": "his", "her": "his", "its": "his", "our": "our",
-             "their": "their"}
+             "their": "their", "no": "no", "such": "such"}
 _PLURAL_DET = {"these", "those"}
 # (kind) -> {gender or "pl": form}; "pl" alone where the plural says no gender
 _DETS = {
@@ -661,14 +661,18 @@ _DETS = {
            "prox": dict(m="ce", f="cette", pl="ces"), "dist": dict(m="ce", f="cette", pl="ces"),
            "my": dict(m="mon", f="ma", pl="mes"), "your": dict(m="ton", f="ta", pl="tes"),
            "his": dict(m="son", f="sa", pl="ses"), "our": dict(m="notre", f="notre", pl="nos"),
-           "their": dict(m="leur", f="leur", pl="leurs")},
+           "their": dict(m="leur", f="leur", pl="leurs"), "no": dict(m="aucun", f="aucune", mpl="aucuns",
+                                                                   fpl="aucunes"),
+           "such": dict(m="tel", f="telle", mpl="tels", fpl="telles")},
     "es": {"def": dict(m="el", f="la", mpl="los", fpl="las"), "indef": dict(m="un", f="una", mpl="unos", fpl="unas"),
            "prox": dict(m="este", f="esta", mpl="estos", fpl="estas"),
            "dist": dict(m="ese", f="esa", mpl="esos", fpl="esas"),
            "my": dict(m="mi", f="mi", pl="mis"), "your": dict(m="tu", f="tu", pl="tus"),
            "his": dict(m="su", f="su", pl="sus"), "our": dict(m="nuestro", f="nuestra", mpl="nuestros",
                                                                fpl="nuestras"),
-           "their": dict(m="su", f="su", pl="sus")},
+           "their": dict(m="su", f="su", pl="sus"), "no": dict(m="ningún", f="ninguna", mpl="ningunos",
+                                                                fpl="ningunas"),
+           "such": dict(m="tal", f="tal", pl="tales")},
     "ca": {"def": dict(m="el", f="la", mpl="els", fpl="les"), "indef": dict(m="un", f="una", mpl="uns", fpl="unes"),
            "prox": dict(m="aquest", f="aquesta", mpl="aquests", fpl="aquestes"),
            "dist": dict(m="aquell", f="aquella", mpl="aquells", fpl="aquelles"),
@@ -676,7 +680,8 @@ _DETS = {
                                                                                  fpl="teves"),
            "his": dict(m="seu", f="seva", mpl="seus", fpl="seves"),
            "our": dict(m="nostre", f="nostra", mpl="nostres", fpl="nostres"),
-           "their": dict(m="seu", f="seva", mpl="seus", fpl="seves")},
+           "their": dict(m="seu", f="seva", mpl="seus", fpl="seves"), "no": dict(m="cap", f="cap", pl="cap"),
+           "such": dict(m="tal", f="tal", pl="tals")},
     "ar": {"prox": dict(m="هذا", f="هذه", pl="هؤلاء"), "dist": dict(m="ذلك", f="تلك", pl="أولئك")},
 }
 # German: the der-words' and the ein-words' endings by case and gender (pl: the plural)
@@ -708,6 +713,8 @@ def determiner(gloss, key, gender, number, case=None, before=""):
         number = "pl"
     article = kind in ("def", "indef")
     if g == "de":
+        if kind not in _DE_STEM and kind != "def":
+            return None                 # kein, solch: the table's own word
         if kind == "indef" and number == "pl":
             return ""
         if gender is None and number != "pl":
@@ -742,6 +749,7 @@ def determiner(gloss, key, gender, number, case=None, before=""):
 
 
 _FR_JOIN = {("de", "le"): "du", ("de", "les"): "des", ("à", "le"): "au", ("à", "les"): "aux"}
+_ES_JOIN = {("de", "el"): "del", ("a", "el"): "al"}
 _CA_JOIN = {("de", "el"): "del", ("de", "els"): "dels", ("a", "el"): "al", ("a", "els"): "als", ("per", "el"): "pel",
             ("per", "els"): "pels"}
 
@@ -887,7 +895,7 @@ def agree(gloss, words, analysis):
             prev = words[i - 1] if i else None
             pv = ((prev.get("marker") if prev.get("marker") is not None else prev.get("equivalent")) or ""
                   ).casefold() if prev else ""
-            joined = (_FR_JOIN if g == "fr" else _CA_JOIN if g == "ca" else {}).get((pv, form))
+            joined = {"fr": _FR_JOIN, "ca": _CA_JOIN, "es": _ES_JOIN}.get(g, {}).get((pv, form))
             if joined:                      # de le: du; a el: al
                 prev["marker"], form = joined, ""
             w["marker"], w["agreed"] = form, {"gender": gender, "number": number, "case": case}

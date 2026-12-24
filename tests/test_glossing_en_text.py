@@ -535,13 +535,16 @@ class EnglishAgreement(unittest.TestCase):
             (1, "hall", "A corridor."), (2, "orchestra", "A group of musicians."), (3, "hour", "Sixty minutes."),
             (4, "doctor", "A physician."), (5, "book", "A written work."), (6, "pound", "A unit of mass."),
             (7, "room", "A part of a building."), (8, "question", "A sentence that asks."), (9, "law", "A rule."),
-            (10, "wallop", "A blow.")])
+            (10, "wallop", "A blow."), (11, "world", "The earth."), (12, "singing", "Song."),
+            (13, "malevolence", "Ill will.")])
         rows = [(1, "fr", "salle", "feminine"), (1, "de", "Halle", "feminine"), (2, "fr", "orchestre", "masculine"),
                 (2, "de", "Orchester", "neuter"), (3, "fr", "heure", "feminine"), (4, "fr", "docteur", "masculine"),
                 (4, "fr", "docteure", "feminine"), (5, "fr", "livre", "masculine"), (6, "fr", "livre", "feminine"),
                 (6, "fr", "livre", "feminine"), (7, "de", "Raum", "masculine"), (8, "de", "Frage", "feminine"),
                 (8, "fr", "question", "feminine"), (9, "de", "Gesetz", "neuter"), (9, "fr", "loi", "feminine"),
-                (10, "de", "Schlag", "masculine"), (10, "fr", "coup", "masculine"), (3, "es", "hora", "feminine")]
+                (10, "de", "Schlag", "masculine"), (10, "fr", "coup", "masculine"), (3, "es", "hora", "feminine"),
+                (11, "es", "mundo", "masculine"), (12, "es", "canto", "masculine"), (13, "fr", "malveillance", "feminine"),
+                (10, "es", "zurra", "feminine")]
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
                       "VALUES (?, 0, 0, '', ?, ?, ?, ?)", [(e, g, w, w.casefold(), t) for e, g, w, t in rows])
         c.commit()
@@ -628,6 +631,24 @@ class EnglishAgreement(unittest.TestCase):
                 _PW(3, "dinner", "dinner", "NOUN", 2, "obj")]
         self.assertEqual(self._agree("fr", rows, {"We": ("nous",), "had": ("avoir",), "dinner": "d\u00eener"}),
                          ["nous", "avions", "d\u00eener"])
+
+    def test_spanish_del_al_no_and_such(self):      # diag-d S-article-agree: es 12, 104 «de el», 16 «ninguno», fr 41
+        rows = [_PW(1, "of", "of", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
+                _PW(3, "world", "world", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("es", rows, {"of": ("de",), "the": ("",), "world": "mundo"}), ["del", "", "mundo"])
+        rows[0] = _PW(1, "to", "to", "ADP", 3, "case")
+        self.assertEqual(self._agree("es", rows, {"to": ("a",), "the": ("",), "world": "mundo"}), ["al", "", "mundo"])
+        rows = [_PW(1, "of", "of", "ADP", 3, "case"), _PW(2, "the", "the", "DET", 3, "det"),
+                _PW(3, "wallops", "wallop", "NOUN", 0, "root", {"Number": "Sing"})]
+        self.assertEqual(self._agree("es", rows, {"of": ("de",), "the": ("",), "wallops": "zurra"}),
+                         ["de", "la", "zurra"])
+        rows = [_PW(1, "no", "no", "DET", 2, "det"), _PW(2, "singing", "singing", "NOUN", 0, "root",
+                                                          {"Number": "Sing"})]
+        self.assertEqual(self._agree("es", rows, {"no": ("ninguno",), "singing": "canto"}), ["ningún", "canto"])
+        rows = [_PW(1, "such", "such", "DET", 2, "det"), _PW(2, "malevolence", "malevolence", "NOUN", 0, "root",
+                                                              {"Number": "Sing"})]
+        self.assertEqual(self._agree("fr", rows, {"such": ("tel",), "malevolence": "malveillance"}),
+                         ["telle", "malveillance"])
 
     def test_there_is_in_every_language_and_its_negation(self):   # diag-d S-there-is
         was = {"Tense": "Past", "Number": "Sing", "Person": "3", "VerbForm": "Fin"}
