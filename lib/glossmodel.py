@@ -312,8 +312,27 @@ def _ask(job, code, gloss, call):
             return call(w)
         except Exception as e:          # noqa: BLE001  a question past its deadline (CALL_SECONDS), a stopped worker
             close_writer()
-            _none(job, "failed: %s" % (str(e) or type(e).__name__)[:160])
-            return None
+            err = e
+        if job in ("write", "write_alone") and _lost_to_time(err):
+            # ONCE MORE, on a fresh worker: a write question lost to time or a stopped worker is no answer of the model
+            WRITE_TALLY["retried"] = WRITE_TALLY.get("retried", 0) + 1
+            w = _writer()
+            if w is not None:
+                try:
+                    return call(w)
+                except Exception as e:  # noqa: BLE001
+                    close_writer()
+                    err = e
+        _none(job, "failed: %s" % (str(err) or type(err).__name__)[:160])
+        return None
+
+
+def _lost_to_time(err):
+    try:
+        import glossmodelwrite
+        return isinstance(err, glossmodelwrite.Unavailable)
+    except ImportError:
+        return False
 
 
 def _none(job, why):
@@ -376,7 +395,32 @@ def same_meaning(phrase, smoothed, gloss):
 # (articles, prepositions, auxiliaries, pronouns: glossing.STOP, a closed list) are free.  So the rule of
 # docs/glossing.md section 3 holds: what is written is what sources agree on, in an order and a form a person writes.
 
-WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0, "why_none": {}}
+WRITE_TALLY = {"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0, "why_none": {},
+               "why_thrown": {}, "retried": 0}
+
+
+def write_tally():
+    """What the writing did since the run began (or write_tally_reset): asked (the model asked), cached (a kept
+    writing served), kept, thrown (by the check, why_thrown its reasons), none (no gloss: why_none its causes),
+    retried (questions asked once more after time or a stopped worker), seconds."""
+    import copy
+    return copy.deepcopy(WRITE_TALLY)
+
+
+def write_tally_reset():
+    WRITE_TALLY.update({"asked": 0, "kept": 0, "thrown": 0, "none": 0, "seconds": 0.0, "cached": 0, "why_none": {},
+                        "why_thrown": {}, "retried": 0})
+
+
+def write_report():
+    """The one line a measuring run prints at its end: WRITE asked N, kept K, thrown T, none Z, cached C, retried R;
+    thrown by the check: {reason: n}; none by cause: {cause: n}."""
+    t = WRITE_TALLY
+    return ("WRITE asked %d, kept %d, thrown %d, none %d, cached %d, retried %d; thrown by the check: %s; "
+            "none by cause: %s" % (t.get("asked", 0), t.get("kept", 0), t.get("thrown", 0), t.get("none", 0),
+                                   t.get("cached", 0), t.get("retried", 0),
+                                   json.dumps(t.get("why_thrown") or {}, ensure_ascii=False, sort_keys=True),
+                                   json.dumps(t.get("why_none") or {}, ensure_ascii=False, sort_keys=True)))
 # the version of write_check and of what it reads (_sources_of, WRITE_MORE, the free words): raised with any change to
 # them, so a written gloss kept with the old check's verdict is asked again.  The check judges a kept gloss again on
 # the way out anyway (write); this keeps the verdict stored beside it true.
@@ -623,6 +667,7 @@ def write(code, gloss, sentence, translation, chunk, units):
     if job == "write" and write_question(code, gloss) == "write_alone":
         job, translation = "write_alone", None      # this pair writes better without it (WRITE_ALONE_BY)
     if job not in earned_jobs(code, gloss):
+        _none(job, "not earned for the pair")
         return None
     import glossmodelkept
     t0 = time.monotonic()
@@ -644,6 +689,8 @@ def write(code, gloss, sentence, translation, chunk, units):
         WRITE_TALLY["asked"] += 1
         if not answered:
             key = None                  # no answer: nothing to keep, asked again next time
+        elif not got or not str(got).strip():
+            _none(job, "an empty answer")
     WRITE_TALLY["seconds"] += time.monotonic() - t0
     # judged here every time, kept or not: the check of now decides, so a refused gloss is never served
     ok, why = write_check(code, gloss, got, translation, units) if got else (False, "nothing written")
@@ -653,6 +700,10 @@ def write(code, gloss, sentence, translation, chunk, units):
         WRITE_TALLY["none"] += 1
         return None
     WRITE_TALLY["kept" if ok else "thrown"] += 1
+    if not ok:
+        import re as _re
+        k = _re.sub(r"\d+", "N", str(why))[:120]
+        WRITE_TALLY.setdefault("why_thrown", {})[k] = WRITE_TALLY.setdefault("why_thrown", {}).get(k, 0) + 1
     return got if ok else None
 
 

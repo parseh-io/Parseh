@@ -500,6 +500,74 @@ class Writing(unittest.TestCase):
         self.assertEqual(glossmodel.WRITE_TALLY["why_none"],
                          {"failed: the writing model took longer than 120 s": 1, "no writing model": 1})
 
+    def test_a_measuring_run_lengthens_the_write_deadline_and_the_product_keeps_its_own(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("PARSEH_WRITE_SECONDS", None)
+            self.assertEqual(glossmodelwrite.write_seconds(), glossmodelwrite.CALL_SECONDS)
+        with mock.patch.dict(os.environ, {"PARSEH_WRITE_SECONDS": "900"}):
+            self.assertEqual(glossmodelwrite.write_seconds(), 900.0)
+        for bad in ("", "x", "-5", "0"):
+            with mock.patch.dict(os.environ, {"PARSEH_WRITE_SECONDS": bad}):
+                self.assertEqual(glossmodelwrite.write_seconds(), glossmodelwrite.CALL_SECONDS)
+        seen = []
+        w = glossmodelwrite.Writer.__new__(glossmodelwrite.Writer)
+        w.chat, w.meanings = None, None
+        w._ask = lambda body, seconds: seen.append(seconds) or {"text": "x"}
+        with mock.patch.dict(os.environ, {"PARSEH_WRITE_SECONDS": "900"}):
+            w.write("fa", "en", "a b", None, "a b", self.UNITS)
+        self.assertEqual(seen, [900.0])
+
+    def test_a_write_question_lost_to_time_or_a_stopped_worker_is_asked_once_more(self):
+        answers = []
+
+        class Flaky(object):
+            def __init__(self, fails):
+                self.fails = fails
+
+            def write(self, *a):
+                if self.fails:
+                    self.fails -= 1
+                    raise glossmodelwrite.Unavailable("The writing model gave no answer in 120 seconds.")
+                answers.append(a)
+                return "I was talking to myself"
+        args = ("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+        glossmodel.WRITE_TALLY["why_none"] = {}
+        glossmodel.WRITE_TALLY["retried"] = 0
+        once = Flaky(1)
+        with mock.patch.object(glossmodel, "_writer", return_value=once), \
+                mock.patch.object(glossmodel, "close_writer"), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertEqual(glossmodel.write(*args), "I was talking to myself")
+        self.assertEqual(glossmodel.WRITE_TALLY["retried"], 1)
+        self.assertEqual(glossmodel.WRITE_TALLY["why_none"], {})
+        twice = Flaky(2)
+        with mock.patch.object(glossmodel, "_writer", return_value=twice), \
+                mock.patch.object(glossmodel, "close_writer"), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            self.assertIsNone(glossmodel.write(*args))
+        self.assertEqual(glossmodel.WRITE_TALLY["retried"], 2)
+        self.assertEqual(glossmodel.WRITE_TALLY["why_none"],
+                         {"failed: The writing model gave no answer in 120 seconds.": 1})
+
+    def test_one_line_says_what_the_writing_did_in_a_run(self):
+        glossmodel.write_tally_reset()
+        class W(object):
+            def write(self, *a):
+                return {"x": "I was talking to myself"}.get(a[4], "I was chatting with Tom")
+        with mock.patch.object(glossmodel, "_writer", return_value=W()), \
+                mock.patch.object(glossmodel, "earned_jobs", return_value=["write_alone"]):
+            glossmodel.write("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+            glossmodel.write("fa", "en", "I was talking to myself", None, "y", self.UNITS)
+        t = glossmodel.write_tally()
+        self.assertEqual((t["asked"], t["kept"], t["thrown"]), (2, 1, 1))
+        self.assertEqual(sum(t["why_thrown"].values()), 1)
+        with mock.patch.object(glossmodel, "earned_jobs", return_value=["pick"]):
+            glossmodel.write("fa", "en", "I was talking to myself", None, "x", self.UNITS)
+        self.assertEqual(glossmodel.write_tally()["why_none"], {"not earned for the pair": 1})
+        line = glossmodel.write_report()
+        self.assertTrue(line.startswith("WRITE asked 2, kept 1, thrown 1"), line)
+        self.assertIn("thrown by the check:", line)
+
     def test_the_grammar_keeps_the_answer_one_short_line(self):
         g = glossmodelwrite.write_grammar("en", 4)
         self.assertIn("root ::=", g)

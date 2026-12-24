@@ -33,6 +33,16 @@ if HERE not in sys.path:
 WORKER = os.path.join(HERE, "glossmodelwriteworker.py")
 LOAD_SECONDS = 300
 CALL_SECONDS = 120
+# A MEASURING RUN'S DEADLINE: PARSEH_WRITE_SECONDS lengthens one write question's (a loaded computer -- several runs
+# with the model up -- can pass 120 s on one question, and the gloss was lost before any check); the product keeps 120
+
+
+def write_seconds():
+    try:
+        v = float(os.environ.get("PARSEH_WRITE_SECONDS") or 0)
+    except ValueError:
+        v = 0
+    return v if v > 0 else CALL_SECONDS
 CONTEXT = 1024
 SEQUENCES = 65             # the question and 64 candidates side by side in one cache (glossmodelwriteworker)
 BATCH_TOKENS = 512
@@ -980,7 +990,7 @@ class Writer:
         """-> {"text": the written gloss or None, "tokens": n, "seconds": s}"""
         t0 = time.monotonic()
         got = self._ask(write_request(code, gloss, sentence, translation, chunk, units, self.chat,
-                                      getattr(self, "meanings", None)), CALL_SECONDS)
+                                      getattr(self, "meanings", None)), write_seconds())
         text = " ".join(str(got.get("text") or "").split()).strip(" ,")
         return {"text": text or None, "tokens": int(got.get("tokens") or 0), "seconds": time.monotonic() - t0}
 

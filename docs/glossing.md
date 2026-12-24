@@ -1347,3 +1347,11 @@ where it is installed, otherwise the sentence model's nearness to a translation 
 gloss (large: better 55.5, composed 94.5, same 72) but large's on it-en (22.5 against 15), where divide's piece was as
 often right for less time; the meaning check kept 26, 55 and 43 of the 222 (small, medium, large), and as many of
 those were wrong as right. Seconds a sentence, median, loaded: small 3.3, medium 3.9, large 4.5.
+
+A write question has 120 seconds (`glossmodelwrite.CALL_SECONDS`). On a loaded computer a question can take longer,
+and the gloss used to be lost before any check, silently. Now a question lost to time or to a stopped worker is asked
+once more on a fresh worker, and a measuring run may lengthen the deadline with `PARSEH_WRITE_SECONDS` (the product
+keeps 120). `glossmodel.write_report()` gives a run's line: `WRITE asked N, kept K, thrown T, none Z, cached C,
+retried R; thrown by the check: {reason: n}; none by cause: {cause: n}` (`write_tally()` the same as a dict,
+`write_tally_reset()` to start counting). An earning is not bent by time: a question lost there stops the pair's
+earning, and no verdict is written.
