@@ -772,8 +772,9 @@ def _compile(code, gloss, text):
                         if _not_a_word(eq, G):
                             continue
                     w.give(s, eq, "bilingual", "%s:%s:%d%s" % (L.key, eid, i, "" if G == "en" else " via " + item))
-            if L.code == "en" and G != "en" and EN_PIVOT_HEAD and not s["eq"]:
-                hw = _definition_head(ln, pos)          # "A sudden movement.": nothing by its items, movement
+            if L.code == "en" and G != "en" and EN_PIVOT_HEAD and not s["eq"] and " " not in text.strip():
+                hw = _definition_head(ln, pos)          # "A sudden movement.": nothing by its items, movement;
+                #                                         never an idiom's (open the door "To allow access")
                 if hw and hw != text.casefold() and hw not in [x.casefold() for x in items]:
                     for eq in _pivot(hw, G, ln):
                         eq = _bracket_cut(eq) if EN_EQUIV_CLEAN else eq

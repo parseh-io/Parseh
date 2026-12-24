@@ -195,6 +195,8 @@ class EnglishLexicon(unittest.TestCase):
             (5401, "garment", "noun", "A piece of clothing.", ""), (5402, "vest", "verb", "To clothe.", ""),
             (5403, "shirt", "noun", "A garment.", ""), (5404, "shirt", "verb", "To clothe.", ""),
             (5405, "robe", "verb", "To dress; to shirt.", ""),
+            (5408, "open the door", "verb", "To allow access or facilitate.", ""),
+            (5409, "allow", "verb", "To permit.", ""),
             (5406, "our", "determiner", "Of, from, or belonging to us.", ""), (5407, "from", "prep", "Away.", ""),
             (5400, "attach", "verb", "To come into legal operation; to vest.", "")])
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
@@ -205,7 +207,8 @@ class EnglishLexicon(unittest.TestCase):
                           (5393, "a change of place", "حرکت", "حرکت"), (5396, "a strike", "ضربه", "ضربه"),
                           (5398, "garment worn over a shirt", "جلیقه", "جلیقه"),
                           (5398, "confer/give property or power", "واگذار کردن", "واگذار کردن"),
-                          (5403, "garment worn on top", "پیراهن", "پیراهن"), (5407, "away", "از", "از")])
+                          (5403, "garment worn on top", "پیراهن", "پیراهن"), (5407, "away", "از", "از"),
+                          (5409, "to permit", "اجازه دادن", "اجازه دادن")])
         c.executemany("INSERT INTO entry (id, headword, pos, sense) VALUES (?, ?, ?, ?)", [
             (6001, "more", "adv", "To a greater degree."), (6002, "would", "verb", "Wished."),
             (6003, "speak", "verb", "To talk.")])
@@ -296,6 +299,9 @@ class EnglishLexicon(unittest.TestCase):
         self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646", [(s["definition"], [e["text"] for e in s["equivalents"]])
                                                               for s in ss])
         self.assertIsNone(self.LX._definition_head("Plural of year.", "noun"))       # years: never «ساعت»
+        # an idiom's meaning is never its definition's head word (open the door «To allow access»: اجازه دادن)
+        self.assertEqual([e["text"] for s in self.LX.senses("en", "fa", "open the door") for e in s["equivalents"]],
+                         [])
         self.assertIsNone(self.LX._definition_head("Simple past of make.", "verb"))
 
     def test_no_affix_label_or_example_is_an_equivalent(self):    # diag-d S-equiv-clean, S-no-affix-gloss
