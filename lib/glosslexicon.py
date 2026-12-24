@@ -51,6 +51,9 @@ RULES += 1  # 13 (entext) English as the text: a sense naming another word (they
 #                           a register's own row (us: "colloquial: me") after the plain ones
 RULES += 1  # 14 (entext) Chinese as the gloss: the English tables' Simplified rows, never the Traditional twins
 ZH_SIMPLIFIED = True
+RULES += 1  # 15 (entext) English as the text: a slang, vulgar or obsolete sense never first while a plain one has an
+#                           equivalent (jerk: not جلق زدن)
+EN_PLAIN_FIRST = True
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -435,6 +438,21 @@ def _own_senses_first(w):
                 w.senses[first + 1:]
 
 
+_UNFIT = frozenset(("vulgar", "offensive", "derogatory", "slur", "slang", "obsolete", "archaic"))
+
+
+def _unfit(s):
+    """A sense the dictionary labels slang, vulgar, offensive or obsolete (jerk: "To masturbate.", US,slang,vulgar)."""
+    return bool({t.strip().casefold() for t in (s.get("labels") or "").split(",")} & _UNFIT)
+
+
+def _plain_first(w):
+    """English as the text (RULES 15): the senses labelled slang, vulgar, offensive or obsolete go after every other,
+    in their order, while a plain sense has an equivalent: a learner never gets جلق زدن first for "jerk"."""
+    if any(s["eq"] and not _unfit(s) for s in w.senses):
+        w.senses = [s for s in w.senses if not _unfit(s)] + [s for s in w.senses if _unfit(s)]
+
+
 EN_POINTER_LAST = True
 _POINTER_WORDS = frozenset("the a an this that these those its their his her my your our they he she it we you i "
                            "them him me us there here".split())
@@ -613,6 +631,8 @@ def _compile(code, gloss, text):
         _own_rows(w, entries, G)
         if EN_OWN_ROWS_FIRST:
             _own_senses_first(w)
+        if EN_PLAIN_FIRST:
+            _plain_first(w)
     # 2. the English dictionary's translation tables read backwards, keyed by English sense
     import lookup
     en = lookup._conn("en")

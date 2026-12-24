@@ -181,6 +181,16 @@ class EnglishLexicon(unittest.TestCase):
                           (4646, 3, 'personal pronoun "he"', "es", "\u00e9l", "\u00e9l"),
                           (4610, 7, "colloquial: me", "de", "mich", "mich"),
                           (4610, 8, 'objective case of "we"', "de", "uns", "uns")])
+        c.executemany("INSERT INTO entry (id, headword, pos, sense, sense_tags) VALUES (?, ?, ?, ?, ?)", [
+            (5383, "jerk", "noun", "A sudden movement.\nMasturbation.", "\nslang"),
+            (5384, "jerk", "verb", "To pull.\nTo masturbate.", "transitive\nUS,slang,vulgar"),
+            (5390, "masturbation", "noun", "Stimulation.", ""), (5391, "masturbate", "verb", "To stimulate.", ""),
+            (5392, "pull", "verb", "To draw toward.", "")])
+        c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
+                      "VALUES (?, 0, 0, ?, 'fa', ?, ?)", [
+                          (5390, "stimulation", "\u062c\u0644\u0642", "\u062c\u0644\u0642"),
+                          (5391, "to stimulate", "\u062c\u0644\u0642 \u0632\u062f\u0646", "\u062c\u0644\u0642 \u0632\u062f\u0646"),
+                          (5392, "to draw toward", "\u06a9\u0634\u06cc\u062f\u0646", "\u06a9\u0634\u06cc\u062f\u0646")])
         c.execute("INSERT INTO entry (id, headword, pos, sense) VALUES (5000, 'what', 'pron', 'Which thing.')")
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
                       "VALUES (5000, 0, 0, 'which thing', 'zh', ?, ?, ?)", [
@@ -204,6 +214,13 @@ class EnglishLexicon(unittest.TestCase):
         # en-de «us» -> mich ("colloquial: me", line 7) before «uns» ('objective case of "we"', line 8)
         first, ss = self.first("de", "us")
         self.assertEqual(first, "uns", [(s["definition"], [e["text"] for e in s["equivalents"]]) for s in ss])
+
+    def test_a_slang_vulgar_or_obsolete_sense_is_never_first(self):
+        # en-fa 119 «The line jerking» -> جلق زدن: the vulgar verb sense, or the slang noun's جلق, first; a learner
+        # must never get a vulgar word first while a plain sense has an equivalent
+        first, ss = self.first("fa", "jerk")
+        self.assertEqual(first, "\u06a9\u0634\u06cc\u062f\u0646",
+                         [(s["definition"], s["labels"], [e["text"] for e in s["equivalents"]]) for s in ss])
 
     def test_chinese_is_the_simplified_row(self):
         # the rebuilt en.db (dict, 2026-12-24) keeps Traditional and Simplified apart: 799 of the 2,000 commonest
