@@ -184,7 +184,10 @@ def headless(jid, url, stopped, chrome=None):
         return False, "no Chrome found on this computer"
     begin(jid)
     prof = tempfile.mkdtemp(prefix="parseh-rec-")
+    # --password-store=basic: the profile is a throwaway, and without it Chrome waits on the desktop's keyring
+    # (KDE's wallet, GNOME's keyring: org.freedesktop.secrets) and, that one locked, never loads the page
     args = [chrome, "--headless", "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check",
+            "--password-store=basic",
             "--autoplay-policy=no-user-gesture-required", "--disable-audio-output",
             "--auto-accept-this-tab-capture", "--ignore-certificate-errors", "--disable-gpu", url]
     proc = None
