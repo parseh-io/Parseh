@@ -367,7 +367,7 @@ class ServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         tag = "wordserver%d" % os.getpid()
-        cls.book = os.path.join(ROOT, "books", "japanese", tag)
+        cls.book = str(sandbox.place("books/japanese") / tag)
         cls._park(os.path.join(FIX, "books", "japanese", "mini-ja"), cls.book,
                   shutil.ignore_patterns("reader", "*.pdf", "*.aux", "*.log", "*.toc", "*.out"))
         cls.reader = "/books/japanese/%s/reader/" % tag
