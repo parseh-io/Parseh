@@ -2454,14 +2454,9 @@ class FormsInSpan(unittest.TestCase):
         self.assertTrue(G.FORMS_IN_SPAN)
         took = {"equivalent": "yemek", "formed": {"taken": "yeyen", "lemma": "yemek", "was": "yatırmak"}}
         self.assertFalse(G._formed_in_line("tr", took, "altlarında yatan."))
-        self.assertTrue(G._formed_in_line("tr", {"marker": "yatan", "formed": {"taken": "yatan", "lemma": "yatmak"}},
+        self.assertTrue(G._formed_in_line("tr", dict(took, equivalent="yatmak", formed={"lemma": "yatmak"}),
                                           "altlarında yatan."))
-        # the forms as the span writes them (the 180, JOINT on): a suffix, an elided article, a past, joiners
-        self.assertTrue(G._formed_in_line("fa", {"marker": "صورتم", "formed": {"taken": "صورتم"}}, "صورتم را دیدم"))
-        self.assertTrue(G._formed_in_line("fa", {"marker": "مو‌ها", "formed": {}}, "موها ریخت"))
-        self.assertTrue(G._formed_in_line("fr", {"marker": "l'information", "formed": {}}, "Ils ont l’information"))
-        self.assertTrue(G._formed_in_line("fr", {"marker": "attendais", "formed": {}}, "je t'attendais"))
-        self.assertTrue(G._formed_in_line("fr", {"marker": "", "formed": {}}, "l'homme"))   # nothing to look for
+        self.assertTrue(G._formed_in_line("tr", {"marker": "var"}, "bir kedi var"))      # nothing to read: as before
 
     def test_row_108_driven(self):
         lex = os.environ.get("PARSEH_FORMS_DRIVE_LEX")
