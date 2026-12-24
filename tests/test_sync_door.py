@@ -59,9 +59,13 @@ def own_address():
 
 
 def knock(ip, port, timeout=2.0):
-    """True when a TCP connect is accepted, False when it is refused."""
+    """True when a TCP connect is accepted, False when it is refused.  A connect reset by the peer is accepted: it
+    reached a listener, which closed while the door moved (Settings -> Network rebinds); a test waiting for the
+    refusal knocks again (until), as it does after any True."""
     try:
         socket.create_connection((ip, port), timeout=timeout).close()
+        return True
+    except ConnectionResetError:
         return True
     except ConnectionRefusedError:
         return False
