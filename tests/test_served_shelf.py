@@ -41,7 +41,7 @@ class ElsewhereServed(unittest.TestCase):
         tmp = Path(cls._td.name)
         cls.shelf, cls.videos = tmp / "elsewhere" / "books", tmp / "elsewhere" / "videos"
         book = cls.shelf / "english" / "mini-elsewhere"
-        shutil.copytree(FIX / "books" / "english" / "mini-en", book)
+        shutil.copytree(FIX / "books" / "english" / "mini-en", book, ignore=shutil.ignore_patterns("reader"))
         (book / "reader").mkdir()
         (book / "reader" / "index.html").write_bytes(READER)
         (book / "audio").mkdir()
@@ -117,7 +117,7 @@ class AHarnessOwnTree(unittest.TestCase):
         import serve
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
             book = Path(td) / "books" / "english" / "mini-own"
-            shutil.copytree(FIX / "books" / "english" / "mini-en", book)
+            shutil.copytree(FIX / "books" / "english" / "mini-en", book, ignore=shutil.ignore_patterns("reader"))
             with patch.object(serve._AtRoot, "directory", td):
                 self.assertEqual(serve.book_dir("/books/english/mini-own"), str(book))
                 self.assertEqual(serve.on_shelf(str(book)), "english/mini-own")
