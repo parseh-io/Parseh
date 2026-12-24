@@ -767,6 +767,9 @@ class EnglishAgreement(unittest.TestCase):
                          ["il", "", "attacher"])
 
     def test_there_was_and_we_had(self):         # en-fr 98 «y avoir», 146-like «avoir»
+        import glossphrase
+        p = mock.patch.object(glossphrase, "_forms_apply", lambda g: False)    # agree's own: no forms apply
+        p.start(); self.addCleanup(p.stop)
         rows = [_PW(1, "there", "there", "PRON", 2, "expl"), _PW(2, "was", "be", "VERB", 0, "root",
                                                                   {"Tense": "Past", "Number": "Sing",
                                                                    "Person": "3", "VerbForm": "Fin"})]
@@ -862,6 +865,10 @@ class EnglishAgreement(unittest.TestCase):
                          ["telle", "malveillance"])
 
     def test_there_is_in_every_language_and_its_negation(self):   # diag-d S-there-is
+        # agree's own existential, for a head where the forms lane's apply does not run (where it runs, the next test)
+        import glossphrase
+        p = mock.patch.object(glossphrase, "_forms_apply", lambda g: False)
+        p.start(); self.addCleanup(p.stop)
         was = {"Tense": "Past", "Number": "Sing", "Person": "3", "VerbForm": "Fin"}
         rows = [_PW(1, "there", "there", "PRON", 2, "expl"), _PW(2, "was", "be", "VERB", 0, "root", was)]
         said = {"there": ("",), "was": ("",)}
