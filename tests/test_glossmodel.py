@@ -1439,6 +1439,66 @@ class OtherGlossLanguages(unittest.TestCase):
         self.assertTrue(glossmodel.write_check("tr", "zh", answer, "\u6628\u5929\u665a\u4e0a\uff0c" + answer, units)[0])
 
 
+class CheckReadsWords(unittest.TestCase):
+    """write_check reads a gloss's words as the language writes them: (1) Persian's half space joins a word
+    (خانه‌اش is one), (2) the learner's language's grammar words, from the closed lists Parseh already holds
+    (glossunits.grammar_words: lib/lang/<key>.chunk.json's function words, the look-up's grammar table, docs/lang's
+    never-gloss list), are no words of meaning, (3) a run of Chinese or Japanese letters is cut into words by
+    glosstranslate.words (waiting: the engine lane mends it for those scripts)."""
+
+    U2 = [{"text": "evine", "meanings": ["x"]}, {"text": "gitti", "meanings": ["y"]}]
+
+    def test_a_half_space_does_not_end_a_word(self):
+        w = "\u062e\u0627\u0646\u0647\u200c\u0627\u0634"
+        self.assertEqual(glossmodel._words_of(w, "fa"), [w])
+        tr = "\u0639\u0644\u06cc \u062f\u06cc\u0634\u0628 \u0628\u0647 %s \u0631\u0641\u062a." % w
+        ok, why = glossmodel.write_check("tr", "fa", "\u0628\u0647 %s \u0631\u0641\u062a" % w, tr, self.U2)
+        self.assertTrue(ok, why)
+
+    def test_the_grammar_words_come_from_parseh_s_own_lists(self):
+        import glossing
+        import glossunits
+        with mock.patch.object(glossunits, "grammar_words", return_value={"zzglue": {"class": "AUX"}}):
+            self.assertIn("zzglue", glossmodel._free("fr"))
+            # into English and Italian core's STOP serves as before: their check (and the pins) unchanged
+            self.assertEqual(glossmodel._free("en"), set(glossing.STOP["en"]))
+            self.assertEqual(glossmodel._free("it"), set(glossing.STOP["it"]))
+
+    def test_a_compound_past_is_not_one_word_too_many(self):
+        for g, tr, answer in (("fr", "Hier soir, Ali est all\u00e9 chez lui.", "est all\u00e9 chez lui"),
+                              ("es", "Anoche Ali fue a su casa.", "fue a su casa")):
+            ok, why = glossmodel.write_check("tr", g, answer, tr, self.U2)
+            self.assertTrue(ok, "%s: %s" % (g, why))
+
+    @unittest.expectedFailure
+    def test_an_auxiliary_and_a_possessive_are_grammar_words_WAITING_for_the_lists(self):
+        # WAITING: lib/lang/ca.chunk.json and de.chunk.json list no function words, and docs/lang's never-gloss
+        # lists hold no auxiliary (va, ist) and no possessive (seva, seinem): Parseh's own lists must hold them
+        # (whoever owns lib/lang/); then this passes and its mark comes off
+        for g, tr, answer in (("ca", "Ahir al vespre l'Ali va anar a casa seva.", "va anar a casa seva"),
+                              ("de", "Ali ist gestern Abend zu seinem Haus gegangen.", "ist zu seinem Haus gegangen")):
+            ok, why = glossmodel.write_check("tr", g, answer, tr, self.U2)
+            self.assertTrue(ok, "%s: %s" % (g, why))
+
+    def test_a_vowel_sign_stays_in_its_word(self):
+        self.assertEqual(glossmodel._words_of("\u0917\u092f\u093e \u0939\u0948", "hi"),
+                         ["\u0917\u092f\u093e", "\u0939\u0948"])
+        self.assertEqual(glossmodel._words_of("\u0622\u062e\u0650\u0631", "fa"), ["\u0622\u062e\u0650\u0631"])
+
+    def test_the_check_asks_the_engine_for_the_words_of_an_unspaced_script(self):
+        import glosstranslate
+        with mock.patch.object(glosstranslate, "words", return_value=[[0, 2], [2, 4]]) as words:
+            self.assertEqual(glossmodel._words_of("\u53bb\u4e86\u4ed6\u5bb6", "zh"), ["\u53bb\u4e86", "\u4ed6\u5bb6"])
+            words.assert_called()
+
+    @unittest.expectedFailure
+    def test_a_chinese_gloss_is_read_in_words_WAITING_for_the_engine(self):
+        # WAITING: glosstranslate.words cuts a run of Chinese letters as one word today; the engine lane's second
+        # pass mends it for these scripts, and this test then passes (and its mark comes off)
+        lang, sent, tr, chunk, units, answer = glossmodelwrite.WRITE_EXAMPLE["zh"]
+        self.assertTrue(glossmodel.write_check("tr", "zh", answer, tr, units)[0])
+
+
 class VulgarMeanings(unittest.TestCase):
     """A meaning the dictionary labels vulgar (core's glossing._decent decides) is not offered in the question's list
     unless the translation says that word, and does not take one of the four places (fa-en: کردم was offered "to do;

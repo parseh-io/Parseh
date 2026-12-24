@@ -459,21 +459,63 @@ WRITE_MORE = 1             # words of meaning a written gloss may have beyond it
 
 
 def _free(gloss):
+    """The learner's language's words that are no words of meaning: core's STOP where it has the language (English,
+    Italian: as before, the check and the pins unchanged); elsewhere the smoothing's small words and the grammar words
+    of the closed lists Parseh already holds for every language (glossunits.grammar_words: lib/lang/<key>.chunk.json's
+    function words, the look-up's grammar table, docs/lang's never-gloss list), as the look-up folds them."""
     try:
         import glossing
-        got = glossing.STOP.get(_base(gloss))
-    except Exception:
-        got = None
-    if got is None:
-        import glossmodelwrite
-        got = set(glossmodelwrite.SMALL.get(_base(gloss), ()))
-    return set(got)
+        stop = glossing.STOP.get(_base(gloss))
+    except Exception:                   # noqa: BLE001
+        stop = None
+    if stop is not None:
+        return set(stop)
+    import glossmodelwrite
+    got = set(glossmodelwrite.SMALL.get(_base(gloss), ()))
+    try:
+        import glossunits
+        got |= {str(k).casefold() for k in (glossunits.grammar_words(_base(gloss)) or {})}
+    except Exception:                   # noqa: BLE001
+        pass
+    return got
 
 
-def _words_of(text):
+def _is_free(gloss, word, free):
+    if word in free:
+        return True
+    try:
+        import languages
+        import lookup
+        return lookup._fold(word, languages.get_or_default(_base(gloss))) in free
+    except Exception:                   # noqa: BLE001
+        return False
+
+
+# the learner's languages written without spaces: their words are the engine's (glosstranslate.words), not a run of
+# letters (WAITING: the engine lane mends words() for these scripts; until then a run is still one word)
+UNSPACED = ("ja", "zh")
+
+
+def _words_of(text, gloss=None):
+    """A text's words, folded: a run of letters, an apostrophe or (Persian) a half space inside one; in Chinese or
+    Japanese the engine's words."""
     import re
+    text = str(text or "")
+    if _base(gloss) in UNSPACED:
+        try:
+            import glosstranslate
+            return [text[a:b].casefold() for a, b in glosstranslate.words(text) if re.search(r"[^\W\d_]", text[a:b])]
+        except Exception:               # noqa: BLE001
+            pass
+    ch = r"(?:[^\W\d_]|%s)" % _MARKS
     return [re.sub(r"['\u2019]s$", "", w.casefold())
-            for w in re.findall(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)*", str(text or ""))]
+            for w in re.findall(r"%s+(?:['\u2019\u200c]%s+)*" % (ch, ch), text)]
+
+
+# the combining marks a word keeps inside it (Python's \w has none): Latin accents written apart, Arabic and Persian
+# short vowels, Devanagari's vowel signs and virama (गया had been read as गय)
+_MARKS = "[\u0300-\u036f\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e8\u06ea-\u06ed" \
+         "\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962\u0963]"
 
 
 def _sources_of(code, gloss, translation, units):
@@ -494,8 +536,8 @@ def _sources_of(code, gloss, translation, units):
                 pass
     for t in texts:
         t = re.sub(r"\s*[\(\[][^()\[\]]*[\)\]]", "", t)      # "self (oneself)": the parenthesis is no meaning
-        out += _words_of(re.sub(r"^to ", "", t.strip(), flags=re.I) if _base(gloss) == "en" else t)
-    out += _words_of(translation)
+        out += _words_of(re.sub(r"^to ", "", t.strip(), flags=re.I) if _base(gloss) == "en" else t, gloss)
+    out += _words_of(translation, gloss)
     return list(dict.fromkeys(out))
 
 
@@ -511,8 +553,8 @@ def write_check(code, gloss, text, translation, units):
     """(kept, why) of a written gloss: kept where every word of meaning in it is one the sources give (as itself or a
     form of it), and it has no more words of meaning than its chunk has units and WRITE_MORE."""
     free = _free(gloss)
-    mine = [w for w in _words_of(text) if w not in free]
-    if not _words_of(text):
+    mine = [w for w in _words_of(text, gloss) if not _is_free(gloss, w, free)]
+    if not _words_of(text, gloss):
         return False, "nothing written"
     pool = _sources_of(code, gloss, translation, units)
     stray = [w for w in mine if not any(_same_word(gloss, s, w) for s in pool)]
