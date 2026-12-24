@@ -381,10 +381,35 @@ def _complete_span(gloss, en, units):
 
 
 
+# --- the gloss language's elision, seen through by the claims (ELIDED_CLAIMS, off) ---
+ELIDED_CLAIMS = False           # en-fr 14 «l'autre», 28 «l'a», 4 «j’aime»: the claim is made on the word after the
+                                # elision, by the gloss language's own table (glossunits' recipe), never a list here
+
+
+def _unelided(gloss, tw):
+    """The folded translation words with an elided word cut off the front (l'autre -> autre), the places kept."""
+    try:
+        import glossunits
+        eli = (glossunits.recipe(gloss) or {}).get("elisions") or {}
+    except Exception:          # noqa: BLE001  no table: nothing cut
+        eli = {}
+    if not eli:
+        return tw
+    pres = sorted(eli, key=len, reverse=True)
+    out = []
+    for t in tw:
+        f = t.replace("’", "'")
+        cut = next((p for p in pres if f.startswith(p) and len(f) > len(p)), None)
+        out.append(f[len(cut):] if cut else t)
+    return out
+
+
 # --- from glossing.py: the words a word claims ---
 def _claims(gloss, w, tw, tcase):
     """The translation's words a chosen word stands for: its chosen equivalent where the links or the translation
     show it, else an alternative the links show; a name, the capitalised word that sounds like it."""
+    if ELIDED_CLAIMS:
+        tw = _unelided(gloss, tw)
     linked = w["unit"].get("_links") or set()
     if w["evidence"]["chose"] == "name" or (not w["equivalent"] and w["unit"]["kind"] != "grammar"):
         said = w.get("said") or ""

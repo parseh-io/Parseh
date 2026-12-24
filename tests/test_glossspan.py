@@ -119,5 +119,39 @@ class CompleteAsTranslated(unittest.TestCase):
         self.assertEqual(on, off)
 
 
+class ElidedClaims(unittest.TestCase):
+    """en-fr 14, 28, 4 (diag-d's trace on tree 2c8b): an elided form of the gloss language («l'autre», «l'a»,
+    «j’aime») hides the word a unit claims; ELIDED_CLAIMS cuts the elision by the gloss language's own table
+    (glossunits.recipe(gloss)["elisions"]) before matching, so «autre» is found in «l'autre»."""
+
+    def word(self, eq, kind="word"):
+        return {"unit": {"kind": kind, "words": ["x"]}, "evidence": {"chose": "translation"}, "equivalent": eq,
+                "alts": []}
+
+    def claims(self, on, gloss, eq, translation):
+        sp = G._tspans(translation)
+        tcase = [translation[a:b] for a, b in sp]
+        tw = [x.casefold() for x in tcase]
+        with mock.patch.object(G, "ELIDED_CLAIMS", on):
+            return G._claims(gloss, self.word(eq), tw, tcase)
+
+    def test_en_fr_14_other_in_l_autre(self):
+        t = "groupe à l'autre avec des"
+        self.assertEqual(self.claims(False, "fr", "autre", t), set())
+        self.assertEqual(self.claims(True, "fr", "autre", t), {2})
+
+    def test_curly_apostrophe_is_the_same(self):
+        t = "groupe à l’autre avec des"
+        self.assertEqual(self.claims(True, "fr", "autre", t), {2})
+
+    def test_a_word_that_only_begins_like_an_elision_is_not_cut(self):
+        # «lait» is no elision (no apostrophe): nothing cut, nothing found for «ait»
+        self.assertEqual(self.claims(True, "fr", "ait", "le lait"), set())
+
+    def test_a_language_without_elisions_is_unchanged(self):
+        t = "the other one"
+        self.assertEqual(self.claims(True, "en", "other", t), self.claims(False, "en", "other", t))
+
+
 if __name__ == "__main__":
     unittest.main()
