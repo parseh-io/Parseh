@@ -216,6 +216,9 @@ def better(gloss, lemma, upos, chosen, equivalents, translation, feats=None, oth
       translation uses it ("by": "backwards", with its "ref"); never first by itself."""
     if not (translation or "").strip() or not lemma:
         return None
+    import glossphrase
+    if glossphrase.grammar("en", gloss, lemma, lemma, upos) is not None:
+        return None                     # a grammar word is the table's (had: avoir, to: never «à la»)
     eqs = _agreeing(equivalents, upos, feats)
     if chosen and uses(gloss, [chosen], translation, weak=False):
         return None                     # used, and not only through a short form («رو» as رفتن)

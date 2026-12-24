@@ -14,9 +14,10 @@ installed gives nothing.
 import functools
 import re
 
-# the switch: the learner languages it serves (the coordinator, 12-24: fa and tr read better; de out until the
-# part-of-speech mend is read, fr and es until read at all); empty, `candidates` gives nothing
-BACKWARDS = frozenset(("fa", "tr"))
+# the switch: the learner languages it serves, as two blind readers found it (12-24, with the part-of-speech mend):
+# fa 19/1, 19/0; tr 11/2, 11/2; es 18/8, 19/5; fr 10/5, 8/5 (two of fr's worse were grammar words, now never
+# replaced); de 8/6, 8/5 stays out (doctor -> Ärztin, sich, pool); empty, `candidates` gives nothing
+BACKWARDS = frozenset(("fa", "tr", "es", "fr"))
 
 ITEM_WORDS = 3                  # an item of at most this many words is a gloss; a longer one is a definition
 _PAREN = re.compile(r"\([^()]*\)|\[[^\[\]]*\]|\{[^{}]*\}")

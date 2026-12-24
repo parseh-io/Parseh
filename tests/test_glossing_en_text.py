@@ -849,6 +849,12 @@ class TranslationUses(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def test_better_never_replaces_a_grammar_word(self):   # en-fr had -> avoir, to -> à la (read worse twice)
+        import glossuses
+        t = "nous avions dîné à la maison"
+        self.assertIsNone(glossuses.better("fr", "have", "AUX", "", ["avoir", "dîner"], t))
+        self.assertIsNone(glossuses.better("fr", "to", "PART", "", ["à la"], t))
+
     def test_better_takes_only_an_equivalent_of_the_parse_s_part_of_speech(self):
         # en-de 1 «she exclaimed in surprise»: the noun's Überraschung kept, never the verb's überraschen
         import glossuses
@@ -969,9 +975,9 @@ class LearnerDictionaryBackwards(unittest.TestCase):
     def test_the_part_of_speech_agrees(self):
         import glossback
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "attract", "VERB")], ["جلب کردن"])
-        # a set of learner languages: fa and tr now; de out until the part-of-speech mend is read, fr, es until read
-        self.assertEqual(glossback.BACKWARDS, frozenset(("fa", "tr")))
-        for g in ("de", "fr", "es"):
+        # a set of learner languages, as the readers found it: de out
+        self.assertEqual(glossback.BACKWARDS, frozenset(("fa", "tr", "es", "fr")))
+        for g in ("de",):
             self.assertEqual(glossback.candidates(g, "attract", "VERB"), [], g)
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "NOUN")], ["تکان"])
         self.assertEqual([c["head"] for c in glossback.candidates("fa", "jerk", "VERB")], ["تکان دادن"])
