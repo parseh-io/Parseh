@@ -323,6 +323,36 @@ def _found(gloss, text, tw, among=None):
     return got
 
 
+ADJACENT_VOTE = True    # a candidate of several words is the translation's only where its words stand together
+
+
+def _together(hit, tw=None, gloss="en"):
+    """Do the translation's word indexes `hit` stand together, in order: next to each other, or with one of the
+    gloss language's small words between (ice cream; kick the bucket)?"""
+    stop = _stop(gloss)
+    return all(b == a + 1 or (b == a + 2 and tw is not None and tw[a + 1] in stop) for a, b in zip(hit, hit[1:]))
+
+
+def _found_together(gloss, text, tw):
+    """As _found, the candidate's content words standing together in the translation, in order -> indexes or []."""
+    want = _content(gloss, text)
+    stop = _stop(gloss)
+    for k in range(len(tw)):
+        if not _same(gloss, want[0], tw[k]):
+            continue
+        got, at = [k], k
+        for a in want[1:]:
+            nxt = next((m for m in (at + 1, at + 2) if m < len(tw) and _same(gloss, a, tw[m]) and
+                        (m == at + 1 or tw[at + 1] in stop)), None)
+            if nxt is None:
+                break
+            got.append(nxt)
+            at = nxt
+        if len(got) == len(want):
+            return got
+    return []
+
+
 # --------------------------------------------------------------------- choosing one unit
 NOTE_NOT_MEANING = re.compile(r"\b(form|spelling|variant|misspelling|abbreviation|contraction|romanization|"
                               r"transliteration) of\b|\b(forma|grafia|variante) di\b", re.I)
@@ -444,11 +474,15 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
         if translation:
             # a candidate that names more of the translation's words says more of it ("ice cream" over "ice")
             hit = _found(use_gloss, e["text"], translation)
-            if hit:
+            if hit and ADJACENT_VOTE and len(hit) > 1:
+                hit = _found_together(use_gloss, e["text"], translation)    # en-de 48 «aber nicht»: «Aber» and
+            if hit:                                                         # «nicht» apart say no "but not"
                 w.append(("translation", WEIGHTS["translation"] + 0.3 * (len(hit) - 1), e["text"]))
             linked = (u.get("_links") or set())
             if not (linked and set(hit) & linked):      # the links show one of its words, the rest beside it
                 hit = _found(use_gloss, e["text"], translation, linked) if linked else []
+            if hit and ADJACENT_VOTE and len(hit) > 1 and not _together(sorted(hit), translation, use_gloss):
+                hit = []
             if hit:
                 w.append(("links", WEIGHTS["links"] + 0.3 * (len(hit) - 1), e["text"]))
         if c.get("usual"):
@@ -524,7 +558,9 @@ def _choose(code, gloss, variety, u, ctx):
             w["has_subject"] = _has_subject(analysis, u["span"])
             w["parsed"] = analysis is not None
             return w, endings
-    function = u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
+    periph = PERIPHRASTIC_FINAL and base_code == "en" and hasattr(glossphrase, "periphrastic") and \
+        glossphrase.periphrastic(surface, u["lemma"]) is not None    # be going to, used to: one auxiliary
+    function = periph or u["kind"] == "grammar" or upos in ("ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART") or (
         base_code == "tr" and u["lemma"].casefold() == "o")      # o, onu, onunla: the pronoun, parsed or not
     mark = glossphrase.grammar(base_code, gloss, surface, u["lemma"], upos=upos) if function else None
     if mark == "that" and base_code == "tr" and u["lemma"].casefold() == "o" and gloss == "en" and (
@@ -538,7 +574,8 @@ def _choose(code, gloss, variety, u, ctx):
         mark = named
     fallback = None
     if GRAMMAR_FALLBACK and table is not None and mark == table and table and not table.startswith("(") and \
-            u["lemma"] not in MARKERS.get(base_code, {}):      # 50, 102: را is a label, never a sense ("about")
+            u["lemma"] not in MARKERS.get(base_code, {}) and not periph:     # 50, 102: را is a label, never a
+        #                                                                  sense ("about"); an auxiliary's is final
         fallback, mark = table, None    # chosen like any word first; the list's word where nothing chooses
     if mark is not None:
         w = _word(u, None, [], "grammar", endings, upos)
@@ -2310,6 +2347,16 @@ def _empty_span(gloss, en, got2, words, mine):
 EN_SOUND = True     # English as the text: its sound line and head sounds from en.db's IPA (sound's aab88c5a)
 
 
+def _joined(parts):
+    """A composed gloss's parts joined by spaces; a part ending in an apostrophe joins the next (l'homme, dell'anno)."""
+    out = ""
+    for k, x in enumerate(parts):
+        if k and not (EN_AGREE_SEAM and out.endswith(("'", "’"))):
+            out += " "
+        out += x
+    return out
+
+
 def _one_script(code, gloss):
     """Do the source and the gloss write the same script (English into Turkish; not English into Persian)?"""
     a = languages.get_or_default(code).script
@@ -2546,6 +2593,9 @@ PARSE_DECIDES = True     # (2) German er/ihn "it", der "who": a pronoun's or art
 GRAMMAR_TO_WRITER = False  # (129's arm) an unconfirmed grammar word: nothing said, the writer offered its senses
 GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's closed list with senses is chosen like
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
+EN_AGREE_SEAM = True        # English as the text: glossphrase.agree after the verb groups (entext's agreement.md)
+PERIPHRASTIC_FINAL = True   # English auxiliaries of several words (glossphrase.periphrastic): the table word is
+#                             final, never the vote's, never read word by word (en-tr 9, 138 kalkış; en-de 143)
 NAME_PHRASE_PART = True  # a frequency name the translations write second in a capitalised phrase (Privet Drive) names nothing alone
 NAME_BY_SOUND = True    # the list's spelling: nearest the name's sound first, then the commonest (هوچ huč: Hooch 4, not Hutch 11)
 NAME_FREQUENT = True    # part 2: a dictionary word the book's translations spell as one name, 3+ times, 2 in 3
@@ -4316,6 +4366,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         w["deprel"] = _deprel_at(analysis, w["span"])
         w["_ud"] = [sorted(x, key=str) for x in _ud_at(analysis, w["span"])]   # lists: the word goes out as JSON
     _verb_groups(code, gloss, variety, words, groups, ctx)
+    if EN_AGREE_SEAM and languages.get_or_default(code).code.split(".")[0] == "en":
+        import glossphrase
+        if hasattr(glossphrase, "agree"):       # entext: an article, possessive or demonstrative takes its noun's
+            glossphrase.agree(gloss, words, analysis)     # gender and number; be and have by the parse
     if spans:
         words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
     level = [n for n in got.names() if n in use]
@@ -4420,7 +4474,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                     sounds[i] = next((p.get("sound") or p.get("tr") or "" for p in line.get("pieces") or ()
                                       if list(p.get("span") or ()) == list(w["span"])), "")
         lc = (line.get("chunks") or [{}] * len(spans))[j] if j < len(line.get("chunks") or ()) else {}
-        en = " ".join(parts)
+        en = _joined(parts)
         en = re.sub(r"\b(if|se) (?=\1\b)", "", en)     # eğer söylersem: "if" once, from the word or the verb
         if gloss == "en":               # i suoi amici: "his friends", never "the his friends"
             en = re.sub(r"\b(?:[Tt]he|[Aa]n?) (my|your|his|her|its|our|their|his/her)\b", r"\1", en)

@@ -825,12 +825,12 @@ class OnTheInstalledDictionary(unittest.TestCase):
             self.assertEqual(G._no_lead_conj("en", "and he", [w(0, 3, "and")], [0]), "and he", "the chunk's and")
 
     def test_a_word_standing_as_itself_in_a_gloss_of_its_own_script_is_spelt_not_sounded(self):
-        # en-tr 67 «ˈbruərz çok anlatmak mektubu», 123 «ama hid düşmek»: English into Turkish shares its script, so
+        # en-tr 67 «ˈbruərz çok anlatmak mektubu», 97 «ˈwɑrən smɪθ»: English into Turkish shares its script, so
         # a word that stands as itself stands by its spelling, never by its sound in IPA
         for s, c, t, want in (("Brewer’s very generously worded letter.", "Brewer’s very generously worded letter.",
                                "Brewer'ın mektubu çok cömertçe yazılmış.", "Brewer"),
-                              ("But he'd fallen into shallow water where he couldn't turn over.", "But he'd fallen",
-                               "Ama sığ sulara düşmüştü, dönemiyordu.", "he'd")):
+                              ("Warren Smith,” he said, “where we will teach you to rest.”", "Warren Smith,”",
+                               'Warren Smith, dedi, "Sana dinlenmeyi öğreteceğiz".', "Warren Smith")):
             a = s.index(c)
             spans = [x for x in ([0, a], [a, a + len(c)], [a + len(c), len(s)]) if x[1] > x[0]]
             j = spans.index([a, a + len(c)])
@@ -839,6 +839,43 @@ class OnTheInstalledDictionary(unittest.TestCase):
             en = r["chunks"][j]["en"]
             self.assertNotRegex(en, "[ˈðɛɪəʊɑθʃʒŋ]", c)
             self.assertIn(want, en)
+
+    def test_an_english_auxiliary_of_several_words_takes_its_table_word(self):
+        # entext's periphrastic(): "used to" is one auxiliary, its table word «eskiden» final -- never the vote's
+        # «alışkın» (accustomed) that the translation happens to hold (en-tr 9, 138: «kalkış» for "going to")
+        import glossphrase
+        if not hasattr(glossphrase, "periphrastic"):
+            self.skipTest("no periphrastic() in glossphrase")
+        r = G.read_sentence("en", "tr", "We used to play here.", None, levels=["dictionary", "analyzer"],
+                            context={"translation": "Burada oynamaya alışkındık."})
+        w = next(w for w in r["words"] if w["lemma"] == "used to")
+        self.assertEqual(w.get("marker"), "eskiden")
+
+    def test_english_as_the_text_agrees_its_small_words_and_joins_an_apostrophe(self):
+        # entext's agreement.md (en-fr group A): glossphrase.agree after the verb groups -- the article takes its
+        # noun's gender, the possessive its number -- and «l'» joins the next word («l' orchestre» before)
+        import glossphrase
+        if not hasattr(glossphrase, "agree"):
+            self.skipTest("no agree() in glossphrase")
+        r = G.read_sentence("en", "fr", "The orchestra played her songs.", None, levels=["dictionary", "analyzer"])
+        en = r["chunks"][0]["en"]
+        if "orchestre" not in en:
+            self.skipTest("orchestra is not orchestre in the installed dictionary")
+        self.assertIn("l'orchestre", en)
+        self.assertIn("ses", en.split())
+
+    def test_a_candidate_of_several_words_wins_the_vote_only_standing_together(self):
+        # en-de 48: «aber nicht», a real row of `but` ("except"), won because the translation holds «Aber» and,
+        # far off, «nicht»; apart they say no "but not": the table's «aber» stands
+        self.assertEqual(G._found_together("de", "aber nicht", ["aber", "ich", "nicht"]), [])
+        self.assertEqual(G._found_together("de", "aber nicht", ["ja", "aber", "nicht"]), [1, 2])
+        s = "“But I swore I wouldn’t tell it and here I am tantalizing you.”"
+        c = "“But I swore"
+        r = G.read_sentence("en", "de", s, [[0, len(c)], [len(c), len(s)]],
+                            levels=["dictionary", "analyzer", "translator", "sentence"],
+                            context={"translation": "Aber ich habe geschworen, es nicht zu erzählen, und jetzt "
+                                                    "versuche ich, dich zu verführen."})
+        self.assertNotIn("nicht", r["chunks"][0]["en"])
 
     def test_a_span_keeps_the_chunks_negation(self):
         # Design 1 switch 4, en-tr 50: «artık genç» for "no longer young" reversed the meaning; the translation's
