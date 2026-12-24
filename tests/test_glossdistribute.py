@@ -14,6 +14,7 @@ glosstranslate.links mocked), so a test sees the search alone.
   * both translators: the agreed share, else the stronger; neither says it: unexpressed;
   * no translator that scores here: None, and the switch is off.
 """
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -166,6 +167,85 @@ class Both(Mocked):
         self.assertTrue(got["proposals"][1]["unexpressed"])
         self.assertIsNone(got["proposals"][1]["provider"])
         self.assertEqual(got["proposals"][1]["doubt"]["translators"], "neither says it")
+
+
+# THE CHOICE BETWEEN TRANSLATORS (propose), on recorded divisions, no model: the fresh es-en 150 sentence 17 as
+# distribute() divided it (fresh150/full-es-en.jsonl): labels and strengths as recorded.  Chunk by chunk the stronger
+# share mixes the two partitions at a boundary where they disagree: «has» and «a» fall between (an ORPHAN: both
+# translations hold them, no line shows them).
+ES = "––El caso es que Rosa tiene ya novio."
+ES_CHUNKS = [[0, 12], [13, 27], [28, 37]]
+ES_DIV = {"nllb": ("The thing is, Rosa already has a boyfriend.", [0, 0, 0, 1, 2, 2, 2, 2], [0.7197, 0.9826, 0.6258]),
+          "quickmt": ('"The case is that Rosa has a boyfriend.', [0, 0, 0, 1, 1, 1, 1, 2], [0.8512, 0.9578, 0.876])}
+
+
+def recorded(div):
+    """{provider: (translation, labels, strengths)} -> distribute()'s per-translator divisions, as recorded."""
+    per = {}
+    for pid, (t, labels, strengths) in div.items():
+        tsp = [[m.start(), m.end()] for m in re.finditer(r"[^\W_]+(?:['’][^\W_]+)?", t)]
+        chunks = []
+        for c, st in enumerate(strengths):
+            ws = [k for k, l in enumerate(labels) if l == c]
+            runs = []
+            for k in ws:
+                if runs and k == runs[-1][1] + 1:
+                    runs[-1][1] = k
+                else:
+                    runs.append([k, k])
+            stretches = [[tsp[a][0], tsp[b][1]] for a, b in runs]
+            chunks.append({"stretches": stretches, "texts": [t[tsp[k][0]:tsp[k][1]] for k in ws],
+                           "text": " ".join(t[a:b] for a, b in stretches), "strength": st, "unexpressed": not ws,
+                           "features": {"agreed": 0.0}, "per_word": [{"k": k, "s": 1.0} for k in ws],
+                           "doubt": {"margin": 0.5, "sources": {}}})
+        per[pid] = {"provider": pid, "translation": t, "tspans": tsp, "labels": labels, "chunks": chunks}
+    return per
+
+
+def shown(props):
+    return sorted(w.casefold() for p in props for w in re.findall(r"[^\W_]+", p["text"]))
+
+
+class Choice(unittest.TestCase):
+    def test_today_chunk_by_chunk(self):
+        """Switches off: the stronger share per chunk, as before (the recorded proposal)."""
+        pr = G.propose("en", recorded(ES_DIV))
+        self.assertEqual([(p["provider"], p["text"]) for p in pr],
+                         [("quickmt", "The case is"), ("nllb", "Rosa"), ("quickmt", "boyfriend")])
+
+    def test_orphan_in_the_doubt_record(self):
+        """Whatever the arm, a word both translations hold that no line shows is named in the doubt record."""
+        pr = G.propose("en", recorded(ES_DIV))
+        self.assertEqual(sorted(pr[1]["doubt"]["orphan"]), ["a", "has"])
+        self.assertEqual(pr[0]["doubt"]["orphan"], [])
+        self.assertEqual(pr[1]["doubt"]["doubled"], [])
+
+    def test_stretch_between_agreeing_seams(self):
+        """seam_choice: the two partitions agree after chunk 0 and not after chunk 1, so chunks 1-2 are one stretch
+        and ONE translator speaks in it (the larger summed strength): nothing lost, nothing twice."""
+        pr = G.propose("en", recorded(ES_DIV), dict(G.DEFAULT, seam_choice=1))
+        self.assertEqual(pr[1]["provider"], pr[2]["provider"])
+        self.assertEqual([p["text"] for p in pr[1:]], ["that Rosa has a", "boyfriend"])
+        self.assertEqual(shown(pr).count("has"), 1)
+        self.assertEqual(pr[1]["doubt"]["orphan"], [])
+        self.assertEqual(pr[1]["doubt"]["stretch"], [1, 2])
+
+    def test_give_back(self):
+        """give_back: an orphan goes back once to a chunk its translator gave it, on its own side of the line."""
+        pr = G.propose("en", recorded(ES_DIV), dict(G.DEFAULT, give_back=1))
+        self.assertEqual(shown(pr).count("has"), 1)
+        self.assertEqual(shown(pr).count("a"), 1)
+        self.assertEqual(sum(len(p["doubt"].get("given_back", [])) for p in pr), 2)
+
+    def test_no_seam_no_change(self):
+        """One translator only, or partitions that agree everywhere: the arms change nothing."""
+        one = recorded({"nllb": ES_DIV["nllb"]})
+        for arm in ({"seam_choice": 1}, {"give_back": 1}):
+            self.assertEqual([p["text"] for p in G.propose("en", one, dict(G.DEFAULT, **arm))],
+                             ["The thing is", "Rosa", "already has a boyfriend"])
+
+    def test_arms_off(self):
+        self.assertEqual((G.DEFAULT["seam_choice"], G.DEFAULT["give_back"]), (0, 0))
 
 
 class Nothing(unittest.TestCase):
