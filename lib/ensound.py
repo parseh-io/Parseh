@@ -141,6 +141,14 @@ def _stressed(s):
     return s if "ˈ" in s else "ˈ" + s.lstrip("ˌ")
 
 
+# a0.8.7 (eval-c's en-tr reread): en.db writes some sounds phonetically with a glide, [aj] I, [ðɪj] the; the vowel
+# + j or w that no vowel follows is the house style's diphthong (aɪ eɪ ɔɪ i, aʊ oʊ u), never æ + j.
+RULE_EN_GLIDE = True
+# the titles before a name, from this closed table (en.db's Dr is "drive"; Mr. has no sound of its own)
+RULE_EN_TITLES = True
+_TITLES = {"mr": "ˈmɪstər", "mrs": "ˈmɪsɪz", "ms": "mɪz", "dr": "ˈdɑktər", "st": "seɪnt", "messrs": "ˈmɛsərz"}
+
+
 def house(ipa, spelling=""):
     """Wiktionary's IPA (`/…/`, else `[…]`) in en.md's house style; `spelling` is the word as written (a British
     centring diphthong takes the r the spelling writes; the flap is t, or d where the spelling writes d and no t)."""
@@ -155,6 +163,12 @@ def house(ipa, spelling=""):
                  ("ʔ", "t"), ("ɨ", "ɪ"), ("ʍ", "w"), ("ɵ", "oʊ"), ("ɘ", "ə"), ("ʉ", "u"), ("ᵻ", "ɪ"), ("ɑɪ", "aɪ"),
                  ("ɑʊ", "aʊ"), ("ɛɪ", "eɪ"), ("ʌɪ", "aɪ"), ("ɔɪ", "ɔɪ")):
         s = s.replace(a, b)
+    if RULE_EN_GLIDE:                                           # [aj] I, [ðɪj] the: a phonetic glide is the diphthong
+        nv = "(?![·ˈˌ]?[iɪeɛæaɑɔoʊuʌəɚɝ])"
+        for v, d in (("a", "aɪ"), ("e", "eɪ"), ("ɛ", "eɪ"), ("ɔ", "ɔɪ"), ("o", "ɔɪ"), ("ɪ", "i"), ("i", "i")):
+            s = re.sub(v + "ː?j" + nv, d, s)
+        for v, d in (("a", "aʊ"), ("æ", "aʊ"), ("o", "oʊ"), ("ə", "oʊ"), ("ʊ", "u"), ("u", "u")):
+            s = re.sub(v + "ː?w" + nv, d, s)
     s = s.replace("ɾ", "d" if ("d" in sp and "t" not in sp) else "t")
     s = re.sub("([nlm])[\u0329\u030d]", r"ə\1", s)              # button ˈbʌtn̩: ˈbʌtən
     s = s.replace("əən", "ən").replace("əəl", "əl").replace("əəm", "əm")
@@ -400,10 +414,18 @@ def _ending(w, tag, lemma, upos):
                 tries.append((w[:-cut], t))
                 if t in ("VBG", "VBD", "JJR", "JJS"):
                     tries.append((w[:-cut] + "e", t))              # making: make; saved: save
+                stem = w[:-cut]
+                if t in ("VBD", "JJR", "JJS", "NNS") and stem.lower().endswith("i") and len(stem) > 2:
+                    tries.append((stem[:-1] + "y", t))              # hungrier: hungry; carried: carry
+                if t in ("VBG", "VBD", "JJR", "JJS") and len(stem) > 3 and stem[-1] == stem[-2] and \
+                        stem[-1].lower() not in "aeiouyslz":
+                    tries.append((stem[:-1], t))                    # bigger: big; stopped: stop
     for base_word, t in tries:
         suf = {"VBD": ("ed", "d"), "VBN": ("ed", "d"), "VBZ": ("s",), "NNS": ("s",), "NNPS": ("s",),
                "VBG": ("ing",), "JJR": ("er", "r"), "RBR": ("er", "r"), "JJS": ("est", "st"),
                "RBS": ("est", "st")}.get(t or "", ())
+        if suf and lw.endswith(("ier", "iest", "ied", "ies")) and base_word.lower().endswith("y"):
+            suf = ("er", "est", "ed", "es", "d", "s")          # hungrier hungry: the spelling's y -> i
         if not suf or not lw.endswith(suf):
             continue                                            # went, children: no regular ending to add
         base = _entry_sound(base_word, upos if t == tag else None)
@@ -534,6 +556,11 @@ def line(text, analysis=None, analyzer=True):
         elif inside:
             upos = inside[0][2]
         low = w.lower().replace("’", "'")
+        nxt0 = found[k + 1].group(0) if k + 1 < len(found) else ""
+        if RULE_EN_TITLES and low in _TITLES and w[:1].isupper() and (text[end:end + 1] == "." or nxt0[:1].isupper()):
+            words.append({"at": at, "end": end, "w": w, "sound": _TITLES[low], "how": "title", "source": "title",
+                          "sure": True})
+            continue
         if RULE_EN_NUMBERS and any(a <= at < b for a, b in formulas):
             words.append({"at": at, "end": end, "w": w, "sound": "", "how": "unknown", "source": "", "sure": False})
             continue

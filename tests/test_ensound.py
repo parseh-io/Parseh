@@ -313,3 +313,41 @@ class Numbers(Base):
     def test_what_is_no_number_stays_out(self):
         self.assertEqual(self.tr("CaCO3"), "")
         self.assertEqual(ensound.line("Figure 23a", analysis=False)["unread"], 2)
+
+
+class EnTrReread(Base):
+    """a0.8.7, eval-c's en-tr reread: I sounded æj (en.db's phonetic [aj]), the titles Mr. Dr. dropped or misread,
+    a regular comparative whose lemma has a sound (hungrier) left out."""
+    def setUp(self):
+        super().setUp()
+        self.db.executemany("INSERT INTO entry VALUES (?, ?, '', ?, ?)", [
+            (200, "I", "[aj]", "pron"), (201, "hungry", "/ˈhʌŋ.ɡɹi/", "adj"), (202, "big", "/bɪɡ/", "adj"),
+            (203, "happy", "/ˈhæp.i/", "adj"), (204, "Dr", "/dɹaɪv/", "noun"), (205, "Gatsby", "", "name"),
+            (206, "Paul", "/pɔl/", "name")])
+
+    def tr(self, text):
+        return ensound.line(text, analysis=False)["tr"]
+
+    def test_a_phonetic_glide_is_the_diphthong(self):
+        h = ensound.house
+        self.assertEqual(h("[aj]"), "aɪ")
+        self.assertEqual(h("[ej]"), "eɪ")
+        self.assertEqual(h("[bɔj]"), "bɔɪ")
+        self.assertEqual(h("[haw]"), "haʊ")
+        self.assertEqual(h("[gow]"), "goʊ")
+        self.assertEqual(h("[sɪj]"), "si")
+        self.assertEqual(h("[juw]"), "ju", "a j before a vowel begins the syllable")
+        self.assertEqual(ensound.word("I")[0], "aɪ")
+
+    def test_the_titles(self):
+        self.assertEqual(self.tr("Mr. Paul"), "ˈmɪstər pɔl")
+        self.assertEqual(self.tr("Mrs. Paul"), "ˈmɪsɪz pɔl")
+        self.assertEqual(self.tr("Dr. Paul"), "ˈdɑktər pɔl", "a title, not the dictionary's Dr (drive)")
+        self.assertEqual(self.tr("St. Paul"), "seɪnt pɔl")
+        self.assertEqual(self.tr("Ms. Paul"), "mɪz pɔl")
+
+    def test_a_regular_comparative_takes_the_regular_ending(self):
+        self.assertEqual(ensound.word("hungrier")[0], "ˈhʌŋgriər")
+        self.assertEqual(ensound.word("hungriest", "ADJ", "JJS", "hungry")[0], "ˈhʌŋgriɪst")
+        self.assertEqual(ensound.word("bigger")[0], "ˈbɪgər")
+        self.assertEqual(ensound.word("happiest")[0], "ˈhæpiɪst")
