@@ -61,6 +61,7 @@ WHEN (keys of a reading's `when`; a list means any of them):
     later, not_later    one of these words comes / none comes in the next eight of the sentence (ne … que)
     prev_any            one of these words is among the five before (plus … que: "than")
     tag, prev_tag       (see above) the previous word's own tag starts with one of these
+    next_pre            the next word starts with one of these (Japanese に before 行きました, 来る: "to")
     phrase_next         the words that follow, joined by one space, start with this (um so, ما لك)
 
 Without ctx (no parse) only the readings without `when` hold: what the closed list said before, byte-equal for fa,
@@ -94,7 +95,7 @@ AR_PROCLITICS = ("و", "ف", "ب", "ل", "ك", "س")          # a token's leadin
 
 def _main(t):
     """A token's first syntax word past its leading Arabic proclitics (وقال -> قال); the first word elsewhere."""
-    ws = [w for w in t.parsed() if w.upos]
+    ws = [w for w in t.parsed() if w.upos or w.native]
     k = 0
     while k < len(ws) - 1 and fold(ws[k].lemma) in AR_PROCLITICS:
         k += 1
@@ -150,13 +151,13 @@ def context(analysis, span, sentence=None, lemma=None):
             order.append((w, t))
     me = None
     for w, t in order:
-        if t.start < span[1] and t.end > span[0] and w.upos:
+        if t.start < span[1] and t.end > span[0] and (w.upos or w.native):   # ja, zh: the tagger's tag alone
             me = (w, t)
             break
     if me is None:
         return {}
     w, t = me
-    own = [x for x in t.parsed() if x.upos]
+    own = [x for x in t.parsed() if x.upos or x.native]
     pick = next((x for x in own if lemma and fold(x.lemma) == fold(lemma)), None) or _main(t) or w
     if pick is not w and len(own) > 1:
         w = pick
@@ -322,6 +323,10 @@ def _holds(when, ctx, tab):
                 return False
         elif k in ("passive", "first", "cap", "question", "under_prep", "imperative"):
             if bool(ctx.get(k)) != bool(v):
+                return False
+        elif k == "next_pre":
+            nx = ctx.get("next") or ""
+            if not any(nx.startswith(fold(x)) for x in (v if isinstance(v, list) else [v])):
                 return False
         elif k == "phrase_next":
             vs = v if isinstance(v, list) else [v]
