@@ -1057,6 +1057,7 @@ def analyzer_choices(code, text, res):
         if not sel or not sel.lemma or sel.lemma_status != analyzer.CONTEXTUAL:
             continue
         cands = [c for c in tok.candidates if c.lemma == sel.lemma] or list(tok.candidates)
+        lemma_only = False
         if sel.analysis is not None and 0 <= sel.analysis < len(tok.candidates) \
                 and tok.candidates[sel.analysis] in cands:
             # the analysis the sentence chose, first among its lemma's
@@ -1067,6 +1068,7 @@ def analyzer_choices(code, text, res):
             # analyses, the person, voice and mood the sentence shows (lib/wordarabic.py rank_analyses)
             import wordarabic                                    # noqa: E402
             cands = wordarabic.rank_analyses(text, tok, cands)
+            lemma_only = True
         others = [c for c in tok.candidates if c not in cands]
         sounds = [ar_candidate_sound(c) for c in cands]
         if not sounds or not sounds[0]:
@@ -1079,6 +1081,8 @@ def analyzer_choices(code, text, res):
         full = ar_full_sound(cands[0])
         out[(tok.start, tok.end)] = {"sound": sounds[0], "how": HOW_ANALYZER, "alts": alts,
                                      "full": full if full and full != sounds[0] else ""}
+        if lemma_only:
+            out[(tok.start, tok.end)]["lemma_only"] = True        # its vowels are an order, not the analyzer's choice
     return out
 
 
