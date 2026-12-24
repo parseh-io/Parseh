@@ -1,0 +1,32 @@
+{
+ "_why": "Closed grammatical classes lib/glossforms.py builds a Persian form by, as data: change a line here, not the code.",
+ "experiencer_clitic": {
+  "_pattern": "A compound of a non-verbal piece (a noun or adjective) and a light verb whose English subject is the experiencer. The experiencer is a possessive clitic on the non-verbal piece; the verb stays third person singular whatever the person (I remember: یادم می‌آید; she fell asleep: خوابش برد; we were cold: سردمان بود). After a silent ه the clitic is written ‌ام ‌ات ‌اش (خنده‌ام گرفت).",
+  "_filled": "From the grammars' descriptions of the Persian impersonal / experiencer construction (Lazard, A Grammar of Contemporary Persian; Mahootian, Persian, Descriptive Grammars), written from memory: no grammar is on this computer to check against. Not from the glossed sentences and not from fa.db (seven of the members are no fa.db headword).",
+  "members": [
+   "یاد آمدن",
+   "یاد رفتن",
+   "خوش آمدن",
+   "بد آمدن",
+   "خواب آمدن",
+   "خواب بردن",
+   "خواب گرفتن",
+   "خنده گرفتن",
+   "گریه گرفتن",
+   "عطسه گرفتن",
+   "سکسکه گرفتن",
+   "لج گرفتن",
+   "دل گرفتن",
+   "دل سوختن",
+   "دل خواستن",
+   "حیف آمدن",
+   "زور آمدن",
+   "درد آمدن",
+   "سرد بودن",
+   "گرم بودن",
+   "سرد شدن",
+   "گرم شدن",
+   "حوصله سر رفتن"
+  ]
+ }
+}

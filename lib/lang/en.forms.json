@@ -1,0 +1,22 @@
+{
+ "_why": "Closed grammatical classes lib/glossforms.py reads English by, as data: change a line here, not the code.",
+ "past_is_base": {
+  "_pattern": "A word that is one verb's base form and another verb's past (lay: lay, and lie's past). The parser often gives the base reading (who lay beneath them: lemma lay, Tense=Pres). Where the word, as written, has no object and is active, it is the other verb's past -- decided only where the base verb NEEDS an object and the other can go without one.",
+  "_derived": "By the cache tool tools/en_past_class.py from en.db's own tables: the form table's 'past' rows whose form is a verb headword of its own (137 single-word pairs), kept where every current sense of the base verb is tagged transitive or ditransitive and a current sense of the other is tagged intransitive (current: not archaic, obsolete, dialectal, rare). The 123 pairs no object decides (found/find, saw/see, ground/grind, bore/bear) are left out: both readings take an object or neither needs one.",
+  "members": {
+   "bit": "bite",
+   "drove": "drive",
+   "fell": "fall",
+   "felt": "feel",
+   "lay": "lie",
+   "lit": "light",
+   "mislay": "mislie",
+   "overbore": "overbear",
+   "rose": "rise",
+   "shore": "shear",
+   "shot": "shoot",
+   "spoke": "speak",
+   "wound": "wind"
+  }
+ }
+}

@@ -278,6 +278,8 @@ class PersianVerb(_Dicts):
         self.assertForm(G.finite("fa", "یاد آمدن", F("past", 1, "sg", neg=True)), "یادم نیامد")
         self.assertForm(G.finite("fa", "خوش آمدن", F("pres", 2, "pl")), "خوشتان می" + Z + "آید")
         self.assertForm(G.finite("fa", "آمدن", F("pres", 1, "sg")), "می" + Z + "آیم")     # a plain verb: its own person
+        self.assertForm(G.finite("fa", "خنده گرفتن", F("past", 1, "sg")), "خنده" + Z + "ام گرفت")   # after a silent ه
+        self.assertIn("حوصله سر رفتن", G.FA_EXPERIENCER)          # the class is fa.forms.json's, not the code's
 
     def test_en_fa_7_he_comes_back(self):                # FORMS-TESTS en-fa 7: the preverb before می (برمی‌گردد)
         self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg")), "برمی‌گردد")
@@ -758,10 +760,13 @@ class Apply(_Dicts):
 
     def test_lay_with_no_object_is_lie(self):    # recount 035c2122 tr 108: «who lay beneath them» took yerler (yemek)
         lay = _w(2, "lay", "VERB", "acl:relcl", 0, Tense="Pres", VerbForm="Fin", Mood="Ind")
-        self.assertEqual(G._en_verb_lemma(lay, [_w(1, "who", "PRON", "nsubj", 2), _w(3, "they", "PRON", "obl", 2)]),
-                         "lie")
-        self.assertEqual(G._en_verb_lemma(lay, [_w(1, "she", "PRON", "nsubj", 2), _w(3, "table", "NOUN", "obj", 2)]),
-                         "lay")                               # she lay the table: lay's own
+        alone = [_w(1, "who", "PRON", "nsubj", 2), _w(3, "they", "PRON", "obl", 2)]
+        self.assertEqual(G._en_verb_lemma(lay, alone, "lay"), "lie")
+        self.assertEqual(G._en_verb_lemma(lay, alone, "laid"), "lay")      # laid: lay's own past, never lie's
+        self.assertEqual(G._en_verb_lemma(lay, [_w(1, "she", "PRON", "nsubj", 2), _w(3, "table", "NOUN", "obj", 2)],
+                                          "lay"), "lay")                 # an object: lay's own
+        self.assertEqual(G.EN_PAST_IS_BASE.get("wound"), "wind")          # the class is en.forms.json's
+        self.assertNotIn("found", G.EN_PAST_IS_BASE)                      # find needs an object too: undecided
 
     def test_there_was_after_agree(self):     # core 74685209: agree stands down and leaves be's marker ''
         ws = [_w(1, "there", "PRON", "expl", 2), _w(2, "be", "VERB", "root", 0, Tense="Past", VerbForm="Fin",

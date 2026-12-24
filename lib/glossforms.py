@@ -35,6 +35,7 @@ The seam (PROPOSED to the coordinator, not built here): where `glossphrase.agree
 verb with its parse and the learner-language lemma chosen for it, it asks `finite(g, lemma, en_features(pw, P,
 kids))`; where an English preposition is left unsaid and a noun follows, `noun(g, lemma, {"case": ...})`."""
 import functools
+import json
 import os
 import re
 import sqlite3
@@ -784,9 +785,23 @@ EXPERIENCER_VERBS = {
     "fr": {"plaire", "manquer", "falloir"},
     "de": {"gefallen", "schmecken", "fehlen", "gehören", "leidtun"},
 }
-# PERSIAN COMPOUNDS WHOSE PERSON IS A CLITIC on the first piece, the verb third person singular (I remember:
-# یادم می‌آید, never یاد می‌آیم; I like it: خوشم می‌آید): finite builds them so, sure
-FA_EXPERIENCER = {"یاد آمدن", "خوش آمدن", "بد آمدن", "یاد رفتن"}
+
+
+def _class(code, name):
+    """A closed class from lib/lang/<code>.forms.json (its pattern and how it was filled are written there)."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang", "%s.forms.json" % code),
+                  encoding="utf-8") as f:
+            return json.load(f).get(name, {}).get("members") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+# PERSIAN COMPOUNDS WHOSE EXPERIENCER IS A CLITIC on the non-verbal piece, the verb third person singular (I
+# remember: یادم می‌آید, never یاد می‌آیم; she fell asleep: خوابش برد): fa.forms.json experiencer_clitic
+FA_EXPERIENCER = set(_class("fa", "experiencer_clitic"))
+# ENGLISH WORDS THAT ARE ONE VERB'S BASE AND ANOTHER'S PAST, decided by no object: en.forms.json past_is_base
+EN_PAST_IS_BASE = dict(_class("en", "past_is_base"))
 
 # ENGLISH MODAL + PERFECT ("must have gone": an inference about the past), the gloss language's own form, as data:
 # how the perfect after the modal is made (the participle, then the auxiliary's form that follows it)
@@ -2532,16 +2547,26 @@ def _fa_clitic(form, f):
     i = 1 if parts[0] in ("باید", "نباید") else 0
     if not c or len(parts) < i + 2:
         return form
+    if parts[i].endswith("ه") and f.get("number") == "sg":
+        c = ZWNJ + "ا" + c                                # after a silent ه: خنده‌ام, گریه‌ات, حوصله‌اش
+    elif parts[i].endswith("ه"):
+        c = ZWNJ + c                                      # خنده‌مان
     parts[i] = parts[i] + c
     return " ".join(parts)
 
 
-def _en_verb_lemma(pw, kids):
-    """The English verb's lemma for its senses: the parse gives 'lay' to the past of lie, and often reads it
-    present (who lay beneath them: lemma lay, Tense=Pres); a 'lay' with no object, active, is lie's."""
+def _en_verb_lemma(pw, kids, written=""):
+    """The English verb's lemma for its senses.  A word of en.forms.json's past_is_base (lay: lay, and lie's past)
+    that the parse reads as its base (who lay beneath them: lemma lay, Tense=Pres) is the other verb's past where,
+    as `written`, it has no object and is active: the base verb needs one (the class's condition)."""
     lem = (pw.lemma or "").casefold()
-    if lem == "lay" and not any((k.relation or "") in ("obj", "iobj", "aux:pass", "nsubj:pass") for k in kids):
-        return "lie"
+    other = EN_PAST_IS_BASE.get(lem)
+    if other and (written or "").strip().casefold() == lem and \
+            (pw.feats or {}).get("VerbForm") not in ("Part", "Ger", "Inf") and \
+            not any((k.relation or "") in ("obj", "iobj", "ccomp", "aux:pass", "nsubj:pass", "expl:pass")
+                    for k in kids):
+        STATS["English: base read as the other verb's past"] += 1
+        return other
     return pw.lemma
 
 
@@ -3180,7 +3205,8 @@ def apply_forms(gloss, words, analysis, chunks=None, translation=None):
             if f and (not eq or g in TAKE_ALWAYS) and TAKE and translation and lemma_of(w, confirm=False):
                 # unconfirmed: the translation's own verb where it is a sense of the English word (dedi for
                 # said, söylemek unwitnessed), as it stands, and its lemma for the vocabulary line; else bare
-                got = from_translation(g, _en_verb_lemma(pw, kids.get(pid, ())), lemma_of(w, confirm=False),
+                got = from_translation(g, _en_verb_lemma(pw, kids.get(pid, ()), " ".join(
+                    str(x) for x in ((w.get("unit") or {}).get("words") or ()))), lemma_of(w, confirm=False),
                                        translation, taken)
                 takes = [k.id for k in kids.get(pid, ()) if (k.relation or "") in ("aux", "aux:pass", "cop")
                          or ((k.relation or "").startswith("advmod") and (k.lemma or "").casefold() in ("not", "n't"))]
