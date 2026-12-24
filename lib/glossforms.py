@@ -187,6 +187,15 @@ def en_features(pw, P, kids, _going=False):
     if pw is None or pw.upos not in ("VERB", "AUX"):
         return None
     f = dict(pw.feats or {})
+    if pw.relation == "cop" and (pw.lemma or "").casefold() == "be" and not _going and P.get(pw.head) is not None:
+        # was certain, were out: the copula's own bundle, its subject and auxiliaries the predicate's
+        h = P[pw.head]
+        try:
+            import dataclasses
+            be = dataclasses.replace(pw, id=h.id, upos="AUX", relation=h.relation, head=h.head)
+        except (TypeError, ValueError):
+            return None
+        return en_features(be, P, kids, _going=True)
     if (pw.relation or "").startswith("aux") or pw.relation == "cop":
         return None
     ks = kids.get(pw.id, ())
@@ -360,10 +369,8 @@ def _clause(pw, P, kids, subj):
 
 
 def _num(i):
-    try:
-        return tuple(int(x) for x in str(i).split("."))
-    except ValueError:
-        return (0,)
+    """a word id's order: 1.4 and s0.w4 alike -> (1, 4), (0, 4)."""
+    return tuple(int(x) for x in re.findall(r"\d+", str(i))) or (0,)
 
 
 # ------------------------------------------------------------------------------------------------ Turkish
