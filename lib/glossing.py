@@ -811,6 +811,8 @@ def _own_said(words, mine):
         for x in [w.get("equivalent") or "", w.get("marker") or ""] + [a.get("equivalent") or "" for a in
                                                                         w.get("alts") or ()]:
             out |= {y.casefold() for y in re.findall(r"[^\W\d_]+", x)}
+        if (w.get("marker") or "").casefold() == "that":
+            out |= {"who", "which", "whom", "that"}     # 109 «هری، که»: که as the relative "who"
     return out
 
 

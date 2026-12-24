@@ -654,6 +654,7 @@ class OnTheInstalledDictionary(unittest.TestCase):
         w = lambda eq, marker=None: {"equivalent": eq, "marker": marker, "alts": []}
         self.assertIn("that", G._own_said([w("to believe"), w("", "that")], [0, 1]),
                       "57 «معتقد بود که»: که's that is the chunk's own")
+        self.assertIn("who", G._own_said([w("", "that")], [0]), "109 «هری، که»: Even Harry, who")
 
     def test_a_dictionary_word_the_books_translations_spell_as_one_name_is_a_name_of_that_book(self):
         # fa-en 134 ران: "thigh" in the dictionary, Ron in harry-potter-1; at least 3 sentences, 2 in 3 of its
