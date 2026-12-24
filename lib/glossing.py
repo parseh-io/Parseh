@@ -433,6 +433,24 @@ def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, 
     return dict(got, joint="whole", translations=translations)
 
 
+FORMS_IN_SPAN = True    # a chunk whose line is a span takes back only the forms whose word that span says
+
+
+def _formed_in_line(gloss, now, line):
+    """Whether the form the forms lane chose for a word (`now`: its formed keys) is said in the chunk's line: its
+    lemma (or equivalent) has a form among the line's words."""
+    f = now.get("formed") if isinstance(now.get("formed"), dict) else {}
+    heads = [x for x in (f.get("lemma"), now.get("equivalent")) if x]
+    if not heads:
+        return True
+    toks = re.findall(r"[^\W\d_]+(?:['’][^\W\d_]+)?", line or "")
+    for h in heads:
+        first = clean(h).split()
+        if first and any(_same(gloss, first[0], t) for t in toks):
+            return True
+    return False
+
+
 def _no_end_mark(line):
     """A joint line without its own end mark: the chunk loop gives it the chunk's (one mark, never «..»)."""
     return re.sub(r"\s*[.!?:;,،؟؛…»”\"]+$", "", line or "").strip() or None
@@ -4013,6 +4031,9 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if formed_aside and any(i in formed_aside for i in mine):
             for i in mine:              # the forms, now that the line's source is chosen: the vocabulary takes
                 if i in formed_aside:   # them, and a composed or part line is said again with them
+                    if FORMS_IN_SPAN and en_from == "span" and not _formed_in_line(gloss, formed_aside[i], en):
+                        continue        # a span is the translation's own words: a take from outside it is not
+                        #                 this chunk's (forms row 108: lay as yemek from «yerler», line «yatan»)
                     for k in _FORMED_KEYS:
                         words[i].pop(k, None)
                     words[i].update(formed_aside[i])
