@@ -1535,6 +1535,14 @@ meaning for every unit (`1`) changed 19 with the large model and was better 7, w
 40 and was worse 26; neither is a default. A value set in `glossmodelwrite.WRITE_MEANINGS` wins over the record's,
 for measuring. The value in force is in the kept writings' stamp, so each model's kept writings stay its own.
 
+**A join no dictionary lists (`WRITE_JOINED`, off).** Core marks the pieces of a join no dictionary lists with
+`joined` (fa-en «دست کردم»: دست "hand" + کردن "to do", each chosen alone); `write_units` carries it, with the piece's
+place, on those pieces only. With the switch on, the chunk's consecutive pieces of one join are named in the write
+question as one unit, as the sentence writes it ("an expression no dictionary lists, its pieces hand + to do", the
+last piece's form), so the model reads it in its sentence. A piece whose partner stands in another chunk is listed as
+itself. The check, the grammar and the words allowed stay those of the pieces; with the switch off the question is
+the same, byte for byte, as without the mark. Not measured yet.
+
 **Verdicts earned by the makers, and a pair's own earning.** The install's earning asks only the pairs whose corpus,
 dictionary and sentence model are on the computer at that moment. For every other pair, each size's pin carries the
 write verdicts its model earned on the makers' computer (`glossmodelwrite.SIZES[size]["earned_write"]`, large and

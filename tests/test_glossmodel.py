@@ -1313,6 +1313,65 @@ class PairEarning(unittest.TestCase):
                           mod.__name__)
 
 
+class JoinedUnits(unittest.TestCase):
+    """WRITE_JOINED (off): the chunk's consecutive pieces of a join no dictionary lists (core's w["joined"], fa-en 119
+    «دست کردم»: دست "hand" + کردن "to do") are named in the write question as ONE unit, its pieces' meanings shown,
+    no meaning listed for the whole, so the model reads it as an expression of its sentence.  A piece whose partner
+    stands in another chunk is listed as itself; units without "joined" are as before, byte for byte."""
+
+    SENT = "\u062f\u0633\u062a \u06a9\u0631\u062f\u0645 \u062a\u0648\u06cc \u062c\u06cc\u0628\u0645."
+    WORDS = [{"span": [0, 3], "lemma": "\u062f\u0633\u062a", "equivalent": "hand", "unit": {"kind": "word"},
+              "joined": "\u062f\u0633\u062a \u06a9\u0631\u062f\u0646"},
+             {"span": [4, 8], "lemma": "\u06a9\u0631\u062f\u0646", "equivalent": "to do", "unit": {"kind": "word"},
+              "alts": [{"equivalent": "to make"}], "endings": [{"name": "I"}, {"name": "past"}],
+              "joined": "\u062f\u0633\u062a \u06a9\u0631\u062f\u0646"},
+             {"span": [9, 13], "lemma": "\u062a\u0648\u06cc", "equivalent": "in", "unit": {"kind": "word"}}]
+
+    def ask(self, units, on):
+        with mock.patch.object(glossmodelwrite, "WRITE_JOINED", on):
+            return glossmodelwrite.write_request("fa", "en", self.SENT, "I put my hand in my pocket.",
+                                                 "\u062f\u0633\u062a \u06a9\u0631\u062f\u0645 \u062a\u0648\u06cc",
+                                                 units, "phi", None)
+
+    def test_write_units_carries_the_join_on_its_pieces_alone(self):
+        got = glossmodel.write_units(self.SENT, self.WORDS, [0, 1, 2])
+        self.assertEqual([u.get("joined") for u in got], ["\u062f\u0633\u062a \u06a9\u0631\u062f\u0646"] * 2 + [None])
+        self.assertEqual(got[1]["span"], [4, 8])
+        plain = [dict(w) for w in self.WORDS]
+        for w in plain:
+            w.pop("joined", None)
+        self.assertEqual(got[2], glossmodel.write_units(self.SENT, plain, [0, 1, 2])[2])
+        self.assertEqual(set(got[2]), {"text", "lemma", "kind", "meanings", "form", "confirmed"}, "as before")
+
+    def test_off_the_question_is_as_without_the_join(self):
+        units = glossmodel.write_units(self.SENT, self.WORDS, [0, 1, 2])
+        plain = [{k: v for k, v in u.items() if k not in ("joined", "span")} for u in units]
+        self.assertEqual(glossmodelwrite.WRITE_JOINED, False)
+        self.assertEqual(self.ask(units, False), self.ask(plain, False))
+
+    def test_on_the_pieces_are_one_unit_with_no_listed_meaning(self):
+        units = glossmodel.write_units(self.SENT, self.WORDS, [0, 1, 2])
+        on, off = self.ask(units, True), self.ask(units, False)
+        q = on["prompt"]
+        self.assertIn("\u201c\u062f\u0633\u062a \u06a9\u0631\u062f\u0645\u201d: an expression no dictionary lists, "
+                      "its pieces hand + to do", q)
+        self.assertIn("form: I, past", q)
+        self.assertNotIn("\u201c\u062f\u0633\u062a\u201d:", q)
+        self.assertIn("\u201c\u062a\u0648\u06cc\u201d: in", q, "the other units as they are")
+        self.assertEqual((on["grammar"], on["most"]), (off["grammar"], off["most"]), "as many words allowed")
+
+    def test_a_piece_alone_in_its_chunk_is_listed_as_itself(self):
+        units = glossmodel.write_units(self.SENT, self.WORDS, [1, 2])
+        plain = [{k: v for k, v in u.items() if k not in ("joined", "span")} for u in units]
+        self.assertEqual(self.ask(units, True), self.ask(plain, True))
+
+    def test_two_joins_side_by_side_stay_two(self):
+        words = [dict(self.WORDS[0]), dict(self.WORDS[1], joined="another")]
+        units = glossmodel.write_units(self.SENT, words, [0, 1])
+        plain = [{k: v for k, v in u.items() if k not in ("joined", "span")} for u in units]
+        self.assertEqual(self.ask(units, True), self.ask(plain, True))
+
+
 class VulgarMeanings(unittest.TestCase):
     """A meaning the dictionary labels vulgar (core's glossing._decent decides) is not offered in the question's list
     unless the translation says that word, and does not take one of the four places (fa-en: کردم was offered "to do;
