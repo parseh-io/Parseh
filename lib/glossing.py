@@ -372,6 +372,91 @@ def _no_span(before, words, mine, two):
             "blamed": sorted({words[i]["lemma"] for i in mine if words[i].get("span_blamed")})}
 
 
+JOINT = False           # THE JOINT DIVISION (TODOs/a0.8.7-lanes/SEAM-joint-division.md): the translations divided
+                        # among the sentence's chunks at once (glossdistribute.distribute), then per chunk: the share
+                        # judged (glossspan's judge), the chunk's own line (glossown.own), the written gloss, the
+                        # composed one last; off, nothing of it runs
+JOINT_RAW_SHARE = True  # with JOINT on and no judge yet: a share that is not "unexpressed" stands as the chunk's line
+
+
+def _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, two, claimed):
+    """Once per sentence, before the chunk loop: lane A's division of both translations among the chunks ->
+    {"proposals": [per chunk], "per": {provider: division}, "joint": "whole"} or {"joint": "fell back: <why>"}."""
+    try:
+        import glossdistribute
+    except ImportError:
+        return {"joint": "fell back: no glossdistribute"}
+    if not hasattr(glossdistribute, "distribute"):
+        return {"joint": "fell back: no glossdistribute.distribute"}
+    try:
+        import glosstranslate
+        first = glosstranslate.translator(code, gloss) or "first"
+    except Exception:                   # noqa: BLE001
+        first = "first"
+    translations = {first: translation}
+    chunk_of = {i: j for j, (s, e) in enumerate(spans) for i, w in enumerate(words) if s <= w["span"][0] < e}
+    claims = {first: (claimed, len(tw))}
+    if two is not None and two.get("t"):
+        second = two["by"] if two["by"] != first else two["by"] + ":2"
+        translations[second] = two["t"]
+        claims[second] = (_claimed_all(gloss, two["words"], two["t"], two["spans"], two["tw"]), len(two["tw"]))
+    try:
+        votes = {pid: glossdistribute.votes_from_claims(c, chunk_of, n, len(spans)) for pid, (c, n) in
+                 claims.items()} if hasattr(glossdistribute, "votes_from_claims") else None
+        got = glossdistribute.distribute(code, gloss, sentence, [list(x) for x in spans], translations, votes=votes)
+    except Exception as e:              # noqa: BLE001  the old path stands, and says so
+        return {"joint": "fell back: %s" % type(e).__name__}
+    if not got or len(got.get("proposals") or ()) != len(spans):
+        return {"joint": "fell back: no division"}
+    return dict(got, joint="whole", translations=translations)
+
+
+def _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from, composed_en, composed_from):
+    """One chunk under JOINT, in the seam page's order: 1 the share judged (or standing, JOINT_RAW_SHARE, while no
+    judge exists), 2 glossown.own, 3 the written gloss the chunk already has, 4 the composed one. -> (en, en_from,
+    the doubt record)."""
+    prop = joint["proposals"][j]
+    shares = {pid: d["chunks"][j] for pid, d in (joint.get("per") or {}).items()
+              if j < len(d.get("chunks") or ())}
+    doubt = {"share": prop, "by": prop.get("provider"),
+             "certainty": {i: words[i]["unit"].get("certainty") for i in mine if words[i]["unit"].get("certainty")}}
+    judge = globals().get("judge")
+    if not prop.get("unexpressed"):
+        line = None
+        if callable(judge):
+            try:
+                got = judge(code, gloss, sentence[s:e], [words[i] for i in mine], shares,
+                            joint.get("translations") or {}) or {}
+            except Exception as x:      # noqa: BLE001
+                got = {"outcome": "refuse", "why": ["judge failed: %s" % type(x).__name__]}
+            doubt["judgement"] = {k: v for k, v in got.items() if k != "line"}
+            line = got.get("line")
+        elif JOINT_RAW_SHARE:
+            line = prop.get("text") or None
+        if line:
+            doubt["spoke"] = "share"
+            return line, "span", doubt
+    try:
+        import glossown
+        own = getattr(glossown, "own", None)
+    except ImportError:
+        own = None
+    if callable(own):
+        try:
+            got = own(code, gloss, sentence, [s, e], prop, joint.get("translations") or {},
+                      [words[i] for i in mine]) or {}
+        except Exception as x:          # noqa: BLE001
+            got = {"why": ["own failed: %s" % type(x).__name__]}
+        if got.get("line"):
+            doubt["spoke"], doubt["own"] = "own", {k: v for k, v in got.items() if k != "line"}
+            return got["line"], "own", doubt
+    if en_from == "written" and en:     # the writer as today (write_share once it is built and earned)
+        doubt["spoke"] = "written"
+        return en, "written", doubt
+    doubt["spoke"] = "composed"
+    return composed_en, composed_from, doubt
+
+
 SENSES_ANY = True       # the span lane's seam: every candidate of every installed source on the word, uncapped
 SPAN_WORD = True        # the span lane's seam: the vocabulary line says w["span_word"] where the span set it
 
@@ -2424,6 +2509,7 @@ GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's
 #                          any word where a witness chooses (دیگر "no longer", بعد "then"); the list's word otherwise
 AUX_NOTE = True             # units' auxiliary with a `note` (Hindi's closed set): the note is its meaning
 AUX_NOTE_SAID = {"can", "could", "already", "must", "may", "might", "should", "will", "would"}
+FORMS_SEAM = True           # English as the text: glossforms.apply after agree (the forms lane's seam, 2c701aca)
 EN_AGREE_SEAM = True        # English as the text: glossphrase.agree after the verb groups (entext's agreement.md)
 USES_VOTE = True        # en-fa 57 «It took» طول کشیدن: the translation's «طول کشيد» (Arabic yeh, a past stem) said
                         # by lemma (glossuses.uses, entext) counts as the translation's witness; a whole compound
@@ -3419,6 +3505,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         if hasattr(glossphrase, "agree"):       # entext: an article, possessive or demonstrative takes its noun's
             glossphrase.agree(gloss, words, analysis, translation=translation or None)
             # gender and number (the translation the article's gender witness); be and have by the parse
+        if FORMS_SEAM:                  # the forms lane: each verb its finite form, a case, a possessive suffix,
+            try:                        # the existential (there is / was), only where sure; the languages in its
+                import glossforms       # APPLY (agree stands down there for the existential)
+            except ImportError:
+                glossforms = None
+            if glossforms is not None and hasattr(glossforms, "apply"):
+                glossforms.apply(gloss, words, analysis, chunks=[tuple(x) for x in spans],
+                                 translation=translation or None)
     if spans:
         words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
     level = [n for n in got.names() if n in use]
@@ -3478,6 +3572,10 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             m["plan"] = _divide(gloss, m["words"], chunks_mine, t3, sp3, m["tw"], m["claimed"])
             m["settled"] = _settled(full3, m["plan"], chunk_of, m["tw"])
             pool.append(m)
+    joint = None                        # JOINT: the translations divided among the chunks at once, then per chunk
+    if JOINT and translation:           # the seam page's order (lane A, span's judge, own, writer, composed)
+        joint = _joint_divide(code, gloss, sentence, spans, words, translation, tspans, tw, two,
+                              claimed_all if isinstance(claimed_all, dict) else {})
     flag_memo = {}                      # attribute's answer for this sentence, asked once (FLAGGED_WRITE)
     flag_memo2 = {}                     # the same on the second translation (FLAGGED_SECOND)
     for j, (s, e) in enumerate(spans):
@@ -3502,20 +3600,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
             if got:
                 said[i], words[i]["named"], words[i]["spelt"], words[i]["spelt_by"] = got, True, got, "book"
         order = _learner_rules(code, gloss, order, words, said)
-        said_own = dict(said)           # _compose_parts writes the borrowed words into said
-        parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
-                                        claimed_all)
-        if (VERB_FITS or PERSON_AGREES) and changed and gloss == "en" and \
-                not _verb_fits(gloss, words, mine, " ".join(parts).split(), person_only=not VERB_FITS):
-            global BORROW               # (7) 25 "been thrown", 121 "loves": borrowed words against the verb's endings:
-            keep_b, BORROW = BORROW, False    # composed from the chunk's own words, as said before any borrowing
-            try:
-                said.clear()
-                said.update(said_own)
-                parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
-                                                claimed_all)
-            finally:
-                BORROW = keep_b
+        parts, changed = _part_gloss(code, gloss, mine, words, order, said, translation, tspans, tw, claimed_all)
         sounds = {i: _word_sound(code, words[i]) if _says_sound(code) else "" for i in mine}
         if VOC_LINE_SOUND and written is None:  # (d) 95 دایم: no head sound (the dictionary says دائم), the word as
             for i in mine:                      # the chunk's line said it, where the lemma is the word itself
@@ -3723,8 +3808,16 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                      en, words, mine, flag_memo)
             if got_f and got_f.casefold() != en.rstrip(" .!?;:,").casefold():
                 en, en_from = got_f, "written"
+        doubt = None
+        if joint is not None:
+            if joint.get("joint") == "whole":
+                en, en_from, doubt = _joint_chunk(code, gloss, sentence, j, s, e, words, mine, joint, en, en_from,
+                                                  composed_en, composed_from)
+                doubt["joint"] = "whole"
+            else:
+                doubt = {"joint": joint["joint"]}
         smoothed = False
-        if "writing" in use and en and en_from not in ("span", "written", "words") and \
+        if "writing" in use and en and en_from not in ("span", "written", "words", "own") and \
                 _smooth_allowed(code, words, mine):
             sm = _smooth(code, gloss, en)      # a span is the translation's own words: never smoothed
             if sm and sm != en:
@@ -3774,6 +3867,7 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
                                            not from_two else {}),
                                         **({"no_span": _no_span(why_before, words, mine, two)}
                                            if NO_SPAN_RECORD and translation and en_from != "span" else {}),
+                                        **({"doubt": doubt} if doubt is not None else {}),
                                         **({"span_judgement": [words[i]["span_judgement"] for i in mine
                                                                if words[i].get("span_judgement")]}
                                            if any(words[i].get("span_judgement") for i in mine) else {})},
