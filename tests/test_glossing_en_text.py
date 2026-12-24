@@ -140,7 +140,12 @@ class EnglishLexicon(unittest.TestCase):
                                     "by a bare infinitive."),
             (2600, "modal verb", "noun", "A verb whose function is to express mood."),
             (2601, "desire", "verb", "To want."),
-            (901, "portal", "noun", "An entrance.")])
+            (901, "portal", "noun", "An entrance."),
+            (4656, "they", "det", "The, those.\nTheir."), (4655, "they", "pron", "A group of entities previously mentioned."),
+            (4646, "he", "pron", "A male person or animal.\nThey; he or she (a person whose gender is unknown)."),
+            (4610, "us", "pron", "Me and at least one other person.\nMe and the person addressed.\nWe, as me for I.\n"
+                                 "Any entity the speaker is part of.\nPeople in general.\nThe person addressed.\n"
+                                 "Used to imply connection.\nMe.\nMe (in all contexts).")])
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded) "
                       "VALUES (?, ?, 0, ?, ?, ?, ?)", [
                           (633, -1, "this", "fa", "\u0627\u06cc\u0646", "\u0627\u06cc\u0646"),
@@ -168,13 +173,31 @@ class EnglishLexicon(unittest.TestCase):
                           (951, 0, "to change place", "fa", "\u062d\u0631\u06a9\u062a \u06a9\u0631\u062f\u0646",
                            "\u062d\u0631\u06a9\u062a \u06a9\u0631\u062f\u0646"),
                           (901, 0, "entrance", "fa", "\u062f\u0631\u0648\u0627\u0632\u0647",
-                           "\u062f\u0631\u0648\u0627\u0632\u0647")])
+                           "\u062f\u0631\u0648\u0627\u0632\u0647"),
+                          (4655, -1, "third-person plural pronoun", "es", "ellos", "ellos"),
+                          (4655, -1, "third-person plural pronoun", "es", "elle", "elle"),
+                          (633, 0, "definite article", "es", "el", "el"),
+                          (4646, 3, 'personal pronoun "he"', "es", "\u00e9l", "\u00e9l"),
+                          (4610, 7, "colloquial: me", "de", "mich", "mich"),
+                          (4610, 8, 'objective case of "we"', "de", "uns", "uns")])
         c.commit()
         c.close()
 
     def first(self, gloss, word):
         ss = self.LX.senses("en", gloss, word)
         return next((e["text"] for s in ss for e in s["equivalents"]), None), ss
+
+    def test_a_pronoun_s_own_row_before_a_pointer_to_another_word(self):
+        # en-es «they» -> el ("The, those." via the), «he» -> elle (via they): the pronoun's own row first
+        first, ss = self.first("es", "they")
+        self.assertEqual(first, "ellos", [(s["definition"], [e["text"] for e in s["equivalents"]]) for s in ss])
+        first, ss = self.first("es", "he")
+        self.assertEqual(first, "\u00e9l", [(s["definition"], [e["text"] for e in s["equivalents"]]) for s in ss])
+
+    def test_a_register_s_row_after_the_plain_rows(self):
+        # en-de «us» -> mich ("colloquial: me", line 7) before «uns» ('objective case of "we"', line 8)
+        first, ss = self.first("de", "us")
+        self.assertEqual(first, "uns", [(s["definition"], [e["text"] for e in s["equivalents"]]) for s in ss])
 
     def test_the_is_the_article_not_for_each(self):
         for g in ("fa", "tr"):

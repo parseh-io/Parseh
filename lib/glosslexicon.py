@@ -47,6 +47,8 @@ RULES = 10 + glossline.RULES + pivotrank.RULES  # a0.8.7: 3 English function ent
 # lemma, 6 own rows, 7 a corpus word that is a headword stays itself, 8 a form goes to the lemma the senses hold (came: come, not cum), 9 the whole rule in four steps, 10 a pack-only pair behind the dictionary's; pivotrank's order for a pair reached through English
 RULES += 1  # 11 (entext) English as the text: the article's entry first (the: not "For each"), an entry's own table row before a definition's pivot (explain: توضیح دادن), a table's English note cut
 RULES += 1  # 12 (entext) English as the text: a definition's grammar term is no meaning (would: not Modalverb), nor a table's example left in a row
+RULES += 1  # 13 (entext) English as the text: a sense naming another word (they: "The, those.") after own rows,
+#                           a register's own row (us: "colloquial: me") after the plain ones
 # ENGLISH AS THE TEXT (lane entext, a0.8.7; en-AS-THE-TEXT.md G3), each a switch of the `code == "en"` branches only
 EN_ARTICLE_FIRST = True     # (a) the, a, an: the article's entry before the preposition's ("the": "For each; per.")
 EN_OWN_ROWS_FIRST = True    # (b) within a sense, a row of the entry's own translation table (also one the dump left at
@@ -417,8 +419,38 @@ def _own_senses_first(w):
     for s in w.senses:
         if s["entry"] not in order:
             order.append(s["entry"])
-    w.senses = [s for e in order for own in (True, False) for s in w.senses
-                if s["entry"] == e and own == any(_own_row(p) for x in s["eq"].values() for p in x["proof"])]
+    rank = lambda s: (0 if not _register_row(s) else 1) if any(_own_row(p) for x in s["eq"].values()
+                                                               for p in x["proof"]) else 2
+    w.senses = [s for e in order for r in (0, 1, 2) for s in w.senses if s["entry"] == e and rank(s) == r]
+    if EN_POINTER_LAST:     # they: "The, those." (det) -> el via the; he: "They; he or she" -> elle via they
+        own = [any(_own_row(p) for x in s["eq"].values() for p in x["proof"]) for s in w.senses]
+        if any(own):
+            first = own.index(True)
+            late = [s for k, s in enumerate(w.senses[:first]) if _pointer(s.get("definition") or "")]
+            w.senses = [s for s in w.senses[:first] if s not in late] + [w.senses[first]] + late + \
+                w.senses[first + 1:]
+
+
+EN_POINTER_LAST = True
+_POINTER_WORDS = frozenset("the a an this that these those its their his her my your our they he she it we you i "
+                           "them him me us there here".split())
+
+
+_REGISTER = re.compile(r"^\s*(colloquial|informal|slang|dialect(al)?|archaic|obsolete|nonstandard|rare|regional|"
+                       r"vulgar|dated|humorous)\b", re.I)
+
+
+def _register_row(s):
+    """An own row whose label begins with a register (us: "colloquial: me" -> mich, before 'objective case of "we"'
+    -> uns): after the entry's plain rows (RULES 13)."""
+    return bool(_REGISTER.match(s.get("definition") or ""))
+
+
+def _pointer(definition):
+    """A definition that is another word's name ("The, those.", "Its.", "They; he or she ..."): its senses are that
+    word's table, never the first meaning of the head while the head's own table has a row."""
+    head = re.split(r"[;,.(]", definition.strip(), maxsplit=1)[0].strip().casefold()
+    return head in _POINTER_WORDS
 
 
 def _own_row(proof):
