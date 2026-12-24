@@ -1006,6 +1006,18 @@ class OnTheInstalledDictionary(unittest.TestCase):
                                 context={"translation": t})
             self.assertIn(want.casefold(), r["chunks"][j]["en"].casefold())
 
+    def test_a_meaning_the_translation_uses_by_its_lemma_is_its_witness(self):
+        # en-fa 57 «It took half»: the translation's «طول کشيد» (Arabic yeh, a past stem) is طول کشیدن; the vote
+        # matched «رو» as رفتن's stem and said "go" (glossuses.uses, entext; a weak match never votes)
+        def cand(text, n):
+            return {"sense": {"pos": "verb", "origin": "bilingual", "entry": "x", "n": n, "share": 0, "labels": "",
+                              "neighbours": {}},
+                    "eq": {"text": text, "trust": 4, "agree": 1, "rank": n, "proof": []}}
+        cands = [cand("رفتن", 0), cand("طول کشیدن", 1)]
+        t = "نصف وقتش طول کشيد تا اشتباهاتشون رو اصلاح کنه"
+        G._vote(cands, {"lemma": "take", "words": ["took"]}, "VERB", set(), t.split(), {}, None, "fa", t)
+        self.assertGreater(cands[1]["score"], cands[0]["score"])
+
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
         for core in ("you", "who"):

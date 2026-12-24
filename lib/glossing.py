@@ -474,7 +474,7 @@ def _fold_any(s):
     return (s or "").casefold().replace("\u200c", "")
 
 
-def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en"):
+def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en", text=""):
     """Each candidate's score and the witnesses that spoke for it."""
     entry = (u.get("entry") or {}).get("id")
     total = 0
@@ -482,6 +482,14 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
     for c in sorted(cands, key=lambda c: c["eq"].get("rank", 0)):       # counts no better trust than one before it
         k = id(c["sense"])
         best_trust[id(c["eq"])] = best_trust[k] = max(best_trust.get(k, 0), c["eq"]["trust"])
+    used = set()
+    if USES_VOTE and text and use_gloss != "en" and cands:
+        try:
+            import glossuses    # entext: which equivalents the translation uses by the gloss language's lemma; a
+            got = glossuses.uses(use_gloss, [c["eq"]["text"] for c in cands], text, weak=False)
+            used = {eq for eq, _ in got}        # weak (a short word's dictionary lemma: «رو» as رفتن) never
+        except ImportError:
+            used = set()
     for c in cands:
         s, e = c["sense"], c["eq"]
         w = []
@@ -511,6 +519,9 @@ def _vote(cands, u, upos, sent_folds, translation, earlier, use, use_gloss="en")
                 hit = _found_together(use_gloss, e["text"], translation)    # en-de 48 «aber nicht»: «Aber» and
             if hit:                                                         # «nicht» apart say no "but not"
                 w.append(("translation", WEIGHTS["translation"] + 0.3 * (len(hit) - 1), e["text"]))
+            elif e["text"] in used:     # USES_VOTE: the translation uses it, by lemma («طول کشيد» طول کشیدن)
+                n = len([p for p in re.split(r"[\s\u200c]+", e["text"]) if p])
+                w.append(("translation", WEIGHTS["translation"] + 0.3 * (n - 1), e["text"] + " (by lemma)"))
             linked = (u.get("_links") or set())
             if not (linked and set(hit) & linked):      # the links show one of its words, the rest beside it
                 hit = _found(use_gloss, e["text"], translation, linked) if linked else []
@@ -649,7 +660,7 @@ def _choose(code, gloss, variety, u, ctx):
         return w, endings
     if not cands:
         return _word(u, None, [], "none", endings, upos), endings
-    _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss)
+    _vote(cands, u, upos, ctx["folds"], ctx.get("tw") or [], ctx["earlier"], use, gloss, ctx.get("translation") or "")
     cands.sort(key=lambda c: -c["score"])
     if PARSE_CLASS and upos in CLOSED_POS and cands and (cands[0]["sense"].get("pos") or "") == "verb":
         level = [c for c in cands if (c["sense"].get("pos") or "") in CLOSED_POS[upos] and
@@ -2727,6 +2738,9 @@ GRAMMAR_FALLBACK = True  # rule 1 (89, 129, 87): a grammar word of glossphrase's
 AUX_NOTE = True             # units' auxiliary with a `note` (Hindi's closed set): the note is its meaning
 AUX_NOTE_SAID = {"can", "could", "already", "must", "may", "might", "should", "will", "would"}
 EN_AGREE_SEAM = True        # English as the text: glossphrase.agree after the verb groups (entext's agreement.md)
+USES_VOTE = True        # en-fa 57 «It took» طول کشیدن: the translation's «طول کشيد» (Arabic yeh, a past stem) said
+                        # by lemma (glossuses.uses, entext) counts as the translation's witness; a whole compound
+                        # outweighs a one-word match by its pieces
 LIST_YIELDS = True      # en-fr 0, 75, 95, 81: a sense the translation or the links confirm stays a meaning even
                         # where it equals the closed list's word (a bare marker gives the span's guards nothing)
 PERIPHRASTIC_FINAL = True   # English auxiliaries of several words (glossphrase.periphrastic): the table word is
@@ -4525,7 +4539,8 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     if EN_AGREE_SEAM and languages.get_or_default(code).code.split(".")[0] == "en":
         import glossphrase
         if hasattr(glossphrase, "agree"):       # entext: an article, possessive or demonstrative takes its noun's
-            glossphrase.agree(gloss, words, analysis)     # gender and number; be and have by the parse
+            glossphrase.agree(gloss, words, analysis, translation=translation or None)
+            # gender and number (the translation the article's gender witness); be and have by the parse
     if spans:
         words.extend(_pieces_elsewhere(code, gloss, variety, words, spans, ctx))
     level = [n for n in got.names() if n in use]
