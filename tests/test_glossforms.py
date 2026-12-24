@@ -43,6 +43,9 @@ CREATE TABLE translation (entry_id INTEGER NOT NULL, line INTEGER NOT NULL, head
 CREATE INDEX form_entry_ix ON form(entry_id);
 CREATE INDEX entry_ix ON entry(headword);"""
 
+# Turkish verbs tr.db tags transitive (a passive is built only for them)
+TR_TRANSITIVE = ("çekmek", "yazmak", "atmak", "germek")
+
 # Persian verbs: the head line's stems as fa.db writes them (lib/getdict.py _head)
 FA_HEADS = [("گشتن", {"prs": "گرد", "prs_tr": "gard", "ps": "گشت"}),
             ("شنیدن", {"prs": "شنو", "prs_tr": "šenav", "ps": "شنید"}),
@@ -62,6 +65,7 @@ class _Dicts(unittest.TestCase):
         cls.tmp = tempfile.mkdtemp(prefix="glossforms-")
         rows = json.load(open(os.path.join(HERE, "fixtures", "glossforms_rows.json"), encoding="utf-8"))
         rows["fa"] = [[w, "verb", json.dumps(h, ensure_ascii=False), [], ""] for w, h in FA_HEADS]
+        rows["tr"] = [[w, "verb", "", [], "transitive"] for w in TR_TRANSITIVE]     # tr.db's sense tags
         for code, ents in rows.items():
             c = sqlite3.connect(os.path.join(cls.tmp, code + ".db"))
             c.executescript(SCHEMA)
@@ -696,11 +700,16 @@ class Apply(_Dicts):
         self.assertEqual([w.get("marker") for w in ws], [None, "", "", "tutamadım"])
 
     def test_en_tr_6_of_the_orchestra_and_49_my_face(self):
-        a = self._analysis(_w(1, "of", "ADP", "case", 3), _w(2, "the", "DET", "det", 3),
-                           _w(3, "orchestra", "NOUN", "root", 0, Number="Sing"))
-        ws = self._words(("of", ""), ("the", ""), ("orchestra", "orkestra"))
+        a = self._analysis(_w(1, "leader", "NOUN", "root", 0, Number="Sing"), _w(2, "of", "ADP", "case", 4),
+                           _w(3, "the", "DET", "det", 4), _w(4, "orchestra", "NOUN", "nmod", 1, Number="Sing"))
+        ws = self._words(("leader", "lider"), ("of", ""), ("the", ""), ("orchestra", "orkestra"))
         G.apply("tr", ws, a)
-        self.assertEqual(ws[2]["marker"], "orkestranın")
+        self.assertEqual([ws[0]["marker"], ws[3]["marker"]], ["lideri", "orkestranın"])   # orkestranın lideri
+        a = self._analysis(_w(1, "question", "NOUN", "root", 0, Number="Sing"), _w(2, "of", "ADP", "case", 3),
+                           _w(3, "law", "NOUN", "nmod", 1, Number="Sing"))
+        ws = self._words(("question", "soru"), ("of", ""), ("law", "yasa"))
+        G.apply("tr", ws, a)                                   # a question of law: no «yasanın» (hukuk sorusu)
+        self.assertEqual([w.get("marker") for w in ws], [None, None, None])
         a = self._analysis(_w(1, "my", "PRON", "nmod:poss", 2), _w(2, "face", "NOUN", "root", 0, Number="Sing"))
         ws = self._words(("my", "benim"), ("face", "yüz"))
         G.apply("tr", ws, a)

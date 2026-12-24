@@ -131,6 +131,34 @@ def _plain(s):
     return _HARAKAT.sub("", unicodedata.normalize("NFC", (s or "").replace(ZWNJ, "").replace("\u200d", ""))).strip()
 
 
+def _unmarked(s):
+    """Without the vowel marks only: the joiner stays (غنی‌سازی, تهیه‌کننده are written with it)."""
+    return _HARAKAT.sub("", unicodedata.normalize("NFC", (s or "").replace("\u200d", ""))).strip()
+
+
+# Persian verbs that take no object (fa.db tags 309 of 1,418 verbs, کشتن not among them): no passive
+_FA_INTRANSITIVE = {"رفتن", "آمدن", "افتادن", "نشستن", "خوابیدن", "مردن", "دویدن", "رسیدن", "ماندن", "گشتن",
+                    "رفتن", "ایستادن", "شدن", "بودن", "گریستن", "خندیدن", "پریدن", "لرزیدن", "جوشیدن", "رستن",
+                    "روییدن", "غلتیدن", "چکیدن", "تابیدن", "درخشیدن", "نالیدن", "ترسیدن", "رنجیدن", "گذشتن"}
+
+
+def _transitive(code, lemma):
+    """Some sense of a verb entry of `lemma` is tagged transitive in the learner's dictionary (tr yazmak, kırmak);
+    None where the dictionary has no such verb or no tag says (tr.db tags 641 of 2,904 verbs, fa.db 309 of 1,418)."""
+    c = _db(code)
+    if c is None:
+        return None
+    try:
+        rows = c.execute("SELECT sense_tags FROM entry WHERE headword = ? AND pos = 'verb'", (lemma,)).fetchall()
+    except sqlite3.Error:
+        return None
+    for (t,) in rows:
+        for ln in (t or "").split("\n"):
+            if {"transitive", "ditransitive"} & set(ln.split(",")):
+                return True
+    return None
+
+
 _FORMSET_CACHE = {}
 
 
@@ -218,6 +246,8 @@ def en_features(pw, P, kids, _going=False):
            "voice": "act"}
     for k in ks:
         lem = (k.lemma or "").casefold()
+        if _no_longer(k, kids):
+            out["neg"] = True                                       # no longer came: artık gelmiyordu
         if (k.relation or "").startswith("advmod") and lem in ("not", "n't", "never"):
             out["neg"] = True
             out["never"] = out["never"] or lem == "never"
@@ -322,6 +352,11 @@ def en_features(pw, P, kids, _going=False):
     return out
 
 
+def _no_longer(k, kids):
+    return (k.lemma or "").casefold() == "longer" and any((x.lemma or "").casefold() == "no"
+                                                          for x in kids.get(k.id, ()))
+
+
 _EN_REFL = {"myself", "yourself", "himself", "herself", "itself", "ourselves", "yourselves", "themselves", "oneself"}
 _EN_HAS_OBJ = ("obj", "iobj", "ccomp", "xcomp", "obl", "advcl", "csubj")
 
@@ -342,6 +377,10 @@ def _extras(pw, kids):
 
 
 _REL = {"who", "which", "that", "whom"}
+_SAY = set("""say tell think know believe hope see hear feel suppose realize realise notice remember forget
+understand wonder find learn decide promise expect fear guess claim admit mean show explain doubt agree reply answer
+ask write read sense imagine assure swear yell shout cry whisper murmur insist suggest report announce declare
+pretend wish deny confess warn reckon recall discover""".split())
 
 
 def _clause(pw, P, kids, subj):
@@ -350,9 +389,18 @@ def _clause(pw, P, kids, subj):
     oynattığında; since he'd shaved: tıraş ettiğinden beri) -> rel-subj, rel-obj, comp, when, since or None."""
     rel = pw.relation or ""
     marks = {(k.lemma or "").casefold() for k in kids.get(pw.id, ()) if k.relation == "mark"}
+    ks = kids.get(pw.id, ())
     if rel == "acl:relcl":
-        return "rel-subj" if subj is not None and (subj.lemma or "").casefold() in _REL else "rel-obj"
+        if subj is not None and (subj.lemma or "").casefold() in _REL:
+            return "rel-subj"
+        has_rel = any((k.lemma or "").casefold() in _REL or (k.feats or {}).get("PronType") == "Rel" for k in ks)
+        if not has_rel and any((k.relation or "").split(":")[0] in ("obj", "ccomp", "xcomp") for k in ks):
+            return "?"                      # she filled it, she had decided that …: no gap, a parse's relative
+        return "rel-obj"
     if rel == "ccomp" and not (marks - {"that"}):
+        up = P.get(pw.head)
+        if "that" not in marks and (up is None or (up.lemma or "").casefold() not in _SAY):
+            return "?"                      # His tanned skin was drawn: a parse's ccomp under no verb of saying
         return "comp"
     first = P.get(pw.head) if rel == "conj" and not marks else None
     if first is not None and first.relation == "ccomp":
@@ -563,12 +611,19 @@ def _tr_finite(lemma, f):
     mood = f.get("mood", "ind")
     if slot is None and mood != "imp":
         return _unsure("no person and number")
+    if f.get("voice") == "pass" and " " not in lemma and not _transitive("tr", lemma):
+        return _unsure("%s: the dictionary does not say it takes an object (yoğuşmak): no personal passive" % lemma)
     if f.get("voice") == "pass":
         if " " in stem and not stem.endswith(" et"):
             return _unsure("a compound's passive (ilaç yazmak): its noun is the object, not a part of the verb")
         stem = _tr_passive(stem)
     neg, modal, tense, aspect = bool(f.get("neg")), f.get("modal"), f.get("tense"), f.get("aspect", "simple")
     clause = f.get("clause")
+    if clause == "?":
+        return _unsure("the parse's clause is doubtful (a relative with no gap, a ccomp under no verb of saying)")
+    if clause == "comp" and mood == "cond" and modal is None:
+        f = dict(f, mood="ind", tense="futpast")       # (he said) he would speak: konuşacağını
+        mood, tense = "ind", "futpast"
     if clause in ("rel-subj", "rel-obj", "comp", "when", "since") and mood == "ind" and modal is None:
         return _tr_nominal(lemma, stem, f, slot)
     if modal == "must":                                               # açmalısın, açmamalısın
@@ -855,7 +910,12 @@ def _fa_subjunctive(lemma, prs, end, slot, neg, compound):
 
 
 def _fa_finite(lemma, f):
-    lemma = " ".join(_plain(lemma).split())
+    lemma = " ".join(_unmarked(lemma).split())
+    if sum(1 for x in lemma.split() if x.endswith(("دن", "تن"))) > 1:
+        return _unsure("two verbs in one lemma (یاد دادن درس دادن)")
+    if f.get("voice") == "pass" and " " not in lemma and (lemma in _FA_INTRANSITIVE or any(
+            lemma == p + x for p in _FA_PREVERBS for x in _FA_INTRANSITIVE)):
+        return _unsure("%s takes no object: no passive (فرورفته شد)" % lemma)
     whole = _fa_stems(lemma) if " " in lemma else None
     if " " in lemma and whole is None:
         nonverb, light = lemma.rsplit(" ", 1)
@@ -1388,7 +1448,7 @@ def _tr_noun(lemma, f):
 
 
 def _fa_noun(lemma, f):
-    lemma = _plain(lemma)
+    lemma = _unmarked(lemma)
     n, case, poss = f.get("number", "sg"), f.get("case", "nom"), f.get("possessor")
     b = lemma
     if n == "pl":
@@ -1935,7 +1995,8 @@ def apply(gloss, words, analysis, chunks=None):
                 person, number, _gd = _EN_PRON.get((subj.lemma or "").casefold(), (None, None, None))
                 if person is None and subj.upos in ("NOUN", "PROPN", "PRON"):
                     person, number = 3, "pl" if (subj.feats or {}).get("Number") == "Plur" else "sg"
-                neg = any((k.lemma or "").casefold() in ("not", "n't") for k in kids.get(pid, ()))
+                neg = any((k.lemma or "").casefold() in ("not", "n't") or _no_longer(k, kids)
+                          for k in kids.get(pid, ()))         # no longer young: artık genç değildi
                 if person and number:
                     r = copula(g, eq, {"tense": "past" if cf["Tense"] == "Past" else "pres", "person": person,
                                        "number": number, "neg": neg})
@@ -1961,11 +2022,27 @@ def apply(gloss, words, analysis, chunks=None):
             nf["number"] = "pl"         # two hours: iki saat, دو ساعت (a numeral's noun is singular)
         case_kid = next((k for k in kids.get(pid, ()) if k.relation == "case"), None)
         said_case = None
+        head_poss = None
         if case_kid is not None and g == "tr":
             said_case = case_of(g, case_kid.lemma)
             jc = alone(case_kid.id)
             # only where the preposition is unsaid or a word the suffix replaces (içinde, üstünde stay: «in»
             # as -de is the suffix's; a postposition the table chose is the table's)
+            if said_case == "gen":
+                # of: -In only for a definite possessor, the possessed noun beside it taking -(s)I (dünyanın
+                # tarihi); a question of law, of glass, of madness: no genitive (hukuk sorusu, camdan)
+                hd = P.get(pw.head)
+                definite = pw.upos == "PROPN" or any(
+                    (k.lemma or "").casefold() in ("the", "this", "that", "these", "those") or
+                    (k.relation or "") == "nmod:poss" for k in kids.get(pid, ()))
+                jh = alone(hd.id) if hd is not None and hd.upos == "NOUN" else None
+                heq = lemma_of(words[jh]) if jh is not None and chunk(jh) == chunk(j) else None
+                hr = noun(g, heq, {"possessor": (3, "sg"), **({"number": "pl"} if (hd.feats or {}).get(
+                    "Number") == "Plur" else {})}) if heq and definite else None
+                if hr is not None and hr.sure:
+                    head_poss = (jh, hr)
+                else:
+                    said_case = None
             if said_case and jc is not None and chunk(jc) == chunk(j) and (words[jc].get("marker") == "" or not (words[jc].get("equivalent")
                                                                                       or "").strip()):
                 nf["case"] = said_case
@@ -1984,6 +2061,10 @@ def apply(gloss, words, analysis, chunks=None):
         changed += 1
         if "case" in nf:
             silence(case_kid.id)
+            if nf["case"] == "gen" and head_poss is not None:
+                jh, hr = head_poss
+                words[jh]["marker"], words[jh]["formed"] = hr.form, {"noun": {"possessor": [3, "sg"]}}
+                changed += 1
         if "possessor" in nf:
             silence(poss.id)
     return changed
