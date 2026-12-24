@@ -4202,6 +4202,33 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
     return {"words": words, "chunks": out, "level": level, "translation": translation}
 
 
+BOOK_NAMES_UNITS = True     # units 7add2d18: glossunits.book_names over the book's sentences and their translations,
+                            # once per book or video, its list given to every units(..., names=) (सोना Sona, never "gold")
+
+
+def _units_book_names(code, gloss, units, use, context):
+    """glossunits.book_names over every sentence of the book or video with the translation its gloss uses (the
+    context's, else the translator's cached one) -> the names in the text's script; [] where units has no list."""
+    import glossunits
+    if not hasattr(glossunits, "book_names"):
+        return []
+    sents = list(dict.fromkeys(_bare(code, u["sentence"])[0] for u in units if u.get("sentence")))
+    given = context.get("translation") if isinstance(context.get("translation"), dict) else {}
+    trs = [given.get(x) for x in sents]
+    if "translator" in use and not all(trs):
+        try:
+            import glosstranslate
+            got = glosstranslate.translate(code, gloss, [x for x, t in zip(sents, trs) if not t])
+            it = iter(got)
+            trs = [t or next(it, "") for t in trs]
+        except Exception:               # noqa: BLE001  no translation: the list from the text alone
+            pass
+    try:
+        return list(glossunits.book_names(code, list(zip(sents, [t or None for t in trs]))) or ())
+    except Exception:                   # noqa: BLE001  a list that cannot be made is no fault
+        return []
+
+
 def _repeated_names(code, variety, units):
     """The names a book or a video repeats that no dictionary has: a word units guess is a name (no entry, or a
     capital inside the sentence) in two sentences of the region at least.  Given back to units as `names=`, which
@@ -4247,6 +4274,9 @@ def gloss_units(code, gloss, units, variety=None, context=None, say=None, cancel
                 glosstranslate.translate(code, gloss, todo_s, provider=pid, cancel=cancel)
     if not (context or {}).get("names"):
         context = dict(context or {}, names=_repeated_names(code, variety, units))
+        if BOOK_NAMES_UNITS:            # units' own list for the whole book or video, once, before any sentence:
+            context["names"] = sorted(set(context["names"]) | set(_units_book_names(code, gloss, units, use,
+                                                                                    context)))
     if NAMES and NAME_BOOK and "translator" in use and not context.get("book_names"):
         tr = context.get("translation") if isinstance(context.get("translation"), dict) else None
         context = dict(context, book_names=book_names(code, gloss, units, variety, tr, context["names"]))

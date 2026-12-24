@@ -1044,6 +1044,27 @@ class OnTheInstalledDictionary(unittest.TestCase):
                 self.assertIsInstance(ev["no_span"]["why"], dict)
                 self.assertIn("second", ev["no_span"])
 
+    def test_a_books_own_names_list_reaches_every_sentence(self):
+        # units 7add2d18 (glossunits.book_names): सोना is Sona through the whole story, never "gold"; the list is
+        # made once for the book from its sentences and their translations, and given to every units(names=)
+        import analyzer
+        if not analyzer.available("hi", syntax=True):
+            self.skipTest("no Hindi analyzer here")
+        import json
+        from unittest import mock
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "hi-book-names.json"),
+                  encoding="utf-8") as f:
+            book = [tuple(x) for x in json.load(f)["sentences"]]
+        units = [{"key": "k%d" % n, "address": {}, "sentence": s,
+                  "chunks": [{"j": 0, "fa": s, "span": [0, len(s)], "todo": True}]} for n, (s, _t) in enumerate(book)]
+        seen = []
+        with mock.patch.object(G, "read_sentence", lambda *a, **k: seen.append(k.get("context") or a[5]) or
+                               {"chunks": [], "words": []}):
+            G.gloss_units("hi", "en", units, levels=["dictionary", "analyzer"],
+                          context={"translation": dict(book)})
+        self.assertTrue(seen)
+        self.assertTrue(all("सोना" in (c.get("names") or ()) for c in seen), [c.get("names") for c in seen])
+
     def test_a_closed_class_takes_no_plural_ending(self):
         # de-en 23.2 «Ihren Wegen» "yous your ways", 90.6 «deren» "for whos": the endings' plural on a pronoun
         for core in ("you", "who"):
