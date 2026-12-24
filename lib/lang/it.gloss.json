@@ -148,7 +148,7 @@
   {"word": "durante", "class": "preposition", "say": [{"en": ["during"]}], "claims": ["during"]},
   {"word": "me", "class": "personal", "say": [{"en": ["me"]}], "claims": ["me", "myself"]},
   {"word": "te", "class": "personal", "say": [{"en": ["you"]}], "claims": ["you", "yourself"]},
-  {"word": "sé", "class": "reflexive", "forms": ["se stesso"], "say": [{"en": ["himself", "oneself"]}], "claims": ["himself", "herself", "oneself", "itself", "themselves"]},
+  {"word": "sé", "class": "reflexive", "forms": ["se stesso"], "say": [{"en": ["himself/herself/itself/themselves", "himself", "oneself"]}], "claims": ["himself", "herself", "oneself", "itself", "themselves"]},
   {"word": "ciò", "class": "demonstrative", "forms": ["cio"], "say": [{"en": ["that", "this"]}], "claims": ["that", "this", "what", "it"]},
   {"word": "altro", "class": "indefinite", "forms": ["altra", "altri", "altre"], "say": [{"en": ["other", "else"]}], "claims": ["other", "else", "another", "more"]},
   {"word": "stesso", "class": "indefinite", "forms": ["stessa", "stessi", "stesse"], "say": [{"en": ["same", "-self"]}], "claims": ["same", "himself", "herself", "itself", "very", "even"]},

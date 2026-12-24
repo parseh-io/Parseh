@@ -32,8 +32,10 @@ LANG = os.path.join(os.path.dirname(HERE), "lib", "lang")
 
 
 def _same(a, b):
+    """The table's word is the census's: the same, a/an, or the short full form that holds it (he/it for he: a
+    reading must not narrow the word where no frame chooses the person)."""
     a, b = (a or "").casefold().strip(), (b or "").casefold().strip()
-    return a == b or {a, b} == {"a", "an"}
+    return a == b or {a, b} == {"a", "an"} or ("/" in a and b in a.split("/"))
 
 
 def _census(pair):
@@ -256,7 +258,7 @@ class German(unittest.TestCase):
         self.assertEqual(self.say("welche", "welch", upos="PRON", feats={"PronType": "Ind"}), "some")
 
     def test_ihn_is_him(self):                                      # brief: ihn against er's he / it / she
-        self.assertEqual(self.say("ihn", "er", upos="PRON", feats={"Case": "Acc"}), "him")
+        self.assertEqual(self.say("ihn", "er", upos="PRON", feats={"Case": "Acc"}), "him/it")
         self.assertEqual(G.reading("de", "ihn", "er", "PRON", {"upos": "PRON", "feats": {"Case": "Acc"}})["voc"],
                          {"base": "er", "label": "acc."})
 
@@ -266,11 +268,11 @@ class German(unittest.TestCase):
         self.assertEqual(r["say"], "")
         self.assertIn("reflexive", r["note"])
         self.assertIsNone(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wuschen"))   # by the ending alone: not sure, left as it was
-        self.assertEqual(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wusch"), "himself")
+        self.assertEqual(self.say("sich", upos="PRON", verb_lemma="waschen", fin="wusch"), "himself/herself/itself/themselves")
 
     def test_sie_by_its_verb_and_formal_sie(self):                  # de-en 118.5, 124.0: "she"; 23.2 Ihnen "them"
         self.assertEqual(self.say("sie", upos="PRON", rel="nsubj", fin="hörten"), "they")
-        self.assertEqual(self.say("sie", upos="PRON", rel="nsubj", fin="hörte"), "she")
+        self.assertEqual(self.say("sie", upos="PRON", rel="nsubj", fin="hörte"), "she/it/they")
         self.assertEqual(self.say("Ihnen", "sie", upos="PRON", cap=True), "you")
         self.assertEqual(self.say("ihnen", "sie", upos="PRON", cap=False), "them")
 
@@ -279,7 +281,7 @@ class German(unittest.TestCase):
         self.assertEqual(self.say("es", "es", upos="PRON", verb_lemma="geben", rel="expl"), "there")
 
     def test_sein_the_verb_is_not_this_table(self):                 # de-en 7.0 «sein Waschen»: "to be"
-        self.assertEqual(self.say("sein", upos="DET"), "his")
+        self.assertEqual(self.say("sein", upos="DET"), "his/its")
         self.assertIsNone(self.say("sein", upos="VERB"))
         self.assertIsNone(self.say("sein", upos="DET", next="muss"))           # held-out: «wenn es sein muß»
         self.assertIsNone(self.say("meinen", "mein", upos="PRON", prev="zu"))  # held-out: «zu meinen» the verb
@@ -486,13 +488,13 @@ class Sure(unittest.TestCase):
 
     def test_default_reading_is_left_to_the_engine(self):
         self.assertIsNone(G.grammar("fr", "en", "le", "le", "DET", {"upos": "DET"}))                       # was 'the'
-        self.assertEqual(G.grammar("fr", "en", "le", "le", "PRON", {"upos": "PRON"}), "him")                # a condition holds
+        self.assertEqual(G.grammar("fr", "en", "le", "le", "PRON", {"upos": "PRON"}), "him/it")                # a condition holds
         self.assertEqual(G.grammar("de", "en", "dass", "dass", "SCONJ", {}), "that")                         # one reading
         self.assertIsNone(G.grammar("ja", "en", "に", "に", None, {"native": "助詞,格助詞", "next": "行きました"}))  # off
 
     def test_single_reading_rows_speak_only_in_their_frame(self):
         self.assertIsNone(G.grammar("es", "en", "le", "le", "PRON", {"upos": "PRON", "rel": "obj", "later": ["a", "maría"]}))   # doubled
-        self.assertEqual(G.grammar("es", "en", "le", "le", "PRON", {"upos": "PRON", "rel": "iobj"}), "him")
+        self.assertEqual(G.grammar("es", "en", "le", "le", "PRON", {"upos": "PRON", "rel": "iobj"}), "him/her/it/you")
         self.assertIsNone(G.grammar("es", "en", "le", "él", "PRON", {"upos": "PRON", "rel": "iobj", "verb_lemma": "gustar"}))
         self.assertIsNone(G.grammar("es", "en", "en", "en", "ADP", {"upos": "ADP", "rel": "mark"}))                         # no frame
         self.assertIsNone(G.grammar("es", "en", "en", "en", "ADP", {"upos": "ADP", "rel": "case", "verb_lemma": "confiar"}))  # governed
@@ -653,3 +655,34 @@ class TracedMends(unittest.TestCase):
         self.assertEqual(G.grammar("it", "en", "A", "autostrada", "ADP", ctx), glossphrase.grammar("it", "en", "A", "autostrada"))
         self.assertIsNotNone(G.grammar("it", "en", "A", "autostrada", "ADP", ctx))
         self.assertIsNone(G.grammar("hi", "en", "की", "करना", "VERB", {"upos": "VERB"}))   # the verb करना: the dictionary's
+
+
+class NoNarrowing(unittest.TestCase):
+    """A table's reading must not narrow the word: where no frame chooses the person, the short full form."""
+
+    def setUp(self):
+        G.WHOLE = False
+        self.addCleanup(setattr, G, "WHOLE", True)
+
+    def test_the_full_form_where_nothing_chooses(self):
+        for code, w, upos, want in (("es", "su", "DET", "his/her/its/their/your"), ("ca", "seu", "DET", "his/her/its/their/your"),
+                                    ("fr", "son", "DET", "his/her/its"), ("de", "sein", "DET", "his/its"),
+                                    ("it", "sé", "PRON", "himself/herself/itself/themselves"), ("zh", "其", "PRON", "his/her/its/their")):
+            with self.subTest(code=code, w=w):
+                G.WHOLE = True          # an unconditioned last reading speaks only in the tables as written ("sure")
+                rd = G.reading(code, w, w, upos, {"upos": upos})
+                G.WHOLE = False
+                self.assertIsNotNone(rd)
+                self.assertEqual(rd["say"], want)
+
+    def test_a_frame_that_chooses_still_chooses(self):
+        self.assertEqual(G.grammar("es", "en", "mismo", "mismo", "ADJ", {"prev": "él"}), "himself")
+        self.assertEqual(G.grammar("ca", "en", "mateix", "mateix", "ADJ", {"prev": "ell"}), "himself")
+        G.WHOLE = True
+        self.assertEqual(G.grammar("ca", "en", "mateix", "mateix", "ADJ", {}), "same")
+
+    def test_every_before_a_bare_singular_noun_all_before_its_article(self):
+        for code, w in (("es", "todo"), ("ca", "tot"), ("fr", "tout")):
+            with self.subTest(code=code):
+                self.assertEqual(G.grammar(code, "en", w, w, "DET", {"next_upos": "NOUN", "feats": {"Number": "Sing"}}), "every")
+                self.assertEqual(G.grammar(code, "en", w, w, "DET", {"next_upos": "DET", "feats": {"Number": "Sing"}}), "all")
