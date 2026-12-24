@@ -764,12 +764,6 @@ def _looked_up(code, word, register):
                                                    "indicative" not in note(h) and "imperative" not in note(h))]
             if keep and len(keep) < len(got["hits"]):
                 got = dict(got, hits=keep)
-    if not got.get("hits") and V.code == "de" and len(word) > 3:
-        # A WORD NO BILINGUAL DICTIONARY HAS, THE LANGUAGE'S OWN HAS AS A FORM (entrungen: entringen's participle;
-        # de-en group D): its lemma's page
-        own = (_own_whole(code, word, {}).get("words") or [None])[0]
-        if own and own.get("hits"):
-            got = dict(got, word=got.get("word") or word, hits=own["hits"], via=own["via"], kind="own")
     with _LOOKED_LOCK:
         _LOOKED[key] = got
         while len(_LOOKED) > _LOOKED_MAX:
@@ -1208,7 +1202,7 @@ def _own_whole(code, word, res):
         import owndict
         if not owndict.available(code):
             return res
-        es = [e for e in owndict.entries(code, word) if not re.search(r"name|proper", (e.get("pos") or "").lower())]
+        es = [e for e in owndict.entries(code, word) if not re.search(r"name|proper|propn", (e.get("pos") or "").lower())]
     except Exception:           # a broken own dictionary is "not installed"
         return res
     if not es:
@@ -1301,6 +1295,16 @@ def _lemmas(code, w, register):
                 hits = own if w["fold"].endswith("ی") else own
                 lemmas = [h["headword"] for h in hits[:MAX_HITS] if h.get("headword")]
                 got = dict(got, via="the -aš clitic taken off" if w["fold"].endswith("ش") else "its ezafe taken off")
+    word = w.get("_as") or w["word"]
+    if not hits and code not in ("fa", "tr") and len(word) > 3 and (code == "de" or word[:1] == word[:1].lower()):
+        # A WORD NOTHING ELSE READS THAT THE LANGUAGE'S OWN DICTIONARY HAS (entrungen: entringen's participle; de-en
+        # group D), in every language with one: its lemma's page.  (Persian asks it in _fa_spellings; Turkish's
+        # stems are read after this, so not there; a capital elsewhere is the names' to read, _own_hit)
+        own = (_own_whole(code, lookup._bare(word, L0), {}).get("words") or [None])[0]
+        if own and own.get("hits"):
+            hits = own["hits"]
+            lemmas = [h["headword"] for h in hits if h.get("headword")]
+            got = dict(got, via=own["via"])
     w["_hits"] = hits[:MAX_HITS]
     w["_via"] = got.get("via") or ""
     w["pos"] = hits[0].get("pos", "") if hits else ""

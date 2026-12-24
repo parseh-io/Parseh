@@ -2908,3 +2908,19 @@ class GermanFormTable(Base):
         self.assertEqual(lem("unsere"), ["unser"])
         self.assertEqual(lem("euch"), ["ihr"])
         self.assertEqual(lem("Man")[0], "man")
+
+
+class OwnDictionaryForAnyWord(Base):
+    """A word no bilingual dictionary has that the language's own has (as itself or a form of its lemma): its page, in
+    every language with one (de-en group D: entrungen: entringen); a proper name there stays out."""
+
+    def test_a_form_only_the_own_dictionary_has(self):
+        import owndict
+        own = {"rimasta": [{"id": "it.wiktionary:1", "headword": "rimanere", "pos": "verb", "via": "form",
+                            "of": "rimanere"}],
+               "Mendelo": [{"id": "it.wiktionary:2", "headword": "Mendelo", "pos": "propn", "via": ""}]}
+        with mock.patch.object(owndict, "available", lambda code: True), \
+                mock.patch.object(owndict, "entries", lambda code, word, **kw: own.get(word, [])):
+            glossunits._LOOKED.clear()
+            self.assertEqual(glossunits.units("it", "rimasta")[0]["lemma"], "rimanere")
+            self.assertEqual(glossunits._own_whole("it", "Mendelo", {}), {})
