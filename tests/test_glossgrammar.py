@@ -535,9 +535,6 @@ class Context(unittest.TestCase):
         self.assertEqual(G.context(None, (8, 10), s), {})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class Seam(unittest.TestCase):
     """The seam in glossing._choose: with PARSEH_GLOSSGRAMMAR=1 read_sentence asks the tables for a grammar word's mark;
@@ -711,3 +708,7 @@ class SeamSpeaksFirst(unittest.TestCase):
     def test_turkish_o_the_pronoun_he_she_it_the_determiner_that(self):
         self.assertEqual(G.grammar("tr", "en", "o", "o", "PRON", {"upos": "PRON", "feats": {"Case": "Nom"}}), "he/she/it")
         self.assertEqual(G.grammar("tr", "en", "o", "o", "DET", {"upos": "DET", "next_upos": "NOUN"}), "that")
+
+
+if __name__ == "__main__":
+    unittest.main()
