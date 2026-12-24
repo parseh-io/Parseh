@@ -194,6 +194,10 @@ def en_features(pw, P, kids, _going=False):
             k.relation == "xcomp" and any(m.relation == "mark" and (m.lemma or "").casefold() == "to"
                                           for m in kids.get(k.id, ())) for k in ks):
         return None                         # going to: says nothing of its own, its verb carries the future
+    if not _going and (pw.lemma or "").casefold() == "use" and (pw.feats or {}).get("Tense") == "Past" and any(
+            k.relation == "xcomp" and any(m.relation == "mark" and (m.lemma or "").casefold() == "to"
+                                          for m in kids.get(k.id, ())) for k in ks):
+        return None                         # used to: its verb carries the habitual past
     auxes = sorted((k for k in ks if (k.relation or "") in ("aux", "aux:pass")), key=lambda k: _num(k.id))
     out = {"tense": None, "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
            "voice": "act"}
@@ -209,6 +213,10 @@ def en_features(pw, P, kids, _going=False):
             g = en_features(go, P, kids, _going=True)              # are going to play: the play's future
             if g and g.get("aspect") == "prog":
                 return dict(g, tense="fut" if g["tense"] == "pres" else "futpast", aspect="simple")
+        if go is not None and (go.lemma or "").casefold() == "use" and (go.feats or {}).get("Tense") == "Past":
+            g = en_features(go, P, kids, _going=True)              # used to walk: the habitual past
+            if g:
+                return dict(g, tense="past", aspect="hab")
         return None
     finite_tense = None
     has_be = has_have = False
@@ -221,6 +229,11 @@ def en_features(pw, P, kids, _going=False):
             continue
         if lem in ("will", "shall"):
             out["tense"] = "fut"
+        elif lem == "would" and f.get("VerbForm") == "Part" and f.get("Tense") == "Past" and not any(
+                (x.lemma or "").casefold() == "have" for x in auxes):
+            has_have = True                 # he'd fallen: 'd before a past participle is had, never would
+            finite_tense = finite_tense or "Past"
+            continue
         elif lem == "would":
             out["mood"] = "cond"
         elif lem in _EN_MODAL:
@@ -281,8 +294,28 @@ def en_features(pw, P, kids, _going=False):
             person, number = int(sf["Person"]), "pl" if sf["Number"] == "Plur" else "sg"
     if person is None or number is None:
         return None
-    out.update(person=person, number=number, gender=gender)
+    out.update(person=person, number=number, gender=gender, clause=_clause(pw, P, kids, subj))
     return out
+
+
+_REL = {"who", "which", "that", "whom"}
+
+
+def _clause(pw, P, kids, subj):
+    """What kind of clause the verb heads, where a language says it with a non-finite form (Turkish: the man who
+    left: ayrılan; the letter you sent: gönderdiğin; said that he would: söyleyeceğini; when you twitch:
+    oynattığında; since he'd shaved: tıraş ettiğinden beri) -> rel-subj, rel-obj, comp, when, since or None."""
+    rel = pw.relation or ""
+    marks = {(k.lemma or "").casefold() for k in kids.get(pw.id, ()) if k.relation == "mark"}
+    if rel == "acl:relcl":
+        return "rel-subj" if subj is not None and (subj.lemma or "").casefold() in _REL else "rel-obj"
+    if rel == "ccomp" and not (marks - {"that"}):
+        return "comp"
+    if rel == "advcl" and "when" in marks:
+        return "when"
+    if rel == "advcl" and "since" in marks:
+        return "since"
+    return None
 
 
 def _num(i):
@@ -412,6 +445,51 @@ def _tr_aorist(stem, neg):
     return s + _I(s) + "r", True
 
 
+_TR_POSS_END = ("m", "n", "", "m%sz", "n%sz", "")
+
+
+def _tr_nominal(lemma, stem, f, slot):
+    """The Turkish verb of an embedded clause: -(y)An for a subject relative, -DIK / -(y)AcAK + the subject's
+    possessive for an object relative, + the accusative for a complement, + -DA for when, + -DAn beri for since."""
+    neg = bool(f.get("neg"))
+    base = _tr_vowel_suffix(stem) if not neg else stem
+    if neg:
+        base = stem + "m" + _A(stem)
+    kind, fut = f.get("clause"), f.get("tense") in ("fut", "futpast")
+    if kind == "rel-subj":
+        form = (_tr_acak(base) if fut else _tr_y(base) + _A(base) + "n")
+        return _tr_done_nonfinite(lemma, form)
+    if slot is None:
+        return _unsure("no person for the participle's possessive")
+    if fut:
+        p = _tr_acak(base)                                    # söyleyecek
+    else:
+        p = base + _tr_D(base) + _I(base) + "k"               # gönderdik
+    I = _I(p)
+    if slot == 5:
+        w = p + "l" + _A(p) + "r" + _I(p + "l" + _A(p) + "r")  # yakaladıkları
+        third = True
+    else:
+        soft = p[:-1] + "ğ"                                   # -dığ-, -eceğ- before a vowel
+        w = soft + I + (_TR_POSS_END[slot] % I if "%s" in _TR_POSS_END[slot] else _TR_POSS_END[slot])
+        if slot == 2:
+            w = soft + I                                      # gönderdiği
+        third = slot == 2
+    if kind == "comp":
+        w = w + ("n" if third else "") + _I(w)                # söyleyeceğini, geçirdiğimi
+    elif kind == "when":
+        w = w + ("n" if third else "") + _tr_D(w) + _A(w)     # oynattığında, geldiğimde
+    elif kind == "since":
+        w = w + ("n" if third else "") + _tr_D(w) + _A(w) + "n beri"
+    return _tr_done_nonfinite(lemma, w)
+
+
+def _tr_done_nonfinite(lemma, form):
+    head = lemma.rsplit(" ", 1)[0] + " " if " " in lemma else ""
+    form = head + form if head and not form.startswith(head) else form
+    return Form(form, True, "rule", ((form, "participle"),), "an embedded clause's verb: a participle")
+
+
 def _tr_stem(lemma):
     if lemma.endswith(("mak", "mek")) and len(lemma) > 3:
         return lemma[:-3]
@@ -441,6 +519,18 @@ def _tr_finite(lemma, f):
             return _unsure("a compound's passive (ilaç yazmak): its noun is the object, not a part of the verb")
         stem = _tr_passive(stem)
     neg, modal, tense, aspect = bool(f.get("neg")), f.get("modal"), f.get("tense"), f.get("aspect", "simple")
+    clause = f.get("clause")
+    if clause and mood == "ind" and modal is None:
+        return _tr_nominal(lemma, stem, f, slot)
+    if modal == "must":                                               # açmalısın, açmamalısın
+        b = stem + ("m" + _A(stem) if neg else "")
+        b = b + "m" + _A(b) + "l" + _I(b + "a" if _A(b) == "a" else b + "e")
+        if tense == "past":
+            return _tr_done(lemma, [_tr_pastk(b, slot)], True, dict(f, modal=None))
+        return _tr_done(lemma, [_tr_z(b, slot)], True, dict(f, modal=None))
+    if aspect == "hab" and tense == "past":                           # used to walk: yürürdü
+        ao, ok = _tr_aorist(stem, neg)
+        return _tr_done(lemma, [_tr_pastk(ao, slot)], ok, f)
     if modal == "can":
         if neg:
             base = _tr_y(stem) + _A(stem) + "m" + _A(stem)            # tutama-, söyleyeme-
@@ -583,11 +673,38 @@ def _fa_prefix(pfx, stem):
     return pfx + stem
 
 
+_FA_PREVERBS = ("بر", "در", "فرو", "باز", "وا")
+
+
+def _fa_preverb(p, form, stems):
+    """put the preverb on the word that carries the verb's stem: برمی‌گردد، برنگشت، برگردد (the subjunctive's ب
+    gives way to it), برگشته است، باید برگردد."""
+    words = form.split(" ")
+    prs, _t, ps = stems
+    for i, w in enumerate(words):
+        if ps in w or prs in w:
+            if w.startswith("ب") and not prs.startswith("ب") and not ps.startswith("ب"):
+                w = w[1:]
+            words[i] = p + w
+            return " ".join(words)
+    return None
+
+
 def _fa_simple(lemma, f, compound):
     st = _fa_stems(lemma)
+    if " " not in lemma:
+        for p in _FA_PREVERBS:                       # برگشتن = بر + گشتن: the prefix stands before می, ن and ب's place
+            rest = lemma[len(p):]
+            if lemma.startswith(p) and len(rest) > 2 and (st is None or st[0].replace(" ", "").startswith(p)):
+                rst = _fa_stems(rest)
+                if rst:
+                    form, why = _fa_simple(rest, f, compound)
+                    return (_fa_preverb(p, form, rst) if form else None), why
     if st is None:
         return None, "no stems for %s" % lemma
     prs, prs_tr, ps = st
+    if " " not in lemma:
+        prs, ps = prs.replace(" ", ""), ps.replace(" ", "")
     slot = _slot(f)
     mood, tense, aspect = f.get("mood", "ind"), f.get("tense"), f.get("aspect", "simple")
     neg, modal, voice = bool(f.get("neg")), f.get("modal"), f.get("voice", "act")
@@ -608,9 +725,13 @@ def _fa_simple(lemma, f, compound):
         return part + " " + sub, ""
     if slot is None and mood != "imp":
         return None, "no person and number"
+    if modal == "must":                                               # باید بروی (past: باید می‌رفت)
+        sub = _fa_subjunctive(lemma, prs, end, slot, False, compound)
+        return ("نباید " if neg else "باید ") + sub, ""                 # must not: نباید + the subjunctive
     if modal == "can":
         sub = _fa_subjunctive(lemma, prs, end, slot, False, compound)
-        tav = (_FA_TAVAN_PAST if tense == "past" else _FA_TAVAN_PRES)[slot]
+        # could: the past continuous (نمی‌توانستم نگه دارم: an ability that held, the common reading)
+        tav = (tuple(mi + x for x in _FA_TAVAN_PAST) if tense == "past" else _FA_TAVAN_PRES)[slot]
         if mood == "cond":
             tav = mi + "توانست" + _FA_PAST[slot]
         if neg:
@@ -656,7 +777,7 @@ def _fa_simple(lemma, f, compound):
         return _fa_prefix("ن", ps) + "ه" + _FA_PERF[slot] if neg else ps + "ه" + _FA_PERF[slot], ""
     if tense == "past" and aspect == "simple":
         return (_fa_prefix("ن", ps) if neg else ps) + _FA_PAST[slot], ""
-    if tense == "past" and aspect == "prog":
+    if tense == "past" and aspect in ("prog", "hab"):
         if lemma == "داشتن":
             return n + ps + _FA_PAST[slot], ""
         return n + mi + ps + _FA_PAST[slot], ""
@@ -701,7 +822,8 @@ def _fa_finite(lemma, f):
     if not (fs and len(fs) > 3):
         fs, target = _formset("fa", light, "verb"), form
     ok_table = bool(fs) and len(fs) > 3 and (_plain(target) in fs or _plain(target.replace(" ", "")) in fs)
-    sure = ok_table or _fa_stems(light) is not None
+    sure = ok_table or _fa_stems(light) is not None or any(
+        light.startswith(p) and len(light) - len(p) > 2 and _fa_stems(light[len(p):]) for p in _FA_PREVERBS)
     source = "rule+table" if ok_table else "rule"
     parts = ((nonverb, "stem"),) if nonverb else ()
     words = form.split(" ")
@@ -993,8 +1115,11 @@ def _romance_finite(code, lemma, f):
         if not c:
             return _unsure("no present row")
         parts = [(c, "finite")]
+    elif tense == "past" and code == "de" and f.get("narrative") is False and aspect == "simple":
+        # a German speaker's past is the Perfekt (habe geschworen, ist gegangen); a narrative's the Präteritum
+        return _romance_finite(code, lemma, dict(f, tense="pres", aspect="perf"))
     elif tense == "past":
-        if aspect == "prog" or code == "de":
+        if aspect in ("prog", "hab") or code == "de":
             c = _conj(code, lem, f, "impf")
             if not c:
                 return _unsure("no imperfect row")

@@ -44,7 +44,8 @@ CREATE INDEX form_entry_ix ON form(entry_id);
 CREATE INDEX entry_ix ON entry(headword);"""
 
 # Persian verbs: the head line's stems as fa.db writes them (lib/getdict.py _head)
-FA_HEADS = [("شنیدن", {"prs": "شنو", "prs_tr": "šenav", "ps": "شنید"}),
+FA_HEADS = [("گشتن", {"prs": "گرد", "prs_tr": "gard", "ps": "گشت"}),
+            ("شنیدن", {"prs": "شنو", "prs_tr": "šenav", "ps": "شنید"}),
             ("اندیشیدن", {"prs": "اندیش", "prs_tr": "andiš", "ps": "اندیشید"}),
             ("چسباندن", {"prs": "چسبان", "prs_tr": "časbân", "ps": "چسباند"}),
             ("ایستادن", {"prs": "ایست", "prs_tr": "ist", "ps": "ایستاد"}),
@@ -122,6 +123,24 @@ class TurkishVerb(_Dicts):
     def test_en_tr_113_i_could_not_hold_myself(self):    # «ben tutmak kendim»: -ama + past + person
         self.assertForm(G.finite("tr", "tutmak", F("past", 1, "sg", neg=True, modal="can")), "tutamadım")
         self.assertForm(G.finite("tr", "tutmak", F("pres", 1, "sg", modal="can")), "tutabiliyorum")
+
+    def test_en_tr_4_the_letter_you_sent(self):          # FORMS-TESTS en-tr 4: a relative clause's verb, -DIK + possessive
+        self.assertForm(G.finite("tr", "göndermek", F("past", 2, "sg", clause="rel-obj")), "gönderdiğin")
+
+    def test_en_tr_36_that_i_spent(self):                # FORMS-TESTS en-tr 36: a complement clause, -DIK + poss + acc
+        self.assertForm(G.finite("tr", "geçirmek", F("past", 1, "sg", clause="comp")), "geçirdiğimi")
+
+    def test_en_tr_138_that_he_would_say(self):          # FORMS-TESTS en-tr 138: -AcAK + poss + acc
+        self.assertForm(G.finite("tr", "söylemek", F("fut", 3, "sg", clause="comp")), "söyleyeceğini")
+
+    def test_en_tr_10_who_pulls(self):                   # FORMS-TESTS en-tr 10: a subject relative, -An
+        self.assertForm(G.finite("tr", "çekmek", F("pres", 3, "sg", clause="rel-subj")), "çeken")
+
+    def test_en_tr_19_he_used_to_walk(self):             # FORMS-TESTS en-tr 19: used to = the aorist's past
+        self.assertForm(G.finite("tr", "yürümek", F("past", 3, "sg", aspect="hab")), "yürürdü")
+
+    def test_en_tr_6_you_must_not_open(self):            # FORMS-TESTS en-tr 6: -mAmAlI + person
+        self.assertForm(G.finite("tr", "açmak", F("pres", 2, "sg", modal="must", neg=True)), "açmamalısın")
 
     def test_en_tr_116_yelled_sid(self):                 # «Sıçanlar bağırmak Sid»
         self.assertForm(G.finite("tr", "bağırmak", F("past", 3, "sg")), "bağırdı")
@@ -244,7 +263,17 @@ class PersianVerb(_Dicts):
 
     def test_en_fa_113_i_could_not_hold_myself(self):    # «خود نتوانستن نگه دارم خودم»
         self.assertForm(G.finite("fa", "نگه داشتن", F("past", 1, "sg", modal="can", neg=True)),
-                        "نتوانستم نگه دارم")
+                        "نمی‌توانستم نگه دارم")      # could: the past of توانستن is imperfective
+
+    def test_en_fa_7_he_comes_back(self):                # FORMS-TESTS en-fa 7: the preverb before می (برمی‌گردد)
+        self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg")), "برمی‌گردد")
+        self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg", neg=True)), "برنمی‌گردد")
+        self.assertForm(G.finite("fa", "برگشتن", F("pres", 3, "sg", modal="must")), "باید برگردد")
+        self.assertForm(G.finite("fa", "برگشتن", F("past", 3, "sg", aspect="perf")), "برگشته بود")
+
+    def test_en_fa_must_and_used_to(self):
+        self.assertForm(G.finite("fa", "رفتن", F("pres", 2, "sg", modal="must")), "باید بروی")
+        self.assertForm(G.finite("fa", "رفتن", F("past", 3, "sg", aspect="hab")), "می‌رفت")
 
     def test_en_fa_116_yelled_sid(self):                 # «موش فریاد کردن Sid»
         self.assertForm(G.finite("fa", "فریاد زدن", F("past", 3, "sg")), "فریاد زد")
@@ -396,6 +425,9 @@ class Spanish(_Dicts):
 
 class German(_Dicts):
     """S-de-finite, S-de-case: from de.db's rows."""
+
+    def test_spoken_past_is_the_perfekt(self):           # in speech (narrative False) the past is the Perfekt
+        self.assertForm(G.finite("de", "schwören", F("past", 1, "sg", narrative=False)), "habe geschworen")
 
     def test_en_de_28_she_filled(self):                  # «sie füllen es»: the Präteritum
         self.assertForm(G.finite("de", "füllen", F("past", 3, "sg")), "füllte")
