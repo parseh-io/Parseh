@@ -601,6 +601,25 @@ class OnTheInstalledDictionary(unittest.TestCase):
         r = G.read_sentence("fa", "en", "وسط همه‌ی چوب‌دستی‌های اولیواندر", None, levels=["dictionary", "analyzer"])
         self.assertIn("walking sticks", r["chunks"][0]["en"])
 
+    def test_a_span_says_the_chunks_verb_as_its_endings_name_it(self):
+        # fa-en 25 «انداخته اند؟» "have we been thrown?" (they, active, perfect); 121 «دوست دارن» "loves" (they);
+        # 49 «راه می‌افته» "has started" (a present)
+        def verb(*endings):
+            return {"lemma": "x", "unit": {"kind": "word", "words": ["x"]}, "equivalent": "to x", "aux": None,
+                    "endings": [{"key": k, "name": n} for k, n in endings], "evidence": {"chose": "sense"},
+                    "upos": "VERB"}
+        they_perf = verb(("form", "they, perfect"))
+        they_pres = verb(("form", "they, present"))
+        he_pres = verb(("form", "he, she, present"))
+        if not G._verbish(they_perf):
+            self.skipTest("a word with a verb's endings is no verb here")
+        self.assertFalse(G._verb_fits("en", [they_perf], [0], "have we been thrown".split()))
+        self.assertTrue(G._verb_fits("en", [they_perf], [0], "they have thrown".split()))
+        self.assertFalse(G._verb_fits("en", [they_pres], [0], ["loves"]))
+        self.assertTrue(G._verb_fits("en", [they_pres], [0], ["love"]))
+        self.assertFalse(G._verb_fits("en", [he_pres], [0], "has started".split()))
+        self.assertTrue(G._verb_fits("en", [he_pres], [0], ["starts"]))
+
     def test_a_name_is_a_capitalised_translation_word_whose_consonants_agree_with_its_sound(self):
         # fa-en 40 «از خانواده‌های مشنگ» "from Ming families.": مشنگ (dumb; the book's Muggle) was made a name by its
         # letters being like "Ming"; a name's consonants agree with its sound (hāgrid ~ Hagrid), not merely near

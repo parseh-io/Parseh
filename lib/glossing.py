@@ -2495,6 +2495,8 @@ NAMES = True   # names and words nothing reads (docs/glossing.md "Names"); each 
 NAME_NO_DROP = True     # 1. a unit nothing is chosen for stands in its own sound in a composed gloss, never left out
 NAME_STRICT = True      # 3. a name is one by a sign; a word with meanings is the translation's name only with its
 #                         consonants agreeing (مشنگ is no Ming)
+VERB_FITS = True         # (7) a span contradicting the chunk's verb's endings is not taken: composed instead
+SPAN_END = True          # (7) a span ends on the chunk's own words, not on the next clause's first (in, and, that)
 COMPOSED_CLEAN = True    # (8) no label of ours inside a composed gloss ("(obj.)"); a compound noun keeps its plural
 JOINED_TOLD = True       # (6) 119: the pieces of a join no dictionary lists are marked `joined` for the writer
 POS_OVER_BARE = True     # (d) 95: a sense with no part of speech loses to one with the parse's
@@ -2990,6 +2992,53 @@ def _span_en(gloss, words, mine, spans, j, translation, tspans, tw, composed="",
                         confirm)
 
 
+SPAN_END_WORDS = {"in", "on", "at", "of", "to", "from", "with", "by", "and", "or", "but", "the", "a", "an", "that",
+                  "which", "who", "for", "into"}
+_SUBJ = {"i": (1, "sg"), "we": (1, "pl"), "you": (2, None), "he": (3, "sg"), "she": (3, "sg"), "it": (3, "sg"),
+         "they": (3, "pl")}
+_BE_PART = {"be", "been", "being", "was", "were", "is", "are", "am"}
+
+
+def _verb_fits(gloss, words, mine, span):
+    """(7) the verb guard: a span says the chunk's finite verb as its endings name it -- its person and number (25
+    «انداخته اند» "have we been thrown?": they; 121 «دوست دارن» "loves": they), its voice (an active verb is no "been
+    thrown"), and a present without the perfect is no "has started" (49).  A span with no subject of its own, or a
+    chunk with no finite verb, fits."""
+    import glossphrase
+    toks = [t.casefold() for t in span]
+    for i in mine:
+        w = words[i]
+        if not _verbish(w) or w.get("absorbed") is not None or not w.get("endings"):
+            continue
+        f = glossphrase.features(w["endings"])
+        p, num = f.get("p"), f.get("num")
+        if not p:
+            continue                    # an infinitive, a participle: no person to keep
+        subj = next((t for t in toks if t in _SUBJ), None)
+        if subj:
+            sp, sn = _SUBJ[subj]
+            if sp != p or (sn and num and sn != num):
+                return False
+        if num == "pl" and any(t in ("is", "was", "has", "does") for t in toks):
+            return False
+        if num == "pl" or p in (1, 2):
+            if any(len(t) > 3 and t.endswith("s") and _tense_read(gloss, t) == "present" and
+                   not t.endswith("ss") for t in toks):
+                return False            # "loves" said of them
+        names = " ".join((e.get("name") or "") for e in w["endings"]).casefold()
+        if "passive" not in names and not str(f.get("voice") or "").startswith("pass"):
+            if any(a in _BE_PART and k + 1 < len(toks) and re.search(r"(ed|en|wn|ght)$", toks[k + 1])
+                   and toks[k + 1] not in ("been", "seen", "then", "when", "even", "often")
+                   for k, a in enumerate(toks)):
+                if not any(t in ("by",) for t in toks):
+                    return False        # "have we been thrown": no passive in the verb's endings
+        if f.get("tense") == "present" and not f.get("aspect") and any(
+                a in ("has", "have") and k + 1 < len(toks) and re.search(r"(ed|en|wn|ght|un)$", toks[k + 1])
+                for k, a in enumerate(toks)):
+            return False                # 49 "has started" for a present
+    return True
+
+
 def _span_whole(gloss, words, mine, lo, hi, tw):
     """Rule 3 (29: «الان باید» glossed "right"): a span holding part of a unit's meaning of several words ("right" of
     "right now") holds one of its meanings whole, or one of a single word; and a modal of the chunk (باید must) the
@@ -3025,6 +3074,12 @@ def _span_accept(gloss, words, mine, j, lo, hi, claimed, translation, tspans, tw
     mine_set = set(mine)
     if WHOLE_MEANING and not _span_whole(gloss, words, mine, lo, hi, tw):
         WHY_NO_SPAN["a meaning in part, or the chunk's modal outside"] += 1
+        return None
+    if SPAN_END and gloss == "en":      # (7) 126 "a meaningful song in": the span ends on the chunk's own words, never
+        while hi > lo and tw[hi] in SPAN_END_WORDS and not (claimed.get(hi, set()) & set(mine)):  # on a word that
+            hi -= 1                                                                     # opens the next clause
+    if VERB_FITS and gloss == "en" and not _verb_fits(gloss, words, mine, tw[lo:hi + 1]):
+        WHY_NO_SPAN["the span contradicts the verb's endings"] += 1
         return None
     verbs = [i for i in mine if _verbish(words[i])]
     content_units = [i for i in mine if words[i]["unit"]["kind"] != "grammar" and words[i].get("absorbed") is None
@@ -3992,6 +4047,14 @@ def _read_bare(code, gloss, sentence, chunks, variety, context, levels, earlier,
         order = _learner_rules(code, gloss, order, words, said)
         parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
                                         claimed_all)
+        if VERB_FITS and changed and gloss == "en" and not _verb_fits(gloss, words, mine, " ".join(parts).split()):
+            global BORROW               # (7) 25 "been thrown", 121 "loves": borrowed words against the verb's endings:
+            keep_b, BORROW = BORROW, False    # composed from the chunk's own words
+            try:
+                parts, changed = _compose_parts(code, gloss, mine, words, order, said, translation, tspans, tw,
+                                                claimed_all)
+            finally:
+                BORROW = keep_b
         sounds = {i: _word_sound(code, words[i]) if languages.get_or_default(code).require_tr else "" for i in mine}
         if VOC_LINE_SOUND and written is None:  # (d) 95 دایم: no head sound (the dictionary says دائم), the word as
             for i in mine:                      # the chunk's line said it, where the lemma is the word itself
