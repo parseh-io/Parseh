@@ -543,8 +543,8 @@ class EnglishAgreement(unittest.TestCase):
                 (6, "fr", "livre", "feminine"), (7, "de", "Raum", "masculine"), (8, "de", "Frage", "feminine"),
                 (8, "fr", "question", "feminine"), (9, "de", "Gesetz", "neuter"), (9, "fr", "loi", "feminine"),
                 (10, "de", "Schlag", "masculine"), (10, "fr", "coup", "masculine"), (3, "es", "hora", "feminine"),
-                (11, "es", "mundo", "masculine"), (12, "es", "canto", "masculine"), (13, "fr", "malveillance", "feminine"),
-                (10, "es", "zurra", "feminine")]
+                (11, "es", "mundo", "masculine"), (12, "es", "canto", "masculine"),
+                (13, "fr", "malveillance", "feminine"), (10, "es", "zurra", "feminine")]
         c.executemany("INSERT INTO translation (entry_id, line, heading, sense, lang, word, folded, tags) "
                       "VALUES (?, 0, 0, '', ?, ?, ?, ?)", [(e, g, w, w.casefold(), t) for e, g, w, t in rows])
         c.commit()
