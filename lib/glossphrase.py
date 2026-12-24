@@ -957,6 +957,18 @@ def _dictionary_words(g, english):
     return [r[0] for r in rows if r[0]]
 
 
+def _forms_apply(g):
+    """Whether the forms lane's glossforms.apply runs for this gloss language after agree (its FORMS switch, its
+    APPLY set).  The existential (there is / was / is no: vardı, yoktu, il y a, es gibt, hay) is its own there (the
+    coordinator, 12-24); agree's _THERE and its conjugated there stay only for a head or a language apply does not
+    serve (no glossforms, FORMS off, or the gloss language outside APPLY)."""
+    try:
+        import glossforms
+    except ImportError:
+        return False
+    return bool(getattr(glossforms, "FORMS", False)) and g in getattr(glossforms, "APPLY", ())
+
+
 def _article_forms(g):
     """Every article form of a gloss language (_DETS' def and indef, every gender, number and case; l')."""
     out = set()
@@ -1105,6 +1117,8 @@ def agree(gloss, words, analysis, translation=None):
                    for k in kids.get(pw.id, ())):
                 continue                    # had to go, was able to: an auxiliary of several words
             there = lemma == "be" and any(k.relation == "expl" for k in kids.get((head or pw).id, ()))
+            if there and _forms_apply(g):
+                continue                    # there is / was: the forms lane's existential (glossforms.apply)
             subj = next((k for k in kids.get((head or pw).id, ()) if (k.relation or "").startswith("nsubj")), None)
             person = number = None          # only where the parse makes them plain: never guessed
             if subj is not None:

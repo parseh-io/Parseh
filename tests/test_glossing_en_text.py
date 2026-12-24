@@ -778,6 +778,24 @@ class EnglishAgreement(unittest.TestCase):
         self.assertEqual(self._agree("fr", rows, {"We": ("nous",), "had": ("avoir",), "dinner": "d\u00eener"}),
                          ["nous", "avions", "d\u00eener"])
 
+    def test_the_existential_is_the_forms_lane_s_where_its_apply_runs(self):
+        # the coordinator, 12-24: forms' glossforms.apply writes there is / was (vardı, yoktu, il y a, es gibt) after
+        # agree, and only where no marker is set; agree stands down for a gloss language apply serves
+        import sys, types
+        rows = [_PW(1, "there", "there", "PRON", 2, "expl"), _PW(2, "was", "be", "VERB", 0, "root",
+                                                                  {"Tense": "Past", "Number": "Sing",
+                                                                   "Person": "3", "VerbForm": "Fin"})]
+        fake = types.ModuleType("glossforms")
+        fake.FORMS, fake.APPLY = True, {"tr", "fr"}
+        with mock.patch.dict(sys.modules, {"glossforms": fake}):
+            words = _words(rows, {"there": ("",), "was": ("",)})
+            import glossphrase as G
+            G.agree("fr", words, _Analysis(rows))
+            self.assertEqual([w.get("agreed") for w in words], [None, None])      # nothing agreed: forms' to say
+            self.assertEqual(self._agree("de", rows, {"there": ("",), "was": ("",)}), ["", "es gab"])   # not served
+            fake.FORMS = False
+            self.assertEqual(self._agree("fr", rows, {"there": ("",), "was": ("",)}), ["", "il y avait"])
+
     def test_a_language_with_articles_always_says_one(self):     # eval-c en-fr at 3f54: tier W 13, 30, 89, 111, 120, 141
         import glossphrase as G
         for g in ("fr", "es", "ca", "de"):          # the table itself never says nothing for the / a / an
