@@ -11,7 +11,9 @@ The file, one per pair, `<code>-<gloss>.written.tsv` in DIR: a header line, then
 `head` as a dictionary writes it (Persian: the infinitive «دست کردن», a preposition pair as written, the ezafe
 unwritten, کسی / چیزی standing for any one word); `tag` colloquial | vulgar | literary | empty; `class` a = a head a
 dictionary defines in its own language only, b = a pair no source lists; `agreement` how the two writers agreed
-("same first" or "first among")."""
+("same first" or "first among"); `batch`, optional, the run that wrote the row (a file of six columns, and a row with
+none, is `enum`, the first: the enumerated heads; `stage1` the Persian-definition batch), so a run can switch one
+batch on alone (BATCHES)."""
 import os
 
 import owndict
@@ -20,7 +22,10 @@ import owndict
 WRITTEN_ENTRIES = False
 # Where the files are; None = nowhere (decided at the integration: where they ship).
 DIR = None
-COLUMNS = ("head", "pos", "meanings", "tag", "class", "agreement")
+# Which batches are read: None = every one; a set = those only ({"enum"}, {"stage1"}).
+BATCHES = None
+COLUMNS = ("head", "pos", "meanings", "tag", "class", "agreement", "batch")
+FIRST = "enum"
 
 _cache = {}
 
@@ -40,9 +45,10 @@ def _table(code, gloss):
         with open(p, encoding="utf-8") as fh:
             for n, line in enumerate(fh):
                 cells = line.rstrip("\n").split("\t")
-                if n == 0 or len(cells) < len(COLUMNS):
+                if n == 0 or len(cells) < len(COLUMNS) - 1:
                     continue
                 r = dict(zip(COLUMNS, cells))
+                r["batch"] = r.get("batch") or FIRST
                 r["meanings"] = [m.strip() for m in r["meanings"].split(";") if m.strip()]
                 if r["meanings"]:
                     rows.setdefault(owndict.fold(r["head"], code), []).append(r)
@@ -56,7 +62,11 @@ def entries(code, gloss, head):
     agreement, source: "written"}], or [] when the switch is off or there is no file."""
     if not WRITTEN_ENTRIES:
         return []
-    return [dict(r, source="written") for r in _table(code, gloss).get(owndict.fold(head, code), ())]
+    return [dict(r, source="written") for r in _table(code, gloss).get(owndict.fold(head, code), ()) if _on(r)]
+
+
+def _on(r):
+    return BATCHES is None or r["batch"] in BATCHES
 
 
 def heads(code, gloss):
@@ -64,7 +74,8 @@ def heads(code, gloss):
     entries() gives them]}, or {} when the switch is off or there is no file."""
     if not WRITTEN_ENTRIES:
         return {}
-    return {k: [dict(r, source="written") for r in v] for k, v in _table(code, gloss).items()}
+    out = {k: [dict(r, source="written") for r in v if _on(r)] for k, v in _table(code, gloss).items()}
+    return {k: v for k, v in out.items() if v}
 
 
 def write(path, rows):
