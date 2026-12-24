@@ -2555,6 +2555,15 @@ def from_translation(code, english, lemma, translation, taken=()):
 _WORD = re.compile(r"[\w\u200c\u064b-\u065f\u0670\u0900-\u0903\u093a-\u094f\u0962\u0963]+")   # + Devanagari signs
 
 
+_AR_NEG = {"لا", "لم", "لن", "ما", "ليس"}
+_HI_VERB_ENDINGS = ("", "ता", "ती", "ते", "तीं", "ना", "नी", "ने", "या", "यी", "ये", "ई", "ए", "ा", "ी", "े", "ें", "ो",
+                    "ेगा", "ेगी", "ेंगे", "ेंगी", "ूँगा", "ूंगा", "ूँगी", "ोगे", "ोगी", "एगा", "एगी", "एँगे", "ऊँगा",
+                    "ऊंगा", "ओ", "इए", "िए", "कर", "के", "ओगे", "एंगे")
+_HI_IRREGULAR = {"जाना": ("गया", "गई", "गए", "गयी", "गईं"), "करना": ("किया", "की", "किए", "कीं"),
+                 "देना": ("दिया", "दी", "दिए", "दीं"), "लेना": ("लिया", "ली", "लिए", "लीं"),
+                 "होना": ("हुआ", "हुई", "हुए", "हुईं"), "पीना": ("पिया", "पी", "पिए")}
+_HI_AUX = {"है", "हैं", "था", "थी", "थे", "थीं", "हूँ", "हूं", "हो", "रहा", "रही", "रहे", "चुका", "चुकी", "चुके",
+           "गया", "गई", "गए", "गयी", "सकता", "सकती", "सकते"}
 _FA_ENDINGS = ("", "م", "ی", "د", "یم", "ید", "ند", "ه", "ن", "ین", "یی", "ست", "ه‌ام", "ه‌ای", "ه‌است")
 
 
@@ -2680,15 +2689,22 @@ def witness_spans(code, lemma, translation):
             return plain.startswith(last.replace(ZWNJ, ""))
         if code == "ar":
             core = re.sub(r"^(و|ف)?(ب|ل|ك)?(ال)?", "", w)
-            return core.startswith(last) or w.startswith(last)
+            verb = re.sub(r"^(و|ف)?(س)?(ي|ت|أ|ن)", "", w)        # يذهب, سيذهب, تذهبين: the present's prefixes
+            return core.startswith(last) or w.startswith(last) or (len(last) >= 3 and verb.startswith(last))
         if code == "hi":
+            if last.endswith("ना") and len(last) > 2:          # a verb: जाना, खाना, करना
+                stem = last[:-2]
+                if w in _HI_IRREGULAR.get(last, ()):
+                    return True                                # गया, किया, दिया
+                return any(w == stem + e for e in _HI_VERB_ENDINGS if e) or \
+                    (w == stem and k is not None and k + 1 < len(toks) and toks[k + 1][2] in _HI_AUX)
             stem = last[:-1] if last[-1:] in ("ा", "ी", "ु", "ू") and len(last) > 2 else last
             return w.startswith(stem)
         return w.startswith(last)
 
     out = []
     for i, (s0, e0, w, plain) in enumerate(toks):
-        if not holds(None, w, plain):
+        if not holds(i, w, plain):
             continue
         start, at, ok = s0, i, True
         for x in reversed(rest):                   # the compound's other words just before it (فریاد زد, güvence)
@@ -2701,6 +2717,15 @@ def witness_spans(code, lemma, translation):
             continue
         if code == "fa" and at > 0 and toks[at - 1][3] in ("می", "نمی") and at == i:
             start = toks[at - 1][0]                # می گفت written apart
+        if code == "ar" and at > 0 and toks[at - 1][2] in _AR_NEG:
+            start = toks[at - 1][0]                # لم يذهب, لا يعرف, لن يأتي
+        if code == "hi":
+            k = i + 1
+            while k < len(toks) and toks[k][2] in _HI_AUX and k <= i + 3:
+                e0 = toks[k][1]                    # जा रहा था, गया है: the auxiliaries after it
+                k += 1
+            if at > 0 and toks[at - 1][2] in ("नहीं", "न", "मत"):
+                start = toks[at - 1][0]
         out.append((start, e0))
     return out
 

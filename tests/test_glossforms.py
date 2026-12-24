@@ -965,6 +965,15 @@ class Apply(_Dicts):
         self.assertEqual(N("ja", "本", "私は本を読みました。", role="obj")[0], "本を")
         self.assertIsNone(N("ja", "本", "私は本を読みました。", role="nsubj"))         # を on an object only
 
+    def test_arabic_and_hindi_verbs(self):      # the take only: the translation's own form
+        S = lambda c, l, t: [t[a:b] for a, b in G.witness_spans(c, l, t)]
+        self.assertEqual(S("ar", "ذهب", "أراد أن يذهب إلى البيت."), ["يذهب"])        # the present's prefix
+        self.assertEqual(S("ar", "عرف", "لم يعرف شيئا."), ["لم يعرف"])               # its negation
+        self.assertEqual(S("hi", "खाना", "वह नहीं खाता है।"), ["नहीं खाता है"])      # negation, auxiliary
+        self.assertEqual(S("hi", "जाना", "वह घर गया।"), ["गया"])                      # an irregular past
+        self.assertEqual(S("hi", "करना", "उसने काम किया है।"), ["किया है"])
+        self.assertEqual(G.from_translation("hi", "eat", "खाना", "वह खाना खा रहा था।")[0], "खा रहा था")
+
     def test_check_a_share(self):          # the distributed translation's share, checked by the sure fact
         f = {"tense": "past", "aspect": "simple", "mood": "ind", "neg": False, "never": False, "modal": None,
              "voice": "act", "person": 1, "number": "sg", "gender": None, "clause": None}
