@@ -257,6 +257,12 @@ class EnglishGrammarWords(unittest.TestCase):
                 self.assertEqual(table[w], "", (gloss, w))      # German writes zu before its infinitive
             self.assertTrue(table["not"] and table["and"] and table["we"], gloss)
 
+    def test_it_is_said_where_the_language_writes_it(self):
+        # UDPipe on 1,813 paragraphs (gatsby, dalloway): it PRON 1114, expl 45 -- 96 % a thing referred to
+        self.assertEqual(self.g("zh", "it"), "\u5b83")
+        self.assertEqual(self.g("hi", "it"), "\u092f\u0939")
+        self.assertEqual(self.g("tr", "it"), "")       # Turkish, Persian, Spanish drop it
+
     def test_a_word_not_listed_is_the_lexicon_s(self):
         self.assertIsNone(self.g("fa", "door"))
         self.assertIsNone(self.g("tr", "slowly"))
@@ -266,6 +272,56 @@ class EnglishGrammarWords(unittest.TestCase):
         self.assertEqual(glossphrase.grammar("fa", "en", "\u0631\u0627", "\u0631\u0627"), "(obj.)")
         self.assertEqual(glossphrase.grammar("it", "en", "della", "della"), "of the")
         self.assertIsNone(glossphrase.grammar("fa", "it", "\u0631\u0627", "\u0631\u0627"))
+
+
+class EnglishPeriphrasticAuxiliaries(unittest.TestCase):
+    """en-tr #9 «are going to play» and #138 «and was going to tell»: going -> kalkış (the noun).  An auxiliary of
+    several words, read as one unit, is one grammar word: its key the phrase's lemma (be going to), or its surface
+    with the auxiliary's form (are going to, 'd rather, gonna)."""
+
+    PHRASES = ("be going to", "have to", "used to", "be able to", "ought to", "would rather", "be about to")
+
+    def g(self, gloss, surface, lemma=None, upos=None):
+        import glossphrase
+        return glossphrase.grammar("en", gloss, surface, lemma, upos=upos)
+
+    def test_every_table_holds_the_phrases(self):
+        import glossphrase
+        for gloss, table in glossphrase.GRAMMAR["en"].items():
+            for p in self.PHRASES:
+                self.assertIn(p, table, (gloss, p))
+
+    def test_going_to_is_the_future_never_a_departure(self):
+        for surface in ("are going to", "was going to", "is going to", "'s going to", "\u2019re going to",
+                        "gonna", "going to"):
+            self.assertEqual(self.g("tr", surface), "", surface)              # Turkish says it by -(y)AcAk
+            self.assertEqual(self.g("de", surface), "werden", surface)
+            self.assertEqual(self.g("fr", surface), "aller", surface)
+        self.assertEqual(self.g("tr", "are going to", "be going to"), "")
+        self.assertEqual(self.g("tr", "going to", "go"), "")
+
+    def test_the_forms_of_each_phrase(self):
+        self.assertEqual(self.g("de", "had to"), "müssen")
+        self.assertEqual(self.g("de", "has to"), "müssen")
+        self.assertEqual(self.g("tr", "had to", "have to"), "zorunda")
+        self.assertEqual(self.g("de", "used to"), "früher")
+        self.assertEqual(self.g("de", "was able to"), "können")
+        self.assertEqual(self.g("de", "ought to"), "sollen")
+        self.assertEqual(self.g("de", "'d rather"), "lieber")
+        self.assertEqual(self.g("de", "would rather"), "lieber")
+        self.assertEqual(self.g("de", "were about to"), "gleich")
+
+    def test_one_word_is_no_phrase(self):
+        self.assertIsNone(self.g("tr", "going", "go", "VERB"))           # he is going home: the lexicon's
+        self.assertIsNone(self.g("de", "rather"))
+        self.assertIsNone(self.g("de", "going to the station"))          # going to + a noun: no unit is asked
+
+    def test_the_key_for_a_unit(self):
+        import glossphrase
+        self.assertEqual(glossphrase.periphrastic("were about to", "about to"), "be about to")
+        self.assertEqual(glossphrase.periphrastic("are going to", "be going to"), "be going to")
+        self.assertEqual(glossphrase.periphrastic("had to"), "have to")
+        self.assertIsNone(glossphrase.periphrastic("go back", "go back"))
 
 
 if __name__ == "__main__":
