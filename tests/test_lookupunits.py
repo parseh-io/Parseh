@@ -146,7 +146,7 @@ class Joining(unittest.TestCase):
                          [h["headword"] for h in before["words"][0]["hits"]])
 
     def test_the_reorder_is_for_the_languages_read(self):
-        self.assertEqual(lookupunits.LEMMA_FIRST, {"fa", "hi", "ca", "fr", "en", "zh"})
+        self.assertEqual(lookupunits.LEMMA_FIRST, {"fa", "hi", "ca", "fr", "en", "zh", "es"})
 
     def test_a_name_keeps_its_row(self):
         fake = [{"span": [0, 5], "pieces": [[0, 5]], "kind": "name", "lemma": "acqua", "sure": True,

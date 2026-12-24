@@ -40,10 +40,10 @@ ON = True                    # B: the units in the panel (measured: TODOs/a0.8.7
 WHOLE = True                 # A: every word of the text its row, a word written twice once
 # THE LEMMA REORDER, per language: a one-word unit's lemma put first only where two blind readers found it better
 # (TODOs/a0.8.7-pages/panel-units/read/: fa 2.5 : 0.5, hi 9.25 : 2.75; read2/: ca 8 : 1, fr 6 : 0, en 6 : 0, zh 9.75 :
-# 2.25; it 6 : 4, ar 6 : 4, tr 3 : 2, de 3 : 3 are near a coin
+# 2.25; read3/: es 24.75 : 5.25 on 30 more rows; ja 16 : 14 on 30 more, it 6 : 4, ar 6 : 4, tr 3 : 2, de 3 : 3 are near a coin
 # until the units lane's mends are in: the worse rows are TODOs/a0.8.7-pages/panel-units/worse-lemma-rows.md).
 # A language joins on its own read.  The compounds are added in every language.
-LEMMA_FIRST = {"fa", "hi", "ca", "fr", "en", "zh"}
+LEMMA_FIRST = {"fa", "hi", "ca", "fr", "en", "zh", "es"}
 
 # the units kinds of several words that become a row's compound (glossunits.KIND's values)
 MULTI = {"compound-verb", "split-verb", "idiom", "phrase", "proverb"}
